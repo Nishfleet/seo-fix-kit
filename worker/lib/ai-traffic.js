@@ -134,7 +134,11 @@ export async function aiTrafficRows(
             gsc_ai_history h WHERE h.owner_email = c.owner_email AND h.target_host = c.target_host AND h.source =
             c.source AND h.day = c.day) ORDER BY day LIMIT ?`
         ).catch(() => [])
-      : []
+      : [],
+    read(
+      `SELECT day, target_host, engine, SUM(sessions) AS sessions FROM clarity_channels WHERE ${where} AND engine != ''
+        GROUP BY day, target_host, engine ORDER BY day LIMIT ?`
+    ).catch(() => [])
   ]);
   const cut = sources.filter((rows) => rows.length > limit).map((rows) => rows[limit - 1].day);
   const before = cut.length ? cut.sort()[0] : "";
@@ -151,7 +155,8 @@ export async function aiTrafficRows(
       crawls: 0,
       ai_impressions: 0,
       ai_clicks: 0,
-      ai_estimated: false
+      ai_estimated: false,
+      clarity_sessions: 0
     };
     for (const [name, value] of Object.entries(values)) entry[name] += int(value);
     merged.set(key, entry);
@@ -167,6 +172,7 @@ export async function aiTrafficRows(
     if (entry && Number(row.estimated) === 1) entry.ai_estimated = true;
   }
   for (const row of sources[3]) add(row, AI_ANSWER_ENGINES[row.engine], { ai_impressions: 0, ai_clicks: 0 });
+  for (const row of sources[4]) add(row, row.engine, { clarity_sessions: row.sessions });
   const all = [...merged.values()].sort(
     (a, b) => a.day.localeCompare(b.day) || a.host.localeCompare(b.host) || a.engine.localeCompare(b.engine)
   );

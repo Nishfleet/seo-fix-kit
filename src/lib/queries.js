@@ -24,6 +24,7 @@ export const queryKeys = {
   billing: ["billing-summary"],
   pricing: ["pricing-preview"],
   publicPlans: ["public-plans"],
+  paywallVariants: (surface) => ["paywall-variants", surface],
   report: (id) => ["report", id],
   repairQueue: (id) => ["report", id, "repair-queue"],
   repairBoard: (id) => ["report", id, "repair-board"],
@@ -42,11 +43,13 @@ export const queryKeys = {
   fixPullRequests: (id) => ["report", id, "github-pr"],
   github: ["github"],
   cmsFixes: (id) => ["report", id, "cms-fixes"],
+  powerLinks: (id) => ["report", id, "power-links"],
   proof: (id) => ["report", id, "proof"],
   aiVisibility: ["ai-visibility"],
   aiVisibilitySite: (id) => ["ai-visibility", id],
   aiVisibilityIdeas: (id) => ["ai-visibility", id, "ideas"],
   aiVisibilityTopics: (id) => ["ai-visibility", id, "topics"],
+  aiFollowUps: (id) => ["ai-visibility", id, "follow-ups"],
   aiSearchPerformance: (host) => ["ai-search-performance", host],
   aiFixVerdicts: (host, day = "") => ["ai-visibility", "fix-verdicts", host, day]
 };

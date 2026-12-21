@@ -5,6 +5,7 @@ import { Icon } from "../components/Icon.jsx";
 import { ProofField } from "../components/ProofField.jsx";
 import { SiteFooter, SiteHeader } from "../components/SiteChrome.jsx";
 import { readOrCreateFunnelKey, sendAccessBeacon } from "../lib/browser.js";
+import { usePaywallPlans } from "../lib/paywall.js";
 import { queryKeys } from "../lib/queries.js";
 import { fetchPublicPlans, postAccessRequest } from "../lib/requests.js";
 import "./landing.css";
@@ -111,6 +112,7 @@ function withLiveExtras(item, extras = []) {
 
 export function WaitlistPage() {
   const plans = useQuery({ queryKey: queryKeys.publicPlans, queryFn: fetchPublicPlans, staleTime: 300_000 });
+  const shownPlans = usePaywallPlans(plans.data?.plans, "pricing");
   useEffect(() => {
     document.title = "SEO Fix Kit: Google and AI search audit that checks its work";
     const root = document.documentElement;
@@ -287,7 +289,7 @@ export function WaitlistPage() {
             </h2>
           </header>
           <div className="landing-plans">
-            {(plans.data?.plans || []).map((plan) => (
+            {shownPlans.map((plan) => (
               <article className={`card reveal${plan.featured ? " featured" : ""}`} key={plan.key}>
                 <h3>{plan.name}</h3>
                 {plan.price && <p className="landing-price">{plan.price}</p>}

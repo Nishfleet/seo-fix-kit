@@ -37,7 +37,7 @@ Then run `/mcp`, pick `seofixkit` and choose Authenticate. Cursor (`.cursor/mcp.
 Codex: `codex mcp add seofixkit --url https://seofixkit.com/mcp`. Clients without
 OAuth can still send `Authorization: Bearer sfk_live_...`.
 
-All 138 tools are listed by default. Agents pick tools more accurately from a shorter list, and some
+Every tool is listed by default. Agents pick tools more accurately from a shorter list, and some
 clients cap how many they load, so you can connect to only the toolsets you need:
 `https://seofixkit.com/mcp?toolsets=core` gives audits, fixes and sites (24 tools). Add any of
 `search_console`, `rankings`, `content`, `links`, `ai`, `local`, `ads` and `agency`, comma separated,
@@ -79,6 +79,7 @@ so the site's CI and preview deploys run on that pull request.
 | `domain_links` | Authority, referring domains and link gap |
 | `link_opportunities` | Ranked sites to ask for a link, joined from every link signal (see below) |
 | `list_post_stacks`, `create_post_stack`, `record_post`, `check_posts`, `publish_post` | Per-keyword posts for your own channels, with live and Google tracking ([post-stack.md](post-stack.md)) |
+| `list_social_leads`, `find_social_leads`, `add_social_lead`, `update_social_lead`, `set_social_lead_settings` | People on Reddit and X asking for SEO or AI answer help, with a quick check of their site and a drafted reply; drafts only, never posted ([social-lead-finder.md](social-lead-finder.md)) |
 | `record_outreach` | Marks a prospect contacted, replied, won, lost or skipped |
 | `do_not_contact` | Lists, checks, adds to or removes from the account-wide outreach do-not-contact list |
 | `serp_insights` | Result features, unanswered People also ask questions, wrong pages, share of voice, found competitors, groups, clusters, rank drops and turbulence, all from saved Google results |
@@ -129,9 +130,12 @@ so the site's CI and preview deploys run on that pull request.
 | `get_ai_crawlers` | AI and search crawler visits from the site's beacon, and crawls per visit for each AI engine |
 | `get_agent_desk` | Questions AI agents asked the site's hosted agent desk, which ones no page answers, and its endpoints |
 | `get_ai_referrals` | GA4 visits from AI assistants, key events per session against organic, and Google pages with no AI visits |
+| `get_clarity_insights` | Daily Microsoft Clarity snapshots: sessions, AI-referred sessions by engine, and pages with rage clicks, dead clicks, quick backs or script errors |
 | `get_ai_visibility` | Tracked sites' AI answer visibility, or one site's questions, answers, sources and lost citations with win-back drafts (no engine calls) |
 | `get_ai_visibility_trend` | Mention, citation and share-of-voice trend per check, with model changes and the daily top-question strip |
 | `get_ai_visibility_ideas` | Buyer questions the site isn't tracking yet, from Search Console, People also ask and fan-out |
+| `get_ai_follow_up_questions` | Questions AI engines suggested next with their answers (Perplexity related questions, People also ask in AI Mode, Brave FAQ), counted per site (`GET /v1/ai-visibility/sites/{id}/follow-ups`) |
+| `track_ai_follow_up_question` | Adds one suggested follow-up to the site's tracked questions, within the 25-question limit (`POST /v1/ai-visibility/sites/{id}/follow-ups/track`) |
 | `get_ai_visibility_topics` | Per topic, Google rankings next to how often AI answers name the site |
 | `get_ai_sentiment` | Tone per engine, opinions by aspect for the brand and each rival, and what drives negative opinions (`GET /v1/ai-visibility/sites/{id}/sentiment`) |
 | `untrack_ai_visibility` | Stops tracking a site and deletes its AI answer history (needs `confirm: true`) |

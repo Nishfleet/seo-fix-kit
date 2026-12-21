@@ -161,7 +161,7 @@ import {
   verticalFindings
 } from "./vertical-rules.js";
 import { buildVisualSearch } from "./visual-search.js";
-import { lookupBrandAuthority } from "./brand-authority.js";
+import { lookupBrandAuthority, siteKind } from "./brand-authority.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { baseTagFacts, htmlHygiene, hygieneFindings, retiredMarkup } from "./hygiene-rules.js";
@@ -184,6 +184,7 @@ import {
 } from "./snippet-builders.js";
 import { schemaVocabFindings, schemaVocabProblems } from "./schema-vocab-rules.js";
 import { complianceFindings } from "./compliance-rules.js";
+import { buildBuyingPsychology, buyingPageFacts } from "./buying-psychology.js";
 import { aiActFindings } from "./ai-act-rules.js";
 import {
   AGENT_DISCOVERY_FILES,
@@ -211,7 +212,7 @@ import {
 import { sitemapFindings } from "./sitemap-rules.js";
 import { writingFindings } from "./writing-rules.js";
 import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
-import { fetchPublicUrl, isPrivateHost } from "./url-safety.js";
+import { fetchPublicUrl, isPrivateHost, safeFetch } from "./url-safety.js";
 import { inlineSchemaJson } from "./inline-markup.js";
 import { backgroundImageFindings } from "./background-image-rules.js";
 import { severityRank } from "./text.js";
@@ -265,8 +266,7 @@ const PERFORMANCE_LIMITS = {
 
 export function createAuditEngine({
   launchBrowser,
-  // eslint-disable-next-line no-restricted-properties -- customer URLs go through fetchPublicUrl; only the fixed PageSpeed host is called directly
-  fetchImpl = globalThis.fetch,
+  fetchImpl = safeFetch,
   pagespeedApiKey = "",
   pagespeedDisabled = false,
   youtubeApiKey = "",
@@ -750,6 +750,10 @@ export function createAuditEngine({
       : await lookupBrandAuthority(fetchImpl, {
           wikidata: siteProbes.wikidata,
           profiles: pages[0]?.orgSameAs?.profiles || [],
+          kind: siteKind({
+            schemaTypes: pages[0]?.rendered?.schemaTypes || pages[0]?.static?.schemaTypes || [],
+            local: Boolean(pages[0]?.localSchema)
+          }),
           youtubeApiKey: allowLocalAudits ? "" : youtubeApiKey
         }).catch(() => null);
     if (authority) report.brandAuthority = authority;
@@ -817,6 +821,14 @@ export function createAuditEngine({
       report.qualityAudit = { ...qualityAudit };
       delete report.qualityAudit.findings;
     }
+    const buyingPsychology = buildBuyingPsychology({
+      pages,
+      skipTitles: (qualityAudit.findings || []).some((finding) => /testimonials or customer logos/i.test(finding.title))
+        ? ["No customer proof on home"]
+        : []
+    });
+    for (const page of pages) delete page.buying;
+    if (buyingPsychology.summary) report.buyingPsychology = buyingPsychology.summary;
     const carbon = carbonSummary(pages, { sessions28: options.searchPerformance?.totals?.sessions || 0 });
     if (carbon) {
       const { heaviest, ...stored } = carbon;
@@ -913,6 +925,7 @@ export function createAuditEngine({
       ...googleListingFindings({ googleListings: options.googleListings, hostname: new URL(startUrl).hostname }),
       ...paidAdsFindings({ pages, robots, clickIdProbes: siteProbes.clickIdProbes }),
       ...(qualityAudit.findings || []),
+      ...buyingPsychology.findings,
       ...(contentPolicy?.findings || []),
       ...(localSeoPack?.findings || []),
       ...(localDepth?.findings || []),
@@ -1499,6 +1512,10 @@ export function createAuditEngine({
         })
       : null;
     delete rendered.assetHeaders;
+    const builtByScript = renderedFacts && (renderedFacts.wordCount || 0) > (staticFacts.wordCount || 0) * 2 + 50;
+    const buyingHtml = renderedFacts?.buyingMarkup || (builtByScript ? "" : staticFetch.body || "");
+    const buying = isHtml && buyingHtml ? buyingPageFacts(buyingHtml, finalUrl, { now: clock.now() }) : null;
+    if (renderedFacts) delete renderedFacts.buyingMarkup;
 
     return {
       url,
@@ -1516,6 +1533,7 @@ export function createAuditEngine({
       ...(brokenAssets.length ? { brokenAssets } : {}),
       ...(schemaFacts ? { schemaFacts } : {}),
       ...(storeLegal ? { storeLegal } : {}),
+      ...(buying ? { buying } : {}),
       redirected: crawlKey(finalUrl) !== crawlKey(url),
       renderMode: renderedFacts ? "rendered" : "raw",
       ...(decision.reason ? { renderReason: decision.reason } : {}),
@@ -3561,6 +3579,12 @@ async function extractRenderedFacts(browser, url, options = {}) {
         bodySample: bodyText.slice(0, 280),
         leadText: leadText.slice(0, 600),
         tableCount: document.querySelectorAll("table").length,
+        buyingMarkup:
+          /^\/(?:index\.html?|home|[a-z]{2}(?:-[a-z]{2})?)?\/?$|\/(?:pricing|plans|prices|price|plans-and-pricing|plans-pricing|pricing-plans|tarifs|preise|precios|prezzi|prijzen)(?:\.html?)?\/?$/i.test(
+            location.pathname
+          )
+            ? document.documentElement.outerHTML.slice(0, 1500000)
+            : "",
         firstScreen: (() => {
           const fold = window.innerHeight || 800;
           const shown = (node) => {
@@ -4907,9 +4931,10 @@ function buildFindings({
       issue(
         "notice",
         "Multiple H1s",
-        "More than one H1 makes it less clear which heading is the page's main topic.",
+        "Google handles several H1s fine, so this is not a ranking problem. People using screen readers jump between headings, though, and several H1s blur which one names the page's main topic.",
         `${rendered.h1s.length} rendered H1s: ${rendered.h1s.join(" | ")}`,
-        "Keep one H1 and change the other headings to H2."
+        "If one heading names the page's main topic, keep it as the H1 and make the others H2. Leave it if each H1 heads its own section on purpose.",
+        { confidence: "needs-review" }
       );
     }
 
@@ -4926,9 +4951,9 @@ function buildFindings({
 
     if (rendered.wordCount < 250)
       issue(
-        "warning",
+        "notice",
         "Thin rendered content",
-        "The page has very little text. That is a rule of thumb, not a ranking rule, but short pages often don't answer what the searcher wanted.",
+        "The page has very little text. Google has no minimum word count, so this is a prompt to review, not a ranking rule: short pages often don't answer what the searcher wanted.",
         `${rendered.wordCount} ${rendered.source === "rendered-dom" ? "rendered" : "HTML"} words found.`,
         "Add the details a buyer needs: what it is, who it's for, price or process, and what to do next.",
         { confidence: "needs-review" }

@@ -60,10 +60,10 @@ function scraperFetcher(answer) {
 const ageTasks = (db, minutes) =>
   db.rows(`UPDATE ai_answer_tasks SET posted_at = ?`, new Date(Date.now() - minutes * 60_000).toISOString());
 
-test("ChatGPT and Gemini work from the answer scraper alone, and the judge still needs a real key", () => {
+test("ChatGPT and Gemini work from the answer scraper alone, Perplexity through DataForSEO, and the judge still needs a real key", () => {
   assert.deepEqual(
     configuredEngines(dfs).map((engine) => engine.key),
-    ["openai", "gemini"]
+    ["openai", "perplexity", "gemini"]
   );
   assert.equal(engineStatus(dfs).find((engine) => engine.key === "openai").scraped, true);
   assert.equal(judgeEngine(dfs), null);
@@ -340,6 +340,10 @@ test("ChatGPT's real searches, pages it read but didn't cite and brands it named
     [["Rival Run", "https://rivalrun.com/guide"]]
   );
   assert.deepEqual(
+    summary.chatgptVerdicts.rows.map((row) => [row.prompt, row.verdict, row.pages.map((page) => page.url)]),
+    [["Best trail shoes", "found_not_cited", ["https://trailco.com/shoes"]]]
+  );
+  assert.deepEqual(
     summary.appBrands.map((row) => [row.name, row.tracked]),
     [
       ["Hoka", false],
@@ -438,5 +442,57 @@ test("a failing Gemini key falls back to the answer scraper, and /api/status quo
     askEngine({ AI_VISIBILITY_GEMINI_API_KEY: "k", WAITLIST_DB: db }, { key: "gemini", model: "x" }, "q", fetcher),
     /HTTP 429/,
     "without the scraper the key's error still surfaces"
+  );
+});
+
+test("Perplexity is asked through DataForSEO's LLM responses when there is no Perplexity key", async () => {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push({ href: String(url), body: JSON.parse(init.body) });
+    return Response.json({
+      tasks: [
+        {
+          status_code: 20000,
+          result: [
+            {
+              model_name: "sonar",
+              items: [
+                {
+                  type: "message",
+                  sections: [
+                    {
+                      type: "text",
+                      text: "Trailco is a good pick.",
+                      annotations: [
+                        { title: "Trailco", url: "https://trailco.com/" },
+                        { title: "Again", url: "https://trailco.com/" }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    });
+  };
+  const env = { ...dfs, WAITLIST_DB: createTestD1() };
+  assert.ok(configuredEngines(env).some((engine) => engine.key === "perplexity"));
+  assert.equal(engineStatus(env).find((engine) => engine.key === "perplexity").relayed, true);
+  const answer = await askEngine(env, { key: "perplexity", model: "perplexity/sonar" }, "Best trail shoes", fetcher);
+  assert.match(calls[0].href, /\/ai_optimization\/perplexity\/llm_responses\/live$/);
+  assert.deepEqual(calls[0].body, [{ user_prompt: "Best trail shoes", model_name: "sonar", web_search: true }]);
+  assert.deepEqual(answer, {
+    text: "Trailco is a good pick.",
+    citations: [{ url: "https://trailco.com/", title: "Trailco" }],
+    model: "sonar",
+    via: "api"
+  });
+  assert.equal(
+    engineStatus({ ...env, AI_VISIBILITY_PERPLEXITY_API_KEY: "k" }).find((engine) => engine.key === "perplexity")
+      .relayed,
+    undefined,
+    "a real key is used first"
   );
 });

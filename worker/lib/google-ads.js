@@ -4,6 +4,7 @@ import { hostKey } from "../../shared/search-data.js";
 import { cleanText } from "../../shared/text.js";
 import { accessTokenFor, googleConfigured, grantedScopes, loadGoogleConnection } from "./google.js";
 import { safeHostname } from "./text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const DEFAULT_VERSION = "v26";
 const TIMEOUT_MS = 30_000;
@@ -27,7 +28,7 @@ export function adsAccountReady(env) {
 
 const digits = (value) => String(value || "").replace(/\D/g, "");
 
-export function adsClient(env, accessToken, fetcher = vendorFetch) {
+export function adsClient(env, accessToken, fetcher = safeFetch) {
   const base = `https://googleads.googleapis.com/${googleAdsVersion(env)}`;
   const request = async (path, { body, loginCustomerId = "" } = {}) => {
     let response;
@@ -270,7 +271,7 @@ export async function readAccount(client, account, ads) {
   });
 }
 
-export async function googleAdsAccountForAudit(env, job, { keywordRows = [], fetcher = vendorFetch } = {}) {
+export async function googleAdsAccountForAudit(env, job, { keywordRows = [], fetcher = safeFetch } = {}) {
   const ownerEmail = String(job?.owner_email || "");
   if (!adsAccountReady(env) || !ownerEmail) return null;
   const connection = await loadGoogleConnection(env, ownerEmail);
@@ -296,9 +297,4 @@ export async function googleAdsAccountForAudit(env, job, { keywordRows = [], fet
       warnings: [`Google Ads could not be read: ${cleanText(error?.message || "error", 200)}`]
     };
   }
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- the fixed Google Ads API host, never a user-supplied URL
-  return fetch(input, init);
 }

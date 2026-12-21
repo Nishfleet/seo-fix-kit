@@ -346,7 +346,9 @@ export const HELP_ARTICLES = [
       "contentful",
       "magento",
       "webflow localization",
-      "locale"
+      "locale",
+      "internal links",
+      "power pages"
     ],
     body: [
       "The **Apply the fixes in your CMS** panel appears on unlocked reports.",
@@ -384,7 +386,16 @@ export const HELP_ARTICLES = [
       },
       "Links on your site that return a 404 or 410 come with a suggested 301 redirect to the closest live page. Tick it in the preview to apply it. It works on WordPress, Shopify (as a URL redirect), HubSpot (as a URL redirect) and the edge worker, and **Undo** removes the redirect or puts back the one that was there before. On Shopify, if the panel asks, approve SEO Fix Kit's updated permissions in your Shopify admin and reconnect once.",
       "AI assistants can do the same through the MCP tools `get_cms_fixes`, `get_cms_fix_preview`, `apply_cms_fixes`, `verify_cms_fix` and `rollback_cms_fix`, or the `/v1/audits/{id}/cms-fixes` API. They show you the preview and apply only what you approve.",
-      "For redirects, `list_redirects` lists the audit's redirected pages, chains, 302s and links that point at a redirect, `get_redirect_trace` follows one URL hop by hop, and `get_redirect_preview` then `set_redirect` add or change one redirect in the CMS after you approve it. The API is `/v1/redirects/trace` and `/v1/audits/{id}/redirects`."
+      "For redirects, `list_redirects` lists the audit's redirected pages, chains, 302s and links that point at a redirect, `get_redirect_trace` follows one URL hop by hop, and `get_redirect_preview` then `set_redirect` add or change one redirect in the CMS after you approve it. The API is `/v1/redirects/trace` and `/v1/audits/{id}/redirects`.",
+      { heading: "Link your strongest pages to pages almost on page one" },
+      "When the report has Search Console data, the **Lift pages that are almost on page one** panel suggests internal links from your most-linked pages (the most internal links in the crawl, plus backlinks where we have them) to pages ranking 5 to 15 in Google. Each link uses the target page's top search as its words, and skips pages that already link there. Up to 3 links go to each page and 20 in all.",
+      {
+        list: [
+          "**Links the words where the page already says them**: the search already appears in the text, so those words become the link.",
+          "**Adds a sentence**: otherwise a short sentence, like Read more about [widget pricing]., goes after the paragraph that shares the most words, or at the end. Edit it first if you like, keeping the link words in [square brackets]."
+        ]
+      },
+      "Untick any you don't want, click **Preview**, then **Add links**. It writes through your WordPress connection, and **Undo** takes the links and any added sentence out again. The MCP tool is `get_power_links`, and the API is `/v1/audits/{id}/power-links`."
     ],
     related: ["github-pull-requests", "repair-queue", "verify-site"]
   },
@@ -671,6 +682,7 @@ export const HELP_ARTICLES = [
       "**Google rank and AI answers, by topic** compares your Google position with how often AI answers cite you, topic by topic. Where an answer stopped citing you, open **Draft to win it back** for text and schema to copy.",
       `Agents and the API can ask a question you don't track once, with \`ai_visibility_explore\`. It shows the cost first, and Pro gets ${EXPLORE_DAILY_ANSWERS.proof_monitoring} of these answers a day, Agency Workspace ${EXPLORE_DAILY_ANSWERS.agency_workspace}.`,
       "**Suggest questions** offers questions from People also ask, the follow-up searches AI answers run, and your own Search Console queries (marked Search Console). Click **Add** to track one. A Search Console query you add is then sent, like every tracked question, to the AI engines you check, including the ChatGPT and Gemini apps, whose consumer terms can let them learn from questions. Nothing from Search Console is sent until you add it.",
+      "**Questions AI suggests next** lists the follow-up questions engines offer after answering your tracked questions: Perplexity's related questions, People also ask in Google AI Mode results and Brave's FAQ questions. Each shows how many answers suggested it, which engines and when it was first and last seen. Click **Track this prompt** to add it to your tracked questions (up to 25 a site). Tick the box to track the most suggested ones automatically after each check: up to 2 a check on Pro and 5 on Agency Workspace. They come from answers we already pay for, so they cost nothing extra.",
       "**How often people ask AI** shows the monthly AI search volume for each question you track, in your search country, so you can drop questions nobody asks and add the ones people do. Click **Show AI search volume** on the site card. It costs about a cent from your monthly data allowance, and the same list is free for 30 days.",
       "**Look up any brand in AI answers** shows how Google AI Overviews or ChatGPT mention any brand or domain, yours or a competitor's, even one you don't track: how many answers name it, the sites those answers cite most, its pages that get cited, brands named alongside it and mentions won and lost each month. Each lookup costs about $0.30 from your monthly data allowance, shown before you confirm, and repeats are free for 7 days. ChatGPT data covers the US in English only. Agents use `ai_prompt_volumes` and `ai_mentions_lookup`.",
       "ChatGPT and Gemini answers come from the ChatGPT and Gemini apps themselves (ChatGPT with web search on), so you see what real users see. Each one takes about $0.001 from your monthly data allowance, the same allowance rank tracking uses, so a site with 20 questions and daily top questions uses well under $1 of it a month. The engine list marks these engines **from the app**. If your allowance runs out, the remaining app answers for that month show as errors instead of being asked, and they start again when the allowance resets or you add data credits.",
@@ -1233,7 +1245,7 @@ export const HELP_ARTICLES = [
       "Click **Connect BigQuery**. We create the dataset and tables straight away, so a key that doesn't work is turned down at once."
     ],
     body: [
-      "We fill eight tables, each partitioned by day: `audits`, `issues`, `ranks`, `local`, `business_profile`, `review_themes`, `ai_visibility` and `ai_traffic`. Problems you chose to ignore are left out. Each `local` row is one Google Maps keyword from a local check: points checked on the map grid, how many were in the top 3 (`top_three`, `top_three_share` from 0 to 1), the average Maps rank and that day's Google review count. Each `business_profile` row is one local check that read your connected Business Profile: views, calls, website clicks, direction requests, messages and bookings over the 28 days ending on `through`. Each `review_themes` row is one topic from a **What reviewers say** run: how many of your reviews mention it, the share that praise or complain about it (0 to 1), and the map-pack rivals' average (empty when no rival had enough reviews). Each `ai_traffic` row is one finished day, site and AI engine: visits from AI assistants counted by the real-visitor snippet (`sessions`), AI crawler visits from the crawler beacon (`crawls`), and imported Search Console AI Overview impressions or Bing Copilot citations (`ai_impressions`) and Search Console clicks from AI Overviews and AI Mode (`ai_clicks`, reported by Google since 1 December 2026). `ai_estimated` is true when those AI search numbers were spread from a weekly or monthly export or come from part of a day in a 24-hour export. Late numbers, such as a Search Console or Bing import covering past days or crawler visits that arrive a day or two late, send that day again with a newer `exported_at`, so a day can appear more than once. Query the `ai_traffic_latest` view, which keeps the newest number in each column per day, site and engine. A re-sent day leaves `sessions` empty past 60 days and `crawls` empty past 120 days, because we no longer keep those visits; the view then keeps the number sent earlier. AI search days you clear on the AI search history card, or that a newer weekly or monthly import replaces, are sent again with `ai_impressions` and `ai_clicks` at 0, so the view drops the old numbers. A table that's missing, such as `local` for an export set up before it existed, is created on the next export. Each `ai_visibility` row also carries `branded` and `intent` for the question, the answer's `sentiment`, and the topics it judged negatively or positively (`negative_aspects`, `positive_aspects`), and the `market` (country) it was asked from. Each `ranks` row says which `engine` (google, bing or yahoo) and `device` (desktop or mobile) the check used, its country in `market`, and the city or ZIP in `place` and `place_code` (\"Whole country\" otherwise). `location` keeps the raw market key, such as `US:bing`, and `tags` lists the groups each keyword belongs to. Tables made before these columns existed gain them on the next export.",
+      "We fill eight tables, each partitioned by day: `audits`, `issues`, `ranks`, `local`, `business_profile`, `review_themes`, `ai_visibility` and `ai_traffic`. Problems you chose to ignore are left out. Each `local` row is one Google Maps keyword from a local check: points checked on the map grid, how many were in the top 3 (`top_three`, `top_three_share` from 0 to 1), the average Maps rank and that day's Google review count. Each `business_profile` row is one local check that read your connected Business Profile: views, calls, website clicks, direction requests, messages and bookings over the 28 days ending on `through`. Each `review_themes` row is one topic from a **What reviewers say** run: how many of your reviews mention it, the share that praise or complain about it (0 to 1), and the map-pack rivals' average (empty when no rival had enough reviews). Each `ai_traffic` row is one finished day, site and AI engine: visits from AI assistants counted by the real-visitor snippet (`sessions`), AI crawler visits from the crawler beacon (`crawls`), and imported Search Console AI Overview impressions or Bing Copilot citations (`ai_impressions`) and Search Console clicks from AI Overviews and AI Mode (`ai_clicks`, reported by Google since 1 December 2026). `ai_estimated` is true when those AI search numbers were spread from a weekly or monthly export or come from part of a day in a 24-hour export. `clarity_sessions` is the sessions Microsoft Clarity tagged as coming from that AI engine, when Clarity is connected; it's Clarity's own count and is never added to `sessions`. Late numbers, such as a Search Console or Bing import covering past days or crawler visits that arrive a day or two late, send that day again with a newer `exported_at`, so a day can appear more than once. Query the `ai_traffic_latest` view, which keeps the newest number in each column per day, site and engine. A re-sent day leaves `sessions` empty past 60 days and `crawls` empty past 120 days, because we no longer keep those visits; the view then keeps the number sent earlier. AI search days you clear on the AI search history card, or that a newer weekly or monthly import replaces, are sent again with `ai_impressions` and `ai_clicks` at 0, so the view drops the old numbers. A table that's missing, such as `local` for an export set up before it existed, is created on the next export. Each `ai_visibility` row also carries `branded` and `intent` for the question, the answer's `sentiment`, and the topics it judged negatively or positively (`negative_aspects`, `positive_aspects`), and the `market` (country) it was asked from. Each `ranks` row says which `engine` (google, bing or yahoo) and `device` (desktop or mobile) the check used, its country in `market`, and the city or ZIP in `place` and `place_code` (\"Whole country\" otherwise). `location` keeps the raw market key, such as `US:bing`, and `tags` lists the groups each keyword belongs to. Tables made before these columns existed gain them on the next export.",
       "New rows go out once a day, with up to 1000 rank or AI answer rows, 100 local checks, 100 review topic runs and 10 audits per run. When more is waiting, the next run starts within minutes. Click **Export now** to send new rows straight away (once every 10 minutes).",
       "Streaming rows into BigQuery needs billing switched on in the Google Cloud project. Your key is encrypted when it's saved and never shown again.",
       { heading: "Disconnect" },
@@ -1263,6 +1275,47 @@ export const HELP_ARTICLES = [
       "Click **Disconnect** in the same panel. We delete the key and every call count we imported."
     ],
     related: ["google-search-console", "plans"]
+  },
+  {
+    slug: "microsoft-clarity",
+    category: "connect",
+    title: "Import Microsoft Clarity: frustrated visitors and AI referrals",
+    seoTitle: "Microsoft Clarity import: rage clicks and AI referrals",
+    summary:
+      "Bring Clarity's daily numbers into your report to find pages that frustrate visitors and count visits from AI answers, with history past Clarity's 3-day limit.",
+    keywords: [
+      "clarity",
+      "microsoft clarity",
+      "rage clicks",
+      "dead clicks",
+      "quick backs",
+      "script errors",
+      "ux",
+      "ai referrals",
+      "chatgpt traffic",
+      "copilot traffic"
+    ],
+    steps: [
+      "In Clarity, open your project's **Settings**, then **Data Export**, and choose **Generate new API token**. Only a project admin can do this.",
+      "Open the site's report, go to the **Pages** tab and find **Microsoft Clarity**.",
+      "Paste the token and click **Connect Clarity**. We import the last 24 hours straight away."
+    ],
+    body: [
+      "After that we import once a day, shortly after midnight UTC. Each import reads the 24 hours before it and is kept as one day, so your history grows past the 3 days Clarity's export covers. **Import now** pulls again during the day.",
+      "Clarity allows 10 exports a day per project. Each import uses 2 of them, and we never use more than 6 in a day, so you keep 4 for your own tools. When today's exports are used up, the next import runs tomorrow.",
+      {
+        list: [
+          "**Pages that frustrate visitors**: pages with at least 20 sessions where many sessions had rage clicks, dead clicks, quick backs, script errors, error clicks or excessive scrolling. Each one links to the page, says what share of sessions were affected and what to fix.",
+          "**Visits from AI answers**: sessions Clarity tags with an AI channel or source, such as ChatGPT, Copilot, Perplexity, Gemini or Claude. They're Clarity's own count and are shown apart from Google Analytics and your speed snippet, so nothing is counted twice. The **Your visitors' speed** panel notes them too."
+        ]
+      },
+      "We read totals per page and per channel and source only: sessions, page views, scroll depth, active time, and how many sessions had each kind of friction. We never read recordings, heatmaps or anything about a single visitor. The token is stored encrypted.",
+      "**API and agents.** `GET /v1/sites/{host}/clarity?days=28` reads the stored days (1 to 90), and the MCP tool `get_clarity_insights` does the same. Neither calls Clarity, so they never use your daily exports. Looker Studio and BigQuery AI traffic rows carry Clarity's AI sessions in `clarity_sessions`.",
+      "This is free on any account.",
+      { heading: "Disconnect" },
+      "Click **Disconnect** in the same panel. We delete the token and every day we imported for that site. To stop the token working everywhere, delete it in Clarity too."
+    ],
+    related: ["callrail", "privacy-analytics"]
   },
   {
     slug: "privacy-analytics",
@@ -1598,7 +1651,7 @@ export const HELP_ARTICLES = [
       "Open **Billing** in the app. It shows your plan, when it renews and your payment history. Click **Manage billing** to update your card, change your billing details or download invoices.",
       "Plans are billed monthly and renew automatically. Yearly billing is coming soon: once it is on, a **Pay yearly** box appears when you upgrade, and we email you before each yearly renewal.",
       { heading: "Paid data" },
-      "Pro and Agency Workspace include a monthly paid data allowance. It covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from every engine we track, keyword, traffic and backlink research, Amazon search positions, content scores, local citation checks, competitor ads and AI drafts. The **Paid data** card on the Billing page shows how much is left and what used it this month, and the same meter sits on the rankings, AI visibility, research and competitor ads panels. When it runs out, those pause until the 1st, or until you add a top-up. If one day ever uses half the month, which normal use never does, your paid data pauses until midnight UTC so a fault can't use up the rest, and the meter says when it resumes. Your audits, fixes and Search Console data keep working.",
+      "Pro and Agency Workspace include a monthly paid data allowance. It covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from every engine we track, keyword, traffic and backlink research, Amazon search positions, content scores, local citation checks, competitor ads, social lead searches and AI drafts. The **Paid data** card on the Billing page shows how much is left and what used it this month, and the same meter sits on the rankings, AI visibility, research and competitor ads panels. When it runs out, those pause until the 1st, or until you add a top-up. If one day ever uses half the month, which normal use never does, your paid data pauses until midnight UTC so a fault can't use up the rest, and the meter says when it resumes. Your audits, fixes and Search Console data keep working.",
       { heading: "Cancel your plan" },
       "Click **Cancel plan** next to your renewal date on the Billing page. You can tell us why, and depending on the reason you may see one offer before you confirm: a pause, a cheaper plan, yearly billing or a discount. Take it or click **Cancel** anyway: there is only ever one offer.",
       "Your plan stays on until the end of the period you paid for and doesn't renew. Changed your mind? Click **Keep my plan** any time before it ends. Afterwards, reports you made on the plan stay readable for 14 days and are kept for 30 days, then deleted. See [How long reports are kept](/docs/report-history).",

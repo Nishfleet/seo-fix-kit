@@ -1,10 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Metric } from "../../components/Metric.jsx";
+import { formatDay } from "../../lib/format.js";
 import { fetchAdminRevenueMetrics } from "../../lib/requests.js";
 
 const usd = (minor) => `$${Math.round(Number(minor || 0) / 100).toLocaleString("en-US")}`;
 const pct = (value) => (value === null || value === undefined ? "–" : `${value}%`);
+const share = (count, value) => (value === null || value === undefined ? "–" : `${count} (${value}%)`);
+const usdCents = (minor) =>
+  minor === null || minor === undefined ? "–" : `$${(Number(minor) / 100).toFixed(2).replace(/\.00$/, "")}`;
+const FUNNEL_ORDER = [
+  "signups",
+  "trials",
+  "trialPaid",
+  "trialCancelled",
+  "trialRefunded",
+  "paid",
+  "refunded",
+  "net",
+  "netPerSignup"
+];
 const PLAN_COLUMNS = [
   ["free", "Free"],
   ["proof_monitoring", "Pro"],
@@ -166,6 +181,112 @@ function CohortSection({ cohorts }) {
   );
 }
 
+function FunnelRow({ label, row }) {
+  return (
+    <tr>
+      <th scope="row">{label}</th>
+      <td>{row.signups}</td>
+      <td>{share(row.trials, row.trialPct)}</td>
+      <td title={`${row.inTrial} still in trial`}>{share(row.trialPaid, row.trialPaidPct)}</td>
+      <td>{share(row.trialCancelled, row.trialCancelledPct)}</td>
+      <td>{share(row.trialRefunded, row.trialRefundedPct)}</td>
+      <td title={`${row.fixPackPaid} bought a Fix Pack`}>{share(row.paid, row.paidPct)}</td>
+      <td>{share(row.refunded, row.refundedPct)}</td>
+      <td title={`${usd(row.grossMinor)} paid, ${usd(row.refundMinor)} refunded`}>{usd(row.netMinor)}</td>
+      <td>{usdCents(row.netPerSignupMinor)}</td>
+    </tr>
+  );
+}
+
+function FunnelSection({ funnel }) {
+  const weeks = funnel.weeks || [];
+  const total = funnel.total || {};
+  const otherCurrency = total.otherCurrencyPayments || 0;
+  return (
+    <Section
+      eyebrow="Signup to paid"
+      title={`${usdCents(total.netPerSignupMinor)} net revenue per signup, last ${weeks.length} weeks`}
+      note={`Each row is the signups of one week, followed to today. ${total.inTrial || 0} trials are still running and are left out of the trial rates.${otherCurrency ? ` ${otherCurrency} payments in other currencies are counted as paid, not as revenue.` : ""}`}
+    >
+      <Table
+        caption="Weekly signup cohorts: trial, paid, refunds and net revenue"
+        head={[
+          "Week of",
+          "Signups",
+          "Started trial",
+          "Trial → paid",
+          "Cancelled in trial",
+          "Refunded after trial",
+          "Paid",
+          "Refunded payers",
+          "Net revenue",
+          "Net per signup"
+        ]}
+      >
+        {[...weeks].reverse().map((row) => (
+          <FunnelRow key={row.week} label={formatDay(row.week)} row={row} />
+        ))}
+        <FunnelRow label="All weeks" row={total} />
+      </Table>
+      <ul className="quiet-note">
+        {FUNNEL_ORDER.filter((key) => funnel.definitions?.[key]).map((key) => (
+          <li key={key}>{funnel.definitions[key]}</li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function ExperimentTable({ experiment }) {
+  return (
+    <>
+      <h3>
+        {experiment.key}
+        {experiment.enabled ? "" : " (off)"}
+      </h3>
+      {experiment.description && <p className="quiet-note">{experiment.description}</p>}
+      <Table
+        caption={`Paywall experiment ${experiment.key} by variant`}
+        head={["Variant", "Exposed", "Signups", "Trials", "Paid", "Refunded payers", "Net revenue", "Net per signup"]}
+      >
+        {experiment.variants.map((row) => (
+          <tr key={row.variant}>
+            <th scope="row">{row.variant}</th>
+            <td>{row.exposures}</td>
+            <td>{row.signups}</td>
+            <td>{row.trials}</td>
+            <td>{row.paid}</td>
+            <td>{row.refunded}</td>
+            <td title={`${usd(row.grossMinor)} paid, ${usd(row.refundMinor)} refunded`}>{usd(row.netMinor)}</td>
+            <td>{usdCents(row.netPerSignupMinor)}</td>
+          </tr>
+        ))}
+      </Table>
+      <p className="quiet-note">{experiment.verdict.note}</p>
+    </>
+  );
+}
+
+function ExperimentSection({ report }) {
+  const list = report.experiments || [];
+  return (
+    <Section
+      eyebrow="Paywall experiments"
+      title={
+        list.some((entry) => entry.enabled) ? "Variants judged on net revenue per signup" : "No experiment running"
+      }
+      note={`Signed-in accounts get one variant for good, from a hash of their email and the experiment name, recorded the first time they see the paywall. Visitors who are not signed in always see the default. Counts and money are from after each account's first exposure. Net per signup is net revenue divided by exposed accounts. A variant needs ${report.minPaidPerVariant} paid conversions before a difference means anything.`}
+    >
+      {list.map((experiment) => (
+        <ExperimentTable experiment={experiment} key={experiment.key} />
+      ))}
+      {!list.length && (
+        <p className="quiet-note">Turn one on in shared/paywall-experiments.js by setting enabled to true.</p>
+      )}
+    </Section>
+  );
+}
+
 function AdoptionSection({ adoption }) {
   const last = adoption.weeks.length - 1;
   const paying = adoption.accounts[last] || {};
@@ -264,6 +385,47 @@ function SaveSection({ outcomes }) {
   );
 }
 
+const CATEGORY_LABELS = {
+  value: "Value",
+  price: "Price",
+  risk: "Risk",
+  effort: "Effort",
+  unclassified: "Unclassified"
+};
+
+function CategoryTable({ caption, breakdown }) {
+  return (
+    <Table caption={caption} head={["Category", "Cancels", "Share", "Top reasons", "Saved", "Save rate"]}>
+      {breakdown.categories.map((row) => (
+        <tr key={row.key}>
+          <th scope="row">{CATEGORY_LABELS[row.key] || row.key}</th>
+          <td>{row.cancels}</td>
+          <td>{pct(row.sharePct)}</td>
+          <td>{row.topReasons.map((entry) => `${entry.reason || "no answer"} (${entry.count})`).join(", ") || "–"}</td>
+          <td>{row.saved}</td>
+          <td>{pct(row.saveRatePct)}</td>
+        </tr>
+      ))}
+    </Table>
+  );
+}
+
+function CancelCategorySection({ categories }) {
+  if (!categories) return null;
+  return (
+    <Section
+      eyebrow="Cancel reasons"
+      title="Why people cancel: value, price, risk or effort"
+      note="Each reason maps to one category; a free-text answer is sorted by keywords, and stays unclassified when it is unclear. Save rate is saves out of everyone who gave a reason in the app, saved or cancelled."
+    >
+      <CategoryTable breakdown={categories.d30} caption="Cancel reasons by category, last 30 days" />
+      <p className="quiet-note">Last 30 days: {categories.d30.total} cancels. Last 90 days below.</p>
+      <CategoryTable breakdown={categories.d90} caption="Cancel reasons by category, last 90 days" />
+      <p className="quiet-note">Last 90 days: {categories.d90.total} cancels.</p>
+    </Section>
+  );
+}
+
 function RateSection({ rates }) {
   const row = (label, entry) => (
     <tr key={label}>
@@ -301,10 +463,13 @@ export function RevenueProductPanel() {
     >
       <MrrSection mrr={data.mrr} pricing={data.pricing} />
       <RateSection rates={data.rates} />
+      {data.funnel && <FunnelSection funnel={data.funnel} />}
+      {data.experiments && <ExperimentSection report={data.experiments} />}
       <CohortSection cohorts={data.cohorts} />
       <AdoptionSection adoption={data.adoption} />
       <ChannelSection channels={data.channels} />
       <SaveSection outcomes={data.saveOutcomes} />
+      <CancelCategorySection categories={data.cancelCategories} />
     </section>
   );
 }

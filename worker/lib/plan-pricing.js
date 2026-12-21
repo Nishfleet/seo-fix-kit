@@ -26,6 +26,7 @@ import { localRankGridOn } from "./local-rank-grid.js";
 import { teaserReportsOn } from "./plan-access.js";
 import { dataForSeoOn, rankTrackingOn } from "./rank-tracking.js";
 import { proTrialDays } from "./pro-trial.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const PRODUCT_CACHE_SECONDS = 3600;
 const PRODUCT_MISS_SECONDS = 60;
@@ -296,7 +297,7 @@ export function publicPlans(env = {}, { now = new Date(), products = {}, tiers =
       const trialDays = plan.key === OFFER_KEYS.MONITORING ? proTrialDays(env) : 0;
       return {
         ...plan,
-        ...(trialDays ? { trialDays, cta: { ...plan.cta, label: `Try Pro free for ${trialDays} days` } } : {}),
+        ...(trialDays ? { trialDays, cta: { ...plan.cta, label: `Start ${trialDays}-day free trial` } } : {}),
         price: listed?.price || "",
         cadence: listed
           ? plan.key === OFFER_KEYS.FIX_PACK
@@ -322,8 +323,7 @@ export function publicPlans(env = {}, { now = new Date(), products = {}, tiers =
   };
 }
 
-// eslint-disable-next-line no-restricted-globals -- fixed vendor host (the Dodo API), as fetchDodoJson in billing.js
-async function dodoProduct(env, productId, { fetchImpl = fetch, cache }) {
+async function dodoProduct(env, productId, { fetchImpl = safeFetch, cache }) {
   const base = dodoBaseUrl(env);
   const apiKey = dodoApiKey(env);
   if (!base || !apiKey) return null;

@@ -10,6 +10,7 @@ import { articleFor, CHANGELOG, COMPARISONS } from "../../shared/acquisition-pag
 import { GLOSSARY } from "../../shared/glossary.js";
 import { VAT_INVOICE_LINE } from "../../shared/pricing-flags.js";
 import { PAID_AGENCY_LIMITS } from "../../shared/offers.js";
+import { trialTimeline } from "../../shared/trial-timeline.js";
 import {
   AI_ANSWER_PROVIDER_NAMES,
   AI_DRAFT_USES,
@@ -68,6 +69,7 @@ How buying works: the audit is free and shows a site's score and how many proble
 - [${origin}/openapi.json](https://seofixkit.com/openapi.json): OpenAPI 3.1 spec for the REST API. Official JavaScript (@seofixkit/sdk) and Python (seofixkit) clients are generated from it.
 - [${origin}/issues](https://seofixkit.com/issues): Issue library: what each audit check means, why it matters and how to fix it. Each page also has a .md version.
 - [${origin}/checks](https://seofixkit.com/checks): Check catalogue: the full counted list of every check an audit runs, by area and severity (also /checks.json and /checks.md).
+- [${origin}/seo-myths](https://seofixkit.com/seo-myths): SEO myths we deliberately don't flag (keyword density, text-to-HTML ratio, toxic link scores, sitemap priority, llms.txt as a ranking factor), each with Google's documentation and what we check instead.
 - [${origin}/status](https://seofixkit.com/status): Live service status, including each integration.
 - [${origin}/docs](https://seofixkit.com/docs): Searchable help center and API docs.
 - [${origin}/changelog](https://seofixkit.com/changelog): What shipped, newest first.
@@ -135,7 +137,7 @@ Agent-readable acquisition and action surfaces:
 - Bearer-token API actions agents can use today: POST /v1/page-check, POST /v1/audits, GET /v1/audits/{audit_id}, GET /v1/audits/{audit_id}/issues, GET /v1/audits/{audit_id}/report, GET/PATCH /v1/audits/{audit_id}/repair-queue, POST /v1/audits/{audit_id}/repair-actions, PATCH /v1/audits/{audit_id}/repair-actions/{action_id}, GET /v1/audits/{audit_id}/repair-actions/{action_id}/implementation.md, GET /v1/audits/{audit_id}/repair-actions/{action_id}/proof.md, GET/POST /v1/projects, POST /v1/projects/bulk, POST /v1/large-crawls, GET /v1/large-crawls/{large_crawl_id}, and POST/DELETE /v1/webhooks (subscribe a URL to any webhook event below; used by the Zapier and n8n apps). Every route is in the OpenAPI spec at ${origin}/openapi.json.
 - Webhook events agents can subscribe to today: ${WEBHOOK_EVENTS.join(", ")}. Alerts among them: traffic.dropped (search clicks fell well below normal), site.expiring (a monitored domain or SSL certificate is close to expiring), ai_visibility.citation_lost (an AI answer or Google AI Overview stopped citing a tracked site), ai_visibility.dropped (AI answers name the brand 10+ points less often than at the last full check, beyond the margin of error, or a competitor overtook its share of voice), ai_visibility.area_dropped (a weekly local check found AI answers name the business less in a city or service area), ai_visibility.sentiment_dropped (AI answers about the brand turned 15 or more points more negative since the last full check), crawlers.silent (Googlebot, Bingbot or an AI answer crawler stopped visiting), connection.broken (a Google, Bing or Microsoft Ads connection stopped working), comment.mentioned (a teammate was @mentioned in a comment) and lead.created (a new audit-widget lead).
 - Worker-only large-crawl batch claim/process/proof endpoints require x-seofixkit-worker-token and are not available to normal bearer API keys.
-- MCP server: ${origin}/mcp (streamable HTTP, OAuth sign-in in the browser or an API key as Authorization: Bearer). Tools: page_check, check_draft, ask_audit, start_audit, list_audits, get_audit, get_audit_issues, get_audit_report, list_sites, get_usage, add_site, verify_site, get_site_settings, update_site_settings, list_site_notes, add_site_note, delete_site_note, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, serp_results, backlink_history, backlink_report, bulk_domains, get_keyword_trends, get_rank_positions, set_daily_rank_checks, import_rank_history, set_rank_devices, set_rank_engines, set_tracked_keywords, get_content_inventory, content_brief, get_content_score, get_agent_desk, create_post_stack, list_post_stacks, record_post, check_posts, get_paid_ads_audit, competitor_ads, write_ad_copy, apply_ads_changes, publish_ad_draft, get_cms_fixes, get_cms_fix_preview, apply_cms_fixes, verify_cms_fix, rollback_cms_fix, get_redirect_trace, list_redirects, get_redirect_preview, set_redirect, get_local_grid, get_amazon_search, set_amazon_search, check_amazon_search, get_reviews, draft_review_replies, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, domain_links, link_opportunities, record_outreach, do_not_contact, serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, and the Search Console tools gsc_list_properties, gsc_opportunities, gsc_comparison_queries, gsc_question_queries, gsc_query, gsc_inspect_url and gsc_list_sitemaps (read-only, the customer's own connected Search Console, paid plans), gsc_submit_sitemap, and bing_list_sites, bing_queries, bing_pages, bing_traffic, bing_crawl_issues, bing_inspect_url, bing_list_sitemaps, bing_ai_citations, bing_submit_urls and bing_submit_sitemap (the customer's own connected Bing Webmaster Tools, paid plans), and get_ai_visibility, get_ai_visibility_trend, track_ai_visibility, update_ai_visibility, run_ai_visibility, get_ai_fix_verdict, ai_visibility_explore, ai_prompt_volumes and ai_mentions_lookup (AI answer engine visibility for tracked sites, before-and-after verdicts for fixes, one-off questions with the cost shown first, AI search volume for questions, and how AI answers mention any brand or domain, Pro and Agency Workspace), gsc_ai_performance and import_ai_performance (imported Search Console generative AI and Bing AI Performance history, paid plans), clear_ai_performance (undo a wrong AI search import, paid plans), and get_ai_crawlers and get_ai_referrals (AI crawler visits from the beacon, crawls per AI visit, and GA4 visits from AI assistants, paid plans). Install: claude mcp add --transport http seofixkit ${origin}/mcp. Skill: npx skills add seofixkit.com. Without a paid plan, checks and audit results are a teaser: score and problem counts by area and severity, without the evidence or fixes.
+- MCP server: ${origin}/mcp (streamable HTTP, OAuth sign-in in the browser or an API key as Authorization: Bearer). Tools: page_check, check_draft, ask_audit, start_audit, list_audits, get_audit, get_audit_issues, get_audit_report, list_sites, get_usage, add_site, verify_site, get_site_settings, update_site_settings, list_site_notes, add_site_note, delete_site_note, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, serp_results, backlink_history, backlink_report, bulk_domains, get_keyword_trends, get_rank_positions, set_daily_rank_checks, import_rank_history, set_rank_devices, set_rank_engines, set_tracked_keywords, get_content_inventory, content_brief, get_content_score, get_agent_desk, create_post_stack, list_post_stacks, record_post, check_posts, get_paid_ads_audit, competitor_ads, write_ad_copy, apply_ads_changes, publish_ad_draft, get_cms_fixes, get_cms_fix_preview, apply_cms_fixes, verify_cms_fix, rollback_cms_fix, get_redirect_trace, list_redirects, get_redirect_preview, set_redirect, get_local_grid, get_amazon_search, set_amazon_search, check_amazon_search, get_reviews, draft_review_replies, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, domain_links, link_opportunities, record_outreach, do_not_contact, serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, and the Search Console tools gsc_list_properties, gsc_opportunities, gsc_comparison_queries, gsc_question_queries, gsc_query, gsc_inspect_url and gsc_list_sitemaps (read-only, the customer's own connected Search Console, paid plans), gsc_submit_sitemap, and bing_list_sites, bing_queries, bing_pages, bing_traffic, bing_crawl_issues, bing_inspect_url, bing_list_sitemaps, bing_ai_citations, bing_submit_urls and bing_submit_sitemap (the customer's own connected Bing Webmaster Tools, paid plans), and get_ai_visibility, get_ai_visibility_trend, track_ai_visibility, update_ai_visibility, run_ai_visibility, get_ai_fix_verdict, ai_visibility_explore, ai_prompt_volumes and ai_mentions_lookup (AI answer engine visibility for tracked sites, before-and-after verdicts for fixes, one-off questions with the cost shown first, AI search volume for questions, and how AI answers mention any brand or domain, Pro and Agency Workspace), gsc_ai_performance and import_ai_performance (imported Search Console generative AI and Bing AI Performance history, paid plans), clear_ai_performance (undo a wrong AI search import, paid plans), and get_ai_crawlers and get_ai_referrals (AI crawler visits from the beacon, crawls per AI visit, and GA4 visits from AI assistants, paid plans), get_clarity_insights (Microsoft Clarity AI-referred sessions and pages with rage clicks, dead clicks or script errors). Install: claude mcp add --transport http seofixkit ${origin}/mcp. Skill: npx skills add seofixkit.com. Without a paid plan, checks and audit results are a teaser: score and problem counts by area and severity, without the evidence or fixes.
 
 Current product boundary:
 - Public methodology and pricing pages describe the live proof loop, limits, and plans; they are not a public anonymous audit.
@@ -565,6 +567,15 @@ const QUOTES_STYLE = `
       .quote footer { color: var(--ink-muted); display: flex; flex-wrap: wrap; font-size: 14px; gap: 4px 12px; justify-content: space-between; }
       .quote-score { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }`;
 
+function caseStudyBandHtml(origin) {
+  return `
+      <section class="band" aria-labelledby="case-title">
+        <h2 id="case-title">Case study: ${PROOF_CASE.before.score} to ${PROOF_CASE.after.score} in two fixes</h2>
+        <p>A portfolio site had ${PROOF_CASE.before.findings} problems. Two small, owner-approved changes fixed all of them, and the same audit ran before and after each one.</p>
+        <p><a href="${origin}/proof">Read the case study</a></p>
+      </section>`;
+}
+
 function customerQuotesHtml(quotes = []) {
   if (!quotes.length) return "";
   return `
@@ -586,6 +597,14 @@ function customerQuotesHtml(quotes = []) {
         </div>
         <p class="plan-note">Real answers from customers who agreed to be quoted, shown unedited after a rerun confirmed their fixes.</p>
       </section>`;
+}
+
+function trialTimelineHtml(plan) {
+  const steps = trialTimeline({ days: plan.trialDays, price: plan.price, cadence: plan.cadence });
+  return `<ol class="trial-timeline" aria-label="How the ${plan.trialDays}-day free trial works">${steps
+    .map((step) => `<li><strong>${escapeHtml(step.when)}</strong> <span>${escapeHtml(step.what)}</span></li>`)
+    .join("")}</ol>
+          <p class="plan-annual">Card required. First plan only.</p>`;
 }
 
 function planPackagingLines(key, packaging) {
@@ -632,10 +651,10 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
           <p class="plan-price">${plan.price ? `<strong>${escapeHtml(plan.price)}</strong>` : ""}<span>${escapeHtml(plan.cadence)}</span></p>
           ${earlyBirdLine(plan.earlyBird)}
           ${plan.annual ? `<p class="plan-annual">Or ${escapeHtml(plan.annual.price)} a year${plan.annual.savePct ? `, ${plan.annual.savePct}% less than monthly` : ""}.</p>` : ""}
-          ${plan.trialDays ? `<p class="plan-annual">First ${plan.trialDays} days free on your first plan. Card required. Cancel before then and you pay nothing.</p>` : ""}
           <p class="plan-summary">${escapeHtml(plan.summary)}</p>
           ${planPackagingLines(plan.key, packaging)}
           <a class="btn ${plan.featured ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(plan.cta.label)}</a>
+          ${plan.trialDays ? trialTimelineHtml(plan) : ""}
           <p class="plan-includes">${plan.key === "free" ? "Includes:" : "Adds to the free audit:"}</p>
           <ul>
             ${features
@@ -703,6 +722,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
       ${fixPack && plans.some((plan) => plan.key === "proof_monitoring") ? `<p class="plan-note plan-chooser">Fixing one site once? A Fix Pack unlocks that report for good, with no subscription. Auditing again after every change? Pro unlocks every report you run.</p>` : ""}
       <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.</p>
       <p class="plan-note">${SUPPORT_REPLY_PROMISE.general}</p>
+      <p class="plan-note">Your first plan payment is refundable in full within 14 days. Cancel any time under Billing.</p>
       ${packaging.dataCredits ? `<p class="plan-note">Need more rank checks, AI answers, research, competitor ads or AI drafts this month? Top up paid data from Billing. It’s a one-time payment, not a subscription.</p>` : ""}
       ${packaging.nonprofit ? `<p class="plan-note">Students, schools and nonprofits can ask for a discount on Pro. Sign in and ask under Billing.</p>` : ""}
       <section class="band">
@@ -717,7 +737,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
             <tbody>${rows}
             </tbody>
           </table>
-      </section>${customerQuotesHtml(quotes)}
+      </section>${quotes.length ? customerQuotesHtml(quotes) : caseStudyBandHtml(origin)}
     `,
     faq: [
       {
@@ -779,6 +799,10 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
       .plan-price span { color: var(--ink-muted); font-size: 14px; }
       .plan-summary { margin: 0; min-height: 104px; }
       .plan-annual { color: var(--ink-soft); font-size: 14px; margin: 0; }
+      .trial-timeline { border-left: 2px solid var(--line-accent); display: grid; gap: 6px; list-style: none; margin: 4px 0 0; padding: 0 0 0 12px; }
+      .plan .trial-timeline li { color: var(--ink-soft); font-size: 14px; line-height: 1.45; padding-left: 0; }
+      .plan .trial-timeline li::before { content: none; }
+      .trial-timeline strong { color: var(--ink); font-weight: 600; margin-right: 4px; }
       .plan-early { color: var(--ink-soft); font-size: 14px; line-height: 1.5; margin: 0; }
       .plan-early-badge { background: var(--accent); border-radius: 999px; color: var(--accent-ink); display: inline-block; font-size: 13px; font-weight: 700; margin: 0 6px 4px 0; padding: 3px 10px; }
       .plan-early s { color: var(--ink-muted); }
@@ -1554,7 +1578,7 @@ const privacyHtml = (origin) =>
         <li>Cookies and local browser storage: we set only essential, HttpOnly session cookies (sign-in, admin login, and report-unlock state), and the dashboard may keep your access email and dashboard state in sessionStorage on your device. For the length of a browser tab, sessionStorage also keeps the campaign tag (utm or ref) and the site that linked you here; if you sign in, we save that with your email so we know which channels bring customers. No advertising, analytics, or cross-site tracking cookies are set. We measure how fast our own pages load with the same cookieless speed script our customers use: it sends the page path, phone or desktop, the referring site and timing numbers, with no cookies or identifiers.</li>
         <li>Processors we use to run the service: Cloudflare (hosting, database, file storage, email delivery and browser rendering; data may be processed anywhere on Cloudflare's network) and Dodo Payments (checkout and payment webhooks as merchant of record). When you install from the Shopify App Store, Shopify bills you instead of Dodo. If you sign in with Google or Microsoft (including company single sign-on), we ask only for your email address and a verified sign-in token (<code>openid email</code>) and receive nothing else from your account. When the service hits an error, the request method, path (without its query string) and error message are written to Cloudflare's Workers logs and kept in our database for 7 days, so we can find and fix faults.</li>
         <li>AI assistants you connect: when you connect Claude, ChatGPT or another MCP client, signing in creates an API key for that assistant, which you can revoke under Developer API. We receive only the tool requests it sends (like a site address or an audit ID), never your conversation, and send the results back to that assistant only. That includes Search Console results when you ask for them, which then fall under that assistant's own privacy terms.</li>
-        <li>AI answer checks: on Pro and Agency Workspace, AI visibility sends the questions you track, plus your brand, site and competitor names, to ${AI_ANSWER_PROVIDER_NAMES}, and stores the answers they return. ChatGPT and Gemini questions can be asked in their public apps through DataForSEO, the way a signed-out visitor would ask, and Google AI Mode questions go through DataForSEO too. Those apps follow their own consumer terms, which can let the provider use questions to improve its models. The other providers get questions through their APIs, whose terms say they do not train models on API traffic. Either way we send only the questions and those names, never personal data or email addresses. A Search Console query reaches them only if you add it as a question or run the AI follow-up search check on a report, as the <a href="#google-user-data">Google user data</a> section explains.</li>
+        <li>AI answer checks: on Pro and Agency Workspace, AI visibility sends the questions you track, plus your brand, site and competitor names, to ${AI_ANSWER_PROVIDER_NAMES}, and stores the answers they return. ChatGPT and Gemini questions can be asked in their public apps through DataForSEO, the way a signed-out visitor would ask, and Google AI Mode questions go through DataForSEO too. When we hold no Perplexity key, Perplexity questions go to its API through DataForSEO. Those apps follow their own consumer terms, which can let the provider use questions to improve its models. The other providers get questions through their APIs, whose terms say they do not train models on API traffic. Either way we send only the questions and those names, never personal data or email addresses. A Search Console query reaches them only if you add it as a question or run the AI follow-up search check on a report, as the <a href="#google-user-data">Google user data</a> section explains.</li>
         <li>AI drafts you ask for: when you ask for ${AI_DRAFT_USES}, we send the text that draft needs to Anthropic (Claude) through its API and keep only the draft it returns. That text can hold personal data you give us: a review's text (we leave out the reviewer's name), or the contact name you enter for an outreach email. We send nothing to Anthropic for a draft you don't ask for or turn on. Its API terms say it does not train models on API traffic.</li>
         <li>Public data we read: audits fetch the pages you ask us to check, Google PageSpeed Insights for speed data, public DNS records over Cloudflare DNS, Common Crawl's public web graph for backlinks, Wikidata to see whether your site has an entity record, and Tranco's public top-sites list and Cloudflare Radar's domain rankings, which receive only a domain name, to estimate a site's traffic. On paid plans, we send your home page address to Google Web Risk to check whether Google lists the site as unsafe. Search results, keyword volumes and keyword research come from DataForSEO, Serper and Litescrape, and from our own Google Ads and Microsoft Advertising accounts, which receive the keywords and locations each lookup needs. The <a href="#google-user-data">Google user data</a> section says which of your Search Console queries go to them. To show a competitor's ads, we look up its domain or brand name in Google's Ads Transparency Center (through DataForSEO) and in the Meta and TikTok ad libraries (through ScrapeCreators), and to see ads in ChatGPT answers we send your tracked keywords to ChatGPT through DataForSEO. None of these lookups carry personal data.</li>
         <li>Accounts you connect: you choose each one, and nothing is connected by default.
@@ -1566,6 +1590,7 @@ const privacyHtml = (origin) =>
             <li>Site and store platforms, to apply fixes you approve: GitHub, GitLab, Shopify, WordPress, Webflow, Wix, BigCommerce, Magento, Ghost, Contentful, Sanity, Storyblok and Strapi.</li>
             <li>Issue trackers and CRMs, to create tasks you send them: GitHub Issues, GitLab, Linear, Jira, Asana, ClickUp, Trello, monday.com, Notion and HubSpot. We send the issue title, the affected pages and the fix steps.</li>
             <li>Analytics and call tracking, read-only: Plausible, Matomo, Fathom and CallRail. We read visit, conversion and call counts by page and source; we don't receive callers' phone numbers or recordings.</li>
+            <li>Microsoft Clarity, read-only: with the Data Export token you paste, we read once a day the 24-hour totals Clarity reports per page and per channel and source: sessions, page views, scroll depth, active time, and how many sessions had rage clicks, dead clicks, quick backs, script errors, error clicks or excessive scrolling. We don't receive recordings, heatmaps, IP addresses or anything about a single visitor.</li>
             <li>Post stack publishing, only when you press Publish: a GitHub token limited to gists, a Google Doc you allow us to create, or LinkedIn sign-in (OpenID and posting as you). We publish only the draft you approve, in your name, and record its link.</li>
             <li>Google BigQuery: with a service-account key you give us, we write your report data into tables in your own project. We don't read anything else there.</li>
             <li>Slack, for alerts you set up, and Vercel or Netlify deploy notifications, which start an audit when your site deploys. For deploy hooks we keep only the signing secret, not an access token.</li>

@@ -56,6 +56,7 @@ import { buildReportDelta } from "../../shared/report-delta.js";
 import { deleteIgnoreRule, ignoreRulesFor, saveIgnoreRule } from "../lib/ignored-issues.js";
 import { contentPolicyFor, saveContentPolicy } from "../lib/content-policy.js";
 import { contentPolicyText, parseContentPolicy } from "../../shared/content-policy.js";
+import { fixRequestOpenSql } from "../lib/paid-features.js";
 
 const TEAMMATES_PLAN_MESSAGE =
   "Teammates come with a paid plan. Choose Pro or Agency Workspace under Billing to invite them.";
@@ -572,11 +573,9 @@ async function updateRepairProposalApproval(request, env) {
   const ownerNote = body.ownerNote || body.owner_note;
   const nextApprovalStatus = action === "approve" ? "approved" : "dismissed";
   const updateResult = await env.WAITLIST_DB.prepare(
-    // eslint-disable-next-line no-restricted-syntax -- checks that this proposal's own order is still open, not whether the owner has paid
     `UPDATE repair_proposals SET approval_status = ?, owner_note = ?, approved_at = ?, approved_by_email = ?,
       dismissed_at = ?, updated_at = ? WHERE id = ? AND report_id = ? AND owner_email = ? AND delivery_status =
-      'draft' AND ( COALESCE(fix_request_id, '') = '' OR EXISTS ( SELECT 1 FROM fix_requests WHERE fix_requests.id =
-      repair_proposals.fix_request_id AND fix_requests.status IN ('paid', 'in_progress') ) )`
+      'draft' AND (COALESCE(fix_request_id, '') = '' OR ${fixRequestOpenSql("repair_proposals.fix_request_id")})`
   )
     .bind(
       nextApprovalStatus,

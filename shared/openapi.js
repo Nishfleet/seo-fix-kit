@@ -2,6 +2,7 @@ import { VERSION } from "./audit-engine.js";
 import { readOnlyKeyAllows } from "./read-only-keys.js";
 import { WEBHOOK_EVENTS, WEBHOOK_EVENT_DETAILS, WEBHOOK_EVENT_SAMPLES } from "./webhook-events.js";
 import { AGENCY_PATHS } from "./openapi-agency.js";
+import { SOCIAL_LEAD_PATHS } from "./openapi-social-leads.js";
 import { AI_VISIBILITY_SEARCH_IDEA_NOTE } from "./subprocessors.js";
 
 const LOCAL_ERRORS = {
@@ -158,6 +159,11 @@ export const OPENAPI = {
         "Clients, work logs, client report emails, white-label links, client summaries, prospects, leads and proposals."
     },
     {
+      name: "Social leads",
+      description:
+        "People on Reddit and X asking for SEO or AI answer help, each with a quick check of their site and a drafted reply. Drafts only: nothing is posted for you."
+    },
+    {
       name: "Local",
       description:
         "Google Business Profile and Maps: rank grid, performance, reviews and replies, posts and profile edits. Needs a connected Google account and a paid plan."
@@ -170,12 +176,13 @@ export const OPENAPI = {
   ],
   paths: {
     ...AGENCY_PATHS,
+    ...SOCIAL_LEAD_PATHS,
     "/v1/ai-visibility/sites": {
       get: {
         operationId: "listAiVisibilitySites",
         summary: "List AI visibility sites",
         description:
-          "Every tracked site with its latest check (mention rate, citation rate, share of voice, recommendations), weekly trend, daily top-question strip and the plan's caps. Each site's market is the two-letter country its questions are asked from; the trend only holds checks from that country. No engine calls.",
+          "Every tracked site with its latest check (mention rate, citation rate, share of voice, recommendations), weekly trend, daily top-question strip, the ChatGPT search verdict per question (latest.summary.chatgptVerdicts) and the plan's caps. Each site's market is the two-letter country its questions are asked from; the trend only holds checks from that country. No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {
@@ -287,7 +294,7 @@ export const OPENAPI = {
         operationId: "getAiVisibilitySite",
         summary: "Get one AI visibility site",
         description:
-          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, forum threads the answers cite (latest.summary.forumThreads: Reddit and Quora threads with the questions and engines that cite them, and a drafted reply for the top three), what the ChatGPT app did behind each answer (latest.summary.appSearches: the searches it ran per question; latest.summary.retrievedNotCited: own and tracked competitors' pages it read but didn't cite; latest.summary.appBrands: brands it detected, with tracked false for ones you don't track), and the trend. Each question in prompts carries branded, intent (informational, commercial or transactional) and auto (the tags worked out rather than set by the owner). latest.summary.segments.cells splits mention, citation and share of voice by branding and intent, keyed branding:intent, such as nonbranded:commercial or all:all. market is the two-letter country the questions are asked from (the site's search country). No engine calls.",
+          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, forum threads the answers cite (latest.summary.forumThreads: Reddit and Quora threads with the questions and engines that cite them, and a drafted reply for the top three), what the ChatGPT app did behind each answer (latest.summary.appSearches: the searches it ran per question; latest.summary.retrievedNotCited: own and tracked competitors' pages it read but didn't cite; latest.summary.appBrands: brands it detected, with tracked false for ones you don't track), a ChatGPT search verdict per question (latest.summary.chatgptVerdicts: for each tracked question, whether ChatGPT doesn't search (no_search), searches but doesn't find the site's pages (not_found), finds a page but doesn't cite it (found_not_cited), cites the site (cites) or has no search data (unknown), with the searches it ran, the own pages it read, a next step and totals), and the trend. Each question in prompts carries branded, intent (informational, commercial or transactional) and auto (the tags worked out rather than set by the owner). latest.summary.segments.cells splits mention, citation and share of voice by branding and intent, keyed branding:intent, such as nonbranded:commercial or all:all. market is the two-letter country the questions are asked from (the site's search country). No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {
@@ -369,6 +376,11 @@ export const OPENAPI = {
                       business: { type: "string" }
                     }
                   },
+                  followUpAutoTrack: {
+                    type: "boolean",
+                    description:
+                      "Adds the follow-up questions AI answers suggest most (seen in 2 or more answers) to the tracked questions after each check, up to 2 a check on Pro and 5 on Agency Workspace, within the 25-question limit"
+                  },
                   status: { type: "string", enum: ["active", "paused"] }
                 }
               },
@@ -425,6 +437,115 @@ export const OPENAPI = {
             description: "Question ideas to track.",
             content: { "application/json": { schema: { type: "object", additionalProperties: true } } }
           },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/ai-visibility/sites/{id}/follow-ups": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      get: {
+        operationId: "getAiFollowUps",
+        summary: "Questions AI suggests next",
+        description:
+          "Follow-up questions the AI engines suggested alongside their answers to the site's tracked questions: Perplexity related questions, the People also ask questions in Google AI Mode results and Brave's FAQ questions. Each question is saved once per site (matched without case or punctuation) with answers (how many answers suggested it), engines, prompt (the tracked question that first led to it), firstSeenAt, lastSeenAt and tracked. Also returns room (how many more questions fit), autoTrack and autoTrackLimit (follow-ups added per check when autoTrack is on). Read from saved answers; no engine calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "Follow-up questions, most suggested first.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    questions: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          text: { type: "string" },
+                          answers: { type: "integer" },
+                          engines: { type: "array", items: { type: "string" } },
+                          prompt: { type: "string" },
+                          firstSeenAt: { type: "string", format: "date-time" },
+                          lastSeenAt: { type: "string", format: "date-time" },
+                          tracked: { type: "boolean" },
+                          trackedBy: { type: ["string", "null"], enum: ["owner", "auto", null] }
+                        }
+                      }
+                    },
+                    room: { type: "integer" },
+                    limit: { type: "integer" },
+                    autoTrack: { type: "boolean" },
+                    autoTrackLimit: { type: "integer" }
+                  },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/ai-visibility/sites/{id}/follow-ups/track": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      post: {
+        operationId: "trackAiFollowUp",
+        summary: "Track a question AI suggested",
+        description:
+          "Adds one follow-up question from the follow-ups list to the site's tracked questions; it is asked from the next check on. Refused with PROMPT_LIMIT when the site already tracks 25 questions. A question already tracked returns already: true. No engine calls now.",
+        tags: ["AI visibility"],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["question"],
+                properties: { question: { type: "string", description: "The question text from the follow-ups list" } }
+              },
+              example: { question: "Which trail shoes last the longest?" }
+            }
+          }
+        },
+        responses: {
+          200: {
+            description: "Tracked.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    tracked: { type: "boolean" },
+                    already: { type: "boolean" },
+                    room: { type: "integer" }
+                  },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" },
           402: { $ref: "#/components/responses/PlanRequired" },
           404: { $ref: "#/components/responses/NotFound" }
@@ -538,7 +659,7 @@ export const OPENAPI = {
         operationId: "getAiVisibilityTrend",
         summary: "AI visibility trend",
         description:
-          "Mention rate, citation rate and share of voice for each full check (oldest first, with model changes, per-engine mention and citation rates in byEngine, and each competitor's share in rivals), the last 7 daily top-question checks, and lost citations from the latest check. No engine calls.",
+          "Mention rate, citation rate and share of voice for each full check (oldest first, with model changes, per-engine mention and citation rates in byEngine, and each competitor's share in rivals), the last 7 daily top-question checks, and lost citations and the ChatGPT search verdict per question (latest.chatgptVerdicts) from the latest check. No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {
@@ -887,7 +1008,7 @@ export const OPENAPI = {
         operationId: "listLookerAiTrafficRows",
         summary: "AI traffic by day for Looker Studio",
         description:
-          "Returns one flat row per day, site and AI engine, oldest first, for Looker Studio, Sheets or any BI tool: visits from AI assistants counted by the real-visitor snippet (sessions), AI crawler visits from the crawler beacon (crawls), and imported AI search numbers (ai_impressions: Search Console AI Overview impressions, or the citations Bing AI Performance reports for Copilot; ai_clicks: Search Console clicks from AI Overviews and AI Mode, reported since 1 December 2026). Filter by site and by a from and to day. Up to 5,000 rows per source; truncated is true when more matched, so narrow the range.",
+          "Returns one flat row per day, site and AI engine, oldest first, for Looker Studio, Sheets or any BI tool: visits from AI assistants counted by the real-visitor snippet (sessions), AI crawler visits from the crawler beacon (crawls), and imported AI search numbers (ai_impressions: Search Console AI Overview impressions, or the citations Bing AI Performance reports for Copilot; ai_clicks: Search Console clicks from AI Overviews and AI Mode, reported since 1 December 2026), and clarity_sessions: sessions Microsoft Clarity tagged as AI referrals, its own count and never added to sessions. Filter by site and by a from and to day. Up to 5,000 rows per source; truncated is true when more matched, so narrow the range.",
         tags: ["AI visibility"],
         parameters: [
           {
@@ -942,6 +1063,11 @@ export const OPENAPI = {
                             type: "boolean",
                             description:
                               "True when the day's AI search numbers were spread from a weekly, monthly or 24-hour Search Console export rather than imported for that day."
+                          },
+                          clarity_sessions: {
+                            type: "integer",
+                            description:
+                              "Sessions Microsoft Clarity tagged as referred by this AI engine. Clarity's own count, kept apart from sessions."
                           }
                         }
                       }
@@ -2048,6 +2174,79 @@ export const OPENAPI = {
           404: { $ref: "#/components/responses/NotFound" },
           409: { $ref: "#/components/responses/Conflict" },
           429: { $ref: "#/components/responses/CmsRateLimited" }
+        }
+      }
+    },
+    "/v1/audits/{audit_id}/power-links": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: {
+        operationId: "getPowerLinks",
+        summary: "Suggest internal links from power pages to almost-ranking pages",
+        description:
+          "Power pages are the audit's most internally linked pages (plus live backlinks where the report has them). Almost pages rank at an average Search Console position of 5 to 15. Each suggestion links a power page to an almost page it doesn't already link to, using the target's top non-brand search (by clicks, then impressions) as the anchor, with the spot on the page: a paragraph that mentions it (mention), one with related words (related) or the end of the content (end). Up to 3 per target and 20 per call, no self-links. Each suggestion carries an op to send to the CMS fixes preview and apply; edit its sentence if you like, keeping the anchor in [brackets]. Reads the saved report and fetches the power pages once; uses no paid data.",
+        tags: ["CMS fixes"],
+        responses: {
+          200: {
+            description: "Suggestions, power pages and almost pages.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "suggestions"],
+                  properties: {
+                    ok: { type: "boolean" },
+                    suggestions: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          source: { type: "string", description: "The power page the link goes on" },
+                          target: { type: "string", description: "The almost page it links to" },
+                          position: { type: "number", description: "The target's average Search Console position" },
+                          anchor: { type: "string", description: "The target's top search, used as the link text" },
+                          spot: {
+                            type: "object",
+                            properties: {
+                              kind: { type: "string", enum: ["mention", "related", "end"] },
+                              text: { type: "string", description: "The paragraph the link goes in or after" }
+                            }
+                          },
+                          op: {
+                            type: "object",
+                            description: "Send as one of ops to the CMS fixes preview and apply",
+                            properties: {
+                              pageUrl: { type: "string" },
+                              key: { type: "string" },
+                              value: { type: "string" },
+                              issueIds: { type: "array", items: { type: "string" } }
+                            }
+                          }
+                        },
+                        additionalProperties: true
+                      }
+                    },
+                    powerPages: { type: "array", items: { type: "object", additionalProperties: true } },
+                    almostPages: { type: "array", items: { type: "object", additionalProperties: true } },
+                    reason: {
+                      type: "string",
+                      description: "Why there are no suggestions, when there are none",
+                      enum: [
+                        "no_search_data",
+                        "no_almost_pages",
+                        "no_power_pages",
+                        "power_pages_unreadable",
+                        "all_linked"
+                      ]
+                    }
+                  },
+                  additionalProperties: true
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
         }
       }
     },
@@ -5658,6 +5857,123 @@ export const OPENAPI = {
           402: { $ref: "#/components/responses/PlanRequired" },
           409: { $ref: "#/components/responses/GoogleNotConnected" },
           429: { $ref: "#/components/responses/RateLimited" }
+        }
+      }
+    },
+    "/v1/sites/{host}/clarity": {
+      parameters: [{ $ref: "#/components/parameters/Host" }],
+      get: {
+        operationId: "getClarityInsights",
+        summary: "Microsoft Clarity visits and UX problems",
+        description:
+          "Reads the daily snapshots imported from the owner's own Microsoft Clarity project (Data Export API, one pull a day, at most 6 of the project's 10 daily exports): sessions, sessions Clarity tags as AI referrals by engine and day, and pages where visitors hit rage clicks, dead clicks, quick backs, script errors, error clicks or excessive scrolling, with the share of sessions affected, a severity and what to fix. Clarity is its own source; its AI sessions are not added to GA4 or real-visitor counts. Reads stored data only. Returns connected false with setup steps when Clarity isn't connected for the site.",
+        tags: ["Sites"],
+        parameters: [
+          {
+            name: "days",
+            in: "query",
+            required: false,
+            description: "Days of snapshots to read, 1 to 90. Defaults to 28.",
+            schema: { type: "integer", minimum: 1, maximum: 90 }
+          }
+        ],
+        responses: {
+          200: {
+            description: "The Clarity snapshots for the site.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "site", "connected"],
+                  properties: {
+                    ok: { type: "boolean", const: true },
+                    site: { type: "string" },
+                    connected: { type: "boolean" },
+                    message: { type: "string" },
+                    connection: {
+                      type: "object",
+                      properties: {
+                        status: { type: "string", enum: ["active", "needs_reconnect"] },
+                        tokenHint: { type: "string" },
+                        connectedAt: { type: "string", format: "date-time" },
+                        lastSyncAt: { type: ["string", "null"], format: "date-time" },
+                        lastDay: { type: ["string", "null"], format: "date" },
+                        lastError: { type: "string" },
+                        callsLeftToday: { type: "integer" }
+                      }
+                    },
+                    summary: {
+                      type: "object",
+                      properties: {
+                        windowDays: { type: "integer" },
+                        from: { type: ["string", "null"], format: "date" },
+                        to: { type: ["string", "null"], format: "date" },
+                        daysImported: { type: "integer" },
+                        sessions: { type: "integer" },
+                        ai: {
+                          type: "object",
+                          properties: {
+                            sessions: { type: "integer" },
+                            engines: {
+                              type: "array",
+                              items: {
+                                type: "object",
+                                properties: { engine: { type: "string" }, sessions: { type: "integer" } }
+                              }
+                            },
+                            daily: {
+                              type: "array",
+                              items: {
+                                type: "object",
+                                properties: { day: { type: "string", format: "date" }, sessions: { type: "integer" } }
+                              }
+                            }
+                          }
+                        },
+                        problems: {
+                          type: "array",
+                          items: {
+                            type: "object",
+                            properties: {
+                              path: { type: "string" },
+                              url: { type: "string" },
+                              sessions: { type: "integer" },
+                              severity: { type: "string", enum: ["warning", "notice"] },
+                              fix: { type: "string" },
+                              problems: {
+                                type: "array",
+                                items: {
+                                  type: "object",
+                                  properties: {
+                                    kind: {
+                                      type: "string",
+                                      enum: [
+                                        "rage",
+                                        "dead",
+                                        "quickback",
+                                        "scriptError",
+                                        "errorClick",
+                                        "excessiveScroll"
+                                      ]
+                                    },
+                                    label: { type: "string" },
+                                    sessions: { type: "integer" },
+                                    share: { type: "number", description: "Share of the page's sessions, 0 to 1." }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" }
         }
       }
     },

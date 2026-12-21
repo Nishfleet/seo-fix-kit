@@ -57,6 +57,7 @@ const ReportAssistant = lazy(() => import("./ReportAssistant.jsx"));
 const AiCrawlerPanel = lazy(() => import("./AiCrawlerPanel.jsx"));
 const AgentDeskPanel = lazy(() => import("./AgentDeskPanel.jsx"));
 const RealVisitorPanel = lazy(() => import("./RealVisitorPanel.jsx"));
+const ClarityPanel = lazy(() => import("./ClarityPanel.jsx"));
 const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
 const CallRailPanel = lazy(() => import("./CallRailPanel.jsx"));
 const CallRailProofPanel = lazy(() =>
@@ -97,6 +98,7 @@ const UpdateImpactPanel = lazy(() => import("./UpdateImpactPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 const ContentRefreshPanel = lazy(() => import("./ContentRefreshPanel.jsx"));
 const QualityAuditPanel = lazy(() => import("./QualityAuditPanel.jsx"));
+const BuyingPsychologyPanel = lazy(() => import("./BuyingPsychologyPanel.jsx"));
 const SegmentsPanel = lazy(() => import("./SegmentsPanel.jsx"));
 const ContentPolicyPanel = lazy(() => import("./ContentPolicyPanel.jsx"));
 
@@ -113,6 +115,8 @@ const PostStackPanel = lazy(() =>
 const LinkOpportunitiesPanel = lazy(() =>
   import("./LinkOpportunitiesPanel.jsx").then((module) => ({ default: module.LinkOpportunitiesPanel }))
 );
+
+const PowerLinksPanel = lazy(() => import("./PowerLinksPanel.jsx"));
 
 const IgnoredIssuesList = lazy(() =>
   import("./IgnoreIssue.jsx").then((module) => ({ default: module.IgnoredIssuesList }))
@@ -266,6 +270,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <QualityAuditPanel audit={report.qualityAudit} />
       </Suspense>
     ),
+    report.buyingPsychology?.pages?.length > 0 && (
+      <Suspense key="buying-psychology" fallback={null}>
+        <BuyingPsychologyPanel review={report.buyingPsychology} />
+      </Suspense>
+    ),
     report.id && !report.teaser && (
       <Suspense key="content-policy" fallback={null}>
         <ContentPolicyPanel reportId={report.id} lastRun={report.contentPolicy || null} />
@@ -351,6 +360,13 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         />
       </Suspense>
     ),
+    report.id &&
+      !report.teaser &&
+      (keywordRankAudit?.status === "ready" || searchOpportunities?.status === "ready") && (
+        <Suspense key="power-links" fallback={null}>
+          <PowerLinksPanel reportId={report.id} />
+        </Suspense>
+      ),
     report.id && (
       <Suspense key="post-stack" fallback={null}>
         <PostStackPanel reportId={report.id} />
@@ -810,6 +826,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               {report.id && !report.teaser && (
                 <Suspense fallback={null}>
                   <RealVisitorPanel reportId={report.id} />
+                  <ClarityPanel reportId={report.id} />
                   <AiCrawlerPanel reportId={report.id} />
                   <AgentDeskPanel reportId={report.id} />
                   <IntegrationsPanel reportId={report.id} />

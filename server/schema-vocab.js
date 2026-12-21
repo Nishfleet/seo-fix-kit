@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { safeFetch } from "../shared/url-safety.js";
 
 export const SCHEMA_VOCAB_FILE = fileURLToPath(new URL("../shared/schema-vocab.json", import.meta.url));
 export const SCHEMA_RELEASE = "30.1";
@@ -41,8 +42,7 @@ export function compactVocab(graph = [], release = SCHEMA_RELEASE) {
 }
 
 async function download(url) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor host: the Schema.org repository on GitHub
-  const response = await fetch(url);
+  const response = await safeFetch(url);
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
   return response.text();
 }

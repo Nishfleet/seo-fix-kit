@@ -79,6 +79,7 @@ const SETS = {
     "competitor_playbook"
   ],
   links: [
+    "get_power_links",
     "domain_links",
     "link_opportunities",
     "record_outreach",
@@ -92,7 +93,12 @@ const SETS = {
     "create_post_stack",
     "record_post",
     "check_posts",
-    "publish_post"
+    "publish_post",
+    "list_social_leads",
+    "find_social_leads",
+    "add_social_lead",
+    "update_social_lead",
+    "set_social_lead_settings"
   ],
   ai: [
     "get_ai_visibility",
@@ -101,6 +107,8 @@ const SETS = {
     "untrack_ai_visibility",
     "run_ai_visibility",
     "get_ai_visibility_ideas",
+    "get_ai_follow_up_questions",
+    "track_ai_follow_up_question",
     "get_ai_visibility_topics",
     "get_ai_sentiment",
     "get_ai_visibility_trend",
@@ -110,6 +118,7 @@ const SETS = {
     "ai_mentions_lookup",
     "get_ai_crawlers",
     "get_ai_referrals",
+    "get_clarity_insights",
     "get_agent_desk",
     "gsc_ai_performance",
     "import_ai_performance",

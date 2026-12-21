@@ -5,6 +5,7 @@ import { hostKey } from "../../shared/search-data.js";
 import { cleanText } from "../../shared/text.js";
 import { openSecret, sealingConfigured, sealSecret } from "./google.js";
 import { safeHostname } from "./text.js";
+import { fetchPublicOnce, safeFetch } from "../../shared/url-safety.js";
 
 export const MICROSOFT_ADS_SCOPE = "openid offline_access https://ads.microsoft.com/msads.manage";
 export const MICROSOFT_CALLBACK_PATH = "/api/microsoft-ads/callback";
@@ -98,7 +99,7 @@ function emailFromIdToken(idToken) {
   }
 }
 
-export async function exchangeMicrosoftCode(env, { code, verifier, redirectUri }, fetcher = vendorFetch) {
+export async function exchangeMicrosoftCode(env, { code, verifier, redirectUri }, fetcher = safeFetch) {
   const payload = await tokenRequest(
     env,
     { grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: redirectUri },
@@ -130,7 +131,7 @@ export async function deleteMicrosoftConnection(env, ownerEmail) {
   await env.WAITLIST_DB.prepare(`DELETE FROM microsoft_ads_connections WHERE owner_email = ?`).bind(ownerEmail).run();
 }
 
-export async function microsoftAccessToken(env, connection, fetcher = vendorFetch) {
+export async function microsoftAccessToken(env, connection, fetcher = safeFetch) {
   const refreshToken = await openSecret(env, connection.refresh_token_enc, tokenContext(connection.owner_email));
   let reason = "The saved Microsoft sign-in can no longer be read. Reconnect Microsoft Advertising.";
   if (refreshToken) {
@@ -171,7 +172,7 @@ function apiErrorMessage(payload) {
   return cleanText(first?.Message || first?.message || first?.ErrorCode || "", 200);
 }
 
-export function microsoftClient(env, accessToken, fetcher = vendorFetch) {
+export function microsoftClient(env, accessToken, fetcher = safeFetch) {
   const request = async (url, body, { customerId = "", accountId = "", method = "POST" } = {}) => {
     let response;
     try {
@@ -215,7 +216,7 @@ export function microsoftClient(env, accessToken, fetcher = vendorFetch) {
       throw new MicrosoftAdsError("Microsoft Advertising sent an insecure report link.");
     let response;
     try {
-      response = await fetcher(parsed.href, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+      response = await fetchPublicOnce(parsed.href, { signal: AbortSignal.timeout(TIMEOUT_MS) }, { fetcher });
     } catch {
       throw new MicrosoftAdsError("The Microsoft Advertising report could not be downloaded.");
     }
@@ -482,7 +483,7 @@ export function parseMicrosoftReports({ accountId, campaigns = [], searchTerms =
   };
 }
 
-export async function microsoftAdsAccountForAudit(env, job, { keywordRows = [], fetcher = vendorFetch, wait } = {}) {
+export async function microsoftAdsAccountForAudit(env, job, { keywordRows = [], fetcher = safeFetch, wait } = {}) {
   const ownerEmail = String(job?.owner_email || "");
   if (!microsoftAdsConfigured(env) || !ownerEmail) return null;
   const connection = await loadMicrosoftConnection(env, ownerEmail);
@@ -659,9 +660,4 @@ export async function addMicrosoftAd(client, { customerId, accountId }, ad) {
   );
   const failed = partialErrors(payload, "Microsoft Advertising refused this ad.");
   return { error: failed.get(0) || "", resourceName: failed.has(0) ? "" : String(payload.AdIds?.[0] || "") };
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed Microsoft sign-in and Advertising API hosts, plus the report link Microsoft returns
-  return fetch(input, init);
 }

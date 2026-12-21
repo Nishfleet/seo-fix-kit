@@ -152,7 +152,7 @@ export function allowanceSummary({ budgetUsd, creditsUsd = 0, spentUsd }) {
 }
 
 export const ALLOWANCE_COVERS =
-  "rank checks, AI Overviews, the Maps grid, search volumes, AI answers from every engine we track, keyword, traffic and backlink research, Amazon search positions, content scores, local citation checks, competitor ads and AI drafts";
+  "rank checks, AI Overviews, the Maps grid, search volumes, AI answers from every engine we track, keyword, traffic and backlink research, Amazon search positions, content scores, local citation checks, competitor ads, social lead searches and AI drafts";
 
 /** @type {Array<[RegExp, string]>} */
 const SPEND_FEATURES = [
@@ -167,6 +167,7 @@ const SPEND_FEATURES = [
   [/-content-score$/, "Content scores"],
   [/citation/, "Local citation checks"],
   [/^anthropic-|^review-themes$/, "AI drafts"],
+  [/-social-leads$/, "Social lead searches"],
   [/^reserved$/, "Lookups still running"]
 ];
 

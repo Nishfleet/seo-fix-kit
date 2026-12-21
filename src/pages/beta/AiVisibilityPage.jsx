@@ -23,11 +23,13 @@ import { savedTagChoices, withTagChoices } from "../../../shared/ai-prompt-tags.
 import { TableExport } from "../../components/TableExport.jsx";
 import { countryName } from "../../lib/countries.js";
 import { CodingAgentPanel } from "./CodingAgentPanel.jsx";
+import { AiFollowUps } from "./AiFollowUps.jsx";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
 const AiPromptDemand = lazy(() => import("./AiPromptDemand.jsx"));
 const AiAppSearches = lazy(() => import("./AiAppSearches.jsx"));
+const AiChatgptVerdicts = lazy(() => import("./AiChatgptVerdicts.jsx"));
 const AiFixVerdicts = lazy(() => import("./AiFixVerdicts.jsx").then((module) => ({ default: module.AiFixVerdicts })));
 
 const lines = (value) =>
@@ -279,6 +281,11 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, demandOn = false, e
           <CodingAgentPanel site={site} summary={summary.codingAgent} />
           <Recommendations items={summary.recommendations || []} />
           <DepthSections host={site.host} summary={summary} />
+          {summary.chatgptVerdicts?.rows?.length > 0 && (
+            <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
+              <AiChatgptVerdicts host={site.host} verdicts={summary.chatgptVerdicts} />
+            </Suspense>
+          )}
           {(summary.appSearches?.length > 0 || summary.retrievedNotCited || summary.appBrands) && (
             <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
               <AiAppSearches
@@ -297,6 +304,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, demandOn = false, e
               />
             </Suspense>
           )}
+          <AiFollowUps id={site.id} />
           <TopicCompare id={site.id} />
           <button className="text-button" onClick={() => setVerdicts((value) => !value)} type="button">
             {verdicts ? "Hide before and after" : "Did a change move AI answers?"}
@@ -842,6 +850,12 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [] }) {
                 <span className="app-card-subtle">
                   {" "}
                   · from the app, about $0.001 an answer from your data allowance
+                </span>
+              )}
+              {engine.relayed && (
+                <span className="app-card-subtle">
+                  {" "}
+                  · through DataForSEO, about $0.01 an answer from your data allowance
                 </span>
               )}
             </label>

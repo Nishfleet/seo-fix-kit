@@ -17,6 +17,7 @@ import { addDoNotContact, contactedElsewhere, doNotContactMatch, DO_NOT_CONTACT_
 import { openSecret, sealSecret, sealingConfigured } from "./google.js";
 import { saveOutreach } from "./link-opportunities.js";
 import { SUBSCRIPTION_OWNERS_SQL } from "./paid-features.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export const MAIL_CALLBACK_PATH = "/api/outreach/mailbox/callback";
 export const MAIL_STATE_COOKIE = "sfk_mail_state";
@@ -91,11 +92,6 @@ export function mailAuthorizationUrl(env, provider, { redirectUri, state, challe
   return url.toString();
 }
 
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed Google and Microsoft OAuth and mail API hosts
-  return fetch(input, init);
-}
-
 async function call(fetcher, url, init = {}) {
   let response;
   try {
@@ -142,7 +138,7 @@ function idTokenEmail(idToken) {
   }
 }
 
-export async function exchangeMailCode(env, provider, { code, verifier, redirectUri }, fetcher = vendorFetch) {
+export async function exchangeMailCode(env, provider, { code, verifier, redirectUri }, fetcher = safeFetch) {
   const payload = await tokenRequest(
     env,
     provider,
@@ -318,7 +314,7 @@ async function sendWithOutlook(token, connection, message, fetcher) {
   };
 }
 
-export async function sendFromMailbox(env, ownerEmail, message, fetcher = vendorFetch) {
+export async function sendFromMailbox(env, ownerEmail, message, fetcher = safeFetch) {
   const connection = await loadMailConnection(env, ownerEmail);
   if (!connection || connection.status !== "active")
     throw new MailError("Connect Gmail or Outlook first.", "needs_reconnect");
@@ -390,7 +386,7 @@ async function insertMessage(env, row) {
     .run();
 }
 
-export async function sendOutreach(env, ownerEmail, site, input, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function sendOutreach(env, ownerEmail, site, input, { fetcher = safeFetch, now = Date.now() } = {}) {
   const prospect = registrableDomain(input?.domain);
   const to = String(input?.to || "")
     .trim()
@@ -652,7 +648,7 @@ const dohAnswer = async (fetcher, name, type) => {
   }
 };
 
-export async function mailDomainProblem(address, fetcher = vendorFetch) {
+export async function mailDomainProblem(address, fetcher = safeFetch) {
   const domain = String(address).split("@")[1] || "";
   if (disposableAddress(address)) return `${domain} is a throwaway mail service, so nobody reads mail sent there.`;
   const mx = await dohAnswer(fetcher, domain, "MX");
@@ -699,7 +695,7 @@ async function capFreesAt(env, ownerEmail, now) {
   return new Date((Number.isFinite(oldest) ? oldest + DAY_MS : now + HOUR_MS) + 60_000).toISOString();
 }
 
-export async function runOutreachMail(env, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function runOutreachMail(env, { fetcher = safeFetch, now = Date.now() } = {}) {
   if (!env?.WAITLIST_DB || !sealingConfigured(env)) return { sent: 0, replies: 0 };
   const stamp = new Date(now).toISOString();
   const tokens = new Map();

@@ -1,4 +1,9 @@
 import { escapeHtml } from "../../shared/html.js";
+import {
+  CANCEL_REASON_CHOICES as CANCEL_REASONS,
+  CANCEL_REASON_CATEGORY,
+  cancelCategory
+} from "../../shared/cancel-reasons.js";
 import { isNudgeableEmail } from "../lib/activation-emails.js";
 import { emailPreferencesFor } from "../lib/audit-emails.js";
 import { adminAccessStatus, adminDeniedJson, logAdminAction } from "../lib/auth.js";
@@ -248,15 +253,6 @@ async function approveFeedback(request, env, params) {
   return jsonNoStore({ ok: true });
 }
 
-const CANCEL_REASONS = [
-  ["price", "Too expensive for what I got"],
-  ["missing", "It was missing something I needed"],
-  ["unused", "I didn't use it enough"],
-  ["done", "My problems are fixed, I don't need it now"],
-  ["switched", "I switched to another tool"],
-  ["other", "Something else"]
-];
-
 async function cancelEvent(env, eventId) {
   if (!/^[0-9a-f-]{36}$/.test(eventId || "")) return null;
   return env.WAITLIST_DB.prepare(
@@ -303,17 +299,19 @@ async function saveCancelFeedback(request, env) {
   if (!event) return gone(url.origin);
   const form = await request.formData().catch(() => null);
   const reason = String(form?.get("reason") || "");
-  if (!CANCEL_REASONS.some(([value]) => value === reason)) return showCancelFeedback(request, env);
+  if (!Object.hasOwn(CANCEL_REASON_CATEGORY, reason)) return showCancelFeedback(request, env);
+  const detail = cleanText(String(form.get("detail") || ""), 600);
   await env.WAITLIST_DB.prepare(
-    `INSERT OR IGNORE INTO cancel_feedback (event_id, owner_email, offer_key, reason, detail, answered_at)
-     VALUES (?, ?, ?, ?, ?, ?)`
+    `INSERT OR IGNORE INTO cancel_feedback (event_id, owner_email, offer_key, reason, reason_category, detail, answered_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       event.id,
       event.owner_email,
       event.offer_key,
       reason,
-      cleanText(String(form.get("detail") || ""), 600),
+      cancelCategory(reason, detail),
+      detail,
       new Date().toISOString()
     )
     .run();

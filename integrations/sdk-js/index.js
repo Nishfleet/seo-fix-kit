@@ -151,6 +151,26 @@ export class SeoFixKit {
     return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/send-to-clients`);
   }
 
+  listSocialLeads(params = {}) {
+    return this.request("GET", `/v1/social-leads`, { query: pick(params, ["mode", "status"]) });
+  }
+
+  addSocialLead(body) {
+    return this.request("POST", `/v1/social-leads`, { body });
+  }
+
+  setSocialLeadSettings(body) {
+    return this.request("PUT", `/v1/social-leads/settings`, { body });
+  }
+
+  scanSocialLeads(body) {
+    return this.request("POST", `/v1/social-leads/scan`, { body });
+  }
+
+  updateSocialLead(params = {}, body) {
+    return this.request("PATCH", `/v1/social-leads/${encodeURIComponent(need(params, "lead_id"))}`, { body });
+  }
+
   listAiVisibilitySites() {
     return this.request("GET", `/v1/ai-visibility/sites`);
   }
@@ -173,6 +193,16 @@ export class SeoFixKit {
 
   getAiVisibilityIdeas(params = {}) {
     return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/ideas`);
+  }
+
+  getAiFollowUps(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/follow-ups`);
+  }
+
+  trackAiFollowUp(params = {}, body) {
+    return this.request("POST", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/follow-ups/track`, {
+      body
+    });
   }
 
   getAiVisibilityTopics(params = {}) {
@@ -309,6 +339,10 @@ export class SeoFixKit {
     return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/cms-fixes/preview`, {
       body
     });
+  }
+
+  getPowerLinks(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/power-links`);
   }
 
   traceRedirect(params = {}) {
@@ -745,6 +779,12 @@ export class SeoFixKit {
   getAiReferrals(params = {}) {
     return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/ai-referrals`, {
       query: pick(params, ["period"])
+    });
+  }
+
+  getClarityInsights(params = {}) {
+    return this.request("GET", `/v1/sites/${encodeURIComponent(need(params, "host"))}/clarity`, {
+      query: pick(params, ["days"])
     });
   }
 
