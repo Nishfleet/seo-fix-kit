@@ -1,3 +1,4 @@
+import { safeFetch } from "../../shared/url-safety.js";
 let selfHandler = null;
 
 export function registerSelfFetch(handler) {
@@ -18,8 +19,7 @@ export function selfHosts(env) {
   return new Set([bare, `www.${bare}`]);
 }
 
-// eslint-disable-next-line no-restricted-properties -- transport only: the audit engine still sends every customer URL through fetchPublicUrl
-export function selfAwareFetch(env, base = (input, init) => globalThis.fetch(input, init)) {
+export function selfAwareFetch(env, base = safeFetch) {
   const hosts = selfHosts(env);
   return (input, init) => {
     const request = new Request(input, init);

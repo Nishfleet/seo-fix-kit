@@ -8,6 +8,7 @@ import {
   withStatedFocus
 } from "../../shared/google-updates.js";
 import { eventNotes, googleNotes, notesBetween, NOTES_PER_SITE, siteKey, userNotes } from "../../shared/chart-notes.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export const GOOGLE_UPDATES_KEY = "google-updates/v1.json";
 const REFRESH_MS = 86_400_000;
@@ -45,11 +46,7 @@ export function resetGoogleUpdatesCache() {
   cached = { at: 0, updates: withStatedFocus(GOOGLE_UPDATES), upcoming: [] };
 }
 
-export async function refreshGoogleUpdates(
-  env,
-  // eslint-disable-next-line no-restricted-globals -- fixed public host: status.search.google.com incidents feed
-  { fetcher = fetch, now = Date.now() } = {}
-) {
+export async function refreshGoogleUpdates(env, { fetcher = safeFetch, now = Date.now() } = {}) {
   if (!env?.REPORTS) return { refreshed: false };
   const stored = await storedUpdates(env);
   if (stored?.checkedAt && now - Date.parse(stored.checkedAt) < REFRESH_MS) return { refreshed: false };

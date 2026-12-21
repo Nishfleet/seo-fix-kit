@@ -16,6 +16,7 @@ import { customerSiteRequest } from "./fix-connections.js";
 import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 import { isAiBudgetError } from "./ai-spend-guard.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export const AI_META_CALL_USD = 0.1;
 export const AI_ALT_CALL_USD = 0.08;
@@ -47,7 +48,7 @@ export const refundIfPaused = (allowance, usd) => (error) => {
 export async function writeAiFixes(
   env,
   { ownerEmail, accessMode, report, kinds = ["meta", "alt"], pageUrls = [] },
-  { fetcher = vendorFetch, imageFetcher = siteImageFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, imageFetcher = siteImageFetch, now = Date.now() } = {}
 ) {
   if (!aiFixesConfigured(env)) throw new AiFixError("AI-written fixes aren't switched on yet.", 503, "AI_FIXES_OFF");
   const plan = await paidPlanKey(env, ownerEmail, accessMode, { reportId: report?.id });
@@ -189,9 +190,4 @@ async function siteImageFetch(src) {
   for (let index = 0; index < bytes.length; index += 0x8000)
     binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
   return { type: "base64", media_type: type, data: btoa(binary) };
-}
-
-export function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- the fixed Anthropic API host, never a user-supplied URL
-  return fetch(input, init);
 }

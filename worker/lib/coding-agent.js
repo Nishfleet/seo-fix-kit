@@ -10,7 +10,7 @@ import {
   parseCodingPrompts
 } from "../../shared/coding-agent-visibility.js";
 import { registrableDomain } from "../../shared/link-graph.js";
-import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { fetchPublicUrl, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { askJudge } from "./ai-answer-engines.js";
 import { runBounded } from "./bounded.js";
 import { parseJson } from "./text.js";
@@ -167,7 +167,7 @@ export async function prepareCodingAgent(env, { row, brand, facts, rivals, repor
     }
     const stale = !settings.checkedAt || Date.parse(now) - Date.parse(settings.checkedAt) > READINESS_DAYS * 86_400_000;
     if (report && signals && stale) {
-      settings.readiness = await readCodingAgentReadiness(report, signals, brand, fetcher || registryFetch).catch(
+      settings.readiness = await readCodingAgentReadiness(report, signals, brand, fetcher || safeFetch).catch(
         () => settings.readiness
       );
       settings.checkedAt = now;
@@ -179,12 +179,4 @@ export async function prepareCodingAgent(env, { row, brand, facts, rivals, repor
   return codingAgentActive(settings)
     ? { prompts: settings.prompts, readiness: settings.readiness }
     : { prompts: [], readiness: null };
-}
-
-/** @param {any} input
- * @param {any} [init]
- * @returns {Promise<Response>} */
-export function registryFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed registry hosts (npm, PyPI, the MCP Registry); docs pages go through fetchPublicUrl, which refuses private addresses on every hop
-  return fetch(input, init);
 }

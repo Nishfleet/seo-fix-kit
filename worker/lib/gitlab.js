@@ -7,7 +7,7 @@ import {
   gitlabMergeRequestBody,
   gitlabProjectPath
 } from "../../shared/gitlab.js";
-import { isPrivateHostname, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { isPrivateHostname, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { clearConnectionBroken, markConnectionBroken } from "./connection-alerts.js";
 import { openJson, sealJson } from "./secret-box.js";
 import { refreshVendorToken, vendorConfigured } from "./vendor-oauth.js";
@@ -25,14 +25,9 @@ export class GitLabError extends Error {
 
 export const trackerSealContext = (ownerEmail, provider) => `tracker:${ownerEmail}:${provider}`;
 
-function runtimeFetch(url, init) {
-  // eslint-disable-next-line no-restricted-globals -- gitlab.com, or a self-managed GitLab host that guardedGitLabFetcher checks against private addresses first
-  return fetch(url, init);
-}
-
 export function guardedGitLabFetcher(site, options = {}) {
-  const fetcher = options.fetcher || runtimeFetch;
-  const resolver = options.privateAddressResolver || ((host) => resolvesToPrivateAddress(host, runtimeFetch));
+  const fetcher = options.fetcher || safeFetch;
+  const resolver = options.privateAddressResolver || ((host) => resolvesToPrivateAddress(host, safeFetch));
   let checked = site === GITLAB_DEFAULT_SITE;
   return async (url, init = {}) => {
     const host = new URL(url).hostname;
