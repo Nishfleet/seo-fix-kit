@@ -10,7 +10,7 @@ import {
 import { shopifyGraphql } from "../../shared/fix-apply/shopify.js";
 import { listConnections, loadConnection, vendorRequest } from "../lib/fix-connections.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
-import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { hasFullReportAccess, planRequiredResponse } from "../lib/plan-access.js";
@@ -62,8 +62,7 @@ const SHOPIFY_PUSH_LIMIT = 500;
 const SHOPIFY_PUSH_PARALLEL = 4;
 
 async function archivedUrls(host, options) {
-  // eslint-disable-next-line no-restricted-globals -- only reaches web.archive.org, a fixed public host
-  const fetcher = options.archiveFetcher || fetch;
+  const fetcher = options.archiveFetcher || safeFetch;
   try {
     const response = await fetcher(waybackListUrl(host), {
       headers: { accept: "application/json", "user-agent": "SEOFixKit/1.0 (+https://seofixkit.com/bot)" },

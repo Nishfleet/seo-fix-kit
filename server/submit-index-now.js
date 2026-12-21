@@ -5,6 +5,7 @@ import {
   indexNowKeyFilePaths,
   buildIndexNowPayload
 } from "../shared/index-now.js";
+import { safeFetch } from "../shared/url-safety.js";
 
 const ORIGIN = `https://${INDEX_NOW_HOST}`;
 
@@ -16,7 +17,7 @@ export function parseSitemapLocs(xml) {
   return locs;
 }
 
-export async function fetchSitemapUrls({ fetchImpl = globalThis.fetch } = {}) {
+export async function fetchSitemapUrls({ fetchImpl = safeFetch } = {}) {
   const res = await fetchImpl(`${ORIGIN}/sitemap.xml`);
   if (!res.ok) throw new Error(`sitemap fetch failed: HTTP ${res.status}`);
   const locs = parseSitemapLocs(await res.text());
@@ -24,7 +25,7 @@ export async function fetchSitemapUrls({ fetchImpl = globalThis.fetch } = {}) {
   return locs;
 }
 
-export async function verifyKeyFileLive({ fetchImpl = globalThis.fetch } = {}) {
+export async function verifyKeyFileLive({ fetchImpl = safeFetch } = {}) {
   const expected = indexNowKeyFileBody().trim();
   const results = [];
   for (const path of indexNowKeyFilePaths()) {
@@ -44,7 +45,7 @@ export async function verifyKeyFileLive({ fetchImpl = globalThis.fetch } = {}) {
   return results;
 }
 
-export async function submitUrlList(urlList, { endpoints = INDEX_NOW_ENDPOINTS, fetchImpl = globalThis.fetch } = {}) {
+export async function submitUrlList(urlList, { endpoints = INDEX_NOW_ENDPOINTS, fetchImpl = safeFetch } = {}) {
   const payload = buildIndexNowPayload(urlList);
   const outcomes = [];
   for (const endpoint of endpoints) {
@@ -62,7 +63,7 @@ export async function submitUrlList(urlList, { endpoints = INDEX_NOW_ENDPOINTS, 
   return outcomes;
 }
 
-export async function main({ dryRun = false, fetchImpl = globalThis.fetch } = {}) {
+export async function main({ dryRun = false, fetchImpl = safeFetch } = {}) {
   const keyChecks = await verifyKeyFileLive({ fetchImpl });
   const keyLive = keyChecks.every((c) => c.ok);
   console.log(`IndexNow key file check (${ORIGIN}):`);

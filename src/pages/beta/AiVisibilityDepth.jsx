@@ -138,9 +138,9 @@ function LostCitation({ row, host }) {
   );
 }
 
-function Section({ title, children }) {
+function Section({ title, children, id = undefined }) {
   return (
-    <section className="aiv-depth-block">
+    <section className="aiv-depth-block" id={id}>
       <h3>{title}</h3>
       {children}
     </section>
@@ -214,7 +214,7 @@ export function DepthSections({ summary, host }) {
         </Section>
       )}
       {lost.length > 0 && (
-        <Section title="Citations lost since the last check">
+        <Section id={`aiv-lost-${host}`} title="Citations lost since the last check">
           <ul>
             {lost.map((row) => (
               <LostCitation host={host} key={`${row.source}-${row.prompt}`} row={row} />

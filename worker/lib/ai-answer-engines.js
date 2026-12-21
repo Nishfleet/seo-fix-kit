@@ -4,6 +4,7 @@ import { parseDataForSeoAiMode } from "../../shared/ai-overviews.js";
 import { AI_MODE_ENGINE } from "../../shared/ai-visibility-local.js";
 import { vendorCallBilled } from "../../shared/spend-budget.js";
 import { allowancePausedMessage, meteredAiFetch, monthlyAllowance, recordSpend } from "./spend-budget.js";
+import { safeFetch } from "../../shared/url-safety.js";
 import { recordHeartbeats } from "./reliability.js";
 
 export const GEMINI_KEY_HEARTBEAT = "ai-key:gemini";
@@ -83,6 +84,35 @@ function parseOpenAi(payload) {
 
 const servedModel = (value) => cleanText(value, 80);
 
+export function openAiSearchTrace(payload, cited = []) {
+  const calls = (Array.isArray(payload?.output) ? payload.output : []).filter(
+    (item) => item?.type === "web_search_call"
+  );
+  const searches = [
+    ...new Set(
+      calls
+        .flatMap((call) => [call?.action?.query, ...(Array.isArray(call?.action?.queries) ? call.action.queries : [])])
+        .map((query) => cleanText(query, 200))
+        .filter(Boolean)
+    )
+  ].slice(0, 10);
+  const sourcesListed = calls.some((call) => Array.isArray(call?.action?.sources));
+  const citedUrls = new Set(cited.map((item) => item.url));
+  const retrieved = uniqueCitations(
+    calls.flatMap((call) =>
+      (Array.isArray(call?.action?.sources) ? call.action.sources : []).map((source) =>
+        citation(source?.url, source?.title)
+      )
+    )
+  ).filter((item) => !citedUrls.has(item.url));
+  return {
+    searched: calls.length > 0,
+    ...(searches.length ? { searches } : {}),
+    ...(sourcesListed ? { sourcesListed: true } : {}),
+    ...(retrieved.length ? { retrieved } : {})
+  };
+}
+
 const filled = (env, keys) => keys.every((name) => String(env?.[name] || "").trim());
 
 export const answerScraperOn = (env) =>
@@ -156,7 +186,7 @@ function scraperFailure(task, response) {
   );
 }
 
-export async function scrapeAnswerLive(env, key, prompt, fetcher = vendorFetch, context = {}) {
+export async function scrapeAnswerLive(env, key, prompt, fetcher = safeFetch, context = {}) {
   const owner = String(context.owner || "");
   const allowance = await monthlyAllowance(env, owner, owner ? context.plan || "" : "founder");
   if (!(await allowance.take(LIVE_SCRAPED_COST_USD)))
@@ -207,7 +237,7 @@ export function parseLlmResponse(payload) {
   };
 }
 
-export async function askLlmResponse(env, key, model, prompt, fetcher = vendorFetch, context = {}) {
+export async function askLlmResponse(env, key, model, prompt, fetcher = safeFetch, context = {}) {
   const owner = String(context.owner || "");
   const allowance = await monthlyAllowance(env, owner, owner ? context.plan || "" : "founder");
   if (!(await allowance.take(LLM_RESPONSE_COST_USD)))
@@ -242,7 +272,7 @@ export async function askLlmResponse(env, key, model, prompt, fetcher = vendorFe
   return answer;
 }
 
-export async function postAnswerTask(env, key, prompt, fetcher = vendorFetch, context = {}) {
+export async function postAnswerTask(env, key, prompt, fetcher = safeFetch, context = {}) {
   const response = await fetcher(`${SCRAPER_API}/${SCRAPED_ENGINES[key]}/llm_scraper/task_post`, {
     method: "POST",
     headers: { authorization: scraperAuth(env), "content-type": "application/json" },
@@ -255,7 +285,7 @@ export async function postAnswerTask(env, key, prompt, fetcher = vendorFetch, co
   return String(task.id);
 }
 
-export async function collectAnswerTask(env, key, id, fetcher = vendorFetch) {
+export async function collectAnswerTask(env, key, id, fetcher = safeFetch) {
   const response = await fetcher(
     `${SCRAPER_API}/${SCRAPED_ENGINES[key]}/llm_scraper/task_get/advanced/${encodeURIComponent(id)}`,
     { headers: { authorization: scraperAuth(env) }, signal: AbortSignal.timeout(TIMEOUT_MS) }
@@ -388,10 +418,12 @@ const ENGINES = {
           instructions: context.system || SYSTEM_HINT,
           input: prompt,
           tools: [locatedTool({ type: "web_search" }, context)],
+          include: ["web_search_call.action.sources"],
           store: false
         }
       );
-      return parseOpenAi(payload);
+      const answer = parseOpenAi(payload);
+      return { ...answer, ...openAiSearchTrace(payload, answer.citations) };
     }
   },
   anthropic: {
@@ -648,7 +680,7 @@ export function judgeEngine(env) {
  * @param {any} [fetcher]
  * @param {{ allowance?: any, charged?: boolean }} [billing] the customer allowance that pays for the call
  */
-export function askJudge(env, judge, prompt, fetcher = vendorFetch, billing = {}) {
+export function askJudge(env, judge, prompt, fetcher = safeFetch, billing = {}) {
   const definition = JUDGES[judge?.key];
   if (!definition) return Promise.reject(new EngineError(`Unknown judge ${judge?.key}`));
   return definition.ask(env, judge.model, prompt, meteredAiFetch(env, "ai-visibility-judge", fetcher, billing));
@@ -703,14 +735,9 @@ export function trackedEnginesText(env) {
  * @param {Record<string, any>} [context] owner and plan charge scraped answers to that customer; allowance charges a
  * direct engine call's real cost to it; charged marks a call the caller already took from the customer's allowance.
  */
-export function askEngine(env, engine, prompt, fetcher = vendorFetch, context = {}) {
+export function askEngine(env, engine, prompt, fetcher = safeFetch, context = {}) {
   const definition = ENGINES[engine.key];
   if (!definition) return Promise.reject(new EngineError(`Unknown engine ${engine.key}`));
   const billing = { allowance: context.allowance || null, charged: Boolean(context.charged) };
   return definition.ask(env, engine.model, prompt, meteredAiFetch(env, "ai-visibility", fetcher, billing), context);
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor API hosts above, never a user-supplied URL
-  return fetch(input, init);
 }
