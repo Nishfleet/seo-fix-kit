@@ -1,6 +1,7 @@
 import { dodoApiKey, dodoBaseUrl } from "../../shared/dodo.js";
 import { PRICE_TIERS, planProductIds as regionalProductIds, regionalEnvName } from "../../shared/regional-pricing.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
+import { CANCEL_REASON_CATEGORY, CANCEL_REASONS, cancelCategory, UNCLASSIFIED } from "../../shared/cancel-reasons.js";
 
 const DAY = 86_400_000;
 const PLAN_KEYS = [OFFER_KEYS.AGENCY_WORKSPACE, OFFER_KEYS.MONITORING];
@@ -11,7 +12,7 @@ export const PAUSE_MONTHS = [1, 2, 3];
 export const DUNNING_FOLLOW_UP_DAYS = [3, 7];
 export const RENEWAL_NOTICE_DAYS = { min: 25, max: 35 };
 
-export const CANCEL_REASONS = ["price", "missing", "unused", "done", "switched", "other"];
+export { CANCEL_REASONS };
 
 const DODO_FEEDBACK = {
   price: "too_expensive",
@@ -19,6 +20,8 @@ const DODO_FEEDBACK = {
   unused: "unused",
   done: "unused",
   switched: "switched_service",
+  effort: "other",
+  risk: "other",
   other: "other"
 };
 
@@ -104,13 +107,15 @@ export function pickSaveOffer({
   discountPercent = 0
 } = {}) {
   const pause = pauseOn ? { kind: /** @type {const} */ ("pause") } : null;
-  if (reason === "price") {
+  const category = CANCEL_REASON_CATEGORY[reason];
+  if (category === "price") {
     if (offerKey === OFFER_KEYS.AGENCY_WORKSPACE && downgradeAvailable) return { kind: "downgrade" };
     if (interval !== "year" && yearlyAvailable) return { kind: "yearly" };
     if (discountPercent > 0) return { kind: "discount", percent: discountPercent };
     return pause;
   }
-  if (reason === "unused" || reason === "done") return pause;
+  if (category === "value") return pause || { kind: "help", topic: "value" };
+  if (category === "effort" || category === "risk") return { kind: "help", topic: category };
   return null;
 }
 
@@ -446,9 +451,9 @@ export async function recordRetentionAction(env, row) {
   const id = crypto.randomUUID();
   await env.WAITLIST_DB.prepare(
     `INSERT INTO retention_actions
-       (id, owner_email, offer_key, subscription_id, reason, comment, offer, offer_shown, outcome, resume_at,
-        discount_code, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, owner_email, offer_key, subscription_id, reason, reason_category, comment, offer, offer_shown, outcome,
+        resume_at, discount_code, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,
@@ -456,6 +461,11 @@ export async function recordRetentionAction(env, row) {
       row.offerKey,
       row.subscriptionId,
       row.reason || "",
+      row.reason || row.comment
+        ? cancelCategory(row.reason, row.comment)
+        : row.outcome === "cancel_scheduled"
+          ? UNCLASSIFIED
+          : "",
       (row.comment || "").slice(0, 1000),
       row.offer || "",
       row.offerShown || "",
