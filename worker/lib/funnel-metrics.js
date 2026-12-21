@@ -192,11 +192,13 @@ function dodoRefundsByPayment(list) {
   return byPayment;
 }
 
-export async function loadFunnelRows(env, sinceIso, { owners: onlyOwners = null } = {}) {
+export async function loadFunnelRows(env, sinceIso, { owners: onlyOwners = null, signupsSince = sinceIso } = {}) {
   const db = env.WAITLIST_DB;
   const [signups, trials, charges, refunds, fixPacks, addons] = await Promise.all([
     all(
-      db.prepare(`SELECT lower(email) AS owner, created_at FROM waitlist_leads WHERE created_at >= ?`).bind(sinceIso)
+      db
+        .prepare(`SELECT lower(email) AS owner, created_at FROM waitlist_leads WHERE created_at >= ?`)
+        .bind(signupsSince)
     ),
     all(db.prepare(`SELECT email_hash, started_at, ends_at FROM pro_trials WHERE started_at >= ?`).bind(sinceIso)),
     all(
@@ -254,7 +256,7 @@ export async function loadFunnelRows(env, sinceIso, { owners: onlyOwners = null 
   const signupRows = signups.filter((row) => keep(row.owner)).map((row) => ({ owner: row.owner, at: row.created_at }));
   const trialByHash = new Map(trials.map((row) => [row.email_hash, row]));
   const trialRows = [];
-  for (const owner of new Set(signupRows.map((row) => row.owner))) {
+  for (const owner of new Set([...signupRows.map((row) => row.owner), ...(wanted || [])])) {
     const trial = trialByHash.get(await trialHash(owner));
     if (trial) trialRows.push({ owner, startedAt: trial.started_at, endsAt: trial.ends_at });
   }
