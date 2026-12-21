@@ -23,6 +23,7 @@ import { savedTagChoices, withTagChoices } from "../../../shared/ai-prompt-tags.
 import { TableExport } from "../../components/TableExport.jsx";
 import { countryName } from "../../lib/countries.js";
 import { CodingAgentPanel } from "./CodingAgentPanel.jsx";
+import { AiFollowUps } from "./AiFollowUps.jsx";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -303,6 +304,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, demandOn = false, e
               />
             </Suspense>
           )}
+          <AiFollowUps id={site.id} />
           <TopicCompare id={site.id} />
           <button className="text-button" onClick={() => setVerdicts((value) => !value)} type="button">
             {verdicts ? "Hide before and after" : "Did a change move AI answers?"}
