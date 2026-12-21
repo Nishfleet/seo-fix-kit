@@ -60,7 +60,7 @@ export function seoMythsHtml(origin) {
       ${SEO_MYTHS.map((myth) => mythSection(myth, origin)).join("")}
       <section class="band" id="close-calls">
         <h2>Close calls we do flag</h2>
-        <p>A few of our checks sit near these myths, so here is where we draw the line. We flag a long title because search results cut it off, not because a character count ranks. We flag very thin pages as a rule of thumb to review, not as a word count Google requires. Both say so in the report, along with the evidence.</p>
+        <p>A few of our checks sit near these myths, so here is where we draw the line. We flag a long title because search results cut it off, not because a character count ranks. We note very thin pages as a prompt to review, not as a word count Google requires. We note several H1s on one page for screen-reader users, not for rankings, since Google handles them fine. Each says so in the report, along with the evidence.</p>
         <p>Think we flag something we shouldn't, or miss a myth? Tell us at <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>. Read <a href="${origin}/methodology">how the audit works</a> for the rest of our method.</p>
       </section>`,
     structuredData: [
