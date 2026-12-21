@@ -2,6 +2,8 @@ import { channelFor, revenueTimeline } from "../lib/attribution.js";
 import { adminAccessStatus, adminDeniedJson, logAdminAction } from "../lib/auth.js";
 import { FUNNEL_WEEKS, funnelCohorts, loadFunnelRows } from "../lib/funnel-metrics.js";
 import { jsonNoStore } from "../lib/http.js";
+import { cancelCategoryBreakdown } from "../../shared/cancel-reasons.js";
+import { experimentReport } from "../lib/paywall-experiments.js";
 import {
   cohortTable,
   featureAdoption,
@@ -97,6 +99,23 @@ async function cancellations(env, now) {
   });
 }
 
+export async function cancelCategories(env, now = Date.now()) {
+  const since = iso(now - 90 * DAY_MS);
+  const list = await rows(
+    env.WAITLIST_DB.prepare(
+      `SELECT reason, comment, reason_category AS category, outcome, created_at AS at FROM retention_actions
+        WHERE created_at >= ?1 AND outcome IN ('cancel_scheduled', 'saved')
+       UNION ALL
+       SELECT f.reason, f.detail, f.reason_category, 'cancel_scheduled', f.answered_at FROM cancel_feedback f
+        WHERE f.answered_at >= ?1 AND NOT EXISTS (
+          SELECT 1 FROM retention_actions r WHERE r.owner_email = f.owner_email AND r.outcome = 'cancel_scheduled'
+            AND r.created_at >= ?1)`
+    ).bind(since)
+  );
+  const within = (days) => list.filter((row) => Date.parse(row.at) >= now - days * DAY_MS);
+  return { d30: cancelCategoryBreakdown(within(30)), d90: cancelCategoryBreakdown(list) };
+}
+
 async function featureUses(env, now) {
   const since = iso(weekStarts(now, WEEKS)[0]);
   const list = await rows(
@@ -179,13 +198,15 @@ export async function revenueDigest(env, now = Date.now()) {
 
 export async function revenueAndProductMetrics(env, now = Date.now()) {
   const { timeline, priced, estimated } = await revenueTimeline(env);
-  const [cohortData, uses, cancels, rates, channels, funnelRows] = await Promise.all([
+  const [cohortData, uses, cancels, rates, channels, funnelRows, experiments, categories] = await Promise.all([
     cohortInputs(env, now),
     featureUses(env, now),
     cancellations(env, now),
     refundDisputeRates(env, now),
     ltvByChannel(env, timeline, now),
-    loadFunnelRows(env, iso(weekStarts(now, FUNNEL_WEEKS)[0]))
+    loadFunnelRows(env, iso(weekStarts(now, FUNNEL_WEEKS)[0])),
+    experimentReport(env, { now }),
+    cancelCategories(env, now)
   ]);
   return {
     generatedAt: iso(now),
@@ -195,7 +216,9 @@ export async function revenueAndProductMetrics(env, now = Date.now()) {
     adoption: featureAdoption({ uses, timeline, now, weeks: WEEKS }),
     channels,
     funnel: funnelCohorts(funnelRows, { now, weeks: FUNNEL_WEEKS }),
+    experiments,
     saveOutcomes: saveOutcomes(cancels, timeline),
+    cancelCategories: categories,
     rates
   };
 }

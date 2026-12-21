@@ -151,6 +151,26 @@ export class SeoFixKit {
     return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/send-to-clients`);
   }
 
+  listSocialLeads(params = {}) {
+    return this.request("GET", `/v1/social-leads`, { query: pick(params, ["mode", "status"]) });
+  }
+
+  addSocialLead(body) {
+    return this.request("POST", `/v1/social-leads`, { body });
+  }
+
+  setSocialLeadSettings(body) {
+    return this.request("PUT", `/v1/social-leads/settings`, { body });
+  }
+
+  scanSocialLeads(body) {
+    return this.request("POST", `/v1/social-leads/scan`, { body });
+  }
+
+  updateSocialLead(params = {}, body) {
+    return this.request("PATCH", `/v1/social-leads/${encodeURIComponent(need(params, "lead_id"))}`, { body });
+  }
+
   listAiVisibilitySites() {
     return this.request("GET", `/v1/ai-visibility/sites`);
   }
@@ -323,6 +343,10 @@ export class SeoFixKit {
     return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/cms-fixes/preview`, {
       body
     });
+  }
+
+  getPowerLinks(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/power-links`);
   }
 
   traceRedirect(params = {}) {

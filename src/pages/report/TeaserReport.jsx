@@ -7,6 +7,7 @@ import { fixPackCheckoutErrorOutcome, fixPackCheckoutOutcome } from "../../fix-p
 import { usePricingPreview } from "../../hooks/usePricingPreview.js";
 import { formatCount } from "../../lib/format.js";
 import { requestFixQuote } from "../../lib/requests.js";
+import { teaserStakes } from "../../lib/teaser-stakes.js";
 import { FixRequestStatusPanel } from "./RepairOfferPanels.jsx";
 import { ScoreRing, ServedErrorNotice } from "./ScoreRing.jsx";
 
@@ -21,9 +22,8 @@ export function TeaserReport({ report }) {
   const servedError = Boolean(report.servedError);
   const pricing = usePricingPreview(locked.total > 0 && !servedError);
   const host = report.url ? new URL(report.url).hostname : "your site";
-  const score = Number(report.score);
-  const projected = report.projectedScore;
   const checkoutParam = new URLSearchParams(window.location.search).get("checkout");
+  const stakes = teaserStakes({ report, locked });
 
   async function unlock() {
     setStatus("submitting");
@@ -87,18 +87,6 @@ export function TeaserReport({ report }) {
               )}
             </h2>
           </div>
-          {projected?.to > score && (
-            <p className="teaser-gain">
-              Fixing the top {plural(projected.fixes, "problem")} would take this score from {projected.from} to{" "}
-              <strong>{projected.to}</strong>.
-            </p>
-          )}
-          {locked.clicksAtStake > 0 && (
-            <p className="teaser-gain">
-              The pages with these problems get <strong>{formatCount(locked.clicksAtStake)}</strong> Google clicks a
-              month. Unlock to see which fixes protect them.
-            </p>
-          )}
           {locked.areas.length > 0 && (
             <ul className="teaser-areas">
               {locked.areas.map((row) => (
@@ -290,16 +278,56 @@ export function TeaserReport({ report }) {
       )}
 
       {locked.total > 0 && !servedError && (
-        <aside className="paid-panel teaser-unlock">
+        <aside className="paid-panel teaser-unlock" aria-labelledby="teaser-unlock-title">
           <div>
             <p className="beta-eyebrow">Unlock the fixes</p>
-            <h3>See every problem, the page it is on, the proof, and the fix ready to paste</h3>
-            <EarlyBird offer={report.earlyBird} />
+            <h3 id="teaser-unlock-title">
+              {stakes.lead.kind === "critical" ? (
+                <>
+                  Fix the {plural(stakes.lead.count, "critical problem")} on {host}
+                </>
+              ) : (
+                <>
+                  Fix the {plural(stakes.lead.count, "problem")} on {host}
+                </>
+              )}
+            </h3>
+            <ul className="teaser-stakes" aria-label="What is at stake">
+              {stakes.score && (
+                <li>
+                  Your score goes from {stakes.score.from} to <strong>{stakes.score.to}</strong> once the top{" "}
+                  {plural(stakes.score.fixes, "fix", "fixes")} are in.
+                </li>
+              )}
+              {stakes.clicks > 0 && (
+                <li>
+                  The affected pages get <strong>{formatCount(stakes.clicks)}</strong> Google clicks a month.
+                </li>
+              )}
+              {stakes.topArea && (
+                <li>
+                  Most of the damage is in <strong>{stakes.topArea.area}</strong>:{" "}
+                  {plural(stakes.topArea.count, "problem")}.
+                </li>
+              )}
+              {stakes.pages > 0 && <li>{plural(stakes.pages, "page")} need a change.</li>}
+            </ul>
             <p>
-              Unlock this report with a Fix Pack
-              {pricing.status === "available" ? <> ({pricing.displayPrice}, one-time)</> : ""}, or get a plan that
-              unlocks every report and checks your site every week. We don’t guarantee rankings or traffic.
+              You get each problem&rsquo;s page, the proof and a fix ready to paste, then a rerun that confirms it
+              worked.
             </p>
+            <p className="teaser-price">
+              {pricing.status === "available" ? (
+                <>
+                  Fix Pack: <strong>{pricing.displayPrice}</strong> once, for this report.
+                </>
+              ) : (
+                <>Fix Pack: one payment, for this report.</>
+              )}{" "}
+              Or choose a plan that unlocks every report and checks your site every week.
+            </p>
+            <EarlyBird offer={report.earlyBird} />
+            <p className="quiet-note">We don&rsquo;t guarantee rankings or traffic.</p>
           </div>
           <span className="checkout-action">
             <button
@@ -308,7 +336,11 @@ export function TeaserReport({ report }) {
               onClick={unlock}
               type="button"
             >
-              {status === "submitting" ? "Opening checkout…" : "Unlock this report"}
+              {status === "submitting"
+                ? "Opening checkout…"
+                : stakes.total === 1
+                  ? "Unlock the fix"
+                  : `Unlock all ${formatCount(stakes.total)} fixes`}
             </button>
             <a className="app-button-secondary" href="/beta/billing">
               See plans

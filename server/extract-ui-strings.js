@@ -9,6 +9,7 @@ const SOURCES = ["src"];
 const EXTRA_FILES = [
   "shared/site-nav.js",
   "shared/offers.js",
+  "shared/cancel-reasons.js",
   "shared/support-answers.js",
   "worker/lib/plan-pricing.js",
   "shared/pricing-flags.js",

@@ -9,6 +9,9 @@ export const VENDOR_HOSTS = Object.freeze([
   "api.x.ai",
   "api.meta.ai",
   "api.search.brave.com",
+  "api.x.com",
+  "oauth.reddit.com",
+  "www.reddit.com",
   "www.clarity.ms",
 
   "*.googleapis.com",

@@ -405,6 +405,11 @@ export async function fetchPricingPreview() {
 
 export const fetchPublicPlans = async () => apiFetch("/api/public-pricing", { fallbackError: "Plans didn’t load." });
 
+export const fetchPaywallVariants = async (surface) =>
+  apiFetch(`/api/paywall/variants?surface=${encodeURIComponent(surface)}`, {
+    fallbackError: "Plans didn’t load."
+  });
+
 export async function loadAdmin(token, setAdminData, setAdminStatus, setAdminMessage, onSessionReady) {
   setAdminStatus("loading");
   setAdminMessage("");
@@ -583,6 +588,10 @@ export const loadUninstallCheck = async (connectionId) =>
   });
 export const revertAllCmsFixes = async (connectionId) =>
   send("POST", `/api/fix-connections/${enc(connectionId)}/revert-all`, {}, "Your CMS didn’t answer. Try again.");
+export const fetchPowerLinks = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/power-links`, {
+    fallbackError: "Internal link suggestions didn’t load. Try again."
+  });
 export const cmsFixAction = async (reportId, action, body = {}) =>
   send(
     "POST",

@@ -346,7 +346,9 @@ export const HELP_ARTICLES = [
       "contentful",
       "magento",
       "webflow localization",
-      "locale"
+      "locale",
+      "internal links",
+      "power pages"
     ],
     body: [
       "The **Apply the fixes in your CMS** panel appears on unlocked reports.",
@@ -384,7 +386,16 @@ export const HELP_ARTICLES = [
       },
       "Links on your site that return a 404 or 410 come with a suggested 301 redirect to the closest live page. Tick it in the preview to apply it. It works on WordPress, Shopify (as a URL redirect), HubSpot (as a URL redirect) and the edge worker, and **Undo** removes the redirect or puts back the one that was there before. On Shopify, if the panel asks, approve SEO Fix Kit's updated permissions in your Shopify admin and reconnect once.",
       "AI assistants can do the same through the MCP tools `get_cms_fixes`, `get_cms_fix_preview`, `apply_cms_fixes`, `verify_cms_fix` and `rollback_cms_fix`, or the `/v1/audits/{id}/cms-fixes` API. They show you the preview and apply only what you approve.",
-      "For redirects, `list_redirects` lists the audit's redirected pages, chains, 302s and links that point at a redirect, `get_redirect_trace` follows one URL hop by hop, and `get_redirect_preview` then `set_redirect` add or change one redirect in the CMS after you approve it. The API is `/v1/redirects/trace` and `/v1/audits/{id}/redirects`."
+      "For redirects, `list_redirects` lists the audit's redirected pages, chains, 302s and links that point at a redirect, `get_redirect_trace` follows one URL hop by hop, and `get_redirect_preview` then `set_redirect` add or change one redirect in the CMS after you approve it. The API is `/v1/redirects/trace` and `/v1/audits/{id}/redirects`.",
+      { heading: "Link your strongest pages to pages almost on page one" },
+      "When the report has Search Console data, the **Lift pages that are almost on page one** panel suggests internal links from your most-linked pages (the most internal links in the crawl, plus backlinks where we have them) to pages ranking 5 to 15 in Google. Each link uses the target page's top search as its words, and skips pages that already link there. Up to 3 links go to each page and 20 in all.",
+      {
+        list: [
+          "**Links the words where the page already says them**: the search already appears in the text, so those words become the link.",
+          "**Adds a sentence**: otherwise a short sentence, like Read more about [widget pricing]., goes after the paragraph that shares the most words, or at the end. Edit it first if you like, keeping the link words in [square brackets]."
+        ]
+      },
+      "Untick any you don't want, click **Preview**, then **Add links**. It writes through your WordPress connection, and **Undo** takes the links and any added sentence out again. The MCP tool is `get_power_links`, and the API is `/v1/audits/{id}/power-links`."
     ],
     related: ["github-pull-requests", "repair-queue", "verify-site"]
   },
@@ -1624,7 +1635,7 @@ export const HELP_ARTICLES = [
       "Open **Billing** in the app. It shows your plan, when it renews and your payment history. Click **Manage billing** to update your card, change your billing details or download invoices.",
       "Plans are billed monthly and renew automatically. Yearly billing is coming soon: once it is on, a **Pay yearly** box appears when you upgrade, and we email you before each yearly renewal.",
       { heading: "Paid data" },
-      "Pro and Agency Workspace include a monthly paid data allowance. It covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from every engine we track, keyword, traffic and backlink research, content scores, local citation checks, competitor ads and AI drafts. The **Paid data** card on the Billing page shows how much is left and what used it this month, and the same meter sits on the rankings, AI visibility, research and competitor ads panels. When it runs out, those pause until the 1st, or until you add a top-up. If one day ever uses half the month, which normal use never does, your paid data pauses until midnight UTC so a fault can't use up the rest, and the meter says when it resumes. Your audits, fixes and Search Console data keep working.",
+      "Pro and Agency Workspace include a monthly paid data allowance. It covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from every engine we track, keyword, traffic and backlink research, content scores, local citation checks, competitor ads, social lead searches and AI drafts. The **Paid data** card on the Billing page shows how much is left and what used it this month, and the same meter sits on the rankings, AI visibility, research and competitor ads panels. When it runs out, those pause until the 1st, or until you add a top-up. If one day ever uses half the month, which normal use never does, your paid data pauses until midnight UTC so a fault can't use up the rest, and the meter says when it resumes. Your audits, fixes and Search Console data keep working.",
       { heading: "Cancel your plan" },
       "Click **Cancel plan** next to your renewal date on the Billing page. You can tell us why, and depending on the reason you may see one offer before you confirm: a pause, a cheaper plan, yearly billing or a discount. Take it or click **Cancel** anyway: there is only ever one offer.",
       "Your plan stays on until the end of the period you paid for and doesn't renew. Changed your mind? Click **Keep my plan** any time before it ends. Afterwards, reports you made on the plan stay readable for 14 days and are kept for 30 days, then deleted. See [How long reports are kept](/docs/report-history).",
