@@ -176,6 +176,12 @@ export function keywordCount(text, keyword) {
   ).length;
 }
 
+export function disclosureWarning(body, brand) {
+  return brand && !new RegExp(escapeRegex(brand), "i").test(String(body || ""))
+    ? `Say you work on ${brand}: Reddit asks for it and readers trust it.`
+    : "";
+}
+
 export function draftWarnings(channelId, post, { keyword = "", link = "", brand = "" } = {}) {
   const channel = channelById(channelId);
   if (!channel) return ["Unknown channel."];
@@ -189,8 +195,8 @@ export function draftWarnings(channelId, post, { keyword = "", link = "", brand 
   if (keywordCount(body, keyword) > limit)
     warnings.push(`"${keyword}" appears more than ${limit} times. Write for people, not for the keyword.`);
   if ((body.match(/#[\p{L}\p{N}_]+/gu) || []).length > 5) warnings.push("More than 5 hashtags.");
-  if (channel.disclosure && brand && !new RegExp(escapeRegex(brand), "i").test(body))
-    warnings.push(`Say you work on ${brand}: Reddit asks for it and readers trust it.`);
+  const disclosure = channel.disclosure ? disclosureWarning(body, brand) : "";
+  if (disclosure) warnings.push(disclosure);
   return warnings;
 }
 
