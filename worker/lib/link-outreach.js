@@ -17,7 +17,7 @@ import {
   topicTerms
 } from "../../shared/link-outreach.js";
 import { cleanText } from "../../shared/text.js";
-import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { fetchPublicUrl, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { runBounded } from "./bounded.js";
 import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
@@ -37,11 +37,6 @@ export class LinkOutreachError extends Error {
     this.status = status;
     this.code = code;
   }
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- public pages and fixed open APIs, guarded by fetchPublicUrl
-  return fetch(input, init);
 }
 
 async function cached(env, key, maxAgeMs, now, load) {
@@ -65,7 +60,7 @@ async function getJson(fetcher, url) {
   return response.ok ? response.json().catch(() => null) : null;
 }
 
-export function politeFetcher(fetcher = vendorFetch, privateAddressResolver = resolvesToPrivateAddress) {
+export function politeFetcher(fetcher = safeFetch, privateAddressResolver = resolvesToPrivateAddress) {
   const robots = new Map();
   const allowed = async (url) => {
     const origin = url.origin;
@@ -129,7 +124,7 @@ export function brandFor(report, override = "") {
 export async function unlinkedMentionsFor(
   env,
   report,
-  { brand = "", fetcher = vendorFetch, privateAddressResolver, now = Date.now() } = {}
+  { brand = "", fetcher = safeFetch, privateAddressResolver, now = Date.now() } = {}
 ) {
   const site = registrableDomain(report?.url || "");
   const name = brandFor(report, brand);
@@ -189,7 +184,7 @@ export async function cachedMentions(env, report, brands = []) {
   return rows;
 }
 
-export async function journalistRequestsFor(env, report, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function journalistRequestsFor(env, report, { fetcher = safeFetch, now = Date.now() } = {}) {
   const terms = topicTerms(report);
   const feed = await cached(env, "link-outreach/journorequests.json", HOUR_MS, now, async () => {
     const lists = await Promise.all(
@@ -214,7 +209,7 @@ export async function journalistRequestsFor(env, report, { fetcher = vendorFetch
 export async function contactsFor(
   env,
   domainInput,
-  { fetcher = vendorFetch, privateAddressResolver, now = Date.now() } = {}
+  { fetcher = safeFetch, privateAddressResolver, now = Date.now() } = {}
 ) {
   const domain = registrableDomain(domainInput);
   if (!domain) throw new LinkOutreachError("Pass a site, like blog.com.", 400, "BAD_DOMAIN");
@@ -244,7 +239,7 @@ export async function checkPromisedLinks(
   env,
   ownerEmail,
   site,
-  { fetcher = vendorFetch, privateAddressResolver, now = Date.now(), watch = false, staleBefore = "" } = {}
+  { fetcher = safeFetch, privateAddressResolver, now = Date.now(), watch = false, staleBefore = "" } = {}
 ) {
   const rows = await env.WAITLIST_DB.prepare(
     watch
@@ -279,7 +274,7 @@ export async function checkPromisedLinks(
 export async function draftOutreachEmail(
   env,
   { ownerEmail, accessMode, report, opportunity, contactName = "" },
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, now = Date.now() } = {}
 ) {
   if (!env?.AI_VISIBILITY_ANTHROPIC_API_KEY)
     throw new LinkOutreachError("AI outreach drafts aren't switched on yet.", 503, "OUTREACH_DRAFTS_OFF");

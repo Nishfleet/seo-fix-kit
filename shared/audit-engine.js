@@ -161,7 +161,7 @@ import {
   verticalFindings
 } from "./vertical-rules.js";
 import { buildVisualSearch } from "./visual-search.js";
-import { lookupBrandAuthority } from "./brand-authority.js";
+import { lookupBrandAuthority, siteKind } from "./brand-authority.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { baseTagFacts, htmlHygiene, hygieneFindings, retiredMarkup } from "./hygiene-rules.js";
@@ -211,7 +211,7 @@ import {
 import { sitemapFindings } from "./sitemap-rules.js";
 import { writingFindings } from "./writing-rules.js";
 import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
-import { fetchPublicUrl, isPrivateHost } from "./url-safety.js";
+import { fetchPublicUrl, isPrivateHost, safeFetch } from "./url-safety.js";
 import { inlineSchemaJson } from "./inline-markup.js";
 import { backgroundImageFindings } from "./background-image-rules.js";
 import { severityRank } from "./text.js";
@@ -265,8 +265,7 @@ const PERFORMANCE_LIMITS = {
 
 export function createAuditEngine({
   launchBrowser,
-  // eslint-disable-next-line no-restricted-properties -- customer URLs go through fetchPublicUrl; only the fixed PageSpeed host is called directly
-  fetchImpl = globalThis.fetch,
+  fetchImpl = safeFetch,
   pagespeedApiKey = "",
   pagespeedDisabled = false,
   youtubeApiKey = "",
@@ -750,6 +749,10 @@ export function createAuditEngine({
       : await lookupBrandAuthority(fetchImpl, {
           wikidata: siteProbes.wikidata,
           profiles: pages[0]?.orgSameAs?.profiles || [],
+          kind: siteKind({
+            schemaTypes: pages[0]?.rendered?.schemaTypes || pages[0]?.static?.schemaTypes || [],
+            local: Boolean(pages[0]?.localSchema)
+          }),
           youtubeApiKey: allowLocalAudits ? "" : youtubeApiKey
         }).catch(() => null);
     if (authority) report.brandAuthority = authority;

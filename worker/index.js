@@ -650,6 +650,14 @@ const realVisitors = {
   rumPreflight: lazy(load_real_visitors, "rumPreflight"),
   rumScript: lazy(load_real_visitors, "rumScript")
 };
+const load_clarity = () => import("./routes/clarity.js");
+const clarity = {
+  getReportClarity: lazy(load_clarity, "getReportClarity"),
+  connectReportClarity: lazy(load_clarity, "connectReportClarity"),
+  syncReportClarity: lazy(load_clarity, "syncReportClarity"),
+  deleteReportClarity: lazy(load_clarity, "deleteReportClarity"),
+  apiGetClarity: lazy(load_clarity, "apiGetClarity")
+};
 const load_ai_traffic_api = () => import("./routes/ai-traffic-api.js");
 const aiTrafficApi = {
   apiGetAiCrawlers: lazy(load_ai_traffic_api, "apiGetAiCrawlers"),
@@ -887,6 +895,8 @@ const aiVisibility = {
   createAiVisibilitySite: lazy(load_ai_visibility, "createAiVisibilitySite"),
   getAiVisibilitySite: lazy(load_ai_visibility, "getAiVisibilitySite"),
   getAiVisibilityIdeas: lazy(load_ai_visibility, "getAiVisibilityIdeas"),
+  getAiFollowUps: lazy(load_ai_visibility, "getAiFollowUps"),
+  trackAiFollowUp: lazy(load_ai_visibility, "trackAiFollowUp"),
   getAiVisibilityTopics: lazy(load_ai_visibility, "getAiVisibilityTopics"),
   getAiVisibilityConsensus: lazy(load_ai_visibility, "getAiVisibilityConsensus"),
   getAiVisibilitySentiment: lazy(load_ai_visibility, "getAiVisibilitySentiment"),
@@ -1355,6 +1365,8 @@ app.get("/api/ai-visibility", route(aiVisibility.getAiVisibility));
 app.post("/api/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite));
 app.get("/api/ai-visibility/sites/:id", route(aiVisibility.getAiVisibilitySite));
 app.get("/api/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityIdeas));
+app.get("/api/ai-visibility/sites/:id/follow-ups", route(aiVisibility.getAiFollowUps));
+app.post("/api/ai-visibility/sites/:id/follow-ups/track", route(aiVisibility.trackAiFollowUp));
 app.get("/api/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
 app.get("/api/ai-visibility/sites/:id/consensus", route(aiVisibility.getAiVisibilityConsensus));
 app.get("/api/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
@@ -1372,6 +1384,8 @@ app.post("/v1/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySi
 app.post("/v1/ai-visibility/explore", route(aiVisibility.exploreAiVisibility));
 app.delete("/v1/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
 app.get("/v1/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityIdeas));
+app.get("/v1/ai-visibility/sites/:id/follow-ups", route(aiVisibility.getAiFollowUps));
+app.post("/v1/ai-visibility/sites/:id/follow-ups/track", route(aiVisibility.trackAiFollowUp));
 app.get("/v1/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
 app.get("/v1/ai-visibility/sites/:id/consensus", route(aiVisibility.getAiVisibilityConsensus));
 app.get("/v1/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
@@ -1754,6 +1768,7 @@ app.delete("/v1/sites/:host/ai-search-performance", route(aiSearchPerformance.ap
 app.get("/v1/sites/:host/ai-crawlers", route(aiTrafficApi.apiGetAiCrawlers));
 app.get("/v1/sites/:host/agent-desk", route(apiGetAgentDesk));
 app.get("/v1/sites/:host/ai-referrals", route(aiTrafficApi.apiGetAiReferrals));
+app.get("/v1/sites/:host/clarity", route(clarity.apiGetClarity));
 app.post("/v1/sites/:host/notes", route(siteNotes.apiPostSiteNote));
 app.delete("/v1/sites/:host/notes/:id", route(siteNotes.apiRemoveSiteNote));
 app.get("/v1/sites/:host/segments", route(siteSegments.apiGetSiteSegments));
@@ -1961,6 +1976,10 @@ app.post("/api/callrail", route(callrail.saveCallRail));
 app.post("/api/callrail/sync", route(callrail.syncCallRailNow));
 app.delete("/api/callrail", route(callrail.deleteCallRail));
 app.get("/api/reports/:id/callrail", paramRoute(callrail.reportCallRail));
+app.get("/api/reports/:id/clarity", paramRoute(clarity.getReportClarity));
+app.post("/api/reports/:id/clarity", paramRoute(clarity.connectReportClarity));
+app.post("/api/reports/:id/clarity/sync", paramRoute(clarity.syncReportClarity));
+app.delete("/api/reports/:id/clarity", paramRoute(clarity.deleteReportClarity));
 app.get("/api/bigquery", route(bigquery.getBigQueryExport));
 app.post("/api/bigquery", route(bigquery.saveBigQueryExport));
 app.delete("/api/bigquery", route(bigquery.deleteBigQueryExport));

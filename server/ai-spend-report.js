@@ -1,5 +1,6 @@
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { safeFetch } from "../shared/url-safety.js";
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const WORKER = "seo-fix-kit";
@@ -93,8 +94,7 @@ export function totalsByFeature(rows) {
 }
 
 async function cloudflare(path, { token, method = "GET", body } = {}) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor host: the Cloudflare API
-  const response = await fetch(`https://api.cloudflare.com/client/v4${path}`, {
+  const response = await safeFetch(`https://api.cloudflare.com/client/v4${path}`, {
     method,
     headers: { authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined

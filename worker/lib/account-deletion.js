@@ -333,6 +333,9 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM report_feeds WHERE owner_email = ?`, e),
     run(`DELETE FROM callrail_connections WHERE owner_email = ?`, e),
     run(`DELETE FROM callrail_daily_calls WHERE owner_email = ?`, e),
+    run(`DELETE FROM clarity_connections WHERE owner_email = ?`, e),
+    run(`DELETE FROM clarity_pages WHERE owner_email = ?`, e),
+    run(`DELETE FROM clarity_channels WHERE owner_email = ?`, e),
     run(`DELETE FROM bigquery_exports WHERE owner_email = ?`, e),
     run(`DELETE FROM deploy_hooks WHERE owner_email = ?`, e),
     shareLinks,
@@ -381,6 +384,12 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
       e
     ),
     run(`DELETE FROM ai_visibility_runs WHERE owner_email = ?`, e),
+    run(
+      `DELETE FROM ai_follow_up_questions WHERE owner_email = ? OR site_id IN (SELECT id FROM ai_visibility_sites WHERE
+        owner_email = ?)`,
+      e,
+      e
+    ),
     run(`DELETE FROM ai_visibility_sites WHERE owner_email = ?`, e),
     run(`DELETE FROM ai_visibility_explores WHERE owner_email = ?`, e),
 
