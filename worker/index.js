@@ -172,6 +172,9 @@ const saveLargeRenderedCrawlBatchProof = lazy(load_large_crawls, "saveLargeRende
 const storeLargeCrawlFrontierChunk = lazy(load_large_crawls, "storeLargeCrawlFrontierChunk");
 
 const load_admin_metrics = () => import("./routes/admin-metrics.js");
+const load_paywall = () => import("./routes/paywall.js");
+const getPaywallVariants = lazy(load_paywall, "getPaywallVariants");
+const pricingWithExperiments = lazy(load_paywall, "pricingWithExperiments");
 const getRevenueMetrics = lazy(load_admin_metrics, "getRevenueMetrics");
 const load_fix_kit = () => import("./routes/fix-kit.js");
 const downloadFixKit = lazy(load_fix_kit, "downloadFixKit");
@@ -1284,6 +1287,7 @@ app.post("/api/beta/agency-checkout", route(requestAgencyCheckout));
 app.post("/api/beta/repair-sprint-checkout", route(requestRepairSprintCheckout));
 app.get("/api/pricing-preview", route(getFixPackPricingPreview));
 app.get("/api/public-pricing", route(getPublicPlanPricing));
+app.get("/api/paywall/variants", route(getPaywallVariants));
 app.get("/api/billing/data-allowance", route(packaging.getDataAllowance));
 app.get("/api/billing/extras", route(packaging.getBillingExtras));
 app.post("/api/billing/addon-checkout", route(packaging.requestAddonCheckout));
@@ -2224,7 +2228,9 @@ app.get("/pricing", async (c) =>
     pages.pricingHtml(
       originOf(c),
       ...(await Promise.all([
-        loadPublicPlans(c.env, { country: dodoCountryFromRequest(c.req.raw) }),
+        loadPublicPlans(c.env, { country: dodoCountryFromRequest(c.req.raw) }).then((pricing) =>
+          pricingWithExperiments(c.req.raw, c.env, pricing)
+        ),
         approvedQuotes(c.env)
       ]))
     ),
