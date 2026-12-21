@@ -2,6 +2,7 @@ import { VERSION } from "./audit-engine.js";
 import { readOnlyKeyAllows } from "./read-only-keys.js";
 import { WEBHOOK_EVENTS, WEBHOOK_EVENT_DETAILS, WEBHOOK_EVENT_SAMPLES } from "./webhook-events.js";
 import { AGENCY_PATHS } from "./openapi-agency.js";
+import { SOCIAL_LEAD_PATHS } from "./openapi-social-leads.js";
 import { AI_VISIBILITY_SEARCH_IDEA_NOTE } from "./subprocessors.js";
 
 const LOCAL_ERRORS = {
@@ -158,6 +159,11 @@ export const OPENAPI = {
         "Clients, work logs, client report emails, white-label links, client summaries, prospects, leads and proposals."
     },
     {
+      name: "Social leads",
+      description:
+        "People on Reddit and X asking for SEO or AI answer help, each with a quick check of their site and a drafted reply. Drafts only: nothing is posted for you."
+    },
+    {
       name: "Local",
       description:
         "Google Business Profile and Maps: rank grid, performance, reviews and replies, posts and profile edits. Needs a connected Google account and a paid plan."
@@ -165,6 +171,7 @@ export const OPENAPI = {
   ],
   paths: {
     ...AGENCY_PATHS,
+    ...SOCIAL_LEAD_PATHS,
     "/v1/ai-visibility/sites": {
       get: {
         operationId: "listAiVisibilitySites",

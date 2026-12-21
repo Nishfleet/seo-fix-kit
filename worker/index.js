@@ -509,6 +509,8 @@ const agencyApi = {
 };
 const load_agency_leads = () => import("./routes/agency-leads.js");
 const agencyLeads = { findLeads: lazy(load_agency_leads, "findLeads") };
+const load_social_leads = () => import("./routes/social-leads.js");
+const socialLeads = lazy(load_social_leads, "socialLeads");
 const load_bulk = () => import("./routes/bulk.js");
 const bulk = { bulkUpdate: lazy(load_bulk, "bulkUpdate") };
 const load_push = () => import("./routes/push.js");
@@ -2038,6 +2040,16 @@ app.delete("/v1/audits/:id/shares/:share_id", badgeRoute(agencyApi.apiRevokeShar
 app.get("/v1/agency/prospects", badgeRoute(agencyApi.apiListProspects));
 app.post("/v1/agency/prospects", badgeRoute(agencyApi.apiStartProspects));
 app.post("/v1/agency/leads", badgeRoute(agencyApi.apiFindLeads));
+app.get("/v1/social-leads", route(socialLeads));
+app.post("/v1/social-leads", route(socialLeads));
+app.put("/v1/social-leads/settings", route(socialLeads));
+app.post("/v1/social-leads/scan", route(socialLeads));
+app.patch("/v1/social-leads/:id", route(socialLeads));
+app.get("/api/social-leads", route(socialLeads));
+app.post("/api/social-leads", route(socialLeads));
+app.put("/api/social-leads/settings", route(socialLeads));
+app.post("/api/social-leads/scan", route(socialLeads));
+app.patch("/api/social-leads/:id", route(socialLeads));
 app.get("/v1/agency/proposals", badgeRoute(agencyApi.apiListProposals));
 app.post("/v1/audits/:id/proposals", badgeRoute(agencyApi.apiCreateProposal));
 app.get("/v1/audits/:id/shares", badgeRoute(agencyApi.apiListShares));
@@ -2424,6 +2436,10 @@ export default {
         if (body.kind === "large-crawl-frontier") await storeLargeCrawlFrontierChunk(env, body);
         if (body.kind === "prospect" && isSafeUuid(String(body.id || ""))) {
           await agency.processProspect(env, body.id, { appOrigin: body.appOrigin || "https://seofixkit.com" });
+        }
+        if (body.kind === "social-lead" && isSafeUuid(String(body.id || ""))) {
+          const { processLead } = await import("./lib/social-leads.js");
+          await processLead(env, body.id);
         }
         message.ack();
       } catch (error) {
