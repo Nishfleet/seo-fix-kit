@@ -88,11 +88,11 @@ const monthIndex = (name) => MONTHS.indexOf(String(name).slice(0, 3).toLowerCase
 const clean = (value) =>
   String(value || "")
     .replace(/&nbsp;|&#160;/gi, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&rsquo;|&#8217;/g, "'")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim();
 const textOf = (markup) =>
@@ -220,7 +220,7 @@ export function buyingPageFacts(html, url, { now = Date.now() } = {}) {
   const kind = buyingPageKind(url);
   if (!kind || !html) return null;
   const raw = String(html).slice(0, 2_000_000);
-  const scripts = [...raw.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((match) => match[1]).join("\n");
+  const scripts = [...raw.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map((match) => match[1]).join("\n");
   const markup = stripRawTextBlocks(raw);
   const body = markup.match(/<body[\s\S]*?<\/body>/i)?.[0] || markup;
   const content = body.replace(/<(nav|footer)\b[\s\S]*?<\/\1>/gi, " ");
