@@ -1,4 +1,3 @@
-import { safeFetch } from "../../shared/url-safety.js";
 import {
   CLARITY_FRICTION,
   CLARITY_MAX_WINDOW_DAYS,
