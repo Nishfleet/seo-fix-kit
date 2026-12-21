@@ -226,7 +226,7 @@ export function categoryFindings({ listing = null, grid = null, pages = [] } = {
 function sameHost(value, host) {
   if (!host) return true;
   try {
-    return new URL(value).hostname === host;
+    return new URL(value).hostname.replace(/^www\./, "") === host.replace(/^www\./, "");
   } catch {
     return false;
   }
@@ -286,4 +286,160 @@ export function offerFindings(pages = []) {
       pageUrl: pageFacts(weak[0].page).url
     }
   ];
+}
+
+const MAX_SERVICES = 8;
+const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const MAX_CITIES = 6;
+const PRICE_RANGE =
+  /(?:[$£€₹]\s?\d[\d,.]*\s?(?:k\b)?\s?(?:-|–|—|to)\s?[$£€₹]?\s?\d[\d,.]*|\b(?:from|starting at|starts at|between)\s+[$£€₹]\s?\d|\d[\d,.]*\s?(?:-|–|to)\s?\d[\d,.]*\s?(?:dollars|pounds|euros|usd|gbp|eur)\b)/i;
+const TIME_RANGE =
+  /\b\d+\s?(?:-|–|to)\s?\d+\s?(?:hours?|hrs?|days?|weeks?|months?|minutes?|mins?)\b|\b(?:same|next)[-\s]day\b|\bwithin\s+\d+\s?(?:hours?|days?|weeks?)\b/i;
+const REVIEW_WORDS =
+  /\b(?:review|testimonial|rated|stars?|customer said|client said|what (?:our )?(?:customers|clients) say)\b/i;
+
+/** @param {any} listing a Business Profile location
+ * @param {any[]} locations every location on the account
+ * @param {string} host the audited host
+ * @returns {string[]} the towns the business serves: its own locality, service areas and other locations on this site */
+export function servedCities(listing, locations = [], host = "") {
+  const names = [
+    listing?.storefrontAddress?.locality,
+    ...(listing?.serviceArea?.places?.placeInfos || []).map((place) => String(place?.placeName || "").split(",")[0]),
+    ...(locations || [])
+      .filter((location) => sameHost(location?.websiteUri || "", host) || !host)
+      .map((location) => location?.storefrontAddress?.locality)
+  ];
+  const seen = new Map();
+  for (const name of names) {
+    const clean = String(name || "").trim();
+    if (clean.length > 2 && !seen.has(clean.toLowerCase())) seen.set(clean.toLowerCase(), clean);
+  }
+  return [...seen.values()].slice(0, MAX_CITIES);
+}
+
+/** @param {any} listing a Business Profile location
+ * @param {any[]} pages crawled pages
+ * @param {string[]} [cities] towns to strip from page names
+ * @returns {string[]} the services the business sells: its service pages, then its categories and listed services */
+export function servedServices(listing, pages = [], cities = []) {
+  const withoutTowns = (name) =>
+    cities
+      .reduce(
+        (text, city) =>
+          text.replace(new RegExp(`\\s*(?:\\b(?:in|near|around)\\s+)?\\b${escapeRegExp(city)}\\b`, "gi"), ""),
+        String(name || "")
+      )
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  const fromPages = pages.filter(isServicePage).map(serviceTopic).map(withoutTowns);
+  const fromListing = [
+    categoryName(listing?.categories?.primaryCategory),
+    ...(listing?.categories?.additionalCategories || []).map(categoryName),
+    ...(listing?.serviceItems || []).map((item) => item?.freeFormServiceItem?.label?.displayName || "")
+  ];
+  const seen = new Map();
+  for (const name of [...fromPages, ...fromListing]) {
+    const words = keyWords(name);
+    const key = words.join(" ");
+    if (!words.length || GENERIC_CATEGORIES.has(lower(name)) || seen.has(key)) continue;
+    seen.set(key, String(name).trim());
+  }
+  return [...seen.values()].slice(0, MAX_SERVICES);
+}
+
+const mentionsCity = (text, city) => new RegExp(`\\b${escapeRegExp(city)}\\b`, "i").test(text);
+
+/** @param {string} service a service
+ * @param {string} city a town
+ * @returns {string[]} long-tail questions a service-in-city page should answer */
+export function longTailQuestions(service, city) {
+  const name = lower(service);
+  return [
+    `How much does ${name} cost in ${city}?`,
+    `How long does ${name} take?`,
+    `Who is the best ${name} near ${city}?`,
+    `Do I need a permit or licence for ${name} in ${city}?`,
+    `Is there same-day or emergency ${name} in ${city}?`
+  ];
+}
+
+/** @param {{ listing?: any, locations?: any[], host?: string, pages?: any[] }} input the Business Profile, every location, the host and crawled pages
+ * @returns {any} each service-in-city page with what it misses, the service and town pairs with no page, and findings */
+export function serviceCityAudit({ listing = null, locations = [], host = "", pages = [] } = {}) {
+  const cities = servedCities(listing, locations, host);
+  const services = servedServices(listing, pages, cities);
+  if (!cities.length || !services.length) return null;
+  const address = String(listing?.storefrontAddress?.addressLines?.[0] || "").toLowerCase();
+  const checked = [];
+  const missing = [];
+  for (const service of services) {
+    const needed = keyWords(service);
+    for (const city of cities) {
+      const match = pages.find((page) => {
+        const facts = pageFacts(page);
+        return (
+          covers(pageWords(page), needed) &&
+          mentionsCity(`${pathOf(facts.url).replace(/[/_-]+/g, " ")} ${facts.title} ${facts.h1}`, city)
+        );
+      });
+      if (!match) {
+        missing.push({ service, city, questions: longTailQuestions(service, city) });
+        continue;
+      }
+      if (checked.some((row) => row.url === pageFacts(match).url)) continue;
+      const facts = pageFacts(match);
+      const first = String(match.rendered?.leadText || match.static?.leadText || facts.text.slice(0, 300));
+      const nameBoth = (text) => covers(new Set(keyWords(text)), needed) && mentionsCity(text, city);
+      const gaps = [];
+      if (!nameBoth(facts.title)) gaps.push("title doesn't name the service and the town");
+      if (!nameBoth(facts.h1)) gaps.push("main heading doesn't name the service and the town");
+      if (!nameBoth(first)) gaps.push("first paragraph doesn't name the service and the town");
+      if (!PRICE_RANGE.test(facts.text)) gaps.push("no price range");
+      if (!TIME_RANGE.test(facts.text)) gaps.push("no time range");
+      const localReview = facts.text
+        .split(/(?<=[.!?])\s+/)
+        .some((sentence) => REVIEW_WORDS.test(sentence) && mentionsCity(sentence, city));
+      if (!localReview) gaps.push(`no review from a customer in ${city}`);
+      const street = address.split(" ").slice(0, 2).join(" ");
+      if (street && !facts.text.toLowerCase().includes(street)) gaps.push("no office address");
+      if (!pageOffer(match).magnet) gaps.push("no next step for visitors not ready to call");
+      checked.push({ url: facts.url, service, city, gaps });
+    }
+  }
+  const findings = [];
+  const weak = checked.filter((row) => row.gaps.length);
+  if (weak.length) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: `${weak.length === 1 ? "A service-in-town page is" : `${weak.length} service-in-town pages are`} missing what converts local visitors`,
+      why: "A page for one service in one town ranks and converts when it says both in the title, heading and first line, gives price and time ranges, shows proof from that town (a review from a customer there and your address) and offers something to people who aren't ready to call.",
+      evidence: exampleList(weak.map((row) => `${row.url}: ${row.gaps.join(", ")}`)),
+      fix: 'On each page: put the service and the town in the title, H1 and first sentence; add a "Cost and time" section with real ranges; quote a review from a customer in that town and show your address; and add a calculator, checklist or quiz next to the call button.',
+      acceptance:
+        "Each service-in-town page names both up top and has ranges, local proof and a next step for cold visitors.",
+      source: "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
+      workType: "content",
+      effort: "1 hour per page",
+      pageUrl: weak[0].url
+    });
+  }
+  if (missing.length) {
+    findings.push({
+      type: "issue",
+      severity: "notice",
+      title: `${missing.length} service and town ${missing.length === 1 ? "pair has" : "pairs have"} no page`,
+      why: "People search for a service plus a town. Without a page for that pair, a rival's page answers it.",
+      evidence: exampleList(missing.map((row) => `${row.service} in ${row.city}`)),
+      fix: `Start with the pairs you most want work from. Answer the long-tail questions on each page, for example: ${missing[0].questions
+        .slice(0, 3)
+        .join(" ")} Write each page for that town, not a copy with the name swapped.`,
+      acceptance: "Every service you sell has a page for each town you serve, or you've decided not to target it.",
+      source: "https://developers.google.com/search/docs/essentials/spam-policies#doorway-pages",
+      workType: "content",
+      effort: "2 hours per page"
+    });
+  }
+  return { status: "ready", cities, services, pages: checked, missing: missing.slice(0, 48), findings };
 }

@@ -67,6 +67,7 @@ const OWNER_TABLES = [
   "site_profiles",
   "saved_views",
   "local_snapshots",
+  "local_baselines",
   "gbp_posts",
   "gbp_edits",
   "gbp_listing_status",

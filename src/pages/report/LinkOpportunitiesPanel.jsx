@@ -87,7 +87,7 @@ function OutreachButtons({ domain, current = "", busy, onSave, onNever }) {
   );
 }
 
-export function LinkOpportunitiesPanel({ reportId }) {
+export function LinkOpportunitiesPanel({ reportId, authority = null }) {
   const [state, setState] = useState({ status: "loading", links: null, error: "", busy: "" });
   const [mailbox, setMailbox] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -202,6 +202,13 @@ export function LinkOpportunitiesPanel({ reportId }) {
           <button className="text-button" onClick={disconnect} type="button">
             Disconnect
           </button>
+        </p>
+      )}
+      {authority && authority.own !== null && (
+        <p className="quiet-note">
+          Your authority is {authority.own}. The median of the top 3 rivals for your main keywords is {authority.target}
+          {authority.gap > 0 ? `, so your link target is +${authority.gap}` : ", so you already match your market"}.
+          Local sponsorships, local press and niche sites come first in this list.
         </p>
       )}
       {summary && (

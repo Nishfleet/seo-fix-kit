@@ -10,6 +10,7 @@ import {
   discoveredCompetitors,
   featureSummary,
   keywordGroups,
+  tagHistory,
   latestByKeyword,
   pageSwitches,
   positionChecks,
@@ -433,6 +434,7 @@ export async function serpInsightsFor(env, ownerEmail, report, now = Date.now())
     },
     competitors: discoveredCompetitors(latest, { domain: site, competitors, volumes }),
     groups: keywordGroups(latest, tagRows, { domain: site, volumes, rules: tagRuleList }),
+    tagHistory: tagHistory(history, tagRows, { domain: site, volumes, rules: tagRuleList }),
     tags: latest.map((row) => ({
       keyword: row.keyword,
       position: row.position,

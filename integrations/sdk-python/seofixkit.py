@@ -454,6 +454,16 @@ class SeoFixKit:
         params = params or {}
         return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/review-requests", body=body, query=None)
 
+    def get_local_baseline(self, params=None):
+        """Local baseline and week-12 comparison. GET /v1/audits/{audit_id}/local-baseline"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/local-baseline", body=None, query=None)
+
+    def save_local_baseline(self, params=None):
+        """Save a local baseline. POST /v1/audits/{audit_id}/local-baseline"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/local-baseline", body=None, query=None)
+
     def cancel_review_requests(self, params=None):
         """Cancel queued review requests. POST /v1/audits/{audit_id}/review-requests/cancel"""
         params = params or {}

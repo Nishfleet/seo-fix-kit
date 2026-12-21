@@ -1,0 +1,67 @@
+const MONEY_KEYWORDS = 20;
+const GAP_FLAG = 5;
+
+const median = (values) => {
+  const list = values.filter((value) => Number.isFinite(value)).sort((a, b) => a - b);
+  if (!list.length) return null;
+  const middle = Math.floor(list.length / 2);
+  return list.length % 2 ? list[middle] : Math.round((list[middle - 1] + list[middle]) / 2);
+};
+
+/** @param {{ rankTracking?: any, grid?: any, volumes?: any[] }} input the report's rank checks, map grid and keyword volumes
+ * @returns {any} the site's authority next to the median of the top 3 organic and map rivals for its money keywords, with the gap to close */
+export function authorityTarget({ rankTracking = null, grid = null, volumes = [] } = {}) {
+  if (rankTracking?.status !== "ready") return null;
+  const own = Number.isFinite(rankTracking.ownAuthority) ? rankTracking.ownAuthority : null;
+  const domain = String(rankTracking.domain || "");
+  const volume = new Map(
+    (volumes || []).map((row) => [String(row.keyword || "").toLowerCase(), Number(row.monthly ?? row.volume) || 0])
+  );
+  const keywords = [...(rankTracking.keywords || [])]
+    .sort((a, b) => (volume.get(b.keyword.toLowerCase()) || 0) - (volume.get(a.keyword.toLowerCase()) || 0))
+    .slice(0, MONEY_KEYWORDS);
+  const organic = new Map();
+  for (const row of keywords) {
+    for (const hit of (row.top || []).filter((item) => item.domain && item.domain !== domain).slice(0, 3)) {
+      if (Number.isFinite(hit.authority) && !organic.has(hit.domain)) organic.set(hit.domain, hit.authority);
+    }
+  }
+  const map = (grid?.status === "ready" ? grid.rivals || [] : [])
+    .slice(0, 3)
+    .filter((rival) => Number.isFinite(rival.authority))
+    .map((rival) => ({ name: rival.name, authority: rival.authority }));
+  const organicMedian = median([...organic.values()]);
+  const mapMedian = median(map.map((row) => row.authority));
+  const target = median([...organic.values(), ...map.map((row) => row.authority)]);
+  if (target === null) return null;
+  return {
+    own,
+    target,
+    gap: own === null ? null : Math.max(0, target - own),
+    organicMedian,
+    mapMedian,
+    keywords: keywords.length,
+    organic: [...organic.entries()].slice(0, 10).map(([name, authority]) => ({ name, authority })),
+    map
+  };
+}
+
+/** @param {any} target authorityTarget output
+ * @returns {any[]} a finding when the site's authority trails its market by more than a few points */
+export function authorityTargetFindings(target) {
+  if (!target || target.gap === null || target.gap < GAP_FLAG) return [];
+  return [
+    {
+      type: "issue",
+      severity: "notice",
+      title: `Your site's authority is ${target.gap} points below the businesses you compete with`,
+      why: "Links are still how Google judges whether a site deserves the top results. If the sites above you for your money keywords have more authority than you, content alone rarely closes the gap.",
+      evidence: `Your authority: ${target.own}. Median of the top 3 for your ${target.keywords} main keywords: ${target.target}${target.organicMedian !== null ? ` (organic results ${target.organicMedian}` : ""}${target.mapMedian !== null ? `${target.organicMedian !== null ? ", " : " ("}map pack ${target.mapMedian}` : ""}${target.organicMedian !== null || target.mapMedian !== null ? ")" : ""}.`,
+      fix: "Aim for that number, not for the biggest site in your industry. Links from your own area move local rankings most: sponsor a local club, school or event, pitch local press, and join your chamber of commerce. Then win links from niche sites in your trade. The link opportunities list ranks prospects that way.",
+      acceptance: `Your authority reaches ${target.target}, the median of the sites you compete with.`,
+      source: "https://developers.google.com/search/docs/fundamentals/how-search-works",
+      workType: "outreach",
+      effort: "ongoing"
+    }
+  ];
+}

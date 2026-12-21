@@ -87,7 +87,7 @@ import { competitorCitationsForAudit, localCitationsForAudit } from "../lib/loca
 import { cruxHistoryForAudit } from "../lib/crux-history.js";
 import { importHistoryForAudit } from "../lib/import-history.js";
 import { localDepthForAudit } from "../lib/local-depth.js";
-import { localRankGridForAudit } from "../lib/local-rank-grid.js";
+import { addRivalAuthority, localRankGridForAudit } from "../lib/local-rank-grid.js";
 import { rankTrackingForAudit } from "../lib/rank-tracking.js";
 import { pushGhlSummaryForHost } from "../lib/gohighlevel.js";
 import { filterVisible } from "../lib/team-sites.js";
@@ -1038,6 +1038,7 @@ async function gatherAuditInputs(env, row, { competitorUrls, importedBacklinkRow
     localCitations.warnings = [...(localCitations.warnings || []), ...(citationGap.warnings || [])];
   }
   const localDepth = await localDepthForAudit(env, row, { localSeo, localRankGrid, googleListings }).catch(() => null);
+  if (localRankGrid?.status === "ready") await addRivalAuthority(env, localRankGrid).catch(() => {});
   return {
     searchData,
     bingBacklinks,

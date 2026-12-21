@@ -526,7 +526,9 @@ test("Business Profile performance: 28-day totals, search terms and a drop warni
   );
   const query = new URLSearchParams(performanceQuery(ranges));
   assert.ok(query.getAll("dailyMetrics").includes("CALL_CLICKS"));
-  assert.equal(query.get("dailyRange.startDate.day"), "9");
+  assert.equal(query.get("dailyRange.startDate.day"), "1");
+  assert.equal(query.get("dailyRange.startDate.year"), "2025");
+  assert.equal(query.get("dailyRange.startDate.month"), "9");
   assert.equal(new URLSearchParams(keywordQuery(ranges)).get("monthlyRange.endMonth.month"), "11");
 
   const day = (offset) => {

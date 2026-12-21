@@ -519,10 +519,12 @@ export async function rankTrackingForAudit(
       ...(await engineRankings(env, ownerEmail, domain, market, engines, tracked, now)),
       ...(place ? [await placeRankings(env, ownerEmail, domain, market, place, tracked, now)] : [])
     ];
+    const ownAuthority = await authorityOf(env, domain, memo).catch(() => null);
     return {
       status: "ready",
       market,
       domain,
+      ownAuthority,
       competitors,
       checkedAt: new Date(now).toISOString(),
       provider: SERP_PROVIDER_LABELS[serpProvider(env)] || SERP_PROVIDER_LABELS.serper,

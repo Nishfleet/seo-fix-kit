@@ -60,7 +60,8 @@ import { multiLocationAudit, storeLocatorFindings, uncrawledLocationUrls, urlKey
 import { buildLocalDepth, localBusinessSchema, reviewGatingFindings, serviceAreaFindings } from "./local-depth.js";
 import { reviewRequestKit } from "./review-requests.js";
 import { GOOGLE_UPDATES, updateImpact } from "./google-updates.js";
-import { categoryFindings, offerFindings } from "./local-offers.js";
+import { categoryFindings, offerFindings, serviceCityAudit } from "./local-offers.js";
+import { authorityTarget, authorityTargetFindings } from "./authority-target.js";
 import { buildConsentGap, consentCrawlSignals } from "./consent-gap.js";
 import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
@@ -771,6 +772,24 @@ export function createAuditEngine({
       now: clock.now()
     });
     if (localDepth) report.localDepth = localDepth;
+    const serviceCity = listedBusiness(options, startUrl)
+      ? serviceCityAudit({
+          listing: listedBusiness(options, startUrl),
+          locations: options.googleListings?.business?.locations || [],
+          host: new URL(startUrl).hostname,
+          pages
+        })
+      : null;
+    if (serviceCity) {
+      report.serviceCity = { ...serviceCity };
+      delete report.serviceCity.findings;
+    }
+    const marketAuthority = authorityTarget({
+      rankTracking: options.rankTracking,
+      grid: options.localRankGrid,
+      volumes: options.keywordVolumes?.rows || options.keywordVolumes?.keywords || []
+    });
+    if (marketAuthority) report.authorityTarget = marketAuthority;
     const impact = updateImpact({
       updates: options.googleUpdates || GOOGLE_UPDATES,
       today: new Date(clock.now()).toISOString().slice(0, 10),
@@ -902,6 +921,8 @@ export function createAuditEngine({
       ...reviewGatingFindings(pages),
       ...serviceAreaFindings({ listing: listedBusiness(options, startUrl), pages }),
       ...categoryFindings({ listing: listedBusiness(options, startUrl), grid: options.localRankGrid, pages }),
+      ...(serviceCity?.findings || []),
+      ...authorityTargetFindings(marketAuthority),
       ...offerFindings(pages)
     ];
     compactTechnicalFacts(pages);

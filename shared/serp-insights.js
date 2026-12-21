@@ -275,6 +275,42 @@ export function keywordGroups(latest, tagRows, { domain, volumes = [], rules = [
     .sort((a, b) => b.keywords - a.keywords || a.tag.localeCompare(b.tag));
 }
 
+export const TAG_HISTORY_LIMITS = Object.freeze({ weeks: 12, tags: 12 });
+
+/** @param {any[]} history stored rank snapshots, any order
+ * @param {any[]} tagRows the site's keyword tags
+ * @param {{ domain: string, volumes?: any[], rules?: any[] }} options the site, keyword volumes and tag rules
+ * @returns {{ tag: string, points: { week: string, keywords: number, top3: number, top10: number, averagePosition: number | null, share: number }[] }[]} each group's weekly results, oldest week first */
+export function tagHistory(history, tagRows, { domain, volumes = [], rules = [] }) {
+  const weeks = new Map();
+  for (const row of history || []) {
+    const week = weekOf(row.checkedAt);
+    if (!week) continue;
+    if (!weeks.has(week)) weeks.set(week, []);
+    weeks.get(week).push(row);
+  }
+  const byTag = new Map();
+  for (const [week, rows] of [...weeks.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .slice(-TAG_HISTORY_LIMITS.weeks)) {
+    for (const group of keywordGroups(latestByKeyword(rows), tagRows, { domain, volumes, rules })) {
+      if (!byTag.has(group.tag)) byTag.set(group.tag, []);
+      byTag.get(group.tag).push({
+        week,
+        keywords: group.keywords,
+        top3: group.top3,
+        top10: group.top10,
+        averagePosition: group.averagePosition,
+        share: group.share
+      });
+    }
+  }
+  return [...byTag.entries()]
+    .map(([tag, points]) => ({ tag, points }))
+    .sort((a, b) => (b.points.at(-1)?.keywords || 0) - (a.points.at(-1)?.keywords || 0) || a.tag.localeCompare(b.tag))
+    .slice(0, TAG_HISTORY_LIMITS.tags);
+}
+
 export function rankDrops(previous, current, threshold = DEFAULT_DROP_THRESHOLD) {
   const limit = Math.max(1, Math.min(50, Math.round(Number(threshold) || DEFAULT_DROP_THRESHOLD)));
   const before = new Map(previous.map((row) => [row.keyword, row]));

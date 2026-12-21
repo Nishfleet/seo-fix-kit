@@ -206,7 +206,8 @@ export async function linkOpportunitiesFor(env, ownerEmail, report, now = Date.n
     blocked,
     elsewhere,
     broken: await brokenProspects(env, ownerEmail, site).catch(() => []),
-    ownPages: (report?.pages || []).map((page) => ({ url: page.url, title: page.title || "" }))
+    ownPages: (report?.pages || []).map((page) => ({ url: page.url, title: page.title || "" })),
+    cities: report?.serviceCity?.cities || []
   };
   const first = buildLinkOpportunities(input);
   const missing = first.opportunities

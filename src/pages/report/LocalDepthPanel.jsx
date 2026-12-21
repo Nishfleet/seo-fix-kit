@@ -4,6 +4,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { draftReviewReplies, fetchReviews, postReviewReply } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import GbpEditor from "./GbpEditor.jsx";
+import LocalBaselinePanel from "./LocalBaselinePanel.jsx";
 import GooglePosts from "./GooglePosts.jsx";
 import ReviewWatch from "./ReviewWatch.jsx";
 import ReviewThemes from "./ReviewThemes.jsx";
@@ -132,6 +133,12 @@ const PERFORMANCE_ROWS = [
   ["bookings", "Bookings"]
 ];
 
+const YEAR_ROWS = [
+  ["calls", "Calls"],
+  ["websiteClicks", "Website clicks"],
+  ["directions", "Direction requests"]
+];
+
 function changeLabel(value) {
   if (value === null || value === undefined) return "";
   return value === 0 ? "no change" : `${value > 0 ? "+" : ""}${value}%`;
@@ -169,6 +176,35 @@ function PerformanceSection({ performance }) {
             </tbody>
           </table>
         </div>
+      )}
+      {performance.yearOverYear && (
+        <>
+          <h3>
+            {performance.yearOverYear.months} against {performance.yearOverYear.priorMonths}
+          </h3>
+          <div className="search-performance-scroll">
+            <table className="search-performance-table">
+              <thead>
+                <tr>
+                  <th scope="col">Action</th>
+                  <th scope="col">{performance.yearOverYear.months}</th>
+                  <th scope="col">{performance.yearOverYear.priorMonths}</th>
+                  <th scope="col">Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                {YEAR_ROWS.map(([field, label]) => (
+                  <tr key={field}>
+                    <th scope="row">{label}</th>
+                    <td>{performance.yearOverYear.current[field]}</td>
+                    <td>{performance.yearOverYear.previous[field]}</td>
+                    <td>{changeLabel(performance.yearOverYear.change[field])}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       {performance.searchTerms.length > 0 && (
         <>
@@ -467,6 +503,7 @@ export default function LocalDepthPanel({ depth, reportId }) {
       )}
       <ProfileStatus statuses={depth.statuses} />
       {depth.performance && <PerformanceSection performance={depth.performance} />}
+      {reportId && <LocalBaselinePanel reportId={reportId} />}
       {depth.voice && <VoiceSection voice={depth.voice} compare={depth.compare} />}
       {depth.askMaps && <AskMapsSection askMaps={depth.askMaps} />}
       {depth.aiAnswers && (
