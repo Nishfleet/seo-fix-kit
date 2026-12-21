@@ -81,6 +81,35 @@ function parseOpenAi(payload) {
 
 const servedModel = (value) => cleanText(value, 80);
 
+export function openAiSearchTrace(payload, cited = []) {
+  const calls = (Array.isArray(payload?.output) ? payload.output : []).filter(
+    (item) => item?.type === "web_search_call"
+  );
+  const searches = [
+    ...new Set(
+      calls
+        .flatMap((call) => [call?.action?.query, ...(Array.isArray(call?.action?.queries) ? call.action.queries : [])])
+        .map((query) => cleanText(query, 200))
+        .filter(Boolean)
+    )
+  ].slice(0, 10);
+  const sourcesListed = calls.some((call) => Array.isArray(call?.action?.sources));
+  const citedUrls = new Set(cited.map((item) => item.url));
+  const retrieved = uniqueCitations(
+    calls.flatMap((call) =>
+      (Array.isArray(call?.action?.sources) ? call.action.sources : []).map((source) =>
+        citation(source?.url, source?.title)
+      )
+    )
+  ).filter((item) => !citedUrls.has(item.url));
+  return {
+    searched: calls.length > 0,
+    ...(searches.length ? { searches } : {}),
+    ...(sourcesListed ? { sourcesListed: true } : {}),
+    ...(retrieved.length ? { retrieved } : {})
+  };
+}
+
 const filled = (env, keys) => keys.every((name) => String(env?.[name] || "").trim());
 
 export const answerScraperOn = (env) =>
@@ -327,10 +356,12 @@ const ENGINES = {
           instructions: context.system || SYSTEM_HINT,
           input: prompt,
           tools: [locatedTool({ type: "web_search" }, context)],
+          include: ["web_search_call.action.sources"],
           store: false
         }
       );
-      return parseOpenAi(payload);
+      const answer = parseOpenAi(payload);
+      return { ...answer, ...openAiSearchTrace(payload, answer.citations) };
     }
   },
   anthropic: {

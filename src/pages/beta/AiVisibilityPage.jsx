@@ -28,6 +28,7 @@ const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx")
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
 const AiPromptDemand = lazy(() => import("./AiPromptDemand.jsx"));
 const AiAppSearches = lazy(() => import("./AiAppSearches.jsx"));
+const AiChatgptVerdicts = lazy(() => import("./AiChatgptVerdicts.jsx"));
 const AiFixVerdicts = lazy(() => import("./AiFixVerdicts.jsx").then((module) => ({ default: module.AiFixVerdicts })));
 
 const lines = (value) =>
@@ -279,6 +280,11 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, demandOn = false, e
           <CodingAgentPanel site={site} summary={summary.codingAgent} />
           <Recommendations items={summary.recommendations || []} />
           <DepthSections host={site.host} summary={summary} />
+          {summary.chatgptVerdicts?.rows?.length > 0 && (
+            <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
+              <AiChatgptVerdicts host={site.host} verdicts={summary.chatgptVerdicts} />
+            </Suspense>
+          )}
           {(summary.appSearches?.length > 0 || summary.retrievedNotCited || summary.appBrands) && (
             <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
               <AiAppSearches

@@ -340,6 +340,10 @@ test("ChatGPT's real searches, pages it read but didn't cite and brands it named
     [["Rival Run", "https://rivalrun.com/guide"]]
   );
   assert.deepEqual(
+    summary.chatgptVerdicts.rows.map((row) => [row.prompt, row.verdict, row.pages.map((page) => page.url)]),
+    [["Best trail shoes", "found_not_cited", ["https://trailco.com/shoes"]]]
+  );
+  assert.deepEqual(
     summary.appBrands.map((row) => [row.name, row.tracked]),
     [
       ["Hoka", false],
