@@ -177,7 +177,7 @@ export const OPENAPI = {
         operationId: "listAiVisibilitySites",
         summary: "List AI visibility sites",
         description:
-          "Every tracked site with its latest check (mention rate, citation rate, share of voice, recommendations), weekly trend, daily top-question strip and the plan's caps. Each site's market is the two-letter country its questions are asked from; the trend only holds checks from that country. No engine calls.",
+          "Every tracked site with its latest check (mention rate, citation rate, share of voice, recommendations), weekly trend, daily top-question strip, the ChatGPT search verdict per question (latest.summary.chatgptVerdicts) and the plan's caps. Each site's market is the two-letter country its questions are asked from; the trend only holds checks from that country. No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {
@@ -289,7 +289,7 @@ export const OPENAPI = {
         operationId: "getAiVisibilitySite",
         summary: "Get one AI visibility site",
         description:
-          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, forum threads the answers cite (latest.summary.forumThreads: Reddit and Quora threads with the questions and engines that cite them, and a drafted reply for the top three), what the ChatGPT app did behind each answer (latest.summary.appSearches: the searches it ran per question; latest.summary.retrievedNotCited: own and tracked competitors' pages it read but didn't cite; latest.summary.appBrands: brands it detected, with tracked false for ones you don't track), and the trend. Each question in prompts carries branded, intent (informational, commercial or transactional) and auto (the tags worked out rather than set by the owner). latest.summary.segments.cells splits mention, citation and share of voice by branding and intent, keyed branding:intent, such as nonbranded:commercial or all:all. market is the two-letter country the questions are asked from (the site's search country). No engine calls.",
+          "The site's latest full check with every question per engine, every answer excerpt, sources cited, lost citations with win-back drafts, forum threads the answers cite (latest.summary.forumThreads: Reddit and Quora threads with the questions and engines that cite them, and a drafted reply for the top three), what the ChatGPT app did behind each answer (latest.summary.appSearches: the searches it ran per question; latest.summary.retrievedNotCited: own and tracked competitors' pages it read but didn't cite; latest.summary.appBrands: brands it detected, with tracked false for ones you don't track), a ChatGPT search verdict per question (latest.summary.chatgptVerdicts: for each tracked question, whether ChatGPT doesn't search (no_search), searches but doesn't find the site's pages (not_found), finds a page but doesn't cite it (found_not_cited), cites the site (cites) or has no search data (unknown), with the searches it ran, the own pages it read, a next step and totals), and the trend. Each question in prompts carries branded, intent (informational, commercial or transactional) and auto (the tags worked out rather than set by the owner). latest.summary.segments.cells splits mention, citation and share of voice by branding and intent, keyed branding:intent, such as nonbranded:commercial or all:all. market is the two-letter country the questions are asked from (the site's search country). No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {
@@ -540,7 +540,7 @@ export const OPENAPI = {
         operationId: "getAiVisibilityTrend",
         summary: "AI visibility trend",
         description:
-          "Mention rate, citation rate and share of voice for each full check (oldest first, with model changes, per-engine mention and citation rates in byEngine, and each competitor's share in rivals), the last 7 daily top-question checks, and lost citations from the latest check. No engine calls.",
+          "Mention rate, citation rate and share of voice for each full check (oldest first, with model changes, per-engine mention and citation rates in byEngine, and each competitor's share in rivals), the last 7 daily top-question checks, and lost citations and the ChatGPT search verdict per question (latest.chatgptVerdicts) from the latest check. No engine calls.",
         tags: ["AI visibility"],
         responses: {
           200: {

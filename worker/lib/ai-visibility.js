@@ -31,6 +31,7 @@ import {
   repeatLimit,
   WIN_BACK_LIMIT,
   winBackPrompt,
+  withWinBacks,
   forumReplyPrompt,
   parseForumReply,
   DEPTH_LIMITS
@@ -530,6 +531,9 @@ async function recordSample(env, run, plan, index, { answer, error }, fetcher, n
         ...(answer?.via ? { via: answer.via } : {}),
         ...(answer?.fanOut ? { fanOut: answer.fanOut } : {}),
         ...(answer?.retrieved ? { retrieved: answer.retrieved } : {}),
+        ...(typeof answer?.searched === "boolean" ? { searched: answer.searched } : {}),
+        ...(answer?.searches ? { searches: answer.searches } : {}),
+        ...(answer?.sourcesListed ? { sourcesListed: true } : {}),
         ...(answer?.brands ? { brands: answer.brands } : {})
       }),
       plan.market || ""
@@ -709,6 +713,7 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
     summary.forumThreads = daily ? [] : await draftForumReplies(env, plan, summary.forumThreads, fetcher);
     const lost = await findLostCitations(env, run, samples, plan);
     summary.lostCitations = await draftWinBacks(env, plan, lost.rows, fetcher);
+    summary.chatgptVerdicts = withWinBacks(summary.chatgptVerdicts, summary.lostCitations);
     summary.lostCount = lost.lostCount;
     summary.lookalikes = lookalikeDomains(
       plan.brand?.host || "",
@@ -891,6 +896,9 @@ const sampleFromRow = (row) => ({
   via: parseJson(row.analysis_json, {}).via || "api",
   fanOut: parseJson(row.analysis_json, {}).fanOut ?? null,
   retrieved: parseJson(row.analysis_json, {}).retrieved ?? null,
+  searched: parseJson(row.analysis_json, {}).searched ?? null,
+  searches: parseJson(row.analysis_json, {}).searches ?? null,
+  sourcesListed: Boolean(parseJson(row.analysis_json, {}).sourcesListed),
   brands: parseJson(row.analysis_json, {}).brands ?? null,
   coding: Boolean(parseJson(row.analysis_json, {}).coding),
   agent: parseJson(row.analysis_json, {}).agent ?? null,

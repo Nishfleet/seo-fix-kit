@@ -1239,6 +1239,109 @@ export function appBrands(samples, tracked = []) {
   return rows.length ? rows.slice(0, 15) : null;
 }
 
+export const CHATGPT_VERDICTS = Object.freeze(["found_not_cited", "not_found", "no_search", "unknown", "cites"]);
+const AI_VERDICT_ROWS = 25;
+const VERDICT_STAGE = Object.freeze({ unknown: 0, no_search: 1, not_found: 2, found_not_cited: 3, cites: 4 });
+
+export function chatgptSampleVerdict(sample, isOwn) {
+  if (!sample || sample.error) return "unknown";
+  if (sample.cited) return "cites";
+  const retrieved = Array.isArray(sample.retrieved) ? sample.retrieved : [];
+  if (retrieved.some(isOwn)) return "found_not_cited";
+  if (sample.via === "app") {
+    const searched = Boolean(sample.fanOut?.length || retrieved.length || sample.citations?.length);
+    return searched ? "not_found" : "no_search";
+  }
+  if (sample.searched === false) return "no_search";
+  if (sample.searched === true) return sample.sourcesListed ? "not_found" : "unknown";
+  return "unknown";
+}
+
+const quoted = (list) => list.map((query) => `“${query}”`).join(", ");
+
+export function chatgptNextStep(row) {
+  if (row.verdict === "cites") return "ChatGPT cites you here. Keep the cited page current and watch for drops.";
+  if (row.verdict === "found_not_cited") {
+    const page = row.pages[0];
+    return `ChatGPT read ${page ? page.title || page.url : "your page"} but cited others. Put a direct, quotable answer near the top of it${row.winBack ? " (a win-back draft is ready under lost citations)" : ""}.`;
+  }
+  if (row.verdict === "not_found")
+    return row.searches.length
+      ? `ChatGPT searched ${quoted(row.searches.slice(0, 3))} and none of your pages came back. Publish or retarget a page for those searches.`
+      : "ChatGPT searched but none of your pages came back. Publish or retarget a page that answers this question.";
+  if (row.verdict === "no_search")
+    return "ChatGPT answers this from training data without searching. Earn mentions on the sites, lists and directories it learns from and keep your brand facts consistent everywhere.";
+  return "No ChatGPT search data for this question yet. It shows after a check where ChatGPT reports what it searched and read.";
+}
+
+export function chatgptVerdicts(samples, { ownHost = "", hostOf, matches }) {
+  const isOwn = (page) => Boolean(ownHost && page?.url && matches(hostOf(page), ownHost));
+  const rows = new Map();
+  for (const sample of samples) {
+    if (sample.provider !== "openai" || sample.coding) continue;
+    const row = rows.get(sample.prompt) || {
+      prompt: sample.prompt,
+      stage: -1,
+      answers: 0,
+      counts: {},
+      via: new Set(),
+      searches: new Map(),
+      pages: new Map()
+    };
+    const verdict = chatgptSampleVerdict(sample, isOwn);
+    row.counts[verdict] = (row.counts[verdict] || 0) + 1;
+    row.stage = Math.max(row.stage, VERDICT_STAGE[verdict]);
+    if (!sample.error) {
+      row.answers += 1;
+      row.via.add(sample.via === "app" ? "app" : "api");
+      for (const query of [...(sample.fanOut || []), ...(sample.searches || [])]) {
+        const key = String(query).toLowerCase();
+        if (query && !row.searches.has(key)) row.searches.set(key, String(query));
+      }
+      for (const page of sample.retrieved || []) {
+        if (isOwn(page) && !row.pages.has(page.url))
+          row.pages.set(page.url, { url: page.url, title: page.title || "" });
+      }
+    }
+    rows.set(sample.prompt, row);
+  }
+  if (!rows.size) return null;
+  const verdictOf = Object.fromEntries(Object.entries(VERDICT_STAGE).map(([key, stage]) => [stage, key]));
+  const totals = Object.fromEntries(CHATGPT_VERDICTS.map((key) => [key, 0]));
+  const list = [...rows.values()].map((row) => {
+    const verdict = verdictOf[row.stage];
+    totals[verdict] += 1;
+    const out = {
+      prompt: row.prompt,
+      verdict,
+      answers: row.answers,
+      counts: row.counts,
+      via: [...row.via].sort(),
+      searches: [...row.searches.values()].slice(0, 10),
+      pages: [...row.pages.values()].slice(0, 3)
+    };
+    return { ...out, next: chatgptNextStep(out) };
+  });
+  list.sort((a, b) => CHATGPT_VERDICTS.indexOf(a.verdict) - CHATGPT_VERDICTS.indexOf(b.verdict));
+  return { rows: list.slice(0, AI_VERDICT_ROWS), totals };
+}
+
+export function withWinBacks(verdicts, lostCitations = []) {
+  if (!verdicts?.rows) return verdicts ?? null;
+  const drafted = new Set(
+    (lostCitations || []).filter((row) => row?.draft && row.source === "openai").map((row) => row.prompt)
+  );
+  if (!drafted.size) return verdicts;
+  return {
+    ...verdicts,
+    rows: verdicts.rows.map((row) => {
+      if (row.verdict !== "found_not_cited" || !drafted.has(row.prompt)) return row;
+      const next = { ...row, winBack: true };
+      return { ...next, next: chatgptNextStep(next) };
+    })
+  };
+}
+
 export function promptIdeas({ tracked = [], brandNames = [], searchQueries = [], fanOut = [], peopleAlsoAsk = [] }) {
   const brand = namePattern(brandNames);
   const seen = new Set(tracked.map(ideaKey));
