@@ -1,6 +1,6 @@
 import { buildRedirectMap, legacyUrls } from "../../shared/migration-kit.js";
 import { TRACE_MAX_HOPS, siteRedirects, traceSummary } from "../../shared/redirect-paths.js";
-import { fetchPublicUrl, normalizeHttpUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { fetchPublicUrl, normalizeHttpUrl, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { withApiAccess } from "../lib/auth.js";
 import { jsonNoStore } from "../lib/http.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
@@ -9,16 +9,11 @@ import { applyCmsFixes, cmsFixSession, previewCmsFixes, reportContext } from "./
 const UA = "Mozilla/5.0 (compatible; SEOFixKitTools/1.0; +https://seofixkit.com/bot)";
 const HOP_TIMEOUT_MS = 8000;
 
-function networkFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- user URLs reach this only through fetchPublicUrl with a privateAddressResolver
-  return fetch(input, init);
-}
-
 /** @param {string} url a public address
  * @param {typeof fetch} [fetcher] the network
  * @returns {Promise<object>} the redirect path, one request per hop so a loop still shows every hop before it
  */
-export async function traceRedirects(url, fetcher = networkFetch) {
+export async function traceRedirects(url, fetcher = safeFetch) {
   const hops = [];
   let current = url;
   for (let count = 0; count <= TRACE_MAX_HOPS; count += 1) {

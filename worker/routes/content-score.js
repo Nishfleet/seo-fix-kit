@@ -13,7 +13,7 @@ import {
 } from "../../shared/content-score.js";
 import { KEYWORD_MARKETS } from "../../shared/keyword-volume.js";
 import { registrableDomain } from "../../shared/link-graph.js";
-import { fetchPublicUrl, publicUrlStatus, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { fetchPublicUrl, publicUrlStatus, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { MCP_TOOL_HEADER } from "../lib/product-events.js";
 import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess } from "../lib/plan-access.js";
@@ -109,17 +109,12 @@ function cleanUrls(values, pageUrl) {
   return urls.slice(0, CONTENT_SCORE_MAX_COMPETITORS);
 }
 
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- SERP vendor API hosts only, never a user-supplied URL
-  return fetch(input, init);
-}
-
 export async function competitorsFromSerp(env, { ownerEmail, accessMode, keyword, market, ownDomain, scope }, options) {
   const plan = await paidPlanKey(env, ownerEmail, accessMode, scope);
   if (!plan || !serpProvider(env)) return { urls: [], note: "no-serp" };
   const allowance = await monthlyAllowance(env, ownerEmail, plan, options.now);
   try {
-    const serp = await googleSerp(env, keyword, market, options.vendorFetcher || vendorFetch, options.now, allowance);
+    const serp = await googleSerp(env, keyword, market, options.vendorFetcher || safeFetch, options.now, allowance);
     return {
       urls: serp.organic
         .filter((row) => !ownDomain || row.domain !== ownDomain)

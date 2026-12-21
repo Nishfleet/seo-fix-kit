@@ -68,6 +68,7 @@ import { verifyBrokenTargets } from "./broken-backlinks.js";
 import { freshKeywordFacts, saveKeywordFacts, searchKeywordLibrary } from "./keyword-library.js";
 import { BudgetSpentError, dataForSeoOn, googleSerp, serpProvider } from "./rank-tracking.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const API = "https://api.dataforseo.com/v3";
 const TIMEOUT_MS = 60_000;
@@ -90,11 +91,6 @@ export class ResearchError extends Error {
     super(message);
     this.status = status;
   }
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor API host above, never a user-supplied URL
-  return fetch(input, init);
 }
 
 async function sha256(text) {
@@ -181,7 +177,7 @@ export async function keywordResearch(
   env,
   who,
   { mode, seed, target, market },
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, now = Date.now() } = {}
 ) {
   const tag = marketTag(market);
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
@@ -258,7 +254,7 @@ export async function engineKeywords(
   env,
   who,
   { mode, query, market },
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, now = Date.now() } = {}
 ) {
   const isApp = APP_MODES.includes(mode);
   return withAllowance(env, who, mode === "youtube" ? "dataforseo-serp" : "dataforseo-labs", now, async (charge) => {
@@ -326,7 +322,7 @@ export async function keywordGapResearch(
   env,
   who,
   { own, competitors, market },
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, now = Date.now() } = {}
 ) {
   const tag = marketTag(market);
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
@@ -349,7 +345,7 @@ export async function keywordGapResearch(
   });
 }
 
-export async function keywordMetrics(env, who, { keywords, market }, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function keywordMetrics(env, who, { keywords, market }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const tag = marketTag(market);
   const list = [...new Set(keywords.map((keyword) => keyword.toLowerCase()))].sort();
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
@@ -387,7 +383,7 @@ export async function keywordMetrics(env, who, { keywords, market }, { fetcher =
   });
 }
 
-export async function globalVolumes(env, who, { keywords }, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function globalVolumes(env, who, { keywords }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const list = [...new Set(keywords.map((keyword) => keyword.toLowerCase()))].sort();
   const usable = list.filter((keyword) => keyword.length >= 3);
   return withAllowance(env, who, "dataforseo-clickstream", now, async (charge) => {
@@ -436,12 +432,7 @@ export async function keywordLibrary(env, who, { seed, market }, { now = Date.no
   return { mode: "library", seed, market, keywords: await searchKeywordLibrary(env, market, seed, now) };
 }
 
-export async function competitorDomains(
-  env,
-  who,
-  { target, market },
-  { fetcher = vendorFetch, now = Date.now() } = {}
-) {
+export async function competitorDomains(env, who, { target, market }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const tag = marketTag(market);
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
     const key = `research-cache/labs-competitors/${tag}/${target}.json`;
@@ -458,7 +449,7 @@ export async function competitorDomains(
   });
 }
 
-export async function competitorAds(env, who, { target, market }, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function competitorAds(env, who, { target, market }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const tag = marketTag(market);
   return withAllowance(env, who, "dataforseo-ads", now, async (charge) => {
     const key = `research-cache/ads-transparency/${tag}/${target}.json`;
@@ -481,7 +472,7 @@ export async function chatgptAdSightings(
   env,
   who,
   { keywords, market, own },
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, now = Date.now() } = {}
 ) {
   const tag = marketTag(market);
   return withAllowance(env, who, "dataforseo-chatgpt-ads", now, async (charge) => {
@@ -508,7 +499,7 @@ export async function serpResults(
   env,
   who,
   { keyword, market, domain },
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, now = Date.now() } = {}
 ) {
   if (!serpProvider(env)) throw new ResearchError("Page-one checks need the search data provider to be set up.", 503);
   return withAllowance(env, who, `${serpProvider(env)}-serp-results`, now, async (charge, allowance) => {
@@ -536,7 +527,7 @@ export async function serpResults(
   });
 }
 
-export async function backlinkDepth(env, who, { target }, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function backlinkDepth(env, who, { target }, { fetcher = safeFetch, now = Date.now() } = {}) {
   return withAllowance(env, who, "dataforseo-backlinks", now, async (charge) => {
     const [summary, history] = await Promise.all([
       cached(env, `link-cache/dataforseo-summary/${target}.json`, CACHE.summary, now, async () => {
@@ -639,7 +630,7 @@ export async function backlinkReport(
   env,
   who,
   { report, target = "", rivals = [], own = "" },
-  { fetcher = vendorFetch, now = Date.now(), privateAddressResolver } = {}
+  { fetcher = safeFetch, now = Date.now(), privateAddressResolver } = {}
 ) {
   return withAllowance(env, who, "dataforseo-backlinks", now, async (charge) => {
     const subject = report === "intersect" ? [...rivals].sort().join("+") + (own ? `-${own}` : "") : target;
@@ -663,7 +654,7 @@ export async function backlinkReport(
   });
 }
 
-export async function bulkTraffic(env, who, { targets, market }, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function bulkTraffic(env, who, { targets, market }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const list = [...new Set(targets)].sort();
   return withAllowance(env, who, "dataforseo-labs", now, async (charge) => {
     const key = `research-cache/labs-bulk-traffic/${marketTag(market)}/${await sha256(list.join(","))}.json`;
@@ -680,7 +671,7 @@ export async function bulkTraffic(env, who, { targets, market }, { fetcher = ven
   });
 }
 
-export async function bulkDomains(env, who, { targets, market }, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function bulkDomains(env, who, { targets, market }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const list = [...new Set(targets)].sort();
   return withAllowance(env, who, "dataforseo-backlinks", now, async (charge, allowance) => {
     const key = `link-cache/dataforseo-bulk/${await sha256(`${market}:${list.join(",")}`)}.json`;
@@ -730,7 +721,7 @@ export async function contentExplorer(
   env,
   who,
   { seed, own = "", linkingDomains = [] },
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, now = Date.now() } = {}
 ) {
   return withAllowance(env, who, "dataforseo-content", now, async (charge) => {
     const key = `research-cache/content-search/${await sha256(seed.toLowerCase())}.json`;
@@ -754,12 +745,7 @@ export async function contentExplorer(
   });
 }
 
-export async function aiSearchVolumes(
-  env,
-  who,
-  { keywords, market },
-  { fetcher = vendorFetch, now = Date.now() } = {}
-) {
+export async function aiSearchVolumes(env, who, { keywords, market }, { fetcher = safeFetch, now = Date.now() } = {}) {
   const list = [...new Set(keywords.map((keyword) => keyword.toLowerCase().replace(/\s+/g, " ").trim()))]
     .filter(Boolean)
     .sort();
@@ -787,7 +773,7 @@ export async function llmMentions(
   env,
   who,
   { target, platform, market },
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, now = Date.now() } = {}
 ) {
   const asked = mentionMarket(platform, market);
   const base = { target: [target.element], platform, ...marketTask(asked) };

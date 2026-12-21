@@ -57,6 +57,7 @@ const ReportAssistant = lazy(() => import("./ReportAssistant.jsx"));
 const AiCrawlerPanel = lazy(() => import("./AiCrawlerPanel.jsx"));
 const AgentDeskPanel = lazy(() => import("./AgentDeskPanel.jsx"));
 const RealVisitorPanel = lazy(() => import("./RealVisitorPanel.jsx"));
+const ClarityPanel = lazy(() => import("./ClarityPanel.jsx"));
 const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
 const CallRailPanel = lazy(() => import("./CallRailPanel.jsx"));
 const CallRailProofPanel = lazy(() =>
@@ -810,6 +811,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               {report.id && !report.teaser && (
                 <Suspense fallback={null}>
                   <RealVisitorPanel reportId={report.id} />
+                  <ClarityPanel reportId={report.id} />
                   <AiCrawlerPanel reportId={report.id} />
                   <AgentDeskPanel reportId={report.id} />
                   <IntegrationsPanel reportId={report.id} />

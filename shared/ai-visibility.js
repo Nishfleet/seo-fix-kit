@@ -20,6 +20,7 @@ import {
   servedModels,
   appBrands,
   appSearches,
+  chatgptVerdicts,
   retrievedNotCited,
   variantBreakdown
 } from "./ai-visibility-depth.js";
@@ -351,6 +352,7 @@ export function summarizeRun(samples, site) {
       hostOf: citationHost,
       matches: hostMatches
     }),
+    chatgptVerdicts: chatgptVerdicts(samples, { ownHost: site.brand.host, hostOf: citationHost, matches: hostMatches }),
     appBrands: appBrands(answered, [
       site.brand?.name,
       ...(site.brand?.aliases || []),

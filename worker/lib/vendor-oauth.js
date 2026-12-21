@@ -4,6 +4,7 @@ import { cookieValue } from "./http.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
 import { constantTimeEqual, randomToken } from "./security.js";
 import { cleanText } from "./text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export const VENDOR_STATE_COOKIE = "sfk_vendor_oauth";
 export const VENDOR_CALLBACK_PREFIX = "/api/connect";
@@ -83,8 +84,11 @@ export function vendorConfigured(env, provider) {
 export function vendorFetch(url, init = {}) {
   const host = new URL(url).hostname;
   if (!VENDOR_HOSTS.has(host)) return Promise.reject(new VendorError(`Refusing to call ${host}.`));
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only (Pinterest, Etsy, Amazon LWA and SP-API, gitlab.com), checked above
-  return fetch(url, { ...init, redirect: "manual", signal: init.signal || AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  return safeFetch(url, {
+    ...init,
+    redirect: "manual",
+    signal: init.signal || AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  });
 }
 
 export const callbackUrl = (request, provider) =>

@@ -1214,7 +1214,7 @@ export const HELP_ARTICLES = [
       "Click **Connect BigQuery**. We create the dataset and tables straight away, so a key that doesn't work is turned down at once."
     ],
     body: [
-      "We fill eight tables, each partitioned by day: `audits`, `issues`, `ranks`, `local`, `business_profile`, `review_themes`, `ai_visibility` and `ai_traffic`. Problems you chose to ignore are left out. Each `local` row is one Google Maps keyword from a local check: points checked on the map grid, how many were in the top 3 (`top_three`, `top_three_share` from 0 to 1), the average Maps rank and that day's Google review count. Each `business_profile` row is one local check that read your connected Business Profile: views, calls, website clicks, direction requests, messages and bookings over the 28 days ending on `through`. Each `review_themes` row is one topic from a **What reviewers say** run: how many of your reviews mention it, the share that praise or complain about it (0 to 1), and the map-pack rivals' average (empty when no rival had enough reviews). Each `ai_traffic` row is one finished day, site and AI engine: visits from AI assistants counted by the real-visitor snippet (`sessions`), AI crawler visits from the crawler beacon (`crawls`), and imported Search Console AI Overview impressions or Bing Copilot citations (`ai_impressions`) and Search Console clicks from AI Overviews and AI Mode (`ai_clicks`, reported by Google since 1 December 2026). `ai_estimated` is true when those AI search numbers were spread from a weekly or monthly export or come from part of a day in a 24-hour export. Late numbers, such as a Search Console or Bing import covering past days or crawler visits that arrive a day or two late, send that day again with a newer `exported_at`, so a day can appear more than once. Query the `ai_traffic_latest` view, which keeps the newest number in each column per day, site and engine. A re-sent day leaves `sessions` empty past 60 days and `crawls` empty past 120 days, because we no longer keep those visits; the view then keeps the number sent earlier. AI search days you clear on the AI search history card, or that a newer weekly or monthly import replaces, are sent again with `ai_impressions` and `ai_clicks` at 0, so the view drops the old numbers. A table that's missing, such as `local` for an export set up before it existed, is created on the next export. Each `ai_visibility` row also carries `branded` and `intent` for the question, the answer's `sentiment`, and the topics it judged negatively or positively (`negative_aspects`, `positive_aspects`), and the `market` (country) it was asked from. Each `ranks` row says which `engine` (google, bing or yahoo) and `device` (desktop or mobile) the check used, its country in `market`, and the city or ZIP in `place` and `place_code` (\"Whole country\" otherwise). `location` keeps the raw market key, such as `US:bing`, and `tags` lists the groups each keyword belongs to. Tables made before these columns existed gain them on the next export.",
+      "We fill eight tables, each partitioned by day: `audits`, `issues`, `ranks`, `local`, `business_profile`, `review_themes`, `ai_visibility` and `ai_traffic`. Problems you chose to ignore are left out. Each `local` row is one Google Maps keyword from a local check: points checked on the map grid, how many were in the top 3 (`top_three`, `top_three_share` from 0 to 1), the average Maps rank and that day's Google review count. Each `business_profile` row is one local check that read your connected Business Profile: views, calls, website clicks, direction requests, messages and bookings over the 28 days ending on `through`. Each `review_themes` row is one topic from a **What reviewers say** run: how many of your reviews mention it, the share that praise or complain about it (0 to 1), and the map-pack rivals' average (empty when no rival had enough reviews). Each `ai_traffic` row is one finished day, site and AI engine: visits from AI assistants counted by the real-visitor snippet (`sessions`), AI crawler visits from the crawler beacon (`crawls`), and imported Search Console AI Overview impressions or Bing Copilot citations (`ai_impressions`) and Search Console clicks from AI Overviews and AI Mode (`ai_clicks`, reported by Google since 1 December 2026). `ai_estimated` is true when those AI search numbers were spread from a weekly or monthly export or come from part of a day in a 24-hour export. `clarity_sessions` is the sessions Microsoft Clarity tagged as coming from that AI engine, when Clarity is connected; it's Clarity's own count and is never added to `sessions`. Late numbers, such as a Search Console or Bing import covering past days or crawler visits that arrive a day or two late, send that day again with a newer `exported_at`, so a day can appear more than once. Query the `ai_traffic_latest` view, which keeps the newest number in each column per day, site and engine. A re-sent day leaves `sessions` empty past 60 days and `crawls` empty past 120 days, because we no longer keep those visits; the view then keeps the number sent earlier. AI search days you clear on the AI search history card, or that a newer weekly or monthly import replaces, are sent again with `ai_impressions` and `ai_clicks` at 0, so the view drops the old numbers. A table that's missing, such as `local` for an export set up before it existed, is created on the next export. Each `ai_visibility` row also carries `branded` and `intent` for the question, the answer's `sentiment`, and the topics it judged negatively or positively (`negative_aspects`, `positive_aspects`), and the `market` (country) it was asked from. Each `ranks` row says which `engine` (google, bing or yahoo) and `device` (desktop or mobile) the check used, its country in `market`, and the city or ZIP in `place` and `place_code` (\"Whole country\" otherwise). `location` keeps the raw market key, such as `US:bing`, and `tags` lists the groups each keyword belongs to. Tables made before these columns existed gain them on the next export.",
       "New rows go out once a day, with up to 1000 rank or AI answer rows, 100 local checks, 100 review topic runs and 10 audits per run. When more is waiting, the next run starts within minutes. Click **Export now** to send new rows straight away (once every 10 minutes).",
       "Streaming rows into BigQuery needs billing switched on in the Google Cloud project. Your key is encrypted when it's saved and never shown again.",
       { heading: "Disconnect" },
@@ -1244,6 +1244,47 @@ export const HELP_ARTICLES = [
       "Click **Disconnect** in the same panel. We delete the key and every call count we imported."
     ],
     related: ["google-search-console", "plans"]
+  },
+  {
+    slug: "microsoft-clarity",
+    category: "connect",
+    title: "Import Microsoft Clarity: frustrated visitors and AI referrals",
+    seoTitle: "Microsoft Clarity import: rage clicks and AI referrals",
+    summary:
+      "Bring Clarity's daily numbers into your report to find pages that frustrate visitors and count visits from AI answers, with history past Clarity's 3-day limit.",
+    keywords: [
+      "clarity",
+      "microsoft clarity",
+      "rage clicks",
+      "dead clicks",
+      "quick backs",
+      "script errors",
+      "ux",
+      "ai referrals",
+      "chatgpt traffic",
+      "copilot traffic"
+    ],
+    steps: [
+      "In Clarity, open your project's **Settings**, then **Data Export**, and choose **Generate new API token**. Only a project admin can do this.",
+      "Open the site's report, go to the **Pages** tab and find **Microsoft Clarity**.",
+      "Paste the token and click **Connect Clarity**. We import the last 24 hours straight away."
+    ],
+    body: [
+      "After that we import once a day, shortly after midnight UTC. Each import reads the 24 hours before it and is kept as one day, so your history grows past the 3 days Clarity's export covers. **Import now** pulls again during the day.",
+      "Clarity allows 10 exports a day per project. Each import uses 2 of them, and we never use more than 6 in a day, so you keep 4 for your own tools. When today's exports are used up, the next import runs tomorrow.",
+      {
+        list: [
+          "**Pages that frustrate visitors**: pages with at least 20 sessions where many sessions had rage clicks, dead clicks, quick backs, script errors, error clicks or excessive scrolling. Each one links to the page, says what share of sessions were affected and what to fix.",
+          "**Visits from AI answers**: sessions Clarity tags with an AI channel or source, such as ChatGPT, Copilot, Perplexity, Gemini or Claude. They're Clarity's own count and are shown apart from Google Analytics and your speed snippet, so nothing is counted twice. The **Your visitors' speed** panel notes them too."
+        ]
+      },
+      "We read totals per page and per channel and source only: sessions, page views, scroll depth, active time, and how many sessions had each kind of friction. We never read recordings, heatmaps or anything about a single visitor. The token is stored encrypted.",
+      "**API and agents.** `GET /v1/sites/{host}/clarity?days=28` reads the stored days (1 to 90), and the MCP tool `get_clarity_insights` does the same. Neither calls Clarity, so they never use your daily exports. Looker Studio and BigQuery AI traffic rows carry Clarity's AI sessions in `clarity_sessions`.",
+      "This is free on any account.",
+      { heading: "Disconnect" },
+      "Click **Disconnect** in the same panel. We delete the token and every day we imported for that site. To stop the token working everywhere, delete it in Clarity too."
+    ],
+    related: ["callrail", "privacy-analytics"]
   },
   {
     slug: "privacy-analytics",

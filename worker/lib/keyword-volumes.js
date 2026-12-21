@@ -16,6 +16,7 @@ import { vendorCallBilled } from "../../shared/spend-budget.js";
 import { languageCode } from "../../shared/rank-tracking.js";
 import { jobScope, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const TIMEOUT_MS = 30_000;
 const CACHE_DAYS = 30;
@@ -488,7 +489,7 @@ async function saveSiteCalibration(env, market, host, volumes, nowIso) {
 export async function keywordVolumesForAudit(
   env,
   job,
-  { keywordRows, searchConsoleRows, fetcher = vendorFetch, now = Date.now() }
+  { keywordRows, searchConsoleRows, fetcher = safeFetch, now = Date.now() }
 ) {
   const providers = keywordVolumeProviders(env);
   if (!providers.length) return null;
@@ -548,7 +549,7 @@ export async function keywordVolumesForAudit(
   }
 }
 
-export async function keywordIdeasForAudit(env, job, { keywordRows, searchConsoleRows, fetcher = vendorFetch }) {
+export async function keywordIdeasForAudit(env, job, { keywordRows, searchConsoleRows, fetcher = safeFetch }) {
   if (!providerOn(env, "google_ads")) return null;
   let host;
   try {
@@ -589,9 +590,4 @@ export async function keywordIdeasForAudit(env, job, { keywordRows, searchConsol
       warnings: [`Keyword ideas could not be read: ${cleanText(error?.message || "error", 200)}.`]
     };
   }
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor API hosts above, never a user-supplied URL
-  return fetch(input, init);
 }

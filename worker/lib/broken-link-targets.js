@@ -1,4 +1,4 @@
-import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { fetchPublicUrl, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { htmlTitle, lastGoodCaptureUrl, parseLastCapture } from "../../shared/wayback.js";
 import { runBounded } from "./bounded.js";
 
@@ -50,8 +50,7 @@ async function archivedCopy(url, fetcher) {
 
 export async function brokenBacklinkTargets(
   targetList,
-  // eslint-disable-next-line no-restricted-globals -- target checks go through fetchPublicUrl, which refuses private addresses on every hop; archive lookups only reach web.archive.org
-  { fetcher = fetch, resolver = (host) => resolvesToPrivateAddress(host, fetcher) } = {}
+  { fetcher = safeFetch, resolver = (host) => resolvesToPrivateAddress(host, fetcher) } = {}
 ) {
   const targets = (Array.isArray(targetList) ? targetList : []).slice(0, TARGETS_CHECKED);
   const statuses = await runBounded(

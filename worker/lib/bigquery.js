@@ -6,6 +6,7 @@ import { localSnapshotRows } from "../../shared/local-depth.js";
 import { reviewThemeRows } from "../../shared/review-themes.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { CRAWLER_HITS_KEEP_DAYS, RUM_KEEP_DAYS } from "../../shared/real-visitors.js";
+import { CLARITY_KEEP_DAYS } from "../../shared/clarity.js";
 import { cleanText } from "../../shared/text.js";
 import { placeName, splitRankMarket } from "../../shared/rank-market.js";
 import { aiTrafficRows } from "./ai-traffic.js";
@@ -16,6 +17,7 @@ import { hydrateReportRow } from "./report-data.js";
 import { openJson, secretBoxConfigured } from "./secret-box.js";
 import { sha256Hex } from "./security.js";
 import { parseJson } from "./text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export const BIGQUERY_SCOPE = "https://www.googleapis.com/auth/bigquery";
 export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -153,7 +155,8 @@ export const BIGQUERY_TABLES = {
       field("ai_impressions", "INTEGER"),
       field("ai_clicks", "INTEGER"),
       field("exported_at", "TIMESTAMP"),
-      field("ai_estimated", "BOOLEAN")
+      field("ai_estimated", "BOOLEAN"),
+      field("clarity_sessions", "INTEGER")
     ]
   }
 };
@@ -163,11 +166,15 @@ const newest = (column) =>
 
 export const BIGQUERY_VIEWS = {
   ai_traffic_latest: ({ projectId, datasetId }) =>
-    `SELECT day, host, engine, ${["sessions", "crawls", "ai_impressions", "ai_clicks", "ai_estimated"].map(newest).join(", ")},
+    `SELECT day, host, engine, ${["sessions", "crawls", "ai_impressions", "ai_clicks", "ai_estimated", "clarity_sessions"].map(newest).join(", ")},
       MAX(exported_at) AS exported_at FROM \`${projectId}.${datasetId}.ai_traffic\` GROUP BY day, host, engine`
 };
 
-export const AI_TRAFFIC_KEEP_DAYS = Object.freeze({ sessions: RUM_KEEP_DAYS, crawls: CRAWLER_HITS_KEEP_DAYS });
+export const AI_TRAFFIC_KEEP_DAYS = Object.freeze({
+  sessions: RUM_KEEP_DAYS,
+  crawls: CRAWLER_HITS_KEEP_DAYS,
+  clarity_sessions: CLARITY_KEEP_DAYS
+});
 
 export function keptTrafficRow(row, now) {
   const kept = { ...row };
@@ -250,12 +257,7 @@ export async function signServiceAccountJwt(key, now = Date.now()) {
   return `${input}.${base64Url(signature)}`;
 }
 
-export function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed Google hosts: oauth2.googleapis.com and bigquery.googleapis.com
-  return fetch(input, init);
-}
-
-export async function mintAccessToken(key, fetcher = vendorFetch, now = Date.now()) {
+export async function mintAccessToken(key, fetcher = safeFetch, now = Date.now()) {
   let assertion;
   try {
     assertion = await signServiceAccountJwt(key, now);
@@ -278,7 +280,7 @@ export async function mintAccessToken(key, fetcher = vendorFetch, now = Date.now
   return payload.access_token;
 }
 
-export function bigQueryClient(token, fetcher = vendorFetch) {
+export function bigQueryClient(token, fetcher = safeFetch) {
   return async (method, path, body) => {
     const response = await fetcher(`${API}${path}`, {
       method,
@@ -650,7 +652,7 @@ export function destinationOf(row) {
   return { projectId: row.project_id, datasetId: row.dataset_id, location: row.location };
 }
 
-export async function exportConnection(env, row, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function exportConnection(env, row, { fetcher = safeFetch, now = Date.now() } = {}) {
   let key;
   try {
     key = await openJson(env, row.key_sealed, sealContext(row.owner_email));

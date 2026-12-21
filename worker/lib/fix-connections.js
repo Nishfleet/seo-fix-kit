@@ -17,7 +17,7 @@ import { rateLimitedRequest } from "../../shared/fix-apply/rate-limit.js";
 import { createWixAdapter } from "../../shared/fix-apply/wix.js";
 import { WORDPRESS_PLUGIN_VERSION } from "../../shared/fix-apply/wordpress-plugin.js";
 import { connectorOlderThan, createWordPressAdapter } from "../../shared/fix-apply/wordpress.js";
-import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { fetchPublicUrl, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
 import { SHOPIFY_HOST, shopifyEgressFetch } from "./shopify-egress.js";
 import { parseJson } from "./text.js";
@@ -78,23 +78,17 @@ export function vendorRequest(url, init = {}) {
   if (!VENDOR_HOSTS.has(host) && !SANITY_HOST.test(host) && !BIGCOMMERCE_STOREFRONT_HOST.test(host)) {
     return Promise.reject(new Error(`Refusing to call ${host}.`));
   }
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only (Webflow US and EU, Contentful, Sanity, HubSpot, Wix, BigCommerce and its store-<hash>.mybigcommerce.com storefront API, Storyblok, Duda, DatoCMS), checked above
-  return fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-}
-
-function runtimeFetch(url, init) {
-  // eslint-disable-next-line no-restricted-globals -- handed only to fetchPublicUrl, which checks every hop against private addresses
-  return fetch(url, init);
+  return safeFetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 }
 
 export async function customerSiteRequest(url, init = {}, options = {}) {
   const { response } = await fetchPublicUrl(
-    runtimeFetch,
+    safeFetch,
     url,
     { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) },
     {
       maxRedirects: options.followRedirects ? 3 : 0,
-      privateAddressResolver: (host) => resolvesToPrivateAddress(host, runtimeFetch)
+      privateAddressResolver: (host) => resolvesToPrivateAddress(host, safeFetch)
     }
   );
   if ([301, 302, 303, 307, 308].includes(response.status)) {
@@ -107,14 +101,14 @@ const sitePage = (url) => customerSiteRequest(url, { headers: { accept: "text/ht
 
 export async function siteRedirectTarget(url) {
   const { redirectChain } = await fetchPublicUrl(
-    runtimeFetch,
+    safeFetch,
     url,
     {
       method: "GET",
       headers: { "user-agent": "SEOFixKitVerifier/1.0 (+https://seofixkit.com/bot)" },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     },
-    { maxRedirects: 1, privateAddressResolver: (host) => resolvesToPrivateAddress(host, runtimeFetch) }
+    { maxRedirects: 1, privateAddressResolver: (host) => resolvesToPrivateAddress(host, safeFetch) }
   );
   return redirectChain[0]?.to || "";
 }
