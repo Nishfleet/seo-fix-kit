@@ -161,7 +161,7 @@ import {
   verticalFindings
 } from "./vertical-rules.js";
 import { buildVisualSearch } from "./visual-search.js";
-import { lookupBrandAuthority } from "./brand-authority.js";
+import { lookupBrandAuthority, siteKind } from "./brand-authority.js";
 import { entityFindings, lookupWikidataEntity, webRiskFindings } from "./entity-rules.js";
 import { changedByJavaScript, createRenderPlan, renderCoverage } from "./render-sampling.js";
 import { baseTagFacts, htmlHygiene, hygieneFindings, retiredMarkup } from "./hygiene-rules.js";
@@ -749,6 +749,10 @@ export function createAuditEngine({
       : await lookupBrandAuthority(fetchImpl, {
           wikidata: siteProbes.wikidata,
           profiles: pages[0]?.orgSameAs?.profiles || [],
+          kind: siteKind({
+            schemaTypes: pages[0]?.rendered?.schemaTypes || pages[0]?.static?.schemaTypes || [],
+            local: Boolean(pages[0]?.localSchema)
+          }),
           youtubeApiKey: allowLocalAudits ? "" : youtubeApiKey
         }).catch(() => null);
     if (authority) report.brandAuthority = authority;

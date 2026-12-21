@@ -1,10 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Metric } from "../../components/Metric.jsx";
+import { formatDay } from "../../lib/format.js";
 import { fetchAdminRevenueMetrics } from "../../lib/requests.js";
 
 const usd = (minor) => `$${Math.round(Number(minor || 0) / 100).toLocaleString("en-US")}`;
 const pct = (value) => (value === null || value === undefined ? "–" : `${value}%`);
+const share = (count, value) => (value === null || value === undefined ? "–" : `${count} (${value}%)`);
+const usdCents = (minor) =>
+  minor === null || minor === undefined ? "–" : `$${(Number(minor) / 100).toFixed(2).replace(/\.00$/, "")}`;
+const FUNNEL_ORDER = [
+  "signups",
+  "trials",
+  "trialPaid",
+  "trialCancelled",
+  "trialRefunded",
+  "paid",
+  "refunded",
+  "net",
+  "netPerSignup"
+];
 const PLAN_COLUMNS = [
   ["free", "Free"],
   ["proof_monitoring", "Pro"],
@@ -162,6 +177,62 @@ function CohortSection({ cohorts }) {
           </tr>
         ))}
       </Table>
+    </Section>
+  );
+}
+
+function FunnelRow({ label, row }) {
+  return (
+    <tr>
+      <th scope="row">{label}</th>
+      <td>{row.signups}</td>
+      <td>{share(row.trials, row.trialPct)}</td>
+      <td title={`${row.inTrial} still in trial`}>{share(row.trialPaid, row.trialPaidPct)}</td>
+      <td>{share(row.trialCancelled, row.trialCancelledPct)}</td>
+      <td>{share(row.trialRefunded, row.trialRefundedPct)}</td>
+      <td title={`${row.fixPackPaid} bought a Fix Pack`}>{share(row.paid, row.paidPct)}</td>
+      <td>{share(row.refunded, row.refundedPct)}</td>
+      <td title={`${usd(row.grossMinor)} paid, ${usd(row.refundMinor)} refunded`}>{usd(row.netMinor)}</td>
+      <td>{usdCents(row.netPerSignupMinor)}</td>
+    </tr>
+  );
+}
+
+function FunnelSection({ funnel }) {
+  const weeks = funnel.weeks || [];
+  const total = funnel.total || {};
+  const otherCurrency = total.otherCurrencyPayments || 0;
+  return (
+    <Section
+      eyebrow="Signup to paid"
+      title={`${usdCents(total.netPerSignupMinor)} net revenue per signup, last ${weeks.length} weeks`}
+      note={`Each row is the signups of one week, followed to today. ${total.inTrial || 0} trials are still running and are left out of the trial rates.${otherCurrency ? ` ${otherCurrency} payments in other currencies are counted as paid, not as revenue.` : ""}`}
+    >
+      <Table
+        caption="Weekly signup cohorts: trial, paid, refunds and net revenue"
+        head={[
+          "Week of",
+          "Signups",
+          "Started trial",
+          "Trial → paid",
+          "Cancelled in trial",
+          "Refunded after trial",
+          "Paid",
+          "Refunded payers",
+          "Net revenue",
+          "Net per signup"
+        ]}
+      >
+        {[...weeks].reverse().map((row) => (
+          <FunnelRow key={row.week} label={formatDay(row.week)} row={row} />
+        ))}
+        <FunnelRow label="All weeks" row={total} />
+      </Table>
+      <ul className="quiet-note">
+        {FUNNEL_ORDER.filter((key) => funnel.definitions?.[key]).map((key) => (
+          <li key={key}>{funnel.definitions[key]}</li>
+        ))}
+      </ul>
     </Section>
   );
 }
@@ -342,6 +413,7 @@ export function RevenueProductPanel() {
     >
       <MrrSection mrr={data.mrr} pricing={data.pricing} />
       <RateSection rates={data.rates} />
+      {data.funnel && <FunnelSection funnel={data.funnel} />}
       <CohortSection cohorts={data.cohorts} />
       <AdoptionSection adoption={data.adoption} />
       <ChannelSection channels={data.channels} />
