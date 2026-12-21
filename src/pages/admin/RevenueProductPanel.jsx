@@ -385,6 +385,47 @@ function SaveSection({ outcomes }) {
   );
 }
 
+const CATEGORY_LABELS = {
+  value: "Value",
+  price: "Price",
+  risk: "Risk",
+  effort: "Effort",
+  unclassified: "Unclassified"
+};
+
+function CategoryTable({ caption, breakdown }) {
+  return (
+    <Table caption={caption} head={["Category", "Cancels", "Share", "Top reasons", "Saved", "Save rate"]}>
+      {breakdown.categories.map((row) => (
+        <tr key={row.key}>
+          <th scope="row">{CATEGORY_LABELS[row.key] || row.key}</th>
+          <td>{row.cancels}</td>
+          <td>{pct(row.sharePct)}</td>
+          <td>{row.topReasons.map((entry) => `${entry.reason || "no answer"} (${entry.count})`).join(", ") || "–"}</td>
+          <td>{row.saved}</td>
+          <td>{pct(row.saveRatePct)}</td>
+        </tr>
+      ))}
+    </Table>
+  );
+}
+
+function CancelCategorySection({ categories }) {
+  if (!categories) return null;
+  return (
+    <Section
+      eyebrow="Cancel reasons"
+      title="Why people cancel: value, price, risk or effort"
+      note="Each reason maps to one category; a free-text answer is sorted by keywords, and stays unclassified when it is unclear. Save rate is saves out of everyone who gave a reason in the app, saved or cancelled."
+    >
+      <CategoryTable breakdown={categories.d30} caption="Cancel reasons by category, last 30 days" />
+      <p className="quiet-note">Last 30 days: {categories.d30.total} cancels. Last 90 days below.</p>
+      <CategoryTable breakdown={categories.d90} caption="Cancel reasons by category, last 90 days" />
+      <p className="quiet-note">Last 90 days: {categories.d90.total} cancels.</p>
+    </Section>
+  );
+}
+
 function RateSection({ rates }) {
   const row = (label, entry) => (
     <tr key={label}>
@@ -428,6 +469,7 @@ export function RevenueProductPanel() {
       <AdoptionSection adoption={data.adoption} />
       <ChannelSection channels={data.channels} />
       <SaveSection outcomes={data.saveOutcomes} />
+      <CancelCategorySection categories={data.cancelCategories} />
     </section>
   );
 }

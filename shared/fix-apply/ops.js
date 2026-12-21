@@ -64,6 +64,15 @@ export const LINK_KEYS = "link:*";
 export const isLinkKey = (key = "") => String(key).startsWith(LINK_PREFIX);
 export const linkTarget = (key = "") => (isLinkKey(key) ? String(key).slice(LINK_PREFIX.length) : "");
 const LINK_TEXT_LIMIT = 120;
+const LINK_SENTENCE_LIMIT = 300;
+
+export function parseLinkValue(value = "") {
+  const text = String(value ?? "");
+  const match = /^([^[\]]*)\[([^[\]]+)\]([^[\]]*)$/.exec(text);
+  if (!match || !`${match[1]}${match[3]}`.trim()) return { anchor: text, sentence: null };
+  const anchor = match[2].trim();
+  return { anchor, sentence: { before: match[1], anchor, after: match[3] } };
+}
 
 export function linkHrefKey(href = "", base = "") {
   try {
@@ -428,11 +437,14 @@ export function validateOp(op = {}, siteHost = "") {
     if (target === pageUrl) return { ok: false, error: "A page cannot link to itself." };
     key = `${LINK_PREFIX}${target}`;
     if (op.value === null) return { ok: true, op: { ...op, key, pageUrl, value: null } };
-    const anchor = cleanValue(stripTags(op.value ?? ""));
-    if (!anchor) return { ok: false, error: "The link text is empty." };
+    const value = cleanValue(stripTags(op.value ?? ""));
+    const { anchor, sentence } = parseLinkValue(value);
+    if (!anchor.trim()) return { ok: false, error: "The link text is empty." };
     if (anchor.length > LINK_TEXT_LIMIT)
       return { ok: false, error: `The link text is longer than ${LINK_TEXT_LIMIT} characters.` };
-    return { ok: true, op: { ...op, key, pageUrl, value: anchor } };
+    if (sentence && value.length > LINK_SENTENCE_LIMIT)
+      return { ok: false, error: `The sentence is longer than ${LINK_SENTENCE_LIMIT} characters.` };
+    return { ok: true, op: { ...op, key, pageUrl, value } };
   }
   if (SITE_KEYS.includes(key) && new URL(pageUrl).pathname !== "/robots.txt")
     return { ok: false, error: "Site settings are set on the site's /robots.txt address." };
@@ -531,6 +543,7 @@ export function sameFieldValue(key, a, b) {
   const left = a ?? null;
   const right = b ?? null;
   if (left === null || right === null) return left === right;
+  if (isLinkKey(key)) return true;
   if (key === "jsonLd") return canonicalJsonLd(left) === canonicalJsonLd(right);
   if (key === "robotsTxt") return normalizeRobotsTxt(left) === normalizeRobotsTxt(right);
   if (key === "crawlCleanup") return normalizeCrawlCleanup(left) === normalizeCrawlCleanup(right);

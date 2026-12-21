@@ -298,6 +298,7 @@ async function getDeveloperApiSummary(request, env) {
         "apply_cms_fixes",
         "verify_cms_fix",
         "rollback_cms_fix",
+        "get_power_links",
         "get_redirect_trace",
         "list_redirects",
         "get_redirect_preview",

@@ -1,7 +1,7 @@
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
 import { jsonNoStore } from "../lib/http.js";
-import { CANCEL_REASONS as REASON_LABELS } from "./feedback.js";
+import { CANCEL_REASON_CATEGORY, CANCEL_REASON_CHOICES as REASON_LABELS } from "../../shared/cancel-reasons.js";
 import { buildCancelled, buildCancelScheduled, claimAndSend } from "../lib/lifecycle-emails.js";
 import {
   cancelShopifySubscription,
@@ -73,7 +73,8 @@ function saveOffersFor(env, row, used = new Set()) {
   return Object.fromEntries(
     CANCEL_REASONS.map((reason) => {
       const offer = pickSaveOffer({ ...input, reason });
-      return [reason, offer && used.has(offer.kind) ? null : offer];
+      if (!offer || !used.has(offer.kind)) return [reason, offer];
+      return [reason, CANCEL_REASON_CATEGORY[reason] === "value" ? { kind: "help", topic: "value" } : null];
     })
   );
 }

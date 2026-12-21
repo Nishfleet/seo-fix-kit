@@ -117,6 +117,8 @@ const DataAssetsPanel = lazy(() =>
   import("./DataAssetsPanel.jsx").then((module) => ({ default: module.DataAssetsPanel }))
 );
 
+const PowerLinksPanel = lazy(() => import("./PowerLinksPanel.jsx"));
+
 const IgnoredIssuesList = lazy(() =>
   import("./IgnoreIssue.jsx").then((module) => ({ default: module.IgnoredIssuesList }))
 );
@@ -359,6 +361,13 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
         <DataAssetsPanel reportId={report.id} />
       </Suspense>
     ),
+    report.id &&
+      !report.teaser &&
+      (keywordRankAudit?.status === "ready" || searchOpportunities?.status === "ready") && (
+        <Suspense key="power-links" fallback={null}>
+          <PowerLinksPanel reportId={report.id} />
+        </Suspense>
+      ),
     report.id && (
       <Suspense key="post-stack" fallback={null}>
         <PostStackPanel reportId={report.id} />

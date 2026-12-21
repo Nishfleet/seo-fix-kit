@@ -588,6 +588,10 @@ export const loadUninstallCheck = async (connectionId) =>
   });
 export const revertAllCmsFixes = async (connectionId) =>
   send("POST", `/api/fix-connections/${enc(connectionId)}/revert-all`, {}, "Your CMS didn’t answer. Try again.");
+export const fetchPowerLinks = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/power-links`, {
+    fallbackError: "Internal link suggestions didn’t load. Try again."
+  });
 export const cmsFixAction = async (reportId, action, body = {}) =>
   send(
     "POST",
