@@ -1,4 +1,5 @@
 import { dodoApiKey, dodoBaseUrl, dodoBrandId } from "../../shared/dodo.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 /** @typedef {{ envName: string, name: string, aliases?: string[], description: string, cents: number, interval: "Month" | "Year" }} ManagedProduct */
 
@@ -104,7 +105,7 @@ const sameProduct = (item, product, brandId) =>
 /** @param {any} env
  * @param {{ fetchImpl?: typeof fetch, now?: number }} [options]
  */
-export async function ensureDodoProducts(env, { fetchImpl = vendorFetch, now = Date.now() } = {}) {
+export async function ensureDodoProducts(env, { fetchImpl = safeFetch, now = Date.now() } = {}) {
   const base = dodoBaseUrl(env);
   const apiKey = dodoApiKey(env);
   if (!base || !apiKey || !env?.WAITLIST_DB) return { created: [], found: [] };
@@ -153,9 +154,4 @@ export async function ensureDodoProducts(env, { fetchImpl = vendorFetch, now = D
   }
   resetDodoProductCache();
   return { created, found };
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor host (the Dodo API)
-  return fetch(input, init);
 }
