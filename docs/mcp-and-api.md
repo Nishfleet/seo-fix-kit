@@ -37,7 +37,7 @@ Then run `/mcp`, pick `seofixkit` and choose Authenticate. Cursor (`.cursor/mcp.
 Codex: `codex mcp add seofixkit --url https://seofixkit.com/mcp`. Clients without
 OAuth can still send `Authorization: Bearer sfk_live_...`.
 
-All 143 tools are listed by default. Agents pick tools more accurately from a shorter list, and some
+All 144 tools are listed by default. Agents pick tools more accurately from a shorter list, and some
 clients cap how many they load, so you can connect to only the toolsets you need:
 `https://seofixkit.com/mcp?toolsets=core` gives audits, fixes and sites (24 tools). Add any of
 `search_console`, `rankings`, `content`, `links`, `ai`, `local`, `ads` and `agency`, comma separated,
@@ -129,6 +129,7 @@ so the site's CI and preview deploys run on that pull request.
 | `get_ai_crawlers` | AI and search crawler visits from the site's beacon, and crawls per visit for each AI engine |
 | `get_agent_desk` | Questions AI agents asked the site's hosted agent desk, which ones no page answers, and its endpoints |
 | `get_ai_referrals` | GA4 visits from AI assistants, key events per session against organic, and Google pages with no AI visits |
+| `get_clarity_insights` | Daily Microsoft Clarity snapshots: sessions, AI-referred sessions by engine, and pages with rage clicks, dead clicks, quick backs or script errors |
 | `get_ai_visibility` | Tracked sites' AI answer visibility, or one site's questions, answers, sources and lost citations with win-back drafts (no engine calls) |
 | `get_ai_visibility_trend` | Mention, citation and share-of-voice trend per check, with model changes and the daily top-question strip |
 | `get_ai_visibility_ideas` | Buyer questions the site isn't tracking yet, from Search Console, People also ask and fan-out |
