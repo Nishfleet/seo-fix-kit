@@ -1,4 +1,4 @@
-import { attributes, linkHrefKey, readLinks } from "./ops.js";
+import { attributes, linkHrefKey, parseLinkValue, readLinks } from "./ops.js";
 
 const SKIP = new Set([
   "a",
@@ -69,11 +69,55 @@ export function linkMention(html = "", anchor = "", href = "") {
   return { linked: false, html: source };
 }
 
+export const ADDED_LINK_ATTRIBUTE = "data-seofixkit-link";
+const ADDED_BLOCK =
+  /\n\n(<!-- wp:paragraph -->\n)?<p>[^<]*<a\b([^>]*\bdata-seofixkit-link="added"[^>]*)>[^<]*<\/a>[^<]*<\/p>(\n<!-- \/wp:paragraph -->)?/g;
+const PARAGRAPH = /<p\b[^>]*>([\s\S]*?)<\/p\s*>/gi;
+const WORD_SPLIT = /[^\p{L}\p{N}]+/u;
+
+const plainWords = (value = "") =>
+  new Set(
+    String(value)
+      .replace(/<[^>]*>/g, " ")
+      .toLowerCase()
+      .split(WORD_SPLIT)
+      .filter((word) => word.length >= 3)
+  );
+
+export function sentenceSpot(html = "", anchor = "") {
+  const source = String(html || "");
+  const wanted = [...plainWords(anchor)];
+  let best = { at: source.length, score: 0 };
+  if (!wanted.length) return best.at;
+  for (const match of source.matchAll(PARAGRAPH)) {
+    const words = plainWords(match[1]);
+    const score = wanted.filter((word) => words.has(word)).length;
+    if (score <= best.score) continue;
+    let at = match.index + match[0].length;
+    const close = /^\s*<!-- \/wp:paragraph -->/.exec(source.slice(at));
+    if (close) at += close[0].length;
+    best = { at, score };
+  }
+  return best.at;
+}
+
+export function addLinkSentence(html = "", sentence = {}, href = "") {
+  const source = String(html || "");
+  const paragraph = `<p>${escapeHtml(sentence.before || "")}<a href="${escapeHtml(href)}" ${ADDED_LINK_ATTRIBUTE}="added">${escapeHtml(sentence.anchor || "")}</a>${escapeHtml(sentence.after || "")}</p>`;
+  const block = source.includes("<!-- wp:") ? `<!-- wp:paragraph -->\n${paragraph}\n<!-- /wp:paragraph -->` : paragraph;
+  const at = sentenceSpot(source, sentence.anchor);
+  return `${source.slice(0, at)}\n\n${block}${source.slice(at)}`;
+}
+
 export function unlinkTarget(html = "", href = "", base = "") {
   const want = linkHrefKey(href, base);
-  return String(html || "").replace(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi, (whole, attrs, inner) =>
-    linkHrefKey(attributes(`<a ${attrs}>`).href || "", base) === want ? inner : whole
-  );
+  return String(html || "")
+    .replace(ADDED_BLOCK, (whole, open, attrs, close) =>
+      Boolean(open) === Boolean(close) && linkHrefKey(attributes(`<a ${attrs}>`).href || "", base) === want ? "" : whole
+    )
+    .replace(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi, (whole, attrs, inner) =>
+      linkHrefKey(attributes(`<a ${attrs}>`).href || "", base) === want ? inner : whole
+    );
 }
 
 export function setContentLinks(html = "", pageUrl = "", values = {}) {
@@ -84,12 +128,12 @@ export function setContentLinks(html = "", pageUrl = "", values = {}) {
       continue;
     }
     if (linkTextTo(next, target, pageUrl) !== null) continue;
-    const result = linkMention(next, anchor, target);
-    if (!result.linked)
-      throw new Error(
-        `The words "${anchor}" no longer appear as plain text on this page, so there is nothing to link.`
-      );
-    next = result.html;
+    const { anchor: words, sentence } = parseLinkValue(anchor);
+    const result = linkMention(next, words, target);
+    if (result.linked) next = result.html;
+    else if (sentence) next = addLinkSentence(next, sentence, target);
+    else
+      throw new Error(`The words "${words}" no longer appear as plain text on this page, so there is nothing to link.`);
   }
   return next;
 }
