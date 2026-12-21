@@ -51,6 +51,7 @@ import {
   withAiVolumes
 } from "../../shared/ai-prompt-demand.js";
 import { aiVisibilityPlan, runSamples, siteFromRow } from "../lib/ai-visibility.js";
+import { cleanCodingAgentSettings } from "../../shared/coding-agent-visibility.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { latestSavedReportForDelta, ownerReportRow } from "../lib/report-data.js";
@@ -417,6 +418,16 @@ export async function updateAiVisibilitySite(request, env) {
       access.ownerEmail
     )
     .run();
+  if (input.codingAgent !== undefined)
+    await env.WAITLIST_DB.prepare(
+      `UPDATE ai_visibility_sites SET coding_agent_json = ? WHERE id = ? AND owner_email = ?`
+    )
+      .bind(
+        JSON.stringify(cleanCodingAgentSettings(input.codingAgent, current.codingAgent || {})),
+        row.id,
+        access.ownerEmail
+      )
+      .run();
   return jsonNoStore({ ok: true, site: await siteView(env, await ownedSite(env, access, row.id)) });
 }
 

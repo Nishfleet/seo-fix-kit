@@ -22,6 +22,7 @@ import { PromptTags, QuestionTypes, SegmentedMetrics } from "./AiPromptSegments.
 import { savedTagChoices, withTagChoices } from "../../../shared/ai-prompt-tags.js";
 import { TableExport } from "../../components/TableExport.jsx";
 import { countryName } from "../../lib/countries.js";
+import { CodingAgentPanel } from "./CodingAgentPanel.jsx";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -275,6 +276,7 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, demandOn = false, e
           <RecommendationStrength rows={summary.recommendation} />
           <SourcePosition rows={summary.sourcePosition} />
           <ProductMentions products={summary.products} />
+          <CodingAgentPanel site={site} summary={summary.codingAgent} />
           <Recommendations items={summary.recommendations || []} />
           <DepthSections host={site.host} summary={summary} />
           {(summary.appSearches?.length > 0 || summary.retrievedNotCited || summary.appBrands) && (

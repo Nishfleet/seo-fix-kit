@@ -45,6 +45,14 @@ import {
 import { lookalikeDomains } from "../../shared/ai-lookalikes.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { productList, productMentions, productSummary } from "../../shared/ai-product-mentions.js";
+import {
+  CODING_AGENT_ENGINES,
+  CODING_AGENT_LIMITS,
+  CODING_AGENT_SYSTEM,
+  agentPick,
+  codingAgentSummary
+} from "../../shared/coding-agent-visibility.js";
+import { prepareCodingAgent } from "./coding-agent.js";
 import { storeProducts } from "../../shared/store-markup.js";
 import { googleAiExclusion } from "../../shared/google-ai-exclusion.js";
 import { cleanText } from "../../shared/text.js";
@@ -124,6 +132,7 @@ export function siteFromRow(row) {
     dailyTop: Math.max(0, Number(row.daily_top) || 0),
     engines: parseJson(row.engines_json, []),
     local: parseJson(row.local_json, null),
+    codingAgent: parseJson(row.coding_agent_json, null),
     status: row.status,
     cadenceDays: row.cadence_days,
     nextRunAt: row.next_run_at,
@@ -152,7 +161,7 @@ function runPlan(env, site, prompts, engines, items, extra = {}) {
   };
 }
 
-async function siteProducts(env, row) {
+async function siteReport(env, row) {
   try {
     const saved = await env.WAITLIST_DB.prepare(
       `SELECT id, report_json FROM audit_reports WHERE owner_email = ? AND target_host IN (?, ?) ORDER BY created_at DESC
@@ -160,12 +169,54 @@ async function siteProducts(env, row) {
     )
       .bind(row.owner_email, row.target_host, `www.${row.target_host}`)
       .first();
-    const report = saved ? parseJson((await hydrateReportRow(env, { ...saved }))?.report_json, null) : null;
-    return report ? productList(storeProducts(report)) : [];
+    return saved ? parseJson((await hydrateReportRow(env, { ...saved }))?.report_json, null) : null;
   } catch {
-    return [];
+    return null;
   }
 }
+
+async function codingAgentQuestions(env, row, site, report, tier, now, fetcher) {
+  try {
+    const judge = judgeEngine(env);
+    const allowance = await monthlyAllowance(env, row.owner_email, tier || "");
+    try {
+      return await prepareCodingAgent(env, {
+        row,
+        brand: site.brand,
+        facts: combinedFacts(site.facts, site.autoFacts),
+        rivals: site.competitors.map((entity) => entity.name).filter(Boolean),
+        report,
+        judge,
+        allowance,
+        fetcher,
+        now
+      });
+    } finally {
+      await recordSpend(env, row.owner_email, `${judge?.key || "ai"}-ai-answers`, allowance);
+    }
+  } catch {
+    return { prompts: [], readiness: null };
+  }
+}
+
+/** @param {Array<{ key: string }>} engines the site's engines
+ * @param {number} from the index of the first coding agent question in the plan's prompts
+ * @param {number} count how many coding agent questions there are
+ * @returns {Array<{ p: number, e: number, r: number }>} one answer per coding agent question from each engine that
+ *   answers as a model, capped so the extra questions stay a small part of a run */
+export function codingAgentItems(engines, from, count) {
+  const models = engines
+    .map((engine, index) => ({ engine, index }))
+    .filter(({ engine }) => CODING_AGENT_ENGINES.includes(engine.key));
+  const items = [];
+  for (let k = 0; k < count; k += 1)
+    for (const { index } of models)
+      if (items.length < CODING_AGENT_LIMITS.items) items.push({ p: from + k, e: index, r: 0 });
+  return items;
+}
+
+const codingItem = (plan, promptIndex) =>
+  Boolean(plan?.codingAgent) && promptIndex >= Number(plan.codingAgent.from ?? Infinity);
 
 async function withinSiteLimit(env, row) {
   const { siteLimit } = await aiVisibilityPlan(env, { ownerEmail: row.owner_email, accessMode: row.access_mode });
@@ -178,7 +229,7 @@ async function withinSiteLimit(env, row) {
   return Number(ahead?.n || 0) < Number(siteLimit || 0);
 }
 
-async function startDueRuns(env, engines, now) {
+async function startDueRuns(env, engines, now, fetcher = undefined) {
   const db = env.WAITLIST_DB;
   const due = await db
     .prepare(
@@ -217,15 +268,32 @@ async function startDueRuns(env, engines, now) {
       repeats: Math.min(site.repeats, repeatLimit(tier)),
       cap: RUN_ANSWER_CAP[tier] || prompts.length * siteEngines.length
     });
-    const products = await siteProducts(env, row);
+    const report = await siteReport(env, row);
+    const products = report ? productList(storeProducts(report)) : [];
     const market = await siteMarket(env, row.owner_email, row.target_host);
-    const plan = runPlan(env, site, prompts, siteEngines, items, { tier, areas, products, market });
+    const coding = await codingAgentQuestions(env, row, site, report, tier, now, fetcher);
+    const codingItems = codingAgentItems(siteEngines, prompts.length, coding.prompts.length);
+    const plan = runPlan(env, site, [...prompts, ...coding.prompts], siteEngines, [...items, ...codingItems], {
+      tier,
+      areas,
+      products,
+      market,
+      ...(codingItems.length
+        ? {
+            codingAgent: {
+              from: prompts.length,
+              readiness: coding.readiness,
+              packages: coding.readiness?.packages || []
+            }
+          }
+        : {})
+    });
     await db
       .prepare(
         `INSERT INTO ai_visibility_runs (id, site_id, owner_email, status, plan_json, total, cursor, started_at) VALUES
           (?, ?, ?, 'running', ?, ?, 0, ?)`
       )
-      .bind(id, row.id, row.owner_email, JSON.stringify(plan), items.length, now)
+      .bind(id, row.id, row.owner_email, JSON.stringify(plan), plan.items.length, now)
       .run();
     started += 1;
   }
@@ -373,9 +441,10 @@ async function queueAnswer(env, run, plan, index, fetcher, now) {
 }
 
 async function sampleOne(env, run, plan, index, fetcher, now) {
-  if (await queueAnswer(env, run, plan, index, fetcher, now).catch(() => false)) return "queued";
   const { prompt, promptIndex, engine } = planItem(plan, index);
-  const variant = plan.variants?.[promptIndex] || { persona: "", place: "" };
+  const coding = codingItem(plan, promptIndex);
+  if (!coding && (await queueAnswer(env, run, plan, index, fetcher, now).catch(() => false))) return "queued";
+  const variant = coding ? { persona: "", place: "" } : plan.variants?.[promptIndex] || { persona: "", place: "" };
   if (engine.key === AI_MODE_ENGINE) {
     let answer = null;
     let error = null;
@@ -393,6 +462,7 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
     try {
       answer = await askEngine(env, engine, askedPrompt(prompt, variant), fetcher, {
         ...askContext(plan, promptIndex, run),
+        ...(coding ? { system: CODING_AGENT_SYSTEM, location: "" } : {}),
         allowance
       });
     } catch (caught) {
@@ -406,10 +476,11 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
 
 async function recordSample(env, run, plan, index, { answer, error }, fetcher, now, allowance = null) {
   const { prompt, promptIndex, engine, repeat } = planItem(plan, index);
-  const variant = plan.variants?.[promptIndex] || { persona: "", place: "" };
+  const coding = codingItem(plan, promptIndex);
+  const variant = coding ? { persona: "", place: "" } : plan.variants?.[promptIndex] || { persona: "", place: "" };
   const scored = answer ? analyzeAnswer(answer, plan) : null;
   const depth =
-    scored?.mentioned && engine.key !== "brave"
+    !coding && scored?.mentioned && engine.key !== "brave"
       ? answerDepth(answer.text, brandNames(plan.brand), await judged(env, plan, answer.text, fetcher, allowance))
       : null;
   await env.WAITLIST_DB.prepare(
@@ -443,7 +514,19 @@ async function recordSample(env, run, plan, index, { answer, error }, fetcher, n
           ? { objections: depth.objections, wrongFacts: depth.wrongFacts, aspects: depth.aspects, judged: depth.judged }
           : {}),
         ...(scored ? { strength: scored.strength, sourceRank: scored.sourceRank, sources: scored.sources } : {}),
-        ...(answer && plan.products?.length ? { products: productMentions(answer.text, plan.products) } : {}),
+        ...(answer && plan.products?.length && !coding
+          ? { products: productMentions(answer.text, plan.products) }
+          : {}),
+        ...(coding ? { coding: true } : {}),
+        ...(coding && answer
+          ? {
+              agent: agentPick(
+                answer.text,
+                { ...plan.brand, packages: plan.codingAgent?.packages || [] },
+                plan.competitors || []
+              )
+            }
+          : {}),
         ...(answer?.via ? { via: answer.via } : {}),
         ...(answer?.fanOut ? { fanOut: answer.fanOut } : {}),
         ...(answer?.retrieved ? { retrieved: answer.retrieved } : {}),
@@ -600,9 +683,15 @@ async function finishRuns(env, now, pageFetcher = listFetcher, webhookOptions = 
   for (const run of ready.results) {
     if (Number(run.answered) < run.total && !(run.claimed_at && run.claimed_at <= lostBefore)) continue;
     const plan = parseJson(run.plan_json, {});
-    const samples = await runSamples(env, run.id);
+    const asked = await runSamples(env, run.id, { withCoding: true });
+    const samples = asked.filter((sample) => !sample.coding);
     const summary = summarizeRun(samples, plan);
-    summary.errors += Math.max(0, run.total - samples.length);
+    summary.errors += Math.max(0, run.total - asked.length);
+    if (plan.codingAgent)
+      summary.codingAgent = codingAgentSummary(
+        asked.filter((sample) => sample.coding),
+        plan
+      );
     summary.engines = (plan.engines || []).map((engine) => engine.key);
     if (plan.market) summary.market = plan.market;
     const daily = run.kind === "daily";
@@ -763,13 +852,19 @@ function listFetcher(input, init) {
   return fetch(input, init);
 }
 
-export async function runSamples(env, runId) {
+/** @param {any} env
+ * @param {string} runId
+ * @param {{ withCoding?: boolean }} [options] coding agent answers are left out unless asked for: they answer a
+ *   different question (which tool would you install) and are summarised on their own
+ */
+export async function runSamples(env, runId, { withCoding = false } = {}) {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM ai_visibility_samples WHERE run_id = ? ORDER BY item_index ASC`
   )
     .bind(runId)
     .all();
-  return rows.results.map(sampleFromRow);
+  const samples = rows.results.map(sampleFromRow);
+  return withCoding ? samples : samples.filter((sample) => !sample.coding);
 }
 
 const sampleFromRow = (row) => ({
@@ -797,6 +892,8 @@ const sampleFromRow = (row) => ({
   fanOut: parseJson(row.analysis_json, {}).fanOut ?? null,
   retrieved: parseJson(row.analysis_json, {}).retrieved ?? null,
   brands: parseJson(row.analysis_json, {}).brands ?? null,
+  coding: Boolean(parseJson(row.analysis_json, {}).coding),
+  agent: parseJson(row.analysis_json, {}).agent ?? null,
   depth: row.sentiment ? { sentiment: row.sentiment, ...parseJson(row.analysis_json, {}) } : null
 });
 
@@ -804,7 +901,7 @@ export async function runAiVisibility(env, { fetcher, pageFetcher, webhookOption
   const now = new Date().toISOString();
   const engines = configuredEngines(env, { withOptIn: true });
   if (!engines.length) return { started: 0, sampled: 0, finished: 0 };
-  const started = (await startDueRuns(env, engines, now)) + (await startDailyRuns(env, engines, now));
+  const started = (await startDueRuns(env, engines, now, fetcher)) + (await startDailyRuns(env, engines, now));
   const sampled = await sampleRuns(env, fetcher, now);
   const collected = await collectAnswers(env, fetcher, now);
   const finished = await finishRuns(env, now, pageFetcher, webhookOptions, fetcher);
