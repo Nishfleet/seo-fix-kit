@@ -496,15 +496,22 @@ export function forumThreads(samples, hostOf) {
     }));
 }
 
+export const FORUM_REPLY_FORMAT =
+  'Reply with one JSON object only, no prose, in this shape: {"reply":"...","checks":["..."]}.';
+
+export const FORUM_REPLY_RULES =
+  "Use only the facts given, never " +
+  "invent prices, numbers, results or customer stories, add no link unless it answers the question directly, and " +
+  "write no sales pitch. checks lists up to 3 things, each under 20 words, to confirm in the thread before posting " +
+  "(for example the subreddit's self-promotion rule or what earlier replies already said).";
+
 export function forumReplyPrompt({ brand, facts, thread }) {
   const system =
     "You draft a reply a company's own staff member could post in a public forum thread that AI answer engines cite. " +
-    'Reply with one JSON object only, no prose, in this shape: {"reply":"...","checks":["..."]}. reply is 60 to 140 ' +
+    `${FORUM_REPLY_FORMAT} reply is 60 to 140 ` +
     "words: it answers the questions people ask, is useful even to readers who never pick the brand, names other good " +
-    "options where they fit, and states plainly that the writer works for the brand. Use only the facts given, never " +
-    "invent prices, numbers, results or customer stories, add no link unless it answers the question directly, and " +
-    "write no sales pitch. checks lists up to 3 things, each under 20 words, to confirm in the thread before posting " +
-    "(for example the subreddit's self-promotion rule or what earlier replies already said).";
+    "options where they fit, and states plainly that the writer works for the brand. " +
+    FORUM_REPLY_RULES;
   const user = [
     `Brand: ${brand.name}${brand.host ? ` (${brand.host})` : ""}`,
     `Thread on ${thread.forum}: ${thread.title ? `${thread.title} (${thread.url})` : thread.url}`,

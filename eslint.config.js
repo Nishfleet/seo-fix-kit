@@ -61,6 +61,13 @@ const backlogWarnings = {
   "no-empty": ["error", { allowEmptyCatch: false }]
 };
 
+const FETCH_BINDING_BAND = {
+  selector:
+    ":matches(VariableDeclarator[id.name='fetch'], FunctionDeclaration[id.name='fetch'], :function > Identifier.params[name='fetch'], AssignmentPattern > Identifier.left[name='fetch'], Property[key.name='fetch'] > Identifier.value[name='fetch'])",
+  message:
+    "A local binding named fetch hides raw fetch calls from no-restricted-globals. Call safeFetch or fetchPublicUrl from shared/url-safety.js instead."
+};
+
 // Code passed to Playwright/Puppeteer page.evaluate() is serialized and runs
 // inside the page, so these Node/Worker-side files legitimately reference a
 // few DOM globals. Kept to the minimal set actually used.
@@ -203,30 +210,31 @@ export default [
     // Bands 2 and 3 (paid): "Has this owner paid?" lives in one place, the
     // paid_owners view (migrations/0098) read through
     // worker/lib/paid-features.js. Copies drifted before: 9cb0089 counted test
-    // orders and lost disputes as paid.
+    // orders and lost disputes as paid. paid-features.js is the one file that
+    // writes fix_requests payment SQL: every other question about paid orders
+    // calls a named function or SQL fragment exported from it.
     files: ["worker/**/*.js", "shared/**/*.js", "server/**/*.js"],
     rules: {
       "no-restricted-syntax": [
         "error",
-        {
-          selector:
-            ":matches(VariableDeclarator[id.name='fetch'], FunctionDeclaration[id.name='fetch'], :function > Identifier.params[name='fetch'], AssignmentPattern > Identifier.left[name='fetch'], Property[key.name='fetch'] > Identifier.value[name='fetch'])",
-          message:
-            "A local binding named fetch hides raw fetch calls from no-restricted-globals. Call safeFetch or fetchPublicUrl from shared/url-safety.js instead."
-        },
+        FETCH_BINDING_BAND,
         {
           selector:
             "TemplateLiteral:has(TemplateElement[value.raw=/fix_requests/]):has(TemplateElement[value.raw=/owner_email/]):has(TemplateElement[value.raw=/status IN|paid_at|'paid'/])",
           message:
-            "Read the paid_owners view (hasPaidFixPack in worker/lib/paid-features.js) instead of copying the paid rule."
+            "Call hasPaidFixPack or a named query from worker/lib/paid-features.js (add one there if needed) instead of copying the paid rule."
         },
         {
           selector: "Literal[value=/fix_requests/][value=/owner_email/][value=/status IN|paid_at|'paid'/]",
           message:
-            "Read the paid_owners view (hasPaidFixPack in worker/lib/paid-features.js) instead of copying the paid rule."
+            "Call hasPaidFixPack or a named query from worker/lib/paid-features.js (add one there if needed) instead of copying the paid rule."
         }
       ]
     }
+  },
+  {
+    files: ["worker/lib/paid-features.js"],
+    rules: { "no-restricted-syntax": ["error", FETCH_BINDING_BAND] }
   },
   prettier,
   {

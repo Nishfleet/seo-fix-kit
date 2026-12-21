@@ -3,6 +3,7 @@ import { adminAccessStatus, adminDeniedJson, logAdminAction } from "../lib/auth.
 import { FUNNEL_WEEKS, funnelCohorts, loadFunnelRows } from "../lib/funnel-metrics.js";
 import { jsonNoStore } from "../lib/http.js";
 import { cancelCategoryBreakdown } from "../../shared/cancel-reasons.js";
+import { experimentReport } from "../lib/paywall-experiments.js";
 import {
   cohortTable,
   featureAdoption,
@@ -197,13 +198,14 @@ export async function revenueDigest(env, now = Date.now()) {
 
 export async function revenueAndProductMetrics(env, now = Date.now()) {
   const { timeline, priced, estimated } = await revenueTimeline(env);
-  const [cohortData, uses, cancels, rates, channels, funnelRows, categories] = await Promise.all([
+  const [cohortData, uses, cancels, rates, channels, funnelRows, experiments, categories] = await Promise.all([
     cohortInputs(env, now),
     featureUses(env, now),
     cancellations(env, now),
     refundDisputeRates(env, now),
     ltvByChannel(env, timeline, now),
     loadFunnelRows(env, iso(weekStarts(now, FUNNEL_WEEKS)[0])),
+    experimentReport(env, { now }),
     cancelCategories(env, now)
   ]);
   return {
@@ -214,6 +216,7 @@ export async function revenueAndProductMetrics(env, now = Date.now()) {
     adoption: featureAdoption({ uses, timeline, now, weeks: WEEKS }),
     channels,
     funnel: funnelCohorts(funnelRows, { now, weeks: FUNNEL_WEEKS }),
+    experiments,
     saveOutcomes: saveOutcomes(cancels, timeline),
     cancelCategories: categories,
     rates

@@ -237,6 +237,56 @@ function FunnelSection({ funnel }) {
   );
 }
 
+function ExperimentTable({ experiment }) {
+  return (
+    <>
+      <h3>
+        {experiment.key}
+        {experiment.enabled ? "" : " (off)"}
+      </h3>
+      {experiment.description && <p className="quiet-note">{experiment.description}</p>}
+      <Table
+        caption={`Paywall experiment ${experiment.key} by variant`}
+        head={["Variant", "Exposed", "Signups", "Trials", "Paid", "Refunded payers", "Net revenue", "Net per signup"]}
+      >
+        {experiment.variants.map((row) => (
+          <tr key={row.variant}>
+            <th scope="row">{row.variant}</th>
+            <td>{row.exposures}</td>
+            <td>{row.signups}</td>
+            <td>{row.trials}</td>
+            <td>{row.paid}</td>
+            <td>{row.refunded}</td>
+            <td title={`${usd(row.grossMinor)} paid, ${usd(row.refundMinor)} refunded`}>{usd(row.netMinor)}</td>
+            <td>{usdCents(row.netPerSignupMinor)}</td>
+          </tr>
+        ))}
+      </Table>
+      <p className="quiet-note">{experiment.verdict.note}</p>
+    </>
+  );
+}
+
+function ExperimentSection({ report }) {
+  const list = report.experiments || [];
+  return (
+    <Section
+      eyebrow="Paywall experiments"
+      title={
+        list.some((entry) => entry.enabled) ? "Variants judged on net revenue per signup" : "No experiment running"
+      }
+      note={`Signed-in accounts get one variant for good, from a hash of their email and the experiment name, recorded the first time they see the paywall. Visitors who are not signed in always see the default. Counts and money are from after each account's first exposure. Net per signup is net revenue divided by exposed accounts. A variant needs ${report.minPaidPerVariant} paid conversions before a difference means anything.`}
+    >
+      {list.map((experiment) => (
+        <ExperimentTable experiment={experiment} key={experiment.key} />
+      ))}
+      {!list.length && (
+        <p className="quiet-note">Turn one on in shared/paywall-experiments.js by setting enabled to true.</p>
+      )}
+    </Section>
+  );
+}
+
 function AdoptionSection({ adoption }) {
   const last = adoption.weeks.length - 1;
   const paying = adoption.accounts[last] || {};
@@ -414,6 +464,7 @@ export function RevenueProductPanel() {
       <MrrSection mrr={data.mrr} pricing={data.pricing} />
       <RateSection rates={data.rates} />
       {data.funnel && <FunnelSection funnel={data.funnel} />}
+      {data.experiments && <ExperimentSection report={data.experiments} />}
       <CohortSection cohorts={data.cohorts} />
       <AdoptionSection adoption={data.adoption} />
       <ChannelSection channels={data.channels} />
