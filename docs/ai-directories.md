@@ -5,7 +5,7 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 
 ## What is already in place
 
-- Streamable HTTP MCP server at `/mcp`, 143 tools (or a subset with `?toolsets=core,…`, see `docs/mcp-and-api.md`), each with a `title` and all four hints (`readOnlyHint`,
+- Streamable HTTP MCP server at `/mcp`, 145 tools (or a subset with `?toolsets=core,…`, see `docs/mcp-and-api.md`), each with a `title` and all four hints (`readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`), enforced by `test/core-api-flow.test.mjs`.
 - 4 MCP prompts (`prompts/list`): `audit_site`, `quick_wins`, `search_console_opportunities`, `compare_competitors`,
   from `shared/mcp-prompts.js`. The same prompts, with 11 or 12 examples each, are public at `/ai-prompts`.
@@ -133,7 +133,7 @@ A selection. The full list, with every tool's annotations, is `tools/list` or th
   assistant only when the user asks that assistant for it. For rank checks and search volumes, the query text alone (with the search
   country) goes to DataForSEO, Serper, Litescrape and our own Google Ads and Microsoft Advertising accounts. The full list is
   under "Google user data" in `/privacy`.
-- Writes: 77 of the 143 tools are not read-only (`readOnlyHint: false`); every other tool only reads. They are:
+- Writes: 78 of the 145 tools are not read-only (`readOnlyHint: false`); every other tool only reads. They are:
   - Destructive (`destructiveHint: true`), changing a live site, ad account or Business Profile, or removing data:
     `apply_cms_fixes`, `rollback_cms_fix`, `set_redirect`, `apply_ads_changes`, `apply_gbp_edit`, `undo_gbp_edit`, `remove_site`, `delete_site_note`, `clear_ai_performance`, `untrack_ai_visibility`, `remove_portal_user`, `revoke_share` and `revoke_proposal`.
   - Post, publish, send or submit outside SEO Fix Kit, through accounts the owner connected: `post_review_reply`,
@@ -148,7 +148,7 @@ A selection. The full list, with every tool's annotations, is `tools/list` or th
     `keyword_gap`, `find_competitors`, `keyword_metrics`, `serp_results`, `competitor_ads`, `competitor_playbook`,
     `import_rank_history`, `set_rank_devices`, `set_rank_engines`, `set_tracked_keywords`, `import_ai_performance`,
     `set_daily_rank_checks`, `set_link_alerts`, `content_brief`, `restore_brief_draft`, `add_site`, `verify_site`,
-    `update_site_settings`, `add_site_note`, `track_ai_visibility`, `update_ai_visibility`, `run_ai_visibility`,
+    `update_site_settings`, `add_site_note`, `track_ai_visibility`, `update_ai_visibility`, `track_ai_follow_up_question`, `run_ai_visibility`,
     `ai_visibility_explore`, `ai_prompt_volumes`, `ai_mentions_lookup`, `update_client`, `add_work_log`,
     `set_client_report`, `share_report`, `draft_client_summary`, `start_prospects`, `create_proposal` and
     `create_intake_link`.
