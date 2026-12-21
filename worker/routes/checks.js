@@ -46,7 +46,7 @@ export function checksIndexHtml(origin) {
           <li><strong>${summary.warning}</strong><span>Warnings</span></li>
           <li><strong>${summary.notice}</strong><span>Notices</span></li>
         </ul>
-        <p><a href="${origin}/checks.json">Download as JSON</a> · <a href="${origin}/checks.md">Markdown</a> · <a href="${origin}/issues">Issue library</a></p>
+        <p><a href="${origin}/checks.json">Download as JSON</a> · <a href="${origin}/checks.md">Markdown</a> · <a href="${origin}/issues">Issue library</a> · <a href="${origin}/seo-myths">SEO myths we don't flag</a></p>
       </section>
       <section class="band">${summary.areas
         .map(

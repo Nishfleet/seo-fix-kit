@@ -60,6 +60,7 @@ import {
   securityQuestionnaireCsv
 } from "./routes/company-pages.js";
 import { aiPromptsHtml } from "./routes/ai-prompts-page.js";
+import { seoMythsHtml } from "./routes/seo-myths-page.js";
 import * as growth from "./routes/growth-pages.js";
 
 const CANONICAL_HOST = "seofixkit.com";
@@ -2174,6 +2175,7 @@ app.get("/docs/:slug", (c) => {
 app.get("/changelog", htmlPage(pages.changelogHtml));
 app.get("/issues", htmlPage(issuesIndexHtml));
 app.get("/checks", htmlPage(checksIndexHtml));
+app.get("/seo-myths", htmlPage(seoMythsHtml));
 app.get("/checks.md", (c) => textResponse(checksMarkdown(originOf(c)), "text/markdown; charset=utf-8"));
 app.get("/checks.json", () => textResponse(JSON.stringify(checksJson()), "application/json; charset=utf-8"));
 app.get("/issues/:slug", (c) => {
