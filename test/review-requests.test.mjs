@@ -72,6 +72,119 @@ test("customer lists, templates and the review policy", () => {
   assert.match(cleanRequestSettings({ remindDays: 2 }).error, /reminder/);
 });
 
+test("multi-location review requests default to the location furthest behind", async () => {
+  const { reviewRequestKit } = await import("../shared/review-requests.js");
+  const place = (id, title, slug, reviews) => ({
+    name: `locations/${id}`,
+    title,
+    websiteUri: `https://www.bean.example/locations/${slug}`,
+    metadata: { placeId: `ChIJ${slug}000001`, newReviewUri: `https://g.page/r/${slug}/review` },
+    reviews: { averageRating: 4.5, totalReviewCount: reviews, reviews: [] }
+  });
+  const listings = [
+    place("1", "Bean There Leeds", "leeds", 120),
+    place("2", "Bean There York", "york", 14),
+    place("3", "Bean There Hull", "hull", 60),
+    { ...place("4", "Other Cafe", "other", 2), websiteUri: "https://other.example/" }
+  ];
+  const grid = {
+    status: "ready",
+    business: { listedName: "Bean There Leeds" },
+    rivals: [
+      { name: "Rival A", ratingCount: 210 },
+      { name: "Rival B", ratingCount: 180 },
+      { name: "Rival C", ratingCount: 300 }
+    ]
+  };
+  const kit = reviewRequestKit({
+    listing: listings[0],
+    locations: listings,
+    grid,
+    host: "www.bean.example",
+    businessName: "Bean There"
+  });
+  assert.equal(kit.destinations.length, 3, "only listings linking to this site are destinations");
+  const york = kit.destinations.find((row) => row.label === "Bean There York");
+  assert.equal(kit.defaultDestination, york.id);
+  assert.equal(kit.destinations[0].id, york.id);
+  assert.equal(kit.destinations[0].recommended, true);
+  assert.equal(kit.link, york.link);
+  assert.match(kit.templates.emailBody, /Bean There York/);
+  assert.match(kit.templates.emailBody, /g\.page\/r\/york\/review/);
+  assert.match(kit.reason, /Bean There York is furthest behind on Google reviews: 14 vs 300 for Rival C\./);
+  const noGrid = reviewRequestKit({
+    listing: listings[0],
+    locations: listings,
+    host: "www.bean.example",
+    businessName: "Bean There"
+  });
+  assert.equal(noGrid.defaultDestination, york.id);
+  assert.match(noGrid.reason, /Bean There York has the fewest reviews \(14 on Google\)\./);
+  const single = reviewRequestKit({ listing: listings[0] });
+  assert.equal(single.destinations, undefined);
+  assert.equal(single.defaultDestination, undefined);
+  assert.equal(single.reason, undefined);
+
+  const db = createTestD1();
+  const env = {
+    WAITLIST_DB: db,
+    GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64url"),
+    GOOGLE_OAUTH_CLIENT_ID: "id",
+    GOOGLE_OAUTH_CLIENT_SECRET: "secret"
+  };
+  const state = await reviewRequestState(env, OWNER, "bean.example", kit);
+  assert.equal(state.destinations.length, 3);
+  assert.equal(state.destinations[0].id, york.id);
+  assert.equal(state.defaultDestination, york.id);
+  assert.match(state.reason, /furthest behind/);
+  await saveMailConnection(env, OWNER, "google", { refreshToken: "refresh", email: "me@bean.example" });
+  const now = Date.parse("2026-12-06T10:00:00Z");
+  const before = db.rows("SELECT COUNT(*) AS count FROM review_requests")[0].count;
+  await queueReviewRequests(
+    env,
+    OWNER,
+    "bean.example",
+    kit,
+    { channel: "email", customers: "Sam, sam@x.example" },
+    { now }
+  );
+  let rows = db.rows("SELECT target FROM review_requests ORDER BY rowid");
+  assert.equal(rows.length, before + 1);
+  assert.equal(rows.at(-1).target, york.link);
+  const leeds = kit.destinations.find((row) => row.label === "Bean There Leeds");
+  await queueReviewRequests(
+    env,
+    OWNER,
+    "bean.example",
+    kit,
+    { channel: "email", destination: leeds.id, customers: "Ada, ada@y.example" },
+    { now }
+  );
+  rows = db.rows("SELECT target FROM review_requests ORDER BY rowid");
+  assert.equal(rows.at(-1).target, leeds.link);
+  await queueReviewRequests(
+    env,
+    OWNER,
+    "bean.example",
+    kit,
+    { channel: "email", destination: "google", customers: "Kim, kim@z.example" },
+    { now }
+  );
+  rows = db.rows("SELECT target FROM review_requests ORDER BY rowid");
+  assert.equal(rows.at(-1).target, york.link, "google without a location id still picks the recommended location");
+  await assert.rejects(
+    queueReviewRequests(
+      env,
+      OWNER,
+      "bean.example",
+      kit,
+      { channel: "email", body: "Leave us a 5-star review!", customers: "Lee, lee@w.example" },
+      { now }
+    ),
+    /honest review/
+  );
+});
+
 test("requests send from the mailbox, remind once if the link wasn't opened, and respect opt-outs", async () => {
   const db = createTestD1();
   const env = {

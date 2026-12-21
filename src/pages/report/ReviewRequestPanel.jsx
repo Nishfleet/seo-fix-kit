@@ -81,7 +81,7 @@ function DestinationPicker({ destinations, value, onChange }) {
 
 export default function ReviewRequestPanel({ kit, reportId = "" }) {
   const [state, setState] = useState({ status: reportId ? "loading" : "ready", data: null });
-  const [destination, setDestination] = useState(kit?.link ? "google" : "");
+  const [destination, setDestination] = useState(kit?.defaultDestination || (kit?.link ? "google" : ""));
 
   useEffect(() => {
     if (!reportId) return undefined;
@@ -101,19 +101,20 @@ export default function ReviewRequestPanel({ kit, reportId = "" }) {
     () =>
       state.data?.destinations?.length
         ? state.data.destinations
-        : kitLink
-          ? [{ id: "google", label: "Google", link: kitLink }]
-          : [],
-    [state.data, kitLink]
+        : kit?.destinations?.length
+          ? kit.destinations
+          : kitLink
+            ? [{ id: "google", label: "Google", link: kitLink }]
+            : [],
+    [state.data, kit, kitLink]
   );
   const chosen = destinations.find((row) => row.id === destination) || destinations[0] || null;
-  const name = kit?.businessName || "your business";
+  const multiLocation = destinations.filter((row) => row.location || String(row.id).startsWith("google:")).length > 1;
+  const reason = state.data?.reason || kit?.reason || "";
+  const name = chosen?.location ? chosen.label : kit?.businessName || "your business";
   const link = chosen?.link || "";
-  const site = chosen?.label || "";
-  const templates = useMemo(
-    () => (link ? reviewRequestTemplates(kit?.businessName || "", link, site) : null),
-    [link, site, kit?.businessName]
-  );
+  const site = chosen?.site || chosen?.label || "";
+  const templates = useMemo(() => (link ? reviewRequestTemplates(name, link, site) : null), [name, link, site]);
   const qr = useMemo(() => (link ? qrMatrix(link) : null), [link]);
   const [edits, setEdits] = useState({});
   const [linkCopied, setLinkCopied] = useState(false);
@@ -136,6 +137,7 @@ export default function ReviewRequestPanel({ kit, reportId = "" }) {
           rewarded.
         </p>
         <DestinationPicker destinations={destinations} onChange={setDestination} value={chosen.id} />
+        {multiLocation && reason && <p className="quiet-note review-location-reason">{reason}</p>}
       </div>
       <div className="review-request-body">
         <figure className="review-qr">

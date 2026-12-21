@@ -43,7 +43,7 @@ function seedKey(db, email) {
   return secret;
 }
 
-function world({ paid = true } = {}) {
+function world({ paid = true, reportExtra = {} } = {}) {
   const db = createTestD1();
   const report = {
     id: REPORT_ID,
@@ -53,7 +53,8 @@ function world({ paid = true } = {}) {
       status: "ready",
       voice: { share: 0.4 },
       performance: { days: 28, current: { actions: 40 }, previous: { actions: 50 } }
-    }
+    },
+    ...reportExtra
   };
   db.insert("audit_reports", {
     id: REPORT_ID,
@@ -201,6 +202,86 @@ test("review requests and other review sites are on the API and MCP", async () =
   const reviewsResult = await mcp("get_reviews", { audit_id: REPORT_ID });
   const reviews = JSON.parse(reviewsResult.content[0].text);
   assert.deepEqual(reviews.otherSites, []);
+});
+
+test("multi-location review requests offer each location on the API and MCP", async () => {
+  const reportExtra = {
+    reviewRequest: {
+      link: "https://g.page/r/leeds/review",
+      businessName: "Bean There Leeds",
+      templates: {}
+    },
+    multiLocation: {
+      status: "ready",
+      total: 3,
+      rows: [
+        {
+          name: "Bean There Leeds",
+          url: "https://bean.example/locations/leeds",
+          placeId: "ChIJleeds000001",
+          newReviewUri: "https://g.page/r/leeds/review",
+          reviews: 120
+        },
+        {
+          name: "Bean There York",
+          url: "https://bean.example/locations/york",
+          placeId: "ChIJyork000002",
+          newReviewUri: "https://g.page/r/york/review",
+          reviews: 14
+        },
+        {
+          name: "Bean There Hull",
+          url: "https://bean.example/locations/hull",
+          placeId: "ChIJhull000003",
+          newReviewUri: "https://g.page/r/hull/review",
+          reviews: 60
+        }
+      ]
+    },
+    localRankGrid: {
+      ...grid,
+      rivals: [
+        { name: "Rival A", ratingCount: 210 },
+        { name: "Rival B", ratingCount: 180 },
+        { name: "Rival C", ratingCount: 300 }
+      ]
+    }
+  };
+  const { api } = world({ reportExtra });
+  const state = await (await api(`/v1/audits/${REPORT_ID}/review-requests`)).json();
+  assert.equal(state.destinations.length, 3);
+  const york = state.destinations.find((row) => row.label === "Bean There York");
+  assert.equal(state.defaultDestination, york.id);
+  assert.equal(state.destinations[0].id, york.id);
+  assert.match(state.reason, /Bean There York is furthest behind on Google reviews: 14 vs 300 for Rival C\./);
+
+  const mcp = async (name, args) => {
+    const response = await api("/mcp", {
+      method: "POST",
+      body: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }
+    });
+    const text = await response.text();
+    const data = text
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .join("");
+    return JSON.parse(data || text).result;
+  };
+  const listed = await mcp("get_review_requests", { audit_id: REPORT_ID });
+  assert.equal(listed.isError, false);
+  const listedState = JSON.parse(listed.content[0].text);
+  assert.equal(listedState.destinations.length, 3);
+  assert.equal(listedState.defaultDestination, york.id);
+  const sent = await mcp("send_review_requests", {
+    audit_id: REPORT_ID,
+    channel: "email",
+    destination: york.id,
+    customers: [{ email: "sam@example.com" }],
+    confirm: true
+  });
+  assert.equal(sent.isError, true);
+  assert.match(sent.content[0].text, /Connect Gmail/);
 });
 
 test("review requests and review sources are locked without a subscription", async () => {

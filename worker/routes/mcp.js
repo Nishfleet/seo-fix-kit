@@ -1011,7 +1011,7 @@ function createServer(request, env, ctx, readOnly = false) {
       title: "Review requests sent to customers",
       annotations: { title: "Review requests sent to customers", ...READ_ONLY },
       description:
-        "Shows the review request setup and results for the site: destinations (the review sites a request can open: Google, and any linked Facebook, Trustpilot or Tripadvisor page), the email and text templates, the connected Gmail or Outlook mailbox and Twilio number, totals (sent, queued, reminded, clicked, failed, opted out) and the last 30 requests. Use it before send_review_requests, to check a channel is connected. Needs an API key and Pro or Agency Workspace. Example: 'how many customers clicked our review link?'.",
+        "Shows the review request setup and results for the site: destinations (the review sites a request can open: Google, and any linked Facebook, Trustpilot or Tripadvisor page; when two or more Business Profile listings link to the site, each listing is a Google destination with its id, label and review count, and the recommended one comes first with defaultDestination and a one-line reason), the email and text templates, the connected Gmail or Outlook mailbox and Twilio number, totals (sent, queued, reminded, clicked, failed, opted out) and the last 30 requests. Use it before send_review_requests, to check a channel is connected. Needs an API key and Pro or Agency Workspace. Example: 'how many customers clicked our review link?'.",
       inputSchema: z.object({ audit_id: auditId })
     },
     ({ audit_id }) => call(localPath(audit_id, "review-requests"), getReportReviewRequests, { method: "GET" })
@@ -1029,14 +1029,17 @@ function createServer(request, env, ctx, readOnly = false) {
         openWorldHint: true
       },
       description:
-        "Sends each customer a request to review the business on Google, or on a linked Facebook Page, Trustpilot or Tripadvisor listing (see get_review_requests destinations), by email from the owner's connected Gmail or Outlook or by text through the owner's own Twilio, with one optional reminder. People who opted out or were asked in the last 90 days are skipped; messages that gate reviews, offer rewards or ask for 5 stars are refused. Use it after a job or sale is finished. Before calling, tell the owner how many customers will get it and by which channel, and get their approval; then pass confirm: true. Returns queued counts and the new totals. Needs an API key and Pro or Agency Workspace. Example: 'text today's customers for a review'.",
+        "Sends each customer a request to review the business on Google, or on a linked Facebook Page, Trustpilot or Tripadvisor listing (see get_review_requests destinations), by email from the owner's connected Gmail or Outlook or by text through the owner's own Twilio, with one optional reminder. With several Business Profile listings linked to the site, pick the Google location destination for the location whose customers you are asking; leaving it out uses the location furthest behind on reviews. Only ask real customers of that location, ask every customer the same way and never only happy ones. People who opted out or were asked in the last 90 days are skipped; messages that gate reviews, offer rewards or ask for 5 stars are refused. Use it after a job or sale is finished. Before calling, tell the owner how many customers will get it and by which channel, and get their approval; then pass confirm: true. Returns queued counts and the new totals. Needs an API key and Pro or Agency Workspace. Example: 'text today's customers for a review'.",
       inputSchema: z.object({
         audit_id: auditId,
         channel: z.enum(["email", "sms"]).describe("email from the owner's mailbox, or sms through their Twilio"),
         destination: z
-          .enum(["google", "facebook", "trustpilot", "tripadvisor"])
+          .string()
+          .max(300)
           .optional()
-          .describe("Which review site the link opens; the first of get_review_requests destinations if left out"),
+          .describe(
+            "Which destination from get_review_requests to use: google (the recommended Google location), a google:<location> id for another location when the business has several listings, or facebook/trustpilot/tripadvisor. The recommended first destination is used if left out"
+          ),
         customers: z
           .array(
             z.object({

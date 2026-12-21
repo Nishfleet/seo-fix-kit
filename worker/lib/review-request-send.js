@@ -99,7 +99,20 @@ async function sendSms(env, connection, to, body, fetcher) {
 }
 
 export async function reviewDestinations(env, ownerEmail, site, kit) {
-  const list = kit?.link ? [{ id: "google", label: REVIEW_SITE_NAMES.google, link: kit.link }] : [];
+  const list = [];
+  if (Array.isArray(kit?.destinations) && kit.destinations.length) {
+    for (const row of kit.destinations) {
+      if (!row?.link) continue;
+      list.push({
+        ...row,
+        id: row.id || "google",
+        label: row.label || (row.location ? REVIEW_SITE_NAMES.google : REVIEW_SITE_NAMES[row.id] || row.id),
+        ...(row.location && !row.site ? { site: REVIEW_SITE_NAMES.google } : {})
+      });
+    }
+  } else if (kit?.link) {
+    list.push({ id: "google", label: REVIEW_SITE_NAMES.google, link: kit.link });
+  }
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT source, external_id, url, label FROM review_sources WHERE owner_email = ? AND site = ? ORDER BY source`
   )
@@ -114,9 +127,15 @@ export async function reviewDestinations(env, ownerEmail, site, kit) {
 }
 
 function kitFor(destinations, kit, id) {
-  const chosen = destinations.find((row) => row.id === id) || (id ? null : destinations[0]);
+  let chosen = id ? destinations.find((row) => row.id === id) : destinations[0];
+  if (!chosen && id === "google") chosen = destinations.find((row) => row.location || row.id === "google");
   if (!chosen) return null;
-  return { businessName: kit?.businessName || "", link: chosen.link, destination: chosen.id, site: chosen.label };
+  return {
+    businessName: chosen.location ? chosen.label : kit?.businessName || "",
+    link: chosen.link,
+    destination: chosen.id,
+    site: chosen.site || chosen.label
+  };
 }
 
 function defaultsFor(kit) {
@@ -277,8 +296,13 @@ export async function reviewRequestState(env, ownerEmail, site, reportKit) {
       .all()
   ]);
   const number = (key) => Number(totals?.[key] || 0);
+  const locations = destinations.filter((row) => row.location || String(row.id).startsWith("google:"));
+  const defaultDestination =
+    reportKit?.defaultDestination || destinations.find((row) => row.recommended)?.id || destinations[0]?.id || "";
+  const reason = reportKit?.reason || "";
   return {
     destinations,
+    ...(locations.length > 1 ? { defaultDestination, ...(reason ? { reason } : {}) } : {}),
     settings,
     mailbox: mailbox?.status === "active" ? { provider: mailbox.provider, email: mailbox.mail_email } : null,
     sms: sms ? { provider: sms.provider, from: sms.from_number } : null,

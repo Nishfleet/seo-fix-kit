@@ -949,7 +949,9 @@ export function createAuditEngine({
     const reviewRequest = reviewRequestKit({
       listing: listedBusiness(options, startUrl),
       grid: options.localRankGrid,
-      businessName: (options.localSeo || {}).businessName
+      businessName: (options.localSeo || {}).businessName,
+      locations: options.googleListings?.business?.checked ? options.googleListings.business.locations || [] : [],
+      host: new URL(startUrl).hostname
     });
     if (reviewRequest) report.reviewRequest = reviewRequest;
     if (options.cruxHistory?.status === "ready") report.cruxHistory = options.cruxHistory;

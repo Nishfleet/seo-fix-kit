@@ -185,6 +185,10 @@ export default function ReviewRequestSender({ reportId, subject, email, sms, des
   }
 
   const { totals } = data;
+  const destinations = data.destinations || [];
+  const locationDestinations = destinations.filter((row) => row.location || String(row.id).startsWith("google:"));
+  const multiLocation = locationDestinations.length > 1;
+  const chosenLocation = destinations.find((row) => row.id === destination && row.location);
   return (
     <div className="review-sender">
       <div className="review-sender-head">
@@ -207,6 +211,13 @@ export default function ReviewRequestSender({ reportId, subject, email, sms, des
           ))}
         </div>
       </div>
+      {multiLocation && (
+        <p className="quiet-note review-location-guard">
+          Only send this to customers of this location
+          {chosenLocation ? ` (${chosenLocation.label})` : ""}, and ask every customer the same way, not only happy
+          ones. Reviews must come from real customers of this location.
+        </p>
+      )}
       {channel === "email" ? (
         <MailboxLine mailbox={data.mailbox} />
       ) : (

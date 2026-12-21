@@ -79,6 +79,8 @@ function locationRow(location, pagesByKey, probes, now) {
     address: listingAddress(location),
     phone,
     url,
+    placeId: String(location.metadata?.placeId || ""),
+    newReviewUri: String(location.metadata?.newReviewUri || ""),
     mapsUrl: String(location.metadata?.mapsUri || ""),
     landing: isHomepage(url) ? "homepage" : "page",
     page: state,

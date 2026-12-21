@@ -1,4 +1,5 @@
 import { DIRECTION, FIVE_STAR, GATING, INCENTIVE } from "./local-depth.js";
+import { sameSite } from "./google-listing-rules.js";
 import { cleanText } from "./text.js";
 
 const WRITE_REVIEW = "https://search.google.com/local/writereview?placeid=";
@@ -118,18 +119,147 @@ export function reviewRequestTemplates(businessName, link, site = "Google") {
   };
 }
 
-export function reviewRequestKit({ listing = null, grid = null, businessName = "" } = {}) {
-  const link = reviewLink({
+function locationDetails(location, index) {
+  const meta = location?.metadata || {};
+  const placeId = String(location?.placeId || meta.placeId || "").trim();
+  const newReviewUri = String(location?.newReviewUri || meta.newReviewUri || "").trim();
+  const title = cleanText(location?.title || location?.label || location?.name || `Location ${index + 1}`, 120);
+  const reviews = location?.reviews;
+  const total =
+    typeof reviews === "number"
+      ? reviews
+      : Number.isFinite(reviews?.totalReviewCount)
+        ? reviews.totalReviewCount
+        : Number.isFinite(reviews?.reviews?.length)
+          ? reviews.reviews.length
+          : null;
+  return {
+    placeId,
+    newReviewUri,
+    title,
+    websiteUri: String(location?.websiteUri || location?.url || ""),
+    locationName: String(location?.locationName || location?.name || ""),
+    reviews: Number.isFinite(total) ? total : null
+  };
+}
+
+function gridLeaders(grid) {
+  const leaders = (Array.isArray(grid?.rivals) ? grid.rivals : [])
+    .slice(0, 3)
+    .filter((rival) => Number.isFinite(rival?.ratingCount));
+  if (!leaders.length) return null;
+  const leader = leaders.reduce((best, rival) => (rival.ratingCount > best.ratingCount ? rival : best));
+  return { leader, most: leader.ratingCount };
+}
+
+function locationDestinations({ locations = [], grid = null, host = "", fallbackLink = "" } = {}) {
+  const mine = (Array.isArray(locations) ? locations : []).filter(Boolean);
+  const matching = host ? mine.filter((location) => sameSite(location?.websiteUri || location?.url || "", host)) : mine;
+  if (matching.length < 2) return null;
+  const seen = new Map();
+  const destinations = [];
+  matching.forEach((location, index) => {
+    const details = locationDetails(location, index);
+    const direct = reviewLink({ newReviewUri: details.newReviewUri, placeId: details.placeId });
+    const link = direct || (index === 0 ? fallbackLink : "");
+    if (!link) return;
+    const key = details.placeId || details.locationName || details.title || `location-${index + 1}`;
+    let id = `google:${key}`;
+    const count = (seen.get(id) || 0) + 1;
+    seen.set(id, count);
+    if (count > 1) id = `${id}:${count}`;
+    destinations.push({
+      id,
+      label: details.title,
+      site: REVIEW_SITE_NAMES.google,
+      location: true,
+      link,
+      reviews: details.reviews
+    });
+  });
+  if (destinations.length < 2) return null;
+  const leaders = gridLeaders(grid);
+  const scored = destinations.map((destination, index) => {
+    let reviews = destination.reviews;
+    if (reviews === null && index === 0 && Number.isFinite(grid?.business?.ratingCount)) {
+      reviews = grid.business.ratingCount;
+    }
+    return {
+      ...destination,
+      reviews,
+      gap: leaders && reviews !== null ? leaders.most - reviews : null
+    };
+  });
+  const withReviews = scored.filter((row) => row.reviews !== null);
+  let chosen;
+  if (leaders && withReviews.some((row) => row.gap !== null)) {
+    chosen = [...withReviews].sort(
+      (a, b) => b.gap - a.gap || a.reviews - b.reviews || a.label.localeCompare(b.label)
+    )[0];
+  } else if (withReviews.length) {
+    chosen = [...withReviews].sort((a, b) => a.reviews - b.reviews || a.label.localeCompare(b.label))[0];
+  } else {
+    chosen = scored[0];
+  }
+  const ordered = [
+    ...scored.filter((row) => row.id === chosen.id),
+    ...scored.filter((row) => row.id !== chosen.id)
+  ].map((destination) => ({
+    id: destination.id,
+    label: destination.label,
+    site: destination.site,
+    location: destination.location,
+    link: destination.link,
+    reviews: destination.reviews,
+    recommended: destination.id === chosen.id
+  }));
+  const reason =
+    leaders && chosen.gap !== null
+      ? `${chosen.label} is furthest behind on Google reviews: ${chosen.reviews} vs ${leaders.most} for ${leaders.leader.name || "the local leader"}.`
+      : chosen.reviews !== null
+        ? `${chosen.label} has the fewest reviews (${chosen.reviews} on Google).`
+        : `${chosen.label} is the location to start with.`;
+  return { destinations: ordered, defaultDestination: chosen.id, reason };
+}
+
+export function withReviewDestinations(kit, { locations = [], grid = null, host = "", fallbackLink = "" } = {}) {
+  if (!kit || (Array.isArray(kit.destinations) && kit.destinations.length)) return kit;
+  const added = locationDestinations({ locations, grid, host, fallbackLink: fallbackLink || kit.link || "" });
+  if (!added) return kit;
+  const recommended = added.destinations.find((row) => row.recommended) || added.destinations[0];
+  return {
+    ...kit,
+    ...added,
+    link: recommended.link,
+    businessName: recommended.label,
+    source: "business-profile",
+    templates: reviewRequestTemplates(recommended.label, recommended.link, recommended.site || "Google")
+  };
+}
+
+export function reviewRequestKit({ listing = null, grid = null, businessName = "", locations = [], host = "" } = {}) {
+  const allLocations = Array.isArray(locations) && locations.length ? locations : listing ? [listing] : [];
+  let link = reviewLink({
     newReviewUri: listing?.metadata?.newReviewUri,
     placeId: listing?.metadata?.placeId || grid?.business?.placeId
   });
+  if (!link) {
+    for (const location of allLocations) {
+      link = reviewLink({
+        newReviewUri: location?.newReviewUri || location?.metadata?.newReviewUri,
+        placeId: location?.placeId || location?.metadata?.placeId
+      });
+      if (link) break;
+    }
+  }
   if (!link) return null;
   const name = cleanText(listing?.title || grid?.business?.listedName || businessName || "", 120);
-  return {
+  const kit = {
     link,
     businessName: name,
     source: listing?.metadata?.newReviewUri || listing?.metadata?.placeId ? "business-profile" : "maps",
     destination: "google",
     templates: reviewRequestTemplates(name, link)
   };
+  return withReviewDestinations(kit, { locations: allLocations, grid, host, fallbackLink: link });
 }

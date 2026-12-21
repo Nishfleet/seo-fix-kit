@@ -2507,7 +2507,7 @@ export const OPENAPI = {
       get: localOp(
         "getReviewRequests",
         "Review request status",
-        "The review sites customers can be sent to (destinations), the saved email and text templates, the connected mailbox and Twilio sender, totals (sent, queued, reminded, clicked, failed, opted out) and the last 30 requests. Pro and Agency Workspace; returns locked: true otherwise."
+        "The review sites customers can be sent to (destinations), the saved email and text templates, the connected mailbox and Twilio sender, totals (sent, queued, reminded, clicked, failed, opted out) and the last 30 requests. When two or more Business Profile listings link to the site, each listing is a Google destination with its id, label, link and review count, the recommended (furthest behind on reviews) first, plus defaultDestination and reason. Pro and Agency Workspace; returns locked: true otherwise."
       ),
       post: localOp(
         "sendReviewRequests",
@@ -2519,9 +2519,8 @@ export const OPENAPI = {
             channel: { type: "string", enum: ["email", "sms"] },
             destination: {
               type: "string",
-              enum: ["google", "facebook", "trustpilot", "tripadvisor"],
               description:
-                "Which review site the link opens. Facebook, Trustpilot and Tripadvisor need the source linked first."
+                "Which destination from GET /v1/audits/{audit_id}/review-requests to use: google for the recommended Google location, a google:<location> id for another location when the business has several listings, or facebook, trustpilot or tripadvisor. Defaults to the recommended first destination; linked sources are required for Facebook, Trustpilot and Tripadvisor."
             },
             customers: {
               oneOf: [

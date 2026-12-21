@@ -1,4 +1,4 @@
-import { reviewTarget } from "../../shared/review-requests.js";
+import { reviewTarget, withReviewDestinations } from "../../shared/review-requests.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { jsonNoStore, secureHeaders } from "../lib/http.js";
 import { hasSubscriptionPlan } from "../lib/paid-features.js";
@@ -18,10 +18,20 @@ const LOCKED = "Sending review requests comes with the Pro and Agency Workspace 
 async function loadSite(request, env) {
   const loaded = await ownedLocalReport(request, env);
   if (loaded.response) return loaded;
+  let kit = loaded.report.reviewRequest || null;
+  const rows = loaded.report.multiLocation?.rows || [];
+  if (kit && rows.length >= 2) {
+    kit = withReviewDestinations(kit, {
+      locations: rows,
+      grid: loaded.report.localRankGrid || null,
+      host: loaded.host,
+      fallbackLink: kit.link
+    });
+  }
   return {
     access: loaded.access,
     ownerEmail: loaded.ownerEmail,
-    kit: loaded.report.reviewRequest || null,
+    kit,
     site: loaded.host.replace(/^www\./, ""),
     allowed: await hasSubscriptionPlan(env, loaded.ownerEmail, loaded.access)
   };
