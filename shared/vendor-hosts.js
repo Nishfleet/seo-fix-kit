@@ -28,6 +28,7 @@ export const VENDOR_HOSTS = Object.freeze([
   "www.bing.com",
 
   "api.dataforseo.com",
+  "www.clarity.ms",
   "google.serper.dev",
   "api.litescrape.com",
   "api.scrapecreators.com",
@@ -40,7 +41,6 @@ export const VENDOR_HOSTS = Object.freeze([
   "data.commoncrawl.org",
   "index.commoncrawl.org",
 
-  "www.clarity.ms",
   "live.dodopayments.com",
   "test.dodopayments.com",
   "status.dodopayments.com",

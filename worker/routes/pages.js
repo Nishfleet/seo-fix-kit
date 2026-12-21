@@ -10,6 +10,7 @@ import { articleFor, CHANGELOG, COMPARISONS } from "../../shared/acquisition-pag
 import { GLOSSARY } from "../../shared/glossary.js";
 import { VAT_INVOICE_LINE } from "../../shared/pricing-flags.js";
 import { PAID_AGENCY_LIMITS } from "../../shared/offers.js";
+import { trialTimeline } from "../../shared/trial-timeline.js";
 import {
   AI_ANSWER_PROVIDER_NAMES,
   AI_DRAFT_USES,
@@ -588,6 +589,14 @@ function customerQuotesHtml(quotes = []) {
       </section>`;
 }
 
+function trialTimelineHtml(plan) {
+  const steps = trialTimeline({ days: plan.trialDays, price: plan.price, cadence: plan.cadence });
+  return `<ol class="trial-timeline" aria-label="How the ${plan.trialDays}-day free trial works">${steps
+    .map((step) => `<li><strong>${escapeHtml(step.when)}</strong> <span>${escapeHtml(step.what)}</span></li>`)
+    .join("")}</ol>
+          <p class="plan-annual">Card required. First plan only.</p>`;
+}
+
 function planPackagingLines(key, packaging) {
   const lines = [];
   if (key === "proof_monitoring" && packaging.proSeats) {
@@ -632,10 +641,10 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
           <p class="plan-price">${plan.price ? `<strong>${escapeHtml(plan.price)}</strong>` : ""}<span>${escapeHtml(plan.cadence)}</span></p>
           ${earlyBirdLine(plan.earlyBird)}
           ${plan.annual ? `<p class="plan-annual">Or ${escapeHtml(plan.annual.price)} a year${plan.annual.perMonth ? ` (${escapeHtml(plan.annual.perMonth)} a month)` : ""}${plan.annual.savePct ? `, ${plan.annual.savePct}% less than monthly` : ""}.</p>` : ""}
-          ${plan.trialDays ? `<p class="plan-annual">First ${plan.trialDays} days free on your first plan. Card required. Cancel before then and you pay nothing.</p>` : ""}
           <p class="plan-summary">${escapeHtml(plan.summary)}</p>
           ${planPackagingLines(plan.key, packaging)}
           <a class="btn ${plan.featured ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(plan.cta.label)}</a>
+          ${plan.trialDays ? trialTimelineHtml(plan) : ""}
           <p class="plan-includes">${plan.key === "free" ? "Includes:" : "Adds to the free audit:"}</p>
           <ul>
             ${features
@@ -779,6 +788,10 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
       .plan-price span { color: var(--ink-muted); font-size: 14px; }
       .plan-summary { margin: 0; min-height: 104px; }
       .plan-annual { color: var(--ink-soft); font-size: 14px; margin: 0; }
+      .trial-timeline { border-left: 2px solid var(--line-accent); display: grid; gap: 6px; list-style: none; margin: 4px 0 0; padding: 0 0 0 12px; }
+      .plan .trial-timeline li { color: var(--ink-soft); font-size: 14px; line-height: 1.45; padding-left: 0; }
+      .plan .trial-timeline li::before { content: none; }
+      .trial-timeline strong { color: var(--ink); font-weight: 600; margin-right: 4px; }
       .plan-early { color: var(--ink-soft); font-size: 14px; line-height: 1.5; margin: 0; }
       .plan-early-badge { background: var(--accent); border-radius: 999px; color: var(--accent-ink); display: inline-block; font-size: 13px; font-weight: 700; margin: 0 6px 4px 0; padding: 3px 10px; }
       .plan-early s { color: var(--ink-muted); }

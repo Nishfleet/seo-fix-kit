@@ -17,6 +17,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { deleteOwnAccount, fetchBillingSummary, fetchPublicPlans, requestEmailChange } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
+import { CANCEL_CLICKS, trialReminderDay } from "../../../shared/trial-timeline.js";
 
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
 const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
@@ -250,6 +251,39 @@ function yearlyLine(annual) {
   return `${annual.price} a year${annual.perMonth ? `, ${annual.perMonth} a month` : ""}${annual.savePct ? `, ${annual.savePct}% less than monthly` : ""}`;
 }
 
+function TrialTimeline({ days, price = "", cadence = "", shopify = false }) {
+  const yearly = /year/i.test(cadence || "");
+  return (
+    <>
+      <ol aria-label="How the free trial works" className="trial-timeline">
+        <li>
+          <strong>Today</strong> Full Pro access. Nothing is charged.
+        </li>
+        <li>
+          <strong>Day {trialReminderDay(days)}</strong> We email you a reminder.
+        </li>
+        <li>
+          <strong>Day {days}</strong>{" "}
+          {price ? (
+            <>
+              {price}
+              {yearly ? " a year" : " a month"}, unless you cancel.
+            </>
+          ) : (
+            <>Pro continues at the price shown at checkout, unless you cancel.</>
+          )}
+        </li>
+        <li>
+          <strong>Any time</strong> Cancel in {CANCEL_CLICKS} clicks under Billing.
+        </li>
+      </ol>
+      <p className="app-footnote">
+        {shopify ? "Billed through Shopify, with no card to add. First plan only." : "Card required. First plan only."}
+      </p>
+    </>
+  );
+}
+
 function YearlyToggle({ checked, onChange, annual }) {
   return (
     <label className="app-checkbox">
@@ -434,16 +468,17 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                   {monitoringCheckoutStatus === "submitting"
                     ? "Opening checkout…"
                     : trialDays
-                      ? `Try Pro free for ${trialDays} days`
+                      ? `Start ${trialDays}-day free trial`
                       : "Get Pro"}
                 </button>
                 <StatusMessage tone={monitoringCheckoutStatus}>{monitoringCheckoutMessage}</StatusMessage>
                 {trialDays > 0 && (
-                  <p className="app-footnote">
-                    {monitoring.trial?.provider === "shopify"
-                      ? `Billed through Shopify. Shopify charges nothing for ${trialDays} days, and we email you before the trial ends. Cancel under Billing any time before then.`
-                      : `Card required. You pay nothing for ${trialDays} days, and we email you before the trial ends. Cancel under Billing any time before then.`}
-                  </p>
+                  <TrialTimeline
+                    cadence={monitoring.trial?.cadence}
+                    days={trialDays}
+                    price={monitoring.trial?.price}
+                    shopify={monitoring.trial?.provider === "shopify"}
+                  />
                 )}
                 <p className="app-footnote">{monitoring.message || monitoringOffer.description}</p>
               </div>
