@@ -1,4 +1,4 @@
-import { serialize as serializeCookie } from "cookie";
+import { stringifySetCookie } from "cookie";
 import { trustpilotDomain, tripadvisorLocationId } from "../../shared/review-sources.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { openSecret, randomState, sealSecret } from "../lib/google.js";
@@ -111,7 +111,9 @@ const PROVIDERS = {
 };
 
 const stateCookie = (provider, request, value, maxAge) =>
-  serializeCookie(provider.cookie, value, {
+  stringifySetCookie({
+    name: provider.cookie,
+    value,
     path: provider.path,
     httpOnly: true,
     sameSite: "lax",

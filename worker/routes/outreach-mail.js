@@ -1,4 +1,4 @@
-import { serialize as serializeCookie } from "cookie";
+import { stringifySetCookie } from "cookie";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { DAILY_SEND_CAP, DEFAULT_TEMPLATES, FOLLOW_UP_BODIES, MAIL_PROVIDERS } from "../../shared/outreach-mail.js";
 import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
@@ -31,7 +31,9 @@ const STATE_TTL_SECONDS = 600;
 const LOCKED = "Sending outreach from your mailbox comes with Pro and Agency Workspace.";
 
 const stateCookie = (request, value, maxAge) =>
-  serializeCookie(MAIL_STATE_COOKIE, value, {
+  stringifySetCookie({
+    name: MAIL_STATE_COOKIE,
+    value,
     path: MAIL_CALLBACK_PATH,
     httpOnly: true,
     sameSite: "lax",

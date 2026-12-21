@@ -1,4 +1,4 @@
-import { parse as parseCookie } from "cookie";
+import { parseCookie } from "cookie";
 
 /** @param {Request} request
  * @param {string} name

@@ -1,4 +1,4 @@
-import { serialize as serializeCookie } from "cookie";
+import { stringifySetCookie } from "cookie";
 import {
   AUDIT_TEMPLATES,
   accessChecklist,
@@ -1295,7 +1295,9 @@ async function portalContext(request, env) {
 }
 
 const portalCookie = (request, value, maxAge) =>
-  serializeCookie(PORTAL_COOKIE, value, {
+  stringifySetCookie({
+    name: PORTAL_COOKIE,
+    value,
     path: "/portal",
     httpOnly: true,
     sameSite: "lax",
