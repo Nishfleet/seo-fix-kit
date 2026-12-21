@@ -207,7 +207,10 @@ test("cancelling in the app shows one offer, schedules the cancel in Dodo, confi
     assert.equal(state.plan.cancellable, true);
     assert.deepEqual(state.saveOffers.price, { kind: "yearly" });
     assert.deepEqual(state.saveOffers.unused, { kind: "pause" });
-    assert.equal(state.saveOffers.missing, null);
+    assert.deepEqual(state.saveOffers.missing, { kind: "pause" });
+    assert.deepEqual(state.saveOffers.effort, { kind: "help", topic: "effort" });
+    assert.deepEqual(state.saveOffers.risk, { kind: "help", topic: "risk" });
+    assert.equal(state.saveOffers.other, null);
 
     const refused = await call(db, "/api/billing/save", session, env, {
       method: "POST",
@@ -295,7 +298,7 @@ test("reports made on a plan stay readable for 14 days after it ends, then lock"
   assert.equal(await status(15), 402);
 });
 
-test("property: at most one save offer, and none when the reason is a missing feature or a switch", () => {
+test("property: at most one save offer, money offers only for price, and help links for risk and effort", () => {
   fc.assert(
     fc.property(
       fc.constantFrom(...CANCEL_REASONS, "", "anything"),
@@ -305,7 +308,11 @@ test("property: at most one save offer, and none when the reason is a missing fe
       fc.integer({ min: 0, max: 50 }),
       (reason, interval, yearlyAvailable, pauseOn, discountPercent) => {
         const offer = pickSaveOffer({ reason, interval, yearlyAvailable, pauseOn, discountPercent });
-        if (["missing", "switched", "other", "", "anything"].includes(reason)) return offer === null;
+        if (["other", "", "anything"].includes(reason)) return offer === null;
+        if (["effort", "risk"].includes(reason)) return offer?.kind === "help" && offer.topic === reason;
+        if (["missing", "unused", "done", "switched"].includes(reason)) {
+          return pauseOn ? offer?.kind === "pause" : offer?.kind === "help" && offer.topic === "value";
+        }
         if (offer === null) return true;
         if (offer.kind === "yearly") return interval === "month" && yearlyAvailable;
         if (offer.kind === "pause") return pauseOn;
