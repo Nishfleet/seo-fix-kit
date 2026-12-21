@@ -22,6 +22,7 @@ import {
   pagesToCheck
 } from "../shared/link-check.js";
 import { r2Api } from "./build-backlinks.js";
+import { fetchPublicOnce } from "../shared/url-safety.js";
 
 const PAGES_PER_TARGET = 300;
 const PAGES_PER_HOST = 30;
@@ -236,8 +237,7 @@ async function main(args) {
     );
   }
   console.log(`${domains.length} targets, ${pages.length} pages to check`);
-  // eslint-disable-next-line no-restricted-globals -- runs in GitHub Actions, not the Worker; crawlable() refuses IPs, ports and local names, and robots.txt is read first
-  const get = politeFetcher({ fetcher: fetch });
+  const get = politeFetcher({ fetcher: fetchPublicOnce });
   const { results, stats } = await crawlPages({ pages, targets, get, minutes, log: console.log });
   const checkedAt = new Date().toISOString();
   let written = 0;

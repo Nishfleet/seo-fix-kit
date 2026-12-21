@@ -15,6 +15,7 @@ import { cleanText } from "../../shared/text.js";
 import * as googleApi from "./google.js";
 import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const REVIEWS_URL = "https://google.serper.dev/reviews";
 const RIVAL_PAGES = 2;
@@ -68,7 +69,7 @@ async function rivalReviews(env, rival, { gl, fetcher, allowance }) {
 export async function runReviewThemes(
   env,
   { ownerEmail, accessMode, host, report },
-  { fetcher = vendorFetch, google = googleApi, now = Date.now() } = {}
+  { fetcher = safeFetch, google = googleApi, now = Date.now() } = {}
 ) {
   if (!env?.AI_VISIBILITY_ANTHROPIC_API_KEY)
     throw new ReviewThemesError("Review themes aren't switched on yet.", 503, "REVIEW_THEMES_OFF");
@@ -169,9 +170,4 @@ export async function latestReviewThemes(env, ownerEmail, host, now = Date.now()
     .catch(() => null);
   const result = parseJson(row?.result_json, null);
   return result ? { ...result, stale: now - Date.parse(result.checkedAt) > STALE_MS } : null;
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed Anthropic and Serper API hosts, never a user-supplied URL
-  return fetch(input, init);
 }

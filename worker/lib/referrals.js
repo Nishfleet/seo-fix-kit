@@ -3,6 +3,7 @@ import { planProductIds } from "../../shared/regional-pricing.js";
 import { normalizeEmail } from "../../shared/fulfillment.js";
 import { hasAnyPaidPlan } from "./paid-features.js";
 import { winBackCheckoutCode } from "./retention.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const REFERRAL_PERCENT = 20;
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -55,8 +56,7 @@ export async function referrerOf(env, ownerEmail) {
   return row?.owner_email || "";
 }
 
-// eslint-disable-next-line no-restricted-globals -- Dodo Payments API, fixed vendor host, not a customer URL
-async function createDodoDiscount(env, { name, productIds, ownerEmail, kind }, fetchImpl = fetch) {
+async function createDodoDiscount(env, { name, productIds, ownerEmail, kind }, fetchImpl = safeFetch) {
   const response = await fetchImpl(`${dodoBaseUrl(env)}/discounts`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${dodoApiKey(env)}` },

@@ -1,4 +1,5 @@
 import { cleanText } from "../../shared/text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export const UPSTREAMS = Object.freeze([
   { key: "cloudflare", name: "Cloudflare", affects: "the whole site", base: "https://www.cloudflarestatus.com" },
@@ -98,11 +99,6 @@ export function parseGoogleIncidents(list) {
   };
 }
 
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- the fixed public status-page hosts listed in UPSTREAMS, never a customer URL
-  return fetch(input, init);
-}
-
 async function getFeed(fetcher, url, read = "json") {
   const response = await fetcher(url, {
     headers: {
@@ -128,7 +124,7 @@ async function readFeed(upstream, fetcher, now) {
   return parseStatuspage(status, unresolved);
 }
 
-export async function pollUpstreamStatus(env, { fetcher = vendorFetch, now = Date.now() } = {}) {
+export async function pollUpstreamStatus(env, { fetcher = safeFetch, now = Date.now() } = {}) {
   if (!env?.WAITLIST_DB) return [];
   const iso = new Date(now).toISOString();
   const { results = [] } = await env.WAITLIST_DB.prepare(
