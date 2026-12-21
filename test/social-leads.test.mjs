@@ -394,7 +394,9 @@ test("the app route lists leads for a signed-in owner and refuses dogfood for ot
   assert.deepEqual(body.counts, { new: 0, replied: 0, dismissed: 0 });
   const other = await cookieFor("someone@example.com", "self-serve");
   assert.equal((await call("/api/social-leads?mode=dogfood", other)).status, 403);
-  assert.equal((await call("/api/social-leads?mode=agency", other)).status, 402);
+  const locked = await call("/api/social-leads?mode=agency", other);
+  assert.equal(locked.status, 200, "the app gets a quiet locked state, not an error in the console");
+  assert.equal((await locked.json()).locked, true);
   assert.equal((await call("/v1/social-leads?mode=agency", "")).status, 401);
 });
 

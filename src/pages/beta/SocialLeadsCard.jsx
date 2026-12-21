@@ -309,17 +309,14 @@ function ModePanel({ mode }) {
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["social-leads", mode] });
   const scan = useMutation({ mutationFn: () => send("POST", "/api/social-leads/scan", { mode }), onSuccess: refresh });
   if (query.isPending) return <SkeletonRows rows={2} label="Loading leads" />;
-  if (query.isError) {
-    if (query.error?.status === 402)
-      return (
-        <p className="app-card-text">
-          Finding people who ask for SEO help comes with Pro and Agency Workspace.{" "}
-          <a href="/pricing#plans">See plans</a>
-        </p>
-      );
-    return <LoadError message={query.error.message} onRetry={() => query.refetch()} />;
-  }
+  if (query.isError) return <LoadError message={query.error.message} onRetry={() => query.refetch()} />;
   const data = query.data;
+  if (data.locked)
+    return (
+      <p className="app-card-text">
+        Finding people who ask for SEO help comes with Pro and Agency Workspace. <a href="/pricing#plans">See plans</a>
+      </p>
+    );
   const searchOn = data.settings.sources.some((source) => data.sources[source]?.on);
   const last = data.settings.lastScan || {};
   return (

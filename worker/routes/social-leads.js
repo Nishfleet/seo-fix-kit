@@ -49,7 +49,15 @@ export function socialLeadsHandler(options = {}) {
     try {
       if (request.method === "GET" && !first) {
         const mode = cleanMode(url.searchParams.get("mode"));
-        await leadAccess(env, access, mode);
+        const app = !url.pathname.startsWith("/v1/");
+        const locked = await leadAccess(env, access, mode).then(
+          () => null,
+          (error) => {
+            if (app && error instanceof SocialLeadError && error.status === 402) return error;
+            throw error;
+          }
+        );
+        if (locked) return jsonNoStore({ ok: true, locked: true, message: locked.message, code: locked.code });
         return jsonNoStore({
           ok: true,
           ...(await leadOverview(env, access.ownerEmail, mode, { status: url.searchParams.get("status") || "" }))

@@ -69,7 +69,7 @@ Never used: Facebook groups (no scraping), Google results (no scraping), and any
 
 ## Where it lives
 
-- Storage: migration `0244_social_leads.sql` (`social_lead_settings`, `social_leads`, `social_lead_seen`,
+- Storage: migration `0245_social_leads.sql` (`social_lead_settings`, `social_leads`, `social_lead_seen`,
   `social_lead_usage`).
 - Logic: `worker/lib/social-leads.js`, shared rules in `shared/social-leads.js`.
 - Routes: `/api/social-leads` (app) and `/v1/social-leads` (API key): `GET`, `POST` (add by hand), `PUT /settings`,
