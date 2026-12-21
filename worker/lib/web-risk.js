@@ -1,10 +1,10 @@
 import { jobScope, paidPlanKey } from "./spend-budget.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const WEB_RISK_URL = "https://webrisk.googleapis.com/v1/uris:search";
 const THREAT_TYPES = ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE"];
 
-// eslint-disable-next-line no-restricted-globals -- fixed vendor host (Google Web Risk), one call per paid audit
-export async function webRiskForAudit(env, row, { fetchImpl = fetch } = {}) {
+export async function webRiskForAudit(env, row, { fetchImpl = safeFetch } = {}) {
   const key = String(env.GOOGLE_WEB_RISK_API_KEY || "");
   if (!key || !row?.target_url) return null;
   try {

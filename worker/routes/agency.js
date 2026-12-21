@@ -29,7 +29,7 @@ import { emailButton, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { REPORT_LANGUAGES } from "../../shared/report-language.js";
 import { buildWhiteLabelReportHtml } from "../../shared/white-label-report.js";
-import { resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { implementationByHost, reportInsights } from "../lib/agency-insights.js";
 import { aiTrafficForReport } from "../lib/ai-traffic.js";
 import { clientEmailBrand, clientEmailSender } from "../lib/agency-sender.js";
@@ -1148,7 +1148,7 @@ export async function updateClientSummary(request, env, params, origin) {
   });
 }
 
-export async function draftScheduledSummary(env, { schedule, report, fetcher = vendorFetch }) {
+export async function draftScheduledSummary(env, { schedule, report, fetcher = safeFetch }) {
   const mode = schedule?.client_summary_mode;
   if (!["review", "publish"].includes(mode) || !report?.id || !translatorConfigured(env)) return null;
   if (!(await hasAgencyWorkspace(env, schedule.owner_email))) return null;
@@ -1169,12 +1169,7 @@ export async function draftScheduledSummary(env, { schedule, report, fetcher = v
   return { summary, language, published: Boolean(publishedAt) };
 }
 
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- the fixed Anthropic API host, never a user-supplied URL
-  return fetch(input, init);
-}
-
-export async function writeSummary(env, languageName, facts, unmetered = vendorFetch) {
+export async function writeSummary(env, languageName, facts, unmetered = safeFetch) {
   const fetcher = meteredAiFetch(env, "client-summary", unmetered);
   const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
   const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
@@ -1203,7 +1198,7 @@ export async function writeSummary(env, languageName, facts, unmetered = vendorF
   return summary;
 }
 
-export function clientSummaryHandler({ fetcher = vendorFetch } = {}) {
+export function clientSummaryHandler({ fetcher = safeFetch } = {}) {
   return async (request, env, params) => {
     const gate = await agencyAccess(request, env);
     if (gate.response) return gate.response;

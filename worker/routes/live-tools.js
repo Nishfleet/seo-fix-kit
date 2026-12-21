@@ -2,7 +2,7 @@ import { LIVE_TOOL_SLUGS } from "../../shared/free-tools/live-slugs.js";
 import { isBotWall, wallFingerprint, wallHelpAnchor, wallVendor } from "../../shared/bot-walls.js";
 import { AI_PROBE_AGENTS, firewallBlocked, probeDropped, probeRedirectedAway } from "../../shared/robots-access.js";
 import { describeSchemaProblem, structuredDataProblems } from "../../shared/site-audit-rules.js";
-import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { fetchPublicUrl, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { cruxKey } from "../lib/crux-history.js";
 import { jsonNoStore } from "../lib/http.js";
 import { checkQuotaSet, requestNetworkHash } from "../lib/security.js";
@@ -272,12 +272,7 @@ async function cruxFor(env, fetcher, url) {
   return { reason: "Chrome has no real-user data for this page or its site yet. Pages need enough Chrome visitors." };
 }
 
-function networkFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- user URLs reach this only through fetchPublicUrl with a privateAddressResolver; the one direct call is the fixed CrUX API host
-  return fetch(input, init);
-}
-
-export async function inspectUrl(env, url, tool, fetcher = networkFetch) {
+export async function inspectUrl(env, url, tool, fetcher = safeFetch) {
   const { response, finalUrl, redirectChain } = await fetchPublicUrl(
     fetcher,
     url,

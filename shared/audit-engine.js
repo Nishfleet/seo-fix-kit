@@ -211,7 +211,7 @@ import {
 import { sitemapFindings } from "./sitemap-rules.js";
 import { writingFindings } from "./writing-rules.js";
 import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
-import { fetchPublicUrl, isPrivateHost } from "./url-safety.js";
+import { fetchPublicUrl, isPrivateHost, safeFetch } from "./url-safety.js";
 import { inlineSchemaJson } from "./inline-markup.js";
 import { backgroundImageFindings } from "./background-image-rules.js";
 import { severityRank } from "./text.js";
@@ -265,8 +265,7 @@ const PERFORMANCE_LIMITS = {
 
 export function createAuditEngine({
   launchBrowser,
-  // eslint-disable-next-line no-restricted-properties -- customer URLs go through fetchPublicUrl; only the fixed PageSpeed host is called directly
-  fetchImpl = globalThis.fetch,
+  fetchImpl = safeFetch,
   pagespeedApiKey = "",
   pagespeedDisabled = false,
   youtubeApiKey = "",
