@@ -12,6 +12,7 @@ import {
   snapshotDay,
   summarizeClarity
 } from "../../shared/clarity.js";
+import { safeFetch } from "../../shared/url-safety.js";
 import { stoppedHosts } from "./site-lifecycle.js";
 import { openJson, secretBoxConfigured } from "./secret-box.js";
 
@@ -22,8 +23,7 @@ export const CLARITY_RETRY_MS = 3 * 60 * 60 * 1000;
 export const claritySealContext = (ownerEmail, host) => `clarity:${ownerEmail}:${siteHost(host)}`;
 
 export function clarityFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed Clarity Data Export host https://www.clarity.ms, built in shared/clarity.js
-  return fetch(input, init);
+  return safeFetch(input, init);
 }
 
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
