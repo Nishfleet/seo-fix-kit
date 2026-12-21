@@ -87,6 +87,7 @@ import {
   trackAiFollowUp,
   getAiVisibilitySite,
   getAiVisibilityTopics,
+  getAiVisibilityConsensus,
   getAiVisibilitySentiment,
   getAiPromptVolumes,
   getAiVisibilityTrend,
@@ -2839,6 +2840,16 @@ function registerAiVisibilityTools(server, call) {
       inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
     },
     ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/topics`, getAiVisibilityTopics)
+  );
+  server.registerTool(
+    "get_ai_consensus_check",
+    {
+      title: "Which of the site's claims other sites back up",
+      annotations: { title: "Which of the site's claims other sites back up", ...READ_ONLY },
+      description: `AI answers repeat claims many independent sources agree on. Takes the key claims a tracked site makes about itself (what it is, who it's for, prices, awards, specialties, "best X in Y") from its latest report and checks whether outside sources back each one: sites cited by stored AI answers that repeat the claim, saved brand mentions, and imported backlink anchors. Claims with status only_you are said only by the site; each weak claim lists 3-5 sites to pitch, picked from domains AI already cites for related questions (list and review pages first, competitors and forums left out). No engine calls. Example: site_id from get_ai_visibility.${AI_VISIBILITY_NOTE}`,
+      inputSchema: z.object({ site_id: z.string().uuid().describe("AI visibility site id, from get_ai_visibility") })
+    },
+    ({ site_id }) => call(`/v1/ai-visibility/sites/${encodeURIComponent(site_id)}/consensus`, getAiVisibilityConsensus)
   );
   server.registerTool(
     "get_ai_sentiment",

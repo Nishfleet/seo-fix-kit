@@ -4,7 +4,12 @@ import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
-import { fetchAiPromptVolumes, fetchAiVisibilityIdeas, fetchAiVisibilityTopics } from "../../lib/requests.js";
+import {
+  fetchAiConsensus,
+  fetchAiPromptVolumes,
+  fetchAiVisibilityIdeas,
+  fetchAiVisibilityTopics
+} from "../../lib/requests.js";
 import "./ai-visibility-depth.css";
 import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 
@@ -520,6 +525,99 @@ export function TopicCompare({ id }) {
       {data.unmatched.length > 0 && (
         <p className="app-card-subtle">{data.unmatched.length} tracked questions match no topic.</p>
       )}
+    </section>
+  );
+}
+
+const CLAIM_TONES = { only_you: "bad", thin: "warn", backed: "good" };
+const PITCH_KINDS = { list: "list page", review: "review site", editorial: "article" };
+
+function ConsensusClaim({ claim }) {
+  return (
+    <li>
+      <Badge tone={CLAIM_TONES[claim.status]}>{claim.label}</Badge> “{claim.text}”
+      {claim.backers.length > 0 && (
+        <p>
+          Backed by{" "}
+          {claim.backers.map((row, index) => (
+            <span key={row.domain}>
+              {index > 0 && ", "}
+              {row.url ? (
+                <a href={row.url} rel="noopener noreferrer" target="_blank">
+                  {row.domain}
+                </a>
+              ) : (
+                row.domain
+              )}
+            </span>
+          ))}
+        </p>
+      )}
+      {claim.ai.ownOnly > 0 && (
+        <p>
+          AI repeats this {times(claim.ai.ownOnly)} but cites only your site ({engineList(claim.ai.engines)}).
+        </p>
+      )}
+      {claim.pitch.length > 0 && (
+        <>
+          <p>Ask these sites to cover it. AI already cites them for related questions:</p>
+          <ul>
+            {claim.pitch.map((row) => (
+              <li key={row.domain}>
+                <a href={row.url} rel="noopener noreferrer" target="_blank">
+                  {row.domain}
+                </a>{" "}
+                <span>
+                  {PITCH_KINDS[row.kind]} · cited {times(row.cited)}
+                  {row.prompts[0] ? <> · for “{row.prompts[0]}”</> : ""}
+                  {row.linksToYou ? " · already links to you" : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </li>
+  );
+}
+
+export function ConsensusCheck({ id }) {
+  const [open, setOpen] = useState(false);
+  const query = useQuery({
+    queryKey: queryKeys.aiConsensus(id),
+    queryFn: () => fetchAiConsensus(id),
+    enabled: open
+  });
+  if (!open)
+    return (
+      <button className="text-button" onClick={() => setOpen(true)} type="button">
+        Do other sites back up what you say?
+      </button>
+    );
+  if (query.isPending) return <SkeletonRows rows={3} label="Checking your claims" />;
+  if (query.isError) return <LoadError message={query.error.message} onRetry={() => query.refetch()} />;
+  const data = query.data;
+  if (!data.hasReport)
+    return <p className="app-card-subtle">Run a report on this site first so we can read what it says about itself.</p>;
+  if (!data.claims.length)
+    return (
+      <p className="app-card-subtle">
+        We didn’t find clear claims on your main pages, like who you’re for, prices, awards or what you’re best at.
+      </p>
+    );
+  return (
+    <section className="aiv-depth aiv-depth-block aiv-consensus">
+      <h3>Do other sites back up what you say?</h3>
+      <p>
+        AI answers repeat what many sites agree on. {data.counts.onlyYou} of {data.counts.claims} claims appear only on
+        your site.
+        {data.checkedAt ? <> Checked against AI answers from {formatDate(data.checkedAt)}.</> : " No AI check yet."}
+      </p>
+      <ul>
+        {data.claims.map((claim) => (
+          <ConsensusClaim claim={claim} key={claim.text} />
+        ))}
+      </ul>
     </section>
   );
 }

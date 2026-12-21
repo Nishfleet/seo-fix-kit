@@ -107,6 +107,7 @@ const SETS = {
     "get_ai_follow_up_questions",
     "track_ai_follow_up_question",
     "get_ai_visibility_topics",
+    "get_ai_consensus_check",
     "get_ai_sentiment",
     "get_ai_visibility_trend",
     "get_ai_fix_verdict",

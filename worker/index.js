@@ -906,6 +906,7 @@ const aiVisibility = {
   getAiFollowUps: lazy(load_ai_visibility, "getAiFollowUps"),
   trackAiFollowUp: lazy(load_ai_visibility, "trackAiFollowUp"),
   getAiVisibilityTopics: lazy(load_ai_visibility, "getAiVisibilityTopics"),
+  getAiVisibilityConsensus: lazy(load_ai_visibility, "getAiVisibilityConsensus"),
   getAiVisibilitySentiment: lazy(load_ai_visibility, "getAiVisibilitySentiment"),
   getAiPromptVolumes: lazy(load_ai_visibility, "getAiPromptVolumes"),
   lookupAiMentions: lazy(load_ai_visibility, "lookupAiMentions"),
@@ -1376,6 +1377,7 @@ app.get("/api/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibility
 app.get("/api/ai-visibility/sites/:id/follow-ups", route(aiVisibility.getAiFollowUps));
 app.post("/api/ai-visibility/sites/:id/follow-ups/track", route(aiVisibility.trackAiFollowUp));
 app.get("/api/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
+app.get("/api/ai-visibility/sites/:id/consensus", route(aiVisibility.getAiVisibilityConsensus));
 app.get("/api/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
 app.post("/api/ai-visibility/sites/:id/prompt-volumes", route(aiVisibility.getAiPromptVolumes));
 app.post("/api/ai-visibility/mentions", route(aiVisibility.lookupAiMentions));
@@ -1394,6 +1396,7 @@ app.get("/v1/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityI
 app.get("/v1/ai-visibility/sites/:id/follow-ups", route(aiVisibility.getAiFollowUps));
 app.post("/v1/ai-visibility/sites/:id/follow-ups/track", route(aiVisibility.trackAiFollowUp));
 app.get("/v1/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
+app.get("/v1/ai-visibility/sites/:id/consensus", route(aiVisibility.getAiVisibilityConsensus));
 app.get("/v1/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
 app.post("/v1/ai-visibility/sites/:id/prompt-volumes", route(aiVisibility.getAiPromptVolumes));
 app.post("/v1/ai-visibility/mentions", route(aiVisibility.lookupAiMentions));

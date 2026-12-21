@@ -137,6 +137,7 @@ so the site's CI and preview deploys run on that pull request.
 | `get_ai_follow_up_questions` | Questions AI engines suggested next with their answers (Perplexity related questions, People also ask in AI Mode, Brave FAQ), counted per site (`GET /v1/ai-visibility/sites/{id}/follow-ups`) |
 | `track_ai_follow_up_question` | Adds one suggested follow-up to the site's tracked questions, within the 25-question limit (`POST /v1/ai-visibility/sites/{id}/follow-ups/track`) |
 | `get_ai_visibility_topics` | Per topic, Google rankings next to how often AI answers name the site |
+| `get_ai_consensus_check` | The site's own claims, which ones outside sources back up, and 3-5 sites to pitch for each claim only the site makes (`GET /v1/ai-visibility/sites/{id}/consensus`) |
 | `get_ai_sentiment` | Tone per engine, opinions by aspect for the brand and each rival, and what drives negative opinions (`GET /v1/ai-visibility/sites/{id}/sentiment`) |
 | `untrack_ai_visibility` | Stops tracking a site and deletes its AI answer history (needs `confirm: true`) |
 | `run_ai_visibility` | Checks a tracked site in AI answers now, once per 24 hours, included in the plan (needs `confirm: true`) |
