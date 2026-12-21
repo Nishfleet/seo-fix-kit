@@ -296,7 +296,7 @@ export function publicPlans(env = {}, { now = new Date(), products = {}, tiers =
       const trialDays = plan.key === OFFER_KEYS.MONITORING ? proTrialDays(env) : 0;
       return {
         ...plan,
-        ...(trialDays ? { trialDays, cta: { ...plan.cta, label: `Try Pro free for ${trialDays} days` } } : {}),
+        ...(trialDays ? { trialDays, cta: { ...plan.cta, label: `Start ${trialDays}-day free trial` } } : {}),
         price: listed?.price || "",
         cadence: listed
           ? plan.key === OFFER_KEYS.FIX_PACK

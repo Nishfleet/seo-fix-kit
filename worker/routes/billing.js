@@ -1787,6 +1787,12 @@ async function getBillingSummary(request, env) {
       .catch(() => false)
   ]);
   const pricing = await billingPricingState(request, env, access, dodoConfig);
+  const trialPrice =
+    trialEligible && proTrialDays(env)
+      ? await dodoListedProductPrice(env, planProductFor(request, env, MONITORING_PLAN, "month").productId).catch(
+          () => null
+        )
+      : null;
   const offers = await offerCatalogForOwner(env, access.ownerEmail, {
     fixPackCheckoutReady: dodoConfig.checkoutReady,
     monitoringCheckoutReady,
@@ -1860,6 +1866,8 @@ async function getBillingSummary(request, env) {
       checkoutReady: monitoringCheckoutReady,
       trial: {
         days: trialEligible ? proTrialDays(env) : 0,
+        price: trialPrice?.price || "",
+        cadence: trialPrice?.cadence || "",
         endsAt: trialEndsAt,
         provider: shopifyBilled ? SHOPIFY_BILLING_PROVIDER : "dodo"
       },
