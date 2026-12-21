@@ -220,7 +220,7 @@ export function buyingPageFacts(html, url, { now = Date.now() } = {}) {
   const kind = buyingPageKind(url);
   if (!kind || !html) return null;
   const raw = String(html).slice(0, 2_000_000);
-  const scripts = [...raw.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map((match) => match[1]).join("\n");
+  const scripts = [...raw.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map((match) => match[1]).join("\n");
   const markup = stripRawTextBlocks(raw);
   const body = markup.match(/<body[\s\S]*?<\/body>/i)?.[0] || markup;
   const content = body.replace(/<(nav|footer)\b[\s\S]*?<\/\1>/gi, " ");
