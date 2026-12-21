@@ -1,4 +1,4 @@
-import { serialize as serializeCookie } from "cookie";
+import { stringifySetCookie } from "cookie";
 import { recordAccessEvent } from "../lib/access-events.js";
 import { dnsRecordCheck } from "../lib/dns.js";
 import { safeBetaReturnPath } from "../../shared/public-check/check-handoff.js";
@@ -29,7 +29,9 @@ const callbackPath = (providerId) => `/api/sso/${providerId}/callback`;
 const redirectUri = (request, providerId) => `${new URL(request.url).origin}${callbackPath(providerId)}`;
 
 const stateCookie = (request, value, maxAge) =>
-  serializeCookie(SSO_STATE_COOKIE, value, {
+  stringifySetCookie({
+    name: SSO_STATE_COOKIE,
+    value,
     path: "/api/sso",
     httpOnly: true,
     sameSite: "lax",

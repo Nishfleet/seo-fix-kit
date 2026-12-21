@@ -1,6 +1,6 @@
 import { getPath } from "hono/utils/url";
 import { MCP_TOOL_HEADER, recordProductEvent } from "./product-events.js";
-import { serialize as serializeCookie } from "cookie";
+import { stringifySetCookie } from "cookie";
 import { cookieValue, json, jsonNoStore } from "./http.js";
 import { apiRateLimits, spendApiKeyUnit } from "./api-key-caps.js";
 import {
@@ -92,7 +92,9 @@ async function revokeAdminSession(request, env) {
   const response = jsonNoStore({ ok: true });
   response.headers.append(
     "set-cookie",
-    serializeCookie(adminCookieName(request), "", {
+    stringifySetCookie({
+      name: adminCookieName(request),
+      value: "",
       path: "/admin",
       httpOnly: true,
       sameSite: "strict",
@@ -583,7 +585,9 @@ function betaSessionTokenFromRequest(request) {
 const isHttps = (request) => Boolean(request) && new URL(request.url).protocol === "https:";
 
 const sessionCookie = (request, token, maxAge) =>
-  serializeCookie(sessionCookieName(request), token, {
+  stringifySetCookie({
+    name: sessionCookieName(request),
+    value: token,
     path: "/",
     httpOnly: true,
     sameSite: "strict",
@@ -592,18 +596,22 @@ const sessionCookie = (request, token, maxAge) =>
   });
 
 const clearSessionCookies = () => [
-  serializeCookie(SECURE_SESSION_COOKIE, "", {
+  stringifySetCookie({
+    name: SECURE_SESSION_COOKIE,
+    value: "",
     path: "/",
     httpOnly: true,
     sameSite: "strict",
     maxAge: 0,
     secure: true
   }),
-  serializeCookie(SESSION_COOKIE, "", { path: "/", httpOnly: true, sameSite: "strict", maxAge: 0 })
+  stringifySetCookie({ name: SESSION_COOKIE, value: "", path: "/", httpOnly: true, sameSite: "strict", maxAge: 0 })
 ];
 
 const adminSessionCookie = (request, token, maxAge) =>
-  serializeCookie(adminCookieName(request), token, {
+  stringifySetCookie({
+    name: adminCookieName(request),
+    value: token,
     path: "/admin",
     httpOnly: true,
     sameSite: "strict",

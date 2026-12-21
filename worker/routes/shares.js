@@ -1,5 +1,5 @@
 import { recordProductEvent } from "../lib/product-events.js";
-import { serialize as serializeCookie } from "cookie";
+import { stringifySetCookie } from "cookie";
 import {
   buildWhiteLabelReportHtml,
   defaultBranding,
@@ -857,7 +857,9 @@ async function clientReportCookieValue(env, share) {
 }
 
 const clientReportCookie = async (request, env, share) =>
-  serializeCookie(clientReportCookieName(share), await clientReportCookieValue(env, share), {
+  stringifySetCookie({
+    name: clientReportCookieName(share),
+    value: await clientReportCookieValue(env, share),
     path: "/r",
     httpOnly: true,
     sameSite: "strict",

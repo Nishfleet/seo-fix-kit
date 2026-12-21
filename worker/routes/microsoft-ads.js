@@ -1,4 +1,4 @@
-import { serialize as serializeCookie } from "cookie";
+import { stringifySetCookie } from "cookie";
 import { paidDataCovers } from "../lib/spend-budget.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
@@ -23,7 +23,9 @@ const STATE_TTL_SECONDS = 600;
 const SITES_PATH = "/beta/sites";
 
 const stateCookie = (request, value, maxAge) =>
-  serializeCookie(MICROSOFT_STATE_COOKIE, value, {
+  stringifySetCookie({
+    name: MICROSOFT_STATE_COOKIE,
+    value,
     path: MICROSOFT_CALLBACK_PATH,
     httpOnly: true,
     sameSite: "lax",

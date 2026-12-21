@@ -1,4 +1,4 @@
-import { serialize as serializeCookie } from "cookie";
+import { stringifySetCookie } from "cookie";
 import { AMAZON_MARKETPLACES } from "../../shared/amazon-listings.js";
 import { cookieValue } from "./http.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
@@ -91,7 +91,9 @@ export const callbackUrl = (request, provider) =>
   `${new URL(request.url).origin}${VENDOR_CALLBACK_PREFIX}/${provider}/callback`;
 
 const cookieFor = (request, value, maxAge) =>
-  serializeCookie(VENDOR_STATE_COOKIE, value, {
+  stringifySetCookie({
+    name: VENDOR_STATE_COOKIE,
+    value,
     path: VENDOR_CALLBACK_PREFIX,
     httpOnly: true,
     sameSite: "lax",

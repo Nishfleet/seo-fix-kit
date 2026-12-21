@@ -1,7 +1,7 @@
 import { adsAccountReady } from "../lib/google-ads.js";
 import { paidDataCovers } from "../lib/spend-budget.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
-import { serialize as serializeCookie } from "cookie";
+import { stringifySetCookie } from "cookie";
 import {
   DOMAIN_PATTERN,
   hostKey,
@@ -45,7 +45,9 @@ const NOT_CONFIGURED = "Google connections are not set up on this server yet. Us
 const SITES_PATH = "/beta/sites";
 
 const stateCookie = (request, value, maxAge) =>
-  serializeCookie(GOOGLE_STATE_COOKIE, value, {
+  stringifySetCookie({
+    name: GOOGLE_STATE_COOKIE,
+    value,
     path: GOOGLE_CALLBACK_PATH,
     httpOnly: true,
     sameSite: "lax",

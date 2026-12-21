@@ -1,5 +1,5 @@
 // upstream: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization (OAuth 2.1, PKCE, RFC 7591, RFC 9728)
-import { serialize as serializeCookie } from "cookie";
+import { stringifySetCookie } from "cookie";
 import { betaAccessStatus } from "../lib/auth.js";
 import { cookieValue, json, secureHeaders } from "../lib/http.js";
 import { hasAnyPaidPlan } from "../lib/paid-features.js";
@@ -312,7 +312,9 @@ function signInHandoff(request, params, url) {
   const headers = secureHeaders({ location: RESUME_PATH, "cache-control": "no-store" });
   headers.append(
     "set-cookie",
-    serializeCookie(PENDING_COOKIE, query, {
+    stringifySetCookie({
+      name: PENDING_COOKIE,
+      value: query,
       path: "/",
       httpOnly: true,
       sameSite: "lax",
@@ -365,7 +367,15 @@ ${paid ? "" : `<p class="small">You're not on a paid plan yet, so it gets previe
   );
   response.headers.append(
     "set-cookie",
-    serializeCookie(PENDING_COOKIE, "", { path: "/", httpOnly: true, sameSite: "lax", maxAge: 0, secure: true })
+    stringifySetCookie({
+      name: PENDING_COOKIE,
+      value: "",
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: 0,
+      secure: true
+    })
   );
   return response;
 }

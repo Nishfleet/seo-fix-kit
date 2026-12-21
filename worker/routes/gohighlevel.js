@@ -1,4 +1,4 @@
-import { serialize as serializeCookie } from "cookie";
+import { stringifySetCookie } from "cookie";
 import { GHL_CALLBACK_PATH, ghlAuthorizeUrl, ghlHost, ghlPipelines } from "../../shared/gohighlevel.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import {
@@ -27,7 +27,9 @@ const SETTINGS_PATH = "/beta/developers";
 const OFF_MESSAGE = "HighLevel is switching on soon.";
 
 const stateCookie = (request, value, maxAge) =>
-  serializeCookie(GHL_STATE_COOKIE, value, {
+  stringifySetCookie({
+    name: GHL_STATE_COOKIE,
+    value,
     path: GHL_CALLBACK_PATH,
     httpOnly: true,
     sameSite: "lax",
