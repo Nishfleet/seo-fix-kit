@@ -49,6 +49,9 @@ const MicrosoftAdsCard = lazy(() =>
   import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
 );
 const OpenaiAdsCard = lazy(() => import("./OpenaiAdsCard.jsx").then((module) => ({ default: module.OpenaiAdsCard })));
+const SocialLeadsCard = lazy(() =>
+  import("./SocialLeadsCard.jsx").then((module) => ({ default: module.SocialLeadsCard }))
+);
 
 export function Overview({ accountData, auditPanel, message, status, onRetry }) {
   const metrics = accountData?.metrics || {};
@@ -806,6 +809,7 @@ export function SitesPage({
         <BingWebmasterCard />
         <MicrosoftAdsCard />
         <OpenaiAdsCard />
+        <SocialLeadsCard isFounder={isFounder} />
       </Suspense>
     </div>
   );
