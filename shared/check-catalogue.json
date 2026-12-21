@@ -1379,10 +1379,38 @@
     "issue": ""
   },
   {
+    "title": "Your primary Google category \"…\" is broader than your top local rivals use",
+    "severity": "warning",
+    "area": "content",
+    "source": "local-offers.js",
+    "issue": ""
+  },
+  {
     "title": "Your store locator hides your stores from search engines",
     "severity": "warning",
     "area": "content",
     "source": "multi-location.js",
+    "issue": ""
+  },
+  {
+    "title": "${uncovered.length === 1 ? \"A service page has\" :",
+    "severity": "notice",
+    "area": "content",
+    "source": "local-offers.js",
+    "issue": ""
+  },
+  {
+    "title": "${unmatched.length === 1 ? \"A category\" :",
+    "severity": "notice",
+    "area": "content",
+    "source": "local-offers.js",
+    "issue": ""
+  },
+  {
+    "title": "${weak.length === 1 ? \"A service page asks\" :",
+    "severity": "notice",
+    "area": "content",
+    "source": "local-offers.js",
     "issue": ""
   },
   {
@@ -2867,6 +2895,13 @@
     "severity": "warning",
     "area": "links",
     "source": "audit-engine.js",
+    "issue": ""
+  },
+  {
+    "title": "Your drop overlaps the …, and … of your links come from sites that sell posts",
+    "severity": "warning",
+    "area": "links",
+    "source": "backlink-audit.js",
     "issue": ""
   },
   {

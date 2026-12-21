@@ -59,6 +59,8 @@ import { googleListingFindings, localSeoFromListing, pickListing } from "./googl
 import { multiLocationAudit, storeLocatorFindings, uncrawledLocationUrls, urlKey } from "./multi-location.js";
 import { buildLocalDepth, localBusinessSchema, reviewGatingFindings, serviceAreaFindings } from "./local-depth.js";
 import { reviewRequestKit } from "./review-requests.js";
+import { GOOGLE_UPDATES, updateImpact } from "./google-updates.js";
+import { categoryFindings, offerFindings } from "./local-offers.js";
 import { buildConsentGap, consentCrawlSignals } from "./consent-gap.js";
 import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
 import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
@@ -705,6 +707,9 @@ export function createAuditEngine({
       buildBacklinkAudit(report, options.backlinks || options.backlinkRows || [], {
         allowPrivate: allowLocalAudits && options.allowPrivateBacklinks === true,
         source: options.backlinkSource,
+        spamUpdate: (options.searchPerformance?.trafficAlert?.googleUpdates || []).find(
+          (entry) => entry?.kind === "spam"
+        ),
         fetcher: fetchImpl,
         privateAddressResolver: privateDnsGuard
       }),
@@ -766,6 +771,13 @@ export function createAuditEngine({
       now: clock.now()
     });
     if (localDepth) report.localDepth = localDepth;
+    const impact = updateImpact({
+      updates: options.googleUpdates || GOOGLE_UPDATES,
+      today: new Date(clock.now()).toISOString().slice(0, 10),
+      clicks: options.searchPerformance?.updateClicks || null,
+      snapshots: options.localDepth?.history || []
+    });
+    if (impact.length) report.updateImpact = impact;
     const multiLocation = await multiLocationFor(options, startUrl, pages, checkUrl, clock.now());
     if (multiLocation) {
       report.multiLocation = { ...multiLocation };
@@ -888,7 +900,9 @@ export function createAuditEngine({
       ...(multiLocation?.findings || []),
       ...storeLocatorFindings({ pages, sitemapUrls }),
       ...reviewGatingFindings(pages),
-      ...serviceAreaFindings({ listing: listedBusiness(options, startUrl), pages })
+      ...serviceAreaFindings({ listing: listedBusiness(options, startUrl), pages }),
+      ...categoryFindings({ listing: listedBusiness(options, startUrl), grid: options.localRankGrid, pages }),
+      ...offerFindings(pages)
     ];
     compactTechnicalFacts(pages);
     if (siteFindings.length) {
@@ -949,7 +963,11 @@ export function createAuditEngine({
     const reviewRequest = reviewRequestKit({
       listing: listedBusiness(options, startUrl),
       grid: options.localRankGrid,
-      businessName: (options.localSeo || {}).businessName
+      businessName: (options.localSeo || {}).businessName,
+      locations: options.googleListings?.business?.checked ? options.googleListings.business.locations || [] : [],
+      host: new URL(startUrl).hostname,
+      trend: report.localDepth?.reviewTrend || null,
+      now: clock.now()
     });
     if (reviewRequest) report.reviewRequest = reviewRequest;
     if (options.cruxHistory?.status === "ready") report.cruxHistory = options.cruxHistory;
@@ -998,7 +1016,10 @@ export function createAuditEngine({
       Object.assign(report, { findings, score, pageSummaries: buildPageSummaries(pages, findings, startUrl), summary });
     }
 
-    if (options.searchPerformance?.status === "ready") report.searchPerformance = options.searchPerformance;
+    if (options.searchPerformance?.status === "ready") {
+      report.searchPerformance = { ...options.searchPerformance };
+      delete report.searchPerformance.updateClicks;
+    }
     if (options.bingOrganic?.status === "ready") report.bingOrganic = options.bingOrganic;
     const consentGap = buildConsentGap({
       host: new URL(startUrl).hostname,

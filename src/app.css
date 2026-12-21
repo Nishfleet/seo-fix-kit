@@ -8462,3 +8462,41 @@
   gap: var(--space-12);
   justify-content: space-between;
 }
+
+.review-request-focus {
+  margin-top: var(--space-8);
+}
+
+.update-impact-grid {
+  display: grid;
+  gap: var(--space-16);
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.update-impact-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-16);
+}
+
+.update-impact-card h3 {
+  font-size: 1rem;
+  margin: var(--space-4) 0 var(--space-8);
+}
+
+.update-impact-table {
+  border-collapse: collapse;
+  margin-top: var(--space-8);
+  width: 100%;
+}
+
+.update-impact-table th,
+.update-impact-table td {
+  padding: var(--space-4) var(--space-8);
+  text-align: right;
+}
+
+.update-impact-table th[scope="row"],
+.update-impact-table thead th:first-child {
+  text-align: left;
+}

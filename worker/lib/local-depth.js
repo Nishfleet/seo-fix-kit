@@ -110,7 +110,14 @@ export async function localDepthForAudit(
     if (!plan) return null;
     const snapshots = await localSnapshots(env, ownerEmail, site);
     const previous = snapshots[0] || null;
-    const history = snapshots.map((row) => ({ checkedAt: row.checkedAt, reviews: row.profile?.reviews || null }));
+    const history = snapshots.map((row) => ({
+      checkedAt: row.checkedAt,
+      reviews: row.profile?.reviews || null,
+      performance: row.profile?.performance || null,
+      grid: row.grid?.keywords
+        ? { keywords: row.grid.keywords.map((item) => ({ top3: item.top3, points: item.points })) }
+        : null
+    }));
     const reviews = reviewCounts({ grid: localRankGrid, listing });
     const base = profileSnapshot({ listing, business: gridReady ? localRankGrid.business : null });
     const performance = performanceSnapshot(listing?.performance);
