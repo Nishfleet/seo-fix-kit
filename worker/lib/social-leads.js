@@ -24,7 +24,7 @@ import {
   xSearchQuery
 } from "../../shared/social-leads.js";
 import { cleanText } from "../../shared/text.js";
-import { publicUrlStatus, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { publicUrlStatus, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { askJudge, judgeEngine } from "./ai-answer-engines.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
@@ -55,11 +55,6 @@ export class SocialLeadError extends Error {
     this.status = status;
     this.code = code;
   }
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor hosts only: oauth.reddit.com, www.reddit.com token endpoint, api.x.com
-  return fetch(input, init);
 }
 
 const truthy = (value) => /^(1|true|yes|on|approved)$/i.test(String(value || "").trim());
@@ -481,7 +476,7 @@ async function dispatch(env, ids, options) {
 }
 
 export async function scanLeads(env, access, mode, options = {}) {
-  const { fetcher = vendorFetch, now = Date.now(), manual = true } = options;
+  const { fetcher = safeFetch, now = Date.now(), manual = true } = options;
   const owner = access.ownerEmail;
   const { plan } = await leadAccess(env, access, mode);
   const settings = await leadSettings(env, owner, mode);
@@ -694,7 +689,7 @@ async function draftReply(env, { mode, plan, owner, brand, lead, findings, rules
 }
 
 export async function processLead(env, id, options = {}) {
-  const { fetcher = vendorFetch, now = Date.now() } = options;
+  const { fetcher = safeFetch, now = Date.now() } = options;
   const stale = new Date(now - STUCK_MS).toISOString();
   const claimed = await env.WAITLIST_DB.prepare(
     `UPDATE social_leads SET draft_status = 'working', updated_at = ? WHERE id = ? AND (draft_status = 'queued' OR
