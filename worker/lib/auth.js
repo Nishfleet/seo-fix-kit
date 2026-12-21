@@ -244,12 +244,19 @@ async function betaAccessStatus(request, env) {
       .bind(now, workspaceOwner, tokenHash)
       .run();
 
+  let accessMode = cleanAccessMode(row.access_mode || (row.invite_id ? "invite" : "founder-override"));
+  if (accessMode !== "founder-override" && (await isFounderEmail(env, row.owner_email))) {
+    accessMode = "founder-override";
+    await env.WAITLIST_DB.prepare(`UPDATE beta_sessions SET access_mode = ? WHERE token_hash = ?`)
+      .bind(accessMode, tokenHash)
+      .run();
+  }
   const own = {
     ok: true,
     ownerEmail: row.owner_email,
     userEmail: row.owner_email,
     inviteId: row.invite_id || null,
-    accessMode: cleanAccessMode(row.access_mode || (row.invite_id ? "invite" : "founder-override")),
+    accessMode,
     sessionHash: row.token_hash,
     expiresAt: row.expires_at,
     signInMethod,
@@ -545,6 +552,27 @@ async function defaultWorkspaceFor(env, userEmail) {
   }
 }
 
+/** @type {string[]} SHA-256 of the founder's sign-in email (lower case), so the owner gets every paid feature with no plan and no plain address in the code */
+const FOUNDER_EMAIL_SHA256 = ["ba5fa6e6efb8c29c64c911fe21fc75bff32c4205ac1462538fb9aa4b27fa31a1"];
+
+/** @param {any} env worker env; FOUNDER_EMAIL_HASHES adds comma-separated SHA-256 hashes
+ * @param {string} email a signed-in email
+ * @returns {Promise<boolean>} true for the founder's own accounts */
+export async function isFounderEmail(env, email) {
+  const clean = String(email || "")
+    .trim()
+    .toLowerCase();
+  if (!clean) return false;
+  const hashes = new Set([
+    ...FOUNDER_EMAIL_SHA256,
+    ...String(env?.FOUNDER_EMAIL_HASHES || "")
+      .split(",")
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean)
+  ]);
+  return hashes.has(await sha256Hex(clean));
+}
+
 async function createBetaSession(request, env, access) {
   const token = randomToken();
   const tokenHash = await sha256Hex(token);
@@ -565,7 +593,7 @@ async function createBetaSession(request, env, access) {
       await requestIpHash(request),
       cleanText(request.headers.get("user-agent") || "", 500),
       access.inviteId || null,
-      cleanAccessMode(access.accessMode),
+      (await isFounderEmail(env, access.ownerEmail)) ? "founder-override" : cleanAccessMode(access.accessMode),
       requestCountry(request),
       SIGN_IN_METHODS.has(access.signInMethod) ? access.signInMethod : "email-link",
       workspaceOwner,
