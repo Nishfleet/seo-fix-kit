@@ -4,6 +4,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatShortDate } from "../../lib/format.js";
 import { fetchSerpInsights, saveSerpSettings } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import TagHistoryChart from "./TagHistoryChart.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { PlanBriefButton } from "./PlanBriefButton.jsx";
 
@@ -569,6 +570,10 @@ export default function SerpInsightsPanel({ reportId }) {
             </tbody>
           </table>
         </div>
+      )}
+
+      {(serp.tagHistory || []).some((row) => row.points.length > 1) && (
+        <TagHistoryChart history={serp.tagHistory.filter((row) => row.points.length > 1)} />
       )}
 
       {serp.clusters.length > 0 && (

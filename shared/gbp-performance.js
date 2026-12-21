@@ -29,14 +29,21 @@ export function performanceRanges(now = Date.now()) {
   const start = new Date(end.getTime() - (2 * PERFORMANCE_WINDOW_DAYS - 1) * DAY_MS);
   const monthEnd = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 0));
   const monthStart = new Date(Date.UTC(monthEnd.getUTCFullYear(), monthEnd.getUTCMonth() - 2, 1));
-  return { start: ymd(start), end: ymd(end), monthStart: ymd(monthStart), monthEnd: ymd(monthEnd) };
+  const yearStart = new Date(Date.UTC(monthStart.getUTCFullYear() - 1, monthStart.getUTCMonth(), 1));
+  return {
+    start: ymd(start),
+    end: ymd(end),
+    monthStart: ymd(monthStart),
+    monthEnd: ymd(monthEnd),
+    yearStart: ymd(yearStart)
+  };
 }
 
-export function performanceQuery({ start, end }) {
+export function performanceQuery({ start, end, yearStart }) {
   const params = new URLSearchParams();
   for (const metric of Object.keys(PERFORMANCE_METRICS)) params.append("dailyMetrics", metric);
   for (const [prefix, date] of [
-    ["dailyRange.startDate", start],
+    ["dailyRange.startDate", yearStart || start],
     ["dailyRange.endDate", end]
   ]) {
     params.set(`${prefix}.year`, String(date.year));
@@ -77,6 +84,7 @@ export function summarizePerformance(series, keywords, ranges) {
       else if (age < 2 * PERFORMANCE_WINDOW_DAYS) previous[field] += value;
     }
   }
+  const yearOverYear = yearOverYearOf(rows, ranges);
   const actions = (totals) => ACTIONS.reduce((sum, field) => sum + totals[field], 0);
   current.actions = actions(current);
   previous.actions = actions(previous);
@@ -96,7 +104,54 @@ export function summarizePerformance(series, keywords, ranges) {
     previous,
     change: Object.fromEntries([...FIELDS, "actions"].map((field) => [field, pct(current[field], previous[field])])),
     searchTerms,
+    ...(yearOverYear ? { yearOverYear } : {}),
     ...(rows.length ? {} : { metricsMissing: true })
+  };
+}
+
+const YEAR_FIELDS = ["calls", "websiteClicks", "directions"];
+const monthKey = (year, month) => year * 12 + (month - 1);
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const monthSpan = (from, to) =>
+  `${MONTH_NAMES[from % 12]}${Math.floor(from / 12) === Math.floor(to / 12) ? "" : ` ${Math.floor(from / 12)}`}–${MONTH_NAMES[to % 12]} ${Math.floor(to / 12)}`;
+
+/** @param {any[]} rows the daily metric series
+ * @param {any} ranges performanceRanges output
+ * @returns {any} calls, website clicks and directions for the last three full months against the same months a year before */
+function yearOverYearOf(rows, ranges) {
+  if (!ranges?.monthStart || !ranges?.monthEnd) return null;
+  const from = monthKey(ranges.monthStart.year, ranges.monthStart.month);
+  const to = monthKey(ranges.monthEnd.year, ranges.monthEnd.month);
+  const recent = Object.fromEntries(YEAR_FIELDS.map((field) => [field, 0]));
+  const prior = Object.fromEntries(YEAR_FIELDS.map((field) => [field, 0]));
+  let priorDays = 0;
+  for (const row of rows) {
+    const field = PERFORMANCE_METRICS[row.dailyMetric];
+    if (!YEAR_FIELDS.includes(field)) continue;
+    for (const point of row.timeSeries?.datedValues || []) {
+      const key = monthKey(point.date?.year, point.date?.month);
+      const value = Number(point.value || 0);
+      if (!Number.isFinite(value)) continue;
+      if (key >= from && key <= to) recent[field] += value;
+      else if (key >= from - 12 && key <= to - 12) {
+        prior[field] += value;
+        if (point.value !== undefined) priorDays += 1;
+      }
+    }
+  }
+  const priorTotal = YEAR_FIELDS.reduce((sum, field) => sum + prior[field], 0);
+  if (!priorDays || !priorTotal) return null;
+  return {
+    months: monthSpan(from, to),
+    priorMonths: monthSpan(from - 12, to - 12),
+    current: recent,
+    previous: prior,
+    change: Object.fromEntries(
+      YEAR_FIELDS.map((field) => [
+        field,
+        prior[field] ? Math.round(((recent[field] - prior[field]) / prior[field]) * 1000) / 10 : null
+      ])
+    )
   };
 }
 

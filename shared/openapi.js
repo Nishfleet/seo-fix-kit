@@ -2543,6 +2543,19 @@ export const OPENAPI = {
         }
       )
     },
+    "/v1/audits/{audit_id}/local-baseline": {
+      parameters: [{ $ref: "#/components/parameters/AuditId" }],
+      get: localOp(
+        "getLocalBaseline",
+        "Local baseline and week-12 comparison",
+        "The saved baseline for the audited site (Business Profile calls, website clicks and directions over the last three full months, Search Console clicks for the same months, the map grid and which businesses AI answers name), and a comparison with this audit: the week since the baseline, the date the 12-week check is due, and each number then and now. canSave says whether this audit has numbers to save. Paid plans; returns locked: true otherwise."
+      ),
+      post: localOp(
+        "saveLocalBaseline",
+        "Save a local baseline",
+        "Freezes this audit's local numbers as the site's baseline, replacing any earlier one. Returns 409 when the audit has no Business Profile, Search Console, map grid or AI answer numbers."
+      )
+    },
     "/v1/audits/{audit_id}/review-requests/cancel": {
       parameters: [{ $ref: "#/components/parameters/AuditId" }],
       post: localOp("cancelReviewRequests", "Cancel queued review requests", "Cancels requests not sent yet.")
@@ -3550,7 +3563,7 @@ export const OPENAPI = {
         operationId: "getSerpInsights",
         summary: "Get Google results insights",
         description:
-          "What the saved Google results pages for the audit's tracked keywords show, with no new data calls: result features per keyword, People also ask questions the ranking page doesn't answer, wrong or switching ranking pages, disagreements with Search Console, share of voice against competitors, keyword groups and the rank drop alert threshold. Without a paid plan this returns a summary with teaser: true and upgrade_url.",
+          "What the saved Google results pages for the audit's tracked keywords show, with no new data calls: result features per keyword, People also ask questions the ranking page doesn't answer, wrong or switching ranking pages, disagreements with Search Console, share of voice against competitors, keyword groups with each group's weekly history (tagHistory) and the rank drop alert threshold. Without a paid plan this returns a summary with teaser: true and upgrade_url.",
         tags: ["Links"],
         responses: {
           200: {

@@ -1414,6 +1414,13 @@
     "issue": ""
   },
   {
+    "title": "${weak.length === 1 ? \"A service-in-town page is\" :",
+    "severity": "notice",
+    "area": "content",
+    "source": "local-offers.js",
+    "issue": ""
+  },
+  {
     "title": "Adult pages don't carry the adult rating tag",
     "severity": "notice",
     "area": "content",
@@ -1719,6 +1726,13 @@
     "severity": "notice",
     "area": "content",
     "source": "media-app-rules.js",
+    "issue": ""
+  },
+  {
+    "title": "Your site's authority is … points below the businesses you compete with",
+    "severity": "notice",
+    "area": "content",
+    "source": "authority-target.js",
     "issue": ""
   },
   {

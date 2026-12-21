@@ -1,3 +1,4 @@
+import { hasLocalData, localPlanMarkdown } from "./local-plan.js";
 import { issuePatternKey } from "./fix-patterns.js";
 import { pageVideoSources } from "./video-sources.js";
 import { preambleOpener, staleTitleYear, vagueHeadings } from "./page-content-rules.js";
@@ -35,6 +36,7 @@ export const PLAYBOOKS = Object.freeze([
   { id: "comparison-pages", title: "Comparison and alternative pages", skills: ["vs-and-alternatives"] },
   { id: "proof-kb", title: "First-hand proof knowledge base", skills: ["proof-kb"] },
   { id: "30-day-sprint", title: "30-day money page sprint", skills: ["blitz-seo", "seo-autopilot"] },
+  { id: "local-90-day", title: "90-day local plan", skills: ["seo-autopilot"] },
   { id: "link-outreach", title: "Link outreach batch", skills: ["honest-link-outreach", "linkdr"] },
   { id: "reddit-threads", title: "Reddit threads to answer", skills: ["reddit-serp"] },
   {
@@ -514,6 +516,18 @@ function sprint(report, pages, spec) {
     "- Refresh one fact or number on the page so it stays current.",
     ""
   );
+  return lines.join("\n");
+}
+
+function localNinetyDays(report, pages, spec) {
+  if (!hasLocalData(report)) return null;
+  const lines = header(
+    report,
+    spec.title,
+    spec.skills,
+    "Twelve weeks for a local business: measure first, fix the profile, wait out Google updates, build pages for each service in each town, route reviews, earn local links, then compare to where you started."
+  );
+  lines.push(localPlanMarkdown(report), "");
   return lines.join("\n");
 }
 
@@ -1096,6 +1110,7 @@ const GENERATORS = {
   "comparison-pages": comparisonPages,
   "proof-kb": proofKb,
   "30-day-sprint": sprint,
+  "local-90-day": localNinetyDays,
   "link-outreach": linkOutreach,
   "reddit-threads": redditThreads,
   "directory-submissions": directorySubmissions,

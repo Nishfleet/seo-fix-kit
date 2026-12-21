@@ -818,6 +818,11 @@ const localReport = {
   getLocalGrid: lazy(load_local_report, "getLocalGrid")
 };
 const load_review_requests = () => import("./routes/review-requests.js");
+const load_local_baseline = () => import("./routes/local-baseline.js");
+const localBaseline = {
+  get: lazy(load_local_baseline, "getLocalBaseline"),
+  save: lazy(load_local_baseline, "saveLocalBaseline")
+};
 const reviewRequests = {
   saveSmsSender: lazy(load_review_requests, "saveSmsSender"),
   removeSmsSender: lazy(load_review_requests, "removeSmsSender"),
@@ -1424,6 +1429,7 @@ for (const path of [
   "/api/reports/:id/reviews",
   "/api/reports/:id/review-requests",
   "/api/reports/:id/review-requests/*",
+  "/api/reports/:id/local-baseline",
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/review-watch",
   "/api/reports/:id/review-sources",
@@ -1591,6 +1597,8 @@ app.post("/api/reports/:id/outreach/send", route(outreachMail.sendReportOutreach
 app.get("/api/reports/:id/outreach/messages", route(outreachMail.getReportOutreachMessages));
 app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
 app.get("/api/reports/:id/review-requests", route(reviewRequests.getReportReviewRequests));
+app.get("/api/reports/:id/local-baseline", route(localBaseline.get));
+app.post("/api/reports/:id/local-baseline", route(localBaseline.save));
 app.post("/api/reports/:id/review-requests", route(reviewRequests.sendReportReviewRequests));
 app.post("/api/reports/:id/review-requests/cancel", route(reviewRequests.cancelReportReviewRequests));
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
@@ -1994,6 +2002,8 @@ app.get("/v1/audits/:id/gbp-posts", route(gbpPosts.getReportGbpPosts));
 app.post("/v1/audits/:id/gbp-posts", route(gbpPosts.createReportGbpPost));
 app.delete("/v1/audits/:id/gbp-posts/:postId", route(gbpPosts.cancelReportGbpPost));
 app.get("/v1/audits/:id/review-requests", route(reviewRequests.getReportReviewRequests));
+app.get("/v1/audits/:id/local-baseline", route(localBaseline.get));
+app.post("/v1/audits/:id/local-baseline", route(localBaseline.save));
 app.post("/v1/audits/:id/review-requests", route(reviewRequests.sendReportReviewRequests));
 app.post("/v1/audits/:id/review-requests/cancel", route(reviewRequests.cancelReportReviewRequests));
 app.get("/v1/audits/:id/review-sources", route(reviewSources.getReportReviewSources));

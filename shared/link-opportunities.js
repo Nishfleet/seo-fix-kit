@@ -75,6 +75,35 @@ const listText = (items, limit = 2) =>
 
 const capped = (count, cap) => Math.min(count, cap) / cap;
 
+const PRESS =
+  /(news|times|gazette|herald|post|chronicle|tribune|journal|courier|echo|press|mercury|observer|examiner|telegraph|standard|daily|weekly|magazine|mag)/;
+const SPONSOR =
+  /(club|league|fc|sports|school|pta|charity|foundation|trust|association|festival|fair|rotary|lions|chamber|council|church|scouts|team)/;
+export const PROSPECT_KIND_BOOST = Object.freeze({ "local sponsorship": 15, "local press": 15, local: 10, niche: 5 });
+
+/** @param {string} domain a prospect's domain
+ * @param {string[]} cities the towns the business serves
+ * @param {boolean} relevant true when the prospect ranks for the site's own keywords
+ * @returns {string} local sponsorship, local press, local, niche or nothing */
+export function prospectKind(domain, cities = [], relevant = false) {
+  const name = String(domain || "")
+    .toLowerCase()
+    .split(".")
+    .slice(0, -1)
+    .join(".");
+  const local = (cities || [])
+    .map((city) =>
+      String(city || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "")
+    )
+    .some((city) => city.length > 3 && name.replace(/[^a-z0-9]+/g, "").includes(city));
+  if (local && SPONSOR.test(name)) return "local sponsorship";
+  if (local && PRESS.test(name)) return "local press";
+  if (local) return "local";
+  return relevant ? "niche" : "";
+}
+
 export function opportunityScore({ competitors = 0, engines = 0, keywords = 0, authority = null }) {
   const score =
     30 * capped(competitors, 3) +
@@ -230,14 +259,20 @@ export function buildLinkOpportunities(input) {
       );
     }
     const pitchKeyword = keywords.find((row) => pitchFor.has(row.keyword));
+    const kind = prospectKind(entry.domain, input.cities, keywords.length > 0);
+    if (kind && kind !== "niche") reasons.unshift(`A ${kind} site: links from your own area count most for Maps`);
     rows.push({
       domain: entry.domain,
-      score: opportunityScore({
-        competitors: linksTo.length + (entry.broken ? 1 : 0),
-        engines: engines.length,
-        keywords: keywords.length,
-        authority: known
-      }),
+      score: Math.min(
+        100,
+        opportunityScore({
+          competitors: linksTo.length + (entry.broken ? 1 : 0),
+          engines: engines.length,
+          keywords: keywords.length,
+          authority: known
+        }) + (PROSPECT_KIND_BOOST[kind] || 0)
+      ),
+      ...(kind ? { kind } : {}),
       signals,
       authority: known ?? null,
       linksTo,

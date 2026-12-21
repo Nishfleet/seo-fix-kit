@@ -344,7 +344,10 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ),
     report.id && (linkProfile?.status === "ready" || rankTracking?.status === "ready") && (
       <Suspense key="link-engine" fallback={null}>
-        <LinkOpportunitiesPanel reportId={report.id} />
+        <LinkOpportunitiesPanel
+          authority={report.authorityTarget || report.authority_target || null}
+          reportId={report.id}
+        />
       </Suspense>
     ),
     report.id && (

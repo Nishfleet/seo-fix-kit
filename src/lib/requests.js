@@ -791,6 +791,10 @@ export const saveOutreach = async (reportId, body) =>
   send("PUT", `/api/reports/${enc(reportId)}/outreach`, body, "That outreach step didn’t save. Try again.");
 export const fetchReviewRequests = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/review-requests`, { fallbackError: "Review requests didn’t load." });
+export const fetchLocalBaseline = async (reportId) =>
+  apiFetch(`/api/reports/${enc(reportId)}/local-baseline`, { fallbackError: "The baseline didn’t load." });
+export const saveLocalBaseline = async (reportId) =>
+  send("POST", `/api/reports/${enc(reportId)}/local-baseline`, {}, "The baseline wasn’t saved. Try again.");
 export const sendReviewRequests = async (reportId, body) =>
   send("POST", `/api/reports/${enc(reportId)}/review-requests`, body, "The requests didn’t send. Try again.");
 export const cancelReviewRequests = async (reportId) =>

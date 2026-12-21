@@ -8500,3 +8500,37 @@
 .update-impact-table thead th:first-child {
   text-align: left;
 }
+
+.tag-history-controls {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  margin-bottom: var(--space-8);
+}
+
+.tag-history-chart {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  width: 560px;
+}
+
+.tag-history-axis {
+  stroke: var(--line);
+}
+
+.tag-history-label {
+  fill: var(--muted, currentColor);
+  font-size: 11px;
+}
+
+.tag-history-line {
+  fill: none;
+  stroke: var(--accent, currentColor);
+  stroke-width: 2;
+}
+
+.local-baseline {
+  margin-top: var(--space-16);
+}

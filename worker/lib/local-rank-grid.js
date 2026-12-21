@@ -17,6 +17,7 @@ import { sameAddressBusinesses } from "../../shared/local-depth.js";
 import { languageCode } from "../../shared/rank-tracking.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
+import { lookupDomain } from "./link-graph.js";
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { PAID_DATA_DEADLINE_MS, vendorCallBilled } from "../../shared/spend-budget.js";
 
@@ -221,4 +222,17 @@ export async function localRankGridForAudit(
 function vendorFetch(input, init) {
   // eslint-disable-next-line no-restricted-globals -- fixed vendor API host above, never a user-supplied URL
   return fetch(input, init);
+}
+
+/** @param {any} env worker env
+ * @param {any} grid a ready map grid; its top 3 rivals get the authority of their website's domain, from our link graph
+ * @returns {Promise<void>} */
+export async function addRivalAuthority(env, grid) {
+  const rivals = (grid?.rivals || []).filter((rival) => rival?.website).slice(0, 3);
+  await Promise.all(
+    rivals.map(async (rival) => {
+      const row = await lookupDomain(env, rival.website).catch(() => null);
+      if (row?.found) rival.authority = row.authority;
+    })
+  );
 }

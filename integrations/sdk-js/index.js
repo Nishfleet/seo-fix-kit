@@ -419,6 +419,14 @@ export class SeoFixKit {
     return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-requests`, { body });
   }
 
+  getLocalBaseline(params = {}) {
+    return this.request("GET", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/local-baseline`);
+  }
+
+  saveLocalBaseline(params = {}) {
+    return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/local-baseline`);
+  }
+
   cancelReviewRequests(params = {}) {
     return this.request("POST", `/v1/audits/${encodeURIComponent(need(params, "audit_id"))}/review-requests/cancel`);
   }
