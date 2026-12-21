@@ -1,14 +1,15 @@
 import { ASSISTANT_SCHEMA, assistantAnswer, assistantPrompt } from "../../shared/report-assistant.js";
 import { cleanText } from "../../shared/text.js";
-import { AiFixError, aiFixesConfigured, callModel, refundIfPaused, vendorFetch } from "./ai-page-fixes.js";
+import { AiFixError, aiFixesConfigured, callModel, refundIfPaused } from "./ai-page-fixes.js";
 import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export const ASSISTANT_CALL_USD = 0.05;
 
 export async function askReport(
   env,
   { ownerEmail, accessMode, report, question, history = [] },
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, now = Date.now() } = {}
 ) {
   if (!aiFixesConfigured(env)) throw new AiFixError("The report assistant isn't switched on yet.", 503, "AI_OFF");
   const plan = await paidPlanKey(env, ownerEmail, accessMode, { reportId: report?.id });

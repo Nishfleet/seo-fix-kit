@@ -651,6 +651,14 @@ const realVisitors = {
   rumPreflight: lazy(load_real_visitors, "rumPreflight"),
   rumScript: lazy(load_real_visitors, "rumScript")
 };
+const load_clarity = () => import("./routes/clarity.js");
+const clarity = {
+  getReportClarity: lazy(load_clarity, "getReportClarity"),
+  connectReportClarity: lazy(load_clarity, "connectReportClarity"),
+  syncReportClarity: lazy(load_clarity, "syncReportClarity"),
+  deleteReportClarity: lazy(load_clarity, "deleteReportClarity"),
+  apiGetClarity: lazy(load_clarity, "apiGetClarity")
+};
 const load_ai_traffic_api = () => import("./routes/ai-traffic-api.js");
 const aiTrafficApi = {
   apiGetAiCrawlers: lazy(load_ai_traffic_api, "apiGetAiCrawlers"),
@@ -1752,6 +1760,7 @@ app.delete("/v1/sites/:host/ai-search-performance", route(aiSearchPerformance.ap
 app.get("/v1/sites/:host/ai-crawlers", route(aiTrafficApi.apiGetAiCrawlers));
 app.get("/v1/sites/:host/agent-desk", route(apiGetAgentDesk));
 app.get("/v1/sites/:host/ai-referrals", route(aiTrafficApi.apiGetAiReferrals));
+app.get("/v1/sites/:host/clarity", route(clarity.apiGetClarity));
 app.post("/v1/sites/:host/notes", route(siteNotes.apiPostSiteNote));
 app.delete("/v1/sites/:host/notes/:id", route(siteNotes.apiRemoveSiteNote));
 app.get("/v1/sites/:host/segments", route(siteSegments.apiGetSiteSegments));
@@ -1959,6 +1968,10 @@ app.post("/api/callrail", route(callrail.saveCallRail));
 app.post("/api/callrail/sync", route(callrail.syncCallRailNow));
 app.delete("/api/callrail", route(callrail.deleteCallRail));
 app.get("/api/reports/:id/callrail", paramRoute(callrail.reportCallRail));
+app.get("/api/reports/:id/clarity", paramRoute(clarity.getReportClarity));
+app.post("/api/reports/:id/clarity", paramRoute(clarity.connectReportClarity));
+app.post("/api/reports/:id/clarity/sync", paramRoute(clarity.syncReportClarity));
+app.delete("/api/reports/:id/clarity", paramRoute(clarity.deleteReportClarity));
 app.get("/api/bigquery", route(bigquery.getBigQueryExport));
 app.post("/api/bigquery", route(bigquery.saveBigQueryExport));
 app.delete("/api/bigquery", route(bigquery.deleteBigQueryExport));

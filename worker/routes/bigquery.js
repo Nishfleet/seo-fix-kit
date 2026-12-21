@@ -9,11 +9,11 @@ import {
   mintAccessToken,
   parseServiceAccountKey,
   runExport,
-  sealContext,
-  vendorFetch
+  sealContext
 } from "../lib/bigquery.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { sealJson, secretBoxConfigured } from "../lib/secret-box.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const PLAN_MESSAGE = "BigQuery export comes with the Pro and Agency Workspace plans.";
 const OFF_MESSAGE = "BigQuery export is switching on soon.";
@@ -74,7 +74,7 @@ export async function saveBigQueryExport(request, env, _params, options = {}) {
         .replace(/^www\./, "");
   if (!body?.allSites && !/^[a-z0-9.-]+\.[a-z0-9-]+$/.test(host))
     return jsonNoStore({ error: "Pick this site or all your sites." }, 400);
-  const fetcher = options.fetcher || vendorFetch;
+  const fetcher = options.fetcher || safeFetch;
   try {
     const token = await mintAccessToken(parsed.key, fetcher);
     await ensureSchema(bigQueryClient(token, fetcher), cleaned.destination);

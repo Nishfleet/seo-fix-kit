@@ -132,6 +132,7 @@ The AI crawler panel joins the crawler beacon (`crawler_hits`) with visits from 
 
 - `GET /v1/sites/{host}/ai-crawlers` (MCP `get_ai_crawlers`): the beacon summary above, including crawls per visit. Returns `connected: false` with setup steps when there is no beacon.
 - `GET /v1/sites/{host}/ai-referrals?period=7d|28d|90d` (MCP `get_ai_referrals`): reads the site's connected GA4 property (read-only). Returns AI assistant sessions and key events by source and landing page, key events per session for AI visitors against organic search, up to 20 pages with Google organic visits but no AI visits (`strongInGoogleNoAi`), and crawls per visit when a beacon is installed. Up to 100 reports a day per account. Both need an API key and a paid plan.
+- `GET /v1/sites/{host}/clarity?days=1-90` (MCP `get_clarity_insights`): the daily Microsoft Clarity snapshots for the site (Data Export API, imported once a day, at most 6 of the project's 10 daily exports): sessions, sessions Clarity tags as AI referrals by engine and day, and pages with rage clicks, dead clicks, quick backs, script errors, error clicks or excessive scrolling. Clarity's AI sessions are kept apart from GA4 and real-visitor counts and appear as `clarity_sessions` in the Looker and BigQuery AI traffic rows. Reads stored days only.
 
 ## AI traffic in client channels
 

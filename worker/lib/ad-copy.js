@@ -3,6 +3,7 @@ import { AD_COPY_SCHEMA, adCopyFacts, adCopyPrompt, adGroupsCsv, validAdGroups }
 import { cleanText } from "../../shared/text.js";
 import { meteredAiFetch, monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { parseJson } from "./text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export const AD_COPY_COST_USD = 0.15;
 const TIMEOUT_MS = 120_000;
@@ -20,7 +21,7 @@ export const adCopyConfigured = (env) => Boolean(env?.AI_VISIBILITY_ANTHROPIC_AP
 export async function writeAdCopy(
   env,
   { ownerEmail, accessMode, report, landingUrl = "", keywords = [] },
-  { fetcher = vendorFetch, now = Date.now() } = {}
+  { fetcher = safeFetch, now = Date.now() } = {}
 ) {
   if (!adCopyConfigured(env)) throw new AdCopyError("AI ad writing isn't switched on yet.", 503, "AD_COPY_OFF");
   const plan = await paidPlanKey(env, ownerEmail, accessMode, { reportId: report?.id });
@@ -81,9 +82,4 @@ export async function writeAdCopy(
   if (!adGroups.length)
     throw new AdCopyError("The ad writer didn't return usable ads. Try again.", 502, "AD_COPY_FAILED");
   return { finalUrl: facts.url, adGroups, csv: adGroupsCsv(adGroups, facts.url) };
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- the fixed Anthropic API host, never a user-supplied URL
-  return fetch(input, init);
 }

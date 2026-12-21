@@ -22,15 +22,11 @@ import { hydrateReportRow, ownerReportRow } from "../lib/report-data.js";
 import { openJson, sealJson, secretBoxConfigured } from "../lib/secret-box.js";
 import { randomToken, sha256Hex } from "../lib/security.js";
 import { parseJson } from "../lib/text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const FEED_PREFIX = "sfk_feed_";
 
 const sealContext = (ownerEmail, provider) => `tracker:${ownerEmail}:${provider}`;
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed tracker API hosts (GitHub, Linear, Asana, ClickUp, Trello, monday.com, Notion, HubSpot), or a *.atlassian.net site checked in cleanTrackerConfig
-  return fetch(input, init);
-}
 
 export async function listTrackers(request, env) {
   const access = await betaAccessStatus(request, env);
@@ -151,7 +147,7 @@ export async function pushToTracker(request, env, params, options = {}) {
   const batch = items.slice(0, TRACKER_PUSH_LIMIT);
   const origin = env.SEOFIXKIT_APP_ORIGIN || new URL(request.url).origin;
   const reportUrl = `${origin}/beta/reports/${encodeURIComponent(params.id)}`;
-  let fetcher = options.fetcher || vendorFetch;
+  let fetcher = options.fetcher || safeFetch;
   if (provider === "gitlab") {
     fetcher = guardedGitLabFetcher(config.site, options);
     try {

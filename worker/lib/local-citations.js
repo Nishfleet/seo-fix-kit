@@ -7,6 +7,7 @@ import { languageCode } from "../../shared/rank-tracking.js";
 import { cleanText } from "../../shared/text.js";
 import { runBounded } from "./bounded.js";
 import { monthlyAllowance, jobScope, paidPlanKey, recordSpend } from "./spend-budget.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const SEARCH_URL = "https://google.serper.dev/search";
 const TIMEOUT_MS = 20_000;
@@ -47,7 +48,7 @@ async function search(env, body, fetcher, now, allowance) {
   return organic;
 }
 
-export async function localCitationsForAudit(env, job, { localSeo, fetcher = vendorFetch, now = Date.now() }) {
+export async function localCitationsForAudit(env, job, { localSeo, fetcher = safeFetch, now = Date.now() }) {
   if (!String(env?.SERPER_API_KEY || "").trim() || !localSeo?.enabled || !localSeo.businessName) return null;
   try {
     const ownerEmail = String(job?.owner_email || "");
@@ -108,7 +109,7 @@ export async function localCitationsForAudit(env, job, { localSeo, fetcher = ven
 export async function competitorCitationsForAudit(
   env,
   job,
-  { localSeo, localRankGrid, localCitations, fetcher = vendorFetch, now = Date.now() }
+  { localSeo, localRankGrid, localCitations, fetcher = safeFetch, now = Date.now() }
 ) {
   if (localCitations?.status !== "ready" || localRankGrid?.status !== "ready") return null;
   try {
@@ -172,9 +173,4 @@ export async function competitorCitationsForAudit(
       ]
     };
   }
-}
-
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed vendor API host above, never a user-supplied URL
-  return fetch(input, init);
 }
