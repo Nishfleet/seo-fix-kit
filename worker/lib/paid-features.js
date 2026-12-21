@@ -112,7 +112,6 @@ export const MONEY_KEPT_SQL = `refunded_at IS NULL
 export async function hasPaidFixPackForReport(env, ownerEmail, reportId) {
   if (!ownerEmail || !reportId) return false;
   const row = await env.WAITLIST_DB.prepare(
-    // eslint-disable-next-line no-restricted-syntax -- unlocks one report for its own order, which the per-owner view cannot answer
     `SELECT f.status FROM fix_requests f WHERE f.owner_email = ? AND f.status IN
       (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL} AND (f.report_id = ? OR
       f.final_report_id = ? OR EXISTS (SELECT 1 FROM audit_jobs j WHERE j.report_id = ? AND j.owner_email =
@@ -123,6 +122,97 @@ export async function hasPaidFixPackForReport(env, ownerEmail, reportId) {
     .first();
   return Boolean(row);
 }
+
+const FIX_PACK_WINDOW_SQL = `status IN (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL}
+  AND paid_at IS NOT NULL AND paid_at <= ? AND ? <= strftime('%Y-%m-%dT%H:%M:%fZ', paid_at, '+${FIX_PACK_RERUN_DAYS} days')`;
+
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {{ at: string, host?: string }} scope
+ * @returns {Promise<boolean>}
+ */
+export async function hasFixPackInWindow(env, ownerEmail, { at, host }) {
+  const hosts = host ? wwwPair(host) : [];
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT 1 AS paid FROM fix_requests WHERE owner_email = ?${host ? " AND target_host IN (?, ?)" : ""} AND
+      ${FIX_PACK_WINDOW_SQL} LIMIT 1`
+  )
+    .bind(ownerEmail, ...hosts, ...FIX_KIT_UNLOCKED_STATUSES, at, at)
+    .first();
+  return Boolean(row);
+}
+
+/** @param {Env} env
+ * @param {string} at
+ * @returns {Promise<number>}
+ */
+export async function countFixPacksInWindow(env, at) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT COUNT(DISTINCT owner_email || '|' || target_host) AS packs FROM fix_requests WHERE ${FIX_PACK_WINDOW_SQL}`
+  )
+    .bind(...FIX_KIT_UNLOCKED_STATUSES, at, at)
+    .first();
+  return Number(row?.packs) || 0;
+}
+
+const AWAITING_DELIVERY_SQL = "status IN ('paid', 'in_progress') AND paid_at IS NOT NULL";
+
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} host
+ */
+export async function fixPacksAwaitingDelivery(env, ownerEmail, host) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM fix_requests WHERE owner_email = ? AND target_host IN (?, ?) AND ${AWAITING_DELIVERY_SQL}
+      ORDER BY paid_at ASC LIMIT 5`
+  )
+    .bind(ownerEmail, ...wwwPair(host))
+    .all();
+  return results;
+}
+
+/** @param {Env} env
+ * @param {{ paidBefore: string, paidSince: string, limit: number }} window
+ */
+export async function fixPacksDueRerun(env, { paidBefore, paidSince, limit }) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT f.* FROM fix_requests f WHERE f.status IN ('paid', 'in_progress') AND f.paid_at IS NOT NULL AND
+      f.paid_at <= ? AND f.paid_at >= ? AND COALESCE(f.is_test, 0) = 0 AND NOT EXISTS (SELECT 1 FROM audit_jobs j
+      WHERE j.owner_email = f.owner_email AND ${bareHostSql("j.target_host")} = ${bareHostSql("f.target_host")} AND
+      (j.created_at > ? OR j.status IN ('queued', 'running'))) ORDER BY f.paid_at ASC LIMIT ?`
+  )
+    .bind(paidBefore, paidSince, paidBefore, limit)
+    .all();
+  return results;
+}
+
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {readonly string[]} statuses
+ * @returns {Promise<number>}
+ */
+export async function countFixRequestsIn(env, ownerEmail, statuses) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT COUNT(*) AS count FROM fix_requests WHERE owner_email = ? AND is_test = 0 AND status IN
+      (${statuses.map(() => "?").join(", ")})`
+  )
+    .bind(ownerEmail, ...statuses)
+    .first();
+  return Number(row?.count) || 0;
+}
+
+/** @param {string} ownerColumn
+ * @param {string} sinceColumn
+ * @returns {string}
+ */
+export const fixPackPaidSinceSql = (ownerColumn, sinceColumn) =>
+  `EXISTS (SELECT 1 FROM fix_requests f WHERE f.owner_email = ${ownerColumn} AND f.is_test = 0 AND f.paid_at >= ${sinceColumn})`;
+
+/** @param {string} idColumn
+ * @returns {string}
+ */
+export const fixRequestOpenSql = (idColumn) =>
+  `EXISTS (SELECT 1 FROM fix_requests WHERE fix_requests.id = ${idColumn} AND fix_requests.status IN ('paid', 'in_progress'))`;
 
 export function paidFeatureLockedResponse() {
   return json({ error: PAID_FEATURE_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
