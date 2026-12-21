@@ -70,6 +70,7 @@ export async function latestTrafficAlert(env, ownerEmail, siteUrl, now = Date.no
     drop: alert.drop,
     active: row.status === "dropped",
     recoveredDay: alert.recoveredDay || "",
+    googleUpdates: alert.googleUpdates || [],
     causes: trafficAlertCauseLines(alert).slice(0, 3),
     losses: trafficAlertLoserLines(alert).slice(0, 3)
   };

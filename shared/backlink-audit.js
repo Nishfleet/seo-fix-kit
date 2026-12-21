@@ -131,13 +131,15 @@ export async function buildBacklinkAudit(report = {}, input = [], options = {}) 
   }
 
   const anchorRisks = anchorTextRisks(rows, targetHost);
-  const repairOpportunities = backlinkRepairOpportunities(rows, anchorRisks);
+  const spamUpdate = options.spamUpdate?.name ? options.spamUpdate : null;
+  const repairOpportunities = backlinkRepairOpportunities(rows, anchorRisks, spamUpdate);
   const summary = {
     imported: rows.length,
     assetLinksFiltered: parsed.assetLinks,
     live: rows.filter((row) => row.live).length,
     lost: rows.filter((row) => row.lost).length,
     toxicRisk: rows.filter((row) => row.riskySignals?.length).length,
+    sellsPosts: rows.filter((row) => row.sellsPosts?.length).length,
     brokenTargets: rows.filter((row) => !row.targetOk).length,
     nofollow: rows.filter((row) => row.nofollow).length,
     sponsored: rows.filter((row) => row.sponsored).length,
@@ -152,7 +154,8 @@ export async function buildBacklinkAudit(report = {}, input = [], options = {}) 
     summary,
     rows,
     anchorRisks,
-    repairOpportunities
+    repairOpportunities,
+    ...(spamUpdate ? { spamUpdate } : {})
   };
 }
 
@@ -240,6 +243,7 @@ async function inspectBacklinkRow(row, context) {
   const matchingLinks = links.filter((link) => linkMatchesTarget(link.href, row));
   const targetStatus = await targetStatusFor(row.targetUrl, context);
   const riskySignals = riskySourceSignals(row.sourceUrl);
+  const sellsPosts = sellsPostsSignals(links, row.sourceUrl);
   const live = source.ok && matchingLinks.length > 0;
   const lost = !live;
   const lostReason = !lost
@@ -280,6 +284,7 @@ async function inspectBacklinkRow(row, context) {
     nofollow: /\bnofollow\b/i.test(rel),
     sponsored: /\bsponsored\b/i.test(rel),
     riskySignals,
+    sellsPosts,
     proof: backlinkProof({ row, source, matchingLinks, targetStatus, riskySignals })
   };
 }
@@ -409,6 +414,46 @@ function riskySourceSignals(sourceUrl = "") {
   return [...new Set(signals)].slice(0, 5);
 }
 
+const SALE_PAGE = [
+  ["write-for-us page", /\bwrite[\s_-]*for[\s_-]*us\b/i],
+  ["guest-post page", /\b(?:submit[\s_-]*(?:a[\s_-]*)?)?guest[\s_-]*posts?(?:ing)?\b/i],
+  ["sponsored-post page", /\b(?:sponsored|paid)[\s_-]*(?:posts?|articles?|content)\b/i],
+  ["advertise page", /\badvertis(?:e|ing)(?:[\s_-]*with[\s_-]*us)?\b/i]
+];
+export const SELLS_POSTS_OUTBOUND = 150;
+
+function urlPath(value) {
+  try {
+    return decodeURIComponent(new URL(value).pathname);
+  } catch {
+    return "";
+  }
+}
+
+/** @param {{ href: string, anchorText: string }[]} links every link on the linking page
+ * @param {string} sourceUrl the linking page
+ * @returns {string[]} signs that the site openly sells posts or links */
+export function sellsPostsSignals(links = [], sourceUrl = "") {
+  const host = bareHost(sourceUrl);
+  const signals = [];
+  for (const [label, pattern] of SALE_PAGE) {
+    const hit = links.find((link) => {
+      if (bareHost(link.href) !== host) return false;
+      const path = urlPath(link.href);
+      return pattern.test(path) || pattern.test(link.anchorText || "");
+    });
+    if (hit) signals.push(label);
+  }
+  const outbound = new Set(links.map((link) => bareHost(link.href)).filter((linkHost) => linkHost && linkHost !== host))
+    .size;
+  const external = links.filter((link) => {
+    const linkHost = bareHost(link.href);
+    return linkHost && linkHost !== host;
+  }).length;
+  if (external >= SELLS_POSTS_OUTBOUND) signals.push(`${external} outbound links to ${outbound} sites`);
+  return signals;
+}
+
 function anchorTextRisks(rows = [], targetHost = "") {
   const anchors = rows
     .map((row) => cleanText(row.discoveredAnchorText || row.anchorText || "", 120).toLowerCase())
@@ -429,8 +474,24 @@ function anchorTextRisks(rows = [], targetHost = "") {
     .slice(0, 5);
 }
 
-function backlinkRepairOpportunities(rows = [], anchorRisks = []) {
+function backlinkRepairOpportunities(rows = [], anchorRisks = [], spamUpdate = null) {
   const items = [];
+  const selling = rows.filter((row) => row.live && row.sellsPosts?.length);
+  if (spamUpdate && selling.length) {
+    items.push({
+      severity: "warning",
+      title: `Your drop overlaps the ${spamUpdate.name}, and ${selling.length} of your links come from sites that sell posts`,
+      proof: `${selling
+        .slice(0, 3)
+        .map((row) => `${row.sourceUrl} (${row.sellsPosts.join(", ")})`)
+        .join("; ")}${selling.length > 3 ? ` and ${selling.length - 3} more` : ""}.`,
+      fix: 'Spam updates teach Google to ignore links it sees as bought, so the ranking those links gave you can disappear. If you paid for any of these, ask the site to add rel="sponsored" or remove the link. Don\'t disavow unless Search Console shows a manual action for unnatural links. Then earn links that would exist without payment: data, tools, quotes and local partners.',
+      acceptance:
+        'Every paid link you control carries rel="sponsored", and new links come from sites that don\'t sell posts.',
+      estimatedEffort: "1-3 hours",
+      workType: "outreach"
+    });
+  }
   const lost = rows.filter((row) => row.lost);
   if (lost.length) {
     const reasons = Object.entries(

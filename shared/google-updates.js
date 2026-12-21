@@ -162,7 +162,9 @@ export function updateFeedbackLine(entry) {
 }
 
 export function updateSummary(entry) {
-  return entry ? { name: entry.name, start: entry.start, end: entry.end || "", url: entry.url } : null;
+  return entry
+    ? { name: entry.name, kind: entry.kind || "", start: entry.start, end: entry.end || "", url: entry.url }
+    : null;
 }
 
 export function pacificDay(value) {
@@ -323,4 +325,155 @@ export function mergeGoogleUpdates(base = GOOGLE_UPDATES, fresh = []) {
     );
   }
   return [...byId.values()].sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
+}
+
+export const UPDATE_SETTLE_DAYS = 7;
+export const UPDATE_IMPACT_DAYS = 28;
+export const UPDATE_IMPACT_LOOKBACK_DAYS = 120;
+const MIN_AFTER_DAYS = 7;
+const dayOf = (value) => String(value || "").slice(0, 10);
+const perDay = (total, days) => (days > 0 ? Math.round((total / days) * 10) / 10 : null);
+const changeOf = (before, after) =>
+  before === null || after === null || before === undefined || after === undefined
+    ? null
+    : before > 0
+      ? Math.round(((after - before) / before) * 100)
+      : after > 0
+        ? null
+        : 0;
+
+/** @param {any} entry a dated ranking update
+ * @param {string} today day to judge from, YYYY-MM-DD
+ * @returns {{ state: string, judgeAfter: string, before: { from: string, to: string }, after: { from: string, to: string } }} its windows */
+export function updateWindows(entry, today) {
+  const judgeAfter = entry.end ? shiftDay(entry.end, UPDATE_SETTLE_DAYS) : "";
+  const state = !entry.end || entry.end >= today ? "rolling" : judgeAfter > today ? "settling" : "ready";
+  const afterTo = judgeAfter ? shiftDay(judgeAfter, UPDATE_IMPACT_DAYS - 1) : "";
+  return {
+    state,
+    judgeAfter,
+    before: { from: shiftDay(entry.start, -UPDATE_IMPACT_DAYS), to: shiftDay(entry.start, -1) },
+    after: { from: judgeAfter, to: afterTo && afterTo < today ? afterTo : today }
+  };
+}
+
+/** @param {any[]} updates ranking updates
+ * @param {string} today YYYY-MM-DD
+ * @returns {any[]} the updates that started in the lookback window, newest first */
+export function recentUpdates(updates, today) {
+  const since = shiftDay(today, -UPDATE_IMPACT_LOOKBACK_DAYS);
+  return (Array.isArray(updates) ? updates : [])
+    .filter((entry) => entry?.start && entry.start >= since && entry.start <= today)
+    .sort((a, b) => b.start.localeCompare(a.start) || kindRank(a.kind) - kindRank(b.kind));
+}
+
+/** @param {any[]} updates ranking updates
+ * @param {{ day: string, clicks: number }[]} history Search Console clicks by day
+ * @param {string} today last day Search Console has data for
+ * @returns {Record<string, { before: number, after: number, afterDays: number }>} average daily clicks either side of each settled update */
+export function updateClickWindows(updates, history = [], today) {
+  const byDay = new Map((history || []).map((row) => [dayOf(row.day), Number(row.clicks) || 0]));
+  const total = (from, to) => {
+    let sum = 0;
+    let days = 0;
+    for (let day = from; day <= to; day = shiftDay(day, 1)) {
+      if (!byDay.has(day)) continue;
+      sum += byDay.get(day);
+      days += 1;
+    }
+    return { sum, days };
+  };
+  const out = {};
+  for (const entry of recentUpdates(updates, today)) {
+    const windows = updateWindows(entry, today);
+    if (windows.state !== "ready") continue;
+    const before = total(windows.before.from, windows.before.to);
+    const after = total(windows.after.from, windows.after.to);
+    if (before.days < MIN_AFTER_DAYS || after.days < MIN_AFTER_DAYS) continue;
+    out[entry.id || slugOf(entry.name)] = {
+      before: perDay(before.sum, before.days),
+      after: perDay(after.sum, after.days),
+      afterDays: after.days
+    };
+  }
+  return out;
+}
+
+const gridShare = (grid) => {
+  const keywords = grid?.keywords || [];
+  const points = keywords.reduce((sum, row) => sum + (Number(row.points) || 0), 0);
+  const top3 = keywords.reduce((sum, row) => sum + (Number(row.top3) || 0), 0);
+  return points ? Math.round((top3 / points) * 100) : null;
+};
+
+/** @param {{ updates?: any[], today?: string, clicks?: any, snapshots?: any[] }} input ranking updates, Search Console click windows and stored local snapshots
+ * @returns {any[]} one card per recent update: still rolling, settling until a day, or before and after numbers */
+export function updateImpact({ updates = [], today = "", clicks = null, snapshots = [] } = {}) {
+  if (!today) return [];
+  const stored = (snapshots || [])
+    .map((row) => ({ ...row, day: dayOf(row.checkedAt) }))
+    .filter((row) => row.day)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const hasLocal = stored.some((row) => row.performance || row.grid);
+  if (!clicks && !hasLocal) return [];
+  return recentUpdates(updates, today)
+    .slice(0, 4)
+    .map((entry) => {
+      const windows = updateWindows(entry, today);
+      const card = {
+        id: entry.id || slugOf(entry.name),
+        name: entry.name,
+        kind: entry.kind || "",
+        start: entry.start,
+        end: entry.end || "",
+        url: entry.url || "",
+        state: windows.state,
+        judgeAfter: windows.judgeAfter,
+        metrics: []
+      };
+      if (windows.state !== "ready") return card;
+      const click = clicks?.[card.id];
+      if (click)
+        card.metrics.push({
+          key: "clicks",
+          label: "Search clicks a day",
+          before: click.before,
+          after: click.after,
+          change: changeOf(click.before, click.after)
+        });
+      const callsOf = (row) =>
+        row.performance && Number(row.performance.days) > 0
+          ? perDay(Number(row.performance.calls) || 0, Number(row.performance.days))
+          : null;
+      const throughOf = (row) => dayOf(row.performance?.through) || row.day;
+      const callsBefore = stored.filter((row) => callsOf(row) !== null && throughOf(row) < entry.start).at(-1);
+      const callsAfter = stored.find(
+        (row) =>
+          callsOf(row) !== null && shiftDay(throughOf(row), -(Number(row.performance.days) - 1)) >= windows.judgeAfter
+      );
+      if (callsBefore && callsAfter)
+        card.metrics.push({
+          key: "calls",
+          label: "Profile calls a day",
+          before: callsOf(callsBefore),
+          after: callsOf(callsAfter),
+          change: changeOf(callsOf(callsBefore), callsOf(callsAfter))
+        });
+      const gridBefore = stored.filter((row) => gridShare(row.grid) !== null && row.day < entry.start).at(-1);
+      const gridAfter = stored.find((row) => gridShare(row.grid) !== null && row.day >= windows.judgeAfter);
+      if (gridBefore && gridAfter) {
+        const before = gridShare(gridBefore.grid);
+        const after = gridShare(gridAfter.grid);
+        card.metrics.push({
+          key: "grid",
+          label: "Map grid points in the top 3",
+          unit: "%",
+          changeUnit: "points",
+          before,
+          after,
+          change: after - before
+        });
+      }
+      return card;
+    });
 }

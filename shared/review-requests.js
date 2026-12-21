@@ -1,5 +1,6 @@
 import { DIRECTION, FIVE_STAR, GATING, INCENTIVE } from "./local-depth.js";
 import { cleanText } from "./text.js";
+import { sameSite } from "./google-listing-rules.js";
 
 const WRITE_REVIEW = "https://search.google.com/local/writereview?placeid=";
 const PLACE_ID = /^[A-Za-z0-9_-]{10,300}$/;
@@ -118,7 +119,91 @@ export function reviewRequestTemplates(businessName, link, site = "Google") {
   };
 }
 
-export function reviewRequestKit({ listing = null, grid = null, businessName = "" } = {}) {
+const DAY_MS = 86_400_000;
+const PACE_MONTHS = 3;
+
+/** @param {number} now clock
+ * @returns {{ month: string, from: number, to: number }} this month, and the three full months before it */
+function paceWindow(now) {
+  const date = new Date(now);
+  const to = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
+  const from = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - PACE_MONTHS, 1);
+  return { month: new Date(to).toISOString().slice(0, 7), from, to };
+}
+
+/** @param {{ locations?: any[], host?: string, trend?: any, now?: number }} input the owner's Business Profile locations, the site host, and local rivals' review pace
+ * @returns {any} the location whose new reviews trail its benchmark the most this month, with the reason */
+export function reviewFocus({ locations = [], host = "", trend = null, now = Date.now() } = {}) {
+  const mine = (locations || []).filter((location) => sameSite(location?.websiteUri, host));
+  if (mine.length < 2) return null;
+  const window = paceWindow(now);
+  const months = (window.to - window.from) / (DAY_MS * 30.4);
+  const rows = mine
+    .map((location) => {
+      const link = reviewLink({ newReviewUri: location?.metadata?.newReviewUri, placeId: location?.metadata?.placeId });
+      const list = location?.reviews?.reviews || [];
+      const recent = list.filter((review) => {
+        const time = Date.parse(review?.createTime || "");
+        return Number.isFinite(time) && time >= window.from && time < window.to;
+      }).length;
+      return {
+        name: cleanText(location?.title || "Unnamed location", 120),
+        link,
+        total: Number(location?.reviews?.totalReviewCount) || list.length,
+        perMonth: Math.round((recent / months) * 10) / 10
+      };
+    })
+    .filter((row) => row.link);
+  if (rows.length < 2) return null;
+  const rival = (trend?.rivals || [])
+    .filter((row) => Number.isFinite(row?.perMonth))
+    .sort((a, b) => b.perMonth - a.perMonth)[0];
+  const best = rows.reduce((top, row) => (row.perMonth > top.perMonth ? row : top), rows[0]);
+  const benchmark = rival?.perMonth > 0 ? rival.perMonth : best.perMonth;
+  const from = rival?.perMonth > 0 ? "rival" : "locations";
+  const pick = rows
+    .map((row) => ({ ...row, gap: Math.round((benchmark - row.perMonth) * 10) / 10 }))
+    .sort((a, b) => b.gap - a.gap || a.total - b.total || a.name.localeCompare(b.name))[0];
+  const against =
+    from === "rival"
+      ? `${cleanText(rival.name, 120)}, your fastest local rival, gets about ${benchmark}`
+      : `${best.name}, your best location, gets about ${benchmark}`;
+  const reason =
+    pick.gap > 0
+      ? `${pick.name} gained about ${pick.perMonth} new Google reviews a month over the last three full months. ${against}. It trails the most, so this month's requests go to ${pick.name}.`
+      : `Every location keeps pace with ${from === "rival" ? "your fastest local rival" : "the others"}. ${pick.name} has the fewest reviews, so this month's requests go there.`;
+  return {
+    month: window.month,
+    name: pick.name,
+    link: pick.link,
+    perMonth: pick.perMonth,
+    benchmark,
+    benchmarkFrom: from,
+    reason,
+    locations: rows.map(({ name, perMonth, total }) => ({ name, perMonth, total }))
+  };
+}
+
+export function reviewRequestKit({
+  listing = null,
+  grid = null,
+  businessName = "",
+  locations = [],
+  host = "",
+  trend = null,
+  now = Date.now()
+} = {}) {
+  const focus = reviewFocus({ locations, host, trend, now });
+  if (focus) {
+    return {
+      link: focus.link,
+      businessName: focus.name,
+      source: "business-profile",
+      destination: "google",
+      focus,
+      templates: reviewRequestTemplates(focus.name, focus.link)
+    };
+  }
   const link = reviewLink({
     newReviewUri: listing?.metadata?.newReviewUri,
     placeId: listing?.metadata?.placeId || grid?.business?.placeId

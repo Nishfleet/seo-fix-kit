@@ -1,3 +1,5 @@
+import { GOOGLE_UPDATES, updateClickWindows } from "../../shared/google-updates.js";
+import { loadGoogleUpdates } from "./site-notes.js";
 import { base64UrlDecode, googleConfigured, sealingConfigured, tokenKeyBytes } from "./google-config.js";
 import { cleanPlaceActions, linkAttributeValues } from "../../shared/profile-actions.js";
 import { jobScope, paidDataCovers } from "./spend-budget.js";
@@ -1493,6 +1495,13 @@ export async function searchDataForAudit(env, job) {
       })
     });
     if (searchRanges) searchPerformance.ranges = searchRanges;
+    if (history.length) {
+      searchPerformance.updateClicks = updateClickWindows(
+        await loadGoogleUpdates(env).catch(() => GOOGLE_UPDATES),
+        history,
+        historyRanges.daily.endDate
+      );
+    }
     const trafficAlert = gsc ? await latestTrafficAlert(env, ownerEmail, link.gscSiteUrl).catch(() => null) : null;
     if (trafficAlert) searchPerformance.trafficAlert = trafficAlert;
     let searchOpportunities = null;

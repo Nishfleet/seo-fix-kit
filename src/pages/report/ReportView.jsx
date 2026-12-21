@@ -92,6 +92,7 @@ const ReviewSources = lazy(() => import("./ReviewSources.jsx"));
 const LocationsPanel = lazy(() => import("./LocationsPanel.jsx"));
 const CruxHistoryPanel = lazy(() => import("./CruxHistoryPanel.jsx"));
 const LocalSeoPackPanel = lazy(() => import("./LocalSeoPackPanel.jsx"));
+const UpdateImpactPanel = lazy(() => import("./UpdateImpactPanel.jsx"));
 const ExtractionPanel = lazy(() => import("./ExtractionPanel.jsx"));
 const ContentRefreshPanel = lazy(() => import("./ContentRefreshPanel.jsx"));
 const QualityAuditPanel = lazy(() => import("./QualityAuditPanel.jsx"));
@@ -193,6 +194,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     localDepth?.status === "ready" || (report.id && !report.teaser && localSeoAudit?.status === "ready");
   const multiLocation = report.multiLocation || report.multi_location || null;
   const searchPerformance = report.searchPerformance || report.search_performance || null;
+  const updateImpact = report.updateImpact || report.update_impact || [];
   const bingOrganic =
     (report.bingOrganic || report.bing_organic)?.status === "ready" ? report.bingOrganic || report.bing_organic : null;
   const consentGap = report.consentGap || report.consent_gap || null;
@@ -226,6 +228,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     ),
     searchPerformance?.status === "ready" && (
       <SearchPerformancePanel key="search" performance={searchPerformance} site={report.url} bing={bingOrganic} />
+    ),
+    updateImpact.length > 0 && (
+      <Suspense key="update-impact" fallback={null}>
+        <UpdateImpactPanel cards={updateImpact} />
+      </Suspense>
     ),
     searchPerformance?.status !== "ready" && bingOrganic && (
       <Suspense key="bing-organic" fallback={null}>

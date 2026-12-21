@@ -135,6 +135,11 @@ export default function ReviewRequestPanel({ kit, reportId = "" }) {
           everyone. Review count and recency help you get found, and review sites drop reviews that were filtered or
           rewarded.
         </p>
+        {kit?.focus?.reason && chosen.id === "google" && (
+          <p className="review-request-focus">
+            <strong>This month: {kit.focus.name}.</strong> {kit.focus.reason}
+          </p>
+        )}
         <DestinationPicker destinations={destinations} onChange={setDestination} value={chosen.id} />
       </div>
       <div className="review-request-body">
