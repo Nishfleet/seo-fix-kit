@@ -6,7 +6,7 @@ Made with pstack `/create-verification-skill`. It adds no scripts: it uses `npm 
 
 ## Keeping the map true
 
-Run `/maintain-verification-skill` after a change that adds, moves or removes a page, an app section, an API route or a user journey. It reads the source for each feature, drives every feature once in a live session, and opens at most one PR with proven corrections. A map row that no longer matches the app is a bug in the map.
+A change that adds, moves or removes a page, an app section, an API route or a user journey updates the matching `features/*.md` in the same PR, after driving that journey once. A map row that no longer matches the app is a bug in the map, and `test/agent-docs.test.mjs` fails when a path or `npm run` script named in these files no longer exists.
 
 When you add a feature by hand, follow the four-heading shape in `features/README.md`.
 
