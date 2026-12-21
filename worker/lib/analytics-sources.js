@@ -1,7 +1,7 @@
 import { aiAssistantOf } from "../../shared/ai-assistants.js";
 import { paidDataCovers } from "./spend-budget.js";
 import { hostKey } from "../../shared/search-data.js";
-import { fetchPublicUrl, isPrivateHostname, resolvesToPrivateAddress } from "../../shared/url-safety.js";
+import { fetchPublicUrl, isPrivateHostname, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
 
 export const ANALYTICS_SOURCES = {
@@ -484,13 +484,8 @@ function errorMessage(provider, status, payload) {
   return detail ? `${label}: ${detail}` : `${label} answered ${status || "with an error"}. Try again.`;
 }
 
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- plausible.io, api.usefathom.com, PostHog Cloud and Umami Cloud, or a customer https base checked by cleanBaseUrl and a DNS private-address check in fetchSourceTraffic
-  return fetch(input, init);
-}
-
 export async function fetchSourceTraffic(provider, config, range, options = {}) {
-  const fetcher = options.fetcher || vendorFetch;
+  const fetcher = options.fetcher || safeFetch;
   const resolver = options.privateAddressResolver || ((host) => resolvesToPrivateAddress(host, fetcher));
   const payloads = {};
   const run = (requests) => Promise.all(Object.entries(requests).map(([key, request]) => fetchOne(key, request)));

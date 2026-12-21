@@ -1,4 +1,5 @@
 import { isSlackWebhookUrl } from "./slack.js";
+import { fetchPublicOnce, safeFetch } from "../../shared/url-safety.js";
 
 const TIMEOUT_MS = 8000;
 
@@ -44,19 +45,15 @@ export function pushAlertRequest(target, line, appOrigin = "https://seofixkit.co
   };
 }
 
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- the owner's own ntfy topic or Slack webhook URL from Worker settings, never a customer URL
-  return fetch(input, init);
-}
-
-export async function sendPushAlert(env, line, { fetcher = vendorFetch } = {}) {
+export async function sendPushAlert(env, line, { fetcher = safeFetch } = {}) {
   let sent = 0;
   for (const target of pushAlertTargets(env)) {
     try {
-      const response = await fetcher(target.url, {
-        ...pushAlertRequest(target, line),
-        signal: AbortSignal.timeout(TIMEOUT_MS)
-      });
+      const response = await fetchPublicOnce(
+        target.url,
+        { ...pushAlertRequest(target, line), signal: AbortSignal.timeout(TIMEOUT_MS) },
+        { fetcher }
+      );
       if (response.ok) sent += 1;
     } catch {
       continue;

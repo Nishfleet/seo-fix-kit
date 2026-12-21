@@ -16,6 +16,7 @@ import { hasAgencyWorkspace } from "./paid-features.js";
 import { hasFullReportAccess } from "./plan-access.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
 import { parseJson } from "./text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const AGENCY_LOCATION_LIMIT = 50;
 
@@ -33,12 +34,7 @@ export function ghlConfigured(env) {
 
 export const sealContext = (ownerEmail, locationId) => `ghl:${ownerEmail}:${locationId}`;
 
-function vendorFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed HighLevel API host services.leadconnectorhq.com
-  return fetch(input, init);
-}
-
-export async function ghlCall(path, { method = "GET", token = "", body, form, fetcher = vendorFetch } = {}) {
+export async function ghlCall(path, { method = "GET", token = "", body, form, fetcher = safeFetch } = {}) {
   const headers = { accept: "application/json", version: GHL_API_VERSION };
   if (token) headers.authorization = `Bearer ${token}`;
   let payload;
@@ -115,7 +111,7 @@ async function storeLocation(env, ownerEmail, record, fetcher, now) {
   return { locationId: record.locationId, name };
 }
 
-export async function saveGhlInstall(env, ownerEmail, record, fetcher = vendorFetch, now = Date.now()) {
+export async function saveGhlInstall(env, ownerEmail, record, fetcher = safeFetch, now = Date.now()) {
   if (record.userType === "Location") {
     if (!record.locationId) throw new HighLevelError("HighLevel did not say which sub-account was connected.");
     return [await storeLocation(env, ownerEmail, record, fetcher, now)];
@@ -151,7 +147,7 @@ export async function saveGhlInstall(env, ownerEmail, record, fetcher = vendorFe
 
 const refreshesInFlight = new Map();
 
-export async function ghlAccessToken(env, row, fetcher = vendorFetch, now = Date.now()) {
+export async function ghlAccessToken(env, row, fetcher = safeFetch, now = Date.now()) {
   const context = sealContext(row.owner_email, row.location_id);
   let record;
   try {
@@ -232,7 +228,7 @@ export async function ghlConnection(env, ownerEmail, locationId) {
     .first();
 }
 
-export async function pushGhlLead(env, ownerEmail, lead, problems = [], origin = "", fetcher = vendorFetch) {
+export async function pushGhlLead(env, ownerEmail, lead, problems = [], origin = "", fetcher = safeFetch) {
   if (!ghlConfigured(env) || !(await hasAgencyWorkspace(env, ownerEmail))) return null;
   const row = await env.WAITLIST_DB.prepare(
     `SELECT * FROM ghl_connections WHERE owner_email = ? AND widget_leads = 1 AND status = 'active' LIMIT 1`
@@ -300,7 +296,7 @@ export async function latestSummaryFor(env, ownerEmail, host, origin) {
   };
 }
 
-export async function pushGhlSummary(env, row, summary, fetcher = vendorFetch) {
+export async function pushGhlSummary(env, row, summary, fetcher = safeFetch) {
   const token = await ghlAccessToken(env, row, fetcher);
   const base = `/locations/${encodeURIComponent(row.location_id)}/customValues`;
   const listed = await ghlCall(base, { token, fetcher });
@@ -324,7 +320,7 @@ export async function pushGhlSummary(env, row, summary, fetcher = vendorFetch) {
   return Object.keys(GHL_SUMMARY_FIELDS).length;
 }
 
-export async function pushGhlSummaryForHost(env, ownerEmail, host, origin, fetcher = vendorFetch) {
+export async function pushGhlSummaryForHost(env, ownerEmail, host, origin, fetcher = safeFetch) {
   if (!ghlConfigured(env) || !host || !(await hasAgencyWorkspace(env, ownerEmail))) return 0;
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT * FROM ghl_connections WHERE owner_email = ? AND target_host = ? AND status = 'active' LIMIT 10`

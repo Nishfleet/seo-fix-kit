@@ -1,17 +1,13 @@
 import { buildTrafficEstimate, parseRadarRank, parseTrancoRanks } from "../../shared/traffic-estimate.js";
 import { ResearchError, bulkTraffic, keywordResearch, researchOn } from "./paid-research.js";
 import { paidPlanKey } from "./spend-budget.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const DAY_MS = 86_400_000;
 const RANK_CACHE_MS = 7 * DAY_MS;
 const TIMEOUT_MS = 15_000;
 const TRANCO_API = "https://tranco-list.eu/api/ranks/domain/";
 const RADAR_API = "https://api.cloudflare.com/client/v4/radar/ranking/domain/";
-function rankFetch(input, init) {
-  // eslint-disable-next-line no-restricted-globals -- fixed ranking API hosts above, the domain is validated by the caller
-  return fetch(input, init);
-}
-
 export const trancoOn = (env) => String(env?.TRAFFIC_TRANCO ?? "").trim() !== "false";
 export const radarOn = (env) => Boolean(String(env?.CLOUDFLARE_RADAR_TOKEN || "").trim());
 
@@ -65,7 +61,7 @@ export async function trafficEstimate(
   env,
   who,
   { target, own, market, measured, compare = [] },
-  { fetcher, rankFetcher = rankFetch, now = Date.now() } = {}
+  { fetcher, rankFetcher = safeFetch, now = Date.now() } = {}
 ) {
   const plan = await paidPlanKey(env, who.ownerEmail, who.accessMode, who.scope || null);
   if (!plan) throw new ResearchError("Traffic estimates come with a Fix Pack, Pro or Agency Workspace.", 402);

@@ -11,6 +11,7 @@ import { checkQuotaSet, sha256Hex } from "../lib/security.js";
 import { dayWindow, parseJson } from "../lib/text.js";
 import { body, parseJsonBody, text } from "../lib/validation.js";
 import { agencyAccess } from "./agency.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 const NOMINATIM = "https://nominatim.openstreetmap.org/search";
 const OVERPASS = "https://overpass-api.de/api/interpreter";
@@ -25,8 +26,7 @@ async function fetchJson(fetcher, url, init, ms = 30_000) {
   return response.json();
 }
 
-// eslint-disable-next-line no-restricted-globals -- fixed OpenStreetMap Nominatim and Overpass hosts
-export async function findLeads(request, env, _params, _origin, _ctx, { fetcher = fetch } = {}) {
+export async function findLeads(request, env, _params, _origin, _ctx, { fetcher = safeFetch } = {}) {
   const gate = await agencyAccess(request, env);
   if (gate.response) return gate.response;
   const parsed = await parseJsonBody(request, LeadBody);

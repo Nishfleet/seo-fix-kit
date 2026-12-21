@@ -23,6 +23,7 @@ import {
   reverseDomain,
   shardOf
 } from "../shared/link-graph.js";
+import { safeFetch } from "../shared/url-safety.js";
 
 const CC_BASE = "https://data.commoncrawl.org/projects/hyperlinkgraph";
 const KEEP_CAP = 120;
@@ -71,8 +72,7 @@ async function gunzipEdges(source, onEdge) {
 
 export async function fetchOk(url, init) {
   for (let attempt = 1; ; attempt += 1) {
-    // eslint-disable-next-line no-restricted-globals -- fixed hosts: data.commoncrawl.org and api.cloudflare.com
-    const response = await fetch(url, init);
+    const response = await safeFetch(url, init);
     if (response.ok) return response;
     if (attempt >= 4 || response.status < 500) throw new Error(`${url}: HTTP ${response.status}`);
     await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));

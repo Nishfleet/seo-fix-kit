@@ -43,6 +43,7 @@ import { analyticsPagesFromTraffic, trafficSourceForAudit } from "./analytics-so
 import { latestTrafficAlert, loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { runBounded } from "./bounded.js";
 import { cleanText, safeHostname } from "./text.js";
+import { safeFetch } from "../../shared/url-safety.js";
 
 export const GOOGLE_SCOPES = {
   searchConsole: "https://www.googleapis.com/auth/webmasters.readonly",
@@ -187,8 +188,7 @@ export function authorizationUrl(env, { redirectUri, state, challenge, loginHint
 
 async function googleFetch(url, init = {}) {
   try {
-    // eslint-disable-next-line no-restricted-globals -- fixed Google OAuth and API hosts, never a customer URL
-    return await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    return await safeFetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   } catch (error) {
     throw new GoogleApiError("Google did not answer in time. Try again.", { code: "network", cause: error });
   }
