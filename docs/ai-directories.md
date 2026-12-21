@@ -105,6 +105,7 @@ A selection. The full list, with every tool's annotations, is `tools/list` or th
 | `clear_ai_performance` | Clear imported AI search data | no | yes | yes | no |
 | `get_ai_crawlers` | AI crawler visits to a site | yes | no | yes | no |
 | `get_ai_referrals` | AI referral visits from GA4 | yes | no | yes | yes |
+| `get_clarity_insights` | Microsoft Clarity visits and UX problems | yes | no | yes | no |
 | `get_ai_visibility` | AI visibility for tracked sites | yes | no | yes | no |
 | `get_ai_visibility_trend` | AI visibility trend | yes | no | yes | no |
 | `ai_visibility_explore` | Ask AI engines one question | no | no | no | yes |

@@ -108,6 +108,7 @@ const SETS = {
     "ai_mentions_lookup",
     "get_ai_crawlers",
     "get_ai_referrals",
+    "get_clarity_insights",
     "get_agent_desk",
     "gsc_ai_performance",
     "import_ai_performance",
