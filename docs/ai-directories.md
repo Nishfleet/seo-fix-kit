@@ -70,6 +70,7 @@ A selection. The full list, with every tool's annotations, is `tools/list` or th
 | `publish_ad_draft`       | Add an approved ad to Google Ads or Microsoft Advertising, paused | no        | no          | no         | yes        |
 | `domain_links`           | Domain authority and links                                        | yes       | no          | yes        | yes        |
 | `link_opportunities`     | Link opportunities                                                | yes       | no          | yes        | no         |
+| `get_data_asset_ideas` | Linkable data asset ideas | yes | no | yes | no |
 | `record_outreach`        | Record link outreach                                              | no        | no          | yes        | no         |
 | `serp_insights`          | Google results insights                                           | yes       | no          | yes        | no         |
 | `serp_settings`          | Group keywords or set the rank drop alert                         | no        | no          | yes        | no         |

@@ -566,6 +566,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/link-opportunities", body=None, query=None)
 
+    def get_data_asset_ideas(self, params=None):
+        """Get linkable data asset ideas. GET /v1/audits/{audit_id}/data-assets"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/data-assets", body=None, query=None)
+
     def get_rank_depth(self, params=None):
         """Get rank positions with daily history. GET /v1/audits/{audit_id}/rank-depth"""
         params = params or {}

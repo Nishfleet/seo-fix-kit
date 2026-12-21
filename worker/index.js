@@ -778,6 +778,11 @@ const linkOpportunities = {
   apiGetLinkOpportunities: lazy(load_link_opportunities, "apiGetLinkOpportunities"),
   apiSaveOutreach: lazy(load_link_opportunities, "apiSaveOutreach")
 };
+const load_data_assets = () => import("./routes/data-assets.js");
+const dataAssets = {
+  getReportDataAssets: lazy(load_data_assets, "getReportDataAssets"),
+  apiGetDataAssets: lazy(load_data_assets, "apiGetDataAssets")
+};
 const load_outreach_mail = () => import("./routes/outreach-mail.js");
 const outreachMail = {
   getMailbox: lazy(load_outreach_mail, "getMailbox"),
@@ -1450,6 +1455,7 @@ for (const path of [
   "/api/reports/:id/deploy-hook",
   "/api/reports/:id/deploy-hook/*",
   "/api/reports/:id/link-opportunities",
+  "/api/reports/:id/data-assets",
   "/api/reports/:id/outreach",
   "/api/reports/:id/outreach/*",
   "/api/reports/:id/reviews",
@@ -1619,6 +1625,7 @@ app.get("/api/reports/:id/content-ai-visibility", route(editorAiVisibility.getEd
 app.post("/api/reports/:id/migration", route(buildSiteMigration));
 app.post("/api/reports/:id/migration/shopify", route(pushShopifyRedirects));
 app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
+app.get("/api/reports/:id/data-assets", route(dataAssets.getReportDataAssets));
 app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
 app.post("/api/reports/:id/outreach/send", route(outreachMail.sendReportOutreach));
 app.get("/api/reports/:id/outreach/messages", route(outreachMail.getReportOutreachMessages));
@@ -1815,6 +1822,7 @@ app.post("/v1/audits/:id/ads-changes", route(developerApi.apiApplyAdsChanges));
 app.post("/v1/audits/:id/ad-drafts", route(developerApi.apiPublishAdDraft));
 app.get("/v1/audits/:id/repair-queue", route(developerApi.apiGetRepairQueue));
 app.get("/v1/audits/:id/link-opportunities", route(linkOpportunities.apiGetLinkOpportunities));
+app.get("/v1/audits/:id/data-assets", route(dataAssets.apiGetDataAssets));
 app.put("/v1/audits/:id/outreach", route(linkOpportunities.apiSaveOutreach));
 app.get("/v1/outreach/do-not-contact", route(doNotContact.apiGetDoNotContact));
 app.get("/v1/outreach/do-not-contact/check", route(doNotContact.apiCheckDoNotContact));
