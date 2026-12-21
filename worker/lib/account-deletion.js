@@ -68,6 +68,8 @@ const OWNER_TABLES = [
   "saved_views",
   "local_snapshots",
   "local_baselines",
+  "amazon_search_tracking",
+  "amazon_search_checks",
   "gbp_posts",
   "gbp_edits",
   "gbp_listing_status",

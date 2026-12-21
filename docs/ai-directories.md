@@ -5,7 +5,7 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
 
 ## What is already in place
 
-- Streamable HTTP MCP server at `/mcp`, 142 tools (or a subset with `?toolsets=core,…`, see `docs/mcp-and-api.md`), each with a `title` and all four hints (`readOnlyHint`,
+- Streamable HTTP MCP server at `/mcp`, 145 tools (or a subset with `?toolsets=core,…`, see `docs/mcp-and-api.md`), each with a `title` and all four hints (`readOnlyHint`,
   `destructiveHint`, `idempotentHint`, `openWorldHint`), enforced by `test/core-api-flow.test.mjs`.
 - 4 MCP prompts (`prompts/list`): `audit_site`, `quick_wins`, `search_console_opportunities`, `compare_competitors`,
   from `shared/mcp-prompts.js`. The same prompts, with 11 or 12 examples each, are public at `/ai-prompts`.
@@ -80,6 +80,9 @@ A selection. The full list, with every tool's annotations, is `tools/list` or th
 | `get_content_inventory`      | Monthly content grades for the site's busiest pages               | yes       | no          | yes        | no         |
 | `set_rank_engines` | Track Bing and Yahoo positions too | no | no | yes | no |
 | `set_tracked_keywords` | Add or remove tracked keywords | no | no | yes | no |
+| `get_amazon_search` | Amazon search positions for the store | yes | no | yes | no |
+| `set_amazon_search` | Set the Amazon keywords, ASINs and brands to track | no | no | yes | no |
+| `check_amazon_search` | Check Amazon search positions now | no | no | no | yes |
 | `get_keyword_trends`     | Long-run keyword trends                                           | yes       | no          | yes        | no         |
 | `gsc_list_properties`    | List Search Console properties                                    | yes       | no          | yes        | yes        |
 | `gsc_opportunities`      | Find Search Console opportunities                                 | yes       | no          | yes        | yes        |
@@ -132,7 +135,7 @@ A selection. The full list, with every tool's annotations, is `tools/list` or th
   assistant only when the user asks that assistant for it. For rank checks and search volumes, the query text alone (with the search
   country) goes to DataForSEO, Serper, Litescrape and our own Google Ads and Microsoft Advertising accounts. The full list is
   under "Google user data" in `/privacy`.
-- Writes: 77 of the 142 tools are not read-only (`readOnlyHint: false`); every other tool only reads. They are:
+- Writes: 79 of the 145 tools are not read-only (`readOnlyHint: false`); every other tool only reads. They are:
   - Destructive (`destructiveHint: true`), changing a live site, ad account or Business Profile, or removing data:
     `apply_cms_fixes`, `rollback_cms_fix`, `set_redirect`, `apply_ads_changes`, `apply_gbp_edit`, `undo_gbp_edit`, `remove_site`, `delete_site_note`, `clear_ai_performance`, `untrack_ai_visibility`, `remove_portal_user`, `revoke_share` and `revoke_proposal`.
   - Post, publish, send or submit outside SEO Fix Kit, through accounts the owner connected: `post_review_reply`,
@@ -145,7 +148,7 @@ A selection. The full list, with every tool's annotations, is `tools/list` or th
     `record_outreach`, `do_not_contact`, `create_post_stack`, `record_post`, `check_posts`, `serp_settings`,
     `tag_keywords`, `set_tag_rule`, `keyword_research`, `backlink_history`, `backlink_report`, `bulk_domains`,
     `keyword_gap`, `find_competitors`, `keyword_metrics`, `serp_results`, `competitor_ads`, `competitor_playbook`,
-    `import_rank_history`, `set_rank_devices`, `set_rank_engines`, `set_tracked_keywords`, `import_ai_performance`,
+    `import_rank_history`, `set_rank_devices`, `set_rank_engines`, `set_tracked_keywords`, `set_amazon_search`, `check_amazon_search`, `import_ai_performance`,
     `set_daily_rank_checks`, `set_link_alerts`, `content_brief`, `restore_brief_draft`, `add_site`, `verify_site`,
     `update_site_settings`, `add_site_note`, `track_ai_visibility`, `update_ai_visibility`, `run_ai_visibility`,
     `ai_visibility_explore`, `ai_prompt_volumes`, `ai_mentions_lookup`, `update_client`, `add_work_log`,

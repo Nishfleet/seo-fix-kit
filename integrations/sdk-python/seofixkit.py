@@ -454,6 +454,21 @@ class SeoFixKit:
         params = params or {}
         return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/review-requests", body=body, query=None)
 
+    def get_amazon_search(self, params=None):
+        """Amazon search positions. GET /v1/audits/{audit_id}/amazon-search"""
+        params = params or {}
+        return self.request("GET", f"/v1/audits/{_need(params, 'audit_id')}/amazon-search", body=None, query=None)
+
+    def set_amazon_search(self, params=None, body=None):
+        """Set tracked Amazon keywords. PUT /v1/audits/{audit_id}/amazon-search"""
+        params = params or {}
+        return self.request("PUT", f"/v1/audits/{_need(params, 'audit_id')}/amazon-search", body=body, query=None)
+
+    def check_amazon_search(self, params=None, body=None):
+        """Check Amazon search now. POST /v1/audits/{audit_id}/amazon-search/check"""
+        params = params or {}
+        return self.request("POST", f"/v1/audits/{_need(params, 'audit_id')}/amazon-search/check", body=body, query=None)
+
     def get_local_baseline(self, params=None):
         """Local baseline and week-12 comparison. GET /v1/audits/{audit_id}/local-baseline"""
         params = params or {}

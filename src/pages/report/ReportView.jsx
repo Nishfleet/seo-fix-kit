@@ -69,6 +69,7 @@ const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
 const StoreMarkupPanel = lazy(() => import("./StoreMarkupPanel.jsx"));
+const AmazonSearchPanel = lazy(() => import("./AmazonSearchPanel.jsx"));
 const VerticalPanel = lazy(() => import("./VerticalPanel.jsx"));
 const VisualSearchPanel = lazy(() => import("./VisualSearchPanel.jsx"));
 const ProofPanel = lazy(() => import("./ProofPanel.jsx"));
@@ -421,6 +422,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     (storeMarkup?.status === "ready" || storeMarkup?.freeListings) && (
       <Suspense key="store" fallback={null}>
         <StoreMarkupPanel audit={storeMarkup} />
+      </Suspense>
+    ),
+    storeMarkup?.status === "ready" && report.id && !report.teaser && (
+      <Suspense key="amazon-search" fallback={null}>
+        <AmazonSearchPanel reportId={report.id} />
       </Suspense>
     ),
     verticalAudit?.status === "ready" && (

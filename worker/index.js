@@ -819,6 +819,12 @@ const localReport = {
 };
 const load_review_requests = () => import("./routes/review-requests.js");
 const load_local_baseline = () => import("./routes/local-baseline.js");
+const load_amazon_search = () => import("./routes/amazon-search.js");
+const amazonSearch = {
+  get: lazy(load_amazon_search, "getAmazonSearch"),
+  save: lazy(load_amazon_search, "saveAmazonSearch"),
+  check: lazy(load_amazon_search, "checkAmazonSearch")
+};
 const localBaseline = {
   get: lazy(load_local_baseline, "getLocalBaseline"),
   save: lazy(load_local_baseline, "saveLocalBaseline")
@@ -1430,6 +1436,8 @@ for (const path of [
   "/api/reports/:id/review-requests",
   "/api/reports/:id/review-requests/*",
   "/api/reports/:id/local-baseline",
+  "/api/reports/:id/amazon-search",
+  "/api/reports/:id/amazon-search/*",
   "/api/reports/:id/review-drafts",
   "/api/reports/:id/review-watch",
   "/api/reports/:id/review-sources",
@@ -1599,6 +1607,9 @@ app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
 app.get("/api/reports/:id/review-requests", route(reviewRequests.getReportReviewRequests));
 app.get("/api/reports/:id/local-baseline", route(localBaseline.get));
 app.post("/api/reports/:id/local-baseline", route(localBaseline.save));
+app.get("/api/reports/:id/amazon-search", route(amazonSearch.get));
+app.put("/api/reports/:id/amazon-search", route(amazonSearch.save));
+app.post("/api/reports/:id/amazon-search/check", route(amazonSearch.check));
 app.post("/api/reports/:id/review-requests", route(reviewRequests.sendReportReviewRequests));
 app.post("/api/reports/:id/review-requests/cancel", route(reviewRequests.cancelReportReviewRequests));
 app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
@@ -2004,6 +2015,9 @@ app.delete("/v1/audits/:id/gbp-posts/:postId", route(gbpPosts.cancelReportGbpPos
 app.get("/v1/audits/:id/review-requests", route(reviewRequests.getReportReviewRequests));
 app.get("/v1/audits/:id/local-baseline", route(localBaseline.get));
 app.post("/v1/audits/:id/local-baseline", route(localBaseline.save));
+app.get("/v1/audits/:id/amazon-search", route(amazonSearch.get));
+app.put("/v1/audits/:id/amazon-search", route(amazonSearch.save));
+app.post("/v1/audits/:id/amazon-search/check", route(amazonSearch.check));
 app.post("/v1/audits/:id/review-requests", route(reviewRequests.sendReportReviewRequests));
 app.post("/v1/audits/:id/review-requests/cancel", route(reviewRequests.cancelReportReviewRequests));
 app.get("/v1/audits/:id/review-sources", route(reviewSources.getReportReviewSources));

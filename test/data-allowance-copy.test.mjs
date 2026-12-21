@@ -16,6 +16,7 @@ const FEATURE_WORDS = {
   "AI answers": "AI answers",
   "Rank checks and AI Overviews": "rank checks",
   "Maps grid": "Maps grid",
+  "Amazon search positions": "Amazon search positions",
   "Search volumes": "search volumes",
   "Backlink research": "backlink research",
   "Competitor ads": "competitor ads",
