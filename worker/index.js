@@ -897,6 +897,8 @@ const aiVisibility = {
   createAiVisibilitySite: lazy(load_ai_visibility, "createAiVisibilitySite"),
   getAiVisibilitySite: lazy(load_ai_visibility, "getAiVisibilitySite"),
   getAiVisibilityIdeas: lazy(load_ai_visibility, "getAiVisibilityIdeas"),
+  getAiFollowUps: lazy(load_ai_visibility, "getAiFollowUps"),
+  trackAiFollowUp: lazy(load_ai_visibility, "trackAiFollowUp"),
   getAiVisibilityTopics: lazy(load_ai_visibility, "getAiVisibilityTopics"),
   getAiVisibilitySentiment: lazy(load_ai_visibility, "getAiVisibilitySentiment"),
   getAiPromptVolumes: lazy(load_ai_visibility, "getAiPromptVolumes"),
@@ -1364,6 +1366,8 @@ app.get("/api/ai-visibility", route(aiVisibility.getAiVisibility));
 app.post("/api/ai-visibility/sites", route(aiVisibility.createAiVisibilitySite));
 app.get("/api/ai-visibility/sites/:id", route(aiVisibility.getAiVisibilitySite));
 app.get("/api/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityIdeas));
+app.get("/api/ai-visibility/sites/:id/follow-ups", route(aiVisibility.getAiFollowUps));
+app.post("/api/ai-visibility/sites/:id/follow-ups/track", route(aiVisibility.trackAiFollowUp));
 app.get("/api/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
 app.get("/api/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
 app.post("/api/ai-visibility/sites/:id/prompt-volumes", route(aiVisibility.getAiPromptVolumes));
@@ -1380,6 +1384,8 @@ app.post("/v1/ai-visibility/sites/:id/run", route(aiVisibility.runAiVisibilitySi
 app.post("/v1/ai-visibility/explore", route(aiVisibility.exploreAiVisibility));
 app.delete("/v1/ai-visibility/sites/:id", route(aiVisibility.deleteAiVisibilitySite));
 app.get("/v1/ai-visibility/sites/:id/ideas", route(aiVisibility.getAiVisibilityIdeas));
+app.get("/v1/ai-visibility/sites/:id/follow-ups", route(aiVisibility.getAiFollowUps));
+app.post("/v1/ai-visibility/sites/:id/follow-ups/track", route(aiVisibility.trackAiFollowUp));
 app.get("/v1/ai-visibility/sites/:id/topics", route(aiVisibility.getAiVisibilityTopics));
 app.get("/v1/ai-visibility/sites/:id/sentiment", route(aiVisibility.getAiVisibilitySentiment));
 app.post("/v1/ai-visibility/sites/:id/prompt-volumes", route(aiVisibility.getAiPromptVolumes));

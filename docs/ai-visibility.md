@@ -260,10 +260,10 @@ Each audit scores how easily search engines and AI assistants can confirm who th
 - Wikipedia article linked from it: 20.
 - Extra Wikipedia languages: 2 each, up to 10.
 - Wikipedia readers in the last 30 days, from the Wikimedia pageviews API: 5, 10 or 15 at 100, 1,000 and 10,000.
-- Official profiles linked through homepage Organization `sameAs` or Wikidata (X, LinkedIn, Facebook, Instagram, YouTube, TikTok, GitHub, Crunchbase, Reddit and others): 3 each, up to 15.
+- Official profiles linked through homepage Organization `sameAs` or Wikidata (X, LinkedIn, Facebook, Instagram, YouTube, TikTok, GitHub, Crunchbase, Reddit, Product Hunt, DEV, Indie Hackers, Capterra, G2, AlternativeTo, SaaSHub, Wellfound, Medium, Substack, app stores, Yelp, Trustpilot and others; Wikidata's GitHub (P2037) and Crunchbase (P2088) IDs count too): 3 each, up to 15.
 - YouTube channel from Wikidata (P2397) or a `youtube.com/@handle` in `sameAs`, read with the YouTube Data API (`YOUTUBE_API_KEY`, 1 quota unit): 10, plus 5, 10 or 15 at 1,000, 10,000 and 100,000 subscribers.
 
-Without a YouTube key that signal is left out and the score is out of the rest. LinkedIn and Reddit count only as linked profiles, with no API calls, and there are no Google lookups. The report shows the panel to paid plans, with the three changes that would raise the score most. The teaser shows the score only.
+Without a YouTube key that signal is left out and the score is out of the rest. LinkedIn and Reddit count only as linked profiles, with no API calls, and there are no Google lookups. The report shows the panel to paid plans, with the three changes that would raise the score most and up to six free profiles worth adding (`report.brandAuthority.missing`). Those depend on the kind of site, read from the homepage's schema types: software (SoftwareApplication or WebApplication) gets Product Hunt, G2, Capterra and similar; a local business gets Yelp, Facebook and Trustpilot; a store gets Trustpilot, Instagram and Pinterest. LinkedIn, Crunchbase, X and YouTube are suggested to every site. The teaser shows the score only.
 
 ## AI answers in the live content editor
 

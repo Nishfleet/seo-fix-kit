@@ -387,6 +387,12 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
       e
     ),
     run(`DELETE FROM ai_visibility_runs WHERE owner_email = ?`, e),
+    run(
+      `DELETE FROM ai_follow_up_questions WHERE owner_email = ? OR site_id IN (SELECT id FROM ai_visibility_sites WHERE
+        owner_email = ?)`,
+      e,
+      e
+    ),
     run(`DELETE FROM ai_visibility_sites WHERE owner_email = ?`, e),
     run(`DELETE FROM ai_visibility_explores WHERE owner_email = ?`, e),
 

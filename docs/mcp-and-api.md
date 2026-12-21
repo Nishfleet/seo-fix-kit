@@ -37,7 +37,7 @@ Then run `/mcp`, pick `seofixkit` and choose Authenticate. Cursor (`.cursor/mcp.
 Codex: `codex mcp add seofixkit --url https://seofixkit.com/mcp`. Clients without
 OAuth can still send `Authorization: Bearer sfk_live_...`.
 
-All 148 tools are listed by default. Agents pick tools more accurately from a shorter list, and some
+All 150 tools are listed by default. Agents pick tools more accurately from a shorter list, and some
 clients cap how many they load, so you can connect to only the toolsets you need:
 `https://seofixkit.com/mcp?toolsets=core` gives audits, fixes and sites (24 tools). Add any of
 `search_console`, `rankings`, `content`, `links`, `ai`, `local`, `ads` and `agency`, comma separated,
@@ -134,6 +134,8 @@ so the site's CI and preview deploys run on that pull request.
 | `get_ai_visibility` | Tracked sites' AI answer visibility, or one site's questions, answers, sources and lost citations with win-back drafts (no engine calls) |
 | `get_ai_visibility_trend` | Mention, citation and share-of-voice trend per check, with model changes and the daily top-question strip |
 | `get_ai_visibility_ideas` | Buyer questions the site isn't tracking yet, from Search Console, People also ask and fan-out |
+| `get_ai_follow_up_questions` | Questions AI engines suggested next with their answers (Perplexity related questions, People also ask in AI Mode, Brave FAQ), counted per site (`GET /v1/ai-visibility/sites/{id}/follow-ups`) |
+| `track_ai_follow_up_question` | Adds one suggested follow-up to the site's tracked questions, within the 25-question limit (`POST /v1/ai-visibility/sites/{id}/follow-ups/track`) |
 | `get_ai_visibility_topics` | Per topic, Google rankings next to how often AI answers name the site |
 | `get_ai_sentiment` | Tone per engine, opinions by aspect for the brand and each rival, and what drives negative opinions (`GET /v1/ai-visibility/sites/{id}/sentiment`) |
 | `untrack_ai_visibility` | Stops tracking a site and deletes its AI answer history (needs `confirm: true`) |
