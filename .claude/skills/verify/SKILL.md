@@ -83,4 +83,4 @@ One dev server per checkout, because both would share `.cloudflare/state`. Two t
 
 ## Feature map
 
-`features/README.md` indexes one file per user-facing feature. Keep it true: run `/maintain-verification-skill` after a change adds, moves or removes a route, a section or a journey.
+`features/README.md` indexes one file per user-facing feature. Keep it true: a change that adds, moves or removes a route, a section or a journey updates the matching `features/*.md` in the same PR, after driving the journey once as above.

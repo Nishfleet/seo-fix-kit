@@ -129,10 +129,13 @@ test("in teaser mode a buyer sees a locked report, pays once, and gets every fix
   await expect(page.getByText("Missing meta description")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Download fix files (.zip)" })).toHaveCount(0);
 
+  await expect(
+    page.getByRole("heading", { name: /^Fix the \d+ (critical )?problems? on acme-widgets\.example$/ })
+  ).toBeVisible();
   await page.route("https://test.dodopayments.com/**", (route) =>
     route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Dodo checkout</title><h1>Dodo</h1>" })
   );
-  await page.getByRole("button", { name: "Unlock this report" }).click();
+  await page.getByRole("button", { name: /^Unlock (all \d+ fixes|the fix)$/ }).click();
   await expect(page).toHaveURL(/^https:\/\/test\.dodopayments\.com\/session\/cs_e2e_\d+$/);
   const paid = await (await request.post("/__e2e/dodo/pay", { data: { ownerEmail: email } })).json();
   expect(paid).toMatchObject({ received: true, paid: true });
@@ -142,5 +145,5 @@ test("in teaser mode a buyer sees a locked report, pays once, and gets every fix
   await expect(page.getByText("Missing meta description on home").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Download fix files (.zip)" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Buy Fix Pack" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Unlock this report" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Unlock (all \d+ fixes|the fix)$/ })).toHaveCount(0);
 });

@@ -22,7 +22,8 @@ const FEATURE_WORDS = {
   "Keyword and traffic research": "traffic",
   "Content scores": "content scores",
   "Local citation checks": "local citation checks",
-  "AI drafts": "AI drafts"
+  "AI drafts": "AI drafts",
+  "Social lead searches": "social lead searches"
 };
 
 const walk = (dir) =>

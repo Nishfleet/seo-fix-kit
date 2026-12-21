@@ -60,6 +60,7 @@ import {
   securityQuestionnaireCsv
 } from "./routes/company-pages.js";
 import { aiPromptsHtml } from "./routes/ai-prompts-page.js";
+import { seoMythsHtml } from "./routes/seo-myths-page.js";
 import * as growth from "./routes/growth-pages.js";
 
 const CANONICAL_HOST = "seofixkit.com";
@@ -172,6 +173,9 @@ const saveLargeRenderedCrawlBatchProof = lazy(load_large_crawls, "saveLargeRende
 const storeLargeCrawlFrontierChunk = lazy(load_large_crawls, "storeLargeCrawlFrontierChunk");
 
 const load_admin_metrics = () => import("./routes/admin-metrics.js");
+const load_paywall = () => import("./routes/paywall.js");
+const getPaywallVariants = lazy(load_paywall, "getPaywallVariants");
+const pricingWithExperiments = lazy(load_paywall, "pricingWithExperiments");
 const getRevenueMetrics = lazy(load_admin_metrics, "getRevenueMetrics");
 const load_fix_kit = () => import("./routes/fix-kit.js");
 const downloadFixKit = lazy(load_fix_kit, "downloadFixKit");
@@ -509,6 +513,8 @@ const agencyApi = {
 };
 const load_agency_leads = () => import("./routes/agency-leads.js");
 const agencyLeads = { findLeads: lazy(load_agency_leads, "findLeads") };
+const load_social_leads = () => import("./routes/social-leads.js");
+const socialLeads = lazy(load_social_leads, "socialLeads");
 const load_bulk = () => import("./routes/bulk.js");
 const bulk = { bulkUpdate: lazy(load_bulk, "bulkUpdate") };
 const load_push = () => import("./routes/push.js");
@@ -1286,6 +1292,7 @@ app.post("/api/beta/agency-checkout", route(requestAgencyCheckout));
 app.post("/api/beta/repair-sprint-checkout", route(requestRepairSprintCheckout));
 app.get("/api/pricing-preview", route(getFixPackPricingPreview));
 app.get("/api/public-pricing", route(getPublicPlanPricing));
+app.get("/api/paywall/variants", route(getPaywallVariants));
 app.get("/api/billing/data-allowance", route(packaging.getDataAllowance));
 app.get("/api/billing/extras", route(packaging.getBillingExtras));
 app.post("/api/billing/addon-checkout", route(packaging.requestAddonCheckout));
@@ -2057,6 +2064,16 @@ app.delete("/v1/audits/:id/shares/:share_id", badgeRoute(agencyApi.apiRevokeShar
 app.get("/v1/agency/prospects", badgeRoute(agencyApi.apiListProspects));
 app.post("/v1/agency/prospects", badgeRoute(agencyApi.apiStartProspects));
 app.post("/v1/agency/leads", badgeRoute(agencyApi.apiFindLeads));
+app.get("/v1/social-leads", route(socialLeads));
+app.post("/v1/social-leads", route(socialLeads));
+app.put("/v1/social-leads/settings", route(socialLeads));
+app.post("/v1/social-leads/scan", route(socialLeads));
+app.patch("/v1/social-leads/:id", route(socialLeads));
+app.get("/api/social-leads", route(socialLeads));
+app.post("/api/social-leads", route(socialLeads));
+app.put("/api/social-leads/settings", route(socialLeads));
+app.post("/api/social-leads/scan", route(socialLeads));
+app.patch("/api/social-leads/:id", route(socialLeads));
 app.get("/v1/agency/proposals", badgeRoute(agencyApi.apiListProposals));
 app.post("/v1/audits/:id/proposals", badgeRoute(agencyApi.apiCreateProposal));
 app.get("/v1/audits/:id/shares", badgeRoute(agencyApi.apiListShares));
@@ -2174,6 +2191,7 @@ app.get("/docs/:slug", (c) => {
 app.get("/changelog", htmlPage(pages.changelogHtml));
 app.get("/issues", htmlPage(issuesIndexHtml));
 app.get("/checks", htmlPage(checksIndexHtml));
+app.get("/seo-myths", htmlPage(seoMythsHtml));
 app.get("/checks.md", (c) => textResponse(checksMarkdown(originOf(c)), "text/markdown; charset=utf-8"));
 app.get("/checks.json", () => textResponse(JSON.stringify(checksJson()), "application/json; charset=utf-8"));
 app.get("/issues/:slug", (c) => {
@@ -2230,7 +2248,9 @@ app.get("/pricing", async (c) =>
     pages.pricingHtml(
       originOf(c),
       ...(await Promise.all([
-        loadPublicPlans(c.env, { country: dodoCountryFromRequest(c.req.raw) }),
+        loadPublicPlans(c.env, { country: dodoCountryFromRequest(c.req.raw) }).then((pricing) =>
+          pricingWithExperiments(c.req.raw, c.env, pricing)
+        ),
         approvedQuotes(c.env)
       ]))
     ),
@@ -2443,6 +2463,10 @@ export default {
         if (body.kind === "large-crawl-frontier") await storeLargeCrawlFrontierChunk(env, body);
         if (body.kind === "prospect" && isSafeUuid(String(body.id || ""))) {
           await agency.processProspect(env, body.id, { appOrigin: body.appOrigin || "https://seofixkit.com" });
+        }
+        if (body.kind === "social-lead" && isSafeUuid(String(body.id || ""))) {
+          const { processLead } = await import("./lib/social-leads.js");
+          await processLead(env, body.id);
         }
         message.ack();
       } catch (error) {
