@@ -66,7 +66,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/shopify-seo-audit": "2026-12-13T05:18:47Z",
   "/wordpress-seo-audit": "2026-12-06T16:42:04Z",
   "/webflow-seo-audit": "2026-12-07T15:28:19Z",
-  "/privacy": "2026-12-08T03:13:58Z",
+  "/privacy": "2026-12-21T18:05:12Z",
   "/proof": "2026-12-06T09:28:08Z",
   "/support": "2026-12-11T01:35:38Z",
   "/terms": "2026-12-11T01:35:38Z",
