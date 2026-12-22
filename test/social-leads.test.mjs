@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   DOGFOOD_BRAND,
+  disclosureLine,
   finishReply,
   intentScore,
   leadBrand,
@@ -422,4 +423,35 @@ test("no source file holds an endpoint that posts, replies, messages or votes", 
       `${file}: only the Reddit token request POSTs`
     );
   }
+});
+
+test("promo posts and statements score below the bar, and short links are never taken for their site", () => {
+  const promo = intentScore({
+    body: "Want your site cited by ChatGPT? Here's how we do AEO for clients 👇 #SEO #AEO https://buff.ly/3xYzAbc"
+  });
+  assert.ok(promo.score < 40, `promo scored ${promo.score}`);
+  const statement = intentScore({ body: "SEO and ChatGPT ranking are changing fast. Google search is not dead?" });
+  assert.ok(statement.score < 40, `statement scored ${statement.score}`);
+  assert.ok(intentScore({ body: "How do I get my site to show up in ChatGPT?" }).score >= 40);
+  assert.ok(intentScore({ body: "My bakery isn't ranking on Google at all, what am I missing?" }).score >= 40);
+  assert.equal(siteFromText("full post: buff.ly/3xYzAbc", ["https://buff.ly/3xYzAbc", "https://lnkd.in/abc"]), "");
+});
+
+test("an agency draft ends with a disclosure even before a name is saved", () => {
+  const brand = leadBrand("agency", {});
+  assert.equal(disclosureLine("agency", brand), "Disclosure: I do SEO work for clients.");
+  const reply = finishReply("Fix the robots.txt rule.", { mode: "agency", brand });
+  assert.match(reply, /Disclosure: I do SEO work for clients\.$/);
+  assert.ok(replyWarnings(reply, { source: "reddit", brand }).some((w) => w.includes("Add your name or agency")));
+});
+
+test("a scan on default settings still records when it ran and what each source did", async () => {
+  const env = worldEnv();
+  const { fetcher } = vendorStub({ judge: false });
+  await scanLeads(env, FOUNDER, "dogfood", { fetcher, now: NOW, audit, isPrivate: async () => false });
+  const { settings } = await leadOverview(env, FOUNDER.ownerEmail, "dogfood", { now: NOW });
+  assert.equal(settings.lastScanAt, new Date(NOW).toISOString());
+  assert.equal(typeof settings.lastScan.fetched, "number");
+  assert.ok(settings.lastScan.sources.x !== undefined);
+  assert.equal(settings.enabled, false, "a manual scan never switches scheduled scans on");
 });

@@ -63,7 +63,10 @@ export function cleanSources(list) {
 }
 
 const ASKING =
-  /\b(how (do|can|should|would) (i|we|you)|any ?(one|body) (know|recommend|help|tried)|need (some )?help|help me|advice|tips\??|what am i doing wrong|why (isn'?t|is not|doesn'?t|does not|won'?t|can'?t)|struggling|can'?t (get|seem)|is it worth|where do i start|recommendations?)\b/i;
+  /\b(how (do|can|should|would) (i|we|you)|any ?(one|body) (know|recommend|help|tried)|need (some )?help|help me|(any|need|want|looking for|some) (advice|tips|recommendations?)|advice\?|tips\?|what am i doing wrong|why (isn'?t|is not|doesn'?t|does not|won'?t|can'?t)|struggling|can'?t (get|seem)|is it worth|where do i start)\b/i;
+const OWN_QUESTION = /\b(i|i'm|i've|im|my|we|we're|our)\b[^.!?\n]{0,160}\?/i;
+const PROMO =
+  /(#\w+[\s\S]*#\w+|\bhere'?s (how|why|what)\b|\bhere are\b|\bread (more|the full)\b|\blearn (how|more|why)\b|\bnew (blog|post|article|video|guide|episode|course)\b|🧵|👇|\b(free|our|my) (guide|checklist|template|e-?book|course|webinar|newsletter)\b|\bsign up\b|\bsubscribe\b|\b(we|i) help\b|\bcase study\b|\b\d+ (tips|ways|steps|mistakes|reasons|tools)\b|\bways to\b)/i;
 const SEO_TOPIC =
   /\b(seo|search engine optimi[sz]ation|rank(ing|s)?|google search|indexed|indexing|search console|backlinks?|organic (traffic|search)|serps?)\b/i;
 const AI_TOPIC =
@@ -83,6 +86,10 @@ export function intentScore({ title = "", body = "", site = "" } = {}) {
     score += 25;
     reasons.push("Asks for help");
   }
+  if (OWN_QUESTION.test(text)) {
+    score += 15;
+    reasons.push("Asks about their own site or business");
+  }
   if (SEO_TOPIC.test(text)) {
     score += 20;
     reasons.push("About search rankings");
@@ -98,6 +105,14 @@ export function intentScore({ title = "", body = "", site = "" } = {}) {
   if (OFFERING.test(text)) {
     score -= 45;
     reasons.push("Reads like an offer, not a question");
+  }
+  if (PROMO.test(text)) {
+    score -= 35;
+    reasons.push("Reads like a promo post");
+  }
+  if (!ASKING.test(text) && !OWN_QUESTION.test(text)) {
+    score = Math.min(score, MIN_INTENT - 1);
+    reasons.push("Doesn't ask for help");
   }
   return { score: Math.max(0, Math.min(100, score)), reasons };
 }
@@ -118,6 +133,30 @@ const NOT_THEIR_SITE = [
   "google.com",
   "goo.gl",
   "bit.ly",
+  "bitly.com",
+  "buff.ly",
+  "ow.ly",
+  "lnkd.in",
+  "dlvr.it",
+  "tinyurl.com",
+  "rebrand.ly",
+  "is.gd",
+  "cutt.ly",
+  "rb.gy",
+  "t.ly",
+  "shorturl.at",
+  "tiny.cc",
+  "bl.ink",
+  "trib.al",
+  "hubs.ly",
+  "hubs.la",
+  "zpr.io",
+  "ift.tt",
+  "fb.me",
+  "amzn.to",
+  "linktr.ee",
+  "beacons.ai",
+  "substack.com",
   "chatgpt.com",
   "openai.com",
   "perplexity.ai",
@@ -285,7 +324,7 @@ export function leadBrand(mode, settings = {}) {
 
 export function disclosureLine(mode, brand) {
   if (mode === "dogfood") return `Disclosure: I work on ${DOGFOOD_BRAND.name}.`;
-  return brand?.name ? `Disclosure: I run ${brand.name}.` : "";
+  return brand?.name ? `Disclosure: I run ${brand.name}.` : "Disclosure: I do SEO work for clients.";
 }
 
 export function selfPromoBanned(rules = []) {
@@ -367,6 +406,11 @@ export function replyWarnings(reply, { source, brand, noLinks = false } = {}) {
   if (!text.trim()) return ["The draft is empty."];
   const disclosure = disclosureWarning(text, brand?.name || "");
   if (disclosure) warnings.push(disclosure.replace("Reddit asks", "communities ask"));
+  if (!brand?.name) {
+    if (!/\bdisclosure\b/i.test(text))
+      warnings.push("End with a line saying you do SEO work for clients: communities ask for it.");
+    warnings.push("Add your name or agency under Keywords so the disclosure says who you are.");
+  }
   const links = text.match(/https?:\/\/\S+/g) || [];
   if (noLinks && links.length) warnings.push("This community bans self-promotion: take the link out.");
   if (links.length > 1) warnings.push("More than one link reads as spam. Keep one at most.");
