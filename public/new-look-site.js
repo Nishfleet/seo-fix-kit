@@ -310,6 +310,22 @@
     else document.querySelector("main").append(details);
   };
 
+  const setLead = (text) => {
+    const lead = hero()?.querySelector(".lead");
+    if (lead) lead.textContent = text;
+  };
+
+  const stackTable = (table) => {
+    if (!table?.tHead) return;
+    const heads = [...table.tHead.rows[0].cells].map((cell) => cell.textContent.trim());
+    for (const row of table.tBodies[0]?.rows || []) {
+      [...row.cells].forEach((cell, index) => {
+        if (index > 0 && cell.colSpan === 1) cell.dataset.head = heads[index];
+      });
+    }
+    table.classList.add("stack-table");
+  };
+
   const smallBusiness = () => {
     const start = hero();
     if (!start || document.querySelector(".check-example")) return;
@@ -340,7 +356,13 @@
     const raw = make("figure", { className: "split-pane split-raw" });
     const code = make("pre");
     code.textContent = '<body>\n  <div id="root">\n    Loading…\n  </div>\n  <script src="/app.js"></script>\n</body>';
-    raw.append(make("p", { className: "split-title" }, "Raw HTML, what a scanner and most AI crawlers read"), code, make("figcaption", {}, caption(0)));
+    const verdict = (tone, text) => make("p", { className: `split-verdict ${verdictClass(tone)}` }, text);
+    raw.append(
+      make("p", { className: "split-title" }, "Raw HTML, what a scanner and most AI crawlers read"),
+      code,
+      make("figcaption", {}, caption(0)),
+      verdict("Real problem", "Most AI crawlers: nothing to read or quote")
+    );
     const real = make("figure", { className: "split-pane split-real" });
     const page = make("div", { className: "split-page" });
     page.setAttribute("aria-hidden", "true");
@@ -352,13 +374,25 @@
       make("span", { className: "split-line short" }),
       make("span", { className: "split-links" })
     );
-    real.append(make("p", { className: "split-title" }, "Real browser, what a visitor and Googlebot see"), page, make("figcaption", {}, caption(1)));
-    view.append(raw, real);
-    if (caption(2)) {
-      const note = make("p", { className: "split-note" });
-      note.append(make("strong", {}, "Repair queue: "), document.createTextNode(caption(2)));
-      view.append(note);
-    }
+    real.append(
+      make("p", { className: "split-title" }, "Real browser, what a visitor and Googlebot see"),
+      page,
+      make("figcaption", {}, caption(1)),
+      verdict("No problem", "Google and visitors: fine")
+    );
+    view.append(
+      raw,
+      real,
+      make(
+        "p",
+        { className: "split-note" },
+        "So the scanner’s three warnings are false alarms for Google, and the page stays invisible to most AI crawlers until its content is in the raw HTML. The repair queue gets that one real problem."
+      )
+    );
+    stackTable(document.querySelector("main .table-scroll table"));
+    setLead(
+      "Raw-HTML scanners flag problems on JavaScript sites that aren’t there, and most AI crawlers read that same raw HTML. SEO Fix Kit compares it with the page a real browser shows, and queues a fix only when something is actually wrong."
+    );
     grid.before(view);
     grid.style.display = "none";
     foldBands("How it compares with free static-vs-rendered checkers", bandByTitle(/^Compared with/));
@@ -367,6 +401,9 @@
   const aiReadiness = () => {
     const start = hero();
     if (!start || document.querySelector(".check-example")) return;
+    setLead(
+      "AI answers start with pages an engine can read. SEO Fix Kit checks your rendered pages, schema, links and sitemap, and ranks the problems by the traffic behind them."
+    );
     start.after(
       exampleCard({
         label: "Example result · a product page",
@@ -395,9 +432,16 @@
     for (const el of document.querySelectorAll("main h3, main :is(p, li) > strong:first-child")) {
       const text = el.textContent.trim();
       const match = text.match(/^(.*?)(?:\s+—|:)\s+(\d+) of 26/);
-      if (match) found.push([match[1].trim(), Number(match[2])]);
+      if (!match) continue;
+      found.push([match[1].trim(), Number(match[2])]);
+      if (el.children.length === 0) el.textContent = text.replace(" — ", ": ");
     }
     if (found.length < 4) return;
+    const lead = start.querySelector(".lead");
+    if (lead)
+      lead.textContent = lead.textContent
+        .replace("On 2026-11-12", "On 12 Nov 2026")
+        .replace(" and the fix — no store is named,", " and the fix. No store is named,");
     const rows = found.sort((a, b) => b[1] - a[1]).slice(0, 8);
     const chart = make("section", { className: "store-chart" });
     chart.setAttribute("aria-label", "How many of 26 stores had each problem");

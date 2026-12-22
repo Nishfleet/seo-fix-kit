@@ -746,12 +746,12 @@
   color: var(--ink-3);
 }
 
-:root[data-look="new"] body:has(.site-header) main .check-example .verdict {
+:root[data-look="new"] body:has(.site-header) main .verdict {
   font-weight: var(--weight-medium);
   white-space: nowrap;
 }
 
-:root[data-look="new"] body:has(.site-header) main .check-example .verdict::before {
+:root[data-look="new"] body:has(.site-header) main .verdict::before {
   border-radius: 2px;
   content: "";
   display: inline-block;
@@ -761,21 +761,21 @@
   width: 8px;
 }
 
-:root[data-look="new"] body:has(.site-header) main .check-example .verdict-alarm::before {
+:root[data-look="new"] body:has(.site-header) main .verdict-alarm::before {
   background: var(--line-2);
   outline: 1px solid var(--ink-3);
   outline-offset: -1px;
 }
 
-:root[data-look="new"] body:has(.site-header) main .check-example .verdict-ok::before {
+:root[data-look="new"] body:has(.site-header) main .verdict-ok::before {
   background: var(--accent-line);
 }
 
-:root[data-look="new"] body:has(.site-header) main .check-example .verdict-bad {
+:root[data-look="new"] body:has(.site-header) main .verdict-bad {
   color: var(--bad);
 }
 
-:root[data-look="new"] body:has(.site-header) main .check-example .verdict-bad::before {
+:root[data-look="new"] body:has(.site-header) main .verdict-bad::before {
   background: var(--bad);
 }
 
@@ -1042,7 +1042,7 @@
 }
 
 :root[data-look="new"] body:has(.site-header) main .store-squares i.on {
-  background: var(--bad);
+  background: var(--ink);
 }
 
 :root[data-look="new"] body:has(.site-header) main .store-count {
@@ -1179,11 +1179,16 @@
 
 /* Example tables on phones: one block per row, each value under its column name. */
 @media (max-width: 600px) {
-  :root[data-look="new"] body:has(.site-header) main .check-example-scroll thead {
+  :root[data-look="new"] body:has(.site-header) main .stack-table {
+    min-width: 0;
+    width: 100%;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) thead {
     display: none;
   }
 
-  :root[data-look="new"] body:has(.site-header) main .check-example-scroll tr {
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) tr {
     border-top: 1px solid var(--line-2);
     display: grid;
     gap: 6px 16px;
@@ -1191,29 +1196,49 @@
     padding: 12px;
   }
 
-  :root[data-look="new"] body:has(.site-header) main .check-example-scroll tr:first-child {
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) tr:first-child {
     border-top: 0;
   }
 
-  :root[data-look="new"] body:has(.site-header) main .check-example-scroll :is(th, td) {
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) :is(th, td) {
     border: 0;
     padding: 0;
   }
 
-  :root[data-look="new"] body:has(.site-header) main .check-example-scroll th[scope="row"],
-  :root[data-look="new"] body:has(.site-header) main .check-example-scroll td.verdict {
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) th[scope="row"],
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) td.verdict {
     grid-column: 1 / -1;
   }
 
-  :root[data-look="new"] body:has(.site-header) main .check-example-scroll th[scope="row"] {
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) th[scope="row"] {
     font-weight: var(--weight-semibold);
   }
 
-  :root[data-look="new"] body:has(.site-header) main .check-example-scroll td[data-head]::before {
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) td[data-head]::before {
     color: var(--ink-3);
     content: attr(data-head);
     display: block;
     font-size: 12px;
     font-weight: var(--weight-regular);
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-verdict {
+  font-size: 14px;
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) main .stack-table tbody th {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .stack-table td[colspan] {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .about-proof .client-figure {
+    font-size: 30px;
+    white-space: nowrap;
   }
 }
