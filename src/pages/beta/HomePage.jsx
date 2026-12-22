@@ -180,6 +180,7 @@ function SetupSteps({ steps, onAudit }) {
               {step === current && <span>{step.detail}</span>}
             </span>
             {step === current &&
+              !step.running &&
               (step.to.startsWith("#") ? (
                 <a className="app-card-link" href={step.to} onClick={onAudit}>
                   {step.cta}
@@ -196,7 +197,7 @@ function SetupSteps({ steps, onAudit }) {
   );
 }
 
-export function Overview({ accountData, auditPanel, message, status, onRetry }) {
+export function Overview({ accountData, auditPanel, auditRun, message, status, onRetry }) {
   const location = useLocation();
   const metrics = accountData?.metrics || {};
   const reports = accountData?.recentReports || [];
@@ -216,11 +217,17 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
   const [hashClosed, setHashClosed] = useState(false);
   const hashWantsAudit = location.hash === "#new-audit" && !hashClosed;
   const auditRef = useRef(null);
+  const runState = auditRun?.status || "idle";
+  const auditBusy = runState === "loading" || runState === "done";
   const steps = [
     {
-      done: hasReports,
+      done: hasReports || runState === "done",
+      running: runState === "loading",
       title: "Run your first audit",
-      detail: "Start with your homepage, pricing page or best-selling product page.",
+      detail:
+        runState === "loading"
+          ? "In progress. The audit keeps running if you leave this page."
+          : "Start with your homepage, pricing page or best-selling product page.",
       to: "#new-audit",
       cta: "Run audit"
     },
@@ -284,7 +291,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
       {status === "error" && <LoadError message={message} onRetry={onRetry} />}
       {showAudit && (
         <section className="app-card home-audit" id="new-audit" ref={auditRef} aria-labelledby="new-audit-title">
-          <div className="app-card-head">
+          <div className="app-card-head" hidden={auditBusy}>
             <h2 id="new-audit-title">
               {hasReports ? "New audit" : "Run your first audit"}{" "}
               <HelpLink article="first-audit" label="Run your first audit" />

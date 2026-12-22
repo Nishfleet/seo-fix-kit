@@ -2949,6 +2949,7 @@
   "In Plausible: Account settings, API keys, New API key, Stats API.",
   "In PostHog: Settings, Personal API keys, Create key with Query read for this project. The project ID is in the project’s address. For EU Cloud use https://eu.posthog.com.",
   "In progress",
+  "In progress. The audit keeps running if you leave this page.",
   "in review",
   "in Search Console",
   "In Search Console, open Performance, then Generative AI, pick a date range and choose Export (CSV, Excel or the zip).",
