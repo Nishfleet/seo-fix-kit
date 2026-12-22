@@ -360,3 +360,67 @@
     display: none;
   }
 }
+
+/* Primary buttons: plain black on light, no green edge or glow. Green stays for data and links. */
+:root[data-theme="light"] .app-shell .app-button {
+  border: 0;
+  box-shadow: var(--btn-primary-shadow);
+}
+
+:root[data-theme="light"] .app-shell .app-button:hover:not(:disabled) {
+  background: var(--btn-primary-bg-hover);
+  filter: none;
+}
+
+/* One tab style everywhere in the app: plain labels, a black underline on the selected tab. */
+.app-shell .report-tabs {
+  border-bottom: 1px solid var(--line);
+  gap: 22px;
+}
+
+.app-shell .report-tabs :is(button, a) {
+  border-bottom-width: 2px;
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 42px;
+  padding: 0;
+}
+
+.app-shell .report-tabs :is(button[aria-selected="true"], a[aria-current="page"]) {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+}
+
+.app-shell .report-tab-count {
+  background: none;
+  color: var(--ink-muted);
+  padding: 0;
+}
+
+/* Phones: a long tab row scrolls sideways. The right edge fades so the cut-off tab reads as "more this way",
+   and the end padding lets the last tab scroll clear of the fade. */
+@media (max-width: 860px) {
+  .app-shell .report-tabs {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+    padding-inline-end: 40px;
+    scroll-padding-inline: 0 40px;
+    scroll-snap-type: x proximity;
+  }
+
+  .app-shell .report-tabs :is(button, a) {
+    scroll-snap-align: start;
+  }
+
+  /* The floating Chat pill would cover content above the tab bar; Chat lives in the More menu instead. */
+  body:has(.app-tabbar) #sfk-chat .sfk-chat-toggle {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .app-shell .report-tabs:dir(rtl) {
+    -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(270deg, #000 calc(100% - 40px), transparent);
+  }
+}
