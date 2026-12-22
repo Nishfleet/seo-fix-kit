@@ -5,7 +5,7 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { SearchValue } from "./ScoreGain.jsx";
 import { findingAnchor, formatLoadMs } from "../../lib/format.js";
 import { Suspense, lazy } from "react";
-import { TableExport } from "../../components/TableExport.jsx";
+import { TableExportMenu } from "./TableExportMenu.jsx";
 
 const IgnoreIssueControl = lazy(() =>
   import("./IgnoreIssue.jsx").then((module) => ({ default: module.IgnoreIssueControl }))
@@ -306,7 +306,7 @@ export function PageSummaryTable({ pages }) {
   if (!pages?.length) return <p className="quiet-note">No page details were saved for this audit.</p>;
   return (
     <>
-      <TableExport
+      <TableExportMenu
         filename="crawled-pages"
         label="crawled pages"
         rows={[

@@ -641,7 +641,10 @@ test("an owner deletes their account from Billing and their reports go with it",
   await expect(page.getByText("No reports yet.")).toBeVisible();
 });
 
-test("a report owner uploads a server log and sees what Googlebot crawled", async ({ page, request }, testInfo) => {
+test("an owner uploads a server log from the site's connections and sees what Googlebot crawled", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "logs");
   await page.goto("/beta");
   await page.getByLabel("Email").fill(email);
@@ -653,7 +656,11 @@ test("a report owner uploads a server log and sees what Googlebot crawled", asyn
 
   await page.goto(`/beta/reports/${id}`);
   await page.getByRole("tab", { name: /Pages/ }).click();
-  const panel = page.getByRole("region", { name: "See what Googlebot and AI crawlers actually request" });
+  await page.getByRole("link", { name: "Open this site’s connections →" }).click();
+  await expect(page).toHaveURL(/\/beta\/sites\/acme-widgets\.example#connections$/);
+  await expect(page.getByRole("tab", { name: "Connections" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: /^Server logs/ }).click();
+  const panel = page.getByRole("dialog", { name: "Server logs" });
   const googlebot = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
   const log = [
     `66.249.66.1 - - [20/Nov/2026:10:00:00 +0000] "GET / HTTP/1.1" 200 512 "-" "${googlebot}"`,
@@ -1370,8 +1377,12 @@ test("an owner opens a site from the Sites list and sees its score, every page a
   await expect(page.getByRole("table", { name: "Reports for this site" }).getByRole("row")).toHaveCount(3);
   await page.getByRole("tab", { name: "Settings" }).click();
   await expect(page.getByRole("button", { name: "Pause weekly checks" })).toBeVisible();
-  await page.getByText("Google data").first().click();
-  await expect(page.getByRole("region", { name: "Google data" })).toBeVisible();
+  await page.getByRole("tab", { name: "Connections" }).click();
+  await page.getByRole("button", { name: /^Google data/ }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Google data" }).getByRole("region", { name: "Google data" })
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await page.getByRole("tab", { name: "Overview" }).click();
   await page.getByRole("button", { name: "Run an audit" }).click();

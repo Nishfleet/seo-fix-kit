@@ -4,7 +4,7 @@ import { useState } from "react";
 import { SEGMENT_LIMIT, autoSegments, summarizeSegments } from "../../../shared/page-segments.js";
 import { apiRequest } from "../../api.js";
 import { formatCount } from "../../lib/format.js";
-import { TableExport } from "../../components/TableExport.jsx";
+import { TableExportMenu } from "./TableExportMenu.jsx";
 
 const segmentsPath = (host) => `/api/sites/${encodeURIComponent(host)}/segments`;
 
@@ -175,7 +175,7 @@ export default function SegmentsPanel({ report, pages }) {
         />
       ) : (
         <>
-          <TableExport
+          <TableExportMenu
             filename="page-segments"
             label="page segments"
             rows={[

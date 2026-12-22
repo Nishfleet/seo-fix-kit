@@ -19,7 +19,7 @@ import {
 } from "../../../shared/issue-list.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
-import { formatCount } from "../../lib/format.js";
+import { formatCount, hostKey } from "../../lib/format.js";
 import { summarizePages } from "../../lib/page-scoring.js";
 import { fetchBrief, fixKitDownloadUrl, loadFixKit } from "../../lib/requests.js";
 import { ClientReportPanel } from "./ClientReportPanel.jsx";
@@ -49,25 +49,14 @@ import { TeamRepairBoard } from "./TeamRepairBoard.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 const FirstReportTour = lazy(() => import("./FirstReportTour.jsx"));
-const LogAnalysisPanel = lazy(() =>
-  import("./LogAnalysisPanel.jsx").then((module) => ({ default: module.LogAnalysisPanel }))
-);
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const AgencyKitPanel = lazy(() => import("./AgencyKitPanel.jsx"));
 const ReportAssistant = lazy(() => import("./ReportAssistant.jsx"));
-const AiCrawlerPanel = lazy(() => import("./AiCrawlerPanel.jsx"));
-const AgentDeskPanel = lazy(() => import("./AgentDeskPanel.jsx"));
-const RealVisitorPanel = lazy(() => import("./RealVisitorPanel.jsx"));
-const ClarityPanel = lazy(() => import("./ClarityPanel.jsx"));
-const IntegrationsPanel = lazy(() => import("./IntegrationsPanel.jsx"));
-const CallRailPanel = lazy(() => import("./CallRailPanel.jsx"));
+const ReportConnections = lazy(() => import("./ReportConnections.jsx"));
 const CallRailProofPanel = lazy(() =>
   import("./CallRailPanel.jsx").then((module) => ({ default: module.CallRailProofPanel }))
 );
-const BigQueryPanel = lazy(() => import("./BigQueryPanel.jsx"));
-const ChannelsPanel = lazy(() => import("./ChannelsPanel.jsx"));
-const DeployHooksPanel = lazy(() => import("./DeployHooksPanel.jsx"));
 const KeywordVolumePanel = lazy(() => import("./KeywordVolumePanel.jsx"));
 const KeywordIdeasPanel = lazy(() => import("./KeywordIdeasPanel.jsx"));
 const PaidAdsPanel = lazy(() => import("./PaidAdsPanel.jsx"));
@@ -990,22 +979,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               {["ready", "empty"].includes(resourceWaterfall?.status) && (
                 <ResourceWaterfallPanel waterfall={resourceWaterfall} />
               )}
-              {report.id && (
-                <Suspense fallback={null}>
-                  <LogAnalysisPanel reportId={report.id} />
-                </Suspense>
-              )}
               {report.id && !report.teaser && (
                 <Suspense fallback={null}>
-                  <RealVisitorPanel reportId={report.id} />
-                  <ClarityPanel reportId={report.id} />
-                  <AiCrawlerPanel reportId={report.id} />
-                  <AgentDeskPanel reportId={report.id} />
-                  <IntegrationsPanel reportId={report.id} />
-                  <CallRailPanel />
-                  <BigQueryPanel host={new URL(report.url).hostname} />
-                  <ChannelsPanel reportId={report.id} />
-                  <DeployHooksPanel reportId={report.id} />
+                  <ReportConnections host={hostKey(report.url)} reportId={report.id} />
                 </Suspense>
               )}
               {report.pages?.length > 0 && (

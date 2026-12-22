@@ -11,17 +11,15 @@ import { HelpLink } from "../../components/HelpLink.jsx";
 import { formatDate, formatShortDate, hostKey, safeHostnameLabel } from "../../lib/format.js";
 import { auditScheduleDetail, expiryDetail, keyPageDetail, uptimeDetail } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
-import { fetchAiSearchPerformance, fetchAnalyticsSources, fetchGoogleStatus, fetchReport } from "../../lib/requests.js";
+import { fetchReport } from "../../lib/requests.js";
 import { CrawlMap } from "./CrawlMap.jsx";
+import { SiteConnections } from "./SiteConnections.jsx";
 import { pagesOf } from "../../lib/crawl-map.js";
 import { sitePath } from "../../lib/site-paths.js";
 import "./sites.css";
 
 const GoogleDataCard = lazy(() =>
   import("./GoogleDataCard.jsx").then((module) => ({ default: module.GoogleDataCard }))
-);
-const AiSearchHistoryCard = lazy(() =>
-  import("./AiSearchHistoryCard.jsx").then((module) => ({ default: module.AiSearchHistoryCard }))
 );
 const BingWebmasterCard = lazy(() =>
   import("./BingWebmasterCard.jsx").then((module) => ({ default: module.BingWebmasterCard }))
@@ -31,9 +29,6 @@ const ClientReportRecipients = lazy(() =>
 );
 const LargeCrawlCard = lazy(() =>
   import("./LargeCrawlCard.jsx").then((module) => ({ default: module.LargeCrawlCard }))
-);
-const AnalyticsSourceCard = lazy(() =>
-  import("./AnalyticsSourceCard.jsx").then((module) => ({ default: module.AnalyticsSourceCard }))
 );
 const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
 const MicrosoftAdsCard = lazy(() =>
@@ -47,6 +42,7 @@ const TABS = [
   ["overview", "Overview"],
   ["reports", "Reports"],
   ["pages", "Pages"],
+  ["connections", "Connections"],
   ["settings", "Settings"]
 ];
 
@@ -350,53 +346,6 @@ function SourceRow({ title, detail, state = null, children }) {
   );
 }
 
-function useSourceStates(host, enabled) {
-  const google = useQuery({ queryKey: queryKeys.google, queryFn: fetchGoogleStatus, enabled });
-  const history = useQuery({
-    queryKey: queryKeys.aiSearchPerformance(host),
-    queryFn: () => fetchAiSearchPerformance(host),
-    enabled,
-    retry: false
-  });
-  const analytics = useQuery({ queryKey: ["analytics-sources"], queryFn: fetchAnalyticsSources, enabled });
-  const paid = { label: "Paid plans" };
-  const off = { label: "Not connected" };
-  const on = { label: "Connected", on: true };
-  const g = google.data;
-  const h = history.data;
-  const a = analytics.data;
-  return {
-    google: !g
-      ? null
-      : !g.configured
-        ? { hidden: true }
-        : !g.eligible
-          ? paid
-          : g.connection && (g.siteLinks || []).some((link) => hostKey(link.host) === host)
-            ? on
-            : g.connection
-              ? { label: "Pick a property" }
-              : off,
-    history:
-      history.error?.status === 402 || h?.locked
-        ? { hidden: true }
-        : !h
-          ? null
-          : h.google?.api || h.google?.days > 0 || h.bing?.days > 0
-            ? { label: "Imported", on: true }
-            : { label: "Nothing imported" },
-    analytics: !a
-      ? null
-      : !a.available
-        ? { label: "Coming soon" }
-        : !a.eligible
-          ? paid
-          : (a.sources || []).some((source) => hostKey(source.host) === host)
-            ? on
-            : off
-  };
-}
-
 function useReport(path) {
   const id = reportIdOf(path);
   return useQuery({ queryKey: queryKeys.report(id), queryFn: () => fetchReport(id), enabled: Boolean(id) });
@@ -565,7 +514,6 @@ function SiteSettings({ entry, accountData, ...props }) {
   const verified = !site || site.status === "verified";
   const monitor = entry.schedule;
   const siteList = site ? [site] : [];
-  const states = useSourceStates(hostKey(entry.host), Boolean(site && verified));
   return (
     <>
       <section className="site-setting" aria-labelledby="weekly-title">
@@ -638,29 +586,6 @@ function SiteSettings({ entry, accountData, ...props }) {
           <StatusMessage tone={siteStatus}>{siteMessage}</StatusMessage>
         </section>
       )}
-      {site && verified && (
-        <section className="site-setting site-sources" aria-labelledby="sources-title">
-          <h2 id="sources-title">Data sources</h2>
-          <p className="site-setting-note">Connect these to rank fixes by real traffic. Each one is optional.</p>
-          {!states.google?.hidden && (
-            <SourceRow title="Google data" detail="Search Console and GA4" state={states.google}>
-              <GoogleDataCard sites={siteList} />
-            </SourceRow>
-          )}
-          {!states.history?.hidden && (
-            <SourceRow title="AI search history" detail="Search Console and Bing AI exports" state={states.history}>
-              <AiSearchHistoryCard sites={siteList} />
-            </SourceRow>
-          )}
-          <SourceRow
-            title="Traffic without GA4"
-            detail="Plausible, Fathom, Matomo, PostHog or Umami"
-            state={states.analytics}
-          >
-            <AnalyticsSourceCard sites={siteList} />
-          </SourceRow>
-        </section>
-      )}
       {site && onSiteRemove && (
         <section className="site-setting site-remove" aria-labelledby="remove-title">
           <h2 id="remove-title">Remove this site</h2>
@@ -682,7 +607,11 @@ function SiteSettings({ entry, accountData, ...props }) {
 
 function SitePage({ host, ...props }) {
   const { accountData, message, onRetry, onRunAudit, onSiteVerify, siteStatus, status } = props;
-  const [tab, setTab] = useState("overview");
+  const location = useLocation();
+  const [tab, setTab] = useState(() => {
+    const wanted = String(location.hash || "").replace(/^#/, "");
+    return TABS.some(([key]) => key === wanted) ? wanted : "overview";
+  });
   const loaded = Boolean(accountData);
   const entry = siteEntries(accountData).find((item) => hostKey(item.host) === host) || auditedOnly(accountData, host);
   const monitoringLocked = accountData?.monitoring?.status === "plan_required" || accountData?.monitoring?.limit === 0;
@@ -778,6 +707,9 @@ function SitePage({ host, ...props }) {
               ))}
             {tab === "reports" && <SiteReports entry={entry} />}
             {tab === "pages" && <SitePages entry={entry} />}
+            {tab === "connections" && (
+              <SiteConnections entry={entry} reportId={reportIdOf(entry.progress?.reportPath)} />
+            )}
             {tab === "settings" && <SiteSettings accountData={accountData} entry={entry} {...props} />}
           </div>
         </>

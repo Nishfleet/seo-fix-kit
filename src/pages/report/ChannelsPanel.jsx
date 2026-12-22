@@ -359,18 +359,18 @@ export default function ChannelsPanel({ reportId }) {
       {data.eligible && (
         <>
           <YouTubeSection reportId={reportId} youtube={data.youtube} />
-          <PinterestSection
-            available={data.available.pinterest}
-            connected={Boolean(connected.pinterest)}
-            reportId={reportId}
-          />
-          <EtsySection available={data.available.etsy} connected={Boolean(connected.etsy)} reportId={reportId} />
-          <AmazonSection
-            available={data.available.amazon}
-            connected={Boolean(connected.amazon)}
-            marketplaces={data.marketplaces}
-            reportId={reportId}
-          />
+          {data.available.pinterest && (
+            <PinterestSection available connected={Boolean(connected.pinterest)} reportId={reportId} />
+          )}
+          {data.available.etsy && <EtsySection available connected={Boolean(connected.etsy)} reportId={reportId} />}
+          {data.available.amazon && (
+            <AmazonSection
+              available
+              connected={Boolean(connected.amazon)}
+              marketplaces={data.marketplaces}
+              reportId={reportId}
+            />
+          )}
           {Object.keys(connected).length > 0 && (
             <p className="cms-edge-actions">
               {Object.entries(connected).map(([provider, info]) => (
