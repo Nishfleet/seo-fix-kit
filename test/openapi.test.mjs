@@ -8,10 +8,11 @@ import { VERSION, ROOT_PUBLIC_PATHS } from "../shared/audit-engine.js";
 import { SDK_FILES } from "../server/generate-sdk.js";
 import { sdkOperations } from "../shared/sdk-generator.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { SOCIAL_LEADS_ENABLED } from "../shared/feature-switches.js";
 
 const ctx = { waitUntil() {}, passThroughOnException() {} };
 const get = (path) => app.fetch(new Request(`https://seofixkit.com${path}`), { WAITLIST_DB: createTestD1() }, ctx);
-const WORKER_ONLY = /\/batches\//;
+const WORKER_ONLY = SOCIAL_LEADS_ENABLED ? /\/batches\// : /\/batches\/|\/social-leads/;
 
 async function workerRoutes() {
   const source = await readFile(new URL("../worker/index.js", import.meta.url), "utf8");

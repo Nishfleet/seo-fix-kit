@@ -10,7 +10,7 @@ const test = base.extend({
 
 const WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const PUBLIC_PAGES = ["/", "/pricing", "/check", "/demo", "/security", "/accessibility", "/docs", "/tools", "/support"];
-const APP_SECTIONS = ["Home", "Reports", "Sites", "Leads", "Settings"];
+const APP_SECTIONS = ["Home", "Reports", "Sites", "Settings"];
 
 async function seriousViolations(page) {
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();

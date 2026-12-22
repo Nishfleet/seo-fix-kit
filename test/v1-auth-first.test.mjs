@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { SOCIAL_LEADS_ENABLED } from "../shared/feature-switches.js";
 import { app } from "../worker/index.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -9,7 +10,8 @@ test("every /v1 route answers a caller with no API key with 401, whatever the in
   const env = { WAITLIST_DB: createTestD1() };
   const routes = new Map();
   for (const { method, path } of app.routes) {
-    if (path.startsWith("/v1/") && method !== "ALL") routes.set(`${method} ${path}`, { method, path });
+    if (path.startsWith("/v1/") && method !== "ALL" && (SOCIAL_LEADS_ENABLED || !path.startsWith("/v1/social-leads")))
+      routes.set(`${method} ${path}`, { method, path });
   }
   assert.ok(routes.size > 100, `only ${routes.size} /v1 routes found`);
   const wrong = [];

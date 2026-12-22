@@ -1,3 +1,13 @@
+import { SOCIAL_LEADS_ENABLED } from "../../shared/feature-switches.js";
+
+export const SOCIAL_LEAD_TOOLS = Object.freeze([
+  "list_social_leads",
+  "find_social_leads",
+  "add_social_lead",
+  "update_social_lead",
+  "set_social_lead_settings"
+]);
+
 const SETS = {
   core: [
     "page_check",
@@ -95,11 +105,7 @@ const SETS = {
     "record_post",
     "check_posts",
     "publish_post",
-    "list_social_leads",
-    "find_social_leads",
-    "add_social_lead",
-    "update_social_lead",
-    "set_social_lead_settings"
+    ...(SOCIAL_LEADS_ENABLED ? SOCIAL_LEAD_TOOLS : [])
   ],
   ai: [
     "get_ai_visibility",
