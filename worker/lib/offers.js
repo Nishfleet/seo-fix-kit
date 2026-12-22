@@ -117,16 +117,25 @@ async function agencyCheckoutReady(env) {
  * @returns {Promise<boolean>}
  */
 async function monitoringEntitlementSchemaReady(env) {
+  const db = env.WAITLIST_DB;
+  if (db && SCHEMA_READY.has(db)) return true;
   try {
-    await env.WAITLIST_DB.prepare(
-      "SELECT owner_email, offer_key, subscription_id, limits_json, revoked_at FROM offer_entitlements LIMIT 1"
-    ).first();
-    await env.WAITLIST_DB.prepare("SELECT owner_email, offer_key, event FROM offer_entitlement_events LIMIT 1").first();
+    await Promise.all([
+      db
+        .prepare(
+          "SELECT owner_email, offer_key, subscription_id, limits_json, revoked_at FROM offer_entitlements LIMIT 1"
+        )
+        .first(),
+      db.prepare("SELECT owner_email, offer_key, event FROM offer_entitlement_events LIMIT 1").first()
+    ]);
+    SCHEMA_READY.add(db);
     return true;
   } catch {
     return false;
   }
 }
+
+const SCHEMA_READY = new WeakSet();
 
 export {
   agencyCheckoutReady,

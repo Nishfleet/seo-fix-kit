@@ -50,6 +50,7 @@ test("Home shows a loading shape, not the first-audit welcome, until the dashboa
     await held;
     await route.continue();
   });
+  await page.addInitScript(() => localStorage.removeItem("seofixkit_account_summary"));
   await page.reload();
   await expect(page.getByRole("region", { name: "Loading your sites" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Run your first audit" })).toHaveCount(0);

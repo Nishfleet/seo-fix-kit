@@ -7,6 +7,7 @@ import { captureFirstTouch } from "./lib/browser.js";
 import { loadExtrasAfterLoad } from "./lib/after-load.js";
 import { pathUiLanguage, startUiTranslation } from "./lib/ui-language.js";
 import { queryClient } from "./lib/queries.js";
+import { keepAccountSummary, warmAccountSummary } from "./lib/account-warmup.js";
 import "./styles.css";
 
 const app = (
@@ -19,6 +20,8 @@ const app = (
   </React.StrictMode>
 );
 
+warmAccountSummary();
+keepAccountSummary();
 captureFirstTouch();
 loadExtrasAfterLoad();
 
