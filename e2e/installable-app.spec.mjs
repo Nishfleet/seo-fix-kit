@@ -22,7 +22,7 @@ test("the app can be installed and offers push on the alerts page", async ({ pag
     .poll(() => page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration("/"))))
     .toBe(true);
 
-  await page.goto("/beta/developers");
+  await page.goto("/beta/settings/notifications");
   await expect(page.getByRole("heading", { name: "Push notifications" })).toBeVisible();
   await expect(page.getByText(/switched on for SEO Fix Kit yet|Home Screen first|can’t receive push/)).toBeVisible();
 });

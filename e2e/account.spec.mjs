@@ -368,7 +368,7 @@ test("the overview shows each site's progress and the Alerts page switches audit
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
 
-  await page.goto("/beta/developers");
+  await page.goto("/beta/settings/notifications");
   const toggle = page.getByRole("switch", { name: "Email updates" });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await toggle.click();
@@ -577,7 +577,7 @@ test("an owner deletes their account from Billing and their reports go with it",
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await request.post("/__e2e/reports", { data: { ownerEmail: email } });
 
-  await page.goto("/beta/billing");
+  await page.goto("/beta/settings/privacy");
   const card = page.getByRole("region", { name: "Delete account" });
   const confirm = card.getByLabel("Type your email to confirm");
   const button = card.getByRole("button", { name: "Delete account" });

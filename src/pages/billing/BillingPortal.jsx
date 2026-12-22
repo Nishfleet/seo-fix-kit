@@ -1,6 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { Link } from "../../lib/router.jsx";
+import { useLocation, useNavigate } from "../../lib/router-hooks.js";
+import { SETTINGS_TABS, settingsTabFromPath, settingsTabPath } from "./settings-tabs.js";
+import { EmailUpdatesCard } from "../beta/CustomerDashboard.jsx";
+import "./settings.css";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { deliveryReadinessLabel, deliveryReadinessText } from "../../delivery-readiness-copy.js";
@@ -24,6 +28,10 @@ const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
 const RegionalSettingsCard = lazy(() => import("./RegionalSettingsCard.jsx"));
 const AppearanceCard = lazy(() => import("./AppearanceCard.jsx"));
 const SearchTermSharingCard = lazy(() => import("./SearchTermSharingCard.jsx"));
+const TeamSettings = lazy(() => import("./TeamSettings.jsx"));
+const TeamSignInPanel = lazy(() => import("./TeamSignInPanel.jsx"));
+const PushCard = lazy(() => import("../beta/PushCard.jsx"));
+const SsoCard = lazy(() => import("../beta/SsoCard.jsx").then((module) => ({ default: module.SsoCard })));
 
 const PlanLifecycle = lazy(() => import("./PlanLifecycle.jsx").then((module) => ({ default: module.PlanLifecycle })));
 const BillingExtras = lazy(() => import("./BillingExtras.jsx"));
@@ -293,7 +301,28 @@ function YearlyToggle({ checked, onChange, annual }) {
   );
 }
 
+function SettingsTabs({ tab }) {
+  const navigate = useNavigate();
+  return (
+    <div className="report-tabs settings-tabs" role="tablist" aria-label="Settings">
+      {SETTINGS_TABS.map(([key, label]) => (
+        <button
+          aria-controls="settings-panel"
+          aria-selected={tab === key}
+          key={key}
+          onClick={() => navigate(settingsTabPath(key))}
+          role="tab"
+          type="button"
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, onSignedOut = () => {} }) {
+  const tab = settingsTabFromPath(useLocation().pathname);
   const [checkoutParam] = useState(() => new URLSearchParams(window.location.search).get("checkout") || "");
   const [returnedAt] = useState(() => Date.now());
   const billingQuery = useQuery({
@@ -418,268 +447,301 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
     "Audits and weekly checks for verified sites are free during the beta. You pay only if you buy a Fix Pack."
   );
   return (
-    <div className="app-page">
-      <PageHeader
-        title="Account and billing"
-        description="Your plan, Fix Packs, payments and account. Dodo Payments handles checkout as the merchant of record."
-      />
-
-      {billingQuery.isError && (
-        <LoadError
-          message={billingQuery.error?.message || "Billing details didn’t load. Try again."}
-          onRetry={() => billingQuery.refetch()}
-        />
-      )}
-      {billingQuery.isPending && (
-        <section className="app-card" aria-label="Loading billing">
-          <SkeletonRows rows={4} label="Loading billing" />
-        </section>
-      )}
-      {billing && (
-        <>
-          {checkoutNotice && <StatusMessage tone={checkoutNotice.tone}>{checkoutNotice.text}</StatusMessage>}
-          <section className="app-card" aria-labelledby="plan-title">
-            <div className="app-card-head">
-              <h2 id="plan-title">
-                Your plan <HelpLink article="plans" label="Plans" />
-              </h2>
-              <Badge tone={monitoringActive || agencyActive ? "good" : "info"}>{planName}</Badge>
-            </div>
-            <p className="app-card-text">
-              Signed in as <strong>{billing.owner?.email || ownerEmail}</strong>. {planText}
-            </p>
-            {billing.manageBilling && <ManageBillingButton />}
-            {billing.manageBilling && (
-              <Suspense fallback={null}>
-                <PlanLifecycle />
-              </Suspense>
-            )}
-            {monitoring.checkoutReady && !monitoringActive && !agencyActive && (
-              <div>
-                {annualReady.proof_monitoring && (
-                  <YearlyToggle annual={annualFor("proof_monitoring")} checked={yearly} onChange={setYearly} />
-                )}
-                <button
-                  className="app-button"
-                  disabled={monitoringDisabled}
-                  onClick={startMonitoringCheckout}
-                  type="button"
-                >
-                  {monitoringCheckoutStatus === "submitting"
-                    ? "Opening checkout…"
-                    : trialDays
-                      ? `Start ${trialDays}-day free trial`
-                      : "Get Pro"}
-                </button>
-                <StatusMessage tone={monitoringCheckoutStatus}>{monitoringCheckoutMessage}</StatusMessage>
-                {trialDays > 0 && (
-                  <TrialTimeline
-                    cadence={monitoring.trial?.cadence}
-                    days={trialDays}
-                    price={monitoring.trial?.price}
-                    shopify={monitoring.trial?.provider === "shopify"}
-                  />
-                )}
-                <p className="app-footnote">{monitoring.message || monitoringOffer.description}</p>
-              </div>
-            )}
+    <div className="app-page settings-page">
+      <PageHeader title="Settings" />
+      {checkoutNotice && <StatusMessage tone={checkoutNotice.tone}>{checkoutNotice.text}</StatusMessage>}
+      <SettingsTabs tab={tab} />
+      <div
+        className="settings-panel"
+        id="settings-panel"
+        role="tabpanel"
+        aria-label={SETTINGS_TABS.find(([key]) => key === tab)[1]}
+      >
+        {tab === "billing" && billingQuery.isError && (
+          <LoadError
+            message={billingQuery.error?.message || "Billing details didn’t load. Try again."}
+            onRetry={() => billingQuery.refetch()}
+          />
+        )}
+        {tab === "billing" && billingQuery.isPending && (
+          <section className="app-card" aria-label="Loading billing">
+            <SkeletonRows rows={4} label="Loading billing" />
           </section>
-
-          {(agencyOffer?.checkoutLive || agencyActive) && (
-            <section className="app-card" aria-labelledby="agency-title">
+        )}
+        {tab === "billing" && billing && (
+          <>
+            <section className="app-card" aria-labelledby="plan-title">
               <div className="app-card-head">
-                <h2 id="agency-title">
-                  Agency Workspace <HelpLink article="agency-white-label" label="Agency white label" />
+                <h2 id="plan-title">
+                  Your plan <HelpLink article="plans" label="Plans" />
                 </h2>
-                {agencyActive && <Badge tone="good">Active</Badge>}
+                <Badge tone={monitoringActive || agencyActive ? "good" : "info"}>{planName}</Badge>
               </div>
-              <p className="app-card-text">{agencyOffer.description}</p>
-              {!agencyActive && (
+              <p className="app-card-text">
+                Signed in as <strong>{billing.owner?.email || ownerEmail}</strong>. {planText}
+              </p>
+              {billing.manageBilling && <ManageBillingButton />}
+              {billing.manageBilling && (
+                <Suspense fallback={null}>
+                  <PlanLifecycle />
+                </Suspense>
+              )}
+              {monitoring.checkoutReady && !monitoringActive && !agencyActive && (
                 <div>
-                  {annualReady.agency_workspace && !agencyUpgrade && (
-                    <YearlyToggle annual={annualFor("agency_workspace")} checked={yearly} onChange={setYearly} />
+                  {annualReady.proof_monitoring && (
+                    <YearlyToggle annual={annualFor("proof_monitoring")} checked={yearly} onChange={setYearly} />
                   )}
-                  {agencyUpgrade ? (
-                    <UpgradeConfirm
-                      upgrade={agencyUpgrade}
-                      busy={agencyCheckoutStatus === "submitting"}
-                      onConfirm={() => startAgencyCheckout(true)}
-                      onCancel={() => setAgencyUpgrade(null)}
+                  <button
+                    className="app-button"
+                    disabled={monitoringDisabled}
+                    onClick={startMonitoringCheckout}
+                    type="button"
+                  >
+                    {monitoringCheckoutStatus === "submitting"
+                      ? "Opening checkout…"
+                      : trialDays
+                        ? `Start ${trialDays}-day free trial`
+                        : "Get Pro"}
+                  </button>
+                  <StatusMessage tone={monitoringCheckoutStatus}>{monitoringCheckoutMessage}</StatusMessage>
+                  {trialDays > 0 && (
+                    <TrialTimeline
+                      cadence={monitoring.trial?.cadence}
+                      days={trialDays}
+                      price={monitoring.trial?.price}
+                      shopify={monitoring.trial?.provider === "shopify"}
                     />
-                  ) : (
-                    <button
-                      className="app-button"
-                      disabled={agencyCheckoutStatus === "submitting"}
-                      onClick={() => startAgencyCheckout()}
-                      type="button"
-                    >
-                      {agencyCheckoutStatus === "submitting"
-                        ? "Checking…"
-                        : monitoringActive
-                          ? "Upgrade to Agency"
-                          : "Start Agency Workspace"}
-                    </button>
                   )}
-                  <StatusMessage tone={agencyCheckoutStatus}>{agencyCheckoutMessage}</StatusMessage>
-                  {!agencyUpgrade && (
-                    <p className="app-footnote">
-                      {monitoringActive
-                        ? "You see the exact amount and confirm before anything is charged."
-                        : "You see the price on the Dodo checkout before you pay."}
-                    </p>
-                  )}
+                  <p className="app-footnote">{monitoring.message || monitoringOffer.description}</p>
                 </div>
               )}
             </section>
-          )}
 
-          <Suspense fallback={null}>
-            <BillingExtras checkoutReturn={new URLSearchParams(window.location.search).get("checkout") || ""} />
-          </Suspense>
-
-          {billing.referral && <ReferralCard referral={billing.referral} />}
-
-          <section className="app-card" aria-labelledby="fixpack-title">
-            <div className="app-card-head">
-              <h2 id="fixpack-title">{billing?.product?.name || "SEO Fix Pack"}</h2>
-              {!pricingUnavailable && <strong className="billing-price">{priceLabel}</strong>}
-            </div>
-            <p className="app-card-text">
-              One guided repair pass on a report’s problems, plus one rerun to check the fixes.
-            </p>
-            <p className="app-footnote">
-              One-time payment per report. Buy it from the Problems tab of any report. You see the final price before
-              you pay.
-            </p>
-          </section>
-
-          <section className="app-card" aria-labelledby="requests-title">
-            <div className="app-card-head">
-              <h2 id="requests-title">Fix Packs</h2>
-            </div>
-            {requests.length ? (
-              <ul className="site-list">
-                {requests.map((request) => {
-                  const readiness = request.deliveryReadiness || {};
-                  const dates = [
-                    request.paidAt && `Paid ${formatDate(request.paidAt)}`,
-                    request.dueAt && `Due ${formatDate(request.dueAt)}`,
-                    request.nextUpdateAt && `Next update ${formatDate(request.nextUpdateAt)}`,
-                    request.deliveredAt && `Delivered ${formatDate(request.deliveredAt)}`
-                  ].filter(Boolean);
-                  return (
-                    <li className="site-row" key={request.id}>
-                      <div className="site-row-main">
-                        <div className="site-row-title">
-                          <h3>{request.targetHost || request.targetUrl}</h3>
-                          <Badge tone={request.status === "delivered" ? "good" : "info"}>
-                            {request.statusLabel || statusLabel(request.status)}
-                          </Badge>
-                        </div>
-                        <p>
-                          {request.issueCount || 0} problems · score {request.score ?? "–"}
-                          {dates.length ? <> · {dates.join(" · ")}</> : ""}
-                        </p>
-                        {readiness.status && (
-                          <p className="site-row-note">
-                            <strong>{deliveryReadinessLabel(readiness)}.</strong> {deliveryReadinessText(readiness)}
-                          </p>
-                        )}
-                      </div>
-                      <div className="site-row-actions">
-                        {request.reportPath && (
-                          <Link className="app-button-secondary" to={request.reportPath}>
-                            Open report
-                          </Link>
-                        )}
-                        {request.briefPath && (
-                          <DownloadLink className="app-button-secondary" href={request.briefPath}>
-                            Download brief
-                          </DownloadLink>
-                        )}
-                        {request.deliveryUrl && (
-                          <a className="app-button" href={request.deliveryUrl} target="_blank" rel="noreferrer">
-                            Open delivery
-                          </a>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <EmptyState icon="wrench">
-                No Fix Packs yet.{" "}
-                <Link className="inline-link" to="/beta#new-audit">
-                  Run an audit
-                </Link>
-                , then buy one from the report if you want help with the fixes.
-              </EmptyState>
-            )}
-          </section>
-
-          <section className="app-card" aria-labelledby="payments-title">
-            <div className="app-card-head">
-              <h2 id="payments-title">
-                Payment history <HelpLink article="billing" label="Billing" />
-              </h2>
-            </div>
-            {payments.length ? (
-              <div className="app-table" role="table" aria-label="Payments">
-                <div className="app-table-row app-table-headrow app-table-row-payments" role="row">
-                  <span role="columnheader">Date</span>
-                  <span role="columnheader">Description</span>
-                  <span role="columnheader">Amount</span>
-                  <span role="columnheader">Type</span>
+            {(agencyOffer?.checkoutLive || agencyActive) && (
+              <section className="app-card" aria-labelledby="agency-title">
+                <div className="app-card-head">
+                  <h2 id="agency-title">
+                    Agency Workspace <HelpLink article="agency-white-label" label="Agency white label" />
+                  </h2>
+                  {agencyActive && <Badge tone="good">Active</Badge>}
                 </div>
-                {payments.map((payment) => {
-                  const date = payment.disputedAt || payment.refundedAt || payment.paidAt;
-                  const description = [payment.targetHost, payment.displayReference].filter(Boolean).join(" · ");
-                  return (
-                    <div
-                      className="app-table-row app-table-row-payments"
-                      role="row"
-                      key={`${payment.id}-${payment.type}`}
-                    >
-                      <span role="cell" className="app-table-muted">
-                        {date ? formatDate(date) : "–"}
-                      </span>
-                      <span role="cell" className="app-table-primary">
-                        {payment.reportPath ? (
-                          <Link to={payment.reportPath}>{description || "Payment"}</Link>
-                        ) : (
-                          description || payment.statusLabel || "Payment"
-                        )}
-                      </span>
-                      <span role="cell">
-                        {payment.displayRefundAmount ? (
-                          <>−{payment.displayRefundAmount}</>
-                        ) : (
-                          payment.displayAmount || "–"
-                        )}
-                      </span>
-                      <span role="cell">
-                        <Badge tone={PAYMENT_TONES[payment.type] || "neutral"}>{paymentTypeLabel(payment.type)}</Badge>
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <EmptyState icon="receipt">No payments yet.</EmptyState>
+                <p className="app-card-text">{agencyOffer.description}</p>
+                {!agencyActive && (
+                  <div>
+                    {annualReady.agency_workspace && !agencyUpgrade && (
+                      <YearlyToggle annual={annualFor("agency_workspace")} checked={yearly} onChange={setYearly} />
+                    )}
+                    {agencyUpgrade ? (
+                      <UpgradeConfirm
+                        upgrade={agencyUpgrade}
+                        busy={agencyCheckoutStatus === "submitting"}
+                        onConfirm={() => startAgencyCheckout(true)}
+                        onCancel={() => setAgencyUpgrade(null)}
+                      />
+                    ) : (
+                      <button
+                        className={monitoringActive ? "app-button" : "app-button-secondary"}
+                        disabled={agencyCheckoutStatus === "submitting"}
+                        onClick={() => startAgencyCheckout()}
+                        type="button"
+                      >
+                        {agencyCheckoutStatus === "submitting"
+                          ? "Checking…"
+                          : monitoringActive
+                            ? "Upgrade to Agency"
+                            : "Start Agency Workspace"}
+                      </button>
+                    )}
+                    <StatusMessage tone={agencyCheckoutStatus}>{agencyCheckoutMessage}</StatusMessage>
+                    {!agencyUpgrade && (
+                      <p className="app-footnote">
+                        {monitoringActive
+                          ? "You see the exact amount and confirm before anything is charged."
+                          : "You see the price on the Dodo checkout before you pay."}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </section>
             )}
-          </section>
-        </>
-      )}
-      <Suspense fallback={null}>
-        <SecurityCard onSignedOut={onSignedOut} />
-        <AppearanceCard />
-        <RegionalSettingsCard />
-        <SearchTermSharingCard />
-        <ActivityCard />
-      </Suspense>
-      <SignInEmailCard email={billing?.owner?.email || ownerEmail} />
-      <DeleteAccountCard ownerEmail={ownerEmail} onDeleted={onAccountDeleted} />
+
+            <Suspense fallback={null}>
+              <BillingExtras checkoutReturn={new URLSearchParams(window.location.search).get("checkout") || ""} />
+            </Suspense>
+
+            {billing.referral && <ReferralCard referral={billing.referral} />}
+
+            <section className="app-card" aria-labelledby="fixpack-title">
+              <div className="app-card-head">
+                <h2 id="fixpack-title">{billing?.product?.name || "SEO Fix Pack"}</h2>
+                {!pricingUnavailable && <strong className="billing-price">{priceLabel}</strong>}
+              </div>
+              <p className="app-card-text">
+                One guided repair pass on a report’s problems, plus one rerun to check the fixes.
+              </p>
+              <p className="app-footnote">
+                One-time payment per report. Buy it from the Problems tab of any report. You see the final price before
+                you pay.
+              </p>
+            </section>
+
+            <section className="app-card" aria-labelledby="requests-title">
+              <div className="app-card-head">
+                <h2 id="requests-title">Fix Packs</h2>
+              </div>
+              {requests.length ? (
+                <ul className="site-list">
+                  {requests.map((request) => {
+                    const readiness = request.deliveryReadiness || {};
+                    const dates = [
+                      request.paidAt && `Paid ${formatDate(request.paidAt)}`,
+                      request.dueAt && `Due ${formatDate(request.dueAt)}`,
+                      request.nextUpdateAt && `Next update ${formatDate(request.nextUpdateAt)}`,
+                      request.deliveredAt && `Delivered ${formatDate(request.deliveredAt)}`
+                    ].filter(Boolean);
+                    return (
+                      <li className="site-row" key={request.id}>
+                        <div className="site-row-main">
+                          <div className="site-row-title">
+                            <h3>{request.targetHost || request.targetUrl}</h3>
+                            <Badge tone={request.status === "delivered" ? "good" : "info"}>
+                              {request.statusLabel || statusLabel(request.status)}
+                            </Badge>
+                          </div>
+                          <p>
+                            {request.issueCount || 0} problems · score {request.score ?? "–"}
+                            {dates.length ? <> · {dates.join(" · ")}</> : ""}
+                          </p>
+                          {readiness.status && (
+                            <p className="site-row-note">
+                              <strong>{deliveryReadinessLabel(readiness)}.</strong> {deliveryReadinessText(readiness)}
+                            </p>
+                          )}
+                        </div>
+                        <div className="site-row-actions">
+                          {request.reportPath && (
+                            <Link className="app-button-secondary" to={request.reportPath}>
+                              Open report
+                            </Link>
+                          )}
+                          {request.briefPath && (
+                            <DownloadLink className="app-button-secondary" href={request.briefPath}>
+                              Download brief
+                            </DownloadLink>
+                          )}
+                          {request.deliveryUrl && (
+                            <a className="app-button" href={request.deliveryUrl} target="_blank" rel="noreferrer">
+                              Open delivery
+                            </a>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <EmptyState icon="wrench">
+                  No Fix Packs yet.{" "}
+                  <Link className="inline-link" to="/beta#new-audit">
+                    Run an audit
+                  </Link>
+                  , then buy one from the report if you want help with the fixes.
+                </EmptyState>
+              )}
+            </section>
+
+            <section className="app-card" aria-labelledby="payments-title">
+              <div className="app-card-head">
+                <h2 id="payments-title">
+                  Payment history <HelpLink article="billing" label="Billing" />
+                </h2>
+              </div>
+              {payments.length ? (
+                <div className="app-table" role="table" aria-label="Payments">
+                  <div className="app-table-row app-table-headrow app-table-row-payments" role="row">
+                    <span role="columnheader">Date</span>
+                    <span role="columnheader">Description</span>
+                    <span role="columnheader">Amount</span>
+                    <span role="columnheader">Type</span>
+                  </div>
+                  {payments.map((payment) => {
+                    const date = payment.disputedAt || payment.refundedAt || payment.paidAt;
+                    const description = [payment.targetHost, payment.displayReference].filter(Boolean).join(" · ");
+                    return (
+                      <div
+                        className="app-table-row app-table-row-payments"
+                        role="row"
+                        key={`${payment.id}-${payment.type}`}
+                      >
+                        <span role="cell" className="app-table-muted">
+                          {date ? formatDate(date) : "–"}
+                        </span>
+                        <span role="cell" className="app-table-primary">
+                          {payment.reportPath ? (
+                            <Link to={payment.reportPath}>{description || "Payment"}</Link>
+                          ) : (
+                            description || payment.statusLabel || "Payment"
+                          )}
+                        </span>
+                        <span role="cell">
+                          {payment.displayRefundAmount ? (
+                            <>−{payment.displayRefundAmount}</>
+                          ) : (
+                            payment.displayAmount || "–"
+                          )}
+                        </span>
+                        <span role="cell">
+                          <Badge tone={PAYMENT_TONES[payment.type] || "neutral"}>
+                            {paymentTypeLabel(payment.type)}
+                          </Badge>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <EmptyState icon="receipt">No payments yet.</EmptyState>
+              )}
+            </section>
+          </>
+        )}
+        <Suspense fallback={<SkeletonRows rows={2} label="Loading settings" />}>
+          {tab === "general" && <SignInEmailCard email={billing?.owner?.email || ownerEmail} />}
+          {tab === "notifications" && (
+            <>
+              <EmailUpdatesCard />
+              <PushCard />
+            </>
+          )}
+          {tab === "team" && (
+            <>
+              <TeamSettings />
+              <section className="app-card" aria-labelledby="team-sign-in-title">
+                <TeamSignInPanel />
+              </section>
+              <SsoCard />
+            </>
+          )}
+          {tab === "security" && (
+            <>
+              <SecurityCard onSignedOut={onSignedOut} />
+              <ActivityCard />
+            </>
+          )}
+          {tab === "appearance" && (
+            <>
+              <AppearanceCard />
+              <RegionalSettingsCard />
+            </>
+          )}
+          {tab === "privacy" && (
+            <>
+              <SearchTermSharingCard />
+              <DeleteAccountCard ownerEmail={ownerEmail} onDeleted={onAccountDeleted} />
+            </>
+          )}
+        </Suspense>
+      </div>
     </div>
   );
 }
