@@ -577,7 +577,7 @@ export const HELP_ARTICLES = [
     slug: "competitor-ads",
     category: "growth",
     title: "See competitors' ads",
-    summary: "Who runs Google ads on your keywords, their ad copy over time, and their Meta, TikTok and ChatGPT ads.",
+    summary: "Who runs Google ads on your keywords, their ad copy over time, and the ads they show in ChatGPT answers.",
     keywords: [
       "competitor ads",
       "spy",
@@ -598,7 +598,19 @@ export const HELP_ARTICLES = [
       "Click **Check ChatGPT ads** to see which ads show in ChatGPT answers for your top 5 tracked keywords. Each new keyword costs about $0.004 from your data allowance and is kept for 7 days."
     ],
     body: [
-      "On paid plans the same lookup also shows the competitor's Facebook and Instagram ads and its TikTok ads. Meta ads are searched in your site's search country. TikTok's ad library only holds ads shown in Europe (the EEA, Switzerland and the UK), so brands that don't advertise there show none. Each library call costs about $0.002 from your data allowance (a lookup makes up to 3), and answers are kept for 7 days. Every row also links to the competitor's page in Meta's Ad Library and Google's Ads Transparency Center.",
+      {
+        whenOn: "metaAds",
+        text: "On paid plans the same lookup also shows the competitor's Facebook and Instagram ads, searched in your site's search country."
+      },
+      {
+        whenOn: "tiktokAds",
+        text: "On paid plans it also shows the competitor's TikTok ads. TikTok's ad library only holds ads shown in Europe (the EEA, Switzerland and the UK), so brands that don't advertise there show none."
+      },
+      {
+        whenOn: "adLibraries",
+        text: "Each ad library call costs about $0.002 from your data allowance, and answers are kept for 7 days."
+      },
+      "Every row also links to the competitor's page in Meta's Ad Library and Google's Ads Transparency Center, so you can open them yourself.",
       "Agents and scripts get the same data from the `competitor_ads` MCP tool and `POST /v1/audits/{id}/competitor-ads`."
     ],
     related: ["ads-accounts", "keyword-research", "rank-tracking"]
