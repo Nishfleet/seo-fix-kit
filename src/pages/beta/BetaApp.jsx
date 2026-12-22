@@ -1275,7 +1275,9 @@ export function BetaApp() {
     <Overview
       accountData={accountData}
       auditPanel={auditPanel}
-      auditRun={newLook ? { status: auditStatus, host: auditJob?.targetHost || safeHostnameLabel(targetUrl) } : undefined}
+      auditRun={
+        newLook ? { status: auditStatus, host: auditJob?.targetHost || safeHostnameLabel(targetUrl) } : undefined
+      }
       message={accountMessage}
       onRetry={retryAccount}
       status={accountStatus}
