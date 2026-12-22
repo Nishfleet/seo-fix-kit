@@ -7,6 +7,13 @@
   min-height: 36px;
 }
 
+@media (max-width: 640px) {
+  :root[data-look="new"] .rl-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
 :root[data-look="new"] .rl-head .nl-title {
   margin: 0;
 }
@@ -240,6 +247,12 @@
   :root[data-look="new"] .rl-table .rl-date {
     padding-inline-start: 16px;
     width: 84px;
+  }
+
+  :root[data-look="new"] .rl-table .rl-not-scored {
+    display: inline-block;
+    line-height: 1.25;
+    white-space: normal;
   }
 
   :root[data-look="new"] .rl-job-sub {
