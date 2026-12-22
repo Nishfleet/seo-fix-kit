@@ -9,6 +9,7 @@ import { GEMINI_KEY_HEARTBEAT, configuredEngines, engineName, scrapedEngine } fr
 import { aiEngineHealth } from "../lib/attribution.js";
 import { readyIntegrations } from "../lib/integration-ready.js";
 import { openaiAdsConfigured } from "../lib/openai-ads.js";
+import { metaAdsOn, tiktokAdsOn } from "../lib/ad-libraries.js";
 
 const CHECK_BUCKET_MS = 15 * 60_000;
 const HISTORY_DAYS = 90;
@@ -179,6 +180,18 @@ export async function integrationStatus(env = {}, now = Date.now()) {
           ? `${failingEngines.join(", ")} answered none of our checks in the last 24 hours. Results for ${failingEngines.length === 1 ? "it" : "them"} are delayed.`
           : `Weekly checks of ${engines.map((engine) => engineName(engine.key)).join(", ")}.`
       }${geminiKey ? ` The Gemini API key is failing (${geminiKey})${scrapedEngine(env, "gemini") ? ", so Gemini answers come from the answer scraper" : ""}.` : ""}`
+    },
+    metaAdsOn(env) && {
+      key: "meta-ads",
+      name: "Competitors' Meta ads",
+      ok: true,
+      detail: "Competitors' Facebook and Instagram ads from Meta's Ad Library."
+    },
+    tiktokAdsOn(env) && {
+      key: "tiktok-ads",
+      name: "Competitors' TikTok ads",
+      ok: true,
+      detail: "Competitors' TikTok ads shown in Europe, from TikTok's ad library."
     },
     {
       key: "webhooks",

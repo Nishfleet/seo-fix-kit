@@ -5,6 +5,7 @@ import { sitemapScopeReady } from "../lib/google.js";
 import { referralsOn } from "../lib/referrals.js";
 import { ssoProviders } from "../lib/sso.js";
 import { liveCmsNames } from "../lib/integration-ready.js";
+import { metaAdsOn, tiktokAdsOn } from "../lib/ad-libraries.js";
 import { reportDomainsOn } from "../lib/report-domain-claims.js";
 
 const inline = (text, origin) =>
@@ -189,7 +190,10 @@ export function helpInstallLinks(env = {}) {
       sso: ssoProviders(env).length > 0,
       shopifyFixes: liveCmsNames(env).includes("Shopify"),
       webflowFixes: liveCmsNames(env).includes("Webflow"),
-      reportDomains: reportDomainsOn(env)
+      reportDomains: reportDomainsOn(env),
+      metaAds: metaAdsOn(env),
+      tiktokAds: tiktokAdsOn(env),
+      adLibraries: metaAdsOn(env) || tiktokAdsOn(env)
     }
   };
 }
