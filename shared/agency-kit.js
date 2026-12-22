@@ -1,6 +1,7 @@
 import { AUDIT_TEMPLATES, PROPOSAL_CURRENCIES } from "./agency-constants.js";
 import { clientTranslator, formatClientDate } from "./client-locale.js";
 import { escapeHtml } from "./html.js";
+import { issuePatternKey } from "./fix-patterns.js";
 import { TEASER_AREAS, teaserArea } from "./report-teaser.js";
 import {
   aiTrafficBody,
@@ -130,6 +131,30 @@ export function proposalItems(report = {}, titles = []) {
 export function projectedScore(score, items = []) {
   const base = Math.max(0, Math.min(100, Number(score) || 0));
   return Math.min(100, Math.round(base + items.reduce((sum, item) => sum + (Number(item.scoreGain) || 0), 0)));
+}
+
+export function sentProposalScope(items = [], score = null, projected = null) {
+  const groups = new Map();
+  for (const item of Array.isArray(items) ? items : []) {
+    if (!item?.title) continue;
+    const key = issuePatternKey(item.title);
+    const group = groups.get(key);
+    if (group) {
+      group.pages += 1;
+      group.scoreGain = Math.max(group.scoreGain, Number(item.scoreGain) || 0);
+      continue;
+    }
+    groups.set(key, { ...item, key, pages: 1, scoreGain: Math.max(0, Number(item.scoreGain) || 0) });
+  }
+  const grouped = [...groups.values()].map(({ key, ...item }) => (item.pages > 1 ? { ...item, title: key } : item));
+  if (score === null || score === undefined || !Number.isFinite(Number(score)))
+    return { items: grouped, projectedScore: projected };
+  const fair = projectedScore(score, grouped);
+  const saved = Number(projected);
+  return {
+    items: grouped,
+    projectedScore: Number.isFinite(saved) && projected !== null ? Math.min(saved, fair) : fair
+  };
 }
 
 export function formatMoney(cents, currency = "USD") {

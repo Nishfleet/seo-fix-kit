@@ -295,6 +295,35 @@ test("a proposal page shows scope and price, and tells the agency once on the cl
   assert.equal((await call("GET", `/p/${proposal.id}`)).status, 404);
 });
 
+test("a proposal sent before problems were grouped shows each problem once and the score its lines add up to", async () => {
+  const { db, call } = world();
+  const created = await call("POST", "/api/reports/client-report-0001/proposals", {
+    title: "SEO repair plan",
+    items: ["Missing title"],
+    price: 900
+  });
+  const { proposal } = await created.json();
+  const items = [
+    { title: "Missing meta description on home", severity: "critical", area: "Content", scoreGain: 16 },
+    { title: "Missing meta description on /about", severity: "critical", area: "Content", scoreGain: 16 },
+    { title: "Missing H1 on /pricing", severity: "critical", area: "Content", scoreGain: 12 }
+  ];
+  db.sqlite
+    .prepare("UPDATE agency_proposals SET items_json = ?, score = 48, projected_score = 92 WHERE id = ?")
+    .run(JSON.stringify(items), proposal.id);
+  const html = await (await call("GET", `/p/${proposal.id}`)).text();
+  assert.ok(html.includes("<strong>76</strong>"));
+  assert.ok(!html.includes(">92<"));
+  assert.equal((html.match(/Missing meta description/g) || []).length, 1);
+  const listed = await (await call("GET", "/api/agency/proposals")).json();
+  assert.equal(listed.proposals.find((item) => item.id === proposal.id).items, 2);
+  assert.equal(db.rows("SELECT projected_score FROM agency_proposals")[0].projected_score, 92);
+
+  db.sqlite.prepare("UPDATE agency_proposals SET projected_score = 70 WHERE id = ?").run(proposal.id);
+  const lower = await (await call("GET", `/p/${proposal.id}`)).text();
+  assert.ok(lower.includes("<strong>70</strong>"));
+});
+
 test("client portal: magic link, session, only the client's own reports, archive cuts access", async () => {
   const { db, env, call, sent } = world();
   db.insert("audit_reports", {

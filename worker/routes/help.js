@@ -5,6 +5,7 @@ import { sitemapScopeReady } from "../lib/google.js";
 import { referralsOn } from "../lib/referrals.js";
 import { ssoProviders } from "../lib/sso.js";
 import { liveCmsNames } from "../lib/integration-ready.js";
+import { reportDomainsOn } from "../lib/report-domain-claims.js";
 
 const inline = (text, origin) =>
   escapeHtml(text)
@@ -31,6 +32,7 @@ function blockHtml(block, origin, installs = {}) {
   if (block.code) return `<pre class="help-code"><code>${escapeHtml(block.code)}</code></pre>`;
   if (block.whenOff)
     return installs.features?.[block.whenOff] === false ? `<p class="help-note">${inline(block.text, origin)}</p>` : "";
+  if (block.whenOn) return installs.features?.[block.whenOn] === false ? "" : `<p>${inline(block.text, origin)}</p>`;
   if (block.note) return `<p class="help-note">${inline(block.note, origin)}</p>`;
   if (block.install)
     return installs[block.install]
@@ -110,7 +112,7 @@ const SEARCH_SCRIPT = `
       })();
     </script>`;
 
-const SWITCHED_ARTICLES = { referrals: "referrals" };
+const SWITCHED_ARTICLES = { referrals: "referrals", "report-domains": "reportDomains" };
 
 /** @param {{ features?: Record<string, boolean> }} installs an article about a feature that is switched off stays
  * reachable by its link, but isn't listed or suggested.
@@ -186,7 +188,8 @@ export function helpInstallLinks(env = {}) {
       sitemapSubmit: sitemapScopeReady(env),
       sso: ssoProviders(env).length > 0,
       shopifyFixes: liveCmsNames(env).includes("Shopify"),
-      webflowFixes: liveCmsNames(env).includes("Webflow")
+      webflowFixes: liveCmsNames(env).includes("Webflow"),
+      reportDomains: reportDomainsOn(env)
     }
   };
 }
