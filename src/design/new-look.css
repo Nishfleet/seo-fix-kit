@@ -351,7 +351,22 @@
 
 /* Page width and type. Pages built for the new look use .nl-page. */
 :root[data-look="new"] .app-page.nl-page {
+  gap: 16px;
   max-width: 1280px;
+}
+
+:root[data-look="new"] .nl-page > .nl-section-head {
+  margin: 24px 0 0;
+}
+
+:root[data-look="new"] .nl-card > .nl-chart {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+:root[data-look="new"] .nl-card > .nl-chart > .nl-chart-plot {
+  flex: 1 0 auto;
 }
 
 :root[data-look="new"] .app-page-header h1,
