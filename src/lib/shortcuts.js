@@ -18,7 +18,7 @@ export const SHORTCUT_GROUPS = Object.freeze([
   {
     title: "Anywhere",
     items: [
-      { keys: ["Mod", "K"], label: "Jump to a site, report or page" },
+      { keys: ["Mod", "K"], label: "Jump to a client, site, report or page" },
       { keys: ["?"], label: "Show these shortcuts" },
       { keys: ["/"], label: "Search this list" },
       { keys: ["Esc"], label: "Leave a field or close a menu" }

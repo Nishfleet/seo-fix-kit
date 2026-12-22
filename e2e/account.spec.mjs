@@ -1456,6 +1456,15 @@ test("an agency sees clients needing attention first and opens one in a side pan
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
 
+  await page.goto("/beta");
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByRole("combobox", { name: "Jump to a client, site, report or page" }).fill("falling");
+  await expect(page.getByRole("option").first()).toContainText("Client · score 70");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "falling.example" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
   await page.getByLabel("More client options").click();
   await page.getByRole("button", { name: "Client emails and sending domain" }).click();
   await expect(page.getByRole("heading", { name: "Client emails" })).toBeVisible();
