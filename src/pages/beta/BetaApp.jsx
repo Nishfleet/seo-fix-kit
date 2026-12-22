@@ -76,7 +76,6 @@ const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
 const SocialLeadsCard = lazy(() =>
   import("./SocialLeadsCard.jsx").then((module) => ({ default: module.SocialLeadsCard }))
 );
-const PushCard = lazy(() => import("./PushCard.jsx"));
 const AiVisibilityPage = lazy(() =>
   import("./AiVisibilityPage.jsx").then((module) => ({ default: module.AiVisibilityPage }))
 );
@@ -909,9 +908,6 @@ export function BetaApp() {
           title="Developers"
           description="Get alerts when audits finish and when fixed problems come back, collect leads with a free audit on your own site, and run audits from your own code."
         />
-        <Suspense fallback={null}>
-          <PushCard />
-        </Suspense>
         <DeveloperApiPanel
           apiTokenSecret={apiTokenSecret}
           developerData={developerData}

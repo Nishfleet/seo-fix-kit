@@ -37,8 +37,8 @@ async function showEmailChange(request, env) {
     return htmlResponse(
       unsubscribePageHtml(url.origin, {
         title: "This link doesn’t work",
-        message: "It has expired or was already used. Ask for a new one from Account and billing in the app.",
-        action: `<div class="links"><a class="btn btn-primary" href="${url.origin}/beta/billing">Open Account and billing</a></div>`
+        message: "It has expired or was already used. Ask for a new one from Settings in the app.",
+        action: `<div class="links"><a class="btn btn-primary" href="${url.origin}/beta/settings/general">Open Settings</a></div>`
       }),
       404
     );
@@ -61,7 +61,7 @@ async function finishEmailChange(request, env) {
       unsubscribePageHtml(url.origin, {
         title: "Your email didn’t change",
         message: escapeHtml(result.error),
-        action: `<div class="links"><a class="btn btn-primary" href="${url.origin}/beta/billing">Open Account and billing</a></div>`
+        action: `<div class="links"><a class="btn btn-primary" href="${url.origin}/beta/settings/general">Open Settings</a></div>`
       }),
       409
     );
@@ -70,7 +70,7 @@ async function finishEmailChange(request, env) {
     unsubscribePageHtml(url.origin, {
       title: "Your sign-in email changed",
       message: `Sign in with <strong>${escapeHtml(result.newEmail)}</strong> from now on. We emailed your old address to let you know. Receipts from Dodo Payments go to the email on your billing profile: update it with Manage billing if you want them at the new address.`,
-      action: `<div class="links"><a class="btn btn-primary" href="${url.origin}/beta/billing">Open Account and billing</a></div>`
+      action: `<div class="links"><a class="btn btn-primary" href="${url.origin}/beta/settings/general">Open Settings</a></div>`
     })
   );
 }
