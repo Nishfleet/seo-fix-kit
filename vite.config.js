@@ -87,8 +87,56 @@ function prerenderHomepage() {
   };
 }
 
+// On signed-in pages (/beta and below) the page itself starts the account summary
+// and the workspace code, instead of waiting for the first script to ask for them.
+// It sits right after the charset, so no stylesheet holds it back.
+// src/lib/account-warmup.js picks up the started request. Names come from the
+// built chunks, so they stay right after every build.
+const WORKSPACE_ENTRY = "/src/pages/beta/BetaApp.jsx";
+
+function workspaceFiles(bundle) {
+  const chunks = Object.values(bundle).filter((item) => item.type === "chunk");
+  const start = chunks.find((chunk) => chunk.facadeModuleId?.endsWith(WORKSPACE_ENTRY));
+  if (!start) return { scripts: [], styles: [] };
+  const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
+  const seen = new Set();
+  const visit = (chunk) => {
+    if (!chunk || seen.has(chunk.fileName) || chunk.isEntry) return;
+    seen.add(chunk.fileName);
+    for (const name of chunk.imports) visit(byName.get(name));
+  };
+  visit(start);
+  const picked = [...seen].map((name) => byName.get(name));
+  return {
+    scripts: picked.map((chunk) => `/${chunk.fileName}`),
+    styles: [...new Set(picked.flatMap((chunk) => [...(chunk.viteMetadata?.importedCss || [])]))].map(
+      (name) => `/${name}`
+    )
+  };
+}
+
+export function workspaceEarlyStartScript({ scripts, styles }) {
+  return `<script nonce="__SFK_NONCE__">(function(){var p=location.pathname;if(!(p==="/beta"||p.indexOf("/beta/")===0)||p.indexOf("/beta/admin")===0||/[?&]access=/.test(location.search))return;try{window.__sfkAccountSummary=fetch("/api/account/summary",{credentials:"same-origin",headers:{accept:"application/json"}})}catch(e){}var h=document.head;function add(r,f,a){var l=document.createElement("link");l.rel=r;l.href=f;if(a)l.as=a;l.crossOrigin="";h.appendChild(l)}${JSON.stringify(scripts)}.forEach(function(f){add("modulepreload",f)});${JSON.stringify(styles)}.forEach(function(f){add("preload",f,"style")})})()</script>`;
+}
+
+function workspaceEarlyStart() {
+  return {
+    name: "seofixkit-workspace-early-start",
+    apply: "build",
+    applyToEnvironment: isClient,
+    transformIndexHtml: {
+      order: "post",
+      handler(html, context) {
+        if (!context.bundle) return html;
+        const script = workspaceEarlyStartScript(workspaceFiles(context.bundle));
+        return html.replace(/<meta charset="UTF-8" \/>/i, (charset) => `${charset}\n    ${script}`);
+      }
+    }
+  };
+}
+
 // `cf dev` runs `vite`, and the Cloudflare plugin serves the Worker and its
 // local bindings from the same dev server (https://developers.cloudflare.com/cf/projects/).
 export default defineConfig({
-  plugins: [react(), cloudflare(), siteStylesheet(), workerPageScripts(), prerenderHomepage()]
+  plugins: [react(), cloudflare(), siteStylesheet(), workerPageScripts(), prerenderHomepage(), workspaceEarlyStart()]
 });
