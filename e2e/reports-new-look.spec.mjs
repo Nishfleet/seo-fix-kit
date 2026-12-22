@@ -1,0 +1,79 @@
+import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+
+test("in the new look the report list shows each change, moves with J and K, and ends with a range", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "reports-look");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+
+  for (const [score, daysAgo] of [
+    [77, 9],
+    [71, 1]
+  ]) {
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score, daysAgo, reportUrl: "https://fernway.example/" }
+    });
+  }
+
+  await page.goto("/beta/reports?look=new");
+  await expect(page.getByRole("heading", { level: 1, name: "Reports" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /All\s*2/ })).toHaveAttribute("aria-selected", "true");
+  const newest = page.getByRole("row").filter({ hasText: "71" });
+  await expect(newest).toContainText("fernway.example");
+  if (!isMobile) await expect(newest).toContainText("−6");
+  await expect(page.getByText("1 – 2 of 2 reports")).toBeVisible();
+
+  await page.getByPlaceholder("Search by site or page").fill("nothing-like-this");
+  await expect(page.getByText("No reports match “nothing-like-this”.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(page.getByText("1 – 2 of 2 reports")).toBeVisible();
+
+  await page.getByRole("button", { name: "Score" }).click();
+  await expect(page.getByRole("row").nth(1)).toContainText("77");
+  await page.getByRole("button", { name: "Score" }).click();
+  await expect(page.getByRole("row").nth(1)).toContainText("71");
+
+  await page.getByRole("link", { name: "fernway.example" }).first().focus();
+  await page.keyboard.press("j");
+  await expect(page.getByRole("link", { name: "fernway.example" }).nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/beta\/reports\/[^/?]+/);
+
+  await page.goto("/beta/reports?look=old");
+  await expect(page.getByRole("heading", { level: 2, name: "Saved reports" })).toBeVisible();
+});
+
+test("in the new look sorting orders every report, not only the first page", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "reports-sort-all");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+
+  for (let index = 0; index < 26; index += 1) {
+    await request.post("/__e2e/reports", {
+      data: {
+        ownerEmail: email,
+        score: index === 25 ? 12 : 60 + (index % 30),
+        daysAgo: index === 25 ? 28 : index,
+        reportUrl: `https://site-${index}.example/`
+      }
+    });
+  }
+
+  await page.goto("/beta/reports?look=new");
+  await expect(page.getByText("1 – 25 of 26 reports")).toBeVisible();
+  await page.getByRole("button", { name: "Score" }).click();
+  await page.getByRole("button", { name: "Score" }).click();
+  await expect(page.getByRole("row").nth(1)).toContainText("site-25.example");
+  await expect(page.getByText("1 – 26 of 26 reports")).toBeVisible();
+});

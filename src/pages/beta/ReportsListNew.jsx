@@ -1,0 +1,446 @@
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "../../lib/router.jsx";
+import { useNavigate } from "../../lib/router-hooks.js";
+import { EmptyState, NoMatches } from "../../components/look/Look.jsx";
+import { LoadError } from "../../components/AppStates.jsx";
+import { Icon } from "../../components/Icon.jsx";
+import { shortDate } from "../../lib/look-date.js";
+import { safeHostnameLabel } from "../../lib/format.js";
+import { queryKeys } from "../../lib/queries.js";
+import { fetchReportsPage } from "../../lib/requests.js";
+import { auditJobDetail, statusLabel } from "../../lib/labels.js";
+import { fillAuditUrl } from "../../lib/audit-prefill.js";
+import "./reports-new.css";
+
+const ACTIVE = new Set(["queued", "running"]);
+
+function siteParts(item) {
+  try {
+    const url = new URL(item.url);
+    return { host: url.hostname, path: url.pathname === "/" ? "" : url.pathname };
+  } catch {
+    return { host: item.targetHost || safeHostnameLabel(item.url) || "Report", path: "" };
+  }
+}
+
+const count = (value) => Number(value || 0).toLocaleString("en-US");
+
+function changeText(value) {
+  if (value == null || !Number.isFinite(Number(value))) return "—";
+  const change = Number(value);
+  if (change > 0) return `+${change}`;
+  return change < 0 ? `−${Math.abs(change)}` : "0";
+}
+
+function moveFocus(event, scope) {
+  const step = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[event.key];
+  if (!step || event.metaKey || event.ctrlKey || event.altKey) return;
+  const links = [...(scope.current?.querySelectorAll("tbody [data-row-link]") || [])];
+  const index = links.indexOf(/** @type {Element} */ (document.activeElement));
+  if (index < 0) return;
+  event.preventDefault();
+  const next = links[Math.min(links.length - 1, Math.max(0, index + step))];
+  /** @type {HTMLElement} */ (next).focus();
+}
+
+const SORTS = {
+  score: (item) => Number(item.score ?? -1),
+  change: (item) => (item.scoreChange == null ? -999 : Number(item.scoreChange)),
+  date: (item) => Date.parse(item.createdAt || item.savedAt || item.generatedAt || "") || 0
+};
+
+function SortHead({ label, field, sort, onSort, className }) {
+  const on = sort.key === field;
+  return (
+    <th aria-sort={on ? (sort.dir === "asc" ? "ascending" : "descending") : "none"} className={className} scope="col">
+      <button className="rl-sort" onClick={() => onSort(field)} type="button">
+        {label}
+        <span aria-hidden="true" className={on ? "rl-sort-mark rl-sort-on" : "rl-sort-mark"}>
+          {on && sort.dir === "asc" ? "↑" : "↓"}
+        </span>
+      </button>
+    </th>
+  );
+}
+
+function ReportTable({ reports, jobs, navigate, sort, onSort }) {
+  const scope = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const [why, setWhy] = useState(/** @type {string[]} */ ([]));
+  const toggleWhy = (id) => setWhy((open) => (open.includes(id) ? open.filter((item) => item !== id) : [...open, id]));
+  const jobsLast = sort.key !== "date" || sort.dir === "asc";
+  const jobRows = jobs.flatMap((job) => {
+    const active = ACTIVE.has(job.status);
+    const open = why.includes(job.id);
+    const whyButton = (
+      <button
+        aria-controls={`why-${job.id}`}
+        aria-expanded={open}
+        className="rl-why"
+        onClick={() => toggleWhy(job.id)}
+        type="button"
+      >
+        Didn’t finish <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+      </button>
+    );
+    const row = (
+      <tr className="rl-job" key={job.id}>
+        <td className="rl-site">
+          <span className="rl-host">{job.targetHost || safeHostnameLabel(job.targetUrl)}</span>
+          <span className={active ? "rl-job-sub" : "rl-job-sub rl-job-failed"}>{active ? "Running" : whyButton}</span>
+        </td>
+        <td className="rl-score" />
+        <td className="rl-wide rl-job-detail" colSpan={3}>
+          {active ? (
+            <span className="rl-job-text">
+              <span aria-hidden="true" className="rl-pulse" />
+              <span className="rl-job-line">{auditJobDetail(job)}</span>
+            </span>
+          ) : (
+            <span className="rl-job-text rl-job-failed">{whyButton}</span>
+          )}
+        </td>
+        <td className="rl-date">
+          {active ? (
+            "Now"
+          ) : (
+            <button
+              className="rl-text-link"
+              onClick={() => {
+                navigate("/beta#new-audit");
+                fillAuditUrl(job.targetUrl || job.targetHost);
+              }}
+              type="button"
+            >
+              Try again
+            </button>
+          )}
+        </td>
+      </tr>
+    );
+    if (active || !open) return [row];
+    return [
+      row,
+      <tr className="rl-job-reason" id={`why-${job.id}`} key={`${job.id}-why`}>
+        <td className="rl-wide" colSpan={6}>
+          {auditJobDetail(job)}
+        </td>
+        <td className="rl-narrow" colSpan={3}>
+          {auditJobDetail(job)}
+        </td>
+      </tr>
+    ];
+  });
+  const sorted = [...reports].sort((a, b) => {
+    const value = SORTS[sort.key];
+    return (sort.dir === "desc" ? value(b) - value(a) : value(a) - value(b)) || 0;
+  });
+  return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+    <div className="rl-scroll" onKeyDown={(event) => moveFocus(event, scope)} ref={scope}>
+      <table className="nl-table rl-table">
+        <thead>
+          <tr>
+            <th className="rl-site-col" scope="col">
+              Site
+            </th>
+            <SortHead className="nl-num rl-score" field="score" label="Score" onSort={onSort} sort={sort} />
+            <SortHead className="nl-num rl-wide rl-change" field="change" label="Change" onSort={onSort} sort={sort} />
+            <th className="nl-num rl-wide" scope="col">
+              Pages
+            </th>
+            <th className="nl-num rl-wide" scope="col">
+              Problems
+            </th>
+            <SortHead className="rl-date" field="date" label="Date" onSort={onSort} sort={sort} />
+          </tr>
+        </thead>
+        <tbody>
+          {!jobsLast && jobRows}
+          {sorted.map((item) => {
+            const { host, path } = siteParts(item);
+            const change = Number(item.scoreChange);
+            return (
+              <tr className="rl-row" key={item.id} onClick={() => navigate(item.reportPath)}>
+                <td className="rl-site">
+                  <Link className="rl-link" data-row-link="" to={item.reportPath}>
+                    <span className="rl-host">{host}</span>
+                    {path && <span className="rl-path">{path}</span>}
+                  </Link>
+                </td>
+                <td className="nl-num rl-score">{item.score ?? "—"}</td>
+                <td className={`nl-num rl-wide${change < 0 ? " nl-bad" : ""}`}>{changeText(item.scoreChange)}</td>
+                <td className="nl-num rl-wide">{count(item.pagesScanned)}</td>
+                <td className="nl-num rl-wide">{count(item.totalFindings)}</td>
+                <td className="rl-date">
+                  {shortDate(item.createdAt || item.savedAt || item.generatedAt)}
+                  <span aria-hidden="true" className="rl-chevron">
+                    ›
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+          {jobsLast && jobRows}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function LoadingTable() {
+  return (
+    <div aria-busy="true" aria-label="Loading reports" className="rl-scroll" role="status">
+      <table aria-hidden="true" className="nl-table rl-table">
+        <thead>
+          <tr>
+            <th className="rl-site-col">Site</th>
+            <th className="nl-num rl-score">Score</th>
+            <th className="nl-num rl-wide rl-change">Change</th>
+            <th className="nl-num rl-wide">Pages</th>
+            <th className="nl-num rl-wide">Problems</th>
+            <th className="rl-date">Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[46, 34, 52, 40, 30, 44].map((width) => (
+            <tr key={width}>
+              <td>
+                <span className="rl-bar" style={{ width: `${width}%` }} />
+              </td>
+              <td className="nl-num rl-score">
+                <span className="rl-bar rl-bar-short" />
+              </td>
+              <td className="nl-num rl-wide">
+                <span className="rl-bar rl-bar-short" />
+              </td>
+              <td className="nl-num rl-wide">
+                <span className="rl-bar rl-bar-short" />
+              </td>
+              <td className="nl-num rl-wide">
+                <span className="rl-bar rl-bar-short" />
+              </td>
+              <td className="rl-date">
+                <span className="rl-bar rl-bar-date" />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function FixPackTable({ requests }) {
+  if (!requests.length) {
+    return (
+      <EmptyState
+        action={
+          <a className="rl-text-link" href="/docs/fix-files">
+            How Fix Packs work
+          </a>
+        }
+        minHeight={200}
+        text="Buy one from the To fix tab of any report. We fix the problems and send the files back."
+        title="No Fix Packs yet"
+      />
+    );
+  }
+  return (
+    <div className="rl-scroll">
+      <table className="nl-table rl-table">
+        <thead>
+          <tr>
+            <th scope="col">Site</th>
+            <th scope="col">Status</th>
+            <th className="rl-date" scope="col">
+              Updated
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {requests.map((request) => (
+            <tr key={request.id}>
+              <td className="rl-site">
+                <Link className="rl-link" to={request.reportPath || "/beta/billing"}>
+                  <span className="rl-host">{request.targetHost || request.targetUrl || "Fix Pack"}</span>
+                </Link>
+              </td>
+              <td>{request.statusLabel || statusLabel(request.status)}</td>
+              <td className="rl-date">{shortDate(request.updatedAt || request.createdAt)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function matches(item, words) {
+  if (!words) return true;
+  const { host, path } = siteParts(item);
+  return `${host}${path}`.toLowerCase().includes(words);
+}
+
+export default function ReportsListNew({ accountData, status, message, onRetry, myFixes }) {
+  const navigate = useNavigate();
+  const [tab, setTab] = useState("all");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState({ key: "date", dir: "desc" });
+  const onSort = (key) =>
+    setSort((current) =>
+      current.key === key ? { key, dir: current.dir === "desc" ? "asc" : "desc" } : { key, dir: "desc" }
+    );
+  const reportPages = useInfiniteQuery({
+    queryKey: queryKeys.reports,
+    queryFn: ({ pageParam }) => fetchReportsPage(pageParam),
+    initialPageParam: "",
+    getNextPageParam: (lastPage) => lastPage.nextCursor || undefined
+  });
+  const loaded = Boolean(accountData) && !reportPages.isPending;
+  const reports = reportPages.data
+    ? reportPages.data.pages.flatMap((page) => page.reports || [])
+    : accountData?.recentReports || [];
+  const total = Number(reportPages.data?.pages[0]?.total ?? reports.length);
+  const jobs = (accountData?.recentAuditJobs || []).filter((job) => !job.reportPath).slice(0, 5);
+  const running = jobs.filter((job) => ACTIVE.has(job.status));
+  const fixRequests = accountData?.fixRequests || [];
+  const words = query.trim().toLowerCase();
+  const shown = reports.filter((item) => matches(item, words));
+  const shownJobs = (tab === "running" ? running : jobs).filter(
+    (job) =>
+      !words ||
+      String(job.targetHost || job.targetUrl)
+        .toLowerCase()
+        .includes(words)
+  );
+  const empty = loaded && !reports.length && !jobs.length;
+  const needAll = Boolean(words) || sort.key !== "date" || sort.dir !== "desc";
+  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = reportPages;
+  useEffect(() => {
+    if (needAll && hasNextPage && !isFetchingNextPage && !isError) fetchNextPage();
+  }, [needAll, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+  const tabs = [
+    { id: "all", label: "All", count: total },
+    ...(running.length ? [{ id: "running", label: "Running", count: running.length }] : []),
+    { id: "fixpacks", label: "Fix Packs", count: fixRequests.length }
+  ];
+  const current = tabs.some((item) => item.id === tab) ? tab : "all";
+  const runButton = (
+    <Link className="app-button" to="/beta#new-audit">
+      <Icon name="plus" size={16} />
+      Run an audit
+    </Link>
+  );
+
+  return (
+    <div className="app-page nl-page rl-page">
+      <header className="rl-head">
+        <h1 className="nl-title">Reports</h1>
+        {!empty && runButton}
+      </header>
+      {status === "error" && <LoadError message={message} onRetry={onRetry} />}
+      {myFixes}
+      {empty ? (
+        <EmptyState
+          action={runButton}
+          minHeight={320}
+          text="Paste any URL. You get a score, every problem ranked by how much it costs you, and the fix for each."
+          title="Run your first audit"
+        />
+      ) : (
+        <>
+          <div aria-label="Reports" className="nl-tabs rl-tabs" role="tablist">
+            {tabs.map((item) => (
+              <button
+                aria-controls="reports-panel"
+                aria-selected={current === item.id}
+                id={`reports-tab-${item.id}`}
+                key={item.id}
+                onClick={() => setTab(item.id)}
+                role="tab"
+                type="button"
+              >
+                {item.label}
+                {loaded && <span className="rl-count">{count(item.count)}</span>}
+              </button>
+            ))}
+          </div>
+          <div aria-labelledby={`reports-tab-${current}`} id="reports-panel" role="tabpanel">
+            {current === "fixpacks" ? (
+              <FixPackTable requests={fixRequests} />
+            ) : (
+              <>
+                {current === "all" && (
+                  <label className="rl-search">
+                    <Icon name="search" size={16} />
+                    <span className="nl-visually-hidden">Search reports</span>
+                    <input
+                      onChange={(event) => setQuery(event.target.value)}
+                      placeholder="Search by site or page"
+                      type="search"
+                      value={query}
+                    />
+                  </label>
+                )}
+                {reportPages.isError && (
+                  <LoadError
+                    message="The full list didn’t load, so only your newest reports are showing."
+                    onRetry={() => reportPages.refetch()}
+                  />
+                )}
+                {!loaded ? (
+                  <LoadingTable />
+                ) : words && !shown.length && !shownJobs.length ? (
+                  <NoMatches
+                    actions={
+                      <button className="rl-text-link" onClick={() => setQuery("")} type="button">
+                        Clear search
+                      </button>
+                    }
+                    title={`No reports match “${query.trim()}”${reportPages.hasNextPage ? " in the reports shown" : ""}.`}
+                  />
+                ) : (
+                  <ReportTable
+                    jobs={shownJobs}
+                    navigate={navigate}
+                    onSort={onSort}
+                    reports={current === "running" ? [] : shown}
+                    sort={sort}
+                  />
+                )}
+                {loaded && current === "all" && (
+                  <footer className="rl-foot">
+                    <span>
+                      Reports are kept for 30 days.
+                      {reportPages.hasNextPage && (
+                        <>
+                          {" "}
+                          <button
+                            className="rl-text-link"
+                            disabled={reportPages.isFetchingNextPage}
+                            onClick={() => reportPages.fetchNextPage()}
+                            type="button"
+                          >
+                            {reportPages.isFetchingNextPage ? "Loading…" : "Show older"}
+                          </button>
+                        </>
+                      )}
+                    </span>
+                    {Boolean(reports.length) && (
+                      <span className="rl-range">
+                        {words
+                          ? `${count(shown.length)} of ${count(total)} reports`
+                          : `1 – ${count(reports.length)} of ${count(total)} reports`}
+                      </span>
+                    )}
+                  </footer>
+                )}
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
