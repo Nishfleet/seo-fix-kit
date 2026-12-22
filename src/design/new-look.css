@@ -1291,6 +1291,7 @@
     display: none;
   }
 
+  :root[data-look="new"] .app-page-header h1,
   :root[data-look="new"] .nl-title {
     font-size: 24px;
   }
