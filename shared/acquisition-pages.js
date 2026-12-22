@@ -364,7 +364,7 @@ export const CHANGELOG = [
       "A 7-day free Pro trial.",
       "Autopilot applies safe fixes after each audit, checks them live and undoes any that fail.",
       "A live content editor with WordPress and Google Docs sidebars, and monthly grades for your busiest pages.",
-      "Rank checks down to position 100, your top keywords daily and the rest weekly, on desktop, mobile or both, with Bing and Yahoo alongside Google.",
+      "Rank checks in Google’s top 10 with Search Console positions past it, your top keywords daily and the rest weekly, on desktop, mobile or both, with Bing and Yahoo alongside Google.",
       "Keyword ideas, questions, top pages and traffic overviews, plus per-call backlink reports: best links, referring domains, anchors, new and lost.",
       "AI visibility by place, per-site AI engines, Meta AI, sentiment, how strongly answers recommend you, and daily checks of your top questions.",
       "Teammates work in your workspace with roles, chosen sites, due dates, comment threads and @mentions.",
