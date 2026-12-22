@@ -149,3 +149,28 @@ test("in teaser mode a buyer sees a locked report, pays once, and gets every fix
   await expect(page.getByRole("button", { name: "Buy Fix Pack" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Unlock (all \d+ fixes|the fix)$/ })).toHaveCount(0);
 });
+
+test("a Pro customer sees their plan payments in Billing and downloads a receipt", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "pro-payer");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, subscription: true } });
+
+  await page.goto("/beta/billing");
+  const history = page.locator("section", { has: page.getByRole("heading", { name: "Payment history" }) });
+  const rows = history.getByRole("row").filter({ hasText: "Pro, monthly" });
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("$99.00");
+  await expect(rows.first()).toContainText("Plan");
+  const download = page.waitForEvent("download");
+  await rows.first().getByRole("link", { name: "Receipt" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^receipt-pay_e2e_1_sub_e2e.*\.pdf$/);
+  await expect(history.getByText(/didn.t load from Dodo/)).toHaveCount(0);
+});

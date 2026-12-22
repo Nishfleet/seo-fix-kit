@@ -17,7 +17,7 @@ import {
   monitoringCheckoutOutcome
 } from "../../monitoring-checkout.js";
 import { PageHeader } from "../../components/AppShell.jsx";
-import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { formatDate, formatDay } from "../../lib/format.js";
 import { checkoutReturnNotice, statusLabel } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
@@ -25,6 +25,7 @@ import { deleteOwnAccount, fetchBillingSummary, fetchPublicPlans, requestEmailCh
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { SettingsHint } from "./SettingsHint.jsx";
+import { PaymentHistory } from "./PaymentHistory.jsx";
 import { CANCEL_CLICKS, trialReminderDay } from "../../../shared/trial-timeline.js";
 
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
@@ -40,20 +41,6 @@ const SsoCard = lazy(() => import("../beta/SsoCard.jsx").then((module) => ({ def
 const PlanLifecycle = lazy(() => import("./PlanLifecycle.jsx").then((module) => ({ default: module.PlanLifecycle })));
 const PlanCard = lazy(() => import("./PlanLifecycle.jsx").then((module) => ({ default: module.PlanCard })));
 const BillingExtras = lazy(() => import("./BillingExtras.jsx"));
-
-const PAYMENT_TONES = { payment: "good", refund: "neutral", dispute: "bad", failed_payment: "bad" };
-
-function paymentTypeLabel(type = "") {
-  const text = String(type).replaceAll("_", " ");
-  return text ? text[0].toUpperCase() + text.slice(1) : "Payment";
-}
-
-const NEW_LOOK_PAYMENT_KINDS = {
-  payment: "Fix Pack",
-  refund: "Fix Pack refund",
-  dispute: "Fix Pack dispute",
-  failed_payment: "Fix Pack, payment failed"
-};
 
 function ManageBillingButton({ compact = false }) {
   const open = useMutation({
@@ -611,7 +598,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                 <Suspense fallback={null}>
                   <PlanCard
                     manage={<ManageBillingButton compact />}
-                    note="Your card, billing details and invoices are on the secure Dodo Payments page."
+                    note="Your card and billing details are on the secure Dodo Payments page. Receipts are under Payment history."
                     trialEndsAt={trialEndsAt}
                   />
                 </Suspense>
@@ -628,7 +615,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                     {billing.manageBilling && <ManageBillingButton compact />}
                   </div>
                   {billing.manageBilling && (
-                    <p className="plan-card-note">Receipts for past payments are on the secure Dodo Payments page.</p>
+                    <p className="plan-card-note">Receipts for past payments are under Payment history.</p>
                   )}
                 </div>
               ) : (
@@ -801,63 +788,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
               )}
             </section>
 
-            <section className="app-card" aria-labelledby="payments-title">
-              <div className="app-card-head">
-                <h2 id="payments-title">
-                  Payment history <HelpLink article="billing" label="Billing" />
-                </h2>
-              </div>
-              {payments.length ? (
-                <div className="app-table" role="table" aria-label="Payments">
-                  <div className="app-table-row app-table-headrow app-table-row-payments" role="row">
-                    <span role="columnheader">Date</span>
-                    <span role="columnheader">Description</span>
-                    <span role="columnheader">Amount</span>
-                    <span role="columnheader">Type</span>
-                  </div>
-                  {payments.map((payment) => {
-                    const date = payment.disputedAt || payment.refundedAt || payment.paidAt;
-                    const description = newLook
-                      ? [NEW_LOOK_PAYMENT_KINDS[payment.type] || "Fix Pack", payment.targetHost]
-                          .filter(Boolean)
-                          .join(", ")
-                      : [payment.targetHost, payment.displayReference].filter(Boolean).join(" · ");
-                    return (
-                      <div
-                        className="app-table-row app-table-row-payments"
-                        role="row"
-                        key={`${payment.id}-${payment.type}`}
-                      >
-                        <span role="cell" className="app-table-muted">
-                          {date ? (newLook ? shortDate(date) : formatDay(date)) : "–"}
-                        </span>
-                        <span role="cell" className="app-table-primary">
-                          {payment.reportPath ? (
-                            <Link to={payment.reportPath}>{description || "Payment"}</Link>
-                          ) : (
-                            description || payment.statusLabel || "Payment"
-                          )}
-                        </span>
-                        <span role="cell">
-                          {payment.displayRefundAmount ? (
-                            <>−{payment.displayRefundAmount}</>
-                          ) : (
-                            payment.displayAmount || "–"
-                          )}
-                        </span>
-                        <span role="cell">
-                          <Badge tone={PAYMENT_TONES[payment.type] || "neutral"}>
-                            {paymentTypeLabel(payment.type)}
-                          </Badge>
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <EmptyState icon="receipt">No payments yet.</EmptyState>
-              )}
-            </section>
+            <PaymentHistory newLook={newLook} payments={payments} />
           </>
         )}
         <Suspense fallback={<SkeletonRows rows={2} label="Loading settings" />}>
