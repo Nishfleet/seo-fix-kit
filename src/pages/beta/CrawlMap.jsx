@@ -50,7 +50,9 @@ function SectionSquares({ section, sectionIndex, active, onPick }) {
   );
 }
 
-export function CrawlMap({ pages, previous }) {
+/** @param {{ pages: any[], previous?: any[] | null, onSection?: (label: string | null) => void, selected?: string | null }} props
+ */
+export function CrawlMap({ pages, previous, onSection, selected = null }) {
   const [active, setActive] = useState(null);
   const sections = crawlMapSections(pages, previous);
   if (!sections.length) return null;
@@ -65,10 +67,23 @@ export function CrawlMap({ pages, previous }) {
       <ul className="crawl-map-sections">
         {sections.map((section, sectionIndex) => (
           <li key={section.label}>
-            <span className="crawl-map-label" aria-hidden="true">
-              {section.label.startsWith("/") ? <code>{section.label}</code> : <strong>{section.label}</strong>}
-              <span>{section.pages.length.toLocaleString("en-US")} pages</span>
-            </span>
+            {onSection ? (
+              <button
+                aria-label={`Show only ${section.label}`}
+                aria-pressed={selected === section.label}
+                className="crawl-map-label crawl-map-filter"
+                onClick={() => onSection(selected === section.label ? null : section.label)}
+                type="button"
+              >
+                {section.label.startsWith("/") ? <code>{section.label}</code> : <strong>{section.label}</strong>}
+                <span>{section.pages.length.toLocaleString("en-US")} pages</span>
+              </button>
+            ) : (
+              <span className="crawl-map-label" aria-hidden="true">
+                {section.label.startsWith("/") ? <code>{section.label}</code> : <strong>{section.label}</strong>}
+                <span>{section.pages.length.toLocaleString("en-US")} pages</span>
+              </span>
+            )}
             <SectionSquares active={active} onPick={setActive} section={section} sectionIndex={sectionIndex} />
           </li>
         ))}
