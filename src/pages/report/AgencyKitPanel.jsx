@@ -501,7 +501,7 @@ function ProposalPreview({ form, picked, plan, report }) {
     <aside aria-labelledby="proposal-preview-title" className="akit-nl-preview">
       <h3 id="proposal-preview-title">What your client sees</h3>
       <p className="akit-nl-preview-name">{form.title.trim() || "SEO repair plan"}</p>
-      {form.clientName.trim() && <p className="akit-nl-preview-client">{`For ${form.clientName.trim()}`}</p>}
+      {form.clientName.trim() && <p className="akit-nl-preview-client">For {form.clientName.trim()}</p>}
       <dl>
         <div>
           <dt>Price</dt>
