@@ -4,8 +4,7 @@ import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 import { publicProductPageHtml } from "./pages.js";
 import { invoiceBillingEmail } from "../../shared/pricing-flags.js";
 
-const priceOf = (key, prices = {}) =>
-  key in prices ? prices[key] : OFFER_CATALOG.find((offer) => offer.key === key)?.priceRange || "";
+const priceOf = (key, prices = {}) => prices[key] || "";
 
 export function listedPriceLabel(listed) {
   if (!listed?.price) return "";
@@ -280,9 +279,9 @@ function pressHtml(origin, prices = {}) {
       <section class="band">
         <h2>Facts</h2>
         <ul class="check-list">
-          <li>Launched in December 2026, operated from India, sold worldwide.</li>
+          <li>Operated from India, sold worldwide.</li>
           <li>Free one-page check with no account; site audits of up to 1,000 pages for verified sites.</li>
-          <li>Pricing: a one-time Fix Pack per report, Pro at ${priceOf(OFFER_KEYS.MONITORING, prices)} and Agency Workspace at ${priceOf(OFFER_KEYS.AGENCY_WORKSPACE, prices)}. Current prices are on the <a href="${origin}/pricing">pricing page</a>.</li>
+          <li>Pricing: a one-time Fix Pack per report, ${priceOf(OFFER_KEYS.MONITORING, prices) && priceOf(OFFER_KEYS.AGENCY_WORKSPACE, prices) ? `Pro at ${priceOf(OFFER_KEYS.MONITORING, prices)} and Agency Workspace at ${priceOf(OFFER_KEYS.AGENCY_WORKSPACE, prices)}` : "and the Pro and Agency Workspace plans, with the price shown at checkout"}. Current prices are on the <a href="${origin}/pricing">pricing page</a>.</li>
           <li>Built on Cloudflare. Payments by Dodo Payments as merchant of record.</li>
         </ul>
       </section>

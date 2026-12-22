@@ -1,0 +1,64 @@
+:root[data-look="new"] .nl-problem {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  min-height: min(560px, calc(100vh - 160px));
+}
+
+:root[data-look="new"] .nl-problem-body {
+  max-width: 440px;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-problem-code {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] .nl-problem h1 {
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] .nl-problem-text,
+:root[data-look="new"] .nl-problem-detail {
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-problem-detail {
+  color: var(--ink-3);
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+:root[data-look="new"] .nl-problem-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+:root[data-look="new"] .nl-problem-actions a {
+  align-items: center;
+  display: inline-flex;
+  text-decoration: none;
+}
+
+@media (max-width: 640px) {
+  :root[data-look="new"] .nl-problem {
+    align-items: flex-start;
+    min-height: 0;
+    padding-top: 48px;
+  }
+}

@@ -289,6 +289,28 @@ export const COMPARISONS = [
 
 export const CHANGELOG = [
   {
+    date: "2026-12-21",
+    items: [
+      "Local SEO plans: save a dated baseline, compare Business Profile calls, website clicks and directions with the same months last year, and check every service-in-town page.",
+      "Business Profile checks flag a primary category broader than the one your top map rivals use, and categories with no matching service page.",
+      "Google update cards say whether an update is still rolling out, too recent to judge, or show its before and after.",
+      "robots.txt checks now include Yahoo's Slurp crawler."
+    ]
+  },
+  {
+    date: "2026-12-20",
+    items: [
+      "Ranking and traffic drop alerts that name a Google update now say how to send Google feedback about it.",
+      "A redirects tool in the API and MCP: trace a URL's redirect chain, list your redirects and set new ones on a connected CMS.",
+      "AI visibility rates come with a 95% range, and changes inside it are marked as normal variation.",
+      "Search Console's AI search data is pulled daily and can be queried through the API and MCP.",
+      "The audit checks that your favicon is square and at least 48x48, which Google needs to show it.",
+      "Business Profile checks count a Messenger link as a chat option and explain how to switch off third-party booking partners.",
+      "Search Console queries in the API and MCP can cover the last 24 hours.",
+      "The SEO Fix Kit MCP server is listed in the official MCP Registry."
+    ]
+  },
+  {
     date: "2026-12-10",
     items: [
       "Read-only API keys: a key that can look things up but is refused every write, over the API and MCP.",

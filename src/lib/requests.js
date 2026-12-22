@@ -238,11 +238,11 @@ function isTransientPollError(error) {
 
 /** @param {string} jobId
  * @param {(message: string) => void} setMessage
- * @param {{ signal?: AbortSignal, wait?: (milliseconds: number, signal?: AbortSignal) => Promise<void> }} [options]
+ * @param {{ signal?: AbortSignal, wait?: (milliseconds: number, signal?: AbortSignal) => Promise<void>, onJob?: (job: any) => void }} [options]
  */
 export async function pollAuditJob(jobId, setMessage, options = {}) {
   if (options instanceof AbortSignal) throw new TypeError("pollAuditJob takes { signal }, not a bare AbortSignal");
-  const { signal, wait = delay } = options;
+  const { signal, wait = delay, onJob } = options;
   const attempts = 400;
   let failures = 0;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
@@ -264,6 +264,7 @@ export async function pollAuditJob(jobId, setMessage, options = {}) {
     signal?.throwIfAborted();
 
     const job = payload.job || {};
+    onJob?.(job);
     if (job.status === "completed") {
       setMessage("Audit done. Opening your report…");
       return job;

@@ -77,6 +77,7 @@ export default defineConfig(({ isPreview }) => ({
         ? {}
         : { SHOPIFY_EGRESS: bindings.durableObject({ worker: "seo-fix-kit", exportName: "ShopifyEgress" }) }),
       ASSETS: bindings.assets(),
+      VERSION_METADATA: bindings.versionMetadata(),
       ACCOUNT_ID: bindings.text("f670a698e17bf160c8e4679823e68916"),
       DATABASE_ID: bindings.text("887316c4-ca9d-4068-a7fa-1f530b479437"),
       BACKUP_BUCKET: bindings.r2({

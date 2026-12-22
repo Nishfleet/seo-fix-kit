@@ -33,9 +33,10 @@ import { countryName } from "../../lib/countries.js";
 import { CodingAgentPanel } from "./CodingAgentPanel.jsx";
 import { AiFollowUps } from "./AiFollowUps.jsx";
 import { Card, Columns, EmptyState, Panel, SectionHead } from "../../components/look/Look.jsx";
+import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate as lookDate } from "../../lib/look-date.js";
-import { answerCounts, cellCounts, dotState, rowMissed } from "../../lib/ai-visibility-counts.js";
+import { silentEngines, answerCounts, cellCounts, dotState, rowMissed } from "../../lib/ai-visibility-counts.js";
 import "./ai-visibility-page.css";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
@@ -280,7 +281,7 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
     ? `Checking now: ${site.running.progress.done} of ${site.running.progress.total} answers`
     : site.dailyRunning
       ? "Checking your top questions now"
-      : site.latest
+      : site.latest?.finishedAt
         ? `Last checked ${dateText(site.latest.finishedAt)}`
         : data.ready
           ? "First check starts within 15 minutes."
@@ -561,8 +562,22 @@ function Questions({ summary, engines, onOpen }) {
   );
 }
 
+function missingAnswersText(counts, summary, cadenceDays) {
+  const { silent, silentCells } = silentEngines(summary);
+  const when = !cadenceDays || Number(cadenceDays) === 7 ? "this week" : "in the last check";
+  const names = listText(silent.map((key) => PROVIDER_LABELS[key] || key));
+  const rest = Math.max(0, counts.noAnswer - silentCells);
+  const restText = rest
+    ? `${rest} ${rest === 1 ? "answer" : "answers"} didn't come back, so ${rest === 1 ? "it isn't" : "they aren't"} counted.`
+    : "";
+  if (!silent.length) return restText;
+  const lead = `${names} didn't answer ${when}, so ${silent.length === 1 ? "it isn't" : "they aren't"} counted.`;
+  return rest ? `${lead} ${rest} other ${rest === 1 ? "answer" : "answers"} didn't come back.` : lead;
+}
+
 function NewOverview({ site, summary, onOpen }) {
   const counts = answerCounts(summary);
+  const missingText = counts.noAnswer > 0 ? missingAnswersText(counts, summary, site.cadenceDays) : "";
   const trend = (site.trend || []).filter((point) => typeof point.mentionRate === "number");
   const change = trend.length > 1 ? trend.at(-1).mentionRate - trend[0].mentionRate : null;
   const brands = [...(summary.shareOfVoice || [])].sort((a, b) => b.share - a.share || (a.isBrand ? -1 : 1));
@@ -577,6 +592,15 @@ function NewOverview({ site, summary, onOpen }) {
               <span className="nl-figure-label">Named in AI answers</span>
               <span className="aiv-nl-rate">
                 <strong>{counts.rate}%</strong>
+                {trend.length >= 3 && (
+                  <TrendLine
+                    bad={change !== null && change < 0}
+                    height={28}
+                    label={`Named in answers over the last ${trend.length} checks`}
+                    values={trend.map((point) => point.mentionRate)}
+                    width={96}
+                  />
+                )}
                 <span>
                   {counts.named} of {counts.answers} answers
                   {change !== null && change !== 0 && (
@@ -587,12 +611,7 @@ function NewOverview({ site, summary, onOpen }) {
                   )}
                 </span>
               </span>
-              {counts.noAnswer > 0 && (
-                <span className="nl-caption">
-                  {counts.noAnswer} {counts.noAnswer === 1 ? "engine gave" : "engines gave"} no answer, so{" "}
-                  {counts.noAnswer === 1 ? "it isn't" : "they aren't"} counted.
-                </span>
-              )}
+              {missingText && <span className="nl-caption">{missingText}</span>}
             </div>
             {brands.length > 1 && (
               <div className="aiv-nl-named">

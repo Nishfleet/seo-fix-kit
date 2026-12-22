@@ -5,6 +5,7 @@ import { PageHeader } from "../../components/AppShell.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { formatShortDate } from "../../lib/format.js";
+import { groupByProblem } from "../../../shared/fix-patterns.js";
 import "./home.css";
 import { Sparkline } from "../../components/Sparkline.jsx";
 import { newLookOn, useNewLook } from "../../lib/new-look.js";
@@ -99,18 +100,12 @@ function HomeSkeleton() {
 }
 
 function groupFixes(items) {
-  const groups = new Map();
-  for (const item of items) {
-    const key = item.title || item.nextActionLabel || item.id;
-    const group = groups.get(key);
-    if (group) {
-      group.count += 1;
-      if (item.targetHost && !group.hosts.includes(item.targetHost)) group.hosts.push(item.targetHost);
-    } else {
-      groups.set(key, { item, count: 1, hosts: item.targetHost ? [item.targetHost] : [] });
-    }
-  }
-  return [...groups.values()];
+  return groupByProblem(items, (item) => item.title || item.nextActionLabel || item.id).map(({ key, items: same }) => ({
+    item: same[0],
+    key,
+    count: same.length,
+    hosts: [...new Set(same.map((item) => item.targetHost).filter(Boolean))]
+  }));
 }
 
 function fixWhere({ item, hosts }) {
@@ -145,7 +140,7 @@ function NextFixes({ items, nextAction, toFixByReport }) {
               <a href={href}>
                 <span className={`home-dot ${item.severity || "notice"}`} aria-hidden="true" />
                 <span className="home-fix-text">
-                  <strong>{item.title || item.nextActionLabel}</strong>
+                  <strong>{group.count > 1 && item.title ? group.key : item.title || item.nextActionLabel}</strong>
                   <span>
                     {fixWhere(group)}
                     <span className="visually-hidden">, {item.severity || "notice"}</span>
@@ -163,7 +158,7 @@ function NextFixes({ items, nextAction, toFixByReport }) {
   );
 }
 
-function SetupSteps({ steps, onAudit, auditVisible = false, auditRunning = false }) {
+function SetupSteps({ steps, onAudit }) {
   const doneCount = steps.filter((step) => step.done).length;
   const current = steps.find((step) => !step.done);
   return (
@@ -185,10 +180,10 @@ function SetupSteps({ steps, onAudit, auditVisible = false, auditRunning = false
                 {step.title}
                 {step.done && <span className="visually-hidden"> (done)</span>}
               </strong>
-              {step === current && <span>{auditRunning && step.to.startsWith("#") ? "In progress" : step.detail}</span>}
+              {step === current && <span>{step.detail}</span>}
             </span>
             {step === current &&
-              !(auditVisible && step.to.startsWith("#")) &&
+              !step.running &&
               (step.to.startsWith("#") ? (
                 <a className="app-card-link" href={step.to} onClick={onAudit}>
                   {step.cta}
@@ -205,7 +200,7 @@ function SetupSteps({ steps, onAudit, auditVisible = false, auditRunning = false
   );
 }
 
-export function Overview({ accountData, auditPanel, message, status, onRetry, auditRun }) {
+export function Overview({ accountData, auditPanel, auditRun, message, status, onRetry }) {
   const location = useLocation();
   const newLook = useNewLook();
   const metrics = accountData?.metrics || {};
@@ -230,11 +225,17 @@ export function Overview({ accountData, auditPanel, message, status, onRetry, au
   const [hashClosed, setHashClosed] = useState(false);
   const hashWantsAudit = location.hash === "#new-audit" && !hashClosed;
   const auditRef = useRef(null);
+  const runState = auditRun?.status || "idle";
+  const auditBusy = runState === "loading" || runState === "done";
   const steps = [
     {
-      done: hasReports,
+      done: hasReports || runState === "done",
+      running: runState === "loading",
       title: "Run your first audit",
-      detail: "Start with your homepage, pricing page or best-selling product page.",
+      detail:
+        runState === "loading"
+          ? "In progress. The audit keeps running if you leave this page."
+          : "Start with your homepage, pricing page or best-selling product page.",
       to: "#new-audit",
       cta: "Run audit"
     },
@@ -293,18 +294,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry, au
           fixesHref={primaryAction?.href || ""}
           footer={
             <>
-              {loaded && !setupDone && (
-                <SetupSteps
-                  auditRunning={auditRun?.status === "loading"}
-                  auditVisible={showAudit}
-                  onAudit={openAudit}
-                  steps={
-                    auditRun?.status === "done"
-                      ? steps.map((step) => (step.to.startsWith("#") ? { ...step, done: true } : step))
-                      : steps
-                  }
-                />
-              )}
+              {loaded && !setupDone && <SetupSteps onAudit={openAudit} steps={steps} />}
               {loaded && (
                 <Suspense fallback={null}>
                   <TeamInviteCard />
@@ -346,7 +336,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry, au
       {status === "error" && <LoadError message={message} onRetry={onRetry} />}
       {showAudit && (
         <section className="app-card home-audit" id="new-audit" ref={auditRef} aria-labelledby="new-audit-title">
-          <div className="app-card-head">
+          <div className="app-card-head" hidden={auditBusy}>
             <h2 id="new-audit-title">
               {hasReports ? "New audit" : "Run your first audit"}{" "}
               <HelpLink article="first-audit" label="Run your first audit" />

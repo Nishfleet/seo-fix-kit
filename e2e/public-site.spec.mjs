@@ -462,6 +462,52 @@ test.describe("new public look", () => {
     });
   }
 
+  test("the sample report opens on its score path in the preview and keeps the score maths folded", async ({
+    page
+  }) => {
+    await page.goto("/demo");
+    await expect(page.locator(".demo-focal")).toHaveCount(0);
+
+    await page.goto("/demo?look=new");
+    const focal = page.getByRole("region", { name: "Score after the first 3 fixes" });
+    await expect(focal.getByLabel("Score 36 now, about 58 after these fixes")).toBeVisible();
+    await expect(focal).toContainText("111 open problems: 1 critical · 17 warnings · 93 notices");
+    await expect(focal).toContainText("Missing H1 +12");
+    await expect(focal).toContainText("After the fixes shipped, the rerun scored 58.");
+    await expect(focal).toContainText("the middle page scores 98");
+    await expect(focal.getByRole("img", { name: /^\/pricing: 1 page, lowest page score 81$/ })).toBeVisible();
+
+    const fold = page.locator(".demo-score-fold");
+    await expect(fold.getByRole("table", { name: "Points taken off, by problem" })).toBeHidden();
+    await fold.getByText("How the score adds up").click();
+    await expect(fold.getByRole("table", { name: "Points taken off, by problem" })).toBeVisible();
+
+    await focal.getByRole("link", { name: "All 46 pages in 13 sections" }).click();
+    await expect(page.getByRole("table", { name: "All 46 pages crawled" })).toBeVisible();
+    await page.goto("/demo?look=old");
+  });
+
+  test("the pricing preview keeps every plan, price and comparison row", async ({ page }) => {
+    await page.goto("/pricing");
+    const plans = await page.locator(".plan h2").allTextContents();
+    const prices = await page.locator(".plan-price").allTextContents();
+    const rows = await page.locator(".compare tbody tr:has(td)").count();
+    await page.goto("/pricing?look=new");
+    expect(await page.locator(".plan h2").allTextContents()).toEqual(plans);
+    expect(await page.locator(".plan-price").allTextContents()).toEqual(prices);
+    await expect(page.locator(".compare tbody tr:has(td)")).toHaveCount(rows);
+    await expect(page.locator(".plan .btn").first()).toBeVisible();
+    await expect(page.locator(".compare-group").first()).toContainText("Audits and reports");
+    const picker = page.getByRole("group", { name: "Show one plan" });
+    if (await picker.isVisible()) {
+      await picker.getByRole("button", { name: plans[0] }).click();
+      await expect(picker.getByRole("button", { name: plans[0] })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".compare thead th").nth(1)).toBeVisible();
+      await expect(page.locator(".compare thead th").nth(2)).toBeHidden();
+    }
+    await page.goto("/pricing?look=old");
+  });
+
   test("with reduced motion the crawl map shows its finished state", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/?look=new");

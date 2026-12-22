@@ -5,11 +5,30 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { safeHostnameLabel } from "../../lib/format.js";
 import { PROPOSAL_CURRENCIES } from "../../../shared/agency-constants.js";
+import { proposalPlan, proposalScore } from "../../../shared/proposal-scope.js";
+import { useNewLook } from "../../lib/new-look.js";
 import "../beta/agency.css";
+import "./agency-kit-new.css";
 
 const enc = encodeURIComponent;
 
 export default function AgencyKitPanel({ report }) {
+  const newLook = useNewLook();
+  if (newLook) {
+    return (
+      <div className="akit-nl">
+        {report.auditTemplate?.label && (
+          <p className="akit-nl-scope">
+            Scope: {report.auditTemplate.label}. {report.auditTemplate.focusFindings} of the problems are in its focus
+            areas ({report.auditTemplate.focusAreas.join(", ")}).
+          </p>
+        )}
+        <PeerCard nl reportId={report.id} />
+        <SummaryCard nl reportId={report.id} />
+        <ProposalCard nl report={report} />
+      </div>
+    );
+  }
   return (
     <>
       {report.auditTemplate?.label && (
@@ -42,7 +61,7 @@ function summaryDraft(data) {
   };
 }
 
-function SummaryCard({ reportId }) {
+export function SummaryCard({ reportId, nl = false }) {
   const [language, setLanguage] = useState("en");
   const [draft, setDraft] = useState(/** @type {ReturnType<typeof summaryDraft> | null} */ (null));
   const [confirming, setConfirming] = useState(false);
@@ -117,8 +136,10 @@ function SummaryCard({ reportId }) {
   const addWork = (text) =>
     setDraft((current) => ({ ...current, wins: [current.wins.trim(), text].filter(Boolean).join("\n") }));
   const error = write.error || save.error || sendNow.error;
+  const secondary = nl ? "akit-nl-link" : "app-button-secondary";
+  const main = nl ? "app-button-secondary" : "app-button";
   return (
-    <section className="app-card" aria-labelledby="client-summary-title" id="client-summary">
+    <section className={nl ? "akit-nl-section" : "app-card"} aria-labelledby="client-summary-title" id="client-summary">
       <div className="app-card-head">
         <div>
           <h2 id="client-summary-title">Client summary</h2>
@@ -150,7 +171,7 @@ function SummaryCard({ reportId }) {
         </select>
         {!draft && (
           <button
-            className={summary ? "app-button-secondary" : "app-button"}
+            className={summary ? secondary : main}
             disabled={busy || !data.enabled}
             onClick={() => write.mutate()}
             type="button"
@@ -200,7 +221,7 @@ function SummaryCard({ reportId }) {
           <div className="agency-actions">
             {held && (
               <button
-                className="app-button"
+                className={main}
                 disabled={busy}
                 onClick={() => save.mutate({ published: true, send: true })}
                 type="button"
@@ -209,19 +230,14 @@ function SummaryCard({ reportId }) {
               </button>
             )}
             <button
-              className={held ? "app-button-secondary" : "app-button"}
+              className={held ? secondary : main}
               disabled={busy}
               onClick={() => save.mutate({ published: !data.published })}
               type="button"
             >
               {save.isPending && !held ? "Saving…" : data.published ? "Unpublish" : "Publish"}
             </button>
-            <button
-              className="app-button-secondary"
-              disabled={busy}
-              onClick={() => setDraft(summaryDraft(data))}
-              type="button"
-            >
+            <button className={secondary} disabled={busy} onClick={() => setDraft(summaryDraft(data))} type="button">
               Edit
             </button>
             {!held && recipients.length > 0 && !confirming && (
@@ -276,7 +292,7 @@ function SummaryCard({ reportId }) {
               <div className="agency-work-picks">
                 {data.recentWork.map((item) => (
                   <button
-                    className="app-button-secondary"
+                    className={secondary}
                     disabled={draft.wins.includes(item.text)}
                     key={`${item.kind}-${item.createdAt}-${item.text}`}
                     onClick={() => addWork(item.text)}
@@ -291,12 +307,12 @@ function SummaryCard({ reportId }) {
           <label htmlFor="summary-note">Personal note (optional)</label>
           <textarea id="summary-note" maxLength={2000} rows={3} {...field("note")} />
           <div className="agency-actions">
-            <button className="app-button" disabled={busy} type="submit">
+            <button className={main} disabled={busy} type="submit">
               {save.isPending ? "Saving…" : data.published ? "Save and keep published" : "Save draft"}
             </button>
             {!data.published && (
               <button
-                className="app-button-secondary"
+                className={secondary}
                 disabled={busy}
                 onClick={() => save.mutate({ published: true, send: held, edits: draft })}
                 type="button"
@@ -314,8 +330,8 @@ function SummaryCard({ reportId }) {
   );
 }
 
-function ProposalCard({ report }) {
-  const plan = [...new Map((report.repairPlan || []).map((item) => [item.title, item])).values()].slice(0, 30);
+export function ProposalCard({ report, nl = false }) {
+  const plan = proposalPlan(report);
   const [picked, setPicked] = useState(() => new Set(plan.slice(0, 5).map((item) => item.title)));
   const [form, setForm] = useState({
     title: "SEO repair plan",
@@ -347,8 +363,93 @@ function ProposalCard({ report }) {
       return next;
     });
   const proposal = create.data?.proposal;
+  const proposalForm = (
+    <form
+      className="agency-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        create.mutate();
+      }}
+    >
+      <div className="agency-fields">
+        <div className="akit-nl-wide">
+          <label htmlFor="proposal-name">Title</label>
+          <input id="proposal-name" maxLength={120} required {...field("title")} />
+        </div>
+        <div className="akit-nl-wide">
+          <label htmlFor="proposal-client">Client</label>
+          <input id="proposal-client" maxLength={120} {...field("clientName")} />
+        </div>
+        <div>
+          <label htmlFor="proposal-price">Price</label>
+          <input
+            id="proposal-price"
+            inputMode="decimal"
+            min="1"
+            required
+            step="any"
+            type="number"
+            {...field("price")}
+          />
+        </div>
+        <div>
+          <label htmlFor="proposal-currency">Currency</label>
+          <select id="proposal-currency" {...field("currency")}>
+            {PROPOSAL_CURRENCIES.map((code) => (
+              <option key={code}>{code}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="proposal-billing">Billing</label>
+          <select id="proposal-billing" {...field("billing")}>
+            <option value="once">One-time</option>
+            <option value="month">Per month</option>
+          </select>
+        </div>
+        <div className="akit-nl-wide">
+          <label htmlFor="proposal-booking">Booking link</label>
+          <input id="proposal-booking" placeholder="https://cal.com/you" type="url" {...field("bookingUrl")} />
+        </div>
+      </div>
+      <label htmlFor="proposal-note">Note to the client (optional)</label>
+      <textarea id="proposal-note" maxLength={800} rows={2} {...field("note")} />
+      <fieldset className="agency-areas-reset">
+        <legend className="agency-form-legend">Fixes in scope ({picked.size})</legend>
+        <ul className="agency-pick">
+          {plan.map((item) => (
+            <li key={item.title}>
+              <label>
+                <input checked={picked.has(item.title)} onChange={() => toggle(item.title)} type="checkbox" />
+                {nl ? (
+                  <>
+                    <span className="akit-nl-pick-title">
+                      {item.title}
+                      {item.pages > 1 ? <span className="akit-nl-pick-pages"> · {item.pages} pages</span> : null}
+                    </span>
+                    {item.scoreGain ? <span className="akit-nl-num">+{item.scoreGain}</span> : null}
+                  </>
+                ) : (
+                  <span>
+                    {item.title}
+                    {item.pages > 1 ? <span className="app-card-subtle"> · {item.pages} pages</span> : null}
+                    {item.scoreGain ? <span className="app-card-subtle"> +{item.scoreGain}</span> : null}
+                  </span>
+                )}
+              </label>
+            </li>
+          ))}
+        </ul>
+      </fieldset>
+      <div className="agency-actions">
+        <button className="app-button" disabled={create.isPending || !picked.size} type="submit">
+          {create.isPending ? "Creating…" : "Create proposal"}
+        </button>
+      </div>
+    </form>
+  );
   return (
-    <section className="app-card" aria-labelledby="proposal-title">
+    <section className={nl ? "akit-nl-section" : "app-card"} aria-labelledby="proposal-title">
       <div className="app-card-head">
         <div>
           <h2 id="proposal-title">Make a proposal</h2>
@@ -358,78 +459,14 @@ function ProposalCard({ report }) {
           </p>
         </div>
       </div>
-      <form
-        className="agency-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          create.mutate();
-        }}
-      >
-        <div className="agency-fields">
-          <div>
-            <label htmlFor="proposal-name">Title</label>
-            <input id="proposal-name" maxLength={120} required {...field("title")} />
-          </div>
-          <div>
-            <label htmlFor="proposal-client">Client</label>
-            <input id="proposal-client" maxLength={120} {...field("clientName")} />
-          </div>
-          <div>
-            <label htmlFor="proposal-price">Price</label>
-            <input
-              id="proposal-price"
-              inputMode="decimal"
-              min="1"
-              required
-              step="any"
-              type="number"
-              {...field("price")}
-            />
-          </div>
-          <div>
-            <label htmlFor="proposal-currency">Currency</label>
-            <select id="proposal-currency" {...field("currency")}>
-              {PROPOSAL_CURRENCIES.map((code) => (
-                <option key={code}>{code}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="proposal-billing">Billing</label>
-            <select id="proposal-billing" {...field("billing")}>
-              <option value="once">One-time</option>
-              <option value="month">Per month</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="proposal-booking">Booking link</label>
-            <input id="proposal-booking" placeholder="https://cal.com/you" type="url" {...field("bookingUrl")} />
-          </div>
+      {nl ? (
+        <div className="akit-nl-proposal">
+          {proposalForm}
+          <ProposalPreview form={form} picked={picked} plan={plan} report={report} />
         </div>
-        <label htmlFor="proposal-note">Note to the client (optional)</label>
-        <textarea id="proposal-note" maxLength={800} rows={2} {...field("note")} />
-        <fieldset className="agency-areas-reset">
-          <legend className="agency-form-legend">Fixes in scope ({picked.size})</legend>
-          <ul className="agency-pick">
-            {plan.map((item) => (
-              <li key={item.title}>
-                <label>
-                  <input checked={picked.has(item.title)} onChange={() => toggle(item.title)} type="checkbox" />
-                  <span>
-                    {item.title}
-                    {item.scoreGain ? <span className="app-card-subtle"> +{item.scoreGain}</span> : null}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        </fieldset>
-        <div className="agency-actions">
-          <button className="app-button" disabled={create.isPending || !picked.size} type="submit">
-            {create.isPending ? "Creating…" : "Create proposal"}
-          </button>
-        </div>
-      </form>
+      ) : (
+        proposalForm
+      )}
       {create.error && <StatusMessage tone="error">{create.error.message}</StatusMessage>}
       {proposal && (
         <StatusMessage tone="success">
@@ -444,7 +481,81 @@ function ProposalCard({ report }) {
   );
 }
 
-function PeerCard({ reportId }) {
+const BILLING_LABELS = { once: "one-time", month: "per month" };
+
+function money(amount, currency) {
+  try {
+    return new Intl.NumberFormat("en", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: amount % 1 ? 2 : 0
+    }).format(amount);
+  } catch {
+    return `${currency} ${amount.toFixed(2)}`;
+  }
+}
+
+function ProposalPreview({ form, picked, plan, report }) {
+  const price = Number(form.price);
+  const score = report.score;
+  const now = Number(score);
+  const hasScore = score !== null && score !== undefined && score !== "" && Number.isFinite(now);
+  const base = Math.max(0, Math.min(100, now));
+  const after = proposalScore(
+    report,
+    plan.filter((item) => picked.has(item.title))
+  );
+  return (
+    <aside aria-labelledby="proposal-preview-title" className="akit-nl-preview">
+      <h3 id="proposal-preview-title">What your client sees</h3>
+      <p className="akit-nl-preview-name">{form.title.trim() || "SEO repair plan"}</p>
+      {form.clientName.trim() && <p className="akit-nl-preview-client">For {form.clientName.trim()}</p>}
+      <dl>
+        <div>
+          <dt>Price</dt>
+          <dd>
+            {price > 0 ? (
+              <>
+                {money(price, form.currency)}{" "}
+                <span className="akit-nl-preview-unit">{BILLING_LABELS[form.billing]}</span>
+              </>
+            ) : (
+              <span className="akit-nl-preview-unit">Not set</span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Fixes</dt>
+          <dd>{picked.size}</dd>
+        </div>
+        {hasScore && (
+          <div>
+            <dt>Score</dt>
+            <dd>
+              {base}
+              <span className="sr-only"> now,</span> <span aria-hidden="true">→</span> {after}
+              <span className="sr-only"> after the work</span>
+            </dd>
+          </div>
+        )}
+      </dl>
+    </aside>
+  );
+}
+
+function comparisonDay(day) {
+  const value = String(day || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const sameYear = value.slice(0, 4) === String(new Date().getFullYear());
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(sameYear ? {} : { year: "numeric" }),
+    timeZone: "UTC"
+  }).format(new Date(value));
+}
+
+export function PeerCard({ reportId, nl = false }) {
   const query = useQuery({
     queryKey: ["report", reportId, "peer-benchmark"],
     queryFn: () => apiFetch(`/api/reports/${enc(reportId)}/peer-benchmark`)
@@ -455,7 +566,7 @@ function PeerCard({ reportId }) {
   const impl = data.implementation;
   const hasImpl = impl?.rate !== null && impl?.rate !== undefined;
   return (
-    <section className="app-card" aria-labelledby="peer-title">
+    <section className={nl ? "akit-nl-section" : "app-card"} aria-labelledby="peer-title">
       <div className="app-card-head">
         <div>
           <h2 id="peer-title">How this site compares</h2>
@@ -473,7 +584,8 @@ function PeerCard({ reportId }) {
               {peer.issuesPercentile === null ? "" : <> Fewer issues than {peer.issuesPercentile}% of them.</>}
             </p>
             <p className="agency-source">
-              Source: anonymised SEO Fix Kit audits, last {peer.windowDays} days, as of {peer.day}
+              Source: anonymised SEO Fix Kit audits, last {peer.windowDays} days, as of{" "}
+              {nl ? comparisonDay(peer.day) : peer.day}
             </p>
           </>
         ) : (

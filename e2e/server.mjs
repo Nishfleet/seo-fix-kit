@@ -9,6 +9,7 @@ import { runAiVisibility } from "../worker/lib/ai-visibility.js";
 import { createTestD1 } from "../test/support/d1.mjs";
 import { fakeWordPress } from "../test/support/fake-wordpress.mjs";
 import { projectedScore, withScoreGains } from "../shared/audit-engine.js";
+import { scoreBreakdown } from "../shared/fix-patterns.js";
 import { rankRepairPlanBySearchValue } from "../shared/search-data.js";
 import { buildBusyReport } from "./fixtures/busy-report.mjs";
 
@@ -83,6 +84,39 @@ globalThis.fetch = async (input, options = {}) => {
   }
   if (url === `${DODO_API}/products/pdt_fix_pack`) {
     return Response.json({ price: { type: "one_time_price", price: 9900, currency: "USD" } });
+  }
+  if (url.startsWith("https://hooks.slack.com/services/T0000/")) return new Response("ok");
+  if (url.startsWith("https://discord.com/api/webhooks/0000/")) return new Response(null, { status: 204 });
+  const subscriptionPayments = url.match(
+    /^https:\/\/test\.dodopayments\.com\/payments\?subscription_id=(sub_e2e[\w-]*)/
+  );
+  if (subscriptionPayments) {
+    const sub = subscriptionPayments[1];
+    return Response.json({
+      items: [1, 2].map((month) => ({
+        payment_id: `pay_e2e_${month}_${sub}`,
+        status: "succeeded",
+        created_at: new Date(Date.now() - (month - 1) * 30 * 86_400_000).toISOString(),
+        total_amount: 9900,
+        currency: "USD",
+        subscription_id: sub
+      }))
+    });
+  }
+  const invoice = url.match(/^https:\/\/test\.dodopayments\.com\/invoices\/payments\/pay_e2e_\d+_sub_e2e/);
+  if (invoice) return new Response("%PDF-1.4 e2e receipt", { headers: { "content-type": "application/pdf" } });
+  const planPayment = url.match(/^https:\/\/test\.dodopayments\.com\/payments\/pay_e2e_\d+_(sub_e2e[\w-]*)$/);
+  if (planPayment) return Response.json({ payment_id: url.split("/").pop(), subscription_id: planPayment[1] });
+  if (url.startsWith(`${DODO_API}/subscriptions/sub_e2e`)) {
+    return Response.json({
+      status: "active",
+      cancel_at_next_billing_date: url.includes("sub_e2e_cancel"),
+      next_billing_date: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      recurring_pre_tax_amount: 9900,
+      currency: "USD",
+      product_id: "pdt_monitoring",
+      payment_frequency_interval: "Month"
+    });
   }
   if (url === `${DODO_API}/checkouts`) {
     dodoSessions += 1;
@@ -263,6 +297,27 @@ async function fakeAnswerEngine(url, init) {
 }
 
 const sentEmails = [];
+/** Every database call made for a /beta page request with the x-e2e-slow-db header waits SLOW_DB_MS, so a test can make the
+ * account summary slow while the page shell itself stays fast. */
+const SLOW_DB_MS = 4000;
+
+function slowDatabase(database, ms) {
+  const wrap = (target) =>
+    new Proxy(target, {
+      get(object, key) {
+        const value = object[key];
+        if (typeof value !== "function") return value;
+        return (...args) => {
+          const result = value.apply(object, args);
+          if (result && typeof result.then === "function")
+            return new Promise((resolve) => setTimeout(resolve, ms)).then(() => result);
+          return result && typeof result === "object" ? wrap(result) : result;
+        };
+      }
+    });
+  return wrap(database);
+}
+
 const env = {
   ADMIN_EXPORT_TOKEN: "e2e-admin-token",
   DODO_SEOFIXKIT_API_KEY: "dodo-e2e-key",
@@ -407,7 +462,11 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (url.pathname === "/__e2e/paid-fix-pack" && request.method === "POST") {
-      const { ownerEmail, reportId = "acme-widgets-example-paid" } = JSON.parse((await readBody(request)).toString());
+      const {
+        ownerEmail,
+        reportId = "acme-widgets-example-paid",
+        withPayment = false
+      } = JSON.parse((await readBody(request)).toString());
       const now = new Date().toISOString();
       env.WAITLIST_DB.insert("fix_requests", {
         id: seedId("fr-paid"),
@@ -416,6 +475,7 @@ const server = http.createServer(async (request, response) => {
         target_url: "https://acme-widgets.example/",
         target_host: "acme-widgets.example",
         status: "paid",
+        ...(withPayment ? { payment_id: seedId("pay_e2e"), payment_amount: 9900, payment_currency: "USD" } : {}),
         paid_at: now,
         created_at: now,
         updated_at: now
@@ -429,7 +489,11 @@ const server = http.createServer(async (request, response) => {
       (url.pathname === "/__e2e/ai-visibility/subscribe" || url.pathname === "/__e2e/plan") &&
       request.method === "POST"
     ) {
-      const { ownerEmail, offerKey = "proof_monitoring" } = JSON.parse((await readBody(request)).toString());
+      const {
+        ownerEmail,
+        offerKey = "proof_monitoring",
+        subscription = false
+      } = JSON.parse((await readBody(request)).toString());
       const now = new Date().toISOString();
       env.WAITLIST_DB.insert("offer_entitlements", {
         id: seedId("ent"),
@@ -437,6 +501,14 @@ const server = http.createServer(async (request, response) => {
         offer_key: offerKey,
         status: "active",
         source: "dodo_subscription",
+        ...(subscription
+          ? {
+              provider: "dodo",
+              subscription_id: seedId(subscription === "cancelled" ? "sub_e2e_cancel" : "sub_e2e"),
+              product_id: "pdt_monitoring",
+              current_period_end: new Date(Date.now() + 30 * 86_400_000).toISOString()
+            }
+          : {}),
         created_at: now,
         updated_at: now
       });
@@ -473,11 +545,15 @@ const server = http.createServer(async (request, response) => {
         pageSummaries,
         segmentBaseline,
         reportUrl,
-        busy
+        busy,
+        busyDrop,
+        findings,
+        servedError
       } = JSON.parse((await readBody(request)).toString());
       const id = seedId("acme-widgets-example");
       const report = {
         ...REPORT_FIXTURE,
+        summary: { ...REPORT_FIXTURE.summary, scoring: scoreBreakdown(REPORT_FIXTURE.findings) },
         repairPlan: searchPerformance ? rankRepairPlanBySearchValue(FIXTURE_PLAN, searchPerformance) : FIXTURE_PLAN,
         ...(searchPerformance ? { searchPerformance } : {}),
         ...(keywordVolumes ? { keywordVolumes } : {}),
@@ -485,7 +561,7 @@ const server = http.createServer(async (request, response) => {
         ...(rankTracking ? { rankTracking } : {}),
         ...(serpInsights ? { serpInsights } : {}),
         projectedScore: projectedScore(FIXTURE_PLAN, REPORT_FIXTURE.findings),
-        ...(busy ? buildBusyReport() : {}),
+        ...(busy ? buildBusyReport({ drop: busyDrop || {} }) : {}),
         id,
         reportPath: `/beta/reports/${id}`,
         ...(score === undefined ? {} : { score }),
@@ -494,9 +570,12 @@ const server = http.createServer(async (request, response) => {
         ...(pages ? { pages } : {}),
         ...(pageSummaries ? { pageSummaries } : {}),
         ...(segmentBaseline ? { segmentBaseline } : {}),
-        ...(reportUrl ? { url: reportUrl, origin: new URL(reportUrl).origin } : {})
+        ...(reportUrl ? { url: reportUrl, origin: new URL(reportUrl).origin } : {}),
+        ...(findings ? { findings, repairPlan: findings.length ? FIXTURE_PLAN : [] } : {}),
+        ...(servedError ? { servedError } : {})
       };
       const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+      if (busy) report.scannedAt = now;
       env.WAITLIST_DB.insert("audit_reports", {
         id,
         url: report.url,
@@ -544,7 +623,10 @@ const server = http.createServer(async (request, response) => {
     const body = ["GET", "HEAD"].includes(request.method) ? undefined : await readBody(request);
     const pending = [];
     const ctx = { waitUntil: (promise) => pending.push(promise), passThroughOnException() {} };
-    const requestEnv = request.headers["x-e2e-teaser"] === "true" ? { ...env, SEOFIXKIT_TEASER_REPORTS: "true" } : env;
+    let requestEnv = request.headers["x-e2e-teaser"] === "true" ? { ...env, SEOFIXKIT_TEASER_REPORTS: "true" } : env;
+    const pageRequest = url.pathname === "/beta" || url.pathname.startsWith("/beta/");
+    const dbDelay = pageRequest && request.headers["x-e2e-slow-db"] === "true" ? SLOW_DB_MS : 0;
+    if (dbDelay > 0) requestEnv = { ...requestEnv, WAITLIST_DB: slowDatabase(requestEnv.WAITLIST_DB, dbDelay) };
     const result = await worker.fetch(new Request(url, { method: request.method, headers, body }), requestEnv, ctx);
 
     const outHeaders = {};
@@ -555,7 +637,12 @@ const server = http.createServer(async (request, response) => {
     const cookies = result.headers.getSetCookie?.() || [];
     if (cookies.length) outHeaders["set-cookie"] = cookies;
     response.writeHead(result.status, outHeaders);
-    response.end(Buffer.from(await result.arrayBuffer()));
+    if (result.body) {
+      const reader = result.body.getReader();
+      for (let part = await reader.read(); !part.done; part = await reader.read())
+        response.write(Buffer.from(part.value));
+    }
+    response.end();
     await Promise.allSettled(pending);
   } catch (error) {
     console.error(error);

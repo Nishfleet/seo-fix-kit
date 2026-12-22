@@ -11,7 +11,9 @@ import { referralsOn } from "./lib/referrals.js";
 import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.js";
 import * as support from "./routes/support.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
-import { shellWithSummary, wantsInlineSummary } from "./lib/beta-shell.js";
+import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
+import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
+import { shellWithSummary, STREAMED_PAGES, wantsInlineSummary } from "./lib/beta-shell.js";
 import { isSafeUuid } from "./lib/text.js";
 import { apiRateLimits, rateLimitHeaders } from "./lib/api-key-caps.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
@@ -1026,6 +1028,11 @@ const feedback = {
   listFeedback: lazy(load_feedback, "listFeedback"),
   approveFeedback: lazy(load_feedback, "approveFeedback")
 };
+const load_subscription_payments = () => import("./routes/subscription-payments.js");
+const subscriptionPaymentRoutes = {
+  subscriptionPayments: lazy(load_subscription_payments, "subscriptionPayments"),
+  subscriptionReceipt: lazy(load_subscription_payments, "subscriptionReceipt")
+};
 const load_retention = () => import("./routes/retention.js");
 const retention = {
   billingLifecycle: lazy(load_retention, "billingLifecycle"),
@@ -1085,6 +1092,24 @@ app.use("*", async (c, next) => {
   const marked = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
   c.res = undefined;
   c.res = marked;
+});
+
+const LIVE_COPY_TYPES = /^text\/(html|plain|markdown)/;
+
+app.use("*", async (c, next) => {
+  await next();
+  if (c.req.method !== "GET" || !c.res || c.res.status !== 200) return;
+  if (!LIVE_COPY_TYPES.test(c.res.headers.get("content-type") || "")) return;
+  if (liveCmsNames(c.env).length === 3 && reportDomainsOn(c.env)) return;
+  if (STREAMED_PAGES.has(c.res)) return;
+  const text = await c.res.clone().text();
+  const live = withLiveReportDomainClaims(withLiveCmsClaims(text, c.env), c.env);
+  if (live === text) return;
+  const headers = new Headers(c.res.headers);
+  headers.delete("content-length");
+  const rewritten = new Response(live, { status: c.res.status, statusText: c.res.statusText, headers });
+  c.res = undefined;
+  c.res = rewritten;
 });
 
 app.use("*", async (c, next) => {
@@ -1318,6 +1343,8 @@ app.post("/api/billing/nonprofit-request", route(packaging.createNonprofitReques
 app.get("/api/billing/summary", route(getBillingSummary));
 app.post("/api/billing/portal", route(openBillingPortal));
 app.get("/api/billing/lifecycle", route(retention.billingLifecycle));
+app.get("/api/billing/subscription-payments", route(subscriptionPaymentRoutes.subscriptionPayments));
+app.get("/api/billing/receipts/:paymentId", route(subscriptionPaymentRoutes.subscriptionReceipt));
 app.post("/api/billing/cancel", route(retention.cancelPlan));
 app.post("/api/billing/save", route(retention.acceptSaveOffer));
 app.post("/api/billing/keep", route(retention.keepPlan));
@@ -2403,7 +2430,9 @@ async function betaShell(c) {
     .then(async (response) => ({ status: response.status, text: await response.text() }));
   const page = withPrivateHeaders(await shell);
   if (page.status !== 200 || !(page.headers.get("content-type") || "").includes("text/html")) return page;
-  return shellWithSummary(page, summary);
+  return shellWithSummary(page, summary, {
+    rewrite: (html) => withLiveReportDomainClaims(withLiveCmsClaims(html, c.env), c.env)
+  });
 }
 app.get("/beta", betaShell);
 app.get("/beta/*", betaShell);

@@ -19,7 +19,7 @@ import { pagesOf } from "../../lib/crawl-map.js";
 import { sitePath } from "../../lib/site-paths.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
-import { SiteOverviewNew, SitesListNew } from "./SitesNew.jsx";
+
 import { Sparkline } from "../../components/Sparkline.jsx";
 import "./sites.css";
 
@@ -35,6 +35,8 @@ const ClientReportRecipients = lazy(() =>
 const LargeCrawlCard = lazy(() =>
   import("./LargeCrawlCard.jsx").then((module) => ({ default: module.LargeCrawlCard }))
 );
+const SitesListNew = lazy(() => import("./SitesNew.jsx").then((module) => ({ default: module.SitesListNew })));
+const SiteOverviewNew = lazy(() => import("./SitesNew.jsx").then((module) => ({ default: module.SiteOverviewNew })));
 const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
 const MicrosoftAdsCard = lazy(() =>
   import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
@@ -170,63 +172,65 @@ function SitesList(props) {
   const newLook = useNewLook();
   if (newLook) {
     return (
-      <SitesListNew
-        accounts={
-          <details className="sites-accounts" open={accountsOpen || undefined}>
-            <summary>Connected accounts</summary>
-            <p className="app-card-subtle">Google, Bing and ad accounts you connect are shared by all your sites.</p>
-            <Suspense fallback={null}>
-              <GoogleDataCard sites={sites} />
-              <BingWebmasterCard />
-              <MicrosoftAdsCard />
-              <OpenaiAdsCard />
-            </Suspense>
-          </details>
-        }
-        addButton={
-          loaded && entries.length > 0 ? (
-            <button
-              aria-expanded={showAdd}
-              className="app-button"
-              onClick={() => setAddOpen((open) => !open)}
-              type="button"
-            >
-              Add a site
-            </button>
-          ) : null
-        }
-        addPanel={
-          showAdd ? (
-            <div onFocusCapture={() => setAddOpen(true)}>
-              <AddSite {...props} isFounder={accountData?.owner?.accessMode === "founder-override"} />
-            </div>
-          ) : null
-        }
-        entries={entries}
-        error={status === "error" ? <LoadError message={message} onRetry={onRetry} /> : null}
-        loaded={loaded}
-        notices={
-          <>
-            {!showAdd && <StatusMessage tone={siteStatus}>{props.siteMessage}</StatusMessage>}
-            {unmonitored.length > 1 && !monitoringLocked && (
+      <Suspense fallback={null}>
+        <SitesListNew
+          accounts={
+            <details className="sites-accounts" open={accountsOpen || undefined}>
+              <summary>Connected accounts</summary>
+              <p className="app-card-subtle">Google, Bing and ad accounts you connect are shared by all your sites.</p>
+              <Suspense fallback={null}>
+                <GoogleDataCard sites={sites} />
+                <BingWebmasterCard />
+                <MicrosoftAdsCard />
+                <OpenaiAdsCard />
+              </Suspense>
+            </details>
+          }
+          addButton={
+            loaded && entries.length > 0 ? (
               <button
-                className="text-button sites-all"
-                disabled={scheduleStatus === "loading"}
-                onClick={() => onScheduleAll(unmonitored.map((site) => `https://${site.host}/`))}
+                aria-expanded={showAdd}
+                className="app-button"
+                onClick={() => setAddOpen((open) => !open)}
                 type="button"
               >
-                Turn on weekly checks for all verified sites
+                Add a site
               </button>
-            )}
-            <StatusMessage tone={scheduleStatus}>{scheduleMessage}</StatusMessage>
-          </>
-        }
-        status={status}
-        statusFor={(entry) => statusLine(entry, monitoringLocked, shortDate, true)}
-        weeklyUsed={
-          loaded && !monitoringLocked ? `${schedules.length} of ${monitoring.limit ?? 5} weekly checks used` : ""
-        }
-      />
+            ) : null
+          }
+          addPanel={
+            showAdd ? (
+              <div onFocusCapture={() => setAddOpen(true)}>
+                <AddSite {...props} isFounder={accountData?.owner?.accessMode === "founder-override"} />
+              </div>
+            ) : null
+          }
+          entries={entries}
+          error={status === "error" ? <LoadError message={message} onRetry={onRetry} /> : null}
+          loaded={loaded}
+          notices={
+            <>
+              {!showAdd && <StatusMessage tone={siteStatus}>{props.siteMessage}</StatusMessage>}
+              {unmonitored.length > 1 && !monitoringLocked && (
+                <button
+                  className="text-button sites-all"
+                  disabled={scheduleStatus === "loading"}
+                  onClick={() => onScheduleAll(unmonitored.map((site) => `https://${site.host}/`))}
+                  type="button"
+                >
+                  Turn on weekly checks for all verified sites
+                </button>
+              )}
+              <StatusMessage tone={scheduleStatus}>{scheduleMessage}</StatusMessage>
+            </>
+          }
+          status={status}
+          statusFor={(entry) => statusLine(entry, monitoringLocked, shortDate, true)}
+          weeklyUsed={
+            loaded && !monitoringLocked ? `${schedules.length} of ${monitoring.limit ?? 5} weekly checks used` : ""
+          }
+        />
+      </Suspense>
     );
   }
   return (
@@ -406,22 +410,24 @@ function SiteOverview({ entry }) {
     const pagesNow = pagesOf(latest.data);
     const pagesBefore = previous.data ? pagesOf(previous.data) : [];
     return (
-      <SiteOverviewNew
-        crawlMap={
-          pagesNow.length ? <CrawlMap pages={pagesNow} previous={pagesBefore.length ? pagesBefore : null} /> : null
-        }
-        fixes={latest.data?.repairPlan || []}
-        latestPath={latestPath}
-        loadingPages={latest.isLoading}
-        notes={
-          progress?.notes?.length > 0 ? (
-            <Suspense fallback={null}>
-              <SparkNotesList notes={progress.notes} />
-            </Suspense>
-          ) : null
-        }
-        progress={progress}
-      />
+      <Suspense fallback={null}>
+        <SiteOverviewNew
+          crawlMap={
+            pagesNow.length ? <CrawlMap pages={pagesNow} previous={pagesBefore.length ? pagesBefore : null} /> : null
+          }
+          fixes={latest.data?.repairPlan || []}
+          latestPath={latestPath}
+          loadingPages={latest.isLoading}
+          notes={
+            progress?.notes?.length > 0 ? (
+              <Suspense fallback={null}>
+                <SparkNotesList notes={progress.notes} />
+              </Suspense>
+            ) : null
+          }
+          progress={progress}
+        />
+      </Suspense>
     );
   }
   if (!progress) {

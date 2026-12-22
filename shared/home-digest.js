@@ -1,4 +1,4 @@
-import { issuePatternKey, scoreFindingKey, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
+import { countToFix, issuePatternKey, scoreFindingKey, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
 
 const LIST_LIMIT = 5;
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
@@ -140,13 +140,7 @@ function planGains(report) {
   return gains;
 }
 
-/** @returns {number} problems on the report's To fix list: open findings grouped by problem, as ReportView does. */
-export function countToFix(report) {
-  const open = (report?.findings || []).filter((finding) => finding && finding.severity !== "good");
-  return new Set(open.map((finding) => issuePatternKey(finding.title))).size;
-}
-
-/** @param {any} report @param {any} [previous] @param {any} [delta] skips the comparison unless its status is ready */
+/** @param {any} report @param {any} [previous] @param {any} [delta] */
 export function buildHomeDigest(report, previous = null, delta = null) {
   const earlier = previous?.id ? previous : null;
   return {

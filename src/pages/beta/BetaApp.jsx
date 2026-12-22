@@ -45,9 +45,9 @@ import {
   rotateDeveloperWebhookSecret,
   fetchReport,
   pollAuditJob,
+  delay,
   loadAdmin
 } from "../../lib/requests.js";
-import { AdminDashboard } from "../admin/AdminDashboard.jsx";
 import { DeveloperApiPanel, ReportsPage } from "./CustomerDashboard.jsx";
 import { Overview } from "./HomePage.jsx";
 import { SitesPage } from "./SitesPage.jsx";
@@ -59,11 +59,25 @@ import "../../design/new-look.css";
 import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { forgetAccountSummary } from "../../lib/account-warmup.js";
-import { newLookOn } from "../../lib/new-look.js";
+import { newLookOn, useNewLook } from "../../lib/new-look.js";
+import "../../design/audit-form-new.css";
+import { ProblemBoundary } from "../../components/look/ProblemBoundary.jsx";
 import { StartupFallback } from "../../components/StartupGuard.jsx";
 newLookOn();
 
 const loadReportView = () => import("../report/ReportView.jsx");
+const AuditRunNew = lazy(() => import("./AuditRunNew.jsx"));
+const loadAuditRun = () => import("./AuditRunNew.jsx");
+
+function AuditMore({ newLook, children }) {
+  if (newLook) return <div className="audit-more">{children}</div>;
+  return (
+    <details className="advanced-inputs">
+      <summary>More options</summary>
+      {children}
+    </details>
+  );
+}
 
 function checkedSiteName(value) {
   try {
@@ -81,7 +95,13 @@ const TeaserReport = lazy(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
 );
 const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
+const AdminDashboard = lazy(() =>
+  import("../admin/AdminDashboard.jsx").then((module) => ({ default: module.AdminDashboard }))
+);
 const LookGallery = lazy(() => import("./LookGallery.jsx"));
+const ProblemPage = lazy(() =>
+  import("../../components/look/ProblemPage.jsx").then((module) => ({ default: module.ProblemPage }))
+);
 const BillingPortal = lazy(() =>
   import("../billing/BillingPortal.jsx").then((module) => ({ default: module.BillingPortal }))
 );
@@ -114,6 +134,7 @@ let pendingSignOut = Promise.resolve();
 
 /** @type {Set<unknown>} */
 const SESSION_QUERY_ROOTS = new Set(["session", "access-token"]);
+const HOME_PATHS = new Set(["/beta", "/beta/", "/beta/connect-ai", "/beta/leads"]);
 
 export function BetaApp() {
   const location = useLocation();
@@ -242,6 +263,9 @@ export function BetaApp() {
   const [localCitations, setLocalCitations] = useState("");
   const [auditStatus, setAuditStatus] = useState("idle");
   const [auditMessage, setAuditMessage] = useState("");
+  const [auditJob, setAuditJob] = useState(null);
+  const auditFormRef = useRef(/** @type {HTMLFormElement | null} */ (null));
+  const newLook = useNewLook();
   const [rerunStatus, setRerunStatus] = useState("idle");
   const [rerunMessage, setRerunMessage] = useState("");
   const [siteHost, setSiteHost] = useState("");
@@ -626,6 +650,8 @@ export function BetaApp() {
   async function runAudit(event) {
     event.preventDefault();
     setAuditStatus("loading");
+    setAuditJob(null);
+    if (newLook) loadAuditRun().catch(() => {});
     const localSeo = {
       businessName: localBusinessName,
       phone: localPhone,
@@ -671,10 +697,34 @@ export function BetaApp() {
       let nextPath = payload.reportPath;
       if (payload.mode === "queued" && (payload.jobId || payload.job?.id)) {
         setAuditMessage("Audit queued. Waiting to start…");
-        const job = await pollAuditJob(payload.jobId || payload.job.id, setAuditMessage, { signal: auditPoll.signal });
+        const job = await pollAuditJob(payload.jobId || payload.job.id, setAuditMessage, {
+          signal: auditPoll.signal,
+          onJob: setAuditJob
+        });
         if (!job.reportId) throw new Error("The audit finished but the report didn’t save. Run it again.");
         nextPath = job.reportPath || `/beta/reports/${encodeURIComponent(job.reportId)}`;
-      } else if (payload.id) queryClient.setQueryData(queryKeys.report(payload.id), payload);
+      } else if (payload.id) {
+        queryClient.setQueryData(queryKeys.report(payload.id), payload);
+        setAuditJob({
+          targetUrl: payload.url,
+          pagesDone: payload.summary?.pagesScanned ?? payload.pages?.length,
+          reportId: payload.id
+        });
+      }
+      if (newLook) {
+        const doneId = nextPath ? decodeURIComponent(nextPath.split("/").pop() || "") : "";
+        if (doneId) {
+          const finished = await Promise.race([
+            queryClient
+              .fetchQuery({ queryKey: queryKeys.report(doneId), queryFn: () => fetchReport(doneId) })
+              .catch(() => null),
+            delay(2500, auditPoll.signal).then(() => null)
+          ]);
+          if (finished) setAuditJob((current) => ({ ...current, report: finished }));
+        }
+        setAuditStatus("done");
+        await delay(1400, auditPoll.signal);
+      }
       setAuditStatus("idle");
       setAuditMessage("");
       refreshAccount();
@@ -687,7 +737,7 @@ export function BetaApp() {
     }
   }
 
-  async function rerunReport(source) {
+  async function rerunReport(source, morePages = 0) {
     setRerunStatus("loading");
     setRerunMessage("Starting a fresh check…");
     auditPollRef.current?.abort();
@@ -698,7 +748,7 @@ export function BetaApp() {
         method: "POST",
         body: {
           url: source.url,
-          maxPages: Number(source.summary?.maxPages || DEFAULT_CRAWL_PAGES),
+          maxPages: Number(morePages || source.summary?.maxPages || DEFAULT_CRAWL_PAGES),
           extractionRules: source.customExtraction?.rules || [],
           ...(source.crawlSettings ? { crawlSettings: { ...source.crawlSettings, reuseAuth: true } } : {})
         },
@@ -750,30 +800,32 @@ export function BetaApp() {
     replaceUrl("/beta");
   }
 
-  const shell = (children) => (
+  const shell = (children, current = section) => (
     <AppShell
       onSignOut={signOut}
       ownerEmail={ownerEmail}
-      section={section}
+      section={current}
       userEmail={session?.userEmail || ""}
       showOps={accountData?.owner?.accessMode === "founder-override" || isAdminRoute}
     >
-      {children}
+      {newLookOn() ? <ProblemBoundary resetKey={location.pathname}>{children}</ProblemBoundary> : children}
     </AppShell>
   );
 
   if (isAdminRoute) {
     return shell(
       <div className="app-page app-page-wide">
-        <AdminDashboard
-          adminData={adminData}
-          adminMessage={adminMessage}
-          adminStatus={adminStatus}
-          adminToken={adminToken}
-          onLoad={() => loadAdmin(adminToken, setAdminData, setAdminStatus, setAdminMessage, () => setAdminToken(""))}
-          onTokenChange={setAdminToken}
-          onInviteCreated={() => loadAdmin("", setAdminData, setAdminStatus, setAdminMessage)}
-        />
+        <Suspense fallback={<LoadingAuditState message="Loading the admin dashboard" />}>
+          <AdminDashboard
+            adminData={adminData}
+            adminMessage={adminMessage}
+            adminStatus={adminStatus}
+            adminToken={adminToken}
+            onLoad={() => loadAdmin(adminToken, setAdminData, setAdminStatus, setAdminMessage, () => setAdminToken(""))}
+            onTokenChange={setAdminToken}
+            onInviteCreated={() => loadAdmin("", setAdminData, setAdminStatus, setAdminMessage)}
+          />
+        </Suspense>
       </div>
     );
   }
@@ -815,7 +867,23 @@ export function BetaApp() {
         </nav>
         <section className="audit-stage" aria-live="polite">
           {reportQuery.isPending && <LoadingAuditState message="Loading report…" />}
-          {reportQuery.isError && (
+          {reportQuery.isError && newLookOn() && (
+            <Suspense fallback={null}>
+              <ProblemPage
+                back={{ to: "/beta/reports", label: "Back to reports" }}
+                detail={reportQuery.error?.message || ""}
+                kind={
+                  reportQuery.error?.status === 403
+                    ? "noAccess"
+                    : reportQuery.error?.status === 404
+                      ? "reportMissing"
+                      : "error"
+                }
+                onRetry={[403, 404].includes(reportQuery.error?.status) ? null : () => reportQuery.refetch()}
+              />
+            </Suspense>
+          )}
+          {reportQuery.isError && !newLookOn() && (
             <ErrorAuditState
               hint={
                 reportQuery.error?.status === 503
@@ -845,8 +913,15 @@ export function BetaApp() {
           {report && !report.teaser && (
             <Suspense fallback={<LoadingAuditState message="Loading report…" />}>
               <ReportView
-                onRerun={() => rerunReport(report)}
+                onRerun={(morePages) => rerunReport(report, morePages)}
+                onSchedule={() => createSchedule(report.url)}
                 report={report}
+                scheduled={(accountData?.schedules || []).some(
+                  (schedule) =>
+                    safeHostnameLabel(schedule.targetHost || schedule.targetUrl) === safeHostnameLabel(report.url)
+                )}
+                scheduleMessage={[].concat(scheduleMessage).join(" ")}
+                scheduleStatus={scheduleStatus}
                 rerunMessage={rerunMessage}
                 rerunStatus={rerunStatus}
               />
@@ -928,7 +1003,7 @@ export function BetaApp() {
 
   if (section === "developers") {
     return shell(
-      <div className="app-page settings-page">
+      <div className={newLookOn() ? "app-page nl-page settings-page" : "app-page settings-page"}>
         <PageHeader title="Developers" />
         <DeveloperApiPanel
           apiTokenSecret={apiTokenSecret}
@@ -958,9 +1033,61 @@ export function BetaApp() {
     );
   }
 
+  if (newLookOn() && section === "overview" && !HOME_PATHS.has(location.pathname)) {
+    return shell(
+      <Suspense fallback={null}>
+        <ProblemPage kind="notFound" />
+      </Suspense>,
+      "notFound"
+    );
+  }
+
+  const auditBusy = newLook && (auditStatus === "loading" || auditStatus === "done");
+  const fold = (title, children) =>
+    newLook ? (
+      <details className="audit-fold">
+        <summary>{title}</summary>
+        <div className="audit-fold-body">{children}</div>
+      </details>
+    ) : (
+      children
+    );
+  const auditBasics = (
+    <div className="audit-options">
+      <div>
+        <label htmlFor="crawl-depth">How many pages</label>
+        <select id="crawl-depth" onChange={(event) => setMaxPages(event.target.value)} value={maxPages}>
+          {CRAWL_DEPTH_TIERS.map((tier) => (
+            <option key={tier.id} value={tier.pages}>
+              {tier.label} ({tier.pages} pages)
+            </option>
+          ))}
+        </select>
+        <p className="field-note">Up to {formatCount(SELF_SERVE_MAX_CRAWL_PAGES)} pages per audit.</p>
+      </div>
+      <div>
+        <label htmlFor="audit-template">Audit scope</label>
+        <select
+          id="audit-template"
+          onChange={(event) => {
+            const scope = AUDIT_SCOPES.find(([key]) => key === event.target.value);
+            setTemplate(event.target.value);
+            if (scope?.[2]) setMaxPages(scope[2]);
+          }}
+          value={template}
+        >
+          {AUDIT_SCOPES.map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
   const auditPanel = (
     <>
-      <form className="audit-form" onSubmit={runAudit}>
+      <form className="audit-form" hidden={auditBusy} onSubmit={runAudit} ref={auditFormRef}>
         <label htmlFor="audit-url">Page or site URL</label>
         <div className="audit-row">
           <input
@@ -972,187 +1099,211 @@ export function BetaApp() {
             type="url"
             value={targetUrl}
           />
-          <button disabled={auditStatus === "loading"} type="submit">
+          <button disabled={auditStatus === "loading" || auditStatus === "done"} type="submit">
             {auditStatus === "loading" ? "Running…" : "Run audit"}
           </button>
         </div>
-        <details className="advanced-inputs">
-          <summary>More options</summary>
-          <div className="audit-options">
-            <div>
-              <label htmlFor="crawl-depth">How many pages</label>
-              <select id="crawl-depth" onChange={(event) => setMaxPages(event.target.value)} value={maxPages}>
-                {CRAWL_DEPTH_TIERS.map((tier) => (
-                  <option key={tier.id} value={tier.pages}>
-                    {tier.label} ({tier.pages} pages)
-                  </option>
-                ))}
-              </select>
-              <p className="field-note">Up to {formatCount(SELF_SERVE_MAX_CRAWL_PAGES)} pages per audit.</p>
-            </div>
-            <div>
-              <label htmlFor="audit-template">Audit scope</label>
+        {newLook && auditBasics}
+        <AuditMore newLook={newLook}>
+          {!newLook && auditBasics}
+          {fold(
+            "Very large sites",
+            <>
+              <label htmlFor="rendered-crawl-target">Very large sites (early access)</label>
               <select
-                id="audit-template"
-                onChange={(event) => {
-                  const scope = AUDIT_SCOPES.find(([key]) => key === event.target.value);
-                  setTemplate(event.target.value);
-                  if (scope?.[2]) setMaxPages(scope[2]);
-                }}
-                value={template}
+                id="rendered-crawl-target"
+                onChange={(event) => setRenderedCrawlTarget(event.target.value)}
+                value={renderedCrawlTarget}
               >
-                {AUDIT_SCOPES.map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
+                <option value="0">Off</option>
+                {RENDERED_CRAWL_TARGETS.slice(1).map((tier) => (
+                  <option key={tier.id} value={tier.pages}>
+                    {tier.label} ({formatCount(tier.pages)} pages)
                   </option>
                 ))}
               </select>
-            </div>
-          </div>
-          <label htmlFor="rendered-crawl-target">Very large sites (early access)</label>
-          <select
-            id="rendered-crawl-target"
-            onChange={(event) => setRenderedCrawlTarget(event.target.value)}
-            value={renderedCrawlTarget}
-          >
-            <option value="0">Off</option>
-            {RENDERED_CRAWL_TARGETS.slice(1).map((tier) => (
-              <option key={tier.id} value={tier.pages}>
-                {tier.label} ({formatCount(tier.pages)} pages)
-              </option>
-            ))}
-          </select>
-          <p className="field-note">
-            Big crawls run in batches in the background and can take days to weeks. The report shows how many pages are
-            done so far.
-          </p>
-          <label htmlFor="competitor-urls">Competitor URLs (one per line)</label>
-          <textarea
-            id="competitor-urls"
-            onChange={(event) => setCompetitorUrls(event.target.value)}
-            placeholder="https://competitor.com"
-            rows={3}
-            value={competitorUrls}
-          />
-          <label htmlFor="extraction-rules">Custom extraction (one rule per line)</label>
-          <textarea
-            id="extraction-rules"
-            onChange={(event) => setExtractionRules(event.target.value)}
-            placeholder={"Price | .price\nSKU | [itemprop=sku] @content\nAnalytics ID | /G-[A-Z0-9]+/"}
-            rows={3}
-            value={extractionRules}
-          />
-          <p className="field-note">
-            Pull anything from every page: a CSS selector for the text, add @attribute for an attribute, or a /regex/ on
-            the page HTML. Up to 10 rules. Results show in the report and download as extraction.csv.
-          </p>
-          <Suspense fallback={null}>
-            <CrawlSettingsFields onChange={setCrawlForm} value={crawlForm} />
-          </Suspense>
-          <label htmlFor="backlink-rows">Backlinks (CSV rows)</label>
-          <textarea
-            id="backlink-rows"
-            onChange={(event) => setBacklinkRows(event.target.value)}
-            placeholder="https://source.com/page,https://example.com/page,anchor text"
-            rows={4}
-            value={backlinkRows}
-          />
-          <label htmlFor="keyword-rows">Keywords (CSV rows)</label>
-          <textarea
-            id="keyword-rows"
-            onChange={(event) => setKeywordRows(event.target.value)}
-            placeholder="query,page,clicks,impressions,ctr,position,previous_clicks,previous_position&#10;Or just a target keyword and its page: blue widgets,https://example.com/widgets"
-            rows={4}
-            value={keywordRows}
-          />
-          <div className="local-seo-fields">
-            <label htmlFor="local-business-name">Business name</label>
-            <input
-              id="local-business-name"
-              onChange={(event) => setLocalBusinessName(event.target.value)}
-              placeholder="Bright Dental Austin"
-              type="text"
-              value={localBusinessName}
-            />
-            <label htmlFor="local-phone">Phone</label>
-            <input
-              id="local-phone"
-              onChange={(event) => setLocalPhone(event.target.value)}
-              placeholder="+1 512 555 0199"
-              type="tel"
-              value={localPhone}
-            />
-            <label htmlFor="local-address">Address</label>
-            <textarea
-              id="local-address"
-              onChange={(event) => setLocalAddress(event.target.value)}
-              placeholder="123 Main St, Austin, TX 78701"
-              rows={2}
-              value={localAddress}
-            />
-            <label htmlFor="google-business-profile-url">Google Business Profile</label>
-            <input
-              id="google-business-profile-url"
-              inputMode="url"
-              onChange={(event) => setGoogleBusinessProfileUrl(event.target.value)}
-              placeholder="https://maps.google.com/?cid=..."
-              type="url"
-              value={googleBusinessProfileUrl}
-            />
-            <label htmlFor="local-keywords">Local keywords</label>
-            <textarea
-              id="local-keywords"
-              onChange={(event) => setLocalKeywords(event.target.value)}
-              placeholder="dentist Austin"
-              rows={3}
-              value={localKeywords}
-            />
-            <div className="local-grid-setting">
-              <div>
-                <label htmlFor="local-grid-size">Maps grid</label>
-                <select id="local-grid-size" onChange={(event) => setGridSize(event.target.value)} value={gridSize}>
-                  {GRID_SIZES.map((size) => (
-                    <option key={size} value={size}>
-                      {size} × {size} points
-                    </option>
-                  ))}
-                </select>
+              <p className="field-note">
+                Big crawls run in batches in the background and can take days to weeks. The report shows how many pages
+                are done so far.
+              </p>
+            </>
+          )}
+          {fold(
+            "Competitor URLs",
+            <>
+              <label htmlFor="competitor-urls">Competitor URLs (one per line)</label>
+              <textarea
+                id="competitor-urls"
+                onChange={(event) => setCompetitorUrls(event.target.value)}
+                placeholder="https://competitor.com"
+                rows={3}
+                value={competitorUrls}
+              />
+            </>
+          )}
+          {fold(
+            "Custom extraction",
+            <>
+              <label htmlFor="extraction-rules">Custom extraction (one rule per line)</label>
+              <textarea
+                id="extraction-rules"
+                onChange={(event) => setExtractionRules(event.target.value)}
+                placeholder={"Price | .price\nSKU | [itemprop=sku] @content\nAnalytics ID | /G-[A-Z0-9]+/"}
+                rows={3}
+                value={extractionRules}
+              />
+              <p className="field-note">
+                Pull anything from every page: a CSS selector for the text, add @attribute for an attribute, or a
+                /regex/ on the page HTML. Up to 10 rules. Results show in the report and download as extraction.csv.
+              </p>
+            </>
+          )}
+          {fold(
+            "Crawl settings",
+            <>
+              <Suspense fallback={null}>
+                <CrawlSettingsFields onChange={setCrawlForm} value={crawlForm} />
+              </Suspense>
+            </>
+          )}
+          {fold(
+            "Backlinks",
+            <>
+              <label htmlFor="backlink-rows">Backlinks (CSV rows)</label>
+              <textarea
+                id="backlink-rows"
+                onChange={(event) => setBacklinkRows(event.target.value)}
+                placeholder="https://source.com/page,https://example.com/page,anchor text"
+                rows={4}
+                value={backlinkRows}
+              />
+            </>
+          )}
+          {fold(
+            "Keywords",
+            <>
+              <label htmlFor="keyword-rows">Keywords (CSV rows)</label>
+              <textarea
+                id="keyword-rows"
+                onChange={(event) => setKeywordRows(event.target.value)}
+                placeholder="query,page,clicks,impressions,ctr,position,previous_clicks,previous_position&#10;Or just a target keyword and its page: blue widgets,https://example.com/widgets"
+                rows={4}
+                value={keywordRows}
+              />
+            </>
+          )}
+          {fold(
+            "Local SEO",
+            <>
+              <div className="local-seo-fields">
+                <label htmlFor="local-business-name">Business name</label>
+                <input
+                  id="local-business-name"
+                  onChange={(event) => setLocalBusinessName(event.target.value)}
+                  placeholder="Bright Dental Austin"
+                  type="text"
+                  value={localBusinessName}
+                />
+                <label htmlFor="local-phone">Phone</label>
+                <input
+                  id="local-phone"
+                  onChange={(event) => setLocalPhone(event.target.value)}
+                  placeholder="+1 512 555 0199"
+                  type="tel"
+                  value={localPhone}
+                />
+                <label htmlFor="local-address">Address</label>
+                <textarea
+                  id="local-address"
+                  onChange={(event) => setLocalAddress(event.target.value)}
+                  placeholder="123 Main St, Austin, TX 78701"
+                  rows={2}
+                  value={localAddress}
+                />
+                <label htmlFor="google-business-profile-url">Google Business Profile</label>
+                <input
+                  id="google-business-profile-url"
+                  inputMode="url"
+                  onChange={(event) => setGoogleBusinessProfileUrl(event.target.value)}
+                  placeholder="https://maps.google.com/?cid=..."
+                  type="url"
+                  value={googleBusinessProfileUrl}
+                />
+                <label htmlFor="local-keywords">Local keywords</label>
+                <textarea
+                  id="local-keywords"
+                  onChange={(event) => setLocalKeywords(event.target.value)}
+                  placeholder="dentist Austin"
+                  rows={3}
+                  value={localKeywords}
+                />
+                <div className="local-grid-setting">
+                  <div>
+                    <label htmlFor="local-grid-size">Maps grid</label>
+                    <select id="local-grid-size" onChange={(event) => setGridSize(event.target.value)} value={gridSize}>
+                      {GRID_SIZES.map((size) => (
+                        <option key={size} value={size}>
+                          {size} × {size} points
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="local-grid-spacing">Distance between points</label>
+                    <select
+                      id="local-grid-spacing"
+                      onChange={(event) => setGridSpacingKm(event.target.value)}
+                      value={gridSpacingKm}
+                    >
+                      {GRID_SPACINGS_KM.map((km) => (
+                        <option key={km} value={km}>
+                          {km} km
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <p className="field-note">
+                  {Number(gridSize) ** 2} Maps searches per keyword, about $
+                  {gridCostUsd(Number(gridSize), 1, MAPS_COST_USD).toFixed(2)} each from your plan’s monthly Google data
+                  allowance. Covers {((Number(gridSize) - 1) * Number(gridSpacingKm)).toFixed(1)} km across.
+                </p>
+                <label htmlFor="local-citations">Directory listings (CSV rows)</label>
+                <textarea
+                  id="local-citations"
+                  onChange={(event) => setLocalCitations(event.target.value)}
+                  placeholder="https://directory.com/profile,Bright Dental Austin,+1 512 555 0199,123 Main St Austin TX"
+                  rows={3}
+                  value={localCitations}
+                />
               </div>
-              <div>
-                <label htmlFor="local-grid-spacing">Distance between points</label>
-                <select
-                  id="local-grid-spacing"
-                  onChange={(event) => setGridSpacingKm(event.target.value)}
-                  value={gridSpacingKm}
-                >
-                  {GRID_SPACINGS_KM.map((km) => (
-                    <option key={km} value={km}>
-                      {km} km
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <p className="field-note">
-              {Number(gridSize) ** 2} Maps searches per keyword, about $
-              {gridCostUsd(Number(gridSize), 1, MAPS_COST_USD).toFixed(2)} each from your plan’s monthly Google data
-              allowance. Covers {((Number(gridSize) - 1) * Number(gridSpacingKm)).toFixed(1)} km across.
-            </p>
-            <label htmlFor="local-citations">Directory listings (CSV rows)</label>
-            <textarea
-              id="local-citations"
-              onChange={(event) => setLocalCitations(event.target.value)}
-              placeholder="https://directory.com/profile,Bright Dental Austin,+1 512 555 0199,123 Main St Austin TX"
-              rows={3}
-              value={localCitations}
-            />
-          </div>
-        </details>
+            </>
+          )}
+        </AuditMore>
       </form>
-      <div className="audit-stage" aria-live="polite">
-        {auditStatus === "loading" && <LoadingAuditState message={auditMessage} />}
-        {auditStatus === "error" && <ErrorAuditState message={auditMessage} />}
-      </div>
+      {newLook ? (
+        <Suspense fallback={null}>
+          {auditStatus !== "idle" && (
+            <AuditRunNew
+              job={auditJob}
+              message={auditMessage}
+              onEdit={() => {
+                const input = /** @type {HTMLInputElement | null} */ (document.getElementById("audit-url"));
+                input?.focus();
+                input?.select();
+              }}
+              onRetry={() => auditFormRef.current?.requestSubmit()}
+              status={auditStatus}
+              target={targetUrl}
+            />
+          )}
+        </Suspense>
+      ) : (
+        <div className="audit-stage" aria-live="polite">
+          {auditStatus === "loading" && <LoadingAuditState message={auditMessage} />}
+          {auditStatus === "error" && <ErrorAuditState message={auditMessage} />}
+        </div>
+      )}
     </>
   );
 
@@ -1160,6 +1311,9 @@ export function BetaApp() {
     <Overview
       accountData={accountData}
       auditPanel={auditPanel}
+      auditRun={
+        newLook ? { status: auditStatus, host: auditJob?.targetHost || safeHostnameLabel(targetUrl) } : undefined
+      }
       message={accountMessage}
       onRetry={retryAccount}
       status={accountStatus}

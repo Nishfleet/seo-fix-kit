@@ -9,6 +9,31 @@ export function issuePatternKey(title) {
   return key || "Unknown issue";
 }
 
+/** @template T
+ * @param {T[]} items
+ * @param {(item: T) => unknown} [titleOf]
+ * @returns {{ key: string, items: T[] }[]} the report's grouping, for every screen that counts or lists problems: one
+ * problem found on several pages ("Slow rendered load on /a", "... on /b") is one group, as on the report's To fix
+ * list. Groups keep the order their first item appears in.
+ */
+export function groupByProblem(items = [], titleOf = (item) => /** @type {any} */ (item)?.title) {
+  /** @type {Map<string, { key: string, items: T[] }>} */
+  const groups = new Map();
+  for (const item of items) {
+    const key = issuePatternKey(titleOf(item));
+    const group = groups.get(key);
+    if (group) group.items.push(item);
+    else groups.set(key, { key, items: [item] });
+  }
+  return [...groups.values()];
+}
+
+/** @param {any} report @returns {number} problems on the report's To fix list: open findings grouped by problem. */
+export function countToFix(report) {
+  const open = (report?.findings || []).filter((/** @type {any} */ finding) => finding && finding.severity !== "good");
+  return groupByProblem(open).length;
+}
+
 /** @typedef {{ title?: unknown, [key: string]: unknown }} FixPatternItem
  */
 

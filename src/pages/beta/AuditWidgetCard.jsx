@@ -4,10 +4,29 @@ import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatDate, safeHostnameLabel } from "../../lib/format.js";
+import { useNewLook } from "../../lib/new-look.js";
 import { queryKeys } from "../../lib/queries.js";
 import { disableAuditWidget, enableAuditWidget, fetchAuditWidget } from "../../lib/requests.js";
 
+function WidgetPreview() {
+  return (
+    <figure className="audit-widget-preview" aria-label="What visitors see">
+      <div aria-hidden="true" className="audit-widget-preview-box">
+        <strong>How healthy is your site’s SEO?</strong>
+        <span>Get a free score and the top problems to fix in about 30 seconds.</span>
+        <span className="audit-widget-preview-label">Website</span>
+        <span className="audit-widget-preview-field">yourwebsite.com</span>
+        <span className="audit-widget-preview-label">Email</span>
+        <span className="audit-widget-preview-field">you@company.com</span>
+        <span className="audit-widget-preview-button">Check my site</span>
+      </div>
+      <figcaption>What visitors see on your site</figcaption>
+    </figure>
+  );
+}
+
 export function AuditWidgetCard() {
+  const newLook = useNewLook();
   const queryClient = useQueryClient();
   const widgetQuery = useQuery({ queryKey: queryKeys.auditWidget, queryFn: fetchAuditWidget });
   const onSuccess = (data) => queryClient.setQueryData(queryKeys.auditWidget, data);
@@ -44,6 +63,7 @@ export function AuditWidgetCard() {
           </div>
         )}
       </div>
+      {newLook && widgetQuery.isSuccess && !widget && <WidgetPreview />}
       {widgetQuery.isPending && <SkeletonRows rows={1} label="Loading your audit widget" />}
       {widgetQuery.isError && <LoadError message={widgetQuery.error.message} onRetry={() => widgetQuery.refetch()} />}
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}

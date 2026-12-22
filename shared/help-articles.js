@@ -352,6 +352,14 @@ export const HELP_ARTICLES = [
     ],
     body: [
       "The **Apply the fixes in your CMS** panel appears on unlocked reports.",
+      {
+        whenOff: "shopifyFixes",
+        text: "Fixes in Shopify aren't switched on yet. The Shopify steps below apply once they are. Until then, copy each fix from the report into your Shopify admin."
+      },
+      {
+        whenOff: "webflowFixes",
+        text: "Fixes in Webflow aren't switched on yet. The Webflow steps below apply once they are. Until then, copy each fix from the report into Webflow."
+      },
       { heading: "Connect your CMS" },
       {
         list: [
@@ -1045,8 +1053,11 @@ export const HELP_ARTICLES = [
       "Save. Every client link and PDF from then on carries your brand."
     ],
     body: [
-      `White label comes with Agency Workspace, along with ${PAID_AGENCY_LIMITS.clientSites} client sites, ${PAID_AGENCY_LIMITS.teamSeats} teammates, ${PAID_AGENCY_LIMITS.clientLinksPerReport} client links per report and ${PAID_AGENCY_LIMITS.reportDomains} report domains.`,
-      "Serve reports from your own domain too: see [Use your own report domain](/docs/report-domains).",
+      `White label comes with Agency Workspace, along with ${PAID_AGENCY_LIMITS.clientSites} client sites, ${PAID_AGENCY_LIMITS.teamSeats} teammates and ${PAID_AGENCY_LIMITS.clientLinksPerReport} client links per report.`,
+      {
+        whenOn: "reportDomains",
+        text: `It also includes ${PAID_AGENCY_LIMITS.reportDomains} report domains, so reports can come from your own domain: see [Use your own report domain](/docs/report-domains).`
+      },
       "For local clients, the report, PDF, client portal and scheduled email include a **Local results** section when the site has Maps rank checks or a connected Business Profile. It shows the Google Maps top 3 share per keyword with the top rival and the change since the last check, a rank grid map, Business Profile views, calls, website clicks and directions over 28 days, and reviews against the top rivals. Looker Studio has the same Maps data under **Google Maps local results by check**. If you ran **What reviewers say** in the last 45 days, the section adds the top review topics with your praise and complaint shares against the map-pack rivals and one quote each, the email names the most common complaint, and Looker Studio has the topics under **Review topics by check**. Every local check also keeps that day's 28-day Business Profile numbers, so Looker Studio (**Business Profile calls, clicks and views by check**) and the BigQuery export show how calls and clicks move over months, not just the last 28 days."
     ],
     related: ["report-domains", "audit-widget", "teammates"]
@@ -1063,7 +1074,13 @@ export const HELP_ARTICLES = [
       "Add a CNAME from the subdomain to the target the app shows.",
       "Once both records are found, client links use your domain."
     ],
-    body: [`Agency Workspace includes ${PAID_AGENCY_LIMITS.reportDomains} report domains.`],
+    body: [
+      {
+        whenOff: "reportDomains",
+        text: "Report domains aren't switched on yet. Until they are, client links and PDFs carry your logo and colours on a seofixkit.com address."
+      },
+      `Agency Workspace includes ${PAID_AGENCY_LIMITS.reportDomains} report domains.`
+    ],
     related: ["agency-white-label"]
   },
   {
@@ -1833,6 +1850,7 @@ const markdownBlock = (block, origin, installs = {}) => {
   if (block.list) return block.list.map((item) => `- ${links(item)}`).join("\n");
   if (block.code) return `\`\`\`\n${block.code}\n\`\`\``;
   if (block.whenOff) return installs.features?.[block.whenOff] === false ? `> ${links(block.text)}` : "";
+  if (block.whenOn) return installs.features?.[block.whenOn] === false ? "" : links(block.text);
   if (block.note) return `> ${links(block.note)}`;
   if (block.install) return installs[block.install] ? `[${block.label}](${installs[block.install]})` : "";
   return "";
