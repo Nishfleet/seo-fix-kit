@@ -238,3 +238,11 @@
   margin-top: 0;
   padding-top: 0;
 }
+
+@media (max-width: 560px) {
+  .settings-hint > p {
+    max-width: none;
+    right: 0;
+    width: auto;
+  }
+}
