@@ -5,6 +5,7 @@ import { SEGMENT_LIMIT, autoSegments, summarizeSegments } from "../../../shared/
 import { apiRequest } from "../../api.js";
 import { formatCount } from "../../lib/format.js";
 import { TableExportMenu } from "./TableExportMenu.jsx";
+import { scoreClass } from "../../lib/score-tone.js";
 
 const segmentsPath = (host) => `/api/sites/${encodeURIComponent(host)}/segments`;
 
@@ -40,9 +41,9 @@ function SegmentRow({ row }) {
         )}
       </th>
       <td>{formatCount(row.pages)}</td>
-      <td className={scoreTone}>
-        {row.score ?? "–"}
-        {row.change && <span className="quiet-note"> ({signed(row.change.score)})</span>}
+      <td>
+        <span className={scoreClass(row.score)}>{row.score ?? "–"}</span>
+        {row.change && <span className={`quiet-note ${scoreTone}`}> ({signed(row.change.score)})</span>}
       </td>
       <td>{formatCount(row.critical)}</td>
       <td>{formatCount(row.warnings)}</td>
@@ -154,11 +155,20 @@ export default function SegmentsPanel({ report, pages }) {
     setEditing(false);
   }
 
+  if (rows.length < 2 && !saved && !editing) {
+    return canEdit ? (
+      <p className="segments-start">
+        <button className="text-button" onClick={() => setEditing(true)} type="button">
+          Group pages into your own segments
+        </button>
+      </p>
+    ) : null;
+  }
+
   const compared = rows.some((row) => row.change);
   return (
     <section className="keyword-rank-panel" aria-labelledby="segments-title">
       <div className="section-heading">
-        <p className="beta-eyebrow">Page segments</p>
         <h2 id="segments-title">How each part of the site is doing</h2>
         <p>
           {saved ? "Your segments" : "Grouped by top folder"}. Score and issue counts come from the pages crawled in
@@ -188,7 +198,7 @@ export default function SegmentsPanel({ report, pages }) {
                 "Critical",
                 "Warnings",
                 "Notices",
-                "Issue change",
+                "Problems change",
                 "Lowest-scoring pages"
               ],
               ...rows.map((row) => [
@@ -207,7 +217,7 @@ export default function SegmentsPanel({ report, pages }) {
           />
           <div className="search-performance-scroll">
             <table className="search-performance-table">
-              <caption className="visually-hidden">Score and issues by page segment</caption>
+              <caption className="visually-hidden">Score and problems by page segment</caption>
               <thead>
                 <tr>
                   <th scope="col">Segment</th>
@@ -216,7 +226,7 @@ export default function SegmentsPanel({ report, pages }) {
                   <th scope="col">Critical</th>
                   <th scope="col">Warnings</th>
                   <th scope="col">Notices</th>
-                  <th scope="col">Issue change</th>
+                  <th scope="col">Problems change</th>
                   <th scope="col">Lowest-scoring pages</th>
                 </tr>
               </thead>

@@ -107,10 +107,6 @@
   text-align: right;
 }
 
-.app-sites .sites-row-score.bad {
-  color: #b42318;
-}
-
 .app-sites .sites-accounts {
   border-top: 1px solid var(--line);
   padding-top: 14px;
@@ -556,7 +552,7 @@
   display: flex;
   font: inherit;
   gap: 12px;
-  padding: 12px 4px;
+  padding: 12px 0;
   text-align: start;
   width: 100%;
 }
@@ -619,10 +615,29 @@
   padding: 0;
 }
 
-.app-site .site-connection-panel .side-panel-body .section-heading .beta-eyebrow,
-.app-site .site-connection-panel .side-panel-body .section-heading h2,
-.app-site .site-connection-panel .side-panel-body > .app-card > .app-card-head h2 {
+.app-site .site-connection-panel .side-panel-body .section-heading,
+.app-site .site-connection-panel .side-panel-body > .app-card > .app-card-head > div:first-child {
   display: none;
+}
+
+.app-site .site-connection-blurb {
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.app-site .site-connection-panel .side-panel-body :is(button, a, label).app-button-secondary {
+  justify-self: start;
+  width: auto;
+}
+
+.app-site .site-connection-panel .side-panel-body section > button.app-button-secondary:only-of-type,
+.app-site .site-connection-panel .side-panel-body section > p > button.app-button-secondary:only-of-type,
+.app-site .site-connection-panel .side-panel-body section > label.app-button-secondary:only-of-type {
+  background: var(--btn-primary-bg);
+  border-color: transparent;
+  color: #fff;
 }
 
 @media (max-width: 640px) {

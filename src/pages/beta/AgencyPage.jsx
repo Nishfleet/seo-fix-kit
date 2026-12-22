@@ -15,6 +15,7 @@ import { pollAuditJob } from "../../lib/requests.js";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { UI_LANGUAGES } from "../../../shared/ui-language.js";
 import "./agency.css";
+import { scoreClass } from "../../lib/score-tone.js";
 
 const enc = encodeURIComponent;
 const get = (path) => apiFetch(path, { fallbackError: "This didn’t load. Try again." });
@@ -144,8 +145,6 @@ function sortByAttention(list) {
       String(b.lastAuditAt).localeCompare(String(a.lastAuditAt))
   );
 }
-
-const scoreTone = (score) => (score >= 80 ? "good" : score >= 50 ? "warn" : "bad");
 
 const LockedCard = () => (
   <section className="app-card" aria-labelledby="agency-locked">
@@ -331,7 +330,7 @@ function ClientList({ clients, label, onOpen }) {
                 {client.lastNotScored ? (
                   <span className="agency-muted">Not scored</span>
                 ) : (
-                  <span className={`agency-score ${scoreTone(client.lastScore)}`}>{client.lastScore ?? "–"}</span>
+                  <span className={scoreClass(client.lastScore, "agency-score")}>{client.lastScore ?? "–"}</span>
                 )}
                 {client.scoreChange < 0 && <span className="agency-drop">−{Math.abs(client.scoreChange)}</span>}
               </span>
@@ -423,7 +422,7 @@ function ClientPanel({ client, workspace, onClose }) {
         {client.lastNotScored ? (
           <Badge tone="warn">Not scored: error page</Badge>
         ) : (
-          <strong className={`agency-score ${scoreTone(client.lastScore)}`}>{client.lastScore ?? "–"}</strong>
+          <strong className={scoreClass(client.lastScore, "agency-score")}>{client.lastScore ?? "–"}</strong>
         )}
         {typeof client.scoreChange === "number" && client.scoreChange !== 0 && (
           <span className={client.scoreChange > 0 ? "agency-rise" : "agency-drop"}>

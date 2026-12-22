@@ -562,3 +562,16 @@ body:has(.app-shell) #sfk-chat .sfk-chat-toggle {
   box-shadow: none;
   padding: 0;
 }
+
+/* One score colour scale for every table: 80 and up green, 50 to 79 amber, under 50 red. */
+.app-shell .score-tone.good {
+  color: var(--success);
+}
+
+.app-shell .score-tone.warn {
+  color: var(--gold);
+}
+
+.app-shell .score-tone.bad {
+  color: var(--error);
+}
