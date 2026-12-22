@@ -45,6 +45,7 @@ import {
   rotateDeveloperWebhookSecret,
   fetchReport,
   pollAuditJob,
+  delay,
   loadAdmin
 } from "../../lib/requests.js";
 import { AdminDashboard } from "../admin/AdminDashboard.jsx";
@@ -58,10 +59,13 @@ import "../../design/app-ledger.css";
 import "../../design/new-look.css";
 import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
-import { newLookOn } from "../../lib/new-look.js";
+import { newLookOn, useNewLook } from "../../lib/new-look.js";
+import "../../design/audit-form-new.css";
 newLookOn();
 
 const loadReportView = () => import("../report/ReportView.jsx");
+const AuditRunNew = lazy(() => import("./AuditRunNew.jsx"));
+const loadAuditRun = () => import("./AuditRunNew.jsx");
 
 function checkedSiteName(value) {
   try {
@@ -236,6 +240,9 @@ export function BetaApp() {
   const [localCitations, setLocalCitations] = useState("");
   const [auditStatus, setAuditStatus] = useState("idle");
   const [auditMessage, setAuditMessage] = useState("");
+  const [auditJob, setAuditJob] = useState(null);
+  const auditFormRef = useRef(/** @type {HTMLFormElement | null} */ (null));
+  const newLook = useNewLook();
   const [rerunStatus, setRerunStatus] = useState("idle");
   const [rerunMessage, setRerunMessage] = useState("");
   const [siteHost, setSiteHost] = useState("");
@@ -620,6 +627,8 @@ export function BetaApp() {
   async function runAudit(event) {
     event.preventDefault();
     setAuditStatus("loading");
+    setAuditJob(null);
+    if (newLook) loadAuditRun().catch(() => {});
     const localSeo = {
       businessName: localBusinessName,
       phone: localPhone,
@@ -665,10 +674,24 @@ export function BetaApp() {
       let nextPath = payload.reportPath;
       if (payload.mode === "queued" && (payload.jobId || payload.job?.id)) {
         setAuditMessage("Audit queued. Waiting to start…");
-        const job = await pollAuditJob(payload.jobId || payload.job.id, setAuditMessage, { signal: auditPoll.signal });
+        const job = await pollAuditJob(payload.jobId || payload.job.id, setAuditMessage, {
+          signal: auditPoll.signal,
+          onJob: setAuditJob
+        });
         if (!job.reportId) throw new Error("The audit finished but the report didn’t save. Run it again.");
         nextPath = job.reportPath || `/beta/reports/${encodeURIComponent(job.reportId)}`;
-      } else if (payload.id) queryClient.setQueryData(queryKeys.report(payload.id), payload);
+      } else if (payload.id) {
+        queryClient.setQueryData(queryKeys.report(payload.id), payload);
+        setAuditJob({
+          targetUrl: payload.url,
+          pagesDone: payload.summary?.pagesScanned ?? payload.pages?.length,
+          reportId: payload.id
+        });
+      }
+      if (newLook) {
+        setAuditStatus("done");
+        await delay(1400, auditPoll.signal);
+      }
       setAuditStatus("idle");
       setAuditMessage("");
       refreshAccount();
@@ -960,7 +983,7 @@ export function BetaApp() {
 
   const auditPanel = (
     <>
-      <form className="audit-form" onSubmit={runAudit}>
+      <form className="audit-form" onSubmit={runAudit} ref={auditFormRef}>
         <label htmlFor="audit-url">Page or site URL</label>
         <div className="audit-row">
           <input
@@ -972,7 +995,7 @@ export function BetaApp() {
             type="url"
             value={targetUrl}
           />
-          <button disabled={auditStatus === "loading"} type="submit">
+          <button disabled={auditStatus === "loading" || auditStatus === "done"} type="submit">
             {auditStatus === "loading" ? "Running…" : "Run audit"}
           </button>
         </div>
@@ -1149,10 +1172,29 @@ export function BetaApp() {
           </div>
         </details>
       </form>
-      <div className="audit-stage" aria-live="polite">
-        {auditStatus === "loading" && <LoadingAuditState message={auditMessage} />}
-        {auditStatus === "error" && <ErrorAuditState message={auditMessage} />}
-      </div>
+      {newLook ? (
+        <Suspense fallback={null}>
+          {auditStatus !== "idle" && (
+            <AuditRunNew
+              job={auditJob}
+              message={auditMessage}
+              onEdit={() => {
+                const input = /** @type {HTMLInputElement | null} */ (document.getElementById("audit-url"));
+                input?.focus();
+                input?.select();
+              }}
+              onRetry={() => auditFormRef.current?.requestSubmit()}
+              status={auditStatus}
+              target={targetUrl}
+            />
+          )}
+        </Suspense>
+      ) : (
+        <div className="audit-stage" aria-live="polite">
+          {auditStatus === "loading" && <LoadingAuditState message={auditMessage} />}
+          {auditStatus === "error" && <ErrorAuditState message={auditMessage} />}
+        </div>
+      )}
     </>
   );
 

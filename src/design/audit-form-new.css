@@ -1,0 +1,123 @@
+:root[data-look="new"] .audit-form {
+  margin-top: 0;
+}
+
+:root[data-look="new"] .audit-form label {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+
+:root[data-look="new"] .audit-row {
+  gap: 8px;
+}
+
+:root[data-look="new"] .audit-form :is(input, select, textarea) {
+  background: var(--surface-card);
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  color: var(--ink);
+  color-scheme: light;
+  font-size: 14px;
+}
+
+:root[data-look="new"] .audit-form :is(input, select) {
+  min-height: 40px;
+  padding: 0 12px;
+}
+
+:root[data-look="new"] .audit-form textarea {
+  min-height: 72px;
+  padding: 8px 12px;
+}
+
+:root[data-look="new"] .audit-form :is(input, select, textarea)::placeholder {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .audit-form :is(input, select, textarea):focus-visible {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+:root[data-look="new"] .audit-row button {
+  background: var(--accent-button);
+  border: 0;
+  border-radius: 6px;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 40px;
+  padding: 0 16px;
+}
+
+:root[data-look="new"] .audit-row button:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+:root[data-look="new"] .audit-row button:disabled {
+  filter: none;
+  opacity: 0.45;
+}
+
+:root[data-look="new"] .audit-form .advanced-inputs {
+  border-top: 0;
+  margin-top: 12px;
+  padding-top: 0;
+}
+
+:root[data-look="new"] .audit-form .advanced-inputs > summary {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 4px 0;
+}
+
+:root[data-look="new"] .audit-form .advanced-inputs > summary:hover {
+  color: var(--ink);
+}
+
+:root[data-look="new"] .audit-form .advanced-inputs[open] {
+  border-top: 1px solid var(--line-1);
+  margin-top: 16px;
+  padding-top: 12px;
+}
+
+:root[data-look="new"] .audit-form .field-note {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  :root[data-look="new"] .audit-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+:root[data-look="new"] .audit-row button {
+  box-shadow: none;
+  transform: none;
+}
+
+:root[data-look="new"] .audit-form .advanced-inputs :is(select, input, textarea) {
+  margin: 0;
+  max-width: 560px;
+}
+
+:root[data-look="new"] .audit-form .advanced-inputs label {
+  margin-top: 16px;
+}
+
+:root[data-look="new"] .audit-form .advanced-inputs .field-note {
+  margin: 6px 0 0;
+  max-width: 560px;
+}
+
+:root[data-look="new"] .audit-form .audit-options {
+  display: grid;
+  gap: 0 16px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  max-width: 560px;
+}
