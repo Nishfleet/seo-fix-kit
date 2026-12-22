@@ -48,3 +48,36 @@ test("Home shows the last visit's data at once, refreshes it, and forgets it on 
   await signOutOfApp(page, isMobile);
   expect(await page.evaluate((key) => localStorage.getItem(key), CACHE_KEY)).toBeNull();
 });
+
+test("Home never stays blank: a missing app file shows an error with a way to retry", async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.route(/\/assets\/BetaApp-[\w-]+\.js$/, (route) => route.abort());
+  await page.goto("/beta");
+  const problem = page.getByRole("alert");
+  await expect(problem).toContainText("SEO Fix Kit didn’t load", { timeout: 15_000 });
+  await page.unroute(/\/assets\/BetaApp-[\w-]+\.js$/);
+  await problem.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await context.close();
+});
+
+test("a slow start shows a way to retry instead of a blank page", async ({ page }) => {
+  await page.route(/\/assets\/BetaApp-[\w-]+\.js$/, () => {});
+  await page.goto("/beta");
+  await expect(page.getByRole("alert")).toContainText("This is taking longer than usual", { timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
+test("Home counts a site's problems the way the report's To fix list does", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "home-counts");
+  await signIn(page, request, email);
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 72 } })).json();
+  await page.reload();
+  const row = page.getByRole("region", { name: "Your sites" }).getByText(/problems? to fix/);
+  const homeCount = Number((await row.first().innerText()).match(/([\d,]+) problems? to fix/)[1].replace(/,/g, ""));
+  await page.goto(`/beta/reports/${id}`);
+  const tab = page.getByRole("tab", { name: /To fix/ });
+  await expect(tab).toBeVisible();
+  expect(Number((await tab.innerText()).match(/\d+/)?.[0])).toBe(homeCount);
+});

@@ -3,6 +3,7 @@ import { useLocation, useNavigationType } from "./lib/router-hooks.js";
 import { reportIdFromPath } from "./lib/browser.js";
 import { useNewLook } from "./lib/new-look.js";
 import { WaitlistPage } from "./pages/LandingPage.jsx";
+import { StartupFallback, StartupGuard } from "./components/StartupGuard.jsx";
 
 const NewHomePage = lazy(() =>
   import("./pages/home/NewHomePage.jsx").then((module) => ({ default: module.NewHomePage }))
@@ -36,16 +37,16 @@ function PublicHome() {
 
 function BetaRoute() {
   const { pathname } = useLocation();
-  if (pathname.startsWith("/beta/brief/"))
-    return (
-      <Suspense fallback={<div className="app-loading" aria-busy="true" />}>
-        <SharedBrief pathname={pathname} />
-      </Suspense>
-    );
   return (
-    <Suspense fallback={<div className="app-loading" aria-busy="true" />}>
-      <BetaApp key={reportIdFromPath(pathname) || "workspace"} />
-    </Suspense>
+    <StartupGuard>
+      <Suspense fallback={<StartupFallback />}>
+        {pathname.startsWith("/beta/brief/") ? (
+          <SharedBrief pathname={pathname} />
+        ) : (
+          <BetaApp key={reportIdFromPath(pathname) || "workspace"} />
+        )}
+      </Suspense>
+    </StartupGuard>
   );
 }
 

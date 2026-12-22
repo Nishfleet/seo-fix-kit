@@ -16,10 +16,24 @@ function takeStartedRequest() {
   return started;
 }
 
+const TIMEOUT_MS = 15_000;
+const SLOW = "We couldn’t reach SEO Fix Kit. Check your connection and try again.";
+
 export async function fetchAccountSummaryEarly() {
-  const response = await Promise.resolve(takeStartedRequest()).catch(() => null);
-  if (!response) return apiFetch("/api/account/summary", { fallbackError: SUMMARY_ERROR });
-  const payload = await response.json().catch(() => ({}));
+  const started = takeStartedRequest();
+  if (!started) {
+    const signal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(TIMEOUT_MS) : undefined;
+    return apiFetch("/api/account/summary", { fallbackError: SUMMARY_ERROR, signal });
+  }
+  let timer;
+  const late = new Promise((resolve) => (timer = setTimeout(() => resolve("late"), TIMEOUT_MS)));
+  const read = Promise.resolve(started).then(async (response) => ({
+    response,
+    payload: await response.json().catch(() => ({}))
+  }));
+  const result = await Promise.race([read.catch(() => null), late]).finally(() => clearTimeout(timer));
+  if (result === "late" || !result) throw new ApiError(SLOW, { status: 0, payload: {} });
+  const { response, payload } = result;
   if (response.ok && payload.ok === true) return payload;
   throw new ApiError(apiErrorMessage(payload, SUMMARY_ERROR), { status: response.status, payload });
 }

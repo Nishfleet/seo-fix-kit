@@ -30,13 +30,14 @@ import { hasFullReportAccess } from "../lib/plan-access.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { repairAccountSummaryFromItems } from "../../shared/account-repair-summary.js";
 import { buildSiteProgress, homeSiteFields } from "../../shared/site-progress.js";
+import { countToFix } from "../../shared/home-digest.js";
 import { withProgressNotes } from "../lib/site-notes.js";
 
 const SITE_PROGRESS_LIMIT = 25;
 const HISTORY_PER_SITE = 120;
 const HISTORY_LIMIT = 3000;
 
-async function getAccountSummary(request, env) {
+async function getAccountSummary(request, env, ctx = null) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
 
@@ -120,6 +121,7 @@ async function getAccountSummary(request, env) {
     hasAgencyExtras(env, access.ownerEmail, access),
     siteProgressForHome(
       env,
+      ctx,
       access.ownerEmail,
       buildSiteProgress(
         progressReports.results.map((row) => ({
@@ -195,22 +197,61 @@ async function getAccountSummary(request, env) {
   });
 }
 
-async function siteProgressForHome(env, ownerEmail, sites) {
+async function siteProgressForHome(env, ctx, ownerEmail, sites) {
   const ids = [...new Set(sites.map((site) => reportIdFromPath(site.reportPath)).filter(Boolean))];
   const [withNotes, rows] = await Promise.all([
     withProgressNotes(env, ownerEmail, sites),
-    ids.length
-      ? env.WAITLIST_DB.prepare(
-          `SELECT id, summary_json FROM audit_reports WHERE owner_email = ? AND id IN (${ids.map(() => "?").join(", ")})`
-        )
-          .bind(ownerEmail, ...ids)
-          .all()
-          .then((result) => result.results || [])
-          .catch(() => [])
-      : []
+    reportSummaries(env, ownerEmail, ids)
   ]);
   const summaries = new Map(rows.map((row) => [row.id, parseJson(row.summary_json, {})]));
+  const missing = ids
+    .filter((id) => summaries.has(id) && !Number.isFinite(Number(summaries.get(id).home?.toFix ?? NaN)))
+    .slice(0, TO_FIX_BACKFILL_LIMIT);
+  if (missing.length) await backfillToFix(env, ctx, ownerEmail, missing, summaries);
   return withNotes.map((site) => homeSiteFields(site, summaries.get(reportIdFromPath(site.reportPath)) || {}));
+}
+
+const TO_FIX_BACKFILL_LIMIT = 4;
+
+async function reportSummaries(env, ownerEmail, ids) {
+  if (!ids.length) return [];
+  return env.WAITLIST_DB.prepare(
+    `SELECT id, summary_json FROM audit_reports WHERE owner_email = ? AND id IN (${ids.map(() => "?").join(", ")})`
+  )
+    .bind(ownerEmail, ...ids)
+    .all()
+    .then((result) => result.results || [])
+    .catch(() => []);
+}
+
+async function backfillToFix(env, ctx, ownerEmail, ids, summaries) {
+  try {
+    const { results } = await env.WAITLIST_DB.prepare(
+      `SELECT id, report_json FROM audit_reports WHERE owner_email = ? AND id IN (${ids.map(() => "?").join(", ")})`
+    )
+      .bind(ownerEmail, ...ids)
+      .all();
+    const updates = [];
+    for (const row of results || []) {
+      const report = parseJson(await reportJsonForRow(env, row), null);
+      if (!report) continue;
+      const summary = summaries.get(row.id) || {};
+      const next = { ...summary, home: { ...(summary.home || {}), toFix: countToFix(report) } };
+      summaries.set(row.id, next);
+      updates.push(
+        env.WAITLIST_DB.prepare("UPDATE audit_reports SET summary_json = ? WHERE id = ? AND owner_email = ?").bind(
+          JSON.stringify(next),
+          row.id,
+          ownerEmail
+        )
+      );
+    }
+    const save = updates.length ? env.WAITLIST_DB.batch(updates).catch(() => null) : null;
+    if (save && ctx?.waitUntil) ctx.waitUntil(save);
+    else if (save) await save;
+  } catch {
+    return;
+  }
 }
 
 const reportIdFromPath = (path = "") => String(path).match(/^\/beta\/reports\/([^/?#]+)$/)?.[1] || "";

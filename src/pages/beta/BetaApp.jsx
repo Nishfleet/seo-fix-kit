@@ -61,6 +61,7 @@ import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { forgetAccountSummary } from "../../lib/account-warmup.js";
 import { newLookOn } from "../../lib/new-look.js";
 newLookOn();
+import { StartupFallback } from "../../components/StartupGuard.jsx";
 
 const loadReportView = () => import("../report/ReportView.jsx");
 
@@ -777,13 +778,7 @@ export function BetaApp() {
     );
   }
 
-  if (!isAuthed && session === undefined && sessionQuery.isFetching) {
-    return (
-      <div className="app-loading" aria-busy="true">
-        <span className="app-brand app-loading-brand">SEO Fix Kit</span>
-      </div>
-    );
-  }
+  if (!isAuthed && session === undefined && sessionQuery.isFetching) return <StartupFallback />;
 
   if (!isAuthed) {
     return (
