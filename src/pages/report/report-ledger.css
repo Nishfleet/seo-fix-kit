@@ -724,3 +724,32 @@
   border-radius: 7px;
   box-shadow: none;
 }
+
+.report-connections-link {
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  font-size: 14px;
+  margin: 8px 0 0;
+  padding-top: 16px;
+}
+
+.table-export-menu {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+section:has(> .section-heading + .table-export-menu) {
+  position: relative;
+}
+
+section:has(> .section-heading + .table-export-menu) > .section-heading {
+  padding-inline-end: 52px;
+}
+
+.section-heading + .table-export-menu {
+  inset-block-start: -8px;
+  inset-inline-end: 0;
+  margin: 0;
+  position: absolute;
+}
