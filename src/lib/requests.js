@@ -908,3 +908,5 @@ export const fetchAiPromptVolumes = async (id, keywords = []) =>
   );
 export const lookupAiMentions = async (body) =>
   send("POST", "/api/ai-visibility/mentions", body, "The mentions lookup didn’t finish. Try again.");
+export const fetchAnalyticsSources = () =>
+  apiFetch("/api/analytics-sources", { fallbackError: "That didn’t work. Try again." });

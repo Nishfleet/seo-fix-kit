@@ -10,8 +10,6 @@ import "./home.css";
 const PasskeyNudge = lazy(() => import("./PasskeyNudge.jsx"));
 const PasskeyRequiredCard = lazy(() => import("./PasskeyRequiredCard.jsx"));
 const TeamInviteCard = lazy(() => import("./TeamInviteCard.jsx"));
-const SparkNotes = lazy(() => import("./SparkNotes.jsx"));
-const SparkNotesList = lazy(() => import("./SparkNotes.jsx").then((module) => ({ default: module.SparkNotesList })));
 
 function Sparkline({ points }) {
   const width = 120;
@@ -73,32 +71,20 @@ function SiteScores({ sites }) {
       <ul className="progress-list">
         {sites.map((site) => (
           <li key={site.host}>
-            <div className={site.notes?.length ? "spark-notes-wrap" : undefined}>
-              <SiteRowLink to={site.reportPath}>
-                <span className="progress-site">
-                  <strong>{site.host}</strong>
-                  <span>{siteLine(site)}</span>
-                </span>
-                {site.checks > 1 ? <Sparkline points={site.points} /> : <span className="progress-first" />}
-                <span className="progress-stat">
-                  <strong>{site.scoreNow}</strong>
-                  {site.checks > 1 && <ScoreChange since={site.since} value={site.scoreChange} />}
-                </span>
-                <span className="progress-open" aria-hidden="true">
-                  Open the report →
-                </span>
-              </SiteRowLink>
-              {site.notes?.length > 0 && (
-                <Suspense fallback={null}>
-                  <SparkNotes notes={site.notes} points={site.points} />
-                </Suspense>
-              )}
-            </div>
-            {site.notes?.length > 0 && (
-              <Suspense fallback={null}>
-                <SparkNotesList notes={site.notes} />
-              </Suspense>
-            )}
+            <SiteRowLink to={site.reportPath}>
+              <span className="progress-site">
+                <strong>{site.host}</strong>
+                <span>{siteLine(site)}</span>
+              </span>
+              {site.checks > 1 ? <Sparkline points={site.points} /> : <span className="progress-first" />}
+              <span className="progress-stat">
+                <strong>{site.scoreNow}</strong>
+                {site.checks > 1 && <ScoreChange since={site.since} value={site.scoreChange} />}
+              </span>
+              <span className="progress-open" aria-hidden="true">
+                Open the report →
+              </span>
+            </SiteRowLink>
           </li>
         ))}
       </ul>
