@@ -139,6 +139,17 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
             )}
             <nav aria-label="More pages" className="app-more-nav">
               {rest.map((item) => link(item))}
+              <button
+                className="text-button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  window.setTimeout(() => openChat(), 0);
+                }}
+                type="button"
+              >
+                <Icon name="message" size={16} />
+                <span>Chat with us</span>
+              </button>
               <a href="mailto:support@seofixkit.com">
                 <Icon name="help" size={16} />
                 <span>Help</span>
@@ -155,6 +166,12 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
       )}
     </div>
   );
+}
+
+function openChat() {
+  const toggle = document.querySelector("#sfk-chat .sfk-chat-toggle");
+  if (toggle) toggle.click();
+  else window.location.href = "mailto:support@seofixkit.com";
 }
 
 function BrandMark() {

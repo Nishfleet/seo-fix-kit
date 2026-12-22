@@ -84,3 +84,23 @@ test("every signed-in section and a report fit a 320px screen", async ({ page, r
     });
   }
 });
+
+test("on a phone the Chat pill stays off the page and opens from the More menu", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "chat");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await expect(page.locator("#sfk-chat")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Questions? Chat with us" })).toBeHidden();
+
+  await page.getByRole("navigation", { name: "App tabs" }).getByRole("button", { name: "More" }).click();
+  await page.getByRole("navigation", { name: "More pages" }).getByRole("button", { name: "Chat with us" }).click();
+  await expect(page.getByRole("dialog", { name: "Ask us anything" })).toBeVisible();
+  await expectFitsOnScreen(page);
+});
