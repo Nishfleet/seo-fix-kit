@@ -26,23 +26,16 @@ export default function PasskeyNudge() {
     setHidden(true);
   };
   return (
-    <section className="app-card" aria-labelledby="passkey-nudge-title">
-      <div className="app-card-head">
-        <div>
-          <h2 id="passkey-nudge-title">Skip the email next time</h2>
-          <p className="app-card-subtle">
-            Add a passkey and sign in with Face ID, Touch ID, Windows Hello or your phone. The email link still works.
-          </p>
-        </div>
-        <div className="app-card-actions">
-          <button className="app-button-secondary" disabled={add.isPending} onClick={() => add.mutate()} type="button">
-            {add.isPending ? "Waiting for your device…" : "Add a passkey"}
-          </button>
-          <button className="text-button" onClick={dismiss} type="button">
-            Not now
-          </button>
-        </div>
-      </div>
+    <section className="passkey-line" aria-label="Sign in without email">
+      <p>
+        Skip the email next time: sign in with Face ID, Touch ID, Windows Hello or your phone.{" "}
+        <button className="text-button" disabled={add.isPending} onClick={() => add.mutate()} type="button">
+          {add.isPending ? "Waiting for your device…" : "Add a passkey"}
+        </button>
+      </p>
+      <button aria-label="Dismiss" className="passkey-line-dismiss" onClick={dismiss} type="button">
+        ×
+      </button>
       {add.isError && <StatusMessage tone="error">{add.error.message}</StatusMessage>}
     </section>
   );

@@ -1,0 +1,287 @@
+.app-home {
+  gap: 32px;
+}
+
+.app-home .home-section {
+  display: grid;
+  gap: 4px;
+}
+
+.app-home .home-section-head {
+  align-items: baseline;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding-bottom: 10px;
+}
+
+.app-home .home-section-head h2 {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  margin: 0;
+}
+
+.app-home .progress-list {
+  gap: 0;
+  margin: 0;
+}
+
+.app-home .progress-list > li {
+  border-bottom: 1px solid var(--line);
+}
+
+.app-home .progress-row {
+  border: 0;
+  border-radius: 0;
+  grid-template-columns: minmax(0, 1fr) 120px 96px 132px;
+  padding: 16px 16px 16px 0;
+}
+
+.app-home .progress-row:hover {
+  background: var(--surface-sunken, rgba(11, 15, 13, 0.02));
+}
+
+.app-home .spark-notes {
+  grid-template-columns: minmax(0, 1fr) 120px 96px 132px;
+  padding: 0 16px 0 0;
+}
+
+.app-home .progress-site strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.app-home .progress-stat {
+  justify-items: start;
+}
+
+.app-home .progress-stat strong {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.app-home .progress-change {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.app-home .progress-open {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  justify-self: end;
+  white-space: nowrap;
+}
+
+.app-home .progress-row:hover .progress-open {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.app-home .spark-notes-details {
+  margin: 0 0 12px;
+}
+
+.app-home .home-fixes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.app-home .home-fixes li {
+  border-bottom: 1px solid var(--line);
+}
+
+.app-home .home-fixes a {
+  align-items: center;
+  color: inherit;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  padding: 12px 16px 12px 0;
+  text-decoration: none;
+}
+
+.app-home .home-fixes a:hover {
+  background: var(--surface-sunken, rgba(11, 15, 13, 0.02));
+}
+
+.app-home .home-dot {
+  background: var(--ink-fade);
+  border-radius: 2px;
+  height: 8px;
+  width: 8px;
+}
+
+.app-home .home-dot.critical {
+  background: #c2362b;
+}
+
+.app-home .home-dot.warning {
+  background: #d4a02a;
+}
+
+.app-home .home-fix-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.app-home .home-fix-text strong {
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-home .home-fix-text > span,
+.app-home .home-step-text > span {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.app-home .home-fix-cta {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.app-home .home-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.app-home .home-steps li {
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  padding: 12px 0;
+}
+
+.app-home .home-step-mark {
+  align-items: center;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--accent-ink);
+  display: inline-flex;
+  font-size: 11px;
+  height: 18px;
+  justify-content: center;
+  width: 18px;
+}
+
+.app-home .home-steps li.done .home-step-mark {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.app-home .home-steps li.current .home-step-mark {
+  border-color: var(--ink);
+}
+
+.app-home .home-step-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.app-home .home-step-text strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.app-home .home-steps li.done strong {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+@media (max-width: 640px) {
+  .app-home {
+    gap: 24px;
+  }
+
+  .app-home .progress-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 14px 0;
+  }
+
+  .app-home .progress-open {
+    display: none;
+  }
+
+  .app-home .progress-stat {
+    justify-items: end;
+  }
+
+  .app-home .progress-stat strong {
+    font-size: 24px;
+  }
+
+  .app-home .home-fixes a {
+    grid-template-columns: 8px minmax(0, 1fr);
+    padding-right: 0;
+  }
+
+  .app-home .home-fix-cta {
+    display: none;
+  }
+}
+
+.app-home .advanced-inputs {
+  border-top: 0;
+  margin-top: 2px;
+  padding-top: 4px;
+}
+
+.app-home .advanced-inputs .audit-options {
+  margin-bottom: 14px;
+}
+
+.app-home .passkey-line {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 8px;
+  justify-content: space-between;
+  padding-top: 14px;
+}
+
+.app-home .passkey-line p {
+  margin: 0;
+}
+
+.app-home .passkey-line .text-button {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 0;
+}
+
+.app-home .passkey-line-dismiss {
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  color: var(--ink-muted);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+}
+
+.app-home .passkey-line-dismiss:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
