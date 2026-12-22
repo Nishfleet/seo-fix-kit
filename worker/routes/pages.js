@@ -1234,7 +1234,7 @@ const aboutHtml = (origin) =>
       <section class="band">
         <h2>The company</h2>
         <ul class="check-list">
-          <li>SEO Fix Kit launched in December 2026. Page checks, site audits of up to 1,000 pages, the Fix Pack, and the Pro and Agency Workspace plans are live.</li>
+          <li>Page checks, site audits of up to 1,000 pages, the Fix Pack, and the Pro and Agency Workspace plans are available now.</li>
           <li>It runs on Cloudflare: pages are rendered with Cloudflare’s browser service and reports are stored in Cloudflare’s data centres.</li>
           <li>Payments are handled by Dodo Payments as merchant of record. We never see your card details.</li>
           <li>Full site audits run only on sites whose owners have verified them. The free page check stores nothing.</li>
