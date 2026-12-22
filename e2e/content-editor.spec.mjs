@@ -7,7 +7,7 @@ test("an owner writes a draft and the content score rises as they type", async (
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id } });
 

@@ -6,7 +6,7 @@ async function signIn(page, request, testInfo, email = uniqueEmail(testInfo, "bu
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   return email;
 }
 
@@ -23,7 +23,7 @@ test("select repair board items, then assign, date and set status for all of the
   const matePage = await mateContext.newPage();
   await signIn(matePage, request, testInfo, mate);
   await matePage.getByRole("button", { name: "Join" }).click();
-  await expect(matePage.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(matePage.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await mateContext.close();
 
   await page.goto(`/beta/reports/${id}`);

@@ -10,7 +10,7 @@ test("problem filters live in the URL, survive a reload and save as a named view
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
 
   await page.goto(`/beta/reports/${id}`);

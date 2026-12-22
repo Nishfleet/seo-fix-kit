@@ -32,7 +32,13 @@ function jumpItems(account, onReport) {
   }
   items.push({ id: "new-audit", label: "New audit", hint: "Action", path: "/beta#new-audit", keywords: "run check" });
   for (const section of APP_SECTIONS)
-    items.push({ id: `section-${section.key}`, label: section.label, hint: "Go to", path: section.path });
+    items.push({
+      id: `section-${section.key}`,
+      label: section.label,
+      hint: "Go to",
+      keywords: section.keywords,
+      path: section.path
+    });
   const reports = account?.recentReports || [];
   const latestByHost = new Map();
   for (const report of reports) {

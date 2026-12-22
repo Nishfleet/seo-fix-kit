@@ -22,7 +22,9 @@
         var appearance = localStorage.getItem("seofixkit-appearance");
         if (
           !document.documentElement.dataset.theme &&
-          (appearance === "light" || (appearance === "system" && matchMedia("(prefers-color-scheme: light)").matches))
+          (appearance === "light" ||
+            (!appearance && location.pathname.indexOf("/beta") === 0) ||
+            (appearance === "system" && matchMedia("(prefers-color-scheme: light)").matches))
         ) {
           document.documentElement.dataset.theme = "light";
         }

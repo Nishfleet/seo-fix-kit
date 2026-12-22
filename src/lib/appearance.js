@@ -7,9 +7,9 @@ const lightQuery = () =>
 export function storedAppearance() {
   try {
     const value = window.localStorage.getItem(STORAGE_KEY) || "";
-    return APPEARANCES.includes(/** @type {any} */ (value)) ? value : "dark";
+    return APPEARANCES.includes(/** @type {any} */ (value)) ? value : "light";
   } catch {
-    return "dark";
+    return "light";
   }
 }
 

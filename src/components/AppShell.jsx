@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "../lib/router.jsx";
 import { APP_SECTIONS } from "../lib/app-sections.js";
 import { applyAppearance, printInLight, subscribeAppearance } from "../lib/appearance.js";
 import { Icon } from "./Icon.jsx";
 import { KeyboardShortcuts } from "./KeyboardShortcuts.jsx";
+import { openJumpMenu } from "../lib/shortcuts.js";
 import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher.jsx";
 import { saveEmailLanguage } from "../lib/requests.js";
@@ -27,8 +28,32 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
   }, []);
   const active = section === "report" ? "reports" : section;
   const items = showOps
-    ? [...APP_SECTIONS, { key: "admin", icon: "pulse", label: "Ops", path: "/beta/admin" }]
+    ? [...APP_SECTIONS, { key: "admin", icon: "pulse", label: "Ops", path: "/beta/admin", group: "build" }]
     : APP_SECTIONS;
+  const main = items.filter((item) => item.group !== "build");
+  const build = items.filter((item) => item.group === "build");
+  const tabs = items.filter((item) => item.tab);
+  const rest = items.filter((item) => !item.tab);
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => {
+    if (!moreOpen) return undefined;
+    const onKey = (event) => event.key === "Escape" && setMoreOpen(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [moreOpen]);
+  const link = (item, className = "") => (
+    <Link
+      aria-current={active === item.key ? "page" : undefined}
+      className={`${className}${active === item.key ? " active" : ""}`.trim()}
+      key={item.key}
+      onClick={() => setMoreOpen(false)}
+      to={item.path}
+    >
+      <Icon name={item.icon} size={item.tab && className === "app-tab" ? 22 : 16} />
+      <span>{item.label}</span>
+    </Link>
+  );
+  const moreActive = rest.some((item) => item.key === active);
   return (
     <div className="app-shell">
       <a className="skip-link" href="#app-main">
@@ -36,21 +61,18 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
       </a>
       <aside className="app-sidebar">
         <Link className="app-brand" to="/beta">
+          <BrandMark />
           SEO Fix Kit
         </Link>
         <KeyboardShortcuts />
-        <nav aria-label="App">
-          {items.map((item) => (
-            <Link
-              aria-current={active === item.key ? "page" : undefined}
-              className={active === item.key ? "active" : ""}
-              key={item.key}
-              to={item.path}
-            >
-              <Icon name={item.icon} size={18} />
-              {item.label}
-            </Link>
-          ))}
+        <nav aria-label="App" className="app-nav">
+          {main.map((item) => link(item))}
+          {build.length > 0 && (
+            <p aria-hidden="true" className="app-nav-group">
+              Build
+            </p>
+          )}
+          {build.map((item) => link(item))}
         </nav>
         <div className="app-account">
           {ownerEmail && <WorkspaceSwitcher />}
@@ -85,7 +107,63 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
         )}
         {children}
       </main>
+      <nav aria-label="App tabs" className="app-tabbar">
+        {tabs.map((item) => link(item, "app-tab"))}
+        <button className="app-tab" onClick={openJumpMenu} type="button">
+          <Icon name="search" size={22} />
+          <span>Search</span>
+        </button>
+        <button
+          aria-expanded={moreOpen}
+          aria-haspopup="dialog"
+          className={`app-tab${moreActive ? " active" : ""}`}
+          onClick={() => setMoreOpen((open) => !open)}
+          type="button"
+        >
+          <Icon name="more" size={22} />
+          <span>More</span>
+        </button>
+      </nav>
+      {moreOpen && (
+        <div className="app-more">
+          <button aria-label="Close" className="app-more-backdrop" onClick={() => setMoreOpen(false)} type="button" />
+          <div aria-label="More" aria-modal="true" className="app-more-sheet" role="dialog">
+            <span aria-hidden="true" className="app-more-grabber" />
+            {who && (
+              <p className="app-more-who">
+                <span aria-hidden="true" className="app-avatar">
+                  {who.trim().charAt(0).toUpperCase()}
+                </span>
+                <span className="app-account-email">{who}</span>
+              </p>
+            )}
+            <nav aria-label="More pages" className="app-more-nav">
+              {rest.map((item) => link(item))}
+              <a href="mailto:support@seofixkit.com">
+                <Icon name="help" size={16} />
+                <span>Help</span>
+              </a>
+              {onSignOut && (
+                <button className="text-button" onClick={onSignOut} type="button">
+                  <Icon name="signOut" size={16} />
+                  <span>Sign out</span>
+                </button>
+              )}
+            </nav>
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+function BrandMark() {
+  return (
+    <span aria-hidden="true" className="app-brand-mark">
+      {Array.from({ length: 9 }, (_, index) => (
+        <i key={index} />
+      ))}
+    </span>
   );
 }
 

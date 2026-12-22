@@ -308,7 +308,7 @@ for (const vp of VIEWPORTS) {
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   const link = await signInLink(email);
   await page.goto(`${BASE}${link.pathname}${link.search}`, { waitUntil: "networkidle" });
-  await page.getByRole("heading", { level: 1, name: "Overview" }).waitFor();
+  await page.getByRole("heading", { level: 1, name: "Home" }).waitFor();
   await shot(page, `${vp.name}-app-overview-empty`);
   await post("/__e2e/plan", { ownerEmail: email, offerKey: "proof_monitoring" });
   await post("/__e2e/paid-fix-pack", { ownerEmail: email });
@@ -326,9 +326,10 @@ for (const vp of VIEWPORTS) {
     "/beta/reports",
     "/beta/sites",
     "/beta/ai-visibility",
+    "/beta/leads",
     "/beta/agency",
     "/beta/developers",
-    "/beta/billing"
+    "/beta/settings"
   ]) {
     await page.goto(`${BASE}${section}`, { waitUntil: "networkidle" });
     await shot(page, `${vp.name}-app-${slug(section)}`);

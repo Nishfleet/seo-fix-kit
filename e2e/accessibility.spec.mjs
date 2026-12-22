@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, signInLinkFor, test as base, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, goToSection, signInLinkFor, test as base, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
 const test = base.extend({
   page: async ({ page }, use) => {
@@ -10,7 +10,7 @@ const test = base.extend({
 
 const WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const PUBLIC_PAGES = ["/", "/pricing", "/check", "/demo", "/security", "/accessibility", "/docs", "/tools", "/support"];
-const APP_SECTIONS = ["Overview", "Reports", "Sites", "Billing"];
+const APP_SECTIONS = ["Home", "Reports", "Sites", "Leads", "Settings"];
 
 async function seriousViolations(page) {
   const { violations } = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
@@ -38,9 +38,7 @@ test("the signed-in app has no serious WCAG 2.2 AA problems", async ({ page, req
   await expect(page.getByText(/check your (email|inbox)/i)).toBeVisible();
   await page.goto(await signInLinkFor(request, email));
   for (const section of APP_SECTIONS) {
-    const nav = page.getByRole("navigation", { name: "App" });
-    if (isMobile) await nav.scrollIntoViewIfNeeded();
-    await nav.getByRole("link", { name: section, exact: true }).click();
+    await goToSection(page, section, isMobile);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     expect(await seriousViolations(page), section).toEqual([]);
   }

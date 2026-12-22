@@ -1,11 +1,11 @@
 export const GO_TARGETS = Object.freeze({
-  h: { label: "Overview", path: "/beta" },
+  h: { label: "Home", path: "/beta" },
   l: { label: "Reports", path: "/beta/reports" },
   s: { label: "Sites", path: "/beta/sites" },
   v: { label: "AI visibility", path: "/beta/ai-visibility" },
   c: { label: "Clients", path: "/beta/agency" },
-  a: { label: "Alerts & API", path: "/beta/developers" },
-  b: { label: "Billing", path: "/beta/billing" },
+  a: { label: "Developers", path: "/beta/developers" },
+  b: { label: "Settings", path: "/beta/settings" },
   p: { label: "Problems tab", tab: "problems" },
   r: { label: "Repair board tab", tab: "repair" },
   e: { label: "Pages tab", tab: "pages" },
@@ -40,6 +40,12 @@ export const SHORTCUT_GROUPS = Object.freeze([
 ]);
 
 export const SEQUENCE_MS = 1200;
+
+export const OPEN_JUMP_EVENT = "sfk:open-jump";
+
+export function openJumpMenu() {
+  window.dispatchEvent(new Event(OPEN_JUMP_EVENT));
+}
 
 export function resolveShortcut({ key, meta = false, ctrl = false, alt = false, typing = false, pending = "" }) {
   const name = String(key || "");

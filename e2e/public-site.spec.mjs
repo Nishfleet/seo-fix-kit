@@ -50,13 +50,13 @@ test.describe("homepage", () => {
     await expect(page).toHaveURL(/#main$/);
   });
 
-  test("the public site is light and the signed-in app stays dark", async ({ page }) => {
+  test("the public site and the signed-in app are light by default", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await page.goto("/pricing");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
     await page.goto("/beta");
-    await expect(page.locator("html")).not.toHaveAttribute("data-theme", "light");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   });
 
   test("the product tour switches between real screens", async ({ page }) => {
