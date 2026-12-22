@@ -43,11 +43,6 @@
   background: var(--surface-sunken, rgba(11, 15, 13, 0.02));
 }
 
-.app-home .spark-notes {
-  grid-template-columns: minmax(0, 1fr) 120px 96px 132px;
-  padding: 0 16px 0 0;
-}
-
 .app-home .progress-site strong {
   font-size: 15px;
   font-weight: 600;
@@ -81,10 +76,6 @@
 .app-home .progress-row:hover .progress-open {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-.app-home .spark-notes-details {
-  margin: 0 0 12px;
 }
 
 .app-home .home-fixes {

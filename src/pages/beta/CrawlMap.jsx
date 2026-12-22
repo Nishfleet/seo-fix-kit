@@ -1,36 +1,88 @@
-import { Link } from "../../lib/router.jsx";
-import { TONES, countBy, crawlMapSections, sectionSummary } from "../../lib/crawl-map.js";
+import { useState } from "react";
+import { TONES, countBy, crawlMapSections, sectionSummary, squareText } from "../../lib/crawl-map.js";
 
-export function CrawlMap({ pages, previous, reportPath }) {
+const HINT = "Point at, tap or tab to a square to see its page.";
+const SQUARE = 12;
+
+function SectionSquares({ section, sectionIndex, active, onPick }) {
+  const current = active?.section === sectionIndex ? active.index : -1;
+  const last = section.pages.length - 1;
+  const pickFrom = (event) => {
+    const index = Number(event.target?.dataset?.index);
+    if (Number.isInteger(index)) onPick({ section: sectionIndex, index });
+  };
+  const onKeyDown = (event) => {
+    const from = Math.max(0, current);
+    const columns = Math.max(1, Math.floor((event.currentTarget.clientWidth + 3) / SQUARE));
+    const steps = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns };
+    let next = null;
+    if (event.key in steps) next = Math.min(last, Math.max(0, from + steps[event.key]));
+    if (event.key === "Home") next = 0;
+    if (event.key === "End") next = last;
+    if (next === null) return;
+    event.preventDefault();
+    onPick({ section: sectionIndex, index: next });
+  };
+  return (
+    <span
+      aria-activedescendant={current >= 0 ? `crawl-${sectionIndex}-${current}` : undefined}
+      aria-label={`${sectionSummary(section)}. Use the arrow keys to move between pages.`}
+      className="crawl-map-squares"
+      onClick={pickFrom}
+      onFocus={() => current < 0 && onPick({ section: sectionIndex, index: 0 })}
+      onKeyDown={onKeyDown}
+      onPointerMove={pickFrom}
+      role="listbox"
+      tabIndex={0}
+    >
+      {section.pages.map((page, index) => (
+        <span
+          aria-label={squareText(page)}
+          aria-selected={index === current}
+          className={`crawl-map-square ${page.tone}${index === current ? " active" : ""}`}
+          data-index={index}
+          id={`crawl-${sectionIndex}-${index}`}
+          key={`${page.path}-${index}`}
+          role="option"
+        />
+      ))}
+    </span>
+  );
+}
+
+export function CrawlMap({ pages, previous }) {
+  const [active, setActive] = useState(null);
   const sections = crawlMapSections(pages, previous);
   if (!sections.length) return null;
   const counts = countBy(sections);
   const tones = TONES.filter(([key]) => key !== "fixed" || previous);
+  const picked = active ? sections[active.section]?.pages[active.index] : null;
   return (
     <section className="crawl-map" aria-labelledby="crawl-map-title">
       <div className="crawl-map-head">
         <h2 id="crawl-map-title">Every page, by section</h2>
-        {reportPath && (
-          <Link className="app-card-link" to={`${reportPath}#pages`}>
-            Open the pages in the report
-          </Link>
-        )}
       </div>
       <ul className="crawl-map-sections">
-        {sections.map((section) => (
-          <li key={section.label} aria-label={sectionSummary(section)}>
+        {sections.map((section, sectionIndex) => (
+          <li key={section.label}>
             <span className="crawl-map-label" aria-hidden="true">
               <code>{section.label}</code>
               <span>{section.pages.length.toLocaleString("en-US")} pages</span>
             </span>
-            <span className="crawl-map-squares" aria-hidden="true">
-              {section.pages.map((page, index) => (
-                <span className={`crawl-map-square ${page.tone}`} key={`${page.path}-${index}`} title={page.path} />
-              ))}
-            </span>
+            <SectionSquares active={active} onPick={setActive} section={section} sectionIndex={sectionIndex} />
           </li>
         ))}
       </ul>
+      <p className="crawl-map-detail" aria-live="polite">
+        {picked ? (
+          <>
+            <code>{picked.path}</code>{" "}
+            {picked.detail || (picked.tone === "fixed" ? "Fixed since last audit" : "No problems")}
+          </>
+        ) : (
+          HINT
+        )}
+      </p>
       <ul className="crawl-map-legend" aria-label="Key">
         {tones.map(([key, label]) => (
           <li key={key}>

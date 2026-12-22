@@ -43,13 +43,30 @@ function toneOf(page, before) {
   return old && hadProblem(old) ? "fixed" : "clean";
 }
 
+function plural(count, one, many) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+function pageDetail(page) {
+  const parts = [];
+  if (Number(page.critical) > 0) parts.push(plural(Number(page.critical), "critical problem", "critical problems"));
+  if (Number(page.warnings) > 0) parts.push(plural(Number(page.warnings), "warning", "warnings"));
+  if (Number(page.notices) > 0) parts.push(plural(Number(page.notices), "notice", "notices"));
+  return parts.join(", ");
+}
+
+export function squareText(page) {
+  if (page.detail) return `${page.path}: ${page.detail}`;
+  return `${page.path}: ${page.tone === "fixed" ? "fixed since last audit" : "no problems"}`;
+}
+
 export function crawlMapSections(pages, previous = null) {
   const before = previous ? new Map(previous.map((page) => [pathOf(page.url), page])) : null;
   const groups = new Map();
   for (const page of pages) {
     const key = sectionOf(page.url);
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push({ path: pathOf(page.url), tone: toneOf(page, before) });
+    groups.get(key).push({ path: pathOf(page.url), tone: toneOf(page, before), detail: pageDetail(page) });
   }
   const named = [...groups.entries()]
     .filter(([key, list]) => key && list.length > 1)

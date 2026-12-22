@@ -4,6 +4,7 @@ import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { formatCount, hostKey } from "../../lib/format.js";
+import { fetchAnalyticsSources } from "../../lib/requests.js";
 
 const QUERY_KEY = ["analytics-sources"];
 const FIELD_LABELS = {
@@ -159,7 +160,7 @@ function SourceRow({ host, source, providers, onChanged }) {
 
 export function AnalyticsSourceCard({ sites = [] }) {
   const queryClient = useQueryClient();
-  const status = useQuery({ queryKey: QUERY_KEY, queryFn: () => call("/api/analytics-sources") });
+  const status = useQuery({ queryKey: QUERY_KEY, queryFn: fetchAnalyticsSources });
   const data = status.data;
   const verified = sites.filter((site) => site.status === "verified").map((site) => hostKey(site.host));
   const hosts = [...new Set([...verified, ...(data?.sources || []).map((source) => source.host)])];
