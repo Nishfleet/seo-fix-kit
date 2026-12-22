@@ -26,10 +26,14 @@ warmAccountSummary();
 captureFirstTouch();
 loadExtrasAfterLoad();
 
-const root = document.getElementById("root");
 const WORKSPACE_WAIT_MS = 3000;
 
 function start() {
+  const root = document.getElementById("root");
+  if (!root) {
+    document.addEventListener("DOMContentLoaded", start, { once: true });
+    return;
+  }
   if (pathUiLanguage()) startUiTranslation().then(() => createRoot(root).render(app));
   else {
     if (root.hasChildNodes()) hydrateRoot(root, app);

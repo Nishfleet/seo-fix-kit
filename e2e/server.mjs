@@ -263,6 +263,25 @@ async function fakeAnswerEngine(url, init) {
 }
 
 const sentEmails = [];
+/** Every database call on a request with the x-e2e-db-delay header waits that many milliseconds, so a test can make the
+ * account summary slow while the page shell itself stays fast. */
+function slowDatabase(database, ms) {
+  const wrap = (target) =>
+    new Proxy(target, {
+      get(object, key) {
+        const value = object[key];
+        if (typeof value !== "function") return value;
+        return (...args) => {
+          const result = value.apply(object, args);
+          if (result && typeof result.then === "function")
+            return new Promise((resolve) => setTimeout(resolve, ms)).then(() => result);
+          return result && typeof result === "object" ? wrap(result) : result;
+        };
+      }
+    });
+  return wrap(database);
+}
+
 const env = {
   ADMIN_EXPORT_TOKEN: "e2e-admin-token",
   DODO_SEOFIXKIT_API_KEY: "dodo-e2e-key",
@@ -544,7 +563,9 @@ const server = http.createServer(async (request, response) => {
     const body = ["GET", "HEAD"].includes(request.method) ? undefined : await readBody(request);
     const pending = [];
     const ctx = { waitUntil: (promise) => pending.push(promise), passThroughOnException() {} };
-    const requestEnv = request.headers["x-e2e-teaser"] === "true" ? { ...env, SEOFIXKIT_TEASER_REPORTS: "true" } : env;
+    let requestEnv = request.headers["x-e2e-teaser"] === "true" ? { ...env, SEOFIXKIT_TEASER_REPORTS: "true" } : env;
+    const dbDelay = Number(request.headers["x-e2e-db-delay"] || 0);
+    if (dbDelay > 0) requestEnv = { ...requestEnv, WAITLIST_DB: slowDatabase(requestEnv.WAITLIST_DB, dbDelay) };
     const result = await worker.fetch(new Request(url, { method: request.method, headers, body }), requestEnv, ctx);
 
     const outHeaders = {};
@@ -555,7 +576,11 @@ const server = http.createServer(async (request, response) => {
     const cookies = result.headers.getSetCookie?.() || [];
     if (cookies.length) outHeaders["set-cookie"] = cookies;
     response.writeHead(result.status, outHeaders);
-    response.end(Buffer.from(await result.arrayBuffer()));
+    if (result.body) {
+      const reader = result.body.getReader();
+      for (let part = await reader.read(); !part.done; part = await reader.read()) response.write(Buffer.from(part.value));
+    }
+    response.end();
     await Promise.allSettled(pending);
   } catch (error) {
     console.error(error);

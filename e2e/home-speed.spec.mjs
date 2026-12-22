@@ -100,3 +100,27 @@ test("a signed-in page carries the account summary itself, so Home needs no seco
   await expect(page.getByRole("region", { name: "Your sites" })).toContainText("acme-widgets.example");
   expect(asked).toEqual([]);
 });
+
+test("a slow account summary doesn't hold back the saved copy of Home", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "home-slow-inline");
+  await signIn(page, request, email);
+  await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 72 } });
+  await page.reload();
+  const sites = page.getByRole("region", { name: "Your sites" });
+  await expect(sites).toContainText("acme-widgets.example");
+  await expect
+    .poll(() => page.evaluate((key) => localStorage.getItem(key)?.includes("acme-widgets"), CACHE_KEY))
+    .toBe(true);
+
+  const asked = [];
+  page.on("request", (sent) => {
+    if (new URL(sent.url()).pathname === "/api/account/summary") asked.push(sent.url());
+  });
+  await page.setExtraHTTPHeaders({ "x-e2e-db-delay": "1500" });
+  const started = Date.now();
+  await page.reload({ waitUntil: "commit" });
+  await expect(sites).toContainText("acme-widgets.example", { timeout: 1400 });
+  expect(Date.now() - started).toBeLessThan(1500);
+  await page.waitForLoadState("load");
+  expect(asked).toEqual([]);
+});
