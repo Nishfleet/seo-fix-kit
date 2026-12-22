@@ -379,7 +379,7 @@ test("the overview shows each site's progress and the Alerts page switches audit
   await expect(page.getByRole("switch", { name: "Email updates" })).toHaveAttribute("aria-checked", "false");
 });
 
-test("an owner's dated note shows as a marker on the score trend with a readable list under it", async ({
+test("an owner's dated note shows as a marker on the site's score trend with a readable list under it", async ({
   page,
   request
 }, testInfo) => {
@@ -399,15 +399,15 @@ test("an owner's dated note shows as a marker on the score trend with a readable
   });
   expect(saved.status()).toBe(201);
   await page.reload();
+  await expect(page.getByRole("region", { name: "Your sites" }).locator(".spark-notes")).toHaveCount(0);
 
-  const progress = page.getByRole("region", { name: "Your sites" });
-  await progress.getByText(/notes? on this trend/).click();
-  await expect(progress.locator(".spark-notes-details li", { hasText: "Launched the new homepage" })).toBeVisible();
-  if (!testInfo.project.name.includes("mobile")) {
-    const marker = progress.getByRole("button", { name: /Launched the new homepage/ });
-    await marker.focus();
-    await expect(progress.getByRole("tooltip").filter({ hasText: "Launched the new homepage" })).toBeVisible();
-  }
+  await page.goto("/beta/sites/acme-widgets.example");
+  const score = page.getByRole("region", { name: "Score" });
+  await page.getByText(/notes? on this trend/).click();
+  await expect(page.locator(".spark-notes-details li", { hasText: "Launched the new homepage" })).toBeVisible();
+  const marker = score.getByRole("button", { name: /Launched the new homepage/ });
+  await marker.focus();
+  await expect(score.getByRole("tooltip").filter({ hasText: "Launched the new homepage" })).toBeVisible();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
 });
@@ -1323,6 +1323,12 @@ test("an owner opens a site from the Sites list and sees its score, every page a
   await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("region", { name: "Score" })).toContainText("72");
   await expect(page.getByRole("region", { name: "Every page, by section" })).toBeVisible();
+  const map = page.getByRole("region", { name: "Every page, by section" });
+  const squares = map.getByRole("listbox").first();
+  await squares.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(squares.getByRole("option", { selected: true })).toHaveCount(1);
+  await expect(map.locator(".crawl-map-detail code")).toHaveText(/^\//);
 
   await page.getByRole("tab", { name: /^Reports/ }).click();
   await expect(page.getByRole("table", { name: "Reports for this site" }).getByRole("row")).toHaveCount(3);
