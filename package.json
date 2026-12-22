@@ -33,6 +33,9 @@
     "sitemap:refresh": "node --import ./test/cloudflare-workers-hooks.mjs server/refresh-sitemap-lastmods.js",
     "tour:capture": "node e2e/capture-tour.mjs",
     "ui:strings": "node server/extract-ui-strings.js",
+    "postinstall": "node server/extract-ui-strings.js",
+    "prebuild": "node server/extract-ui-strings.js",
+    "pretest": "node server/extract-ui-strings.js",
     "extension:zip": "node server/build-extension.js",
     "wordpress:zip": "node server/build-wordpress-plugin.js",
     "store:assets": "node server/store-assets.mjs"
