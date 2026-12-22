@@ -1347,3 +1347,159 @@
   --line-accent: rgba(79, 214, 156, 0.36);
   --card-bg: #141e2d;
 }
+
+/* Settings and Developers: plain one-column forms about 450 wide, label above the field, and a tab row that shows
+   it scrolls on a phone. */
+:root[data-look="new"] .settings-panel .developer-webhook-form {
+  max-width: 450px;
+}
+
+:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row {
+  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > input,
+:root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > select {
+  min-height: 40px;
+}
+
+:root[data-look="new"] .settings-panel .audit-row button {
+  box-shadow: none;
+  min-height: 40px;
+  padding-block: 0;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .app-shell .settings-tabs {
+    mask-image: linear-gradient(to right, black calc(100% - 40px), transparent);
+    padding-right: 40px;
+    scroll-padding-inline: 16px 56px;
+  }
+}
+
+/* Settings and Developers: an empty list is one plain grey line, the current session says so on its own line, and on a phone the page title gets room under the top bar. */
+:root[data-look="new"] .settings-panel .app-empty-state {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 4px 0;
+}
+
+:root[data-look="new"] .settings-panel .app-empty-state .app-empty-icon {
+  display: none;
+}
+
+:root[data-look="new"] .settings-panel .app-empty-state .app-empty {
+  color: var(--ink-3);
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] .security-this-device {
+  color: var(--ink-3);
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .app-page > .app-page-header:first-child {
+    margin-top: 24px;
+  }
+}
+
+:root[data-look="new"] .email-updates-row.is-off .app-switch:disabled {
+  cursor: not-allowed;
+  filter: none;
+  opacity: 0.4;
+}
+
+:root[data-look="new"] .email-updates-row.is-off .app-switch.on:disabled {
+  background: var(--accent-strong);
+}
+
+:root[data-look="new"] .settings-panel > .app-card > .app-card-head:first-child :is(button, a.app-button-secondary) {
+  margin-top: 12px;
+}
+
+:root[data-look="new"] .settings-panel :is(.app-table-row-keys, .app-table-row-hooks) > .app-table-primary {
+  display: grid;
+  gap: 2px;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+:root[data-look="new"] .settings-panel :is(.app-table-row-keys, .app-table-row-hooks) > .app-table-primary small {
+  font-size: 12px;
+}
+
+:root[data-look="new"] .settings-panel .app-table-row-keys .app-code {
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .settings-panel :is(.app-table-row-keys, .app-table-row-hooks) > .app-table-action {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: flex-end;
+}
+
+/* Sign-in in the new look: the same navy ink and green button as the app (same values as the token block above). */
+:root[data-look="new"] .signin-shell.signin-plain,
+:root[data-look="new"][data-theme="light"] .signin-shell.signin-plain {
+  --ink: #1a2b42;
+  --ink-soft: #45566d;
+  --ink-muted: #627189;
+  --line-strong: #c9d3df;
+  --line-hover: #b5c1cf;
+  --btn-primary-bg: #00704a;
+  --btn-primary-bg-hover: #005c3d;
+  --focus-ring: 0 0 0 3px rgba(0, 122, 80, 0.28), 0 0 0 1px #007a50;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .settings-panel .app-table-row-payments {
+    grid-template-columns: 64px minmax(0, 1fr) 80px;
+  }
+
+  :root[data-look="new"] .settings-panel .app-table-row-payments > :first-child {
+    display: block;
+  }
+
+  :root[data-look="new"] .settings-panel .app-table-row-payments > :last-child {
+    display: none;
+  }
+}
+
+:root[data-look="new"] .settings-dialog {
+  height: fit-content;
+  inset: 0;
+  margin: auto;
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  position: fixed;
+}
+
+@media (min-width: 721px) {
+  :root[data-look="new"] .settings-panel .app-table-row-keys {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 1.1fr) 64px;
+  }
+}
+
+/* Settings and Developers start at the same left edge as the other new-look pages; their rows stay 960 wide. */
+:root[data-look="new"] .nl-page.settings-page > * {
+  max-width: 960px;
+  width: 100%;
+}
+
+:root[data-look="new"] .security-lost-device {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+
+:root[data-look="new"] .security-lost-device .text-button {
+  font-size: 13px;
+}

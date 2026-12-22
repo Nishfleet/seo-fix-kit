@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { shortDate } from "../../lib/look-date.js";
 import "./plan-lifecycle.css";
 
 const formatDate = (value) =>
@@ -252,6 +253,86 @@ function CancelPanel({ data, onClose, onDone }) {
       </div>
       {cancel.isError && <StatusMessage tone="error">{cancel.error.message}</StatusMessage>}
     </form>
+  );
+}
+
+const wholeAmount = (amount) => String(amount || "").replace(/\.00(?=\D*$)/, "");
+
+/** @param {{ manage?: import("react").ReactNode, note?: string, trialEndsAt?: string }} props */
+export function PlanCard({ manage = null, note = "", trialEndsAt = "" }) {
+  const queryClient = useQueryClient();
+  const lifecycle = useQuery({ queryKey: LIFECYCLE_KEY, queryFn: fetchLifecycle });
+  const [open, setOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: LIFECYCLE_KEY });
+    queryClient.invalidateQueries({ queryKey: ["billing-summary"] });
+  };
+  const done = (message) => {
+    setOpen(false);
+    setNotice(message);
+    refresh();
+  };
+  const keep = useMutation({
+    mutationFn: () => post("/api/billing/keep"),
+    onSuccess: () => done("Your plan will renew as usual.")
+  });
+  const resume = useMutation({
+    mutationFn: () => post("/api/billing/resume"),
+    onSuccess: () => done("Resumed. Your plan is back on.")
+  });
+  const data = lifecycle.data;
+  const plan = data?.plan;
+  if (!plan) return manage;
+  const per = plan.interval === "year" ? "a year" : "a month";
+  const price = plan.amount ? `${wholeAmount(plan.amount)} ${per}` : "";
+  const ending = plan.status === "active" && plan.cancelAtPeriodEnd;
+  const paused = plan.status === "paused";
+  const state = paused
+    ? `Paused${data.paused?.resumeAt ? ` until ${shortDate(data.paused.resumeAt)}` : ""}. You’re not being charged.`
+    : ending
+      ? `Cancelled. Stays on${plan.renewsAt ? ` until ${shortDate(plan.renewsAt)}` : ""}, then won’t renew.`
+      : trialEndsAt
+        ? `Free trial ends ${shortDate(trialEndsAt)}. Cancel before then and you pay nothing.`
+        : plan.scheduledChange
+          ? `Moves to ${plan.scheduledChange.name}${plan.scheduledChange.interval === "year" ? " (yearly)" : ""} on ${shortDate(plan.scheduledChange.effectiveAt)}.`
+          : plan.provider === "shopify"
+            ? `Billed on your Shopify bill${plan.renewsAt ? `. Next charge ${shortDate(plan.renewsAt)}` : ""}.`
+            : plan.renewsAt
+              ? `Renews ${shortDate(plan.renewsAt)}.`
+              : "Renews automatically.";
+  const failed = keep.error || resume.error;
+  return (
+    <div className="plan-card">
+      <div className="plan-card-top">
+        <strong>{plan.name}</strong>
+        {price && <span className="plan-card-price">{price}</span>}
+      </div>
+      <p className="plan-card-state">{state}</p>
+      {!open && (
+        <div className="plan-card-actions">
+          {ending ? (
+            <button className="app-button" disabled={keep.isPending} onClick={() => keep.mutate()} type="button">
+              {keep.isPending ? "Saving…" : "Keep my plan"}
+            </button>
+          ) : paused && plan.resumable ? (
+            <button className="app-button" disabled={resume.isPending} onClick={() => resume.mutate()} type="button">
+              {resume.isPending ? "Resuming…" : "Resume now"}
+            </button>
+          ) : null}
+          {manage}
+          {plan.cancellable && !ending && (
+            <button className="text-button plan-card-cancel" onClick={() => setOpen(true)} type="button">
+              Cancel plan
+            </button>
+          )}
+        </div>
+      )}
+      {note && !open && <p className="plan-card-note">{note}</p>}
+      {open && <CancelPanel data={data} onClose={() => setOpen(false)} onDone={done} />}
+      <StatusMessage tone="success">{notice}</StatusMessage>
+      {failed && <StatusMessage tone="error">{failed.message}</StatusMessage>}
+    </div>
   );
 }
 

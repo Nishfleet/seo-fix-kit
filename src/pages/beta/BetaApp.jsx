@@ -949,7 +949,7 @@ export function BetaApp() {
 
   if (section === "developers") {
     return shell(
-      <div className="app-page settings-page">
+      <div className={newLookOn() ? "app-page nl-page settings-page" : "app-page settings-page"}>
         <PageHeader title="Developers" />
         <DeveloperApiPanel
           apiTokenSecret={apiTokenSecret}
