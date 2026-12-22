@@ -33,7 +33,11 @@ import { hasFullReportAccess } from "../lib/plan-access.js";
 import { reportInsights } from "../lib/agency-insights.js";
 import { publishedClientSummary } from "../lib/client-summary.js";
 
-const SHARE_PLAN_LAPSED = "This report is not available right now. Ask the sender to check their SEO Fix Kit plan.";
+const sharePaused = (branding) => {
+  const name = branding?.agencyName;
+  const sender = name && name !== defaultBranding().agencyName ? name : "the sender";
+  return `This report is not available right now. Ask ${sender} for a new link.`;
+};
 
 const REPORT_SHARE_PASSWORD_MIN_LENGTH = 10;
 
@@ -287,7 +291,7 @@ async function getClientReportPdf(request, env) {
     return json({ error: "This report no longer exists. Ask the sender for a new link." }, 404);
   }
   if (!(await hasFullReportAccess(env, { ownerEmail: share.owner_email }, share.report_id))) {
-    return json({ error: SHARE_PLAN_LAPSED }, 403);
+    return json({ error: sharePaused(await savedBrandingForOwner(env, share.owner_email)) }, 403);
   }
   if (share.password_hash && !(await clientReportUnlocked(request, env, share))) {
     return clientReportLockedResponse(request, branding, shareView, 401);
@@ -328,7 +332,8 @@ async function getClientReport(request, env) {
     );
   }
   if (!(await hasFullReportAccess(env, { ownerEmail: share.owner_email }, share.report_id))) {
-    return clientReportLockedResponse(request, branding, shareView, 403, SHARE_PLAN_LAPSED);
+    const saved = await savedBrandingForOwner(env, share.owner_email);
+    return clientReportLockedResponse(request, saved, shareView, 403, sharePaused(saved));
   }
   const report = parseJson(await reportJsonForRow(env, reportRow), {});
 
@@ -737,14 +742,18 @@ function clientReportShareId(pathname, suffix = "") {
 
 function clientReportLockedResponse(request, branding, share, status = 401, error = "", report = {}) {
   const url = new URL(request.url);
-  return new Response(buildWhiteLabelReportHtml({ report, branding, share, origin: url.origin, locked: true, error }), {
-    status,
-    headers: secureHeaders({
-      "cache-control": "no-store",
-      "content-type": "text/html; charset=utf-8",
-      "x-robots-tag": "noindex, nofollow"
-    })
-  });
+  const gone = status === 403 || status === 404;
+  return new Response(
+    buildWhiteLabelReportHtml({ report, branding, share, origin: url.origin, locked: true, gone, error }),
+    {
+      status,
+      headers: secureHeaders({
+        "cache-control": "no-store",
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex, nofollow"
+      })
+    }
+  );
 }
 
 const whiteLabelPdfVersionForHtml = async (html) => (await sha256Hex(`white-label-pdf:v1:${html}`)).slice(0, 32);

@@ -422,6 +422,67 @@ test.describe("new public look", () => {
     await expect(page.locator("html")).not.toHaveAttribute("data-look", "new");
   });
 
+  test("server pages load the new look only in the preview", async ({ page }) => {
+    await page.goto("/pricing");
+    await expect(page.locator("html")).not.toHaveAttribute("data-look", "new");
+    await expect(page.locator('link[href="/new-look-site.css"]')).toHaveCount(0);
+    await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
+
+    await page.goto("/pricing?look=new");
+    await expect(page.locator("html")).toHaveAttribute("data-look", "new");
+    await expect(page.locator('link[href="/new-look-site.css"]')).toHaveCount(1);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+
+    await page.goto("/pricing?look=old");
+    await expect(page.locator("html")).not.toHaveAttribute("data-look", "new");
+  });
+
+  for (const path of ["/", "/?look=new", "/pricing", "/pricing?look=new", "/methodology"]) {
+    test(`every section of ${path} is visible without scrolling`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.animationName === "sfk-enter" && a.timeline === document.timeline)
+            .map((a) => a.finished)
+        )
+      );
+      const hidden = await page.evaluate(() =>
+        [...document.querySelectorAll("main *")]
+          .filter((el) => el.getClientRects().length && el.textContent.trim())
+          .filter((el) => el.getBoundingClientRect().top > window.innerHeight)
+          .filter((el) => Number(getComputedStyle(el).opacity) < 0.99 && !el.closest(".crawl-demo"))
+          .map((el) => `${el.tagName.toLowerCase()}.${el.className}`)
+      );
+      expect(hidden).toEqual([]);
+      await page.goto("/?look=old");
+    });
+  }
+
+  test("the pricing preview keeps every plan, price and comparison row", async ({ page }) => {
+    await page.goto("/pricing");
+    const plans = await page.locator(".plan h2").allTextContents();
+    const prices = await page.locator(".plan-price").allTextContents();
+    const rows = await page.locator(".compare tbody tr:has(td)").count();
+    await page.goto("/pricing?look=new");
+    expect(await page.locator(".plan h2").allTextContents()).toEqual(plans);
+    expect(await page.locator(".plan-price").allTextContents()).toEqual(prices);
+    await expect(page.locator(".compare tbody tr:has(td)")).toHaveCount(rows);
+    await expect(page.locator(".plan .btn").first()).toBeVisible();
+    await expect(page.locator(".compare-group").first()).toContainText("Audits and reports");
+    const picker = page.getByRole("group", { name: "Show one plan" });
+    if (await picker.isVisible()) {
+      await picker.getByRole("button", { name: plans[0] }).click();
+      await expect(picker.getByRole("button", { name: plans[0] })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".compare thead th").nth(1)).toBeVisible();
+      await expect(page.locator(".compare thead th").nth(2)).toBeHidden();
+    }
+    await page.goto("/pricing?look=old");
+  });
+
   test("with reduced motion the crawl map shows its finished state", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/?look=new");

@@ -1670,7 +1670,7 @@ export const HELP_ARTICLES = [
     ],
     body: [
       "Open **Billing** in the app. It shows your plan, when it renews and your payment history. Click **Manage billing** to update your card, change your billing details or download invoices.",
-      "Plans are billed monthly and renew automatically. Yearly billing is coming soon: once it is on, a **Pay yearly** box appears when you upgrade, and we email you before each yearly renewal.",
+      "Plans renew automatically, monthly or yearly. To pay yearly, tick **Pay yearly** when you upgrade. We email you before each yearly renewal.",
       { heading: "Paid data" },
       "Pro and Agency Workspace include a monthly paid data allowance. It covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from every engine we track, keyword, traffic and backlink research, Amazon search positions, content scores, local citation checks, competitor ads and AI drafts. The **Paid data** card on the Billing page shows how much is left and what used it this month, and the same meter sits on the rankings, AI visibility, research and competitor ads panels. When it runs out, those pause until the 1st, or until you add a top-up. If one day ever uses half the month, which normal use never does, your paid data pauses until midnight UTC so a fault can't use up the rest, and the meter says when it resumes. Your audits, fixes and Search Console data keep working.",
       { heading: "Cancel your plan" },

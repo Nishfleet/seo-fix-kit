@@ -1,0 +1,67 @@
+import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+
+const SHOTS = process.env.PROBLEM_SHOTS || "";
+
+test.use({ allowFailedRequests: true });
+
+async function signIn(page, request, testInfo) {
+  const email = uniqueEmail(testInfo, "problem-look");
+  await page.goto("/beta?look=new");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+}
+
+async function shot(page, name, testInfo) {
+  if (!SHOTS) return;
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/${name}-${testInfo.project.name}.png` });
+}
+
+test("in the new look an unknown app address, a missing report and a refused one each say what happened", async ({
+  page,
+  request
+}, testInfo) => {
+  await signIn(page, request, testInfo);
+
+  await page.goto("/beta/clients-old");
+  await expect(page.getByRole("heading", { level: 1, name: "This page doesn’t exist" })).toBeVisible();
+  await shot(page, "app-not-found", testInfo);
+  await page.getByRole("link", { name: "Go to Home" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+
+  await page.goto("/beta/reports/does-not-exist");
+  await expect(page.getByRole("heading", { level: 1, name: "Report not found" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to reports" })).toBeVisible();
+  await shot(page, "app-report-missing", testInfo);
+
+  await page.route("**/api/reports/someone-elses", (route) =>
+    route.fulfill({ status: 403, json: { error: "You can only open reports for sites you have access to." } })
+  );
+  await page.goto("/beta/reports/someone-elses");
+  await expect(page.getByRole("heading", { level: 1, name: "You don’t have access to this" })).toBeVisible();
+  await expect(page.getByText("You can only open reports for sites you have access to.")).toBeVisible();
+  await shot(page, "app-no-access", testInfo);
+
+  let calls = 0;
+  await page.route("**/api/reports/flaky", (route) => {
+    calls += 1;
+    return route.fulfill({ status: 500, json: { error: "The server hit an error. Try again in a minute." } });
+  });
+  await page.goto("/beta/reports/flaky");
+  await expect(page.getByRole("heading", { level: 1, name: "Something went wrong" })).toBeVisible();
+  await shot(page, "app-error", testInfo);
+  const before = calls;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => calls).toBeGreaterThan(before);
+});
+
+test("in the old look an unknown app address still opens Home", async ({ page, request }, testInfo) => {
+  await signIn(page, request, testInfo);
+  await page.goto("/beta?look=old");
+  await page.goto("/beta/clients-old");
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+});

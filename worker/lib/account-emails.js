@@ -11,8 +11,8 @@ function strongIn(sentence, value, style = "font-weight:600") {
   return escapeHtml(sentence).split(safe).join(`<strong style="${style}">${safe}</strong>`);
 }
 
-/** @param {{ ownerEmail: string, accessUrl: string, code: string, expiresMinutes: number, t?: (text: string) => string }} options */
-export function accessLinkMessage({ ownerEmail, accessUrl, code, expiresMinutes, t = same }) {
+/** @param {{ ownerEmail: string, accessUrl: string, code: string, expiresMinutes: number, t?: (text: string) => string, look?: string }} options */
+export function accessLinkMessage({ ownerEmail, accessUrl, code, expiresMinutes, t = same, look = "" }) {
   const subject = t("Your sign-in link for SEO Fix Kit");
   const ask = t(`You asked to sign in to SEO Fix Kit as ${ownerEmail}. Open this link to sign in:`);
   const enter = t(`Or enter this code on the sign-in page: ${code}`);
@@ -28,11 +28,13 @@ export function accessLinkMessage({ ownerEmail, accessUrl, code, expiresMinutes,
   );
   const text = [ask, "", accessUrl, "", enter, "", expiry, ignore].join("\n");
   const html = [
-    emailHeading(t("Sign in to SEO Fix Kit")),
-    emailText(strongIn(intro, ownerEmail), { html: true }),
-    emailButton(accessUrl, t("Sign in"), t),
-    emailText(strongIn(other, code, "font-weight:600;letter-spacing:0.12em"), { html: true }),
-    emailFootnote(t("If you didn’t ask for this, ignore this email. No one can sign in without the link or code."))
+    emailHeading(t("Sign in to SEO Fix Kit"), { look }),
+    emailText(strongIn(intro, ownerEmail), { html: true, look }),
+    emailButton(accessUrl, t("Sign in"), t, { look }),
+    emailText(strongIn(other, code, "font-weight:600;letter-spacing:0.12em"), { html: true, look }),
+    emailFootnote(t("If you didn’t ask for this, ignore this email. No one can sign in without the link or code."), {
+      look
+    })
   ].join("");
   return {
     subject,
@@ -44,7 +46,7 @@ export function accessLinkMessage({ ownerEmail, accessUrl, code, expiresMinutes,
 }
 
 /** @param {any} env
- * @param {{ ownerEmail: string, accessUrl: string, code: string, expiresMinutes: number, uiLanguage?: string }} options
+ * @param {{ ownerEmail: string, accessUrl: string, code: string, expiresMinutes: number, uiLanguage?: string, look?: string }} options
  */
 export async function localizedAccessLinkMessage(env, options) {
   const language = await recipientLanguage(env, options.ownerEmail, "", options.uiLanguage).catch(() => "en");
@@ -55,7 +57,7 @@ export async function localizedAccessLinkMessage(env, options) {
   return {
     ...message,
     text: `${message.text}\n\n${english}`,
-    html: `${message.html}${emailText(english, { size: 14, tone: "muted" })}`
+    html: `${message.html}${emailText(english, { size: 14, tone: "muted", look: options.look })}`
   };
 }
 
