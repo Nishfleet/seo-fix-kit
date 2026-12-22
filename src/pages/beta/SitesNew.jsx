@@ -114,19 +114,19 @@ export function SitesListNew({
               <thead>
                 <tr>
                   <th scope="col">Site</th>
-                  <th className="nl-num" scope="col">
+                  <th style={{ width: 120 }} className="nl-num" scope="col">
                     Score
                   </th>
-                  <th className="nl-num" scope="col">
+                  <th style={{ width: 120 }} className="nl-num" scope="col">
                     Change
                   </th>
-                  <th className="nl-wide-only" scope="col">
+                  <th style={{ width: 120 }} className="nl-wide-only" scope="col">
                     Trend
                   </th>
-                  <th className="nl-num" scope="col">
+                  <th style={{ width: 120 }} className="nl-num" scope="col">
                     Problems
                   </th>
-                  <th className="nl-wide-only" scope="col">
+                  <th style={{ width: 120 }} className="nl-wide-only" scope="col">
                     Weekly check
                   </th>
                 </tr>
