@@ -17,7 +17,7 @@ test("the app can be installed and offers push on the alerts page", async ({ pag
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await expect
     .poll(() => page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration("/"))))
     .toBe(true);

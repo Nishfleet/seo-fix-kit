@@ -9,7 +9,7 @@ async function signIn(page, request, testInfo) {
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   return email;
 }
 
@@ -20,17 +20,20 @@ test("Cmd+K jumps to a report, ? shows the shortcuts, and j, k and g move around
   const email = await signIn(page, request, testInfo);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await page.goto("/beta");
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   await page.keyboard.press("ControlOrMeta+k");
   const jump = page.getByRole("combobox", { name: "Jump to a site, report or page" });
   await expect(jump).toBeFocused();
   await jump.fill("billing");
-  await expect(page.getByRole("option").first()).toContainText("Billing");
+  await expect(page.getByRole("option").first()).toContainText("Settings");
   await page.keyboard.press("Escape");
   await expect(jump).toBeHidden();
 
-  await page.getByRole("button", { name: /Jump to/ }).click();
+  await page
+    .getByRole("button", { name: /^Search/ })
+    .first()
+    .click();
   await jump.fill("acme");
   await expect(page.getByRole("option").first()).toContainText("Report");
   await page.keyboard.press("Enter");

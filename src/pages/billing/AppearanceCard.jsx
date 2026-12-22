@@ -8,7 +8,7 @@ const OPTIONS = [
 ];
 
 export default function AppearanceCard() {
-  const appearance = useSyncExternalStore(subscribeAppearance, storedAppearance, () => "dark");
+  const appearance = useSyncExternalStore(subscribeAppearance, storedAppearance, () => "light");
   return (
     <section className="app-card" aria-labelledby="appearance-title">
       <div className="app-card-head">

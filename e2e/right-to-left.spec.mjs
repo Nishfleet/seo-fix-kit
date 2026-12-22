@@ -13,7 +13,7 @@ async function signIn(page, request, testInfo) {
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   return email;
 }
 

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useNavigate } from "../lib/router-hooks.js";
-import { SEQUENCE_MS, nextIndex, resolveShortcut } from "../lib/shortcuts.js";
+import { Icon } from "./Icon.jsx";
+import { OPEN_JUMP_EVENT, SEQUENCE_MS, nextIndex, resolveShortcut } from "../lib/shortcuts.js";
 
 const CommandMenu = lazy(() => import("./CommandMenu.jsx"));
 
@@ -44,6 +45,12 @@ export function KeyboardShortcuts() {
   const navigate = useNavigate();
   const [menu, setMenu] = useState("");
   const pending = useRef({ key: "", at: 0 });
+
+  useEffect(() => {
+    const open = () => setMenu("jump");
+    window.addEventListener(OPEN_JUMP_EVENT, open);
+    return () => window.removeEventListener(OPEN_JUMP_EVENT, open);
+  }, []);
 
   useEffect(() => {
     function onKeyDown(event) {
@@ -94,7 +101,8 @@ export function KeyboardShortcuts() {
   return (
     <>
       <button aria-keyshortcuts="Meta+K Control+K" className="app-jump" onClick={() => setMenu("jump")} type="button">
-        <span>Jump to…</span>
+        <Icon name="search" size={15} />
+        <span>Search</span>
         <kbd>{/Mac|iPhone|iPad/.test(globalThis.navigator?.platform || "") ? "⌘K" : "Ctrl K"}</kbd>
       </button>
       {menu && (

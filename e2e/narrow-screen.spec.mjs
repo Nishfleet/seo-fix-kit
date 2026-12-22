@@ -68,7 +68,7 @@ test("every signed-in section and a report fit a 320px screen", async ({ page, r
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   await page.route("**/api/pricing-preview", (route) =>
     route.fulfill({ json: { pricing: { displayPrice: "$49", currency: "USD" } } })

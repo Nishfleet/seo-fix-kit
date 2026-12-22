@@ -58,3 +58,31 @@ export async function signInLinkFor(request, email) {
   const url = new URL(link);
   return `${url.pathname}${url.search}`;
 }
+
+/**
+ * Opens a signed-in app section the way a person would: the sidebar on a computer, the tab bar (or More) on a phone.
+ * Returns the link that should now be marked as the current page, or null when the section sits under More.
+ */
+export async function goToSection(page, name, isMobile) {
+  if (!isMobile) {
+    const link = page.getByRole("navigation", { name: "App" }).getByRole("link", { name, exact: true });
+    await link.click();
+    return link;
+  }
+  const tabs = page.getByRole("navigation", { name: "App tabs" });
+  await tabs.waitFor();
+  const tab = tabs.getByRole("link", { name, exact: true });
+  if (await tab.count()) {
+    await tab.click();
+    return tab;
+  }
+  await tabs.getByRole("button", { name: "More" }).click();
+  await page.getByRole("navigation", { name: "More pages" }).getByRole("link", { name, exact: true }).click();
+  return null;
+}
+
+/** Signs out from the sidebar, or from More on a phone. */
+export async function signOutOfApp(page, isMobile) {
+  if (isMobile) await page.getByRole("navigation", { name: "App tabs" }).getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+}

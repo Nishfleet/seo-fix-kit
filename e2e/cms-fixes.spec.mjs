@@ -11,7 +11,7 @@ test("an owner with a Fix Pack connects WordPress, previews, applies and undoes 
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id } });
 

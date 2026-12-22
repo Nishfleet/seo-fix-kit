@@ -29,7 +29,7 @@ test("an owner adds a passkey, signs in with it, then signs out everywhere", asy
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page.getByText(/check your (email|inbox)/i)).toBeVisible();
   await page.goto(`${HOST}${await signInLinkFor(request, email)}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   await page.goto(`${HOST}/beta/billing`);
   const security = page.getByRole("region", { name: "Sign-in and security" });
@@ -40,7 +40,7 @@ test("an owner adds a passkey, signs in with it, then signs out everywhere", asy
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   await page.goto(`${HOST}/beta/billing`);
   const sessions = security.getByRole("table", { name: "Active sessions" });

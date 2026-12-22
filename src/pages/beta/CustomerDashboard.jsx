@@ -49,9 +49,6 @@ const MicrosoftAdsCard = lazy(() =>
   import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
 );
 const OpenaiAdsCard = lazy(() => import("./OpenaiAdsCard.jsx").then((module) => ({ default: module.OpenaiAdsCard })));
-const SocialLeadsCard = lazy(() =>
-  import("./SocialLeadsCard.jsx").then((module) => ({ default: module.SocialLeadsCard }))
-);
 
 export function Overview({ accountData, auditPanel, message, status, onRetry }) {
   const metrics = accountData?.metrics || {};
@@ -104,7 +101,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
 
   return (
     <div className="app-page">
-      <PageHeader title="Overview" description="Run an audit, fix what it finds, then rerun to confirm." />
+      <PageHeader title="Home" description="Run an audit, fix what it finds, then rerun to confirm." />
       {!loaded && status === "loading" && (
         <section className="app-card" aria-label="Loading your dashboard">
           <SkeletonRows rows={4} label="Loading your dashboard" />
@@ -809,7 +806,6 @@ export function SitesPage({
         <BingWebmasterCard />
         <MicrosoftAdsCard />
         <OpenaiAdsCard />
-        <SocialLeadsCard isFounder={isFounder} />
       </Suspense>
     </div>
   );
