@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
 const job = (fields) => ({
@@ -52,4 +53,23 @@ test("in the new look an audit shows its pages filling in, then a failure with T
   await expect(page.locator("#audit-url")).toBeFocused();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect.poll(() => posts).toBe(2);
+});
+
+test("in the new look the audit form's Run audit button reads clearly in dark mode", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "audit-form-dark");
+  await page.addInitScript(() => localStorage.setItem("seofixkit-appearance", "dark"));
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await page.goto("/beta?look=new#new-audit");
+  const run = page.getByRole("button", { name: "Run audit" });
+  await expect(run).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).include(".audit-row").withRules(["color-contrast"]).analyze();
+  expect(violations.map((violation) => violation.id)).toEqual([]);
 });
