@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
 test("in the new look an agency prices fixes on the report's Share tab and gets a proposal link", async ({
@@ -109,4 +110,40 @@ test("in the new look the Share tab leads with a client link and opens each sett
   await expect(branding.getByRole("status")).toContainText("Branding saved.");
   await branding.getByRole("button", { name: "Close" }).click();
   await expect(share.getByRole("button", { name: /^Branding/ })).toContainText("Northlight Digital");
+});
+
+test("in the new look a client's report link passes the contrast check and lists each problem once", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "client-link-look");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  const { id } = await (
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score: 48, reportUrl: "https://fernway.example/" }
+    })
+  ).json();
+
+  await page.goto(`/beta/reports/${id}?look=new#share`);
+  const send = page
+    .locator(".share-nl")
+    .locator("section", { has: page.getByRole("heading", { name: "Send this report to a client" }) });
+  await send.getByRole("button", { name: "Create link" }).click();
+  await expect(send.getByRole("status")).toContainText("Client link created.");
+  const href = await send.locator(".client-share-row a[href*='/r/']").first().getAttribute("href");
+
+  await page.goto(href);
+  await expect(page.locator("html")).toHaveAttribute("data-look", "new");
+  const fixes = page.locator(".cl-fixes li");
+  const titles = await fixes.allTextContents();
+  const keys = titles.map((text) => text.replace(/\+\d+ points$/, "").replace(/ on (home|\/\S*)$/, ""));
+  expect(new Set(keys).size).toBe(keys.length);
+  const { violations } = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+  expect(violations.flatMap((violation) => violation.nodes.map((node) => node.target.join(" ")))).toEqual([]);
 });
