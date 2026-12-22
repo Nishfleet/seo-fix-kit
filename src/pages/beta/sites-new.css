@@ -4,7 +4,7 @@
 }
 
 :root[data-look="new"] .nl-site-overview .crawl-map {
-  margin-top: 0;
+  margin-top: 32px;
 }
 
 :root[data-look="new"] .app-site .site-crumbs a {
