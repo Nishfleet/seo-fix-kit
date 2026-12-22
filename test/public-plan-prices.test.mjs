@@ -66,18 +66,15 @@ test("revenue estimates fall back to the same list prices", () => {
 
 const PRICE_MENTION = /(Pro|Agency Workspace)\b[^.$]{0,40}?(\$\d[\d,]*(?:\.\d{2})?)(\/mo| a month| per month)/g;
 
-test("every public page that names a plan price names the pricing page's price, with Dodo unreachable", async () => {
-  const labels = pricingPageLabels();
-  const allowed = { Pro: labels[OFFER_KEYS.MONITORING], "Agency Workspace": labels[OFFER_KEYS.AGENCY_WORKSPACE] };
+test("with Dodo unreachable, no public page names a plan price, since only Dodo knows what checkout charges", async () => {
   const pages = await renderSitemapPages(ENV);
-  const seen = [];
   for (const [path, page] of pages) {
-    for (const [, plan, amount] of visibleText(page.html).matchAll(PRICE_MENTION)) {
-      seen.push(path);
-      assert.equal(`${amount}/mo`, allowed[plan], `${path} prices ${plan} at ${amount}`);
-    }
+    const mentions = [...visibleText(page.html).matchAll(PRICE_MENTION)].map((match) => match[0]);
+    assert.deepEqual(mentions, [], path);
   }
-  assert.ok(seen.includes("/agencies") && seen.includes("/press"), seen.join(", "));
+  const press = visibleText(pages.get("/press").html);
+  assert.match(press, /Pro and Agency Workspace plans, with the price shown at checkout/);
+  assert.doesNotMatch(visibleText(pages.get("/agencies").html), /Agency Workspace is \$/);
 });
 
 test("the agencies and press pages show Dodo's price when Dodo answers", async () => {

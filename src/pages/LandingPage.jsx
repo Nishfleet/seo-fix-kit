@@ -81,7 +81,7 @@ const FEATURES = [
 const FAQ = [
   {
     q: "Do I need an account?",
-    a: "Not to check one page. To audit a whole site, sign in with your email and verify you own the site. Then you can audit up to 1,000 pages at a time, keep every report and track your score. Unlock a report to see every fix and use the repair queue."
+    a: "Not to check one page. To audit a whole site, sign in with your email and verify you own the site. Then you can audit up to 1,000 pages at a time, keep each report for 30 days and track your score. Unlock a report to see every fix and use the repair queue."
   },
   {
     q: "What does the Fix Pack include?",
@@ -328,7 +328,7 @@ export function WaitlistPage() {
           <h2 className="ink-gradient" id="final-title">
             Audit the whole site, free.
           </h2>
-          <p>Create a free account to audit up to 1,000 pages, keep every report and track your score.</p>
+          <p>Create a free account to audit up to 1,000 pages, keep reports for 30 days and track your score.</p>
           <div className="landing-final-form">
             <AccessForm />
           </div>

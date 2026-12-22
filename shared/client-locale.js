@@ -127,8 +127,9 @@ const EN = {
   greeting: ({ name }) => `Hi${name ? ` ${name}` : ""},`,
   reportLine: "Here is this week's SEO report for {host}. The site scores {score} out of 100{change}.",
   fixedLine: ({ count }) => `${plural(count, "problem")} fixed since the last report.`,
-  openLine: ({ count }) => `${plural(count, "item")} still open, in priority order in the report.`,
-  aiLine: "AI answers: named in {mention}%, cited in {citation}%, share of voice {share}%.",
+  openLine: ({ count }) => `${plural(count, "problem")} still open, in priority order in the report.`,
+  aiLine:
+    "AI answers: you’re named in {mention}% and your site is linked in {citation}%. Of all mentions of you and your competitors, {share}% are you.",
   mapsLine: "Google Maps: in the top 3 at {share}% of the points checked.",
   profileLine:
     "Business Profile, last 28 days: {calls} calls, {clicks} website clicks and {directions} direction requests.",

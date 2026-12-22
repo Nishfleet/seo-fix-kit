@@ -1,0 +1,55 @@
+import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+
+test("in the new look an agency prices fixes on the report's Share tab and gets a proposal link", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "agency-kit-look");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  const { id } = await (
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score: 48, reportUrl: "https://brightsmilefamilydental.example/" }
+    })
+  ).json();
+
+  await page.goto(`/beta/reports/${id}?look=new#share`);
+  await expect(page.locator("html")).toHaveAttribute("data-look", "new");
+  const panel = page.locator(".akit-nl");
+  const proposal = panel.locator("section", { has: page.getByRole("heading", { name: "Make a proposal" }) });
+  await expect(proposal).toBeVisible();
+
+  const preview = proposal.getByRole("complementary", { name: "What your client sees" });
+  await expect(preview).toContainText("Not set");
+
+  await proposal.getByLabel("Title", { exact: true }).fill("Northlight Digital: local SEO repair plan");
+  await proposal.getByLabel("Client", { exact: true }).fill("Bright Smile Family Dental");
+  await proposal.getByLabel("Price").fill("1450");
+  await proposal.getByLabel("Billing").selectOption("month");
+  await proposal.getByLabel("Booking link").fill("https://book.northlightdigital.example/bright-smile");
+
+  await expect(preview).toContainText("Northlight Digital: local SEO repair plan");
+  await expect(preview).toContainText("For Bright Smile Family Dental");
+  await expect(preview).toContainText("$1,450 per month");
+  const picked = await proposal.getByRole("checkbox", { checked: true }).count();
+  expect(picked).toBeGreaterThan(0);
+  await expect(preview.getByText(String(picked), { exact: true })).toBeVisible();
+  await expect(preview.getByRole("definition").last()).toContainText(/^48\D+\d+/);
+  const shown = Number((await preview.getByRole("definition").last().textContent()).match(/^48\D+(\d+)/)[1]);
+
+  await proposal.getByRole("button", { name: "Create proposal" }).click();
+  await expect(proposal.getByRole("status")).toContainText("Proposal ready.");
+  const link = proposal.getByRole("link", { name: "Open it" });
+  await expect(link).toHaveAttribute("href", /\/p\/[a-f0-9]+$/);
+
+  const listed = await (await page.request.get("/api/agency/proposals")).json();
+  expect(JSON.stringify(listed)).toContain("Northlight Digital: local SEO repair plan");
+  const sent = await (await page.request.get(await link.getAttribute("href"))).text();
+  expect(sent).toContain(`<strong>${shown}</strong><small>/100</small>`);
+});
