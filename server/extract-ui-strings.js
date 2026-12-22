@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "@babel/parser";
-import { uiPatternOf, uiStringOf } from "../shared/ui-language.js";
+import { collapse, uiPatternOf, uiStringOf } from "../shared/ui-language.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const SOURCES = ["src"];
@@ -67,6 +67,11 @@ const isModuleCode = (parents) =>
       parent.type === "CallExpression" && /^(import|require|fetch|apiRequest|json)$/.test(parent.callee?.name || "")
   );
 
+const sentenceText = (parents) => {
+  const index = parents.findLastIndex((parent) => parent.type === "JSXAttribute");
+  return index > 0 && parents[index].name?.name === "text" && parents[index - 1].name?.name === "Sentence";
+};
+
 export function extractStrings(source, path = "file.jsx") {
   const ast = parse(source, { sourceType: "module", plugins: ["jsx"], errorRecovery: true });
   const found = new Set();
@@ -75,7 +80,10 @@ export function extractStrings(source, path = "file.jsx") {
     if (text && !SQL.test(text)) found.add(text);
   };
   walk(ast.program, (node, parents) => {
-    if (node.type === "JSXText") add(node.value);
+    if (node.type === "StringLiteral" && sentenceText(parents)) {
+      const text = collapse(node.value);
+      if (uiStringOf(text.replace(/\{\d\}/g, "Name"))) found.add(text);
+    } else if (node.type === "JSXText") add(node.value);
     else if (node.type === "JSXAttribute" && ATTRIBUTES.has(node.name?.name) && node.value?.type === "StringLiteral") {
       add(node.value.value);
     } else if (node.type === "StringLiteral" && !isClassName(parents) && !isModuleCode(parents)) {

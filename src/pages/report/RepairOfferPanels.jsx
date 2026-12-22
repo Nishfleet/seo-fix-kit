@@ -18,6 +18,7 @@ import { beforeAfterText, formatDate } from "../../lib/format.js";
 import { proposalStatusLabel, checkoutMessage, statusLabel } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
 import { loadRepairQueue, requestFixQuote, patchRepairProposalApproval } from "../../lib/requests.js";
+import Sentence from "../../components/Sentence.jsx";
 
 export function FixRequestStatusPanel({ fixRequest, checkoutReturned }) {
   const status = fixRequest?.status || (checkoutReturned ? "checkout_created" : "new");
@@ -359,12 +360,19 @@ export function FixQuotePanel({ report, hasPriorityFixes, compact = false }) {
             </small>
           )}
           {pricing.status === "error" && (
-            <small className="checkout-message">
-              <button className="action-link" onClick={() => pricing.reload()} type="button">
-                Reload price
-              </button>{" "}
-              or email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>
-            </small>
+            <Sentence
+              as="small"
+              className="checkout-message"
+              text="{0} or email {1}"
+              values={[
+                <button className="action-link" key="r" onClick={() => pricing.reload()} type="button">
+                  Reload price
+                </button>,
+                <a href="mailto:support@seofixkit.com" key="e">
+                  support@seofixkit.com
+                </a>
+              ]}
+            />
           )}
         </span>
       ) : null}

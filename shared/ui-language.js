@@ -124,6 +124,19 @@ export function translateText(value, dictionary) {
   return hit ? `${match[1]}${hit}${match[3]}` : raw;
 }
 
+const slotsOf = (text) => (text.match(SLOT) || []).sort().join();
+
+export function sentenceParts(text, dictionary) {
+  const source = collapse(text);
+  const target = dictionary && Object.hasOwn(dictionary, source) ? dictionary[source] : "";
+  const usable =
+    typeof target === "string" &&
+    collapse(target) &&
+    !/[{}]/.test(target.replace(SLOT, "")) &&
+    slotsOf(target) === slotsOf(source);
+  return (usable ? target : source).split(SLOT);
+}
+
 export function missingStrings(strings, dictionary, limit = Infinity) {
   const out = [];
   for (const text of strings) {

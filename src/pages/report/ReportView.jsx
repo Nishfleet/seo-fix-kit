@@ -916,7 +916,7 @@ export function ReportView({
                 {scheduleMessage && scheduleStatus !== "idle" && <p className="nl-caption">{scheduleMessage}</p>}
                 {report.summary?.crawlLimitHit && morePages && onRerun && (
                   <p>
-                    This check stopped at the {formatCount(maxPages)}-page limit.{" "}
+                    {`This check stopped at the ${formatCount(maxPages)}-page limit.`}{" "}
                     <button
                       className="rnl-link"
                       disabled={rerunStatus === "loading"}

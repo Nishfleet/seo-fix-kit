@@ -152,7 +152,7 @@ export function ReportOverview({
               <div className="rnl-hero-links">
                 {fixed > 0 && (
                   <button className="text-button rnl-link rnl-fixes-wide" onClick={() => onTab("fixed")} type="button">
-                    {formatCount(fixed)} page {fixed === 1 ? "fix" : "fixes"} since {since}
+                    {`${formatCount(fixed)} page ${fixed === 1 ? "fix" : "fixes"} since ${since}`}
                   </button>
                 )}
                 <button className="text-button rnl-link" onClick={() => onTab("history")} type="button">
@@ -201,7 +201,7 @@ export function ReportOverview({
               )}
               {fixed > 0 && (
                 <button className="text-button rnl-link rnl-fixes-phone" onClick={() => onTab("fixed")} type="button">
-                  {formatCount(fixed)} page {fixed === 1 ? "fix" : "fixes"}
+                  {`${formatCount(fixed)} page ${fixed === 1 ? "fix" : "fixes"}`}
                 </button>
               )}
               <span>
@@ -259,8 +259,7 @@ export function ReportOverview({
               {areas.length ? (
                 <>
                   <p className="nl-caption">
-                    {formatCount(problems)} {problems === 1 ? "problem" : "problems"} across {areas.length}{" "}
-                    {areas.length === 1 ? "area" : "areas"}.
+                    {`${formatCount(problems)} ${problems === 1 ? "problem" : "problems"} across ${areas.length} ${areas.length === 1 ? "area" : "areas"}.`}
                   </p>
                   <ul className="rnl-areas">
                     {areas.map((area) => (

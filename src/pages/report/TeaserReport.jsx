@@ -6,6 +6,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { fixPackCheckoutErrorOutcome, fixPackCheckoutOutcome } from "../../fix-pack-checkout.js";
 import { usePricingPreview } from "../../hooks/usePricingPreview.js";
 import { formatCount } from "../../lib/format.js";
+import Sentence from "../../components/Sentence.jsx";
 import { requestFixQuote } from "../../lib/requests.js";
 import { teaserStakes } from "../../lib/teaser-stakes.js";
 import { FixRequestStatusPanel } from "./RepairOfferPanels.jsx";
@@ -488,24 +489,28 @@ function NewTeaser({ report, locked, host, stakes, pricing, status, message, unl
               <Card fill title="Unlock the fixes">
                 <ul className="rnl-teaser-stakes">
                   {target && (
-                    <li>
-                      Your score goes from {score} to <strong>{target}</strong> once the top{" "}
-                      {plural(stakes.score.fixes, "fix", "fixes")} are in.
-                    </li>
+                    <Sentence
+                      as="li"
+                      text="Your score goes from {0} to {1} once the top {2} are in."
+                      values={[score, <strong key="s">{target}</strong>, plural(stakes.score.fixes, "fix", "fixes")]}
+                    />
                   )}
                   {stakes.clicks > 0 && (
-                    <li>
-                      The affected pages get <strong>{formatCount(stakes.clicks)}</strong> Google clicks a month.
-                    </li>
+                    <Sentence
+                      as="li"
+                      text="The affected pages get {0} Google clicks a month."
+                      values={[<strong key="s">{formatCount(stakes.clicks)}</strong>]}
+                    />
                   )}
                   {stakes.pages > 0 && <li>{`${plural(stakes.pages, "page")} need a change.`}</li>}
                   <li>Each problem&rsquo;s page, the proof and a fix ready to paste, then a check that it worked.</li>
                 </ul>
                 <p className="rnl-teaser-price">
                   {pricing.status === "available" ? (
-                    <>
-                      <strong>{wholePrice(pricing.displayPrice)}</strong> once, for this report.
-                    </>
+                    <Sentence
+                      text="{0} once, for this report."
+                      values={[<strong key="s">{wholePrice(pricing.displayPrice)}</strong>]}
+                    />
                   ) : (
                     <>One payment, for this report.</>
                   )}

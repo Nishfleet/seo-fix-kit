@@ -6,8 +6,18 @@ const ATTRIBUTES = ["placeholder", "aria-label", "title", "alt"];
 const SKIP = "script, style, code, pre, textarea, [translate='no'], [contenteditable='true']";
 
 const sources = new WeakMap();
+const listeners = new Set();
 let dictionary = null;
 let observer = null;
+
+export function uiDictionary() {
+  return dictionary;
+}
+
+export function onUiDictionary(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 
 function storedLanguage() {
   try {
@@ -58,7 +68,7 @@ function skipped(element) {
 }
 
 function translateTextNode(node) {
-  if (skipped(node.parentElement)) return;
+  if (skipped(node.parentElement) || node.parentElement?.hasAttribute("data-whole")) return;
   const seen = sources.get(node);
   const value = node.nodeValue;
   if (seen && value === seen.applied) return;
@@ -106,6 +116,7 @@ export async function startUiTranslation() {
   if (language === "en" || observer) return;
   dictionary = await loadDictionary(language);
   if (!Object.keys(dictionary).length) return;
+  listeners.forEach((listener) => listener());
   document.documentElement.lang = language;
   document.documentElement.dir = languageDirection(language);
   translateTree(document.body);

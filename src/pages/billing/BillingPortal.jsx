@@ -298,7 +298,7 @@ function ReferralCard({ referral }) {
     <section className="app-card" aria-labelledby="referral-title">
       <div className="app-card-head">
         <h2 id="referral-title">
-          Give {referral.percent}%, get {referral.percent}% <HelpLink article="referrals" label="Referrals" />
+          {`Give ${referral.percent}%, get ${referral.percent}%`} <HelpLink article="referrals" label="Referrals" />
         </h2>
       </div>
       <p className="app-card-text">{`Share your link. Anyone who signs up with it gets ${referral.percent}% off their first Fix Pack. When they pay, your next Fix Pack or first month of Pro is ${referral.percent}% off too, applied at checkout with no code to enter.`}</p>
@@ -394,8 +394,8 @@ function TrialTimeline({ days, price = "", cadence = "", shopify = false }) {
 function YearlyToggle({ checked, onChange, annual }) {
   return (
     <label className="app-checkbox">
-      <input checked={checked} onChange={(event) => onChange(event.target.checked)} type="checkbox" /> Pay yearly (
-      {yearlyLine(annual)})
+      <input checked={checked} onChange={(event) => onChange(event.target.checked)} type="checkbox" />{" "}
+      {`Pay yearly (${yearlyLine(annual)})`}
     </label>
   );
 }
