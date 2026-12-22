@@ -553,3 +553,12 @@ body:has(.app-shell) #sfk-chat .sfk-chat-toggle {
     transform: translateX(24px);
   }
 }
+
+/* A section that reads as a heading and a table, not a box: the default for lists on a page. */
+.app-shell .app-card.app-card-plain {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+}

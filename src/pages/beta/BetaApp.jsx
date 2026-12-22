@@ -796,7 +796,7 @@ export function BetaApp() {
 
   if (section === "report") {
     return shell(
-      <div className="app-page app-page-wide">
+      <div className="app-page">
         <nav className="app-breadcrumb" aria-label="Breadcrumb">
           <Link to="/beta/reports">Reports</Link>
           <span aria-hidden="true">/</span>

@@ -686,3 +686,41 @@
     z-index: 40;
   }
 }
+
+/* Inside the report's tabs, sections read as headings over plain tables with a hairline between them, not as
+   boxes, matching the To fix list. */
+.app-shell .report-layout .report-tab-panel > :is(section, aside):not(.paid-panel, .fix-section, .findings-section) {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.app-shell .report-layout .report-tab-panel > :is(section, aside) + :is(section, aside) {
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+}
+
+.app-shell .report-layout .page-table {
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+}
+
+.app-shell .report-layout :is(.page-table-head, thead th) {
+  background: none;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Export buttons are quiet text actions, the same height and corners as other buttons. */
+.app-shell .table-export-button {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: none;
+}
