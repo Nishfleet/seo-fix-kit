@@ -133,3 +133,94 @@
 .developer-key-form {
   margin-bottom: 8px;
 }
+
+.settings-subhead,
+.settings-subrow {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.settings-subhead {
+  border-top: 1px solid var(--line, #e6e6e6);
+  margin-top: 24px;
+  min-height: 40px;
+  padding-top: 20px;
+}
+
+.settings-panel > .app-card > .app-card-head:first-child + .settings-subhead,
+.settings-panel > .app-card > .settings-subhead:first-of-type {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.settings-subhead h3 {
+  margin: 0;
+}
+
+.settings-subrow > button {
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .app-table-row-security > :nth-child(4) {
+    display: block;
+  }
+}
+
+.settings-subrow p {
+  margin: 0;
+}
+
+@media (min-width: 561px) {
+  .app-table-row-security {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 11.5rem 8.5rem;
+  }
+}
+
+.app-table-row-security > .app-table-muted {
+  white-space: nowrap;
+}
+
+.app-table-row-security > .app-table-primary {
+  overflow-wrap: anywhere;
+}
+
+.settings-title-row {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  position: relative;
+}
+
+.settings-hint > summary {
+  align-items: center;
+  color: var(--ink-muted, #666);
+  cursor: pointer;
+  display: inline-flex;
+  list-style: none;
+}
+
+.settings-hint > summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-hint > p {
+  background: var(--surface-field, #fff);
+  border: 1px solid var(--line, #e6e6e6);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 10%);
+  color: var(--ink-muted, #555);
+  font-size: 13px;
+  left: 0;
+  line-height: 1.5;
+  margin: 0;
+  max-width: 320px;
+  padding: 12px 14px;
+  position: absolute;
+  top: calc(100% + 8px);
+  width: max-content;
+  z-index: 5;
+}

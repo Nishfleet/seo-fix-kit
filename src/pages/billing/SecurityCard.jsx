@@ -72,11 +72,6 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
             email link always works as a backup.
           </p>
         </div>
-        {supported && (
-          <button className="app-button-secondary" disabled={busy} onClick={() => add.mutate()} type="button">
-            {add.isPending ? "Waiting for your device…" : "Add a passkey"}
-          </button>
-        )}
       </div>
       {notice.text && <StatusMessage tone={notice.tone}>{notice.text}</StatusMessage>}
       {failure && <StatusMessage tone="error">{failure.message}</StatusMessage>}
@@ -86,10 +81,17 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
         <LoadError message={security.error?.message} onRetry={() => security.refetch()} />
       ) : (
         <>
-          <h3>Passkeys</h3>
+          <div className="settings-subhead">
+            <h3>Passkeys</h3>
+            {supported && (
+              <button className="app-button-secondary" disabled={busy} onClick={() => add.mutate()} type="button">
+                {add.isPending ? "Waiting for your device…" : "Add a passkey"}
+              </button>
+            )}
+          </div>
           {passkeys.length ? (
             <div className="app-table" role="table" aria-label="Passkeys">
-              <div className="app-table-row app-table-headrow app-table-row-keys" role="row">
+              <div className="app-table-row app-table-headrow app-table-row-keys app-table-row-security" role="row">
                 <span role="columnheader">Name</span>
                 <span role="columnheader">Added</span>
                 <span role="columnheader">Last used</span>
@@ -98,7 +100,7 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
                 </span>
               </div>
               {passkeys.map((passkey) => (
-                <div className="app-table-row app-table-row-keys" role="row" key={passkey.id}>
+                <div className="app-table-row app-table-row-keys app-table-row-security" role="row" key={passkey.id}>
                   <span role="cell" className="app-table-primary">
                     {passkey.name}
                     {passkey.heldUntil
@@ -129,9 +131,11 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
                 : "This browser can't use passkeys. You can add one from a newer browser or your phone."}
             </EmptyState>
           )}
-          <h3>Where you're signed in</h3>
+          <div className="settings-subhead">
+            <h3>Where you're signed in</h3>
+          </div>
           <div className="app-table" role="table" aria-label="Active sessions">
-            <div className="app-table-row app-table-headrow app-table-row-keys" role="row">
+            <div className="app-table-row app-table-headrow app-table-row-keys app-table-row-security" role="row">
               <span role="columnheader">Device</span>
               <span role="columnheader">Signed in with</span>
               <span role="columnheader">Last active</span>
@@ -140,7 +144,7 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
               </span>
             </div>
             {sessions.map((session) => (
-              <div className="app-table-row app-table-row-keys" role="row" key={session.id}>
+              <div className="app-table-row app-table-row-keys app-table-row-security" role="row" key={session.id}>
                 <span role="cell" className="app-table-primary">
                   {session.device}
                   {session.country ? <>, {countryName(session.country)}</> : ""}
@@ -179,8 +183,10 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
               onConfirm={() => endAll.mutate(true)}
             />
           </div>
-          <h3>Allowed networks</h3>
-          <div className="app-card-head">
+          <div className="settings-subhead">
+            <h3>Allowed networks</h3>
+          </div>
+          <div className="settings-subrow">
             <p className="app-card-subtle">
               {security.data?.allowedNetworks ? (
                 <>
