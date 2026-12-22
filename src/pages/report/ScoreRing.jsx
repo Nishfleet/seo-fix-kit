@@ -1,4 +1,6 @@
 import { reportServedError } from "../../../shared/served-error.js";
+import { Card, Panel } from "../../components/look/Look.jsx";
+import { newLookOn } from "../../lib/new-look.js";
 
 export function ScoreRing({ report }) {
   if (reportServedError(report)) {
@@ -26,6 +28,23 @@ export function ScoreRing({ report }) {
 export function ServedErrorNotice({ report }) {
   const served = reportServedError(report);
   if (!served) return null;
+  if (newLookOn()) {
+    return (
+      <Panel className="rnl-focal rnl-served-error" label="Why this report has no score">
+        <Card title={served.title}>
+          <p className="rnl-served-lead">We got an error page, not your site. {served.message}</p>
+          {served.nextStep && (
+            <p>
+              <strong>Next step:</strong> {served.nextStep}
+            </p>
+          )}
+          <p className="nl-caption">
+            Nothing was scored and no problems were marked fixed or new. Your earlier reports are unchanged.
+          </p>
+        </Card>
+      </Panel>
+    );
+  }
   return (
     <section className="app-card served-error-card" aria-labelledby="served-error-title">
       <p className="beta-eyebrow">We got an error page, not your site</p>

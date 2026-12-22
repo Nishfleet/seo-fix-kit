@@ -281,7 +281,7 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
     ? `Checking now: ${site.running.progress.done} of ${site.running.progress.total} answers`
     : site.dailyRunning
       ? "Checking your top questions now"
-      : site.latest
+      : site.latest?.finishedAt
         ? `Last checked ${dateText(site.latest.finishedAt)}`
         : data.ready
           ? "First check starts within 15 minutes."

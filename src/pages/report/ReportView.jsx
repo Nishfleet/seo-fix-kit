@@ -1,9 +1,10 @@
+import { reportServedError } from "../../../shared/served-error.js";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { checkoutReturnNotice } from "../../lib/labels.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
-import { DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
+import { CRAWL_DEPTH_TIERS, DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { languageDirection, translateReport } from "../../../shared/report-language.js";
 import { useUrlFilters } from "../../lib/use-url-filters.js";
 import { SavedViews } from "./SavedViews.jsx";
@@ -55,7 +56,8 @@ import { ReportOverview } from "./ReportOverview.jsx";
 import { FixedProblems } from "./FixedProblems.jsx";
 import { groupByProblem as groupFixedByProblem } from "../../../shared/report-delta.js";
 import { CrawlMap } from "../beta/CrawlMap.jsx";
-import { EmptyState, FilterPill } from "../../components/look/Look.jsx";
+import { Card, EmptyState, FilterPill } from "../../components/look/Look.jsx";
+import { HostName } from "../../components/look/HostName.jsx";
 import { PillMenu } from "./ReportFilters.jsx";
 import { ScoreHistory } from "./ScoreHistory.jsx";
 import { IssueTable } from "./IssueTable.jsx";
@@ -131,7 +133,16 @@ const IgnoredIssuesList = lazy(() =>
 
 const FanOutPanel = lazy(() => import("./FanOutPanel.jsx").then((module) => ({ default: module.FanOutPanel })));
 
-export function ReportView({ report: original, onRerun, rerunStatus, rerunMessage }) {
+export function ReportView({
+  report: original,
+  onRerun,
+  rerunStatus,
+  rerunMessage,
+  onSchedule,
+  scheduled = false,
+  scheduleStatus = "idle",
+  scheduleMessage = ""
+}) {
   const newLook = useNewLook();
   const [translation, setTranslation] = useState({ language: "en", dictionary: null });
   const report = useMemo(() => translateReport(original, translation.dictionary), [original, translation.dictionary]);
@@ -491,7 +502,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const tabs = [
     { key: "problems", label: "To fix", count: newLook ? issueGroups.length : allGroups.length },
     { key: "fixed", label: "Fixed", count: (newLook ? fixedProblems.length : fixedSinceLast.length) + ignoredCount },
-    { key: "pages", label: "Pages", count: pageSummaries.length },
+    { key: "pages", label: "Pages", count: newLook && reportServedError(report) ? null : pageSummaries.length },
     { key: "history", label: "History" },
     { key: "repair", label: "Repair board", extra: true },
     ...(insightPanels.length ? [{ key: "insights", label: "Insights", extra: true }] : []),
@@ -503,6 +514,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
 
   const pagesScanned = report.summary?.pagesScanned || 0;
   const maxPages = report.summary?.maxPages || DEFAULT_CRAWL_PAGES;
+  const morePages = CRAWL_DEPTH_TIERS.find((tier) => tier.pages > maxPages)?.pages || 0;
   const score = Number(report.score);
   const fixKit = useQuery({
     queryKey: queryKeys.fixKit(report.id),
@@ -516,7 +528,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
       className={className}
       data-menu-close={close || undefined}
       disabled={rerunStatus === "loading"}
-      onClick={onRerun}
+      onClick={() => onRerun()}
       type="button"
     >
       {rerunStatus === "loading" ? "Checking…" : "Check again"}
@@ -716,8 +728,8 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
       <header className="report-header">
         <div className="report-header-main">
           <h1>
-            {new URL(report.url).hostname}
-            {newLook && pagesScanned > 0 && (
+            {newLook ? <HostName host={new URL(report.url).hostname} /> : new URL(report.url).hostname}
+            {newLook && pagesScanned > 0 && !reportServedError(report) && (
               <span className="rnl-h1-pages">
                 {" "}
                 {formatCount(pagesScanned)} {pagesScanned === 1 ? "page" : "pages"}
@@ -730,7 +742,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               {reportDelta?.status === "ready" && reportDelta.previous?.scannedAt && (
                 <span>compared with {shortDate(reportDelta.previous.scannedAt)}</span>
               )}
-              {report.summary?.crawlLimitHit && <span>stopped at the {formatCount(maxPages)}-page limit</span>}
+              {report.summary?.crawlLimitHit && !reportServedError(report) && (
+                <span>stopped at the {formatCount(maxPages)}-page limit</span>
+              )}
               {report.storageNote && <span>{report.storageNote}</span>}
             </p>
           ) : (
@@ -862,7 +876,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
           </p>
         )}
       </header>
-      {newLook ? (
+      {newLook && reportServedError(report) ? null : newLook ? (
         <ReportOverview
           areas={problemAreas}
           onSection={(label) => {
@@ -870,11 +884,49 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             tabsRef.current?.("problems");
           }}
           offer={
-            !fixPackBought && (
+            !fixPackBought &&
+            topFixes.length > 0 && (
               <section className="fix-section rnl-offer" id="fix-pack" aria-label="Fix Pack">
                 <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
               </section>
             )
+          }
+          keep={
+            <Card fill title="Keep it this way">
+              <div className="rnl-keep">
+                {scheduled ? (
+                  <p>Weekly checks are on, so you&rsquo;ll hear when something breaks.</p>
+                ) : (
+                  onSchedule && (
+                    <p>
+                      Hear when something breaks.{" "}
+                      <button
+                        className="rnl-link"
+                        disabled={scheduleStatus === "loading"}
+                        onClick={onSchedule}
+                        type="button"
+                      >
+                        Turn on weekly checks
+                      </button>
+                    </p>
+                  )
+                )}
+                {scheduleMessage && scheduleStatus !== "idle" && <p className="nl-caption">{scheduleMessage}</p>}
+                {report.summary?.crawlLimitHit && morePages && onRerun && (
+                  <p>
+                    This check stopped at the {formatCount(maxPages)}-page limit.{" "}
+                    <button
+                      className="rnl-link"
+                      disabled={rerunStatus === "loading"}
+                      onClick={() => onRerun(morePages)}
+                      type="button"
+                    >
+                      Check up to {formatCount(morePages)} pages
+                    </button>
+                  </p>
+                )}
+              </div>
+            </Card>
           }
           pages={mapPages}
           section={section}
@@ -1022,7 +1074,20 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                 {restGroups.length > 0 && (
                   <ul className="finding-list">{restGroups.map((group) => findingRow(group))}</ul>
                 )}
-                {!issues.length && <p className="quiet-note">No critical problems or warnings on the pages checked.</p>}
+                {!issues.length &&
+                  (newLook ? (
+                    reportServedError(report) ? (
+                      <EmptyState
+                        minHeight={160}
+                        text="The site sent an error page, so there are no problems to list yet. Check again once the site loads."
+                        title="Nothing was checked"
+                      />
+                    ) : (
+                      <EmptyState minHeight={160} text="Every page checked passed." title="Nothing to fix" />
+                    )
+                  ) : (
+                    <p className="quiet-note">No critical problems or warnings on the pages checked.</p>
+                  ))}
                 {issues.length > 0 && !shownIssues.length && <p className="quiet-note">Nothing matches this filter.</p>}
                 {openProps && (
                   <SidePanel
