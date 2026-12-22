@@ -107,3 +107,235 @@
     padding: 0 12px;
   }
 }
+
+/* Server-rendered public pages: one content width with the header, no hero glow or grid, plain type. */
+:root[data-look="new"] body:has(.site-header) main {
+  max-width: 1180px;
+}
+
+:root[data-look="new"] body:has(.site-header) .hero-light::before,
+:root[data-look="new"] body:has(.site-header) .hero-light::after {
+  display: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .eyebrow {
+  color: var(--accent);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main h1 {
+  font-size: clamp(38px, 5vw, 56px);
+  letter-spacing: -0.025em;
+  line-height: 1.06;
+  max-width: 780px;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(p, li) {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] body:has(.site-header) main .lead {
+  color: var(--ink-2);
+  font-size: 18px;
+  max-width: 680px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .band {
+  border-top-color: var(--line-2);
+  padding: 56px 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .faq,
+:root[data-look="new"] body:has(.site-header) .faq details {
+  border-color: var(--line-2);
+}
+
+:root[data-look="new"] body:has(.site-header) .btn-secondary {
+  background: var(--surface-card);
+  border-color: var(--border-card);
+  box-shadow: none;
+  color: var(--ink);
+}
+
+:root[data-look="new"] body:has(.site-header) .btn-secondary:hover {
+  background: var(--surface-well);
+}
+
+/* The closing call to action: a light well with one accent button, not a dark glowing slab. */
+:root[data-look="new"] body:has(.site-header) .site-cta {
+  --bg: #f5f7fa;
+  --ink: #1a2b42;
+  --ink-2: #45566d;
+  --ink-3: #627189;
+  --ink-soft: #45566d;
+  --surface-card: #ffffff;
+  --surface-well: #f5f7fa;
+  --border-card: #dbe2eb;
+  --line-2: #edf1f6;
+  --surface: #ffffff;
+  --surface-hover: #f5f7fa;
+  --line-strong: #dbe2eb;
+  --line-hover: #c9d2de;
+  --accent-ink: #ffffff;
+  --btn-primary-bg: #00704a;
+  --btn-primary-bg-hover: #005c3d;
+  --btn-primary-shadow: none;
+  --btn-primary-shadow-hover: none;
+  background: var(--bg);
+  border-radius: 12px;
+  box-shadow: none;
+  color: var(--ink);
+}
+
+/* Pricing: the plans sit as white cards in one well, each ending on its button. The per-plan feature lists
+   stay in the page for readers and crawlers but are shown once, in the comparison table below. */
+:root[data-look="new"] body:has(.site-header) .plans {
+  background: var(--surface-well);
+  border-radius: 12px;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  margin: 0 0 24px;
+  padding: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan {
+  background: var(--surface-card);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px 22px;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan.featured {
+  background: var(--surface-card);
+  box-shadow: inset 0 2px 0 var(--accent-line);
+}
+
+:root[data-look="new"] body:has(.site-header) .plan h2 {
+  font-size: 16px;
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-badge {
+  background: var(--accent-soft);
+  color: var(--accent);
+  right: 18px;
+  top: 21px;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan:not(.featured) .plan-badge {
+  background: var(--surface-well);
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-price strong {
+  font-size: 40px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-price span {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-early-badge {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body:has(.site-header) .plan :is(.plan-early, .plan-annual) {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-summary {
+  font-size: 15px;
+  line-height: 1.55;
+  min-height: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .trial-timeline {
+  border-left-color: var(--line-2);
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan .trial-timeline li {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan > .btn {
+  margin-top: auto;
+  order: 1;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan > :is(.plan-includes, ul) {
+  display: none;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-note {
+  color: var(--ink-3);
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-chooser {
+  color: var(--ink);
+  font-size: 16px;
+  margin: 0 0 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-note + .band {
+  margin-top: 48px;
+}
+
+:root[data-look="new"] body:has(.site-header) .compare :is(th, td) {
+  border-bottom-color: var(--line-2);
+  font-size: 14px;
+}
+
+:root[data-look="new"] body:has(.site-header) .compare thead th {
+  background: var(--surface-card);
+  border-bottom-color: var(--border-card);
+  position: sticky;
+  top: var(--header-height);
+  z-index: 1;
+}
+
+:root[data-look="new"] body:has(.site-header) .compare thead th span {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] body:has(.site-header) .compare tbody th {
+  color: var(--ink);
+  font-weight: var(--weight-regular);
+}
+
+:root[data-look="new"] body:has(.site-header) .compare td {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] body:has(.site-header) .compare .dash {
+  color: var(--ink-3);
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) .compare :is(th, td) {
+    font-size: 12px;
+  }
+}
+
+/* Phones: the chat pill would sit over the page's text and buttons; support stays one tap away in the footer. */
+@media (max-width: 720px) {
+  :root[data-look="new"] body:has(.site-header) #sfk-chat .sfk-chat-toggle {
+    display: none;
+  }
+}

@@ -462,6 +462,19 @@ test.describe("new public look", () => {
     });
   }
 
+  test("the pricing preview keeps every plan, price and comparison row", async ({ page }) => {
+    await page.goto("/pricing");
+    const plans = await page.locator(".plan h2").allTextContents();
+    const prices = await page.locator(".plan-price").allTextContents();
+    const rows = await page.locator(".compare tbody tr").count();
+    await page.goto("/pricing?look=new");
+    expect(await page.locator(".plan h2").allTextContents()).toEqual(plans);
+    expect(await page.locator(".plan-price").allTextContents()).toEqual(prices);
+    await expect(page.locator(".compare tbody tr")).toHaveCount(rows);
+    await expect(page.locator(".plan .btn").first()).toBeVisible();
+    await page.goto("/pricing?look=old");
+  });
+
   test("with reduced motion the crawl map shows its finished state", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/?look=new");

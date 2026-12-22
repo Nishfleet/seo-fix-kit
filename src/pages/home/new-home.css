@@ -430,7 +430,8 @@
   font-size: 12px;
   line-height: 1.7;
   margin: 0;
-  overflow-x: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   padding: 12px 16px;
 }
 
@@ -981,6 +982,12 @@
   text-align: right;
 }
 
+.nh .rw-meta {
+  color: var(--ink-3);
+  display: none;
+  font-size: 12px;
+}
+
 .nh .rw-group td {
   color: var(--ink-3);
   font-size: 11px;
@@ -1119,7 +1126,8 @@
 .nh .evidence-steps pre {
   line-height: 1.7;
   margin: 0;
-  overflow-x: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .nh .evidence-file {
@@ -1239,12 +1247,26 @@
   .nh .rw-sevcol,
   .nh .rw-crumbs,
   .nh .rw-area,
+  .nh .rw-pages,
   .nh .rw-tabs span:nth-child(n + 3) {
     display: none;
   }
 
   .nh .rw-head {
     flex-direction: column;
+  }
+
+  .nh .rw-table td {
+    height: auto;
+    padding-block: 8px;
+  }
+
+  .nh .rw-table .rw-title {
+    white-space: normal;
+  }
+
+  .nh .rw-meta {
+    display: block;
   }
 
   .nh .crawl-demo-row {
