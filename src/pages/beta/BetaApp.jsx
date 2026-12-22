@@ -694,7 +694,7 @@ export function BetaApp() {
     }
   }
 
-  async function rerunReport(source) {
+  async function rerunReport(source, morePages = 0) {
     setRerunStatus("loading");
     setRerunMessage("Starting a fresh check…");
     auditPollRef.current?.abort();
@@ -705,7 +705,7 @@ export function BetaApp() {
         method: "POST",
         body: {
           url: source.url,
-          maxPages: Number(source.summary?.maxPages || DEFAULT_CRAWL_PAGES),
+          maxPages: Number(morePages || source.summary?.maxPages || DEFAULT_CRAWL_PAGES),
           extractionRules: source.customExtraction?.rules || [],
           ...(source.crawlSettings ? { crawlSettings: { ...source.crawlSettings, reuseAuth: true } } : {})
         },
@@ -870,8 +870,15 @@ export function BetaApp() {
           {report && !report.teaser && (
             <Suspense fallback={<LoadingAuditState message="Loading report…" />}>
               <ReportView
-                onRerun={() => rerunReport(report)}
+                onRerun={(morePages) => rerunReport(report, morePages)}
+                onSchedule={() => createSchedule(report.url)}
                 report={report}
+                scheduled={(accountData?.schedules || []).some(
+                  (schedule) =>
+                    safeHostnameLabel(schedule.targetHost || schedule.targetUrl) === safeHostnameLabel(report.url)
+                )}
+                scheduleMessage={[].concat(scheduleMessage).join(" ")}
+                scheduleStatus={scheduleStatus}
                 rerunMessage={rerunMessage}
                 rerunStatus={rerunStatus}
               />

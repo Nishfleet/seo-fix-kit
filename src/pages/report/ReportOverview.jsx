@@ -8,6 +8,7 @@ import { TONES, crawlMapSections } from "../../lib/crawl-map.js";
 
 const BAND_SQUARES = 48;
 const PHONE_SECTIONS = 3;
+const BAND_MIN_PAGES = 10;
 const TONE_RANK = { critical: 0, warning: 1, notice: 2, fixed: 3, clean: 4 };
 
 const SEVERITY_WORDS = [
@@ -102,6 +103,7 @@ function medianScore(pages) {
  *   section?: string | null,
  *   onSection?: (label: string | null) => void,
  *   offer?: import("react").ReactNode,
+ *   keep?: import("react").ReactNode,
  *   onTab: (key: string) => void
  * }} props
  */
@@ -116,6 +118,7 @@ export function ReportOverview({
   section = null,
   onSection,
   offer = null,
+  keep = null,
   onTab
 }) {
   const ready = delta?.status === "ready";
@@ -146,7 +149,7 @@ export function ReportOverview({
               </h2>
               <div className="rnl-hero-links">
                 {fixed > 0 && (
-                  <button className="text-button rnl-link" onClick={() => onTab("fixed")} type="button">
+                  <button className="text-button rnl-link rnl-fixes-wide" onClick={() => onTab("fixed")} type="button">
                     {formatCount(fixed)} page {fixed === 1 ? "fix" : "fixes"} since {since}
                   </button>
                 )}
@@ -194,6 +197,11 @@ export function ReportOverview({
                   {Math.abs(change)} since {since}
                 </span>
               )}
+              {fixed > 0 && (
+                <button className="text-button rnl-link rnl-fixes-phone" onClick={() => onTab("fixed")} type="button">
+                  {formatCount(fixed)} page {fixed === 1 ? "fix" : "fixes"}
+                </button>
+              )}
               <span>
                 <strong>{formatCount(problems)}</strong> open {problems === 1 ? "problem" : "problems"}
                 {breakdown ? `: ${breakdown}` : ""}
@@ -221,11 +229,11 @@ export function ReportOverview({
                 </ol>
               </>
             ) : (
-              <p className="rnl-path-empty">
-                {problems
-                  ? "None of the open problems moves the score on its own. Work down the list below."
-                  : "Nothing to fix on the pages checked. Check again after your next change."}
-              </p>
+              problems > 0 && (
+                <p className="rnl-path-empty">
+                  None of the open problems moves the score on its own. Work down the list below.
+                </p>
+              )
             )}
             {why && (
               <p className="nl-caption rnl-why" data-open={whyOpen} id="rnl-why">
@@ -233,39 +241,43 @@ export function ReportOverview({
                 scores {median}).
               </p>
             )}
-            {pages.length > 1 && (
+            {pages.length >= BAND_MIN_PAGES && (
               <SectionBands onAll={() => onTab("pages")} onSection={onSection} pages={pages} section={section} />
             )}
           </Card>
         </Panel>
       }
       side={
-        <>
-          <Card fill={!offer} title="Where the problems are">
-            {areas.length ? (
-              <>
-                <p className="nl-caption">
-                  {formatCount(problems)} {problems === 1 ? "problem" : "problems"} across {areas.length}{" "}
-                  {areas.length === 1 ? "area" : "areas"}.
-                </p>
-                <ul className="rnl-areas">
-                  {areas.map((area) => (
-                    <li key={area.label}>
-                      <span className="rnl-area-name">{area.label}</span>
-                      <span aria-hidden="true" className="rnl-area-bar">
-                        <span style={{ width: `${(area.count * 100) / largest}%` }} />
-                      </span>
-                      <span className="rnl-area-count">{formatCount(area.count)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="nl-caption">No open problems on the pages checked.</p>
-            )}
-          </Card>
-          {offer && <Card fill>{offer}</Card>}
-        </>
+        !areas.length && keep ? (
+          keep
+        ) : (
+          <>
+            <Card fill={!offer} title="Where the problems are">
+              {areas.length ? (
+                <>
+                  <p className="nl-caption">
+                    {formatCount(problems)} {problems === 1 ? "problem" : "problems"} across {areas.length}{" "}
+                    {areas.length === 1 ? "area" : "areas"}.
+                  </p>
+                  <ul className="rnl-areas">
+                    {areas.map((area) => (
+                      <li key={area.label}>
+                        <span className="rnl-area-name">{area.label}</span>
+                        <span aria-hidden="true" className="rnl-area-bar">
+                          <span style={{ width: `${(area.count * 100) / largest}%` }} />
+                        </span>
+                        <span className="rnl-area-count">{formatCount(area.count)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="nl-caption">No open problems on the pages checked.</p>
+              )}
+            </Card>
+            {offer && <Card fill>{offer}</Card>}
+          </>
+        )
       }
       sideLabel="Where the problems are"
     />
