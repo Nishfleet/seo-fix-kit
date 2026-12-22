@@ -219,13 +219,9 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
             <p className="app-card-subtle">
               {security.data?.allowedNetworks ? (
                 <>
-                  On. Sign-ins and API keys only work from{" "}
-                  {security.data.allowedNetworks === 1 ? (
-                    "1 approved range"
-                  ) : (
-                    <>{security.data.allowedNetworks} approved ranges</>
-                  )}
-                  .
+                  {security.data.allowedNetworks === 1
+                    ? "On. Sign-ins and API keys only work from 1 approved range."
+                    : `On. Sign-ins and API keys only work from ${security.data.allowedNetworks} approved ranges.`}
                 </>
               ) : (
                 "Off. You, your teammates and your API keys can connect from any network."

@@ -179,7 +179,7 @@ export function SignIn({
                 {busy ? (
                   "Sending…"
                 ) : waiting ? (
-                  <>Resend link in {resendIn}s</>
+                  <>{`Resend link in ${resendIn}s`}</>
                 ) : codeOnly ? (
                   "Send a new code"
                 ) : (

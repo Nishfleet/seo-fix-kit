@@ -1058,12 +1058,10 @@ export function BetaApp() {
         <label htmlFor="crawl-depth">How many pages</label>
         <select id="crawl-depth" onChange={(event) => setMaxPages(event.target.value)} value={maxPages}>
           {CRAWL_DEPTH_TIERS.map((tier) => (
-            <option key={tier.id} value={tier.pages}>
-              {tier.label} ({tier.pages} pages)
-            </option>
+            <option key={tier.id} value={tier.pages}>{`${tier.label} (${tier.pages} pages)`}</option>
           ))}
         </select>
-        <p className="field-note">Up to {formatCount(SELF_SERVE_MAX_CRAWL_PAGES)} pages per audit.</p>
+        <p className="field-note">{`Up to ${formatCount(SELF_SERVE_MAX_CRAWL_PAGES)} pages per audit.`}</p>
       </div>
       <div>
         <label htmlFor="audit-template">Audit scope</label>
@@ -1117,9 +1115,7 @@ export function BetaApp() {
               >
                 <option value="0">Off</option>
                 {RENDERED_CRAWL_TARGETS.slice(1).map((tier) => (
-                  <option key={tier.id} value={tier.pages}>
-                    {tier.label} ({formatCount(tier.pages)} pages)
-                  </option>
+                  <option key={tier.id} value={tier.pages}>{`${tier.label} (${formatCount(tier.pages)} pages)`}</option>
                 ))}
               </select>
               <p className="field-note">
@@ -1242,9 +1238,7 @@ export function BetaApp() {
                     <label htmlFor="local-grid-size">Maps grid</label>
                     <select id="local-grid-size" onChange={(event) => setGridSize(event.target.value)} value={gridSize}>
                       {GRID_SIZES.map((size) => (
-                        <option key={size} value={size}>
-                          {size} × {size} points
-                        </option>
+                        <option key={size} value={size}>{`${size} × ${size} points`}</option>
                       ))}
                     </select>
                   </div>
@@ -1256,18 +1250,12 @@ export function BetaApp() {
                       value={gridSpacingKm}
                     >
                       {GRID_SPACINGS_KM.map((km) => (
-                        <option key={km} value={km}>
-                          {km} km
-                        </option>
+                        <option key={km} value={km}>{`${km} km`}</option>
                       ))}
                     </select>
                   </div>
                 </div>
-                <p className="field-note">
-                  {Number(gridSize) ** 2} Maps searches per keyword, about $
-                  {gridCostUsd(Number(gridSize), 1, MAPS_COST_USD).toFixed(2)} each from your plan’s monthly Google data
-                  allowance. Covers {((Number(gridSize) - 1) * Number(gridSpacingKm)).toFixed(1)} km across.
-                </p>
+                <p className="field-note">{`${Number(gridSize) ** 2} Maps searches per keyword, about $${gridCostUsd(Number(gridSize), 1, MAPS_COST_USD).toFixed(2)} each from your plan’s monthly Google data allowance. Covers ${((Number(gridSize) - 1) * Number(gridSpacingKm)).toFixed(1)} km across.`}</p>
                 <label htmlFor="local-citations">Directory listings (CSV rows)</label>
                 <textarea
                   id="local-citations"
