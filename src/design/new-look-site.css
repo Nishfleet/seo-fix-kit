@@ -339,3 +339,159 @@
     display: none;
   }
 }
+
+/* Pricing, arranged by /new-look-site.js under the preview: the Pro trial steps sit under the cards,
+   the comparison rows are grouped, and phones pick one plan at a time. */
+:root[data-look="new"] body:has(.site-header) .trial-strip {
+  align-items: baseline;
+  border-bottom: 1px solid var(--line-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 24px;
+  padding: 4px 0 20px;
+}
+
+:root[data-look="new"] body:has(.site-header) .trial-strip-title {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .trial-strip .trial-timeline {
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .trial-strip .trial-timeline li {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .trial-strip .plan-annual {
+  color: var(--ink-3);
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .compare-group th[scope="colgroup"] {
+  border-bottom-color: var(--border-card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
+  padding: 28px 12px 10px;
+  text-align: left;
+}
+
+:root[data-look="new"] body:has(.site-header) .compare-picker {
+  display: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .band.case-band {
+  align-items: center;
+  background: var(--surface-well);
+  border: 0;
+  border-radius: 12px;
+  column-gap: 48px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin-top: 48px;
+  padding: 40px;
+}
+
+:root[data-look="new"] body:has(.site-header) .case-band > :not(.case-figure) {
+  grid-column: 2;
+}
+
+:root[data-look="new"] body:has(.site-header) .case-figure {
+  color: var(--ink);
+  display: flex;
+  font-size: 72px;
+  font-weight: var(--weight-regular);
+  gap: 16px;
+  grid-row: 1 / span 3;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .case-figure .case-arrow {
+  color: var(--ink-3);
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) .compare-picker {
+    background: var(--surface-well);
+    border-radius: 10px;
+    display: grid;
+    gap: 4px;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    margin: 0 0 16px;
+    padding: 4px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare-picker button {
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    color: var(--ink-2);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    font-weight: var(--weight-medium);
+    line-height: 1.25;
+    min-height: 44px;
+    padding: 4px 6px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare-picker button[aria-pressed="true"] {
+    background: var(--surface-card);
+    color: var(--ink);
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare .compare-off {
+    display: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare[data-grouped] :is(th, td) {
+    font-size: 14px;
+    overflow-wrap: normal;
+    padding: 12px 8px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare[data-grouped] {
+    table-layout: auto;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare[data-grouped] tr > :first-child {
+    width: 60%;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare[data-grouped] tr > :not(:first-child) {
+    text-align: right;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare[data-grouped] .compare-group th[scope="colgroup"] {
+    padding-top: 24px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .band.case-band {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 28px 22px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .case-band > :not(.case-figure) {
+    grid-column: 1;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .case-figure {
+    font-size: 56px;
+    grid-row: auto;
+    margin-bottom: 20px;
+  }
+}

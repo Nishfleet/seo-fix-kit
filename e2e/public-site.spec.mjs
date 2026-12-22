@@ -466,12 +466,20 @@ test.describe("new public look", () => {
     await page.goto("/pricing");
     const plans = await page.locator(".plan h2").allTextContents();
     const prices = await page.locator(".plan-price").allTextContents();
-    const rows = await page.locator(".compare tbody tr").count();
+    const rows = await page.locator(".compare tbody tr:has(td)").count();
     await page.goto("/pricing?look=new");
     expect(await page.locator(".plan h2").allTextContents()).toEqual(plans);
     expect(await page.locator(".plan-price").allTextContents()).toEqual(prices);
-    await expect(page.locator(".compare tbody tr")).toHaveCount(rows);
+    await expect(page.locator(".compare tbody tr:has(td)")).toHaveCount(rows);
     await expect(page.locator(".plan .btn").first()).toBeVisible();
+    await expect(page.locator(".compare-group").first()).toContainText("Audits and reports");
+    const picker = page.getByRole("group", { name: "Show one plan" });
+    if (await picker.isVisible()) {
+      await picker.getByRole("button", { name: plans[0] }).click();
+      await expect(picker.getByRole("button", { name: plans[0] })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".compare thead th").nth(1)).toBeVisible();
+      await expect(page.locator(".compare thead th").nth(2)).toBeHidden();
+    }
     await page.goto("/pricing?look=old");
   });
 

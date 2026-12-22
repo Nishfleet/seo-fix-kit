@@ -217,7 +217,7 @@ const serviceLd = (origin, description, offers = null) => ({
 const ldBlock = (value) =>
   `<script type="application/ld+json">${JSON.stringify(value).replace(/</g, "\\u003c")}</script>`;
 
-const NEW_LOOK_HEAD_SCRIPT = `try{var q=new URLSearchParams(location.search).get("look"),k="seofixkit-look";if(q==="new")localStorage.setItem(k,"new");if(q==="old")localStorage.removeItem(k);if(localStorage.getItem(k)==="new"){var d=document,h=d.head,l=d.createElement("link"),m=d.createElement("meta");d.documentElement.dataset.look="new";l.rel="stylesheet";l.href="/new-look-site.css";h.appendChild(l);m.name="robots";m.content="noindex, nofollow";h.appendChild(m)}}catch(e){}`;
+const NEW_LOOK_HEAD_SCRIPT = `try{var q=new URLSearchParams(location.search).get("look"),k="seofixkit-look";if(q==="new")localStorage.setItem(k,"new");if(q==="old")localStorage.removeItem(k);if(localStorage.getItem(k)==="new"){var d=document,h=d.head,l=d.createElement("link"),m=d.createElement("meta");d.documentElement.dataset.look="new";l.rel="stylesheet";l.href="/new-look-site.css";h.appendChild(l);m.name="robots";m.content="noindex, nofollow";h.appendChild(m);var j=d.createElement("script");j.src="/new-look-site.js";h.appendChild(j)}}catch(e){}`;
 
 const publicAssetHead = (origin, { rum = true } = {}) => `
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -469,7 +469,7 @@ function methodologyHtml(origin) {
 }
 
 const PRICING_FEATURES = [
-  { label: "Real-browser audit with evidence, false alarms filtered out", all: true },
+  { label: "Real-browser audit, false alarms filtered out", all: true },
   { label: "Pages per standard audit", all: "Up to 1,000" },
   { label: "Score and problem counts by severity and area", all: true },
   {
