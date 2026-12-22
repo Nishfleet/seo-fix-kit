@@ -102,6 +102,8 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .cl-dot { border-radius: 999px; display: inline-block; height: 8px; transform: translateY(-1px); width: 8px; }
   ${N} .source-note { margin: 12px 0 4px; }
   ${N} .actions:has(a[href$=".pdf"]) [data-print] { display: none; }
+  ${N} .cl-note { color: var(--muted); font-size: 13px; margin: 0; }
+  ${N} .cl-self-link { display: none; }
   ${N} .cl-site { display: grid; gap: 16px; margin-bottom: 16px; }
   ${N} .cl-site-score { align-items: end; display: flex; gap: 40px; justify-content: flex-start; padding-bottom: 4px; }
   ${N} .cl-spark { color: var(--accent); flex: none; }

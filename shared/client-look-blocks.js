@@ -42,7 +42,7 @@ function sectionRows(report) {
       .map((tone) => `<i class="cl-sq cl-${tone}"></i>`)
       .join("")}</span><span class="cl-band-count">${escapeHtml(
       section.losing
-        ? `${plural(section.losing, "page")} losing points of ${section.tones.length}`
+        ? `${section.losing} of ${plural(section.tones.length, "page")} losing points`
         : plural(section.tones.length, "page")
     )}</span></li>`;
   });
@@ -118,6 +118,14 @@ function sparkline(scores) {
   return `<svg class="cl-spark" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Score over the last ${values.length} reports: ${values.join(", ")}"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
+function missingNote(audits, shown) {
+  const hidden = Number(audits) - shown;
+  if (!shown || !(hidden > 0)) return "";
+  return `<p class="cl-note">${escapeHtml(
+    `${hidden === 1 ? "1 older audit counts" : `${hidden} older audits count`} toward the progress below, but ${hidden === 1 ? "its report has" : "their reports have"} expired, so ${plural(shown, "report")} ${shown === 1 ? "is" : "are"} listed here.`
+  )}</p>`;
+}
+
 export function clientPortalSiteHtml({ client, base, locale = "en", t }) {
   const reports = Array.isArray(client.reports) ? client.reports : [];
   const scored = reports.filter((report) => !report.notScored && Number.isFinite(Number(report.score)));
@@ -142,6 +150,7 @@ export function clientPortalSiteHtml({ client, base, locale = "en", t }) {
           )}</div>`
         : ""
     }
+    ${missingNote(client.implementation?.audits, reports.length)}
     ${reports.length ? `<table class="cl-table"><thead><tr><th>Date</th><th class="cl-num">Score</th><th class="cl-end"><span class="cl-hidden">Report</span></th></tr></thead><tbody>${rows}</tbody></table>` : ""}
   </div>`;
 }

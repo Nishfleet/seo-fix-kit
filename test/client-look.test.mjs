@@ -84,3 +84,25 @@ test("a proposal shows today's score and the score after the work together", () 
   );
   assert.match(html, /<span class="nl-only"> · a\.example<\/span>/);
 });
+
+test("portal home says why older audits have no listed report", async () => {
+  const { clientPortalSiteHtml } = await import("../shared/client-look-blocks.js");
+  const html = clientPortalSiteHtml({
+    client: {
+      implementation: { audits: 5 },
+      reports: [
+        { id: "a", score: 88, createdAt: "2026-12-20T00:00:00Z" },
+        { id: "b", score: 83, createdAt: "2026-12-06T00:00:00Z" },
+        { id: "c", score: 80, createdAt: "2026-11-22T00:00:00Z" },
+        { id: "d", score: 77, createdAt: "2026-11-08T00:00:00Z" }
+      ]
+    },
+    base: "/portal/x",
+    locale: "en",
+    t: (key) => key
+  });
+  assert.match(
+    html,
+    /1 older audit counts toward the progress below, but its report has expired, so 4 reports are listed here\./
+  );
+});

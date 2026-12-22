@@ -199,7 +199,7 @@ export function buildWhiteLabelReportHtml({
           <p>${escapeHtml(served ? t("unreachableLine", { host: host || report.url || "" }) : summaryCopy({ report, findings, pagesScanned, t }))}</p>
           <div class="actions print-hidden">
             <button type="button" data-print>${escapeHtml(t("print"))}</button>
-            ${reportUrl ? `<a href="${escapeHtml(reportUrl)}">${escapeHtml(t("clientLink"))}</a>` : ""}
+            ${reportUrl ? `<a class="cl-self-link" href="${escapeHtml(reportUrl)}">${escapeHtml(t("clientLink"))}</a>` : ""}
             ${pdfUrl ? `<a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadPdf"))}</a>` : ""}
           </div>
         </section>
