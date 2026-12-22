@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { SettingsHint } from "./SettingsHint.jsx";
 import { setAppearance, storedAppearance, subscribeAppearance } from "../../lib/appearance.js";
 
 const OPTIONS = [
@@ -13,10 +14,13 @@ export default function AppearanceCard() {
     <section className="app-card" aria-labelledby="appearance-title">
       <div className="app-card-head">
         <div>
-          <h2 id="appearance-title">Appearance</h2>
-          <p className="app-card-subtle">
-            Choose light or dark, or follow your device. Saved on this browser. Printed reports always use light.
-          </p>
+          <div className="settings-title-row">
+            <h2 id="appearance-title">Appearance</h2>
+            <SettingsHint label="Where this is saved">
+              Saved on this browser. Printed reports always use light.
+            </SettingsHint>
+          </div>
+          <p className="app-card-subtle">Light, dark, or follow your device.</p>
         </div>
       </div>
       <div className="segmented appearance-toggle" role="radiogroup" aria-label="Appearance">

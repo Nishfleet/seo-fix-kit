@@ -6,6 +6,7 @@ import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { formatDate } from "../../lib/format.js";
 import { passkeysSupported } from "../../lib/passkeys-support.js";
 import { queryKeys } from "../../lib/queries.js";
+import { SettingsHint } from "./SettingsHint.jsx";
 import { fetchAccountSecurity, removePasskey, revokeAllSessions, revokeSession } from "../../lib/requests.js";
 
 const IpAllowlistPanel = lazy(() => import("./IpAllowlistPanel.jsx"));
@@ -66,11 +67,14 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
     <section className="app-card" aria-labelledby="security-title">
       <div className="app-card-head">
         <div>
-          <h2 id="security-title">Sign-in and security</h2>
-          <p className="app-card-subtle">
-            Passkeys sign you in with Face ID, Touch ID, Windows Hello or your phone, with nothing to type or phish. The
-            email link always works as a backup.
-          </p>
+          <div className="settings-title-row">
+            <h2 id="security-title">Sign-in and security</h2>
+            <SettingsHint label="About passkeys">
+              Passkeys sign you in with Face ID, Touch ID, Windows Hello or your phone, with nothing to type or phish.
+              The email link always works as a backup.
+            </SettingsHint>
+          </div>
+          <p className="app-card-subtle">How you sign in, and where.</p>
         </div>
       </div>
       {notice.text && <StatusMessage tone={notice.tone}>{notice.text}</StatusMessage>}

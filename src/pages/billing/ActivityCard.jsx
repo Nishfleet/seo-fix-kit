@@ -3,6 +3,7 @@ import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.
 import { formatDate } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAuditLog } from "../../lib/requests.js";
+import { SettingsHint } from "./SettingsHint.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 
 export default function ActivityCard() {
@@ -18,11 +19,14 @@ export default function ActivityCard() {
     <section className="app-card" aria-labelledby="activity-title">
       <div className="app-card-head">
         <div>
-          <h2 id="activity-title">Account activity</h2>
-          <p className="app-card-subtle">
-            Every change to this workspace: teammates, API keys, connections, fixes applied to your sites, sharing,
-            billing and sign-in. Kept for 13 months.
-          </p>
+          <div className="settings-title-row">
+            <h2 id="activity-title">Account activity</h2>
+            <SettingsHint label="What is logged">
+              Teammates, API keys, connections, fixes applied to your sites, sharing, billing and sign-in. Kept for 13
+              months.
+            </SettingsHint>
+          </div>
+          <p className="app-card-subtle">Every change to this workspace.</p>
         </div>
         {events.length > 0 && (
           <DownloadLink className="app-button-secondary" href="/api/account/audit-log?format=csv">

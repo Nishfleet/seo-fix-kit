@@ -4,8 +4,8 @@ import { useState } from "react";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, PanelLoadError } from "../../components/AppStates.jsx";
-import { Icon } from "../../components/Icon.jsx";
 import { DataAllowanceBar } from "../../components/DataAllowanceMeter.jsx";
+import { SettingsHint } from "./SettingsHint.jsx";
 import { spendLinesShown } from "../../../shared/pricing-flags.js";
 
 const extrasKey = ["billing-extras"];
@@ -160,16 +160,11 @@ export default function BillingExtras({ checkoutReturn = "" }) {
           <div className="app-card-head">
             <div className="settings-title-row">
               <h2 id="paid-data-title">Paid data</h2>
-              <details className="settings-hint">
-                <summary aria-label="What paid data covers" title="What paid data covers">
-                  <Icon name="help" size={18} />
-                </summary>
-                <p>
-                  Covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from ChatGPT, Gemini and
-                  Google AI Mode, keyword, traffic and backlink research, Amazon search positions, content scores, local
-                  citation checks, competitor ads and AI drafts. Resets on the 1st.
-                </p>
-              </details>
+              <SettingsHint label="What paid data covers">
+                Covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from ChatGPT, Gemini and
+                Google AI Mode, keyword, traffic and backlink research, Amazon search positions, content scores, local
+                citation checks, competitor ads and AI drafts. Resets on the 1st.
+              </SettingsHint>
             </div>
           </div>
           <DataAllowanceBar allowance={allowance} />
