@@ -387,3 +387,41 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+:root[data-look="new"] .nl-card.nl-home-glance {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+:root[data-look="new"] .nl-home-glance-item {
+  border-radius: 8px;
+  color: inherit;
+  margin: -8px;
+  padding: 8px;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .nl-home-glance-item:hover {
+  background: var(--surface-hover, var(--surface-well));
+}
+
+:root[data-look="new"] .nl-home .nl-table td.nl-wide-only:nth-last-child(2) {
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .nl-home-loser-sub {
+  color: var(--ink-3);
+  display: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-ui, inherit);
+  font-size: 12px;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .nl-home-loser-sub {
+    display: block;
+    white-space: normal;
+  }
+}

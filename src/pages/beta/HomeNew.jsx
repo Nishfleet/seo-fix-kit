@@ -199,6 +199,52 @@ function ExampleMap() {
   );
 }
 
+const percent = (value) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value)}%`;
+
+/** @param {{ glance?: { ai?: { named: number, answers: number, namedBefore: number | null, answersBefore: number | null } | null, clicks?: { clicks: number, clicksBefore: number | null, days: number, through: string, host?: string } | null } | null }} props */
+function Glance({ glance }) {
+  const ai = glance?.ai;
+  const clicks = glance?.clicks;
+  if (!ai && !clicks) return null;
+  const clickChange =
+    clicks && clicks.clicksBefore
+      ? Math.round(((clicks.clicks - clicks.clicksBefore) / clicks.clicksBefore) * 100)
+      : null;
+  return (
+    <Panel className="nl-home-panel">
+      <Card className="nl-home-glance">
+        {ai && (
+          <a className="nl-home-glance-item" href="/beta/ai-visibility">
+            <Figure
+              label="AI visibility"
+              note={
+                ai.answersBefore
+                  ? `answers named you, ${ai.namedBefore} of ${ai.answersBefore} at the check before`
+                  : "answers named you"
+              }
+              value={`${ai.named} of ${ai.answers}`}
+            />
+          </a>
+        )}
+        {clicks && (
+          <a
+            className="nl-home-glance-item"
+            href={clicks.host ? `/beta/sites/${encodeURIComponent(clicks.host)}#connections` : "/beta/sites"}
+          >
+            <Figure
+              bad={clickChange != null && clickChange < 0}
+              change={clickChange == null ? "" : percent(clickChange)}
+              label="Google clicks"
+              note={`last ${clicks.days} days, to ${shortDate(clicks.through)}`}
+              value={clicks.clicks.toLocaleString("en-GB")}
+            />
+          </a>
+        )}
+      </Card>
+    </Panel>
+  );
+}
+
 /** @param {Array<{ item: any, count: number, hosts: string[] }>} fixes */
 function byProblem(fixes) {
   const groups = new Map();
@@ -291,7 +337,13 @@ export function HomeNew({
           period: PERIOD[weeks] || `over ${weeks} weeks`,
           recent,
           problems,
-          falling: fallingSites(progress)
+          falling: fallingSites(progress),
+          reasonFor: (host) => {
+            const worst = progress.find((site) => site.host === host)?.changes?.broke?.[0];
+            if (!worst?.title) return "";
+            const pages = Number(worst.pages) || 0;
+            return `${issuePatternKey(worst.title)}${pages > 1 ? ` on ${count(pages, "page")}` : ""}.`;
+          }
         })
       : { lead: "Home", rest: "" };
   const several = progress.length > 1;
@@ -365,56 +417,60 @@ export function HomeNew({
         <>
           <Columns
             main={
-              <Panel className="nl-home-panel">
-                <Card className="nl-home-focal">
-                  <div className="nl-home-focal-head">
-                    <div className="nl-figures">
-                      <Figure
-                        bad={first != null && latest != null && latest < first}
-                        change={first != null && latest != null ? signed(Math.round(latest - first)) : ""}
-                        label={several ? "Average score" : "Score"}
-                        note={first != null ? PERIOD[weeks] : ""}
-                        value={latest == null ? "—" : Math.round(latest)}
-                      />
-                      <Figure
-                        bad={problemsChange > 0}
-                        change={changesKnown || changes.length ? signed(problemsChange) : ""}
-                        label="To fix"
-                        note={changesKnown || changes.length ? "since last check" : "problems"}
-                        value={problems.toLocaleString("en-GB")}
-                      />
-                      {pagesKnown && (
+              <>
+                <Panel className="nl-home-panel">
+                  <Card className="nl-home-focal">
+                    <div className="nl-home-focal-head">
+                      <div className="nl-figures">
                         <Figure
-                          label="Problem pages"
-                          note={`of ${pagesTotal.toLocaleString("en-GB")} pages`}
-                          value={pagesWithProblems.toLocaleString("en-GB")}
+                          bad={first != null && latest != null && latest < first}
+                          change={first != null && latest != null ? signed(Math.round(latest - first)) : ""}
+                          label={several ? "Average score" : "Score"}
+                          note={first != null ? PERIOD[weeks] : ""}
+                          value={latest == null ? "—" : Math.round(latest)}
                         />
+                        <Figure
+                          bad={problemsChange > 0}
+                          change={changesKnown || changes.length ? signed(problemsChange) : ""}
+                          label="To fix"
+                          note={changesKnown || changes.length ? "since last check" : "problems"}
+                          value={problems.toLocaleString("en-GB")}
+                        />
+                        {pagesKnown && (
+                          <Figure
+                            label="Problem pages"
+                            note={`of ${pagesTotal.toLocaleString("en-GB")} pages`}
+                            value={pagesWithProblems.toLocaleString("en-GB")}
+                          />
+                        )}
+                      </div>
+                      {points.length > 1 && (
+                        <Segmented label="Range" onChange={setRange} options={RANGES} value={range} />
                       )}
                     </div>
-                    {points.length > 1 && (
-                      <Segmented label="Range" onChange={setRange} options={RANGES} value={range} />
+                    {points.length > 1 ? (
+                      <ScoreChart
+                        compare={compare.length > 1 ? compare : undefined}
+                        compareLabel={`${RANGES.find((option) => option.value === range)?.label} before`}
+                        height={180}
+                        label={several ? "Average score by week" : "Score by week"}
+                        points={points}
+                        scale
+                        seriesLabel={several ? "Average score" : "Score"}
+                      />
+                    ) : (
+                      <p className="nl-caption nl-home-onecheck">
+                        One check so far.{" "}
+                        {nextCheck
+                          ? `The trend starts with the next check (${nextCheck.replace(/^Next check /, "")}).`
+                          : "Rerun the audit after a fix and the trend starts here."}
+                      </p>
                     )}
-                  </div>
-                  {points.length > 1 ? (
-                    <ScoreChart
-                      compare={compare.length > 1 ? compare : undefined}
-                      compareLabel={`${RANGES.find((option) => option.value === range)?.label} before`}
-                      height={180}
-                      label={several ? "Average score by week" : "Score by week"}
-                      points={points}
-                      seriesLabel={several ? "Average score" : "Score"}
-                    />
-                  ) : (
-                    <p className="nl-caption nl-home-onecheck">
-                      One check so far.{" "}
-                      {nextCheck
-                        ? `The trend starts with the next check (${nextCheck.replace(/^Next check /, "")}).`
-                        : "Rerun the audit after a fix and the trend starts here."}
-                    </p>
-                  )}
-                  <SiteRows changeLabel={recent ? "This week" : "Last check"} sites={progress} />
-                </Card>
-              </Panel>
+                    <SiteRows changeLabel={recent ? "This week" : "Last check"} sites={progress} />
+                  </Card>
+                </Panel>
+                <Glance glance={accountData?.glance} />
+              </>
             }
             side={
               <>
@@ -468,7 +524,12 @@ export function HomeNew({
                   <thead>
                     <tr>
                       <th scope="col">Page</th>
-                      <th className="nl-wide-only" scope="col" style={{ width: 200 }}>
+                      {losers.some((page) => page.problem) && (
+                        <th className="nl-wide-only" scope="col" style={{ width: "34%" }}>
+                          Biggest problem
+                        </th>
+                      )}
+                      <th className="nl-wide-only" scope="col" style={{ width: 220 }}>
                         Site
                       </th>
                       <th className="nl-num" scope="col" style={{ width: 120 }}>
@@ -479,7 +540,15 @@ export function HomeNew({
                   <tbody>
                     {losers.map((page) => (
                       <tr key={page.url}>
-                        <td className="nl-home-url">{pathOf(page.url)}</td>
+                        <td className="nl-home-url">
+                          {pathOf(page.url)}
+                          <small className="nl-home-loser-sub">
+                            {[page.host, page.problem].filter(Boolean).join(" · ")}
+                          </small>
+                        </td>
+                        {losers.some((entry) => entry.problem) && (
+                          <td className="nl-wide-only">{page.problem || "—"}</td>
+                        )}
                         <td className="nl-wide-only">{page.host}</td>
                         <td className="nl-num">{page.points}</td>
                       </tr>
