@@ -237,11 +237,16 @@
   min-width: 0;
 }
 
-.app-site .crawl-map-label code {
+.app-site .crawl-map-label code,
+.app-site .crawl-map-label strong {
   font-size: 12.5px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.app-site .crawl-map-label strong {
+  font-weight: 500;
 }
 
 .app-site .crawl-map-label span {
