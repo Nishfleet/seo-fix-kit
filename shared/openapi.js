@@ -3,6 +3,7 @@ import { readOnlyKeyAllows } from "./read-only-keys.js";
 import { WEBHOOK_EVENTS, WEBHOOK_EVENT_DETAILS, WEBHOOK_EVENT_SAMPLES } from "./webhook-events.js";
 import { AGENCY_PATHS } from "./openapi-agency.js";
 import { SOCIAL_LEAD_PATHS } from "./openapi-social-leads.js";
+import { SOCIAL_LEADS_ENABLED } from "./feature-switches.js";
 import { AI_VISIBILITY_SEARCH_IDEA_NOTE } from "./subprocessors.js";
 
 const LOCAL_ERRORS = {
@@ -158,11 +159,15 @@ export const OPENAPI = {
       description:
         "Clients, work logs, client report emails, white-label links, client summaries, prospects, leads and proposals."
     },
-    {
-      name: "Social leads",
-      description:
-        "People on Reddit and X asking for SEO or AI answer help, each with a quick check of their site and a drafted reply. Drafts only: nothing is posted for you."
-    },
+    ...(SOCIAL_LEADS_ENABLED
+      ? [
+          {
+            name: "Social leads",
+            description:
+              "People on Reddit and X asking for SEO or AI answer help, each with a quick check of their site and a drafted reply. Drafts only: nothing is posted for you."
+          }
+        ]
+      : []),
     {
       name: "Local",
       description:
@@ -176,7 +181,7 @@ export const OPENAPI = {
   ],
   paths: {
     ...AGENCY_PATHS,
-    ...SOCIAL_LEAD_PATHS,
+    ...(SOCIAL_LEADS_ENABLED ? SOCIAL_LEAD_PATHS : {}),
     "/v1/ai-visibility/sites": {
       get: {
         operationId: "listAiVisibilitySites",

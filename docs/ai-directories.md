@@ -155,8 +155,7 @@ A selection. The full list, with every tool's annotations, is `tools/list` or th
     `update_site_settings`, `add_site_note`, `track_ai_visibility`, `update_ai_visibility`, `track_ai_follow_up_question`, `run_ai_visibility`,
     `ai_visibility_explore`, `ai_prompt_volumes`, `ai_mentions_lookup`, `update_client`, `add_work_log`,
     `set_client_report`, `share_report`, `draft_client_summary`, `start_prospects`, `create_proposal`,
-    `create_intake_link`, `find_social_leads`, `add_social_lead`, `update_social_lead` and
-    `set_social_lead_settings` (social lead drafts are saved, never posted).
+    and `create_intake_link`.
 - Subprocessors: Cloudflare (hosting), Dodo Payments (billing). Full list in `/dpa`.
 - Contact: support@seofixkit.com.
 

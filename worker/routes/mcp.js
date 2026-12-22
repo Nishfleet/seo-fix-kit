@@ -113,7 +113,8 @@ import { READ_ONLY_KEY_NOTE, READ_ONLY_KEY_VARIANTS, readOnlyKeyKeepsTool } from
 import { MCP_TOOL_HEADER } from "../lib/product-events.js";
 import { withCoverage } from "../lib/answer-coverage.js";
 import { registerAgencyTools } from "./mcp-agency.js";
-import { keepsTool, selectedToolsets } from "../lib/mcp-toolsets.js";
+import { SOCIAL_LEAD_TOOLS, keepsTool, selectedToolsets } from "../lib/mcp-toolsets.js";
+import { SOCIAL_LEADS_ENABLED } from "../../shared/feature-switches.js";
 import { mcpUnauthorized } from "./mcp-oauth.js";
 import { sitemapScopeReady } from "../lib/google.js";
 import {
@@ -168,7 +169,7 @@ Sites: list_sites, get_usage (key units and data allowance left), add_site and v
 AI answers: get_ai_visibility, get_ai_visibility_trend, get_ai_visibility_ideas, get_ai_follow_up_questions and track_ai_follow_up_question (questions AI engines suggest next; tracking one adds it to the site's questions), get_ai_visibility_topics, get_ai_sentiment, track_ai_visibility and update_ai_visibility (set up what is tracked, including daily checks and local mode), untrack_ai_visibility (deletes the history; confirm first), run_ai_visibility (checks a site now, once per 24 hours), ai_visibility_explore (shows the cost first; pass confirm only after the user agrees), ai_prompt_volumes (AI search demand for questions), ai_mentions_lookup (any brand or domain in AI answers; shows the cost first), get_ai_crawlers, get_ai_referrals and get_clarity_insights (Microsoft Clarity AI-referred sessions and pages that frustrate visitors).
 Google results and research: serp_insights, serp_settings, tag_keywords, list_tag_rules, set_tag_rule, serp_results, get_rank_positions, set_daily_rank_checks, set_rank_devices, import_rank_history, get_keyword_trends, keyword_research, keyword_metrics, keyword_gap, find_competitors, competitor_playbook, backlink_history, backlink_report and bulk_domains. Amazon: get_amazon_search, set_amazon_search and check_amazon_search (where the store's products show in Amazon search, organic and sponsored, and the brands on page 1). Fixes in the site's CMS: get_cms_fixes, get_cms_fix_preview, apply_cms_fixes (only after the owner approves the preview), verify_cms_fix and rollback_cms_fix. get_power_links suggests internal links from the most-linked pages to pages ranking 5 to 15, with ops for the same preview and apply. Redirects: get_redirect_trace (one URL's hops), list_redirects (the crawl's redirects, chains and a migration map), get_redirect_preview and set_redirect (only after the owner approves the preview). Tools that reach the data provider (each description says when) use one paid lookup per new keyword or domain from the plan's monthly data allowance; repeats within a month are free.
 Content: content_brief writes a brief with an outline, and get_content_score scores a draft against it. get_agent_desk shows the questions AI agents asked the site.
-Links: domain_links, link_opportunities, get_data_asset_ideas (original data pages that earn links), record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels; list_social_leads, find_social_leads, add_social_lead, update_social_lead and set_social_lead_settings for people on Reddit and X asking for SEO help (drafts only: never post them for the user).
+Links: domain_links, link_opportunities, get_data_asset_ideas (original data pages that earn links), record_outreach and do_not_contact (check it before drafting outreach); create_post_stack, list_post_stacks, record_post and check_posts for posts on the user's own channels${SOCIAL_LEADS_ENABLED ? "; list_social_leads, find_social_leads, add_social_lead, update_social_lead and set_social_lead_settings for people on Reddit and X asking for SEO help (drafts only: never post them for the user)" : ""}.
 Paid ads: get_paid_ads_audit, competitor_ads, write_ad_copy, apply_ads_changes and publish_ad_draft. Never apply or publish without the user's go-ahead.
 Agency (Agency Workspace): list_clients, compare_clients, update_client, get_client_log, add_work_log, set_client_report, share_report, get_client_summary, draft_client_summary, publish_client_summary (show the text first; confirm only after the user approves; send emails it), send_client_report (confirm), find_leads, start_prospects, list_prospects, create_proposal, list_proposals, revoke_proposal, list_portal_users, invite_portal_user (confirm), remove_portal_user, create_intake_link and revoke_share.
 Local: get_local_grid (Maps rank grid, share of voice, review velocity, Business Profile performance), get_reviews, draft_review_replies, get_review_topics, run_review_topics, post_review_reply, schedule_gbp_post, get_gbp_edit_preview, apply_gbp_edit, undo_gbp_edit, get_review_requests, send_review_requests and set_review_source. Show the owner every reply, post, profile edit and review request batch and get their go-ahead before posting, applying or sending.`;
@@ -266,6 +267,11 @@ function createServer(request, env, ctx, readOnly = false) {
     const register = server.registerTool.bind(server);
     server.registerTool = (name, config, run) =>
       readOnlyKeyKeepsTool(name, config) ? register(name, readOnlyVariant(name, config), run) : undefined;
+  }
+  if (!SOCIAL_LEADS_ENABLED) {
+    const register = server.registerTool.bind(server);
+    server.registerTool = (name, config, run) =>
+      SOCIAL_LEAD_TOOLS.includes(name) ? undefined : register(name, config, run);
   }
   const toolsets = selectedToolsets(new URL(request.url).searchParams.get("toolsets"));
   if (toolsets) {

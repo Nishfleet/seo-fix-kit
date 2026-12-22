@@ -55,6 +55,7 @@ import { BillingPortal } from "../billing/BillingPortal.jsx";
 import "../../app.css";
 import "../../design/app-ledger.css";
 import { sentences } from "../../lib/sentences.js";
+import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 const loadReportView = () => import("../report/ReportView.jsx");
 
 function checkedSiteName(value) {
@@ -113,6 +114,9 @@ export function BetaApp() {
     location.pathname.startsWith("/beta/billing") || location.pathname.startsWith("/beta/settings");
   const inviteParams = new URLSearchParams(location.search);
   const replaceUrl = (path) => navigate(path, { replace: true });
+  useEffect(() => {
+    if (!SOCIAL_LEADS_ENABLED && location.pathname === "/beta/leads") navigate("/beta", { replace: true });
+  }, [location.pathname, navigate]);
   const accessToken = inviteParams.get("access") || "";
   const hasInviteParam = inviteParams.has("invite");
   const queryClient = useQueryClient();
@@ -880,7 +884,7 @@ export function BetaApp() {
     );
   }
 
-  if (section === "leads") {
+  if (section === "leads" && SOCIAL_LEADS_ENABLED) {
     return shell(
       <div className="app-page">
         <PageHeader title="Leads" />
