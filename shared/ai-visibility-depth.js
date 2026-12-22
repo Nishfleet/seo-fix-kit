@@ -1362,6 +1362,118 @@ export function promptIdeas({ tracked = [], brandNames = [], searchQueries = [],
   return out.slice(0, DEPTH_LIMITS.ideas);
 }
 
+const USE_CASES = Object.freeze({
+  price: "a small budget",
+  quality: "the best results",
+  features: "advanced needs",
+  ease_of_use: "beginners",
+  support: "hands-on support",
+  reliability: "reliability",
+  speed: "speed",
+  integrations: "connecting other tools",
+  trust: "privacy and security"
+});
+
+const STOP_WORDS = new Set(
+  "about after also been but can does doesn't from have into isn't just like more most much only some than that the their them then there they this very what when which while with without would your".split(
+    " "
+  )
+);
+
+const meaningfulWords = (text, brand) => [
+  ...new Set(
+    ideaKey(brand ? String(text).replace(new RegExp(brand.source, "giu"), " ") : text)
+      .split(" ")
+      .filter((word) => word.length >= 4 && !STOP_WORDS.has(word))
+  )
+];
+
+export function brandCategory({ local = null, tracked = [] } = {}) {
+  if (local?.category) return cleanText(local.category, 60).toLowerCase();
+  for (const text of tracked) {
+    const found =
+      /\b(?:best|top)\s+(?:\d+\s+)?([\p{L}\p{N}][\p{L}\p{N} -]{1,40}?)(?:\s+(?:for|in|near|to|with|under|of)\b|[?.!]|$)/iu.exec(
+        String(text || "")
+      );
+    if (found) return found[1].trim().toLowerCase();
+  }
+  return "";
+}
+
+function answeringPage(words, pages) {
+  if (!words.length) return null;
+  const need = Math.ceil(words.length / 2);
+  let best = null;
+  for (const page of pages) {
+    const text = ` ${ideaKey([page.title, page.h1, page.description, page.path || page.url].join(" "))} `;
+    const hits = words.filter((word) => text.includes(` ${word.slice(0, 5)}`)).length;
+    if (hits >= need && (!best || hits > best.hits))
+      best = { hits, url: page.url || page.path || "", title: page.title || "" };
+  }
+  return best && { url: best.url, title: best.title };
+}
+
+export function objectionPrompt(objection, brandName, brand) {
+  const clean = cleanText(objection, DEPTH_LIMITS.objectionLength)
+    .replace(/^(?:but|however|although|though|still|also|that)[,\s]+/i, "")
+    .replace(/[\s.!?;:,]+$/, "");
+  if (!clean || !brandName) return "";
+  const lead = clean.charAt(0).toLowerCase() + clean.slice(1);
+  if (!brand?.test(clean)) return `Is this true about ${brandName}: ${lead}?`;
+  return `Is it true that ${brand.test(clean.split(/\s+/)[0]) ? clean : lead}?`;
+}
+
+export function brandedPromptIdeas({
+  brandNames = [],
+  tracked = [],
+  objections = [],
+  aspects = null,
+  category = "",
+  pages = []
+}) {
+  const brandName = cleanText(brandNames[0], 80);
+  const brand = namePattern(brandNames);
+  if (!brandName) return [];
+  const seen = new Set(tracked.map(ideaKey));
+  const out = [];
+  for (const row of objections) {
+    const objection = typeof row === "string" ? row : row?.text;
+    const text = objectionPrompt(objection, brandName, brand);
+    const key = ideaKey(text);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const page = answeringPage(meaningfulWords(objection, brand), pages);
+    out.push({
+      text,
+      source: "objection",
+      detail: row?.count ? `raised in ${row.count} answer${row.count === 1 ? "" : "s"}` : "",
+      objection: cleanText(objection, DEPTH_LIMITS.objectionLength),
+      answered: Boolean(page),
+      page: page || null
+    });
+  }
+  const clean = cleanText(category, 60).toLowerCase();
+  if (clean) {
+    const own = aspects?.brands?.[0];
+    const strengths = (aspects?.rows || [])
+      .map((row) => ({ aspect: row.aspect, cell: row.byBrand?.[own] }))
+      .filter(({ aspect, cell }) => USE_CASES[aspect] && cell && cell.positive > cell.negative)
+      .sort((a, b) => b.cell.positive - a.cell.positive);
+    for (const { aspect, cell } of strengths) {
+      const text = `What is the best ${clean} for ${USE_CASES[aspect]}?`;
+      const key = ideaKey(text);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        text,
+        source: "use_case",
+        detail: `AI praised your ${ASPECTS[aspect].toLowerCase()} ${cell.positive} time${cell.positive === 1 ? "" : "s"}`
+      });
+    }
+  }
+  return out.slice(0, DEPTH_LIMITS.ideas);
+}
+
 const FORMATS = [
   {
     key: "forum",

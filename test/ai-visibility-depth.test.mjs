@@ -19,6 +19,8 @@ import {
   parseJudgeReply,
   planItem,
   promptIdeas,
+  brandCategory,
+  brandedPromptIdeas,
   promptVariants,
   askedPrompt,
   scoreSentiment
@@ -2091,4 +2093,45 @@ test("a partial area drop leaves the rival news to the overall alert", async () 
     drop
   );
   assert.equal(areaAlertVisibility({ areas, areaDrops: [{ area: "Leeds" }, { area: "York" }] }), null);
+});
+
+test("branded objection and use-case prompts", () => {
+  const category = brandCategory({ tracked: ["What is the best phone for gaming?"] });
+  assert.equal(category, "phone");
+  assert.equal(brandCategory({ local: { category: "Plumber" }, tracked: [] }), "plumber");
+  const ideas = brandedPromptIdeas({
+    brandNames: ["Nova", "Nova S5"],
+    tracked: ["Is this true about Nova: battery drains fast on long trips?"],
+    objections: [
+      { text: "Battery drains fast on long trips", count: 3 },
+      { text: "Nova S5 runs hot when charging.", count: 1 },
+      "Camera struggles in low light"
+    ],
+    aspects: {
+      brands: ["Nova", "Rival"],
+      rows: [
+        { aspect: "speed", byBrand: { Nova: { positive: 4, negative: 1 }, Rival: { positive: 1, negative: 0 } } },
+        { aspect: "price", byBrand: { Nova: { positive: 0, negative: 3 } } },
+        { aspect: "other", byBrand: { Nova: { positive: 9, negative: 0 } } }
+      ]
+    },
+    category,
+    pages: [
+      {
+        url: "https://nova.test/help/charging-heat",
+        title: "Why your phone gets warm while charging",
+        path: "/help/charging-heat"
+      }
+    ]
+  });
+  assert.deepEqual(
+    ideas.map((idea) => [idea.text, idea.source, idea.answered ?? null]),
+    [
+      ["Is it true that Nova S5 runs hot when charging?", "objection", true],
+      ["Is this true about Nova: camera struggles in low light?", "objection", false],
+      ["What is the best phone for speed?", "use_case", null]
+    ]
+  );
+  assert.equal(ideas[0].page.url, "https://nova.test/help/charging-heat");
+  assert.deepEqual(brandedPromptIdeas({ brandNames: [], objections: ["Slow"] }), []);
 });

@@ -418,6 +418,45 @@ export function CitedSourceValue({ sources = [] }) {
 
 const SOURCE_LABELS = { people_also_ask: "People also ask", search: "Search Console", fan_out: "AI follow-up search" };
 
+function BrandedIdeas({ ideas, onAdd }) {
+  if (!ideas.length) return null;
+  const open = ideas.filter((idea) => idea.source === "objection" && !idea.answered).length;
+  return (
+    <section aria-label="Questions about your brand">
+      <h4>Questions about your brand</h4>
+      <p className="app-card-subtle">
+        Doubts AI answers raised about you, and uses where they praised you. Track them to see what AI says when buyers
+        ask.
+        {open > 0 && ` ${open} ${open === 1 ? "doubt has" : "doubts have"} no page on your site answering it yet.`}
+      </p>
+      <ul className="aiv-ideas" aria-label="Suggested questions about your brand">
+        {ideas.map((idea) => (
+          <li key={idea.text}>
+            <span>
+              {idea.text} <small>{idea.source === "objection" ? "Doubt in AI answers" : "Use case"}</small>
+              {idea.detail && <small>{idea.detail}</small>}
+              {idea.source === "objection" &&
+                (idea.answered ? (
+                  <small>
+                    Answered on{" "}
+                    <a href={idea.page.url} rel="noreferrer" target="_blank">
+                      {idea.page.title || idea.page.url}
+                    </a>
+                  </small>
+                ) : (
+                  <small>No page answers this yet: write one</small>
+                ))}
+            </span>
+            <button className="text-button" onClick={() => onAdd(idea.text)} type="button">
+              Add
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function PromptIdeas({ id, onAdd, chosen }) {
   const [open, setOpen] = useState(false);
   const query = useQuery({
@@ -440,38 +479,43 @@ export function PromptIdeas({ id, onAdd, chosen }) {
   if (query.isPending) return <SkeletonRows rows={2} label="Finding questions" />;
   if (query.isError) return <LoadError message={query.error.message} onRetry={() => query.refetch()} />;
   const ideas = query.data.ideas.filter((idea) => !chosen.has(idea.text.toLowerCase()));
-  if (!ideas.length)
+  const branded = (query.data.branded || []).filter((idea) => !chosen.has(idea.text.toLowerCase())).slice(0, 10);
+  if (!ideas.length && !branded.length)
     return (
       <p className="app-card-subtle">No new questions found. Run an audit with Search Console connected for more.</p>
     );
   const shown = ideas.slice(0, 10);
   return (
     <>
-      {!volumes.data && (
+      <BrandedIdeas ideas={branded} onAdd={onAdd} />
+      {shown.length > 0 && !volumes.data && (
         <button className="text-button" disabled={volumes.isPending} onClick={() => volumes.mutate()} type="button">
           {volumes.isPending ? "Loading…" : "Show how often people ask AI (about a cent each)"}
         </button>
       )}
       {volumes.error && <LoadError message={volumes.error.message} onRetry={() => volumes.mutate()} />}
-      <ul className="aiv-ideas" aria-label="Suggested questions">
-        {shown.map((idea) => (
-          <li key={idea.text}>
-            <span>
-              {idea.text} <small>{SOURCE_LABELS[idea.source] || idea.source}</small>
-              {volumes.data && (
-                <small>
-                  {volumeOf.get(idea.text.toLowerCase()) == null
-                    ? "No AI search data"
-                    : `${Number(volumeOf.get(idea.text.toLowerCase())).toLocaleString("en")} AI searches a month`}
-                </small>
-              )}
-            </span>
-            <button className="text-button" onClick={() => onAdd(idea.text)} type="button">
-              Add
-            </button>
-          </li>
-        ))}
-      </ul>
+      {shown.length > 0 && branded.length > 0 && <h4>Questions people ask</h4>}
+      {shown.length > 0 && (
+        <ul className="aiv-ideas" aria-label="Suggested questions">
+          {shown.map((idea) => (
+            <li key={idea.text}>
+              <span>
+                {idea.text} <small>{SOURCE_LABELS[idea.source] || idea.source}</small>
+                {volumes.data && (
+                  <small>
+                    {volumeOf.get(idea.text.toLowerCase()) == null
+                      ? "No AI search data"
+                      : `${Number(volumeOf.get(idea.text.toLowerCase())).toLocaleString("en")} AI searches a month`}
+                  </small>
+                )}
+              </span>
+              <button className="text-button" onClick={() => onAdd(idea.text)} type="button">
+                Add
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {shown.some((idea) => idea.source === "search") && (
         <p className="app-card-subtle">
           Questions marked Search Console come from your own searches. Adding one sends it to the AI engines you track,

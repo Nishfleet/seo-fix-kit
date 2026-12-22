@@ -78,7 +78,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/press": "2026-12-13T05:18:47Z",
   "/ai-prompts": "2026-12-06T16:42:04Z",
   "/docs": "2026-12-21T20:59:30Z",
-  "/docs/api": "2026-12-21T21:15:11Z",
+  "/docs/api": "2026-12-22T00:41:07Z",
   "/docs/first-audit": "2026-12-07T00:10:29Z",
   "/docs/sign-in": "2026-12-10T16:53:46Z",
   "/docs/verify-site": "2026-12-06T16:42:04Z",

@@ -24,6 +24,8 @@ import {
   exploreEstimate,
   modelShifts,
   promptIdeas,
+  brandCategory,
+  brandedPromptIdeas,
   repeatLimit,
   siteFacts,
   trendMove,
@@ -566,9 +568,27 @@ export async function getAiVisibilityIdeas(request, env) {
     fanOut,
     peopleAlsoAsk: await peopleAlsoAsk(env, access.ownerEmail, site.host)
   });
+  const run = await env.WAITLIST_DB.prepare(
+    `SELECT summary_json FROM ai_visibility_runs WHERE site_id = ? AND kind = 'full' AND status = 'done'
+      AND summary_json IS NOT NULL ORDER BY started_at DESC LIMIT 1`
+  )
+    .bind(row.id)
+    .first()
+    .catch(() => null);
+  const summary = parseJson(run?.summary_json, null) || {};
+  const tracked = site.prompts.map((prompt) => prompt.text);
+  const branded = brandedPromptIdeas({
+    brandNames: [site.brand.name, ...site.brand.aliases].filter(Boolean),
+    tracked,
+    objections: summary.objections || [],
+    aspects: summary.aspects || null,
+    category: brandCategory({ local: site.local, tracked }),
+    pages: Array.isArray(report?.pageSummaries) ? report.pageSummaries : []
+  });
   return jsonNoStore({
     ok: true,
     ideas,
+    branded,
     room: Math.max(0, AI_VISIBILITY_LIMITS.prompts - site.prompts.length),
     limit: DEPTH_LIMITS.ideas
   });
