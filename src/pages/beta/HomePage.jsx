@@ -212,6 +212,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
   const primaryAction = accountData?.nextActions?.[0];
   const repairAgent = accountData?.repairAgent || {};
   const repairItems = repairAgent.nextItems || [];
+  const openFixes = Number(metrics.openRepairs || repairAgent.counts?.active || repairItems.length) || 0;
   const toFixByReport = new Map(
     (accountData?.progress || [])
       .filter((site) => site.reportPath && site.toFix != null)
