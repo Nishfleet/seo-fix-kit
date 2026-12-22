@@ -179,201 +179,35 @@
   padding: 0;
 }
 
-.report-layout .verdict-card {
-  background: none;
-  border: 0;
-  box-shadow: none;
-  padding: 0;
-}
-
-.report-layout .verdict-card .app-card-head {
-  margin-bottom: 4px;
-}
-
-.report-layout .verdict-card h2 {
-  color: var(--ink-muted);
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.report-layout .verdict-list li {
-  align-items: center;
-  border-top: 1px solid var(--line);
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  gap: 4px 14px;
-  padding: 12px 0;
-}
-
-.report-layout .verdict-list li:first-child {
-  border-top: 0;
-  padding-top: 8px;
-}
-
-.report-layout .verdict-list li::before {
-  align-items: center;
-  background: var(--ink);
-  border-radius: 999px;
-  color: var(--bg);
-  display: inline-flex;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  height: 22px;
-  justify-content: center;
-  width: 22px;
-}
-
-.report-layout .verdict-list :is(a, strong) {
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.report-layout .verdict-list a:hover {
-  color: var(--accent);
-}
-
-.report-layout .verdict-actions {
-  margin-top: 6px;
-}
-
-.report-layout .verdict-actions .app-button {
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-sm);
-  color: var(--ink);
-}
-
-.report-layout .findings-section h2 {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.report-layout .severity-filter {
-  background: none;
-  border: 0;
-  gap: 4px;
-  padding: 0;
-}
-
-.report-layout .severity-filter button {
-  border: 1px solid var(--line);
-  font-size: 13px;
-  font-weight: 500;
-  min-height: 28px;
-  padding: 0 10px;
-}
-
-.report-layout .severity-filter button[aria-pressed="true"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--bg);
-}
-
-.report-layout .severity-filter button[aria-pressed="true"] .severity-filter-count {
-  color: inherit;
-  opacity: 0.7;
-}
-
-.report-layout .issue-toolbar input,
-.report-layout .issue-toolbar select {
-  background: var(--surface-field, transparent);
-  border-color: var(--line);
-  border-radius: 8px;
-  min-height: 36px;
-}
-
-.issue-more {
-  flex: none;
-}
-
-.issue-more[open] {
-  flex-basis: 100%;
-}
-
-.issue-more > summary {
-  align-items: center;
-  border-radius: 8px;
-  color: var(--ink-soft);
-  cursor: pointer;
-  display: inline-flex;
-  font-size: 14px;
-  font-weight: 500;
-  gap: 6px;
-  list-style: none;
-  min-height: 36px;
-  padding: 0 10px;
-}
-
-.issue-more > summary::-webkit-details-marker {
-  display: none;
-}
-
-.issue-more > summary::after {
-  border-bottom: 1.5px solid currentColor;
-  border-right: 1.5px solid currentColor;
-  content: "";
-  height: 6px;
-  margin-top: -3px;
-  transform: rotate(45deg);
-  width: 6px;
-}
-
-.issue-more > summary:hover {
-  background: var(--surface-hover);
-  color: var(--ink);
-}
-
-.issue-more-panel {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 8px;
-}
-
+/* Plain rows with a line between them, as drawn: no box around the list. */
+.report-layout .finding-list,
 .report-layout .finding-list:has(> .finding-row) {
-  background: var(--card-bg, transparent);
-}
-
-.report-layout .finding-row summary {
-  gap: 14px;
-  padding: 12px 16px;
-}
-
-.report-layout .finding-row summary > span {
-  align-items: center;
   background: none;
-  color: var(--ink-muted);
-  display: inline-flex;
-  font-size: 12.5px;
-  font-weight: 500;
-  gap: 7px;
-  min-width: 84px;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  overflow: visible;
   padding: 0;
-  text-align: start;
-  text-transform: capitalize;
 }
 
-.report-layout .finding-row summary > span::before {
-  background: var(--sev, var(--ink-muted));
-  border-radius: 2px;
-  content: "";
-  flex: none;
-  height: 8px;
-  width: 8px;
+.report-layout .finding-row {
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 24px;
 }
 
 .report-layout .finding-row.critical {
-  --sev: var(--error, #c43d2f);
+  --sev: var(--sev-critical);
 }
 
 .report-layout .finding-row.warning {
-  --sev: var(--warning, #b7791f);
+  --sev: var(--sev-warning);
 }
 
-.report-layout .finding-row summary h3 {
-  font-size: 14.5px;
+.report-layout .finding-row.notice {
+  --sev: var(--sev-notice);
 }
 
 @media (max-width: 560px) {
@@ -401,85 +235,6 @@
   .report-layout .report-summary .score-ring strong {
     font-size: 40px;
   }
-
-  .report-layout .verdict-list li {
-    grid-template-columns: 22px minmax(0, 1fr);
-  }
-}
-
-/* Inside a row, gains and search value read as plain text, not pills. */
-.report-layout :is(.verdict-list, .finding-row summary) :is(.score-gain, .search-value) {
-  background: none;
-  border: 0;
-  box-shadow: none;
-  font-size: 13px;
-  padding: 0;
-}
-
-.report-layout :is(.verdict-list, .finding-row summary) .score-gain {
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
-.report-layout :is(.verdict-list, .finding-row summary) .search-value {
-  color: var(--ink-muted);
-  font-weight: 400;
-}
-
-.report-layout .finding-row summary > span {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  height: auto;
-  line-height: 20px;
-}
-
-.report-layout .finding-row summary .finding-row-tag:not(.platform-limit) {
-  display: none;
-}
-
-.report-layout .verdict-list li > span {
-  align-items: center;
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  justify-content: flex-end;
-}
-
-@media (max-width: 560px) {
-  .report-layout .verdict-list li > span {
-    grid-column: 2;
-    justify-content: flex-start;
-  }
-
-  .report-layout .finding-row summary {
-    column-gap: 12px;
-    padding: 12px 40px 12px 14px;
-    position: relative;
-    row-gap: 2px;
-  }
-
-  .report-layout .finding-row summary h3 {
-    flex-basis: 100%;
-    order: -1;
-  }
-
-  .report-layout .finding-row summary > span {
-    min-width: 0;
-  }
-
-  .report-layout .finding-row summary::after {
-    margin: 0;
-    position: absolute;
-    right: 16px;
-    top: 18px;
-  }
-
-  .report-layout .finding-row[open] summary::after {
-    margin: 0;
-    top: 22px;
-  }
 }
 
 .report-menu:not([open]) > .report-menu-panel {
@@ -491,4 +246,481 @@
     inset-inline: 0 auto;
     max-width: calc(100vw - 32px);
   }
+}
+
+/* An opened problem: why in one line, the fix first with one main button, everything else one click down. */
+.report-layout .finding-why {
+  color: var(--ink-soft);
+  font-size: 14.5px;
+  line-height: 22px;
+  max-width: 720px;
+}
+
+.finding-fix {
+  display: grid;
+  gap: 8px;
+}
+
+.finding-fix h4 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.finding-fix p {
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 22px;
+  margin: 0;
+  max-width: 720px;
+}
+
+.report-layout .finding-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.report-layout .finding-actions small {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.finding-more {
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+}
+
+.finding-more > summary {
+  align-items: center;
+  color: var(--ink-soft);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 13.5px;
+  font-weight: 500;
+  gap: 6px;
+  list-style: none;
+  min-height: 36px;
+}
+
+.finding-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.finding-more > summary::after {
+  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  content: "";
+  height: 6px;
+  margin-top: -3px;
+  transform: rotate(45deg);
+  width: 6px;
+}
+
+.finding-more[open] > summary::after {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+
+.finding-more > summary:hover {
+  color: var(--ink);
+}
+
+.finding-more dl {
+  margin: 6px 0 12px;
+}
+
+.finding-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 0 12px;
+}
+
+.finding-more-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* One list: numbered top fixes, then the rest. Each row is a title, one grey line and the points it gains. */
+.report-layout .finding-group-label {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  margin: 18px 0 4px;
+}
+
+.report-layout .findings-section > .finding-group-label:first-child,
+.report-layout .findings-section > .quiet-note:first-child + .finding-group-label {
+  margin-top: 4px;
+}
+
+.report-layout .finding-row-button {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: var(--ink);
+  column-gap: 14px;
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  text-align: start;
+  width: 100%;
+  grid-template-areas:
+    "lead title gain chev"
+    "lead meta gain chev";
+  grid-template-columns: 22px minmax(0, 1fr) auto 12px;
+  padding: 12px 12px;
+  row-gap: 1px;
+}
+
+.report-layout .finding-row-button::after {
+  border-right: 1.6px solid var(--ink-muted);
+  border-top: 1.6px solid var(--ink-muted);
+  content: "";
+  grid-area: chev;
+  height: 7px;
+  justify-self: end;
+  transform: rotate(45deg);
+  width: 7px;
+}
+
+.report-layout .finding-row-button:hover,
+.report-layout .finding-row-button[aria-current="true"] {
+  background: var(--surface-hover);
+}
+
+.report-layout .finding-row-button:focus-visible {
+  box-shadow: inset var(--focus-ring);
+  outline: none;
+}
+
+.report-layout .finding-row-title {
+  font-size: 15px;
+  font-weight: 500;
+  grid-area: title;
+  line-height: 20px;
+  min-width: 0;
+}
+
+.finding-row-num,
+.finding-row-sev {
+  font-style: normal;
+  grid-area: lead;
+  justify-self: center;
+}
+
+.finding-row-num {
+  align-items: center;
+  background: var(--ink);
+  border-radius: 999px;
+  color: var(--bg);
+  display: inline-flex;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  height: 22px;
+  justify-content: center;
+  width: 22px;
+}
+
+.finding-row-sev {
+  background: var(--sev, var(--ink-muted));
+  border-radius: 2px;
+  height: 8px;
+  width: 8px;
+}
+
+.report-layout .finding-row .finding-row-meta {
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  grid-area: meta;
+  line-height: 18px;
+  text-transform: none;
+}
+
+.report-layout .finding-row .finding-row-gain {
+  color: var(--accent);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  grid-area: gain;
+  min-width: 32px;
+  text-align: end;
+}
+
+.report-layout .finding-row-button .platform-limit {
+  grid-area: meta;
+  justify-self: end;
+}
+
+/* The tab row carries one quiet Filter at its end. */
+.report-tabs-row {
+  align-items: flex-end;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.report-tabs-row > .report-tabs {
+  border-bottom: 0;
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+}
+
+.report-filter {
+  flex: none;
+  margin-bottom: 6px;
+  position: relative;
+}
+
+.report-filter > summary {
+  align-items: center;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 13.5px;
+  font-weight: 500;
+  gap: 6px;
+  list-style: none;
+  min-height: 30px;
+  padding: 0 10px;
+}
+
+.report-filter > summary::-webkit-details-marker {
+  display: none;
+}
+
+.report-filter > summary::after {
+  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  content: "";
+  height: 6px;
+  margin-top: -3px;
+  transform: rotate(45deg);
+  width: 6px;
+}
+
+.report-filter > summary:hover,
+.report-filter[open] > summary {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.report-filter-count {
+  background: var(--ink);
+  border-radius: 999px;
+  color: var(--bg);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  min-width: 16px;
+  padding: 0 5px;
+  text-align: center;
+}
+
+.report-filter-panel {
+  background: var(--bg-raised, var(--bg));
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgb(13 19 17 / 14%);
+  display: grid;
+  gap: 12px;
+  inset-inline-end: 0;
+  padding: 14px;
+  position: absolute;
+  top: calc(100% + 6px);
+  width: min(320px, calc(100vw - 32px));
+  z-index: 20;
+}
+
+.report-filter-panel label {
+  display: grid;
+  gap: 4px;
+}
+
+.report-filter-panel label > span {
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.report-filter-panel :is(input, select) {
+  border-color: var(--line);
+  border-radius: 8px;
+  min-height: 36px;
+  width: 100%;
+}
+
+/* The Fix Pack offer under the list is one line; the details are one click down. */
+.report-layout .paid-panel-line {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  justify-content: space-between;
+  padding: 14px 16px;
+}
+
+.report-layout .paid-panel-line > div {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.paid-panel-lead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+}
+
+.paid-panel-lead strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.paid-panel-lead span {
+  color: var(--ink-soft);
+}
+
+.paid-panel-more > summary {
+  color: var(--ink-muted);
+  cursor: pointer;
+  font-size: 13px;
+  margin-top: 2px;
+  width: fit-content;
+}
+
+.paid-panel-more[open] > summary {
+  margin-bottom: 10px;
+}
+
+.report-menu-panel hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
+}
+
+.report-menu-panel .table-export {
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 6px 10px;
+}
+
+@media (max-width: 560px) {
+  .report-layout .finding-row-button {
+    column-gap: 12px;
+    padding: 12px 6px;
+  }
+}
+
+/* The problem side panel: meta, points, the fix and one main button; the rest one click down. */
+.problem-panel .side-panel-body {
+  align-content: start;
+  display: grid;
+  gap: 16px;
+}
+
+.problem-panel .side-panel-body > * {
+  margin: 0;
+}
+
+.problem-panel-meta {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.problem-panel-gain {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.problem-panel-gain strong {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.problem-panel-position {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  margin-inline: auto;
+}
+
+/* The header already has the one black button; the offer's button stays quiet. */
+.app-shell .report-layout .paid-panel-line .paid-action {
+  background: var(--bg-raised, var(--bg));
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+}
+
+.app-shell .report-layout .paid-panel-line .paid-action:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+/* On a phone the filter opens as a sheet over the tab bar, so every control can be reached. */
+@media (max-width: 860px) {
+  .report-filter-panel {
+    border-radius: 16px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    box-shadow: 0 10px 40px rgb(0 0 0 / 25%);
+    inset-inline: 8px;
+    max-height: 80vh;
+    overflow: auto;
+    position: fixed;
+    top: auto;
+    width: auto;
+    z-index: 40;
+  }
+}
+
+/* Inside the report's tabs, sections read as headings over plain tables with a hairline between them, not as
+   boxes, matching the To fix list. */
+.app-shell .report-layout .report-tab-panel > :is(section, aside):not(.paid-panel, .fix-section, .findings-section) {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.app-shell .report-layout .report-tab-panel > :is(section, aside) + :is(section, aside) {
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+}
+
+.app-shell .report-layout .page-table {
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+}
+
+.app-shell .report-layout :is(.page-table-head, thead th) {
+  background: none;
+  color: var(--ink-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Export buttons are quiet text actions, the same height and corners as other buttons. */
+.app-shell .table-export-button {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  box-shadow: none;
 }

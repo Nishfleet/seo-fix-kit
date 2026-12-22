@@ -12,7 +12,8 @@ test("an owner writes a draft and the content score rises as they type", async (
   await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id } });
 
   await page.goto(`/beta/reports/${id}`);
-  await page.getByRole("tab", { name: "Insights" }).click();
+  await page.locator(".report-header").getByLabel("More actions").click();
+  await page.locator(".report-menu-panel").getByRole("button", { name: "Insights" }).click();
   const editor = page.getByRole("heading", { name: "Write with a live score" }).locator("..");
   await expect(editor).toBeVisible();
   await editor.getByLabel("Search term").fill("kitchen widgets");

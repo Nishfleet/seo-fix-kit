@@ -2,7 +2,7 @@ import { findingFixPrompt } from "../../../shared/ai-fix-prompt.js";
 import { issueSlugFor } from "../../../shared/issue-match.js";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
-import { ScoreGain, SearchValue } from "./ScoreGain.jsx";
+import { SearchValue } from "./ScoreGain.jsx";
 import { findingAnchor, formatLoadMs } from "../../lib/format.js";
 import { Suspense, lazy } from "react";
 import { TableExport } from "../../components/TableExport.jsx";
@@ -21,50 +21,12 @@ const PlatformLimitTag = ({ finding }) => (
 
 const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
   <>
-    {!compact && <p>{finding.why}</p>}
-    <dl>
-      {finding.pageLabel && (
-        <div>
-          <dt>Page</dt>
-          <dd>{finding.pageLabel}</dd>
-        </div>
-      )}
-      <div>
-        <dt>Confidence</dt>
-        <dd>{finding.confidence || "verified"}</dd>
-      </div>
-      <div>
-        <dt>Evidence</dt>
-        <dd>{finding.evidence}</dd>
-      </div>
-      <div>
-        <dt>Fix</dt>
-        <dd>{finding.fix}</dd>
-      </div>
-      {finding.platformLimit && (
-        <div>
-          <dt>Safe to ignore</dt>
-          <dd>{finding.platformLimit.reason}</dd>
-        </div>
-      )}
-      {plan?.acceptance && (
-        <div>
-          <dt>Done when</dt>
-          <dd>{plan.acceptance}</dd>
-        </div>
-      )}
-    </dl>
-    {issueSlugFor(finding.title) && (
-      <a className="source-link" href={`/issues/${issueSlugFor(finding.title)}`} target="_blank" rel="noreferrer">
-        What this means and how to fix it
-      </a>
-    )}
-    {finding.source && (
-      <a className="source-link" href={finding.source} target="_blank" rel="noreferrer">
-        Google’s guidance
-      </a>
-    )}
-    {finding.snippet && <CodeBlock code={finding.snippet} />}
+    {!compact && <p className="finding-why">{finding.why}</p>}
+    <section className="finding-fix" aria-label="The fix">
+      <h4>The fix</h4>
+      <p>{finding.fix}</p>
+      {finding.snippet && <CodeBlock code={finding.snippet} />}
+    </section>
     {finding.question === "eaa-business-size" && report?.url && !report.teaser && (
       <Suspense fallback={null}>
         <BusinessSizeQuestion siteUrl={report.url} />
@@ -72,70 +34,180 @@ const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
     )}
     {report && (
       <div className="finding-actions">
-        <CopyButton
-          className="app-button-secondary"
-          label="Copy AI fix prompt"
-          value={findingFixPrompt(finding, report, plan)}
-        />
+        <CopyButton className="app-button" label="Copy AI fix prompt" value={findingFixPrompt(finding, report, plan)} />
         <small>Paste into ChatGPT, Claude, Cursor or Lovable.</small>
-        {affected.length > 1 && (
-          <CopyButton
-            className="app-button-secondary"
-            label={`Copy all ${affected.length} affected URLs`}
-            value={affected.join("\n")}
-          />
-        )}
-        {!report.teaser && (
-          <Suspense fallback={null}>
-            <IgnoreIssueControl finding={finding} reportId={report.id} />
-          </Suspense>
-        )}
       </div>
     )}
+    <details className="finding-more" open={compact || undefined}>
+      <summary>What we saw{affected.length > 1 ? `, ${affected.length} pages` : ""} and more</summary>
+      <dl>
+        {finding.pageLabel && (
+          <div>
+            <dt>Page</dt>
+            <dd>{finding.pageLabel}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Evidence</dt>
+          <dd>{finding.evidence}</dd>
+        </div>
+        <div>
+          <dt>Confidence</dt>
+          <dd>{finding.confidence || "verified"}</dd>
+        </div>
+        {finding.platformLimit && (
+          <div>
+            <dt>Safe to ignore</dt>
+            <dd>{finding.platformLimit.reason}</dd>
+          </div>
+        )}
+        {plan?.estimatedEffort && (
+          <div>
+            <dt>Time to fix</dt>
+            <dd>{plan.estimatedEffort}</dd>
+          </div>
+        )}
+        {plan?.searchValue && (plan.searchValue.clicks > 0 || plan.searchValue.keyEvents > 0) && (
+          <div>
+            <dt>Last 28 days</dt>
+            <dd>
+              <SearchValue fix={plan} />
+            </dd>
+          </div>
+        )}
+        {plan?.acceptance && (
+          <div>
+            <dt>Done when</dt>
+            <dd>{plan.acceptance}</dd>
+          </div>
+        )}
+      </dl>
+      {(issueSlugFor(finding.title) || finding.source) && (
+        <p className="finding-links">
+          {issueSlugFor(finding.title) && (
+            <a className="source-link" href={`/issues/${issueSlugFor(finding.title)}`} target="_blank" rel="noreferrer">
+              What this means and how to fix it
+            </a>
+          )}
+          {finding.source && (
+            <a className="source-link" href={finding.source} target="_blank" rel="noreferrer">
+              Google’s guidance
+            </a>
+          )}
+        </p>
+      )}
+      {report && (affected.length > 1 || !report.teaser) && (
+        <div className="finding-more-actions">
+          {affected.length > 1 && (
+            <CopyButton
+              className="app-button-secondary"
+              label={`Copy all ${affected.length} affected URLs`}
+              value={affected.join("\n")}
+            />
+          )}
+          {!report.teaser && (
+            <Suspense fallback={null}>
+              <IgnoreIssueControl finding={finding} reportId={report.id} />
+            </Suspense>
+          )}
+        </div>
+      )}
+    </details>
   </>
 );
+
+const severityLabel = (severity) =>
+  severity ? `${String(severity).charAt(0).toUpperCase()}${String(severity).slice(1)}` : "";
+
+const whereLabel = (finding, affected) => (affected.length > 1 ? `${affected.length} pages` : finding.pageLabel);
+
+/** @param {{
+ *   finding: any,
+ *   plan?: any,
+ *   affected?: string[],
+ *   title?: string,
+ *   area?: string,
+ *   number?: number,
+ *   selected?: boolean,
+ *   onOpen: () => void
+ * }} props
+ */
+export function ProblemRow({
+  finding,
+  plan,
+  affected = [],
+  title = "",
+  area = "",
+  number = 0,
+  selected = false,
+  onOpen
+}) {
+  return (
+    <li className={`finding-row ${finding.severity}`} data-shortcut-row="" id={findingAnchor(finding)}>
+      <button
+        aria-current={selected || undefined}
+        aria-haspopup="dialog"
+        className="finding-row-button"
+        onClick={onOpen}
+        type="button"
+      >
+        {number > 0 ? (
+          <i className="finding-row-num">{number}</i>
+        ) : (
+          <i aria-hidden="true" className="finding-row-sev" />
+        )}
+        <span className="finding-row-title">{title || finding.title}</span>
+        <small className="finding-row-meta">
+          {[severityLabel(finding.severity), area, whereLabel(finding, affected)].filter(Boolean).join(" · ")}
+        </small>
+        {finding.platformLimit && <PlatformLimitTag finding={finding} />}
+        {plan?.scoreGain > 0 && (
+          <strong className="finding-row-gain" title={`About +${plan.scoreGain} points once fixed`}>
+            +{plan.scoreGain}
+          </strong>
+        )}
+      </button>
+    </li>
+  );
+}
+
+/** @param {{
+ *   finding: any,
+ *   plan?: any,
+ *   report: any,
+ *   affected?: string[],
+ *   area?: string,
+ *   number?: number
+ * }} props
+ */
+export function ProblemBody({ finding, plan, report, affected = [], area = "", number = 0 }) {
+  return (
+    <>
+      <p className="problem-panel-meta">
+        {[number > 0 ? `Fix ${number}` : "", severityLabel(finding.severity), area, whereLabel(finding, affected)]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {plan?.scoreGain > 0 && (
+        <p className="problem-panel-gain">
+          About <strong>+{plan.scoreGain} points</strong> once fixed
+          {affected.length > 1 ? ` on all ${affected.length} pages` : ""}.
+        </p>
+      )}
+      <FindingDetails affected={affected} compact={false} finding={finding} plan={plan} report={report} />
+    </>
+  );
+}
 
 /** @param {{
  *   finding: any,
  *   plan?: any,
  *   report?: any,
  *   affected?: string[],
- *   compact?: boolean,
- *   collapsible?: boolean,
- *   defaultOpen?: boolean
+ *   compact?: boolean
  * }} props
  */
-export function FindingItem({
-  finding,
-  plan,
-  report,
-  affected = [],
-  compact = false,
-  collapsible = false,
-  defaultOpen = false
-}) {
-  if (collapsible) {
-    return (
-      <details
-        className={`finding-item finding-row ${finding.severity}`}
-        data-shortcut-row=""
-        id={findingAnchor(finding)}
-        open={defaultOpen}
-      >
-        <summary>
-          <span>{finding.severity}</span>
-          <h3>{finding.title}</h3>
-          {plan?.scoreGain > 0 && <ScoreGain fix={plan} />}
-          <SearchValue fix={plan} />
-          {finding.platformLimit && <PlatformLimitTag finding={finding} />}
-          {finding.snippet && !finding.platformLimit && <small className="finding-row-tag">Snippet ready</small>}
-        </summary>
-        <div className="finding-row-body">
-          <FindingDetails affected={affected} finding={finding} plan={plan} compact={compact} report={report} />
-        </div>
-      </details>
-    );
-  }
+export function FindingItem({ finding, plan, report, affected = [], compact = false }) {
   return (
     <article className={`finding-item ${finding.severity} ${compact ? "compact" : ""}`}>
       <div>

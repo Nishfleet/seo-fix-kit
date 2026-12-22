@@ -6,7 +6,7 @@ export const GO_TARGETS = Object.freeze({
   c: { label: "Clients", path: "/beta/agency" },
   a: { label: "Developers", path: "/beta/developers" },
   b: { label: "Settings", path: "/beta/settings" },
-  p: { label: "Problems tab", tab: "problems" },
+  p: { label: "To fix tab", tab: "problems" },
   r: { label: "Repair board tab", tab: "repair" },
   e: { label: "Pages tab", tab: "pages" },
   i: { label: "Insights tab", tab: "insights" }

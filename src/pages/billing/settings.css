@@ -1,9 +1,5 @@
 /* Settings: one tab at a time, each section a row with its title on the left and its controls on the right. */
 
-.settings-page {
-  max-width: 1040px;
-}
-
 .settings-tabs {
   border-bottom: 1px solid var(--line);
   margin-bottom: 4px;

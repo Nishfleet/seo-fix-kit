@@ -3,6 +3,18 @@ import { expect, goToSection, signInLinkFor, signOutOfApp, test, typeLikeAPerson
 
 const SECTIONS = ["Home", "Reports", "Sites", "AI visibility", "Developers", "Settings"];
 
+async function reportMenu(page, item) {
+  await page.locator(".report-header").getByLabel("More actions").click();
+  await page.locator(".report-menu-panel").getByRole("button", { name: item, exact: true }).click();
+}
+
+async function checkAgain(page) {
+  await expect(page.locator(".report-header h1")).toBeVisible();
+  const direct = page.locator(".report-header-actions > button", { hasText: "Check again" });
+  if (await direct.count()) await direct.click();
+  else await reportMenu(page, "Check again");
+}
+
 test("a new visitor signs up from the homepage and lands in their workspace", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "signup");
   await page.goto("/");
@@ -93,10 +105,11 @@ test("the code from a homepage sign-up email works on another device without sen
 
 test("someone with a code types their email and opens the code box straight away", async ({ page }, testInfo) => {
   await page.goto("/beta");
-  await page.getByRole("button", { name: "I have a code" }).click();
+  await page.getByRole("button", { name: "Have a code?" }).click();
+  await page.getByRole("button", { name: "Code from my sign-in email" }).click();
   await expect(page.getByText("Enter your email first, then the code.")).toBeVisible();
   await page.getByLabel("Email").fill(uniqueEmail(testInfo, "hascode"));
-  await page.getByRole("button", { name: "I have a code" }).click();
+  await page.getByRole("button", { name: "Code from my sign-in email" }).click();
   await expect(page.getByLabel("Code", { exact: true })).toBeVisible();
 });
 
@@ -143,38 +156,53 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
 
   await page.goto(`/beta/reports/${id}`);
   await expect(page.getByRole("heading", { level: 1, name: "acme-widgets.example" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "All problems (6)" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^To fix/ })).toHaveAttribute("aria-selected", "true");
 
-  const rows = page.locator(".finding-list > details");
-  await expect(rows).toHaveCount(6);
-  await expect(rows.first()).toHaveAttribute("open", "");
-  await expect(rows.nth(1).getByText("Evidence", { exact: true })).toBeHidden();
+  await expect(page.getByRole("tab", { name: /^To fix/ })).toContainText("5");
+  await expect(page.locator(".report-summary")).toContainText("5 problems on 3 pages");
+  const rows = page.locator(".finding-list > li");
+  await expect(rows).toHaveCount(5);
+  await expect(page.getByRole("heading", { name: "Fix these first" })).toBeVisible();
+  await expect(rows.first().locator(".finding-row-num")).toHaveText("1");
+  await expect(rows.filter({ hasText: "Missing meta description" })).toHaveCount(1);
+  await expect(rows.filter({ hasText: "Missing meta description" })).toContainText("2 pages");
 
-  const filters = page.getByRole("group", { name: "Filter problems by severity" });
-  await filters.getByRole("button", { name: /^Warnings/ }).click();
-  await expect(filters.getByRole("button", { name: /^Warnings/ })).toHaveAttribute("aria-pressed", "true");
+  await rows.filter({ hasText: "Missing H1 on /pricing" }).getByRole("button").click();
+  const problem = page.getByRole("dialog", { name: "Missing H1 on /pricing" });
+  await expect(problem.getByRole("heading", { name: "The fix" })).toBeInViewport();
+  await expect(problem.getByText("Evidence", { exact: true })).toBeHidden();
+  await problem.getByText(/^What we saw/).click();
+  await expect(problem.getByText("Evidence", { exact: true })).toBeVisible();
+  await problem.getByRole("button", { name: "Next" }).click();
+  await expect(problem).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toContainText(/\d of 5/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.locator(".report-filter > summary").click();
+  await page.getByRole("combobox", { name: "Severity" }).selectOption("warning");
   await expect(rows).toHaveCount(2);
-  await expect(rows.filter({ hasText: "Missing H1 on /pricing" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Fix these first" })).toHaveCount(0);
+  await expect(page.getByText(/Showing 2 of 6/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(rows).toHaveCount(5);
 
-  await page.getByRole("link", { name: "Missing H1 on /pricing" }).click();
-  await expect(filters.getByRole("button", { name: /^All/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(rows).toHaveCount(6);
-  const target = page.locator("details", { has: page.getByRole("heading", { name: "Missing H1 on /pricing" }) });
-  await expect(target).toHaveAttribute("open", "");
-  await expect(target.getByText("Evidence", { exact: true })).toBeInViewport();
-
+  await page.locator(".report-filter > summary").click();
   const search = page.getByRole("searchbox", { name: "Search problems" });
   await search.fill("pricing");
   await expect(rows.filter({ hasText: "/pricing" })).toHaveCount(await rows.count());
   await expect(page.getByText(/Showing \d+ of 6/)).toBeVisible();
-  await page.getByText("Sort, save or export").click();
+  await page.locator(".report-header").getByLabel("More actions").click();
   const download = page.waitForEvent("download");
   await page.getByRole("group", { name: "Export problems" }).getByRole("button", { name: "Download CSV" }).click();
   expect((await download).suggestedFilename()).toMatch(/problems\.csv$/);
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(rows).toHaveCount(6);
+  await expect(rows).toHaveCount(5);
+  await page.locator(".report-filter > summary").click();
   await page.getByRole("combobox", { name: "Sort by" }).selectOption("title");
-  await expect(rows).toHaveCount(6);
+  await expect(rows).toHaveCount(5);
 });
 
 test("a report shows what each fix is worth and hands over ready-to-paste AI fix prompts", async ({
@@ -201,19 +229,24 @@ test("a report shows what each fix is worth and hands over ready-to-paste AI fix
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
 
   await page.goto(`/beta/reports/${id}`);
-  const verdict = page.locator(".verdict-card");
-  await expect(verdict.getByText("+12 pts", { exact: true })).toBeVisible();
-  await expect(verdict.getByText("+16 pts · 2 pages")).toHaveCount(1);
-  await expect(verdict.getByRole("link", { name: "Missing meta description", exact: true })).toBeVisible();
-  await expect(page.locator(".report-summary").getByText(/score could rise by about 28 points/)).toBeVisible();
+  const gains = page.locator(".finding-row-gain");
+  await expect(gains).toHaveCount(2);
+  await expect(gains.filter({ hasText: "+12" })).toHaveCount(1);
+  await expect(gains.filter({ hasText: "+16" })).toHaveCount(1);
+  await expect(page.locator(".finding-row", { hasText: "Missing meta description" })).toHaveCount(1);
+  await expect(page.locator(".report-summary")).toContainText(
+    /Fix the first two below and your score could go from \d+ to/
+  );
+  await page.locator(".report-header").getByLabel("More actions").click();
   await page.getByRole("button", { name: "Copy AI prompt for the top fixes" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   const [all] = await page.evaluate(() => window.__copied);
   expect(all).toContain("My website is https://acme-widgets.example");
   expect(all).toMatch(/Please fix these \d+ problems/);
 
-  const first = page.locator(".finding-list > details").first();
-  await first.getByRole("button", { name: "Copy AI fix prompt" }).click();
+  await page.keyboard.press("Escape");
+  await page.locator(".finding-list > li").first().getByRole("button").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Copy AI fix prompt" }).click();
   const copied = await page.evaluate(() => window.__copied);
   expect(copied).toHaveLength(2);
   expect(copied[1]).toContain("Problem: ");
@@ -379,7 +412,7 @@ test("the overview shows each site's progress and the Alerts page switches audit
   await expect(page.getByRole("switch", { name: "Email updates" })).toHaveAttribute("aria-checked", "false");
 });
 
-test("an owner's dated note shows as a marker on the score trend with a readable list under it", async ({
+test("an owner's dated note shows as a marker on the site's score trend with a readable list under it", async ({
   page,
   request
 }, testInfo) => {
@@ -399,15 +432,15 @@ test("an owner's dated note shows as a marker on the score trend with a readable
   });
   expect(saved.status()).toBe(201);
   await page.reload();
+  await expect(page.getByRole("region", { name: "Your sites" }).locator(".spark-notes")).toHaveCount(0);
 
-  const progress = page.getByRole("region", { name: "Your sites" });
-  await progress.getByText(/notes? on this trend/).click();
-  await expect(progress.locator(".spark-notes-details li", { hasText: "Launched the new homepage" })).toBeVisible();
-  if (!testInfo.project.name.includes("mobile")) {
-    const marker = progress.getByRole("button", { name: /Launched the new homepage/ });
-    await marker.focus();
-    await expect(progress.getByRole("tooltip").filter({ hasText: "Launched the new homepage" })).toBeVisible();
-  }
+  await page.goto("/beta/sites/acme-widgets.example");
+  const score = page.getByRole("region", { name: "Score" });
+  await page.getByText(/notes? on this trend/).click();
+  await expect(page.locator(".spark-notes-details li", { hasText: "Launched the new homepage" })).toBeVisible();
+  const marker = score.getByRole("button", { name: /Launched the new homepage/ });
+  await marker.focus();
+  await expect(score.getByRole("tooltip").filter({ hasText: "Launched the new homepage" })).toBeVisible();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
 });
@@ -455,7 +488,7 @@ test("Check again reruns a report and leads with what changed", async ({ page, r
 
   await page.goto(`/beta/reports/${older.id}`);
   await expect(page.getByRole("region", { name: "Change since your last check" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Check again" }).click();
+  await checkAgain(page);
   await expect(page).toHaveURL(new RegExp(`/beta/reports/${newer.id}$`));
   expect(sent.url).toContain("acme-widgets.example");
 
@@ -463,9 +496,9 @@ test("Check again reruns a report and leads with what changed", async ({ page, r
   await expect(change).toContainText("You crossed 90. Up 8 since your last check");
   await expect(change).toContainText("1 fixed · 0 new");
   await change.getByRole("button", { name: "See what changed" }).click();
-  await expect(page.getByRole("tab", { name: "Insights" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
   await expect(
-    page.getByLabel("Insights").getByText("Missing meta description on /about", { exact: true })
+    page.getByLabel("History").getByText("Missing meta description on /about", { exact: true })
   ).toBeVisible();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
@@ -498,7 +531,8 @@ test("leaving a report while Check again is still queued stops polling the audit
   });
 
   await page.goto(`/beta/reports/${id}`);
-  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "acme-widgets.example" })).toBeVisible();
+  await checkAgain(page);
   await expect.poll(() => polls).toBeGreaterThan(0);
   await page.getByRole("link", { name: "SEO Fix Kit", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
@@ -667,7 +701,7 @@ test("a report owner sees who to ask for a link and tracks outreach", async ({ p
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, linkProfile } })).json();
 
   await page.goto(`/beta/reports/${id}`);
-  await page.getByRole("tab", { name: "Insights" }).click();
+  await reportMenu(page, "Insights");
   const panel = page.getByRole("region", { name: "Who to ask for a link next" });
   const first = panel.getByRole("article").filter({ hasText: "widget-reviews.net" });
   await expect(first.getByText("Links to rival-widgets.com and widgetworld.io, not to you.")).toBeVisible();
@@ -703,7 +737,7 @@ test("a paying owner never contacts a site again, from any of their sites", asyn
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, linkProfile } })).json();
 
   await page.goto(`/beta/reports/${id}`);
-  await page.getByRole("tab", { name: "Insights" }).click();
+  await reportMenu(page, "Insights");
   const panel = page.getByRole("region", { name: "Who to ask for a link next" });
   await panel
     .getByRole("article")
@@ -830,9 +864,11 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
   await page.goto(`/beta/reports/${id}`);
   const firstProblem = page.locator(".finding-row").first();
   await expect(firstProblem).toContainText("Missing H1 on /pricing");
-  await expect(firstProblem).toContainText("48 conversions · 610 clicks");
   await page.screenshot({ path: testInfo.outputPath("report-ranked.png"), fullPage: false });
-  await page.getByRole("tab", { name: "Insights" }).click();
+  await firstProblem.getByRole("button").click();
+  await expect(page.getByRole("dialog")).toContainText("48 conversions · 610 clicks");
+  await page.keyboard.press("Escape");
+  await reportMenu(page, "Insights");
   const panel = page.getByRole("region", { name: /ordered by the traffic and conversions/ });
   await expect(panel).toContainText("Key events");
   await expect(panel.getByRole("row", { name: /\/pricing/ })).toContainText("48");
@@ -908,7 +944,7 @@ test("the AI answers panel shows the AEO fixes: JavaScript-only text, blocked se
     await request.post("/__e2e/reports", { data: { ownerEmail: email, aiAnswerReadiness, pages } })
   ).json();
   await page.goto(`/beta/reports/${id}`);
-  await page.getByRole("tab", { name: "Insights" }).click();
+  await reportMenu(page, "Insights");
   const panel = page.locator(".ai-readiness-panel");
   await expect(panel.getByText("Readable without JS")).toBeVisible();
   await expect(panel.getByText("1/2", { exact: true })).toBeVisible();
@@ -921,7 +957,7 @@ test("the AI answers panel shows the AEO fixes: JavaScript-only text, blocked se
   await expect(fanOut.getByText(/come with the Fix Pack/)).toBeVisible();
   await request.post("/__e2e/ai-visibility/subscribe", { data: { ownerEmail: email } });
   await page.reload();
-  await page.getByRole("tab", { name: "Insights" }).click();
+  await reportMenu(page, "Insights");
   await fanOut.getByRole("button", { name: "Find the follow-up searches" }).click();
   const blog = fanOut.getByRole("article", { name: "Follow-up searches for /blog/widget-sizes" });
   await expect(blog.getByRole("listitem").filter({ hasText: "widget sizes for small kitchens" })).toContainText(
@@ -967,7 +1003,7 @@ test("a paid report shows monthly Google searches with ranges and confidence", a
   });
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, keywordVolumes } })).json();
   await page.goto(`/beta/reports/${id}`);
-  await page.getByRole("tab", { name: "Insights" }).click();
+  await reportMenu(page, "Insights");
   const panel = page.getByRole("region", { name: "Monthly Google searches for your keywords" });
   await expect(panel).toContainText("widget pricing");
   await expect(panel).toContainText("high confidence");
@@ -1032,7 +1068,7 @@ test("a report shows each keyword's ranking trend and compares periods", async (
   };
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, rankTracking } })).json();
   await page.goto(`/beta/reports/${id}`);
-  await page.getByRole("tab", { name: "Insights" }).click();
+  await reportMenu(page, "Insights");
   const panel = page.getByRole("region", { name: "Where acme-widgets.example ranks on Google" });
   await expect(panel.getByText("▲ 5", { exact: true })).toBeVisible();
   await expect(panel.getByText("You: #3 on desktop, #6 on mobile")).toBeVisible();
@@ -1049,7 +1085,7 @@ test("a report shows each keyword's ranking trend and compares periods", async (
   await expect(panel.getByText("The comparison starts once there are checks from before this period.")).toBeVisible();
   await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id } });
   await page.reload();
-  await page.getByRole("tab", { name: "Insights" }).click();
+  await reportMenu(page, "Insights");
   await panel.getByLabel("Upload a CSV export").setInputFiles({
     name: "semrush-positions.csv",
     mimeType: "text/csv",
@@ -1129,7 +1165,7 @@ test("an owner charts years of search demand for tracked keywords, Trends style"
     })
   ).json();
   await page.goto(`/beta/reports/${id}`);
-  await page.getByRole("tab", { name: "Insights" }).click();
+  await reportMenu(page, "Insights");
   const panel = page.getByRole("region", { name: "How demand for your keywords moves" });
   await expect(panel.getByRole("button", { name: "widget pricing" })).toHaveAttribute("aria-pressed", "true");
   await expect(panel.getByText("Busiest in Dec", { exact: false }).first()).toBeVisible();
@@ -1247,7 +1283,7 @@ test("a report owner uploads a competitor's Top Pages export and gets a content 
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
 
   await page.goto(`/beta/reports/${id}`);
-  await page.getByRole("tab", { name: "Insights" }).click();
+  await reportMenu(page, "Insights");
   const panel = page.getByRole("region", {
     name: "What brings your competitors their search traffic, and what to publish next"
   });
@@ -1323,6 +1359,12 @@ test("an owner opens a site from the Sites list and sees its score, every page a
   await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("region", { name: "Score" })).toContainText("72");
   await expect(page.getByRole("region", { name: "Every page, by section" })).toBeVisible();
+  const map = page.getByRole("region", { name: "Every page, by section" });
+  const squares = map.getByRole("listbox").first();
+  await squares.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(squares.getByRole("option", { selected: true })).toHaveCount(1);
+  await expect(map.locator(".crawl-map-detail code")).toHaveText(/^\//);
 
   await page.getByRole("tab", { name: /^Reports/ }).click();
   await expect(page.getByRole("table", { name: "Reports for this site" }).getByRole("row")).toHaveCount(3);
