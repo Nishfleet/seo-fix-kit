@@ -7,8 +7,11 @@ import { HelpLink } from "../../components/HelpLink.jsx";
 import { formatShortDate } from "../../lib/format.js";
 import "./home.css";
 import { Sparkline } from "../../components/Sparkline.jsx";
-import { useNewLook } from "../../lib/new-look.js";
-import { HomeNew } from "./HomeNew.jsx";
+import { newLookOn, useNewLook } from "../../lib/new-look.js";
+
+const loadHomeNew = () => import("./HomeNew.jsx").then((module) => ({ default: module.HomeNew }));
+if (newLookOn()) loadHomeNew();
+const HomeNew = lazy(loadHomeNew);
 
 const PasskeyNudge = lazy(() => import("./PasskeyNudge.jsx"));
 const PasskeyRequiredCard = lazy(() => import("./PasskeyRequiredCard.jsx"));
@@ -272,36 +275,38 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
 
   if (newLook) {
     return (
-      <HomeNew
-        accountData={accountData}
-        auditPanel={auditPanel}
-        auditRef={auditRef}
-        fixes={groupFixes(repairItems).slice(0, 3)}
-        fixesHref={primaryAction?.href || ""}
-        footer={
-          <>
-            {loaded && !setupDone && <SetupSteps onAudit={openAudit} steps={steps} />}
-            {loaded && (
-              <Suspense fallback={null}>
-                <TeamInviteCard />
-                <PasskeyRequiredCard>
-                  <PasskeyNudge />
-                </PasskeyRequiredCard>
-              </Suspense>
-            )}
-          </>
-        }
-        message={message}
-        onCloseAudit={() => {
-          setAuditOpen(false);
-          setHashClosed(true);
-        }}
-        onOpenAudit={openAudit}
-        onRetry={onRetry}
-        openFixes={openFixes}
-        showAudit={showAudit}
-        status={status}
-      />
+      <Suspense fallback={<div aria-busy="true" className="app-page" />}>
+        <HomeNew
+          accountData={accountData}
+          auditPanel={auditPanel}
+          auditRef={auditRef}
+          fixes={groupFixes(repairItems).slice(0, 3)}
+          fixesHref={primaryAction?.href || ""}
+          footer={
+            <>
+              {loaded && !setupDone && <SetupSteps onAudit={openAudit} steps={steps} />}
+              {loaded && (
+                <Suspense fallback={null}>
+                  <TeamInviteCard />
+                  <PasskeyRequiredCard>
+                    <PasskeyNudge />
+                  </PasskeyRequiredCard>
+                </Suspense>
+              )}
+            </>
+          }
+          message={message}
+          onCloseAudit={() => {
+            setAuditOpen(false);
+            setHashClosed(true);
+          }}
+          onOpenAudit={openAudit}
+          onRetry={onRetry}
+          openFixes={openFixes}
+          showAudit={showAudit}
+          status={status}
+        />
+      </Suspense>
     );
   }
 
