@@ -14,6 +14,7 @@ import {
   toFixOf,
   weeklyAverage
 } from "../../lib/home-summary.js";
+import { issuePatternKey } from "../../../shared/fix-patterns.js";
 import "./home-new.css";
 
 const RANGES = [
@@ -36,26 +37,45 @@ const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` 
 const PERIOD = { 4: "over 4 weeks", 12: "over 12 weeks", 52: "over the year" };
 
 const changeTitle = (entry) => (typeof entry === "string" ? entry : entry?.title || entry?.label || "");
+const changeHref = (site) => site.reportPath || `/beta/sites/${encodeURIComponent(site.host)}`;
+
+/** @param {any[]} progress */
+function groupedChanges(progress) {
+  const groups = new Map();
+  let broke = 0;
+  let fixed = 0;
+  for (const site of progress) {
+    const changes = site.changes;
+    if (!changes) continue;
+    const grouped = [...(changes.broke || []), ...(changes.fixed || [])].some((entry) => entry?.pages != null);
+    const seen = { new: new Set(), fixed: new Set() };
+    for (const [kind, list] of /** @type {const} */ ([
+      ["new", changes.broke || []],
+      ["fixed", changes.fixed || []]
+    ])) {
+      for (const entry of list) {
+        const title = issuePatternKey(changeTitle(entry));
+        if (!changeTitle(entry)) continue;
+        seen[kind].add(title);
+        const key = `${kind}:${title}`;
+        const group = groups.get(key) || { kind, title, pages: 0, sites: [] };
+        group.pages += Number(entry?.pages) || 1;
+        if (!group.sites.includes(site)) group.sites.push(site);
+        groups.set(key, group);
+      }
+    }
+    broke += grouped ? Number(changes.brokeCount ?? seen.new.size) || 0 : seen.new.size;
+    fixed += grouped ? Number(changes.fixedCount ?? seen.fixed.size) || 0 : seen.fixed.size;
+  }
+  return { broke, fixed, items: [...groups.values()] };
+}
 
 /** @param {{ progress: any[], lastCheck: string }} props */
 function SinceLastCheck({ progress, lastCheck }) {
   const known = progress.some((site) => site.changes);
   if (known) {
-    const broke = progress.reduce(
-      (sum, site) => sum + (Number(site.changes?.brokeCount ?? site.changes?.broke?.length) || 0),
-      0
-    );
-    const fixed = progress.reduce(
-      (sum, site) => sum + (Number(site.changes?.fixedCount ?? site.changes?.fixed?.length) || 0),
-      0
-    );
+    const { broke, fixed, items } = groupedChanges(progress);
     if (!broke && !fixed) return <p className="nl-caption">Nothing changed at the last check on {lastCheck}.</p>;
-    const items = progress
-      .flatMap((site) => [
-        ...(site.changes?.broke || []).map((entry) => ({ kind: "new", site, title: changeTitle(entry) })),
-        ...(site.changes?.fixed || []).map((entry) => ({ kind: "fixed", site, title: changeTitle(entry) }))
-      ])
-      .filter((item, index, all) => item.title && all.findIndex((other) => other.title === item.title) === index);
     const newOnes = items.filter((item) => item.kind === "new");
     const fixedOnes = items.filter((item) => item.kind === "fixed");
     const firstNew = newOnes.slice(0, fixedOnes.length ? 2 : 3);
@@ -71,13 +91,20 @@ function SinceLastCheck({ progress, lastCheck }) {
         {shown.length > 0 && (
           <ul className="nl-home-changes">
             {shown.map((item, index) => (
-              <li key={`${item.site.host}-${index}`}>
-                <a href={item.site.reportPath || `/beta/sites/${encodeURIComponent(item.site.host)}`}>
+              <li key={`${item.kind}-${item.title}-${index}`}>
+                <a href={item.sites.length > 1 ? "/beta/reports" : changeHref(item.sites[0])}>
                   <span className={`nl-home-tag${item.kind === "new" ? " nl-bad" : ""}`}>
                     {item.kind === "new" ? "New" : "Fixed"}
                   </span>
                   <span className="nl-home-change-title">{item.title}</span>
-                  <span className="nl-caption">{item.site.host}</span>
+                  <span className="nl-caption">
+                    {[
+                      item.pages > 1 ? count(item.pages, "page") : "",
+                      item.sites.length > 1 ? count(item.sites.length, "site") : item.sites[0].host
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
                 </a>
               </li>
             ))}
@@ -152,7 +179,7 @@ function ExampleMap() {
           label: site.host,
           pages: site.pages,
           losing: site.critical,
-          name: `Example: ${site.host}, ${site.pages} pages, ${site.critical} losing points`,
+          name: `Example: ${site.host}, ${site.pages} pages, ${site.critical} with critical problems`,
           cells: bandFromCounts(site, per),
           meta: (
             <span className="nl-home-rowmeta nl-home-rowmeta-two">
@@ -172,6 +199,23 @@ function ExampleMap() {
   );
 }
 
+/** @param {Array<{ item: any, count: number, hosts: string[] }>} fixes */
+function byProblem(fixes) {
+  const groups = new Map();
+  for (const fix of fixes) {
+    const key = fix.item.title ? issuePatternKey(fix.item.title) : fix.item.nextActionLabel || fix.item.id;
+    const group = groups.get(key);
+    if (!group) {
+      groups.set(key, { ...fix, hosts: [...fix.hosts] });
+      continue;
+    }
+    group.count += fix.count;
+    for (const host of fix.hosts) if (!group.hosts.includes(host)) group.hosts.push(host);
+    if ((Number(fix.item.points) || 0) > (Number(group.item.points) || 0)) group.item = fix.item;
+  }
+  return [...groups.values()];
+}
+
 function fixHref(item, hosts, fallback) {
   if (hosts.length > 1) return "/beta/reports";
   if (!item.reportPath) return fallback || "/beta";
@@ -181,7 +225,7 @@ function fixHref(item, hosts, fallback) {
 /** @param {{
  *   accountData: any, auditPanel: import("react").ReactNode, status: string, message: string, onRetry: () => void,
  *   showAudit: boolean, onOpenAudit: (event?: any) => void, onCloseAudit: () => void, auditRef: any,
- *   fixes: Array<{ item: any, count: number, hosts: string[] }>, fixesHref: string, openFixes: number,
+ *   fixes: Array<{ item: any, count: number, hosts: string[] }>, fixesHref: string,
  *   footer: import("react").ReactNode, auditRun?: { status: string, host?: string }
  * }} props
  */
@@ -197,7 +241,6 @@ export function HomeNew({
   auditRef,
   fixes,
   fixesHref,
-  openFixes,
   footer,
   auditRun
 }) {
@@ -214,15 +257,16 @@ export function HomeNew({
   const first = series.length > 1 ? series[0].value : null;
   const problems = progress.reduce((sum, site) => sum + toFixOf(site), 0);
   const changesKnown = progress.some((site) => site.changes);
+  const grouped = useMemo(() => groupedChanges(progress), [progress]);
   const problemsChange = changesKnown
-    ? progress.reduce(
-        (sum, site) =>
-          sum +
-          (Number(site.changes?.brokeCount ?? site.changes?.broke?.length) || 0) -
-          (Number(site.changes?.fixedCount ?? site.changes?.fixed?.length) || 0),
-        0
-      )
+    ? grouped.broke - grouped.fixed
     : changes.reduce((sum, change) => sum + change.problems, 0);
+  const pagesKnown = progress.some((site) => site.pageStates && Number(site.pagesNow) > 0);
+  const pagesWithProblems = progress.reduce(
+    (sum, site) => sum + (Number(site.pageStates?.critical) || 0) + (Number(site.pageStates?.warning) || 0),
+    0
+  );
+  const pagesTotal = progress.reduce((sum, site) => sum + (Number(site.pagesNow) || 0), 0);
   const lastCheck = shortDate(
     progress
       .map((site) => site.latestAt)
@@ -329,10 +373,16 @@ export function HomeNew({
                         bad={problemsChange > 0}
                         change={changesKnown || changes.length ? signed(problemsChange) : ""}
                         label="To fix"
-                        note={changesKnown || changes.length ? (recent ? "this week" : "at the last check") : ""}
+                        note={changesKnown || changes.length ? "since the last check" : "problems"}
                         value={problems.toLocaleString("en-GB")}
                       />
-                      <Figure label="Fixes under way" value={openFixes.toLocaleString("en-GB")} />
+                      {pagesKnown && (
+                        <Figure
+                          label="Problem pages"
+                          note={`of ${pagesTotal.toLocaleString("en-GB")} pages`}
+                          value={pagesWithProblems.toLocaleString("en-GB")}
+                        />
+                      )}
                     </div>
                     {points.length > 1 && (
                       <Segmented label="Range" onChange={setRange} options={RANGES} value={range} />
@@ -367,8 +417,9 @@ export function HomeNew({
                 <Card action={fixesHref ? <a href={fixesHref}>All fixes</a> : null} fill title="Fix next">
                   {fixes.length ? (
                     <ol className="nl-home-fixes">
-                      {[...fixes]
+                      {byProblem(fixes)
                         .sort((a, b) => (Number(b.item.points) || 0) - (Number(a.item.points) || 0))
+                        .slice(0, 5)
                         .map(({ item, hosts }) => (
                           <li key={item.id}>
                             <a className="nl-home-fix" href={fixHref(item, hosts, fixesHref)}>
@@ -377,7 +428,7 @@ export function HomeNew({
                                 aria-hidden="true"
                               />
                               <span>
-                                <strong>{item.title || item.nextActionLabel}</strong>
+                                <strong>{item.title ? issuePatternKey(item.title) : item.nextActionLabel}</strong>
                                 <span className="nl-caption">
                                   {hosts.length > 1 ? `${hosts.length} sites` : item.targetHost || "Saved report"}
                                   <span className="nl-visually-hidden">, {item.severity || "notice"}</span>

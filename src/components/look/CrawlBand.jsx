@@ -1,7 +1,7 @@
 import { MAP_STATES } from "../../lib/map-states.js";
 import { Link } from "../../lib/router.jsx";
 
-const KEY_STATES = MAP_STATES.filter((state) => state.key !== "clean");
+const cellState = (key) => (key === "clean" ? "fine" : key);
 
 /** @param {{ cells: Array<{ state: string, pages: number }>, label?: string }} props
  */
@@ -20,12 +20,13 @@ export function CrawlBand({ cells, label }) {
   );
 }
 
-/** @param {{ rows: Array<{ key: string, label: string, href?: string, cells?: Array<{ state: string, pages: number }>, visual?: import("react").ReactNode, pages: number, losing: number, meta?: import("react").ReactNode, name?: string, sub?: string }>, head?: import("react").ReactNode, showKey?: boolean, per: number, formatCount?: (value: number) => string }} props
+/** @param {{ rows: Array<{ key: string, label: string, href?: string, cells?: Array<{ state: string, pages: number }>, visual?: import("react").ReactNode, pages: number, losing: number, meta?: import("react").ReactNode, name?: string, sub?: string }>, head?: import("react").ReactNode, showKey?: boolean, per: number, keyNote?: string, formatCount?: (value: number) => string }} props
  */
 export function CrawlBandRows({
   rows,
   per,
   head,
+  keyNote,
   showKey = true,
   formatCount = (value) => value.toLocaleString("en-GB")
 }) {
@@ -35,7 +36,8 @@ export function CrawlBandRows({
       <ul className="nl-band-list">
         {rows.map((row) => {
           const name =
-            row.name || `${row.label}: ${formatCount(row.pages)} pages, ${formatCount(row.losing)} losing points`;
+            row.name ||
+            `${row.label}: ${formatCount(row.pages)} pages, ${formatCount(row.losing)} with critical problems`;
           const body = (
             <>
               <span className="nl-band-name">
@@ -63,6 +65,7 @@ export function CrawlBandRows({
       </ul>
       {showKey && (
         <CrawlBandKey
+          note={keyNote}
           per={per}
           states={[...new Set(rows.flatMap((row) => (row.cells || []).map((cell) => cell.state)))]}
         />
@@ -71,14 +74,14 @@ export function CrawlBandRows({
   );
 }
 
-/** @param {{ per: number, states?: string[] }} props */
-export function CrawlBandKey({ per, states }) {
+/** @param {{ per: number, states?: string[], note?: string }} props */
+export function CrawlBandKey({ per, states, note }) {
   return (
     <p className="nl-band-key">
-      <span>{per === 1 ? "Each square is a page" : `Each square is ${per} pages`}</span>
-      {KEY_STATES.filter((state) => !states || states.includes(state.key)).map((state) => (
+      <span>{note || (per === 1 ? "Each square is a page" : `Each square is ${per} pages`)}</span>
+      {MAP_STATES.filter((state) => !states || states.includes(cellState(state.key))).map((state) => (
         <span key={state.key}>
-          <i aria-hidden="true" data-state={state.key} />
+          <i aria-hidden="true" data-state={cellState(state.key)} />
           {state.label}
         </span>
       ))}

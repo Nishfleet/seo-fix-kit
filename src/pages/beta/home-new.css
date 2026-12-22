@@ -379,3 +379,11 @@
 :root[data-look="new"] .nl-home .nl-cols {
   align-items: start;
 }
+
+@media (max-width: 600px) {
+  :root[data-look="new"] .nl-home .nl-figures {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

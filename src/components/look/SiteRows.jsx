@@ -6,6 +6,7 @@ import { bandFromCounts, pagesPerSquare } from "../../lib/crawl-band.js";
 
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0");
 const changeClass = (value) => (value == null ? "nl-zero" : value < 0 ? "nl-bad" : value === 0 ? "nl-zero" : "");
+const ONE_PAGE_SQUARES = 160;
 const count = (value, word) => `${value.toLocaleString("en-GB")} ${word}${value === 1 ? "" : "s"}`;
 
 function hasPageCounts(site) {
@@ -42,7 +43,14 @@ export function SiteRows({
     wanted || (latest.length && now - Math.max(...latest) < 7 * 86400000 ? "This week" : "Last check");
   const sites = worstFirst(unsorted);
   const banded = sites.some(hasPageCounts);
-  const per = banded ? pagesPerSquare(Math.max(...sites.map((site) => Number(site.pagesNow) || 0)), 160) : 1;
+  const per = banded
+    ? pagesPerSquare(Math.max(...sites.map((site) => Number(site.pagesNow) || 0)), ONE_PAGE_SQUARES)
+    : 1;
+  const small = (site) => hasPageCounts(site) && Number(site.pagesNow) <= ONE_PAGE_SQUARES;
+  const keyNote =
+    per > 1 && sites.some(small)
+      ? `Each square is ${per} pages, or one page on sites under ${ONE_PAGE_SQUARES} pages`
+      : undefined;
   const rows = sites.map((site) => {
     const change = lastChange(site);
     const toFix = toFixOf(site);
@@ -56,7 +64,7 @@ export function SiteRows({
       losing: Number(site.pageStates?.critical) || 0,
       name: `${site.host}: score ${site.scoreNow}${change == null ? "" : `, ${signed(change)} ${changeLabel === "This week" ? "this week" : "at the last check"}`}, ${count(toFix, "problem")} to fix${pages ? `, ${count(pages, "page")}` : ""}`,
       ...(hasPageCounts(site)
-        ? { cells: bandFromCounts({ pages, ...site.pageStates }, per) }
+        ? { cells: bandFromCounts({ pages, ...site.pageStates }, small(site) ? 1 : per) }
         : { visual: <TrendLine values={(site.points || []).map((point) => Number(point.score))} /> }),
       meta: (
         <span className="nl-home-rowmeta">
@@ -89,6 +97,7 @@ export function SiteRows({
           </span>
         </p>
       }
+      keyNote={keyNote}
       per={per}
       rows={rows}
       showKey={banded}
