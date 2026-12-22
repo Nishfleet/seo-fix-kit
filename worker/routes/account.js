@@ -30,7 +30,7 @@ import { hasFullReportAccess } from "../lib/plan-access.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { repairAccountSummaryFromItems } from "../../shared/account-repair-summary.js";
 import { buildSiteProgress, homeSiteFields } from "../../shared/site-progress.js";
-import { countToFix } from "../../shared/home-digest.js";
+import { countToFix } from "../../shared/fix-patterns.js";
 import { withProgressNotes } from "../lib/site-notes.js";
 
 const SITE_PROGRESS_LIMIT = 25;
