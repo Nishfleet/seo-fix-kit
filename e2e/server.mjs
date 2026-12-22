@@ -9,6 +9,7 @@ import { runAiVisibility } from "../worker/lib/ai-visibility.js";
 import { createTestD1 } from "../test/support/d1.mjs";
 import { fakeWordPress } from "../test/support/fake-wordpress.mjs";
 import { projectedScore, withScoreGains } from "../shared/audit-engine.js";
+import { scoreBreakdown } from "../shared/fix-patterns.js";
 import { rankRepairPlanBySearchValue } from "../shared/search-data.js";
 import { buildBusyReport } from "./fixtures/busy-report.mjs";
 
@@ -83,6 +84,19 @@ globalThis.fetch = async (input, options = {}) => {
   }
   if (url === `${DODO_API}/products/pdt_fix_pack`) {
     return Response.json({ price: { type: "one_time_price", price: 9900, currency: "USD" } });
+  }
+  if (url.startsWith("https://hooks.slack.com/services/T0000/")) return new Response("ok");
+  if (url.startsWith("https://discord.com/api/webhooks/0000/")) return new Response(null, { status: 204 });
+  if (url.startsWith(`${DODO_API}/subscriptions/sub_e2e`)) {
+    return Response.json({
+      status: "active",
+      cancel_at_next_billing_date: url.includes("sub_e2e_cancel"),
+      next_billing_date: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      recurring_pre_tax_amount: 9900,
+      currency: "USD",
+      product_id: "pdt_monitoring",
+      payment_frequency_interval: "Month"
+    });
   }
   if (url === `${DODO_API}/checkouts`) {
     dodoSessions += 1;
@@ -428,7 +442,11 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (url.pathname === "/__e2e/paid-fix-pack" && request.method === "POST") {
-      const { ownerEmail, reportId = "acme-widgets-example-paid" } = JSON.parse((await readBody(request)).toString());
+      const {
+        ownerEmail,
+        reportId = "acme-widgets-example-paid",
+        withPayment = false
+      } = JSON.parse((await readBody(request)).toString());
       const now = new Date().toISOString();
       env.WAITLIST_DB.insert("fix_requests", {
         id: seedId("fr-paid"),
@@ -437,6 +455,7 @@ const server = http.createServer(async (request, response) => {
         target_url: "https://acme-widgets.example/",
         target_host: "acme-widgets.example",
         status: "paid",
+        ...(withPayment ? { payment_id: seedId("pay_e2e"), payment_amount: 9900, payment_currency: "USD" } : {}),
         paid_at: now,
         created_at: now,
         updated_at: now
@@ -450,7 +469,11 @@ const server = http.createServer(async (request, response) => {
       (url.pathname === "/__e2e/ai-visibility/subscribe" || url.pathname === "/__e2e/plan") &&
       request.method === "POST"
     ) {
-      const { ownerEmail, offerKey = "proof_monitoring" } = JSON.parse((await readBody(request)).toString());
+      const {
+        ownerEmail,
+        offerKey = "proof_monitoring",
+        subscription = false
+      } = JSON.parse((await readBody(request)).toString());
       const now = new Date().toISOString();
       env.WAITLIST_DB.insert("offer_entitlements", {
         id: seedId("ent"),
@@ -458,6 +481,14 @@ const server = http.createServer(async (request, response) => {
         offer_key: offerKey,
         status: "active",
         source: "dodo_subscription",
+        ...(subscription
+          ? {
+              provider: "dodo",
+              subscription_id: seedId(subscription === "cancelled" ? "sub_e2e_cancel" : "sub_e2e"),
+              product_id: "pdt_monitoring",
+              current_period_end: new Date(Date.now() + 30 * 86_400_000).toISOString()
+            }
+          : {}),
         created_at: now,
         updated_at: now
       });
@@ -494,11 +525,15 @@ const server = http.createServer(async (request, response) => {
         pageSummaries,
         segmentBaseline,
         reportUrl,
-        busy
+        busy,
+        busyDrop,
+        findings,
+        servedError
       } = JSON.parse((await readBody(request)).toString());
       const id = seedId("acme-widgets-example");
       const report = {
         ...REPORT_FIXTURE,
+        summary: { ...REPORT_FIXTURE.summary, scoring: scoreBreakdown(REPORT_FIXTURE.findings) },
         repairPlan: searchPerformance ? rankRepairPlanBySearchValue(FIXTURE_PLAN, searchPerformance) : FIXTURE_PLAN,
         ...(searchPerformance ? { searchPerformance } : {}),
         ...(keywordVolumes ? { keywordVolumes } : {}),
@@ -506,7 +541,7 @@ const server = http.createServer(async (request, response) => {
         ...(rankTracking ? { rankTracking } : {}),
         ...(serpInsights ? { serpInsights } : {}),
         projectedScore: projectedScore(FIXTURE_PLAN, REPORT_FIXTURE.findings),
-        ...(busy ? buildBusyReport() : {}),
+        ...(busy ? buildBusyReport({ drop: busyDrop || {} }) : {}),
         id,
         reportPath: `/beta/reports/${id}`,
         ...(score === undefined ? {} : { score }),
@@ -515,9 +550,12 @@ const server = http.createServer(async (request, response) => {
         ...(pages ? { pages } : {}),
         ...(pageSummaries ? { pageSummaries } : {}),
         ...(segmentBaseline ? { segmentBaseline } : {}),
-        ...(reportUrl ? { url: reportUrl, origin: new URL(reportUrl).origin } : {})
+        ...(reportUrl ? { url: reportUrl, origin: new URL(reportUrl).origin } : {}),
+        ...(findings ? { findings, repairPlan: findings.length ? FIXTURE_PLAN : [] } : {}),
+        ...(servedError ? { servedError } : {})
       };
       const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+      if (busy) report.scannedAt = now;
       env.WAITLIST_DB.insert("audit_reports", {
         id,
         url: report.url,

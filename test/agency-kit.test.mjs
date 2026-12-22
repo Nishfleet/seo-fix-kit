@@ -8,6 +8,7 @@ import {
   pickWidgetProblems,
   projectedScore,
   proposalHtml,
+  proposalItems,
   prospectNeed,
   templateSummary
 } from "../shared/agency-kit.js";
@@ -270,7 +271,7 @@ test("a proposal page shows scope and price, and tells the agency once on the cl
   const html = await viewed.text();
   assert.ok(html.includes("Missing structured data"));
   assert.ok(html.includes("Book a call"));
-  assert.ok(html.includes(">75<"));
+  assert.ok(html.includes(">75<"), "the score after is the report score plus the listed gains");
   assert.equal(opened(), 0);
   assert.equal(db.rows(`SELECT first_viewed_at FROM agency_proposals`)[0].first_viewed_at, null);
   await call("GET", `/p/${proposal.id}?preview=1`, null, { cookie: "" });
@@ -292,6 +293,35 @@ test("a proposal page shows scope and price, and tells the agency once on the cl
   );
   await call("DELETE", `/api/agency/proposals/${proposal.id}`);
   assert.equal((await call("GET", `/p/${proposal.id}`)).status, 404);
+});
+
+test("a proposal sent before problems were grouped shows each problem once and the score its lines add up to", async () => {
+  const { db, call } = world();
+  const created = await call("POST", "/api/reports/client-report-0001/proposals", {
+    title: "SEO repair plan",
+    items: ["Missing title"],
+    price: 900
+  });
+  const { proposal } = await created.json();
+  const items = [
+    { title: "Missing meta description on home", severity: "critical", area: "Content", scoreGain: 16 },
+    { title: "Missing meta description on /about", severity: "critical", area: "Content", scoreGain: 16 },
+    { title: "Missing H1 on /pricing", severity: "critical", area: "Content", scoreGain: 12 }
+  ];
+  db.sqlite
+    .prepare("UPDATE agency_proposals SET items_json = ?, score = 48, projected_score = 92 WHERE id = ?")
+    .run(JSON.stringify(items), proposal.id);
+  const html = await (await call("GET", `/p/${proposal.id}`)).text();
+  assert.ok(html.includes("<strong>76</strong>"));
+  assert.ok(!html.includes(">92<"));
+  assert.equal((html.match(/Missing meta description/g) || []).length, 1);
+  const listed = await (await call("GET", "/api/agency/proposals")).json();
+  assert.equal(listed.proposals.find((item) => item.id === proposal.id).items, 2);
+  assert.equal(db.rows("SELECT projected_score FROM agency_proposals")[0].projected_score, 92);
+
+  db.sqlite.prepare("UPDATE agency_proposals SET projected_score = 70 WHERE id = ?").run(proposal.id);
+  const lower = await (await call("GET", `/p/${proposal.id}`)).text();
+  assert.ok(lower.includes("<strong>70</strong>"));
 });
 
 test("client portal: magic link, session, only the client's own reports, archive cuts access", async () => {
@@ -694,4 +724,54 @@ test("agency clients carry a 12-week score line from stored audits, and none wit
   );
   assert.equal(trend.scoreChange, 2);
   assert.deepEqual(listed.clients.find((client) => client.host === "thin.example").scoreHistory, []);
+});
+
+test("a proposal counts one problem on several pages once, and its score is the report's score plus the listed gains", async () => {
+  const { proposalPlan, proposalScore } = await import("../shared/proposal-scope.js");
+  const report = {
+    score: 48,
+    repairPlan: [
+      { severity: "critical", title: "Missing meta description on home", scoreGain: 16 },
+      { severity: "warning", title: "Missing H1 on /pricing", scoreGain: 12 },
+      { severity: "critical", title: "Missing meta description on /about", scoreGain: 16 }
+    ]
+  };
+  const plan = proposalPlan(report);
+  assert.deepEqual(
+    plan.map((item) => [item.title, item.pages, item.scoreGain]),
+    [
+      ["Missing meta description", 2, 16],
+      ["Missing H1 on /pricing", 1, 12]
+    ]
+  );
+  const items = proposalItems(report, ["Missing meta description on /about", "Missing H1 on /pricing"]);
+  assert.equal(items.length, 2);
+  assert.equal(proposalScore(report, items), 48 + 16 + 12);
+  assert.equal(proposalScore(report, items.slice(0, 1)), 48 + 16);
+  assert.equal(proposalScore({ ...report, score: 90 }, items), 100);
+});
+
+test("a client link paused by a lapsed plan names the agency, and the agency sees why", async () => {
+  const { db, env, call } = world();
+  env.SEOFIXKIT_TEASER_REPORTS = "true";
+  const saved = await call("POST", "/api/branding", { agencyName: "Northlight Digital" });
+  assert.equal(saved.status, 200, await saved.text());
+  const share = await (await call("POST", "/api/reports/client-report-0001/share", { clientName: "Client Co" })).json();
+  let list = await call("GET", "/api/reports/client-report-0001/shares");
+  assert.equal(list.status, 200);
+  await db
+    .prepare("UPDATE offer_entitlements SET status = 'cancelled', revoked_at = ?")
+    .bind(new Date(Date.now() - 60 * 86_400_000).toISOString())
+    .run();
+  const page = await call("GET", `/r/${share.share.id}`);
+  assert.equal(page.status, 403);
+  const html = await page.text();
+  assert.match(html, /Ask Northlight Digital for a new link\./);
+  assert.doesNotMatch(html, /SEO Fix Kit plan/);
+  const pdf = await call("GET", `/r/${share.share.id}.pdf`);
+  assert.equal(pdf.status, 403);
+  assert.match((await pdf.json()).error, /Ask Northlight Digital for a new link\./);
+  list = await call("GET", "/api/reports/client-report-0001/shares");
+  assert.equal(list.status, 402);
+  assert.equal((await list.json()).code, "PLAN_REQUIRED");
 });

@@ -27,7 +27,11 @@ test("in the new look the report list shows each change, moves with J and K, and
   await expect(page.getByRole("tab", { name: /All\s*2/ })).toHaveAttribute("aria-selected", "true");
   const newest = page.getByRole("row").filter({ hasText: "71" });
   await expect(newest).toContainText("fernway.example");
-  if (!isMobile) await expect(newest).toContainText("−6");
+  if (!isMobile) {
+    await expect(newest).toContainText("−6");
+    await expect(page.getByRole("columnheader", { name: "To fix" })).toBeVisible();
+    await expect(newest.getByRole("cell").nth(4)).toHaveText("5");
+  }
   await expect(page.getByText("1 – 2 of 2 reports")).toBeVisible();
 
   await page.getByPlaceholder("Search by site or page").fill("nothing-like-this");

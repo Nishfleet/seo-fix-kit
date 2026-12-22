@@ -35,7 +35,6 @@
   --btn-primary-shadow-hover: none;
   --focus-ring: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft);
   background: var(--bg);
-  font-variant-numeric: tabular-nums;
 }
 
 :where(:root[data-look="new"] body:has(.site-header) main) :is(h1, h2) {
@@ -106,4 +105,1503 @@
   :root[data-look="new"] .site-header .header-cta {
     padding: 0 12px;
   }
+}
+
+/* Server-rendered public pages: one content width with the header, no hero glow or grid, plain type. */
+:root[data-look="new"] body:has(.site-header) main {
+  max-width: 1180px;
+}
+
+:root[data-look="new"] body:has(.site-header) .hero-light::before,
+:root[data-look="new"] body:has(.site-header) .hero-light::after {
+  display: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .eyebrow {
+  color: var(--accent);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main h1 {
+  font-size: clamp(38px, 5vw, 56px);
+  letter-spacing: -0.025em;
+  line-height: 1.06;
+  max-width: 780px;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(p, li) {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] body:has(.site-header) main .lead {
+  color: var(--ink-2);
+  font-size: 18px;
+  max-width: 680px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .band {
+  border-top-color: var(--line-2);
+  padding: 56px 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .faq,
+:root[data-look="new"] body:has(.site-header) .faq details {
+  border-color: var(--line-2);
+}
+
+:root[data-look="new"] body:has(.site-header) .btn-secondary {
+  background: var(--surface-card);
+  border-color: var(--border-card);
+  box-shadow: none;
+  color: var(--ink);
+}
+
+:root[data-look="new"] body:has(.site-header) .btn-secondary:hover {
+  background: var(--surface-well);
+}
+
+/* The closing call to action: a light well with one accent button, not a dark glowing slab. */
+:root[data-look="new"] body:has(.site-header) .site-cta {
+  --bg: #f5f7fa;
+  --ink: #1a2b42;
+  --ink-2: #45566d;
+  --ink-3: #627189;
+  --ink-soft: #45566d;
+  --surface-card: #ffffff;
+  --surface-well: #f5f7fa;
+  --border-card: #dbe2eb;
+  --line-2: #edf1f6;
+  --surface: #ffffff;
+  --surface-hover: #f5f7fa;
+  --line-strong: #dbe2eb;
+  --line-hover: #c9d2de;
+  --accent-ink: #ffffff;
+  --btn-primary-bg: #00704a;
+  --btn-primary-bg-hover: #005c3d;
+  --btn-primary-shadow: none;
+  --btn-primary-shadow-hover: none;
+  background: var(--bg);
+  border-radius: 12px;
+  box-shadow: none;
+  color: var(--ink);
+}
+
+/* Pricing: the plans sit as white cards in one well, each ending on its button. The per-plan feature lists
+   stay in the page for readers and crawlers but are shown once, in the comparison table below. */
+:root[data-look="new"] body:has(.site-header) .plans {
+  background: var(--surface-well);
+  border-radius: 12px;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  margin: 0 0 24px;
+  padding: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan {
+  background: var(--surface-card);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px 22px;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan.featured {
+  background: var(--surface-card);
+  box-shadow: inset 0 2px 0 var(--accent-line);
+}
+
+:root[data-look="new"] body:has(.site-header) .plan h2 {
+  font-size: 16px;
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-badge {
+  background: var(--accent-soft);
+  color: var(--accent);
+  right: 18px;
+  top: 21px;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan:not(.featured) .plan-badge {
+  background: var(--surface-well);
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-price strong {
+  font-size: 40px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-price span {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-early-badge {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body:has(.site-header) .plan :is(.plan-early, .plan-annual) {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-summary {
+  font-size: 15px;
+  line-height: 1.55;
+  min-height: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .trial-timeline {
+  border-left-color: var(--line-2);
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan .trial-timeline li {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan > .btn {
+  margin-top: auto;
+  order: 1;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan > :is(.plan-includes, ul) {
+  display: none;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-note {
+  color: var(--ink-3);
+  font-size: 14px;
+  margin: 0 0 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-chooser {
+  color: var(--ink);
+  font-size: 16px;
+  margin: 0 0 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) .plan-note + .band {
+  margin-top: 48px;
+}
+
+:root[data-look="new"] body:has(.site-header) .compare :is(th, td) {
+  border-bottom-color: var(--line-2);
+  font-size: 14px;
+}
+
+:root[data-look="new"] body:has(.site-header) .compare thead th {
+  background: var(--surface-card);
+  border-bottom-color: var(--border-card);
+  box-shadow:
+    inset 0 -1px 0 var(--border-card),
+    0 6px 12px -10px rgb(15 23 42 / 0.25);
+  position: sticky;
+  top: var(--header-height);
+  z-index: 1;
+}
+
+:root[data-look="new"] body:has(.site-header) .compare thead th span {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] body:has(.site-header) .compare tbody th {
+  color: var(--ink);
+  font-weight: var(--weight-regular);
+}
+
+:root[data-look="new"] body:has(.site-header) .compare td {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] body:has(.site-header) .compare .dash {
+  color: var(--ink-3);
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) .compare :is(th, td) {
+    font-size: 12px;
+  }
+}
+
+/* Phones: the chat pill would sit over the page's text and buttons; support stays one tap away in the footer. */
+@media (max-width: 720px) {
+  :root[data-look="new"] body:has(.site-header) #sfk-chat .sfk-chat-toggle {
+    display: none;
+  }
+}
+
+/* Pricing, arranged by /new-look-site.js under the preview: the Pro trial steps sit under the cards,
+   the comparison rows are grouped, and phones pick one plan at a time. */
+:root[data-look="new"] body:has(.site-header) .trial-strip {
+  align-items: baseline;
+  border-bottom: 1px solid var(--line-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 24px;
+  padding: 4px 0 20px;
+}
+
+:root[data-look="new"] body:has(.site-header) .trial-strip-title {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .trial-strip .trial-timeline {
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .trial-strip .trial-timeline li {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .trial-strip .plan-annual {
+  color: var(--ink-3);
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .compare-group th[scope="colgroup"] {
+  border-bottom-color: var(--border-card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
+  padding: 28px 12px 10px;
+  text-align: left;
+}
+
+:root[data-look="new"] body:has(.site-header) .compare-picker {
+  display: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .band.case-band {
+  align-items: center;
+  background: var(--surface-well);
+  border: 0;
+  border-radius: 12px;
+  column-gap: 48px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin-top: 48px;
+  padding: 40px;
+}
+
+:root[data-look="new"] body:has(.site-header) .case-band > :not(.case-figure) {
+  grid-column: 2;
+}
+
+:root[data-look="new"] body:has(.site-header) .case-figure {
+  color: var(--ink);
+  display: flex;
+  font-size: 72px;
+  font-weight: var(--weight-regular);
+  gap: 16px;
+  grid-row: 1 / span 3;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) .case-figure .case-arrow {
+  color: var(--ink-3);
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) .compare-picker {
+    background: var(--surface-well);
+    border-radius: 10px;
+    display: grid;
+    gap: 4px;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    margin: 0 0 16px;
+    padding: 4px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare-picker button {
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    color: var(--ink-2);
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    font-weight: var(--weight-medium);
+    line-height: 1.25;
+    min-height: 44px;
+    padding: 4px 6px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare-picker button[aria-pressed="true"] {
+    background: var(--surface-card);
+    color: var(--ink);
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare .compare-off {
+    display: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare[data-grouped] :is(th, td) {
+    font-size: 14px;
+    overflow-wrap: normal;
+    padding: 12px 8px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare[data-grouped] {
+    table-layout: auto;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare[data-grouped] tr > :first-child {
+    width: 60%;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare[data-grouped] tr > :not(:first-child) {
+    text-align: right;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .compare[data-grouped] .compare-group th[scope="colgroup"] {
+    padding-top: 24px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .band.case-band {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 28px 22px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .case-band > :not(.case-figure) {
+    grid-column: 1;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .case-figure {
+    font-size: 56px;
+    grid-row: auto;
+    margin-bottom: 20px;
+  }
+}
+
+/* Shared blocks on every server page: wells instead of tinted, bordered boxes, and sentence-case labels. */
+:root[data-look="new"] body:has(.site-header) main :is(.kicker, .eyebrow) {
+  color: var(--accent);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.panel, .package-card, .receipt, .boundary, .check-form) {
+  background: var(--surface-well);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+:root[data-look="new"]
+  body:has(.site-header)
+  main
+  :is(.panel, .package-card, .receipt)
+  > :is(strong, span:first-child) {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.panel, .receipt, .boundary) :is(p, li, dd, td) {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-list {
+  gap: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-list li {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line-2);
+  padding: 14px 0;
+}
+
+/* Sample report: severity as a small square and a word, as in the app; problems as rows, not boxes. */
+:root[data-look="new"] body:has(.site-header) .demo-sev {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: var(--ink-2);
+  display: inline-flex;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: var(--weight-medium);
+  gap: 6px;
+  letter-spacing: 0;
+  padding: 0;
+  text-transform: capitalize;
+}
+
+:root[data-look="new"] body:has(.site-header) .demo-sev::before {
+  background: var(--square-notice);
+  border-radius: 2px;
+  content: "";
+  height: 8px;
+  width: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) .demo-sev-critical::before {
+  background: var(--bad);
+}
+
+:root[data-look="new"] body:has(.site-header) .demo-sev-warning::before {
+  background: var(--warn);
+}
+
+:root[data-look="new"] body:has(.site-header) .demo-sev-good::before {
+  background: var(--accent-line);
+}
+
+:root[data-look="new"] body:has(.site-header) .demo-issue {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line-2);
+  border-radius: 0;
+  margin: 0;
+}
+
+/* Tabular figures only where numbers line up: in Inter they also widen the hyphen, which reads as "7 - day". */
+:root[data-look="new"] body:has(.site-header) :is(.plan-price, .case-figure) {
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look="new"] body:has(.site-header) section[aria-label="Frequently asked questions"] > h2 + p {
+  display: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .band.case-band + .band {
+  border-top: 0;
+}
+
+/* Folded sections: content a click away, as in the app. */
+:root[data-look="new"] body:has(.site-header) main details.fold {
+  border-top: 1px solid var(--line-2);
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold:last-of-type {
+  border-bottom: 1px solid var(--line-2);
+  margin-bottom: 48px;
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold > summary {
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: var(--weight-semibold);
+  list-style: none;
+  padding: 18px 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold > summary::after {
+  color: var(--ink-3);
+  content: "+";
+  float: right;
+  font-weight: var(--weight-regular);
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold[open] > summary::after {
+  content: "−";
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold > .band {
+  border-top: 0;
+  padding: 8px 0 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold > :is(.receipt, .boundary) {
+  margin-bottom: 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold .band h2 {
+  font-size: 18px;
+}
+
+/* Case study: each score carries what changed to get there. */
+:root[data-look="new"] body:has(.site-header) main .score-steps .panel {
+  align-content: start;
+}
+
+:root[data-look="new"] body:has(.site-header) main .step-change {
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 8px 0 0;
+  padding-top: 12px;
+}
+
+/* How it works: each step of the loop drawn on a small crawl map. */
+:root[data-look="new"] body:has(.site-header) main .loop-map {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .loop-map i {
+  aspect-ratio: 1;
+  background: var(--square-fine);
+  border-radius: 1.5px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .loop-map .sq-bad {
+  background: var(--bad);
+}
+
+:root[data-look="new"] body:has(.site-header) main .loop-map .sq-warn {
+  background: var(--warn);
+}
+
+:root[data-look="new"] body:has(.site-header) main .loop-map .sq-notice {
+  background: var(--square-notice);
+}
+
+:root[data-look="new"] body:has(.site-header) main .loop-map .sq-fixed {
+  background: var(--accent-line);
+}
+
+:root[data-look="new"] body:has(.site-header) main .loop-map .sq-dim {
+  background: var(--line-2);
+}
+
+:root[data-look="new"] body:has(.site-header) main .fold-link {
+  margin: 0 0 24px;
+}
+
+/* Free check: one example result under the field, then the four facts as a plain list. */
+:root[data-look="new"] body:has(.site-header) main .check-example {
+  background: var(--surface-well);
+  border-radius: 12px;
+  margin: 0 0 32px;
+  padding: 28px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example-label {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin: 0 0 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example h2 {
+  font-size: 20px;
+  margin: 0 0 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example table {
+  background: var(--surface-card);
+  border-collapse: collapse;
+  border-radius: 8px;
+  font-size: 15px;
+  overflow: hidden;
+  width: 100%;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example :is(th, td) {
+  border-top: 1px solid var(--line-2);
+  color: var(--ink);
+  font-weight: var(--weight-regular);
+  padding: 12px 16px;
+  text-align: left;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example thead th {
+  border-top: 0;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example .is-bad {
+  color: var(--bad);
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example .is-raw {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] body:has(.site-header) main .verdict {
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+:root[data-look="new"] body:has(.site-header) main .verdict::before {
+  border-radius: 2px;
+  content: "";
+  display: inline-block;
+  height: 8px;
+  margin-right: 8px;
+  vertical-align: 1px;
+  width: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .verdict-alarm::before {
+  background: var(--line-2);
+  outline: 1px solid var(--ink-3);
+  outline-offset: -1px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .verdict-ok::before {
+  background: var(--accent-line);
+}
+
+:root[data-look="new"] body:has(.site-header) main .verdict-bad {
+  color: var(--bad);
+}
+
+:root[data-look="new"] body:has(.site-header) main .verdict-bad::before {
+  background: var(--bad);
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example tr:has(.verdict-bad) {
+  background: color-mix(in srgb, var(--bad) 5%, transparent);
+}
+
+/* How it works: what it checks, as short named groups; the long lists are folded. */
+:root[data-look="new"] body:has(.site-header) main .check-groups {
+  display: grid;
+  gap: 0 32px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-groups > div {
+  border-top: 1px solid var(--line-2);
+  padding: 14px 0 18px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-groups dt {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  margin: 0 0 4px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-groups dd {
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .band details.fold {
+  margin: 0 0 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .band details.fold > ul {
+  margin: 0 0 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .ai-lede {
+  color: var(--ink-2);
+  font-size: 18px;
+  line-height: 1.5;
+  margin: 0 0 20px;
+  max-width: 44em;
+}
+
+:root[data-look="new"] body:has(.site-header) main .ai-lede strong {
+  color: var(--ink);
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold > section > ul {
+  margin: 0 0 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example-note {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 16px 0 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-facts {
+  gap: 24px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-facts .panel {
+  background: none;
+  border-radius: 0;
+  border-top: 1px solid var(--line-2);
+  padding: 16px 0 0;
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main .check-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .check-example {
+    padding: 20px 16px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .check-example :is(th, td) {
+    padding: 10px 8px;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example {
+  margin-top: 16px;
+}
+
+/* Sample report on phones: the false alarms table wraps inside the page instead of running off it. */
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table {
+    min-width: 0;
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table :is(th, td) {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    padding: 8px 6px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table thead th:nth-child(2),
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table td:nth-of-type(1) {
+    white-space: nowrap;
+    width: 56px;
+  }
+}
+
+/* Use-case pages: one example per page, right under the opening. */
+:root[data-look="new"] body:has(.site-header) main .check-example-scroll {
+  overflow-x: auto;
+}
+
+:root[data-look="new"] body:has(.site-header) main > :is(.check-example, .store-chart, .client-report, .split-view) {
+  margin: 8px 0 40px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-view {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-pane {
+  background: var(--surface-well);
+  border-radius: 12px;
+  display: grid;
+  gap: 14px;
+  grid-template-rows: auto 1fr auto;
+  margin: 0;
+  padding: 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-title {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-pane pre {
+  background: #0f1b2d;
+  border-radius: 8px;
+  color: #c9d4e3;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+  min-height: 180px;
+  overflow-x: auto;
+  padding: 18px 20px;
+  white-space: pre;
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-page {
+  background: var(--surface-card);
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  display: grid;
+  gap: 10px;
+  min-height: 180px;
+  padding: 18px 20px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-page > span {
+  background: var(--line-2);
+  border-radius: 3px;
+  display: block;
+  height: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-page .split-nav {
+  background: linear-gradient(90deg, var(--line-2) 0 18%, transparent 18% 24%, var(--line-2) 24% 40%, transparent 40%);
+  height: 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-page strong {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-page .short {
+  width: 60%;
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-page .split-links {
+  background: linear-gradient(
+    90deg,
+    var(--accent-line) 0 14%,
+    transparent 14% 18%,
+    var(--accent-line) 18% 32%,
+    transparent 32% 36%,
+    var(--accent-line) 36% 50%,
+    transparent 50%
+  );
+  height: 6px;
+  margin-top: auto;
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-pane figcaption,
+:root[data-look="new"] body:has(.site-header) main .split-note {
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-note {
+  grid-column: 1 / -1;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.store-chart, .client-report) {
+  background: var(--surface-well);
+  border-radius: 12px;
+  padding: 28px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .store-chart h2 {
+  font-size: 20px;
+  margin: 0 0 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .store-chart ol {
+  background: var(--surface-card);
+  border-radius: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 4px 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .store-chart li {
+  align-items: center;
+  border-top: 1px solid var(--line-2);
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 4.5em;
+  padding: 12px 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .store-chart li:first-child {
+  border-top: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .store-name {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .store-squares {
+  display: grid;
+  gap: 2px;
+  grid-template-columns: repeat(26, minmax(0, 1fr));
+}
+
+:root[data-look="new"] body:has(.site-header) main .store-squares i {
+  aspect-ratio: 1;
+  background: var(--line-2);
+  border-radius: 1.5px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .store-squares i.on {
+  background: var(--ink);
+}
+
+:root[data-look="new"] body:has(.site-header) main .store-count {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] body:has(.site-header) main .client-report {
+  display: grid;
+  gap: 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .client-report-top {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+:root[data-look="new"] body:has(.site-header) main .client-logo {
+  border: 1px dashed var(--ink-3);
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
+  padding: 6px 12px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .client-domain {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .client-score p {
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .client-score p:last-child {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] body:has(.site-header) main .client-figure {
+  color: var(--ink);
+  font-size: 48px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+:root[data-look="new"] body:has(.site-header) main .client-fixes {
+  background: var(--surface-card);
+  border-radius: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 4px 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .client-fixes li {
+  align-items: center;
+  border-top: 1px solid var(--line-2);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 12px 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .client-fixes li:first-child {
+  border-top: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .client-fixed {
+  color: var(--accent-line);
+  font-size: 13px;
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body:has(.site-header) main .client-gain {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main .split-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.store-chart, .client-report, .split-pane) {
+    padding: 20px 16px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .store-chart li {
+    gap: 6px 12px;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .store-squares {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .client-figure {
+    font-size: 40px;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main > .about-proof {
+  background: var(--surface-well);
+  border-radius: 12px;
+  margin: 8px 0 40px;
+  padding: 28px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .about-proof p {
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .about-proof p:last-child {
+  color: var(--ink-2);
+  margin-top: 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .about-step {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] body:has(.site-header) main .client-report .check-example-note {
+  margin: 0;
+}
+
+/* Example tables on phones: one block per row, each value under its column name. */
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) main .stack-table {
+    min-width: 0;
+    width: 100%;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) thead {
+    display: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) tr {
+    border-top: 1px solid var(--line-2);
+    display: grid;
+    gap: 6px 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) tr:first-child {
+    border-top: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) :is(th, td) {
+    border: 0;
+    padding: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) th[scope="row"],
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) td.verdict {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) th[scope="row"] {
+    font-weight: var(--weight-semibold);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.check-example-scroll, .stack-table) td[data-head]::before {
+    color: var(--ink-3);
+    content: attr(data-head);
+    display: block;
+    font-size: 12px;
+    font-weight: var(--weight-regular);
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-verdict {
+  font-size: 14px;
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) main .stack-table tbody th {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .stack-table td[colspan] {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .about-proof .client-figure {
+    font-size: 30px;
+    white-space: nowrap;
+  }
+}
+
+/* Legal pages: narrow reading column with a contents list at the side. */
+:root[data-look="new"] body:has(.site-header) main.legal-page {
+  align-items: start;
+  display: grid;
+  gap: 56px;
+  grid-template-columns: minmax(0, 68ch) 220px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .legal-toc {
+  font-size: 14px;
+  position: sticky;
+  top: calc(var(--header-height) + 24px);
+}
+
+:root[data-look="new"] body:has(.site-header) main .legal-toc p {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .legal-toc ol {
+  border-left: 1px solid var(--line-2);
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 14px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .legal-toc li + li {
+  margin-top: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .legal-toc a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .legal-toc a:hover {
+  color: var(--ink);
+}
+
+/* Support: contact first, then the four things people come for. */
+:root[data-look="new"] body:has(.site-header) main .support-top {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin: 8px 0 40px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .support-contact {
+  background: var(--surface-well);
+  border-radius: 12px;
+  padding: 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .support-mail {
+  display: inline-block;
+  font-size: 22px;
+  font-weight: var(--weight-semibold);
+  margin: 2px 0 12px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .support-intro {
+  color: var(--ink-2);
+  font-size: 15px;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .support-links,
+:root[data-look="new"] body:has(.site-header) main .row-list,
+:root[data-look="new"] body:has(.site-header) main .compare-blocks,
+:root[data-look="new"] body:has(.site-header) main .week-top {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .support-links {
+  border-top: 1px solid var(--line-2);
+}
+
+:root[data-look="new"] body:has(.site-header) main .support-links a,
+:root[data-look="new"] body:has(.site-header) main .row-list a {
+  border-bottom: 1px solid var(--line-2);
+  color: var(--ink-2);
+  display: grid;
+  gap: 2px 16px;
+  padding: 14px 0;
+  text-decoration: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.support-links, .row-list) strong {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.support-links, .row-list) a:hover strong {
+  color: var(--accent-line);
+}
+
+/* Tools and integrations: plain rows with a filter, not boxes. */
+:root[data-look="new"] body:has(.site-header) main .row-list {
+  border-top: 1px solid var(--line-2);
+  column-gap: 40px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:root[data-look="new"] body:has(.site-header) main .row-list a {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root[data-look="new"] body:has(.site-header) main .row-list span {
+  font-size: 14px;
+  grid-column: 1;
+}
+
+:root[data-look="new"] body:has(.site-header) main .row-list em {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-style: normal;
+  grid-column: 2;
+  grid-row: 1;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tools-check {
+  background: var(--surface-well);
+  border-radius: 12px;
+  margin: 8px 0 24px;
+  padding: 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tools-check label {
+  color: var(--ink);
+  display: block;
+  font-weight: var(--weight-semibold);
+  margin: 0 0 10px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tools-check-row {
+  display: flex;
+  gap: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tools-check-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .list-filter {
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .list-filter input {
+  max-width: 420px;
+  width: 100%;
+}
+
+:root[data-look="new"] body:has(.site-header) main .list-filter-empty {
+  color: var(--ink-3);
+  margin: 12px 0 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .list-tools {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .group-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .group-chips button {
+  background: var(--surface-card);
+  border: 1px solid var(--border-card);
+  border-radius: 999px;
+  color: var(--ink-2);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  padding: 5px 12px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .group-chips button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+:root[data-look="new"] body:has(.site-header) main .growth-section.is-off,
+:root[data-look="new"] body:has(.site-header) main [data-filter-item][hidden],
+:root[data-look="new"] body:has(.site-header) main [data-filter-group][hidden] {
+  display: none;
+}
+
+/* Compare: one block per tool. */
+:root[data-look="new"] body:has(.site-header) main .compare-blocks > li {
+  border-top: 1px solid var(--line-2);
+  display: grid;
+  gap: 8px 32px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  padding: 20px 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-block-head h3 {
+  font-size: 17px;
+  margin: 0 0 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-block-head p {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-blocks dl {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-blocks dt {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin: 0 0 4px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-blocks dd {
+  color: var(--ink);
+  font-size: 15px;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-block-links {
+  font-size: 14px;
+  grid-column: 2;
+  margin: 0;
+}
+
+/* Changelog: the week's highlights, everything else folded. */
+:root[data-look="new"] body:has(.site-header) main .week-top {
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .week-top li {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  padding: 6px 0 6px 18px;
+  position: relative;
+}
+
+:root[data-look="new"] body:has(.site-header) main .week-top li::before {
+  background: var(--accent-line);
+  border-radius: 2px;
+  content: "";
+  height: 7px;
+  left: 0;
+  position: absolute;
+  top: 15px;
+  width: 7px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .changelog-week details.fold:last-of-type {
+  margin-bottom: 0;
+}
+
+/* Blog: date on its own line, then a larger title. */
+:root[data-look="new"] body:has(.site-header) main .post-row {
+  border-top: 1px solid var(--line-2);
+  display: grid;
+  gap: 6px;
+  padding: 22px 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .post-row time {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .post-row > a {
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .post-row > a:hover {
+  color: var(--accent-line);
+}
+
+:root[data-look="new"] body:has(.site-header) main .post-row > span {
+  color: var(--ink-2);
+  max-width: 68ch;
+}
+
+@media (max-width: 900px) {
+  :root[data-look="new"] body:has(.site-header) main.legal-page {
+    display: block;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .legal-toc {
+    display: none;
+  }
+
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    :is(.support-top, .row-list, .compare-blocks > li, .compare-blocks dl) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .compare-block-links {
+    grid-column: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) main .tools-check-row {
+    flex-direction: column;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-row > a {
+    font-size: 19px;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.support-links, .row-list, .legal-toc) a,
+:root[data-look="new"] body:has(.site-header) main :is(.support-links, .row-list) span {
+  font-weight: var(--weight-regular);
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-block-head h3 a {
+  color: var(--ink);
+}
+
+:root[data-look="new"] body:has(.site-header) main .post-row:first-child {
+  border-top: 0;
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) main .group-chips {
+    flex-wrap: nowrap;
+    margin: 0 -16px;
+    overflow-x: auto;
+    padding: 0 16px 4px;
+    scrollbar-width: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .group-chips button {
+    flex: none;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .support-top {
+  align-items: start;
 }

@@ -47,7 +47,6 @@ import {
   pollAuditJob,
   loadAdmin
 } from "../../lib/requests.js";
-import { AdminDashboard } from "../admin/AdminDashboard.jsx";
 import { DeveloperApiPanel, ReportsPage } from "./CustomerDashboard.jsx";
 import { Overview } from "./HomePage.jsx";
 import { SitesPage } from "./SitesPage.jsx";
@@ -60,6 +59,7 @@ import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { forgetAccountSummary } from "../../lib/account-warmup.js";
 import { newLookOn } from "../../lib/new-look.js";
+import { ProblemBoundary } from "../../components/look/ProblemBoundary.jsx";
 import { StartupFallback } from "../../components/StartupGuard.jsx";
 newLookOn();
 
@@ -81,7 +81,13 @@ const TeaserReport = lazy(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
 );
 const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
+const AdminDashboard = lazy(() =>
+  import("../admin/AdminDashboard.jsx").then((module) => ({ default: module.AdminDashboard }))
+);
 const LookGallery = lazy(() => import("./LookGallery.jsx"));
+const ProblemPage = lazy(() =>
+  import("../../components/look/ProblemPage.jsx").then((module) => ({ default: module.ProblemPage }))
+);
 const BillingPortal = lazy(() =>
   import("../billing/BillingPortal.jsx").then((module) => ({ default: module.BillingPortal }))
 );
@@ -114,6 +120,7 @@ let pendingSignOut = Promise.resolve();
 
 /** @type {Set<unknown>} */
 const SESSION_QUERY_ROOTS = new Set(["session", "access-token"]);
+const HOME_PATHS = new Set(["/beta", "/beta/", "/beta/connect-ai", "/beta/leads"]);
 
 export function BetaApp() {
   const location = useLocation();
@@ -750,30 +757,32 @@ export function BetaApp() {
     replaceUrl("/beta");
   }
 
-  const shell = (children) => (
+  const shell = (children, current = section) => (
     <AppShell
       onSignOut={signOut}
       ownerEmail={ownerEmail}
-      section={section}
+      section={current}
       userEmail={session?.userEmail || ""}
       showOps={accountData?.owner?.accessMode === "founder-override" || isAdminRoute}
     >
-      {children}
+      {newLookOn() ? <ProblemBoundary resetKey={location.pathname}>{children}</ProblemBoundary> : children}
     </AppShell>
   );
 
   if (isAdminRoute) {
     return shell(
       <div className="app-page app-page-wide">
-        <AdminDashboard
-          adminData={adminData}
-          adminMessage={adminMessage}
-          adminStatus={adminStatus}
-          adminToken={adminToken}
-          onLoad={() => loadAdmin(adminToken, setAdminData, setAdminStatus, setAdminMessage, () => setAdminToken(""))}
-          onTokenChange={setAdminToken}
-          onInviteCreated={() => loadAdmin("", setAdminData, setAdminStatus, setAdminMessage)}
-        />
+        <Suspense fallback={<LoadingAuditState message="Loading the admin dashboard" />}>
+          <AdminDashboard
+            adminData={adminData}
+            adminMessage={adminMessage}
+            adminStatus={adminStatus}
+            adminToken={adminToken}
+            onLoad={() => loadAdmin(adminToken, setAdminData, setAdminStatus, setAdminMessage, () => setAdminToken(""))}
+            onTokenChange={setAdminToken}
+            onInviteCreated={() => loadAdmin("", setAdminData, setAdminStatus, setAdminMessage)}
+          />
+        </Suspense>
       </div>
     );
   }
@@ -815,7 +824,23 @@ export function BetaApp() {
         </nav>
         <section className="audit-stage" aria-live="polite">
           {reportQuery.isPending && <LoadingAuditState message="Loading report…" />}
-          {reportQuery.isError && (
+          {reportQuery.isError && newLookOn() && (
+            <Suspense fallback={null}>
+              <ProblemPage
+                back={{ to: "/beta/reports", label: "Back to reports" }}
+                detail={reportQuery.error?.message || ""}
+                kind={
+                  reportQuery.error?.status === 403
+                    ? "noAccess"
+                    : reportQuery.error?.status === 404
+                      ? "reportMissing"
+                      : "error"
+                }
+                onRetry={[403, 404].includes(reportQuery.error?.status) ? null : () => reportQuery.refetch()}
+              />
+            </Suspense>
+          )}
+          {reportQuery.isError && !newLookOn() && (
             <ErrorAuditState
               hint={
                 reportQuery.error?.status === 503
@@ -928,7 +953,7 @@ export function BetaApp() {
 
   if (section === "developers") {
     return shell(
-      <div className="app-page settings-page">
+      <div className={newLookOn() ? "app-page nl-page settings-page" : "app-page settings-page"}>
         <PageHeader title="Developers" />
         <DeveloperApiPanel
           apiTokenSecret={apiTokenSecret}
@@ -955,6 +980,15 @@ export function BetaApp() {
           webhookUrl={webhookUrl}
         />
       </div>
+    );
+  }
+
+  if (newLookOn() && section === "overview" && !HOME_PATHS.has(location.pathname)) {
+    return shell(
+      <Suspense fallback={null}>
+        <ProblemPage kind="notFound" />
+      </Suspense>,
+      "notFound"
     );
   }
 
