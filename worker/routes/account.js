@@ -76,35 +76,72 @@ async function getAccountSummary(request, env) {
       .catch(() => ({ results: [] }))
   ]);
   const reportRows = reports.results;
-  const [repairQueueRows, repairActionRows] = await Promise.all([
+  const schedules = auditSchedules.results.map(auditScheduleResponse);
+  const repairRows = Promise.all([
     accountRepairRowsForReports(env, access, reportRows, "repair_queue_items"),
     accountRepairRowsForReports(env, access, reportRows, "repair_agent_actions")
   ]);
-  const fallbackReports = await accountFallbackRepairReports(
-    env,
-    access,
-    reportRows,
-    repairQueueRows.results,
-    auditSchedules.results
-  );
-  const fallbackReportById = new Map(
-    await Promise.all(fallbackReports.map(async (row) => [row.id, parseJson(await reportJsonForRow(env, row), {})]))
-  );
+  const fallbackReportById = repairRows.then(async ([repairQueueRows]) => {
+    const fallbackReports = await accountFallbackRepairReports(
+      env,
+      access,
+      reportRows,
+      repairQueueRows.results,
+      auditSchedules.results
+    );
+    return new Map(
+      await Promise.all(fallbackReports.map(async (row) => [row.id, parseJson(await reportJsonForRow(env, row), {})]))
+    );
+  });
+  const [
+    [repairQueueRows, repairActionRows],
+    fallbackById,
+    unlocked,
+    offers,
+    monitoring,
+    agencyWorkspace,
+    uptimeIncluded,
+    entitlements,
+    agencyExtras,
+    progress
+  ] = await Promise.all([
+    repairRows,
+    fallbackReportById,
+    Promise.all(reportRows.map((row) => hasFullReportAccess(env, access, reportListItem(row).id))),
+    offerCatalogForOwner(env, access.ownerEmail),
+    monitoringAccessForOwner(env, access.ownerEmail, schedules.length),
+    agencyWorkspaceAccessForOwner(env, access.ownerEmail),
+    uptimeAlertsIncluded(env, access.ownerEmail, access),
+    offerEntitlementsForOwner(env, access.ownerEmail),
+    hasAgencyExtras(env, access.ownerEmail, access),
+    withProgressNotes(
+      env,
+      access.ownerEmail,
+      buildSiteProgress(
+        progressReports.results.map((row) => ({
+          url: row.url,
+          score: row.score,
+          totalFindings: row.total_findings,
+          pagesScanned: row.pages_scanned,
+          createdAt: row.created_at,
+          reportPath: row.report_exists ? `/beta/reports/${row.report_id}` : ""
+        })),
+        schedules,
+        { limit: SITE_PROGRESS_LIMIT }
+      )
+    )
+  ]);
 
   const reportContexts = reportRows.map((row) => ({
     row,
-    report: fallbackReportById.get(row.id) || {},
+    report: fallbackById.get(row.id) || {},
     response: reportListItem(row)
   }));
   const recentReports = reportContexts.map((context) => context.response);
   const requests = fixRequests.results.map((row) => billingFixRequestResponse(row));
   const recentAuditJobs = auditJobs.results.map(auditJobResponse);
   const sites = siteClaims.results.map(siteClaimResponse);
-  const schedules = auditSchedules.results.map(auditScheduleResponse);
   const verifiedSites = sites.filter((site) => site.status === "verified").length;
-  const unlocked = await Promise.all(
-    reportContexts.map((context) => hasFullReportAccess(env, access, context.response.id))
-  );
   const unlockedContexts = reportContexts.filter((_context, index) => unlocked[index]);
   const repairAgent = accountRepairAgentSummary(
     unlockedContexts,
@@ -112,32 +149,12 @@ async function getAccountSummary(request, env) {
     repairActionRows.results,
     schedules
   );
-  const offers = await offerCatalogForOwner(env, access.ownerEmail);
-  const monitoring = await monitoringAccessForOwner(env, access.ownerEmail, schedules.length);
-  const agencyWorkspace = await agencyWorkspaceAccessForOwner(env, access.ownerEmail);
-  const uptimeAlerts = { included: await uptimeAlertsIncluded(env, access.ownerEmail, access) };
-  const keyPagePlan = keyPageWatchPlan(await offerEntitlementsForOwner(env, access.ownerEmail));
+  const uptimeAlerts = { included: uptimeIncluded };
+  const keyPagePlan = keyPageWatchPlan(entitlements);
   const keyPageWatch = {
     included: Boolean(keyPagePlan),
     cadence: keyPagePlan ? KEY_PAGE_CADENCE[keyPagePlan].label : ""
   };
-  const agencyExtras = await hasAgencyExtras(env, access.ownerEmail, access);
-  const progress = await withProgressNotes(
-    env,
-    access.ownerEmail,
-    buildSiteProgress(
-      progressReports.results.map((row) => ({
-        url: row.url,
-        score: row.score,
-        totalFindings: row.total_findings,
-        pagesScanned: row.pages_scanned,
-        createdAt: row.created_at,
-        reportPath: row.report_exists ? `/beta/reports/${row.report_id}` : ""
-      })),
-      schedules,
-      { limit: SITE_PROGRESS_LIMIT }
-    )
-  );
 
   return jsonNoStore({
     ok: true,
