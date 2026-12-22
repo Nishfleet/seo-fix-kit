@@ -566,3 +566,27 @@ test("the report list gives each report its change since the last audit of that 
   assert.equal(byId[REPORT_B], null);
   assert.equal(byId["report-alpha-old"], null);
 });
+
+test("the report list counts problems to fix the way the report groups them", async () => {
+  const { env, owner } = await setup();
+  const { scoreBreakdown } = await import("../shared/fix-patterns.js");
+  const findings = [
+    { severity: "critical", title: "Missing meta description on home" },
+    { severity: "critical", title: "Missing meta description on /about" },
+    { severity: "warning", title: "Missing H1 on /pricing" },
+    { severity: "good", title: "Robots.txt found" }
+  ];
+  const older = { critical: 2, warnings: 1, notices: 0, totalFindings: 4, scoring: scoreBreakdown(findings) };
+  await env.WAITLIST_DB.prepare("UPDATE audit_reports SET summary_json = ? WHERE id = ?")
+    .bind(JSON.stringify(older), REPORT_A)
+    .run();
+  await env.WAITLIST_DB.prepare("UPDATE audit_reports SET summary_json = ? WHERE id = ?")
+    .bind(JSON.stringify({ ...older, home: { toFix: 7 } }), REPORT_B)
+    .run();
+  const listed = await call(env, "/api/reports", { cookie: owner });
+  assert.equal(listed.status, 200, listed.text);
+  const byId = Object.fromEntries(listed.json.reports.map((item) => [item.id, item]));
+  assert.equal(byId[REPORT_A].toFix, 2);
+  assert.equal(byId[REPORT_A].totalFindings, 4);
+  assert.equal(byId[REPORT_B].toFix, 7);
+});
