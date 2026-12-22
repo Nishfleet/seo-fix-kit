@@ -322,6 +322,8 @@ function reportListItem(row) {
     url: row.url,
     targetHost: row.target_host || safeHostname(row.url),
     score: row.score,
+    scoreChange:
+      row.score == null || row.previous_score == null ? null : Number(row.score) - Number(row.previous_score),
     pagesScanned: summary.pagesScanned || 0,
     totalFindings: summary.totalFindings || 0,
     guardedFalsePositives: summary.guardedFalsePositives || 0,
@@ -339,15 +341,20 @@ async function listReports(request, env) {
   const [cursorCreatedAt, cursorId] = cursor.split("|");
   const hasCursor = Boolean(cursorCreatedAt && cursorId);
   const scope = hostInClause(access, "target_host");
+  const nowIso = new Date().toISOString();
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT id, url, target_host, score, summary_json, created_at, expires_at FROM audit_reports WHERE owner_email = ?
+    `SELECT id, url, target_host, score, summary_json, created_at, expires_at,
+      (SELECT p.score FROM audit_reports p WHERE p.owner_email = r.owner_email AND p.target_host IS r.target_host
+        AND p.url = r.url AND p.score IS NOT NULL AND (p.created_at < r.created_at OR (p.created_at = r.created_at AND p.id < r.id))
+        ORDER BY p.created_at DESC, p.id DESC LIMIT 1) AS previous_score
+      FROM audit_reports r WHERE owner_email = ?
       AND (expires_at IS NULL OR expires_at > ?)${scope.sql}
       ${hasCursor ? "AND (created_at < ? OR (created_at = ? AND id < ?))" : ""} ORDER BY created_at DESC, id DESC
       LIMIT ?`
   )
     .bind(
       access.ownerEmail,
-      new Date().toISOString(),
+      nowIso,
       ...scope.binds,
       ...(hasCursor ? [cursorCreatedAt, cursorCreatedAt, cursorId] : []),
       REPORT_LIST_PAGE_SIZE + 1
@@ -356,9 +363,19 @@ async function listReports(request, env) {
   const results = rows.results;
   const page = results.slice(0, REPORT_LIST_PAGE_SIZE);
   const last = page.at(-1);
+  const total = hasCursor
+    ? undefined
+    : (
+        await env.WAITLIST_DB.prepare(
+          `SELECT COUNT(*) AS total FROM audit_reports WHERE owner_email = ? AND (expires_at IS NULL OR expires_at > ?)${scope.sql}`
+        )
+          .bind(access.ownerEmail, nowIso, ...scope.binds)
+          .first()
+      )?.total;
   return jsonNoStore({
     ok: true,
     reports: page.map(reportListItem),
+    ...(total == null ? {} : { total: Number(total) }),
     nextCursor: results.length > REPORT_LIST_PAGE_SIZE && last ? `${last.created_at}|${last.id}` : ""
   });
 }
