@@ -204,15 +204,20 @@ async function siteProgressForHome(env, ctx, ownerEmail, sites) {
     withProgressNotes(env, ownerEmail, sites),
     reportSummaries(env, ownerEmail, ids)
   ]);
-  const summaries = new Map(rows.map((row) => [row.id, parseJson(row.summary_json, {})]));
-  const missing = ids
-    .filter((id) => summaries.has(id) && !Number.isFinite(Number(summaries.get(id).home?.toFix ?? NaN)))
-    .slice(0, TO_FIX_BACKFILL_LIMIT);
-  if (missing.length) await backfillToFix(env, ctx, ownerEmail, missing, summaries);
+  const summaries = await withToFix(env, ctx, ownerEmail, rows);
   return withNotes.map((site) => homeSiteFields(site, summaries.get(reportIdFromPath(site.reportPath)) || {}));
 }
 
 const TO_FIX_BACKFILL_LIMIT = 4;
+
+async function withToFix(env, ctx, ownerEmail, rows) {
+  const summaries = new Map(rows.map((row) => [row.id, parseJson(row.summary_json, {})]));
+  const missing = [...summaries.keys()]
+    .filter((id) => !Number.isFinite(Number(summaries.get(id).home?.toFix ?? NaN)))
+    .slice(0, TO_FIX_BACKFILL_LIMIT);
+  if (missing.length) await backfillToFix(env, ctx, ownerEmail, missing, summaries);
+  return summaries;
+}
 
 function withFixPoints(items = [], reportRows = []) {
   const gains = new Map(reportRows.map((row) => [row.id, parseJson(row.summary_json, {}).home?.gains || {}]));
@@ -419,8 +424,7 @@ function summaryToFix(summary) {
   return Math.max(0, open - repeats);
 }
 
-function reportListItem(row) {
-  const summary = parseJson(row.summary_json, {});
+function reportListItem(row, summary = parseJson(row.summary_json, {})) {
   return {
     id: row.id,
     url: row.url,
@@ -438,7 +442,7 @@ function reportListItem(row) {
   };
 }
 
-async function listReports(request, env) {
+async function listReports(request, env, ctx = null) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
 
@@ -468,6 +472,7 @@ async function listReports(request, env) {
   const results = rows.results;
   const page = results.slice(0, REPORT_LIST_PAGE_SIZE);
   const last = page.at(-1);
+  const summaries = await withToFix(env, ctx, access.ownerEmail, page);
   const total = hasCursor
     ? undefined
     : (
@@ -479,7 +484,7 @@ async function listReports(request, env) {
       )?.total;
   return jsonNoStore({
     ok: true,
-    reports: page.map(reportListItem),
+    reports: page.map((row) => reportListItem(row, summaries.get(row.id))),
     ...(total == null ? {} : { total: Number(total) }),
     nextCursor: results.length > REPORT_LIST_PAGE_SIZE && last ? `${last.created_at}|${last.id}` : ""
   });
