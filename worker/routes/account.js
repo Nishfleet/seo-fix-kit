@@ -32,6 +32,8 @@ import { repairAccountSummaryFromItems } from "../../shared/account-repair-summa
 import { buildSiteProgress } from "../../shared/site-progress.js";
 import { withProgressNotes } from "../lib/site-notes.js";
 
+const SITE_PROGRESS_LIMIT = 25;
+
 async function getAccountSummary(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -131,7 +133,8 @@ async function getAccountSummary(request, env) {
         createdAt: row.created_at,
         reportPath: row.report_exists ? `/beta/reports/${row.report_id}` : ""
       })),
-      schedules
+      schedules,
+      { limit: SITE_PROGRESS_LIMIT }
     )
   );
 

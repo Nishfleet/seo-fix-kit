@@ -10,6 +10,7 @@ import "./home.css";
 const PasskeyNudge = lazy(() => import("./PasskeyNudge.jsx"));
 const PasskeyRequiredCard = lazy(() => import("./PasskeyRequiredCard.jsx"));
 const TeamInviteCard = lazy(() => import("./TeamInviteCard.jsx"));
+const HOME_SITES = 4;
 
 function Sparkline({ points }) {
   const width = 120;
@@ -282,7 +283,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
       )}
       {loaded && hasReports && (
         <>
-          <SiteScores sites={accountData?.progress || []} />
+          <SiteScores sites={(accountData?.progress || []).slice(0, HOME_SITES)} />
           <NextFixes items={repairItems} nextAction={primaryAction} total={openFixes} />
         </>
       )}
