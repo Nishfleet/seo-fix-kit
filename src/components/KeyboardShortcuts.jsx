@@ -20,7 +20,7 @@ function currentRow() {
 }
 
 function focusRow(row) {
-  const target = row.querySelector(":scope > summary") || row;
+  const target = row.querySelector(":scope > summary, :scope > button") || row;
   if (target === row && !row.hasAttribute("tabindex")) row.setAttribute("tabindex", "-1");
   target.focus();
   target.scrollIntoView({ block: "nearest" });

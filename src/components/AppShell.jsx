@@ -86,10 +86,10 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
           )}
           <span className="app-account-actions">
             <UiLanguagePicker onEmailLanguage={ownerEmail ? saveEmailLanguage : null} />
-            <a href="mailto:support@seofixkit.com">
+            <button className="text-button" onClick={openChat} title="Chat with us" type="button">
               <Icon name="help" size={16} />
               <span className="app-account-label">Help</span>
-            </a>
+            </button>
             {onSignOut && (
               <button className="text-button" onClick={onSignOut} type="button">
                 <Icon name="signOut" size={16} />

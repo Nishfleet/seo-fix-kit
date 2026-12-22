@@ -116,61 +116,98 @@ const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
   </>
 );
 
+const severityLabel = (severity) =>
+  severity ? `${String(severity).charAt(0).toUpperCase()}${String(severity).slice(1)}` : "";
+
+const whereLabel = (finding, affected) => (affected.length > 1 ? `${affected.length} pages` : finding.pageLabel);
+
+/** @param {{
+ *   finding: any,
+ *   plan?: any,
+ *   affected?: string[],
+ *   title?: string,
+ *   area?: string,
+ *   number?: number,
+ *   selected?: boolean,
+ *   onOpen: () => void
+ * }} props
+ */
+export function ProblemRow({
+  finding,
+  plan,
+  affected = [],
+  title = "",
+  area = "",
+  number = 0,
+  selected = false,
+  onOpen
+}) {
+  return (
+    <li className={`finding-row ${finding.severity}`} data-shortcut-row="" id={findingAnchor(finding)}>
+      <button
+        aria-current={selected || undefined}
+        aria-haspopup="dialog"
+        className="finding-row-button"
+        onClick={onOpen}
+        type="button"
+      >
+        {number > 0 ? (
+          <i className="finding-row-num">{number}</i>
+        ) : (
+          <i aria-hidden="true" className="finding-row-sev" />
+        )}
+        <span className="finding-row-title">{title || finding.title}</span>
+        <small className="finding-row-meta">
+          {[severityLabel(finding.severity), area, whereLabel(finding, affected)].filter(Boolean).join(" · ")}
+        </small>
+        {finding.platformLimit && <PlatformLimitTag finding={finding} />}
+        {plan?.scoreGain > 0 && (
+          <strong className="finding-row-gain" title={`About +${plan.scoreGain} points once fixed`}>
+            +{plan.scoreGain}
+          </strong>
+        )}
+      </button>
+    </li>
+  );
+}
+
+/** @param {{
+ *   finding: any,
+ *   plan?: any,
+ *   report: any,
+ *   affected?: string[],
+ *   area?: string,
+ *   number?: number
+ * }} props
+ */
+export function ProblemBody({ finding, plan, report, affected = [], area = "", number = 0 }) {
+  return (
+    <>
+      <p className="problem-panel-meta">
+        {[number > 0 ? `Fix ${number}` : "", severityLabel(finding.severity), area, whereLabel(finding, affected)]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {plan?.scoreGain > 0 && (
+        <p className="problem-panel-gain">
+          About <strong>+{plan.scoreGain} points</strong> once fixed
+          {affected.length > 1 ? ` on all ${affected.length} pages` : ""}.
+        </p>
+      )}
+      <FindingDetails affected={affected} compact={false} finding={finding} plan={plan} report={report} />
+    </>
+  );
+}
+
 /** @param {{
  *   finding: any,
  *   plan?: any,
  *   report?: any,
  *   affected?: string[],
- *   compact?: boolean,
- *   collapsible?: boolean,
- *   defaultOpen?: boolean,
- *   title?: string,
- *   area?: string,
- *   number?: number
+ *   compact?: boolean
  * }} props
  */
-export function FindingItem({
-  finding,
-  plan,
-  report,
-  affected = [],
-  compact = false,
-  collapsible = false,
-  defaultOpen = false,
-  title = "",
-  area = "",
-  number = 0
-}) {
-  if (collapsible) {
-    const where = affected.length > 1 ? `${affected.length} pages` : finding.pageLabel;
-    return (
-      <details
-        className={`finding-item finding-row ${finding.severity}`}
-        data-shortcut-row=""
-        id={findingAnchor(finding)}
-        open={defaultOpen}
-      >
-        <summary>
-          {number > 0 ? (
-            <i className="finding-row-num">{number}</i>
-          ) : (
-            <i aria-hidden="true" className="finding-row-sev" />
-          )}
-          <h3>{title || finding.title}</h3>
-          <small className="finding-row-meta">{[finding.severity, area, where].filter(Boolean).join(" · ")}</small>
-          {finding.platformLimit && <PlatformLimitTag finding={finding} />}
-          {plan?.scoreGain > 0 && (
-            <strong className="finding-row-gain" title={`About +${plan.scoreGain} points once fixed`}>
-              +{plan.scoreGain}
-            </strong>
-          )}
-        </summary>
-        <div className="finding-row-body">
-          <FindingDetails affected={affected} finding={finding} plan={plan} compact={compact} report={report} />
-        </div>
-      </details>
-    );
-  }
+export function FindingItem({ finding, plan, report, affected = [], compact = false }) {
   return (
     <article className={`finding-item ${finding.severity} ${compact ? "compact" : ""}`}>
       <div>

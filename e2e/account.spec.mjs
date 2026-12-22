@@ -157,20 +157,26 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
   await expect(page.getByRole("heading", { level: 1, name: "acme-widgets.example" })).toBeVisible();
   await expect(page.getByRole("tab", { name: /^To fix/ })).toHaveAttribute("aria-selected", "true");
 
-  const rows = page.locator(".finding-list > details");
+  await expect(page.getByRole("tab", { name: /^To fix/ })).toContainText("5");
+  await expect(page.locator(".report-summary")).toContainText("5 problems on 3 pages");
+  const rows = page.locator(".finding-list > li");
   await expect(rows).toHaveCount(5);
   await expect(page.getByRole("heading", { name: "Fix these first" })).toBeVisible();
   await expect(rows.first().locator(".finding-row-num")).toHaveText("1");
   await expect(rows.filter({ hasText: "Missing meta description" })).toHaveCount(1);
   await expect(rows.filter({ hasText: "Missing meta description" })).toContainText("2 pages");
-  await expect(rows.first().getByText("Evidence", { exact: true })).toBeHidden();
 
-  const target = page.locator("details", { has: page.getByRole("heading", { name: "Missing H1 on /pricing" }) });
-  await target.locator("> summary").click();
-  await expect(target).toHaveAttribute("open", "");
-  await expect(target.getByRole("heading", { name: "The fix" })).toBeInViewport();
-  await target.getByText(/^What we saw/).click();
-  await expect(target.getByText("Evidence", { exact: true })).toBeVisible();
+  await rows.filter({ hasText: "Missing H1 on /pricing" }).getByRole("button").click();
+  const problem = page.getByRole("dialog", { name: "Missing H1 on /pricing" });
+  await expect(problem.getByRole("heading", { name: "The fix" })).toBeInViewport();
+  await expect(problem.getByText("Evidence", { exact: true })).toBeHidden();
+  await problem.getByText(/^What we saw/).click();
+  await expect(problem.getByText("Evidence", { exact: true })).toBeVisible();
+  await problem.getByRole("button", { name: "Next" }).click();
+  await expect(problem).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toContainText(/\d of 5/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await page.locator(".report-filter > summary").click();
   await page.getByRole("combobox", { name: "Severity" }).selectOption("warning");
@@ -227,7 +233,9 @@ test("a report shows what each fix is worth and hands over ready-to-paste AI fix
   await expect(gains.filter({ hasText: "+12" })).toHaveCount(1);
   await expect(gains.filter({ hasText: "+16" })).toHaveCount(1);
   await expect(page.locator(".finding-row", { hasText: "Missing meta description" })).toHaveCount(1);
-  await expect(page.locator(".report-summary").getByText(/score could rise by about 28 points/)).toBeVisible();
+  await expect(page.locator(".report-summary")).toContainText(
+    /Fix the first two below and your score could go from \d+ to/
+  );
   await page.locator(".report-header").getByLabel("More actions").click();
   await page.getByRole("button", { name: "Copy AI prompt for the top fixes" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
@@ -236,9 +244,8 @@ test("a report shows what each fix is worth and hands over ready-to-paste AI fix
   expect(all).toMatch(/Please fix these \d+ problems/);
 
   await page.keyboard.press("Escape");
-  const first = page.locator(".finding-list > details").first();
-  await first.locator("> summary").click();
-  await first.getByRole("button", { name: "Copy AI fix prompt" }).click();
+  await page.locator(".finding-list > li").first().getByRole("button").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Copy AI fix prompt" }).click();
   const copied = await page.evaluate(() => window.__copied);
   expect(copied).toHaveLength(2);
   expect(copied[1]).toContain("Problem: ");
@@ -853,8 +860,10 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
   await page.goto(`/beta/reports/${id}`);
   const firstProblem = page.locator(".finding-row").first();
   await expect(firstProblem).toContainText("Missing H1 on /pricing");
-  await expect(firstProblem).toContainText("48 conversions · 610 clicks");
   await page.screenshot({ path: testInfo.outputPath("report-ranked.png"), fullPage: false });
+  await firstProblem.getByRole("button").click();
+  await expect(page.getByRole("dialog")).toContainText("48 conversions · 610 clicks");
+  await page.keyboard.press("Escape");
   await reportMenu(page, "Insights");
   const panel = page.getByRole("region", { name: /ordered by the traffic and conversions/ });
   await expect(panel).toContainText("Key events");

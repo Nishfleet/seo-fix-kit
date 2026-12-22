@@ -47,11 +47,11 @@ test("Cmd+K jumps to a report, ? shows the shortcuts, and j, k and g move around
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeHidden();
 
   await page.keyboard.press("j");
-  await expect(page.locator(".finding-row").nth(0).locator("> summary")).toBeFocused();
+  await expect(page.locator(".finding-row").nth(0).getByRole("button")).toBeFocused();
   await page.keyboard.press("j");
-  await expect(page.locator(".finding-row").nth(1).locator("> summary")).toBeFocused();
+  await expect(page.locator(".finding-row").nth(1).getByRole("button")).toBeFocused();
   await page.keyboard.press("k");
-  await expect(page.locator(".finding-row").nth(0).locator("> summary")).toBeFocused();
+  await expect(page.locator(".finding-row").nth(0).getByRole("button")).toBeFocused();
 
   await page.keyboard.press("/");
   await expect(page.getByPlaceholder("Search problems, pages or fixes")).toBeFocused();

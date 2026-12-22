@@ -24,7 +24,8 @@ import { summarizePages } from "../../lib/page-scoring.js";
 import { fetchBrief, fixKitDownloadUrl, loadFixKit } from "../../lib/requests.js";
 import { ClientReportPanel } from "./ClientReportPanel.jsx";
 import { CrawlInventoryPanel, RenderedCrawlScalePanel, CrawlIntelligencePanel } from "./CrawlPanels.jsx";
-import { FindingItem, PageProof, PageSummaryTable } from "./FindingItems.jsx";
+import { FindingItem, PageProof, PageSummaryTable, ProblemBody, ProblemRow } from "./FindingItems.jsx";
+import { SidePanel } from "../../components/SidePanel.jsx";
 import { DeltaIssueColumn, ReportDeltaPanel, RemediationBriefPanel } from "./HistoryPanels.jsx";
 import { ReportLanguagePicker } from "./ReportLanguagePicker.jsx";
 import {
@@ -177,14 +178,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     [issues, issueQuery, issueCategoryFilter, severityFilter, issueSort, report.repairPlan]
   );
   const issueFiltersOn = Boolean(issueQuery.trim()) || issueCategoryFilter !== "all" || severityFilter !== "all";
-  const issueGroups = useMemo(() => {
-    const groups = new Map();
-    for (const finding of visibleIssues) {
-      const key = issuePatternKey(finding.title);
-      if (!groups.has(key)) groups.set(key, { key, finding });
-    }
-    return [...groups.values()];
-  }, [visibleIssues]);
+  const issueGroups = useMemo(() => groupByProblem(visibleIssues), [visibleIssues]);
+  const allGroups = useMemo(() => groupByProblem(issues), [issues]);
+  const [openProblem, setOpenProblem] = useState("");
   const competitorBenchmark = report.competitorBenchmark || null;
   const crawlInventory = report.crawlInventory || report.crawl_inventory || null;
   const renderedCrawlScale = report.renderedCrawlScale || report.rendered_crawl_scale || null;
@@ -472,7 +468,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const ignoredCount = report.ignoredFindings?.length || 0;
   const fixedSinceLast = reportDelta?.status === "ready" ? reportDelta.fixedIssues || [] : [];
   const tabs = [
-    { key: "problems", label: "To fix", count: issues.length },
+    { key: "problems", label: "To fix", count: allGroups.length },
     { key: "fixed", label: "Fixed", count: fixedSinceLast.length + ignoredCount },
     { key: "pages", label: "Pages", count: pageSummaries.length },
     { key: "history", label: "History" },
@@ -512,6 +508,18 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const topKeys = issueFiltersOn || issueSort !== "priority" ? [] : topThree.map((fix) => issuePatternKey(fix.title));
   const firstGroups = topKeys.map((key) => issueGroups.find((group) => group.key === key)).filter(Boolean);
   const restGroups = issueGroups.filter((group) => !firstGroups.includes(group));
+  const listedGroups = [...firstGroups, ...restGroups];
+  const openIndex = listedGroups.findIndex((group) => group.key === openProblem);
+  const openGroup = openIndex === -1 ? null : listedGroups[openIndex];
+  const topGains = topThree
+    .map((fix) => allGroups.find((group) => group.key === issuePatternKey(fix.title)))
+    .filter(Boolean)
+    .map((group) => Number(planFor(group.finding)?.scoreGain || 0));
+  const topGain = topGains.reduce((sum, gain) => sum + gain, 0);
+  const pagesWithProblems = new Set(issues.map((issue) => issue.finalUrl || issue.pageUrl || "").filter(Boolean)).size;
+  const severityCounts = ["critical", "warning", "notice"].map(
+    (severity) => allGroups.filter((group) => group.finding.severity === severity).length
+  );
   const filterCount = [issueQuery.trim(), issueCategoryFilter !== "all", severityFilter !== "all"].filter(
     Boolean
   ).length;
@@ -582,21 +590,29 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
       )}
     </ReportMenu>
   );
-  const findingRow = (group, number = 0) => {
+  const problemProps = (group, number = 0) => {
     const affected = affectedUrls(group.finding, issues);
-    return (
-      <FindingItem
-        affected={report.teaser ? [] : affected}
-        area={categoryLabels.get(issueCategory(group.finding)) || ""}
-        collapsible
-        finding={group.finding}
-        key={group.finding.id || group.key}
-        number={number}
-        plan={planFor(group.finding)}
-        report={report}
-        title={affected.length > 1 ? group.key : group.finding.title}
-      />
-    );
+    return {
+      affected: report.teaser ? [] : affected,
+      area: categoryLabels.get(issueCategory(group.finding)) || "",
+      finding: group.finding,
+      number,
+      plan: planFor(group.finding),
+      title: affected.length > 1 ? group.key : group.finding.title
+    };
+  };
+  const findingRow = (group, number = 0) => (
+    <ProblemRow
+      key={group.finding.id || group.key}
+      {...problemProps(group, number)}
+      onOpen={() => setOpenProblem(group.key)}
+      selected={group.key === openProblem}
+    />
+  );
+  const openProps = openGroup ? problemProps(openGroup, openIndex < firstGroups.length ? openIndex + 1 : 0) : null;
+  const stepProblem = (step) => {
+    const next = listedGroups[openIndex + step];
+    if (next) setOpenProblem(next.key);
   };
 
   return (
@@ -738,27 +754,29 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
           {issues.length ? (
             <>
               <strong>
-                {formatCount(issues.length)} {issues.length === 1 ? "problem" : "problems"}
+                {formatCount(allGroups.length)} {allGroups.length === 1 ? "problem" : "problems"}
               </strong>
+              {pagesWithProblems > 1 && ` on ${formatCount(pagesWithProblems)} pages`}
               {": "}
-              {[
-                [report.summary?.critical, "critical"],
-                [report.summary?.warnings, report.summary?.warnings === 1 ? "warning" : "warnings"],
-                [report.summary?.notices, report.summary?.notices === 1 ? "notice" : "notices"]
-              ]
-                .filter(([count]) => count > 0)
-                .map(([count, label]) => `${formatCount(count)} ${label}`)
+              {severityCounts
+                .map((count, index) =>
+                  count > 0 ? `${formatCount(count)} ${SEVERITY_WORDS[index][count === 1 ? 0 : 1]}` : ""
+                )
+                .filter(Boolean)
                 .join(", ")}
               .
             </>
           ) : (
             <strong>No problems found.</strong>
           )}
-          {report.projectedScore?.to > report.projectedScore?.from && (
+          {topGain > 0 && Number.isFinite(score) && (
             <>
               {" "}
-              Fix the ones below and your score could rise by about{" "}
-              <strong>{report.projectedScore.to - report.projectedScore.from} points</strong>.
+              Fix{" "}
+              {topGains.length === 1
+                ? "the first one"
+                : `the first ${NUMBER_WORDS[topGains.length] || topGains.length}`}{" "}
+              below and your score could go from {score} to <strong>{Math.min(100, score + topGain)}</strong>.
             </>
           )}
         </p>
@@ -826,21 +844,51 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                 {firstGroups.length > 0 && (
                   <>
                     <h2 className="finding-group-label">Fix these first</h2>
-                    <div className="finding-list">
-                      {firstGroups.map((group, index) => findingRow(group, index + 1))}
-                    </div>
+                    <ul className="finding-list">{firstGroups.map((group, index) => findingRow(group, index + 1))}</ul>
                   </>
                 )}
                 {firstGroups.length > 0 && restGroups.length > 0 && <h2 className="finding-group-label">Then</h2>}
-                <div className="finding-list">
-                  {restGroups.map((group) => findingRow(group))}
-                  {!issues.length && (
-                    <p className="quiet-note">No critical problems or warnings on the pages checked.</p>
-                  )}
-                  {issues.length > 0 && !visibleIssues.length && (
-                    <p className="quiet-note">Nothing matches this filter.</p>
-                  )}
-                </div>
+                {restGroups.length > 0 && (
+                  <ul className="finding-list">{restGroups.map((group) => findingRow(group))}</ul>
+                )}
+                {!issues.length && <p className="quiet-note">No critical problems or warnings on the pages checked.</p>}
+                {issues.length > 0 && !visibleIssues.length && (
+                  <p className="quiet-note">Nothing matches this filter.</p>
+                )}
+                {openProps && (
+                  <SidePanel
+                    className="problem-panel"
+                    footer={
+                      listedGroups.length > 1 && (
+                        <>
+                          <button
+                            className="app-button-secondary"
+                            disabled={openIndex <= 0}
+                            onClick={() => stepProblem(-1)}
+                            type="button"
+                          >
+                            Previous
+                          </button>
+                          <span className="problem-panel-position">
+                            {openIndex + 1} of {listedGroups.length}
+                          </span>
+                          <button
+                            className="app-button-secondary"
+                            disabled={openIndex >= listedGroups.length - 1}
+                            onClick={() => stepProblem(1)}
+                            type="button"
+                          >
+                            Next
+                          </button>
+                        </>
+                      )
+                    }
+                    onClose={() => setOpenProblem("")}
+                    title={openProps.title}
+                  >
+                    <ProblemBody {...openProps} report={report} />
+                  </SidePanel>
+                )}
               </section>
 
               {!fixPackBought && (
@@ -995,6 +1043,26 @@ const SEVERITY_FILTERS = [
   { key: "warning", label: "Warnings" },
   { key: "notice", label: "Notices" }
 ];
+
+const NUMBER_WORDS = ["", "one", "two", "three", "four", "five"];
+const SEVERITY_WORDS = [
+  ["critical", "critical"],
+  ["warning", "warnings"],
+  ["notice", "notices"]
+];
+const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
+
+function groupByProblem(findings) {
+  const groups = new Map();
+  for (const finding of findings) {
+    const key = issuePatternKey(finding.title);
+    const group = groups.get(key);
+    if (!group) groups.set(key, { key, finding });
+    else if ((SEVERITY_RANK[finding.severity] ?? 3) < (SEVERITY_RANK[group.finding.severity] ?? 3))
+      group.finding = finding;
+  }
+  return [...groups.values()];
+}
 
 const tabPanelProps = (key) => ({
   id: `report-panel-${key}`,

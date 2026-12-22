@@ -179,21 +179,35 @@
   padding: 0;
 }
 
+/* Plain rows with a line between them, as drawn: no box around the list. */
+.report-layout .finding-list,
 .report-layout .finding-list:has(> .finding-row) {
-  background: var(--card-bg, transparent);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  overflow: visible;
+  padding: 0;
 }
 
-.report-layout .finding-row summary {
-  gap: 14px;
-  padding: 12px 16px;
+.report-layout .finding-row {
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 24px;
 }
 
 .report-layout .finding-row.critical {
-  --sev: var(--error, #c43d2f);
+  --sev: var(--sev-critical);
 }
 
 .report-layout .finding-row.warning {
-  --sev: var(--warning, #b7791f);
+  --sev: var(--sev-warning);
+}
+
+.report-layout .finding-row.notice {
+  --sev: var(--sev-notice);
 }
 
 @media (max-width: 560px) {
@@ -235,17 +249,6 @@
 }
 
 /* An opened problem: why in one line, the fix first with one main button, everything else one click down. */
-.report-layout .finding-row-body {
-  border-top: 1px solid var(--line);
-  display: grid;
-  gap: 16px;
-  padding: 18px 20px 20px;
-}
-
-.report-layout .finding-row-body > * {
-  margin: 0;
-}
-
 .report-layout .finding-why {
   color: var(--ink-soft);
   font-size: 14.5px;
@@ -341,30 +344,6 @@
   gap: 8px;
 }
 
-@media (max-width: 560px) {
-  .report-layout .finding-row-body {
-    padding: 14px;
-  }
-}
-
-/* The row's own summary rules reach this nested summary too; undo them here. */
-.report-layout .finding-row .finding-more > summary {
-  background: none;
-  padding: 0;
-}
-
-.report-layout .finding-row .finding-more > summary::after {
-  margin: -3px 0 0;
-  order: 0;
-  position: static;
-  transform: rotate(45deg);
-}
-
-.report-layout .finding-row .finding-more[open] > summary::after {
-  margin: 3px 0 0;
-  transform: rotate(-135deg);
-}
-
 /* One list: numbered top fixes, then the rest. Each row is a title, one grey line and the points it gains. */
 .report-layout .finding-group-label {
   color: var(--ink-muted);
@@ -379,10 +358,18 @@
   margin-top: 4px;
 }
 
-.report-layout .finding-row summary {
+.report-layout .finding-row-button {
   align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: var(--ink);
   column-gap: 14px;
+  cursor: pointer;
   display: grid;
+  font: inherit;
+  text-align: start;
+  width: 100%;
   grid-template-areas:
     "lead title gain chev"
     "lead meta gain chev";
@@ -391,16 +378,33 @@
   row-gap: 1px;
 }
 
-.report-layout .finding-row summary::after {
+.report-layout .finding-row-button::after {
+  border-right: 1.6px solid var(--ink-muted);
+  border-top: 1.6px solid var(--ink-muted);
+  content: "";
   grid-area: chev;
+  height: 7px;
   justify-self: end;
+  transform: rotate(45deg);
+  width: 7px;
 }
 
-.report-layout .finding-row summary h3 {
+.report-layout .finding-row-button:hover,
+.report-layout .finding-row-button[aria-current="true"] {
+  background: var(--surface-hover);
+}
+
+.report-layout .finding-row-button:focus-visible {
+  box-shadow: inset var(--focus-ring);
+  outline: none;
+}
+
+.report-layout .finding-row-title {
   font-size: 15px;
   font-weight: 500;
   grid-area: title;
   line-height: 20px;
+  min-width: 0;
 }
 
 .finding-row-num,
@@ -440,10 +444,6 @@
   text-transform: none;
 }
 
-.report-layout .finding-row .finding-row-meta::first-letter {
-  text-transform: uppercase;
-}
-
 .report-layout .finding-row .finding-row-gain {
   color: var(--accent);
   font-size: 14px;
@@ -454,7 +454,7 @@
   text-align: end;
 }
 
-.report-layout .finding-row summary .platform-limit {
+.report-layout .finding-row-button .platform-limit {
   grid-area: meta;
   justify-self: end;
 }
@@ -618,10 +618,44 @@
 }
 
 @media (max-width: 560px) {
-  .report-layout .finding-row summary {
+  .report-layout .finding-row-button {
     column-gap: 12px;
-    padding: 12px 10px;
+    padding: 12px 6px;
   }
+}
+
+/* The problem side panel: meta, points, the fix and one main button; the rest one click down. */
+.problem-panel .side-panel-body {
+  align-content: start;
+  display: grid;
+  gap: 16px;
+}
+
+.problem-panel .side-panel-body > * {
+  margin: 0;
+}
+
+.problem-panel-meta {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.problem-panel-gain {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.problem-panel-gain strong {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.problem-panel-position {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  margin-inline: auto;
 }
 
 /* The header already has the one black button; the offer's button stays quiet. */

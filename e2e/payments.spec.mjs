@@ -144,7 +144,7 @@ test("in teaser mode a buyer sees a locked report, pays once, and gets every fix
 
   await page.goto(`/beta/reports/${id}?checkout=return&fixRequestId=${paid.fixRequestId}`);
   await expect(page.getByText("Payment confirmed").first()).toBeVisible();
-  await expect(page.locator(".finding-row h3", { hasText: "Missing meta description" })).toBeVisible();
+  await expect(page.locator(".finding-row-title", { hasText: "Missing meta description" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Download fix files (.zip)" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Buy Fix Pack" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Unlock (all \d+ fixes|the fix)$/ })).toHaveCount(0);
