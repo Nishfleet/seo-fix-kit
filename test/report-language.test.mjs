@@ -138,10 +138,10 @@ test("a reply with the wrong number of strings is not shown and can be retried",
 test("the app's UI string list is current, so every label can be translated", async () => {
   const { collectUiStrings } = await import("../server/extract-ui-strings.js");
   const { readFile } = await import("node:fs/promises");
-  const committed = JSON.parse(await readFile(new URL("../shared/ui-strings.json", import.meta.url), "utf8"));
-  assert.deepEqual(committed, collectUiStrings(), "run npm run ui:strings and commit shared/ui-strings.json");
-  assert.ok(committed.includes("Buy Fix Pack"));
-  assert.ok(!committed.some((text) => /^(is-|beta-)|^\/api\//.test(text)), "no class names or API paths");
+  const listed = JSON.parse(await readFile(new URL("../shared/ui-strings.json", import.meta.url), "utf8"));
+  assert.deepEqual(listed, collectUiStrings(), "run npm run ui:strings");
+  assert.ok(listed.includes("Buy Fix Pack"));
+  assert.ok(!listed.some((text) => /^(is-|beta-)|^\/api\//.test(text)), "no class names or API paths");
 });
 
 test("UI text keeps its surrounding spaces when translated, and unknown text stays as it is", async () => {

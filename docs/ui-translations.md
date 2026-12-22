@@ -15,8 +15,9 @@ layout and saves a screenshot of each.
   else the browser's language if it is one of these, else English.
 - **What gets translated**: `shared/ui-strings.json`, every visible string in
   `src/` plus plan and nav text, extracted by `npm run ui:strings`
-  (`server/extract-ui-strings.js`). A test fails if the list is out of date,
-  so run that after changing UI text and commit the file.
+  (`server/extract-ui-strings.js`). The file is not committed: `npm install`,
+  `npm run build` and `npm test` generate it, so the list always matches the
+  code that ships. Run `npm run ui:strings` to refresh it by hand.
 - **Where translations come from**: a scheduled task (every 15 minutes)
   translates every listed string that has no translation yet, with the same
   Anthropic key as report translations (`AI_VISIBILITY_ANTHROPIC_API_KEY`),
