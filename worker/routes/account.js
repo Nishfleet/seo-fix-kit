@@ -29,12 +29,15 @@ import { reportJsonForRow } from "../lib/report-data.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { repairAccountSummaryFromItems } from "../../shared/account-repair-summary.js";
-import { buildSiteProgress } from "../../shared/site-progress.js";
+import { buildSiteProgress, homeSiteFields } from "../../shared/site-progress.js";
+import { countToFix } from "../../shared/home-digest.js";
 import { withProgressNotes } from "../lib/site-notes.js";
 
 const SITE_PROGRESS_LIMIT = 25;
+const HISTORY_PER_SITE = 120;
+const HISTORY_LIMIT = 3000;
 
-async function getAccountSummary(request, env) {
+async function getAccountSummary(request, env, ctx = null) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
 
@@ -67,44 +70,84 @@ async function getAccountSummary(request, env) {
       .bind(access.ownerEmail)
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT h.url, h.score, h.total_findings, h.pages_scanned, h.created_at, h.report_id, EXISTS ( SELECT 1 FROM audit_reports r WHERE
-        r.id = h.report_id AND (r.expires_at IS NULL OR r.expires_at > ?) ) AS report_exists FROM score_history h
-        WHERE h.owner_email = ? AND h.served_error IS NULL ORDER BY h.created_at DESC LIMIT 400`
+      `SELECT h.url, h.score, h.total_findings, h.pages_scanned, h.created_at, h.report_id, EXISTS ( SELECT 1 FROM
+        audit_reports r WHERE r.id = h.report_id AND (r.expires_at IS NULL OR r.expires_at > ?) ) AS report_exists FROM
+        ( SELECT *, ROW_NUMBER() OVER (PARTITION BY target_host ORDER BY created_at DESC) AS site_rank FROM score_history
+        WHERE owner_email = ? AND served_error IS NULL ) h WHERE h.site_rank <= ${HISTORY_PER_SITE} ORDER BY
+        h.created_at DESC LIMIT ${HISTORY_LIMIT}`
     )
       .bind(new Date().toISOString(), access.ownerEmail)
       .all()
       .catch(() => ({ results: [] }))
   ]);
   const reportRows = reports.results;
-  const [repairQueueRows, repairActionRows] = await Promise.all([
+  const schedules = auditSchedules.results.map(auditScheduleResponse);
+  const repairRows = Promise.all([
     accountRepairRowsForReports(env, access, reportRows, "repair_queue_items"),
     accountRepairRowsForReports(env, access, reportRows, "repair_agent_actions")
   ]);
-  const fallbackReports = await accountFallbackRepairReports(
-    env,
-    access,
-    reportRows,
-    repairQueueRows.results,
-    auditSchedules.results
-  );
-  const fallbackReportById = new Map(
-    await Promise.all(fallbackReports.map(async (row) => [row.id, parseJson(await reportJsonForRow(env, row), {})]))
-  );
+  const fallbackReportById = repairRows.then(async ([repairQueueRows]) => {
+    const fallbackReports = await accountFallbackRepairReports(
+      env,
+      access,
+      reportRows,
+      repairQueueRows.results,
+      auditSchedules.results
+    );
+    return new Map(
+      await Promise.all(fallbackReports.map(async (row) => [row.id, parseJson(await reportJsonForRow(env, row), {})]))
+    );
+  });
+  const [
+    [repairQueueRows, repairActionRows],
+    fallbackById,
+    unlocked,
+    offers,
+    monitoring,
+    agencyWorkspace,
+    uptimeIncluded,
+    entitlements,
+    agencyExtras,
+    progress
+  ] = await Promise.all([
+    repairRows,
+    fallbackReportById,
+    Promise.all(reportRows.map((row) => hasFullReportAccess(env, access, reportListItem(row).id))),
+    offerCatalogForOwner(env, access.ownerEmail),
+    monitoringAccessForOwner(env, access.ownerEmail, schedules.length),
+    agencyWorkspaceAccessForOwner(env, access.ownerEmail),
+    uptimeAlertsIncluded(env, access.ownerEmail, access),
+    offerEntitlementsForOwner(env, access.ownerEmail),
+    hasAgencyExtras(env, access.ownerEmail, access),
+    siteProgressForHome(
+      env,
+      ctx,
+      access.ownerEmail,
+      buildSiteProgress(
+        progressReports.results.map((row) => ({
+          url: row.url,
+          score: row.score,
+          totalFindings: row.total_findings,
+          pagesScanned: row.pages_scanned,
+          createdAt: row.created_at,
+          reportPath: row.report_exists ? `/beta/reports/${row.report_id}` : ""
+        })),
+        schedules,
+        { limit: SITE_PROGRESS_LIMIT }
+      )
+    )
+  ]);
 
   const reportContexts = reportRows.map((row) => ({
     row,
-    report: fallbackReportById.get(row.id) || {},
+    report: fallbackById.get(row.id) || {},
     response: reportListItem(row)
   }));
   const recentReports = reportContexts.map((context) => context.response);
   const requests = fixRequests.results.map((row) => billingFixRequestResponse(row));
   const recentAuditJobs = auditJobs.results.map(auditJobResponse);
   const sites = siteClaims.results.map(siteClaimResponse);
-  const schedules = auditSchedules.results.map(auditScheduleResponse);
   const verifiedSites = sites.filter((site) => site.status === "verified").length;
-  const unlocked = await Promise.all(
-    reportContexts.map((context) => hasFullReportAccess(env, access, context.response.id))
-  );
   const unlockedContexts = reportContexts.filter((_context, index) => unlocked[index]);
   const repairAgent = accountRepairAgentSummary(
     unlockedContexts,
@@ -112,32 +155,13 @@ async function getAccountSummary(request, env) {
     repairActionRows.results,
     schedules
   );
-  const offers = await offerCatalogForOwner(env, access.ownerEmail);
-  const monitoring = await monitoringAccessForOwner(env, access.ownerEmail, schedules.length);
-  const agencyWorkspace = await agencyWorkspaceAccessForOwner(env, access.ownerEmail);
-  const uptimeAlerts = { included: await uptimeAlertsIncluded(env, access.ownerEmail, access) };
-  const keyPagePlan = keyPageWatchPlan(await offerEntitlementsForOwner(env, access.ownerEmail));
+  repairAgent.nextItems = withFixPoints(repairAgent.nextItems, reportRows);
+  const uptimeAlerts = { included: uptimeIncluded };
+  const keyPagePlan = keyPageWatchPlan(entitlements);
   const keyPageWatch = {
     included: Boolean(keyPagePlan),
     cadence: keyPagePlan ? KEY_PAGE_CADENCE[keyPagePlan].label : ""
   };
-  const agencyExtras = await hasAgencyExtras(env, access.ownerEmail, access);
-  const progress = await withProgressNotes(
-    env,
-    access.ownerEmail,
-    buildSiteProgress(
-      progressReports.results.map((row) => ({
-        url: row.url,
-        score: row.score,
-        totalFindings: row.total_findings,
-        pagesScanned: row.pages_scanned,
-        createdAt: row.created_at,
-        reportPath: row.report_exists ? `/beta/reports/${row.report_id}` : ""
-      })),
-      schedules,
-      { limit: SITE_PROGRESS_LIMIT }
-    )
-  );
 
   return jsonNoStore({
     ok: true,
@@ -173,6 +197,73 @@ async function getAccountSummary(request, env) {
     nextActions: accountNextActions(recentReports, requests, sites, recentAuditJobs, repairAgent)
   });
 }
+
+async function siteProgressForHome(env, ctx, ownerEmail, sites) {
+  const ids = [...new Set(sites.map((site) => reportIdFromPath(site.reportPath)).filter(Boolean))];
+  const [withNotes, rows] = await Promise.all([
+    withProgressNotes(env, ownerEmail, sites),
+    reportSummaries(env, ownerEmail, ids)
+  ]);
+  const summaries = new Map(rows.map((row) => [row.id, parseJson(row.summary_json, {})]));
+  const missing = ids
+    .filter((id) => summaries.has(id) && !Number.isFinite(Number(summaries.get(id).home?.toFix ?? NaN)))
+    .slice(0, TO_FIX_BACKFILL_LIMIT);
+  if (missing.length) await backfillToFix(env, ctx, ownerEmail, missing, summaries);
+  return withNotes.map((site) => homeSiteFields(site, summaries.get(reportIdFromPath(site.reportPath)) || {}));
+}
+
+const TO_FIX_BACKFILL_LIMIT = 4;
+
+function withFixPoints(items = [], reportRows = []) {
+  const gains = new Map(reportRows.map((row) => [row.id, parseJson(row.summary_json, {}).home?.gains || {}]));
+  return items.map((item) => {
+    const points = Number(gains.get(item.reportId)?.[item.title]);
+    return { ...item, points: points > 0 ? points : null };
+  });
+}
+
+async function reportSummaries(env, ownerEmail, ids) {
+  if (!ids.length) return [];
+  return env.WAITLIST_DB.prepare(
+    `SELECT id, summary_json FROM audit_reports WHERE owner_email = ? AND id IN (${ids.map(() => "?").join(", ")})`
+  )
+    .bind(ownerEmail, ...ids)
+    .all()
+    .then((result) => result.results || [])
+    .catch(() => []);
+}
+
+async function backfillToFix(env, ctx, ownerEmail, ids, summaries) {
+  try {
+    const { results } = await env.WAITLIST_DB.prepare(
+      `SELECT id, report_json FROM audit_reports WHERE owner_email = ? AND id IN (${ids.map(() => "?").join(", ")})`
+    )
+      .bind(ownerEmail, ...ids)
+      .all();
+    const updates = [];
+    for (const row of results || []) {
+      const report = parseJson(await reportJsonForRow(env, row), null);
+      if (!report) continue;
+      const summary = summaries.get(row.id) || {};
+      const next = { ...summary, home: { ...(summary.home || {}), toFix: countToFix(report) } };
+      summaries.set(row.id, next);
+      updates.push(
+        env.WAITLIST_DB.prepare("UPDATE audit_reports SET summary_json = ? WHERE id = ? AND owner_email = ?").bind(
+          JSON.stringify(next),
+          row.id,
+          ownerEmail
+        )
+      );
+    }
+    const save = updates.length ? env.WAITLIST_DB.batch(updates).catch(() => null) : null;
+    if (save && ctx?.waitUntil) ctx.waitUntil(save);
+    else if (save) await save;
+  } catch {
+    return;
+  }
+}
+
+const reportIdFromPath = (path = "") => String(path).match(/^\/beta\/reports\/([^/?#]+)$/)?.[1] || "";
 
 async function accountRepairRowsForReports(env, access, reports, table) {
   const reportIds = [...new Set(reports.map((row) => row.id).filter(Boolean))];

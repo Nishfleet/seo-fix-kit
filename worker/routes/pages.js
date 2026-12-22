@@ -365,7 +365,8 @@ ${DEMO_REPORT_STYLE}
   </body>
 </html>`;
 
-function methodologyHtml(origin) {
+function methodologyHtml(origin, env = {}) {
+  const engines = trackedEnginesText(env);
   const ext = (href, text) => `<a href="${href}" rel="nofollow noopener" target="_blank">${text}</a>`;
   return publicProductPageHtml({
     origin,
@@ -402,7 +403,7 @@ function methodologyHtml(origin) {
           <li><strong>Not for findings.</strong> Every audit problem comes from a fixed, published check run against your rendered pages, with the evidence attached. No AI decides what is wrong.</li>
           <li><strong>Writing you approve.</strong> Ad drafts and other suggested text are written by an AI model (Anthropic's Claude). They are labelled AI-generated in the app and inside downloaded files, and nothing reaches your site or ad account until you review and approve it.</li>
           <li><strong>Translation.</strong> Translated screens and reports are machine-translated, and say so. Evidence, URLs and code stay exactly as they are on your site.</li>
-          <li><strong>AI answer tracking.</strong> AI visibility asks ChatGPT, Claude, Gemini and Perplexity your questions and shows their answers as they gave them, so you can see what they say about you.</li>
+          <li><strong>AI answer tracking.</strong> ${engines ? `AI visibility asks ${engines} your questions` : "AI visibility asks AI answer engines your questions"} and shows their answers as they gave them, so you can see what they say about you.</li>
           <li><strong>People, not bots, answer support.</strong> The support chat is answered by a person.</li>
           <li><strong>Your data stays yours.</strong> We never train AI on your data. ${AI_GOOGLE_DATA_SHORT}, and never for training.</li>
         </ul>
@@ -412,7 +413,7 @@ function methodologyHtml(origin) {
         <div class="grid two">
           <article class="panel"><strong>Readiness is not a citation promise</strong><p>AI Answer Readiness is worked out from your rendered pages, schema, canonicals, links, sitemap and optional llms.txt. AI visibility tracking on Pro and Agency Workspace shows what engines say today; neither promises a citation.</p></article>
           <article class="panel"><strong>No hidden site writes</strong><p>Nothing changes on your site unless you ask. CMS fixes are previewed before you apply them and can be undone, and GitHub fixes arrive as a pull request you review and merge.</p></article>
-          <article class="panel"><strong>No backlink database</strong><p>Backlink checks use the rows you import or your own Bing Webmaster Tools data. SEO Fix Kit does not replace Ahrefs, Semrush or other backlink databases.</p></article>
+          <article class="panel"><strong>No backlink index of our own</strong><p>Backlink data comes from DataForSEO, the rows you import or your own Bing Webmaster Tools data. SEO Fix Kit does not crawl the web for links and does not replace Ahrefs, Semrush or other backlink databases.</p></article>
           <article class="panel"><strong>Large crawls are early access</strong><p>50,000-page rendered crawls run in stages over days or weeks. We do not call one complete until every batch has page-level evidence.</p></article>
         </div>
       </section>
