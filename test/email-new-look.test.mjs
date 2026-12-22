@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { emailLayout, emailLookColors } from "../shared/email-layout.js";
+import { emailBreakDomains, emailHeading, emailLayout, emailLookColors, emailPlain } from "../shared/email-layout.js";
 import { accessLinkMessage } from "../worker/lib/account-emails.js";
-import { buildClientReportEmail } from "../worker/lib/client-reports.js";
+import { buildClientReportEmail, clientReportFailedMessage } from "../worker/lib/client-reports.js";
 
 const signIn = (look) =>
   accessLinkMessage({
@@ -77,4 +77,60 @@ test("a pale agency colour gets dark button text so the label stays readable", (
   assert.equal(emailLookColors("#f5c518").buttonText, "#1a2b42");
   assert.equal(emailLookColors("#5b3cc4").buttonText, "#ffffff");
   assert.equal(emailLookColors("").button, "#00704a");
+});
+
+test("the new-look header draws the app's navy grid mark instead of the green app icon", () => {
+  const html = emailLayout({ body: "<p>hi</p>", look: "new" });
+  assert.doesNotMatch(html, /app-icon-48\.png/);
+  assert.equal(html.match(/class="sfk-mark" width="6" height="6" bgcolor="#1a2b42"/g)?.length, 8);
+  assert.equal(html.match(/width="6" height="6" bgcolor="#00915e"/g)?.length, 1);
+  assert.match(html, /\.sfk-mark\{background:#e8edf4!important\}/);
+  assert.match(emailLayout({ body: "<p>hi</p>" }), /app-icon-48\.png/);
+});
+
+test("displayed domains break only at their dots and never mid-word", () => {
+  assert.equal(emailBreakDomains("brightsmile.example"), "brightsmile.<wbr>example");
+  assert.equal(emailPlain("Report for <a.example>"), "Report for &lt;a.<wbr>example&gt;");
+  assert.equal(emailPlain("Score 4.5 for Dr. Okafor"), "Score 4.5 for Dr. Okafor");
+  const heading = emailHeading("Your report for brightsmilefamilydental.example is ready", { look: "new" });
+  assert.match(heading, /brightsmilefamilydental\.<wbr>example/);
+  assert.match(heading, /word-break:normal;overflow-wrap:break-word;-webkit-hyphens:none;hyphens:none/);
+  assert.doesNotMatch(heading, /break-word"|word-break:break-word/);
+  assert.doesNotMatch(emailHeading("a.example"), /<wbr>/);
+  assert.match(clientReport("new").html, /brightsmilefamilydental\.<wbr>example/);
+  assert.doesNotMatch(clientReport().html, /<wbr>/);
+});
+
+test("report emails use the app's words: Clients page, problems, and plain AI share", () => {
+  const failed = clientReportFailedMessage({
+    clientName: "Bright Smile",
+    host: "brightsmile.example",
+    failed: ["desk@brightsmile.example"],
+    shareUrl: "https://seofixkit.com/r/abc",
+    appOrigin: "https://seofixkit.com",
+    look: "new"
+  });
+  assert.match(failed.text, /check the address on the Clients page/);
+  assert.doesNotMatch(failed.html, /Agency page/);
+  const report = buildClientReportEmail({
+    report: {
+      id: "rep_1",
+      url: "https://brightsmile.example/",
+      score: 80,
+      findings: [{ severity: "warning" }, { severity: "critical" }]
+    },
+    branding,
+    clientName: "Amara",
+    shareUrl: "https://x/r/1",
+    pdfUrl: "https://x/r/1.pdf",
+    unsubscribeUrl: "https://x/u",
+    aiVisibility: { mentionRate: 42, citationRate: 18, share: 27 },
+    look: "new"
+  });
+  assert.match(report.text, /2 problems still open/);
+  assert.match(
+    report.text,
+    /AI answers: you’re named in 42% and your site is linked in 18%\. Of all mentions of you and your competitors, 27% are you\./
+  );
+  assert.doesNotMatch(report.text, /items still open|share of voice/);
 });

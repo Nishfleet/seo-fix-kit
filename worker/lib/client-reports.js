@@ -5,6 +5,7 @@ import {
   emailFootnote,
   emailHeading,
   emailLink,
+  emailPlain,
   emailText
 } from "../../shared/email-layout.js";
 import { clientLayoutText, clientTranslator } from "../../shared/client-locale.js";
@@ -209,18 +210,18 @@ function newLookClientHtml({ lines, summary, shareUrl, pdfUrl, unsubscribeUrl, s
   const summaryHtml = summary?.headline
     ? [
         `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 4px"><tr><td class="sfk-well" bgcolor="${NL.well}" style="background:${NL.well};border-radius:8px;padding:18px 20px">`,
-        `<p class="sfk-ink" style="color:${NL.ink};font-size:16px;font-weight:600;line-height:24px;margin:0 0 12px">${escapeHtml(summary.headline)}</p>`,
+        `<p class="sfk-ink" style="color:${NL.ink};font-size:16px;font-weight:600;line-height:24px;margin:0 0 12px">${emailPlain(summary.headline)}</p>`,
         ...groups.map(
           ([label, items]) =>
             `<p class="sfk-ink3" style="color:${NL.ink3};font-size:13px;font-weight:500;line-height:20px;margin:12px 0 4px">${escapeHtml(label || "")}</p><ul style="margin:0;padding-left:20px">${items
               .map(
                 (item) =>
-                  `<li class="sfk-ink" style="color:${NL.ink};font-size:15px;line-height:24px;margin:0 0 4px">${escapeHtml(item)}</li>`
+                  `<li class="sfk-ink" style="color:${NL.ink};font-size:15px;line-height:24px;margin:0 0 4px">${emailPlain(item)}</li>`
               )
               .join("")}</ul>`
         ),
         summary.note
-          ? `<p class="sfk-ink" style="color:${NL.ink};font-size:15px;line-height:24px;margin:12px 0 0;white-space:pre-line">${escapeHtml(summary.note)}</p>`
+          ? `<p class="sfk-ink" style="color:${NL.ink};font-size:15px;line-height:24px;margin:12px 0 0;white-space:pre-line">${emailPlain(summary.note)}</p>`
           : "",
         "</td></tr></table>"
       ].join("")
@@ -422,7 +423,7 @@ export function clientReportFailedMessage({ clientName, host, failed, shareUrl, 
   const who = clientName || host;
   const subject = `Your report for ${who} didn’t reach ${failed.length === 1 ? failed[0] : `${failed.length} people`}`;
   const lead = `We tried three times to email this week’s report and couldn’t send it to ${failed.join(", ")}.`;
-  const next = "Send them the report link yourself, and check the address on the Agency page.";
+  const next = "Send them the report link yourself, and check the address on the Clients page.";
   const html = [
     emailEyebrow("Client report not sent", "bad", { look }),
     emailHeading(subject, { look }),

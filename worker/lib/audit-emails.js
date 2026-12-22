@@ -10,6 +10,7 @@ import {
   emailHeading,
   emailLink,
   emailList,
+  emailPlain,
   emailSubheading,
   emailText
 } from "../../shared/email-layout.js";
@@ -561,13 +562,13 @@ function newLookAuditHtml({
         .map(
           (fix, index) =>
             `<div class="sfk-rule" style="border-top:1px solid ${NL.rule};padding:12px 0">` +
-            `<p class="sfk-ink" style="color:${NL.ink};margin:0;font-size:15px;line-height:22px;font-weight:600">${index + 1}. ${escapeHtml(fix.title)}` +
+            `<p class="sfk-ink" style="color:${NL.ink};margin:0;font-size:15px;line-height:22px;font-weight:600">${index + 1}. ${emailPlain(fix.title)}` +
             (fix.pageCount > 1
               ? ` <span class="sfk-ink3" style="color:${NL.ink3};font-weight:400">· ${escapeHtml(t(`${fix.pageCount} pages`))}</span>`
               : "") +
             "</p>" +
             (fix.fix
-              ? `<p class="sfk-ink2" style="margin:4px 0 0;color:${NL.ink2};font-size:14px;line-height:21px">${escapeHtml(fix.fix.slice(0, 180))}</p>`
+              ? `<p class="sfk-ink2" style="margin:4px 0 0;color:${NL.ink2};font-size:14px;line-height:21px">${emailPlain(fix.fix.slice(0, 180))}</p>`
               : "") +
             "</div>"
         )

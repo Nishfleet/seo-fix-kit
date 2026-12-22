@@ -28,7 +28,8 @@ export const EMAIL_NEW_COLORS = Object.freeze({
   rule: "#edf1f6",
   page: "#f5f7fa",
   card: "#ffffff",
-  well: "#f5f7fa"
+  well: "#f5f7fa",
+  mark: "#00915e"
 });
 const NL = EMAIL_NEW_COLORS;
 const NL_DARK = Object.freeze({
@@ -82,6 +83,15 @@ export function emailLookColors(accent = "") {
 
 const isNewLook = (look = "") => look === "new";
 
+const DOMAIN = /[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?![a-z0-9-])/gi;
+
+export const emailBreakDomains = (html = "") =>
+  String(html).replace(DOMAIN, (domain) => domain.replace(/\./g, ".<wbr>"));
+
+export const emailPlain = (text = "") => emailBreakDomains(escapeHtml(text));
+
+const NL_WRAP = "word-break:normal;overflow-wrap:break-word;-webkit-hyphens:none;hyphens:none";
+
 const STYLE = `
 :root{color-scheme:light dark;supported-color-schemes:light dark}
 a{text-decoration:none}
@@ -121,7 +131,7 @@ const toneColor = (value) => TONES[/** @type {keyof typeof TONES} */ (value)] ||
 export function emailEyebrow(text, tone = "accent", { look = "" } = {}) {
   if (isNewLook(look)) {
     const bad = tone === "bad";
-    return `<p class="${bad ? "sfk-bad" : "sfk-ink3"}" style="color:${bad ? NL.bad : NL.ink3};font-size:13px;font-weight:500;line-height:20px;margin:0 0 8px">${escapeHtml(text)}</p>`;
+    return `<p class="${bad ? "sfk-bad" : "sfk-ink3"}" style="color:${bad ? NL.bad : NL.ink3};font-size:13px;font-weight:500;line-height:20px;margin:0 0 8px;${NL_WRAP}">${emailPlain(text)}</p>`;
   }
   return `<p class="sfk-${tone === "bad" ? "bad" : "accent"}" style="color:${toneColor(tone)};font-size:12px;font-weight:650;letter-spacing:0.06em;line-height:16px;margin:0 0 10px;text-transform:uppercase">${escapeHtml(text)}</p>`;
 }
@@ -130,7 +140,7 @@ export function emailEyebrow(text, tone = "accent", { look = "" } = {}) {
  */
 export function emailHeading(text, { look = "" } = {}) {
   if (isNewLook(look))
-    return `<p class="sfk-ink" style="color:${NL.ink};font-size:22px;font-weight:600;letter-spacing:-0.01em;line-height:30px;margin:0 0 12px;word-break:break-word">${escapeHtml(text)}</p>`;
+    return `<p class="sfk-ink" style="color:${NL.ink};font-size:22px;font-weight:600;letter-spacing:-0.01em;line-height:30px;margin:0 0 12px;${NL_WRAP}">${emailPlain(text)}</p>`;
   return `<p style="color:${INK};font-size:22px;font-weight:650;letter-spacing:-0.02em;line-height:30px;margin:0 0 14px">${escapeHtml(text)}</p>`;
 }
 
@@ -140,7 +150,7 @@ export function emailHeading(text, { look = "" } = {}) {
 export function emailText(text, { html = false, size = 16, tone = "ink", look = "" } = {}) {
   if (isNewLook(look)) {
     const muted = tone === "muted" || size === 14;
-    return `<p class="${muted ? "sfk-ink2" : "sfk-ink"}" style="color:${muted ? NL.ink2 : NL.ink};font-size:${size === 14 ? 14 : 16}px;line-height:${size === 14 ? 22 : 26}px;margin:0 0 16px">${html ? text : escapeHtml(text)}</p>`;
+    return `<p class="${muted ? "sfk-ink2" : "sfk-ink"}" style="color:${muted ? NL.ink2 : NL.ink};font-size:${size === 14 ? 14 : 16}px;line-height:${size === 14 ? 22 : 26}px;margin:0 0 16px;${NL_WRAP}">${html ? text : emailPlain(text)}</p>`;
   }
   const lineHeight = size === 14 ? 22 : 26;
   return `<p class="sfk-${tone === "muted" ? "muted" : "ink"}" style="color:${toneColor(tone)};font-size:${size}px;line-height:${lineHeight}px;margin:0 0 14px">${html ? text : escapeHtml(text)}</p>`;
@@ -150,7 +160,7 @@ export function emailText(text, { html = false, size = 16, tone = "ink", look = 
  */
 export function emailSubheading(text, { look = "" } = {}) {
   if (isNewLook(look))
-    return `<p class="sfk-ink" style="color:${NL.ink};font-size:15px;font-weight:600;line-height:22px;margin:28px 0 8px">${escapeHtml(text)}</p>`;
+    return `<p class="sfk-ink" style="color:${NL.ink};font-size:15px;font-weight:600;line-height:22px;margin:28px 0 8px;${NL_WRAP}">${emailPlain(text)}</p>`;
   return `<p style="color:${INK};font-size:14px;font-weight:650;line-height:20px;margin:28px 0 10px">${escapeHtml(text)}</p>`;
 }
 
@@ -164,12 +174,12 @@ export function emailList(items, { mark = "&bull;", tone = "accent", look = "" }
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 4px">${items
       .map((item) => {
         const content = Array.isArray(item)
-          ? `<strong style="font-weight:600">${escapeHtml(item[0])}</strong> ${escapeHtml(item[1])}`
-          : escapeHtml(item);
+          ? `<strong style="font-weight:600">${emailPlain(item[0])}</strong> ${emailPlain(item[1])}`
+          : emailPlain(item);
         return (
           "<tr>" +
           `<td class="${bad ? "sfk-bad" : "sfk-ink3"}" width="22" style="color:${bad ? NL.bad : NL.ink3};font-size:15px;font-weight:600;line-height:24px;padding:0 0 6px;vertical-align:top;width:22px">${mark}</td>` +
-          `<td class="sfk-ink" style="color:${NL.ink};font-size:15px;line-height:24px;padding:0 0 6px;vertical-align:top">${content}</td>` +
+          `<td class="sfk-ink" style="color:${NL.ink};font-size:15px;line-height:24px;padding:0 0 6px;vertical-align:top;${NL_WRAP}">${content}</td>` +
           "</tr>"
         );
       })
@@ -201,11 +211,11 @@ export function emailDetails(rows, { look = "" } = {}) {
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:8px 0">${kept
       .map(([label, value, options], index) => {
         const border = `${index ? "" : `border-top:1px solid ${NL.rule};`}border-bottom:1px solid ${NL.rule};`;
-        const content = options?.html ? value : escapeHtml(value);
+        const content = options?.html ? value : emailPlain(value);
         return (
           "<tr>" +
           `<td class="sfk-ink2 sfk-rule" style="${border}color:${NL.ink2};font-size:15px;line-height:22px;padding:11px 16px 11px 0;vertical-align:top;white-space:nowrap;width:1%">${escapeHtml(label)}</td>` +
-          `<td class="sfk-ink sfk-rule" align="right" style="${border}color:${NL.ink};font-size:15px;font-weight:600;line-height:22px;padding:11px 0;text-align:right;vertical-align:top;word-break:break-word">${content}</td>` +
+          `<td class="sfk-ink sfk-rule" align="right" style="${border}color:${NL.ink};font-size:15px;font-weight:600;line-height:22px;padding:11px 0;text-align:right;vertical-align:top;${NL_WRAP}">${content}</td>` +
           "</tr>"
         );
       })
@@ -250,7 +260,7 @@ export function emailFootnote(why, { unsubscribeUrl = "", unsubscribeLabel = "St
     const stop = unsubscribeUrl
       ? ` <a href="${escapeHtml(unsubscribeUrl)}" class="sfk-ink3" style="color:${NL.ink3};text-decoration:underline">${escapeHtml(unsubscribeLabel)}</a>.`
       : "";
-    return `<p class="sfk-ink3 sfk-rule" style="border-top:1px solid ${NL.rule};color:${NL.ink3};font-size:13px;line-height:20px;margin:32px 0 0;padding:20px 0 0">${escapeHtml(why)}${stop}</p>`;
+    return `<p class="sfk-ink3 sfk-rule" style="border-top:1px solid ${NL.rule};color:${NL.ink3};font-size:13px;line-height:20px;margin:32px 0 0;padding:20px 0 0;${NL_WRAP}">${emailPlain(why)}${stop}</p>`;
   }
   const unsubscribe = unsubscribeUrl
     ? ` <a href="${escapeHtml(unsubscribeUrl)}" class="sfk-muted" style="color:${MUTED};text-decoration:underline">${escapeHtml(unsubscribeLabel)}</a>.`
@@ -400,6 +410,7 @@ function newLookStyle(colors = emailLookColors()) {
     `.sfk-link,.sfk-card .sfk-link{color:${colors.darkLink}!important}`,
     `.sfk-rule,.sfk-card .sfk-rule{border-color:${d.rule}!important}`,
     `.sfk-well,.sfk-card .sfk-well{background:${d.well}!important}`,
+    `.sfk-mark{background:${d.ink}!important}`,
     `.sfk-btn,.sfk-card .sfk-btn-a{background:${colors.button}!important;border-color:${colors.button}!important;color:${colors.buttonText}!important}`,
     ".sfk-logo{background:#ffffff!important;border-radius:6px!important;padding:4px 6px!important}",
     "}",
@@ -408,6 +419,7 @@ function newLookStyle(colors = emailLookColors()) {
     `[data-ogsc] .sfk-ink3{color:${d.ink3}!important}`,
     `[data-ogsc] .sfk-bad{color:${d.bad}!important}`,
     `[data-ogsc] .sfk-link{color:${colors.darkLink}!important}`,
+    `[data-ogsb] .sfk-mark{background:${d.ink}!important}`,
     `[data-ogsc] .sfk-btn-a{color:${colors.buttonText}!important}`,
     `[data-ogsb] .sfk-btn,[data-ogsb] .sfk-btn-a{background:${colors.button}!important}`,
     "[data-ogsb] .sfk-logo{background:#ffffff!important;border-radius:6px!important;padding:4px 6px!important}"
@@ -423,6 +435,17 @@ const initialsOf = (name = "") =>
     .map((word) => word[0]?.toUpperCase() || "")
     .join("") || "S";
 
+function newLookMark() {
+  const cell = (index = 0) => {
+    const centre = index === 4;
+    const color = centre ? NL.mark : NL.ink;
+    return `<td ${centre ? "" : 'class="sfk-mark" '}width="6" height="6" bgcolor="${color}" style="background:${color};border-radius:1px;font-size:0;height:6px;line-height:0;width:6px">&nbsp;</td>`;
+  };
+  const gap = '<td width="2" style="font-size:0;line-height:0;width:2px">&nbsp;</td>';
+  const rows = [0, 1, 2].map((row) => `<tr>${[0, 1, 2].map((col) => cell(row * 3 + col)).join(gap)}</tr>`);
+  return `<a href="${SITE_ORIGIN}" style="display:block;text-decoration:none"><table role="presentation" aria-hidden="true" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border-spacing:0">${rows.join('<tr><td colspan="5" height="2" style="font-size:0;height:2px;line-height:0">&nbsp;</td></tr>')}</table></a>`;
+}
+
 function newLookHeader(branded = false, brandName = "", logoUrl = "", colors = emailLookColors()) {
   const name = (text = "") =>
     `<td class="sfk-ink" style="color:${NL.ink};font-family:${NL_FONT};font-size:15px;font-weight:600;line-height:20px;padding:0 0 0 10px;vertical-align:middle">${text}</td>`;
@@ -430,7 +453,7 @@ function newLookHeader(branded = false, brandName = "", logoUrl = "", colors = e
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="vertical-align:middle">${mark}</td>${name(label)}</tr></table>`;
   if (!branded)
     return row(
-      `<a href="${SITE_ORIGIN}" style="text-decoration:none"><img src="${SITE_ORIGIN}/brand/app-icon-48.png" width="24" height="24" alt="" style="border:0;border-radius:6px;display:block;height:24px;outline:none;width:24px"></a>`,
+      newLookMark(),
       `<a href="${SITE_ORIGIN}" class="sfk-ink" style="color:${NL.ink};text-decoration:none">SEO Fix Kit</a>`
     );
   const logo = /^https:\/\//.test(logoUrl) ? logoUrl : "";
@@ -491,7 +514,7 @@ function newLookLayout({
     "</td>",
     "</tr>",
     "<tr>",
-    `<td class="sfk-card"${dirAttribute} bgcolor="${NL.card}" style="background:${NL.card};border:1px solid ${NL.line};border-radius:8px;color:${NL.ink};font-family:${NL_FONT};font-size:16px;line-height:26px;padding:32px 28px 28px;word-break:break-word">`,
+    `<td class="sfk-card"${dirAttribute} bgcolor="${NL.card}" style="background:${NL.card};border:1px solid ${NL.line};border-radius:8px;color:${NL.ink};font-family:${NL_FONT};font-size:16px;line-height:26px;padding:32px 28px 28px;${NL_WRAP}">`,
     body,
     "</td>",
     "</tr>",
