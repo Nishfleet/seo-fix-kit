@@ -4,6 +4,7 @@ import { llmsText, publicProductPageHtml } from "./pages.js";
 import { sitemapScopeReady } from "../lib/google.js";
 import { referralsOn } from "../lib/referrals.js";
 import { ssoProviders } from "../lib/sso.js";
+import { liveCmsNames } from "../lib/integration-ready.js";
 
 const inline = (text, origin) =>
   escapeHtml(text)
@@ -183,7 +184,9 @@ export function helpInstallLinks(env = {}) {
     features: {
       referrals: referralsOn(env),
       sitemapSubmit: sitemapScopeReady(env),
-      sso: ssoProviders(env).length > 0
+      sso: ssoProviders(env).length > 0,
+      shopifyFixes: liveCmsNames(env).includes("Shopify"),
+      webflowFixes: liveCmsNames(env).includes("Webflow")
     }
   };
 }
@@ -270,4 +273,4 @@ export const llmsFullText = (origin, env = {}) =>
   `${llmsText(origin, env)}
 # Help center (full text)
 
-${HELP_ARTICLES.map((article) => helpArticleMarkdown(article, origin)).join("\n---\n\n")}`;
+${HELP_ARTICLES.map((article) => helpArticleMarkdown(article, origin, helpInstallLinks(env))).join("\n---\n\n")}`;

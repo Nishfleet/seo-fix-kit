@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { copyText } from "../../lib/browser.js";
-import { formatDate, safeHostnameLabel } from "../../lib/format.js";
+import { safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import {
   loadReportBranding,
@@ -18,6 +18,9 @@ import {
 import { HelpLink } from "../../components/HelpLink.jsx";
 
 const NO_ITEMS = [];
+const DEFAULT_LOGO = "/brand/mark.svg";
+const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const day = (value) => (value ? DAY.format(new Date(value)) : "");
 const DEFAULT_BRANDING = {
   agencyName: "",
   logoUrl: "",
@@ -30,13 +33,17 @@ const DEFAULT_BRANDING = {
 async function fetchClientTools(reportId) {
   const [brandingPayload, sharesPayload, domainsPayload] = await Promise.all([
     loadReportBranding(),
-    loadReportShares(reportId),
+    loadReportShares(reportId).catch((error) => {
+      if (error?.payload?.code === "PLAN_REQUIRED") return { shares: [], paused: true };
+      throw error;
+    }),
     loadReportDomains()
   ]);
   return {
     unlocked: brandingPayload.unlocked !== false,
     branding: brandingPayload.branding || {},
     shares: sharesPayload.shares || [],
+    paused: sharesPayload.paused === true,
     domains: domainsPayload.domains || []
   };
 }
@@ -230,8 +237,8 @@ export function ClientReportPanel({ report }) {
                 inputMode="url"
                 onChange={(event) => updateBranding("logoUrl", event.target.value)}
                 placeholder="https://example.com/logo.png"
-                type="url"
-                value={branding.logoUrl || ""}
+                type="text"
+                value={branding.logoUrl === DEFAULT_LOGO ? "" : branding.logoUrl || ""}
               />
               <div className="color-row">
                 <label htmlFor="brand-color">
@@ -387,14 +394,20 @@ export function ClientReportPanel({ report }) {
       </div>
 
       <div className="client-share-list">
+        {tools.data?.paused && (
+          <StatusMessage tone="error">
+            Your client links are paused because your plan no longer includes full reports. Clients who open them are
+            asked to contact you for a new link. Renew your plan in Settings and the same links work again.
+          </StatusMessage>
+        )}
         {shares.map((share) => (
           <article className="client-share-row" key={share.id}>
             <div>
               <strong>{share.clientName || safeHostnameLabel(report.url)}</strong>
               <span>
                 {share.passwordProtected ? "Password protected" : "No password"}
-                {share.expiresAt ? <> · Expires {formatDate(share.expiresAt)}</> : ""}
-                {share.lastViewedAt ? <> · Viewed {formatDate(share.lastViewedAt)}</> : ""}
+                {share.expiresAt ? <> · Expires {day(share.expiresAt)}</> : ""}
+                {share.lastViewedAt ? <> · Viewed {day(share.lastViewedAt)}</> : ""}
               </span>
               <code>{share.shareUrl}</code>
             </div>

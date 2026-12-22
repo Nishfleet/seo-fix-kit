@@ -220,7 +220,7 @@ const serviceLd = (origin, description, offers = null) => ({
 const ldBlock = (value) =>
   `<script type="application/ld+json">${JSON.stringify(value).replace(/</g, "\\u003c")}</script>`;
 
-const NEW_LOOK_HEAD_SCRIPT = `try{var q=new URLSearchParams(location.search).get("look"),k="seofixkit-look";if(q==="new")localStorage.setItem(k,"new");if(q==="old")localStorage.removeItem(k);if(localStorage.getItem(k)==="new"){var d=document,h=d.head,l=d.createElement("link"),m=d.createElement("meta");d.documentElement.dataset.look="new";l.rel="stylesheet";l.href="/new-look-site.css";h.appendChild(l);m.name="robots";m.content="noindex, nofollow";h.appendChild(m)}}catch(e){}`;
+const NEW_LOOK_HEAD_SCRIPT = `try{var q=new URLSearchParams(location.search).get("look"),k="seofixkit-look";if(q==="new")localStorage.setItem(k,"new");if(q==="old")localStorage.removeItem(k);if(localStorage.getItem(k)==="new"){var d=document,h=d.head,l=d.createElement("link"),m=d.createElement("meta");d.documentElement.dataset.look="new";l.rel="stylesheet";l.href="/new-look-site.css";h.appendChild(l);m.name="robots";m.content="noindex, nofollow";h.appendChild(m);var j=d.createElement("script");j.src="/new-look-site.js";h.appendChild(j)}}catch(e){}`;
 
 const publicAssetHead = (origin, { rum = true } = {}) => `
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -473,7 +473,7 @@ function methodologyHtml(origin, env = {}) {
 }
 
 const PRICING_FEATURES = [
-  { label: "Real-browser audit with evidence, false alarms filtered out", all: true },
+  { label: "Real-browser audit, false alarms filtered out", all: true },
   { label: "Pages per standard audit", all: "Up to 1,000" },
   { label: "Score and problem counts by severity and area", all: true },
   {
@@ -610,7 +610,7 @@ function trialTimelineHtml(plan) {
   return `<ol class="trial-timeline" aria-label="How the ${plan.trialDays}-day free trial works">${steps
     .map((step) => `<li><strong>${escapeHtml(step.when)}</strong> <span>${escapeHtml(step.what)}</span></li>`)
     .join("")}</ol>
-          <p class="plan-annual">Card required. First plan only.</p>`;
+          <p class="plan-annual">Card required. One trial per account, for accounts that haven’t had a plan before.</p>`;
 }
 
 function planPackagingLines(key, packaging) {
@@ -1234,7 +1234,7 @@ const aboutHtml = (origin) =>
       <section class="band">
         <h2>The company</h2>
         <ul class="check-list">
-          <li>SEO Fix Kit launched in December 2026. Page checks, site audits of up to 1,000 pages, the Fix Pack, and the Pro and Agency Workspace plans are live.</li>
+          <li>Page checks, site audits of up to 1,000 pages, the Fix Pack, and the Pro and Agency Workspace plans are available now.</li>
           <li>It runs on Cloudflare: pages are rendered with Cloudflare’s browser service and reports are stored in Cloudflare’s data centres.</li>
           <li>Payments are handled by Dodo Payments as merchant of record. We never see your card details.</li>
           <li>Full site audits run only on sites whose owners have verified them. The free page check stores nothing.</li>
@@ -1770,7 +1770,7 @@ const changelogHtml = (origin) =>
     title: "Changelog",
     description: "What's new in SEO Fix Kit: new checks, integrations and fixes, newest first.",
     eyebrow: "Changelog",
-    heading: "What's new",
+    heading: "What’s new",
     lead: "New checks, integrations and fixes, newest first.",
     body: changelogWeeks()
       .map(

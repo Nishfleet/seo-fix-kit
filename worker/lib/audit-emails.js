@@ -1,13 +1,16 @@
 import { zonedDay } from "../../shared/team-access.js";
 import {
   EMAIL_COLORS,
+  EMAIL_NEW_COLORS,
   emailButton,
   emailCallout,
+  emailDetails,
   emailEyebrow,
   emailFootnote,
   emailHeading,
   emailLink,
   emailList,
+  emailPlain,
   emailSubheading,
   emailText
 } from "../../shared/email-layout.js";
@@ -25,6 +28,7 @@ import { dictionaryFor, localizeEmail, same } from "./email-language.js";
 
 const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
 const { ink: INK, muted: MUTED, accent: GOOD, bad: BAD, line: LINE, tint: TINT } = EMAIL_COLORS;
+const NL = EMAIL_NEW_COLORS;
 const toneClass = (color) => (color === GOOD ? "sfk-accent" : color === BAD ? "sfk-bad" : "sfk-ink");
 
 async function emailPreferencesFor(env, ownerEmail) {
@@ -252,9 +256,9 @@ function criticalCopy({ critical, host, title = "", locked }, t) {
   return { subject, headline };
 }
 
-/** @param {{ report: any, job: any, appOrigin: string, unsubscribeUrl: string, served: import("../../shared/served-error.js").ServedError, t?: (text: string) => string }} input
+/** @param {{ report: any, job: any, appOrigin: string, unsubscribeUrl: string, served: import("../../shared/served-error.js").ServedError, t?: (text: string) => string, look?: string }} input
  */
-function buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, served, t = same }) {
+function buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, served, t = same, look = "" }) {
   const host = reportHost(report, job);
   const scheduled = Boolean(job.schedule_id);
   const reportUrl = `${appOrigin}${report.reportPath || `/beta/reports/${report.id || ""}`}`;
@@ -271,12 +275,12 @@ function buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, se
     : t("You get this when an audit you started finishes.");
   const copy = { open: t("Open report"), openText: t("Open the report"), stop: t("Stop audit emails") };
   const html = [
-    emailEyebrow(kicker),
-    emailHeading(headline),
-    emailText(nothingChanged, { size: 14, tone: "muted" }),
-    nextStep ? emailCallout(escapeHtml(nextStep)) : "",
-    emailButton(reportUrl, copy.open, t),
-    emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: copy.stop })
+    emailEyebrow(kicker, "accent", { look }),
+    emailHeading(headline, { look }),
+    emailText(nothingChanged, { size: 14, tone: "muted", look }),
+    nextStep ? emailCallout(escapeHtml(nextStep), { look }) : "",
+    emailButton(reportUrl, copy.open, t, { look }),
+    emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: copy.stop, look })
   ].join("");
   const text = [
     kickerLine,
@@ -309,10 +313,11 @@ function buildAuditEmail({
   locked,
   overdueCount = 0,
   regional = {},
-  t = same
+  t = same,
+  look = ""
 }) {
   const served = reportServedError(report);
-  if (served) return buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, served, t });
+  if (served) return buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, served, t, look });
   const host = reportHost(report, job);
   const scheduled = Boolean(job.schedule_id);
   const delta = report.reportDelta?.status === "ready" ? report.reportDelta : null;
@@ -500,7 +505,95 @@ function buildAuditEmail({
         ? t(`Score ${score} across 1 page.`)
         : t(`Score ${score} across ${pagesScanned} pages.`);
 
-  return { subject, html, text, preheader, tag: scheduled ? "weekly-check" : "audit-ready" };
+  return {
+    subject,
+    html:
+      look === "new"
+        ? newLookAuditHtml({
+            kicker,
+            headline,
+            stats,
+            overdueNote,
+            lists,
+            fixHeading,
+            fixes,
+            reportUrl,
+            autoNote,
+            appOrigin,
+            copy,
+            why,
+            unsubscribeUrl,
+            t,
+            changed: Boolean(delta)
+          })
+        : html,
+    text,
+    preheader,
+    tag: scheduled ? "weekly-check" : "audit-ready"
+  };
+}
+
+function newLookAuditHtml({
+  kicker,
+  headline,
+  stats,
+  overdueNote,
+  lists,
+  fixHeading,
+  fixes,
+  reportUrl,
+  autoNote,
+  appOrigin,
+  copy,
+  why,
+  unsubscribeUrl,
+  t,
+  changed
+}) {
+  const look = "new";
+  const statValue = (value, color, note) =>
+    (changed && color === BAD
+      ? `<span class="sfk-bad" style="color:${NL.bad}">${escapeHtml(value)}</span>`
+      : escapeHtml(value)) +
+    (note ? ` <span class="sfk-ink3" style="color:${NL.ink3};font-weight:400">${escapeHtml(note)}</span>` : "");
+  const fixBlock = fixes.length
+    ? emailSubheading(fixHeading, { look }) +
+      fixes
+        .map(
+          (fix, index) =>
+            `<div class="sfk-rule" style="border-top:1px solid ${NL.rule};padding:12px 0">` +
+            `<p class="sfk-ink" style="color:${NL.ink};margin:0;font-size:15px;line-height:22px;font-weight:600">${index + 1}. ${emailPlain(fix.title)}` +
+            (fix.pageCount > 1
+              ? ` <span class="sfk-ink3" style="color:${NL.ink3};font-weight:400">· ${escapeHtml(t(`${fix.pageCount} pages`))}</span>`
+              : "") +
+            "</p>" +
+            (fix.fix
+              ? `<p class="sfk-ink2" style="margin:4px 0 0;color:${NL.ink2};font-size:14px;line-height:21px">${emailPlain(fix.fix.slice(0, 180))}</p>`
+              : "") +
+            "</div>"
+        )
+        .join("")
+    : "";
+  return [
+    emailEyebrow(kicker, "accent", { look }),
+    emailHeading(headline, { look }),
+    emailDetails(
+      stats.map(([label, value, color, note]) => [label, statValue(value, color, note), { html: true }]),
+      { look }
+    ),
+    overdueNote ? emailCallout(escapeHtml(overdueNote), { look }) : "",
+    ...lists.map(([title, items, tone, mark]) =>
+      items.length ? emailSubheading(title, { look }) + emailList(items, { mark, tone, look }) : ""
+    ),
+    fixBlock,
+    emailButton(reportUrl, copy.open, t, { look }),
+    autoNote
+      ? emailCallout(`${escapeHtml(autoNote)} ${emailLink(`${appOrigin}/beta/sites`, copy.change, { look })}.`, {
+          look
+        })
+      : "",
+    emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: copy.stop, look })
+  ].join("");
 }
 
 async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrigin }) {
