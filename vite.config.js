@@ -10,6 +10,7 @@ import { prerender } from "./server/prerender.mjs";
 // 404 page load one stylesheet, /tokens.css. It is built from the same design
 // files the React app imports, so the two surfaces cannot drift apart.
 const SITE_STYLESHEET_PARTS = ["src/design/tokens.css", "src/design/base.css", "src/design/site.css"];
+const NEW_LOOK_SITE_STYLESHEET = "src/design/new-look-site.css";
 
 function readSiteStylesheet() {
   return SITE_STYLESHEET_PARTS.map((file) => fs.readFileSync(new URL(file, import.meta.url), "utf8")).join("\n");
@@ -24,10 +25,20 @@ function siteStylesheet() {
         response.setHeader("content-type", "text/css; charset=utf-8");
         response.end(readSiteStylesheet());
       });
+      server.middlewares.use("/new-look-site.css", (_request, response) => {
+        response.setHeader("content-type", "text/css; charset=utf-8");
+        response.end(fs.readFileSync(new URL(NEW_LOOK_SITE_STYLESHEET, import.meta.url), "utf8"));
+      });
     },
     async generateBundle() {
       const { code } = await transformWithEsbuild(readSiteStylesheet(), "tokens.css", { loader: "css", minify: true });
       this.emitFile({ type: "asset", fileName: "tokens.css", source: code });
+      const newLook = await transformWithEsbuild(
+        fs.readFileSync(new URL(NEW_LOOK_SITE_STYLESHEET, import.meta.url), "utf8"),
+        "new-look-site.css",
+        { loader: "css", minify: true }
+      );
+      this.emitFile({ type: "asset", fileName: "new-look-site.css", source: newLook.code });
       // Cloudflare serves 404.html for unknown paths; render it from the
       // Worker's own template so it carries the live header and footer.
       this.emitFile({ type: "asset", fileName: "404.html", source: notFoundHtml() });
