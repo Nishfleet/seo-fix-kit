@@ -561,10 +561,25 @@ export async function scanLeads(env, access, mode, options = {}) {
   result.leads = kept.length;
   await addUsage(env, scope, "lead", kept.length, now);
   if (manual) await addUsage(env, scope, "scan", 1, now);
+  const stamp = new Date(now).toISOString();
   await env.WAITLIST_DB.prepare(
-    `UPDATE social_lead_settings SET last_scan_at = ?, last_scan_json = ? WHERE owner_email = ? AND mode = ?`
+    `INSERT INTO social_lead_settings (owner_email, mode, enabled, keywords_json, subreddits_json, sources_json, brand,
+      site_url, updated_at, last_scan_at, last_scan_json) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(owner_email, mode) DO UPDATE SET last_scan_at = excluded.last_scan_at,
+      last_scan_json = excluded.last_scan_json`
   )
-    .bind(new Date(now).toISOString(), JSON.stringify(result), owner, mode)
+    .bind(
+      owner,
+      mode,
+      JSON.stringify(settings.keywords),
+      JSON.stringify(settings.subreddits),
+      JSON.stringify(settings.sources),
+      settings.brand,
+      settings.siteUrl,
+      stamp,
+      stamp,
+      JSON.stringify(result)
+    )
     .run();
   await dispatch(env, kept, { ...options, redditBearer, plan });
   return result;

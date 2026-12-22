@@ -117,7 +117,7 @@ function Settings({ data, mode, onSaved }) {
         </label>
       </fieldset>
       <div className="social-leads-actions">
-        <button disabled={save.isPending} type="submit">
+        <button className="app-button" disabled={save.isPending} type="submit">
           {save.isPending ? "Saving…" : "Save"}
         </button>
       </div>
@@ -170,7 +170,7 @@ function AddLead({ mode, onAdded }) {
         value={form.siteUrl}
       />
       <div className="social-leads-actions">
-        <button disabled={add.isPending} type="submit">
+        <button className="app-button" disabled={add.isPending} type="submit">
           {add.isPending ? "Checking their site…" : "Draft a reply"}
         </button>
       </div>
@@ -180,14 +180,14 @@ function AddLead({ mode, onAdded }) {
 }
 
 function LeadItem({ lead, onChanged }) {
-  const [draft, setDraft] = useState(lead.draft);
+  const [draft, setDraft] = useState(lead.draft || "");
   const update = useMutation({
     mutationFn: (/** @type {Record<string, string>} */ body) =>
       send("PATCH", `/api/social-leads/${encodeURIComponent(lead.id)}`, body),
     onSuccess: onChanged
   });
-  const edited = draft !== lead.draft;
   const pending = lead.draftStatus !== "ready";
+  const edited = !pending && draft.trim() !== "" && draft !== (lead.draft || "");
   return (
     <li className="social-lead">
       <div className="social-lead-head">
@@ -253,7 +253,7 @@ function LeadItem({ lead, onChanged }) {
         </div>
       )}
       <div className="social-leads-actions">
-        <CopyButton className="app-button-secondary" label="Copy reply" value={draft} />
+        {!pending && draft.trim() && <CopyButton className="app-button-secondary" label="Copy reply" value={draft} />}
         {edited && (
           <button
             className="app-button-secondary"
@@ -265,7 +265,12 @@ function LeadItem({ lead, onChanged }) {
           </button>
         )}
         {lead.status !== "replied" && (
-          <button disabled={update.isPending} onClick={() => update.mutate({ status: "replied" })} type="button">
+          <button
+            className="app-button"
+            disabled={update.isPending}
+            onClick={() => update.mutate({ status: "replied" })}
+            type="button"
+          >
             I replied
           </button>
         )}
@@ -319,6 +324,17 @@ function ModePanel({ mode }) {
     );
   const searchOn = data.settings.sources.some((source) => data.sources[source]?.on);
   const last = data.settings.lastScan || {};
+  const sourceNotes = Object.entries(last.sources || {}).filter(([, value]) => typeof value === "string");
+  const label = (source) => SOURCE_LABEL[source] || source;
+  const failed = [
+    ...sourceNotes
+      .filter(([, value]) => value.startsWith("failed"))
+      .map(([source, value]) => `${label(source)} search failed (${value.replace(/^failed:\s*/, "")}).`),
+    ...(last.error ? [`Last scan stopped: ${last.error}`] : [])
+  ];
+  const skipped = sourceNotes
+    .filter(([, value]) => !value.startsWith("failed"))
+    .map(([source, value]) => `${label(source)}: ${value}.`);
   return (
     <div className="social-leads-mode">
       <div className="social-leads-toolbar">
@@ -347,7 +363,12 @@ function ModePanel({ mode }) {
           >
             Keywords
           </button>
-          <button disabled={scan.isPending || !searchOn} onClick={() => scan.mutate()} type="button">
+          <button
+            className="app-button"
+            disabled={scan.isPending || !searchOn}
+            onClick={() => scan.mutate()}
+            type="button"
+          >
             {scan.isPending ? "Scanning…" : "Scan now"}
           </button>
         </div>
@@ -358,13 +379,15 @@ function ModePanel({ mode }) {
           : "Reddit and X search are off until the owner adds their keys. You can still add posts you find yourself."}{" "}
         Drafts only: nothing is ever posted for you.
       </p>
+      {failed.length > 0 && <StatusMessage tone="error">{failed.join(" ")}</StatusMessage>}
+      {skipped.length > 0 && <p className="social-leads-muted">{skipped.join(" ")}</p>}
       {scan.error && <StatusMessage tone="error">{scan.error.message}</StatusMessage>}
       {open === "settings" && <Settings data={data} mode={mode} onSaved={refresh} />}
       {open === "add" && <AddLead mode={mode} onAdded={refresh} />}
       {data.leads.length ? (
         <ul className="social-leads-list" aria-label="Leads">
           {data.leads.map((lead) => (
-            <LeadItem key={`${lead.id}-${lead.updatedAt}`} lead={lead} onChanged={refresh} />
+            <LeadItem key={`${lead.id}-${lead.draftStatus}-${lead.updatedAt}`} lead={lead} onChanged={refresh} />
           ))}
         </ul>
       ) : (
