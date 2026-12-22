@@ -1,6 +1,15 @@
+import { useState } from "react";
 import { copyText } from "../lib/browser.js";
+import { newLookOn } from "../lib/new-look.js";
+
+const SHORT_LINES = 8;
 
 export function CodeBlock({ code }) {
+  const newLook = newLookOn();
+  const [all, setAll] = useState(false);
+  const lines = String(code || "").split("\n");
+  const long = newLook && lines.length > SHORT_LINES + 2;
+  const shown = long && !all ? lines.slice(0, SHORT_LINES).join("\n") : code;
   return (
     <div className="code-block">
       <div className="code-block-bar">
@@ -9,7 +18,12 @@ export function CodeBlock({ code }) {
           Copy code
         </button>
       </div>
-      <pre>{code}</pre>
+      <pre>{shown}</pre>
+      {long && (
+        <button className="code-block-more" onClick={() => setAll((value) => !value)} type="button">
+          {all ? "Show less" : `Show all ${lines.length} lines`}
+        </button>
+      )}
     </div>
   );
 }

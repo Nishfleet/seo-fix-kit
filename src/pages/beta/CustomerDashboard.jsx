@@ -15,11 +15,14 @@ import { fetchEmailPreferences, fetchReportsPage, saveEmailPreferences } from ".
 import { AuditWidgetCard } from "./AuditWidgetCard.jsx";
 import { statusLabel, auditJobDetail } from "../../lib/labels.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import { useNewLook } from "../../lib/new-look.js";
 import { WEBHOOK_EVENT_DETAILS, WEBHOOK_EVENTS } from "../../../shared/webhook-events.js";
 
 const HighLevelCard = lazy(() => import("./HighLevelCard.jsx").then((module) => ({ default: module.HighLevelCard })));
 
 const MyFixes = lazy(() => import("./MyFixes.jsx"));
+
+const ReportsListNew = lazy(() => import("./ReportsListNew.jsx"));
 
 function reportLabel(item) {
   try {
@@ -97,7 +100,24 @@ function jobsHeading(jobs) {
   return active ? "Recent audits" : "Didn’t finish";
 }
 
-export function ReportsPage({ accountData, message, status, onRetry }) {
+export function ReportsPage(props) {
+  const newLook = useNewLook();
+  if (!newLook) return <ReportsPageToday {...props} />;
+  return (
+    <Suspense fallback={null}>
+      <ReportsListNew
+        {...props}
+        myFixes={
+          <Suspense fallback={null}>
+            <MyFixes />
+          </Suspense>
+        }
+      />
+    </Suspense>
+  );
+}
+
+function ReportsPageToday({ accountData, message, status, onRetry }) {
   const reportPages = useInfiniteQuery({
     queryKey: queryKeys.reports,
     queryFn: ({ pageParam }) => fetchReportsPage(pageParam),
