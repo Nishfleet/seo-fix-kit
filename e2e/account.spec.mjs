@@ -1294,3 +1294,49 @@ test("the admin opens the revenue and product panel from beta ops", async ({ pag
   await expect(panel.getByRole("table", { name: "Weekly feature adoption by plan" })).toContainText("MCP calls");
   await page.screenshot({ path: testInfo.outputPath("revenue-product.png"), fullPage: true });
 });
+
+test("an agency sees clients needing attention first and opens one in a side panel", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "clients");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+
+  await page.goto("/beta/agency");
+  await expect(page.getByRole("heading", { name: "No clients yet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add a client" })).toHaveCount(1);
+
+  const seed = (host, score, daysAgo) =>
+    request.post("/__e2e/reports", { data: { ownerEmail: email, score, daysAgo, reportUrl: `https://${host}/` } });
+  await seed("steady.example", 80, 5);
+  await seed("steady.example", 80, 0);
+  await seed("falling.example", 90, 6);
+  await seed("falling.example", 70, 3);
+  await page.reload();
+
+  const list = page.getByRole("list", { name: "Clients, needing attention first" });
+  await expect(list.getByRole("button").first()).toContainText("falling.example");
+  await expect(list.getByRole("button").first()).toContainText("−20");
+
+  await list.getByRole("button", { name: /falling\.example/ }).click();
+  const panel = page.getByRole("dialog", { name: "falling.example" });
+  await expect(panel.getByText("−20 since the audit before")).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Latest report" })).toBeVisible();
+  await expect(panel.getByLabel("Give a client portal login")).toBeHidden();
+  await panel.getByText("Portal logins").click();
+  await expect(panel.getByLabel("Give a client portal login")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+
+  await page.getByLabel("More client options").click();
+  await page.getByRole("button", { name: "Client emails and sending domain" }).click();
+  await expect(page.getByRole("heading", { name: "Client emails" })).toBeVisible();
+  await page.getByRole("button", { name: "‹ Clients" }).click();
+  await expect(list).toBeVisible();
+});

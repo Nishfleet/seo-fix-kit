@@ -219,6 +219,7 @@ export async function listAgencyClients(request, env) {
       archivedAt: "",
       lastScore: row.served_error ? null : row.score,
       lastNotScored: Boolean(row.served_error),
+      previousScore: null,
       lastReportId: row.id,
       lastAuditAt: row.created_at,
       reports: 0,
@@ -231,6 +232,7 @@ export async function listAgencyClients(request, env) {
       language: "",
       timeZone: ""
     };
+    if (client.reports > 0 && client.previousScore === null && !row.served_error) client.previousScore = row.score;
     client.reports += 1;
     if (!prospects.has(row.id)) client.clientReports += 1;
     clients.set(row.target_host, client);
@@ -283,7 +285,13 @@ export async function listAgencyClients(request, env) {
     intakeUrl: intakeUrl(linkByHost.get("")),
     newIntake: access.allowedHosts?.length ? [] : newIntake,
     workspace: { language: workspace.clientLanguage || "en", timeZone: workspace.timeZone || "UTC" },
-    clients: list.map((client) => Object.fromEntries(Object.entries(client).filter(([key]) => key !== "clientReports")))
+    clients: list.map((client) => ({
+      ...Object.fromEntries(
+        Object.entries(client).filter(([key]) => key !== "clientReports" && key !== "previousScore")
+      ),
+      scoreChange:
+        client.previousScore == null || client.lastScore == null ? null : client.lastScore - client.previousScore
+    }))
   });
 }
 
