@@ -1,0 +1,49 @@
+# Deploys the Pages front door in edge/ (a Pages project whose only code hands
+# every request to the seo-fix-kit Worker). Runs when edge/ changes on main, or by hand.
+name: pages-edge
+on:
+  push:
+    branches: [main]
+    paths: ["edge/**", ".github/workflows/pages-edge.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages-edge
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Create the Pages project if it doesn't exist
+        working-directory: edge
+        run: |
+          npx -y wrangler@4 pages project create seo-fix-kit-edge --production-branch main > "$RUNNER_TEMP/create.log" 2>&1 || true
+          node ../server/deploy-log.mjs "$RUNNER_TEMP/create.log"
+      - name: Deploy
+        working-directory: edge
+        run: |
+          status=0
+          npx -y wrangler@4 pages deploy --project-name seo-fix-kit-edge --branch main --commit-dirty=true > "$RUNNER_TEMP/deploy.log" 2>&1 || status=$?
+          node ../server/deploy-log.mjs "$RUNNER_TEMP/deploy.log"
+          exit $status
+      - name: Check the front door answers through the Worker
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://seo-fix-kit-edge.pages.dev/robots.txt) && [ "$code" = 200 ] && break
+            sleep 10
+          done
+          echo "robots.txt: $code"
+          curl -sI https://seo-fix-kit-edge.pages.dev/ | grep -i '^x-robots-tag' || { echo "::error::noindex header missing"; exit 1; }
+          [ "$code" = 200 ]
