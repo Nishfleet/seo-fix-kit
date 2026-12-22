@@ -31,7 +31,7 @@ test("an owner adds a passkey, signs in with it, then signs out everywhere", asy
   await page.goto(`${HOST}${await signInLinkFor(request, email)}`);
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
-  await page.goto(`${HOST}/beta/billing`);
+  await page.goto(`${HOST}/beta/settings/security`);
   const security = page.getByRole("region", { name: "Sign-in and security" });
   await security.getByRole("button", { name: "Add a passkey" }).click();
   await expect(security.getByText(/Passkey added/)).toBeVisible();
@@ -42,7 +42,7 @@ test("an owner adds a passkey, signs in with it, then signs out everywhere", asy
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
-  await page.goto(`${HOST}/beta/billing`);
+  await page.goto(`${HOST}/beta/settings/security`);
   const sessions = security.getByRole("table", { name: "Active sessions" });
   await expect(sessions.getByRole("row", { name: /this device/ })).toContainText("Passkey");
   await security.getByRole("button", { name: "Sign out everywhere" }).click();
