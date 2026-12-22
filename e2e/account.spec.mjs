@@ -167,6 +167,7 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
   await search.fill("pricing");
   await expect(rows.filter({ hasText: "/pricing" })).toHaveCount(await rows.count());
   await expect(page.getByText(/Showing \d+ of 6/)).toBeVisible();
+  await page.getByText("Sort, save or export").click();
   const download = page.waitForEvent("download");
   await page.getByRole("group", { name: "Export problems" }).getByRole("button", { name: "Download CSV" }).click();
   expect((await download).suggestedFilename()).toMatch(/problems\.csv$/);
@@ -204,7 +205,7 @@ test("a report shows what each fix is worth and hands over ready-to-paste AI fix
   await expect(verdict.getByText("+12 pts", { exact: true })).toBeVisible();
   await expect(verdict.getByText("+16 pts · 2 pages")).toHaveCount(1);
   await expect(verdict.getByRole("link", { name: "Missing meta description", exact: true })).toBeVisible();
-  await expect(verdict.getByText(/score could rise by about 28 points/)).toBeVisible();
+  await expect(page.locator(".report-summary").getByText(/score could rise by about 28 points/)).toBeVisible();
   await page.getByRole("button", { name: "Copy AI prompt for the top fixes" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   const [all] = await page.evaluate(() => window.__copied);
@@ -368,7 +369,7 @@ test("the overview shows each site's progress and the Alerts page switches audit
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
 
-  await page.goto("/beta/developers");
+  await page.goto("/beta/settings/notifications");
   const toggle = page.getByRole("switch", { name: "Email updates" });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await toggle.click();
@@ -577,7 +578,7 @@ test("an owner deletes their account from Billing and their reports go with it",
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await request.post("/__e2e/reports", { data: { ownerEmail: email } });
 
-  await page.goto("/beta/billing");
+  await page.goto("/beta/settings/privacy");
   const card = page.getByRole("region", { name: "Delete account" });
   const confirm = card.getByLabel("Type your email to confirm");
   const button = card.getByRole("button", { name: "Delete account" });
@@ -1179,27 +1180,55 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await page.getByLabel("Your site").fill("acme-widgets.example");
   await page.getByLabel(/Competitors/).fill("globex.com, initech.io");
   await page.getByRole("button", { name: "Start tracking" }).click();
-  const card = page.getByRole("region", { name: "AI visibility for acme-widgets.example" });
-  await expect(card.getByText("First check starts within 15 minutes.")).toBeVisible();
+  await expect(page.getByText(/First check starts within 15 minutes\./)).toBeVisible();
 
   for (let tick = 0; tick < 4; tick += 1) await request.post("/__e2e/ai-visibility/tick");
   await page.reload();
-  await expect(card.getByText("Answers that name you")).toBeVisible();
-  await expect(card.getByRole("list", { name: "Share of voice" }).getByText("Globex")).toBeVisible();
-  await expect(card.getByText(/Get covered on g2\.com/)).toBeVisible();
-  await expect(card.getByRole("heading", { name: "How answers talk about you" })).toBeVisible();
-  await card.getByRole("button", { name: "Edit" }).click();
-  await card.getByLabel(/Ask as/).fill("small cafe owner");
-  await card.getByRole("button", { name: "Suggest questions" }).click();
-  await card.getByRole("button", { name: "Save" }).click();
-  await card.getByRole("button", { name: "Show every question and answer" }).click();
-  await expect(card.getByRole("table", { name: "Each question, per engine" })).toBeVisible();
+  const results = page.getByRole("region", { name: "AI visibility for acme-widgets.example" });
+  await expect(results.getByText(/AI assistants mention you in/)).toBeVisible();
+  const questions = results.getByRole("table", { name: "Each question, per engine" });
+  await expect(questions).toBeVisible();
+  await results.getByRole("tab", { name: /Not mentioned/ }).click();
+  await expect(questions.getByRole("cell", { name: "Globex" }).first()).toBeVisible();
+
+  const more = page.getByRole("button", { name: "More actions" });
+  const insights = page.getByRole("dialog", { name: "Insights" });
+  await more.click();
+  await page.getByRole("button", { name: /^Insights/ }).click();
+  await insights.getByRole("button", { name: /^Competitors/ }).click();
+  const competitors = page.getByRole("dialog", { name: "Competitors" });
+  await expect(competitors.getByRole("list", { name: "Share of voice" }).getByText("Globex")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(competitors).toBeHidden();
+
+  await more.click();
+  await page.getByRole("button", { name: /^Insights/ }).click();
+  await insights.getByRole("button", { name: /^What to do next/ }).click();
+  const next = page.getByRole("dialog", { name: "What to do next" });
+  await expect(next.getByText(/Get covered on g2\.com/)).toBeVisible();
+  await expect(next.getByRole("heading", { name: "How answers talk about you" })).toBeVisible();
+  await next.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "Add questions" }).click();
+  const settings = page.getByRole("dialog", { name: "Questions and settings" });
+  await expect(settings.getByLabel(/Questions to ask/)).toBeFocused();
+  await settings.getByLabel(/Ask as/).fill("small cafe owner");
+  await settings.getByRole("button", { name: "Suggest questions" }).click();
+  await settings.getByRole("button", { name: "Save" }).click();
+  await expect(settings).toBeHidden();
+
+  await questions.getByRole("button").first().click();
+  const answer = page.getByRole("dialog").filter({ hasText: "What each engine answered" });
+  await expect(answer).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.screenshot({
     path: testInfo.outputPath(`ai-visibility-${isMobile ? "phone" : "desktop"}.png`),
     fullPage: true
   });
 
-  await expect(card.getByRole("button", { name: "Checked today" })).toBeDisabled();
+  await more.click();
+  await expect(page.getByRole("button", { name: /^Check now/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Check now/ })).toContainText("Already checked in the last 24 hours");
 });
 
 test("a report owner uploads a competitor's Top Pages export and gets a content calendar", async ({
@@ -1307,4 +1336,50 @@ test("an owner opens a site from the Sites list and sees its score, every page a
   await expect(page.getByLabel("Page or site URL")).toHaveValue("https://acme-widgets.example/");
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
+});
+
+test("an agency sees clients needing attention first and opens one in a side panel", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "clients");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+
+  await page.goto("/beta/agency");
+  await expect(page.getByRole("heading", { name: "No clients yet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add a client" })).toHaveCount(1);
+
+  const seed = (host, score, daysAgo) =>
+    request.post("/__e2e/reports", { data: { ownerEmail: email, score, daysAgo, reportUrl: `https://${host}/` } });
+  await seed("steady.example", 80, 5);
+  await seed("steady.example", 80, 0);
+  await seed("falling.example", 90, 6);
+  await seed("falling.example", 70, 3);
+  await page.reload();
+
+  const list = page.getByRole("list", { name: "Clients, needing attention first" });
+  await expect(list.getByRole("button").first()).toContainText("falling.example");
+  await expect(list.getByRole("button").first()).toContainText("−20");
+
+  await list.getByRole("button", { name: /falling\.example/ }).click();
+  const panel = page.getByRole("dialog", { name: "falling.example" });
+  await expect(panel.getByText("−20 since the audit before")).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Latest report" })).toBeVisible();
+  await expect(panel.getByLabel("Give a client portal login")).toBeHidden();
+  await panel.getByText("Portal logins").click();
+  await expect(panel.getByLabel("Give a client portal login")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+
+  await page.getByLabel("More client options").click();
+  await page.getByRole("button", { name: "Client emails and sending domain" }).click();
+  await expect(page.getByRole("heading", { name: "Client emails" })).toBeVisible();
+  await page.getByRole("button", { name: "‹ Clients" }).click();
+  await expect(list).toBeVisible();
 });

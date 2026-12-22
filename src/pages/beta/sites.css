@@ -147,38 +147,6 @@
   color: var(--ink);
 }
 
-.app-site .site-tabs {
-  border-bottom: 1px solid var(--line);
-  display: flex;
-  gap: 24px;
-  overflow-x: auto;
-}
-
-.app-site .site-tabs button {
-  background: none;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  color: var(--ink-muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  margin-bottom: -1px;
-  padding: 10px 0;
-  white-space: nowrap;
-}
-
-.app-site .site-tabs button[aria-selected="true"] {
-  border-bottom-color: var(--ink);
-  color: var(--ink);
-}
-
-.app-site .site-tab-count {
-  color: var(--ink-muted);
-  font-size: 12px;
-  margin-left: 6px;
-}
-
 .app-site .site-panel {
   display: grid;
   gap: 28px;

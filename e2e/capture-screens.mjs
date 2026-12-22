@@ -330,7 +330,13 @@ for (const vp of VIEWPORTS) {
     "/beta/leads",
     "/beta/agency",
     "/beta/developers",
-    "/beta/settings"
+    "/beta/settings",
+    "/beta/settings/billing",
+    "/beta/settings/notifications",
+    "/beta/settings/team",
+    "/beta/settings/security",
+    "/beta/settings/appearance",
+    "/beta/settings/privacy"
   ]) {
     await page.goto(`${BASE}${section}`, { waitUntil: "networkidle" });
     await shot(page, `${vp.name}-app-${slug(section)}`);

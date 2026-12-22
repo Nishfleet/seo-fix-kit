@@ -671,7 +671,7 @@ function SitePage({ host, ...props }) {
         </EmptyState>
       ) : (
         <>
-          <div className="site-tabs" role="tablist" aria-label="Site sections">
+          <div className="report-tabs" role="tablist" aria-label="Site sections">
             {TABS.map(([key, label]) => (
               <button
                 aria-controls={`site-panel-${key}`}
@@ -685,7 +685,7 @@ function SitePage({ host, ...props }) {
                 type="button"
               >
                 {label}
-                {key === "reports" && counts.reports > 0 && <span className="site-tab-count">{counts.reports}</span>}
+                {key === "reports" && counts.reports > 0 && <span className="report-tab-count">{counts.reports}</span>}
               </button>
             ))}
           </div>
