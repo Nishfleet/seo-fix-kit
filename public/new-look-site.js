@@ -134,20 +134,30 @@
     return details;
   };
 
+  const PLAIN_CHANGES = [
+    "Fix 1: faster fonts and styles, clearer headings, and contact details search engines can read.",
+    "Fix 2: a security header that tells browsers to always use the secure address."
+  ];
+
   const caseStudy = () => {
     const panels = [...document.querySelectorAll("main .panel.score")];
     if (panels.length !== 3) return;
     const changed = [...document.querySelectorAll("main section > h2")].find((h) => h.textContent.trim() === "What changed");
     const items = changed ? [...changed.parentElement.querySelectorAll("li")] : [];
     const first = panels[0].querySelector("p")?.textContent.match(/(\d+) problems/);
-    const notes = [first ? `The first audit found ${first[1]} problems.` : "", ...items.map((li) => li.textContent.trim())];
+    const plain = items.length === 2 ? PLAIN_CHANGES : items.map((li) => li.textContent.trim());
+    const notes = [first ? `The first audit found ${first[1]} problems.` : "", ...plain];
     panels.forEach((panel, index) => {
       if (notes[index]) panel.append(make("p", { className: "step-change" }, notes[index]));
     });
-    if (items.length === 2) changed.parentElement.hidden = true;
     const receipt = document.querySelector("main .receipt");
     const boundary = document.querySelector("main .boundary");
     const end = document.querySelector("main .site-cta");
+    if (items.length === 2 && end) {
+      const section = changed.parentElement;
+      changed.hidden = true;
+      end.before(fold("What each fix changed, in technical terms", [section]));
+    }
     if (receipt && end) end.before(fold("Case details", [receipt]));
     if (boundary && end) {
       const heading = boundary.querySelector("h2");
@@ -187,11 +197,11 @@
   };
 
   const ROWS = [
-    ["Main heading", "Missing", "Present"],
-    ["Words on the page", "41", "1,284"],
-    ["Title", "Present", "Present"],
-    ["Internal links", "3", "48"],
-    ["Price in the schema", "Missing", "Missing"]
+    ["Main heading", "Missing", "Present", "False alarm", "ok"],
+    ["Words on the page", "41", "1,284", "False alarm", "ok"],
+    ["Internal links", "3", "48", "False alarm", "ok"],
+    ["Title", "Present", "Present", "No problem", "ok"],
+    ["Price in the schema", "Missing", "Missing", "Real problem", "bad"]
   ];
 
   const checkExample = () => {
@@ -206,16 +216,21 @@
     );
     const table = make("table");
     const head = make("tr");
-    head.append(make("th"), make("th", { scope: "col" }, "Raw HTML"), make("th", { scope: "col" }, "Real browser"));
+    head.append(
+      make("th"),
+      make("th", { scope: "col" }, "Raw HTML"),
+      make("th", { scope: "col" }, "Real browser"),
+      make("th", { scope: "col" }, "Verdict")
+    );
     table.append(make("thead"), make("tbody"));
     table.tHead.append(head);
-    for (const [label, raw, real] of ROWS) {
+    for (const [label, raw, real, verdict, tone] of ROWS) {
       const row = make("tr");
-      const bad = (value) => (value === "Missing" || value === "41" || value === "3" ? "is-bad" : "");
       row.append(
         make("th", { scope: "row" }, label),
-        make("td", { className: bad(raw) }, raw),
-        make("td", { className: real === "Missing" ? "is-bad" : "" }, real)
+        make("td", { className: raw === real ? "" : "is-raw" }, raw),
+        make("td", { className: tone === "bad" ? "is-bad" : "" }, real),
+        make("td", { className: `verdict verdict-${verdict === "Real problem" ? "bad" : verdict === "False alarm" ? "alarm" : "ok"}` }, verdict)
       );
       table.tBodies[0].append(row);
     }
@@ -224,13 +239,55 @@
       make(
         "p",
         { className: "check-example-note" },
-        "Two warnings a raw-HTML scanner would raise are false alarms here. One real problem is left: the price is missing from the schema, with the fix and the markup to add."
+        "A raw-HTML scanner would raise three warnings here: no heading, too few words and too few links. The real browser shows all three are false alarms. One real problem is left: the price is missing from the schema, and the check gives the markup to add."
       )
     );
     if (grid) {
       grid.before(card);
       grid.classList.add("check-facts");
     } else form.closest("section").after(card);
+  };
+
+  const checkNote = () => {
+    const note = document.querySelector("main .check-form .form-note, main .form-note");
+    const faq = document.querySelector("main .faq");
+    if (!note || !faq || note.dataset.short) return;
+    const item = make("details");
+    item.append(make("summary", {}, "Are there limits on how often I can check?"), make("p", {}, note.textContent.trim()));
+    faq.append(item);
+    note.textContent = "Public pages only, one at a time.";
+    note.dataset.short = "true";
+  };
+
+  const CHECK_GROUPS = [
+    ["Free check", "One public page in a real browser. No account, nothing stored."],
+    ["Site audits", "Up to 1,000 pages on a site you have verified, with a sitemap of up to 50,000 addresses."],
+    ["What is checked", "Rendered pages, links, duplicates, load times, WordPress and online stores, and AI answer readiness."],
+    ["Repair queue and API", "Every problem with its evidence, a fix, an approval step and a rerun, with an API and webhooks for all of it."]
+  ];
+
+  const methodologyGroups = () => {
+    const heading = [...document.querySelectorAll("main .band > h2")].find((h) => h.textContent.trim() === "What it checks today");
+    const list = heading?.parentElement.querySelector(".check-list");
+    if (!list || heading.parentElement.querySelector(".check-groups")) return;
+    const groups = make("dl", { className: "check-groups" });
+    for (const [name, text] of CHECK_GROUPS) {
+      const item = make("div");
+      item.append(make("dt", {}, name), make("dd", {}, text));
+      groups.append(item);
+    }
+    list.before(groups);
+    groups.after(fold("The full list", [list]));
+    const ai = document.getElementById("ai");
+    const aiList = ai?.querySelector(".check-list");
+    if (!aiList) return;
+    const lede = make("p", { className: "ai-lede" });
+    lede.append(
+      make("strong", {}, "No AI decides what is wrong. "),
+      document.createTextNode("Every problem comes from a fixed, published check run on your rendered pages, with the evidence attached.")
+    );
+    aiList.before(lede);
+    lede.after(fold("Where else we use AI", [aiList]));
   };
 
   const run = () => {
@@ -249,6 +306,8 @@
     caseStudy();
     howItWorks();
     checkExample();
+    checkNote();
+    methodologyGroups();
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run, { once: true });

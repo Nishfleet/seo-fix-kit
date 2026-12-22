@@ -304,6 +304,9 @@
 :root[data-look="new"] body:has(.site-header) .compare thead th {
   background: var(--surface-card);
   border-bottom-color: var(--border-card);
+  box-shadow:
+    inset 0 -1px 0 var(--border-card),
+    0 6px 12px -10px rgb(15 23 42 / 0.25);
   position: sticky;
   top: var(--header-height);
   z-index: 1;
@@ -737,6 +740,97 @@
 
 :root[data-look="new"] body:has(.site-header) main .check-example .is-bad {
   color: var(--bad);
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example .is-raw {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example .verdict {
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example .verdict::before {
+  border-radius: 2px;
+  content: "";
+  display: inline-block;
+  height: 8px;
+  margin-right: 8px;
+  vertical-align: 1px;
+  width: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example .verdict-alarm::before {
+  background: var(--line-2);
+  outline: 1px solid var(--ink-3);
+  outline-offset: -1px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example .verdict-ok::before {
+  background: var(--accent-line);
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example .verdict-bad {
+  color: var(--bad);
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example .verdict-bad::before {
+  background: var(--bad);
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example tr:has(.verdict-bad) {
+  background: color-mix(in srgb, var(--bad) 5%, transparent);
+}
+
+/* How it works: what it checks, as short named groups; the long lists are folded. */
+:root[data-look="new"] body:has(.site-header) main .check-groups {
+  display: grid;
+  gap: 0 32px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-groups > div {
+  border-top: 1px solid var(--line-2);
+  padding: 14px 0 18px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-groups dt {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  margin: 0 0 4px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-groups dd {
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .band details.fold {
+  margin: 0 0 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .band details.fold > ul {
+  margin: 0 0 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .ai-lede {
+  color: var(--ink-2);
+  font-size: 18px;
+  line-height: 1.5;
+  margin: 0 0 20px;
+  max-width: 44em;
+}
+
+:root[data-look="new"] body:has(.site-header) main .ai-lede strong {
+  color: var(--ink);
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold > section > ul {
+  margin: 0 0 24px;
 }
 
 :root[data-look="new"] body:has(.site-header) main .check-example-note {
