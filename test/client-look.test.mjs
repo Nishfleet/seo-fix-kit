@@ -106,3 +106,15 @@ test("portal home says why older audits have no listed report", async () => {
     /1 older audit counts toward the progress below, but its report has expired, so 4 reports are listed here\./
   );
 });
+
+test("a dead or lapsed report link shows a message, not a password form", () => {
+  const html = buildWhiteLabelReportHtml({
+    locked: true,
+    gone: true,
+    share: { id: "x" },
+    error: "This report link was not found or has expired. Ask the sender for a new link."
+  });
+  assert.match(html, /This link isn’t available\./);
+  assert.match(html, /cl-message/);
+  assert.doesNotMatch(html, /<form class="password-form"/);
+});

@@ -78,6 +78,7 @@ export function buildWhiteLabelReportHtml({
   share = {},
   origin = "",
   locked = false,
+  gone = false,
   error = "",
   includeDraftBriefs = false,
   clientSummary = null,
@@ -100,6 +101,24 @@ export function buildWhiteLabelReportHtml({
   const shareId = cleanText(share.id || "", 160);
   const reportUrl = shareId ? `${origin || ""}/r/${encodeURIComponent(shareId)}` : "";
   const pdfUrl = shareId ? `${origin || ""}/r/${encodeURIComponent(shareId)}.pdf` : "";
+
+  if (locked && gone) {
+    return fullHtml({
+      title: t("goneEyebrow"),
+      branding: cleanBrand,
+      language: t.language,
+      body: `
+        <main class="shell locked-shell">
+          ${brandHeader(cleanBrand, t)}
+          <section class="cover locked-cover cl-message">
+            <p class="eyebrow">${escapeHtml(t("goneEyebrow"))}</p>
+            <h1>${escapeHtml(t("goneTitle"))}</h1>
+            <p>${escapeHtml(error)}</p>
+          </section>
+        </main>
+      `
+    });
+  }
 
   if (locked) {
     return fullHtml({

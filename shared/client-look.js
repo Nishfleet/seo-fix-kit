@@ -102,6 +102,9 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .cl-dot { border-radius: 999px; display: inline-block; height: 8px; transform: translateY(-1px); width: 8px; }
   ${N} .source-note { margin: 12px 0 4px; }
   ${N} .actions:has(a[href$=".pdf"]) [data-print] { display: none; }
+  ${N} .cl-message h1, ${N} .cl-message h2 { font-size: 22px; letter-spacing: -0.01em; line-height: 1.3; margin: 6px 0 8px; }
+  ${N} .cl-message p:not(.eyebrow) { color: var(--muted); font-size: 15px; margin: 0; }
+  ${N} .cl-message .section-title { margin: 0; }
   ${N} .cl-note { color: var(--muted); font-size: 13px; margin: 0; }
   ${N} .cl-self-link { display: none; }
   ${N} .cl-site { display: grid; gap: 16px; margin-bottom: 16px; }
@@ -123,13 +126,13 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .cl-move i { color: var(--accent); font-size: 22px; font-style: normal; }
   ${N} .cl-move .cl-after { color: var(--brand); font-size: 48px; }
   ${N} .score-card:has(.cl-move)::before { color: var(--muted); content: "Score now and after the work"; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
-  ${N} .shell:has(.portal-form, .password-form) { align-items: center; display: flex; flex-direction: column; }
-  ${N} .shell:has(.portal-form, .password-form) > .brand-header { border: 0; justify-content: center; margin-top: 48px; padding-bottom: 20px; width: 100%; }
-  ${N} .shell:has(.portal-form, .password-form) > section { border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 1px 3px rgb(26 43 66 / 6%); max-width: 400px; padding: 28px; width: 100%; }
-  ${N} .shell:has(.portal-form, .password-form) .cover { display: block; }
-  ${N} .shell:has(.portal-form, .password-form) .cover h1 { font-size: 22px; }
-  ${N} .shell:has(.portal-form, .password-form) :is(.portal-form, .password-form) { max-width: none; }
-  ${N} .shell:has(.portal-form, .password-form) :is(.portal-form button, .password-form button) { justify-self: stretch; width: 100%; }
+  ${N} .shell:has(.portal-form, .password-form, .cl-message) { align-items: center; display: flex; flex-direction: column; }
+  ${N} .shell:has(.portal-form, .password-form, .cl-message) > .brand-header { border: 0; justify-content: center; margin-top: 48px; padding-bottom: 20px; width: 100%; }
+  ${N} .shell:has(.portal-form, .password-form, .cl-message) > section { border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 1px 3px rgb(26 43 66 / 6%); max-width: 400px; padding: 28px; width: 100%; }
+  ${N} .shell:has(.portal-form, .password-form, .cl-message) .cover { display: block; }
+  ${N} .shell:has(.portal-form, .password-form, .cl-message) .cover h1 { font-size: 22px; }
+  ${N} .shell:has(.portal-form, .password-form, .cl-message) :is(.portal-form, .password-form) { max-width: none; }
+  ${N} .shell:has(.portal-form, .password-form, .cl-message) :is(.portal-form button, .password-form button) { justify-self: stretch; width: 100%; }
   ${N} .password-form div { display: grid; gap: 10px; }
   ${N} .portal-form input, ${N} .password-form input { width: 100%; }
   @media (max-width: 640px) {
@@ -137,7 +140,7 @@ export const CLIENT_LOOK_CSS = `<style>
     ${N} .cl-band-row { grid-template-columns: 1fr auto; }
     ${N} .cl-band { grid-column: 1 / -1; grid-row: 2; }
     ${N} .cl-signout { inset-inline-end: 16px; top: 16px; }
-    ${N} .shell:has(.portal-form, .password-form) > section { border: 0; box-shadow: none; padding: 8px 0; }
+    ${N} .shell:has(.portal-form, .password-form, .cl-message) > section { border: 0; box-shadow: none; padding: 8px 0; }
     ${N} .shell { padding: 16px 16px 48px; }
     ${N} .cover { grid-template-columns: 1fr; padding-top: 28px; }
     ${N} .cover h1 { font-size: 26px; }

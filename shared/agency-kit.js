@@ -383,7 +383,7 @@ export function portalMessageHtml({ branding = {}, origin = "", title, message, 
     branding,
     origin,
     t,
-    body: `<section class="section"><div class="section-title"><h2>${escapeHtml(title)}</h2></div><p>${escapeHtml(message)}</p></section>`
+    body: `<section class="section cl-message"><div class="section-title"><h2>${escapeHtml(title)}</h2></div><p>${escapeHtml(message)}</p></section>`
   });
 }
 
