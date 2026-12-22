@@ -35,7 +35,6 @@
   --btn-primary-shadow-hover: none;
   --focus-ring: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft);
   background: var(--bg);
-  font-variant-numeric: tabular-nums;
 }
 
 :where(:root[data-look="new"] body:has(.site-header) main) :is(h1, h2) {
@@ -583,4 +582,17 @@
   border-bottom: 1px solid var(--line-2);
   border-radius: 0;
   margin: 0;
+}
+
+/* Tabular figures only where numbers line up: in Inter they also widen the hyphen, which reads as "7 - day". */
+:root[data-look="new"] body:has(.site-header) :is(.plan-price, .case-figure) {
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look="new"] body:has(.site-header) section[aria-label="Frequently asked questions"] > h2 + p {
+  display: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .band.case-band + .band {
+  border-top: 0;
 }

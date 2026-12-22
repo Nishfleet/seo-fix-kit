@@ -62,6 +62,18 @@
     table.dataset.grouped = "true";
   };
 
+  const labelPrices = (table) => {
+    const cards = [...document.querySelectorAll(".plans .plan")];
+    [...table.tHead.rows[0].cells].slice(1).forEach((cell, index) => {
+      const price = cell.querySelector("span");
+      const cadence = cards[index]?.querySelector(".plan-price span")?.textContent || "";
+      if (!price || !/\d/.test(price.textContent)) return;
+      if (/month/i.test(cadence)) price.textContent = `${price.textContent.trim()} a month`;
+      else if (/one-time|once/i.test(cadence)) price.textContent = `${price.textContent.trim()} once`;
+      else if (/year/i.test(cadence)) price.textContent = `${price.textContent.trim()} a year`;
+    });
+  };
+
   const addPicker = (table) => {
     const names = [...table.tHead.rows[0].cells].slice(1).map((cell) => cell.firstChild.textContent.trim());
     if (!names.length) return;
@@ -119,6 +131,7 @@
     const table = document.querySelector("table.compare");
     if (table) {
       groupCompare(table);
+      labelPrices(table);
       addPicker(table);
     }
     if (document.querySelector(".plans")) {

@@ -606,7 +606,7 @@ function trialTimelineHtml(plan) {
   return `<ol class="trial-timeline" aria-label="How the ${plan.trialDays}-day free trial works">${steps
     .map((step) => `<li><strong>${escapeHtml(step.when)}</strong> <span>${escapeHtml(step.what)}</span></li>`)
     .join("")}</ol>
-          <p class="plan-annual">Card required. First plan only.</p>`;
+          <p class="plan-annual">Card required. One trial per account, for accounts that haven’t had a plan before.</p>`;
 }
 
 function planPackagingLines(key, packaging) {

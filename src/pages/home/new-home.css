@@ -952,7 +952,6 @@
 
 .nh .rw-table {
   border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
   width: 100%;
 }
 
@@ -979,6 +978,7 @@
 }
 
 .nh .rw-table .rw-num {
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
@@ -1144,7 +1144,6 @@
   border-collapse: collapse;
   border-radius: 8px;
   font-size: 14px;
-  font-variant-numeric: tabular-nums;
   overflow: hidden;
   width: 100%;
 }
