@@ -1,0 +1,12 @@
+/* Sites list and site page in the new look. Everything sits under :root[data-look="new"]. */
+:root[data-look="new"] .nl-sites .sites-accounts {
+  margin-top: 32px;
+}
+
+:root[data-look="new"] .nl-site-overview .crawl-map {
+  margin-top: 0;
+}
+
+:root[data-look="new"] .app-site .site-crumbs a {
+  color: var(--accent);
+}
