@@ -6,6 +6,7 @@ import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/App
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { formatDate } from "../../lib/format.js";
 import "./social-leads.css";
+import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 
 const send = (method, path, body) => apiFetch(path, { method, body, fallbackError: "That didn’t work. Try again." });
 const keyFor = (mode, status) => ["social-leads", mode, status];
@@ -400,6 +401,10 @@ function ModePanel({ mode }) {
 }
 
 export function SocialLeadsCard({ isFounder = false }) {
+  return SOCIAL_LEADS_ENABLED ? <LeadFinder isFounder={isFounder} /> : null;
+}
+
+function LeadFinder({ isFounder }) {
   const [mode, setMode] = useState("agency");
   return (
     <section className="app-card social-leads-card" aria-labelledby="social-leads-title">

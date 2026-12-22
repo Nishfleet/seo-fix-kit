@@ -63,6 +63,7 @@ import { aiPromptsHtml } from "./routes/ai-prompts-page.js";
 import { seoMythsHtml } from "./routes/seo-myths-page.js";
 import * as growth from "./routes/growth-pages.js";
 import { withDodoProducts } from "./lib/dodo-products.js";
+import { SOCIAL_LEADS_ENABLED } from "../shared/feature-switches.js";
 
 const CANONICAL_HOST = "seofixkit.com";
 const CANONICAL_ORIGIN = `https://${CANONICAL_HOST}`;
@@ -2498,7 +2499,7 @@ export default {
         if (body.kind === "prospect" && isSafeUuid(String(body.id || ""))) {
           await agency.processProspect(env, body.id, { appOrigin: body.appOrigin || "https://seofixkit.com" });
         }
-        if (body.kind === "social-lead" && isSafeUuid(String(body.id || ""))) {
+        if (SOCIAL_LEADS_ENABLED && body.kind === "social-lead" && isSafeUuid(String(body.id || ""))) {
           const { processLead } = await import("./lib/social-leads.js");
           await processLead(env, body.id);
         }

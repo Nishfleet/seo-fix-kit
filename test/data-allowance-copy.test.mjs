@@ -11,6 +11,7 @@ import {
 } from "../shared/pricing-flags.js";
 import { dataAllowanceForOwner } from "../worker/lib/spend-budget.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { SOCIAL_LEADS_ENABLED } from "../shared/feature-switches.js";
 
 const FEATURE_WORDS = {
   "AI answers": "AI answers",
@@ -52,6 +53,7 @@ test("every spend line the worker records is a named feature that the allowance 
   for (const tag of tags) {
     const feature = spendFeature(tag);
     assert.notEqual(feature, "Other lookups", `${tag} needs a feature in SPEND_FEATURES`);
+    if (feature === "Social lead searches" && !SOCIAL_LEADS_ENABLED) continue;
     assert.ok(ALLOWANCE_COVERS.includes(FEATURE_WORDS[feature]), `the allowance copy must mention ${feature}`);
   }
 });
