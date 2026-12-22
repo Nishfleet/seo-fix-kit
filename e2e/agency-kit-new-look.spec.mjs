@@ -58,7 +58,9 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
   expect(sent).toContain(`<strong>${shown}</strong><small>/100</small>`);
 
   await page.goto(`/beta/reports/${id}?look=new`);
-  const path = page.locator(".rnl-path");
-  await expect(path.getByRole("heading", { name: `After the first ${picked} fixes` })).toBeVisible();
+  const path = page.locator(".rnl-hero");
+  await expect(
+    path.getByRole("heading", { name: `Score after the first ${picked === 1 ? "fix" : `${picked} fixes`}` })
+  ).toBeVisible();
   await expect(path.locator(".rnl-path-figure strong")).toHaveText(String(shown));
 });
