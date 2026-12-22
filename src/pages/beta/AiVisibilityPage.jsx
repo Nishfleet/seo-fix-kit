@@ -177,7 +177,7 @@ function FirstSite({ engines, limit, ready }) {
         <h2 id="aiv-add">
           Track a site <HelpLink article="ai-visibility" label="AI visibility" />
         </h2>
-        <p>We write the questions from your latest audit, and your plan tracks up to {limit} sites.</p>
+        <p>{`We write the questions from your latest audit, and your plan tracks up to ${limit} sites.`}</p>
         {!ready && (
           <p className="app-card-subtle">Checks are not switched on yet. The first one runs as soon as they are.</p>
         )}
@@ -400,10 +400,7 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
             />
           </>
         ) : (
-          <p className="aiv-waiting">
-            Tracking {count} questions against {site.competitors.length} competitors. Results show here after the first
-            check.
-          </p>
+          <p className="aiv-waiting">{`Tracking ${count} questions against ${site.competitors.length} competitors. Results show here after the first check.`}</p>
         )}
       </section>
       {view && (
@@ -461,7 +458,7 @@ function Hero({ site, summary }) {
       <p>
         {rate ? (
           <>
-            AI assistants mention you in <strong>{rate}% of answers</strong>.
+            AI assistants mention you in <strong>{`${rate}% of answers`}</strong>.
           </>
         ) : (
           <>AI assistants don&apos;t mention you in any answers yet.</>
@@ -551,7 +548,7 @@ function Questions({ summary, engines, onOpen }) {
       )}
       {current.rows.length > ROWS_SHOWN && (
         <p className="aiv-more-rows">
-          Showing {shown.length} of {current.rows.length}.{" "}
+          {`Showing ${shown.length} of ${current.rows.length}.`}{" "}
           <button className="text-button" onClick={() => setAll((value) => !value)} type="button">
             {all ? "Show fewer" : "Show all"}
           </button>
@@ -644,7 +641,7 @@ function NewOverview({ site, summary, onOpen }) {
         <>
           <Card title="Cited as a source">
             <p className="aiv-nl-side-text">
-              {brand?.citations ?? 0} of {counts.answers} answers link to {site.host}.
+              {`${brand?.citations ?? 0} of ${counts.answers} answers link to ${site.host}.`}
             </p>
           </Card>
           {next && (
@@ -740,7 +737,7 @@ function NewQuestions({ summary, engines, onOpen, open }) {
       )}
       {current.rows.length > ROWS_SHOWN && (
         <p className="aiv-more-rows">
-          Showing {shown.length} of {current.rows.length}.{" "}
+          {`Showing ${shown.length} of ${current.rows.length}.`}{" "}
           <button className="text-button aiv-nl-link" onClick={() => setAll((value) => !value)} type="button">
             {all ? "Show fewer" : "Show all"}
           </button>
@@ -881,14 +878,14 @@ function ViewBody({ view, site, sites, data, engines, onDone, onOpen }) {
   if (view === "add")
     return (
       <>
-        <p className="app-card-subtle">Up to {data.plan.siteLimit} sites on your plan.</p>
+        <p className="app-card-subtle">{`Up to ${data.plan.siteLimit} sites on your plan.`}</p>
         <AddSiteForm full={sites.length >= data.plan.siteLimit} onAdded={onDone} />
       </>
     );
   if (view === "settings")
     return (
       <>
-        {site.market && <p className="app-card-subtle">Questions are asked from {countryName(site.market)}.</p>}
+        {site.market && <p className="app-card-subtle">{`Questions are asked from ${countryName(site.market)}.`}</p>}
         {data.ready && engines.length > 0 && (
           <p className="app-card-subtle">
             We ask {engineNames(engines)} with live web search on. Yahoo Scout isn&apos;t asked directly, because no
@@ -1062,9 +1059,9 @@ function QuestionDetail({ row, site }) {
         <div className="aiv-answer-text" key={answer.index}>
           <strong>
             {PROVIDER_LABELS[answer.provider] || answer.provider}
-            {answer.repeat > 0 && <> (ask {answer.repeat + 1})</>}
+            {answer.repeat > 0 && <> {`(ask ${answer.repeat + 1})`}</>}
           </strong>
-          <p>{answer.error ? <>No answer: {answer.error}</> : answer.excerpt}</p>
+          <p>{answer.error ? <>{`No answer: ${answer.error}`}</> : answer.excerpt}</p>
         </div>
       ))}
     </>
@@ -1097,11 +1094,7 @@ function LocalAreas({ areas, directories }) {
         </tbody>
       </table>
       {directories?.length > 0 && (
-        <p className="app-card-subtle">
-          Directories the answers cite:{" "}
-          {directories.map((row) => `${row.name} (${row.answers} answer${row.answers === 1 ? "" : "s"})`).join(", ")}.
-          Keep your listing on each one complete and matching your site.
-        </p>
+        <p className="app-card-subtle">{`Directories the answers cite: ${directories.map((row) => `${row.name} (${row.answers} answer${row.answers === 1 ? "" : "s"})`).join(", ")}. Keep your listing on each one complete and matching your site.`}</p>
       )}
     </div>
   );
@@ -1238,8 +1231,9 @@ function ProductMentions({ products }) {
     <div className="aiv-local">
       <h3>Your products in AI answers</h3>
       <p className="quiet-note">
-        {products.named} of {products.tracked} products from your last audit were named
-        {products.wrongPrices ? `, ${products.wrongPrices} with a different price than your page` : ""}.
+        {products.wrongPrices
+          ? `${products.named} of ${products.tracked} products from your last audit were named, ${products.wrongPrices} with a different price than your page.`
+          : `${products.named} of ${products.tracked} products from your last audit were named.`}
       </p>
       {products.rows.length > 0 && (
         <table className="app-table">
@@ -1312,7 +1306,7 @@ function Cell({ cell, plain = false }) {
   return (
     <Wrap>
       {cell.mentioned ? (
-        <Badge tone="good">{cell.cited ? "Named + cited" : <>Named #{cell.position}</>}</Badge>
+        <Badge tone="good">{cell.cited ? "Named + cited" : <>{`Named #${cell.position}`}</>}</Badge>
       ) : (
         <Badge tone="bad">Not named</Badge>
       )}
@@ -1369,14 +1363,14 @@ function SiteDetail({ id }) {
         <details className="aiv-answer" key={answer.index}>
           <summary>
             {PROVIDER_LABELS[answer.provider] || answer.provider}: {answer.prompt}
-            {answer.repeat > 0 && <> (ask {answer.repeat + 1})</>}
+            {answer.repeat > 0 && <> {`(ask ${answer.repeat + 1})`}</>}
           </summary>
           <p className="app-card-subtle">
             {[answer.model, answer.persona, answer.place, answer.depth?.sentiment && `${answer.depth.sentiment} tone`]
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <p>{answer.error ? <>No answer: {answer.error}</> : answer.excerpt}</p>
+          <p>{answer.error ? <>{`No answer: ${answer.error}`}</> : answer.excerpt}</p>
         </details>
       ))}
     </div>

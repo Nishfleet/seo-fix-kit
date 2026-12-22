@@ -76,9 +76,11 @@ function SectionBands({ pages, section, onSection, onAll }) {
         })}
       </ul>
       {sections.length > PHONE_SECTIONS && onAll && (
-        <button className="text-button rnl-link rnl-band-all" onClick={onAll} type="button">
-          All {sections.length} sections
-        </button>
+        <button
+          className="text-button rnl-link rnl-band-all"
+          onClick={onAll}
+          type="button"
+        >{`All ${sections.length} sections`}</button>
       )}
     </div>
   );
@@ -220,7 +222,7 @@ export function ReportOverview({
                   ))}
                 </div>
                 <ol className="rnl-steps">
-                  <li className="rnl-step-now">{score} now</li>
+                  <li className="rnl-step-now">{`${score} now`}</li>
                   {steps.map((step, index) => (
                     <li className={`rnl-step-${index + 1}`} key={step.label} title={step.label}>
                       <span>Fix {index + 1}</span> <strong>+{step.gain}</strong>
@@ -236,10 +238,11 @@ export function ReportOverview({
               )
             )}
             {why && (
-              <p className="nl-caption rnl-why" data-open={whyOpen} id="rnl-why">
-                The site score counts every problem on every page, so it sits below most page scores (the middle page
-                scores {median}).
-              </p>
+              <p
+                className="nl-caption rnl-why"
+                data-open={whyOpen}
+                id="rnl-why"
+              >{`The site score counts every problem on every page, so it sits below most page scores (the middle page scores ${median}).`}</p>
             )}
             {pages.length >= BAND_MIN_PAGES && (
               <SectionBands onAll={() => onTab("pages")} onSection={onSection} pages={pages} section={section} />
