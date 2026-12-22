@@ -26,7 +26,7 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
       else delete root.dataset.theme;
     };
   }, []);
-  const active = section === "report" ? "reports" : section;
+  const active = section === "report" ? "reports" : section === "site" ? "sites" : section;
   const items = showOps
     ? [...APP_SECTIONS, { key: "admin", icon: "pulse", label: "Ops", path: "/beta/admin", group: "build" }]
     : APP_SECTIONS;

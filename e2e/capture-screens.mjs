@@ -325,6 +325,7 @@ for (const vp of VIEWPORTS) {
     "/beta",
     "/beta/reports",
     "/beta/sites",
+    "/beta/sites/acme-widgets.example",
     "/beta/ai-visibility",
     "/beta/leads",
     "/beta/agency",

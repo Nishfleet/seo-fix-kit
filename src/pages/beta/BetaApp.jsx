@@ -48,7 +48,9 @@ import {
   loadAdmin
 } from "../../lib/requests.js";
 import { AdminDashboard } from "../admin/AdminDashboard.jsx";
-import { DeveloperApiPanel, Overview, ReportsPage, SitesPage } from "./CustomerDashboard.jsx";
+import { DeveloperApiPanel, Overview, ReportsPage } from "./CustomerDashboard.jsx";
+import { SitesPage } from "./SitesPage.jsx";
+import { siteHostFromPath } from "../../lib/site-paths.js";
 import { SignIn } from "./SignIn.jsx";
 import { BillingPortal } from "../billing/BillingPortal.jsx";
 import "../../app.css";
@@ -852,10 +854,15 @@ export function BetaApp() {
     );
   }
 
-  if (section === "sites") {
+  if (section === "sites" || section === "site") {
     return shell(
       <SitesPage
+        host={section === "site" ? siteHostFromPath(location.pathname) : ""}
         accountData={accountData}
+        onRunAudit={(url) => {
+          setTargetUrl(url);
+          navigate("/beta#new-audit");
+        }}
         message={accountMessage}
         onRetry={retryAccount}
         onScheduleAll={createAllSchedules}

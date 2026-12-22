@@ -1,0 +1,454 @@
+.app-sites,
+.app-site {
+  gap: 28px;
+}
+
+.app-sites .sites-add-choice {
+  border: 1px solid var(--line);
+  border-radius: var(--radius, 8px);
+  display: inline-flex;
+  gap: 2px;
+  margin-bottom: 14px;
+  padding: 2px;
+  width: fit-content;
+}
+
+.app-sites .sites-add-choice button {
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 12px;
+}
+
+.app-sites .sites-add-choice button.active {
+  background: var(--surface-strong);
+  color: var(--ink);
+}
+
+.app-sites .sites-section-head {
+  align-items: baseline;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding-bottom: 10px;
+}
+
+.app-sites .sites-section-head h2,
+.app-site .site-setting h2,
+.app-site .crawl-map-head h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.app-sites .sites-all {
+  color: var(--accent);
+  font-size: 13px;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.app-sites .sites-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.app-sites .sites-list li {
+  border-bottom: 1px solid var(--line);
+}
+
+.app-sites .sites-row {
+  align-items: center;
+  color: inherit;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 140px 56px;
+  padding: 14px 8px 14px 0;
+  text-decoration: none;
+}
+
+.app-sites .sites-row:hover {
+  background: var(--surface-sunken, rgba(11, 15, 13, 0.02));
+}
+
+.app-sites .sites-row-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.app-sites .sites-row-main h3 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-sites .sites-row-main > span,
+.app-sites .sites-row-checked {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.app-sites .sites-row-score {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-align: right;
+}
+
+.app-sites .sites-row-score.bad {
+  color: #b42318;
+}
+
+.app-sites .sites-accounts {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.app-sites .sites-accounts > summary {
+  color: var(--ink-soft);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.app-sites .sites-accounts[open] {
+  display: grid;
+  gap: 16px;
+}
+
+.app-site .site-crumbs {
+  align-items: center;
+  color: var(--ink-muted);
+  display: flex;
+  font-size: 13px;
+  gap: 8px;
+  margin-bottom: -16px;
+}
+
+.app-site .site-crumbs a {
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+
+.app-site .site-crumbs a:hover {
+  color: var(--ink);
+}
+
+.app-site .site-tabs {
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 24px;
+  overflow-x: auto;
+}
+
+.app-site .site-tabs button {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: -1px;
+  padding: 10px 0;
+  white-space: nowrap;
+}
+
+.app-site .site-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+}
+
+.app-site .site-tab-count {
+  color: var(--ink-muted);
+  font-size: 12px;
+  margin-left: 6px;
+}
+
+.app-site .site-panel {
+  display: grid;
+  gap: 28px;
+}
+
+.app-site .site-score {
+  align-items: center;
+  display: grid;
+  gap: 24px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.app-site .site-score-number {
+  align-items: center;
+  border-inline-end: 1px solid var(--line);
+  display: grid;
+  gap: 2px 16px;
+  grid-template-columns: auto auto;
+  padding-inline-end: 24px;
+}
+
+.app-site .site-score-number strong {
+  font-size: 48px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  grid-row: span 2;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.app-site .site-score-number .progress-change {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.app-site .site-spark {
+  position: relative;
+}
+
+.app-site .site-spark .spark-notes {
+  display: block;
+  inset: 0;
+  padding: 0;
+}
+
+.app-site .site-spark .spark-notes-box {
+  height: 32px;
+  inset: 0;
+  position: absolute;
+  transform: none;
+}
+
+.app-site .site-score-line {
+  font-size: 15px;
+  margin: 0;
+}
+
+.app-site .spark-notes-details {
+  margin: -16px 0 0;
+}
+
+.app-site .crawl-map {
+  display: grid;
+  gap: 14px;
+}
+
+.app-site .crawl-map-head {
+  align-items: baseline;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.app-site .crawl-map-sections {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.app-site .crawl-map-sections li {
+  align-items: start;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 120px minmax(0, 1fr);
+}
+
+.app-site .crawl-map-label {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.app-site .crawl-map-label code {
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-site .crawl-map-label span {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.app-site .crawl-map-squares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding-top: 2px;
+}
+
+.app-site .crawl-map-square {
+  background: #e4e7e5;
+  border-radius: 2px;
+  display: inline-block;
+  height: 9px;
+  width: 9px;
+}
+
+.app-site .crawl-map-square.critical {
+  background: #c2362b;
+}
+
+.app-site .crawl-map-square.warning {
+  background: #d4a02a;
+}
+
+.app-site .crawl-map-square.notice {
+  background: #aab4bf;
+}
+
+.app-site .crawl-map-square.fixed {
+  background: #3aa776;
+}
+
+.app-site .crawl-map-legend {
+  color: var(--ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 8px 20px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.app-site .crawl-map-legend li {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+.app-site .crawl-map-count {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.app-site .site-setting {
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding-bottom: 24px;
+}
+
+.app-site .site-setting p {
+  margin: 0;
+}
+
+.app-site .site-setting-note {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.app-site .site-setting .verification-records {
+  width: 100%;
+}
+
+.app-site .site-reports-row,
+.app-site .site-pages-row {
+  grid-template-columns: minmax(0, 1fr) 96px 96px;
+}
+
+.app-site .site-pages-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .app-sites .sites-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .app-sites .sites-row-checked {
+    display: none;
+  }
+
+  .app-site .site-score {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    justify-items: start;
+  }
+
+  .app-site .site-score-number {
+    border-inline-end: 0;
+    padding-inline-end: 0;
+  }
+
+  .app-site .crawl-map-sections li {
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-site .crawl-map-label {
+    display: flex;
+    gap: 8px;
+  }
+
+  .app-site .site-reports-row,
+  .app-site .site-pages-row {
+    grid-template-columns: minmax(0, 1fr) 64px 72px;
+  }
+}
+
+.app-site .site-setting p {
+  font-size: 14px;
+}
+
+.app-site .site-sources {
+  gap: 0;
+  justify-items: stretch;
+}
+
+.app-site .site-sources > .site-setting-note {
+  margin-bottom: 8px;
+}
+
+.app-site .site-source {
+  border-top: 1px solid var(--line);
+}
+
+.app-site .site-source > summary {
+  align-items: baseline;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 12px 0;
+}
+
+.app-site .site-source > summary strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.app-site .site-source > summary span {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.app-site .site-source > .app-card {
+  border: 0;
+  box-shadow: none;
+  margin-bottom: 12px;
+  padding: 0 0 0 16px;
+}
+
+.app-site .site-source > .app-card .app-card-head h2 {
+  display: none;
+}
