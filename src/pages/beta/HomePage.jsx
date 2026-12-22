@@ -8,6 +8,11 @@ import { formatShortDate } from "../../lib/format.js";
 import { groupByProblem } from "../../../shared/fix-patterns.js";
 import "./home.css";
 import { Sparkline } from "../../components/Sparkline.jsx";
+import { newLookOn, useNewLook } from "../../lib/new-look.js";
+
+const loadHomeNew = () => import("./HomeNew.jsx").then((module) => ({ default: module.HomeNew }));
+if (newLookOn()) loadHomeNew();
+const HomeNew = lazy(loadHomeNew);
 
 const PasskeyNudge = lazy(() => import("./PasskeyNudge.jsx"));
 const PasskeyRequiredCard = lazy(() => import("./PasskeyRequiredCard.jsx"));
@@ -197,11 +202,13 @@ function SetupSteps({ steps, onAudit }) {
 
 export function Overview({ accountData, auditPanel, auditRun, message, status, onRetry }) {
   const location = useLocation();
+  const newLook = useNewLook();
   const metrics = accountData?.metrics || {};
   const reports = accountData?.recentReports || [];
   const primaryAction = accountData?.nextActions?.[0];
   const repairAgent = accountData?.repairAgent || {};
   const repairItems = repairAgent.nextItems || [];
+  const openFixes = Number(metrics.openRepairs || repairAgent.counts?.active || repairItems.length) || 0;
   const toFixByReport = new Map(
     (accountData?.progress || [])
       .filter((site) => site.reportPath && site.toFix != null)
@@ -275,6 +282,43 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
   useEffect(() => {
     if (location.hash === "#new-audit") focusAudit();
   }, [location.hash]);
+
+  if (newLook) {
+    return (
+      <Suspense fallback={<div aria-busy="true" className="app-page" />}>
+        <HomeNew
+          accountData={accountData}
+          auditPanel={auditPanel}
+          auditRef={auditRef}
+          fixes={groupFixes(repairItems).slice(0, 3)}
+          fixesHref={primaryAction?.href || ""}
+          footer={
+            <>
+              {loaded && !setupDone && <SetupSteps onAudit={openAudit} steps={steps} />}
+              {loaded && (
+                <Suspense fallback={null}>
+                  <TeamInviteCard />
+                  <PasskeyRequiredCard>
+                    <PasskeyNudge />
+                  </PasskeyRequiredCard>
+                </Suspense>
+              )}
+            </>
+          }
+          message={message}
+          onCloseAudit={() => {
+            setAuditOpen(false);
+            setHashClosed(true);
+          }}
+          onOpenAudit={openAudit}
+          onRetry={onRetry}
+          openFixes={openFixes}
+          showAudit={showAudit}
+          status={status}
+        />
+      </Suspense>
+    );
+  }
 
   return (
     <div className="app-page app-home">
