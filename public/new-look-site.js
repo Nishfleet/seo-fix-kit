@@ -512,8 +512,35 @@
     time.textContent = `Checked ${when.getUTCDate()} ${MONTHS[when.getUTCMonth()]}, ${pad(when.getUTCHours())}:${pad(when.getUTCMinutes())} UTC`;
   };
 
+  const PRIVACY_GROUPS = [
+    ["What we store", /^We store your email/],
+    ["Cookies and browser storage", /^Cookies and local browser storage/],
+    ["Processors and AI", /^Processors we use/],
+    ["Data we read and accounts you connect", /^Public data we read/]
+  ];
+
+  const privacyHeadings = (main) => {
+    const list = main.querySelector(":scope > ul");
+    if (!list || location.pathname.replace(/\/$/, "") !== "/privacy") return;
+    const items = [...list.children];
+    let current = null;
+    let anchor = list;
+    for (const item of items) {
+      const group = PRIVACY_GROUPS.find(([, pattern]) => pattern.test(item.textContent.trim()));
+      if (group || !current) {
+        const heading = make("h2", { className: "legal-subhead" }, group ? group[0] : "");
+        current = make("ul");
+        anchor.after(heading, current);
+        anchor = current;
+      }
+      current.append(item);
+    }
+    list.remove();
+  };
+
   const legalPage = () => {
     const main = document.querySelector("main");
+    if (!main.classList.contains("legal-page")) privacyHeadings(main);
     const headings = [...main.querySelectorAll(":scope > h2")];
     if (headings.length < 3 || main.classList.contains("legal-page")) return;
     const toc = make("nav", { className: "legal-toc" });
@@ -552,8 +579,14 @@
       make("p", { className: "check-example-label" }, "Contact us"),
       make("a", { className: "support-mail", href: "mailto:support@seofixkit.com" }, "support@seofixkit.com")
     );
-    intro.classList.add("support-intro");
-    contact.append(intro);
+    intro.hidden = true;
+    contact.append(
+      make(
+        "p",
+        { className: "support-intro" },
+        "A person replies within one business day, and the same business day on paid plans. You can also reply to any SEO Fix Kit email."
+      )
+    );
     const links = make("ul", { className: "support-links" });
     for (const [name, line, href] of SUPPORT_LINKS) {
       const item = make("li");
@@ -598,7 +631,8 @@
       const line = card.querySelector("p")?.textContent.trim() || "";
       const tag = card.querySelector(".growth-tag, .tag")?.textContent.trim() || "";
       link.append(make("strong", {}, name), make("span", {}, line));
-      if (tag && extra) link.append(make("em", {}, tag.charAt(0) + tag.slice(1).toLowerCase()));
+      const label = tag === "Switching on soon" ? "Coming soon" : tag;
+      if (label && extra) link.append(make("em", {}, label));
       item.append(link);
       list.append(item);
     }

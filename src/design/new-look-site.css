@@ -1601,3 +1601,7 @@
     flex: none;
   }
 }
+
+:root[data-look="new"] body:has(.site-header) main .support-top {
+  align-items: start;
+}
