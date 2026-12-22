@@ -13,6 +13,7 @@ import { auditScheduleDetail, expiryDetail, keyPageDetail, uptimeDetail } from "
 import { queryKeys } from "../../lib/queries.js";
 import { fetchReport } from "../../lib/requests.js";
 import { CrawlMap } from "./CrawlMap.jsx";
+import { scoreClass } from "../../lib/score-tone.js";
 import { SiteConnections } from "./SiteConnections.jsx";
 import { pagesOf } from "../../lib/crawl-map.js";
 import { sitePath } from "../../lib/site-paths.js";
@@ -76,12 +77,6 @@ function siteEntries(accountData) {
 function auditedOnly(accountData, host) {
   const progress = (accountData?.progress || []).find((row) => hostKey(row.host) === host);
   return progress ? { host: progress.host, progress } : undefined;
-}
-
-function scoreTone(score) {
-  const value = Number(score);
-  if (!Number.isFinite(value)) return "";
-  return value >= 90 ? "good" : value >= 70 ? "ok" : "bad";
 }
 
 function statusLine(entry, monitoringLocked) {
@@ -233,7 +228,7 @@ function SitesList(props) {
                     <span className="sites-row-checked">
                       {checked ? `Last audit ${formatShortDate(checked)}` : "No audit yet"}
                     </span>
-                    <span className={`sites-row-score ${scoreTone(score)}`}>
+                    <span className={scoreClass(score, "sites-row-score")}>
                       {score === undefined || score === null ? "–" : score}
                       <span className="visually-hidden"> score</span>
                     </span>
@@ -438,7 +433,7 @@ function SiteReports({ entry }) {
                 formatDate(point.createdAt)
               )}
             </span>
-            <span role="cell" className="app-table-num">
+            <span role="cell" className={scoreClass(point.score, "app-table-num")}>
               {point.score}
             </span>
             <span role="cell" className="app-table-num">

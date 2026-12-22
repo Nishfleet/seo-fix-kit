@@ -24,7 +24,8 @@ import { summarizePages } from "../../lib/page-scoring.js";
 import { fetchBrief, fixKitDownloadUrl, loadFixKit } from "../../lib/requests.js";
 import { ClientReportPanel } from "./ClientReportPanel.jsx";
 import { CrawlInventoryPanel, RenderedCrawlScalePanel, CrawlIntelligencePanel } from "./CrawlPanels.jsx";
-import { FindingItem, PageProof, PageSummaryTable, ProblemBody, ProblemRow } from "./FindingItems.jsx";
+import { FindingItem, PageProof, ProblemBody, ProblemRow } from "./FindingItems.jsx";
+import { PageSummaryTable } from "./PageTable.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
 import { DeltaIssueColumn, ReportDeltaPanel, RemediationBriefPanel } from "./HistoryPanels.jsx";
 import { ReportLanguagePicker } from "./ReportLanguagePicker.jsx";
@@ -506,6 +507,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     .map((group) => Number(planFor(group.finding)?.scoreGain || 0));
   const topGain = topGains.reduce((sum, gain) => sum + gain, 0);
   const pagesWithProblems = new Set(issues.map((issue) => issue.finalUrl || issue.pageUrl || "").filter(Boolean)).size;
+  const problemsByPage = new Map();
+  for (const issue of issues) {
+    const url = issue.pageUrl || issue.finalUrl || "";
+    if (url) problemsByPage.set(url, (problemsByPage.get(url) || 0) + 1);
+  }
   const severityCounts = ["critical", "warning", "notice"].map(
     (severity) => allGroups.filter((group) => group.finding.severity === severity).length
   );
@@ -958,7 +964,12 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                 <div className="section-heading">
                   <h2 id="pages-title">Every page we checked</h2>
                 </div>
-                <PageSummaryTable pages={pageSummaries} />
+                <PageSummaryTable pages={pageSummaries} problemsByPage={problemsByPage} />
+                {issues.length > allGroups.length && pageSummaries.length > 1 && (
+                  <p className="quiet-note">
+                    A problem found on more than one page counts once in the {formatCount(allGroups.length)} at the top.
+                  </p>
+                )}
               </section>
               {report.customExtraction?.rules?.length > 0 && (
                 <Suspense fallback={null}>

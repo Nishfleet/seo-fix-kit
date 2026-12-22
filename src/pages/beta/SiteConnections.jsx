@@ -35,6 +35,15 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
       rows: [
         owned && {
           key: "google",
+          blurb: (
+            <>
+              Pulls your real queries, clicks and conversions into every audit, so the fixes behind your best pages come
+              first. Read-only.{" "}
+              <a href="/docs/search-console-numbers" target="_blank" rel="noopener">
+                Why numbers can differ from Google
+              </a>
+            </>
+          ),
           title: "Google data",
           detail: "Search Console and GA4",
           state: sources.google,
@@ -42,6 +51,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
         },
         owned && {
           key: "analytics",
+          blurb:
+            "Use Plausible, Fathom, Matomo, PostHog or Umami instead of GA4. Audits then rank fixes by real search visits.",
           title: "Traffic without GA4",
           detail: "Plausible, Fathom, Matomo, PostHog or Umami",
           state: sources.analytics,
@@ -49,6 +60,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
         },
         reportId && {
           key: "speed",
+          blurb:
+            "One script tag measures Core Web Vitals in your visitors’ browsers. It also counts visits from ChatGPT, Perplexity and other AI answers, with no cookies.",
           title: "Your visitors’ speed",
           detail: "Core Web Vitals from real visits",
           state: states.visitors,
@@ -56,6 +69,7 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
         },
         reportId && {
           key: "clarity",
+          blurb: "Imports your Clarity numbers once a day. You see which pages frustrate visitors, without recordings.",
           title: "Microsoft Clarity",
           detail: "Pages that frustrate visitors",
           state: states.clarity,
@@ -63,6 +77,7 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
         },
         reportId && {
           key: "logs",
+          blurb: "Upload an access log to see what Googlebot and AI crawlers really request. The log is not stored.",
           title: "Server logs",
           detail: "What Googlebot and AI crawlers request",
           state: { label: "Upload a log" },
@@ -70,6 +85,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
         },
         {
           key: "callrail",
+          blurb:
+            "Imports how many calls each landing page brought in each day. Only counts, never phone numbers or names.",
           title: "CallRail",
           detail: "Phone calls as leads",
           state: states.callrail,
@@ -82,6 +99,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
       rows: [
         reportId && {
           key: "crawlers",
+          blurb:
+            "A few lines at your edge or in WordPress log every AI crawler visit, with the page and status. You can also upload a Bing AI Performance export.",
           title: "AI crawlers",
           detail: "Every visit from ChatGPT, Claude, Perplexity and Google, plus Bing AI citations",
           state: states.crawlers,
@@ -89,6 +108,7 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
         },
         owned && {
           key: "ai-history",
+          blurb: "Import Search Console and Bing AI exports. Each day is kept after Google drops it at 16 months.",
           title: "AI search history",
           detail: "Search Console and Bing AI exports",
           state: sources.history,
@@ -96,6 +116,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
         },
         reportId && {
           key: "agent-desk",
+          blurb:
+            "An MCP server and /ask endpoint answer AI agents only from your own pages. Every question they ask shows up here.",
           title: "Agent desk",
           detail: "Let AI agents ask your site directly",
           state: states.desk,
@@ -108,6 +130,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
       rows: [
         reportId && {
           key: "trackers",
+          blurb:
+            "Send each critical problem and warning to your issue tracker with the fix and a link back. Or get a private feed for Google Sheets and Looker Studio.",
           title: "Issue trackers and Google Sheets",
           detail: "GitHub, GitLab, Linear, Jira and more, or a Sheets and Looker Studio feed",
           state: states.trackers,
@@ -120,6 +144,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
       rows: [
         {
           key: "bigquery",
+          blurb:
+            "Adds new audits, rankings and AI answers to tables in your own Google Cloud project every day. Query them or chart them in Looker Studio.",
           title: "BigQuery",
           detail: "Audits, rankings and AI answers in your own tables",
           state: states.bigquery,
@@ -132,6 +158,7 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
       rows: [
         reportId && {
           key: "channels",
+          blurb: "Read-only checks on the YouTube channel and shops you own. Disconnect any time.",
           title: "YouTube and marketplaces",
           detail: "Your channel and shop listings, read-only",
           state: states.channels,
@@ -144,6 +171,8 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
       rows: [
         reportId && {
           key: "deploy",
+          blurb:
+            "When Vercel or Netlify finishes a production deploy, we rerun this site’s audit. The score change and new problems go to your alert channels.",
           title: "Vercel and Netlify",
           detail: "Rerun the audit after each production deploy",
           state: states.deploy,
@@ -199,6 +228,7 @@ export function SiteConnections({ entry, reportId }) {
       ))}
       {current && (
         <SidePanel className="site-connection-panel" onClose={() => setOpen("")} title={current.title}>
+          <p className="site-connection-blurb">{current.blurb}</p>
           <Suspense fallback={<SkeletonRows rows={3} label={`Loading ${current.title}`} />}>{current.panel()}</Suspense>
         </SidePanel>
       )}

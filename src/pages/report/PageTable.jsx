@@ -1,0 +1,210 @@
+import { useState } from "react";
+import { formatLoadMs } from "../../lib/format.js";
+import { scoreClass } from "../../lib/score-tone.js";
+import { TableExportMenu } from "./TableExportMenu.jsx";
+
+function inlinksLabel(page) {
+  if (page.inlinks == null) return "–";
+  return page.contentInlinks == null ? `${page.inlinks}` : `${page.inlinks} · ${page.contentInlinks} in text`;
+}
+
+function inlinksTitle(page) {
+  if (page.inlinks == null) return "";
+  return page.contentInlinks == null
+    ? `${page.inlinks} pages link here`
+    : `${page.inlinks} pages link here, ${page.contentInlinks} from their main text rather than menus or footers`;
+}
+
+function indexableLabel(page) {
+  if (page.indexable === true) return "Yes";
+  if (page.indexable === false) return `No: ${page.indexabilityReasons?.[0] || "blocked"}`;
+  return "–";
+}
+
+function pageLoadLabel(page) {
+  if (page.rendered === false)
+    return `HTML only${page.responseTimeMs ? ` · ${formatLoadMs(page.responseTimeMs)}` : ""}`;
+  return `${formatLoadMs(page.loadDurationMs)}${page.loadSettled === false ? " · timed out" : ""}`;
+}
+
+const pathOf = (page) => {
+  try {
+    return page.path || new URL(page.url).pathname || "/";
+  } catch {
+    return page.url;
+  }
+};
+
+const COLUMNS = [
+  { key: "page", label: "Page", width: "minmax(160px, 1.4fr)", always: true },
+  { key: "score", label: "Score", width: "60px", always: true },
+  { key: "problems", label: "Problems", width: "76px", always: true },
+  {
+    key: "indexable",
+    label: "Indexable",
+    width: "minmax(96px, 0.7fr)",
+    shown: true,
+    value: (page) => (page.indexable == null ? "" : "set")
+  },
+  { key: "h1", label: "H1", width: "minmax(160px, 1.2fr)", shown: true, value: (page) => page.h1 },
+  { key: "words", label: "Words", width: "64px", shown: true, value: (page) => page.wordCount },
+  { key: "linkScore", label: "Link score", width: "76px", value: (page) => page.linkScore },
+  { key: "inlinks", label: "Inlinks", width: "96px", value: (page) => page.inlinks },
+  { key: "links", label: "Links", width: "60px", value: (page) => page.internalLinks },
+  {
+    key: "broken",
+    label: "Broken",
+    width: "64px",
+    value: (page) => (page.brokenLinks || 0) + (page.brokenImages || 0)
+  },
+  { key: "load", label: "Load", width: "88px", value: (page) => page.loadDurationMs ?? page.responseTimeMs },
+  { key: "schema", label: "Schema", width: "minmax(120px, 0.8fr)", value: (page) => page.schemaTypes?.length }
+];
+
+const filled = (value) => value !== null && value !== undefined && value !== "" && value !== 0 && value !== false;
+
+function cell(key, page, problems) {
+  switch (key) {
+    case "page":
+      return <span title={page.url}>{pathOf(page)}</span>;
+    case "score":
+      return <strong className={scoreClass(page.score)}>{page.score}</strong>;
+    case "problems":
+      return <span>{problems}</span>;
+    case "indexable":
+      return <span className="page-indexable">{indexableLabel(page)}</span>;
+    case "h1":
+      return <span>{page.h1 || "missing"}</span>;
+    case "words":
+      return <span>{page.wordCount}</span>;
+    case "linkScore":
+      return <span>{page.linkScore ?? "–"}</span>;
+    case "inlinks":
+      return <span title={inlinksTitle(page)}>{inlinksLabel(page)}</span>;
+    case "links":
+      return <span>{page.internalLinks}</span>;
+    case "broken":
+      return <span>{(page.brokenLinks || 0) + (page.brokenImages || 0)}</span>;
+    case "load":
+      return <span>{pageLoadLabel(page)}</span>;
+    default:
+      return <span>{page.schemaTypes?.join(", ") || "none"}</span>;
+  }
+}
+
+export function PageSummaryTable({ pages, problemsByPage = null }) {
+  const [picked, setPicked] = useState(() => new Set(COLUMNS.filter((column) => column.shown).map((c) => c.key)));
+  if (!pages?.length) return <p className="quiet-note">No page details were saved for this audit.</p>;
+  const problemsOf = (page) =>
+    problemsByPage ? problemsByPage.get(page.url) || 0 : page.critical + page.warnings + page.notices;
+  const available = COLUMNS.filter((column) => column.always || pages.some((page) => filled(column.value(page))));
+  const visible = available.filter((column) => column.always || picked.has(column.key));
+  const toggle = (key) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const template = { gridTemplateColumns: visible.map((column) => column.width).join(" ") };
+  return (
+    <>
+      <TableExportMenu
+        filename="crawled-pages"
+        label="crawled pages"
+        rows={[
+          [
+            "Page",
+            "Score",
+            "Indexable",
+            "Link score",
+            "Inlinks",
+            "Inlinks from page text",
+            "Critical",
+            "Warnings",
+            "Notices",
+            "H1",
+            "Words",
+            "Internal links",
+            "Broken links",
+            "Broken images",
+            "Load (ms)",
+            "Rendered",
+            "Schema"
+          ],
+          ...pages.map((page) => [
+            page.url,
+            page.score,
+            indexableLabel(page),
+            page.linkScore,
+            page.inlinks ?? "",
+            page.contentInlinks ?? "",
+            page.critical,
+            page.warnings,
+            page.notices,
+            page.h1,
+            page.wordCount,
+            page.internalLinks,
+            page.brokenLinks || 0,
+            page.brokenImages || 0,
+            page.rendered === false ? page.responseTimeMs : page.loadDurationMs,
+            page.rendered === false ? "No" : "Yes",
+            (page.schemaTypes || []).join("; ")
+          ])
+        ]}
+      >
+        {available.some((column) => !column.always) && (
+          <fieldset className="report-menu-field page-table-columns">
+            <legend>Columns</legend>
+            {available
+              .filter((column) => !column.always)
+              .map((column) => (
+                <label key={column.key}>
+                  <input checked={picked.has(column.key)} onChange={() => toggle(column.key)} type="checkbox" />
+                  {column.label}
+                </label>
+              ))}
+          </fieldset>
+        )}
+      </TableExportMenu>
+      <div className="page-table page-table-fit" role="table" aria-label="Crawled pages">
+        <div className="page-table-row page-table-head" role="row" style={template}>
+          {visible.map((column) => (
+            <span key={column.key} role="columnheader">
+              {column.label}
+            </span>
+          ))}
+        </div>
+        {pages.map((page) => (
+          <div className="page-table-row" role="row" key={page.url} style={template}>
+            {visible.map((column) => (
+              <span className="page-table-cell" key={column.key} role="cell">
+                {cell(column.key, page, problemsOf(page))}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="page-card-list" aria-label="Crawled pages mobile summary">
+        {pages.map((page) => (
+          <article className="page-summary-card" key={`card-${page.url}`}>
+            <div>
+              <span>{pathOf(page)}</span>
+              <strong className={scoreClass(page.score)}>{page.score}/100</strong>
+            </div>
+            <dl>
+              {visible
+                .filter((column) => !["page", "score"].includes(column.key))
+                .map((column) => (
+                  <div key={column.key}>
+                    <dt>{column.label}</dt>
+                    <dd>{cell(column.key, page, problemsOf(page))}</dd>
+                  </div>
+                ))}
+            </dl>
+          </article>
+        ))}
+      </div>
+    </>
+  );
+}
