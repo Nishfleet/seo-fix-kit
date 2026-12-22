@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { copyText } from "../../lib/browser.js";
-import { formatDate, safeHostnameLabel } from "../../lib/format.js";
+import { safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import {
   loadReportBranding,
@@ -18,6 +18,9 @@ import {
 import { HelpLink } from "../../components/HelpLink.jsx";
 
 const NO_ITEMS = [];
+const DEFAULT_LOGO = "/brand/mark.svg";
+const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const day = (value) => (value ? DAY.format(new Date(value)) : "");
 const DEFAULT_BRANDING = {
   agencyName: "",
   logoUrl: "",
@@ -236,8 +239,8 @@ export function ClientReportPanel({ report }) {
                 inputMode="url"
                 onChange={(event) => updateBranding("logoUrl", event.target.value)}
                 placeholder="https://example.com/logo.png"
-                type="url"
-                value={branding.logoUrl || ""}
+                type="text"
+                value={branding.logoUrl === DEFAULT_LOGO ? "" : branding.logoUrl || ""}
               />
               <div className="color-row">
                 <label htmlFor="brand-color">
@@ -407,8 +410,8 @@ export function ClientReportPanel({ report }) {
               <strong>{share.clientName || safeHostnameLabel(report.url)}</strong>
               <span>
                 {share.passwordProtected ? "Password protected" : "No password"}
-                {share.expiresAt ? <> · Expires {formatDate(share.expiresAt)}</> : ""}
-                {share.lastViewedAt ? <> · Viewed {formatDate(share.lastViewedAt)}</> : ""}
+                {share.expiresAt ? <> · Expires {day(share.expiresAt)}</> : ""}
+                {share.lastViewedAt ? <> · Viewed {day(share.lastViewedAt)}</> : ""}
               </span>
               <code>{share.shareUrl}</code>
             </div>

@@ -317,6 +317,29 @@ test("an owner turns on a live score badge and its public score page", async ({ 
   await expect(page.getByRole("link", { name: "Check your site free" })).toBeVisible();
 });
 
+test("an agency with no logo saves its branding and sees link dates as a day", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "branding");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+
+  await page.goto(`/beta/reports/${id}?look=old#share`);
+  const clientPanel = page.locator(".client-report-panel");
+  await expect(clientPanel.getByLabel("Logo URL")).toHaveValue("");
+  await clientPanel.getByLabel("Agency name").fill("Northlight Digital");
+  await clientPanel.getByRole("button", { name: "Save branding" }).click();
+  await expect(clientPanel.getByRole("status")).toContainText("Branding saved.");
+
+  await clientPanel.getByLabel("Expires after (days)").fill("30");
+  await clientPanel.getByRole("button", { name: "Create link" }).click();
+  await expect(clientPanel.locator(".client-share-row")).toContainText(/Expires \d{1,2} [A-Z][a-z]{2} \d{4}/);
+});
+
 test("an agency pastes a list of client sites and gets a result for each", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "bulk");
   await page.goto("/beta");

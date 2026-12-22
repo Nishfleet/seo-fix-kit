@@ -8,6 +8,7 @@ import {
   pickWidgetProblems,
   projectedScore,
   proposalHtml,
+  proposalItems,
   prospectNeed,
   templateSummary
 } from "../shared/agency-kit.js";
@@ -270,7 +271,7 @@ test("a proposal page shows scope and price, and tells the agency once on the cl
   const html = await viewed.text();
   assert.ok(html.includes("Missing structured data"));
   assert.ok(html.includes("Book a call"));
-  assert.ok(html.includes(">75<"));
+  assert.ok(html.includes(">75<"), "the score after is the report score plus the listed gains");
   assert.equal(opened(), 0);
   assert.equal(db.rows(`SELECT first_viewed_at FROM agency_proposals`)[0].first_viewed_at, null);
   await call("GET", `/p/${proposal.id}?preview=1`, null, { cookie: "" });
@@ -705,6 +706,31 @@ test("report domains say they're off until the server can route them", async () 
   env.SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET = "reports.seofixkit.com";
   listed = await (await call("GET", "/api/report-domains")).json();
   assert.equal(listed.enabled, true);
+});
+
+test("a proposal counts one problem on several pages once, and its score is the report's score plus the listed gains", async () => {
+  const { proposalPlan, proposalScore } = await import("../shared/proposal-scope.js");
+  const report = {
+    score: 48,
+    repairPlan: [
+      { severity: "critical", title: "Missing meta description on home", scoreGain: 16 },
+      { severity: "warning", title: "Missing H1 on /pricing", scoreGain: 12 },
+      { severity: "critical", title: "Missing meta description on /about", scoreGain: 16 }
+    ]
+  };
+  const plan = proposalPlan(report);
+  assert.deepEqual(
+    plan.map((item) => [item.title, item.pages, item.scoreGain]),
+    [
+      ["Missing meta description", 2, 16],
+      ["Missing H1 on /pricing", 1, 12]
+    ]
+  );
+  const items = proposalItems(report, ["Missing meta description on /about", "Missing H1 on /pricing"]);
+  assert.equal(items.length, 2);
+  assert.equal(proposalScore(report, items), 48 + 16 + 12);
+  assert.equal(proposalScore(report, items.slice(0, 1)), 48 + 16);
+  assert.equal(proposalScore({ ...report, score: 90 }, items), 100);
 });
 
 test("a client link paused by a lapsed plan names the agency, and the agency sees why", async () => {

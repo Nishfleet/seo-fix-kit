@@ -13,6 +13,7 @@ import {
   withAbsoluteLogo
 } from "./white-label-report.js";
 import { clientPortalSiteHtml } from "./client-look-blocks.js";
+import { proposalPlan } from "./proposal-scope.js";
 
 export { prospectRows, rankProspects } from "./agency-prospects.js";
 
@@ -114,23 +115,16 @@ export const PROPOSAL_BILLING = { once: "one-time", month: "per month" };
 
 export function proposalItems(report = {}, titles = []) {
   const wanted = new Set((Array.isArray(titles) ? titles : []).map((title) => String(title)));
-  const plan = Array.isArray(report.repairPlan) ? report.repairPlan : [];
-  const seen = new Set();
-  const items = [];
-  for (const item of plan) {
-    if (!item?.title || seen.has(item.title)) continue;
-    if (wanted.size && !wanted.has(item.title)) continue;
-    seen.add(item.title);
-    items.push({
+  return proposalPlan(report)
+    .filter((item) => !wanted.size || wanted.has(item.title) || item.titles.some((title) => wanted.has(title)))
+    .map((item) => ({
       title: String(item.title).slice(0, 200),
       fix: String(item.fix || "").slice(0, 600),
       severity: String(item.severity || "notice"),
       area: teaserArea(item.title),
-      scoreGain: Math.max(0, Number(item.scoreGain) || 0)
-    });
-    if (items.length >= 30) break;
-  }
-  return items;
+      scoreGain: Math.max(0, Number(item.scoreGain) || 0),
+      pages: item.pages
+    }));
 }
 
 export function projectedScore(score, items = []) {
