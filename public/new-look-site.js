@@ -204,44 +204,49 @@
     ["Price in the schema", "Missing", "Missing", "Real problem", "bad"]
   ];
 
+  const verdictClass = (verdict) =>
+    `verdict verdict-${verdict === "Real problem" ? "bad" : verdict === "False alarm" ? "alarm" : "ok"}`;
+
+  const exampleCard = ({ label, title, heads, rows, note }) => {
+    const card = make("section", { className: "check-example" });
+    card.setAttribute("aria-label", "Example result");
+    card.append(make("p", { className: "check-example-label" }, label), make("h2", {}, title));
+    const table = make("table");
+    const head = make("tr");
+    head.append(make("th"), ...heads.map((text) => make("th", { scope: "col" }, text)));
+    table.append(make("thead"), make("tbody"));
+    table.tHead.append(head);
+    for (const [name, ...cells] of rows) {
+      const verdict = cells.pop();
+      const row = make("tr");
+      row.append(make("th", { scope: "row" }, name));
+      cells.forEach((text, index) => {
+        const last = index === cells.length - 1;
+        const muted = !last && cells.length > 1 && text !== cells[cells.length - 1];
+        const cell = make("td", { className: last && verdict === "Real problem" ? "is-bad" : muted ? "is-raw" : "" }, text);
+        cell.dataset.head = heads[index];
+        row.append(cell);
+      });
+      row.append(make("td", { className: verdictClass(verdict) }, verdict));
+      table.tBodies[0].append(row);
+    }
+    const scroll = make("div", { className: "check-example-scroll" });
+    scroll.append(table);
+    card.append(scroll, make("p", { className: "check-example-note" }, note));
+    return card;
+  };
+
   const checkExample = () => {
     const form = document.querySelector("main .check-form");
     const grid = document.querySelector('main section.grid[aria-label="What the check returns"]');
     if (!form || document.querySelector(".check-example")) return;
-    const card = make("section", { className: "check-example" });
-    card.setAttribute("aria-label", "Example result");
-    card.append(
-      make("p", { className: "check-example-label" }, "Example result · a product page built with JavaScript"),
-      make("h2", {}, "What a simple crawler reads, next to what the browser shows")
-    );
-    const table = make("table");
-    const head = make("tr");
-    head.append(
-      make("th"),
-      make("th", { scope: "col" }, "Raw HTML"),
-      make("th", { scope: "col" }, "Real browser"),
-      make("th", { scope: "col" }, "Verdict")
-    );
-    table.append(make("thead"), make("tbody"));
-    table.tHead.append(head);
-    for (const [label, raw, real, verdict, tone] of ROWS) {
-      const row = make("tr");
-      row.append(
-        make("th", { scope: "row" }, label),
-        make("td", { className: raw === real ? "" : "is-raw" }, raw),
-        make("td", { className: tone === "bad" ? "is-bad" : "" }, real),
-        make("td", { className: `verdict verdict-${verdict === "Real problem" ? "bad" : verdict === "False alarm" ? "alarm" : "ok"}` }, verdict)
-      );
-      table.tBodies[0].append(row);
-    }
-    card.append(
-      table,
-      make(
-        "p",
-        { className: "check-example-note" },
-        "A raw-HTML scanner would raise three warnings here: no heading, too few words and too few links. The real browser shows all three are false alarms. One real problem is left: the price is missing from the schema, and the check gives the markup to add."
-      )
-    );
+    const card = exampleCard({
+      label: "Example result · a product page built with JavaScript",
+      title: "What a simple crawler reads, next to what the browser shows",
+      heads: ["Raw HTML", "Real browser", "Verdict"],
+      rows: ROWS.map(([name, raw, real, verdict]) => [name, raw, real, verdict]),
+      note: "A raw-HTML scanner would raise three warnings here: no heading, too few words and too few links. The real browser shows all three are false alarms. One real problem is left: the price is missing from the schema, and the check gives the markup to add."
+    });
     if (grid) {
       grid.before(card);
       grid.classList.add("check-facts");
@@ -290,6 +295,169 @@
     lede.after(fold("Where else we use AI", [aiList]));
   };
 
+  const hero = () => document.querySelector("main > section.hero");
+
+  const bandByTitle = (pattern) =>
+    [...document.querySelectorAll("main > section.band")].filter((band) =>
+      pattern.test(band.querySelector("h2")?.textContent.trim() || "")
+    );
+
+  const foldBands = (title, bands) => {
+    if (!bands.length) return;
+    const anchor = bands[bands.length - 1].nextElementSibling;
+    const details = fold(title, bands);
+    if (anchor) anchor.before(details);
+    else document.querySelector("main").append(details);
+  };
+
+  const smallBusiness = () => {
+    const start = hero();
+    if (!start || document.querySelector(".check-example")) return;
+    start.after(
+      exampleCard({
+        label: "Example result · a small furniture shop",
+        title: "A checklist says fix it. The page says otherwise.",
+        heads: ["A checklist says", "The loaded page shows", "Verdict"],
+        rows: [
+          ["Home page", "Add a main heading", "“Handmade oak tables”", "False alarm"],
+          ["Shop page", "Add more text", "1,284 words", "False alarm"],
+          ["Contact page", "Add your opening hours", "Hours shown", "False alarm"],
+          ["6 product pages", "Write a meta description", "Missing", "Real problem"]
+        ],
+        note: "Three of the four items a generic checklist would hand you are already fine once the page loads. The one real problem goes into your report with the pages it affects, a fix and a rerun to confirm it."
+      })
+    );
+  };
+
+  const renderedVsStatic = () => {
+    const start = hero();
+    const grid = document.querySelector('main section.grid[aria-label^="Raw HTML scanner"]');
+    if (!start || !grid || document.querySelector(".split-view")) return;
+    const panels = [...grid.querySelectorAll(".panel")];
+    const caption = (index) => panels[index]?.querySelector("p")?.textContent.trim() || "";
+    const view = make("section", { className: "split-view" });
+    view.setAttribute("aria-label", "The same page, read two ways");
+    const raw = make("figure", { className: "split-pane split-raw" });
+    const code = make("pre");
+    code.textContent = '<body>\n  <div id="root">\n    Loading…\n  </div>\n  <script src="/app.js"></script>\n</body>';
+    raw.append(make("p", { className: "split-title" }, "Raw HTML, what a scanner and most AI crawlers read"), code, make("figcaption", {}, caption(0)));
+    const real = make("figure", { className: "split-pane split-real" });
+    const page = make("div", { className: "split-page" });
+    page.setAttribute("aria-hidden", "true");
+    page.append(
+      make("span", { className: "split-nav" }),
+      make("strong", {}, "Handmade oak tables"),
+      make("span", { className: "split-line" }),
+      make("span", { className: "split-line" }),
+      make("span", { className: "split-line short" }),
+      make("span", { className: "split-links" })
+    );
+    real.append(make("p", { className: "split-title" }, "Real browser, what a visitor and Googlebot see"), page, make("figcaption", {}, caption(1)));
+    view.append(raw, real);
+    if (caption(2)) {
+      const note = make("p", { className: "split-note" });
+      note.append(make("strong", {}, "Repair queue: "), document.createTextNode(caption(2)));
+      view.append(note);
+    }
+    grid.before(view);
+    grid.style.display = "none";
+    foldBands("How it compares with free static-vs-rendered checkers", bandByTitle(/^Compared with/));
+  };
+
+  const aiReadiness = () => {
+    const start = hero();
+    if (!start || document.querySelector(".check-example")) return;
+    start.after(
+      exampleCard({
+        label: "Example result · a product page",
+        title: "Can an answer engine use this page?",
+        heads: ["What the page has", "Verdict"],
+        rows: [
+          ["Content depth", "1,284 words after loading", "No problem"],
+          ["Schema", "Product, no Organization", "Real problem"],
+          ["Canonical and links", "One canonical, 48 links", "No problem"],
+          ["Structure", "One heading, clear sections", "No problem"],
+          ["Sitemap and llms.txt", "In the sitemap, no llms.txt", "No problem"]
+        ],
+        note: "Readiness is worked out from the rendered page. llms.txt is optional, so its absence is not a problem. With Search Console connected, problems on pages with more clicks come first."
+      })
+    );
+    foldBands(
+      "How it compares with other AI tools and studies",
+      bandByTitle(/^(Compared with|On "technical readiness)/)
+    );
+  };
+
+  const shopify = () => {
+    const start = hero();
+    if (!start || document.querySelector(".store-chart")) return;
+    const found = [];
+    for (const el of document.querySelectorAll("main h3, main :is(p, li) > strong:first-child")) {
+      const text = el.textContent.trim();
+      const match = text.match(/^(.*?)(?:\s+—|:)\s+(\d+) of 26/);
+      if (match) found.push([match[1].trim(), Number(match[2])]);
+    }
+    if (found.length < 4) return;
+    const rows = found.sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const chart = make("section", { className: "store-chart" });
+    chart.setAttribute("aria-label", "How many of 26 stores had each problem");
+    chart.append(
+      make("p", { className: "check-example-label" }, "26 public Shopify stores, audited 12 Nov 2026"),
+      make("h2", {}, "How many stores had each problem")
+    );
+    const list = make("ol");
+    for (const [name, count] of rows) {
+      const item = make("li");
+      const squares = make("span", { className: "store-squares" });
+      squares.setAttribute("aria-hidden", "true");
+      for (let i = 0; i < 26; i += 1) squares.append(make("i", { className: i < count ? "on" : "" }));
+      item.append(make("span", { className: "store-name" }, name), squares, make("span", { className: "store-count" }, `${count} of 26`));
+      list.append(item);
+    }
+    chart.append(list, make("p", { className: "check-example-note" }, "One square per store. Each count, with the evidence and the fix, is further down this page."));
+    start.after(chart);
+  };
+
+  const agencies = () => {
+    const start = hero();
+    if (!start || document.querySelector(".client-report")) return;
+    const card = make("section", { className: "client-report" });
+    card.setAttribute("aria-label", "Example client report");
+    const top = make("div", { className: "client-report-top" });
+    top.append(make("span", { className: "client-logo" }, "Your logo"), make("span", { className: "client-domain" }, "reports.youragency.com"));
+    const score = make("div", { className: "client-score" });
+    score.append(
+      make("p", { className: "check-example-label" }, "fernwaysupply.example · rerun 18 Dec"),
+      make("p", { className: "client-figure" }, "71 → 82"),
+      make("p", {}, "Three fixes shipped and confirmed by a fresh audit of the live pages.")
+    );
+    const fixes = make("ul", { className: "client-fixes" });
+    for (const [text, gain] of [
+      ["Product pages: price added to the schema", "+5"],
+      ["Collections: one main heading per page", "+4"],
+      ["Home: faster fonts and styles", "+2"]
+    ]) {
+      const li = make("li");
+      li.append(make("span", { className: "client-fixed" }, "Fixed"), make("span", {}, text), make("span", { className: "client-gain" }, gain));
+      fixes.append(li);
+    }
+    card.append(top, score, fixes, make("p", { className: "check-example-note" }, "Example report. Client reports, share links and PDFs carry your logo, colours and domain."));
+    start.after(card);
+  };
+
+  const about = () => {
+    const start = hero();
+    if (!start || document.querySelector(".about-proof")) return;
+    const band = make("section", { className: "about-proof" });
+    band.setAttribute("aria-label", "Our first repair");
+    const figure = make("p", { className: "client-figure" });
+    figure.append(make("span", {}, "85"), make("span", { className: "about-step" }, " → 99 → "), make("span", {}, "100"));
+    const text = make("p", {}, "Our first repair was on our founder’s own site: 7 problems to 0 in two fixes, each confirmed by a rerun of the same audit. ");
+    text.append(make("a", { href: "/proof" }, "Read the case study"));
+    band.append(make("p", { className: "check-example-label" }, "tinystudio.in · the first site we fixed"), figure, text);
+    start.after(band);
+  };
+
   const run = () => {
     if (document.documentElement.dataset.look !== "new") return;
     const table = document.querySelector("table.compare");
@@ -308,6 +476,15 @@
     checkExample();
     checkNote();
     methodologyGroups();
+    const page = {
+      "/small-business-seo-audit": smallBusiness,
+      "/rendered-vs-static-seo-audit": renderedVsStatic,
+      "/ai-answer-readiness": aiReadiness,
+      "/shopify-seo-audit": shopify,
+      "/agencies": agencies,
+      "/about": about
+    }[location.pathname.replace(/\/$/, "")];
+    if (page) page();
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run, { once: true });
