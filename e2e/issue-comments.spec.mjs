@@ -30,7 +30,8 @@ test("a comment on a repair board item mentions a teammate picked from the @ men
   await mateContext.close();
 
   await page.goto(`/beta/reports/${id}`);
-  await page.getByRole("tab", { name: "Repair board" }).click();
+  await page.locator(".report-header").getByLabel("More actions").click();
+  await page.locator(".report-menu-panel").getByRole("button", { name: "Repair board" }).click();
   const card = page.locator(".issue-board-card").first();
   await card.locator("summary").click();
   const box = card.getByRole("combobox", { name: "Add a comment" });

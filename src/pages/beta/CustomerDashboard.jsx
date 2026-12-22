@@ -118,7 +118,7 @@ export function ReportsPage({ accountData, message, status, onRetry }) {
         description="Every audit you run is saved here for 30 days."
         actions={
           <Link className="app-button" to="/beta#new-audit">
-            New audit
+            Run an audit
           </Link>
         }
       />
@@ -149,7 +149,7 @@ export function ReportsPage({ accountData, message, status, onRetry }) {
         </section>
       )}
       {(loaded || status !== "error") && (
-        <section className="app-card" aria-labelledby="all-reports-title">
+        <section className="app-card app-card-plain" aria-labelledby="all-reports-title">
           <div className="app-card-head">
             <h2 id="all-reports-title">Saved reports</h2>
           </div>
@@ -173,7 +173,7 @@ export function ReportsPage({ accountData, message, status, onRetry }) {
         </section>
       )}
       {loaded && (
-        <section className="app-card" aria-labelledby="fix-packs-title">
+        <section className="app-card app-card-plain" aria-labelledby="fix-packs-title">
           <div className="app-card-head">
             <h2 id="fix-packs-title">
               Fix Packs <HelpLink article="fix-files" label="Use your fix files" />

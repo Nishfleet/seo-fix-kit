@@ -9,17 +9,17 @@ export const TOUR_STEPS = [
   {
     target: "#report-tab-problems",
     title: "Problems, worst first",
-    text: "Open any problem for the evidence, the exact fix and code you can paste."
+    text: "Start with the numbered fixes. Open any problem for the evidence, the exact fix and code you can paste."
   },
   {
-    target: "#report-tab-repair",
+    target: ".report-header-actions .report-menu > summary",
     title: "Track every fix",
-    text: "Assign problems to teammates, draft changes and follow each one until it’s proved fixed."
+    text: "The repair board, insights, sharing and Check again are in this menu."
   },
   {
     target: ".report-header-actions .app-button",
-    title: "Check again",
-    text: "Once your fixes are live, run the audit again. Fixed problems drop off and your score updates."
+    title: "Your next step",
+    text: "Get the files that fix these problems. Once your fixes are live, check again and your score updates."
   }
 ];
 

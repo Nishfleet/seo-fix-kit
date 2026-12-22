@@ -241,7 +241,7 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
   );
 }
 
-export function FixQuotePanel({ report, hasPriorityFixes }) {
+export function FixQuotePanel({ report, hasPriorityFixes, compact = false }) {
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
   const pricing = usePricingPreview(hasPriorityFixes);
@@ -264,51 +264,71 @@ export function FixQuotePanel({ report, hasPriorityFixes }) {
         ? "Loading price…"
         : "Price unavailable";
 
-  return (
-    <aside className="paid-panel">
-      <div>
-        <p className="beta-eyebrow">{hasPriorityFixes ? "Fix Pack" : "Next step"}</p>
-        <h3>
-          {hasPriorityFixes
-            ? "Get every fix ready to ship, plus a guided repair pass"
-            : "Nothing here needs a Fix Pack"}
-        </h3>
-        {hasPriorityFixes && <EarlyBird offer={report.earlyBird} />}
-        {hasPriorityFixes && (
-          <div className={`price-preview ${pricing.status}`}>
-            <strong>{priceLabel}</strong>
-            <span>
-              {pricing.status === "available"
-                ? "One-time, for this report. Local tax included. Paid through Dodo Payments."
-                : pricing.status === "loading"
-                  ? "Checking the current price."
-                  : "Checkout opens once the price loads."}
-            </span>
-          </div>
-        )}
-        <p>
-          {hasPriorityFixes
-            ? "Download every fix as files your developer or AI tool can use today. Then we go through the fixes with you and rerun the audit to show what got fixed. We don’t guarantee rankings or traffic."
-            : "Rerun the audit after you change content or templates."}
+  const details = (
+    <>
+      {hasPriorityFixes && <EarlyBird offer={report.earlyBird} />}
+      {hasPriorityFixes && (
+        <div className={`price-preview ${pricing.status}`}>
+          <strong>{priceLabel}</strong>
+          <span>
+            {pricing.status === "available"
+              ? "One-time, for this report. Local tax included. Paid through Dodo Payments."
+              : pricing.status === "loading"
+                ? "Checking the current price."
+                : "Checkout opens once the price loads."}
+          </span>
+        </div>
+      )}
+      <p>
+        {hasPriorityFixes
+          ? "Download every fix as files your developer or AI tool can use today. Then we go through the fixes with you and rerun the audit to show what got fixed. We don’t guarantee rankings or traffic."
+          : "Rerun the audit after you change content or templates."}
+      </p>
+      {hasPriorityFixes && <FixKitIncludes reportId={report.id} />}
+      {hasPriorityFixes && selectedRepair?.title && (
+        <p className="quiet-note">
+          {selectedRepairIsLive ? "Starts with" : "Top problem"}: {selectedRepair.title}
         </p>
-        {hasPriorityFixes && <FixKitIncludes reportId={report.id} />}
-        {hasPriorityFixes && selectedRepair?.title && (
-          <p className="quiet-note">
-            {selectedRepairIsLive ? "Starts with" : "Top problem"}: {selectedRepair.title}
+      )}
+      {hasPriorityFixes && repairQueue.status === "loading" && (
+        <p className="quiet-note">Checking your repair queue…</p>
+      )}
+      {hasPriorityFixes && repairQueue.status === "error" && (
+        <p className="quiet-note">Your repair queue didn’t load. Checkout will start with the first open problem.</p>
+      )}
+    </>
+  );
+
+  return (
+    <aside className={`paid-panel${compact && hasPriorityFixes ? " paid-panel-line" : ""}`}>
+      {compact && hasPriorityFixes ? (
+        <div>
+          <p className="paid-panel-lead">
+            <strong>Your fix files come with the Fix Pack</strong>
+            <span>{priceLabel}, one-time for this report.</span>
           </p>
-        )}
-        {hasPriorityFixes && repairQueue.status === "loading" && (
-          <p className="quiet-note">Checking your repair queue…</p>
-        )}
-        {hasPriorityFixes && repairQueue.status === "error" && (
-          <p className="quiet-note">Your repair queue didn’t load. Checkout will start with the first open problem.</p>
-        )}
-      </div>
+          <details className="paid-panel-more">
+            <summary>What you get</summary>
+            {details}
+          </details>
+        </div>
+      ) : (
+        <div>
+          <p className="beta-eyebrow">{hasPriorityFixes ? "Fix Pack" : "Next step"}</p>
+          <h3>
+            {hasPriorityFixes
+              ? "Get every fix ready to ship, plus a guided repair pass"
+              : "Nothing here needs a Fix Pack"}
+          </h3>
+          {details}
+        </div>
+      )}
       {hasPriorityFixes ? (
         <span className="checkout-action">
           <button
             className="action-link paid-action"
             disabled={checkoutDisabled}
+            id={compact ? "fix-pack-buy" : undefined}
             onClick={async () => {
               setStatus("submitting");
               setMessage("");
