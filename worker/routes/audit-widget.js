@@ -125,7 +125,7 @@ export function buildWidgetLeadEmail({ origin, lead, problems }) {
   return {
     subject: `New lead: ${host} scored ${lead.score}/100`,
     preheader: `${lead.email} just checked ${host} with your audit widget.`,
-    text: `${lead.email} just checked ${lead.url} with your audit widget.\n\nScore: ${lead.score}/100, ${lead.problems} problems.\n${list}\n\nReply to them at ${lead.email}. All your leads: ${origin}/beta/developers`,
+    text: `${lead.email} just checked ${lead.url} with your audit widget.\n\nScore: ${lead.score}/100, ${lead.problems} problems.\n${list}\n\nReply to them at ${lead.email}. All your leads: ${origin}/beta/developers/widget`,
     html: [
       emailEyebrow("New lead"),
       emailHeading(`${host} scored ${lead.score}/100`),
@@ -140,7 +140,7 @@ export function buildWidgetLeadEmail({ origin, lead, problems }) {
           )
         : "",
       emailText(`Reply to them at ${emailLink(`mailto:${lead.email}`, lead.email)}.`, { html: true, size: 14 }),
-      emailButton(`${origin}/beta/developers`, "See all your leads")
+      emailButton(`${origin}/beta/developers/widget`, "See all your leads")
     ].join("")
   };
 }

@@ -122,3 +122,14 @@
 .settings-panel > .app-card > .app-card-head:first-child + * {
   margin-top: 0;
 }
+
+.developer-key-bar {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.developer-key-form {
+  margin-bottom: 8px;
+}

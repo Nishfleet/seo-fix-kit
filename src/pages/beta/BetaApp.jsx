@@ -48,7 +48,8 @@ import {
   loadAdmin
 } from "../../lib/requests.js";
 import { AdminDashboard } from "../admin/AdminDashboard.jsx";
-import { DeveloperApiPanel, Overview, ReportsPage, SitesPage } from "./CustomerDashboard.jsx";
+import { DeveloperApiPanel, ReportsPage, SitesPage } from "./CustomerDashboard.jsx";
+import { Overview } from "./HomePage.jsx";
 import { SignIn } from "./SignIn.jsx";
 import { BillingPortal } from "../billing/BillingPortal.jsx";
 import "../../app.css";
@@ -903,11 +904,8 @@ export function BetaApp() {
 
   if (section === "developers") {
     return shell(
-      <div className="app-page">
-        <PageHeader
-          title="Developers"
-          description="Get alerts when audits finish and when fixed problems come back, collect leads with a free audit on your own site, and run audits from your own code."
-        />
+      <div className="app-page settings-page">
+        <PageHeader title="Developers" />
         <DeveloperApiPanel
           apiTokenSecret={apiTokenSecret}
           developerData={developerData}
@@ -954,39 +952,39 @@ export function BetaApp() {
             {auditStatus === "loading" ? "Running…" : "Run audit"}
           </button>
         </div>
-        <div className="audit-options">
-          <div>
-            <label htmlFor="crawl-depth">How many pages</label>
-            <select id="crawl-depth" onChange={(event) => setMaxPages(event.target.value)} value={maxPages}>
-              {CRAWL_DEPTH_TIERS.map((tier) => (
-                <option key={tier.id} value={tier.pages}>
-                  {tier.label} ({tier.pages} pages)
-                </option>
-              ))}
-            </select>
-            <p className="field-note">Up to {formatCount(SELF_SERVE_MAX_CRAWL_PAGES)} pages per audit.</p>
-          </div>
-          <div>
-            <label htmlFor="audit-template">Audit scope</label>
-            <select
-              id="audit-template"
-              onChange={(event) => {
-                const scope = AUDIT_SCOPES.find(([key]) => key === event.target.value);
-                setTemplate(event.target.value);
-                if (scope?.[2]) setMaxPages(scope[2]);
-              }}
-              value={template}
-            >
-              {AUDIT_SCOPES.map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
         <details className="advanced-inputs">
           <summary>More options</summary>
+          <div className="audit-options">
+            <div>
+              <label htmlFor="crawl-depth">How many pages</label>
+              <select id="crawl-depth" onChange={(event) => setMaxPages(event.target.value)} value={maxPages}>
+                {CRAWL_DEPTH_TIERS.map((tier) => (
+                  <option key={tier.id} value={tier.pages}>
+                    {tier.label} ({tier.pages} pages)
+                  </option>
+                ))}
+              </select>
+              <p className="field-note">Up to {formatCount(SELF_SERVE_MAX_CRAWL_PAGES)} pages per audit.</p>
+            </div>
+            <div>
+              <label htmlFor="audit-template">Audit scope</label>
+              <select
+                id="audit-template"
+                onChange={(event) => {
+                  const scope = AUDIT_SCOPES.find(([key]) => key === event.target.value);
+                  setTemplate(event.target.value);
+                  if (scope?.[2]) setMaxPages(scope[2]);
+                }}
+                value={template}
+              >
+                {AUDIT_SCOPES.map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
           <label htmlFor="rendered-crawl-target">Very large sites (early access)</label>
           <select
             id="rendered-crawl-target"

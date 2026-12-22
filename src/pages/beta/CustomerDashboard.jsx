@@ -1,19 +1,19 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { Link } from "../../lib/router.jsx";
+import { useLocation, useNavigate } from "../../lib/router-hooks.js";
+import "../billing/settings.css";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
-import { Metric } from "../../components/Metric.jsx";
-import { hostKey, formatDate, formatShortDate, safeHostnameLabel } from "../../lib/format.js";
+import { hostKey, formatDate, safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchEmailPreferences, fetchReportsPage, saveEmailPreferences } from "../../lib/requests.js";
 import { AuditWidgetCard } from "./AuditWidgetCard.jsx";
 import {
-  repairStatusLabel,
   statusLabel,
   auditJobDetail,
   auditScheduleDetail,
@@ -49,272 +49,7 @@ const MicrosoftAdsCard = lazy(() =>
 );
 const OpenaiAdsCard = lazy(() => import("./OpenaiAdsCard.jsx").then((module) => ({ default: module.OpenaiAdsCard })));
 
-export function Overview({ accountData, auditPanel, message, status, onRetry }) {
-  const metrics = accountData?.metrics || {};
-  const reports = accountData?.recentReports || [];
-  const primaryAction = accountData?.nextActions?.[0];
-  const repairAgent = accountData?.repairAgent || {};
-  const repairCounts = repairAgent.counts || {};
-  const repairItems = repairAgent.nextItems || [];
-  const sites = accountData?.sites || [];
-  const schedules = accountData?.schedules || [];
-  const verifiedCount = metrics.verifiedSites || sites.filter((site) => site.status === "verified").length;
-  const monitorCount = metrics.monitors || schedules.length;
-  const monitorLimit = metrics.monitorLimit ?? accountData?.monitoring?.limit ?? 5;
-  const monitorLocked = accountData?.monitoring?.status === "plan_required" || monitorLimit === 0;
-  const steps = [
-    {
-      done: reports.length > 0,
-      title: "Run your first audit",
-      detail: "Start with your homepage, pricing page or best-selling product page.",
-      to: "#new-audit",
-      cta: "Run audit"
-    },
-    {
-      done: Number(metrics.repairItems || 0) > 0,
-      title: "Review your fixes",
-      detail: "Open a report to see each problem, its evidence and the fix.",
-      to: reports[0]?.reportPath || "/beta/reports",
-      cta: "Open report"
-    },
-    {
-      done: verifiedCount > 0,
-      title: "Add and verify your site",
-      detail: "Add a DNS record or a small file to show you own it. Until then you can audit your homepage.",
-      to: "/beta/sites",
-      cta: "Add site"
-    },
-    {
-      done: monitorCount > 0,
-      title: "Turn on weekly checks",
-      detail: monitorLocked
-        ? "Weekly checks come with Pro and Agency Workspace. We rerun the audit every week and show what’s fixed, still open or new."
-        : "We rerun the audit every week and show what’s fixed, still open or new.",
-      to: monitorLocked ? "/beta/billing" : "/beta/sites",
-      cta: monitorLocked ? "See plans" : "Turn on"
-    }
-  ];
-  const doneCount = steps.filter((step) => step.done).length;
-  const currentStep = steps.find((step) => !step.done);
-  const loaded = Boolean(accountData);
-
-  return (
-    <div className="app-page">
-      <PageHeader title="Home" description="Run an audit, fix what it finds, then rerun to confirm." />
-      {!loaded && status === "loading" && (
-        <section className="app-card" aria-label="Loading your dashboard">
-          <SkeletonRows rows={4} label="Loading your dashboard" />
-        </section>
-      )}
-      {status === "error" && <LoadError message={message} onRetry={onRetry} />}
-      {loaded && (
-        <Suspense fallback={null}>
-          <TeamInviteCard />
-          <PasskeyRequiredCard>
-            <PasskeyNudge />
-          </PasskeyRequiredCard>
-        </Suspense>
-      )}
-      {loaded && doneCount < steps.length && (
-        <section className="app-card onboarding" aria-labelledby="onboarding-title">
-          <div className="app-card-head">
-            <h2 id="onboarding-title">Set up your account</h2>
-            <span className="app-progress-label">
-              {doneCount} of {steps.length} done
-            </span>
-          </div>
-          <div className="app-progress" aria-hidden="true">
-            <span style={{ width: `${(doneCount / steps.length) * 100}%` }} />
-          </div>
-          <ol className="onboarding-list">
-            {steps.map((step) => (
-              <li className={step.done ? "done" : ""} key={step.title}>
-                <span className="onboarding-check" aria-hidden="true">
-                  {step.done ? "✓" : ""}
-                </span>
-                <div>
-                  <strong>
-                    {step.title}
-                    {step.done && <span className="visually-hidden"> (done)</span>}
-                  </strong>
-                  <p>{step.detail}</p>
-                </div>
-                {step.done ? (
-                  <span className="onboarding-done">Done</span>
-                ) : step !== currentStep ? (
-                  <span />
-                ) : step.to.startsWith("#") ? (
-                  <a
-                    className="app-button"
-                    href={step.to}
-                    onClick={(event) => {
-                      const input = document.getElementById("audit-url");
-                      if (!input) return;
-                      event.preventDefault();
-                      document.querySelector(step.to)?.scrollIntoView({ behavior: "smooth", block: "start" });
-                      input.focus({ preventScroll: true });
-                    }}
-                  >
-                    {step.cta}
-                  </a>
-                ) : (
-                  <Link className="app-button" to={step.to}>
-                    {step.cta}
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-      <section className="app-card" id="new-audit" aria-labelledby="new-audit-title">
-        <div className="app-card-head">
-          <h2 id="new-audit-title">
-            New audit <HelpLink article="first-audit" label="Run your first audit" />
-          </h2>
-        </div>
-        {auditPanel}
-      </section>
-      {reports.length > 0 && (
-        <>
-          <section className="app-stats" aria-label="Account summary">
-            <Metric label="Reports" value={metrics.reports || reports.length} />
-            <Metric label="Open fixes" value={metrics.openRepairs || repairCounts.active || 0} />
-            <Metric label="Verified sites" value={verifiedCount} />
-            <Metric label="Weekly checks" value={monitorLocked ? "With Pro" : `${monitorCount}/${monitorLimit}`} />
-          </section>
-          <ProgressCard sites={accountData?.progress || []} />
-          <RepairAgentFeed items={repairItems} nextAction={primaryAction} />
-          <section className="app-card" aria-labelledby="recent-reports-title">
-            <div className="app-card-head">
-              <h2 id="recent-reports-title">Recent reports</h2>
-              <Link className="app-card-link" to="/beta/reports">
-                View all
-              </Link>
-            </div>
-            <ReportRows reports={reports.slice(0, 5)} />
-          </section>
-        </>
-      )}
-    </div>
-  );
-}
-
-const PasskeyNudge = lazy(() => import("./PasskeyNudge.jsx"));
-const PasskeyRequiredCard = lazy(() => import("./PasskeyRequiredCard.jsx"));
-const TeamInviteCard = lazy(() => import("./TeamInviteCard.jsx"));
 const MyFixes = lazy(() => import("./MyFixes.jsx"));
-const SparkNotes = lazy(() => import("./SparkNotes.jsx"));
-const SparkNotesList = lazy(() => import("./SparkNotes.jsx").then((module) => ({ default: module.SparkNotesList })));
-
-function Sparkline({ points }) {
-  const width = 120;
-  const height = 32;
-  const scores = points.map((point) => point.score);
-  const low = Math.max(0, Math.min(...scores) - 5);
-  const high = Math.min(100, Math.max(...scores) + 5);
-  const span = Math.max(1, high - low);
-  const xy = points.map((point, index) => [
-    points.length === 1 ? width / 2 : 3 + (index * (width - 6)) / (points.length - 1),
-    3 + (height - 6) * (1 - (point.score - low) / span)
-  ]);
-  const [lastX, lastY] = xy[xy.length - 1];
-  return (
-    <svg aria-hidden="true" className="progress-spark" height={height} viewBox={`0 0 ${width} ${height}`} width={width}>
-      <polyline fill="none" points={xy.map(([x, y]) => `${x},${y}`).join(" ")} />
-      <circle cx={lastX} cy={lastY} r="3" />
-    </svg>
-  );
-}
-
-function Change({ value, goodWhen, unit = "" }) {
-  if (!value) return <span className="progress-change">±0</span>;
-  const good = goodWhen === "up" ? value > 0 : value < 0;
-  return (
-    <span className={`progress-change ${good ? "good" : "bad"}`}>
-      {value > 0 ? "▲" : "▼"} {Math.abs(value)}
-      {unit}
-    </span>
-  );
-}
-
-const ProgressRowLink = ({ to, children }) =>
-  to ? (
-    <Link className="progress-row" to={to}>
-      {children}
-    </Link>
-  ) : (
-    <div className="progress-row">{children}</div>
-  );
-
-function ProgressCard({ sites }) {
-  if (!sites.length) return null;
-  return (
-    <section className="app-card" aria-labelledby="progress-title">
-      <div className="app-card-head">
-        <div>
-          <h2 id="progress-title">Your progress</h2>
-          <p className="app-card-subtle">Each site’s score over the last 12 months of checks. Higher is better.</p>
-        </div>
-      </div>
-      <ul className="progress-list">
-        {sites.map((site) => (
-          <li key={site.host}>
-            <div className={site.notes?.length ? "spark-notes-wrap" : undefined}>
-              <ProgressRowLink to={site.reportPath}>
-                <span className="progress-site">
-                  <strong>{site.host}</strong>
-                  <span>
-                    {site.checks > 1 ? (
-                      <>
-                        {site.checks} checks since {formatShortDate(site.since)}
-                      </>
-                    ) : site.nextCheckAt ? (
-                      <>Next check {formatShortDate(site.nextCheckAt)}</>
-                    ) : (
-                      <>Checked {formatShortDate(site.since)}</>
-                    )}
-                  </span>
-                </span>
-                {site.checks > 1 ? (
-                  <Sparkline points={site.points} />
-                ) : (
-                  <span className="progress-first">
-                    {site.nextCheckAt ? "Your trend starts after the next weekly check." : "Rerun to start your trend."}
-                  </span>
-                )}
-                <span className="progress-stat">
-                  <strong>
-                    {site.scoreNow}
-                    {site.checks > 1 && <Change goodWhen="up" value={site.scoreChange} />}
-                  </strong>
-                  <span>score</span>
-                </span>
-                <span className="progress-stat">
-                  <strong>
-                    {site.issuesNow}
-                    {site.checks > 1 && <Change goodWhen="down" value={site.issuesChange} />}
-                  </strong>
-                  <span>problems</span>
-                </span>
-              </ProgressRowLink>
-              {site.notes?.length > 0 && (
-                <Suspense fallback={null}>
-                  <SparkNotes notes={site.notes} points={site.points} />
-                </Suspense>
-              )}
-            </div>
-            {site.notes?.length > 0 && (
-              <Suspense fallback={null}>
-                <SparkNotesList notes={site.notes} />
-              </Suspense>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
 
 function reportLabel(item) {
   try {
@@ -824,57 +559,6 @@ const VerificationRecord = ({ title, note = "", fields, recommended = false }) =
   </div>
 );
 
-const RepairAgentFeed = ({ items, nextAction }) => (
-  <section className="repair-agent-panel" aria-label="Fixes to work on">
-    <div className="repair-agent-heading">
-      <div>
-        <h2>{items.length ? "Fixes to work on" : "No fixes waiting"}</h2>
-        <p>
-          {items.length
-            ? "The highest-priority open fixes across your reports."
-            : "Open a report to start working through its problems."}
-        </p>
-      </div>
-      {nextAction?.href && items.length > 0 && (
-        <a className="app-card-link" href={nextAction.href}>
-          Open report
-        </a>
-      )}
-    </div>
-    <div className="repair-agent-list">
-      {items.slice(0, 4).map((item) => (
-        <a
-          className={`repair-agent-card ${item.status || "open"}`}
-          href={item.reportPath || nextAction?.href || "/beta"}
-          key={item.id}
-        >
-          <div className="repair-agent-card-head">
-            <span className={`status-pill ${item.severity || "notice"}`}>{item.severity || "notice"}</span>
-            {item.status && item.status !== "open" && (
-              <span className="status-pill">{repairStatusLabel(item.status)}</span>
-            )}
-          </div>
-          <h3>{item.title || item.nextActionLabel}</h3>
-          <p>{item.nextActionId === "start-proof-repair" ? item.proof || item.acceptance : item.nextActionDetail}</p>
-          <div className="repair-agent-meta">
-            <span>{item.targetHost || "Saved report"}</span>
-            <span className="repair-agent-cta">
-              {item.nextActionLabel || "Open"}
-              <span aria-hidden="true">→</span>
-            </span>
-          </div>
-        </a>
-      ))}
-      {!items.length && (
-        <div className="repair-agent-empty">
-          <strong>Nothing to fix right now.</strong>
-          <span>New problems from your next audit will show up here.</span>
-        </div>
-      )}
-    </div>
-  </section>
-);
-
 const SecretBox = ({ title, value }) => (
   <div className="secret-box" role="status">
     <span>{title}</span>
@@ -1154,6 +838,80 @@ function KeyCapCell({ busy, onSave, token }) {
   );
 }
 
+const DEVELOPER_TABS = [
+  ["keys", "API keys"],
+  ["webhooks", "Webhooks and chat"],
+  ["widget", "Audit widget"],
+  ["integrations", "Integrations"],
+  ["docs", "Docs"]
+];
+
+function developerTabFromPath(pathname = "") {
+  const key = pathname.replace(/^\/beta\/developers\/?/, "").split("/")[0];
+  return DEVELOPER_TABS.some(([tab]) => tab === key) ? key : "keys";
+}
+
+function DeveloperTabs({ tab }) {
+  const navigate = useNavigate();
+  return (
+    <div className="report-tabs settings-tabs" role="tablist" aria-label="Developers">
+      {DEVELOPER_TABS.map(([key, label]) => (
+        <button
+          aria-controls="developers-panel"
+          aria-selected={tab === key}
+          key={key}
+          onClick={() => navigate(`/beta/developers/${key}`)}
+          role="tab"
+          type="button"
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function QuickStart({ code }) {
+  return (
+    <section className="app-card" aria-labelledby="quick-start-title">
+      <div className="app-card-head">
+        <div>
+          <h2 id="quick-start-title">Quick start</h2>
+          <p className="app-card-subtle">Run an audit with your API key and get its ID back.</p>
+        </div>
+      </div>
+      <CodeBlock code={code} />
+      <ul className="api-endpoints" aria-label="Main endpoints">
+        <li>
+          <code>POST /v1/audits</code>
+          <span>Run an audit</span>
+        </li>
+        <li>
+          <code>GET /v1/audits/{"{audit_id}"}</code>
+          <span>Check status and score</span>
+        </li>
+        <li>
+          <code>GET /v1/audits/{"{audit_id}"}/issues</code>
+          <span>List the problems found</span>
+        </li>
+        <li>
+          <code>GET /v1/projects</code>
+          <span>List your projects</span>
+        </li>
+      </ul>
+      <p className="app-card-text">
+        <a className="inline-link" href="/docs/api">
+          Full API reference
+        </a>{" "}
+        ·{" "}
+        <a className="inline-link" href="/docs/mcp">
+          MCP server for AI agents
+        </a>
+      </p>
+    </section>
+  );
+}
+
 export function DeveloperApiPanel({
   apiTokenSecret,
   developerData,
@@ -1176,6 +934,8 @@ export function DeveloperApiPanel({
   webhookSites = [],
   webhookUrl
 }) {
+  const tab = developerTabFromPath(useLocation().pathname);
+  const [creating, setCreating] = useState(false);
   const tokens = developerData?.tokens || [];
   const [keyExpiry, setKeyExpiry] = useState("365");
   const [keyAccess, setKeyAccess] = useState("read_write");
@@ -1193,283 +953,312 @@ export function DeveloperApiPanel({
     `  -d '{"url": "https://example.com/"}'`
   ].join("\n");
 
-  if (loadError && !developerData) return <LoadError message={loadError} onRetry={onRetry} />;
+  if (loadError && !developerData && (tab === "keys" || tab === "webhooks"))
+    return (
+      <>
+        <DeveloperTabs tab={tab} />
+        <LoadError message={loadError} onRetry={onRetry} />
+      </>
+    );
 
   return (
     <>
+      <DeveloperTabs tab={tab} />
       {loadError && <LoadError message={loadError} onRetry={onRetry} />}
       <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>
-      <p className="app-card-subtle">
-        Email and push alerts are in <Link to="/beta/settings/notifications">Settings, Notifications</Link>. Single
-        sign-on is in <Link to="/beta/settings/team">Settings, Team</Link>.
-      </p>
-      <AuditWidgetCard />
-      <Suspense fallback={null}>
-        <HighLevelCard />
-      </Suspense>
-      <section className="app-card" aria-labelledby="api-keys-title">
-        <div className="app-card-head">
-          <div>
-            <h2 id="api-keys-title">
-              API keys <HelpLink article="api-keys" label="API keys" />
-            </h2>
-            <p className="app-card-subtle">
-              Run audits and read results from your own code. Each API or MCP call uses one unit; cap a key to keep a
-              client or script within budget. A read-only key can read and look things up but can never apply fixes or
-              change anything, so use one for scheduled agents.
-            </p>
-          </div>
-          <div className="app-card-actions">
-            {!loading && (
-              <span className="app-progress-label">
-                {liveKeys} of {API_KEY_LIMIT} used
-              </span>
-            )}
-            <label className="visually-hidden" htmlFor="api-key-expiry">
-              New key expires
-            </label>
-            <select
-              disabled={busy || loading}
-              id="api-key-expiry"
-              onChange={(event) => setKeyExpiry(event.target.value)}
-              value={keyExpiry}
-            >
-              <option value="30">Expires in 30 days</option>
-              <option value="90">Expires in 90 days</option>
-              <option value="365">Expires in 1 year</option>
-              <option value="">Never expires</option>
-            </select>
-            <label className="visually-hidden" htmlFor="api-key-access">
-              New key can
-            </label>
-            <select
-              disabled={busy || loading}
-              id="api-key-access"
-              onChange={(event) => setKeyAccess(event.target.value)}
-              value={keyAccess}
-            >
-              <option value="read_write">Read and write</option>
-              <option value="read_only">Read only</option>
-            </select>
-            <button
-              className="app-button"
-              disabled={busy || loading || liveKeys >= API_KEY_LIMIT}
-              onClick={() => onApiTokenCreate(keyExpiry ? Number(keyExpiry) : null, keyAccess === "read_only")}
-              type="button"
-            >
-              Create API key
-            </button>
-          </div>
-        </div>
-        {apiTokenSecret && (
-          <SecretBox title="Copy this key now. You won’t be able to see it again." value={apiTokenSecret} />
-        )}
-        {loading ? (
-          <SkeletonRows rows={2} label="Loading API keys" />
-        ) : tokens.length ? (
-          <div className="app-table" role="table" aria-label="API keys">
-            <div className="app-table-row app-table-headrow app-table-row-keys" role="row">
-              <span role="columnheader">Name</span>
-              <span role="columnheader">Key</span>
-              <span role="columnheader">Last used</span>
-              <span role="columnheader">This month</span>
-              <span role="columnheader">
-                <span className="visually-hidden">Actions</span>
-              </span>
-            </div>
-            {tokens.map((token) => (
-              <div className="app-table-row app-table-row-keys" role="row" key={token.id}>
-                <span role="cell" className="app-table-primary">
-                  {token.label || "API key"}
-                  {token.readOnly && <small className="app-table-muted"> Read only</small>}
-                  {token.expiresAt && (
-                    <small className="app-table-muted">
-                      {" "}
-                      {expired(token) ? "Expired" : "Expires"} {formatDate(token.expiresAt)}
-                    </small>
-                  )}
-                </span>
-                <span role="cell">
-                  <code className="app-code">
-                    {token.tokenPrefix
-                      ? token.tokenPrefix.includes("...")
-                        ? token.tokenPrefix.replace("...", "…")
-                        : `${token.tokenPrefix}…`
-                      : "hidden"}
-                  </code>
-                </span>
-                <span role="cell" className="app-table-muted">
-                  {token.lastUsedAt ? formatDate(token.lastUsedAt) : "Never"}
-                </span>
-                <span role="cell">
-                  <KeyCapCell busy={busy} onSave={onApiTokenCapSave} token={token} />
-                </span>
-                <span role="cell" className="app-table-action">
-                  <ConfirmButton
-                    confirmLabel="Revoke key"
-                    disabled={busy}
-                    label="Revoke"
-                    onConfirm={() => onApiTokenRevoke(token.id)}
-                  />
-                </span>
+      <div
+        className="settings-panel"
+        id="developers-panel"
+        role="tabpanel"
+        aria-label={DEVELOPER_TABS.find(([key]) => key === tab)[1]}
+      >
+        {tab === "widget" && <AuditWidgetCard />}
+        {tab === "integrations" && (
+          <Suspense fallback={<SkeletonRows rows={2} label="Loading integrations" />}>
+            <HighLevelCard />
+            <section className="app-card" aria-labelledby="site-connections-title">
+              <div className="app-card-head">
+                <div>
+                  <h2 id="site-connections-title">Site connections</h2>
+                  <p className="app-card-subtle">Data sources and publishing, set up for each site.</p>
+                </div>
               </div>
-            ))}
-          </div>
-        ) : (
-          <EmptyState icon="lock">No API keys yet. Create one to run audits from your own code.</EmptyState>
-        )}
-      </section>
-
-      <section className="app-card" aria-labelledby="webhooks-title">
-        <div className="app-card-head">
-          <div>
-            <h2 id="webhooks-title">
-              Alerts and webhooks <HelpLink article="webhooks" label="Webhooks" />
-            </h2>
-            <p className="app-card-subtle">
-              Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL to get a message in a
-              channel when an audit finishes, a page turns noindex or breaks, a rerun confirms a fix, or a fixed problem
-              comes back. Any other HTTPS URL gets a signed JSON request instead.
-            </p>
-          </div>
-        </div>
-        <form className="developer-webhook-form" onSubmit={onWebhookCreate}>
-          <label htmlFor="webhook-url">Chat webhook or endpoint URL</label>
-          <div className="audit-row">
-            <input
-              autoCapitalize="none"
-              autoComplete="off"
-              id="webhook-url"
-              inputMode="url"
-              onChange={(event) => onWebhookUrlChange(event.target.value)}
-              placeholder="https://hooks.slack.com/services/…"
-              required
-              spellCheck={false}
-              type="url"
-              value={webhookUrl}
-            />
-            <button disabled={busy || loading} type="submit">
-              Add
-            </button>
-          </div>
-          {webhookSiteOptions.length > 1 && (
-            <fieldset className="webhook-sites">
-              <legend>Only for these sites</legend>
-              {webhookSiteOptions.map((host) => (
-                <label key={host}>
-                  <input
-                    checked={webhookSites.includes(host)}
-                    onChange={(event) =>
-                      onWebhookSitesChange(
-                        event.target.checked ? [...webhookSites, host] : webhookSites.filter((item) => item !== host)
-                      )
-                    }
-                    type="checkbox"
-                  />
-                  {host}
-                </label>
-              ))}
-              <p className="webhook-sites-hint">
-                {!webhookSites.length
-                  ? "Leave all off to get alerts for every site."
-                  : webhookSites.length === 1
-                    ? "Only alerts about this site go to this channel."
-                    : "Only alerts about these sites go to this channel."}
+              <p className="app-card-text">
+                Search Console, Analytics, Bing Webmaster Tools and your CMS connect from each site on the{" "}
+                <Link className="inline-link" to="/beta/sites">
+                  Sites
+                </Link>{" "}
+                page. GitHub pull requests connect from a report’s fixes.{" "}
+                <a className="inline-link" href="/integrations">
+                  See every integration
+                </a>
               </p>
-            </fieldset>
-          )}
-        </form>
-        {webhookSecret && (
-          <SecretBox title="Signing secret. Copy it now. You won’t be able to see it again." value={webhookSecret} />
+            </section>
+          </Suspense>
         )}
-        {loading ? (
-          <SkeletonRows rows={1} label="Loading webhooks" />
-        ) : webhooks.length ? (
-          <div className="app-table" role="table" aria-label="Webhook endpoints">
-            {webhooks.map((webhook) => (
-              <div className="app-table-row app-table-row-hooks" role="row" key={webhook.id}>
-                <span role="cell" className="app-table-primary">
-                  {CHAT_CHANNELS[webhook.kind] || webhook.url}
-                  <span className="webhook-row-sites">
-                    {webhook.sites?.length ? `Sites: ${webhook.sites.join(", ")}` : "All sites"}
-                  </span>
-                </span>
-                <span role="cell" className="app-table-muted">
-                  {webhookEventsSummary(webhook)}
-                  {webhook.lastDeliveryStatus ? <> · last delivery: {webhook.lastDeliveryStatus}</> : ""}
-                </span>
-                <span role="cell" className="app-table-action">
-                  <button
-                    aria-expanded={editingHook === webhook.id}
-                    className="text-button"
-                    disabled={busy}
-                    onClick={() => setEditingHook(editingHook === webhook.id ? "" : webhook.id)}
-                    type="button"
-                  >
-                    Edit alerts
-                  </button>
-                  {webhook.kind === "webhook" && onWebhookRotate && (
-                    <ConfirmButton
-                      confirmLabel="Replace secret"
-                      disabled={busy}
-                      label="New secret"
-                      onConfirm={() => onWebhookRotate(webhook.id)}
-                    />
-                  )}
-                  <ConfirmButton
-                    confirmLabel="Remove endpoint"
-                    disabled={busy}
-                    label="Remove"
-                    onConfirm={() => onWebhookRevoke(webhook.id)}
-                  />
-                </span>
-                {editingHook === webhook.id && (
-                  <WebhookEventsEditor
-                    busy={busy}
-                    onCancel={() => setEditingHook("")}
-                    onSave={async (events) => {
-                      if (await onWebhookUpdate?.(webhook.id, { events })) setEditingHook("");
-                    }}
-                    webhook={webhook}
-                  />
-                )}
+        {tab === "docs" && <QuickStart code={quickStart} />}
+        {tab === "keys" && (
+          <section className="app-card" aria-labelledby="api-keys-title">
+            <div className="app-card-head">
+              <div>
+                <h2 id="api-keys-title">
+                  API keys <HelpLink article="api-keys" label="API keys" />
+                </h2>
+                <p className="app-card-subtle">
+                  Run audits and read results from your own code or an AI agent. Each API or MCP call uses one unit; cap
+                  a key to keep a script within budget.
+                </p>
               </div>
-            ))}
-          </div>
-        ) : (
-          <EmptyState icon="plug">
-            No alerts yet. Add a Slack, Teams, Discord or Google Chat webhook URL above to get alerts in a channel.
-          </EmptyState>
+            </div>
+            <div className="developer-key-bar">
+              {!loading && (
+                <span className="app-progress-label">
+                  {liveKeys} of {API_KEY_LIMIT} keys
+                </span>
+              )}
+              {!creating && (
+                <button
+                  className="app-button"
+                  disabled={busy || loading || liveKeys >= API_KEY_LIMIT}
+                  onClick={() => setCreating(true)}
+                  type="button"
+                >
+                  Create API key
+                </button>
+              )}
+            </div>
+            {creating && (
+              <form
+                className="settings-form developer-key-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  onApiTokenCreate(keyExpiry ? Number(keyExpiry) : null, keyAccess === "read_only");
+                  setCreating(false);
+                }}
+              >
+                <label htmlFor="api-key-access">Access</label>
+                <select
+                  disabled={busy || loading}
+                  id="api-key-access"
+                  onChange={(event) => setKeyAccess(event.target.value)}
+                  value={keyAccess}
+                >
+                  <option value="read_write">Read and write</option>
+                  <option value="read_only">Read only (can never apply fixes or change anything)</option>
+                </select>
+                <label htmlFor="api-key-expiry">Expires</label>
+                <select
+                  disabled={busy || loading}
+                  id="api-key-expiry"
+                  onChange={(event) => setKeyExpiry(event.target.value)}
+                  value={keyExpiry}
+                >
+                  <option value="30">In 30 days</option>
+                  <option value="90">In 90 days</option>
+                  <option value="365">In 1 year</option>
+                  <option value="">Never</option>
+                </select>
+                <div className="settings-form-actions">
+                  <button className="app-button" disabled={busy || loading || liveKeys >= API_KEY_LIMIT} type="submit">
+                    Create API key
+                  </button>
+                  <button className="text-button" onClick={() => setCreating(false)} type="button">
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+            {apiTokenSecret && (
+              <SecretBox title="Copy this key now. You won’t be able to see it again." value={apiTokenSecret} />
+            )}
+            {loading ? (
+              <SkeletonRows rows={2} label="Loading API keys" />
+            ) : tokens.length ? (
+              <div className="app-table" role="table" aria-label="API keys">
+                <div className="app-table-row app-table-headrow app-table-row-keys" role="row">
+                  <span role="columnheader">Name</span>
+                  <span role="columnheader">Key</span>
+                  <span role="columnheader">Last used</span>
+                  <span role="columnheader">This month</span>
+                  <span role="columnheader">
+                    <span className="visually-hidden">Actions</span>
+                  </span>
+                </div>
+                {tokens.map((token) => (
+                  <div className="app-table-row app-table-row-keys" role="row" key={token.id}>
+                    <span role="cell" className="app-table-primary">
+                      {token.label || "API key"}
+                      <small className="app-table-muted"> {token.readOnly ? "Read only" : "Read and write"}</small>
+                      {token.expiresAt && (
+                        <small className="app-table-muted">
+                          {" "}
+                          {expired(token) ? "Expired" : "Expires"} {formatDate(token.expiresAt)}
+                        </small>
+                      )}
+                    </span>
+                    <span role="cell">
+                      <code className="app-code">
+                        {token.tokenPrefix
+                          ? token.tokenPrefix.includes("...")
+                            ? token.tokenPrefix.replace("...", "…")
+                            : `${token.tokenPrefix}…`
+                          : "hidden"}
+                      </code>
+                    </span>
+                    <span role="cell" className="app-table-muted">
+                      {token.lastUsedAt ? formatDate(token.lastUsedAt) : "Never"}
+                    </span>
+                    <span role="cell">
+                      <KeyCapCell busy={busy} onSave={onApiTokenCapSave} token={token} />
+                    </span>
+                    <span role="cell" className="app-table-action">
+                      <ConfirmButton
+                        confirmLabel="Revoke key"
+                        disabled={busy}
+                        label="Revoke"
+                        onConfirm={() => onApiTokenRevoke(token.id)}
+                      />
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState icon="lock">No API keys yet. Create one to run audits from your own code.</EmptyState>
+            )}
+          </section>
         )}
-      </section>
+        {tab === "keys" && !loading && !tokens.length && <QuickStart code={quickStart} />}
 
-      <section className="app-card" aria-labelledby="quick-start-title">
-        <div className="app-card-head">
-          <h2 id="quick-start-title">Quick start</h2>
-        </div>
-        <p className="app-card-text">
-          Run an audit with your API key. The response includes an audit ID you can check for status.
-        </p>
-        <CodeBlock code={quickStart} />
-        <ul className="api-endpoints" aria-label="Main endpoints">
-          <li>
-            <code>POST /v1/audits</code>
-            <span>Run an audit</span>
-          </li>
-          <li>
-            <code>GET /v1/audits/{"{audit_id}"}</code>
-            <span>Check status and score</span>
-          </li>
-          <li>
-            <code>GET /v1/audits/{"{audit_id}"}/issues</code>
-            <span>List the problems found</span>
-          </li>
-          <li>
-            <code>GET /v1/projects</code>
-            <span>List your projects</span>
-          </li>
-        </ul>
-      </section>
+        {tab === "webhooks" && (
+          <section className="app-card" aria-labelledby="webhooks-title">
+            <div className="app-card-head">
+              <div>
+                <h2 id="webhooks-title">
+                  Alerts and webhooks <HelpLink article="webhooks" label="Webhooks" />
+                </h2>
+                <p className="app-card-subtle">
+                  Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL to get a message in a
+                  channel when an audit finishes, a page turns noindex or breaks, a rerun confirms a fix, or a fixed
+                  problem comes back. Any other HTTPS URL gets a signed JSON request instead.
+                </p>
+              </div>
+            </div>
+            <form className="developer-webhook-form" onSubmit={onWebhookCreate}>
+              <label htmlFor="webhook-url">Chat webhook or endpoint URL</label>
+              <div className="audit-row">
+                <input
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  id="webhook-url"
+                  inputMode="url"
+                  onChange={(event) => onWebhookUrlChange(event.target.value)}
+                  placeholder="https://hooks.slack.com/services/…"
+                  required
+                  spellCheck={false}
+                  type="url"
+                  value={webhookUrl}
+                />
+                <button disabled={busy || loading} type="submit">
+                  Add
+                </button>
+              </div>
+              {webhookSiteOptions.length > 1 && (
+                <fieldset className="webhook-sites">
+                  <legend>Only for these sites</legend>
+                  {webhookSiteOptions.map((host) => (
+                    <label key={host}>
+                      <input
+                        checked={webhookSites.includes(host)}
+                        onChange={(event) =>
+                          onWebhookSitesChange(
+                            event.target.checked
+                              ? [...webhookSites, host]
+                              : webhookSites.filter((item) => item !== host)
+                          )
+                        }
+                        type="checkbox"
+                      />
+                      {host}
+                    </label>
+                  ))}
+                  <p className="webhook-sites-hint">
+                    {!webhookSites.length
+                      ? "Leave all off to get alerts for every site."
+                      : webhookSites.length === 1
+                        ? "Only alerts about this site go to this channel."
+                        : "Only alerts about these sites go to this channel."}
+                  </p>
+                </fieldset>
+              )}
+            </form>
+            {webhookSecret && (
+              <SecretBox
+                title="Signing secret. Copy it now. You won’t be able to see it again."
+                value={webhookSecret}
+              />
+            )}
+            {loading ? (
+              <SkeletonRows rows={1} label="Loading webhooks" />
+            ) : webhooks.length ? (
+              <div className="app-table" role="table" aria-label="Webhook endpoints">
+                {webhooks.map((webhook) => (
+                  <div className="app-table-row app-table-row-hooks" role="row" key={webhook.id}>
+                    <span role="cell" className="app-table-primary">
+                      {CHAT_CHANNELS[webhook.kind] || webhook.url}
+                      <span className="webhook-row-sites">
+                        {webhook.sites?.length ? `Sites: ${webhook.sites.join(", ")}` : "All sites"}
+                      </span>
+                    </span>
+                    <span role="cell" className="app-table-muted">
+                      {webhookEventsSummary(webhook)}
+                      {webhook.lastDeliveryStatus ? <> · last delivery: {webhook.lastDeliveryStatus}</> : ""}
+                    </span>
+                    <span role="cell" className="app-table-action">
+                      <button
+                        aria-expanded={editingHook === webhook.id}
+                        className="text-button"
+                        disabled={busy}
+                        onClick={() => setEditingHook(editingHook === webhook.id ? "" : webhook.id)}
+                        type="button"
+                      >
+                        Edit alerts
+                      </button>
+                      {webhook.kind === "webhook" && onWebhookRotate && (
+                        <ConfirmButton
+                          confirmLabel="Replace secret"
+                          disabled={busy}
+                          label="New secret"
+                          onConfirm={() => onWebhookRotate(webhook.id)}
+                        />
+                      )}
+                      <ConfirmButton
+                        confirmLabel="Remove endpoint"
+                        disabled={busy}
+                        label="Remove"
+                        onConfirm={() => onWebhookRevoke(webhook.id)}
+                      />
+                    </span>
+                    {editingHook === webhook.id && (
+                      <WebhookEventsEditor
+                        busy={busy}
+                        onCancel={() => setEditingHook("")}
+                        onSave={async (events) => {
+                          if (await onWebhookUpdate?.(webhook.id, { events })) setEditingHook("");
+                        }}
+                        webhook={webhook}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState icon="plug">
+                No alerts yet. Add a Slack, Teams, Discord or Google Chat webhook URL above to get alerts in a channel.
+              </EmptyState>
+            )}
+          </section>
+        )}
+      </div>
     </>
   );
 }

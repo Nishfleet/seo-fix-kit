@@ -1,15 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { Icon } from "../../components/Icon.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect.jsx";
 import { prospectRows } from "../../../shared/agency-prospects.js";
 import { LEAD_CATEGORIES, leadRows } from "../../../shared/agency-leads.js";
-import { formatDate } from "../../lib/format.js";
+import { formatDate, formatDay, formatShortDate } from "../../lib/format.js";
 import { pollAuditJob } from "../../lib/requests.js";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { UI_LANGUAGES } from "../../../shared/ui-language.js";
@@ -29,8 +30,7 @@ const TABS = [
   ["clients", "Clients"],
   ["prospects", "Prospects"],
   ["proposals", "Proposals"],
-  ["widget", "Lead widget"],
-  ["settings", "Settings"]
+  ["widget", "Lead widget"]
 ];
 const ACCESS_STATUS = [
   ["", "Not asked"],
@@ -42,34 +42,110 @@ const ACCESS_STATUS = [
 export default function AgencyPage() {
   const clients = useQuery({ queryKey: KEYS.clients, queryFn: () => get("/api/agency/clients") });
   const [tab, setTab] = useState("clients");
+  const [openHost, setOpenHost] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const data = clients.data?.unlocked ? clients.data : null;
+  const active = data ? sortByAttention(data.clients.filter((client) => !client.archived)) : [];
+  const archived = data ? data.clients.filter((client) => client.archived) : [];
+  const scored = active.filter((client) => typeof client.lastScore === "number");
+  const average = scored.length
+    ? Math.round(scored.reduce((sum, client) => sum + client.lastScore, 0) / scored.length)
+    : null;
+  const openClient = data?.clients.find((client) => client.host === openHost) || null;
+  const showClients = () => {
+    setTab("clients");
+    setShowArchived(true);
+  };
   return (
-    <div className="app-page">
+    <div className="app-page agency-page">
       <PageHeader
         title="Clients"
-        description="Win clients with prospect audits and proposals, keep them with a portal, a work log and reports in their language."
+        description={
+          active.length
+            ? `${plural(active.length, "client")}${average === null ? "" : ` · average score ${average}`}`
+            : "Reports, a portal and a work log for every client site."
+        }
+        actions={
+          data && (
+            <>
+              <PageMenu
+                archivedCount={archived.length}
+                data={data}
+                onArchived={showClients}
+                onSettings={() => setTab("settings")}
+              />
+              {data.clients.length > 0 && (
+                <button className="app-button" onClick={() => setAdding(true)} type="button">
+                  <Icon name="plus" size={14} />
+                  Add a client
+                </button>
+              )}
+            </>
+          )
+        }
       />
       {clients.isPending && <SkeletonRows rows={3} label="Loading clients" />}
       {clients.isError && <LoadError message={clients.error.message} onRetry={() => clients.refetch()} />}
       {clients.data && !clients.data.unlocked && <LockedCard />}
-      {clients.data?.unlocked && (
+      {data && (
         <>
-          <div className="report-tabs agency-tabs" role="tablist" aria-label="Agency tools">
-            {TABS.map(([key, label]) => (
-              <button aria-selected={tab === key} key={key} onClick={() => setTab(key)} role="tab" type="button">
-                {label}
-              </button>
-            ))}
-          </div>
-          {tab === "clients" && <ClientsTab data={clients.data} />}
+          <Attention
+            awaiting={active.filter((client) => client.awaitingApproval)}
+            newIntake={data.newIntake}
+            onAdd={() => setAdding(true)}
+            onOpen={setOpenHost}
+          />
+          {tab === "settings" ? (
+            <button className="text-button agency-back" onClick={() => setTab("clients")} type="button">
+              ‹ Clients
+            </button>
+          ) : (
+            <div className="report-tabs agency-tabs" role="tablist" aria-label="Agency tools">
+              {TABS.map(([key, label]) => (
+                <button aria-selected={tab === key} key={key} onClick={() => setTab(key)} role="tab" type="button">
+                  {label}
+                  {key === "clients" && active.length > 0 && <span className="agency-tab-count">{active.length}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+          {tab === "clients" && (
+            <ClientsTab
+              active={active}
+              archived={archived}
+              onAdd={() => setAdding(true)}
+              onOpen={setOpenHost}
+              onProspects={() => setTab("prospects")}
+              setShowArchived={setShowArchived}
+              showArchived={showArchived}
+            />
+          )}
           {tab === "prospects" && <ProspectsTab />}
           {tab === "proposals" && <ProposalsTab />}
           {tab === "widget" && <WidgetTab />}
           {tab === "settings" && <SettingsTab />}
+          {openClient && <ClientPanel client={openClient} onClose={() => setOpenHost("")} workspace={data.workspace} />}
+          {adding && <AddClient data={data} onClose={() => setAdding(false)} />}
         </>
       )}
     </div>
   );
 }
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+function sortByAttention(list) {
+  const rank = (client) => (client.awaitingApproval ? 0 : client.scoreChange < 0 ? 1 : 2);
+  return [...list].sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      (rank(a) === 1 ? a.scoreChange - b.scoreChange : 0) ||
+      String(b.lastAuditAt).localeCompare(String(a.lastAuditAt))
+  );
+}
+
+const scoreTone = (score) => (score >= 80 ? "good" : score >= 50 ? "warn" : "bad");
 
 const LockedCard = () => (
   <section className="app-card" aria-labelledby="agency-locked">
@@ -87,86 +163,227 @@ const LockedCard = () => (
   </section>
 );
 
-function ClientsTab({ data }) {
-  const active = data.clients.filter((client) => !client.archived);
-  const archived = data.clients.filter((client) => client.archived);
-  const awaiting = active.filter((client) => client.awaitingApproval);
+function Dialog({ label, className = "", onClose, children }) {
+  const ref = useRef(/** @type {HTMLDialogElement | null} */ (null));
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+  return (
+    <dialog
+      aria-label={label}
+      className={`agency-dialog ${className}`}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      ref={ref}
+    >
+      <div className="agency-dialog-body">
+        <button aria-label="Close" className="agency-dialog-close" onClick={onClose} type="button">
+          <Icon name="x" size={16} />
+        </button>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+function PageMenu({ data, archivedCount, onArchived, onSettings }) {
+  const ref = useRef(/** @type {HTMLDetailsElement | null} */ (null));
+  const close = () => ref.current?.removeAttribute("open");
+  return (
+    <details className="agency-menu" ref={ref}>
+      <summary aria-label="More client options" className="app-button-secondary">
+        <Icon name="more" size={16} />
+      </summary>
+      <div className="agency-menu-list">
+        <CopyButton className="agency-menu-item" label="Copy client portal link" value={data.portalUrl} />
+        <IntakeLink url={data.intakeUrl} variant="menu" />
+        <hr />
+        <button
+          className="agency-menu-item"
+          onClick={() => {
+            close();
+            onSettings();
+          }}
+          type="button"
+        >
+          Client emails and sending domain
+        </button>
+        {archivedCount > 0 && (
+          <button
+            className="agency-menu-item"
+            onClick={() => {
+              close();
+              onArchived();
+            }}
+            type="button"
+          >
+            Archived clients ({archivedCount})
+          </button>
+        )}
+        <a className="agency-menu-item" href="/docs/client-reporting" rel="noopener" target="_blank">
+          How client reporting works
+        </a>
+      </div>
+    </details>
+  );
+}
+
+function Attention({ awaiting, newIntake, onOpen, onAdd }) {
+  if (!awaiting.length && !newIntake.length) return null;
+  return (
+    <div className="agency-attention">
+      {awaiting.length > 0 && (
+        <p>
+          <span aria-hidden="true" className="agency-dot" />
+          <span>
+            <strong>{plural(awaiting.length, "client report")}</strong> {awaiting.length === 1 ? "waits" : "wait"} for
+            your approval before {awaiting.length === 1 ? "it emails" : "they email"} out.
+          </span>
+          {awaiting.length === 1 ? (
+            <a href={`/beta/reports/${enc(awaiting[0].awaitingApproval.reportId)}#client-summary`}>Review</a>
+          ) : (
+            <button className="text-button" onClick={() => onOpen(awaiting[0].host)} type="button">
+              Review
+            </button>
+          )}
+        </p>
+      )}
+      {newIntake.length > 0 && (
+        <p>
+          <span aria-hidden="true" className="agency-dot agency-dot-new" />
+          <span>
+            <strong>{plural(newIntake.length, "new client")}</strong> filled in your form.
+          </span>
+          <button className="text-button" onClick={onAdd} type="button">
+            See answers
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ClientsTab({ active, archived, onOpen, onAdd, onProspects, showArchived, setShowArchived }) {
+  if (!active.length && !archived.length) {
+    return (
+      <div className="agency-empty">
+        <h2>No clients yet</h2>
+        <p>
+          Audit a client’s site, or send them the new client form. Each one shows up here with their score, portal
+          logins and work log.
+        </p>
+        <button className="app-button" onClick={onAdd} type="button">
+          <Icon name="plus" size={14} />
+          Add a client
+        </button>
+        <p className="agency-empty-more">
+          Looking for new clients?{" "}
+          <button className="text-button" onClick={onProspects} type="button">
+            Check a list of prospects
+          </button>
+        </p>
+      </div>
+    );
+  }
   return (
     <>
-      {awaiting.length > 0 && (
-        <section className="app-card" aria-labelledby="agency-awaiting">
-          <div className="app-card-head">
-            <h2 id="agency-awaiting">Awaiting approval ({awaiting.length})</h2>
-          </div>
-          <p className="app-card-text">
-            These clients’ report emails are on hold until you approve the summary. Unapproved reports follow each
-            schedule’s 3-day rule.
-          </p>
-          <ul className="agency-list">
-            {awaiting.map((client) => (
-              <li key={client.host}>
-                <span>
-                  <strong>{client.name || client.host}</strong>
-                  <span className="app-card-subtle">Held since {formatDate(client.awaitingApproval.since)}</span>
-                </span>
-                <a
-                  className="app-button"
-                  href={`/beta/reports/${enc(client.awaitingApproval.reportId)}#client-summary`}
-                >
-                  Review and send
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section className="app-card" aria-labelledby="agency-portal">
-        <div className="app-card-head">
-          <h2 id="agency-portal">Client portal</h2>
-          <CopyButton className="app-button-secondary" label="Copy portal link" value={data.portalUrl} />
-        </div>
-        <p className="app-card-text">
-          Clients sign in with their email at <span className="agency-mono">{data.portalUrl}</span> and see only their
-          own reports and proposals, in your branding. Verify a report domain to put it on your own domain.{" "}
-          <a href="/docs/client-reporting" rel="noopener" target="_blank">
-            How client reporting works
-          </a>
-        </p>
-      </section>
-      <section className="app-card" aria-labelledby="agency-intake">
-        <div className="app-card-head">
-          <h2 id="agency-intake">New client intake</h2>
-          <IntakeLink url={data.intakeUrl} />
-        </div>
-        <p className="app-card-text">
-          Send this form to a new client. Their goals, competitors, keywords and location land here, ready to start the
-          first audit.
-        </p>
-        {data.newIntake.map((submission) => (
-          <IntakeAnswers key={submission.id} submission={submission} />
-        ))}
-      </section>
-      {active.length ? (
-        active.map((client) => <ClientCard client={client} key={client.host} workspace={data.workspace} />)
+      {active.length > 0 ? (
+        <ClientList clients={active} label="Clients, needing attention first" onOpen={onOpen} />
       ) : (
-        <EmptyState icon="browser">No clients yet. Run an audit of a client’s site and it shows up here.</EmptyState>
+        <p className="agency-note">Every client is archived.</p>
       )}
       {archived.length > 0 && (
-        <details className="app-card agency-archived">
-          <summary>Archived clients ({archived.length})</summary>
-          {archived.map((client) => (
-            <ClientCard client={client} key={client.host} workspace={data.workspace} />
-          ))}
-        </details>
+        <div className="agency-list-foot">
+          <span>{active.length > 1 ? "Reports waiting and falling scores come first." : ""}</span>
+          <button className="text-button" onClick={() => setShowArchived(!showArchived)} type="button">
+            {showArchived ? "Hide archived" : `${archived.length} archived. See them`}
+          </button>
+        </div>
+      )}
+      {showArchived && archived.length > 0 && (
+        <ClientList clients={archived} label="Archived clients" onOpen={onOpen} />
       )}
     </>
   );
 }
 
-function ClientCard({ client, workspace }) {
+function ClientList({ clients, label, onOpen }) {
+  return (
+    <div className="agency-table">
+      <div aria-hidden="true" className="agency-table-head">
+        <span>Client</span>
+        <span>Score</span>
+        <span>Last audit</span>
+        <span>Portal</span>
+      </div>
+      <ul aria-label={label}>
+        {clients.map((client) => (
+          <li key={client.host}>
+            <button className="agency-client-row" onClick={() => onOpen(client.host)} type="button">
+              <span className="agency-client-name">
+                <strong>{client.name || client.host}</strong>
+                {client.name && <span>{client.host}</span>}
+              </span>
+              <span className="agency-client-score">
+                {client.lastNotScored ? (
+                  <span className="agency-muted">Not scored</span>
+                ) : (
+                  <span className={`agency-score ${scoreTone(client.lastScore)}`}>{client.lastScore ?? "–"}</span>
+                )}
+                {client.scoreChange < 0 && <span className="agency-drop">−{Math.abs(client.scoreChange)}</span>}
+              </span>
+              <span className="agency-muted">{formatShortDate(client.lastAuditAt)}</span>
+              <span className="agency-muted">
+                {client.portalUsers.length ? plural(client.portalUsers.length, "login") : "Not invited"}
+              </span>
+              <span className="agency-client-flag">
+                {client.awaitingApproval && <Badge tone="warn">Awaiting approval</Badge>}
+                {client.archived && <Badge>Archived</Badge>}
+              </span>
+              <span aria-hidden="true" className="agency-chevron">
+                ›
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function AddClient({ data, onClose }) {
+  return (
+    <Dialog className="agency-add" label="Add a client" onClose={onClose}>
+      <h2>Add a client</h2>
+      <p className="agency-muted">A client shows up here after the first audit of their site.</p>
+      <div className="agency-add-options">
+        <div>
+          <strong>Audit their site now</strong>
+          <span className="agency-muted">Run an audit from Home. The report becomes their first one.</span>
+          <a className="app-button" href="/beta#new-audit">
+            Start an audit
+          </a>
+        </div>
+        <div>
+          <strong>Send them the new client form</strong>
+          <span className="agency-muted">
+            Their goals, competitors, keywords and location land here, ready to start the first audit.
+          </span>
+          <IntakeLink url={data.intakeUrl} />
+        </div>
+      </div>
+      {data.newIntake.map((submission) => (
+        <IntakeAnswers key={submission.id} submission={submission} />
+      ))}
+    </Dialog>
+  );
+}
+
+function ClientPanel({ client, workspace, onClose }) {
   const queryClient = useQueryClient();
-  const [showLog, setShowLog] = useState(false);
-  const [showAccess, setShowAccess] = useState(false);
   const accessDone = client.access.filter((row) => row.status === "granted" || row.status === "not-needed").length;
   const [portalEmail, setPortalEmail] = useState("");
   const [regional, setRegional] = useState({ language: client.language || "", timeZone: client.timeZone || "" });
@@ -192,28 +409,52 @@ function ClientCard({ client, workspace }) {
     onSuccess: refresh
   });
   const error = update.error || addUser.error || removeUser.error;
+  const implementation = client.implementation;
+  const languageName = UI_LANGUAGES[regional.language] || `Default (${UI_LANGUAGES[workspace?.language] || "English"})`;
+  const latest = `/beta/reports/${enc(client.lastReportId)}`;
   return (
-    <section className="app-card" aria-label={client.name || client.host}>
-      <div className="app-card-head">
-        <div>
-          <h2>{client.name || client.host}</h2>
-          <p className="app-card-subtle">
-            {client.name ? <>{client.host} · </> : ""}
-            {client.reports} {client.reports === 1 ? "audit" : "audits"} · last {formatDate(client.lastAuditAt)}
-          </p>
-        </div>
-        <div className="app-card-actions">
-          {client.lastNotScored ? (
-            <Badge tone="warn">Not scored: error page</Badge>
-          ) : (
-            <Badge tone={client.lastScore >= 80 ? "good" : client.lastScore >= 50 ? "warn" : "bad"}>
-              {client.lastScore ?? "–"}/100
-            </Badge>
-          )}
-          <a className="app-button-secondary" href={`/beta/reports/${enc(client.lastReportId)}`}>
+    <Dialog className="agency-panel" label={client.name || client.host} onClose={onClose}>
+      <h2>{client.name || client.host}</h2>
+      <p className="agency-muted">
+        {client.name ? <>{client.host} · </> : ""}
+        {plural(client.reports, "audit")} · last {formatDay(client.lastAuditAt)}
+      </p>
+      <div className="agency-panel-score">
+        {client.lastNotScored ? (
+          <Badge tone="warn">Not scored: error page</Badge>
+        ) : (
+          <strong className={`agency-score ${scoreTone(client.lastScore)}`}>{client.lastScore ?? "–"}</strong>
+        )}
+        {typeof client.scoreChange === "number" && client.scoreChange !== 0 && (
+          <span className={client.scoreChange > 0 ? "agency-rise" : "agency-drop"}>
+            {client.scoreChange > 0 ? "+" : "−"}
+            {Math.abs(client.scoreChange)} since the audit before
+          </span>
+        )}
+      </div>
+      {(client.awaitingApproval || typeof implementation?.rate === "number") && (
+        <p className="agency-panel-line">
+          {client.awaitingApproval &&
+            `The report from ${formatDay(client.awaitingApproval.since || client.lastAuditAt)} waits for your approval before it emails out. `}
+          {typeof implementation?.rate === "number" &&
+            `${implementation.shipped} of ${implementation.recommended} recommended fixes shipped since ${formatDay(implementation.from)}.`}
+        </p>
+      )}
+      <div className="agency-panel-actions">
+        {client.awaitingApproval ? (
+          <>
+            <a className="app-button" href={`/beta/reports/${enc(client.awaitingApproval.reportId)}#client-summary`}>
+              Review and send report
+            </a>
+            <a className="app-button-secondary" href={latest}>
+              Latest report
+            </a>
+          </>
+        ) : (
+          <a className="app-button" href={latest}>
             Latest report
           </a>
-        </div>
+        )}
       </div>
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
       {addUser.data?.invited === false && (
@@ -221,106 +462,121 @@ function ClientCard({ client, workspace }) {
           Login added, but the invite email didn’t send. Copy the portal link and send it to them yourself.
         </StatusMessage>
       )}
-      <ImplementationRate implementation={client.implementation} />
-      {client.intake.map((submission) => (
-        <IntakeAnswers key={submission.id} submission={submission} />
-      ))}
-      {!client.archived && (
-        <div className="client-regional">
-          <div className="regional-field">
-            <label htmlFor={`client-language-${client.host}`}>Report and email language</label>
-            <select
-              disabled={update.isPending}
-              id={`client-language-${client.host}`}
-              onChange={(event) => setRegionalField("language", event.target.value)}
-              value={regional.language}
+      <div className="agency-sections">
+        {!client.archived && (
+          <Section label="Portal logins" value={client.portalUsers.length || "None"}>
+            {client.portalUsers.length > 0 && (
+              <ul className="agency-list" aria-label="Portal logins">
+                {client.portalUsers.map((user) => (
+                  <li key={user.id}>
+                    <span>{user.email}</span>
+                    <span className="app-card-subtle">
+                      {user.lastLoginAt ? <>Signed in {formatShortDate(user.lastLoginAt)}</> : "Not signed in yet"}
+                    </span>
+                    <button className="text-button" onClick={() => removeUser.mutate(user.id)} type="button">
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form
+              className="agency-inline-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                addUser.mutate();
+              }}
             >
-              <option value="">Workspace default ({UI_LANGUAGES[workspace?.language] || "English"})</option>
-              {Object.entries(UI_LANGUAGES).map(([code, name]) => (
-                <option key={code} lang={code} value={code}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="regional-field">
-            <label htmlFor={`client-zone-${client.host}`}>Time zone for report emails</label>
-            <TimeZoneSelect
-              defaultLabel={`Workspace default (${workspace?.timeZone || "UTC"})`}
+              <label htmlFor={`portal-${client.host}`}>Give a client portal login</label>
+              <div className="agency-row">
+                <input
+                  autoComplete="off"
+                  id={`portal-${client.host}`}
+                  onChange={(event) => setPortalEmail(event.target.value)}
+                  placeholder="name@client.com"
+                  required
+                  type="email"
+                  value={portalEmail}
+                />
+                <button className="app-button-secondary" disabled={addUser.isPending} type="submit">
+                  {addUser.isPending ? "Adding…" : "Add login"}
+                </button>
+              </div>
+            </form>
+          </Section>
+        )}
+        <Section label="Work log">
+          <WorkLog host={client.host} />
+        </Section>
+        <Section label="Access" value={`${accessDone} of ${client.access.length}`}>
+          <AccessChecklist host={client.host} items={client.access} />
+        </Section>
+        {client.intake.length > 0 && (
+          <Section label="Intake answers" value={formatDay(client.intake[0].createdAt)}>
+            {client.intake.map((submission) => (
+              <IntakeAnswers key={submission.id} submission={submission} />
+            ))}
+          </Section>
+        )}
+        {!client.archived && (
+          <Section label="Language and time zone" value={languageName}>
+            <div className="client-regional">
+              <div className="regional-field">
+                <label htmlFor={`client-language-${client.host}`}>Report and email language</label>
+                <select
+                  disabled={update.isPending}
+                  id={`client-language-${client.host}`}
+                  onChange={(event) => setRegionalField("language", event.target.value)}
+                  value={regional.language}
+                >
+                  <option value="">Workspace default ({UI_LANGUAGES[workspace?.language] || "English"})</option>
+                  {Object.entries(UI_LANGUAGES).map(([code, name]) => (
+                    <option key={code} lang={code} value={code}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="regional-field">
+                <label htmlFor={`client-zone-${client.host}`}>Time zone for report emails</label>
+                <TimeZoneSelect
+                  defaultLabel={`Workspace default (${workspace?.timeZone || "UTC"})`}
+                  disabled={update.isPending}
+                  id={`client-zone-${client.host}`}
+                  onChange={(timeZone) => setRegionalField("timeZone", timeZone)}
+                  value={regional.timeZone}
+                />
+              </div>
+            </div>
+          </Section>
+        )}
+        <Section label="More" value={client.archived ? "Restore client" : "Intake link, archive"}>
+          <div className="agency-actions">
+            {!client.archived && <IntakeLink host={client.host} url={client.intakeUrl} />}
+            <button
+              className="text-button"
               disabled={update.isPending}
-              id={`client-zone-${client.host}`}
-              onChange={(timeZone) => setRegionalField("timeZone", timeZone)}
-              value={regional.timeZone}
-            />
-          </div>
-        </div>
-      )}
-      {!client.archived && (
-        <form
-          className="agency-inline-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            addUser.mutate();
-          }}
-        >
-          <label htmlFor={`portal-${client.host}`}>Give a client portal login</label>
-          <div className="agency-row">
-            <input
-              autoComplete="off"
-              id={`portal-${client.host}`}
-              onChange={(event) => setPortalEmail(event.target.value)}
-              placeholder="name@client.com"
-              required
-              type="email"
-              value={portalEmail}
-            />
-            <button className="app-button" disabled={addUser.isPending} type="submit">
-              {addUser.isPending ? "Adding…" : "Add login"}
+              onClick={() => update.mutate({ archived: !client.archived })}
+              type="button"
+            >
+              {client.archived ? "Restore client" : "Archive client"}
             </button>
           </div>
-        </form>
-      )}
-      {client.portalUsers.length > 0 && (
-        <ul className="agency-list" aria-label="Portal logins">
-          {client.portalUsers.map((user) => (
-            <li key={user.id}>
-              <span>{user.email}</span>
-              <span className="app-card-subtle">
-                {user.lastLoginAt ? <>Signed in {formatDate(user.lastLoginAt)}</> : "Not signed in yet"}
-              </span>
-              <button className="text-button" onClick={() => removeUser.mutate(user.id)} type="button">
-                Remove
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="agency-actions">
-        <button className="text-button" onClick={() => setShowLog((open) => !open)} type="button">
-          {showLog ? "Hide work log" : "Work log"}
-        </button>
-        <button className="text-button" onClick={() => setShowAccess((open) => !open)} type="button">
-          {showAccess ? (
-            "Hide access"
-          ) : (
-            <>
-              Access {accessDone}/{client.access.length}
-            </>
-          )}
-        </button>
-        <IntakeLink host={client.host} url={client.intakeUrl} />
-        <button
-          className="text-button"
-          disabled={update.isPending}
-          onClick={() => update.mutate({ archived: !client.archived })}
-          type="button"
-        >
-          {client.archived ? "Restore client" : "Archive client"}
-        </button>
+        </Section>
       </div>
-      {showAccess && <AccessChecklist host={client.host} items={client.access} />}
-      {showLog && <WorkLog host={client.host} />}
-    </section>
+    </Dialog>
+  );
+}
+
+function Section({ label, value = "", children }) {
+  return (
+    <details className="agency-section">
+      <summary>
+        <span>{label}</span>
+        {value !== "" && <span className="agency-muted">{value}</span>}
+      </summary>
+      <div className="agency-section-body">{children}</div>
+    </details>
   );
 }
 
@@ -687,7 +943,7 @@ function WidgetTab() {
         </p>
         {!widget.data.active && (
           <StatusMessage tone="info">
-            Turn the widget on under <a href="/beta/developers">Alerts &amp; API</a> first.
+            Turn the widget on under <a href="/beta/developers/widget">Developers, Audit widget</a> first.
           </StatusMessage>
         )}
         <fieldset className="agency-areas">
@@ -707,30 +963,12 @@ function WidgetTab() {
         </div>
         <p className="app-card-text">
           Every lead is emailed to you. To send it to HubSpot, Pipedrive, a Google Sheet or anything else, add a webhook
-          under <a href="/beta/developers">Alerts &amp; API</a>. It gets a signed lead.created event with the email,
-          site, score and top problems. In Zapier, paste a “Catch Hook” URL there. A Slack or Teams webhook posts the
-          lead to your channel.
+          under <a href="/beta/developers/widget">Developers, Audit widget</a>. It gets a signed lead.created event with
+          the email, site, score and top problems. In Zapier, paste a “Catch Hook” URL there. A Slack or Teams webhook
+          posts the lead to your channel.
         </p>
       </section>
     </>
-  );
-}
-
-function ImplementationRate({ implementation }) {
-  if (implementation?.rate === null || implementation?.rate === undefined) return null;
-  return (
-    <div className="agency-impl">
-      <p>
-        <strong>{implementation.rate}%</strong> of recommended fixes shipped
-      </p>
-      <div className="app-progress" aria-hidden="true">
-        <span style={{ width: `${implementation.rate}%` }} />
-      </div>
-      <p className="app-card-subtle">
-        {implementation.shipped} of {implementation.recommended} fixed across {implementation.audits} audits since{" "}
-        {formatDate(implementation.from)}
-      </p>
-    </div>
   );
 }
 
@@ -770,18 +1008,19 @@ function AccessChecklist({ host, items }) {
   );
 }
 
-function IntakeLink({ host = "", url = "" }) {
+function IntakeLink({ host = "", url = "", variant = "" }) {
   const queryClient = useQueryClient();
   const create = useMutation({
     mutationFn: () => send("POST", "/api/agency/intake-links", { host }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: KEYS.clients })
   });
   const link = url || create.data?.url;
-  const className = host ? "text-button" : "app-button-secondary";
-  if (link) return <CopyButton className={className} label="Copy intake form link" value={link} />;
+  const className = variant === "menu" ? "agency-menu-item" : host ? "text-button" : "app-button-secondary";
+  const noun = host ? "intake form link" : "new client form link";
+  if (link) return <CopyButton className={className} label={`Copy ${noun}`} value={link} />;
   return (
     <button className={className} disabled={create.isPending} onClick={() => create.mutate()} type="button">
-      {create.isPending ? "Creating…" : "Get intake form link"}
+      {create.isPending ? "Creating…" : `Get ${noun}`}
     </button>
   );
 }

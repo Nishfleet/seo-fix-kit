@@ -315,7 +315,7 @@ test("an owner embeds the audit widget and a visitor gets a score", async ({ pag
   await page.goto(await signInLinkFor(request, email));
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
-  await page.goto("/beta/developers");
+  await page.goto("/beta/developers/widget");
   const card = page.locator(".audit-widget-card");
   await expect(card.getByRole("link", { name: "See Agency Workspace" })).toBeVisible();
   await expect(card.getByRole("button", { name: "Get the widget" })).toHaveCount(0);
@@ -393,10 +393,10 @@ test("the overview shows each site's progress and the Alerts page switches audit
   await request.post("/__e2e/reports", { data: { ownerEmail: email } });
   await page.goto(link);
 
-  const progress = page.getByRole("region", { name: "Your progress" });
+  const progress = page.getByRole("region", { name: "Your sites" });
   const site = progress.getByRole("link", { name: /acme-widgets\.example/ });
-  await expect(site).toContainText("2 checks since");
-  await expect(site.locator(".progress-change.good")).toHaveText("▲ 8");
+  await expect(site).toContainText("in the latest audit");
+  await expect(site.locator(".progress-change.good")).toHaveText(/^\+8 since /);
   await expect(site.locator(".progress-spark")).toBeVisible({ visible: !testInfo.project.name.includes("mobile") });
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
@@ -423,7 +423,7 @@ test("an owner's dated note shows as a marker on the score trend with a readable
   await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 12, daysAgo: 30 } });
   await request.post("/__e2e/reports", { data: { ownerEmail: email } });
   await page.goto(link);
-  await expect(page.getByRole("region", { name: "Your progress" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your sites" })).toBeVisible();
   const day = new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
   const saved = await page.request.post("/api/sites/acme-widgets.example/notes", {
     data: { day, text: "Launched the new homepage" }
@@ -431,7 +431,7 @@ test("an owner's dated note shows as a marker on the score trend with a readable
   expect(saved.status()).toBe(201);
   await page.reload();
 
-  const progress = page.getByRole("region", { name: "Your progress" });
+  const progress = page.getByRole("region", { name: "Your sites" });
   await progress.getByText(/notes? on this trend/).click();
   await expect(progress.locator(".spark-notes-details li", { hasText: "Launched the new homepage" })).toBeVisible();
   if (!testInfo.project.name.includes("mobile")) {
@@ -1224,15 +1224,18 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await expect(questions.getByRole("cell", { name: "Globex" }).first()).toBeVisible();
 
   const more = page.getByRole("button", { name: "More actions" });
+  const insights = page.getByRole("dialog", { name: "Insights" });
   await more.click();
-  await page.getByRole("button", { name: "Competitors" }).click();
+  await page.getByRole("button", { name: /^Insights/ }).click();
+  await insights.getByRole("button", { name: /^Competitors/ }).click();
   const competitors = page.getByRole("dialog", { name: "Competitors" });
   await expect(competitors.getByRole("list", { name: "Share of voice" }).getByText("Globex")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(competitors).toBeHidden();
 
   await more.click();
-  await page.getByRole("button", { name: "What to do next" }).click();
+  await page.getByRole("button", { name: /^Insights/ }).click();
+  await insights.getByRole("button", { name: /^What to do next/ }).click();
   const next = page.getByRole("dialog", { name: "What to do next" });
   await expect(next.getByText(/Get covered on g2\.com/)).toBeVisible();
   await expect(next.getByRole("heading", { name: "How answers talk about you" })).toBeVisible();
@@ -1256,7 +1259,8 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   });
 
   await more.click();
-  await expect(page.getByRole("button", { name: "Checked today" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Check now/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Check now/ })).toContainText("Already checked in the last 24 hours");
 });
 
 test("a report owner uploads a competitor's Top Pages export and gets a content calendar", async ({
@@ -1324,4 +1328,50 @@ test("the admin opens the revenue and product panel from beta ops", async ({ pag
   await expect(panel.getByRole("table", { name: "Refund and dispute rate, 30 days" })).toBeVisible();
   await expect(panel.getByRole("table", { name: "Weekly feature adoption by plan" })).toContainText("MCP calls");
   await page.screenshot({ path: testInfo.outputPath("revenue-product.png"), fullPage: true });
+});
+
+test("an agency sees clients needing attention first and opens one in a side panel", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "clients");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+
+  await page.goto("/beta/agency");
+  await expect(page.getByRole("heading", { name: "No clients yet" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add a client" })).toHaveCount(1);
+
+  const seed = (host, score, daysAgo) =>
+    request.post("/__e2e/reports", { data: { ownerEmail: email, score, daysAgo, reportUrl: `https://${host}/` } });
+  await seed("steady.example", 80, 5);
+  await seed("steady.example", 80, 0);
+  await seed("falling.example", 90, 6);
+  await seed("falling.example", 70, 3);
+  await page.reload();
+
+  const list = page.getByRole("list", { name: "Clients, needing attention first" });
+  await expect(list.getByRole("button").first()).toContainText("falling.example");
+  await expect(list.getByRole("button").first()).toContainText("−20");
+
+  await list.getByRole("button", { name: /falling\.example/ }).click();
+  const panel = page.getByRole("dialog", { name: "falling.example" });
+  await expect(panel.getByText("−20 since the audit before")).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Latest report" })).toBeVisible();
+  await expect(panel.getByLabel("Give a client portal login")).toBeHidden();
+  await panel.getByText("Portal logins").click();
+  await expect(panel.getByLabel("Give a client portal login")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+
+  await page.getByLabel("More client options").click();
+  await page.getByRole("button", { name: "Client emails and sending domain" }).click();
+  await expect(page.getByRole("heading", { name: "Client emails" })).toBeVisible();
+  await page.getByRole("button", { name: "‹ Clients" }).click();
+  await expect(list).toBeVisible();
 });
