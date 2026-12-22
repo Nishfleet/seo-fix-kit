@@ -87,7 +87,7 @@ function TitleList({ heading, items, total }) {
           </li>
         ))}
       </ul>
-      {total > items.length && <p className="nl-caption">and {formatCount(total - items.length)} more</p>}
+      {total > items.length && <p className="nl-caption">{`and ${formatCount(total - items.length)} more`}</p>}
     </div>
   );
 }
@@ -143,7 +143,7 @@ export function ScoreHistory({ reportId, score, scannedAt }) {
       className="rnl-history"
       title={
         <>
-          Score over {points.length} checks{" "}
+          {`Score over ${points.length} checks`}{" "}
           <span className="rnl-history-change">
             {change === 0 ? "no change" : `${signed(change)} since ${points[0].label}`}
           </span>

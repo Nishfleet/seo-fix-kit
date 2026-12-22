@@ -741,24 +741,25 @@ export function ReportView({
             <p className="report-header-meta">
               <span>Checked {report.scannedAt ? shortDate(report.scannedAt) : "just now"}</span>
               {reportDelta?.status === "ready" && reportDelta.previous?.scannedAt && (
-                <span>compared with {shortDate(reportDelta.previous.scannedAt)}</span>
+                <span>{`compared with ${shortDate(reportDelta.previous.scannedAt)}`}</span>
               )}
               {report.summary?.crawlLimitHit && !reportServedError(report) && (
-                <span>stopped at the {formatCount(maxPages)}-page limit</span>
+                <span>{`stopped at the ${formatCount(maxPages)}-page limit`}</span>
               )}
               {report.storageNote && <span>{report.storageNote}</span>}
             </p>
           ) : (
             <p className="report-header-meta">
-              <span>Audited {scannedAt}</span>
+              <span>{`Audited ${scannedAt}`}</span>
               <span>
-                {formatCount(pagesScanned)} of {formatCount(maxPages)} pages
-                {report.summary?.crawlLimitHit ? " (page limit reached)" : ""}
+                {report.summary?.crawlLimitHit
+                  ? `${formatCount(pagesScanned)} of ${formatCount(maxPages)} pages (page limit reached)`
+                  : `${formatCount(pagesScanned)} of ${formatCount(maxPages)} pages`}
               </span>
               {report.crawlSettings?.summary?.length > 0 && (
-                <span>Crawled with {report.crawlSettings.summary.join(", ")}</span>
+                <span>{`Crawled with ${report.crawlSettings.summary.join(", ")}`}</span>
               )}
-              {expiresAt && <span>Kept until {expiresAt}</span>}
+              {expiresAt && <span>{`Kept until ${expiresAt}`}</span>}
               {report.storageNote && <span>{report.storageNote}</span>}
             </p>
           )}
@@ -834,7 +835,7 @@ export function ReportView({
               />
             )}
             {newLook && report.retention?.expiresAt && (
-              <p className="report-menu-note">Kept until {shortDate(report.retention.expiresAt)}</p>
+              <p className="report-menu-note">{`Kept until ${shortDate(report.retention.expiresAt)}`}</p>
             )}
             {report.id && (
               <div className="report-menu-field">
@@ -921,9 +922,7 @@ export function ReportView({
                       disabled={rerunStatus === "loading"}
                       onClick={() => onRerun(morePages)}
                       type="button"
-                    >
-                      Check up to {formatCount(morePages)} pages
-                    </button>
+                    >{`Check up to ${formatCount(morePages)} pages`}</button>
                   </p>
                 )}
               </div>
@@ -1028,7 +1027,7 @@ export function ReportView({
                 {newFilters}
                 {issueFiltersOn && newLook && (
                   <p className="quiet-note" aria-live="polite">
-                    Showing {formatCount(issueGroups.length)} of {formatCount(allGroups.length)}.{" "}
+                    {`Showing ${formatCount(issueGroups.length)} of ${formatCount(allGroups.length)}.`}{" "}
                     <button
                       className="text-button"
                       onClick={() => {
@@ -1052,7 +1051,7 @@ export function ReportView({
                 )}
                 {issueFiltersOn && !newLook && (
                   <p className="quiet-note" aria-live="polite">
-                    Showing {visibleIssues.length} of {issues.length}.{" "}
+                    {`Showing ${visibleIssues.length} of ${issues.length}.`}{" "}
                     <button
                       className="text-button"
                       onClick={() => setProblemFilters({ q: "", category: "all", severity: "all" })}
@@ -1066,7 +1065,7 @@ export function ReportView({
                   <>
                     <h2 className="finding-group-label">
                       Fix these first
-                      {newLook && firstGain > 0 && <span className="rnl-group-gain"> · +{firstGain} points</span>}
+                      {newLook && firstGain > 0 && <span className="rnl-group-gain"> {`· +${firstGain} points`}</span>}
                     </h2>
                     <ul className="finding-list">{firstGroups.map((group, index) => findingRow(group, index + 1))}</ul>
                   </>
@@ -1104,9 +1103,7 @@ export function ReportView({
                           >
                             Previous
                           </button>
-                          <span className="problem-panel-position">
-                            {openIndex + 1} of {listedGroups.length}
-                          </span>
+                          <span className="problem-panel-position">{`${openIndex + 1} of ${listedGroups.length}`}</span>
                           <button
                             className="app-button-secondary"
                             disabled={openIndex >= listedGroups.length - 1}
@@ -1147,8 +1144,9 @@ export function ReportView({
                     <FixedProblems problems={fixedProblems} />
                     {fixedTotal > 0 && (
                       <p className="nl-caption">
-                        {formatCount(fixedTotal)} page {fixedTotal === 1 ? "fix" : "fixes"} in all. A page with two
-                        problems fixed counts twice.
+                        {fixedTotal === 1
+                          ? "1 page fix in all. A page with two problems fixed counts twice."
+                          : `${formatCount(fixedTotal)} page fixes in all. A page with two problems fixed counts twice.`}
                       </p>
                     )}
                   </>
@@ -1240,9 +1238,7 @@ export function ReportView({
                 </div>
                 <PageSummaryTable pages={pageSummaries} problemsByPage={problemsByPage} />
                 {issues.length > allGroups.length && pageSummaries.length > 1 && (
-                  <p className="quiet-note">
-                    A problem found on more than one page counts once in the {formatCount(allGroups.length)} at the top.
-                  </p>
+                  <p className="quiet-note">{`A problem found on more than one page counts once in the ${formatCount(allGroups.length)} at the top.`}</p>
                 )}
               </section>
               {report.customExtraction?.rules?.length > 0 && (
@@ -1388,9 +1384,7 @@ function ChangeSinceLastCheck({ delta, score, onDetails, onShare }) {
         )}
         {headline}
       </strong>
-      <span>
-        {fixed} fixed · {added} new
-      </span>
+      <span>{`${fixed} fixed · ${added} new`}</span>
       <button className="report-change-link" onClick={onDetails} type="button">
         See what changed
       </button>

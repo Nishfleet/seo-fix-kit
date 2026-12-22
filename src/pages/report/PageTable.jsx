@@ -217,7 +217,7 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
               {scored(page) ? (
                 <strong className={scoreClass(page.score)}>{page.score}/100</strong>
               ) : (
-                <span>Redirects ({page.status})</span>
+                <span>{`Redirects (${page.status})`}</span>
               )}
             </div>
             <dl>
