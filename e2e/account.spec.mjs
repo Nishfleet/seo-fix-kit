@@ -161,7 +161,9 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
   await expect(rows).toHaveCount(6);
   const target = page.locator("details", { has: page.getByRole("heading", { name: "Missing H1 on /pricing" }) });
   await expect(target).toHaveAttribute("open", "");
-  await expect(target.getByText("Evidence", { exact: true })).toBeInViewport();
+  await expect(target.getByRole("heading", { name: "The fix" })).toBeInViewport();
+  await target.getByText(/^What we saw/).click();
+  await expect(target.getByText("Evidence", { exact: true })).toBeVisible();
 
   const search = page.getByRole("searchbox", { name: "Search problems" });
   await search.fill("pricing");

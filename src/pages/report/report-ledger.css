@@ -492,3 +492,134 @@
     max-width: calc(100vw - 32px);
   }
 }
+
+/* An opened problem: why in one line, the fix first with one main button, everything else one click down. */
+.report-layout .finding-row-body {
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 16px;
+  padding: 18px 20px 20px;
+}
+
+.report-layout .finding-row-body > * {
+  margin: 0;
+}
+
+.report-layout .finding-why {
+  color: var(--ink-soft);
+  font-size: 14.5px;
+  line-height: 22px;
+  max-width: 720px;
+}
+
+.finding-fix {
+  display: grid;
+  gap: 8px;
+}
+
+.finding-fix h4 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.finding-fix p {
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 22px;
+  margin: 0;
+  max-width: 720px;
+}
+
+.report-layout .finding-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.report-layout .finding-actions small {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.finding-more {
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+}
+
+.finding-more > summary {
+  align-items: center;
+  color: var(--ink-soft);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 13.5px;
+  font-weight: 500;
+  gap: 6px;
+  list-style: none;
+  min-height: 36px;
+}
+
+.finding-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.finding-more > summary::after {
+  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  content: "";
+  height: 6px;
+  margin-top: -3px;
+  transform: rotate(45deg);
+  width: 6px;
+}
+
+.finding-more[open] > summary::after {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+
+.finding-more > summary:hover {
+  color: var(--ink);
+}
+
+.finding-more dl {
+  margin: 6px 0 12px;
+}
+
+.finding-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 0 12px;
+}
+
+.finding-more-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 560px) {
+  .report-layout .finding-row-body {
+    padding: 14px;
+  }
+}
+
+/* The row's own summary rules reach this nested summary too; undo them here. */
+.report-layout .finding-row .finding-more > summary {
+  background: none;
+  padding: 0;
+}
+
+.report-layout .finding-row .finding-more > summary::after {
+  margin: -3px 0 0;
+  order: 0;
+  position: static;
+  transform: rotate(45deg);
+}
+
+.report-layout .finding-row .finding-more[open] > summary::after {
+  margin: 3px 0 0;
+  transform: rotate(-135deg);
+}

@@ -21,50 +21,12 @@ const PlatformLimitTag = ({ finding }) => (
 
 const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
   <>
-    {!compact && <p>{finding.why}</p>}
-    <dl>
-      {finding.pageLabel && (
-        <div>
-          <dt>Page</dt>
-          <dd>{finding.pageLabel}</dd>
-        </div>
-      )}
-      <div>
-        <dt>Confidence</dt>
-        <dd>{finding.confidence || "verified"}</dd>
-      </div>
-      <div>
-        <dt>Evidence</dt>
-        <dd>{finding.evidence}</dd>
-      </div>
-      <div>
-        <dt>Fix</dt>
-        <dd>{finding.fix}</dd>
-      </div>
-      {finding.platformLimit && (
-        <div>
-          <dt>Safe to ignore</dt>
-          <dd>{finding.platformLimit.reason}</dd>
-        </div>
-      )}
-      {plan?.acceptance && (
-        <div>
-          <dt>Done when</dt>
-          <dd>{plan.acceptance}</dd>
-        </div>
-      )}
-    </dl>
-    {issueSlugFor(finding.title) && (
-      <a className="source-link" href={`/issues/${issueSlugFor(finding.title)}`} target="_blank" rel="noreferrer">
-        What this means and how to fix it
-      </a>
-    )}
-    {finding.source && (
-      <a className="source-link" href={finding.source} target="_blank" rel="noreferrer">
-        Google’s guidance
-      </a>
-    )}
-    {finding.snippet && <CodeBlock code={finding.snippet} />}
+    {!compact && <p className="finding-why">{finding.why}</p>}
+    <section className="finding-fix" aria-label="The fix">
+      <h4>The fix</h4>
+      <p>{finding.fix}</p>
+      {finding.snippet && <CodeBlock code={finding.snippet} />}
+    </section>
     {finding.question === "eaa-business-size" && report?.url && !report.teaser && (
       <Suspense fallback={null}>
         <BusinessSizeQuestion siteUrl={report.url} />
@@ -72,26 +34,71 @@ const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
     )}
     {report && (
       <div className="finding-actions">
-        <CopyButton
-          className="app-button-secondary"
-          label="Copy AI fix prompt"
-          value={findingFixPrompt(finding, report, plan)}
-        />
+        <CopyButton className="app-button" label="Copy AI fix prompt" value={findingFixPrompt(finding, report, plan)} />
         <small>Paste into ChatGPT, Claude, Cursor or Lovable.</small>
-        {affected.length > 1 && (
-          <CopyButton
-            className="app-button-secondary"
-            label={`Copy all ${affected.length} affected URLs`}
-            value={affected.join("\n")}
-          />
-        )}
-        {!report.teaser && (
-          <Suspense fallback={null}>
-            <IgnoreIssueControl finding={finding} reportId={report.id} />
-          </Suspense>
-        )}
       </div>
     )}
+    <details className="finding-more" open={compact || undefined}>
+      <summary>What we saw{affected.length > 1 ? `, ${affected.length} pages` : ""} and more</summary>
+      <dl>
+        {finding.pageLabel && (
+          <div>
+            <dt>Page</dt>
+            <dd>{finding.pageLabel}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Evidence</dt>
+          <dd>{finding.evidence}</dd>
+        </div>
+        <div>
+          <dt>Confidence</dt>
+          <dd>{finding.confidence || "verified"}</dd>
+        </div>
+        {finding.platformLimit && (
+          <div>
+            <dt>Safe to ignore</dt>
+            <dd>{finding.platformLimit.reason}</dd>
+          </div>
+        )}
+        {plan?.acceptance && (
+          <div>
+            <dt>Done when</dt>
+            <dd>{plan.acceptance}</dd>
+          </div>
+        )}
+      </dl>
+      {(issueSlugFor(finding.title) || finding.source) && (
+        <p className="finding-links">
+          {issueSlugFor(finding.title) && (
+            <a className="source-link" href={`/issues/${issueSlugFor(finding.title)}`} target="_blank" rel="noreferrer">
+              What this means and how to fix it
+            </a>
+          )}
+          {finding.source && (
+            <a className="source-link" href={finding.source} target="_blank" rel="noreferrer">
+              Google’s guidance
+            </a>
+          )}
+        </p>
+      )}
+      {report && (affected.length > 1 || !report.teaser) && (
+        <div className="finding-more-actions">
+          {affected.length > 1 && (
+            <CopyButton
+              className="app-button-secondary"
+              label={`Copy all ${affected.length} affected URLs`}
+              value={affected.join("\n")}
+            />
+          )}
+          {!report.teaser && (
+            <Suspense fallback={null}>
+              <IgnoreIssueControl finding={finding} reportId={report.id} />
+            </Suspense>
+          )}
+        </div>
+      )}
+    </details>
   </>
 );
 
