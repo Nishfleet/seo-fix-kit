@@ -11,6 +11,7 @@ import {
 import { agencyAddonLimits } from "./addons.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
 import { proSeats } from "../../shared/pricing-flags.js";
+import { reportDomainsOn } from "./report-domain-claims.js";
 
 /** @typedef {import("../../shared/offers.js").OfferEntitlementRow} OfferEntitlementRow */
 
@@ -77,6 +78,7 @@ async function agencyWorkspaceAccessForOwner(env, ownerEmail, usage = {}) {
   ]);
   return agencyWorkspaceAccessFromEntitlements(entitlements, usage, {
     checkoutLive: await agencyCheckoutReady(env),
+    reportDomains: reportDomainsOn(env),
     addonLimits
   });
 }

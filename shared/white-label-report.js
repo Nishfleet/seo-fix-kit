@@ -111,7 +111,6 @@ export function buildWhiteLabelReportHtml({
         <main class="shell locked-shell">
           ${brandHeader(cleanBrand, t)}
           <section class="cover locked-cover cl-message">
-            <p class="eyebrow">${escapeHtml(t("goneEyebrow"))}</p>
             <h1>${escapeHtml(t("goneTitle"))}</h1>
             <p>${escapeHtml(error)}</p>
           </section>

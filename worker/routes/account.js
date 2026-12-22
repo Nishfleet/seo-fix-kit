@@ -30,7 +30,7 @@ import { hasFullReportAccess } from "../lib/plan-access.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { repairAccountSummaryFromItems } from "../../shared/account-repair-summary.js";
 import { buildSiteProgress, homeSiteFields } from "../../shared/site-progress.js";
-import { countToFix } from "../../shared/home-digest.js";
+import { countToFix } from "../../shared/fix-patterns.js";
 import { withProgressNotes } from "../lib/site-notes.js";
 
 const SITE_PROGRESS_LIMIT = 25;
@@ -407,6 +407,18 @@ const verifySiteAction = () => [
   }
 ];
 
+function summaryToFix(summary) {
+  const saved = Number(summary.home?.toFix);
+  if (Number.isFinite(saved)) return saved;
+  const open = Number(summary.critical || 0) + Number(summary.warnings || 0) + Number(summary.notices || 0);
+  if (!summary.scoring) return open || Number(summary.totalFindings || 0);
+  const repeats = (summary.scoring.repeated || []).reduce(
+    (sum, group) => sum + Math.max(0, Number(group.count) - 1),
+    0
+  );
+  return Math.max(0, open - repeats);
+}
+
 function reportListItem(row) {
   const summary = parseJson(row.summary_json, {});
   return {
@@ -418,6 +430,7 @@ function reportListItem(row) {
       row.score == null || row.previous_score == null ? null : Number(row.score) - Number(row.previous_score),
     pagesScanned: summary.pagesScanned || 0,
     totalFindings: summary.totalFindings || 0,
+    toFix: summaryToFix(summary),
     guardedFalsePositives: summary.guardedFalsePositives || 0,
     reportPath: `/beta/reports/${row.id}`,
     createdAt: row.created_at,

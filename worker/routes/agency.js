@@ -15,16 +15,17 @@ import {
   portalHomeHtml,
   portalLoginHtml,
   portalMessageHtml,
-  projectedScore,
   proposalHtml,
   proposalItems,
   prospectNeed,
   rankProspects,
+  sentProposalScope,
   summaryFacts,
   summaryPrompt
 } from "../../shared/agency-kit.js";
 import { cleanCommentBody, portalDiscussionHtml, withPortalDiscussion } from "../../shared/comments.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
+import { proposalScore } from "../../shared/proposal-scope.js";
 import { emailButton, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { REPORT_LANGUAGES } from "../../shared/report-language.js";
@@ -787,7 +788,7 @@ function proposalView(row, origin) {
     title: row.title,
     price: formatMoney(row.price_cents, row.currency),
     billing: PROPOSAL_BILLING[row.billing] || PROPOSAL_BILLING.once,
-    items: parseJson(row.items_json, []).length,
+    items: sentProposalScope(parseJson(row.items_json, [])).items.length,
     url: `${origin}/p/${row.id}`,
     firstViewedAt: row.first_viewed_at || "",
     viewCount: row.view_count || 0,
@@ -856,7 +857,7 @@ export async function createProposal(request, env, params) {
       bookingUrl || null,
       input.note || null,
       score,
-      projectedScore(score, items),
+      proposalScore(report, items),
       now,
       now
     )
@@ -954,6 +955,7 @@ export async function showProposal(request, env, params, origin, ctx) {
     clientLocaleFor(env, row.owner_email, row.host)
   ]);
   if (!(await workspaceViewer(request, env, row.owner_email))) await countProposalOpen(env, row, ctx);
+  const scope = sentProposalScope(parseJson(row.items_json, []), row.score, row.projected_score);
   return htmlResponse(
     proposalHtml({
       branding,
@@ -964,13 +966,13 @@ export async function showProposal(request, env, params, origin, ctx) {
         clientName: row.client_name,
         host: row.host,
         note: row.note,
-        items: parseJson(row.items_json, []),
+        items: scope.items,
         priceCents: row.price_cents,
         currency: row.currency,
         billing: row.billing,
         bookingUrl: row.booking_url,
         score: row.score,
-        projectedScore: row.projected_score
+        projectedScore: scope.projectedScore
       }
     })
   );

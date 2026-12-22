@@ -282,7 +282,7 @@ function repairSprintEligibilityFromProposals(proposals = [], fixRequest = null,
 
 /** @param {OfferEntitlementRow[]} [entitlements]
  * @param {Record<string, unknown>} [usage]
- * @param {{ checkoutLive?: boolean, addonLimits?: Record<string, number> }} [options]
+ * @param {{ checkoutLive?: boolean, reportDomains?: boolean, addonLimits?: Record<string, number> }} [options]
  * @returns {{ offerKey: string, status: string, checkoutLive: boolean, limits: Record<string, number>, usage: { clientLinks: number, teamSeats: number, reportDomains: number, clientSites: number }, message: string }}
  */
 function agencyWorkspaceAccessFromEntitlements(entitlements = [], usage = {}, options = {}) {
@@ -313,7 +313,9 @@ function agencyWorkspaceAccessFromEntitlements(entitlements = [], usage = {}, op
     message: entitlement
       ? "Agency Workspace is active for this workspace."
       : options.checkoutLive
-        ? "Branded client reports, your own report domain and the audit widget come with Agency Workspace."
+        ? options.reportDomains
+          ? "Branded client reports, your own report domain and the audit widget come with Agency Workspace."
+          : "Branded client reports and the audit widget come with Agency Workspace."
         : "Branded client reports and the audit widget come with Agency Workspace, which isn't on sale yet."
   };
 }
