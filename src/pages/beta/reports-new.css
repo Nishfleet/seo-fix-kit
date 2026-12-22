@@ -1,0 +1,332 @@
+:root[data-look="new"] .rl-head {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  min-height: 36px;
+}
+
+:root[data-look="new"] .rl-head .nl-title {
+  margin: 0;
+}
+
+:root[data-look="new"] .rl-page .app-button {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+:root[data-look="new"] .app-shell .rl-tabs {
+  margin: 0 0 16px;
+}
+
+:root[data-look="new"] .rl-count {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  margin-inline-start: 6px;
+}
+
+:root[data-look="new"] .rl-search {
+  align-items: center;
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  border-radius: 6px;
+  color: var(--ink-3);
+  display: flex;
+  gap: 8px;
+  height: 36px;
+  margin-bottom: 8px;
+  padding: 0 12px;
+  transition: border-color 150ms ease;
+}
+
+:root[data-look="new"] .rl-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: var(--nl-focus);
+}
+
+:root[data-look="new"] .rl-search input {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--ink);
+  flex: 1;
+  font: inherit;
+  min-width: 0;
+  outline: none;
+  padding: 0;
+}
+
+:root[data-look="new"] .app-shell .rl-search input:focus-visible {
+  box-shadow: none;
+}
+
+:root[data-look="new"] .rl-scroll {
+  overflow-x: auto;
+}
+
+:root[data-look="new"] .rl-table {
+  min-width: 640px;
+  table-layout: fixed;
+}
+
+:root[data-look="new"] .rl-table .rl-site-col {
+  width: 44%;
+}
+
+:root[data-look="new"] .rl-table .rl-score {
+  width: 64px;
+}
+
+:root[data-look="new"] .rl-table .rl-change {
+  width: 84px;
+}
+
+:root[data-look="new"] .rl-table .rl-date {
+  padding-inline-start: 48px;
+  white-space: nowrap;
+  width: 148px;
+}
+
+:root[data-look="new"] .rl-site {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .rl-row {
+  cursor: pointer;
+}
+
+:root[data-look="new"] .rl-job-sub {
+  color: var(--ink-3);
+  display: none;
+  font-size: 12px;
+}
+
+:root[data-look="new"] .rl-link {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+:root[data-look="new"] .rl-host {
+  font-weight: 600;
+}
+
+:root[data-look="new"] .rl-path {
+  color: var(--ink-3);
+  margin-inline-start: 8px;
+}
+
+:root[data-look="new"] .rl-table .nl-bad {
+  color: var(--bad);
+}
+
+:root[data-look="new"] .rl-chevron {
+  color: var(--ink-3);
+  float: inline-end;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+:root[data-look="new"] .rl-row:is(:hover, :focus-within) .rl-chevron {
+  opacity: 1;
+}
+
+:root[data-look="new"] .rl-job-detail {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] .rl-job-text {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .rl-job-detail,
+:root[data-look="new"] .rl-job-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .rl-job-failed {
+  color: var(--bad);
+}
+
+:root[data-look="new"] .rl-pulse {
+  animation: rl-pulse 1.4s ease-in-out infinite;
+  background: var(--accent-line);
+  border-radius: 50%;
+  height: 8px;
+  width: 8px;
+}
+
+@keyframes rl-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+:root[data-look="new"] .rl-bar {
+  background: var(--surface-strong);
+  border-radius: 4px;
+  display: inline-block;
+  height: 10px;
+}
+
+:root[data-look="new"] .rl-bar-short {
+  width: 28px;
+}
+
+:root[data-look="new"] .rl-bar-date {
+  width: 56px;
+}
+
+:root[data-look="new"] .rl-foot {
+  align-items: center;
+  color: var(--ink-3);
+  display: flex;
+  font-size: 13px;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 14px 8px;
+}
+
+:root[data-look="new"] .rl-range {
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look="new"] .rl-text-link {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 0;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .rl-text-link:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="new"] :is(.rl-pulse, .rl-chevron, .rl-search) {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media (max-width: 640px) {
+  :root[data-look="new"] .rl-table {
+    min-width: 0;
+  }
+
+  :root[data-look="new"] .rl-table .rl-wide {
+    display: none;
+  }
+
+  :root[data-look="new"] .rl-table .rl-date {
+    padding-inline-start: 16px;
+    width: 84px;
+  }
+
+  :root[data-look="new"] .rl-job-sub {
+    display: block;
+  }
+
+  :root[data-look="new"] .rl-foot {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+:root[data-look="new"] .rl-sort {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 4px;
+  padding: 0;
+}
+
+:root[data-look="new"] .rl-sort:hover {
+  color: var(--ink);
+}
+
+:root[data-look="new"] .rl-sort-mark {
+  opacity: 0;
+  width: 10px;
+}
+
+:root[data-look="new"] .rl-sort:hover .rl-sort-mark,
+:root[data-look="new"] .rl-sort-on {
+  opacity: 1;
+}
+
+:root[data-look="new"] .nl-table .rl-row:has(.rl-link:focus-visible) td {
+  background: var(--surface-well);
+}
+
+:root[data-look="new"] .nl-table .rl-row:has(.rl-link:focus-visible) td:first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-look="new"] .app-shell .rl-link:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+
+:root[data-look="new"] .nl-num .rl-sort {
+  position: relative;
+}
+
+:root[data-look="new"] .nl-num .rl-sort-mark {
+  inset-inline-end: 100%;
+  margin-inline-end: 2px;
+  position: absolute;
+}
+
+:root[data-look="new"] .rl-why {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+
+:root[data-look="new"] .rl-why:hover {
+  text-decoration: underline;
+}
+
+:root[data-look="new"] .nl-table .rl-job-reason td {
+  color: var(--ink-2);
+  font-size: 13px;
+  height: auto;
+  padding-block: 8px 12px;
+  white-space: normal;
+}
+
+:root[data-look="new"] .rl-table .rl-narrow {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  :root[data-look="new"] .rl-table .rl-site-col {
+    width: auto;
+  }
+
+  :root[data-look="new"] .rl-table .rl-narrow {
+    display: table-cell;
+  }
+}
