@@ -24,16 +24,16 @@ async function ownerSubscriptions(env, ownerEmail) {
   return results;
 }
 
-function dodoGet(env, path, { fetchImpl = safeFetch } = {}) {
-  return fetchImpl(`${dodoBaseUrl(env)}${path}`, {
+function dodoGet(env, path) {
+  return safeFetch(`${dodoBaseUrl(env)}${path}`, {
     headers: { authorization: `Bearer ${dodoApiKey(env)}` },
     signal: AbortSignal.timeout(DODO_TIMEOUT_MS)
   });
 }
 
-async function paymentsFor(env, subscriptionId, options) {
+async function paymentsFor(env, subscriptionId) {
   const query = new URLSearchParams({ subscription_id: subscriptionId, page_size: String(PAGE_SIZE) });
-  const response = await dodoGet(env, `/payments?${query}`, options);
+  const response = await dodoGet(env, `/payments?${query}`);
   if (!response.ok) throw new Error(`Dodo payments list failed (${response.status}).`);
   const payload = await response.json();
   return Array.isArray(payload?.items) ? payload.items : [];
@@ -47,7 +47,7 @@ function refundState(item) {
   return "";
 }
 
-export function subscriptionPaymentRows(env, plan, items = []) {
+function subscriptionPaymentRows(env, plan, items = []) {
   const interval = intervalForProduct(env, plan.offer_key, plan.product_id);
   const name = `${planName(plan.offer_key)}, ${interval === "year" ? "yearly" : "monthly"}`;
   return items
@@ -67,12 +67,12 @@ export function subscriptionPaymentRows(env, plan, items = []) {
     });
 }
 
-export async function listSubscriptionPayments(env, ownerEmail, options = {}) {
+async function listSubscriptionPayments(env, ownerEmail) {
   const plans = await ownerSubscriptions(env, ownerEmail);
   if (!plans.length) return { payments: [], unavailable: false };
   if (!dodoApiKey(env) || !dodoBaseUrl(env)) return { payments: [], unavailable: true };
   try {
-    const lists = await Promise.all(plans.map((plan) => paymentsFor(env, plan.subscription_id, options)));
+    const lists = await Promise.all(plans.map((plan) => paymentsFor(env, plan.subscription_id)));
     const seen = new Set();
     const payments = plans
       .flatMap((plan, index) => subscriptionPaymentRows(env, plan, lists[index]))
@@ -94,8 +94,13 @@ async function subscriptionPayments(request, env) {
 async function subscriptionReceipt(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  const paymentId = decodeURIComponent(new URL(request.url).pathname.split("/").pop() || "");
   const notFound = () => jsonNoStore({ ok: false, error: "That receipt wasn’t found." }, 404);
+  let paymentId;
+  try {
+    paymentId = decodeURIComponent(new URL(request.url).pathname.split("/").pop() || "");
+  } catch {
+    return notFound();
+  }
   if (!PAYMENT_ID.test(paymentId) || !dodoApiKey(env) || !dodoBaseUrl(env)) return notFound();
   const owned = new Set((await ownerSubscriptions(env, access.ownerEmail)).map((plan) => plan.subscription_id));
   if (!owned.size) return notFound();

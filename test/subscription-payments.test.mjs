@@ -174,6 +174,7 @@ test("a receipt is served only for a payment on the customer's own subscription"
     const theirs = await get(db, "/api/billing/receipts/pay_theirs", session);
     assert.equal(theirs.status, 404);
     assert.ok(!dodo.calls.some((call) => call.url.endsWith("/invoices/payments/pay_theirs")));
+    assert.equal((await get(db, "/api/billing/receipts/%ZZ", session)).status, 404);
     assert.ok(dodo.calls.every((call) => call.method === "GET"));
   } finally {
     dodo.restore();
