@@ -173,7 +173,9 @@ function FirstSite({ engines, limit, ready }) {
           Track a site <HelpLink article="ai-visibility" label="AI visibility" />
         </h2>
         <p>We write the questions from your latest audit, and your plan tracks up to {limit} sites.</p>
-        {!ready && <p className="app-card-subtle">Checks are not switched on yet. The first one runs as soon as they are.</p>}
+        {!ready && (
+          <p className="app-card-subtle">Checks are not switched on yet. The first one runs as soon as they are.</p>
+        )}
         <AddSiteForm />
       </section>
     </div>
@@ -281,7 +283,16 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
         ? ""
         : "Already checked in the last 24 hours";
   const items = [
-    ...(summary ? [{ key: "insights", label: "Insights", hint: "Trend, competitors, sources and more", onSelect: () => open("insights") }] : []),
+    ...(summary
+      ? [
+          {
+            key: "insights",
+            label: "Insights",
+            hint: "Trend, competitors, sources and more",
+            onSelect: () => open("insights")
+          }
+        ]
+      : []),
     ...(summary ? [{ divider: true, key: "site" }] : []),
     {
       key: "run",
@@ -485,7 +496,9 @@ function Questions({ summary, engines, onOpen }) {
                 {engines.map((key) => (
                   <Dot cell={row.providers[key]} engine={PROVIDER_LABELS[key] || key} key={key} />
                 ))}
-                <td className="aiv-instead" data-label="Named instead">{row.instead}</td>
+                <td className="aiv-instead" data-label="Named instead">
+                  {row.instead}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -495,8 +508,8 @@ function Questions({ summary, engines, onOpen }) {
       )}
       {current.rows.length > 0 && (
         <p aria-hidden="true" className="aiv-key">
-          <span className="aiv-dot" data-state="named" /> Mentioned <span className="aiv-dot" data-state="missing" /> Not
-          mentioned <span className="aiv-dot" data-state="error" /> No answer
+          <span className="aiv-dot" data-state="named" /> Mentioned <span className="aiv-dot" data-state="missing" />{" "}
+          Not mentioned <span className="aiv-dot" data-state="error" /> No answer
         </p>
       )}
       {current.rows.length > ROWS_SHOWN && (
