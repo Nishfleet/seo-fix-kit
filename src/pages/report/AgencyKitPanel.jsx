@@ -136,6 +136,7 @@ function SummaryCard({ reportId, nl = false }) {
     setDraft((current) => ({ ...current, wins: [current.wins.trim(), text].filter(Boolean).join("\n") }));
   const error = write.error || save.error || sendNow.error;
   const secondary = nl ? "akit-nl-link" : "app-button-secondary";
+  const main = nl ? "app-button-secondary" : "app-button";
   return (
     <section className={nl ? "akit-nl-section" : "app-card"} aria-labelledby="client-summary-title" id="client-summary">
       <div className="app-card-head">
@@ -169,7 +170,7 @@ function SummaryCard({ reportId, nl = false }) {
         </select>
         {!draft && (
           <button
-            className={summary ? secondary : "app-button"}
+            className={summary ? secondary : main}
             disabled={busy || !data.enabled}
             onClick={() => write.mutate()}
             type="button"
@@ -219,7 +220,7 @@ function SummaryCard({ reportId, nl = false }) {
           <div className="agency-actions">
             {held && (
               <button
-                className="app-button"
+                className={main}
                 disabled={busy}
                 onClick={() => save.mutate({ published: true, send: true })}
                 type="button"
@@ -228,7 +229,7 @@ function SummaryCard({ reportId, nl = false }) {
               </button>
             )}
             <button
-              className={held ? secondary : "app-button"}
+              className={held ? secondary : main}
               disabled={busy}
               onClick={() => save.mutate({ published: !data.published })}
               type="button"
@@ -305,7 +306,7 @@ function SummaryCard({ reportId, nl = false }) {
           <label htmlFor="summary-note">Personal note (optional)</label>
           <textarea id="summary-note" maxLength={2000} rows={3} {...field("note")} />
           <div className="agency-actions">
-            <button className="app-button" disabled={busy} type="submit">
+            <button className={main} disabled={busy} type="submit">
               {save.isPending ? "Saving…" : data.published ? "Save and keep published" : "Save draft"}
             </button>
             {!data.published && (
@@ -370,11 +371,11 @@ function ProposalCard({ report, nl = false }) {
       }}
     >
       <div className="agency-fields">
-        <div>
+        <div className="akit-nl-wide">
           <label htmlFor="proposal-name">Title</label>
           <input id="proposal-name" maxLength={120} required {...field("title")} />
         </div>
-        <div>
+        <div className="akit-nl-wide">
           <label htmlFor="proposal-client">Client</label>
           <input id="proposal-client" maxLength={120} {...field("clientName")} />
         </div>
@@ -405,7 +406,7 @@ function ProposalCard({ report, nl = false }) {
             <option value="month">Per month</option>
           </select>
         </div>
-        <div>
+        <div className="akit-nl-wide">
           <label htmlFor="proposal-booking">Booking link</label>
           <input id="proposal-booking" placeholder="https://cal.com/you" type="url" {...field("bookingUrl")} />
         </div>
@@ -536,6 +537,18 @@ function ProposalPreview({ form, picked, plan, score }) {
   );
 }
 
+function comparisonDay(day) {
+  const value = String(day || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const sameYear = value.slice(0, 4) === String(new Date().getFullYear());
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(sameYear ? {} : { year: "numeric" }),
+    timeZone: "UTC"
+  }).format(new Date(value));
+}
+
 function PeerCard({ reportId, nl = false }) {
   const query = useQuery({
     queryKey: ["report", reportId, "peer-benchmark"],
@@ -565,7 +578,8 @@ function PeerCard({ reportId, nl = false }) {
               {peer.issuesPercentile === null ? "" : <> Fewer issues than {peer.issuesPercentile}% of them.</>}
             </p>
             <p className="agency-source">
-              Source: anonymised SEO Fix Kit audits, last {peer.windowDays} days, as of {peer.day}
+              Source: anonymised SEO Fix Kit audits, last {peer.windowDays} days, as of{" "}
+              {nl ? comparisonDay(peer.day) : peer.day}
             </p>
           </>
         ) : (
