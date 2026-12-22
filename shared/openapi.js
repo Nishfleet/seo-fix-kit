@@ -429,7 +429,7 @@ export const OPENAPI = {
         operationId: "getAiVisibilityIdeas",
         summary: "Question ideas to track",
         description:
-          "Buyer questions the site isn't tracking yet, from Search Console queries, People also ask boxes and AI fan-out questions, with how many more fit. Fan-out ideas (source fan_out) are the searches ChatGPT actually ran for the site's tracked questions when its app answers carry them, with detail naming the tracked question; otherwise the searches the latest report's AI follow-up search check found. No engine calls. " +
+          "Buyer questions the site isn't tracking yet, from Search Console queries, People also ask boxes and AI fan-out questions, with how many more fit. Fan-out ideas (source fan_out) are the searches ChatGPT actually ran for the site's tracked questions when its app answers carry them, with detail naming the tracked question; otherwise the searches the latest report's AI follow-up search check found. branded lists questions about the brand itself: objection prompts built from the doubts AI answers raised in the latest full check (source objection, with answered and page naming the site page that already covers it, or answered false when none does) and use-case prompts (source use_case, \"What is the best <category> for <use>?\") for the aspects AI praised, using the local category or the category in tracked questions. No engine calls. " +
           AI_VISIBILITY_SEARCH_IDEA_NOTE,
         tags: ["AI visibility"],
         responses: {
