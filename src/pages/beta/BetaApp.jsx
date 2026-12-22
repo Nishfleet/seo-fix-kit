@@ -60,7 +60,7 @@ import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { forgetAccountSummary } from "../../lib/account-warmup.js";
 import { newLookOn } from "../../lib/new-look.js";
-import { ProblemBoundary, ProblemPage } from "../../components/look/ProblemPage.jsx";
+import { ProblemBoundary } from "../../components/look/ProblemBoundary.jsx";
 newLookOn();
 
 const loadReportView = () => import("../report/ReportView.jsx");
@@ -82,6 +82,9 @@ const TeaserReport = lazy(() =>
 );
 const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
 const LookGallery = lazy(() => import("./LookGallery.jsx"));
+const ProblemPage = lazy(() =>
+  import("../../components/look/ProblemPage.jsx").then((module) => ({ default: module.ProblemPage }))
+);
 const BillingPortal = lazy(() =>
   import("../billing/BillingPortal.jsx").then((module) => ({ default: module.BillingPortal }))
 );
@@ -751,11 +754,11 @@ export function BetaApp() {
     replaceUrl("/beta");
   }
 
-  const shell = (children) => (
+  const shell = (children, current = section) => (
     <AppShell
       onSignOut={signOut}
       ownerEmail={ownerEmail}
-      section={section}
+      section={current}
       userEmail={session?.userEmail || ""}
       showOps={accountData?.owner?.accessMode === "founder-override" || isAdminRoute}
     >
@@ -823,18 +826,20 @@ export function BetaApp() {
         <section className="audit-stage" aria-live="polite">
           {reportQuery.isPending && <LoadingAuditState message="Loading report…" />}
           {reportQuery.isError && newLookOn() && (
-            <ProblemPage
-              back={{ to: "/beta/reports", label: "Back to reports" }}
-              detail={reportQuery.error?.message || ""}
-              kind={
-                reportQuery.error?.status === 403
-                  ? "noAccess"
-                  : reportQuery.error?.status === 404
-                    ? "reportMissing"
-                    : "error"
-              }
-              onRetry={[403, 404].includes(reportQuery.error?.status) ? null : () => reportQuery.refetch()}
-            />
+            <Suspense fallback={null}>
+              <ProblemPage
+                back={{ to: "/beta/reports", label: "Back to reports" }}
+                detail={reportQuery.error?.message || ""}
+                kind={
+                  reportQuery.error?.status === 403
+                    ? "noAccess"
+                    : reportQuery.error?.status === 404
+                      ? "reportMissing"
+                      : "error"
+                }
+                onRetry={[403, 404].includes(reportQuery.error?.status) ? null : () => reportQuery.refetch()}
+              />
+            </Suspense>
           )}
           {reportQuery.isError && !newLookOn() && (
             <ErrorAuditState
@@ -980,7 +985,12 @@ export function BetaApp() {
   }
 
   if (newLookOn() && section === "overview" && !HOME_PATHS.has(location.pathname)) {
-    return shell(<ProblemPage kind="notFound" />);
+    return shell(
+      <Suspense fallback={null}>
+        <ProblemPage kind="notFound" />
+      </Suspense>,
+      "notFound"
+    );
   }
 
   const auditPanel = (

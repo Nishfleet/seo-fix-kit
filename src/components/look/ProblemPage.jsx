@@ -1,4 +1,3 @@
-import { Component } from "react";
 import { Link } from "../../lib/router.jsx";
 import "../../design/problem-page-new.css";
 
@@ -32,7 +31,8 @@ export function ProblemPage({ kind = "notFound", detail = "", onRetry = null, ba
     String(text)
       .replace(/[.\s]+$/, "")
       .toLowerCase();
-  const extra = detail && ![copy.title, copy.text].some((line) => plain(line) === plain(detail)) ? detail : "";
+  const extra =
+    kind !== "error" && detail && ![copy.title, copy.text].some((line) => plain(line) === plain(detail)) ? detail : "";
   return (
     <div className="app-page nl-page nl-problem" role={kind === "error" ? "alert" : undefined}>
       <div className="nl-problem-body">
@@ -59,24 +59,4 @@ export function ProblemPage({ kind = "notFound", detail = "", onRetry = null, ba
       </div>
     </div>
   );
-}
-
-export class ProblemBoundary extends Component {
-  constructor(props) {
-    super(props);
-    this.state = { failed: false };
-  }
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  componentDidUpdate(previous) {
-    if (this.state.failed && previous.resetKey !== this.props.resetKey) this.setState({ failed: false });
-  }
-
-  render() {
-    if (!this.state.failed) return this.props.children;
-    return <ProblemPage kind="error" onRetry={() => this.setState({ failed: false })} />;
-  }
 }
