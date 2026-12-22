@@ -5,41 +5,13 @@ import { usePaywallPlans } from "../../lib/paywall.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchPublicPlans } from "../../lib/requests.js";
 import { AccessForm, HeroCheckForm, ProofTicker } from "../LandingPage.jsx";
-import { CrawlDemo, ReportWindow } from "./home-demos.jsx";
+import { CrawlDemo, CrawlerExample, ProblemExample, ReportWindow } from "./home-demos.jsx";
 import "./new-home.css";
 
 const STEPS = [
-  {
-    title: "Find",
-    text: "Every one of the 412 product pages is red. The evidence on each points to the same template."
-  },
-  {
-    title: "Ship",
-    text: "One change to main-product.liquid. The fix comes as a file you can paste or hand to your developer."
-  },
-  {
-    title: "Confirm",
-    text: "The rerun loads every page again. The section turns green and the score goes up."
-  }
-];
-
-const FEATURES = [
-  {
-    title: "AI search readiness",
-    text: "ChatGPT, Claude and Perplexity crawl with bots that read raw HTML and skip JavaScript. See whether your content, schema and headings are there, and whether robots.txt lets them in."
-  },
-  {
-    title: "False alarms filtered out",
-    text: "Scanners that only read raw HTML flag headings and text that JavaScript adds later. We check the rendered page too and drop those flags."
-  },
-  {
-    title: "Weekly reruns and downtime alerts",
-    text: "With Pro or Agency Workspace, each verified site gets a weekly rerun and an uptime check every 15 minutes, with an email if it goes down."
-  },
-  {
-    title: "API and webhooks",
-    text: "Start audits from your own tools, pull results as JSON, and get a webhook when an audit finishes."
-  }
+  { title: "Find", text: "All 412 product pages are red, and the evidence on each points to one template." },
+  { title: "Ship", text: "One change to main-product.liquid, as a file you paste or hand to your developer." },
+  { title: "Confirm", text: "The rerun loads every page again. The section turns green and the score goes up." }
 ];
 
 const FAQ = [
@@ -117,45 +89,50 @@ export function NewHomePage() {
 
       <main id="main">
         <section className="home-hero" aria-labelledby="page-title">
-          <div className="home-wrap">
-            <ProofTicker />
-            <h1 className="home-title enter" id="page-title" style={{ "--enter-delay": "40ms" }}>
-              Find what’s costing you Google and AI search traffic. Then ship the fix.
-            </h1>
-            <p className="home-lede enter" style={{ "--enter-delay": "90ms" }}>
-              SEO Fix Kit loads every page in a real browser, checks what Google and the AI crawlers behind ChatGPT,
-              Claude and Perplexity can read, shows the evidence for each problem and gives you the code that fixes it.
-              A rerun then checks every page again.
-            </p>
-            <div className="enter" style={{ "--enter-delay": "140ms" }}>
-              <HeroCheckForm />
+          <div className="home-wrap home-hero-grid">
+            <div className="home-hero-copy">
+              <ProofTicker />
+              <h1 className="home-title enter" id="page-title" style={{ "--enter-delay": "40ms" }}>
+                Find what’s costing you Google and AI search traffic. Then ship the fix.
+              </h1>
+              <p className="home-lede enter" style={{ "--enter-delay": "90ms" }}>
+                SEO Fix Kit loads every page in a real browser, checks what Google and the AI crawlers behind ChatGPT,
+                Claude and Perplexity can read, and shows the evidence and the code for each fix. A rerun then checks
+                every page again.
+              </p>
+              <div className="enter" style={{ "--enter-delay": "140ms" }}>
+                <HeroCheckForm />
+              </div>
+            </div>
+            <div className="home-hero-map enter" style={{ "--enter-delay": "200ms" }}>
+              <CrawlDemo />
             </div>
           </div>
-          <div className="home-hero-stage">
-            <div className="home-wrap enter" style={{ "--enter-delay": "220ms" }}>
-              <ReportWindow />
-            </div>
+          <div className="home-wrap">
+            <ol className="home-steps" aria-label="What the crawl map shows">
+              {STEPS.map((step) => withPullRequests(step, extras)).map((step, index) => (
+                <li key={step.title}>
+                  <span className="home-step-n">{index + 1}</span>
+                  <h2 className="home-step-title">{step.title}</h2>
+                  <p>{step.text}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
-        <section className="home-band home-map" aria-labelledby="map-title">
-          <div className="home-wrap home-split">
-            <div className="home-split-copy reveal">
-              <h2 id="map-title">One square for every page. One change fixes 412.</h2>
-              <p className="home-copy">
-                Pages are grouped the way your site is built, so a problem shows up where it starts. When a whole
-                section is red, it is usually one template, and one fix.
-              </p>
-              <ol className="home-steps">
-                {STEPS.map((step) => withPullRequests(step, extras)).map((step) => (
-                  <li key={step.title}>
-                    <h3>{step.title}</h3>
-                    <p>{step.text}</p>
-                  </li>
-                ))}
-              </ol>
+        <section className="home-band home-report" aria-labelledby="report-title">
+          <div className="home-wrap">
+            <h2 className="reveal" id="report-title">
+              Every problem ranked by what fixing it is worth.
+            </h2>
+            <p className="home-copy reveal">
+              One list for the whole site, biggest gain first. Each row is one pattern across all the pages it affects,
+              so the points add up to the score you can reach.
+            </p>
+            <div className="home-report-shot reveal">
+              <ReportWindow />
             </div>
-            <CrawlDemo />
           </div>
         </section>
 
@@ -165,20 +142,19 @@ export function NewHomePage() {
               Proof first, then the fix.
             </h2>
             <p className="home-copy reveal">
-              Each problem lists the pages it affects, the evidence from the rendered page and the code to paste. Send
-              the list to your developer as it is.
+              Every problem comes with what we saw on your page, the code that fixes it, and a rerun that shows whether
+              it worked.
             </p>
-            <ul className="home-features">
-              {FEATURES.map((feature) => (
-                <li className="reveal" key={feature.title}>
-                  <h3>{feature.title}</h3>
-                  <p>{feature.text}</p>
-                </li>
-              ))}
-            </ul>
+            <div className="home-evidence reveal">
+              <ProblemExample />
+              <CrawlerExample />
+            </div>
+            <p className="home-also reveal">
+              Also in paid plans: weekly reruns, an uptime check every 15 minutes with an email if a site goes down, and
+              an API with webhooks.
+            </p>
           </div>
         </section>
-
         <section className="home-section" aria-labelledby="proof-title">
           <div className="home-wrap">
             <div className="home-proof reveal">
@@ -220,7 +196,7 @@ export function NewHomePage() {
           <div className="home-wrap home-split home-pricing">
             <div className="reveal">
               <h2 id="pricing-title">
-                {plans.data?.teaser === false ? "Audits are free. Pay only for fixes." : "Free to find. Pay to fix."}
+                {plans.data?.teaser === false ? "Audits are free. Fix files are paid." : "Free to find. Pay to fix."}
               </h2>
               <a className="link-arrow" href="/pricing">
                 Compare plans <span className="arrow">→</span>

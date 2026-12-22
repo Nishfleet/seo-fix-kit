@@ -817,12 +817,20 @@
   font-variant-numeric: tabular-nums;
 }
 
-:root[data-look="new"] body:has(.site-header) main :is(h1, h2) {
+:where(:root[data-look="new"] body:has(.site-header) main) :is(h1, h2) {
   font-weight: var(--weight-bold);
 }
 
 :root[data-look="new"] .site-header .brand {
   font-size: 16px;
+}
+
+/* The app's mark: a dark three by three grid with a green centre. */
+:root[data-look="new"] .site-header .brand::before,
+:root[data-look="new"] .site-foot .brand::before {
+  background-image: url("/brand/mark-grid.svg");
+  height: 20px;
+  width: 20px;
 }
 
 :root[data-look="new"] .site-nav a,
