@@ -1585,7 +1585,8 @@ test("the busy report in the new look keeps the list in view and counts history 
   await page.getByRole("tab", { name: /^History/ }).click();
   const checks = page.getByRole("table", { name: "Each check of this site, newest first" });
   await expect(checks.getByRole("row")).toHaveCount(4);
-  await expect(checks.getByRole("row").nth(1).getByRole("cell").last()).toHaveText("8");
+  if (isMobile) await expect(checks.getByRole("row").nth(1)).toContainText("8 open");
+  else await expect(checks.getByRole("row").nth(1).getByRole("cell").last()).toHaveText("8");
   await checks
     .getByRole("button", { name: /this report|^\d+ \w+/ })
     .last()

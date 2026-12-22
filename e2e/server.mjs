@@ -474,7 +474,9 @@ const server = http.createServer(async (request, response) => {
         segmentBaseline,
         reportUrl,
         busy,
-        busyDrop
+        busyDrop,
+        findings,
+        servedError
       } = JSON.parse((await readBody(request)).toString());
       const id = seedId("acme-widgets-example");
       const report = {
@@ -495,7 +497,9 @@ const server = http.createServer(async (request, response) => {
         ...(pages ? { pages } : {}),
         ...(pageSummaries ? { pageSummaries } : {}),
         ...(segmentBaseline ? { segmentBaseline } : {}),
-        ...(reportUrl ? { url: reportUrl, origin: new URL(reportUrl).origin } : {})
+        ...(reportUrl ? { url: reportUrl, origin: new URL(reportUrl).origin } : {}),
+        ...(findings ? { findings, repairPlan: findings.length ? FIXTURE_PLAN : [] } : {}),
+        ...(servedError ? { servedError } : {})
       };
       const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
       if (busy) report.scannedAt = now;

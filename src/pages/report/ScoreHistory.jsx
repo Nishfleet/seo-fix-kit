@@ -36,10 +36,18 @@ const pagesWord = (value) => `${formatCount(value)} ${value === 1 ? "page" : "pa
 
 function pageNote(step) {
   const parts = [];
-  if (step.pagesFixed) parts.push(`${formatCount(step.pagesFixed)} fixed`);
-  if (step.pagesNew) parts.push(`${formatCount(step.pagesNew)} new`);
-  if (parts.length) return `${parts.join(", ")} on individual pages`;
+  if (step.pagesFixed) parts.push(`${formatCount(step.pagesFixed)} page ${step.pagesFixed === 1 ? "fix" : "fixes"}`);
+  if (step.pagesNew) parts.push(`${formatCount(step.pagesNew)} new on pages`);
+  if (parts.length) return parts.join(", ");
   return step.change && step.pagesFixed === 0 ? "No change on any page" : "";
+}
+
+function phoneNote(step) {
+  const parts = [];
+  if (step.fixedCount !== null) parts.push(`${formatCount(step.fixedCount)} fixed`);
+  if (step.newCount !== null) parts.push(`${formatCount(step.newCount)} new`);
+  if (step.open !== null) parts.push(`${formatCount(step.open)} open`);
+  return parts.join(" · ");
 }
 
 function ChangedList({ items, total }) {
@@ -154,13 +162,13 @@ export function ScoreHistory({ reportId, score, scannedAt }) {
             <th className="nl-num" scope="col">
               Change
             </th>
-            <th className="nl-num" scope="col">
-              Fixed
+            <th className="nl-num rnl-check-wide" scope="col">
+              Problems fixed
             </th>
-            <th className="nl-num" scope="col">
-              New
+            <th className="nl-num rnl-check-wide" scope="col">
+              New problems
             </th>
-            <th className="nl-num" scope="col">
+            <th className="nl-num rnl-check-wide" scope="col">
               Still open
             </th>
           </tr>
@@ -178,6 +186,7 @@ export function ScoreHistory({ reportId, score, scannedAt }) {
                   {step.id === reportId && <span className="rnl-check-this"> · this report</span>}
                 </span>
                 {note && <span className="rnl-check-note">{note}</span>}
+                {phoneNote(step) && <span className="rnl-check-note rnl-check-phone">{phoneNote(step)}</span>}
               </>
             );
             return (
@@ -201,9 +210,9 @@ export function ScoreHistory({ reportId, score, scannedAt }) {
                   </th>
                   <td className="nl-num">{step.score ?? "—"}</td>
                   <td className="nl-num">{signed(step.change)}</td>
-                  <td className="nl-num">{count(step.fixedCount)}</td>
-                  <td className="nl-num">{count(step.newCount)}</td>
-                  <td className="nl-num">{count(step.open)}</td>
+                  <td className="nl-num rnl-check-wide">{count(step.fixedCount)}</td>
+                  <td className="nl-num rnl-check-wide">{count(step.newCount)}</td>
+                  <td className="nl-num rnl-check-wide">{count(step.open)}</td>
                 </tr>
                 {expanded && (
                   <tr className="rnl-check-detail" id={`check-${step.id}`}>

@@ -52,6 +52,8 @@ import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { ReportOverview } from "./ReportOverview.jsx";
+import { FixedProblems } from "./FixedProblems.jsx";
+import { groupByProblem as groupFixedByProblem } from "../../../shared/report-delta.js";
 import { CrawlMap } from "../beta/CrawlMap.jsx";
 import { EmptyState, FilterPill } from "../../components/look/Look.jsx";
 import { PillMenu } from "./ReportFilters.jsx";
@@ -484,9 +486,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const ignoredCount = report.ignoredFindings?.length || 0;
   const fixedSinceLast = reportDelta?.status === "ready" ? reportDelta.fixedIssues || [] : [];
   const fixedTotal = Math.max(fixedSinceLast.length, Number(reportDelta?.summary?.fixedIssuesCount) || 0);
+  const fixedProblems =
+    reportDelta?.status === "ready" ? reportDelta.fixedProblems || groupFixedByProblem(fixedSinceLast) : [];
   const tabs = [
     { key: "problems", label: "To fix", count: newLook ? issueGroups.length : allGroups.length },
-    { key: "fixed", label: "Fixed", count: (newLook ? fixedTotal : fixedSinceLast.length) + ignoredCount },
+    { key: "fixed", label: "Fixed", count: (newLook ? fixedProblems.length : fixedSinceLast.length) + ignoredCount },
     { key: "pages", label: "Pages", count: pageSummaries.length },
     { key: "history", label: "History" },
     { key: "repair", label: "Repair board", extra: true },
@@ -1074,11 +1078,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                 </div>
                 {fixedSinceLast.length && newLook ? (
                   <>
-                    <IssueTable caption="Problems fixed since the last check" issues={fixedSinceLast} />
-                    {fixedTotal > fixedSinceLast.length && (
+                    <FixedProblems problems={fixedProblems} />
+                    {fixedTotal > 0 && (
                       <p className="nl-caption">
-                        Showing {formatCount(fixedSinceLast.length)} of {formatCount(fixedTotal)}. Each row is one
-                        problem on one page.
+                        {formatCount(fixedTotal)} page {fixedTotal === 1 ? "fix" : "fixes"} in all. A page with two
+                        problems fixed counts twice.
                       </p>
                     )}
                   </>

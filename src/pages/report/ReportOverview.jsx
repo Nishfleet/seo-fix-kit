@@ -147,7 +147,7 @@ export function ReportOverview({
               <div className="rnl-hero-links">
                 {fixed > 0 && (
                   <button className="text-button rnl-link" onClick={() => onTab("fixed")} type="button">
-                    {formatCount(fixed)} fixed since {since}
+                    {formatCount(fixed)} page {fixed === 1 ? "fix" : "fixes"} since {since}
                   </button>
                 )}
                 <button className="text-button rnl-link" onClick={() => onTab("history")} type="button">
