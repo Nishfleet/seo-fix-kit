@@ -19,12 +19,19 @@ OAuth token request.
 
 1. **Search** (scheduled about every 4 hours for owners who switched scans on, or "Scan now"). It searches the saved
    keywords (up to 10) on the sources that are on, in the saved subreddits (up to 10) for Reddit. NSFW, locked,
-   pinned and deleted posts are skipped. X search drops retweets and replies.
+   pinned and deleted posts are skipped. Default keywords are first-person problems ("why isn't my site", "my traffic
+   dropped", "show up in chatgpt", "recommend an seo"). On X each keyword is an exact phrase, joined with OR, and must
+   come with a search or AI word (seo, google, chatgpt, ranking, indexed and so on). The query itself drops reposts,
+   replies, quotes, promoted posts, `#seo` and `#digitalmarketing` posts and posts with giveaway, hiring, dm, audit or
+   webinar, so they never use up the daily read limit. Accounts still on the first, narrower defaults move to the new
+   ones; keywords someone typed stay.
 2. **Dedupe.** Every post that was scored is kept in `social_lead_seen` for 90 days, so the same post is never scored
    or drafted twice, even after a lead is dismissed. Leads are unique per owner, mode, source and post id.
 3. **Intent score** (0 to 100, `shared/social-leads.js` `intentScore`). Points for asking a question, asking for help,
    search topics, AI answer topics and sharing a site; a large penalty for posts that offer services ("for hire",
-   "DM me", "my agency"). Posts under 40 are skipped.
+   "DM me", "my agency"), read like promo (hashtags, "here's how", "5 tips") or use a question as the headline for a
+   link. A post that doesn't ask for help, or isn't about search or AI answers, stays under the bar. Posts under 40 are
+   skipped.
 4. **Mini audit.** The asker's site (a link in the post, X's expanded links, or a bare domain like `shop.com`; social,
    search and tool hosts are ignored) gets the same one-page check as the public `/check` page (one page, real
    browser). Its top 3 findings go into the lead. If the browser check fails, the free AI crawler checker

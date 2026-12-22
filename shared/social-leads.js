@@ -19,6 +19,31 @@ export const DOGFOOD_BRAND = Object.freeze({
 });
 
 export const DEFAULT_KEYWORDS = Object.freeze({
+  agency: [
+    "why is my website not",
+    "why isn't my site",
+    "my site isn't showing",
+    "my traffic dropped",
+    "my rankings dropped",
+    "google won't index my",
+    "recommend an seo",
+    "looking for an seo",
+    "need help with seo"
+  ],
+  dogfood: [
+    "show up in chatgpt",
+    "showing up in chatgpt",
+    "get cited by chatgpt",
+    "show up in ai answers",
+    "why isn't my site",
+    "my site isn't showing",
+    "my traffic dropped",
+    "google won't index my",
+    "recommend an seo tool"
+  ]
+});
+
+const LEGACY_DEFAULT_KEYWORDS = {
   agency: ["need seo help", "how do I rank on google", "why is my site not on google", "seo advice small business"],
   dogfood: [
     "how do I show up in ChatGPT",
@@ -27,7 +52,12 @@ export const DEFAULT_KEYWORDS = Object.freeze({
     "why isn't my site showing in AI answers",
     "seo audit my site"
   ]
-});
+};
+
+export function currentKeywords(mode, keywords = []) {
+  const legacy = LEGACY_DEFAULT_KEYWORDS[mode];
+  return legacy && JSON.stringify(keywords) === JSON.stringify(legacy) ? [...DEFAULT_KEYWORDS[mode]] : keywords;
+}
 
 export const DEFAULT_SUBREDDITS = Object.freeze({
   agency: ["SEO", "smallbusiness", "Entrepreneur"],
@@ -64,11 +94,14 @@ export function cleanSources(list) {
 
 const ASKING =
   /\b(how (do|can|should|would) (i|we|you)|any ?(one|body) (know|recommend|help|tried)|need (some )?help|help me|(any|need|want|looking for|some) (advice|tips|recommendations?)|advice\?|tips\?|what am i doing wrong|why (isn'?t|is not|doesn'?t|does not|won'?t|can'?t)|struggling|can'?t (get|seem)|is it worth|where do i start)\b/i;
+const HEADLINE_QUESTION = /^[^?.!\n]{8,140}\?/;
+const FIRST_PERSON = /\b(i|i'm|i've|im|my|me)\b/i;
+const afterQuestion = (text) => text.slice(text.indexOf("?") + 1);
 const OWN_QUESTION = /\b(i|i'm|i've|im|my|we|we're|our)\b[^.!?\n]{0,160}\?/i;
 const PROMO =
   /(#\w+[\s\S]*#\w+|\bhere'?s (how|why|what)\b|\bhere are\b|\bread (more|the full)\b|\blearn (how|more|why)\b|\bnew (blog|post|article|video|guide|episode|course)\b|🧵|👇|\b(free|our|my) (guide|checklist|template|e-?book|course|webinar|newsletter)\b|\bsign up\b|\bsubscribe\b|\b(we|i) help\b|\bcase study\b|\b\d+ (tips|ways|steps|mistakes|reasons|tools)\b|\bways to\b)/i;
 const SEO_TOPIC =
-  /\b(seo|search engine optimi[sz]ation|rank(ing|s)?|google search|indexed|indexing|search console|backlinks?|organic (traffic|search)|serps?)\b/i;
+  /\b(seo|search engine optimi[sz]ation|rank(ing|s)?|google search|(on|in|from) google|sitemaps?|indexed|indexing|search console|backlinks?|organic (traffic|search)|serps?)\b/i;
 const AI_TOPIC =
   /\b(aeo|geo|chat ?gpt|perplexity|claude|gemini|copilot|ai overviews?|ai answers?|ai mode|llms?|answer engines?|ai search|generative engine|llms\.txt)\b/i;
 const OFFERING =
@@ -110,9 +143,17 @@ export function intentScore({ title = "", body = "", site = "" } = {}) {
     score -= 35;
     reasons.push("Reads like a promo post");
   }
+  if (HEADLINE_QUESTION.test(text.trim()) && /https?:\/\//i.test(text) && !FIRST_PERSON.test(afterQuestion(text))) {
+    score -= 30;
+    reasons.push("The question is a headline for a link");
+  }
   if (!ASKING.test(text) && !OWN_QUESTION.test(text)) {
     score = Math.min(score, MIN_INTENT - 1);
     reasons.push("Doesn't ask for help");
+  }
+  if (!SEO_TOPIC.test(text) && !AI_TOPIC.test(text)) {
+    score = Math.min(score, MIN_INTENT - 1);
+    reasons.push("Not about search or AI answers");
   }
   return { score: Math.max(0, Math.min(100, score)), reasons };
 }
@@ -457,13 +498,18 @@ export function leadView(row) {
   };
 }
 
+const X_TOPIC =
+  '(seo OR google OR chatgpt OR ranking OR rankings OR indexed OR "search console" OR perplexity OR "ai search")';
+const X_TAIL =
+  " -is:retweet -is:reply -is:quote -is:nullcast lang:en -giveaway -hiring -dm -audit -webinar -#seo -#digitalmarketing";
+
 export function xSearchQuery(keywords = []) {
-  const tail = " -is:retweet -is:reply lang:en";
   const picked = [];
+  const build = (list) => `(${list.join(" OR ")}) ${X_TOPIC}${X_TAIL}`;
   for (const keyword of keywords) {
     const next = [...picked, `"${keyword}"`];
-    if (`(${next.join(" OR ")})${tail}`.length > 500) break;
+    if (build(next).length > 512) break;
     picked.push(`"${keyword}"`);
   }
-  return picked.length ? `(${picked.join(" OR ")})${tail}` : "";
+  return picked.length ? build(picked) : "";
 }
