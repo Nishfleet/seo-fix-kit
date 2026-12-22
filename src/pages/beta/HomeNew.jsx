@@ -55,8 +55,11 @@ function SinceLastCheck({ progress, lastCheck }) {
         ...(site.changes?.broke || []).map((entry) => ({ kind: "new", site, title: changeTitle(entry) })),
         ...(site.changes?.fixed || []).map((entry) => ({ kind: "fixed", site, title: changeTitle(entry) }))
       ])
-      .filter((item) => item.title);
-    const shown = items.slice(0, 4);
+      .filter((item, index, all) => item.title && all.findIndex((other) => other.title === item.title) === index);
+    const newOnes = items.filter((item) => item.kind === "new");
+    const fixedOnes = items.filter((item) => item.kind === "fixed");
+    const firstNew = newOnes.slice(0, fixedOnes.length ? 2 : 3);
+    const shown = [...firstNew, ...fixedOnes.slice(0, 3 - firstNew.length)];
     const more = broke + fixed - shown.length;
     return (
       <>
@@ -251,6 +254,7 @@ export function HomeNew({
   const nextCheck = nextCheckLine(progress, shortDate);
   const losers = progress
     .flatMap((site) => site.topLosers || [])
+    .filter((page, index, all) => all.findIndex((other) => other.url === page.url) === index)
     .sort((a, b) => Number(b.points) - Number(a.points))
     .slice(0, 5);
 

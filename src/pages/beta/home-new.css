@@ -375,3 +375,7 @@
 :root[data-look="new"] .nl-home-rowhead span {
   white-space: nowrap;
 }
+
+:root[data-look="new"] .nl-home .nl-cols {
+  align-items: start;
+}
