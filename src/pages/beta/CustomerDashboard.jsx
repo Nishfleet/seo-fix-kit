@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
+import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import "../billing/settings.css";
@@ -16,6 +17,9 @@ import { AuditWidgetCard } from "./AuditWidgetCard.jsx";
 import { statusLabel, auditJobDetail } from "../../lib/labels.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
+import { shortDate } from "../../lib/look-date.js";
+import { SettingsHint } from "../billing/SettingsHint.jsx";
+import { IntegrationsList } from "./IntegrationsList.jsx";
 import { WEBHOOK_EVENT_DETAILS, WEBHOOK_EVENTS } from "../../../shared/webhook-events.js";
 
 const HighLevelCard = lazy(() => import("./HighLevelCard.jsx").then((module) => ({ default: module.HighLevelCard })));
@@ -531,8 +535,9 @@ function developerTabFromPath(pathname = "") {
 
 function DeveloperTabs({ tab }) {
   const navigate = useNavigate();
+  const tabsRef = useSelectedTabVisible(tab);
   return (
-    <div className="report-tabs settings-tabs" role="tablist" aria-label="Developers">
+    <div className="report-tabs settings-tabs" ref={tabsRef} role="tablist" aria-label="Developers">
       {DEVELOPER_TABS.map(([key, label]) => (
         <button
           aria-controls="developers-panel"
@@ -613,6 +618,7 @@ export function DeveloperApiPanel({
   webhookUrl
 }) {
   const tab = developerTabFromPath(useLocation().pathname);
+  const newLook = useNewLook();
   const [creating, setCreating] = useState(false);
   const tokens = developerData?.tokens || [];
   const [keyExpiry, setKeyExpiry] = useState("365");
@@ -653,25 +659,28 @@ export function DeveloperApiPanel({
         {tab === "widget" && <AuditWidgetCard />}
         {tab === "integrations" && (
           <Suspense fallback={<SkeletonRows rows={2} label="Loading integrations" />}>
+            {newLook && <IntegrationsList />}
             <HighLevelCard />
-            <section className="app-card" aria-labelledby="site-connections-title">
-              <div className="app-card-head">
-                <div>
-                  <h2 id="site-connections-title">Site connections</h2>
-                  <p className="app-card-subtle">Data sources and publishing, set up for each site.</p>
+            {!newLook && (
+              <section className="app-card" aria-labelledby="site-connections-title">
+                <div className="app-card-head">
+                  <div>
+                    <h2 id="site-connections-title">Site connections</h2>
+                    <p className="app-card-subtle">Data sources and publishing, set up for each site.</p>
+                  </div>
                 </div>
-              </div>
-              <p className="app-card-text">
-                Search Console, Analytics, Bing Webmaster Tools and your CMS connect from each site on the{" "}
-                <Link className="inline-link" to="/beta/sites">
-                  Sites
-                </Link>{" "}
-                page. GitHub pull requests connect from a report’s fixes.{" "}
-                <a className="inline-link" href="/integrations">
-                  See every integration
-                </a>
-              </p>
-            </section>
+                <p className="app-card-text">
+                  Search Console, Analytics, Bing Webmaster Tools and your CMS connect from each site on the{" "}
+                  <Link className="inline-link" to="/beta/sites">
+                    Sites
+                  </Link>{" "}
+                  page. GitHub pull requests connect from a report’s fixes.{" "}
+                  <a className="inline-link" href="/integrations">
+                    See every integration
+                  </a>
+                </p>
+              </section>
+            )}
           </Suspense>
         )}
         {tab === "docs" && <QuickStart code={quickStart} />}
@@ -770,7 +779,8 @@ export function DeveloperApiPanel({
                       {token.expiresAt && (
                         <small className="app-table-muted">
                           {" "}
-                          {expired(token) ? "Expired" : "Expires"} {formatDate(token.expiresAt)}
+                          {expired(token) ? "Expired" : "Expires"}{" "}
+                          {newLook ? shortDate(token.expiresAt) : formatDate(token.expiresAt)}
                         </small>
                       )}
                     </span>
@@ -784,7 +794,11 @@ export function DeveloperApiPanel({
                       </code>
                     </span>
                     <span role="cell" className="app-table-muted">
-                      {token.lastUsedAt ? formatDate(token.lastUsedAt) : "Never"}
+                      {token.lastUsedAt
+                        ? newLook
+                          ? shortDate(token.lastUsedAt)
+                          : formatDate(token.lastUsedAt)
+                        : "Never"}
                     </span>
                     <span role="cell">
                       <KeyCapCell busy={busy} onSave={onApiTokenCapSave} token={token} />
@@ -811,14 +825,32 @@ export function DeveloperApiPanel({
           <section className="app-card" aria-labelledby="webhooks-title">
             <div className="app-card-head">
               <div>
-                <h2 id="webhooks-title">
-                  Alerts and webhooks <HelpLink article="webhooks" label="Webhooks" />
-                </h2>
-                <p className="app-card-subtle">
-                  Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL to get a message in a
-                  channel when an audit finishes, a page turns noindex or breaks, a rerun confirms a fix, or a fixed
-                  problem comes back. Any other HTTPS URL gets a signed JSON request instead.
-                </p>
+                {newLook ? (
+                  <>
+                    <div className="settings-title-row">
+                      <h2 id="webhooks-title">Alerts and webhooks</h2>
+                      <SettingsHint label="What gets sent">
+                        A message goes to the channel when an audit finishes, a page turns noindex or breaks, a rerun
+                        confirms a fix, or a fixed problem comes back. Slack, Microsoft Teams (Workflows), Discord and
+                        Google Chat URLs get a chat message; any other HTTPS URL gets a signed JSON request.
+                      </SettingsHint>
+                    </div>
+                    <p className="app-card-subtle">
+                      Get alerts in Slack, Teams, Discord or Google Chat, or at your own endpoint.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h2 id="webhooks-title">
+                      Alerts and webhooks <HelpLink article="webhooks" label="Webhooks" />
+                    </h2>
+                    <p className="app-card-subtle">
+                      Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL to get a message in
+                      a channel when an audit finishes, a page turns noindex or breaks, a rerun confirms a fix, or a
+                      fixed problem comes back. Any other HTTPS URL gets a signed JSON request instead.
+                    </p>
+                  </>
+                )}
               </div>
             </div>
             <form className="developer-webhook-form" onSubmit={onWebhookCreate}>
