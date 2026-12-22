@@ -42,7 +42,7 @@ function SaveOffer({ offer, plan, pauseMonths, reason, onSaved }) {
     },
     downgrade: {
       title: "Switch to Pro instead",
-      text: "Keep every report unlocked, weekly checks and AI answer tracking for less. Client branding, report domains and the audit widget turn off. The switch happens at your next renewal, so nothing changes until then.",
+      text: "Keep every report unlocked, weekly checks and AI answer tracking for less. Client branding and the audit widget turn off. The switch happens at your next renewal, so nothing changes until then.",
       action: "Switch to Pro"
     },
     yearly: {
