@@ -437,6 +437,31 @@ test.describe("new public look", () => {
     await expect(page.locator("html")).not.toHaveAttribute("data-look", "new");
   });
 
+  for (const path of ["/", "/?look=new", "/pricing", "/pricing?look=new", "/methodology"]) {
+    test(`every section of ${path} is visible without scrolling`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.animationName === "sfk-enter" && a.timeline === document.timeline)
+            .map((a) => a.finished)
+        )
+      );
+      const hidden = await page.evaluate(() =>
+        [...document.querySelectorAll("main *")]
+          .filter((el) => el.getClientRects().length && el.textContent.trim())
+          .filter((el) => el.getBoundingClientRect().top > window.innerHeight)
+          .filter((el) => Number(getComputedStyle(el).opacity) < 0.99 && !el.closest(".crawl-demo"))
+          .map((el) => `${el.tagName.toLowerCase()}.${el.className}`)
+      );
+      expect(hidden).toEqual([]);
+      await page.goto("/?look=old");
+    });
+  }
+
   test("with reduced motion the crawl map shows its finished state", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/?look=new");

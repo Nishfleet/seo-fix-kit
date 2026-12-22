@@ -757,14 +757,23 @@
   animation-delay: var(--enter-delay, 0ms);
 }
 
-/* Browsers without scroll-driven animations simply see the content. */
+/* Content is visible by default: the reveal only plays once a section enters the viewport (forwards, not both),
+   so full-page previews, print, jump links and crawlers that never scroll see every section. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
     .reveal {
-      animation: sfk-enter linear both;
+      animation: sfk-enter linear forwards;
       animation-range: entry 0% entry 55%;
       animation-timeline: view();
     }
+  }
+}
+
+@media print {
+  .enter,
+  .reveal,
+  main.hero-light > * {
+    animation: none;
   }
 }
 

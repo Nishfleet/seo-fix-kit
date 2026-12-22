@@ -89,3 +89,21 @@
 :root[data-look="new"] .site-foot::before {
   content: none;
 }
+
+/* Phones: the Menu button matches Check a page in height and corner, and both stay inside the page gutter. */
+:root[data-look="new"] .site-menu-button {
+  border-color: var(--border-card);
+  border-radius: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] .site-header-inner {
+    gap: 12px;
+  }
+
+  :root[data-look="new"] .site-header .header-cta {
+    padding: 0 12px;
+  }
+}
