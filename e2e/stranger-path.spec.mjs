@@ -70,7 +70,7 @@ test("a stranger buys a Fix Pack from the free check without retyping the page",
   expect(audits[0].url).toBe(checkedPage.url);
   mark("audit of the checked page started by itself, no button");
   const fixPack = page.locator(".paid-panel");
-  await expect(fixPack.getByText("$99.00")).toBeVisible();
+  await expect(fixPack.getByText("$99.00, one-time for this report.")).toBeVisible();
   mark("full report with the fixes");
 
   await page.route("https://test.dodopayments.com/**", (route) =>

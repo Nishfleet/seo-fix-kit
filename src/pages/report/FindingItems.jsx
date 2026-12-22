@@ -2,7 +2,7 @@ import { findingFixPrompt } from "../../../shared/ai-fix-prompt.js";
 import { issueSlugFor } from "../../../shared/issue-match.js";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
-import { ScoreGain, SearchValue } from "./ScoreGain.jsx";
+import { SearchValue } from "./ScoreGain.jsx";
 import { findingAnchor, formatLoadMs } from "../../lib/format.js";
 import { Suspense, lazy } from "react";
 import { TableExport } from "../../components/TableExport.jsx";
@@ -61,6 +61,20 @@ const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
             <dd>{finding.platformLimit.reason}</dd>
           </div>
         )}
+        {plan?.estimatedEffort && (
+          <div>
+            <dt>Time to fix</dt>
+            <dd>{plan.estimatedEffort}</dd>
+          </div>
+        )}
+        {plan?.searchValue && (plan.searchValue.clicks > 0 || plan.searchValue.keyEvents > 0) && (
+          <div>
+            <dt>Last 28 days</dt>
+            <dd>
+              <SearchValue fix={plan} />
+            </dd>
+          </div>
+        )}
         {plan?.acceptance && (
           <div>
             <dt>Done when</dt>
@@ -109,7 +123,10 @@ const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
  *   affected?: string[],
  *   compact?: boolean,
  *   collapsible?: boolean,
- *   defaultOpen?: boolean
+ *   defaultOpen?: boolean,
+ *   title?: string,
+ *   area?: string,
+ *   number?: number
  * }} props
  */
 export function FindingItem({
@@ -119,9 +136,13 @@ export function FindingItem({
   affected = [],
   compact = false,
   collapsible = false,
-  defaultOpen = false
+  defaultOpen = false,
+  title = "",
+  area = "",
+  number = 0
 }) {
   if (collapsible) {
+    const where = affected.length > 1 ? `${affected.length} pages` : finding.pageLabel;
     return (
       <details
         className={`finding-item finding-row ${finding.severity}`}
@@ -130,12 +151,19 @@ export function FindingItem({
         open={defaultOpen}
       >
         <summary>
-          <span>{finding.severity}</span>
-          <h3>{finding.title}</h3>
-          {plan?.scoreGain > 0 && <ScoreGain fix={plan} />}
-          <SearchValue fix={plan} />
+          {number > 0 ? (
+            <i className="finding-row-num">{number}</i>
+          ) : (
+            <i aria-hidden="true" className="finding-row-sev" />
+          )}
+          <h3>{title || finding.title}</h3>
+          <small className="finding-row-meta">{[finding.severity, area, where].filter(Boolean).join(" · ")}</small>
           {finding.platformLimit && <PlatformLimitTag finding={finding} />}
-          {finding.snippet && !finding.platformLimit && <small className="finding-row-tag">Snippet ready</small>}
+          {plan?.scoreGain > 0 && (
+            <strong className="finding-row-gain" title={`About +${plan.scoreGain} points once fixed`}>
+              +{plan.scoreGain}
+            </strong>
+          )}
         </summary>
         <div className="finding-row-body">
           <FindingDetails affected={affected} finding={finding} plan={plan} compact={compact} report={report} />

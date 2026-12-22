@@ -18,7 +18,9 @@ test("an owner buys a Fix Pack from a report and sees the payment confirmed", as
   );
   await page.goto(`/beta/reports/${id}`);
   const fixPack = page.locator(".paid-panel");
-  await expect(fixPack.getByText("$99.00")).toBeVisible();
+  await expect(fixPack.getByText("$99.00, one-time for this report.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download fix files" })).toBeVisible();
+  await fixPack.getByText("What you get").click();
   await expect(fixPack.getByText("Download with the Fix Pack")).toBeVisible();
   await expect(fixPack.getByText("Every fix in one checklist: 2 fixes, most important first")).toBeVisible();
   expect((await page.request.get(`/api/reports/${id}/fix-kit.zip`)).status()).toBe(402);
@@ -142,7 +144,7 @@ test("in teaser mode a buyer sees a locked report, pays once, and gets every fix
 
   await page.goto(`/beta/reports/${id}?checkout=return&fixRequestId=${paid.fixRequestId}`);
   await expect(page.getByText("Payment confirmed").first()).toBeVisible();
-  await expect(page.getByText("Missing meta description on home").first()).toBeVisible();
+  await expect(page.locator(".finding-row h3", { hasText: "Missing meta description" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Download fix files (.zip)" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Buy Fix Pack" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Unlock (all \d+ fixes|the fix)$/ })).toHaveCount(0);

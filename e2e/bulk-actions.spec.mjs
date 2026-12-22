@@ -27,7 +27,8 @@ test("select repair board items, then assign, date and set status for all of the
   await mateContext.close();
 
   await page.goto(`/beta/reports/${id}`);
-  await page.getByRole("tab", { name: "Repair board" }).click();
+  await page.locator(".report-header").getByLabel("More actions").click();
+  await page.locator(".report-menu-panel").getByRole("button", { name: "Repair board" }).click();
   const rows = page.locator(".issue-board-row");
   await expect(rows.first()).toBeVisible();
   const count = await rows.count();

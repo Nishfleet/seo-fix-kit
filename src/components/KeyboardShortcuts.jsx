@@ -78,13 +78,22 @@ export function KeyboardShortcuts() {
       else if (action.type === "help") setMenu("help");
       else if (action.type === "pending") pending.current = { key: action.pending, at: Date.now() };
       else if (action.type === "search") {
-        const field = [...document.querySelectorAll("[data-shortcut-search], .app-main input[type='search']")].find(
-          visible
-        );
+        const fields = [...document.querySelectorAll("[data-shortcut-search], .app-main input[type='search']")];
+        let field = fields.find((item) => visible(item) && !item.closest("details:not([open])"));
+        if (!field) {
+          const folded = fields.find((item) => item.closest("details:not([open])"));
+          const fold = folded?.closest("details");
+          if (fold instanceof HTMLDetailsElement) fold.open = true;
+          field = folded;
+        }
         if (field instanceof HTMLElement) field.focus();
       } else if (action.type === "go") {
         if (action.path) navigate(action.path);
-        else document.getElementById(`report-tab-${action.tab}`)?.click();
+        else {
+          const tab = document.getElementById(`report-tab-${action.tab}`);
+          if (tab) tab.click();
+          else window.dispatchEvent(new CustomEvent("report:tab", { detail: action.tab }));
+        }
       } else if (action.type === "move") {
         const list = rows();
         const index = nextIndex(list.indexOf(currentRow()), action.step, list.length);
