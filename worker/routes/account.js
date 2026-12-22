@@ -29,10 +29,12 @@ import { reportJsonForRow } from "../lib/report-data.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { repairAccountSummaryFromItems } from "../../shared/account-repair-summary.js";
-import { buildSiteProgress } from "../../shared/site-progress.js";
+import { buildSiteProgress, homeSiteFields } from "../../shared/site-progress.js";
 import { withProgressNotes } from "../lib/site-notes.js";
 
 const SITE_PROGRESS_LIMIT = 25;
+const HISTORY_PER_SITE = 120;
+const HISTORY_LIMIT = 3000;
 
 async function getAccountSummary(request, env) {
   const access = await betaAccessStatus(request, env);
@@ -67,9 +69,11 @@ async function getAccountSummary(request, env) {
       .bind(access.ownerEmail)
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT h.url, h.score, h.total_findings, h.pages_scanned, h.created_at, h.report_id, EXISTS ( SELECT 1 FROM audit_reports r WHERE
-        r.id = h.report_id AND (r.expires_at IS NULL OR r.expires_at > ?) ) AS report_exists FROM score_history h
-        WHERE h.owner_email = ? AND h.served_error IS NULL ORDER BY h.created_at DESC LIMIT 400`
+      `SELECT h.url, h.score, h.total_findings, h.pages_scanned, h.created_at, h.report_id, EXISTS ( SELECT 1 FROM
+        audit_reports r WHERE r.id = h.report_id AND (r.expires_at IS NULL OR r.expires_at > ?) ) AS report_exists FROM
+        ( SELECT *, ROW_NUMBER() OVER (PARTITION BY target_host ORDER BY created_at DESC) AS site_rank FROM score_history
+        WHERE owner_email = ? AND served_error IS NULL ) h WHERE h.site_rank <= ${HISTORY_PER_SITE} ORDER BY
+        h.created_at DESC LIMIT ${HISTORY_LIMIT}`
     )
       .bind(new Date().toISOString(), access.ownerEmail)
       .all()
@@ -114,7 +118,7 @@ async function getAccountSummary(request, env) {
     uptimeAlertsIncluded(env, access.ownerEmail, access),
     offerEntitlementsForOwner(env, access.ownerEmail),
     hasAgencyExtras(env, access.ownerEmail, access),
-    withProgressNotes(
+    siteProgressForHome(
       env,
       access.ownerEmail,
       buildSiteProgress(
@@ -190,6 +194,26 @@ async function getAccountSummary(request, env) {
     nextActions: accountNextActions(recentReports, requests, sites, recentAuditJobs, repairAgent)
   });
 }
+
+async function siteProgressForHome(env, ownerEmail, sites) {
+  const ids = [...new Set(sites.map((site) => reportIdFromPath(site.reportPath)).filter(Boolean))];
+  const [withNotes, rows] = await Promise.all([
+    withProgressNotes(env, ownerEmail, sites),
+    ids.length
+      ? env.WAITLIST_DB.prepare(
+          `SELECT id, summary_json FROM audit_reports WHERE owner_email = ? AND id IN (${ids.map(() => "?").join(", ")})`
+        )
+          .bind(ownerEmail, ...ids)
+          .all()
+          .then((result) => result.results || [])
+          .catch(() => [])
+      : []
+  ]);
+  const summaries = new Map(rows.map((row) => [row.id, parseJson(row.summary_json, {})]));
+  return withNotes.map((site) => homeSiteFields(site, summaries.get(reportIdFromPath(site.reportPath)) || {}));
+}
+
+const reportIdFromPath = (path = "") => String(path).match(/^\/beta\/reports\/([^/?#]+)$/)?.[1] || "";
 
 async function accountRepairRowsForReports(env, access, reports, table) {
   const reportIds = [...new Set(reports.map((row) => row.id).filter(Boolean))];
