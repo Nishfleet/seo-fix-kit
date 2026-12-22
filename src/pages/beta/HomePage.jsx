@@ -5,6 +5,7 @@ import { PageHeader } from "../../components/AppShell.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { formatShortDate } from "../../lib/format.js";
+import { groupByProblem } from "../../../shared/fix-patterns.js";
 import "./home.css";
 import { Sparkline } from "../../components/Sparkline.jsx";
 import { newLookOn, useNewLook } from "../../lib/new-look.js";
@@ -99,18 +100,12 @@ function HomeSkeleton() {
 }
 
 function groupFixes(items) {
-  const groups = new Map();
-  for (const item of items) {
-    const key = item.title || item.nextActionLabel || item.id;
-    const group = groups.get(key);
-    if (group) {
-      group.count += 1;
-      if (item.targetHost && !group.hosts.includes(item.targetHost)) group.hosts.push(item.targetHost);
-    } else {
-      groups.set(key, { item, count: 1, hosts: item.targetHost ? [item.targetHost] : [] });
-    }
-  }
-  return [...groups.values()];
+  return groupByProblem(items, (item) => item.title || item.nextActionLabel || item.id).map(({ key, items: same }) => ({
+    item: same[0],
+    key,
+    count: same.length,
+    hosts: [...new Set(same.map((item) => item.targetHost).filter(Boolean))]
+  }));
 }
 
 function fixWhere({ item, hosts }) {
@@ -145,7 +140,7 @@ function NextFixes({ items, nextAction, toFixByReport }) {
               <a href={href}>
                 <span className={`home-dot ${item.severity || "notice"}`} aria-hidden="true" />
                 <span className="home-fix-text">
-                  <strong>{item.title || item.nextActionLabel}</strong>
+                  <strong>{group.count > 1 && item.title ? group.key : item.title || item.nextActionLabel}</strong>
                   <span>
                     {fixWhere(group)}
                     <span className="visually-hidden">, {item.severity || "notice"}</span>
