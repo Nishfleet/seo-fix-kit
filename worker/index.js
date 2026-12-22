@@ -1028,6 +1028,11 @@ const feedback = {
   listFeedback: lazy(load_feedback, "listFeedback"),
   approveFeedback: lazy(load_feedback, "approveFeedback")
 };
+const load_subscription_payments = () => import("./routes/subscription-payments.js");
+const subscriptionPaymentRoutes = {
+  subscriptionPayments: lazy(load_subscription_payments, "subscriptionPayments"),
+  subscriptionReceipt: lazy(load_subscription_payments, "subscriptionReceipt")
+};
 const load_retention = () => import("./routes/retention.js");
 const retention = {
   billingLifecycle: lazy(load_retention, "billingLifecycle"),
@@ -1337,6 +1342,8 @@ app.post("/api/billing/nonprofit-request", route(packaging.createNonprofitReques
 app.get("/api/billing/summary", route(getBillingSummary));
 app.post("/api/billing/portal", route(openBillingPortal));
 app.get("/api/billing/lifecycle", route(retention.billingLifecycle));
+app.get("/api/billing/subscription-payments", route(subscriptionPaymentRoutes.subscriptionPayments));
+app.get("/api/billing/receipts/:paymentId", route(subscriptionPaymentRoutes.subscriptionReceipt));
 app.post("/api/billing/cancel", route(retention.cancelPlan));
 app.post("/api/billing/save", route(retention.acceptSaveOffer));
 app.post("/api/billing/keep", route(retention.keepPlan));
