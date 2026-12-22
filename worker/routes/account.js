@@ -67,7 +67,7 @@ async function getAccountSummary(request, env) {
       .bind(access.ownerEmail)
       .all(),
     env.WAITLIST_DB.prepare(
-      `SELECT h.url, h.score, h.total_findings, h.created_at, h.report_id, EXISTS ( SELECT 1 FROM audit_reports r WHERE
+      `SELECT h.url, h.score, h.total_findings, h.pages_scanned, h.created_at, h.report_id, EXISTS ( SELECT 1 FROM audit_reports r WHERE
         r.id = h.report_id AND (r.expires_at IS NULL OR r.expires_at > ?) ) AS report_exists FROM score_history h
         WHERE h.owner_email = ? AND h.served_error IS NULL ORDER BY h.created_at DESC LIMIT 400`
     )
@@ -130,6 +130,7 @@ async function getAccountSummary(request, env) {
         url: row.url,
         score: row.score,
         totalFindings: row.total_findings,
+        pagesScanned: row.pages_scanned,
         createdAt: row.created_at,
         reportPath: row.report_exists ? `/beta/reports/${row.report_id}` : ""
       })),
