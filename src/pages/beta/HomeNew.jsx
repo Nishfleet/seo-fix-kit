@@ -75,7 +75,7 @@ function SinceLastCheck({ progress, lastCheck }) {
   const known = progress.some((site) => site.changes);
   if (known) {
     const { broke, fixed, items } = groupedChanges(progress);
-    if (!broke && !fixed) return <p className="nl-caption">Nothing changed at the last check on {lastCheck}.</p>;
+    if (!broke && !fixed) return <p className="nl-caption">{`Nothing changed at the last check on ${lastCheck}.`}</p>;
     const newOnes = items.filter((item) => item.kind === "new");
     const fixedOnes = items.filter((item) => item.kind === "fixed");
     const firstNew = newOnes.slice(0, fixedOnes.length ? 2 : 3);
@@ -111,7 +111,7 @@ function SinceLastCheck({ progress, lastCheck }) {
             {more > 0 && (
               <li>
                 <a className="nl-home-more" href="/beta/reports">
-                  {more.toLocaleString("en-GB")} more
+                  {`${more.toLocaleString("en-GB")} more`}
                 </a>
               </li>
             )}
@@ -123,7 +123,7 @@ function SinceLastCheck({ progress, lastCheck }) {
   const changes = sinceLastCheck(progress).filter((change) => change.score !== 0 || change.problems !== 0);
   if (!progress.some((site) => (site.points || []).length > 1))
     return <p className="nl-caption">Nothing to compare yet. Each site needs two checks.</p>;
-  if (!changes.length) return <p className="nl-caption">Nothing changed at the last check on {lastCheck}.</p>;
+  if (!changes.length) return <p className="nl-caption">{`Nothing changed at the last check on ${lastCheck}.`}</p>;
   const fixedTotal = changes.reduce((sum, change) => sum + Math.max(0, -change.problems), 0);
   const newTotal = changes.reduce((sum, change) => sum + Math.max(0, change.problems), 0);
   return (
@@ -460,10 +460,9 @@ export function HomeNew({
                       />
                     ) : (
                       <p className="nl-caption nl-home-onecheck">
-                        One check so far.{" "}
                         {nextCheck
-                          ? `The trend starts with the next check (${nextCheck.replace(/^Next check /, "")}).`
-                          : "Rerun the audit after a fix and the trend starts here."}
+                          ? `One check so far. The trend starts with the next check (${nextCheck.replace(/^Next check /, "")}).`
+                          : "One check so far. Rerun the audit after a fix and the trend starts here."}
                       </p>
                     )}
                     <SiteRows changeLabel={recent ? "This week" : "Last check"} sites={progress} />
