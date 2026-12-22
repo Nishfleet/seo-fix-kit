@@ -23,7 +23,7 @@ test("Cmd+K jumps to a report, ? shows the shortcuts, and j, k and g move around
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   await page.keyboard.press("ControlOrMeta+k");
-  const jump = page.getByRole("combobox", { name: "Jump to a site, report or page" });
+  const jump = page.getByRole("combobox", { name: "Jump to a client, site, report or page" });
   await expect(jump).toBeFocused();
   await jump.fill("billing");
   await expect(page.getByRole("option").first()).toContainText("Settings");
