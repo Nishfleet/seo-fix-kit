@@ -184,6 +184,11 @@ const issueRows = (report = {}) =>
       type: finding.type || ""
     }));
 
+/** @param {any} [report] */
+export function openIssueKeys(report = {}) {
+  return new Set(issueRows(report).map((issue) => issue.key));
+}
+
 function mapByIssueKey(issues = []) {
   const map = new Map();
   for (const issue of issues) {

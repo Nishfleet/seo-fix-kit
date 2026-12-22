@@ -36,3 +36,21 @@ test("each check lists what was fixed and what is new since the one before", () 
   assert.equal(steps[1].fixed[0].title, "Old");
   assert.equal(steps[1].new[0].title, "Fresh");
 });
+
+test("a check that fixed a problem on some pages says how many pages and which problems", () => {
+  const page = (title, url) => ({ title, severity: "warning", pageUrl: url });
+  const steps = reportSteps([
+    {
+      id: "a",
+      createdAt: "2026-12-01",
+      score: 40,
+      report: { findings: [page("No price", "https://x.example/1"), page("No price", "https://x.example/2")] }
+    },
+    { id: "b", createdAt: "2026-12-08", score: 44, report: { findings: [page("No price", "https://x.example/1")] } }
+  ]);
+  assert.equal(steps[1].fixedCount, 0);
+  assert.equal(steps[1].newCount, 0);
+  assert.equal(steps[1].pagesFixed, 1);
+  assert.equal(steps[1].pagesNew, 0);
+  assert.deepEqual(steps[1].changed, [{ title: "No price", severity: "warning", before: 2, now: 1 }]);
+});

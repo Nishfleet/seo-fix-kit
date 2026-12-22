@@ -991,20 +991,6 @@
   }
 }
 
-:root[data-look="new"] .rnl-checks-head {
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-  margin: 8px 0 4px;
-}
-
-:root[data-look="new"] .rnl-checks-head h2 {
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 700;
-  margin: 0;
-}
-
 :root[data-look="new"] .rnl-checks tbody th {
   color: var(--ink);
   font-size: 14px;
@@ -1177,5 +1163,176 @@
 @media (max-width: 720px) {
   :root[data-look="new"] .rnl-checks tbody th {
     font-size: 13px;
+  }
+}
+
+:root[data-look="new"] .rnl-check-label {
+  display: inline-flex;
+  flex-direction: column;
+  text-align: start;
+}
+
+:root[data-look="new"] .rnl-check-note {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+:root[data-look="new"] .rnl-check-toggle {
+  align-items: baseline;
+}
+
+:root[data-look="new"] .rnl-checks tbody tr:hover > th {
+  background: var(--surface-well);
+}
+
+:root[data-look="new"] .rnl-checks :where(th, td):last-child {
+  padding-inline-end: 18px;
+}
+
+:root[data-look="new"] .rnl-checks :where(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+:root[data-look="new"] .rnl-checks tbody th {
+  height: 52px;
+}
+
+:root[data-look="new"] .rnl-check-pages {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: auto;
+  padding-inline-start: 16px;
+}
+
+:root[data-look="new"] .rnl-history .nl-chart {
+  margin: 0 0 20px;
+}
+
+:root[data-look="new"] .report-layout {
+  --square-notice: color-mix(in srgb, var(--ink-3) 40%, var(--square-fine));
+}
+
+:root[data-look="new"] .rnl-band-row .nl-band i[data-state="notice"] {
+  background: var(--square-notice);
+}
+
+:root[data-look="new"] .rnl-band-key i {
+  background: var(--square-fine);
+}
+
+:root[data-look="new"] .rnl-band-key i[data-tone="critical"],
+:root[data-look="new"] .report-layout .rnl-map .crawl-map-square.critical {
+  background: var(--bad);
+}
+
+:root[data-look="new"] .rnl-band-key i[data-tone="warning"],
+:root[data-look="new"] .report-layout .rnl-map .crawl-map-square.warning {
+  background: var(--warn);
+}
+
+:root[data-look="new"] .rnl-band-key i[data-tone="notice"],
+:root[data-look="new"] .report-layout .rnl-map .crawl-map-square.notice {
+  background: var(--square-notice);
+}
+
+:root[data-look="new"] .rnl-band-key i[data-tone="fixed"],
+:root[data-look="new"] .report-layout .rnl-map .crawl-map-square.fixed {
+  background: var(--square-fixed);
+}
+
+:root[data-look="new"] .report-layout .rnl-map .crawl-map-square {
+  background: var(--square-fine);
+}
+
+:root[data-look="new"] .rnl-band-all {
+  display: none;
+  justify-self: start;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .rnl-band-extra {
+    display: none;
+  }
+
+  :root[data-look="new"] .rnl-band-all {
+    display: inline-flex;
+  }
+}
+
+:root[data-look="new"] .rnl-offer .paid-panel {
+  margin: 0;
+}
+
+:root[data-look="new"] .report-layout .rnl-offer .paid-action {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .report-layout .rnl-offer .paid-action:hover:not(:disabled) {
+  background: none;
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+:root[data-look="new"] .rnl-why-toggle {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .rnl-why-toggle {
+    align-items: center;
+    align-self: center;
+    background: none;
+    border: 1px solid var(--line-1);
+    border-radius: 50%;
+    color: var(--ink-2);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: 13px;
+    font-weight: 600;
+    height: 24px;
+    justify-content: center;
+    padding: 0;
+    width: 24px;
+  }
+
+  :root[data-look="new"] .rnl-why-toggle[aria-expanded="true"] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  :root[data-look="new"] .rnl-why[data-open="false"] {
+    display: none;
+  }
+
+  :root[data-look="new"] .report-layout > .nl-cols {
+    display: contents;
+  }
+
+  :root[data-look="new"] .report-layout > .nl-cols > .nl-side {
+    order: 1;
+  }
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .rnl-hero-head {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  :root[data-look="new"] .rnl-hero .rnl-bar,
+  :root[data-look="new"] .rnl-hero .rnl-steps {
+    display: none;
+  }
+
+  :root[data-look="new"] .rnl-hero-facts {
+    margin-bottom: 0;
   }
 }

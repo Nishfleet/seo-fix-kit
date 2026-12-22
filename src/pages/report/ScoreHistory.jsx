@@ -23,9 +23,45 @@ function fallbackSteps(options, score, scannedAt) {
     open: null,
     fixedCount: null,
     newCount: null,
+    pagesFixed: null,
+    pagesNew: null,
     fixed: [],
-    new: []
+    new: [],
+    changed: [],
+    changedCount: 0
   }));
+}
+
+const pagesWord = (value) => `${formatCount(value)} ${value === 1 ? "page" : "pages"}`;
+
+function pageNote(step) {
+  const parts = [];
+  if (step.pagesFixed) parts.push(`${formatCount(step.pagesFixed)} fixed`);
+  if (step.pagesNew) parts.push(`${formatCount(step.pagesNew)} new`);
+  if (parts.length) return `${parts.join(", ")} on individual pages`;
+  return step.change && step.pagesFixed === 0 ? "No change on any page" : "";
+}
+
+function ChangedList({ items, total }) {
+  if (!total) return null;
+  return (
+    <div className="rnl-check-list">
+      <h4>
+        Fewer or more pages affected <span>{formatCount(total)}</span>
+      </h4>
+      <ul>
+        {items.map((item) => (
+          <li className={item.severity} key={item.title}>
+            <i aria-hidden="true" />
+            {item.title}
+            <span className="rnl-check-pages">
+              {formatCount(item.before)} → {pagesWord(item.now)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 function TitleList({ heading, items, total }) {
@@ -94,24 +130,19 @@ export function ScoreHistory({ reportId, score, scannedAt }) {
     ])
   ];
   return (
-    <>
-      <Card
-        className="rnl-history"
-        title={
-          <>
-            Score over {points.length} checks{" "}
-            <span className="rnl-history-change">
-              {change === 0 ? "no change" : `${signed(change)} since ${points[0].label}`}
-            </span>
-          </>
-        }
-      >
-        <ScoreChart height={220} label="Score at each check" points={points} />
-      </Card>
-      <div className="rnl-checks-head">
-        <h2>Checks</h2>
-        <TableExportMenu filename="score-history" label="checks" rows={exportRows} />
-      </div>
+    <Card
+      action={<TableExportMenu filename="score-history" label="checks" rows={exportRows} />}
+      className="rnl-history"
+      title={
+        <>
+          Score over {points.length} checks{" "}
+          <span className="rnl-history-change">
+            {change === 0 ? "no change" : `${signed(change)} since ${points[0].label}`}
+          </span>
+        </>
+      }
+    >
+      <ScoreChart height={160} label="Score at each check" points={points} scale />
       <table className="nl-table rnl-checks">
         <caption className="sr-only">Each check of this site, newest first</caption>
         <thead>
@@ -136,9 +167,19 @@ export function ScoreHistory({ reportId, score, scannedAt }) {
         </thead>
         <tbody>
           {newestFirst.map((step) => {
-            const opens = Boolean(step.fixedCount || step.newCount);
+            const opens = Boolean(step.fixedCount || step.newCount || step.changedCount);
             const expanded = open === step.id;
             const date = step.createdAt ? shortDate(step.createdAt) : "Now";
+            const note = pageNote(step);
+            const label = (
+              <>
+                <span className="rnl-check-when">
+                  {date}
+                  {step.id === reportId && <span className="rnl-check-this"> · this report</span>}
+                </span>
+                {note && <span className="rnl-check-note">{note}</span>}
+              </>
+            );
             return (
               <Fragment key={step.id}>
                 <tr aria-current={expanded ? "true" : undefined}>
@@ -152,14 +193,10 @@ export function ScoreHistory({ reportId, score, scannedAt }) {
                         type="button"
                       >
                         <span aria-hidden="true" className="rnl-check-caret" />
-                        {date}
-                        {step.id === reportId && <span className="rnl-check-this"> · this report</span>}
+                        <span className="rnl-check-label">{label}</span>
                       </button>
                     ) : (
-                      <span className="rnl-check-date">
-                        {date}
-                        {step.id === reportId && <span className="rnl-check-this"> · this report</span>}
-                      </span>
+                      <span className="rnl-check-date rnl-check-label">{label}</span>
                     )}
                   </th>
                   <td className="nl-num">{step.score ?? "—"}</td>
@@ -171,8 +208,9 @@ export function ScoreHistory({ reportId, score, scannedAt }) {
                 {expanded && (
                   <tr className="rnl-check-detail" id={`check-${step.id}`}>
                     <td colSpan={6}>
-                      <TitleList heading="Fixed" items={step.fixed} total={step.fixedCount} />
+                      <TitleList heading="Fixed everywhere" items={step.fixed} total={step.fixedCount} />
                       <TitleList heading="New" items={step.new} total={step.newCount} />
+                      <ChangedList items={step.changed || []} total={step.changedCount || 0} />
                     </td>
                   </tr>
                 )}
@@ -181,6 +219,6 @@ export function ScoreHistory({ reportId, score, scannedAt }) {
           })}
         </tbody>
       </table>
-    </>
+    </Card>
   );
 }

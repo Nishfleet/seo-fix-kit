@@ -483,9 +483,10 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   ].filter(Boolean);
   const ignoredCount = report.ignoredFindings?.length || 0;
   const fixedSinceLast = reportDelta?.status === "ready" ? reportDelta.fixedIssues || [] : [];
+  const fixedTotal = Math.max(fixedSinceLast.length, Number(reportDelta?.summary?.fixedIssuesCount) || 0);
   const tabs = [
     { key: "problems", label: "To fix", count: newLook ? issueGroups.length : allGroups.length },
-    { key: "fixed", label: "Fixed", count: fixedSinceLast.length + ignoredCount },
+    { key: "fixed", label: "Fixed", count: (newLook ? fixedTotal : fixedSinceLast.length) + ignoredCount },
     { key: "pages", label: "Pages", count: pageSummaries.length },
     { key: "history", label: "History" },
     { key: "repair", label: "Repair board", extra: true },
@@ -1072,7 +1073,15 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                   </h2>
                 </div>
                 {fixedSinceLast.length && newLook ? (
-                  <IssueTable caption="Problems fixed since the last check" issues={fixedSinceLast} />
+                  <>
+                    <IssueTable caption="Problems fixed since the last check" issues={fixedSinceLast} />
+                    {fixedTotal > fixedSinceLast.length && (
+                      <p className="nl-caption">
+                        Showing {formatCount(fixedSinceLast.length)} of {formatCount(fixedTotal)}. Each row is one
+                        problem on one page.
+                      </p>
+                    )}
+                  </>
                 ) : fixedSinceLast.length ? (
                   <DeltaIssueColumn empty="" issues={fixedSinceLast} title="" tone="fixed" />
                 ) : newLook ? (

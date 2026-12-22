@@ -1,13 +1,14 @@
+import { useState } from "react";
 import { Card, Columns, Panel } from "../../components/look/Look.jsx";
 import { formatCount } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
-import { CrawlBand, CrawlBandKey } from "../../components/look/CrawlBand.jsx";
-import { bandFromPages, pagesPerSquare } from "../../lib/crawl-band.js";
-import { crawlMapSections } from "../../lib/crawl-map.js";
+import { CrawlBand } from "../../components/look/CrawlBand.jsx";
+import { pagesPerSquare } from "../../lib/crawl-band.js";
+import { TONES, crawlMapSections } from "../../lib/crawl-map.js";
 
 const BAND_SQUARES = 48;
-const BAND_STATE = { critical: "critical", warning: "warning", fixed: "fixed" };
-const BAND_RANK = { critical: 0, warning: 1, fixed: 2, fine: 3 };
+const PHONE_SECTIONS = 3;
+const TONE_RANK = { critical: 0, warning: 1, notice: 2, fixed: 3, clean: 4 };
 
 const SEVERITY_WORDS = [
   ["critical", "critical"],
@@ -15,28 +16,48 @@ const SEVERITY_WORDS = [
   ["notice", "notices"]
 ];
 
-function SectionBands({ pages, section, onSection }) {
-  const sections = crawlMapSections(pages);
+function bandCells(tones, per) {
+  const sorted = [...tones].sort((a, b) => TONE_RANK[a] - TONE_RANK[b]);
+  const cells = [];
+  for (let start = 0; start < sorted.length; start += per) {
+    const group = sorted.slice(start, start + per);
+    cells.push({ state: group[0], pages: group.length });
+  }
+  return cells;
+}
+
+function SectionBands({ pages, section, onSection, onAll }) {
+  const sections = crawlMapSections(pages).map((item) => {
+    const tones = item.pages.map((page) => page.tone);
+    const losing = tones.filter((tone) => tone === "critical" || tone === "warning").length;
+    return { ...item, tones, losing };
+  });
   if (!sections.length) return null;
+  sections.sort((a, b) => b.losing - a.losing || b.pages.length - a.pages.length);
   const per = pagesPerSquare(Math.max(...sections.map((item) => item.pages.length)), BAND_SQUARES);
+  const present = new Set(sections.flatMap((item) => item.tones));
   return (
     <div className="rnl-bands">
       <div className="rnl-bands-head">
         <h3 className="nl-card-title">Pages by section</h3>
-        <CrawlBandKey per={per} />
+        <p className="nl-band-key rnl-band-key">
+          <span>{per === 1 ? "Each square is a page" : `Each square is ${per} pages`}</span>
+          {TONES.filter(([tone]) => present.has(tone)).map(([tone, text]) => (
+            <span key={tone}>
+              <i aria-hidden="true" data-tone={tone} />
+              {text}
+            </span>
+          ))}
+        </p>
       </div>
       <ul className="rnl-band-list">
-        {sections.map((item) => {
-          const states = item.pages
-            .map((page) => BAND_STATE[page.tone] || "fine")
-            .sort((a, b) => BAND_RANK[a] - BAND_RANK[b]);
-          const losing = states.filter((state) => state === "critical" || state === "warning").length;
+        {sections.map((item, index) => {
           const count = item.pages.length;
           const pressed = section === item.label;
           return (
-            <li key={item.label}>
+            <li className={index >= PHONE_SECTIONS ? "rnl-band-extra" : undefined} key={item.label}>
               <button
-                aria-label={`Show only ${item.label}: ${formatCount(count)} ${count === 1 ? "page" : "pages"}, ${formatCount(losing)} losing points`}
+                aria-label={`Show only ${item.label}: ${formatCount(count)} ${count === 1 ? "page" : "pages"}, ${formatCount(item.losing)} losing points`}
                 aria-pressed={pressed}
                 className="rnl-band-row"
                 disabled={!onSection}
@@ -44,7 +65,7 @@ function SectionBands({ pages, section, onSection }) {
                 type="button"
               >
                 <span className="rnl-band-name">{item.label}</span>
-                <CrawlBand cells={bandFromPages(states, per)} />
+                <CrawlBand cells={bandCells(item.tones, per)} />
                 <span className="rnl-band-meta">
                   {formatCount(count)} {count === 1 ? "page" : "pages"}
                 </span>
@@ -53,6 +74,11 @@ function SectionBands({ pages, section, onSection }) {
           );
         })}
       </ul>
+      {sections.length > PHONE_SECTIONS && onAll && (
+        <button className="text-button rnl-link rnl-band-all" onClick={onAll} type="button">
+          All {sections.length} sections
+        </button>
+      )}
     </div>
   );
 }
@@ -101,6 +127,8 @@ export function ReportOverview({
   const target = hasScore ? Math.min(100, score + gain) : null;
   const largest = Math.max(1, ...areas.map((area) => area.count));
   const median = medianScore(pages);
+  const [whyOpen, setWhyOpen] = useState(false);
+  const why = hasScore && median !== null && median - score >= 15;
   const breakdown = severityCounts
     .map((count, index) => (count > 0 ? `${formatCount(count)} ${SEVERITY_WORDS[index][count === 1 ? 0 : 1]}` : ""))
     .filter(Boolean)
@@ -119,7 +147,7 @@ export function ReportOverview({
               <div className="rnl-hero-links">
                 {fixed > 0 && (
                   <button className="text-button rnl-link" onClick={() => onTab("fixed")} type="button">
-                    Fixed {formatCount(fixed)}
+                    {formatCount(fixed)} fixed since {since}
                   </button>
                 )}
                 <button className="text-button rnl-link" onClick={() => onTab("history")} type="button">
@@ -145,6 +173,18 @@ export function ReportOverview({
                 </>
               ) : (
                 <span className="rnl-out-of">/100</span>
+              )}
+              {why && (
+                <button
+                  aria-controls="rnl-why"
+                  aria-expanded={whyOpen}
+                  aria-label="Why the site score is below most page scores"
+                  className="rnl-why-toggle"
+                  onClick={() => setWhyOpen((value) => !value)}
+                  type="button"
+                >
+                  ?
+                </button>
               )}
             </p>
             <p className="rnl-hero-facts">
@@ -187,13 +227,15 @@ export function ReportOverview({
                   : "Nothing to fix on the pages checked. Check again after your next change."}
               </p>
             )}
-            {hasScore && median !== null && median - score >= 15 && (
-              <p className="nl-caption rnl-why">
+            {why && (
+              <p className="nl-caption rnl-why" data-open={whyOpen} id="rnl-why">
                 The site score counts every problem on every page, so it sits below most page scores (the middle page
                 scores {median}).
               </p>
             )}
-            {pages.length > 1 && <SectionBands onSection={onSection} pages={pages} section={section} />}
+            {pages.length > 1 && (
+              <SectionBands onAll={() => onTab("pages")} onSection={onSection} pages={pages} section={section} />
+            )}
           </Card>
         </Panel>
       }

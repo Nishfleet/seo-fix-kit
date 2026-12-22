@@ -473,7 +473,8 @@ const server = http.createServer(async (request, response) => {
         pageSummaries,
         segmentBaseline,
         reportUrl,
-        busy
+        busy,
+        busyDrop
       } = JSON.parse((await readBody(request)).toString());
       const id = seedId("acme-widgets-example");
       const report = {
@@ -485,7 +486,7 @@ const server = http.createServer(async (request, response) => {
         ...(rankTracking ? { rankTracking } : {}),
         ...(serpInsights ? { serpInsights } : {}),
         projectedScore: projectedScore(FIXTURE_PLAN, REPORT_FIXTURE.findings),
-        ...(busy ? buildBusyReport() : {}),
+        ...(busy ? buildBusyReport({ drop: busyDrop || {} }) : {}),
         id,
         reportPath: `/beta/reports/${id}`,
         ...(score === undefined ? {} : { score }),
