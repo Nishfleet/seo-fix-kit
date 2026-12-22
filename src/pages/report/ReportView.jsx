@@ -20,7 +20,6 @@ import {
 } from "../../../shared/issue-list.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
-import { Metric } from "../../components/Metric.jsx";
 import { findingAnchor, formatCount } from "../../lib/format.js";
 import { summarizePages } from "../../lib/page-scoring.js";
 import { fetchBrief } from "../../lib/requests.js";
@@ -42,6 +41,8 @@ import { FixKitDownload } from "./FixKitPanel.jsx";
 import { FixRequestStatusPanel, RepairProposalPanel, FixQuotePanel } from "./RepairOfferPanels.jsx";
 import { ScoreBadgePanel } from "./ScoreBadgePanel.jsx";
 import { ScoreRing, ServedErrorNotice } from "./ScoreRing.jsx";
+import { ReportMenu } from "./ReportMenu.jsx";
+import "./report-ledger.css";
 import { ScoreGain, SearchValue } from "./ScoreGain.jsx";
 import { TeamRepairBoard } from "./TeamRepairBoard.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
@@ -488,9 +489,6 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
       <header className="report-header">
         <div className="report-header-main">
           <h1>{new URL(report.url).hostname}</h1>
-          <a className="report-header-url" href={report.url} target="_blank" rel="noreferrer">
-            {report.url}
-          </a>
           <p className="report-header-meta">
             <span>Audited {scannedAt}</span>
             <span>
@@ -503,19 +501,21 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             {expiresAt && <span>Kept until {expiresAt}</span>}
             {report.storageNote && <span>{report.storageNote}</span>}
           </p>
-          <div className="report-header-actions">
-            <button className="app-button" disabled={rerunStatus === "loading"} onClick={onRerun} type="button">
-              {rerunStatus === "loading" ? "Checking…" : "Check again"}
-            </button>
-            <CopyButton className="app-button-secondary" label="Copy link" value={shareUrl} />
-            <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/client.pdf`}>
+        </div>
+        <div className="report-header-actions">
+          <ReportMenu>
+            <a className="report-menu-item" href={report.url} target="_blank" rel="noreferrer">
+              Visit the site
+            </a>
+            <CopyButton className="report-menu-item" label="Copy link" value={shareUrl} />
+            <DownloadLink className="report-menu-item" href={`/api/reports/${report.id}/client.pdf`}>
               Download PDF
             </DownloadLink>
-            <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/issues.xlsx`}>
+            <DownloadLink className="report-menu-item" href={`/api/reports/${report.id}/issues.xlsx`}>
               Download Excel
             </DownloadLink>
             <a
-              className="app-button-secondary"
+              className="report-menu-item"
               href={`/api/reports/${report.id}/brief.md`}
               onClick={(event) => {
                 event.preventDefault();
@@ -527,26 +527,61 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             >
               Download brief
             </a>
-          </div>
-          {report.id && (
-            <ReportLanguagePicker
-              onChange={(language, dictionary) => setTranslation({ language, dictionary })}
-              reportId={report.id}
-            />
-          )}
-          {briefError && (
-            <p className="report-rerun-status error" role="alert">
-              {briefError}
-            </p>
-          )}
-          {onRerun && rerunMessage && (
-            <p className={`report-rerun-status ${rerunStatus}`} role="status">
-              {rerunMessage}
-            </p>
-          )}
+            {report.id && (
+              <div className="report-menu-field">
+                <ReportLanguagePicker
+                  onChange={(language, dictionary) => setTranslation({ language, dictionary })}
+                  reportId={report.id}
+                />
+              </div>
+            )}
+          </ReportMenu>
+          <button className="app-button" disabled={rerunStatus === "loading"} onClick={onRerun} type="button">
+            {rerunStatus === "loading" ? "Checking…" : "Check again"}
+          </button>
         </div>
-        <ScoreRing report={report} />
+        {briefError && (
+          <p className="report-rerun-status error" role="alert">
+            {briefError}
+          </p>
+        )}
+        {onRerun && rerunMessage && (
+          <p className={`report-rerun-status ${rerunStatus}`} role="status">
+            {rerunMessage}
+          </p>
+        )}
       </header>
+      <section className="report-summary" aria-label="Audit summary">
+        <ScoreRing report={report} />
+        <p>
+          {issues.length ? (
+            <>
+              <strong>
+                {formatCount(issues.length)} {issues.length === 1 ? "problem" : "problems"}
+              </strong>
+              {": "}
+              {[
+                [report.summary?.critical, "critical"],
+                [report.summary?.warnings, report.summary?.warnings === 1 ? "warning" : "warnings"],
+                [report.summary?.notices, report.summary?.notices === 1 ? "notice" : "notices"]
+              ]
+                .filter(([count]) => count > 0)
+                .map(([count, label]) => `${formatCount(count)} ${label}`)
+                .join(", ")}
+              .
+            </>
+          ) : (
+            <strong>No problems found.</strong>
+          )}
+          {report.projectedScore?.to > report.projectedScore?.from && (
+            <>
+              {" "}
+              Fix the ones below and your score could rise by about{" "}
+              <strong>{report.projectedScore.to - report.projectedScore.from} points</strong>.
+            </>
+          )}
+        </p>
+      </section>
       <ServedErrorNotice report={report} />
       {report.id && (
         <Suspense fallback={null}>
@@ -589,13 +624,6 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
           <ReportAssistant reportId={report.id} />
         </Suspense>
       )}
-
-      <section className="app-stats report-stats" aria-label="Audit summary">
-        <Metric label="Critical" tone="critical" value={report.summary?.critical || 0} />
-        <Metric label="Warnings" tone="warning" value={report.summary?.warnings || 0} />
-        <Metric label="Notices" tone="notice" value={report.summary?.notices || 0} />
-        <Metric label="False alarms filtered" tone="good" value={report.summary?.guardedFalsePositives || 0} />
-      </section>
 
       <ReportTabs selectRef={tabsRef} tabs={tabs}>
         {(active) => (
@@ -641,12 +669,6 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                 ) : (
                   <p className="app-card-text">Nothing to fix. Rerun after you change content or templates.</p>
                 )}
-                {report.projectedScore?.to > report.projectedScore?.from && (
-                  <p className="verdict-projection">
-                    Fix these and your score could rise by about{" "}
-                    <strong>{report.projectedScore.to - report.projectedScore.from} points</strong>.
-                  </p>
-                )}
                 {topThree.length > 0 && (
                   <div className="verdict-actions">
                     <CopyButton
@@ -657,10 +679,6 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                     <small>One prompt with the top 5 fixes, ready for ChatGPT, Claude, Cursor or Lovable.</small>
                   </div>
                 )}
-                <p className="app-footnote">
-                  We load each page in Chromium and compare it with the raw HTML. Problems that go away once the page
-                  loads are filtered out as false alarms.
-                </p>
               </section>
 
               <section className="findings-section" aria-labelledby="findings-title">
@@ -700,43 +718,48 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                         value={issueQuery}
                       />
                     </label>
-                    {issueCategories.length > 1 && (
-                      <label>
-                        <span className="visually-hidden">Category</span>
-                        <select
-                          onChange={(event) => setIssueCategoryFilter(event.target.value)}
-                          value={issueCategoryFilter}
-                        >
-                          <option value="all">All categories</option>
-                          {issueCategories.map((item) => (
-                            <option key={item.key} value={item.key}>
-                              {item.label} ({item.count})
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                    <label>
-                      <span className="visually-hidden">Sort by</span>
-                      <select onChange={(event) => setIssueSort(event.target.value)} value={issueSort}>
-                        {ISSUE_SORTS.map((item) => (
-                          <option key={item.key} value={item.key}>
-                            Sort: {item.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    {!report.teaser && (
-                      <TableExport
-                        className="table-export-inline"
-                        filename={`${report.domain || report.url || "report"}-problems`}
-                        label="problems"
-                        rows={issueRows(visibleIssues, report.repairPlan || [])}
-                      />
-                    )}
-                    {!report.teaser && report.id && (
-                      <SavedViews filters={problemFilters} onApply={setProblemFilters} scope="problems" />
-                    )}
+                    <details className="issue-more">
+                      <summary>Sort, save or export</summary>
+                      <div className="issue-more-panel">
+                        {issueCategories.length > 1 && (
+                          <label>
+                            <span className="visually-hidden">Category</span>
+                            <select
+                              onChange={(event) => setIssueCategoryFilter(event.target.value)}
+                              value={issueCategoryFilter}
+                            >
+                              <option value="all">All categories</option>
+                              {issueCategories.map((item) => (
+                                <option key={item.key} value={item.key}>
+                                  {item.label} ({item.count})
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                        <label>
+                          <span className="visually-hidden">Sort by</span>
+                          <select onChange={(event) => setIssueSort(event.target.value)} value={issueSort}>
+                            {ISSUE_SORTS.map((item) => (
+                              <option key={item.key} value={item.key}>
+                                Sort: {item.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        {!report.teaser && (
+                          <TableExport
+                            className="table-export-inline"
+                            filename={`${report.domain || report.url || "report"}-problems`}
+                            label="problems"
+                            rows={issueRows(visibleIssues, report.repairPlan || [])}
+                          />
+                        )}
+                        {!report.teaser && report.id && (
+                          <SavedViews filters={problemFilters} onApply={setProblemFilters} scope="problems" />
+                        )}
+                      </div>
+                    </details>
                   </div>
                 )}
                 {issueFiltersOn && (
