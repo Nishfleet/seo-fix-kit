@@ -66,7 +66,7 @@ export function CrawlMap({ pages, previous }) {
         {sections.map((section, sectionIndex) => (
           <li key={section.label}>
             <span className="crawl-map-label" aria-hidden="true">
-              <code>{section.label}</code>
+              {section.label.startsWith("/") ? <code>{section.label}</code> : <strong>{section.label}</strong>}
               <span>{section.pages.length.toLocaleString("en-US")} pages</span>
             </span>
             <SectionSquares active={active} onPick={setActive} section={section} sectionIndex={sectionIndex} />
