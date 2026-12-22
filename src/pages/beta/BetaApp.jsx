@@ -58,6 +58,7 @@ import "../../design/app-ledger.css";
 import "../../design/new-look.css";
 import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
+import { forgetAccountSummary } from "../../lib/account-warmup.js";
 import { newLookOn } from "../../lib/new-look.js";
 newLookOn();
 
@@ -152,11 +153,15 @@ export function BetaApp() {
     staleTime: 5 * 60_000
   });
   const session = sessionQuery.data;
-  const isAuthed = session === undefined ? storageGet(BETA_SESSION_KEY) === "1" : Boolean(session);
+  const isAuthed =
+    session === undefined
+      ? storageGet(BETA_SESSION_KEY) === "1" || Boolean(queryClient.getQueryData(queryKeys.account))
+      : Boolean(session);
   const ownerEmail =
     session === undefined ? inviteParams.get("email") || storageGet(BETA_EMAIL_KEY) || "" : session?.ownerEmail || "";
 
   function clearPrivateData() {
+    forgetAccountSummary();
     queryClient.removeQueries({ predicate: (query) => !SESSION_QUERY_ROOTS.has(query.queryKey[0]) });
   }
 
