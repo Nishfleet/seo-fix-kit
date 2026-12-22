@@ -10,6 +10,7 @@ import { createTestD1 } from "../test/support/d1.mjs";
 import { fakeWordPress } from "../test/support/fake-wordpress.mjs";
 import { projectedScore, withScoreGains } from "../shared/audit-engine.js";
 import { rankRepairPlanBySearchValue } from "../shared/search-data.js";
+import { buildBusyReport } from "./fixtures/busy-report.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, ".cloudflare/output/v1/workers/default/assets");
@@ -471,7 +472,8 @@ const server = http.createServer(async (request, response) => {
         keywordVolumeMonths,
         pageSummaries,
         segmentBaseline,
-        reportUrl
+        reportUrl,
+        busy
       } = JSON.parse((await readBody(request)).toString());
       const id = seedId("acme-widgets-example");
       const report = {
@@ -483,6 +485,7 @@ const server = http.createServer(async (request, response) => {
         ...(rankTracking ? { rankTracking } : {}),
         ...(serpInsights ? { serpInsights } : {}),
         projectedScore: projectedScore(FIXTURE_PLAN, REPORT_FIXTURE.findings),
+        ...(busy ? buildBusyReport() : {}),
         id,
         reportPath: `/beta/reports/${id}`,
         ...(score === undefined ? {} : { score }),
