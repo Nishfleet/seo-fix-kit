@@ -165,9 +165,7 @@ function SetupSteps({ steps, onAudit }) {
     <section className="home-section home-setup" aria-labelledby="onboarding-title">
       <div className="home-section-head">
         <h2 id="onboarding-title">Set up your account</h2>
-        <span className="app-progress-label">
-          {doneCount} of {steps.length} done
-        </span>
+        <span className="app-progress-label">{`${doneCount} of ${steps.length} done`}</span>
       </div>
       <ol className="home-steps">
         {steps.map((step) => (

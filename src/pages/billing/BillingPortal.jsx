@@ -301,11 +301,7 @@ function ReferralCard({ referral }) {
           Give {referral.percent}%, get {referral.percent}% <HelpLink article="referrals" label="Referrals" />
         </h2>
       </div>
-      <p className="app-card-text">
-        Share your link. Anyone who signs up with it gets {referral.percent}% off their first Fix Pack. When they pay,
-        your next Fix Pack or first month of Pro is {referral.percent}% off too, applied at checkout with no code to
-        enter.
-      </p>
+      <p className="app-card-text">{`Share your link. Anyone who signs up with it gets ${referral.percent}% off their first Fix Pack. When they pay, your next Fix Pack or first month of Pro is ${referral.percent}% off too, applied at checkout with no code to enter.`}</p>
       <div className="referral-link">
         <code>{referral.url}</code>
         <button className="app-button-secondary" onClick={copy} type="button">
@@ -336,8 +332,7 @@ function UpgradeConfirm({ upgrade, busy, onConfirm, onCancel }) {
           {next && (
             <>
               {" "}
-              The first charge is {upgrade.nextAmount} on {formatDate(upgrade.nextBillingDate)}, unless you cancel
-              before then.
+              {`The first charge is ${upgrade.nextAmount} on ${formatDate(upgrade.nextBillingDate)}, unless you cancel before then.`}
             </>
           )}
         </p>
@@ -345,12 +340,7 @@ function UpgradeConfirm({ upgrade, busy, onConfirm, onCancel }) {
         <p className="app-card-text">
           You pay <strong>{upgrade.dueToday || "the prorated difference"}</strong> today for the rest of this billing
           period, charged to the card on your Pro plan.
-          {next && (
-            <>
-              {" "}
-              Then {upgrade.nextAmount} from {formatDate(upgrade.nextBillingDate)}.
-            </>
-          )}
+          {next && <> {`Then ${upgrade.nextAmount} from ${formatDate(upgrade.nextBillingDate)}.`}</>}
         </p>
       )}
       <p className="app-footnote">If the payment fails you stay on Pro and nothing changes.</p>
@@ -380,21 +370,18 @@ function TrialTimeline({ days, price = "", cadence = "", shopify = false }) {
           <strong>Today</strong> Full Pro access. Nothing is charged.
         </li>
         <li>
-          <strong>Day {trialReminderDay(days)}</strong> We email you a reminder.
+          <strong>{`Day ${trialReminderDay(days)}`}</strong> We email you a reminder.
         </li>
         <li>
-          <strong>Day {days}</strong>{" "}
+          <strong>{`Day ${days}`}</strong>{" "}
           {price ? (
-            <>
-              {price}
-              {yearly ? " a year" : " a month"}, unless you cancel.
-            </>
+            <>{yearly ? `${price} a year, unless you cancel.` : `${price} a month, unless you cancel.`}</>
           ) : (
             <>Pro continues at the price shown at checkout, unless you cancel.</>
           )}
         </li>
         <li>
-          <strong>Any time</strong> Cancel in {CANCEL_CLICKS} clicks under Billing.
+          <strong>Any time</strong> {`Cancel in ${CANCEL_CLICKS} clicks under Billing.`}
         </li>
       </ol>
       <p className="app-footnote">
@@ -545,15 +532,17 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const planText = agencyActive ? (
     <>
       Agency Workspace is on. Every report is unlocked, with client links and white-label reports.
-      {trialEndsAt && <> Your free trial ends {formatDate(trialEndsAt)}. Cancel before then and you pay nothing.</>}
+      {trialEndsAt && (
+        <> {`Your free trial ends ${formatDate(trialEndsAt)}. Cancel before then and you pay nothing.`}</>
+      )}
     </>
   ) : monitoringActive ? (
     <>
       Pro is on. Every report is unlocked and your verified sites are rerun every week.
       {trialEndsAt ? (
-        <> Your free trial ends {formatDate(trialEndsAt)}. Cancel before then and you pay nothing.</>
+        <> {`Your free trial ends ${formatDate(trialEndsAt)}. Cancel before then and you pay nothing.`}</>
       ) : renewsAt && !billing?.manageBilling ? (
-        <> Renews {formatDate(renewsAt)}.</>
+        <> {`Renews ${formatDate(renewsAt)}.`}</>
       ) : (
         ""
       )}

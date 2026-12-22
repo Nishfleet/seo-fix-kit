@@ -294,7 +294,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
           {!results.length &&
             (look ? (
               <p className="command-menu-empty command-nl-empty">
-                No results for “{query.trim()}”.{" "}
+                {`No results for “${query.trim()}”.`}{" "}
                 <button
                   className="text-button"
                   onClick={() => {
@@ -308,7 +308,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
                 </button>
               </p>
             ) : (
-              <p className="command-menu-empty">Nothing matches “{query}”.</p>
+              <p className="command-menu-empty">{`Nothing matches “${query}”.`}</p>
             ))}
           <p className="command-menu-foot">
             <span>
