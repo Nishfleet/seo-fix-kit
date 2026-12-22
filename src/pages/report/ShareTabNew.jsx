@@ -66,7 +66,8 @@ function useRowStates(report) {
         : domains.length
           ? `${domains[0].domain}, not verified`
           : "None",
-    badge: !badge.data ? "" : badge.data.badge ? "On" : "Off"
+    badge: !badge.data ? "" : badge.data.badge ? "On" : "Off",
+    domainOff: tools.data?.domainsEnabled === false
   };
 }
 
@@ -106,7 +107,7 @@ export default function ShareTabNew({ report }) {
       <section aria-labelledby="share-nl-more-title" className="share-nl-more">
         <h2 id="share-nl-more-title">More ways to share</h2>
         <ul className="share-nl-rows">
-          {ROWS.map((item) => (
+          {ROWS.filter((item) => !(item.key === "domain" && states.domainOff)).map((item) => (
             <li key={item.key}>
               <button className="share-nl-row" onClick={() => setOpen(item.key)} type="button">
                 <span className="share-nl-row-main">

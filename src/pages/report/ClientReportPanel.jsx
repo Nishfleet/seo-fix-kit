@@ -42,6 +42,7 @@ export function ClientReportPanel({ report, view = "all" }) {
   const shares = tools.data?.shares || NO_ITEMS;
   const domains = tools.data?.domains || NO_ITEMS;
   const brandingUnlocked = tools.data?.unlocked !== false;
+  const domainsEnabled = tools.data?.domainsEnabled !== false;
   const [domainName, setDomainName] = useState("");
   const [clientName, setClientName] = useState(() => safeHostnameLabel(report.url));
   const [password, setPassword] = useState("");
@@ -452,7 +453,7 @@ export function ClientReportPanel({ report, view = "all" }) {
         {brandingUnlocked ? (
           <>
             {brandingCard}
-            {domainCard}
+            {domainsEnabled && domainCard}
           </>
         ) : (
           brandingCard

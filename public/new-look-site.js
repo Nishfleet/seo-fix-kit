@@ -485,7 +485,7 @@
       li.append(make("span", { className: "client-fixed" }, "Fixed"), make("span", {}, text), make("span", { className: "client-gain" }, gain));
       fixes.append(li);
     }
-    card.append(top, score, fixes, make("p", { className: "check-example-note" }, "Example report. Client reports, share links and PDFs carry your logo, colours and domain."));
+    card.append(top, score, fixes, make("p", { className: "check-example-note" }, "Example report. Client reports, share links and PDFs carry your logo and colours."));
     start.after(card);
   };
 

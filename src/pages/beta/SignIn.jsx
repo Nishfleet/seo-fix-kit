@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { inboxFor } from "../../lib/inbox.js";
+import { useNewLook } from "../../lib/new-look.js";
 import { passkeysSupported } from "../../lib/passkeys-support.js";
 import { verifyAccessCode } from "../../lib/requests.js";
 import { CHECK_URL_KEY } from "../../lib/constants.js";
@@ -24,6 +25,7 @@ export function SignIn({
   returningToReport = false,
   status
 }) {
+  useNewLook();
   const [useCode, setUseCode] = useState(() => Boolean(inviteCode));
   const [linkSent, setLinkSent] = useState(
     () =>

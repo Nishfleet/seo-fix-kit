@@ -62,8 +62,10 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
   expect(sent).toContain(`<strong>${shown}</strong><small>/100</small>`);
 
   await page.goto(`/beta/reports/${id}?look=new`);
-  const path = page.locator(".rnl-path");
-  await expect(path.getByRole("heading", { name: `After the first ${picked} fixes` })).toBeVisible();
+  const path = page.locator(".rnl-hero");
+  await expect(
+    path.getByRole("heading", { name: `Score after the first ${picked === 1 ? "fix" : `${picked} fixes`}` })
+  ).toBeVisible();
   await expect(path.locator(".rnl-path-figure strong")).toHaveText(String(shown));
 });
 
@@ -99,6 +101,7 @@ test("in the new look the Share tab leads with a client link and opens each sett
   await expect(send.locator(".client-share-row")).toContainText("Expires");
 
   await expect(share.getByRole("button", { name: /^Score badge/ })).toContainText("Off");
+  await expect(share.getByRole("button", { name: /^Custom domain/ })).toHaveCount(0);
   await share.getByRole("button", { name: /^Branding/ }).click();
   const branding = page.getByRole("dialog", { name: "Branding" });
   await branding.getByLabel("Agency name").fill("Northlight Digital");

@@ -38,5 +38,23 @@ export function answerCounts(summary) {
       answers += counts.answers;
       named += counts.named;
     }
-  return { answers, named, noAnswer, rate: answers ? Math.round((named * 100) / answers) : 0 };
+  const missing = Number.isFinite(summary?.errors) ? summary.errors : noAnswer;
+  return { answers, named, noAnswer: missing, rate: answers ? Math.round((named * 100) / answers) : 0 };
+}
+
+/** @param {any} summary
+ * @returns {{ silent: string[], silentCells: number }}
+ */
+export function silentEngines(summary) {
+  const seen = new Map();
+  for (const row of summary?.prompts || [])
+    for (const [key, cell] of Object.entries(row.providers || {})) {
+      if (!cell) continue;
+      const entry = seen.get(key) || { cells: 0, errors: 0 };
+      entry.cells += 1;
+      if (cell.error) entry.errors += 1;
+      seen.set(key, entry);
+    }
+  const silent = [...seen.entries()].filter(([, entry]) => entry.cells > 0 && entry.errors === entry.cells);
+  return { silent: silent.map(([key]) => key), silentCells: silent.reduce((sum, [, entry]) => sum + entry.cells, 0) };
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { summarizeRun } from "../shared/ai-visibility.js";
-import { answerCounts, cellCounts, dotState, rowMissed } from "../src/lib/ai-visibility-counts.js";
+import { answerCounts, cellCounts, dotState, rowMissed, silentEngines } from "../src/lib/ai-visibility-counts.js";
 
 const site = { brand: { name: "Acme", host: "acme.com" }, competitors: [{ name: "Rival", host: "rival.com" }] };
 const sample = (provider, prompt, mentioned, extra = {}) => ({
@@ -63,4 +63,14 @@ test("older summaries without per-cell counts still count one answer per cell", 
   assert.deepEqual(cellCounts({ mentioned: true }), { answers: 1, named: 1 });
   assert.deepEqual(cellCounts({ mentioned: false }), { answers: 1, named: 0 });
   assert.equal(cellCounts({ error: true }), null);
+});
+
+test("an engine that sent nothing back for every question is named as silent", () => {
+  const summary = {
+    prompts: [
+      { providers: { openai: { mentioned: true }, perplexity: { error: "x" }, gemini: { error: "y" } } },
+      { providers: { openai: { mentioned: false }, perplexity: { error: "x" }, gemini: { mentioned: true } } }
+    ]
+  };
+  assert.deepEqual(silentEngines(summary), { silent: ["perplexity"], silentCells: 2 });
 });

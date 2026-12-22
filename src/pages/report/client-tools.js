@@ -15,6 +15,7 @@ export async function fetchClientTools(reportId) {
     shares: sharesPayload.shares || [],
     paused: sharesPayload.paused === true,
     domains: domainsPayload.domains || [],
+    domainsEnabled: domainsPayload.enabled !== false || (domainsPayload.domains || []).length > 0,
     agencyActive: sharesPayload.agencyWorkspace?.status === "active"
   };
 }
