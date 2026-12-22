@@ -360,10 +360,10 @@ test("the overview shows each site's progress and the Alerts page switches audit
   await request.post("/__e2e/reports", { data: { ownerEmail: email } });
   await page.goto(link);
 
-  const progress = page.getByRole("region", { name: "Your progress" });
+  const progress = page.getByRole("region", { name: "Your sites" });
   const site = progress.getByRole("link", { name: /acme-widgets\.example/ });
-  await expect(site).toContainText("2 checks since");
-  await expect(site.locator(".progress-change.good")).toHaveText("▲ 8");
+  await expect(site).toContainText("in the latest audit");
+  await expect(site.locator(".progress-change.good")).toHaveText(/^\+8 since /);
   await expect(site.locator(".progress-spark")).toBeVisible({ visible: !testInfo.project.name.includes("mobile") });
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
@@ -390,7 +390,7 @@ test("an owner's dated note shows as a marker on the score trend with a readable
   await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 12, daysAgo: 30 } });
   await request.post("/__e2e/reports", { data: { ownerEmail: email } });
   await page.goto(link);
-  await expect(page.getByRole("region", { name: "Your progress" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your sites" })).toBeVisible();
   const day = new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
   const saved = await page.request.post("/api/sites/acme-widgets.example/notes", {
     data: { day, text: "Launched the new homepage" }
@@ -398,7 +398,7 @@ test("an owner's dated note shows as a marker on the score trend with a readable
   expect(saved.status()).toBe(201);
   await page.reload();
 
-  const progress = page.getByRole("region", { name: "Your progress" });
+  const progress = page.getByRole("region", { name: "Your sites" });
   await progress.getByText(/notes? on this trend/).click();
   await expect(progress.locator(".spark-notes-details li", { hasText: "Launched the new homepage" })).toBeVisible();
   if (!testInfo.project.name.includes("mobile")) {
