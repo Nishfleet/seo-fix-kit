@@ -1,5 +1,6 @@
 import { appendReportDeltaBrief, buildReportDelta, reportIssueFingerprints } from "../../shared/report-delta.js";
 import { segmentBaseline } from "../../shared/page-segments.js";
+import { buildHomeDigest } from "../../shared/home-digest.js";
 import { deskIndex } from "../../shared/agent-desk.js";
 import { peerFields } from "../../shared/peer-benchmark.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
@@ -204,6 +205,14 @@ async function preserveProtectedFixRequestReport(env, reportId) {
   return preserved.reportChanges === 1;
 }
 
+function safeHomeDigest(report, previousReport, reportDelta) {
+  try {
+    return buildHomeDigest(report, previousReport, reportDelta);
+  } catch {
+    return null;
+  }
+}
+
 async function saveAuditReportWithContext(report, env, access, origin, { jobId = "" } = {}) {
   const id = makePrivateReportId(report.url);
   const now = new Date().toISOString();
@@ -216,6 +225,7 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
   const reportDelta = buildReportDelta(current, previousReport);
   const saved = {
     ...current,
+    summary: { ...current.summary, home: safeHomeDigest(current, previousReport, reportDelta) },
     id,
     reportPath: `/beta/reports/${id}`,
     reportUrl: `${origin}/beta/reports/${id}`,

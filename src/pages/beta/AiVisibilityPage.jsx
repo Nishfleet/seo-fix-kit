@@ -13,7 +13,7 @@ import {
   runAiVisibilitySite,
   updateAiVisibilitySite
 } from "../../lib/requests.js";
-import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
+import { PROVIDER_LABELS, enginesForSite } from "../../../shared/ai-visibility.js";
 import { rangeText } from "../../../shared/rate-range.js";
 import {
   CitedSourceValue,
@@ -266,9 +266,16 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
   const newLook = useNewLook();
   const dateText = newLook ? lookDate : shortDate;
   const error = run.error || toggle.error || remove.error;
-  const asked = summary?.engines?.length
-    ? summary.engines.map((key) => PROVIDER_LABELS[key] || key)
-    : engines.filter((engine) => !engine.optIn).map((engine) => PROVIDER_LABELS[engine.key] || engine.key);
+  const label = (key) => PROVIDER_LABELS[key] || key;
+  const askedKeys = enginesForSite(engines, site.engines || []).map((engine) => engine.key);
+  const lastKeys = summary?.engines || [];
+  const asked = (askedKeys.length ? askedKeys : lastKeys).map(label);
+  const lastDiffers =
+    askedKeys.length > 0 &&
+    lastKeys.length > 0 &&
+    (lastKeys.length !== askedKeys.length || lastKeys.some((key) => !askedKeys.includes(key)));
+  const cadence = Number(site.cadenceDays) || 7;
+  const every = cadence === 7 ? "every week" : cadence === 1 ? "every day" : `every ${cadence} days`;
   const count = site.prompts.length + (site.local?.areas?.length || 0) * 2;
   const status = site.running
     ? `Checking now: ${site.running.progress.done} of ${site.running.progress.total} answers`
@@ -337,7 +344,8 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
         }
         description={
           <>
-            {count} question{count === 1 ? "" : "s"} asked to {listText(asked)} every week · {status}
+            {count} question{count === 1 ? "" : "s"} asked to {listText(asked)} {every} · {status}
+            {lastDiffers && ` · The last check asked ${listText(lastKeys.map(label))}`}
             {site.status === "paused" && " · Paused"}
           </>
         }
