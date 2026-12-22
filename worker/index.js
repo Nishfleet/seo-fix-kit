@@ -12,6 +12,7 @@ import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.j
 import * as support from "./routes/support.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
+import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
 import { shellWithSummary, wantsInlineSummary } from "./lib/beta-shell.js";
 import { isSafeUuid } from "./lib/text.js";
 import { apiRateLimits, rateLimitHeaders } from "./lib/api-key-caps.js";
@@ -1094,9 +1095,9 @@ app.use("*", async (c, next) => {
   await next();
   if (c.req.method !== "GET" || !c.res || c.res.status !== 200) return;
   if (!LIVE_COPY_TYPES.test(c.res.headers.get("content-type") || "")) return;
-  if (liveCmsNames(c.env).length === 3) return;
+  if (liveCmsNames(c.env).length === 3 && reportDomainsOn(c.env)) return;
   const text = await c.res.clone().text();
-  const live = withLiveCmsClaims(text, c.env);
+  const live = withLiveReportDomainClaims(withLiveCmsClaims(text, c.env), c.env);
   if (live === text) return;
   const headers = new Headers(c.res.headers);
   headers.delete("content-length");
