@@ -1,0 +1,305 @@
+:root[data-look="new"] .share-nl {
+  color: var(--ink);
+  display: grid;
+  gap: 32px;
+  max-width: 720px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .share-nl h2 {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 0;
+}
+
+:root[data-look="new"] .share-nl-send {
+  display: grid;
+  gap: 4px;
+}
+
+:root[data-look="new"] .share-nl-lede {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 12px;
+}
+
+:root[data-look="new"] .share-nl-send-body {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .share-nl-send-form {
+  display: grid;
+  gap: 12px;
+}
+
+:root[data-look="new"] .share-nl-send-row {
+  align-items: end;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root[data-look="new"] .share-nl-send-row > div,
+:root[data-look="new"] .share-nl-options-body {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .share-nl-send-form label {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+:root[data-look="new"] .share-nl-options-body label:not(:first-child) {
+  margin-top: 10px;
+}
+
+:root[data-look="new"] .share-nl-send-form input {
+  min-width: 0;
+  width: 100%;
+}
+
+:root[data-look="new"] .share-nl-options > summary {
+  color: var(--ink-2);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 14px;
+  gap: 6px;
+  list-style: none;
+}
+
+:root[data-look="new"] .share-nl-options > summary::-webkit-details-marker {
+  display: none;
+}
+
+:root[data-look="new"] .share-nl-options > summary::after {
+  content: "▾";
+  font-size: 12px;
+}
+
+:root[data-look="new"] .share-nl-options[open] > summary::after {
+  content: "▴";
+}
+
+:root[data-look="new"] .share-nl-options > summary:hover {
+  color: var(--ink);
+}
+
+:root[data-look="new"] .share-nl-options-body {
+  max-width: 420px;
+  padding-top: 12px;
+}
+
+:root[data-look="new"] .share-nl .client-share-list {
+  border-top: 1px solid var(--line-1);
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+:root[data-look="new"] .share-nl .client-share-row {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line-1);
+  border-radius: 0;
+  display: grid;
+  gap: 8px 16px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 12px 0;
+}
+
+:root[data-look="new"] .share-nl .client-share-row > div:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .share-nl .client-share-row strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:root[data-look="new"] .share-nl .client-share-row span,
+:root[data-look="new"] .share-nl .client-share-row code {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+:root[data-look="new"] .share-nl .client-share-row code {
+  background: none;
+  overflow: hidden;
+  padding: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .share-nl .client-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+:root[data-look="new"] .share-nl .client-share-list > .quiet-note {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0;
+  padding: 12px 0;
+}
+
+:root[data-look="new"] .share-nl-rows {
+  border-top: 1px solid var(--line-1);
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .share-nl-rows > li {
+  border-bottom: 1px solid var(--line-1);
+}
+
+:root[data-look="new"] .share-nl-row {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+  padding: 14px 8px;
+  text-align: start;
+  width: 100%;
+}
+
+:root[data-look="new"] .share-nl-row:hover {
+  background: var(--surface-hover);
+}
+
+:root[data-look="new"] .share-nl-row-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .share-nl-row-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:root[data-look="new"] .share-nl-row-text {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+:root[data-look="new"] .share-nl-row-state {
+  color: var(--ink-2);
+  font-size: 14px;
+  max-width: 220px;
+  overflow: hidden;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .share-nl-row .icon {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .share-nl-panel .akit-nl-section:first-child,
+:root[data-look="new"] .share-nl-panel .side-panel-body > .app-card:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+:root[data-look="new"] .share-nl-panel .akit-nl-section:first-child .app-card-head h2,
+:root[data-look="new"] .share-nl-panel .score-badge-panel > .app-card-head {
+  display: none;
+}
+
+:root[data-look="new"] .share-nl-panel .score-badge-panel {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+:root[data-look="new"] .share-nl-panel .client-report-card {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+:root[data-look="new"] .share-nl-panel .client-report-card-head strong {
+  display: none;
+}
+
+:root[data-look="new"] .share-nl-panel .share-nl-card {
+  display: grid;
+  gap: 16px;
+}
+
+:root[data-look="new"] .share-nl-panel-wide {
+  width: min(920px, 100vw);
+}
+
+:root[data-look="new"] .share-nl-panel .akit-nl-preview {
+  top: 0;
+}
+
+@media (max-width: 900px) {
+  :root[data-look="new"] .share-nl-panel .akit-nl-proposal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  :root[data-look="new"] .share-nl-send-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .share-nl .client-share-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .share-nl-row {
+    gap: 4px 12px;
+    grid-template-columns: minmax(0, 1fr) 16px;
+    padding: 14px 4px;
+  }
+
+  :root[data-look="new"] .share-nl-row-state {
+    grid-column: 1;
+    grid-row: 2;
+    max-width: none;
+    text-align: start;
+  }
+
+  :root[data-look="new"] .share-nl-row .icon {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+:root[data-look="new"] .share-nl-send-row > .app-button {
+  min-height: 40px;
+}
+
+:root[data-look="new"] .share-nl-panel form.client-report-card {
+  display: flex;
+  flex-direction: column;
+}
+
+:root[data-look="new"] .share-nl-panel form.client-report-card > .client-report-card-head {
+  order: 1;
+  padding-top: 20px;
+}

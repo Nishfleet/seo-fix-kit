@@ -67,6 +67,7 @@ const FirstReportTour = lazy(() => import("./FirstReportTour.jsx"));
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const AgencyKitPanel = lazy(() => import("./AgencyKitPanel.jsx"));
+const ShareTabNew = lazy(() => import("./ShareTabNew.jsx"));
 const ReportAssistant = lazy(() => import("./ReportAssistant.jsx"));
 const ReportConnections = lazy(() => import("./ReportConnections.jsx"));
 const CallRailProofPanel = lazy(() =>
@@ -1284,11 +1285,19 @@ export function ReportView({
             )}
 
             <div className="report-tab-panel" hidden={active !== "share"} {...tabPanelProps("share")}>
-              <ScoreBadgePanel report={report} />
-              <ClientReportPanel report={report} />
-              <Suspense fallback={null}>
-                <AgencyKitPanel report={report} />
-              </Suspense>
+              {newLook ? (
+                <Suspense fallback={null}>
+                  <ShareTabNew report={report} />
+                </Suspense>
+              ) : (
+                <>
+                  <ScoreBadgePanel report={report} />
+                  <ClientReportPanel report={report} />
+                  <Suspense fallback={null}>
+                    <AgencyKitPanel report={report} />
+                  </Suspense>
+                </>
+              )}
             </div>
           </>
         )}
