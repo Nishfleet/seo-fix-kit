@@ -1,5 +1,16 @@
 # Social lead finder: people asking for SEO help, with a mini audit and a drafted reply
 
+> **Switched off (22 Dec 2026).** A real test found no one asking for SEO help on X, and Reddit needs written
+> approval first. `SOCIAL_LEADS_ENABLED` in `shared/feature-switches.js` is `false`, which:
+> - hides the card in the app
+> - answers 404 on `/api/social-leads` and `/v1/social-leads`
+> - drops the routes from OpenAPI and the SDKs, and the five MCP tools from `/mcp`
+> - stops scheduled scans and queued drafts
+> - removes "social lead searches" from the allowance copy
+>
+> The code, tests and saved data stay. To bring it back, set the switch to `true`, then run `npm run sdk` and
+> `npm run ui:strings`, and add the tools back to the MCP docs lists.
+
 The lead finder spots posts on Reddit and X where someone asks for SEO help, AEO help, or "how do I show up in
 ChatGPT". For each one it checks the site they mention and drafts a helpful reply with 2 to 3 concrete findings.
 

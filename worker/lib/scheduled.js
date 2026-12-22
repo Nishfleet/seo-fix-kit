@@ -49,6 +49,7 @@ import { publishDueGbpPosts } from "./gbp-posts.js";
 import { runReviewRequests } from "./review-request-send.js";
 import { recheckDuePostStacks } from "./post-stack.js";
 import { runSocialLeadScans } from "./social-leads.js";
+import { SOCIAL_LEADS_ENABLED } from "../../shared/feature-switches.js";
 import { runSelfAudit } from "./self-audit.js";
 
 const appOriginFor = (env) => String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
@@ -94,7 +95,7 @@ function scheduledLanes(env, extra = {}) {
       ["runReviewWatch", (scheduledEnv) => runReviewWatch(scheduledEnv)],
       ["watchWonLinks", (scheduledEnv) => watchWonLinks(scheduledEnv)],
       ["recheckDuePostStacks", (scheduledEnv) => recheckDuePostStacks(scheduledEnv)],
-      ["runSocialLeadScans", (scheduledEnv) => runSocialLeadScans(scheduledEnv)]
+      ...(SOCIAL_LEADS_ENABLED ? [["runSocialLeadScans", (scheduledEnv) => runSocialLeadScans(scheduledEnv)]] : [])
     ],
     crawls: [
       ["runKeyPageWatch", (scheduledEnv) => runKeyPageWatch(scheduledEnv)],
