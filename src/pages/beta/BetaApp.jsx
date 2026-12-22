@@ -57,6 +57,7 @@ import "../../app.css";
 import "../../design/app-ledger.css";
 import "../../design/new-look.css";
 import { sentences } from "../../lib/sentences.js";
+import { newLookOn } from "../../lib/new-look.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 const loadReportView = () => import("../report/ReportView.jsx");
 
@@ -804,7 +805,7 @@ export function BetaApp() {
 
   if (section === "report") {
     return shell(
-      <div className="app-page">
+      <div className={newLookOn() ? "app-page nl-page" : "app-page"}>
         <nav className="app-breadcrumb" aria-label="Breadcrumb">
           <Link to="/beta/reports">Reports</Link>
           <span aria-hidden="true">/</span>
