@@ -383,7 +383,8 @@
   padding: 8px;
 }
 
-:root[data-look="new"] .nl-side > :last-child {
+:root[data-look="new"] .nl-side > :last-child,
+:root[data-look="new"] .nl-cols-main > :last-child {
   flex: 1;
 }
 
@@ -915,8 +916,34 @@
   font-weight: 600;
 }
 
+.nl-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 /* Phone */
 @media (max-width: 860px) {
+  :root[data-look="new"] .nl-wide-only {
+    display: none;
+  }
+
+  :root[data-look="new"] .nl-title {
+    font-size: 24px;
+  }
+
+  :root[data-look="new"] .nl-panel-head {
+    flex-wrap: wrap;
+    padding: 8px 8px 4px;
+  }
+
+  :root[data-look="new"] .nl-panel-actions {
+    margin-inline-start: 0;
+  }
+
+  :root[data-look="new"] .nl-chart-plot {
+    height: 160px !important;
+  }
+
   :root[data-look="new"] .app-shell {
     grid-template-columns: minmax(0, 1fr);
   }

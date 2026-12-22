@@ -30,6 +30,30 @@ export function newLookOn() {
   return typeof window !== "undefined" && readPreview();
 }
 
+let holders = 0;
+let robots = null;
+
+/** @param {boolean} preview */
+function holdLook(preview) {
+  holders += 1;
+  if (holders > 1) return;
+  document.documentElement.dataset.look = "new";
+  if (preview && !document.querySelector('meta[name="robots"][content*="noindex"]')) {
+    robots = document.createElement("meta");
+    robots.name = "robots";
+    robots.content = "noindex, nofollow";
+    document.head.appendChild(robots);
+  }
+}
+
+function releaseLook() {
+  holders = Math.max(0, holders - 1);
+  if (holders > 0) return;
+  delete document.documentElement.dataset.look;
+  robots?.remove();
+  robots = null;
+}
+
 const subscribe = () => () => {};
 const onServer = () => false;
 
@@ -38,19 +62,8 @@ export function useNewLook() {
   const on = NEW_LOOK_ENABLED || preview;
   useBrowserLayoutEffect(() => {
     if (!on) return undefined;
-    const root = document.documentElement;
-    root.dataset.look = "new";
-    let robots = null;
-    if (preview && !document.querySelector('meta[name="robots"][content*="noindex"]')) {
-      robots = document.createElement("meta");
-      robots.name = "robots";
-      robots.content = "noindex, nofollow";
-      document.head.appendChild(robots);
-    }
-    return () => {
-      delete root.dataset.look;
-      robots?.remove();
-    };
+    holdLook(preview);
+    return releaseLook;
   }, [on, preview]);
   return on;
 }

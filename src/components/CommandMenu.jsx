@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { apiFetch } from "../api.js";
 import { APP_SECTIONS } from "../lib/app-sections.js";
 import { formatDate, safeHostnameLabel } from "../lib/format.js";
 import { queryKeys } from "../lib/queries.js";
@@ -22,7 +23,26 @@ const REPORT_TABS = [
   ["share", "Share"]
 ];
 
-function jumpItems(account, onReport) {
+function clientItems(data) {
+  if (!data?.unlocked) return [];
+  return data.clients
+    .filter((client) => !client.archived)
+    .map((client) => ({
+      id: `client-${client.host}`,
+      label: client.name || client.host,
+      hint: [
+        "Client",
+        typeof client.lastScore === "number" ? `score ${client.lastScore}` : "",
+        client.awaitingApproval ? "awaiting approval" : ""
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      keywords: `${client.host} client`,
+      path: `/beta/agency?client=${encodeURIComponent(client.host)}`
+    }));
+}
+
+function jumpItems(account, onReport, clients) {
   const items = [];
   if (onReport) {
     for (const [key, label] of REPORT_TABS) {
@@ -39,6 +59,7 @@ function jumpItems(account, onReport) {
       keywords: section.keywords,
       path: section.path
     });
+  items.push(...clientItems(clients));
   const reports = account?.recentReports || [];
   const latestByHost = new Map();
   for (const report of reports) {
@@ -101,8 +122,15 @@ export default function CommandMenu({ mode, onClose, onMode }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const account = useQuery({ queryKey: queryKeys.account, queryFn: fetchAccountSummary });
+  const clients = useQuery({
+    queryKey: ["agency", "clients"],
+    queryFn: () => apiFetch("/api/agency/clients"),
+    enabled: mode === "jump",
+    retry: false,
+    staleTime: 60_000
+  });
   const onReport = location.pathname.startsWith("/beta/reports/");
-  const all = useMemo(() => jumpItems(account.data, onReport), [account.data, onReport]);
+  const all = useMemo(() => jumpItems(account.data, onReport, clients.data), [account.data, onReport, clients.data]);
   const results = useMemo(() => filterJumpItems(all, query), [all, query]);
 
   useEffect(() => {
@@ -167,14 +195,14 @@ export default function CommandMenu({ mode, onClose, onMode }) {
             aria-autocomplete="list"
             aria-controls={listId}
             aria-expanded="true"
-            aria-label="Jump to a site, report or page"
+            aria-label="Jump to a client, site, report or page"
             className="command-menu-input"
             onChange={(event) => {
               setQuery(event.target.value);
               setActive(0);
             }}
             onKeyDown={onKeyDown}
-            placeholder="Jump to a site, report or page"
+            placeholder="Jump to a client, site, report or page"
             ref={inputRef}
             role="combobox"
             value={query}

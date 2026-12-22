@@ -33,6 +33,31 @@ test("a new visitor signs up from the homepage and lands in their workspace", as
   await expect(page.getByLabel("Page or site URL")).toBeFocused();
 });
 
+test("Home shows a loading shape, not the first-audit welcome, until the dashboard loads", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "home-loading");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route("**/api/account/summary", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Loading your sites" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Run your first audit" })).toHaveCount(0);
+  release();
+  await expect(page.getByRole("heading", { name: /Run your first audit/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Loading your sites" })).toHaveCount(0);
+});
+
 test("a returning user signs in, visits every section and signs out", async ({ page, request, isMobile }, testInfo) => {
   const email = uniqueEmail(testInfo, "returning");
   await page.goto("/beta");
@@ -1451,6 +1476,15 @@ test("an agency sees clients needing attention first and opens one in a side pan
   await expect(panel.getByLabel("Give a client portal login")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
+
+  await page.goto("/beta");
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByRole("combobox", { name: "Jump to a client, site, report or page" }).fill("falling");
+  await expect(page.getByRole("option").first()).toContainText("Client · score 70");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "falling.example" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await page.getByLabel("More client options").click();
   await page.getByRole("button", { name: "Client emails and sending domain" }).click();
