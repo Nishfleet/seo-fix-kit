@@ -170,8 +170,11 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
 
 function openChat() {
   const toggle = document.querySelector("#sfk-chat .sfk-chat-toggle");
-  if (toggle) toggle.click();
-  else window.location.href = "mailto:support@seofixkit.com";
+  if (toggle instanceof HTMLElement) {
+    toggle.click();
+    return;
+  }
+  window.location.href = "mailto:support@seofixkit.com";
 }
 
 function BrandMark() {
