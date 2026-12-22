@@ -14,6 +14,16 @@ function numberOr(value, fallback = 0) {
   return Number.isFinite(number) ? number : fallback;
 }
 
+/** @returns {boolean} true for a one-page check. Each host follows the page series of its newest whole-site audit
+ * and only falls back to one-page checks when it has none. An unknown page count (the report expired before counts
+ * were stored) counts as whole-site. */
+function isOnePageCheck(row) {
+  const pages = Number(row.pagesScanned);
+  return row.pagesScanned != null && Number.isFinite(pages) && pages <= 1;
+}
+
+const newest = (rows) => rows.reduce((max, row) => (row.createdAt > max ? row.createdAt : max), "");
+
 export function buildSiteProgress(reports = [], schedules = [], { limit = 4 } = {}) {
   const byPage = new Map();
   for (const report of reports) {
@@ -25,17 +35,16 @@ export function buildSiteProgress(reports = [], schedules = [], { limit = 4 } = 
 
   const bestPageByHost = new Map();
   const latestByHost = new Map();
-  for (const [key, rows] of byPage) {
-    const host = bareHost(rows[0].url);
+  for (const [key, allRows] of byPage) {
+    const host = bareHost(allRows[0].url);
+    const siteRows = allRows.filter((row) => !isOnePageCheck(row));
+    const wholeSite = siteRows.length > 0;
+    const rows = wholeSite ? siteRows : allRows;
+    const latest = newest(rows);
+    if (newest(allRows) > (latestByHost.get(host) || "")) latestByHost.set(host, newest(allRows));
     const current = bestPageByHost.get(host);
-    const latest = rows.reduce((max, row) => (row.createdAt > max ? row.createdAt : max), "");
-    if (latest > (latestByHost.get(host) || "")) latestByHost.set(host, latest);
-    if (
-      !current ||
-      rows.length > current.rows.length ||
-      (rows.length === current.rows.length && latest > current.latest)
-    ) {
-      bestPageByHost.set(host, { key, rows, latest });
+    if (!current || (wholeSite && !current.wholeSite) || (wholeSite === current.wholeSite && latest > current.latest)) {
+      bestPageByHost.set(host, { key, rows, latest, wholeSite });
     }
   }
 
