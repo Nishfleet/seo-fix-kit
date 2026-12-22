@@ -1263,6 +1263,7 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await page.reload();
   const results = page.getByRole("region", { name: "AI visibility for acme-widgets.example" });
   await expect(results.getByText(/AI assistants mention you in/)).toBeVisible();
+  await expect(page.getByText(/questions? asked to ChatGPT and Perplexity every week/)).toBeVisible();
   const questions = results.getByRole("table", { name: "Each question, per engine" });
   await expect(questions).toBeVisible();
   await results.getByRole("tab", { name: /Not mentioned/ }).click();
