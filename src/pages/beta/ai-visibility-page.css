@@ -900,3 +900,23 @@
 :root[data-look="new"] .aiv-nl .nl-card-head .aiv-nl-link {
   margin-top: 0;
 }
+
+:root[data-look="new"] .aiv-nl-named .nl-card-head {
+  align-items: baseline;
+  display: flex;
+  justify-content: space-between;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .aiv-nl-table tbody :where(th, td):first-child,
+  :root[data-look="new"] .aiv-nl-table tbody tr[aria-current="true"] > :first-child {
+    padding-inline-start: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .aiv-nl-table tbody tr > td.aiv-dot-col,
+  :root[data-look="new"] .aiv-nl-table tbody tr > td.aiv-instead {
+    padding: 0;
+  }
+}

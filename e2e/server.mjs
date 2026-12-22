@@ -504,7 +504,10 @@ const server = http.createServer(async (request, response) => {
         pageSummaries,
         segmentBaseline,
         reportUrl,
-        busy
+        busy,
+        busyDrop,
+        findings,
+        servedError
       } = JSON.parse((await readBody(request)).toString());
       const id = seedId("acme-widgets-example");
       const report = {
@@ -517,7 +520,7 @@ const server = http.createServer(async (request, response) => {
         ...(rankTracking ? { rankTracking } : {}),
         ...(serpInsights ? { serpInsights } : {}),
         projectedScore: projectedScore(FIXTURE_PLAN, REPORT_FIXTURE.findings),
-        ...(busy ? buildBusyReport() : {}),
+        ...(busy ? buildBusyReport({ drop: busyDrop || {} }) : {}),
         id,
         reportPath: `/beta/reports/${id}`,
         ...(score === undefined ? {} : { score }),
@@ -526,9 +529,12 @@ const server = http.createServer(async (request, response) => {
         ...(pages ? { pages } : {}),
         ...(pageSummaries ? { pageSummaries } : {}),
         ...(segmentBaseline ? { segmentBaseline } : {}),
-        ...(reportUrl ? { url: reportUrl, origin: new URL(reportUrl).origin } : {})
+        ...(reportUrl ? { url: reportUrl, origin: new URL(reportUrl).origin } : {}),
+        ...(findings ? { findings, repairPlan: findings.length ? FIXTURE_PLAN : [] } : {}),
+        ...(servedError ? { servedError } : {})
       };
       const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+      if (busy) report.scannedAt = now;
       env.WAITLIST_DB.insert("audit_reports", {
         id,
         url: report.url,

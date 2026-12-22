@@ -680,6 +680,41 @@
   top: 0;
 }
 
+:root[data-look="new"] .nl-chart-grid {
+  border-top: 1px dashed var(--line-2);
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+}
+
+:root[data-look="new"] .nl-chart-scaled {
+  margin-inline-end: 32px;
+}
+
+:root[data-look="new"] .nl-chart-grid span {
+  color: var(--ink-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  position: absolute;
+  right: -32px;
+  text-align: end;
+  top: -6px;
+  width: 24px;
+}
+
+:root[data-look="new"] .nl-chart-mark {
+  background: var(--surface-card);
+  border: 2px solid var(--accent-line);
+  border-radius: 50%;
+  height: 7px;
+  pointer-events: none;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 7px;
+}
+
 :root[data-look="new"] .nl-chart-dot {
   background: var(--accent-line);
   border: 2px solid var(--surface-card);

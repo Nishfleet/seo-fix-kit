@@ -65,6 +65,13 @@ const COLUMNS = [
   { key: "schema", label: "Schema", width: "minmax(120px, 0.8fr)", value: (page) => page.schemaTypes?.length }
 ];
 
+const NUMERIC = new Set(["score", "problems", "words", "linkScore", "inlinks", "links", "broken", "load"]);
+
+function worstFirst(pages) {
+  const rank = (page) => (scored(page) && Number.isFinite(Number(page.score)) ? Number(page.score) : 101);
+  return [...pages].sort((a, b) => rank(a) - rank(b));
+}
+
 const filled = (value) => value !== null && value !== undefined && value !== "" && value !== 0 && value !== false;
 
 function cell(key, page, problems) {
@@ -115,6 +122,7 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
       return next;
     });
   const template = { gridTemplateColumns: visible.map((column) => column.width).join(" ") };
+  const rows = newLookOn() ? worstFirst(pages) : pages;
   return (
     <>
       <TableExportMenu
@@ -178,15 +186,23 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
       <div className="page-table page-table-fit" role="table" aria-label="Crawled pages">
         <div className="page-table-row page-table-head" role="row" style={template}>
           {visible.map((column) => (
-            <span key={column.key} role="columnheader">
+            <span
+              className={NUMERIC.has(column.key) ? "page-table-num" : undefined}
+              key={column.key}
+              role="columnheader"
+            >
               {column.label}
             </span>
           ))}
         </div>
-        {pages.map((page) => (
+        {rows.map((page) => (
           <div className="page-table-row" role="row" key={page.url} style={template}>
             {visible.map((column) => (
-              <span className="page-table-cell" key={column.key} role="cell">
+              <span
+                className={NUMERIC.has(column.key) ? "page-table-cell page-table-num" : "page-table-cell"}
+                key={column.key}
+                role="cell"
+              >
                 {cell(column.key, page, problemsOf(page))}
               </span>
             ))}
@@ -194,7 +210,7 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
         ))}
       </div>
       <div className="page-card-list" aria-label="Crawled pages mobile summary">
-        {pages.map((page) => (
+        {rows.map((page) => (
           <article className="page-summary-card" key={`card-${page.url}`}>
             <div>
               <span>{pathOf(page)}</span>

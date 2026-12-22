@@ -481,7 +481,10 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
   }
 }
 
-async function recordSample(env, run, plan, index, { answer, error }, fetcher, now, allowance = null) {
+async function recordSample(env, run, plan, index, outcome, fetcher, now, allowance = null) {
+  const empty = Boolean(outcome.answer) && !String(outcome.answer.text || "").trim();
+  const answer = empty ? null : outcome.answer;
+  const error = empty ? "The engine sent back an empty answer." : outcome.error;
   const { prompt, promptIndex, engine, repeat } = planItem(plan, index);
   const coding = codingItem(plan, promptIndex);
   const variant = coding ? { persona: "", place: "" } : plan.variants?.[promptIndex] || { persona: "", place: "" };
