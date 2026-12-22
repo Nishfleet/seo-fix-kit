@@ -79,10 +79,10 @@ export function fallingSites(sites) {
     .sort((a, b) => b.drop - a.drop || a.host.localeCompare(b.host));
 }
 
-/** @param {{ now: number | null, before: number | null, sites: number, period: string, recent: boolean, problems: number, falling: Array<{ host: string, drop: number }> }} input
+/** @param {{ now: number | null, before: number | null, sites: number, period: string, recent: boolean, problems: number, falling: Array<{ host: string, drop: number }>, reasonFor?: (host: string) => string }} input
  * @returns {{ lead: string, rest: string }}
  */
-export function homeTitle({ now, before, sites, period, recent, problems, falling }) {
+export function homeTitle({ now, before, sites, period, recent, problems, falling, reasonFor = () => "" }) {
   if (now == null) return { lead: "Home", rest: "" };
   const value = Math.round(now);
   const counts = `${sites > 1 ? `${many(sites, "site")}, ` : ""}${problems.toLocaleString("en-GB")} to fix.`;
@@ -100,7 +100,11 @@ export function homeTitle({ now, before, sites, period, recent, problems, fallin
     const [worst, ...others] = falling;
     const when = recent ? "this week" : "at the last check";
     const more = others.length ? `${many(others.length, "other site")} fell too. ` : "";
-    return { lead: `${worst.host} fell ${pts(worst.drop)} ${when}.`, rest: `${more}${trend}.` };
+    const reason = reasonFor(worst.host);
+    return {
+      lead: `${worst.host} fell ${pts(worst.drop)} ${when}.`,
+      rest: reason ? `${reason}${more ? ` ${more.trim()}` : ""}` : `${more}${trend}.`
+    };
   }
   const lead =
     change > 0

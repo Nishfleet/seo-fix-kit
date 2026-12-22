@@ -18,6 +18,7 @@ import {
   offerEntitlementsForOwner
 } from "../lib/offers.js";
 import { KEY_PAGE_CADENCE, keyPageWatchPlan } from "../../shared/key-page-watch.js";
+import { homeGlance } from "../lib/home-glance.js";
 import { uptimeAlertsIncluded } from "../lib/uptime.js";
 import {
   auditJobResponse,
@@ -41,6 +42,7 @@ async function getAccountSummary(request, env, ctx = null) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
 
+  const glance = homeGlance(env, access.ownerEmail);
   const [reports, fixRequests, auditJobs, siteClaims, auditSchedules, progressReports] = await Promise.all([
     env.WAITLIST_DB.prepare(
       `SELECT id, url, target_host, score, summary_json, created_at, expires_at FROM audit_reports WHERE owner_email =
@@ -108,7 +110,8 @@ async function getAccountSummary(request, env, ctx = null) {
     uptimeIncluded,
     entitlements,
     agencyExtras,
-    progress
+    progress,
+    glanceData
   ] = await Promise.all([
     repairRows,
     fallbackReportById,
@@ -135,7 +138,8 @@ async function getAccountSummary(request, env, ctx = null) {
         schedules,
         { limit: SITE_PROGRESS_LIMIT }
       )
-    )
+    ),
+    glance
   ]);
 
   const reportContexts = reportRows.map((row) => ({
@@ -194,6 +198,7 @@ async function getAccountSummary(request, env, ctx = null) {
     uptimeAlerts,
     keyPageWatch,
     agencyExtras,
+    glance: glanceData,
     nextActions: accountNextActions(recentReports, requests, sites, recentAuditJobs, repairAgent)
   });
 }

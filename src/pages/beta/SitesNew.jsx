@@ -203,7 +203,7 @@ export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, 
                 {pages > 0 && <Figure label="Pages" value={pages.toLocaleString("en-GB")} />}
               </div>
               {points.length > 1 ? (
-                <ScoreChart height={180} label="Score at each check" points={points} />
+                <ScoreChart height={180} label="Score at each check" points={points} scale />
               ) : (
                 <EmptyState minHeight={180} text="The trend starts with the second check." title="One check so far" />
               )}

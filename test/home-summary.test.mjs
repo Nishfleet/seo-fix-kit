@@ -50,6 +50,14 @@ test("the title leads with a site that fell, with the average in the rest", () =
     lead: "orbit.example fell 5 points this week.",
     rest: "Average up 4 points over 12 weeks."
   });
+  assert.equal(
+    homeTitle({
+      ...base,
+      falling: [{ host: "orbit.example", drop: 5 }],
+      reasonFor: (host) => (host === "orbit.example" ? "Product schema has no price on 178 pages." : "")
+    }).rest,
+    "Product schema has no price on 178 pages."
+  );
   assert.deepEqual(
     homeTitle({
       ...base,

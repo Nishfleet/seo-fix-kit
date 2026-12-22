@@ -48,9 +48,7 @@ export function SiteRows({
     : 1;
   const small = (site) => hasPageCounts(site) && Number(site.pagesNow) <= ONE_PAGE_SQUARES;
   const keyNote =
-    per > 1 && sites.some(small)
-      ? `Each square is ${per} pages, or one page on sites under ${ONE_PAGE_SQUARES} pages`
-      : undefined;
+    per > 1 && sites.some(small) ? `${per} pages a square, 1 on sites under ${ONE_PAGE_SQUARES} pages` : undefined;
   const rows = sites.map((site) => {
     const change = lastChange(site);
     const toFix = toFixOf(site);
