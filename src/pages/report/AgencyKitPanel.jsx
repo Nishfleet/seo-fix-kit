@@ -5,6 +5,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { safeHostnameLabel } from "../../lib/format.js";
 import { PROPOSAL_CURRENCIES } from "../../../shared/agency-constants.js";
+import { proposalPlan, proposalScore } from "../../../shared/proposal-scope.js";
 import { useNewLook } from "../../lib/new-look.js";
 import "../beta/agency.css";
 import "./agency-kit-new.css";
@@ -330,7 +331,7 @@ function SummaryCard({ reportId, nl = false }) {
 }
 
 function ProposalCard({ report, nl = false }) {
-  const plan = [...new Map((report.repairPlan || []).map((item) => [item.title, item])).values()].slice(0, 30);
+  const plan = proposalPlan(report);
   const [picked, setPicked] = useState(() => new Set(plan.slice(0, 5).map((item) => item.title)));
   const [form, setForm] = useState({
     title: "SEO repair plan",
@@ -422,12 +423,16 @@ function ProposalCard({ report, nl = false }) {
                 <input checked={picked.has(item.title)} onChange={() => toggle(item.title)} type="checkbox" />
                 {nl ? (
                   <>
-                    <span className="akit-nl-pick-title">{item.title}</span>
+                    <span className="akit-nl-pick-title">
+                      {item.title}
+                      {item.pages > 1 ? <span className="akit-nl-pick-pages"> · {item.pages} pages</span> : null}
+                    </span>
                     {item.scoreGain ? <span className="akit-nl-num">+{item.scoreGain}</span> : null}
                   </>
                 ) : (
                   <span>
                     {item.title}
+                    {item.pages > 1 ? <span className="app-card-subtle"> · {item.pages} pages</span> : null}
                     {item.scoreGain ? <span className="app-card-subtle"> +{item.scoreGain}</span> : null}
                   </span>
                 )}
@@ -457,7 +462,7 @@ function ProposalCard({ report, nl = false }) {
       {nl ? (
         <div className="akit-nl-proposal">
           {proposalForm}
-          <ProposalPreview form={form} picked={picked} plan={plan} score={report.score} />
+          <ProposalPreview form={form} picked={picked} plan={plan} report={report} />
         </div>
       ) : (
         proposalForm
@@ -490,15 +495,16 @@ function money(amount, currency) {
   }
 }
 
-function ProposalPreview({ form, picked, plan, score }) {
+function ProposalPreview({ form, picked, plan, report }) {
   const price = Number(form.price);
+  const score = report.score;
   const now = Number(score);
   const hasScore = score !== null && score !== undefined && score !== "" && Number.isFinite(now);
   const base = Math.max(0, Math.min(100, now));
-  const gain = plan
-    .filter((item) => picked.has(item.title))
-    .reduce((sum, item) => sum + (Number(item.scoreGain) || 0), 0);
-  const after = Math.min(100, Math.round(base + gain));
+  const after = proposalScore(
+    report,
+    plan.filter((item) => picked.has(item.title))
+  );
   return (
     <aside aria-labelledby="proposal-preview-title" className="akit-nl-preview">
       <h3 id="proposal-preview-title">What your client sees</h3>
