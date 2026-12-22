@@ -567,6 +567,27 @@ test("the report list gives each report its change since the last audit of that 
   assert.equal(byId["report-alpha-old"], null);
 });
 
+test("the report list marks an error-page audit as not scored and skips it when working out the change", async () => {
+  const { env, owner } = await setup();
+  const insert = (id, score, createdAt, servedError = null) =>
+    env.WAITLIST_DB.prepare(
+      `INSERT INTO audit_reports (id, url, origin, score, summary_json, report_json, created_at, updated_at,
+        owner_email, target_host, served_error) VALUES (?, 'https://alpha.dev/', 'https://alpha.dev/', ?, '{}', '{}', ?, ?, ?,
+        'alpha.dev', ?)`
+    )
+      .bind(id, score, createdAt, createdAt, OWNER, servedError)
+      .run();
+  await insert("report-alpha-old", 64, "2026-01-01T00:00:00.000Z");
+  await insert("report-alpha-blocked", 0, "2026-01-02T00:00:00.000Z", "challenge");
+  const list = await call(env, "/api/reports", { cookie: owner });
+  assert.equal(list.status, 200, list.text);
+  const byId = Object.fromEntries(list.json.reports.map((item) => [item.id, item]));
+  assert.equal(byId[REPORT_A].scoreChange, 6);
+  assert.equal(byId[REPORT_A].notScored, undefined);
+  assert.equal(byId["report-alpha-blocked"].notScored, true);
+  assert.equal(byId["report-alpha-blocked"].scoreChange, null);
+});
+
 test("the report list counts problems to fix the way the report groups them", async () => {
   const { env, owner } = await setup();
   const { scoreBreakdown } = await import("../shared/fix-patterns.js");
