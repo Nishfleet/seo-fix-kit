@@ -1,11 +1,12 @@
 import { Link } from "../../lib/router.jsx";
-import { Card, Columns, EmptyState, Figure, LoadingState, Panel, SectionHead } from "../../components/look/Look.jsx";
+import { Card, Columns, EmptyState, Figure, LoadingState, Panel } from "../../components/look/Look.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
-import { CrawlBandRows } from "../../components/look/CrawlBand.jsx";
-import { bandFromCounts, pagesPerSquare } from "../../lib/crawl-band.js";
+import { SiteRows } from "../../components/look/SiteRows.jsx";
+import { toFixOf } from "../../lib/home-summary.js";
 import { shortDate } from "../../lib/look-date.js";
 import { sitePath } from "../../lib/site-paths.js";
+import "./home-new.css";
 import "./sites-new.css";
 
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "±0");
@@ -36,10 +37,18 @@ export function SitesListNew({
   weeklyUsed
 }) {
   const scored = entries.filter((entry) => entry.progress);
-  const problems = scored.reduce((sum, entry) => sum + (Number(entry.progress.issuesNow) || 0), 0);
+  const problems = scored.reduce((sum, entry) => sum + toFixOf(entry.progress), 0);
   const weekly = entries.filter((entry) => entry.schedule).length;
   const showBands = banded(entries);
-  const per = showBands ? pagesPerSquare(Math.max(...entries.map((entry) => Number(entry.progress.pagesNow))), 160) : 1;
+  const nextDays = [
+    ...new Set(
+      entries
+        .map((entry) => entry.schedule?.nextRunAt || entry.progress?.nextCheckAt)
+        .filter(Boolean)
+        .map((value) => shortDate(value))
+    )
+  ];
+  const sharedNext = nextDays.length === 1 ? nextDays[0] : "";
   return (
     <div className="app-page nl-page nl-sites">
       <header className="nl-home-head">
@@ -47,7 +56,9 @@ export function SitesListNew({
           <h1 className="nl-title">Sites</h1>
           <p className="nl-lede">
             {loaded && entries.length
-              ? `${plural(entries.length, "site")} · ${plural(problems, "open problem")} · ${weekly} checked weekly`
+              ? `${plural(entries.length, "site")} · ${plural(problems, "problem")} to fix · ${weekly} checked weekly${
+                  sharedNext ? `, next ${sharedNext}` : ""
+                }${weeklyUsed ? ` (${weeklyUsed})` : ""}`
               : "Each site you own, its score and its weekly check."}
           </p>
         </div>
@@ -75,40 +86,26 @@ export function SitesListNew({
           </Card>
         </Panel>
       ) : showBands ? (
-        <Panel
-          actions={weeklyUsed ? <span className="nl-caption">{weeklyUsed}</span> : null}
-          title="Every page, by site"
-        >
-          <Card>
-            <CrawlBandRows
-              per={per}
-              rows={entries.map((entry) => ({
-                key: entry.host,
-                label: entry.host,
-                href: sitePath(entry.host),
-                pages: Number(entry.progress.pagesNow),
-                losing: Number(entry.progress.pageStates.critical) || 0,
-                cells: bandFromCounts({ pages: Number(entry.progress.pagesNow), ...entry.progress.pageStates }, per),
-                meta: (
-                  <>
-                    {entry.progress.scoreNow}{" "}
-                    {entry.progress.checks > 1 && (
-                      <span className={entry.progress.scoreChange < 0 ? "nl-bad" : ""}>
-                        {signed(entry.progress.scoreChange)}
-                      </span>
-                    )}
-                  </>
-                )
-              }))}
+        <Panel>
+          <Card className="nl-home-focal">
+            <SiteRows
+              detailFor={(site) => {
+                const parts = [
+                  Number(site.pagesNow) ? plural(Number(site.pagesNow), "page") : "",
+                  site.latestAt ? `checked ${shortDate(site.latestAt)}` : "",
+                  site.nextCheckAt && shortDate(site.nextCheckAt) !== sharedNext
+                    ? `next ${shortDate(site.nextCheckAt)}`
+                    : ""
+                ];
+                return parts.filter(Boolean).join(" · ");
+              }}
+              hrefFor={sitePath}
+              sites={entries.map((entry) => entry.progress)}
             />
           </Card>
         </Panel>
       ) : (
         <>
-          <SectionHead
-            actions={weeklyUsed ? <span className="nl-caption">{weeklyUsed}</span> : null}
-            title="Your sites"
-          />
           <div className="nl-table-wrap">
             <table className="nl-table">
               <thead>
@@ -124,9 +121,9 @@ export function SitesListNew({
                     Trend
                   </th>
                   <th style={{ width: 120 }} className="nl-num" scope="col">
-                    Problems
+                    To fix
                   </th>
-                  <th style={{ width: 200 }} className="nl-wide-only" scope="col">
+                  <th style={{ width: 160 }} className="nl-wide-only" scope="col">
                     Weekly check
                   </th>
                 </tr>
@@ -146,16 +143,9 @@ export function SitesListNew({
                         {progress ? (progress.checks > 1 ? signed(progress.scoreChange) : "First check") : ""}
                       </td>
                       <td className="nl-wide-only">
-                        {progress && (
-                          <TrendLine
-                            bad={progress.scoreChange < 0}
-                            values={(progress.points || []).map((point) => Number(point.score))}
-                          />
-                        )}
+                        {progress && <TrendLine values={(progress.points || []).map((point) => Number(point.score))} />}
                       </td>
-                      <td className="nl-num">
-                        {progress ? Number(progress.issuesNow || 0).toLocaleString("en-GB") : ""}
-                      </td>
+                      <td className="nl-num">{progress ? toFixOf(progress).toLocaleString("en-GB") : ""}</td>
                       <td className="nl-wide-only nl-caption">{statusFor(entry)}</td>
                     </tr>
                   );
@@ -170,9 +160,9 @@ export function SitesListNew({
   );
 }
 
-/** @param {{ progress: any, latestPath: string, crawlMap: import("react").ReactNode, loadingPages: boolean, notes: import("react").ReactNode }} props
+/** @param {{ progress: any, latestPath: string, crawlMap: import("react").ReactNode, loadingPages: boolean, notes: import("react").ReactNode, fixes?: any[] }} props
  */
-export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, notes }) {
+export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, notes, fixes = [] }) {
   if (!progress) {
     return (
       <Panel>
@@ -191,11 +181,15 @@ export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, 
     value: Number(point.score)
   }));
   const pages = Number(progress.pagesNow) || 0;
+  const top = [...fixes]
+    .sort((a, b) => (Number(b.scoreGain) || 0) - (Number(a.scoreGain) || 0) || (a.priority || 99) - (b.priority || 99))
+    .slice(0, 3);
+  const footer = [`Checked ${shortDate(progress.points?.at(-1)?.createdAt)}`].join(", ");
   return (
     <div className="nl-site-overview">
       <Columns
         main={
-          <Panel title="Score">
+          <Panel>
             <Card>
               <div className="nl-figures">
                 <Figure
@@ -205,7 +199,7 @@ export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, 
                   note={progress.checks > 1 ? `since ${shortDate(progress.since)}` : "first check"}
                   value={progress.scoreNow}
                 />
-                <Figure label="Open problems" value={Number(progress.issuesNow || 0).toLocaleString("en-GB")} />
+                <Figure label="To fix" value={toFixOf(progress).toLocaleString("en-GB")} />
                 {pages > 0 && <Figure label="Pages" value={pages.toLocaleString("en-GB")} />}
               </div>
               {points.length > 1 ? (
@@ -217,23 +211,37 @@ export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, 
           </Panel>
         }
         side={
-          <>
-            <Card title="Latest report">
-              <p className="nl-caption">
-                {plural(Number(progress.issuesNow) || 0, "problem")} in the{" "}
-                {shortDate(progress.points?.at(-1)?.createdAt)} audit.
-              </p>
-              {latestPath && <Link to={latestPath}>Open the report</Link>}
-            </Card>
-            <Card fill title="Next check">
-              <p className="nl-caption">
-                {progress.nextCheckAt
-                  ? `${shortDate(progress.nextCheckAt)}, then every week.`
-                  : "Weekly checks are off for this site."}
-              </p>
-              {notes}
-            </Card>
-          </>
+          <Card fill title="Fix first">
+            {top.length ? (
+              <ol className="nl-home-fixes">
+                {top.map((fix, index) => (
+                  <li key={`${fix.title}-${index}`}>
+                    <Link className="nl-home-fix" to={latestPath || "/beta/reports"}>
+                      <span className={`nl-home-sev nl-home-sev-${fix.severity || "notice"}`} aria-hidden="true" />
+                      <span>
+                        <strong>{fix.title}</strong>
+                        {fix.estimatedEffort && <span className="nl-caption">{fix.estimatedEffort}</span>}
+                      </span>
+                      {Number(fix.scoreGain) > 0 && (
+                        <span className="nl-home-gain">
+                          +{fix.scoreGain}
+                          <span className="nl-visually-hidden"> points</span>
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="nl-caption">Nothing to fix in the latest audit.</p>
+            )}
+            {notes}
+            <p className="nl-caption nl-home-next">
+              {latestPath ? <Link to={latestPath}>Open the report</Link> : null}
+              {latestPath ? " · " : ""}
+              {footer}
+            </p>
+          </Card>
         }
       />
       {loadingPages ? <LoadingState label="Loading every page" rows={4} /> : crawlMap}

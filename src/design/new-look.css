@@ -26,6 +26,9 @@
   --warn: #c27a12;
   --warn-ink: #8a5a12;
   --square-fine: #dfe5ec;
+  --square-critical: var(--bad);
+  --square-warning: var(--warn);
+  --square-notice: color-mix(in srgb, var(--ink-3) 40%, var(--square-fine));
   --square-fixed: #00915e;
   --nl-focus: 0 0 0 3px rgba(0, 122, 80, 0.28);
 
@@ -838,12 +841,17 @@
 
 :root[data-look="new"] .nl-band i[data-state="critical"],
 :root[data-look="new"] .nl-band-key i[data-state="critical"] {
-  background: var(--bad);
+  background: var(--square-critical);
+}
+
+:root[data-look="new"] .nl-band i[data-state="notice"],
+:root[data-look="new"] .nl-band-key i[data-state="notice"] {
+  background: var(--square-notice);
 }
 
 :root[data-look="new"] .nl-band i[data-state="warning"],
 :root[data-look="new"] .nl-band-key i[data-state="warning"] {
-  background: var(--warn);
+  background: var(--square-warning);
 }
 
 :root[data-look="new"] .nl-band i[data-state="fixed"],
@@ -1188,7 +1196,7 @@
 }
 
 :root[data-look="new"] .crawl-map-square {
-  background: #e4e7e5;
+  background: var(--square-fine);
   border-radius: 2px;
   display: inline-block;
   height: 9px;
@@ -1196,19 +1204,19 @@
 }
 
 :root[data-look="new"] .crawl-map-square.critical {
-  background: #c2362b;
+  background: var(--square-critical);
 }
 
 :root[data-look="new"] .crawl-map-square.warning {
-  background: #d4a02a;
+  background: var(--square-warning);
 }
 
 :root[data-look="new"] .crawl-map-square.notice {
-  background: #aab4bf;
+  background: var(--square-notice);
 }
 
 :root[data-look="new"] .crawl-map-square.fixed {
-  background: #3aa776;
+  background: var(--square-fixed);
 }
 
 :root[data-look="new"] .crawl-map-legend {
@@ -1381,6 +1389,16 @@
   --accent-ink: #06140d;
   --line-accent: rgba(79, 214, 156, 0.36);
   --card-bg: #141e2d;
+  --square-notice: color-mix(in srgb, var(--ink-3) 58%, var(--square-fine));
+}
+
+:root[data-look="new"] .nl-band-sub {
+  color: var(--ink-3);
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Settings and Developers: plain one-column forms about 450 wide, label above the field, and a tab row that shows

@@ -57,13 +57,44 @@ test("page states count each page once, by its worst problem, and fixed pages ag
     fixedIssues: [{ title: "Missing title", pageUrl: `${SITE}/a`, severity: "critical" }]
   };
   const digest = buildHomeDigest(report, previous, delta);
-  assert.deepEqual(digest.pageStates, { critical: 1, warning: 1, fixed: 2 });
+  assert.deepEqual(digest.pageStates, { critical: 1, warning: 1, notice: 0, fixed: 2 });
   assert.deepEqual(digest.changes, {
-    broke: [{ title: "Broken link", url: `${SITE}/`, severity: "critical" }],
-    fixed: [{ title: "Missing title", url: `${SITE}/a`, severity: "critical" }],
+    broke: [{ title: "Broken link", url: `${SITE}/`, severity: "critical", pages: 1 }],
+    fixed: [
+      { title: "Missing title", url: `${SITE}/a`, severity: "critical", pages: 1 },
+      { title: "Note", url: `${SITE}/c`, severity: "notice", pages: 1 }
+    ],
     brokeCount: 1,
-    fixedCount: 1
+    fixedCount: 2
   });
+});
+
+test("changes count problems the way the report groups them, with the pages each one is on", () => {
+  const previous = { id: "before", url: SITE, findings: [finding("/", "Slow page", "warning")] };
+  const report = {
+    url: SITE,
+    findings: [
+      finding("/", "Slow page", "warning"),
+      finding("/", "Missing meta description on home", "critical"),
+      finding("/about", "Missing meta description on /about", "critical"),
+      finding("/p/1", "Product schema has no price on /p/1", "warning"),
+      finding("/p/2", "Product schema has no price on /p/2", "warning"),
+      finding("/p/3", "Product schema has no price on /p/3", "warning")
+    ]
+  };
+  const digest = buildHomeDigest(report, previous, { status: "ready" });
+  assert.equal(digest.toFix, 3);
+  assert.equal(digest.changes.brokeCount, 2);
+  assert.equal(digest.changes.fixedCount, 0);
+  assert.deepEqual(
+    digest.changes.broke.map((item) => [item.title, item.pages]),
+    [
+      ["Missing meta description", 2],
+      ["Product schema has no price", 3]
+    ]
+  );
+  assert.equal(buildHomeDigest(report, previous, { status: "skipped_served_error" }).changes, null);
+  assert.ok(digest.topLosers.every((page) => typeof page.problem === "string" && !/ on \//.test(page.problem)));
 });
 
 test("a first audit has no fixed count and no changes, rather than zeros", () => {
@@ -71,7 +102,7 @@ test("a first audit has no fixed count and no changes, rather than zeros", () =>
   assert.deepEqual(digest, {
     toFix: 0,
     gains: {},
-    pageStates: { critical: 0, warning: 0, fixed: null },
+    pageStates: { critical: 0, warning: 0, notice: 0, fixed: null },
     topLosers: [],
     changes: null
   });

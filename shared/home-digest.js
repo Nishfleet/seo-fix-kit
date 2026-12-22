@@ -1,4 +1,4 @@
-import { countToFix, scoreFindingKey, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
+import { countToFix, issuePatternKey, scoreFindingKey, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
 
 const LIST_LIMIT = 5;
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
@@ -29,9 +29,11 @@ function pageStates(report, previous) {
   const now = findingsByPage(report);
   let critical = 0;
   let warning = 0;
+  let notice = 0;
   for (const findings of now.values()) {
     if (findings.some((finding) => finding.severity === "critical")) critical += 1;
     else if (findings.some((finding) => finding.severity === "warning")) warning += 1;
+    else if (findings.some((finding) => finding.severity === "notice")) notice += 1;
   }
   const scanned = new Set((report?.pages || []).map((page) => String(page.finalUrl || page.url || "")));
   let fixed = 0;
@@ -41,7 +43,7 @@ function pageStates(report, previous) {
       const stillScanned = scanned.size === 0 || scanned.has(url);
       if (serious && stillScanned && !now.has(url)) fixed += 1;
     }
-  return { critical, warning, fixed: previous ? fixed : null };
+  return { critical, warning, notice, fixed: previous ? fixed : null };
 }
 
 const SEVERITIES = ["critical", "warning", "notice"];
@@ -75,18 +77,53 @@ function topLosers(report) {
         const rest = Object.fromEntries(SEVERITIES.map((severity) => [severity, all[severity] - own[severity]]));
         penalty -= groupPenalty(all) - groupPenalty(rest);
       }
-      return { url, host: hostOf(url), points: scoreFromPenalty(penalty) - score };
+      const worst = [...findings].sort(
+        (a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3)
+      )[0];
+      return {
+        url,
+        host: hostOf(url),
+        points: scoreFromPenalty(penalty) - score,
+        problem: issuePatternKey(worst?.title)
+      };
     })
     .filter((page) => page.points > 0)
     .sort((a, b) => b.points - a.points || a.url.localeCompare(b.url))
     .slice(0, LIST_LIMIT);
 }
 
-function listed(issues = []) {
-  return [...issues]
-    .sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3))
-    .slice(0, LIST_LIMIT)
-    .map((issue) => ({ title: String(issue.title || ""), url: String(issue.pageUrl || ""), severity: issue.severity }));
+function problems(report) {
+  const groups = new Map();
+  for (const finding of report?.findings || []) {
+    if (!finding || finding.severity === "good") continue;
+    const title = issuePatternKey(finding.title);
+    const group = groups.get(title) || {
+      title,
+      severity: finding.severity,
+      url: pageOf(finding, report),
+      pages: new Set()
+    };
+    if ((SEVERITY_ORDER[finding.severity] ?? 3) < (SEVERITY_ORDER[group.severity] ?? 3))
+      group.severity = finding.severity;
+    group.pages.add(pageOf(finding, report));
+    groups.set(title, group);
+  }
+  return groups;
+}
+
+function listed(groups) {
+  return [...groups]
+    .map((group) => ({ title: group.title, url: group.url, severity: group.severity, pages: group.pages.size }))
+    .sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3) || b.pages - a.pages)
+    .slice(0, LIST_LIMIT);
+}
+
+function compareProblems(report, previous) {
+  const now = problems(report);
+  const before = problems(previous);
+  const broke = [...now.values()].filter((group) => !before.has(group.title));
+  const fixed = [...before.values()].filter((group) => !now.has(group.title));
+  return { broke: listed(broke), fixed: listed(fixed), brokeCount: broke.length, fixedCount: fixed.length };
 }
 
 const GAINS_LIMIT = 40;
@@ -105,19 +142,12 @@ function planGains(report) {
 
 /** @param {any} report @param {any} [previous] @param {any} [delta] */
 export function buildHomeDigest(report, previous = null, delta = null) {
-  const compared = delta?.status === "ready";
+  const earlier = previous?.id ? previous : null;
   return {
     toFix: countToFix(report),
     gains: planGains(report),
-    pageStates: pageStates(report, previous?.id ? previous : null),
+    pageStates: pageStates(report, earlier),
     topLosers: topLosers(report),
-    changes: compared
-      ? {
-          broke: listed(delta.newIssues),
-          fixed: listed(delta.fixedIssues),
-          brokeCount: (delta.newIssues || []).length,
-          fixedCount: (delta.fixedIssues || []).length
-        }
-      : null
+    changes: earlier && (!delta || delta.status === "ready") ? compareProblems(report, earlier) : null
   };
 }

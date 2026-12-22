@@ -208,7 +208,6 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
   const primaryAction = accountData?.nextActions?.[0];
   const repairAgent = accountData?.repairAgent || {};
   const repairItems = repairAgent.nextItems || [];
-  const openFixes = Number(metrics.openRepairs || repairAgent.counts?.active || repairItems.length) || 0;
   const toFixByReport = new Map(
     (accountData?.progress || [])
       .filter((site) => site.reportPath && site.toFix != null)
@@ -290,7 +289,8 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
           accountData={accountData}
           auditPanel={auditPanel}
           auditRef={auditRef}
-          fixes={groupFixes(repairItems).slice(0, 3)}
+          auditRun={auditRun}
+          fixes={groupFixes(repairItems)}
           fixesHref={primaryAction?.href || ""}
           footer={
             <>
@@ -312,7 +312,6 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
           }}
           onOpenAudit={openAudit}
           onRetry={onRetry}
-          openFixes={openFixes}
           showAudit={showAudit}
           status={status}
         />

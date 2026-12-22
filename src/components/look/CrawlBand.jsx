@@ -1,6 +1,7 @@
+import { MAP_STATES } from "../../lib/map-states.js";
 import { Link } from "../../lib/router.jsx";
 
-const KEY_LABELS = { critical: "Losing points", warning: "Warnings", fixed: "Fixed" };
+const cellState = (key) => (key === "clean" ? "fine" : key);
 
 /** @param {{ cells: Array<{ state: string, pages: number }>, label?: string }} props
  */
@@ -19,18 +20,31 @@ export function CrawlBand({ cells, label }) {
   );
 }
 
-/** @param {{ rows: Array<{ key: string, label: string, href?: string, cells: Array<{ state: string, pages: number }>, pages: number, losing: number, meta?: import("react").ReactNode }>, per: number, formatCount?: (value: number) => string }} props
+/** @param {{ rows: Array<{ key: string, label: string, href?: string, cells?: Array<{ state: string, pages: number }>, visual?: import("react").ReactNode, pages: number, losing: number, meta?: import("react").ReactNode, name?: string, sub?: string }>, head?: import("react").ReactNode, showKey?: boolean, per: number, keyNote?: string, formatCount?: (value: number) => string }} props
  */
-export function CrawlBandRows({ rows, per, formatCount = (value) => value.toLocaleString("en-GB") }) {
+export function CrawlBandRows({
+  rows,
+  per,
+  head,
+  keyNote,
+  showKey = true,
+  formatCount = (value) => value.toLocaleString("en-GB")
+}) {
   return (
     <div className="nl-bands">
+      {head}
       <ul className="nl-band-list">
         {rows.map((row) => {
-          const name = `${row.label}: ${formatCount(row.pages)} pages, ${formatCount(row.losing)} losing points`;
+          const name =
+            row.name ||
+            `${row.label}: ${formatCount(row.pages)} pages, ${formatCount(row.losing)} with critical problems`;
           const body = (
             <>
-              <span className="nl-band-name">{row.label}</span>
-              <CrawlBand cells={row.cells} />
+              <span className="nl-band-name">
+                {row.label}
+                {row.sub && <small className="nl-band-sub">{row.sub}</small>}
+              </span>
+              {row.visual || <CrawlBand cells={row.cells || []} />}
               <span className="nl-band-meta">{row.meta}</span>
             </>
           );
@@ -49,20 +63,26 @@ export function CrawlBandRows({ rows, per, formatCount = (value) => value.toLoca
           );
         })}
       </ul>
-      <CrawlBandKey per={per} />
+      {showKey && (
+        <CrawlBandKey
+          note={keyNote}
+          per={per}
+          states={[...new Set(rows.flatMap((row) => (row.cells || []).map((cell) => cell.state)))]}
+        />
+      )}
     </div>
   );
 }
 
-/** @param {{ per: number }} props */
-export function CrawlBandKey({ per }) {
+/** @param {{ per: number, states?: string[], note?: string }} props */
+export function CrawlBandKey({ per, states, note }) {
   return (
     <p className="nl-band-key">
-      <span>{per === 1 ? "Each square is a page" : `Each square is ${per} pages`}</span>
-      {Object.entries(KEY_LABELS).map(([state, text]) => (
-        <span key={state}>
-          <i aria-hidden="true" data-state={state} />
-          {text}
+      <span>{note || (per === 1 ? "Each square is a page" : `Each square is ${per} pages`)}</span>
+      {MAP_STATES.filter((state) => !states || states.includes(cellState(state.key))).map((state) => (
+        <span key={state.key}>
+          <i aria-hidden="true" data-state={cellState(state.key)} />
+          {state.label}
         </span>
       ))}
     </p>

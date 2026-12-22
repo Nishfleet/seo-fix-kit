@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { homeTitle, sinceLastCheck, weeklyAverage } from "../src/lib/home-summary.js";
+import { fallingSites, homeTitle, nextCheckLine, sinceLastCheck, weeklyAverage } from "../src/lib/home-summary.js";
 
 const NOW = Date.parse("2026-12-22T12:00:00Z");
 const day = (n) => new Date(NOW - n * 86400000).toISOString();
@@ -44,12 +44,50 @@ test("since the last check lists falls first", () => {
   );
 });
 
-test("the title says whether scores rose, fell or held", () => {
-  assert.equal(
-    homeTitle({ now: 74, before: 70, sites: 2, since: "1 Dec" }),
-    "Your average score is up 4 points since 1 Dec"
+test("the title leads with a site that fell, with the average in the rest", () => {
+  const base = { now: 74, before: 70, sites: 4, period: "over 12 weeks", recent: true, problems: 34 };
+  assert.deepEqual(homeTitle({ ...base, falling: [{ host: "orbit.example", drop: 5 }] }), {
+    lead: "orbit.example fell 5 points this week.",
+    rest: "Average up 4 points over 12 weeks."
+  });
+  assert.deepEqual(
+    homeTitle({
+      ...base,
+      falling: [
+        { host: "orbit.example", drop: 1 },
+        { host: "b.example", drop: 1 }
+      ]
+    }).rest,
+    "1 other site fell too. Average up 4 points over 12 weeks."
   );
-  assert.equal(homeTitle({ now: 69, before: 70, sites: 1, since: "1 Dec" }), "Your score fell 1 point since 1 Dec");
-  assert.equal(homeTitle({ now: 70, before: 70, sites: 1, since: "1 Dec" }), "Your score held at 70 since 1 Dec");
-  assert.equal(homeTitle({ now: 72, before: null, sites: 1, since: "" }), "Your score is 72 after the first check");
+  assert.deepEqual(homeTitle({ ...base, falling: [] }), {
+    lead: "Scores are up 4 points over 12 weeks.",
+    rest: "4 sites, 34 to fix."
+  });
+  assert.equal(homeTitle({ ...base, now: 70, sites: 1, falling: [] }).lead, "Your score held at 70 over 12 weeks.");
+  assert.deepEqual(homeTitle({ ...base, before: null, sites: 1, falling: [] }), {
+    lead: "Your first check is done.",
+    rest: "Score 74, 34 to fix."
+  });
+});
+
+test("falling sites compare the last two checks", () => {
+  assert.deepEqual(fallingSites(SITES), [{ host: "b.example", drop: 4 }]);
+  assert.deepEqual(fallingSites([{ host: "c.example", scoreNow: 60, scorePrev: 62 }]), [
+    { host: "c.example", drop: 2 }
+  ]);
+});
+
+test("the next check is said once when every site shares the day", () => {
+  const day = (value) => value.slice(0, 10);
+  const sites = [
+    { host: "a.example", nextCheckAt: "2026-12-29T09:00:00Z" },
+    { host: "b.example", nextCheckAt: "2026-12-29T10:00:00Z" }
+  ];
+  assert.equal(nextCheckLine(sites, day), "Next check 2026-12-29 for all sites");
+  assert.equal(
+    nextCheckLine([{ host: "c.example", nextCheckAt: "2026-12-24T09:00:00Z" }, ...sites], day),
+    "Next check 2026-12-24 for c.example, then 2026-12-29"
+  );
+  assert.equal(nextCheckLine([{ host: "a.example" }], day), "");
 });
