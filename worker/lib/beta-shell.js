@@ -28,8 +28,11 @@ export const scriptSafeJson = (text) =>
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
 
-/** @param {Response} shell @param {Promise<{ status: number, text: string } | null>} summary @returns {Promise<Response>} the page with the account summary streamed in before </body>. */
-export async function shellWithSummary(shell, summary) {
+export const STREAMED_PAGES = new WeakSet();
+
+/** @param {Response} shell @param {Promise<{ status: number, text: string } | null>} summary @returns {Promise<Response>} the page with the account summary streamed in before </body>. The app's module script is made async so it starts (and shows the saved copy) while the summary is still on its way; a small script after the summary hands it to the request the page started early. `rewrite` runs on the shell before
+ * streaming, and the page is listed in STREAMED_PAGES so the live-copy middleware doesn't read the whole body and undo the stream. */
+export async function shellWithSummary(shell, summary, { rewrite = (html) => html } = {}) {
   const headers = new Headers(shell.headers);
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
   headers.set(
@@ -39,10 +42,13 @@ export async function shellWithSummary(shell, summary) {
   headers.set("cache-control", "private, no-store");
   headers.set("vary", "cookie");
   headers.delete("content-length");
-  const html = (await shell.text()).replaceAll(SCRIPT_NONCE_PLACEHOLDER, `nonce="${nonce}"`);
+  const html = rewrite((await shell.text()).replaceAll(SCRIPT_NONCE_PLACEHOLDER, `nonce="${nonce}"`));
   const cut = html.lastIndexOf("</body>");
   if (cut < 0) return new Response(html, { status: shell.status, headers });
-  const head = html.slice(0, cut).replace(/<html\b/, '<html data-summary="inline"');
+  const head = html
+    .slice(0, cut)
+    .replace(/<html\b/, '<html data-summary="inline"')
+    .replace(/<script type="module"(?![^>]*\basync\b)/, '<script type="module" async');
   const tail = html.slice(cut);
   const encoder = new TextEncoder();
   const { readable, writable } = new TransformStream();
@@ -55,11 +61,13 @@ export async function shellWithSummary(shell, summary) {
       const json = `{"status":${status},"body":${status === 200 ? compactJson(result?.text) : "null"}}`;
       return writer.write(
         encoder.encode(
-          `<script type="application/json" id="${SUMMARY_ELEMENT_ID}">${scriptSafeJson(json)}</script>${tail}`
+          `<script type="application/json" id="${SUMMARY_ELEMENT_ID}">${scriptSafeJson(json)}</script><script nonce="${nonce}">window.__sfkSummaryLanded&&window.__sfkSummaryLanded()</script>${tail}`
         )
       );
     })
     .catch(() => null)
     .finally(() => writer.close().catch(() => null));
-  return new Response(readable, { status: shell.status, statusText: shell.statusText, headers });
+  const page = new Response(readable, { status: shell.status, statusText: shell.statusText, headers });
+  STREAMED_PAGES.add(page);
+  return page;
 }

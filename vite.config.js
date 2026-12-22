@@ -115,8 +115,14 @@ function workspaceFiles(bundle) {
   };
 }
 
+const scriptJson = (value) =>
+  JSON.stringify(value).replace(
+    /[<>&\u2028\u2029]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`
+  );
+
 export function workspaceEarlyStartScript({ scripts, styles }) {
-  return `<script nonce="__SFK_NONCE__">(function(){var p=location.pathname;if(!(p==="/beta"||p.indexOf("/beta/")===0)||p.indexOf("/beta/admin")===0||/[?&]access=/.test(location.search))return;if(document.documentElement.getAttribute("data-summary")!=="inline")try{window.__sfkAccountSummary=fetch("/api/account/summary",{credentials:"same-origin",headers:{accept:"application/json"}})}catch(e){}var h=document.head;function add(r,f,a){var l=document.createElement("link");l.rel=r;l.href=f;if(a)l.as=a;l.crossOrigin="";h.appendChild(l)}${JSON.stringify(scripts)}.forEach(function(f){add("modulepreload",f)});${JSON.stringify(styles)}.forEach(function(f){add("preload",f,"style")})})()</script>`;
+  return `<script nonce="__SFK_NONCE__">(function(){var p=location.pathname;if(!(p==="/beta"||p.indexOf("/beta/")===0)||p.indexOf("/beta/admin")===0||/[?&]access=/.test(location.search))return;function ask(){return fetch("/api/account/summary",{credentials:"same-origin",headers:{accept:"application/json"}})}try{window.__sfkAccountSummary=document.documentElement.getAttribute("data-summary")==="inline"?new Promise(function(done){window.__sfkSummaryLanded=function(){var j=null;try{j=JSON.parse(document.getElementById("sfk-account-summary").textContent)}catch(e){}done(j&&j.status>=200&&j.status<600?new Response(JSON.stringify(j.body||{}),{status:j.status,headers:{"content-type":"application/json"}}):ask())}}):ask()}catch(e){}var h=document.head;function add(r,f,a){var l=document.createElement("link");l.rel=r;l.href=f;if(a)l.as=a;l.crossOrigin="";h.appendChild(l)}${scriptJson(scripts)}.forEach(function(f){add("modulepreload",f)});${scriptJson(styles)}.forEach(function(f){add("preload",f,"style")})})()</script>`;
 }
 
 function workspaceEarlyStart() {
