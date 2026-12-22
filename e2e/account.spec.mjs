@@ -1,7 +1,7 @@
 import { buildKeywordVolumes, summarizeSeries } from "../shared/keyword-volume.js";
 import { expect, goToSection, signInLinkFor, signOutOfApp, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
-const SECTIONS = ["Home", "Reports", "Sites", "AI visibility", "Leads", "Developers", "Settings"];
+const SECTIONS = ["Home", "Reports", "Sites", "AI visibility", "Developers", "Settings"];
 
 test("a new visitor signs up from the homepage and lands in their workspace", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "signup");

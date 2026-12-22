@@ -1,4 +1,5 @@
 import { cleanMode } from "../../shared/social-leads.js";
+import { SOCIAL_LEADS_ENABLED } from "../../shared/feature-switches.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { jsonNoStore } from "../lib/http.js";
 import {
@@ -40,7 +41,9 @@ function action(request) {
 }
 
 export function socialLeadsHandler(options = {}) {
+  const { enabled = SOCIAL_LEADS_ENABLED } = options;
   return async (request, env, ctx) => {
+    if (!enabled) return jsonNoStore({ error: "Not found." }, 404);
     const gate = await accessFor(request, env);
     if (gate.response) return gate.response;
     const { access } = gate;

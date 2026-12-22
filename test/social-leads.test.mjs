@@ -28,6 +28,12 @@ import {
   updateLead
 } from "../worker/lib/social-leads.js";
 import { app } from "../worker/index.js";
+import { socialLeadsHandler } from "../worker/routes/social-leads.js";
+import { SOCIAL_LEADS_ENABLED } from "../shared/feature-switches.js";
+import { SOCIAL_LEAD_TOOLS, toolsetOf } from "../worker/lib/mcp-toolsets.js";
+import { MCP_INSTRUCTIONS } from "../worker/routes/mcp.js";
+import { ALLOWANCE_COVERS } from "../shared/pricing-flags.js";
+import { OPENAPI } from "../shared/openapi.js";
 import { sha256Hex } from "../worker/lib/security.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -368,7 +374,30 @@ test("the scheduled scan runs due owners, and a lead stuck in the queue is draft
   assert.equal(await processLead(env, sent[0].body.id, { fetcher, now: NOW + 46 * 60_000 }), null, "drafted once");
 });
 
-test("the app route lists leads for a signed-in owner and refuses dogfood for others", async () => {
+test("while switched off, the app and API routes answer 404 and the MCP tools are not offered", async () => {
+  assert.equal(SOCIAL_LEADS_ENABLED, false);
+  const env = worldEnv();
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  for (const [method, path] of [
+    ["GET", "/api/social-leads?mode=agency"],
+    ["POST", "/api/social-leads/scan"],
+    ["GET", "/v1/social-leads"],
+    ["PUT", "/v1/social-leads/settings"]
+  ])
+    assert.equal(
+      (await app.fetch(new Request(`https://seofixkit.com${path}`, { method }), env, ctx)).status,
+      404,
+      `${method} ${path}`
+    );
+  for (const name of SOCIAL_LEAD_TOOLS) {
+    assert.equal(toolsetOf(name), null, name);
+    assert.doesNotMatch(MCP_INSTRUCTIONS, new RegExp(name), name);
+  }
+  assert.equal(Object.keys(OPENAPI.paths).filter((path) => path.includes("social-leads")).length, 0);
+  assert.doesNotMatch(ALLOWANCE_COVERS, /social lead/);
+});
+
+test("the lead routes list leads for a signed-in owner and refuse dogfood for others", async () => {
   const env = worldEnv();
   const cookieFor = async (email, accessMode) => {
     const token = `session-${crypto.randomUUID()}`;
@@ -383,8 +412,9 @@ test("the app route lists leads for a signed-in owner and refuses dogfood for ot
     return `__Host-sfk_session=${token}`;
   };
   const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const handler = socialLeadsHandler({ enabled: true });
   const call = (path, cookie, init = {}) =>
-    app.fetch(
+    handler(
       new Request(`https://seofixkit.com${path}`, { ...init, headers: { cookie, ...(init.headers || {}) } }),
       env,
       ctx
