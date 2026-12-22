@@ -52,7 +52,11 @@ import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { ReportOverview } from "./ReportOverview.jsx";
-import { EmptyState } from "../../components/look/Look.jsx";
+import { EmptyState, FilterPill } from "../../components/look/Look.jsx";
+import { PillMenu } from "./ReportFilters.jsx";
+import { ScoreHistory } from "./ScoreHistory.jsx";
+import { IssueTable } from "./IssueTable.jsx";
+import { crawlMapSections, pagesOf } from "../../lib/crawl-map.js";
 
 const FirstReportTour = lazy(() => import("./FirstReportTour.jsx"));
 
@@ -173,8 +177,23 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
       }),
     [issues, issueQuery, issueCategoryFilter, severityFilter, issueSort, report.repairPlan]
   );
-  const issueFiltersOn = Boolean(issueQuery.trim()) || issueCategoryFilter !== "all" || severityFilter !== "all";
-  const issueGroups = useMemo(() => groupByProblem(visibleIssues), [visibleIssues]);
+  const [section, setSection] = useState(/** @type {string | null} */ (null));
+  const mapPages = useMemo(() => pagesOf(report), [report]);
+  const sectionPaths = useMemo(() => {
+    if (!section) return null;
+    const picked = crawlMapSections(mapPages).find((item) => item.label === section);
+    return new Set((picked?.pages || []).map((page) => page.path));
+  }, [mapPages, section]);
+  const shownIssues = useMemo(
+    () =>
+      sectionPaths
+        ? visibleIssues.filter((issue) => sectionPaths.has(urlPath(issue.finalUrl || issue.pageUrl)))
+        : visibleIssues,
+    [visibleIssues, sectionPaths]
+  );
+  const issueFiltersOn =
+    Boolean(issueQuery.trim()) || issueCategoryFilter !== "all" || severityFilter !== "all" || Boolean(sectionPaths);
+  const issueGroups = useMemo(() => groupByProblem(shownIssues), [shownIssues]);
   const allGroups = useMemo(() => groupByProblem(issues), [issues]);
   const [openProblem, setOpenProblem] = useState("");
   const competitorBenchmark = report.competitorBenchmark || null;
@@ -542,6 +561,53 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const filterCount = [issueQuery.trim(), issueCategoryFilter !== "all", severityFilter !== "all"].filter(
     Boolean
   ).length;
+  const newFilters = newLook && issues.length > 3 && (
+    <div className="rnl-toolbar">
+      <div className="nl-pills">
+        <PillMenu
+          label="Severity"
+          onChange={setSeverityFilter}
+          options={severityFilters
+            .filter((filter) => filter.key === "all" || filter.count)
+            .map((filter) => ({ key: filter.key, label: filter.label, count: filter.count }))}
+          value={severityFilter}
+        />
+        {issueCategories.length > 1 && (
+          <PillMenu
+            label="Area"
+            onChange={setIssueCategoryFilter}
+            options={[{ key: "all", label: "All areas" }, ...issueCategories]}
+            value={issueCategoryFilter}
+          />
+        )}
+        {section && <FilterPill label="Section" onClear={() => setSection(null)} value={section} />}
+        <PillMenu
+          clearable={false}
+          label="Sort"
+          onChange={setIssueSort}
+          options={ISSUE_SORTS.map((item) => ({ key: item.key, label: item.label }))}
+          value={issueSort}
+        >
+          {!report.teaser && report.id && (
+            <div className="report-menu-field">
+              <SavedViews filters={problemFilters} onApply={setProblemFilters} scope="problems" />
+            </div>
+          )}
+        </PillMenu>
+      </div>
+      <label className="rnl-search">
+        <span className="sr-only">Search problems</span>
+        <input
+          aria-keyshortcuts="/"
+          data-shortcut-search=""
+          onChange={(event) => setIssueQuery(event.target.value)}
+          placeholder="Search problems"
+          type="search"
+          value={issueQuery}
+        />
+      </label>
+    </div>
+  );
   const problemFilter = issues.length > 3 && (
     <ReportMenu
       className="report-filter"
@@ -742,7 +808,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                 className="report-menu-field"
                 filename={`${report.domain || report.url || "report"}-problems`}
                 label="problems"
-                rows={issueRows(visibleIssues, report.repairPlan || [])}
+                rows={issueRows(shownIssues, report.repairPlan || [])}
                 title="This list"
               />
             )}
@@ -773,7 +839,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               }}
               type="button"
             >
-              Download fix files
+              {newLook ? "Get the fix files" : "Download fix files"}
             </button>
           ) : (
             onRerun && rerunButton("app-button", false)
@@ -793,6 +859,19 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
       {newLook ? (
         <ReportOverview
           areas={problemAreas}
+          onSection={(label) => {
+            setSection(label);
+            tabsRef.current?.("problems");
+          }}
+          offer={
+            !fixPackBought && (
+              <section className="fix-section rnl-offer" id="fix-pack" aria-label="Fix Pack">
+                <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
+              </section>
+            )
+          }
+          pages={mapPages}
+          section={section}
           delta={reportDelta}
           onTab={(key) => tabsRef.current?.(key)}
           problems={allGroups.length}
@@ -887,13 +966,16 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
           <>
             <div className="report-tab-panel" hidden={active !== "problems"} {...tabPanelProps("problems")}>
               <section className="findings-section" aria-label="Problems to fix">
-                {newLook && problemFilter && <div className="rnl-toolbar">{problemFilter}</div>}
+                {newFilters}
                 {issueFiltersOn && newLook && (
                   <p className="quiet-note" aria-live="polite">
                     Showing {formatCount(issueGroups.length)} of {formatCount(allGroups.length)}.{" "}
                     <button
                       className="text-button"
-                      onClick={() => setProblemFilters({ q: "", category: "all", severity: "all" })}
+                      onClick={() => {
+                        setSection(null);
+                        setProblemFilters({ q: "", category: "all", severity: "all" });
+                      }}
                       type="button"
                     >
                       Clear filters
@@ -935,9 +1017,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                   <ul className="finding-list">{restGroups.map((group) => findingRow(group))}</ul>
                 )}
                 {!issues.length && <p className="quiet-note">No critical problems or warnings on the pages checked.</p>}
-                {issues.length > 0 && !visibleIssues.length && (
-                  <p className="quiet-note">Nothing matches this filter.</p>
-                )}
+                {issues.length > 0 && !shownIssues.length && <p className="quiet-note">Nothing matches this filter.</p>}
                 {openProps && (
                   <SidePanel
                     className="problem-panel"
@@ -974,7 +1054,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                 )}
               </section>
 
-              {!fixPackBought && (
+              {!fixPackBought && !newLook && (
                 <section className="fix-section" id="fix-pack" aria-label="Fix Pack">
                   <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
                 </section>
@@ -984,9 +1064,15 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             <div className="report-tab-panel" hidden={active !== "fixed"} {...tabPanelProps("fixed")}>
               <section className="fixed-section" aria-labelledby="fixed-title">
                 <div className="section-heading">
-                  <h2 id="fixed-title">Fixed since your last check</h2>
+                  <h2 id="fixed-title">
+                    {newLook && reportDelta?.previous?.scannedAt
+                      ? `Fixed since ${shortDate(reportDelta.previous.scannedAt)}`
+                      : "Fixed since your last check"}
+                  </h2>
                 </div>
-                {fixedSinceLast.length ? (
+                {fixedSinceLast.length && newLook ? (
+                  <IssueTable caption="Problems fixed since the last check" issues={fixedSinceLast} />
+                ) : fixedSinceLast.length ? (
                   <DeltaIssueColumn empty="" issues={fixedSinceLast} title="" tone="fixed" />
                 ) : newLook ? (
                   <EmptyState
@@ -1016,7 +1102,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                   <h2 id="guards-title">False alarms filtered out</h2>
                   <p>These show up in the raw HTML but are fine once the page loads in a browser.</p>
                 </div>
-                {guarded.length ? (
+                {guarded.length && newLook ? (
+                  <IssueTable caption="False alarms filtered out" issues={guarded.slice(0, 6)} />
+                ) : guarded.length ? (
                   <div className="guard-list">
                     {guarded.slice(0, 6).map((finding) => (
                       <FindingItem key={finding.id} finding={finding} compact />
@@ -1029,15 +1117,12 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             </div>
 
             <div className="report-tab-panel" hidden={active !== "history"} {...tabPanelProps("history")}>
+              {newLook && report.id && !report.teaser && (
+                <ScoreHistory reportId={report.id} scannedAt={report.scannedAt} score={score} />
+              )}
               {["ready", "first_run", "skipped_served_error"].includes(reportDelta?.status) ? (
                 <ReportDeltaPanel delta={reportDelta} reportId={report.teaser ? "" : report.id || ""} />
-              ) : newLook ? (
-                <EmptyState
-                  minHeight={160}
-                  text="This is the first check of this site. Check again later to see the score over time."
-                  title="No history yet"
-                />
-              ) : (
+              ) : newLook ? null : (
                 <p className="quiet-note">
                   This is the first check of this site. Check again later to see what changed.
                 </p>
@@ -1126,6 +1211,14 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
       </ReportTabs>
     </div>
   );
+}
+
+function urlPath(url) {
+  try {
+    return new URL(url).pathname || "/";
+  } catch {
+    return String(url || "/");
+  }
 }
 
 const SEVERITY_FILTERS = [

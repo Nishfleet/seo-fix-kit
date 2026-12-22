@@ -533,3 +533,356 @@
 :root[data-look="new"] .report-layout .page-table-row:not(.page-table-head):hover {
   background: var(--surface-well);
 }
+
+:root[data-look="new"] .rnl-hero-head {
+  align-items: baseline;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+:root[data-look="new"] .rnl-hero-links {
+  display: flex;
+  gap: 16px;
+}
+
+:root[data-look="new"] .rnl-hero .rnl-path-figure {
+  font-size: 44px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin: 10px 0 6px;
+}
+
+:root[data-look="new"] .rnl-hero .rnl-arrow {
+  font-size: 30px;
+}
+
+:root[data-look="new"] .rnl-out-of {
+  color: var(--ink-3);
+  font-size: 16px;
+}
+
+:root[data-look="new"] .rnl-hero-facts {
+  color: var(--ink-2);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+  gap: 4px 16px;
+  margin: 0 0 20px;
+}
+
+:root[data-look="new"] .rnl-hero-facts strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+:root[data-look="new"] .rnl-why {
+  border-top: 1px solid var(--line-2);
+  margin: 20px 0 0;
+  padding-top: 12px;
+}
+
+:root[data-look="new"] .rnl-map .crawl-map-head h2 {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+:root[data-look="new"] .rnl-toolbar {
+  justify-content: space-between;
+}
+
+:root[data-look="new"] .rnl-pill-menu {
+  position: relative;
+}
+
+:root[data-look="new"] .rnl-pill-summary {
+  align-items: center;
+  border-radius: 999px;
+  color: var(--ink-2);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 6px;
+  height: 26px;
+  list-style: none;
+  padding: 0 10px;
+}
+
+:root[data-look="new"] .rnl-pill-summary::-webkit-details-marker {
+  display: none;
+}
+
+:root[data-look="new"] .rnl-pill-summary:focus-visible {
+  box-shadow: var(--nl-focus);
+  outline: none;
+}
+
+:root[data-look="new"] .rnl-pill-panel {
+  left: 0;
+  min-width: 200px;
+  position: absolute;
+  right: auto;
+  top: calc(100% + 6px);
+  z-index: 20;
+}
+
+:root[data-look="new"] .rnl-pill-option {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  width: 100%;
+}
+
+:root[data-look="new"] .rnl-pill-option[aria-pressed="true"] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+:root[data-look="new"] .rnl-pill-count {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look="new"] .rnl-search input {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  border-radius: 8px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  height: 32px;
+  padding: 0 12px;
+  width: 240px;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .rnl-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  :root[data-look="new"] .rnl-search input {
+    width: 100%;
+  }
+
+  :root[data-look="new"] .rnl-hero .rnl-path-figure {
+    font-size: 36px;
+  }
+}
+
+:root[data-look="new"] .rnl-history {
+  margin-bottom: 24px;
+}
+
+:root[data-look="new"] .rnl-history-change {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  margin-inline-start: 8px;
+}
+
+:root[data-look="new"] .rnl-offer {
+  margin: 0;
+}
+
+:root[data-look="new"] .rnl-offer .paid-panel,
+:root[data-look="new"] .rnl-offer .paid-panel-line {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  display: grid;
+  gap: 16px;
+  padding: 0;
+}
+
+:root[data-look="new"] .rnl-offer .paid-panel-lead {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+:root[data-look="new"] .rnl-offer .paid-panel-lead strong {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+:root[data-look="new"] .rnl-offer .paid-panel-lead span {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+:root[data-look="new"] .rnl-offer .checkout-action {
+  justify-self: start;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .rnl-map .crawl-map-square {
+    height: 6px;
+    width: 6px;
+  }
+
+  :root[data-look="new"] .rnl-map .crawl-map-squares {
+    gap: 2px;
+  }
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .section-heading {
+  border-bottom: 1px solid var(--line-1);
+  padding-bottom: 10px;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .section-heading h2 {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .section-heading p {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] .rnl-issue-table th[scope="row"] {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  height: 44px;
+}
+
+:root[data-look="new"] .rnl-issue-table tbody th {
+  border-bottom-color: var(--line-2);
+}
+
+:root[data-look="new"] .rnl-issue-table .rnl-row-sev {
+  width: 120px;
+}
+
+:root[data-look="new"] .rnl-issue-table .rnl-issue-page {
+  color: var(--ink-2);
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .rnl-issue-table tr.critical {
+  --sev: var(--bad);
+}
+
+:root[data-look="new"] .rnl-issue-table tr.warning {
+  --sev: var(--warn);
+}
+
+:root[data-look="new"] .rnl-issue-table tr.notice {
+  --sev: var(--ink-3);
+}
+
+:root[data-look="new"] .rnl-issue-table tr.good {
+  --sev: var(--accent-line);
+}
+
+:root[data-look="new"] .report-layout .page-table {
+  border: 0;
+  border-radius: 0;
+}
+
+:root[data-look="new"] .report-layout .page-table-row {
+  min-height: 44px;
+  padding: 0 8px;
+}
+
+:root[data-look="new"] .report-layout .page-table-row + .page-table-row {
+  border-top: 1px solid var(--line-2);
+}
+
+:root[data-look="new"] .report-layout .page-table-head {
+  background: none;
+  border-bottom: 1px solid var(--line-1);
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  min-height: 32px;
+  text-transform: none;
+}
+
+:root[data-look="new"] .report-layout .page-table-row:not(.page-table-head) {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+:root[data-look="new"] .report-layout .report-delta-metrics {
+  background: none;
+  border: 0;
+  gap: 32px;
+}
+
+:root[data-look="new"] .report-layout .report-delta-metrics > * {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .rnl-issue-table .rnl-issue-page {
+    display: none;
+  }
+}
+
+:root[data-look="new"] .rnl-same {
+  background: var(--surface-well);
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 12px 0;
+  padding: 10px 12px;
+}
+
+:root[data-look="new"] .rnl-evidence {
+  border-top: 1px solid var(--line-2);
+  margin-top: 20px;
+  padding-top: 16px;
+}
+
+:root[data-look="new"] .rnl-evidence h4 {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0 0 6px;
+}
+
+:root[data-look="new"] .rnl-evidence p {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] .rnl-evidence-pages {
+  color: var(--ink);
+  display: grid;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 13px;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .rnl-evidence-pages li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .rnl-evidence-more summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 8px;
+}

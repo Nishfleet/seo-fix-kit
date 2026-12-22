@@ -33,6 +33,7 @@ import { countryName } from "../../lib/countries.js";
 import { CodingAgentPanel } from "./CodingAgentPanel.jsx";
 import { AiFollowUps } from "./AiFollowUps.jsx";
 import { Card, Columns, EmptyState, Panel, SectionHead } from "../../components/look/Look.jsx";
+import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate as lookDate } from "../../lib/look-date.js";
 import { answerCounts, cellCounts, dotState, rowMissed } from "../../lib/ai-visibility-counts.js";
@@ -569,6 +570,15 @@ function NewOverview({ site, summary, onOpen }) {
               <span className="nl-figure-label">Named in AI answers</span>
               <span className="aiv-nl-rate">
                 <strong>{counts.rate}%</strong>
+                {trend.length >= 3 && (
+                  <TrendLine
+                    bad={change !== null && change < 0}
+                    height={28}
+                    label={`Named in answers over the last ${trend.length} checks`}
+                    values={trend.map((point) => point.mentionRate)}
+                    width={96}
+                  />
+                )}
                 <span>
                   {counts.named} of {counts.answers} answers
                   {change !== null && change !== 0 && (
@@ -581,7 +591,7 @@ function NewOverview({ site, summary, onOpen }) {
               </span>
               {counts.noAnswer > 0 && (
                 <span className="nl-caption">
-                  {counts.noAnswer} {counts.noAnswer === 1 ? "engine gave" : "engines gave"} no answer, so{" "}
+                  {counts.noAnswer} {counts.noAnswer === 1 ? "answer" : "answers"} didn&apos;t come back, so{" "}
                   {counts.noAnswer === 1 ? "it isn't" : "they aren't"} counted.
                 </span>
               )}

@@ -497,6 +497,7 @@ const server = http.createServer(async (request, response) => {
         ...(reportUrl ? { url: reportUrl, origin: new URL(reportUrl).origin } : {})
       };
       const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+      if (busy) report.scannedAt = now;
       env.WAITLIST_DB.insert("audit_reports", {
         id,
         url: report.url,

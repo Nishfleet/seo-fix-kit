@@ -38,5 +38,6 @@ export function answerCounts(summary) {
       answers += counts.answers;
       named += counts.named;
     }
-  return { answers, named, noAnswer, rate: answers ? Math.round((named * 100) / answers) : 0 };
+  const missing = Number.isFinite(summary?.errors) ? summary.errors : noAnswer;
+  return { answers, named, noAnswer: missing, rate: answers ? Math.round((named * 100) / answers) : 0 };
 }
