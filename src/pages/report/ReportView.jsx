@@ -1,9 +1,10 @@
+import { reportServedError } from "../../../shared/served-error.js";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { checkoutReturnNotice } from "../../lib/labels.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { reportFixPrompt } from "../../../shared/ai-fix-prompt.js";
-import { DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
+import { CRAWL_DEPTH_TIERS, DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { languageDirection, translateReport } from "../../../shared/report-language.js";
 import { useUrlFilters } from "../../lib/use-url-filters.js";
 import { SavedViews } from "./SavedViews.jsx";
@@ -52,12 +53,21 @@ import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { ReportOverview } from "./ReportOverview.jsx";
-import { EmptyState } from "../../components/look/Look.jsx";
+import { FixedProblems } from "./FixedProblems.jsx";
+import { groupByProblem as groupFixedByProblem } from "../../../shared/report-delta.js";
+import { CrawlMap } from "../beta/CrawlMap.jsx";
+import { Card, EmptyState, FilterPill } from "../../components/look/Look.jsx";
+import { HostName } from "../../components/look/HostName.jsx";
+import { PillMenu } from "./ReportFilters.jsx";
+import { ScoreHistory } from "./ScoreHistory.jsx";
+import { IssueTable } from "./IssueTable.jsx";
+import { crawlMapSections, pagesOf } from "../../lib/crawl-map.js";
 
 const FirstReportTour = lazy(() => import("./FirstReportTour.jsx"));
 
 const CmsFixPanel = lazy(() => import("./CmsFixPanel.jsx"));
 const AgencyKitPanel = lazy(() => import("./AgencyKitPanel.jsx"));
+const ShareTabNew = lazy(() => import("./ShareTabNew.jsx"));
 const ReportAssistant = lazy(() => import("./ReportAssistant.jsx"));
 const ReportConnections = lazy(() => import("./ReportConnections.jsx"));
 const CallRailProofPanel = lazy(() =>
@@ -124,7 +134,16 @@ const IgnoredIssuesList = lazy(() =>
 
 const FanOutPanel = lazy(() => import("./FanOutPanel.jsx").then((module) => ({ default: module.FanOutPanel })));
 
-export function ReportView({ report: original, onRerun, rerunStatus, rerunMessage }) {
+export function ReportView({
+  report: original,
+  onRerun,
+  rerunStatus,
+  rerunMessage,
+  onSchedule,
+  scheduled = false,
+  scheduleStatus = "idle",
+  scheduleMessage = ""
+}) {
   const newLook = useNewLook();
   const [translation, setTranslation] = useState({ language: "en", dictionary: null });
   const report = useMemo(() => translateReport(original, translation.dictionary), [original, translation.dictionary]);
@@ -173,10 +192,25 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
       }),
     [issues, issueQuery, issueCategoryFilter, severityFilter, issueSort, report.repairPlan]
   );
-  const issueFiltersOn = Boolean(issueQuery.trim()) || issueCategoryFilter !== "all" || severityFilter !== "all";
-  const issueGroups = useMemo(() => groupByProblem(visibleIssues), [visibleIssues]);
+  const [section, setSection] = useState(/** @type {string | null} */ (null));
+  const mapPages = useMemo(() => pagesOf(report), [report]);
+  const sectionPaths = useMemo(() => {
+    if (!section) return null;
+    const picked = crawlMapSections(mapPages).find((item) => item.label === section);
+    return new Set((picked?.pages || []).map((page) => page.path));
+  }, [mapPages, section]);
+  const shownIssues = useMemo(
+    () =>
+      sectionPaths
+        ? visibleIssues.filter((issue) => sectionPaths.has(urlPath(issue.finalUrl || issue.pageUrl)))
+        : visibleIssues,
+    [visibleIssues, sectionPaths]
+  );
+  const issueFiltersOn =
+    Boolean(issueQuery.trim()) || issueCategoryFilter !== "all" || severityFilter !== "all" || Boolean(sectionPaths);
+  const issueGroups = useMemo(() => groupByProblem(shownIssues), [shownIssues]);
   const allGroups = useMemo(() => groupByProblem(issues), [issues]);
-  const [openProblem, setOpenProblem] = useState("");
+  const [openProblem, setOpenProblem] = useState(() => linkedProblem(issues));
   const competitorBenchmark = report.competitorBenchmark || null;
   const crawlInventory = report.crawlInventory || report.crawl_inventory || null;
   const renderedCrawlScale = report.renderedCrawlScale || report.rendered_crawl_scale || null;
@@ -463,10 +497,13 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   ].filter(Boolean);
   const ignoredCount = report.ignoredFindings?.length || 0;
   const fixedSinceLast = reportDelta?.status === "ready" ? reportDelta.fixedIssues || [] : [];
+  const fixedTotal = Math.max(fixedSinceLast.length, Number(reportDelta?.summary?.fixedIssuesCount) || 0);
+  const fixedProblems =
+    reportDelta?.status === "ready" ? reportDelta.fixedProblems || groupFixedByProblem(fixedSinceLast) : [];
   const tabs = [
     { key: "problems", label: "To fix", count: newLook ? issueGroups.length : allGroups.length },
-    { key: "fixed", label: "Fixed", count: fixedSinceLast.length + ignoredCount },
-    { key: "pages", label: "Pages", count: pageSummaries.length },
+    { key: "fixed", label: "Fixed", count: (newLook ? fixedProblems.length : fixedSinceLast.length) + ignoredCount },
+    { key: "pages", label: "Pages", count: newLook && reportServedError(report) ? null : pageSummaries.length },
     { key: "history", label: "History" },
     { key: "repair", label: "Repair board", extra: true },
     ...(insightPanels.length ? [{ key: "insights", label: "Insights", extra: true }] : []),
@@ -478,6 +515,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
 
   const pagesScanned = report.summary?.pagesScanned || 0;
   const maxPages = report.summary?.maxPages || DEFAULT_CRAWL_PAGES;
+  const morePages = CRAWL_DEPTH_TIERS.find((tier) => tier.pages > maxPages)?.pages || 0;
   const score = Number(report.score);
   const fixKit = useQuery({
     queryKey: queryKeys.fixKit(report.id),
@@ -491,7 +529,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
       className={className}
       data-menu-close={close || undefined}
       disabled={rerunStatus === "loading"}
-      onClick={onRerun}
+      onClick={() => onRerun()}
       type="button"
     >
       {rerunStatus === "loading" ? "Checking…" : "Check again"}
@@ -542,6 +580,53 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
   const filterCount = [issueQuery.trim(), issueCategoryFilter !== "all", severityFilter !== "all"].filter(
     Boolean
   ).length;
+  const newFilters = newLook && issues.length > 3 && (
+    <div className="rnl-toolbar">
+      <div className="nl-pills">
+        <PillMenu
+          label="Severity"
+          onChange={setSeverityFilter}
+          options={severityFilters
+            .filter((filter) => filter.key === "all" || filter.count)
+            .map((filter) => ({ key: filter.key, label: filter.label, count: filter.count }))}
+          value={severityFilter}
+        />
+        {issueCategories.length > 1 && (
+          <PillMenu
+            label="Area"
+            onChange={setIssueCategoryFilter}
+            options={[{ key: "all", label: "All areas" }, ...issueCategories]}
+            value={issueCategoryFilter}
+          />
+        )}
+        {section && <FilterPill label="Section" onClear={() => setSection(null)} value={section} />}
+        <PillMenu
+          clearable={false}
+          label="Sort"
+          onChange={setIssueSort}
+          options={ISSUE_SORTS.map((item) => ({ key: item.key, label: item.label }))}
+          value={issueSort}
+        >
+          {!report.teaser && report.id && (
+            <div className="report-menu-field">
+              <SavedViews filters={problemFilters} onApply={setProblemFilters} scope="problems" />
+            </div>
+          )}
+        </PillMenu>
+      </div>
+      <label className="rnl-search">
+        <span className="sr-only">Search problems</span>
+        <input
+          aria-keyshortcuts="/"
+          data-shortcut-search=""
+          onChange={(event) => setIssueQuery(event.target.value)}
+          placeholder="Search problems"
+          type="search"
+          value={issueQuery}
+        />
+      </label>
+    </div>
+  );
   const problemFilter = issues.length > 3 && (
     <ReportMenu
       className="report-filter"
@@ -644,8 +729,8 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
       <header className="report-header">
         <div className="report-header-main">
           <h1>
-            {new URL(report.url).hostname}
-            {newLook && pagesScanned > 0 && (
+            {newLook ? <HostName host={new URL(report.url).hostname} /> : new URL(report.url).hostname}
+            {newLook && pagesScanned > 0 && !reportServedError(report) && (
               <span className="rnl-h1-pages">
                 {" "}
                 {formatCount(pagesScanned)} {pagesScanned === 1 ? "page" : "pages"}
@@ -658,7 +743,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               {reportDelta?.status === "ready" && reportDelta.previous?.scannedAt && (
                 <span>compared with {shortDate(reportDelta.previous.scannedAt)}</span>
               )}
-              {report.summary?.crawlLimitHit && <span>stopped at the {formatCount(maxPages)}-page limit</span>}
+              {report.summary?.crawlLimitHit && !reportServedError(report) && (
+                <span>stopped at the {formatCount(maxPages)}-page limit</span>
+              )}
               {report.storageNote && <span>{report.storageNote}</span>}
             </p>
           ) : (
@@ -742,7 +829,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                 className="report-menu-field"
                 filename={`${report.domain || report.url || "report"}-problems`}
                 label="problems"
-                rows={issueRows(visibleIssues, report.repairPlan || [])}
+                rows={issueRows(shownIssues, report.repairPlan || [])}
                 title="This list"
               />
             )}
@@ -773,7 +860,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               }}
               type="button"
             >
-              Download fix files
+              {newLook ? "Get the fix files" : "Download fix files"}
             </button>
           ) : (
             onRerun && rerunButton("app-button", false)
@@ -790,9 +877,60 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
           </p>
         )}
       </header>
-      {newLook ? (
+      {newLook && reportServedError(report) ? null : newLook ? (
         <ReportOverview
           areas={problemAreas}
+          onSection={(label) => {
+            setSection(label);
+            tabsRef.current?.("problems");
+          }}
+          offer={
+            !fixPackBought &&
+            topFixes.length > 0 && (
+              <section className="fix-section rnl-offer" id="fix-pack" aria-label="Fix Pack">
+                <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
+              </section>
+            )
+          }
+          keep={
+            <Card fill title="Keep it this way">
+              <div className="rnl-keep">
+                {scheduled ? (
+                  <p>Weekly checks are on, so you&rsquo;ll hear when something breaks.</p>
+                ) : (
+                  onSchedule && (
+                    <p>
+                      Hear when something breaks.{" "}
+                      <button
+                        className="rnl-link"
+                        disabled={scheduleStatus === "loading"}
+                        onClick={onSchedule}
+                        type="button"
+                      >
+                        Turn on weekly checks
+                      </button>
+                    </p>
+                  )
+                )}
+                {scheduleMessage && scheduleStatus !== "idle" && <p className="nl-caption">{scheduleMessage}</p>}
+                {report.summary?.crawlLimitHit && morePages && onRerun && (
+                  <p>
+                    This check stopped at the {formatCount(maxPages)}-page limit.{" "}
+                    <button
+                      className="rnl-link"
+                      disabled={rerunStatus === "loading"}
+                      onClick={() => onRerun(morePages)}
+                      type="button"
+                    >
+                      Check up to {formatCount(morePages)} pages
+                    </button>
+                  </p>
+                )}
+              </div>
+            </Card>
+          }
+          pages={mapPages}
+          section={section}
           delta={reportDelta}
           onTab={(key) => tabsRef.current?.(key)}
           problems={allGroups.length}
@@ -887,13 +1025,16 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
           <>
             <div className="report-tab-panel" hidden={active !== "problems"} {...tabPanelProps("problems")}>
               <section className="findings-section" aria-label="Problems to fix">
-                {newLook && problemFilter && <div className="rnl-toolbar">{problemFilter}</div>}
+                {newFilters}
                 {issueFiltersOn && newLook && (
                   <p className="quiet-note" aria-live="polite">
                     Showing {formatCount(issueGroups.length)} of {formatCount(allGroups.length)}.{" "}
                     <button
                       className="text-button"
-                      onClick={() => setProblemFilters({ q: "", category: "all", severity: "all" })}
+                      onClick={() => {
+                        setSection(null);
+                        setProblemFilters({ q: "", category: "all", severity: "all" });
+                      }}
                       type="button"
                     >
                       Clear filters
@@ -934,10 +1075,21 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                 {restGroups.length > 0 && (
                   <ul className="finding-list">{restGroups.map((group) => findingRow(group))}</ul>
                 )}
-                {!issues.length && <p className="quiet-note">No critical problems or warnings on the pages checked.</p>}
-                {issues.length > 0 && !visibleIssues.length && (
-                  <p className="quiet-note">Nothing matches this filter.</p>
-                )}
+                {!issues.length &&
+                  (newLook ? (
+                    reportServedError(report) ? (
+                      <EmptyState
+                        minHeight={160}
+                        text="The site sent an error page, so there are no problems to list yet. Check again once the site loads."
+                        title="Nothing was checked"
+                      />
+                    ) : (
+                      <EmptyState minHeight={160} text="Every page checked passed." title="Nothing to fix" />
+                    )
+                  ) : (
+                    <p className="quiet-note">No critical problems or warnings on the pages checked.</p>
+                  ))}
+                {issues.length > 0 && !shownIssues.length && <p className="quiet-note">Nothing matches this filter.</p>}
                 {openProps && (
                   <SidePanel
                     className="problem-panel"
@@ -974,7 +1126,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                 )}
               </section>
 
-              {!fixPackBought && (
+              {!fixPackBought && !newLook && (
                 <section className="fix-section" id="fix-pack" aria-label="Fix Pack">
                   <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
                 </section>
@@ -984,9 +1136,23 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             <div className="report-tab-panel" hidden={active !== "fixed"} {...tabPanelProps("fixed")}>
               <section className="fixed-section" aria-labelledby="fixed-title">
                 <div className="section-heading">
-                  <h2 id="fixed-title">Fixed since your last check</h2>
+                  <h2 id="fixed-title">
+                    {newLook && reportDelta?.previous?.scannedAt
+                      ? `Fixed since ${shortDate(reportDelta.previous.scannedAt)}`
+                      : "Fixed since your last check"}
+                  </h2>
                 </div>
-                {fixedSinceLast.length ? (
+                {fixedSinceLast.length && newLook ? (
+                  <>
+                    <FixedProblems problems={fixedProblems} />
+                    {fixedTotal > 0 && (
+                      <p className="nl-caption">
+                        {formatCount(fixedTotal)} page {fixedTotal === 1 ? "fix" : "fixes"} in all. A page with two
+                        problems fixed counts twice.
+                      </p>
+                    )}
+                  </>
+                ) : fixedSinceLast.length ? (
                   <DeltaIssueColumn empty="" issues={fixedSinceLast} title="" tone="fixed" />
                 ) : newLook ? (
                   <EmptyState
@@ -1016,7 +1182,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
                   <h2 id="guards-title">False alarms filtered out</h2>
                   <p>These show up in the raw HTML but are fine once the page loads in a browser.</p>
                 </div>
-                {guarded.length ? (
+                {guarded.length && newLook ? (
+                  <IssueTable caption="False alarms filtered out" issues={guarded.slice(0, 6)} />
+                ) : guarded.length ? (
                   <div className="guard-list">
                     {guarded.slice(0, 6).map((finding) => (
                       <FindingItem key={finding.id} finding={finding} compact />
@@ -1029,14 +1197,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             </div>
 
             <div className="report-tab-panel" hidden={active !== "history"} {...tabPanelProps("history")}>
-              {["ready", "first_run", "skipped_served_error"].includes(reportDelta?.status) ? (
+              {newLook && report.id && !report.teaser && (
+                <ScoreHistory reportId={report.id} scannedAt={report.scannedAt} score={score} />
+              )}
+              {newLook ? null : ["ready", "first_run", "skipped_served_error"].includes(reportDelta?.status) ? (
                 <ReportDeltaPanel delta={reportDelta} reportId={report.teaser ? "" : report.id || ""} />
-              ) : newLook ? (
-                <EmptyState
-                  minHeight={160}
-                  text="This is the first check of this site. Check again later to see the score over time."
-                  title="No history yet"
-                />
               ) : (
                 <p className="quiet-note">
                   This is the first check of this site. Check again later to see what changed.
@@ -1064,6 +1229,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             </div>
 
             <div className="report-tab-panel" hidden={active !== "pages"} {...tabPanelProps("pages")}>
+              {newLook && mapPages.length > 1 && (
+                <div className="rnl-map">
+                  <CrawlMap pages={mapPages} />
+                </div>
+              )}
               <section className="page-table-section" aria-labelledby="pages-title">
                 <div className="section-heading">
                   <h2 id="pages-title">Every page we checked</h2>
@@ -1115,17 +1285,33 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             )}
 
             <div className="report-tab-panel" hidden={active !== "share"} {...tabPanelProps("share")}>
-              <ScoreBadgePanel report={report} />
-              <ClientReportPanel report={report} />
-              <Suspense fallback={null}>
-                <AgencyKitPanel report={report} />
-              </Suspense>
+              {newLook ? (
+                <Suspense fallback={null}>
+                  <ShareTabNew report={report} />
+                </Suspense>
+              ) : (
+                <>
+                  <ScoreBadgePanel report={report} />
+                  <ClientReportPanel report={report} />
+                  <Suspense fallback={null}>
+                    <AgencyKitPanel report={report} />
+                  </Suspense>
+                </>
+              )}
             </div>
           </>
         )}
       </ReportTabs>
     </div>
   );
+}
+
+function urlPath(url) {
+  try {
+    return new URL(url).pathname || "/";
+  } catch {
+    return String(url || "/");
+  }
 }
 
 const SEVERITY_FILTERS = [
@@ -1142,6 +1328,14 @@ const SEVERITY_WORDS = [
   ["notice", "notices"]
 ];
 const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
+
+function linkedProblem(issues) {
+  if (typeof window === "undefined") return "";
+  const wanted = new URLSearchParams(window.location.search).get("problem");
+  if (!wanted) return "";
+  const match = issues.find((issue) => issue.id === wanted || issuePatternKey(issue.title) === wanted);
+  return match ? issuePatternKey(match.title) : "";
+}
 
 function groupByProblem(findings) {
   const groups = new Map();

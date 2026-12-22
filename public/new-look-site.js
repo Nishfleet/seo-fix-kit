@@ -771,6 +771,163 @@
     }
   };
 
+  const DEMO_SECTIONS = 6;
+  const demoTone = (score) => (score >= 95 ? "fine" : score >= 90 ? "notice" : "warning");
+
+  const demoPage = () => {
+    const intro = document.querySelector(".demo-hero");
+    const scoreBox = document.querySelector(".demo-score");
+    if (!intro || !scoreBox || document.querySelector(".demo-focal")) return;
+    const number = (el) => Number(String(el?.textContent || "").replace(/[^\d.]/g, ""));
+    const score = number(scoreBox.querySelector(".demo-score-number"));
+    const projection = [...scoreBox.querySelectorAll(":scope > p")]
+      .map((item) => item.textContent.match(/top (\d+) items.*from (\d+) to (\d+)/))
+      .find(Boolean);
+    const steps = [...document.querySelectorAll(".demo-queue > li")]
+      .slice(0, projection ? Number(projection[1]) : 0)
+      .map((item) => ({
+        label: item.querySelector(".demo-queue-head strong")?.textContent.trim() || "",
+        gain: Number(item.textContent.match(/\+([\d.]+) pts/)?.[1] || 0)
+      }))
+      .filter((step) => step.gain > 0);
+    if (!Number.isFinite(score) || !projection || !steps.length) return;
+    const target = Number(projection[3]);
+    const counts = [...scoreBox.querySelectorAll(".demo-counts li")].filter(
+      (item) => !item.classList.contains("demo-count-good")
+    );
+    const ruledOut = scoreBox.querySelector(".demo-count-good");
+    const open = counts.reduce((sum, item) => sum + number(item.querySelector("strong")), 0);
+    const rerun = document.querySelector(".demo-rerun-metrics div:first-child strong");
+    const pages = [...document.querySelectorAll(".demo-page-table tbody tr")].map((row) => ({
+      path: row.querySelector("code")?.textContent.trim() || "/",
+      score: number(row.cells[1])
+    }));
+
+    const card = make("section", { className: "demo-focal" });
+    card.setAttribute("aria-labelledby", "demo-focal-title");
+    const head = make("div", { className: "demo-focal-head" });
+    const title = make(
+      "h2",
+      { id: "demo-focal-title" },
+      `Score after the first ${steps.length === 1 ? "fix" : `${steps.length} fixes`}`
+    );
+    head.append(title, make("a", { href: "#rerun" }, "Rerun proof"));
+    const figure = make("p", { className: "demo-focal-figure" });
+    figure.setAttribute("aria-label", `Score ${score} now, about ${target} after these fixes`);
+    const arrow = make("span", { className: "demo-focal-arrow" }, "→");
+    arrow.setAttribute("aria-hidden", "true");
+    figure.append(make("span", {}, String(score)), arrow, make("strong", {}, String(target)));
+    const facts = make("p", { className: "demo-focal-facts" });
+    facts.append(
+      make("strong", {}, open.toLocaleString("en-US")),
+      ` open problems: ${counts.map((item) => item.textContent.trim().replace(/\s+/g, " ")).join(" · ")}`
+    );
+    if (ruledOut) facts.append(make("span", { className: "demo-focal-ruled" }, ruledOut.textContent.trim().replace(/\s+/g, " ")));
+    const bar = make("div", { className: "demo-focal-bar" });
+    bar.setAttribute("aria-hidden", "true");
+    const now = make("span", { className: "demo-focal-now" });
+    now.style.width = `${score}%`;
+    bar.append(now);
+    const legend = make("ol", { className: "demo-focal-steps" });
+    legend.append(make("li", { className: "demo-step-now" }, `${score} now`));
+    steps.forEach((step, index) => {
+      const part = make("span", { className: `demo-focal-step demo-step-${index + 1}` });
+      part.style.width = `${Math.max(0, Math.min(step.gain, 100 - score))}%`;
+      bar.append(part);
+      const item = make("li", { className: `demo-step-${index + 1}`, title: step.label });
+      item.append(make("span", {}, step.label), " ", make("strong", {}, `+${step.gain}`));
+      legend.append(item);
+    });
+    card.append(head, figure, facts, bar, legend);
+    if (rerun) {
+      card.append(
+        make(
+          "p",
+          { className: "demo-focal-proof" },
+          `After the fixes shipped, the rerun scored ${rerun.textContent.trim()}.`
+        )
+      );
+    }
+
+    const sorted = pages.map((page) => page.score).sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    if (sorted.length > 1) {
+      card.append(
+        make(
+          "p",
+          { className: "demo-focal-why" },
+          `The site score counts every problem on every page, so it sits below most page scores (the middle page scores ${median}).`
+        )
+      );
+      const sections = new Map();
+      for (const page of pages) {
+        const name = page.path === "/" ? "Home" : `/${page.path.split("/")[1]}`;
+        sections.set(name, [...(sections.get(name) || []), page]);
+      }
+      const bands = make("div", { className: "demo-bands" });
+      const bandsHead = make("div", { className: "demo-bands-head" });
+      const key = make("p", { className: "demo-band-key" });
+      key.append(make("span", {}, "Each square is a page"));
+      for (const [tone, text] of [
+        ["warning", "Below 90"],
+        ["notice", "90 to 94"],
+        ["fine", "95 and up"]
+      ]) {
+        const entry = make("span");
+        const swatch = make("i");
+        swatch.dataset.tone = tone;
+        swatch.setAttribute("aria-hidden", "true");
+        entry.append(swatch, text);
+        key.append(entry);
+      }
+      bandsHead.append(make("h3", {}, "Page scores by section"), key);
+      const list = make("ul", { className: "demo-band-list" });
+      const ordered = [...sections].sort(
+        ([, a], [, b]) => Math.min(...a.map((page) => page.score)) - Math.min(...b.map((page) => page.score)) || b.length - a.length
+      );
+      for (const [name, items] of ordered.slice(0, DEMO_SECTIONS)) {
+        const row = make("li");
+        const squares = make("span", { className: "demo-band" });
+        squares.setAttribute("role", "img");
+        squares.setAttribute(
+          "aria-label",
+          `${name}: ${items.length} ${items.length === 1 ? "page" : "pages"}, lowest page score ${Math.min(...items.map((page) => page.score))}`
+        );
+        for (const page of items) {
+          const square = make("i");
+          square.dataset.tone = demoTone(page.score);
+          square.title = `${page.path} · ${page.score}`;
+          squares.append(square);
+        }
+        row.append(
+          make("span", { className: "demo-band-name" }, name),
+          squares,
+          make("span", { className: "demo-band-meta" }, `${items.length} ${items.length === 1 ? "page" : "pages"}`)
+        );
+        list.append(row);
+      }
+      bands.append(bandsHead, list);
+      if (ordered.length > DEMO_SECTIONS) {
+        bands.append(
+          make(
+            "a",
+            { className: "demo-band-all", href: "#pages" },
+            `All ${pages.length} pages in ${ordered.length} sections`
+          )
+        );
+      }
+      card.append(bands);
+    }
+    intro.after(card);
+
+    const fold = make("details", { className: "demo-score-fold" });
+    const summary = make("summary", {}, "How the score adds up");
+    scoreBox.querySelector(":scope > h3")?.remove();
+    fold.append(summary, ...[...scoreBox.childNodes].filter((node) => !node.classList?.contains("demo-score-head")));
+    scoreBox.append(fold);
+    scoreBox.classList.add("demo-score-folded");
+  };
+
   const run = () => {
     if (document.documentElement.dataset.look !== "new") return;
     const table = document.querySelector("table.compare");
@@ -805,7 +962,8 @@
       "/integrations": integrationsPage,
       "/vs": comparePage,
       "/changelog": changelogPage,
-      "/blog": blogPage
+      "/blog": blogPage,
+      "/demo": demoPage
     }[location.pathname.replace(/\/$/, "")];
     if (page) page();
   };

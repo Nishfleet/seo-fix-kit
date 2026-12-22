@@ -577,8 +577,8 @@ test("the report list counts problems to fix the way the report groups them", as
     { severity: "good", title: "Robots.txt found" }
   ];
   const older = { critical: 2, warnings: 1, notices: 0, totalFindings: 4, scoring: scoreBreakdown(findings) };
-  await env.WAITLIST_DB.prepare("UPDATE audit_reports SET summary_json = ? WHERE id = ?")
-    .bind(JSON.stringify(older), REPORT_A)
+  await env.WAITLIST_DB.prepare("UPDATE audit_reports SET summary_json = ?, report_json = ? WHERE id = ?")
+    .bind(JSON.stringify(older), JSON.stringify({ findings }), REPORT_A)
     .run();
   await env.WAITLIST_DB.prepare("UPDATE audit_reports SET summary_json = ? WHERE id = ?")
     .bind(JSON.stringify({ ...older, home: { toFix: 7 } }), REPORT_B)
@@ -589,4 +589,8 @@ test("the report list counts problems to fix the way the report groups them", as
   assert.equal(byId[REPORT_A].toFix, 2);
   assert.equal(byId[REPORT_A].totalFindings, 4);
   assert.equal(byId[REPORT_B].toFix, 7);
+  const saved = await env.WAITLIST_DB.prepare("SELECT summary_json FROM audit_reports WHERE id = ?")
+    .bind(REPORT_A)
+    .first();
+  assert.equal(JSON.parse(String(saved?.summary_json)).home.toFix, 2);
 });

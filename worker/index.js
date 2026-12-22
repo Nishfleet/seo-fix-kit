@@ -13,7 +13,7 @@ import * as support from "./routes/support.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
-import { shellWithSummary, wantsInlineSummary } from "./lib/beta-shell.js";
+import { shellWithSummary, STREAMED_PAGES, wantsInlineSummary } from "./lib/beta-shell.js";
 import { isSafeUuid } from "./lib/text.js";
 import { apiRateLimits, rateLimitHeaders } from "./lib/api-key-caps.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
@@ -1101,6 +1101,7 @@ app.use("*", async (c, next) => {
   if (c.req.method !== "GET" || !c.res || c.res.status !== 200) return;
   if (!LIVE_COPY_TYPES.test(c.res.headers.get("content-type") || "")) return;
   if (liveCmsNames(c.env).length === 3 && reportDomainsOn(c.env)) return;
+  if (STREAMED_PAGES.has(c.res)) return;
   const text = await c.res.clone().text();
   const live = withLiveReportDomainClaims(withLiveCmsClaims(text, c.env), c.env);
   if (live === text) return;
@@ -2429,7 +2430,9 @@ async function betaShell(c) {
     .then(async (response) => ({ status: response.status, text: await response.text() }));
   const page = withPrivateHeaders(await shell);
   if (page.status !== 200 || !(page.headers.get("content-type") || "").includes("text/html")) return page;
-  return shellWithSummary(page, summary);
+  return shellWithSummary(page, summary, {
+    rewrite: (html) => withLiveReportDomainClaims(withLiveCmsClaims(html, c.env), c.env)
+  });
 }
 app.get("/beta", betaShell);
 app.get("/beta/*", betaShell);

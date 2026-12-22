@@ -242,3 +242,248 @@
     width: auto;
   }
 }
+
+.settings-dialog {
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 24px 48px rgba(13, 19, 17, 0.18);
+  color: var(--ink);
+  max-width: min(480px, calc(100vw - 32px));
+  padding: 0;
+  width: 100%;
+}
+
+.settings-dialog::backdrop {
+  background: rgba(13, 19, 17, 0.32);
+}
+
+.settings-dialog form {
+  display: grid;
+  gap: 12px;
+  padding: 24px;
+}
+
+.settings-dialog h2 {
+  font-size: 18px;
+  margin: 0;
+}
+
+.settings-dialog p {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.settings-dialog label {
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.settings-dialog input {
+  width: 100%;
+}
+
+.settings-dialog-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+.email-updates-row > :is(button, a) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.email-updates-row .danger-button {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--error) 45%, transparent);
+  border-radius: var(--radius);
+  color: var(--error);
+  font-weight: 600;
+  min-height: 36px;
+  padding: 0 14px;
+}
+
+.email-updates-row .danger-button:hover {
+  background: color-mix(in srgb, var(--error) 8%, transparent);
+}
+
+.settings-dialog {
+  inset: 0;
+  margin: auto;
+}
+
+.settings-dialog p a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.settings-dialog .danger-button {
+  background: var(--error);
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--bg);
+  font-weight: 600;
+  min-height: 36px;
+  padding: 0 14px;
+}
+
+.settings-dialog .danger-button:disabled {
+  opacity: 0.45;
+}
+
+.integrations-list li > span:first-child strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.integrations-list .integrations-list-end {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 16px;
+}
+
+.integrations-state {
+  color: var(--ink-3);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.integrations-state.good {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.integrations-state.warn {
+  color: var(--warning, var(--ink-2));
+  font-weight: 600;
+}
+
+.audit-widget-preview {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin: 0;
+}
+
+.audit-widget-preview-box {
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow-card, 0 1px 2px rgba(13, 19, 17, 0.06));
+  display: grid;
+  gap: 6px;
+  max-width: 340px;
+  padding: 20px;
+  width: 100%;
+}
+
+.audit-widget-preview-box strong {
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.audit-widget-preview-box > span:nth-child(2) {
+  color: var(--ink-2);
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.audit-widget-preview-label {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.audit-widget-preview-field {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink-3);
+  font-size: 13px;
+  padding: 8px 10px;
+}
+
+.audit-widget-preview-button {
+  background: var(--btn-primary-bg);
+  border-radius: var(--radius);
+  color: var(--accent-ink, var(--bg));
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 6px;
+  padding: 9px 12px;
+  text-align: center;
+}
+
+.audit-widget-preview figcaption {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.plan-card {
+  background: var(--surface-card, var(--bg-raised));
+  border: 1px solid var(--border-card, var(--line));
+  border-radius: 12px;
+  display: grid;
+  gap: 8px;
+  padding: 20px;
+}
+
+.plan-card-top {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.plan-card-top strong {
+  color: var(--ink);
+  font-size: 18px;
+}
+
+.plan-card-price {
+  color: var(--ink);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-card-state {
+  color: var(--ink-2, var(--ink-soft));
+  font-size: 14px;
+  margin: 0;
+}
+
+.plan-card-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-top: 8px;
+}
+
+.plan-card-actions > div {
+  display: contents;
+}
+
+.plan-card .plan-card-cancel {
+  color: var(--ink-3, var(--ink-muted));
+  font-size: 14px;
+}
+
+.plan-card .plan-card-cancel:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.plan-card-note {
+  color: var(--ink-3, var(--ink-muted));
+  font-size: 13px;
+  margin: 4px 0 0;
+}

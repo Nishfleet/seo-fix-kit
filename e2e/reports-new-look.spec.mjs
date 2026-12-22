@@ -33,6 +33,8 @@ test("in the new look the report list shows each change, moves with J and K, and
     await expect(newest.getByRole("cell").nth(4)).toHaveText("5");
   }
   await expect(page.getByText("1 – 2 of 2 reports")).toBeVisible();
+  const listed = await (await page.request.get("/api/reports")).json();
+  expect(listed.reports.map((report) => report.toFix)).toEqual([5, 5]);
 
   await page.getByPlaceholder("Search by site or page").fill("nothing-like-this");
   await expect(page.getByText("No reports match “nothing-like-this”.")).toBeVisible();
@@ -52,6 +54,9 @@ test("in the new look the report list shows each change, moves with J and K, and
 
   await page.goto("/beta/reports?look=old");
   await expect(page.getByRole("heading", { level: 2, name: "Saved reports" })).toBeVisible();
+  if (!isMobile) {
+    await expect(page.getByRole("row").filter({ hasText: "71" }).getByRole("cell").nth(3)).toHaveText("5");
+  }
 });
 
 test("in the new look sorting orders every report, not only the first page", async ({ page, request }, testInfo) => {

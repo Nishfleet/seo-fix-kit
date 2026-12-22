@@ -421,7 +421,11 @@ async function listReportDomains(request, env) {
   )
     .bind(access.ownerEmail)
     .all();
-  return jsonNoStore({ ok: true, domains: rows.results.map((row) => reportDomainResponse(row, env)) });
+  return jsonNoStore({
+    ok: true,
+    enabled: reportDomainsEnabled(env),
+    domains: rows.results.map((row) => reportDomainResponse(row, env))
+  });
 }
 
 async function createReportDomain(request, env) {

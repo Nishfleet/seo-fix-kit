@@ -726,6 +726,17 @@ test("agency clients carry a 12-week score line from stored audits, and none wit
   assert.deepEqual(listed.clients.find((client) => client.host === "thin.example").scoreHistory, []);
 });
 
+test("report domains say they're off until the server can route them", async () => {
+  const { env, call } = world();
+  let listed = await (await call("GET", "/api/report-domains")).json();
+  assert.equal(listed.enabled, false);
+  const added = await call("POST", "/api/report-domains", { domain: "reports.northlight.example" });
+  assert.equal(added.status, 503);
+  env.SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET = "reports.seofixkit.com";
+  listed = await (await call("GET", "/api/report-domains")).json();
+  assert.equal(listed.enabled, true);
+});
+
 test("a proposal counts one problem on several pages once, and its score is the report's score plus the listed gains", async () => {
   const { proposalPlan, proposalScore } = await import("../shared/proposal-scope.js");
   const report = {

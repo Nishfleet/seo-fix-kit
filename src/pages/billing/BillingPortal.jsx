@@ -1,5 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
+import { useNewLook } from "../../lib/new-look.js";
+import { shortDate } from "../../lib/look-date.js";
+import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { SETTINGS_TABS, settingsTabFromPath, settingsTabPath } from "./settings-tabs.js";
@@ -14,7 +17,7 @@ import {
   monitoringCheckoutOutcome
 } from "../../monitoring-checkout.js";
 import { PageHeader } from "../../components/AppShell.jsx";
-import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { formatDate, formatDay } from "../../lib/format.js";
 import { checkoutReturnNotice, statusLabel } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
@@ -22,6 +25,7 @@ import { deleteOwnAccount, fetchBillingSummary, fetchPublicPlans, requestEmailCh
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { SettingsHint } from "./SettingsHint.jsx";
+import { PaymentHistory } from "./PaymentHistory.jsx";
 import { CANCEL_CLICKS, trialReminderDay } from "../../../shared/trial-timeline.js";
 
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
@@ -35,16 +39,10 @@ const PushCard = lazy(() => import("../beta/PushCard.jsx"));
 const SsoCard = lazy(() => import("../beta/SsoCard.jsx").then((module) => ({ default: module.SsoCard })));
 
 const PlanLifecycle = lazy(() => import("./PlanLifecycle.jsx").then((module) => ({ default: module.PlanLifecycle })));
+const PlanCard = lazy(() => import("./PlanLifecycle.jsx").then((module) => ({ default: module.PlanCard })));
 const BillingExtras = lazy(() => import("./BillingExtras.jsx"));
 
-const PAYMENT_TONES = { payment: "good", refund: "neutral", dispute: "bad", failed_payment: "bad" };
-
-function paymentTypeLabel(type = "") {
-  const text = String(type).replaceAll("_", " ");
-  return text ? text[0].toUpperCase() + text.slice(1) : "Payment";
-}
-
-function ManageBillingButton() {
+function ManageBillingButton({ compact = false }) {
   const open = useMutation({
     mutationFn: async () => {
       const { response, payload } = await apiRequest("/api/billing/portal", {
@@ -68,9 +66,11 @@ function ManageBillingButton() {
       >
         {open.isPending || open.isSuccess ? "Opening billing…" : "Manage billing"}
       </button>
-      <p className="app-footnote">
-        Update your card, change billing details and download invoices on the secure Dodo Payments page.
-      </p>
+      {!compact && (
+        <p className="app-footnote">
+          Update your card, change billing details and download invoices on the secure Dodo Payments page.
+        </p>
+      )}
       {open.isError && <StatusMessage tone="error">{open.error.message}</StatusMessage>}
     </div>
   );
@@ -174,6 +174,112 @@ function DeleteAccountCard({ ownerEmail, onDeleted }) {
         </div>
       </form>
       {remove.isError && <StatusMessage tone="error">{remove.error.message}</StatusMessage>}
+    </section>
+  );
+}
+
+function DownloadDataRow() {
+  return (
+    <div className="email-updates-row">
+      <div>
+        <h3 id="download-data-title">Download my data</h3>
+        <p className="app-card-subtle">One JSON file with every record stored under your email.</p>
+      </div>
+      <DownloadLink className="app-button-secondary" href="/api/account/export">
+        Download
+      </DownloadLink>
+    </div>
+  );
+}
+
+function DeleteAccountRow({ ownerEmail, onDeleted }) {
+  const dialogRef = useRef(/** @type {HTMLDialogElement | null} */ (null));
+  const [confirmEmail, setConfirmEmail] = useState("");
+  const remove = useMutation({ mutationFn: deleteOwnAccount, onSuccess: onDeleted });
+  const typed = confirmEmail.trim().toLowerCase();
+  const matches = Boolean(typed) && typed === String(ownerEmail || "").toLowerCase();
+  function close() {
+    dialogRef.current?.close();
+    setConfirmEmail("");
+    remove.reset();
+  }
+  return (
+    <>
+      <div className="email-updates-row">
+        <div>
+          <h3 id="delete-account-title">Delete account</h3>
+          <p className="app-card-subtle">
+            Cancels any paid plan and deletes your reports, sites and settings. This can’t be undone.
+          </p>
+        </div>
+        <button className="danger-button" onClick={() => dialogRef.current?.showModal()} type="button">
+          Delete account
+        </button>
+      </div>
+      <dialog aria-labelledby="delete-account-dialog-title" className="settings-dialog" onClose={close} ref={dialogRef}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (matches) remove.mutate(confirmEmail.trim());
+          }}
+        >
+          <h2 id="delete-account-dialog-title">Delete your account?</h2>
+          <p>
+            Any paid plan is cancelled at once, paused or not, so you’re never charged again. Then your reports, sites,
+            checks, alerts, API keys, settings and sign-in are deleted right away.
+          </p>
+          <p>
+            Payment records we must keep for accounting and tax stay, with your email, site and notes removed. This
+            can’t be undone, so <DownloadLink href="/api/account/export">download your data</DownloadLink> first if you
+            want a copy.
+          </p>
+          <label htmlFor="delete-account-email">Type your email to confirm</label>
+          <input
+            autoCapitalize="none"
+            autoComplete="off"
+            id="delete-account-email"
+            inputMode="email"
+            onChange={(event) => setConfirmEmail(event.target.value)}
+            spellCheck={false}
+            type="email"
+            value={confirmEmail}
+          />
+          {remove.isError && <StatusMessage tone="error">{remove.error.message}</StatusMessage>}
+          <div className="settings-dialog-actions">
+            <button className="app-button-secondary" onClick={close} type="button">
+              Cancel
+            </button>
+            <button className="danger-button" disabled={!matches || remove.isPending} type="submit">
+              {remove.isPending ? "Deleting…" : "Delete account"}
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  );
+}
+
+function PrivacyTab({ ownerEmail, onDeleted }) {
+  const newLook = useNewLook();
+  if (!newLook) {
+    return (
+      <>
+        <SearchTermSharingCard />
+        <DeleteAccountCard ownerEmail={ownerEmail} onDeleted={onDeleted} />
+      </>
+    );
+  }
+  return (
+    <section className="app-card" aria-labelledby="privacy-title">
+      <div className="app-card-head">
+        <div>
+          <h2 id="privacy-title">Your data</h2>
+          <p className="app-card-subtle">What we share, and how to take your data with you or delete it.</p>
+        </div>
+      </div>
+      <SearchTermSharingCard asRow />
+      <DownloadDataRow />
+      <DeleteAccountRow ownerEmail={ownerEmail} onDeleted={onDeleted} />
     </section>
   );
 }
@@ -309,9 +415,12 @@ function YearlyToggle({ checked, onChange, annual }) {
 
 function SettingsTabs({ tab }) {
   const navigate = useNavigate();
+  const tabsRef = useSelectedTabVisible(tab);
+  const newLook = useNewLook();
+  const tabs = newLook ? SETTINGS_TABS.filter(([key]) => key !== "appearance") : SETTINGS_TABS;
   return (
-    <div className="report-tabs settings-tabs" role="tablist" aria-label="Settings">
-      {SETTINGS_TABS.map(([key, label]) => (
+    <div className="report-tabs settings-tabs" ref={tabsRef} role="tablist" aria-label="Settings">
+      {tabs.map(([key, label]) => (
         <button
           aria-controls="settings-panel"
           aria-selected={tab === key}
@@ -328,7 +437,9 @@ function SettingsTabs({ tab }) {
 }
 
 export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, onSignedOut = () => {} }) {
-  const tab = settingsTabFromPath(useLocation().pathname);
+  const pathTab = settingsTabFromPath(useLocation().pathname);
+  const newLook = useNewLook();
+  const tab = newLook && pathTab === "appearance" ? "general" : pathTab;
   const [checkoutParam] = useState(() => new URLSearchParams(window.location.search).get("checkout") || "");
   const [returnedAt] = useState(() => Date.now());
   const billingQuery = useQuery({
@@ -453,7 +564,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
     "Audits and weekly checks for verified sites are free during the beta. You pay only if you buy a Fix Pack."
   );
   return (
-    <div className="app-page settings-page">
+    <div className={newLook ? "app-page nl-page settings-page" : "app-page settings-page"}>
       <PageHeader title="Settings" />
       {checkoutNotice && <StatusMessage tone={checkoutNotice.tone}>{checkoutNotice.text}</StatusMessage>}
       <SettingsTabs tab={tab} />
@@ -481,15 +592,43 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                 <h2 id="plan-title">
                   Your plan <HelpLink article="plans" label="Plans" />
                 </h2>
-                <Badge tone={monitoringActive || agencyActive ? "good" : "info"}>{planName}</Badge>
+                {!newLook && <Badge tone={monitoringActive || agencyActive ? "good" : "info"}>{planName}</Badge>}
               </div>
-              <p className="app-card-text">{planText}</p>
-              {billing.manageBilling && (
+              {newLook && billing.manageBilling && (monitoringActive || agencyActive) ? (
                 <Suspense fallback={null}>
-                  <PlanLifecycle />
+                  <PlanCard
+                    manage={<ManageBillingButton compact />}
+                    note="Your card and billing details are on the secure Dodo Payments page. Receipts are under Payment history."
+                    trialEndsAt={trialEndsAt}
+                  />
                 </Suspense>
+              ) : newLook ? (
+                <div className="plan-card">
+                  <div className="plan-card-top">
+                    <strong>{planName}</strong>
+                  </div>
+                  <p className="plan-card-state">{planText}</p>
+                  <div className="plan-card-actions">
+                    <a className="app-button-secondary" href="/pricing#plans">
+                      Compare plans
+                    </a>
+                    {billing.manageBilling && <ManageBillingButton compact />}
+                  </div>
+                  {billing.manageBilling && (
+                    <p className="plan-card-note">Receipts for past payments are under Payment history.</p>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <p className="app-card-text">{planText}</p>
+                  {billing.manageBilling && (
+                    <Suspense fallback={null}>
+                      <PlanLifecycle />
+                    </Suspense>
+                  )}
+                  {billing.manageBilling && <ManageBillingButton />}
+                </>
               )}
-              {billing.manageBilling && <ManageBillingButton />}
               {monitoring.checkoutReady && !monitoringActive && !agencyActive && (
                 <div>
                   {annualReady.proof_monitoring && (
@@ -588,23 +727,24 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                       request.issueCount > 0 &&
                         `${request.issueCount} ${request.issueCount === 1 ? "problem" : "problems"}`,
                       request.score !== null && request.score !== undefined && `score ${request.score}`,
-                      request.paidAt && `Paid ${formatDay(request.paidAt)}`,
+                      request.paidAt && `Paid ${newLook ? shortDate(request.paidAt) : formatDay(request.paidAt)}`,
                       request.dueAt && `Due ${formatDay(request.dueAt)}`,
                       request.nextUpdateAt && `Next update ${formatDay(request.nextUpdateAt)}`,
                       request.deliveredAt && `Delivered ${formatDay(request.deliveredAt)}`
                     ].filter(Boolean);
                     const waiting = readiness.status && readiness.status !== "delivered" && !readiness.readyForDelivery;
+                    const preparing = newLook && request.status !== "delivered" && !request.deliveryUrl;
                     return (
                       <li className="site-row" key={request.id}>
                         <div className="site-row-main">
                           <div className="site-row-title">
                             <h3>{request.targetHost || request.targetUrl}</h3>
                             <Badge tone={request.status === "delivered" ? "good" : "info"}>
-                              {request.statusLabel || statusLabel(request.status)}
+                              {preparing ? "Preparing your files" : request.statusLabel || statusLabel(request.status)}
                             </Badge>
                           </div>
                           {facts.length > 0 && <p>{facts.join(" · ")}</p>}
-                          {readiness.status && (
+                          {readiness.status && !preparing && (
                             <p className="site-row-note">
                               {waiting ? (
                                 <>
@@ -625,7 +765,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                               Open report
                             </Link>
                           )}
-                          {request.briefPath && (
+                          {request.briefPath && !preparing && (
                             <DownloadLink className="app-button-secondary" href={request.briefPath}>
                               Download brief
                             </DownloadLink>
@@ -648,63 +788,17 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
               )}
             </section>
 
-            <section className="app-card" aria-labelledby="payments-title">
-              <div className="app-card-head">
-                <h2 id="payments-title">
-                  Payment history <HelpLink article="billing" label="Billing" />
-                </h2>
-              </div>
-              {payments.length ? (
-                <div className="app-table" role="table" aria-label="Payments">
-                  <div className="app-table-row app-table-headrow app-table-row-payments" role="row">
-                    <span role="columnheader">Date</span>
-                    <span role="columnheader">Description</span>
-                    <span role="columnheader">Amount</span>
-                    <span role="columnheader">Type</span>
-                  </div>
-                  {payments.map((payment) => {
-                    const date = payment.disputedAt || payment.refundedAt || payment.paidAt;
-                    const description = [payment.targetHost, payment.displayReference].filter(Boolean).join(" · ");
-                    return (
-                      <div
-                        className="app-table-row app-table-row-payments"
-                        role="row"
-                        key={`${payment.id}-${payment.type}`}
-                      >
-                        <span role="cell" className="app-table-muted">
-                          {date ? formatDay(date) : "–"}
-                        </span>
-                        <span role="cell" className="app-table-primary">
-                          {payment.reportPath ? (
-                            <Link to={payment.reportPath}>{description || "Payment"}</Link>
-                          ) : (
-                            description || payment.statusLabel || "Payment"
-                          )}
-                        </span>
-                        <span role="cell">
-                          {payment.displayRefundAmount ? (
-                            <>−{payment.displayRefundAmount}</>
-                          ) : (
-                            payment.displayAmount || "–"
-                          )}
-                        </span>
-                        <span role="cell">
-                          <Badge tone={PAYMENT_TONES[payment.type] || "neutral"}>
-                            {paymentTypeLabel(payment.type)}
-                          </Badge>
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <EmptyState icon="receipt">No payments yet.</EmptyState>
-              )}
-            </section>
+            <PaymentHistory newLook={newLook} payments={payments} />
           </>
         )}
         <Suspense fallback={<SkeletonRows rows={2} label="Loading settings" />}>
           {tab === "general" && <SignInEmailCard email={billing?.owner?.email || ownerEmail} />}
+          {tab === "general" && newLook && (
+            <>
+              <AppearanceCard />
+              <RegionalSettingsCard />
+            </>
+          )}
           {tab === "notifications" && (
             <>
               <EmailUpdatesCard />
@@ -732,12 +826,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
               <RegionalSettingsCard />
             </>
           )}
-          {tab === "privacy" && (
-            <>
-              <SearchTermSharingCard />
-              <DeleteAccountCard ownerEmail={ownerEmail} onDeleted={onAccountDeleted} />
-            </>
-          )}
+          {tab === "privacy" && <PrivacyTab ownerEmail={ownerEmail} onDeleted={onAccountDeleted} />}
         </Suspense>
       </div>
     </div>

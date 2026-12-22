@@ -4,10 +4,20 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { formatDate } from "../../lib/format.js";
+import { shortDate } from "../../lib/look-date.js";
+import { useNewLook } from "../../lib/new-look.js";
 import { passkeysSupported } from "../../lib/passkeys-support.js";
 import { queryKeys } from "../../lib/queries.js";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { fetchAccountSecurity, removePasskey, revokeAllSessions, revokeSession } from "../../lib/requests.js";
+
+const ACTIVE_NOW_MS = 5 * 60_000;
+
+function lastActive(session, now = Date.now()) {
+  const seen = Date.parse(session.lastSeenAt || "");
+  if (session.current || (Number.isFinite(seen) && now - seen < ACTIVE_NOW_MS)) return "Active now";
+  return Number.isFinite(seen) ? shortDate(session.lastSeenAt) : "—";
+}
 
 const IpAllowlistPanel = lazy(() => import("./IpAllowlistPanel.jsx"));
 
@@ -33,6 +43,7 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
   const [networksOpen, setNetworksOpen] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.accountSecurity });
   const supported = passkeysSupported();
+  const newLook = useNewLook();
 
   const add = useMutation({
     mutationFn: async () => (await import("../../lib/passkeys.js")).addPasskey(),
@@ -152,13 +163,14 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
                 <span role="cell" className="app-table-primary">
                   {session.device}
                   {session.country ? <>, {countryName(session.country)}</> : ""}
-                  {session.current ? " (this device)" : ""}
+                  {session.current && !newLook ? " (this device)" : ""}
+                  {session.current && newLook ? <small className="security-this-device">This device</small> : null}
                 </span>
                 <span role="cell" className="app-table-muted">
                   {METHODS[session.method] || "Email link"}
                 </span>
                 <span role="cell" className="app-table-muted">
-                  {formatDate(session.lastSeenAt)}
+                  {newLook ? lastActive(session) : formatDate(session.lastSeenAt)}
                 </span>
                 <span role="cell" className="app-table-action">
                   <ConfirmButton
@@ -180,13 +192,26 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
                 onConfirm={() => endAll.mutate(false)}
               />
             )}
-            <ConfirmButton
-              confirmLabel="Yes, sign out everywhere"
-              disabled={busy}
-              label="Sign out everywhere"
-              onConfirm={() => endAll.mutate(true)}
-            />
+            {!newLook && (
+              <ConfirmButton
+                confirmLabel="Yes, sign out everywhere"
+                disabled={busy}
+                label="Sign out everywhere"
+                onConfirm={() => endAll.mutate(true)}
+              />
+            )}
           </div>
+          {newLook && (
+            <p className="security-lost-device">
+              Lost a device?{" "}
+              <ConfirmButton
+                confirmLabel="Yes, sign out everywhere"
+                disabled={busy}
+                label="Sign out everywhere, this device too"
+                onConfirm={() => endAll.mutate(true)}
+              />
+            </p>
+          )}
           <div className="settings-subhead">
             <h3>Allowed networks</h3>
           </div>

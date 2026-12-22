@@ -129,12 +129,13 @@ const PATTERNS = [
 
 const pathOf = (url) => new URL(url).pathname;
 
-export function buildBusyReport() {
+/** @param {{ drop?: Record<string, number> }} [options] fewer affected pages per problem title */
+export function buildBusyReport({ drop = {} } = {}) {
   const urls = buildPages();
   const findings = [];
   const plan = [];
   for (const pattern of PATTERNS) {
-    const pages = pattern.pages(urls);
+    const pages = pattern.pages(urls).slice(drop[pattern.title] || 0);
     pages.forEach((url, index) => {
       const path = pathOf(url);
       findings.push({

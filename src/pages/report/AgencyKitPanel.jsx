@@ -61,7 +61,7 @@ function summaryDraft(data) {
   };
 }
 
-function SummaryCard({ reportId, nl = false }) {
+export function SummaryCard({ reportId, nl = false }) {
   const [language, setLanguage] = useState("en");
   const [draft, setDraft] = useState(/** @type {ReturnType<typeof summaryDraft> | null} */ (null));
   const [confirming, setConfirming] = useState(false);
@@ -330,7 +330,7 @@ function SummaryCard({ reportId, nl = false }) {
   );
 }
 
-function ProposalCard({ report, nl = false }) {
+export function ProposalCard({ report, nl = false }) {
   const plan = proposalPlan(report);
   const [picked, setPicked] = useState(() => new Set(plan.slice(0, 5).map((item) => item.title)));
   const [form, setForm] = useState({
@@ -555,7 +555,7 @@ function comparisonDay(day) {
   }).format(new Date(value));
 }
 
-function PeerCard({ reportId, nl = false }) {
+export function PeerCard({ reportId, nl = false }) {
   const query = useQuery({
     queryKey: ["report", reportId, "peer-benchmark"],
     queryFn: () => apiFetch(`/api/reports/${enc(reportId)}/peer-benchmark`)
