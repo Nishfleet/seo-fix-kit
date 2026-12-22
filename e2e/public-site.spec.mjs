@@ -422,6 +422,21 @@ test.describe("new public look", () => {
     await expect(page.locator("html")).not.toHaveAttribute("data-look", "new");
   });
 
+  test("server pages load the new look only in the preview", async ({ page }) => {
+    await page.goto("/pricing");
+    await expect(page.locator("html")).not.toHaveAttribute("data-look", "new");
+    await expect(page.locator('link[href="/new-look-site.css"]')).toHaveCount(0);
+    await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
+
+    await page.goto("/pricing?look=new");
+    await expect(page.locator("html")).toHaveAttribute("data-look", "new");
+    await expect(page.locator('link[href="/new-look-site.css"]')).toHaveCount(1);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+
+    await page.goto("/pricing?look=old");
+    await expect(page.locator("html")).not.toHaveAttribute("data-look", "new");
+  });
+
   test("with reduced motion the crawl map shows its finished state", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/?look=new");

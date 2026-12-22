@@ -217,12 +217,14 @@ const serviceLd = (origin, description, offers = null) => ({
 const ldBlock = (value) =>
   `<script type="application/ld+json">${JSON.stringify(value).replace(/</g, "\\u003c")}</script>`;
 
+const NEW_LOOK_HEAD_SCRIPT = `try{var q=new URLSearchParams(location.search).get("look"),k="seofixkit-look";if(q==="new")localStorage.setItem(k,"new");if(q==="old")localStorage.removeItem(k);if(localStorage.getItem(k)==="new"){var d=document,h=d.head,l=d.createElement("link"),m=d.createElement("meta");d.documentElement.dataset.look="new";l.rel="stylesheet";l.href="/new-look-site.css";h.appendChild(l);m.name="robots";m.content="noindex, nofollow";h.appendChild(m)}}catch(e){}`;
+
 const publicAssetHead = (origin, { rum = true } = {}) => `
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="${origin}/apple-touch-icon.png" sizes="180x180" />
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/tokens.css" />
-    <script nonce="__SFK_NONCE__">document.documentElement.classList.add("js")</script>
+    <script nonce="__SFK_NONCE__">document.documentElement.classList.add("js");${NEW_LOOK_HEAD_SCRIPT}</script>
     <script src="/site.js"${rum ? ownRumAttribute() : ""} defer></script>`;
 
 function siteHeader(origin, currentPath = "") {

@@ -6,6 +6,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { fetchPublicPlans } from "../../lib/requests.js";
 import { AccessForm, HeroCheckForm, ProofTicker } from "../LandingPage.jsx";
 import { CrawlDemo, CrawlerExample, ProblemExample, ReportWindow } from "./home-demos.jsx";
+import "../../design/new-look-site.css";
 import "./new-home.css";
 
 const STEPS = [
@@ -96,9 +97,8 @@ export function NewHomePage() {
                 Find what’s costing you Google and AI search traffic. Then ship the fix.
               </h1>
               <p className="home-lede enter" style={{ "--enter-delay": "90ms" }}>
-                SEO Fix Kit loads every page in a real browser, checks what Google and the AI crawlers behind ChatGPT,
-                Claude and Perplexity can read, and shows the evidence and the code for each fix. A rerun then checks
-                every page again.
+                Every page loaded in a real browser and checked for what Google and AI crawlers can read. See your score
+                free, then unlock the evidence and code for each fix.
               </p>
               <div className="enter" style={{ "--enter-delay": "140ms" }}>
                 <HeroCheckForm />
@@ -136,30 +136,11 @@ export function NewHomePage() {
           </div>
         </section>
 
-        <section className="home-section" aria-labelledby="features-title">
-          <div className="home-wrap">
-            <h2 className="reveal" id="features-title">
-              Proof first, then the fix.
-            </h2>
-            <p className="home-copy reveal">
-              Every problem comes with what we saw on your page, the code that fixes it, and a rerun that shows whether
-              it worked.
-            </p>
-            <div className="home-evidence reveal">
-              <ProblemExample />
-              <CrawlerExample />
-            </div>
-            <p className="home-also reveal">
-              Also in paid plans: weekly reruns, an uptime check every 15 minutes with an email if a site goes down, and
-              an API with webhooks.
-            </p>
-          </div>
-        </section>
         <section className="home-section" aria-labelledby="proof-title">
           <div className="home-wrap">
             <div className="home-proof reveal">
               <div className="home-proof-copy">
-                <p className="home-label">Case study</p>
+                <p className="home-label">Proof first, then the fix · case study</p>
                 <h2 id="proof-title">
                   85 <span aria-hidden="true">→</span>
                   <span className="sr-only">to</span> 100
@@ -188,7 +169,15 @@ export function NewHomePage() {
                 </dl>
                 <p>tinystudio.in, 20 Jun 2026. The same audit ran before and after each change.</p>
               </div>
+              <div className="home-evidence">
+                <ProblemExample />
+                <CrawlerExample />
+              </div>
             </div>
+            <p className="home-also reveal">
+              Also in paid plans: weekly reruns, an uptime check every 15 minutes with an email if a site goes down, and
+              an API with webhooks.
+            </p>
           </div>
         </section>
 

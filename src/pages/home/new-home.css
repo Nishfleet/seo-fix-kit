@@ -489,6 +489,7 @@
 
 .nh .home-proof {
   align-items: center;
+  row-gap: 32px;
   background: var(--surface-well);
   border-radius: 12px;
   display: grid;
@@ -1042,16 +1043,17 @@
   margin-top: 16px;
 }
 
-.nh .home-evidence {
+.nh .home-proof .home-evidence {
+  align-self: stretch;
   display: grid;
   gap: 8px;
+  grid-column: 1 / -1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-top: 40px;
 }
 
 .nh .evidence-card {
   align-content: start;
-  background: var(--surface-well);
+  background: var(--surface-card);
   border-radius: 12px;
   display: grid;
   gap: 12px;
@@ -1077,7 +1079,7 @@
 }
 
 .nh .evidence-steps {
-  background: var(--surface-card);
+  border: 1px solid var(--line-2);
   border-radius: 8px;
   display: grid;
   margin: 4px 0 0;
@@ -1130,7 +1132,7 @@
 }
 
 .nh .evidence-table {
-  background: var(--surface-card);
+  border: 1px solid var(--line-2);
   border-collapse: collapse;
   border-radius: 8px;
   font-size: 14px;
@@ -1176,7 +1178,7 @@
   .nh .home-hero-grid,
   .nh .home-split,
   .nh .home-proof,
-  .nh .home-evidence {
+  .nh .home-proof .home-evidence {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1192,6 +1194,28 @@
 @media (max-width: 720px) {
   .nh .landing-form-row {
     flex-direction: column;
+  }
+
+  .nh .home-hero {
+    padding-top: 24px;
+  }
+
+  .nh .home-hero .hero-ticker,
+  .nh .home-hero .landing-form-alt {
+    display: none;
+  }
+
+  .nh .home-hero .home-lede {
+    font-size: 16px;
+    margin-top: 14px !important;
+  }
+
+  .nh .home-hero .landing-form {
+    margin-top: 20px;
+  }
+
+  .nh .home-hero-grid {
+    gap: 28px;
   }
 
   .nh .home-steps {
@@ -1263,7 +1287,13 @@
   }
 }
 
+.nh .crawl-demo {
+  position: relative;
+}
+
 .nh .crawl-demo figcaption {
-  font-size: var(--text-13);
-  margin-top: 10px;
+  bottom: 14px;
+  font-size: 12px;
+  position: absolute;
+  right: 18px;
 }

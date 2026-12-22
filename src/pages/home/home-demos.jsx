@@ -51,16 +51,16 @@ const THEN = [
 ];
 
 const LOST = [
-  ["Structured data", 9],
-  ["Indexing", 8],
-  ["Performance", 6],
-  ["Content", 4],
-  ["Links", 2]
+  { area: "Structured data", points: 9 },
+  { area: "Indexing", points: 8 },
+  { area: "Performance", points: 6 },
+  { area: "Content", points: 4 },
+  { area: "Links", points: 2 }
 ];
 
 const NAV = ["Home", "Reports", "Sites", "AI visibility", "Clients"];
 
-function ReportRow({ row, number }) {
+function ReportRow({ row, number = 0 }) {
   return (
     <tr>
       <td className="rw-n">{number ? <span>{number}</span> : null}</td>
@@ -129,7 +129,7 @@ export function ReportWindow() {
             </div>
             <div className="rw-lost">
               <p className="rw-lost-title">Where points are lost</p>
-              {LOST.map(([area, points]) => (
+              {LOST.map(({ area, points }) => (
                 <p className="rw-lost-row" key={area}>
                   <span>{area}</span>
                   <i style={{ "--w": `${(points / 9) * 100}%` }} />
@@ -465,26 +465,23 @@ export function CrawlDemo() {
 export function ProblemExample() {
   return (
     <article className="evidence-card" aria-labelledby="problem-example-title">
-      <p className="evidence-kicker">From the case study · tinystudio.in</p>
-      <h3 id="problem-example-title">The site doesn’t tell browsers to always use HTTPS</h3>
+      <p className="evidence-kicker">One of the 7 · tinystudio.in/support</p>
+      <h3 id="problem-example-title">The support page doesn’t tell search engines what it is</h3>
       <dl className="evidence-steps">
         <div>
           <dt>What we saw</dt>
-          <dd>
-            The response headers had no <code>Strict-Transport-Security</code>, so a first visit could still start over
-            plain HTTP.
-          </dd>
+          <dd>No structured data on /support, so Google and AI answers can’t tell it is the contact page.</dd>
         </div>
         <div>
           <dt>Suggested fix</dt>
           <dd>
             <pre>
               <code>
-                <span className="evidence-file">public/_headers</span>
+                <ins>{'+ <script type="application/ld+json">'}</ins>
                 {"\n"}
-                <ins>+ /*</ins>
+                <ins>{'+ { "@type": "ContactPage", "url": "/support" }'}</ins>
                 {"\n"}
-                <ins>+ Strict-Transport-Security: max-age=31536000</ins>
+                <ins>{"+ </script>"}</ins>
               </code>
             </pre>
           </dd>
@@ -492,7 +489,7 @@ export function ProblemExample() {
         <div>
           <dt>Rerun</dt>
           <dd>
-            <strong>Fixed.</strong> Score 99 → 100, no problems left.
+            <strong>Fixed</strong> in the first change, which took the score from 85 to 99.
           </dd>
         </div>
       </dl>
