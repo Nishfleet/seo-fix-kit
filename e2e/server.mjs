@@ -277,9 +277,9 @@ async function fakeAnswerEngine(url, init) {
 }
 
 const sentEmails = [];
-/** Every database call on a request with the x-e2e-slow-db header waits SLOW_DB_MS, so a test can make the
+/** Every database call made for a /beta page request with the x-e2e-slow-db header waits SLOW_DB_MS, so a test can make the
  * account summary slow while the page shell itself stays fast. */
-const SLOW_DB_MS = 1500;
+const SLOW_DB_MS = 4000;
 
 function slowDatabase(database, ms) {
   const wrap = (target) =>
@@ -604,7 +604,8 @@ const server = http.createServer(async (request, response) => {
     const pending = [];
     const ctx = { waitUntil: (promise) => pending.push(promise), passThroughOnException() {} };
     let requestEnv = request.headers["x-e2e-teaser"] === "true" ? { ...env, SEOFIXKIT_TEASER_REPORTS: "true" } : env;
-    const dbDelay = request.headers["x-e2e-slow-db"] === "true" ? SLOW_DB_MS : 0;
+    const pageRequest = url.pathname === "/beta" || url.pathname.startsWith("/beta/");
+    const dbDelay = pageRequest && request.headers["x-e2e-slow-db"] === "true" ? SLOW_DB_MS : 0;
     if (dbDelay > 0) requestEnv = { ...requestEnv, WAITLIST_DB: slowDatabase(requestEnv.WAITLIST_DB, dbDelay) };
     const result = await worker.fetch(new Request(url, { method: request.method, headers, body }), requestEnv, ctx);
 
