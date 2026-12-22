@@ -17,6 +17,9 @@ import { scoreClass } from "../../lib/score-tone.js";
 import { SiteConnections } from "./SiteConnections.jsx";
 import { pagesOf } from "../../lib/crawl-map.js";
 import { sitePath } from "../../lib/site-paths.js";
+import { useNewLook } from "../../lib/new-look.js";
+import { shortDate } from "../../lib/look-date.js";
+import { SiteOverviewNew, SitesListNew } from "./SitesNew.jsx";
 import { Sparkline } from "../../components/Sparkline.jsx";
 import "./sites.css";
 
@@ -80,11 +83,11 @@ function auditedOnly(accountData, host) {
   return progress ? { host: progress.host, progress } : undefined;
 }
 
-function statusLine(entry, monitoringLocked) {
+function statusLine(entry, monitoringLocked, formatDay = formatShortDate) {
   if (entry.site && entry.site.status !== "verified") return "Not verified yet";
   if (entry.schedule) {
     const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;
-    return next ? `Checked weekly · next on ${formatShortDate(next)}` : "Checked weekly";
+    return next ? `Checked weekly · next on ${formatDay(next)}` : "Checked weekly";
   }
   return monitoringLocked ? "Weekly checks come with Pro" : "Weekly checks are off";
 }
@@ -163,6 +166,68 @@ function SitesList(props) {
   const showAdd = addOpen || (loaded && !entries.length) || siteStatus === "error";
   const unmonitored = sites.filter((site) => site.status === "verified" && !scheduleFor(schedules, site.host));
   const accountsOpen = loaded && /[?&](google|bing|microsoft|openai)=/.test(location.search);
+  const newLook = useNewLook();
+  if (newLook) {
+    return (
+      <SitesListNew
+        accounts={
+          <details className="sites-accounts" open={accountsOpen || undefined}>
+            <summary>Connected accounts</summary>
+            <p className="app-card-subtle">Google, Bing and ad accounts you connect are shared by all your sites.</p>
+            <Suspense fallback={null}>
+              <GoogleDataCard sites={sites} />
+              <BingWebmasterCard />
+              <MicrosoftAdsCard />
+              <OpenaiAdsCard />
+            </Suspense>
+          </details>
+        }
+        addButton={
+          loaded && entries.length > 0 ? (
+            <button
+              aria-expanded={showAdd}
+              className="app-button"
+              onClick={() => setAddOpen((open) => !open)}
+              type="button"
+            >
+              Add a site
+            </button>
+          ) : null
+        }
+        addPanel={
+          showAdd ? (
+            <div onFocusCapture={() => setAddOpen(true)}>
+              <AddSite {...props} isFounder={accountData?.owner?.accessMode === "founder-override"} />
+            </div>
+          ) : null
+        }
+        entries={entries}
+        error={status === "error" ? <LoadError message={message} onRetry={onRetry} /> : null}
+        loaded={loaded}
+        notices={
+          <>
+            {!showAdd && <StatusMessage tone={siteStatus}>{props.siteMessage}</StatusMessage>}
+            {unmonitored.length > 1 && !monitoringLocked && (
+              <button
+                className="text-button sites-all"
+                disabled={scheduleStatus === "loading"}
+                onClick={() => onScheduleAll(unmonitored.map((site) => `https://${site.host}/`))}
+                type="button"
+              >
+                Turn on weekly checks for all verified sites
+              </button>
+            )}
+            <StatusMessage tone={scheduleStatus}>{scheduleMessage}</StatusMessage>
+          </>
+        }
+        status={status}
+        statusFor={(entry) => statusLine(entry, monitoringLocked, shortDate)}
+        weeklyUsed={
+          loaded && !monitoringLocked ? `${schedules.length} of ${monitoring.limit ?? 5} weekly checks used` : ""
+        }
+      />
+    );
+  }
   return (
     <div className="app-page app-sites">
       <PageHeader
@@ -335,6 +400,28 @@ function SiteOverview({ entry }) {
   const previousPath = withReports.length > 1 ? withReports[withReports.length - 2].reportPath : "";
   const latest = useReport(latestPath);
   const previous = useReport(previousPath);
+  const newLook = useNewLook();
+  if (newLook) {
+    const pagesNow = pagesOf(latest.data);
+    const pagesBefore = previous.data ? pagesOf(previous.data) : [];
+    return (
+      <SiteOverviewNew
+        crawlMap={
+          pagesNow.length ? <CrawlMap pages={pagesNow} previous={pagesBefore.length ? pagesBefore : null} /> : null
+        }
+        latestPath={latestPath}
+        loadingPages={latest.isLoading}
+        notes={
+          progress?.notes?.length > 0 ? (
+            <Suspense fallback={null}>
+              <SparkNotesList notes={progress.notes} />
+            </Suspense>
+          ) : null
+        }
+        progress={progress}
+      />
+    );
+  }
   if (!progress) {
     return (
       <EmptyState icon="file">No audit of this site yet. Run one to see its score and every page here.</EmptyState>
@@ -592,6 +679,7 @@ function SitePage({ host, ...props }) {
   const entry = siteEntries(accountData).find((item) => hostKey(item.host) === host) || auditedOnly(accountData, host);
   const monitoringLocked = accountData?.monitoring?.status === "plan_required" || accountData?.monitoring?.limit === 0;
   const unverified = entry?.site && entry.site.status !== "verified";
+  const newLook = useNewLook();
   const counts = { reports: entry?.progress?.points?.length || 0 };
   const select = (key, focus = false) => {
     setTab(key);
@@ -608,7 +696,7 @@ function SitePage({ host, ...props }) {
     event.preventDefault();
   };
   return (
-    <div className="app-page app-site">
+    <div className="app-page app-site nl-page">
       <nav className="site-crumbs" aria-label="Breadcrumb">
         <Link to="/beta/sites">Sites</Link>
         <span aria-hidden="true">/</span>
@@ -616,7 +704,7 @@ function SitePage({ host, ...props }) {
       </nav>
       <PageHeader
         title={entry?.host || host}
-        description={entry ? statusLine(entry, monitoringLocked) : ""}
+        description={entry ? statusLine(entry, monitoringLocked, newLook ? shortDate : formatShortDate) : ""}
         actions={
           entry ? (
             unverified ? (

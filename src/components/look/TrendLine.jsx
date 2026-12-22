@@ -1,11 +1,11 @@
-/** @param {{ values: number[], width?: number, height?: number, bad?: boolean, label?: string }} props
+/** @param {{ values: number[], width?: number, height?: number, bad?: boolean, label?: string, minSpan?: number }} props
  */
-export function TrendLine({ values, width = 72, height = 24, bad = false, label }) {
+export function TrendLine({ values, width = 72, height = 24, bad = false, label, minSpan = 10 }) {
   const clean = values.filter((value) => Number.isFinite(value));
   if (clean.length < 2) return null;
-  const min = Math.min(...clean);
-  const max = Math.max(...clean);
-  const span = max - min || 1;
+  const middle = (Math.min(...clean) + Math.max(...clean)) / 2;
+  const span = Math.max(Math.max(...clean) - Math.min(...clean), minSpan);
+  const min = middle - span / 2;
   const points = clean
     .map((value, index) => {
       const x = (index / (clean.length - 1)) * (width - 2) + 1;

@@ -9,6 +9,7 @@ import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher.jsx";
 import { saveEmailLanguage } from "../lib/requests.js";
 import { useNewLook } from "../lib/new-look.js";
+import { AccountMenu } from "./look/AccountMenu.jsx";
 
 const BillingNotice = lazy(() => import("./BillingNotice.jsx").then((module) => ({ default: module.BillingNotice })));
 
@@ -51,7 +52,10 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
       onClick={() => setMoreOpen(false)}
       to={item.path}
     >
-      <Icon name={item.icon} size={item.tab && className === "app-tab" ? 22 : 16} />
+      <Icon
+        name={newLook && item.newLookIcon ? item.newLookIcon : item.icon}
+        size={item.tab && className === "app-tab" ? 22 : 16}
+      />
       <span>{item.label}</span>
     </Link>
   );
@@ -66,6 +70,14 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
           <BrandMark />
           SEO Fix Kit
         </Link>
+        {newLook && who && (
+          <AccountMenu
+            language={<UiLanguagePicker onEmailLanguage={ownerEmail ? saveEmailLanguage : null} />}
+            onSignOut={onSignOut}
+            switcher={ownerEmail ? <WorkspaceSwitcher /> : null}
+            who={who}
+          />
+        )}
         <KeyboardShortcuts />
         <nav aria-label="App" className="app-nav">
           {main.map((item) => link(item))}
@@ -76,30 +88,32 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
           )}
           {build.map((item) => link(item))}
         </nav>
-        <div className="app-account">
-          {ownerEmail && <WorkspaceSwitcher />}
-          {who && (
-            <span className="app-account-who">
-              <span aria-hidden="true" className="app-avatar">
-                {who.trim().charAt(0).toUpperCase()}
+        {!(newLook && who) && (
+          <div className="app-account">
+            {ownerEmail && <WorkspaceSwitcher />}
+            {who && (
+              <span className="app-account-who">
+                <span aria-hidden="true" className="app-avatar">
+                  {who.trim().charAt(0).toUpperCase()}
+                </span>
+                <span className="app-account-email">{who}</span>
               </span>
-              <span className="app-account-email">{who}</span>
-            </span>
-          )}
-          <span className="app-account-actions">
-            <UiLanguagePicker onEmailLanguage={ownerEmail ? saveEmailLanguage : null} />
-            <button className="text-button" onClick={openChat} title="Chat with us" type="button">
-              <Icon name="help" size={16} />
-              <span className="app-account-label">Help</span>
-            </button>
-            {onSignOut && (
-              <button className="text-button" onClick={onSignOut} type="button">
-                <Icon name="signOut" size={16} />
-                <span className="app-account-label">Sign out</span>
-              </button>
             )}
-          </span>
-        </div>
+            <span className="app-account-actions">
+              <UiLanguagePicker onEmailLanguage={ownerEmail ? saveEmailLanguage : null} />
+              <button className="text-button" onClick={openChat} title="Chat with us" type="button">
+                <Icon name="help" size={16} />
+                <span className="app-account-label">Help</span>
+              </button>
+              {onSignOut && (
+                <button className="text-button" onClick={onSignOut} type="button">
+                  <Icon name="signOut" size={16} />
+                  <span className="app-account-label">Sign out</span>
+                </button>
+              )}
+            </span>
+          </div>
+        )}
       </aside>
       <main className="app-main" id="app-main" tabIndex={-1}>
         {newLook && <TopBar />}
@@ -174,16 +188,18 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
 function TopBar() {
   return (
     <div className="nl-topbar">
-      <button className="nl-search" onClick={openJumpMenu} type="button">
-        <Icon name="search" size={16} />
-        <span>Search sites, reports and pages</span>
-        <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(globalThis.navigator?.platform || "") ? "⌘K" : "Ctrl K"}</kbd>
-      </button>
-      <span className="nl-topbar-actions">
-        <button aria-label="Help" className="nl-icon-button" onClick={openChat} title="Help" type="button">
-          <Icon name="help" size={18} />
+      <div className="nl-topbar-inner">
+        <button className="nl-search" onClick={openJumpMenu} type="button">
+          <Icon name="search" size={16} />
+          <span>Search sites, reports and pages</span>
+          <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(globalThis.navigator?.platform || "") ? "⌘K" : "Ctrl K"}</kbd>
         </button>
-      </span>
+        <span className="nl-topbar-actions">
+          <button aria-label="Help" className="nl-icon-button" onClick={openChat} title="Help" type="button">
+            <Icon name="help" size={18} />
+          </button>
+        </span>
+      </div>
     </div>
   );
 }
