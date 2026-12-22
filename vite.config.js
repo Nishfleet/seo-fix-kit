@@ -105,7 +105,7 @@ function workspaceFiles(bundle) {
 }
 
 export function workspaceEarlyStartScript({ scripts, styles }) {
-  return `<script nonce="__SFK_NONCE__">(function(){var p=location.pathname;if(!(p==="/beta"||p.indexOf("/beta/")===0)||p.indexOf("/beta/admin")===0||/[?&]access=/.test(location.search))return;try{window.__sfkAccountSummary=fetch("/api/account/summary",{credentials:"same-origin",headers:{accept:"application/json"}})}catch(e){}var h=document.head;function add(r,f,a){var l=document.createElement("link");l.rel=r;l.href=f;if(a)l.as=a;l.crossOrigin="";h.appendChild(l)}${JSON.stringify(scripts)}.forEach(function(f){add("modulepreload",f)});${JSON.stringify(styles)}.forEach(function(f){add("preload",f,"style")})})()</script>`;
+  return `<script nonce="__SFK_NONCE__">(function(){var p=location.pathname;if(!(p==="/beta"||p.indexOf("/beta/")===0)||p.indexOf("/beta/admin")===0||/[?&]access=/.test(location.search))return;if(document.documentElement.getAttribute("data-summary")!=="inline")try{window.__sfkAccountSummary=fetch("/api/account/summary",{credentials:"same-origin",headers:{accept:"application/json"}})}catch(e){}var h=document.head;function add(r,f,a){var l=document.createElement("link");l.rel=r;l.href=f;if(a)l.as=a;l.crossOrigin="";h.appendChild(l)}${JSON.stringify(scripts)}.forEach(function(f){add("modulepreload",f)});${JSON.stringify(styles)}.forEach(function(f){add("preload",f,"style")})})()</script>`;
 }
 
 function workspaceEarlyStart() {
