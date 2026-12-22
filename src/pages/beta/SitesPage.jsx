@@ -83,10 +83,11 @@ function auditedOnly(accountData, host) {
   return progress ? { host: progress.host, progress } : undefined;
 }
 
-function statusLine(entry, monitoringLocked, formatDay = formatShortDate) {
+function statusLine(entry, monitoringLocked, formatDay = formatShortDate, short = false) {
   if (entry.site && entry.site.status !== "verified") return "Not verified yet";
   if (entry.schedule) {
     const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;
+    if (short) return next ? `Weekly, next ${formatDay(next)}` : "Weekly";
     return next ? `Checked weekly · next on ${formatDay(next)}` : "Checked weekly";
   }
   return monitoringLocked ? "Weekly checks come with Pro" : "Weekly checks are off";
@@ -221,7 +222,7 @@ function SitesList(props) {
           </>
         }
         status={status}
-        statusFor={(entry) => statusLine(entry, monitoringLocked, shortDate)}
+        statusFor={(entry) => statusLine(entry, monitoringLocked, shortDate, true)}
         weeklyUsed={
           loaded && !monitoringLocked ? `${schedules.length} of ${monitoring.limit ?? 5} weekly checks used` : ""
         }
@@ -409,6 +410,7 @@ function SiteOverview({ entry }) {
         crawlMap={
           pagesNow.length ? <CrawlMap pages={pagesNow} previous={pagesBefore.length ? pagesBefore : null} /> : null
         }
+        fixes={latest.data?.repairPlan || []}
         latestPath={latestPath}
         loadingPages={latest.isLoading}
         notes={

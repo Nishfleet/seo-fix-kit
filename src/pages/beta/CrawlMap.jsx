@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNewLook } from "../../lib/new-look.js";
 import { TONES, countBy, crawlMapSections, sectionSummary, squareText } from "../../lib/crawl-map.js";
+import { MAP_STATES } from "../../lib/map-states.js";
 
 const HINT = "Point at, tap or tab to a square to see its page.";
 const SQUARE = 12;
@@ -61,7 +62,9 @@ export function CrawlMap({ pages, previous, onSection, selected = null }) {
   const sections = crawlMapSections(pages, previous);
   if (!sections.length) return null;
   const counts = countBy(sections);
-  const tones = TONES.filter(([key]) => key !== "fixed" || previous);
+  const tones = (newLook ? MAP_STATES.map((state) => [state.key, state.label]) : TONES).filter(
+    ([key]) => key !== "fixed" || previous
+  );
   const picked = active ? sections[active.section]?.pages[active.index] : null;
   return (
     <section className="crawl-map" aria-labelledby="crawl-map-title">
@@ -96,7 +99,12 @@ export function CrawlMap({ pages, previous, onSection, selected = null }) {
         {picked ? (
           <>
             <code>{picked.path}</code>{" "}
-            {picked.detail || (picked.tone === "fixed" ? "Fixed since last audit" : "No problems")}
+            {picked.detail ||
+              (picked.tone === "fixed"
+                ? newLook
+                  ? "Fixed since the last check"
+                  : "Fixed since last audit"
+                : "No problems")}
           </>
         ) : newLook ? (
           ""

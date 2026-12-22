@@ -10,3 +10,11 @@
 :root[data-look="new"] .app-site .site-crumbs a {
   color: var(--accent);
 }
+
+:root[data-look="new"] .app-site .site-crumbs {
+  margin-bottom: -4px;
+}
+
+:root[data-look="new"] .nl-site-overview .nl-home-fixes {
+  margin-bottom: 12px;
+}

@@ -163,7 +163,7 @@ function NextFixes({ items, nextAction, toFixByReport }) {
   );
 }
 
-function SetupSteps({ steps, onAudit }) {
+function SetupSteps({ steps, onAudit, auditVisible = false, auditRunning = false }) {
   const doneCount = steps.filter((step) => step.done).length;
   const current = steps.find((step) => !step.done);
   return (
@@ -185,9 +185,10 @@ function SetupSteps({ steps, onAudit }) {
                 {step.title}
                 {step.done && <span className="visually-hidden"> (done)</span>}
               </strong>
-              {step === current && <span>{step.detail}</span>}
+              {step === current && <span>{auditRunning && step.to.startsWith("#") ? "In progress" : step.detail}</span>}
             </span>
             {step === current &&
+              !(auditVisible && step.to.startsWith("#")) &&
               (step.to.startsWith("#") ? (
                 <a className="app-card-link" href={step.to} onClick={onAudit}>
                   {step.cta}
@@ -204,7 +205,7 @@ function SetupSteps({ steps, onAudit }) {
   );
 }
 
-export function Overview({ accountData, auditPanel, message, status, onRetry }) {
+export function Overview({ accountData, auditPanel, message, status, onRetry, auditRun }) {
   const location = useLocation();
   const newLook = useNewLook();
   const metrics = accountData?.metrics || {};
@@ -288,11 +289,23 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
           accountData={accountData}
           auditPanel={auditPanel}
           auditRef={auditRef}
-          fixes={groupFixes(repairItems).slice(0, 3)}
+          auditRun={auditRun}
+          fixes={groupFixes(repairItems).slice(0, 5)}
           fixesHref={primaryAction?.href || ""}
           footer={
             <>
-              {loaded && !setupDone && <SetupSteps onAudit={openAudit} steps={steps} />}
+              {loaded && !setupDone && (
+                <SetupSteps
+                  auditRunning={auditRun?.status === "loading"}
+                  auditVisible={showAudit}
+                  onAudit={openAudit}
+                  steps={
+                    auditRun?.status === "done"
+                      ? steps.map((step) => (step.to.startsWith("#") ? { ...step, done: true } : step))
+                      : steps
+                  }
+                />
+              )}
               {loaded && (
                 <Suspense fallback={null}>
                   <TeamInviteCard />
