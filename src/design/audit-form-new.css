@@ -121,3 +121,69 @@
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   max-width: 560px;
 }
+
+:root[data-look="new"] .audit-form > .audit-options {
+  margin-top: 16px;
+}
+
+:root[data-look="new"] .audit-more {
+  border-top: 1px solid var(--line-1);
+  margin-top: 16px;
+}
+
+:root[data-look="new"] .audit-fold {
+  border-bottom: 1px solid var(--line-1);
+}
+
+:root[data-look="new"] .audit-fold > summary {
+  align-items: center;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font-size: 14px;
+  font-weight: 500;
+  justify-content: space-between;
+  list-style: none;
+  min-height: 40px;
+}
+
+:root[data-look="new"] .audit-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+:root[data-look="new"] .audit-fold > summary::after {
+  color: var(--ink-3);
+  content: "+";
+  font-size: 16px;
+}
+
+:root[data-look="new"] .audit-fold[open] > summary::after {
+  content: "−";
+}
+
+:root[data-look="new"] .audit-fold > summary:focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+:root[data-look="new"] .audit-fold-body {
+  max-width: 560px;
+  padding-bottom: 16px;
+}
+
+:root[data-look="new"] .audit-fold-body > label:first-child,
+:root[data-look="new"] .audit-fold-body > .local-seo-fields {
+  margin-top: 0;
+}
+
+:root[data-look="new"] .audit-fold-body :is(select, input, textarea) {
+  margin: 0;
+}
+
+:root[data-look="new"] .audit-fold-body label {
+  margin-top: 12px;
+}
+
+:root[data-look="new"] .audit-fold-body .field-note {
+  margin: 6px 0 0;
+}

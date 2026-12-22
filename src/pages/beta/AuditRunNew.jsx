@@ -1,13 +1,21 @@
 import { Link } from "../../lib/router.jsx";
 import { safeHostnameLabel } from "../../lib/format.js";
 import { auditJobDetail } from "../../lib/labels.js";
+import { TONES, crawlMapSections, pagesOf } from "../../lib/crawl-map.js";
 import "./audit-run-new.css";
 
 const MOST_SQUARES = 500;
 
 const plural = (count, word) => `${count.toLocaleString()} ${word}${count === 1 ? "" : "s"}`;
 
-function Squares({ done, total, finished }) {
+const TONE_ORDER = TONES.map(([key]) => key);
+
+function finishedTones(report) {
+  const tones = crawlMapSections(pagesOf(report)).flatMap((section) => section.pages.map((page) => page.tone));
+  return tones.sort((a, b) => TONE_ORDER.indexOf(a) - TONE_ORDER.indexOf(b));
+}
+
+function Squares({ done, total, tones = null }) {
   if (total > MOST_SQUARES) {
     return (
       <span className="ar-bar" aria-hidden="true">
@@ -16,14 +24,15 @@ function Squares({ done, total, finished }) {
     );
   }
   return (
-    <span aria-hidden="true" className={finished ? "ar-squares ar-finished" : "ar-squares"}>
-      {Array.from({ length: total }, (_, index) => (
-        <span
-          className={index < done ? "ar-square ar-done" : index === done ? "ar-square ar-now" : "ar-square"}
-          key={index}
-          style={finished ? { animationDelay: `${Math.min(index, 60) * 8}ms` } : undefined}
-        />
-      ))}
+    <span aria-hidden="true" className="ar-squares">
+      {tones
+        ? tones.map((tone, index) => <span className={`ar-square ar-tone-${tone}`} key={index} />)
+        : Array.from({ length: total }, (_, index) => (
+            <span
+              className={index < done ? "ar-square ar-done" : index === done ? "ar-square ar-now" : "ar-square"}
+              key={index}
+            />
+          ))}
     </span>
   );
 }
@@ -96,7 +105,8 @@ function Failed({ host, message, onRetry, onEdit }) {
 }
 
 function Finished({ job, host }) {
-  const total = Math.max(1, Number(job?.pagesDone || job?.maxPages || 1));
+  const tones = job?.report ? finishedTones(job.report) : [];
+  const total = Math.max(1, tones.length || Number(job?.pagesDone || job?.maxPages || 1));
   const path = job?.reportPath || (job?.reportId ? `/beta/reports/${encodeURIComponent(job.reportId)}` : "");
   return (
     <div className="ar-run" role="status">
@@ -118,7 +128,7 @@ function Finished({ job, host }) {
         </p>
       </div>
       <div className="ar-map">
-        <Squares done={total} finished total={total} />
+        <Squares done={total} tones={tones.length && tones.length <= MOST_SQUARES ? tones : null} total={total} />
       </div>
     </div>
   );

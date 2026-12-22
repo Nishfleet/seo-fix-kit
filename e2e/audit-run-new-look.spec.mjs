@@ -44,6 +44,7 @@ test("in the new look an audit shows its pages filling in, then a failure with T
   await expect(progress).toHaveAttribute("aria-valuemax", "20");
   await expect(page.getByText("7 of up to 20 pages checked")).toBeVisible();
   await expect(page.getByText("1 critical problem")).toBeVisible();
+  await expect(page.locator("#audit-url")).toBeHidden();
 
   await expect(page.getByRole("heading", { name: "The audit of fernway.example didn’t finish" })).toBeVisible();
   await expect(page.getByText("fernway.example didn’t answer.")).toBeVisible();

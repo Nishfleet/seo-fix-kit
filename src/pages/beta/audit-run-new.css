@@ -76,8 +76,29 @@
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-:root[data-look="new"] .ar-finished .ar-square {
-  animation: ar-fill 0.4s ease forwards;
+:root[data-look="new"] .ar-tone-critical {
+  background: var(--bad);
+  box-shadow: none;
+}
+
+:root[data-look="new"] .ar-tone-warning {
+  background: var(--warn);
+  box-shadow: none;
+}
+
+:root[data-look="new"] .ar-tone-notice {
+  background: color-mix(in srgb, var(--ink-3) 40%, var(--square-fine));
+  box-shadow: none;
+}
+
+:root[data-look="new"] .ar-tone-fixed {
+  background: var(--square-fixed);
+  box-shadow: none;
+}
+
+:root[data-look="new"] .ar-tone-clean {
+  background: var(--square-fine);
+  box-shadow: none;
 }
 
 :root[data-look="new"] .ar-bar {
@@ -136,27 +157,23 @@
   }
 }
 
-@keyframes ar-fill {
-  to {
-    background: var(--accent);
-    box-shadow: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   :root[data-look="new"] .ar-now {
     animation: none;
     background: var(--accent-soft);
   }
 
-  :root[data-look="new"] .ar-finished .ar-square {
-    animation: none;
-    background: var(--accent);
-    box-shadow: none;
-  }
-
   :root[data-look="new"] .ar-square,
   :root[data-look="new"] .ar-bar-fill {
     transition: none;
   }
+}
+
+:root[data-look="new"] .audit-form[hidden] ~ .ar {
+  margin-top: 0;
+}
+
+:root[data-look="new"] .audit-form[hidden] ~ .ar .ar-run {
+  border-top: 0;
+  padding-top: 0;
 }
