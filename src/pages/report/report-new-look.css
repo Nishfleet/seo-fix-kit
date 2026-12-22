@@ -1,0 +1,535 @@
+/* The report in the new look. Every rule sits under the new-look switch, so the report is unchanged with it off. */
+
+:root[data-look="new"] .report-layout {
+  gap: 28px;
+}
+
+:root[data-look="new"] .report-layout .report-header h1 {
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+:root[data-look="new"] .report-layout .rnl-h1-pages {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+:root[data-look="new"] .report-layout .report-header-meta {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+:root[data-look="new"] .report-menu-note {
+  border-top: 1px solid var(--line-2);
+  color: var(--ink-3);
+  font-size: 12px;
+  margin: 4px 0 0;
+  padding: 10px 10px 4px;
+}
+
+:root[data-look="new"] .rnl-figures {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:root[data-look="new"] .rnl-link {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 0;
+}
+
+:root[data-look="new"] .rnl-figure {
+  align-items: baseline;
+  color: var(--ink-2);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+  gap: 4px 10px;
+  margin: 8px 0 0;
+}
+
+:root[data-look="new"] .rnl-figure strong {
+  color: var(--ink);
+  font-size: 36px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+:root[data-look="new"] .rnl-figure strong + span {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .rnl-change {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look="new"] .rnl-path-head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  justify-content: space-between;
+}
+
+:root[data-look="new"] .rnl-path-head .nl-card-title {
+  font-weight: 500;
+}
+
+:root[data-look="new"] .rnl-path-head .nl-caption {
+  margin: 0;
+}
+
+:root[data-look="new"] .rnl-path-figure {
+  align-items: baseline;
+  color: var(--ink);
+  display: flex;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+  gap: 10px;
+  margin: 6px 0 16px;
+}
+
+:root[data-look="new"] .rnl-path-figure strong {
+  font-weight: 600;
+}
+
+:root[data-look="new"] .rnl-arrow {
+  color: var(--ink-3);
+  font-size: 22px;
+}
+
+:root[data-look="new"] .rnl-bar {
+  background: var(--line-2);
+  border-radius: 4px;
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+}
+
+:root[data-look="new"] .rnl-bar span {
+  display: block;
+  height: 100%;
+}
+
+:root[data-look="new"] .rnl-bar-now {
+  background: var(--ink);
+}
+
+:root[data-look="new"] .rnl-bar-step {
+  background: var(--accent-line);
+  border-left: 2px solid var(--surface-card);
+}
+
+:root[data-look="new"] .rnl-bar-step-2,
+:root[data-look="new"] .rnl-steps .rnl-step-2::before {
+  opacity: 0.7;
+}
+
+:root[data-look="new"] .rnl-bar-step-3,
+:root[data-look="new"] .rnl-steps .rnl-step-3::before {
+  opacity: 0.45;
+}
+
+:root[data-look="new"] .rnl-steps {
+  color: var(--ink-2);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 6px 20px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .rnl-steps li {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+:root[data-look="new"] .rnl-steps li::before {
+  background: var(--accent-line);
+  border-radius: 2px;
+  content: "";
+  flex: none;
+  height: 8px;
+  width: 8px;
+}
+
+:root[data-look="new"] .rnl-steps .rnl-step-now::before {
+  background: var(--ink);
+}
+
+:root[data-look="new"] .rnl-steps strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+:root[data-look="new"] .rnl-steps span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .rnl-path-empty {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] .rnl-areas {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .rnl-areas li {
+  align-items: center;
+  color: var(--ink);
+  display: grid;
+  font-size: 14px;
+  gap: 12px;
+  grid-template-columns: minmax(0, 120px) minmax(0, 1fr) 28px;
+}
+
+:root[data-look="new"] .rnl-area-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .rnl-area-bar {
+  background: var(--line-2);
+  border-radius: 3px;
+  display: block;
+  height: 6px;
+  overflow: hidden;
+}
+
+:root[data-look="new"] .rnl-area-bar span {
+  background: var(--ink-3);
+  display: block;
+  height: 100%;
+}
+
+:root[data-look="new"] .rnl-area-count {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+:root[data-look="new"] .report-layout .report-tabs-row {
+  margin-bottom: 0;
+}
+
+:root[data-look="new"] .rnl-toolbar {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+:root[data-look="new"] .rnl-toolbar .report-filter > summary {
+  background: var(--surface-card);
+  border: 1px dashed var(--line-1);
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  height: 28px;
+  padding: 0 12px;
+}
+
+:root[data-look="new"] .rnl-toolbar .report-filter-count {
+  color: var(--accent);
+}
+
+:root[data-look="new"] .report-layout .finding-group-label {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+:root[data-look="new"] .rnl-group-gain {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look="new"] .rnl-list-head,
+:root[data-look="new"] .report-layout .rnl-row .finding-row-button {
+  display: grid;
+  gap: 0 12px;
+  grid-template-areas: none;
+  grid-template-columns: 24px minmax(0, 1fr) 104px minmax(0, 140px) 56px 48px 12px;
+}
+
+:root[data-look="new"] .rnl-list-head {
+  border-bottom: 1px solid var(--line-1);
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  height: 32px;
+  align-items: center;
+  padding: 0 8px;
+}
+
+:root[data-look="new"] .rnl-list-head span:first-child {
+  grid-column: 1 / 3;
+}
+
+:root[data-look="new"] .rnl-list-head span:nth-child(4),
+:root[data-look="new"] .rnl-list-head span:nth-child(5) {
+  text-align: end;
+}
+
+:root[data-look="new"] .report-layout .finding-list,
+:root[data-look="new"] .report-layout .finding-list:has(> .finding-row) {
+  border-top: 0;
+}
+
+:root[data-look="new"] .report-layout .rnl-row {
+  border-bottom: 1px solid var(--line-2);
+  position: relative;
+}
+
+:root[data-look="new"] .report-layout .rnl-row .finding-row-button {
+  align-items: center;
+  font-size: 14px;
+  min-height: 48px;
+  padding: 0 8px;
+}
+
+:root[data-look="new"] .report-layout .rnl-row .finding-row-button::after {
+  grid-area: auto;
+  grid-column: 7;
+}
+
+:root[data-look="new"] .report-layout .rnl-row .finding-row-button:hover {
+  background: var(--surface-well);
+}
+
+:root[data-look="new"] .report-layout .rnl-row[aria-current="true"] .finding-row-button {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent-line);
+}
+
+:root[data-look="new"] .rnl-row-num {
+  align-items: center;
+  background: var(--surface-well);
+  border-radius: 4px;
+  color: var(--ink-2);
+  display: inline-flex;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  height: 20px;
+  justify-content: center;
+  width: 20px;
+}
+
+:root[data-look="new"] .rnl-row-num:empty {
+  background: none;
+}
+
+:root[data-look="new"] .rnl-row-title {
+  color: var(--ink);
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .rnl-row-title .platform-limit {
+  margin-inline-start: 8px;
+}
+
+:root[data-look="new"] .rnl-row-sev {
+  align-items: center;
+  color: var(--ink);
+  display: inline-flex;
+  gap: 8px;
+}
+
+:root[data-look="new"] .rnl-row-sev i {
+  background: var(--sev, var(--ink-3));
+  border-radius: 2px;
+  height: 8px;
+  width: 8px;
+}
+
+:root[data-look="new"] .report-layout .rnl-row.critical {
+  --sev: var(--bad);
+}
+
+:root[data-look="new"] .report-layout .rnl-row.warning {
+  --sev: var(--warn);
+}
+
+:root[data-look="new"] .report-layout .rnl-row.notice {
+  --sev: var(--ink-3);
+}
+
+:root[data-look="new"] .rnl-row-area {
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .rnl-row-pages,
+:root[data-look="new"] .rnl-row-gain {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+:root[data-look="new"] .rnl-row-pages {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] .rnl-row-gain {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+:root[data-look="new"] .rnl-row-meta {
+  display: none;
+}
+
+:root[data-look="new"] .problem-panel-gain,
+:root[data-look="new"] .problem-panel-gain strong {
+  color: var(--ink);
+}
+
+:root[data-look="new"] .problem-panel-meta {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .code-block-more {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 14px;
+  text-align: start;
+  width: 100%;
+}
+
+:root[data-look="new"] .report-layout .quiet-note {
+  color: var(--ink-2);
+}
+
+@media (max-width: 1100px) {
+  :root[data-look="new"] .rnl-list-head {
+    display: none;
+  }
+
+  :root[data-look="new"] .report-layout .rnl-row .finding-row-button {
+    gap: 2px 12px;
+    grid-template-areas:
+      "num title gain chev"
+      "num meta gain chev";
+    grid-template-columns: 24px minmax(0, 1fr) auto 12px;
+    padding: 10px 8px;
+  }
+
+  :root[data-look="new"] .rnl-row-num {
+    grid-area: num;
+  }
+
+  :root[data-look="new"] .rnl-row-title {
+    grid-area: title;
+    white-space: normal;
+  }
+
+  :root[data-look="new"] .rnl-row-sev,
+  :root[data-look="new"] .rnl-row-area,
+  :root[data-look="new"] .rnl-row-pages {
+    display: none;
+  }
+
+  :root[data-look="new"] .rnl-row-gain {
+    grid-area: gain;
+  }
+
+  :root[data-look="new"] .report-layout .rnl-row .finding-row-button::after {
+    grid-area: chev;
+    grid-column: auto;
+  }
+
+  :root[data-look="new"] .rnl-row-meta {
+    color: var(--ink-3);
+    display: block;
+    font-size: 12px;
+    grid-area: meta;
+  }
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .rnl-figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .rnl-figure strong {
+    font-size: 30px;
+  }
+
+  :root[data-look="new"] .rnl-path-figure {
+    font-size: 24px;
+  }
+
+  :root[data-look="new"] .report-layout .report-header h1 {
+    font-size: 24px;
+  }
+}
+
+:root[data-look="new"] .report-layout .findings-section {
+  display: block;
+}
+
+:root[data-look="new"] .report-layout .findings-section > .finding-group-label {
+  margin: 16px 0 0;
+  padding: 0 8px 4px;
+}
+
+:root[data-look="new"] .report-layout .rnl-list-head + .finding-group-label {
+  margin-top: 12px;
+}
+
+:root[data-look="new"] .rnl-toolbar {
+  margin-bottom: 8px;
+}
+
+:root[data-look="new"] .report-layout .paid-panel-line {
+  background: var(--surface-well);
+  border: 0;
+  border-radius: 12px;
+}
+
+:root[data-look="new"] .rnl-areas {
+  margin-top: 12px;
+}
+
+:root[data-look="new"] .report-layout .page-table strong,
+:root[data-look="new"] .report-layout .page-summary-card strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+:root[data-look="new"] .report-layout .page-table-row:not(.page-table-head):hover {
+  background: var(--surface-well);
+}

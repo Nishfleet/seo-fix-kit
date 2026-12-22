@@ -32,6 +32,10 @@ import { TableExport } from "../../components/TableExport.jsx";
 import { countryName } from "../../lib/countries.js";
 import { CodingAgentPanel } from "./CodingAgentPanel.jsx";
 import { AiFollowUps } from "./AiFollowUps.jsx";
+import { Card, Columns, EmptyState, Panel, SectionHead } from "../../components/look/Look.jsx";
+import { useNewLook } from "../../lib/new-look.js";
+import { shortDate as lookDate } from "../../lib/look-date.js";
+import { answerCounts, cellCounts, dotState, rowMissed } from "../../lib/ai-visibility-counts.js";
 import "./ai-visibility-page.css";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
@@ -258,6 +262,8 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
   });
   const remove = useMutation({ mutationFn: () => removeAiVisibilitySite(site.id), onSuccess: refresh });
   const summary = site.latest?.summary;
+  const newLook = useNewLook();
+  const dateText = newLook ? lookDate : shortDate;
   const error = run.error || toggle.error || remove.error;
   const asked = summary?.engines?.length
     ? summary.engines.map((key) => PROVIDER_LABELS[key] || key)
@@ -268,7 +274,7 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
     : site.dailyRunning
       ? "Checking your top questions now"
       : site.latest
-        ? `Last checked ${shortDate(site.latest.finishedAt)}`
+        ? `Last checked ${dateText(site.latest.finishedAt)}`
         : data.ready
           ? "First check starts within 15 minutes."
           : "Waiting for checks to be switched on.";
@@ -317,7 +323,7 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
     }
   ];
   return (
-    <div className="app-page aiv-page">
+    <div className={newLook ? "app-page nl-page aiv-page aiv-nl" : "app-page aiv-page"}>
       <Head
         actions={
           <>
@@ -353,7 +359,30 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
       </Head>
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
       <section aria-label={`AI visibility for ${site.host}`} className="aiv-body">
-        {summary ? (
+        {newLook ? (
+          summary ? (
+            <>
+              <NewOverview onOpen={open} site={site} summary={summary} />
+              <NewQuestions
+                engines={summary.engines || Object.keys(summary.byProvider || {})}
+                onOpen={setQuestion}
+                open={question?.prompt}
+                summary={summary}
+              />
+            </>
+          ) : (
+            <EmptyState
+              action={
+                <button className="app-button-secondary" onClick={() => open("settings")} type="button">
+                  Edit questions
+                </button>
+              }
+              minHeight={240}
+              text={`Tracking ${count} questions against ${site.competitors.length} competitors. Who gets named shows here after the first check.`}
+              title="Waiting for the first check"
+            />
+          )
+        ) : summary ? (
           <>
             <Hero site={site} summary={summary} />
             <Questions
@@ -521,6 +550,198 @@ function Questions({ summary, engines, onOpen }) {
         </p>
       )}
     </div>
+  );
+}
+
+function NewOverview({ site, summary, onOpen }) {
+  const counts = answerCounts(summary);
+  const trend = (site.trend || []).filter((point) => typeof point.mentionRate === "number");
+  const change = trend.length > 1 ? trend.at(-1).mentionRate - trend[0].mentionRate : null;
+  const brands = [...(summary.shareOfVoice || [])].sort((a, b) => b.share - a.share || (a.isBrand ? -1 : 1));
+  const brand = brands.find((row) => row.isBrand);
+  const next = (summary.recommendations || [])[0];
+  return (
+    <Columns
+      main={
+        <Panel label="How often AI answers name you">
+          <Card>
+            <div className="aiv-nl-figure">
+              <span className="nl-figure-label">Named in AI answers</span>
+              <span className="aiv-nl-rate">
+                <strong>{counts.rate}%</strong>
+                <span>
+                  {counts.named} of {counts.answers} answers
+                  {change !== null && change !== 0 && (
+                    <>
+                      {" "}
+                      · {change > 0 ? "up" : "down"} {Math.abs(change)} points since {lookDate(trend[0].at)}
+                    </>
+                  )}
+                </span>
+              </span>
+              {counts.noAnswer > 0 && (
+                <span className="nl-caption">
+                  {counts.noAnswer} {counts.noAnswer === 1 ? "engine gave" : "engines gave"} no answer, so{" "}
+                  {counts.noAnswer === 1 ? "it isn't" : "they aren't"} counted.
+                </span>
+              )}
+            </div>
+            {brands.length > 1 && (
+              <div className="aiv-nl-named">
+                <div className="nl-card-head">
+                  <h3 className="nl-card-title">Who gets named</h3>
+                  <button className="text-button aiv-nl-link" onClick={() => onOpen("competitors")} type="button">
+                    Competitors
+                  </button>
+                </div>
+                <p className="nl-caption">Each brand&apos;s share of all brand mentions in these answers.</p>
+                <ul aria-label="Who gets named">
+                  {brands.map((row) => (
+                    <li data-brand={row.isBrand || undefined} key={row.name}>
+                      <span className="aiv-nl-brand">
+                        {row.name}
+                        {row.isBrand ? " (you)" : ""}
+                      </span>
+                      <span aria-hidden="true" className="aiv-nl-bar">
+                        <span style={{ width: `${row.share}%` }} />
+                      </span>
+                      <span className="aiv-nl-share">{row.share}%</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </Card>
+        </Panel>
+      }
+      side={
+        <>
+          <Card title="Cited as a source">
+            <p className="aiv-nl-side-text">
+              {brand?.citations ?? 0} of {counts.answers} answers link to {site.host}.
+            </p>
+          </Card>
+          {next && (
+            <Card title="Next step">
+              <p className="aiv-nl-side-text">{next.title}</p>
+              <button className="text-button aiv-nl-link" onClick={() => onOpen("next")} type="button">
+                See what to do
+              </button>
+            </Card>
+          )}
+        </>
+      }
+      sideLabel="Citations and next step"
+    />
+  );
+}
+
+function NewQuestions({ summary, engines, onOpen, open }) {
+  const rows = questionRows(summary);
+  const tabs = [
+    { key: "all", label: "All", rows },
+    { key: "missed", label: "Missed by an engine", rows: rows.filter(rowMissed) },
+    { key: "lost", label: "Lost a citation", rows: rows.filter((row) => row.lost) }
+  ].filter((tab) => tab.key !== "lost" || tab.rows.length);
+  const [tab, setTab] = useState("all");
+  const [all, setAll] = useState(false);
+  const current = tabs.find((entry) => entry.key === tab) || tabs[0];
+  const shown = all ? current.rows : current.rows.slice(0, ROWS_SHOWN);
+  const tableId = useId();
+  return (
+    <div className="aiv-nl-questions">
+      <SectionHead
+        actions={
+          <p aria-hidden="true" className="aiv-nl-key">
+            <span className="aiv-dot" data-state="named" /> Named in every answer{" "}
+            <span className="aiv-dot" data-state="some" /> In some <span className="aiv-dot" data-state="missing" /> In
+            none <span className="aiv-dot" data-state="error" /> No answer
+          </p>
+        }
+        title="Questions"
+      />
+      <div aria-label="Filter questions" className="nl-tabs" role="tablist">
+        {tabs.map((entry) => (
+          <button
+            aria-controls={tableId}
+            aria-selected={entry.key === current.key}
+            key={entry.key}
+            onClick={() => {
+              setTab(entry.key);
+              setAll(false);
+            }}
+            role="tab"
+            type="button"
+          >
+            {entry.label} <span className="aiv-nl-count">{entry.rows.length}</span>
+          </button>
+        ))}
+      </div>
+      {current.rows.length ? (
+        <table className="nl-table aiv-nl-table" id={tableId}>
+          <caption className="aiv-sr">Each question, per engine</caption>
+          <thead>
+            <tr>
+              <th scope="col">Question</th>
+              {engines.map((key) => (
+                <th className="aiv-dot-col" key={key} scope="col">
+                  {PROVIDER_LABELS[key] || key}
+                </th>
+              ))}
+              <th scope="col">Named instead</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((row) => (
+              <tr aria-current={open === row.prompt ? "true" : undefined} key={row.prompt}>
+                <th scope="row">
+                  <button className="aiv-question" onClick={() => onOpen(row)} type="button">
+                    {row.prompt}
+                  </button>
+                </th>
+                {engines.map((key) => (
+                  <CountDot cell={row.providers[key]} engine={PROVIDER_LABELS[key] || key} key={key} />
+                ))}
+                <td className="aiv-instead" data-label="Named instead">
+                  {row.instead || "—"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <EmptyState minHeight={120} title="Every engine named you in every answer to these questions." />
+      )}
+      {current.rows.length > ROWS_SHOWN && (
+        <p className="aiv-more-rows">
+          Showing {shown.length} of {current.rows.length}.{" "}
+          <button className="text-button aiv-nl-link" onClick={() => setAll((value) => !value)} type="button">
+            {all ? "Show fewer" : "Show all"}
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CountDot({ cell, engine }) {
+  const state = dotState(cell);
+  const counts = cellCounts(cell);
+  const text =
+    state === "none"
+      ? "Not asked"
+      : state === "error"
+        ? "No answer"
+        : counts && counts.answers > 1
+          ? `Named in ${counts.named} of ${counts.answers} answers`
+          : counts?.named
+            ? "Named"
+            : "Not named";
+  return (
+    <td className="aiv-dot-col" data-engine={engine}>
+      <span aria-hidden="true" className="aiv-dot" data-state={state} title={text} />
+      <span className="aiv-sr">{text}</span>
+    </td>
   );
 }
 
