@@ -53,7 +53,7 @@ export function FixedProblems({ problems }) {
                       ))}
                     </ul>
                     {problem.pages > problem.shownPages.length && (
-                      <p className="nl-caption">and {pagesWord(problem.pages - problem.shownPages.length)} more</p>
+                      <p className="nl-caption">{`and ${pagesWord(problem.pages - problem.shownPages.length)} more`}</p>
                     )}
                   </td>
                 </tr>

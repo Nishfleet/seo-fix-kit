@@ -15,9 +15,10 @@ const IgnoreIssueControl = lazy(() =>
 const BusinessSizeQuestion = lazy(() => import("./BusinessSizeQuestion.jsx"));
 
 const PlatformLimitTag = ({ finding }) => (
-  <small className="finding-row-tag platform-limit" title={finding.platformLimit.reason}>
-    Safe to ignore on {finding.platformLimit.platform}
-  </small>
+  <small
+    className="finding-row-tag platform-limit"
+    title={finding.platformLimit.reason}
+  >{`Safe to ignore on ${finding.platformLimit.platform}`}</small>
 );
 
 const SHOWN_PAGES = 5;
@@ -68,7 +69,7 @@ function Evidence({ finding, affected }) {
           </ul>
           {paths.length > SHOWN_PAGES && (
             <details className="rnl-evidence-more">
-              <summary>{paths.length - SHOWN_PAGES} more pages</summary>
+              <summary>{`${paths.length - SHOWN_PAGES} more pages`}</summary>
               <ul className="rnl-evidence-pages">
                 {paths.slice(SHOWN_PAGES).map((path) => (
                   <li key={path}>{path}</li>
@@ -293,7 +294,7 @@ export function ProblemBody({ finding, plan, report, affected = [], area = "", n
       {newLookOn() && affected.length > 1 && <p className="rnl-same">{sameProblemLine(affected, pagesOf(report))}</p>}
       {plan?.scoreGain > 0 && (
         <p className="problem-panel-gain">
-          About <strong>+{plan.scoreGain} points</strong> once fixed
+          About <strong>{`+${plan.scoreGain} points`}</strong> once fixed
           {affected.length > 1 ? ` on all ${affected.length} pages` : ""}.
         </p>
       )}

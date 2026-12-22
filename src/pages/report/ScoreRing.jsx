@@ -32,7 +32,7 @@ export function ServedErrorNotice({ report }) {
     return (
       <Panel className="rnl-focal rnl-served-error" label="Why this report has no score">
         <Card title={served.title}>
-          <p className="rnl-served-lead">We got an error page, not your site. {served.message}</p>
+          <p className="rnl-served-lead">{`We got an error page, not your site. ${served.message}`}</p>
           {served.nextStep && (
             <p>
               <strong>Next step:</strong> {served.nextStep}
