@@ -12,6 +12,7 @@ import { platformSeoSummaryCopy } from "./platform-seo-audit.js";
 import { publicUrlStatus } from "./url-safety.js";
 import { cleanText, signed } from "./text.js";
 import { bareHost } from "./url.js";
+import { CLIENT_LOOK_CSS, CLIENT_LOOK_SCRIPT } from "./client-look.js";
 import { rankTrend } from "./rank-trend.js";
 import { reportReviewThemes } from "./review-themes.js";
 
@@ -512,6 +513,8 @@ function fullHtml({ title, branding, body, language = "en" }) {
         a { color: inherit; }
       }
     </style>
+    ${CLIENT_LOOK_CSS}
+    ${CLIENT_LOOK_SCRIPT}
   </head>
   <body>
     ${body}
