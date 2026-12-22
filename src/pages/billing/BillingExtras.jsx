@@ -4,6 +4,7 @@ import { useState } from "react";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, PanelLoadError } from "../../components/AppStates.jsx";
+import { Icon } from "../../components/Icon.jsx";
 import { DataAllowanceBar } from "../../components/DataAllowanceMeter.jsx";
 import { spendLinesShown } from "../../../shared/pricing-flags.js";
 
@@ -157,15 +158,22 @@ export default function BillingExtras({ checkoutReturn = "" }) {
       {allowance.level && allowance.level !== "none" && (
         <section className="app-card" aria-labelledby="paid-data-title">
           <div className="app-card-head">
-            <h2 id="paid-data-title">Paid data</h2>
+            <div className="settings-title-row">
+              <h2 id="paid-data-title">Paid data</h2>
+              <details className="settings-hint">
+                <summary aria-label="What paid data covers" title="What paid data covers">
+                  <Icon name="help" size={18} />
+                </summary>
+                <p>
+                  Covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from ChatGPT, Gemini and
+                  Google AI Mode, keyword, traffic and backlink research, Amazon search positions, content scores, local
+                  citation checks, competitor ads and AI drafts. Resets on the 1st.
+                </p>
+              </details>
+            </div>
           </div>
           <DataAllowanceBar allowance={allowance} />
           <SpendLines lines={allowance.byFeature} spentUsd={allowance.spentUsd} />
-          <p className="app-footnote">
-            Covers rank checks, AI Overviews, the Maps grid, search volumes, AI answers from ChatGPT, Gemini and Google
-            AI Mode, keyword, traffic and backlink research, Amazon search positions, content scores, local citation
-            checks, competitor ads and AI drafts. Resets on the 1st.
-          </p>
           <AddonButtons addons={credits} shopifyBilled={extras.shopifyBilled} />
         </section>
       )}
