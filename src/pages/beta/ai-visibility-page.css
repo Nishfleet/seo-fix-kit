@@ -117,6 +117,59 @@
   text-align: left;
 }
 
+.aiv-menu small {
+  color: var(--ink-muted);
+  display: block;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.aiv-key {
+  align-items: center;
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 6px;
+  margin: 12px 10px 0;
+}
+
+.aiv-key .aiv-dot:not(:first-child) {
+  margin-left: 10px;
+}
+
+.aiv-insights {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.aiv-insights button {
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ink);
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  gap: 2px;
+  padding: 12px;
+  text-align: left;
+  width: 100%;
+}
+
+.aiv-insights button:hover,
+.aiv-insights button:focus-visible {
+  background: var(--surface-hover);
+}
+
+.aiv-insights span {
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+
 .aiv-menu button:hover:not(:disabled),
 .aiv-menu button:focus-visible {
   background: var(--surface-hover);
@@ -189,14 +242,8 @@
   max-width: 62ch;
 }
 
-.aiv-hero strong,
-.aiv-hero code {
+.aiv-hero strong {
   color: var(--ink);
-}
-
-.aiv-hero code {
-  font-family: var(--font-mono);
-  font-size: 0.92em;
 }
 
 .aiv-waiting {
@@ -316,7 +363,6 @@
 
 .aiv-instead {
   color: var(--ink-muted);
-  font-family: var(--font-mono);
   font-size: 13px;
   white-space: nowrap;
 }
@@ -346,6 +392,12 @@
   line-height: 1.55;
   margin: 0;
   max-width: 64ch;
+}
+
+.aiv-blank.aiv-start {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
 }
 
 .aiv-blank .aiv-form {
@@ -445,6 +497,11 @@
 }
 
 @media (max-width: 720px) {
+  .aiv-menu {
+    left: 0;
+    right: auto;
+  }
+
   .aiv-head-actions {
     width: 100%;
   }
@@ -501,6 +558,11 @@
 
   .aiv-instead {
     flex: 1 1 100%;
+    white-space: normal;
+  }
+
+  .aiv-instead:not(:empty)::before {
+    content: attr(data-label) ": ";
   }
 
   .aiv-instead:empty {

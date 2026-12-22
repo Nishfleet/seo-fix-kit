@@ -1189,15 +1189,18 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await expect(questions.getByRole("cell", { name: "Globex" }).first()).toBeVisible();
 
   const more = page.getByRole("button", { name: "More actions" });
+  const insights = page.getByRole("dialog", { name: "Insights" });
   await more.click();
-  await page.getByRole("button", { name: "Competitors" }).click();
+  await page.getByRole("button", { name: /^Insights/ }).click();
+  await insights.getByRole("button", { name: /^Competitors/ }).click();
   const competitors = page.getByRole("dialog", { name: "Competitors" });
   await expect(competitors.getByRole("list", { name: "Share of voice" }).getByText("Globex")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(competitors).toBeHidden();
 
   await more.click();
-  await page.getByRole("button", { name: "What to do next" }).click();
+  await page.getByRole("button", { name: /^Insights/ }).click();
+  await insights.getByRole("button", { name: /^What to do next/ }).click();
   const next = page.getByRole("dialog", { name: "What to do next" });
   await expect(next.getByText(/Get covered on g2\.com/)).toBeVisible();
   await expect(next.getByRole("heading", { name: "How answers talk about you" })).toBeVisible();
@@ -1221,7 +1224,8 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   });
 
   await more.click();
-  await expect(page.getByRole("button", { name: "Checked today" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Check now/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Check now/ })).toContainText("Already checked in the last 24 hours");
 });
 
 test("a report owner uploads a competitor's Top Pages export and gets a content calendar", async ({
