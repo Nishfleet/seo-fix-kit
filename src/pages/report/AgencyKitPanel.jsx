@@ -5,6 +5,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { safeHostnameLabel } from "../../lib/format.js";
 import { PROPOSAL_CURRENCIES } from "../../../shared/agency-constants.js";
+import { proposalPlan } from "../../../shared/proposal-scope.js";
 import "../beta/agency.css";
 
 const enc = encodeURIComponent;
@@ -315,7 +316,7 @@ function SummaryCard({ reportId }) {
 }
 
 function ProposalCard({ report }) {
-  const plan = [...new Map((report.repairPlan || []).map((item) => [item.title, item])).values()].slice(0, 30);
+  const plan = proposalPlan(report);
   const [picked, setPicked] = useState(() => new Set(plan.slice(0, 5).map((item) => item.title)));
   const [form, setForm] = useState({
     title: "SEO repair plan",
@@ -417,6 +418,7 @@ function ProposalCard({ report }) {
                   <input checked={picked.has(item.title)} onChange={() => toggle(item.title)} type="checkbox" />
                   <span>
                     {item.title}
+                    {item.pages > 1 ? <span className="app-card-subtle"> · {item.pages} pages</span> : null}
                     {item.scoreGain ? <span className="app-card-subtle"> +{item.scoreGain}</span> : null}
                   </span>
                 </label>

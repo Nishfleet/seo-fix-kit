@@ -15,7 +15,6 @@ import {
   portalHomeHtml,
   portalLoginHtml,
   portalMessageHtml,
-  projectedScore,
   proposalHtml,
   proposalItems,
   prospectNeed,
@@ -25,6 +24,7 @@ import {
 } from "../../shared/agency-kit.js";
 import { cleanCommentBody, portalDiscussionHtml, withPortalDiscussion } from "../../shared/comments.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
+import { proposalScore } from "../../shared/proposal-scope.js";
 import { emailButton, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { REPORT_LANGUAGES } from "../../shared/report-language.js";
@@ -856,7 +856,7 @@ export async function createProposal(request, env, params) {
       bookingUrl || null,
       input.note || null,
       score,
-      projectedScore(score, items),
+      proposalScore(report, items),
       now,
       now
     )
