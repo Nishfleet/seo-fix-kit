@@ -198,7 +198,7 @@ export default function RankDepthPanel({ reportId }) {
     <section className="rank-depth-panel" aria-labelledby="rank-depth-heading">
       <div className="section-heading">
         <p className="beta-eyebrow">Google rankings</p>
-        <h2 id="rank-depth-heading">Where every keyword sits, not just the top 10</h2>
+        <h2 id="rank-depth-heading">Where each keyword ranks in Google's top 10</h2>
         <p>
           {data.plan.daily > 0 ? (
             <>

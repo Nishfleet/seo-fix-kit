@@ -40,7 +40,7 @@ export function FixKitIncludes({ reportId }) {
         {fixKitItems(data.manifest).map((item) => (
           <li key={item}>{item}</li>
         ))}
-        <li>One-click apply into WordPress, Shopify or Webflow, with preview and undo</li>
+        <li>One-click apply into WordPress, Ghost, Contentful and other CMSs, with preview and undo</li>
       </ul>
     </div>
   );

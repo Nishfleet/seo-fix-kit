@@ -113,10 +113,11 @@ export function GoogleDataCard({ sites = [] }) {
               <div className="google-data-extras">
                 <p className="app-card-subtle">
                   Also check your Google Business Profile (hours, categories, the website it links to, and that your
-                  name, address and phone match the site), Merchant Center (products Google Shopping rejected or limits)
-                  Google Ads (wasted spend, Quality Score, budgets) and your YouTube channel (videos embedded nowhere,
-                  missing links back, YouTube search terms). Google only offers edit-level access for these, but SEO Fix
-                  Kit only reads them.
+                  name, address and phone match the site), Merchant Center (products Google Shopping rejected or
+                  limits),
+                  {data.adsReady && " Google Ads (wasted spend, Quality Score, budgets),"} and your YouTube channel
+                  (videos embedded nowhere, missing links back, YouTube search terms). Google only offers edit-level
+                  access for these, but SEO Fix Kit only reads them.
                 </p>
                 <div className="app-card-actions">
                   {!connection.scopes.business && (
