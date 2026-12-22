@@ -1492,3 +1492,37 @@ test("an agency sees clients needing attention first and opens one in a side pan
   await page.getByRole("button", { name: "‹ Clients" }).click();
   await expect(list).toBeVisible();
 });
+
+test("the report in the new look leads with the path to a higher score and marks the open problem", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "report-new-look");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+
+  await page.goto(`/beta/reports/${id}?look=new`);
+  const focal = page.getByRole("region", { name: "Score and what to fix first" });
+  await expect(focal.getByRole("heading", { name: /^After the first/ })).toBeVisible();
+  const path = focal.getByLabel(/^Score \d+ now, about \d+ after these fixes$/);
+  const [now, after] = (await path.getAttribute("aria-label")).match(/\d+/g).map(Number);
+  expect(after).toBeGreaterThan(now);
+  const areas = page.getByRole("complementary", { name: "Where the problems are" });
+  const counts = await areas.locator(".rnl-area-count").allInnerTexts();
+  const total = counts.reduce((sum, value) => sum + Number(value), 0);
+  await expect(page.getByRole("tab", { name: new RegExp(`^To fix ${total}$`) })).toBeVisible();
+
+  const first = page.getByRole("button", { name: /Missing meta description/ });
+  await first.click();
+  await expect(page.getByRole("dialog", { name: "Missing meta description" })).toBeVisible();
+  await expect(page.locator('li.rnl-row[aria-current="true"]')).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: /^Pages/ }).click();
+  await expect(page.locator(":root")).toHaveAttribute("data-look", "new");
+  await page.screenshot({ path: testInfo.outputPath("report-new-look.png"), fullPage: true });
+});

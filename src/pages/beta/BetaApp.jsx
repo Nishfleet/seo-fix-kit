@@ -57,7 +57,6 @@ import "../../app.css";
 import "../../design/app-ledger.css";
 import "../../design/new-look.css";
 import { sentences } from "../../lib/sentences.js";
-import { newLookOn } from "../../lib/new-look.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { newLookOn } from "../../lib/new-look.js";
 newLookOn();
