@@ -276,7 +276,7 @@ export function ClientReportPanel({ report, view = "all" }) {
             <div>
               <strong>{domain.domain}</strong>
               <span>{domain.status === "verified" ? "Verified" : "Not verified yet"}</span>
-              {domain.cnameTarget && <code>CNAME {domain.cnameTarget}</code>}
+              {domain.cnameTarget && <code>{`CNAME ${domain.cnameTarget}`}</code>}
               {domain.dnsName ? (
                 <code>
                   {domain.dnsType || "TXT"} {domain.dnsName}
@@ -347,8 +347,8 @@ export function ClientReportPanel({ report, view = "all" }) {
             <strong>{share.clientName || safeHostnameLabel(report.url)}</strong>
             <span>
               {share.passwordProtected ? "Password protected" : "No password"}
-              {share.expiresAt ? <> · Expires {day(share.expiresAt)}</> : ""}
-              {share.lastViewedAt ? <> · Viewed {day(share.lastViewedAt)}</> : ""}
+              {share.expiresAt ? <> {`· Expires ${day(share.expiresAt)}`}</> : ""}
+              {share.lastViewedAt ? <> {`· Viewed ${day(share.lastViewedAt)}`}</> : ""}
             </span>
             <code>{share.shareUrl}</code>
           </div>

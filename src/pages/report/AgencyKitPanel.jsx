@@ -18,10 +18,7 @@ export default function AgencyKitPanel({ report }) {
     return (
       <div className="akit-nl">
         {report.auditTemplate?.label && (
-          <p className="akit-nl-scope">
-            Scope: {report.auditTemplate.label}. {report.auditTemplate.focusFindings} of the problems are in its focus
-            areas ({report.auditTemplate.focusAreas.join(", ")}).
-          </p>
+          <p className="akit-nl-scope">{`Scope: ${report.auditTemplate.label}. ${report.auditTemplate.focusFindings} of the problems are in its focus areas (${report.auditTemplate.focusAreas.join(", ")}).`}</p>
         )}
         <PeerCard nl reportId={report.id} />
         <SummaryCard nl reportId={report.id} />
@@ -32,10 +29,7 @@ export default function AgencyKitPanel({ report }) {
   return (
     <>
       {report.auditTemplate?.label && (
-        <p className="app-card-subtle">
-          Scope: {report.auditTemplate.label}. {report.auditTemplate.focusFindings} of the problems are in its focus
-          areas ({report.auditTemplate.focusAreas.join(", ")}).
-        </p>
+        <p className="app-card-subtle">{`Scope: ${report.auditTemplate.label}. ${report.auditTemplate.focusFindings} of the problems are in its focus areas (${report.auditTemplate.focusAreas.join(", ")}).`}</p>
       )}
       <PeerCard reportId={report.id} />
       <SummaryCard reportId={report.id} />
@@ -183,9 +177,7 @@ export function SummaryCard({ reportId, nl = false }) {
       {!data.enabled && <StatusMessage tone="info">Summaries aren’t switched on yet.</StatusMessage>}
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
       {held && !sent && (
-        <StatusMessage tone="info">
-          The report email to {recipients.join(", ")} is on hold until you approve this summary.
-        </StatusMessage>
+        <StatusMessage tone="info">{`The report email to ${recipients.join(", ")} is on hold until you approve this summary.`}</StatusMessage>
       )}
       {sent && (
         <StatusMessage tone={sent.count ? "success" : "error"}>
@@ -415,7 +407,7 @@ export function ProposalCard({ report, nl = false }) {
       <label htmlFor="proposal-note">Note to the client (optional)</label>
       <textarea id="proposal-note" maxLength={800} rows={2} {...field("note")} />
       <fieldset className="agency-areas-reset">
-        <legend className="agency-form-legend">Fixes in scope ({picked.size})</legend>
+        <legend className="agency-form-legend">{`Fixes in scope (${picked.size})`}</legend>
         <ul className="agency-pick">
           {plan.map((item) => (
             <li key={item.title}>
@@ -425,14 +417,14 @@ export function ProposalCard({ report, nl = false }) {
                   <>
                     <span className="akit-nl-pick-title">
                       {item.title}
-                      {item.pages > 1 ? <span className="akit-nl-pick-pages"> · {item.pages} pages</span> : null}
+                      {item.pages > 1 ? <span className="akit-nl-pick-pages"> {`· ${item.pages} pages`}</span> : null}
                     </span>
                     {item.scoreGain ? <span className="akit-nl-num">+{item.scoreGain}</span> : null}
                   </>
                 ) : (
                   <span>
                     {item.title}
-                    {item.pages > 1 ? <span className="app-card-subtle"> · {item.pages} pages</span> : null}
+                    {item.pages > 1 ? <span className="app-card-subtle"> {`· ${item.pages} pages`}</span> : null}
                     {item.scoreGain ? <span className="app-card-subtle"> +{item.scoreGain}</span> : null}
                   </span>
                 )}
@@ -509,7 +501,7 @@ function ProposalPreview({ form, picked, plan, report }) {
     <aside aria-labelledby="proposal-preview-title" className="akit-nl-preview">
       <h3 id="proposal-preview-title">What your client sees</h3>
       <p className="akit-nl-preview-name">{form.title.trim() || "SEO repair plan"}</p>
-      {form.clientName.trim() && <p className="akit-nl-preview-client">For {form.clientName.trim()}</p>}
+      {form.clientName.trim() && <p className="akit-nl-preview-client">{`For ${form.clientName.trim()}`}</p>}
       <dl>
         <div>
           <dt>Price</dt>
@@ -577,15 +569,14 @@ export function PeerCard({ reportId, nl = false }) {
         {peer ? (
           <>
             <p>
-              <strong>Better than {peer.scorePercentile}%</strong> of {peer.sites} similar {peer.label}
+              <strong>{`Better than ${peer.scorePercentile}%`}</strong> of {peer.sites} similar {peer.label}
             </p>
             <p className="app-card-subtle">
-              Score {data.score} against a median of {peer.medianScore}.
-              {peer.issuesPercentile === null ? "" : <> Fewer issues than {peer.issuesPercentile}% of them.</>}
+              {`Score ${data.score} against a median of ${peer.medianScore}.`}
+              {peer.issuesPercentile === null ? "" : <> {`Fewer issues than ${peer.issuesPercentile}% of them.`}</>}
             </p>
             <p className="agency-source">
-              Source: anonymised SEO Fix Kit audits, last {peer.windowDays} days, as of{" "}
-              {nl ? comparisonDay(peer.day) : peer.day}
+              {`Source: anonymised SEO Fix Kit audits, last ${peer.windowDays} days, as of ${nl ? comparisonDay(peer.day) : peer.day}`}
             </p>
           </>
         ) : (

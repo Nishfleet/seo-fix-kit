@@ -260,9 +260,7 @@ function PageMenu({ data, archivedCount, onArchived, onSettings }) {
               onArchived();
             }}
             type="button"
-          >
-            Archived clients ({archivedCount})
-          </button>
+          >{`Archived clients (${archivedCount})`}</button>
         )}
         <a className="agency-menu-item" href="/docs/client-reporting" rel="noopener" target="_blank">
           How client reporting works
@@ -628,16 +626,10 @@ function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevio
       {look ? (
         <>
           {client.awaitingApproval && (
-            <p className="agency-panel-line">
-              The report from {shortDate(client.awaitingApproval.since || client.lastAuditAt)} waits for your approval
-              before it emails out.
-            </p>
+            <p className="agency-panel-line">{`The report from ${shortDate(client.awaitingApproval.since || client.lastAuditAt)} waits for your approval before it emails out.`}</p>
           )}
           {typeof implementation?.rate === "number" && (
-            <p className="agency-panel-line">
-              {implementation.shipped} of {implementation.recommended} fixes you sent were made since{" "}
-              {shortDate(implementation.from)}.
-            </p>
+            <p className="agency-panel-line">{`${implementation.shipped} of ${implementation.recommended} fixes you sent were made since ${shortDate(implementation.from)}.`}</p>
           )}
         </>
       ) : (
@@ -681,7 +673,7 @@ function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevio
                   <li key={user.id}>
                     <span>{user.email}</span>
                     <span className="app-card-subtle">
-                      {user.lastLoginAt ? <>Signed in {formatShortDate(user.lastLoginAt)}</> : "Not signed in yet"}
+                      {user.lastLoginAt ? <>{`Signed in ${formatShortDate(user.lastLoginAt)}`}</> : "Not signed in yet"}
                     </span>
                     <button className="text-button" onClick={() => removeUser.mutate(user.id)} type="button">
                       Remove
@@ -788,9 +780,9 @@ function PanelScore({ client }) {
         <span className="agency-nl-value">
           {client.lastNotScored ? "Not scored" : (client.lastScore ?? "—")}
           {change !== null && change !== 0 && (
-            <span className={`agency-nl-delta${change < 0 ? " nl-bad" : ""}`}>
-              {signed(change)} since the audit before
-            </span>
+            <span
+              className={`agency-nl-delta${change < 0 ? " nl-bad" : ""}`}
+            >{`${signed(change)} since the audit before`}</span>
           )}
         </span>
         {client.lastNotScored && <span className="agency-nl-caption">The last audit reached an error page.</span>}
@@ -1058,8 +1050,8 @@ function ProspectsTab() {
         {start.error && <StatusMessage tone="error">{start.error.message}</StatusMessage>}
         {start.data && (
           <StatusMessage tone="success">
-            Checking {start.data.queued} {start.data.queued === 1 ? "site" : "sites"}.
-            {start.data.overLimit ? <> {start.data.overLimit} over the limit were left out.</> : ""}
+            {start.data.queued === 1 ? "Checking 1 site." : `Checking ${start.data.queued} sites.`}
+            {start.data.overLimit ? <> {`${start.data.overLimit} over the limit were left out.`}</> : ""}
           </StatusMessage>
         )}
       </section>
@@ -1068,9 +1060,7 @@ function ProspectsTab() {
         <section className="app-card" aria-labelledby="agency-ranked">
           <div className="app-card-head">
             <h2 id="agency-ranked">Who needs you most</h2>
-            <span className="app-progress-label">
-              {done} of {rows.length} checked
-            </span>
+            <span className="app-progress-label">{`${done} of ${rows.length} checked`}</span>
           </div>
           <TableExport filename="prospects" label="prospects" rows={prospectRows(rows)} />
           <ol className="agency-list agency-prospects" aria-label="Prospects ranked by need">
@@ -1078,7 +1068,7 @@ function ProspectsTab() {
               <li key={row.id}>
                 <span className="agency-need">
                   {row.status === "done" ? (
-                    <Badge tone={row.need >= 60 ? "bad" : row.need >= 30 ? "warn" : "good"}>Need {row.need}</Badge>
+                    <Badge tone={row.need >= 60 ? "bad" : row.need >= 30 ? "warn" : "good"}>{`Need ${row.need}`}</Badge>
                   ) : (
                     <Badge>{row.status === "failed" ? "Failed" : "Checking…"}</Badge>
                   )}
@@ -1088,7 +1078,7 @@ function ProspectsTab() {
                   <span className="app-card-subtle">
                     {row.status === "done" ? (
                       <>
-                        Score {row.score}/100 · {row.critical} critical · {row.top[0]?.title || "No big problems"}
+                        {`Score ${row.score}/100 · ${row.critical} critical · ${row.top[0]?.title || "No big problems"}`}
                       </>
                     ) : (
                       row.error || "Waiting for a browser"
@@ -1165,7 +1155,7 @@ function ProspectsNew() {
             </span>
           </div>
           {start.data?.overLimit > 0 && (
-            <StatusMessage tone="info">{start.data.overLimit} sites over the limit of 100 were left out.</StatusMessage>
+            <StatusMessage tone="info">{`${start.data.overLimit} sites over the limit of 100 were left out.`}</StatusMessage>
           )}
           <div className="agency-nl-scroll">
             <table aria-label="Prospects ranked by need" className="nl-table agency-nl-table agency-nl-prospects">
@@ -1200,9 +1190,9 @@ function ProspectsNew() {
                         <span className="agency-nl-name">{row.host}</span>
                       )}
                       {row.status === "done" && (
-                        <span className={row.need >= 60 ? "agency-nl-need-sub nl-bad" : "agency-nl-need-sub"}>
-                          {NEED_LABEL(row.need)} need · {row.need}
-                        </span>
+                        <span
+                          className={row.need >= 60 ? "agency-nl-need-sub nl-bad" : "agency-nl-need-sub"}
+                        >{`${NEED_LABEL(row.need)} need · ${row.need}`}</span>
                       )}
                     </td>
                     {row.status === "done" ? (
@@ -1337,7 +1327,11 @@ function ProposalsTab() {
               </span>
             </span>
             <span className="app-card-subtle">
-              {row.firstViewedAt ? <>Opened {formatDate(row.firstViewedAt)}</> : <>Sent {formatDate(row.createdAt)}</>}
+              {row.firstViewedAt ? (
+                <>{`Opened ${formatDate(row.firstViewedAt)}`}</>
+              ) : (
+                <>{`Sent ${formatDate(row.createdAt)}`}</>
+              )}
             </span>
             <span className="agency-actions">
               <CopyButton className="text-button" label="Copy link" value={row.url} />
@@ -1585,7 +1579,7 @@ function AccessChecklist({ host, items }) {
           <li key={row.item}>
             <span>
               <strong>{row.label}</strong>
-              {row.updatedAt && <span className="app-card-subtle">Updated {formatDate(row.updatedAt)}</span>}
+              {row.updatedAt && <span className="app-card-subtle">{`Updated ${formatDate(row.updatedAt)}`}</span>}
             </span>
             <select
               aria-label={`${row.label} access`}
@@ -1669,7 +1663,7 @@ function IntakeAnswers({ submission }) {
     <div className="agency-intake">
       <div className="agency-intake-head">
         <strong>{answers.businessName}</strong>
-        <span className="app-card-subtle">Intake answers · {formatDate(submission.createdAt)}</span>
+        <span className="app-card-subtle">{`Intake answers · ${formatDate(submission.createdAt)}`}</span>
       </div>
       <dl className="agency-answers">
         {rows.map(([label, value]) => (
