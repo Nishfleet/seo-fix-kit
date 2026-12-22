@@ -20,7 +20,9 @@ const slug = (value) =>
 
 /** @param {string} iso */
 export function demoDate(iso) {
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(iso));
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+    new Date(iso)
+  );
 }
 
 /** @param {"critical" | "warning" | "notice"} severity */
