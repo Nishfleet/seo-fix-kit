@@ -1242,3 +1242,362 @@
     white-space: nowrap;
   }
 }
+
+/* Legal pages: narrow reading column with a contents list at the side. */
+:root[data-look="new"] body:has(.site-header) main.legal-page {
+  align-items: start;
+  display: grid;
+  gap: 56px;
+  grid-template-columns: minmax(0, 68ch) 220px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .legal-toc {
+  font-size: 14px;
+  position: sticky;
+  top: calc(var(--header-height) + 24px);
+}
+
+:root[data-look="new"] body:has(.site-header) main .legal-toc p {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .legal-toc ol {
+  border-left: 1px solid var(--line-2);
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 14px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .legal-toc li + li {
+  margin-top: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .legal-toc a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .legal-toc a:hover {
+  color: var(--ink);
+}
+
+/* Support: contact first, then the four things people come for. */
+:root[data-look="new"] body:has(.site-header) main .support-top {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  margin: 8px 0 40px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .support-contact {
+  background: var(--surface-well);
+  border-radius: 12px;
+  padding: 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .support-mail {
+  display: inline-block;
+  font-size: 22px;
+  font-weight: var(--weight-semibold);
+  margin: 2px 0 12px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .support-intro {
+  color: var(--ink-2);
+  font-size: 15px;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .support-links,
+:root[data-look="new"] body:has(.site-header) main .row-list,
+:root[data-look="new"] body:has(.site-header) main .compare-blocks,
+:root[data-look="new"] body:has(.site-header) main .week-top {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .support-links {
+  border-top: 1px solid var(--line-2);
+}
+
+:root[data-look="new"] body:has(.site-header) main .support-links a,
+:root[data-look="new"] body:has(.site-header) main .row-list a {
+  border-bottom: 1px solid var(--line-2);
+  color: var(--ink-2);
+  display: grid;
+  gap: 2px 16px;
+  padding: 14px 0;
+  text-decoration: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.support-links, .row-list) strong {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.support-links, .row-list) a:hover strong {
+  color: var(--accent-line);
+}
+
+/* Tools and integrations: plain rows with a filter, not boxes. */
+:root[data-look="new"] body:has(.site-header) main .row-list {
+  border-top: 1px solid var(--line-2);
+  column-gap: 40px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:root[data-look="new"] body:has(.site-header) main .row-list a {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root[data-look="new"] body:has(.site-header) main .row-list span {
+  font-size: 14px;
+  grid-column: 1;
+}
+
+:root[data-look="new"] body:has(.site-header) main .row-list em {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-style: normal;
+  grid-column: 2;
+  grid-row: 1;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tools-check {
+  background: var(--surface-well);
+  border-radius: 12px;
+  margin: 8px 0 24px;
+  padding: 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tools-check label {
+  color: var(--ink);
+  display: block;
+  font-weight: var(--weight-semibold);
+  margin: 0 0 10px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tools-check-row {
+  display: flex;
+  gap: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tools-check-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .list-filter {
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .list-filter input {
+  max-width: 420px;
+  width: 100%;
+}
+
+:root[data-look="new"] body:has(.site-header) main .list-filter-empty {
+  color: var(--ink-3);
+  margin: 12px 0 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .list-tools {
+  display: grid;
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .group-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .group-chips button {
+  background: var(--surface-card);
+  border: 1px solid var(--border-card);
+  border-radius: 999px;
+  color: var(--ink-2);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  padding: 5px 12px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .group-chips button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
+:root[data-look="new"] body:has(.site-header) main .growth-section.is-off,
+:root[data-look="new"] body:has(.site-header) main [data-filter-item][hidden],
+:root[data-look="new"] body:has(.site-header) main [data-filter-group][hidden] {
+  display: none;
+}
+
+/* Compare: one block per tool. */
+:root[data-look="new"] body:has(.site-header) main .compare-blocks > li {
+  border-top: 1px solid var(--line-2);
+  display: grid;
+  gap: 8px 32px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  padding: 20px 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-block-head h3 {
+  font-size: 17px;
+  margin: 0 0 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-block-head p {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-blocks dl {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-blocks dt {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin: 0 0 4px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-blocks dd {
+  color: var(--ink);
+  font-size: 15px;
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-block-links {
+  font-size: 14px;
+  grid-column: 2;
+  margin: 0;
+}
+
+/* Changelog: the week's highlights, everything else folded. */
+:root[data-look="new"] body:has(.site-header) main .week-top {
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .week-top li {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+  padding: 6px 0 6px 18px;
+  position: relative;
+}
+
+:root[data-look="new"] body:has(.site-header) main .week-top li::before {
+  background: var(--accent-line);
+  border-radius: 2px;
+  content: "";
+  height: 7px;
+  left: 0;
+  position: absolute;
+  top: 15px;
+  width: 7px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .changelog-week details.fold:last-of-type {
+  margin-bottom: 0;
+}
+
+/* Blog: date on its own line, then a larger title. */
+:root[data-look="new"] body:has(.site-header) main .post-row {
+  border-top: 1px solid var(--line-2);
+  display: grid;
+  gap: 6px;
+  padding: 22px 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .post-row time {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .post-row > a {
+  color: var(--ink);
+  font-size: 21px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .post-row > a:hover {
+  color: var(--accent-line);
+}
+
+:root[data-look="new"] body:has(.site-header) main .post-row > span {
+  color: var(--ink-2);
+  max-width: 68ch;
+}
+
+@media (max-width: 900px) {
+  :root[data-look="new"] body:has(.site-header) main.legal-page {
+    display: block;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .legal-toc {
+    display: none;
+  }
+
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    :is(.support-top, .row-list, .compare-blocks > li, .compare-blocks dl) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .compare-block-links {
+    grid-column: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) main .tools-check-row {
+    flex-direction: column;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-row > a {
+    font-size: 19px;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.support-links, .row-list, .legal-toc) a,
+:root[data-look="new"] body:has(.site-header) main :is(.support-links, .row-list) span {
+  font-weight: var(--weight-regular);
+}
+
+:root[data-look="new"] body:has(.site-header) main .compare-block-head h3 a {
+  color: var(--ink);
+}
+
+:root[data-look="new"] body:has(.site-header) main .post-row:first-child {
+  border-top: 0;
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) main .group-chips {
+    flex-wrap: nowrap;
+    margin: 0 -16px;
+    overflow-x: auto;
+    padding: 0 16px 4px;
+    scrollbar-width: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .group-chips button {
+    flex: none;
+  }
+}

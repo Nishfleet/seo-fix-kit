@@ -502,6 +502,241 @@
     start.after(band);
   };
 
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  const statusPage = () => {
+    const time = document.querySelector("main .status-head time[datetime]");
+    const when = time && new Date(time.getAttribute("datetime"));
+    if (!when || Number.isNaN(when.getTime())) return;
+    const pad = (value) => String(value).padStart(2, "0");
+    time.textContent = `Checked ${when.getUTCDate()} ${MONTHS[when.getUTCMonth()]}, ${pad(when.getUTCHours())}:${pad(when.getUTCMinutes())} UTC`;
+  };
+
+  const legalPage = () => {
+    const main = document.querySelector("main");
+    const headings = [...main.querySelectorAll(":scope > h2")];
+    if (headings.length < 3 || main.classList.contains("legal-page")) return;
+    const toc = make("nav", { className: "legal-toc" });
+    toc.setAttribute("aria-label", "On this page");
+    toc.append(make("p", {}, "On this page"));
+    const list = make("ol");
+    headings.forEach((heading, index) => {
+      if (!heading.id) heading.id = `section-${index + 1}`;
+      const item = make("li");
+      item.append(make("a", { href: `#${heading.id}` }, heading.textContent.trim()));
+      list.append(item);
+    });
+    toc.append(list);
+    const body = make("div", { className: "legal-body" });
+    body.append(...[...main.childNodes]);
+    main.append(body, toc);
+    main.classList.add("legal-page");
+  };
+
+  const SUPPORT_LINKS = [
+    ["Billing", "Change plan, card or invoices", "/docs/billing"],
+    ["Refunds", "What can be refunded, and how", "/docs/refunds"],
+    ["An email didn’t arrive", "Sign-in links and codes", "/docs/sign-in"],
+    ["Delete my account", "And download your data first", "/docs/delete-account"]
+  ];
+
+  const supportPage = () => {
+    const main = document.querySelector("main");
+    const title = main?.querySelector(":scope > h1");
+    const intro = title?.nextElementSibling;
+    if (!title || !intro || main.querySelector(".support-top")) return;
+    const top = make("section", { className: "support-top" });
+    top.setAttribute("aria-label", "Contact and common questions");
+    const contact = make("div", { className: "support-contact" });
+    contact.append(
+      make("p", { className: "check-example-label" }, "Contact us"),
+      make("a", { className: "support-mail", href: "mailto:support@seofixkit.com" }, "support@seofixkit.com")
+    );
+    intro.classList.add("support-intro");
+    contact.append(intro);
+    const links = make("ul", { className: "support-links" });
+    for (const [name, line, href] of SUPPORT_LINKS) {
+      const item = make("li");
+      const link = make("a", { href });
+      link.append(make("strong", {}, name), make("span", {}, line));
+      item.append(link);
+      links.append(item);
+    }
+    top.append(contact, links);
+    title.after(top);
+  };
+
+  const filterBox = (label, items, textOf) => {
+    const box = make("div", { className: "list-filter" });
+    const input = make("input", { type: "search", placeholder: label, className: "field" });
+    input.setAttribute("aria-label", label);
+    const empty = make("p", { className: "list-filter-empty", hidden: true }, "Nothing matches. Try another word.");
+    input.addEventListener("input", () => {
+      const query = input.value.trim().toLowerCase();
+      let shown = 0;
+      for (const item of items) {
+        const hit = !query || textOf(item).toLowerCase().includes(query);
+        item.hidden = !hit;
+        if (hit) shown += 1;
+      }
+      for (const group of document.querySelectorAll("main [data-filter-group]")) {
+        group.hidden = ![...group.querySelectorAll("[data-filter-item]")].some((item) => !item.hidden);
+      }
+      empty.hidden = shown > 0;
+    });
+    box.append(input, empty);
+    return box;
+  };
+
+  const rowsFromCards = (grid, extra) => {
+    const list = make("ul", { className: "row-list" });
+    for (const card of [...grid.querySelectorAll("a.card")]) {
+      const item = make("li");
+      item.dataset.filterItem = "";
+      const link = make("a", { href: card.href });
+      const name = card.querySelector("h3")?.textContent.trim() || "";
+      const line = card.querySelector("p")?.textContent.trim() || "";
+      const tag = card.querySelector(".growth-tag, .tag")?.textContent.trim() || "";
+      link.append(make("strong", {}, name), make("span", {}, line));
+      if (tag && extra) link.append(make("em", {}, tag.charAt(0) + tag.slice(1).toLowerCase()));
+      item.append(link);
+      list.append(item);
+    }
+    grid.replaceWith(list);
+    return list;
+  };
+
+  const toolsPage = () => {
+    const start = document.querySelector("main .tools-start");
+    if (!start || document.querySelector(".tools-check")) return;
+    const check = make("form", { className: "tools-check", action: "/check", method: "get" });
+    check.append(make("label", { htmlFor: "tools-check-url" }, "Free page check: see a page the way a browser does"));
+    const row = make("div", { className: "tools-check-row" });
+    row.append(
+      make("input", { id: "tools-check-url", name: "url", type: "url", className: "field", placeholder: "https://example.com/about", required: true }),
+      make("button", { className: "btn btn-primary", type: "submit" }, "Check this page")
+    );
+    check.append(row);
+    const groups = [...document.querySelectorAll("main .tools-category")];
+    const seen = new Set();
+    const items = [];
+    for (const group of groups) {
+      group.dataset.filterGroup = "";
+      const grid = group.querySelector(".tool-grid");
+      if (!grid) continue;
+      for (const card of grid.querySelectorAll("a.card")) seen.add(card.getAttribute("href"));
+      items.push(...rowsFromCards(grid, false).children);
+    }
+    const others = [...start.querySelectorAll("a.card")].filter((card) => !seen.has(card.getAttribute("href")) && !/\/check$/.test(card.getAttribute("href")));
+    start.replaceWith(check);
+    if (others.length) {
+      const grid = make("div");
+      grid.append(...others);
+      groups[0]?.append(grid);
+      items.push(...rowsFromCards(grid, false).children);
+    }
+    check.after(filterBox("Find a tool", items, (item) => item.textContent));
+  };
+
+  const integrationsPage = () => {
+    const sections = [...document.querySelectorAll("main .growth-section")];
+    if (!sections.length || document.querySelector(".list-filter")) return;
+    const items = [];
+    const chips = make("div", { className: "group-chips", role: "group" });
+    chips.setAttribute("aria-label", "Show a group");
+    const pick = (target) => {
+      for (const section of sections) section.classList.toggle("is-off", Boolean(target) && section !== target);
+      [...chips.children].forEach((chip) => chip.setAttribute("aria-pressed", String(chip.dataset.target === (target?.id || ""))));
+    };
+    const all = make("button", { type: "button" }, "All");
+    all.dataset.target = "";
+    all.addEventListener("click", () => pick(null));
+    chips.append(all);
+    sections.forEach((section, index) => {
+      section.dataset.filterGroup = "";
+      if (!section.id) section.id = `group-${index + 1}`;
+      const grid = section.querySelector(".growth-grid");
+      if (grid) items.push(...rowsFromCards(grid, true).children);
+      const chip = make("button", { type: "button" }, section.querySelector("h2")?.textContent.trim() || "");
+      chip.dataset.target = section.id;
+      chip.addEventListener("click", () => pick(section));
+      chips.append(chip);
+    });
+    const tools = make("div", { className: "list-tools" });
+    tools.append(filterBox("Find a tool you use", items, (item) => item.textContent), chips);
+    sections[0].before(tools);
+    pick(null);
+  };
+
+  const comparePage = () => {
+    const table = document.querySelector("main table.view-compare");
+    if (!table || document.querySelector(".compare-blocks")) return;
+    const sections = [...document.querySelectorAll("main .growth-section")];
+    const cards = new Map([...document.querySelectorAll("main .growth-grid a.card")].map((card) => [card.getAttribute("href"), card]));
+    const switches = new Map(
+      [...document.querySelectorAll('main a[href*="#switching"]')].map((link) => [link.getAttribute("href").split("#")[0], link])
+    );
+    const list = make("ol", { className: "compare-blocks" });
+    for (const row of table.tBodies[0].rows) {
+      const link = row.cells[0].querySelector("a");
+      if (!link) continue;
+      const href = link.getAttribute("href");
+      const item = make("li");
+      const head = make("div", { className: "compare-block-head" });
+      head.append(make("h3", {}, ""));
+      head.firstChild.append(make("a", { href }, link.textContent.trim()));
+      const verdict = cards.get(href)?.querySelector("p")?.textContent.trim();
+      if (verdict) head.append(make("p", {}, verdict));
+      const facts = make("dl");
+      const fact = (name, value) => {
+        const box = make("div");
+        box.append(make("dt", {}, name), make("dd", {}, value));
+        facts.append(box);
+      };
+      fact(`${link.textContent.trim()} is stronger at`, row.cells[1].textContent.trim());
+      fact("SEO Fix Kit is stronger at", row.cells[2].textContent.trim());
+      const more = make("p", { className: "compare-block-links" });
+      more.append(make("a", { href }, "Full comparison"));
+      const switching = switches.get(href);
+      if (switching) more.append(document.createTextNode(" · "), make("a", { href: switching.getAttribute("href") }, "Why teams switch"));
+      item.append(head, facts, more);
+      list.append(item);
+    }
+    const first = sections[0];
+    first.querySelector(".table-scroll").replaceWith(list);
+    const heading = first.querySelector("h2");
+    if (heading) heading.textContent = "Tool by tool";
+    const covered = (section) =>
+      [...section.querySelectorAll("a")].every((a) => list.querySelector(`a[href="${a.getAttribute("href")}"]`));
+    for (const section of sections.slice(1)) if (covered(section)) section.hidden = true;
+  };
+
+  const changelogPage = () => {
+    for (const week of document.querySelectorAll("main .changelog-week")) {
+      if (week.querySelector(".week-top")) continue;
+      const lists = [...week.querySelectorAll(".check-list")];
+      const first = lists[0]?.querySelectorAll("li");
+      if (!first?.length) continue;
+      const top = make("ul", { className: "week-top" });
+      [...first].slice(0, 3).forEach((li) => top.append(make("li", {}, li.textContent.trim())));
+      const total = lists.reduce((sum, list) => sum + list.children.length, 0);
+      const rest = [...week.children].filter((child) => child.tagName !== "H2");
+      week.querySelector("h2").after(top);
+      if (rest.length) top.after(fold(`All changes this week (${total})`, rest));
+    }
+  };
+
+  const blogPage = () => {
+    for (const item of document.querySelectorAll("main .check-list > li")) {
+      const time = item.querySelector(":scope > time");
+      const link = item.querySelector(":scope > a");
+      if (!time || !link || item.classList.contains("post-row")) continue;
+      item.classList.add("post-row");
+      item.querySelector(":scope > br")?.remove();
+      item.prepend(time);
+    }
+  };
+
   const run = () => {
     if (document.documentElement.dataset.look !== "new") return;
     const table = document.querySelector("table.compare");
@@ -526,7 +761,17 @@
       "/ai-answer-readiness": aiReadiness,
       "/shopify-seo-audit": shopify,
       "/agencies": agencies,
-      "/about": about
+      "/about": about,
+      "/status": statusPage,
+      "/privacy": legalPage,
+      "/terms": legalPage,
+      "/dpa": legalPage,
+      "/support": supportPage,
+      "/tools": toolsPage,
+      "/integrations": integrationsPage,
+      "/vs": comparePage,
+      "/changelog": changelogPage,
+      "/blog": blogPage
     }[location.pathname.replace(/\/$/, "")];
     if (page) page();
   };
