@@ -64,13 +64,18 @@ function ReportRow({ row, number = 0 }) {
   return (
     <tr>
       <td className="rw-n">{number ? <span>{number}</span> : null}</td>
-      <td className="rw-title">{row.title}</td>
+      <td className="rw-title">
+        {row.title}
+        <span className="rw-meta">
+          {row.area} · {row.pages.toLocaleString("en-US")} pages
+        </span>
+      </td>
       <td className="rw-sevcol">
         <i className={`rw-sev rw-sev-${row.severity}`} />
         {row.label}
       </td>
       <td className="rw-area">{row.area}</td>
-      <td className="rw-num">{row.pages.toLocaleString("en-US")}</td>
+      <td className="rw-num rw-pages">{row.pages.toLocaleString("en-US")}</td>
       <td className="rw-num">+{row.gain}</td>
     </tr>
   );
@@ -157,7 +162,7 @@ export function ReportWindow() {
                 <th>Problem</th>
                 <th className="rw-sevcol">Severity</th>
                 <th className="rw-area">Area</th>
-                <th className="rw-num">Pages</th>
+                <th className="rw-num rw-pages">Pages</th>
                 <th className="rw-num">Gain</th>
               </tr>
             </thead>
@@ -479,7 +484,9 @@ export function ProblemExample() {
               <code>
                 <ins>{'+ <script type="application/ld+json">'}</ins>
                 {"\n"}
-                <ins>{'+ { "@type": "ContactPage", "url": "/support" }'}</ins>
+                <ins>{'+ { "@type": "ContactPage",'}</ins>
+                {"\n"}
+                <ins>{'+   "url": "/support" }'}</ins>
                 {"\n"}
                 <ins>{"+ </script>"}</ins>
               </code>
