@@ -67,12 +67,9 @@ export function TeaserReport({ report }) {
           <h1>{host}</h1>
           <p className="report-header-meta">
             <span>
-              {plural(report.summary?.pagesScanned || 0, "page")} checked
-              {report.summary?.pagesRendered < report.summary?.pagesScanned ? (
-                <>, {report.summary.pagesRendered} in a real browser</>
-              ) : (
-                " in a real browser"
-              )}
+              {report.summary?.pagesRendered < report.summary?.pagesScanned
+                ? `${plural(report.summary?.pagesScanned || 0, "page")} checked, ${report.summary.pagesRendered} in a real browser`
+                : `${plural(report.summary?.pagesScanned || 0, "page")} checked in a real browser`}
             </span>
           </p>
         </div>
@@ -99,11 +96,9 @@ export function TeaserReport({ report }) {
           <div className="app-card-head">
             <h2 id="teaser-title">
               {locked.total ? (
-                <>
-                  We found {plural(locked.total, "problem")} on {host}
-                </>
+                <>{`We found ${plural(locked.total, "problem")} on ${host}`}</>
               ) : (
-                <>We found no problems on {host}</>
+                <>{`We found no problems on ${host}`}</>
               )}
             </h2>
           </div>
@@ -134,16 +129,16 @@ export function TeaserReport({ report }) {
                     ████████ ██████ ██ ████ ███████
                   </span>
                   <span className="teaser-area">{item.area}</span>
-                  {item.scoreGain > 0 && <span className="teaser-points">+{item.scoreGain} pts</span>}
+                  {item.scoreGain > 0 && <span className="teaser-points">{`+${item.scoreGain} pts`}</span>}
                   {item.clicksAtStake > 0 && (
-                    <span className="teaser-points">{formatCount(item.clicksAtStake)} clicks/mo at stake</span>
+                    <span className="teaser-points">{`${formatCount(item.clicksAtStake)} clicks/mo at stake`}</span>
                   )}
                 </li>
               ))}
             </ol>
           )}
           {locked.locked.length > 8 && (
-            <p className="quiet-note">and {plural(locked.locked.length - 8, "more problem")}.</p>
+            <p className="quiet-note">{`and ${plural(locked.locked.length - 8, "more problem")}.`}</p>
           )}
           {report.storeMarkup && (
             <p className="teaser-gain">
@@ -162,7 +157,7 @@ export function TeaserReport({ report }) {
             <p className="teaser-gain">
               Chrome's real-visitor data rates <strong>{report.cruxHistory.poor}</strong> of your 3 speed measures poor
               {report.cruxHistory.competitors > 0 && (
-                <>, next to {plural(report.cruxHistory.competitors, "competitor")}</>
+                <>{`, next to ${plural(report.cruxHistory.competitors, "competitor")}`}</>
               )}
               . Unlock the 40-week history.
             </p>
@@ -230,19 +225,13 @@ export function TeaserReport({ report }) {
               Paid ads: <strong>{plural(report.paidAds.problems, "problem")}</strong> and{" "}
               {plural(report.paidAds.bidGaps, "keyword")} to bid on
               {report.paidAds.account?.wastedCost > 0 && (
-                <>
-                  . {report.paidAds.account.wastedCost} {report.paidAds.account.currency} of ad spend went to searches
-                  that never convert
-                </>
+                <>{`. ${report.paidAds.account.wastedCost} ${report.paidAds.account.currency} of ad spend went to searches that never convert`}</>
               )}
               {report.paidAds.microsoftAccount?.wastedCost > 0 && (
-                <>
-                  . {report.paidAds.microsoftAccount.wastedCost} {report.paidAds.microsoftAccount.currency} of Microsoft
-                  Advertising spend went to searches that never convert
-                </>
+                <>{`. ${report.paidAds.microsoftAccount.wastedCost} ${report.paidAds.microsoftAccount.currency} of Microsoft Advertising spend went to searches that never convert`}</>
               )}
               {report.paidAds.openaiAccount?.problems > 0 && (
-                <>. Your ChatGPT ads have {plural(report.paidAds.openaiAccount.problems, "problem")}</>
+                <>{`. Your ChatGPT ads have ${plural(report.paidAds.openaiAccount.problems, "problem")}`}</>
               )}
               . Unlock the fixes.
             </p>
@@ -264,10 +253,10 @@ export function TeaserReport({ report }) {
               Authority <strong>{report.linkProfile.authority}/100</strong> from{" "}
               {plural(report.linkProfile.referringDomains, "referring domain")}
               {report.linkProfile.linkGapCount > 0 && (
-                <>. {plural(report.linkProfile.linkGapCount, "site")} link to your competitors but not to you</>
+                <>{`. ${plural(report.linkProfile.linkGapCount, "site")} link to your competitors but not to you`}</>
               )}
               {report.linkProfile.backlinkCount > 0 && (
-                <>. {plural(report.linkProfile.backlinkCount, "backlink")} found with their anchor text</>
+                <>{`. ${plural(report.linkProfile.backlinkCount, "backlink")} found with their anchor text`}</>
               )}
               . Unlock to see which.
             </p>
@@ -277,10 +266,7 @@ export function TeaserReport({ report }) {
               <strong>{formatCount(report.linkOpportunities.found)}</strong>{" "}
               {report.linkOpportunities.found === 1 ? "site is" : "sites are"} worth asking for a link
               {report.linkOpportunities.multiSignal > 0 && (
-                <>
-                  , {formatCount(report.linkOpportunities.multiSignal)} of them backed by two signals (they link to your
-                  competitors, rank for your keywords or get cited by AI)
-                </>
+                <>{`, ${formatCount(report.linkOpportunities.multiSignal)} of them backed by two signals (they link to your competitors, rank for your keywords or get cited by AI)`}</>
               )}
               . Unlock to see who, why, and the page to pitch.
             </p>
@@ -289,9 +275,11 @@ export function TeaserReport({ report }) {
             <p className="teaser-gain">
               <strong>{formatCount(report.postStacks.keywords)}</strong> tracked{" "}
               {report.postStacks.keywords === 1 ? "keyword isn’t" : "keywords aren’t"} in Google’s top 3 yet
-              {report.postStacks.nearPageOne > 0 && <>, {formatCount(report.postStacks.nearPageOne)} of them close</>}.
-              Unlock a ready-to-post stack for each: original LinkedIn, Facebook, Google Doc, Gist, YouTube, Reddit and
-              Instagram posts pointing at your page, with live and Google tracking.
+              {report.postStacks.nearPageOne > 0 && (
+                <>{`, ${formatCount(report.postStacks.nearPageOne)} of them close`}</>
+              )}
+              . Unlock a ready-to-post stack for each: original LinkedIn, Facebook, Google Doc, Gist, YouTube, Reddit
+              and Instagram posts pointing at your page, with live and Google tracking.
             </p>
           )}
         </section>
@@ -303,13 +291,9 @@ export function TeaserReport({ report }) {
             <p className="beta-eyebrow">Unlock the fixes</p>
             <h3 id="teaser-unlock-title">
               {stakes.lead.kind === "critical" ? (
-                <>
-                  Fix the {plural(stakes.lead.count, "critical problem")} on {host}
-                </>
+                <>{`Fix the ${plural(stakes.lead.count, "critical problem")} on ${host}`}</>
               ) : (
-                <>
-                  Fix the {plural(stakes.lead.count, "problem")} on {host}
-                </>
+                <>{`Fix the ${plural(stakes.lead.count, "problem")} on ${host}`}</>
               )}
             </h3>
             <ul className="teaser-stakes" aria-label="What is at stake">
@@ -330,7 +314,7 @@ export function TeaserReport({ report }) {
                   {plural(stakes.topArea.count, "problem")}.
                 </li>
               )}
-              {stakes.pages > 0 && <li>{plural(stakes.pages, "page")} need a change.</li>}
+              {stakes.pages > 0 && <li>{`${plural(stakes.pages, "page")} need a change.`}</li>}
             </ul>
             <p>
               You get each problem&rsquo;s page, the proof and a fix ready to paste, then a rerun that confirms it
@@ -494,7 +478,7 @@ function NewTeaser({ report, locked, host, stakes, pricing, status, message, unl
                   </table>
                 )}
                 {problems.length > shown.length && (
-                  <p className="nl-caption">and {plural(problems.length - shown.length, "more problem")}.</p>
+                  <p className="nl-caption">{`and ${plural(problems.length - shown.length, "more problem")}.`}</p>
                 )}
               </Card>
             </Panel>
@@ -514,7 +498,7 @@ function NewTeaser({ report, locked, host, stakes, pricing, status, message, unl
                       The affected pages get <strong>{formatCount(stakes.clicks)}</strong> Google clicks a month.
                     </li>
                   )}
-                  {stakes.pages > 0 && <li>{plural(stakes.pages, "page")} need a change.</li>}
+                  {stakes.pages > 0 && <li>{`${plural(stakes.pages, "page")} need a change.`}</li>}
                   <li>Each problem&rsquo;s page, the proof and a fix ready to paste, then a check that it worked.</li>
                 </ul>
                 <p className="rnl-teaser-price">
