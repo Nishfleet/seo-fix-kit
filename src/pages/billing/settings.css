@@ -220,3 +220,25 @@
   width: max-content;
   z-index: 5;
 }
+
+.email-updates-row.is-off > div {
+  opacity: 0.5;
+}
+
+.settings-hint > p {
+  max-width: min(320px, calc(100vw - 48px));
+}
+
+.settings-panel > .app-card > .app-card-head:first-child + .email-updates-row {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+@media (max-width: 560px) {
+  .settings-hint > p {
+    max-width: none;
+    right: 0;
+    width: auto;
+  }
+}

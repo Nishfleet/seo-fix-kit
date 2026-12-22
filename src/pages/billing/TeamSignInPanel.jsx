@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import StatusMessage from "../../StatusMessage.jsx";
 import { apiFetch } from "../../api.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
+import { SettingsHint } from "./SettingsHint.jsx";
 import { formatDate } from "../../lib/format.js";
 
 const TEAM_SIGN_IN_KEY = ["team-sign-in"];
@@ -41,10 +42,26 @@ export default function TeamSignInPanel() {
     <>
       <div className="app-card-head">
         <div>
-          <h3 id="team-sign-in-title">Require a passkey for teammates</h3>
+          <h2 id="team-sign-in-heading">Teammate sign-in</h2>
+          <p className="app-card-subtle">Decide how teammates prove it’s them.</p>
+        </div>
+      </div>
+      <div className="email-updates-row">
+        <div>
+          <div className="settings-title-row">
+            <h3 id="team-sign-in-title">Require a passkey for teammates</h3>
+            {on && (
+              <SettingsHint label="How passkey sign-in works for teammates">
+                With an email link teammates stay in their own workspace and are shown how to add a passkey. A passkey
+                added after an email-link sign-in, or before they joined, waits until you approve it below, or 24 hours
+                after it was added, they joined or you turned this on, whichever is latest. We email you when someone
+                joins and about every passkey they add or remove.
+              </SettingsHint>
+            )}
+          </div>
           <p className="app-card-subtle">
             {on
-              ? "On. Teammates open this workspace only after signing in with a passkey, or with single sign-on from a company domain you verified. With an email link they stay in their own workspace and are shown how to add a passkey. A passkey added after an email-link sign-in, or before they joined, waits until you approve it below, or 24 hours after it was added, they joined or you turned this on, whichever is latest. We email you when someone joins and about every passkey they add or remove."
+              ? "On. Teammates need a passkey, or single sign-on from a company domain you verified."
               : "Off. Teammates can open this workspace after signing in with an email link."}
           </p>
           {data.teammates > 0 && (

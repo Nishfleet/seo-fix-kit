@@ -85,6 +85,7 @@ export default function PushCard() {
   const on = Boolean(mine);
   const busy = turnOn.isPending || turnOff.isPending;
   const configured = Boolean(settings.data?.configured);
+  if (settings.isSuccess && !configured) return null;
   const blocked = support === "denied";
 
   return (

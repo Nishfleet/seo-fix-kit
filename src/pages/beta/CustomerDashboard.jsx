@@ -311,18 +311,21 @@ export function EmailUpdatesCard() {
           <h2 id="email-updates-title">
             Email updates <HelpLink article="monitoring-and-alerts" label="Monitoring and alerts" />
           </h2>
-          {preferences.data?.auditEmails !== null && (
-            <p className="app-card-subtle">
-              Get an email when an audit finishes, after each weekly check, on Mondays with only the top three fixes for
-              your site, and when a site goes down, a domain or certificate is about to expire, traffic drops or a
-              connection breaks.
-            </p>
-          )}
+          <p className="app-card-subtle">Choose which emails we send you.</p>
         </div>
-        {preferences.isSuccess && preferences.data?.auditEmails !== null && (
+      </div>
+      {preferences.isSuccess && preferences.data?.auditEmails !== null && (
+        <div className="email-updates-row">
+          <div>
+            <h3 id="email-updates-switch-title">All email updates</h3>
+            <p className="app-card-subtle">
+              Audit results, weekly checks, Monday’s top three fixes, and alerts when a site goes down, a domain or
+              certificate is about to expire, traffic drops or a connection breaks.
+            </p>
+          </div>
           <button
             aria-checked={enabled}
-            aria-labelledby="email-updates-title"
+            aria-labelledby="email-updates-switch-title"
             className={`app-switch${enabled ? " on" : ""}`}
             disabled={save.isPending}
             onClick={() => save.mutate({ auditEmails: !enabled })}
@@ -331,10 +334,10 @@ export function EmailUpdatesCard() {
           >
             <span aria-hidden="true" />
           </button>
-        )}
-      </div>
-      {preferences.isSuccess && preferences.data?.lostLinkEmails !== null && enabled && (
-        <div className="email-updates-row">
+        </div>
+      )}
+      {preferences.isSuccess && preferences.data?.lostLinkEmails !== null && (
+        <div className={`email-updates-row${enabled ? "" : " is-off"}`}>
           <div>
             <h3 id="lost-links-title">Lost links</h3>
             <p className="app-card-subtle">
@@ -345,7 +348,7 @@ export function EmailUpdatesCard() {
             aria-checked={lostEnabled}
             aria-labelledby="lost-links-title"
             className={`app-switch${lostEnabled ? " on" : ""}`}
-            disabled={save.isPending}
+            disabled={save.isPending || !enabled}
             onClick={() => save.mutate({ lostLinkEmails: !lostEnabled })}
             role="switch"
             type="button"
@@ -354,8 +357,8 @@ export function EmailUpdatesCard() {
           </button>
         </div>
       )}
-      {preferences.isSuccess && preferences.data?.newLinkEmails !== null && enabled && (
-        <div className="email-updates-row">
+      {preferences.isSuccess && preferences.data?.newLinkEmails !== null && (
+        <div className={`email-updates-row${enabled ? "" : " is-off"}`}>
           <div>
             <h3 id="new-links-title">New links</h3>
             <p className="app-card-subtle">
@@ -367,7 +370,7 @@ export function EmailUpdatesCard() {
             aria-checked={newEnabled}
             aria-labelledby="new-links-title"
             className={`app-switch${newEnabled ? " on" : ""}`}
-            disabled={save.isPending}
+            disabled={save.isPending || !enabled}
             onClick={() => save.mutate({ newLinkEmails: !newEnabled })}
             role="switch"
             type="button"

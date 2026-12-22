@@ -6,6 +6,7 @@ import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect.jsx";
 import { UI_LANGUAGES } from "../../../shared/ui-language.js";
 import { DATE_LOCALES, browserLocale, browserTimeZone, localeName, sampleDate } from "../../lib/regional.js";
+import { SettingsHint } from "./SettingsHint.jsx";
 import { currentUiLanguage } from "../../lib/ui-language.js";
 
 const KEY = ["regional-settings"];
@@ -115,12 +116,14 @@ export default function RegionalSettingsCard() {
     <section className="app-card" aria-labelledby="regional-title">
       <div className="app-card-head">
         <div>
-          <h2 id="regional-title">Language and region</h2>
-          <p className="app-card-subtle">
-            Weekly checks, client reports and other scheduled emails go out at 8 AM in this time zone. Client reports,
-            the client portal and client emails use this language unless a client has its own. An email whose
-            translation isn’t ready yet goes out in English.
-          </p>
+          <div className="settings-title-row">
+            <h2 id="regional-title">Language and region</h2>
+            <SettingsHint label="Where these are used">
+              Client reports, the client portal and client emails use this language unless a client has its own. An
+              email whose translation isn’t ready yet goes out in English.
+            </SettingsHint>
+          </div>
+          <p className="app-card-subtle">Scheduled emails go out at 8 AM in this time zone.</p>
         </div>
       </div>
       {settings.isPending ? (

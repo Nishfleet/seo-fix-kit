@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import { SettingsHint } from "./SettingsHint.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 
 const KEY = ["search-term-sharing"];
@@ -21,13 +22,15 @@ export default function SearchTermSharingCard() {
     <section className="app-card" aria-labelledby="term-sharing-title">
       <div className="app-card-head">
         <div>
-          <h2 id="term-sharing-title">Share search terms anonymously</h2>
-          <p className="app-card-subtle">
-            Adds the Search Console queries your sites get to the shared keyword library, so every customer finds more
-            keywords for free. We store only the query and its impressions and clicks, never your site or email. A query
-            shows up only once 3 different sites report it, and branded queries, numbers, emails and links are left out.
-            Turning this off removes everything you shared.
-          </p>
+          <div className="settings-title-row">
+            <h2 id="term-sharing-title">Share search terms anonymously</h2>
+            <SettingsHint label="What we share">
+              We store only the query and its impressions and clicks, never your site or email. A query shows up only
+              once 3 different sites report it, and branded queries, numbers, emails and links are left out. Turning
+              this off removes everything you shared.
+            </SettingsHint>
+          </div>
+          <p className="app-card-subtle">Add your sites’ search terms to the shared keyword library.</p>
         </div>
       </div>
       {setting.isPending ? (

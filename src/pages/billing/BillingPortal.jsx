@@ -21,6 +21,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { deleteOwnAccount, fetchBillingSummary, fetchPublicPlans, requestEmailChange } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
+import { SettingsHint } from "./SettingsHint.jsx";
 import { CANCEL_CLICKS, trialReminderDay } from "../../../shared/trial-timeline.js";
 
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
@@ -83,10 +84,15 @@ function SignInEmailCard({ email }) {
     <section className="app-card" aria-labelledby="sign-in-email-title">
       <div className="app-card-head">
         <div>
-          <h2 id="sign-in-email-title">Sign-in email</h2>
+          <div className="settings-title-row">
+            <h2 id="sign-in-email-title">Sign-in email</h2>
+            <SettingsHint label="What happens when you change it">
+              Your reports, sites, plan, teammates and connections move with you. We send a link to the new address, and
+              nothing changes until you open it.
+            </SettingsHint>
+          </div>
           <p className="app-card-subtle">
-            You sign in as <strong>{email}</strong>. Change it and your reports, sites, plan, teammates and connections
-            move with you. We send a link to the new address, and nothing changes until you open it.
+            You sign in as <strong>{email}</strong>.
           </p>
         </div>
       </div>
@@ -698,7 +704,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
           {tab === "team" && (
             <>
               <TeamSettings />
-              <section className="app-card" aria-labelledby="team-sign-in-title">
+              <section className="app-card" aria-labelledby="team-sign-in-heading">
                 <TeamSignInPanel />
               </section>
               <SsoCard />

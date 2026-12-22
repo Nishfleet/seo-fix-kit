@@ -407,6 +407,7 @@ test("the overview shows each site's progress and the Alerts page switches audit
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("switch", { name: "Lost links" })).toBeDisabled();
   await page.reload();
   await expect(page.getByRole("switch", { name: "Email updates" })).toHaveAttribute("aria-checked", "false");
 });
