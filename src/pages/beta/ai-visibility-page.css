@@ -920,3 +920,19 @@
     padding: 0;
   }
 }
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .aiv-nl .aiv-head h1 {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .aiv-nl .aiv-head-actions {
+    width: auto;
+  }
+
+  :root[data-look="new"] .aiv-nl .aiv-primary {
+    flex: none;
+  }
+}

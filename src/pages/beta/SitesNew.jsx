@@ -3,6 +3,7 @@ import { Card, Columns, EmptyState, Figure, LoadingState, Panel } from "../../co
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { SiteRows } from "../../components/look/SiteRows.jsx";
+import { groupByProblem } from "../../../shared/fix-patterns.js";
 import { toFixOf } from "../../lib/home-summary.js";
 import { shortDate } from "../../lib/look-date.js";
 import { sitePath } from "../../lib/site-paths.js";
@@ -181,8 +182,12 @@ export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, 
     value: Number(point.score)
   }));
   const pages = Number(progress.pagesNow) || 0;
-  const top = [...fixes]
-    .sort((a, b) => (Number(b.scoreGain) || 0) - (Number(a.scoreGain) || 0) || (a.priority || 99) - (b.priority || 99))
+  const top = groupByProblem(fixes)
+    .map((group) => {
+      const best = [...group.items].sort((a, b) => (Number(b.scoreGain) || 0) - (Number(a.scoreGain) || 0))[0];
+      return { ...best, title: group.key, priority: Math.min(...group.items.map((item) => item.priority || 99)) };
+    })
+    .sort((a, b) => (Number(b.scoreGain) || 0) - (Number(a.scoreGain) || 0) || a.priority - b.priority)
     .slice(0, 3);
   const footer = [`Checked ${shortDate(progress.points?.at(-1)?.createdAt)}`].join(", ");
   return (
@@ -211,7 +216,7 @@ export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, 
           </Panel>
         }
         side={
-          <Card fill title="Fix first">
+          <Card fill title="Fix next">
             {top.length ? (
               <ol className="nl-home-fixes">
                 {top.map((fix, index) => (
