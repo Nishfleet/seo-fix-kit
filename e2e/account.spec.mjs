@@ -51,6 +51,13 @@ test("Home shows a loading shape, not the first-audit welcome, until the dashboa
     await route.continue();
   });
   await page.addInitScript(() => localStorage.removeItem("seofixkit_account_summary"));
+  await page.route(/\/beta$/, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace(' data-summary="inline"', "")
+      .replace(/<script type="application\/json" id="sfk-account-summary">.*?<\/script>/s, "");
+    await route.fulfill({ response, body });
+  });
   await page.reload();
   await expect(page.getByRole("region", { name: "Loading your sites" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Run your first audit" })).toHaveCount(0);
