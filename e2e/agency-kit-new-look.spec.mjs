@@ -21,8 +21,12 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
 
   await page.goto(`/beta/reports/${id}?look=new#share`);
   await expect(page.locator("html")).toHaveAttribute("data-look", "new");
-  const panel = page.locator(".akit-nl");
-  const proposal = panel.locator("section", { has: page.getByRole("heading", { name: "Make a proposal" }) });
+  const share = page.locator(".share-nl");
+  await expect(share.getByRole("heading", { name: "Send this report to a client" })).toBeVisible();
+  await expect(share.getByRole("button", { name: /^Proposal/ })).toContainText("None yet");
+  await share.getByRole("button", { name: /^Proposal/ }).click();
+  const panel = page.getByRole("dialog", { name: "Proposal" });
+  const proposal = panel.locator("section").first();
   await expect(proposal).toBeVisible();
 
   const preview = proposal.getByRole("complementary", { name: "What your client sees" });
@@ -49,4 +53,45 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
 
   const listed = await (await page.request.get("/api/agency/proposals")).json();
   expect(JSON.stringify(listed)).toContain("Northlight Digital: local SEO repair plan");
+});
+
+test("in the new look the Share tab leads with a client link and opens each setting in a side panel", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "share-tab-look");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  const { id } = await (
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score: 48, reportUrl: "https://brightsmilefamilydental.example/" }
+    })
+  ).json();
+
+  await page.goto(`/beta/reports/${id}?look=new#share`);
+  const share = page.locator(".share-nl");
+  const send = share.locator("section", { has: page.getByRole("heading", { name: "Send this report to a client" }) });
+  await expect(send.getByLabel("Password")).toBeHidden();
+  await send.getByText("Options").click();
+  await send.getByLabel("Expires after (days)").fill("30");
+  await send.getByLabel("Client name").fill("Bright Smile Family Dental");
+  await send.getByRole("button", { name: "Create link" }).click();
+  await expect(send.getByRole("status")).toContainText("Client link created.");
+  await expect(send.locator(".client-share-row")).toContainText("Bright Smile Family Dental");
+  await expect(send.locator(".client-share-row")).toContainText("Expires");
+
+  await expect(share.getByRole("button", { name: /^Score badge/ })).toContainText("Off");
+  await share.getByRole("button", { name: /^Branding/ }).click();
+  const branding = page.getByRole("dialog", { name: "Branding" });
+  await branding.getByLabel("Agency name").fill("Northlight Digital");
+  await branding.getByRole("button", { name: "Save branding" }).click();
+  await expect(branding.getByRole("status")).toContainText("Branding saved.");
+  await branding.getByRole("button", { name: "Close" }).click();
+  await expect(share.getByRole("button", { name: /^Branding/ })).toContainText("Northlight Digital");
 });

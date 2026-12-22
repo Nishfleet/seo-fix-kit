@@ -4,10 +4,9 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { copyText } from "../../lib/browser.js";
 import { formatDate, safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
+import { fetchClientTools } from "./client-tools.js";
 import {
-  loadReportBranding,
   saveReportBranding,
-  loadReportDomains,
   createReportDomain,
   verifyReportDomain,
   revokeReportDomain,
@@ -27,25 +26,7 @@ const DEFAULT_BRANDING = {
   footerText: ""
 };
 
-async function fetchClientTools(reportId) {
-  const [brandingPayload, sharesPayload, domainsPayload] = await Promise.all([
-    loadReportBranding(),
-    loadReportShares(reportId).catch((error) => {
-      if (error?.payload?.code === "PLAN_REQUIRED") return { shares: [], paused: true };
-      throw error;
-    }),
-    loadReportDomains()
-  ]);
-  return {
-    unlocked: brandingPayload.unlocked !== false,
-    branding: brandingPayload.branding || {},
-    shares: sharesPayload.shares || [],
-    paused: sharesPayload.paused === true,
-    domains: domainsPayload.domains || []
-  };
-}
-
-export function ClientReportPanel({ report }) {
+export function ClientReportPanel({ report, view = "all" }) {
   const queryClient = useQueryClient();
   const toolsKey = queryKeys.clientTools(report.id);
   const tools = useQuery({
@@ -197,6 +178,259 @@ export function ClientReportPanel({ report }) {
     }
   }
 
+  const brandingCard = brandingUnlocked ? (
+    <form className="client-report-card" onSubmit={onBrandingSave}>
+      <div className="client-report-card-head">
+        <strong>Branding</strong>
+        <button className={view === "all" ? undefined : "app-button"} disabled={status === "loading"} type="submit">
+          Save branding
+        </button>
+      </div>
+      <label htmlFor="agency-name">Agency name</label>
+      <input
+        id="agency-name"
+        onChange={(event) => updateBranding("agencyName", event.target.value)}
+        required
+        value={branding.agencyName || ""}
+      />
+      <label htmlFor="logo-url">Logo URL</label>
+      <input
+        id="logo-url"
+        inputMode="url"
+        onChange={(event) => updateBranding("logoUrl", event.target.value)}
+        placeholder="https://example.com/logo.png"
+        type="text"
+        value={branding.logoUrl === "/brand/mark.svg" ? "" : branding.logoUrl || ""}
+      />
+      <div className="color-row">
+        <label htmlFor="brand-color">
+          Brand color
+          <input
+            id="brand-color"
+            onChange={(event) => updateBranding("brandColor", event.target.value)}
+            type="color"
+            value={branding.brandColor || "#163f5f"}
+          />
+        </label>
+        <label htmlFor="accent-color">
+          Accent color
+          <input
+            id="accent-color"
+            onChange={(event) => updateBranding("accentColor", event.target.value)}
+            type="color"
+            value={branding.accentColor || "#0f9f6e"}
+          />
+        </label>
+      </div>
+      <label htmlFor="custom-domain">Display domain</label>
+      <input
+        id="custom-domain"
+        onChange={(event) => updateBranding("customDomain", event.target.value)}
+        placeholder="reports.example.com"
+        value={branding.customDomain || ""}
+      />
+      <label htmlFor="footer-text">Footer text</label>
+      <input
+        id="footer-text"
+        onChange={(event) => updateBranding("footerText", event.target.value)}
+        value={branding.footerText || ""}
+      />
+    </form>
+  ) : (
+    <div className="client-report-card client-report-locked">
+      <div className="client-report-card-head">
+        <strong>Your branding</strong>
+      </div>
+      <p>
+        Put your agency name, logo, colours and your own report domain on every client link and PDF. Included with the
+        Fix Pack: buy one on any report with open problems.
+      </p>
+      <a className="app-button-secondary" href="/pricing#plans">
+        See what the Fix Pack includes
+      </a>
+    </div>
+  );
+  const domainCard = brandingUnlocked ? (
+    <form className="client-report-card" onSubmit={onDomainCreate}>
+      <div className="client-report-card-head">
+        <strong>Custom domain</strong>
+        <button className={view === "all" ? undefined : "app-button"} disabled={status === "loading"} type="submit">
+          Add domain
+        </button>
+      </div>
+      <label htmlFor="report-domain">Report subdomain</label>
+      <input
+        id="report-domain"
+        onChange={(event) => setDomainName(event.target.value)}
+        placeholder="reports.example.com"
+        required
+        value={domainName}
+      />
+      <div className="domain-list">
+        {domains.map((domain) => (
+          <article className={`domain-row ${domain.status}`} key={domain.id}>
+            <div>
+              <strong>{domain.domain}</strong>
+              <span>{domain.status === "verified" ? "Verified" : "Not verified yet"}</span>
+              {domain.cnameTarget && <code>CNAME {domain.cnameTarget}</code>}
+              {domain.dnsName ? (
+                <code>
+                  {domain.dnsType || "TXT"} {domain.dnsName}
+                  {" -> "}
+                  {domain.dnsValue || domain.verificationToken}
+                </code>
+              ) : (
+                <code>
+                  {domain.verificationPath}
+                  {" -> "}
+                  {domain.verificationToken}
+                </code>
+              )}
+              {domain.lastError && <small>{domain.lastError}</small>}
+            </div>
+            <div className="domain-actions">
+              {domain.status !== "verified" && (
+                <button
+                  className="text-button accent-text"
+                  disabled={status === "loading"}
+                  onClick={() => onDomainVerify(domain.id)}
+                  type="button"
+                >
+                  Verify
+                </button>
+              )}
+              <button
+                className="text-button"
+                disabled={status === "loading"}
+                onClick={() => onDomainRevoke(domain.id)}
+                type="button"
+              >
+                Remove
+              </button>
+            </div>
+          </article>
+        ))}
+        {!domains.length && (
+          <p className="quiet-note">No custom domain yet. Add a subdomain like reports.example.com.</p>
+        )}
+      </div>
+    </form>
+  ) : (
+    <div className="client-report-card client-report-locked">
+      <div className="client-report-card-head">
+        <strong>Your branding</strong>
+      </div>
+      <p>
+        Put your agency name, logo, colours and your own report domain on every client link and PDF. Included with the
+        Fix Pack: buy one on any report with open problems.
+      </p>
+      <a className="app-button-secondary" href="/pricing#plans">
+        See what the Fix Pack includes
+      </a>
+    </div>
+  );
+  const shareList = (
+    <div className="client-share-list">
+      {tools.data?.paused && (
+        <StatusMessage tone="error">
+          Your client links are paused because your plan no longer includes full reports. Clients who open them are
+          asked to contact you for a new link. Renew your plan in Settings and the same links work again.
+        </StatusMessage>
+      )}
+      {shares.map((share) => (
+        <article className="client-share-row" key={share.id}>
+          <div>
+            <strong>{share.clientName || safeHostnameLabel(report.url)}</strong>
+            <span>
+              {share.passwordProtected ? "Password protected" : "No password"}
+              {share.expiresAt ? <> · Expires {formatDate(share.expiresAt)}</> : ""}
+              {share.lastViewedAt ? <> · Viewed {formatDate(share.lastViewedAt)}</> : ""}
+            </span>
+            <code>{share.shareUrl}</code>
+          </div>
+          <div className="client-share-actions">
+            <button className="text-button accent-text" onClick={() => copyText(share.shareUrl)} type="button">
+              Copy link
+            </button>
+            <a className="text-button accent-text" href={share.sharePath} target="_blank" rel="noreferrer">
+              Open
+            </a>
+            <a className="text-button accent-text" href={share.pdfPath || `${share.sharePath}.pdf`}>
+              PDF
+            </a>
+            <button
+              className="text-button"
+              disabled={status === "loading"}
+              onClick={() => onShareRevoke(share.id)}
+              type="button"
+            >
+              Revoke
+            </button>
+          </div>
+        </article>
+      ))}
+      {!shares.length && <p className="quiet-note">No client links yet. Create one above.</p>}
+    </div>
+  );
+  const sendForm = (
+    <form className="share-nl-send-form" onSubmit={onShareCreate}>
+      <div className="share-nl-send-row">
+        <div>
+          <label htmlFor="client-name">Client name</label>
+          <input id="client-name" onChange={(event) => setClientName(event.target.value)} required value={clientName} />
+        </div>
+        <button className="app-button" disabled={status === "loading"} type="submit">
+          Create link
+        </button>
+      </div>
+      <details className="share-nl-options">
+        <summary>Options</summary>
+        <div className="share-nl-options-body">
+          <label htmlFor="client-password">Password</label>
+          <input
+            id="client-password"
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Optional"
+            type="password"
+            value={password}
+          />
+          <label htmlFor="client-password-hint">Password hint</label>
+          <input
+            id="client-password-hint"
+            onChange={(event) => setPasswordHint(event.target.value)}
+            placeholder="Optional"
+            value={passwordHint}
+          />
+          <label htmlFor="expires-days">Expires after (days)</label>
+          <input
+            id="expires-days"
+            inputMode="numeric"
+            min="1"
+            max="180"
+            onChange={(event) => setExpiresDays(event.target.value)}
+            placeholder="Never"
+            type="number"
+            value={expiresDays}
+          />
+        </div>
+      </details>
+    </form>
+  );
+  if (view === "send")
+    return (
+      <div className="share-nl-send-body">
+        <StatusMessage tone={status}>{message}</StatusMessage>
+        {sendForm}
+        {shareList}
+      </div>
+    );
+  if (view === "branding" || view === "domain")
+    return (
+      <div className="share-nl-card">
+        <StatusMessage tone={status}>{message}</StatusMessage>
+        {view === "branding" ? brandingCard : domainCard}
+      </div>
+    );
   return (
     <section className="client-report-panel">
       <div className="section-heading">
@@ -214,142 +448,11 @@ export function ClientReportPanel({ report }) {
       <div className="client-report-grid">
         {brandingUnlocked ? (
           <>
-            <form className="client-report-card" onSubmit={onBrandingSave}>
-              <div className="client-report-card-head">
-                <strong>Branding</strong>
-                <button disabled={status === "loading"} type="submit">
-                  Save branding
-                </button>
-              </div>
-              <label htmlFor="agency-name">Agency name</label>
-              <input
-                id="agency-name"
-                onChange={(event) => updateBranding("agencyName", event.target.value)}
-                required
-                value={branding.agencyName || ""}
-              />
-              <label htmlFor="logo-url">Logo URL</label>
-              <input
-                id="logo-url"
-                inputMode="url"
-                onChange={(event) => updateBranding("logoUrl", event.target.value)}
-                placeholder="https://example.com/logo.png"
-                type="url"
-                value={branding.logoUrl || ""}
-              />
-              <div className="color-row">
-                <label htmlFor="brand-color">
-                  Brand color
-                  <input
-                    id="brand-color"
-                    onChange={(event) => updateBranding("brandColor", event.target.value)}
-                    type="color"
-                    value={branding.brandColor || "#163f5f"}
-                  />
-                </label>
-                <label htmlFor="accent-color">
-                  Accent color
-                  <input
-                    id="accent-color"
-                    onChange={(event) => updateBranding("accentColor", event.target.value)}
-                    type="color"
-                    value={branding.accentColor || "#0f9f6e"}
-                  />
-                </label>
-              </div>
-              <label htmlFor="custom-domain">Display domain</label>
-              <input
-                id="custom-domain"
-                onChange={(event) => updateBranding("customDomain", event.target.value)}
-                placeholder="reports.example.com"
-                value={branding.customDomain || ""}
-              />
-              <label htmlFor="footer-text">Footer text</label>
-              <input
-                id="footer-text"
-                onChange={(event) => updateBranding("footerText", event.target.value)}
-                value={branding.footerText || ""}
-              />
-            </form>
-
-            <form className="client-report-card" onSubmit={onDomainCreate}>
-              <div className="client-report-card-head">
-                <strong>Custom domain</strong>
-                <button disabled={status === "loading"} type="submit">
-                  Add domain
-                </button>
-              </div>
-              <label htmlFor="report-domain">Report subdomain</label>
-              <input
-                id="report-domain"
-                onChange={(event) => setDomainName(event.target.value)}
-                placeholder="reports.example.com"
-                required
-                value={domainName}
-              />
-              <div className="domain-list">
-                {domains.map((domain) => (
-                  <article className={`domain-row ${domain.status}`} key={domain.id}>
-                    <div>
-                      <strong>{domain.domain}</strong>
-                      <span>{domain.status === "verified" ? "Verified" : "Not verified yet"}</span>
-                      {domain.cnameTarget && <code>CNAME {domain.cnameTarget}</code>}
-                      {domain.dnsName ? (
-                        <code>
-                          {domain.dnsType || "TXT"} {domain.dnsName}
-                          {" -> "}
-                          {domain.dnsValue || domain.verificationToken}
-                        </code>
-                      ) : (
-                        <code>
-                          {domain.verificationPath}
-                          {" -> "}
-                          {domain.verificationToken}
-                        </code>
-                      )}
-                      {domain.lastError && <small>{domain.lastError}</small>}
-                    </div>
-                    <div className="domain-actions">
-                      {domain.status !== "verified" && (
-                        <button
-                          className="text-button accent-text"
-                          disabled={status === "loading"}
-                          onClick={() => onDomainVerify(domain.id)}
-                          type="button"
-                        >
-                          Verify
-                        </button>
-                      )}
-                      <button
-                        className="text-button"
-                        disabled={status === "loading"}
-                        onClick={() => onDomainRevoke(domain.id)}
-                        type="button"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </article>
-                ))}
-                {!domains.length && (
-                  <p className="quiet-note">No custom domain yet. Add a subdomain like reports.example.com.</p>
-                )}
-              </div>
-            </form>
+            {brandingCard}
+            {domainCard}
           </>
         ) : (
-          <div className="client-report-card client-report-locked">
-            <div className="client-report-card-head">
-              <strong>Your branding</strong>
-            </div>
-            <p>
-              Put your agency name, logo, colours and your own report domain on every client link and PDF. Included with
-              the Fix Pack: buy one on any report with open problems.
-            </p>
-            <a className="app-button-secondary" href="/pricing#plans">
-              See what the Fix Pack includes
-            </a>
-          </div>
+          brandingCard
         )}
 
         <form className="client-report-card" onSubmit={onShareCreate}>
@@ -390,47 +493,7 @@ export function ClientReportPanel({ report }) {
         </form>
       </div>
 
-      <div className="client-share-list">
-        {tools.data?.paused && (
-          <StatusMessage tone="error">
-            Your client links are paused because your plan no longer includes full reports. Clients who open them are
-            asked to contact you for a new link. Renew your plan in Settings and the same links work again.
-          </StatusMessage>
-        )}
-        {shares.map((share) => (
-          <article className="client-share-row" key={share.id}>
-            <div>
-              <strong>{share.clientName || safeHostnameLabel(report.url)}</strong>
-              <span>
-                {share.passwordProtected ? "Password protected" : "No password"}
-                {share.expiresAt ? <> · Expires {formatDate(share.expiresAt)}</> : ""}
-                {share.lastViewedAt ? <> · Viewed {formatDate(share.lastViewedAt)}</> : ""}
-              </span>
-              <code>{share.shareUrl}</code>
-            </div>
-            <div className="client-share-actions">
-              <button className="text-button accent-text" onClick={() => copyText(share.shareUrl)} type="button">
-                Copy link
-              </button>
-              <a className="text-button accent-text" href={share.sharePath} target="_blank" rel="noreferrer">
-                Open
-              </a>
-              <a className="text-button accent-text" href={share.pdfPath || `${share.sharePath}.pdf`}>
-                PDF
-              </a>
-              <button
-                className="text-button"
-                disabled={status === "loading"}
-                onClick={() => onShareRevoke(share.id)}
-                type="button"
-              >
-                Revoke
-              </button>
-            </div>
-          </article>
-        ))}
-        {!shares.length && <p className="quiet-note">No client links yet. Create one above.</p>}
-      </div>
+      {shareList}
     </section>
   );
 }
