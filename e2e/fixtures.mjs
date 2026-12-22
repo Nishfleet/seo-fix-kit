@@ -3,11 +3,12 @@ import { test as base, expect } from "@playwright/test";
 
 export const test = base.extend({
   showTour: [false, { option: true }],
+  allowFailedRequests: [false, { option: true }],
   context: async ({ context }, use, testInfo) => {
     await context.setExtraHTTPHeaders({ "x-e2e-client": `${testInfo.project.name}:${testInfo.testId}` });
     await use(context);
   },
-  page: async ({ page, showTour }, use) => {
+  page: async ({ page, showTour, allowFailedRequests }, use) => {
     await page.clock.install();
     if (!showTour) await page.addInitScript(() => localStorage.setItem("sfk-tour-first-report", "1"));
     const problems = [];
@@ -17,6 +18,7 @@ export const test = base.extend({
       const text = message.text();
       // A signed-out session check answers 401 by design, and a 404 page's
       if (/status of 401/.test(text)) return;
+      if (allowFailedRequests && /^Failed to load resource/.test(text)) return;
       if (/status of 404/.test(text) && message.location().url === page.url()) return;
       problems.push(`console: ${text}`);
     });

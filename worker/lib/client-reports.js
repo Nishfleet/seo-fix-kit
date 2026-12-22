@@ -1,4 +1,13 @@
-import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
+import {
+  EMAIL_NEW_COLORS,
+  emailButton,
+  emailEyebrow,
+  emailFootnote,
+  emailHeading,
+  emailLink,
+  emailPlain,
+  emailText
+} from "../../shared/email-layout.js";
 import { clientLayoutText, clientTranslator } from "../../shared/client-locale.js";
 import { escapeHtml } from "../../shared/html.js";
 import { apiServedError, reportServedError } from "../../shared/served-error.js";
@@ -89,7 +98,8 @@ export function buildClientReportEmail({
   aiVisibility = null,
   aiTraffic = null,
   reviewThemes = null,
-  summary = null
+  summary = null,
+  look = ""
 }) {
   const t = clientTranslator(language);
   const host = safeHostname(report.url || "") || "your site";
@@ -166,7 +176,63 @@ export function buildClientReportEmail({
     "",
     `${sentBy} ${t("stopReports")}: ${unsubscribeUrl}`
   ].join("\n");
-  return { subject, html, text, preheader: lines[1], tag: "client-report", language: t.language };
+  return {
+    subject,
+    html:
+      look === "new"
+        ? newLookClientHtml({
+            lines,
+            summary,
+            shareUrl,
+            pdfUrl,
+            unsubscribeUrl,
+            sentBy,
+            t,
+            accent: branding.brandColor || ""
+          })
+        : html,
+    text,
+    preheader: lines[1],
+    tag: "client-report",
+    language: t.language
+  };
+}
+
+function newLookClientHtml({ lines, summary, shareUrl, pdfUrl, unsubscribeUrl, sentBy, t, accent }) {
+  const NL = EMAIL_NEW_COLORS;
+  const ui = { look: "new", accent };
+  const groups = summary?.headline
+    ? [
+        [summary.labels?.wins, summary.wins],
+        [summary.labels?.nextSteps, summary.nextSteps]
+      ].filter(([, items]) => Array.isArray(items) && items.length)
+    : [];
+  const summaryHtml = summary?.headline
+    ? [
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 4px"><tr><td class="sfk-well" bgcolor="${NL.well}" style="background:${NL.well};border-radius:8px;padding:18px 20px">`,
+        `<p class="sfk-ink" style="color:${NL.ink};font-size:16px;font-weight:600;line-height:24px;margin:0 0 12px">${emailPlain(summary.headline)}</p>`,
+        ...groups.map(
+          ([label, items]) =>
+            `<p class="sfk-ink3" style="color:${NL.ink3};font-size:13px;font-weight:500;line-height:20px;margin:12px 0 4px">${escapeHtml(label || "")}</p><ul style="margin:0;padding-left:20px">${items
+              .map(
+                (item) =>
+                  `<li class="sfk-ink" style="color:${NL.ink};font-size:15px;line-height:24px;margin:0 0 4px">${emailPlain(item)}</li>`
+              )
+              .join("")}</ul>`
+        ),
+        summary.note
+          ? `<p class="sfk-ink" style="color:${NL.ink};font-size:15px;line-height:24px;margin:12px 0 0;white-space:pre-line">${emailPlain(summary.note)}</p>`
+          : "",
+        "</td></tr></table>"
+      ].join("")
+    : "";
+  return [
+    ...lines.map((line) => emailText(line, ui)),
+    summaryHtml,
+    emailButton(shareUrl, t("openTheReport"), clientLayoutText(t), ui),
+    emailText(emailLink(pdfUrl, t("downloadThePdf"), ui), { ...ui, html: true }),
+    emailFootnote(sentBy, { unsubscribeUrl, unsubscribeLabel: t("stopReports"), look: "new" })
+  ].join("");
 }
 
 function summaryEmailParts(summary) {
@@ -197,7 +263,15 @@ function summaryEmailParts(summary) {
   return { html, text };
 }
 
-export function summaryReviewMessage({ clientName, host, headline, reviewUrl, held = false, fallback = "send" }) {
+export function summaryReviewMessage({
+  clientName,
+  host,
+  headline,
+  reviewUrl,
+  held = false,
+  fallback = "send",
+  look = ""
+}) {
   const who = clientName || host;
   const subject = held ? `Approve the report for ${who}` : `Review the client summary for ${who}`;
   const lead = `This week’s report for ${who} is in, and we drafted a plain-language summary for your client: “${headline}”.`;
@@ -205,12 +279,12 @@ export function summaryReviewMessage({ clientName, host, headline, reviewUrl, he
     ? `We’re holding the report email until you approve it. Edit anything you want, then press Approve and send. If you don’t within ${72 / 24} days, ${fallback === "skip" ? "we won’t send this one" : "we’ll send it without the summary"}.`
     : "Read it, edit anything you want, and publish it. Your client only sees it once you publish.";
   const html = [
-    emailEyebrow(held ? "Waiting for your approval" : "Summary ready to review", "good"),
-    emailHeading(subject),
-    emailText(lead),
-    emailText(next),
-    emailButton(reviewUrl, held ? "Review and send" : "Review the summary"),
-    emailFootnote("You get this because client summaries on this schedule wait for your review.")
+    emailEyebrow(held ? "Waiting for your approval" : "Summary ready to review", "good", { look }),
+    emailHeading(subject, { look }),
+    emailText(lead, { look }),
+    emailText(next, { look }),
+    emailButton(reviewUrl, held ? "Review and send" : "Review the summary", undefined, { look }),
+    emailFootnote("You get this because client summaries on this schedule wait for your review.", { look })
   ].join("");
   const text = [subject, "", lead, "", next, "", `Review: ${reviewUrl}`].join("\n");
   return { subject, html, text, preheader: lead, tag: "client-summary-review" };
@@ -345,19 +419,20 @@ export async function sendClientReports(
   return { sent, failed, shareId: share.id };
 }
 
-export function clientReportFailedMessage({ clientName, host, failed, shareUrl, appOrigin }) {
+export function clientReportFailedMessage({ clientName, host, failed, shareUrl, appOrigin, look = "" }) {
   const who = clientName || host;
   const subject = `Your report for ${who} didn’t reach ${failed.length === 1 ? failed[0] : `${failed.length} people`}`;
   const lead = `We tried three times to email this week’s report and couldn’t send it to ${failed.join(", ")}.`;
-  const next = "Send them the report link yourself, and check the address on the Agency page.";
+  const next = "Send them the report link yourself, and check the address on the Clients page.";
   const html = [
-    emailEyebrow("Client report not sent", "bad"),
-    emailHeading(subject),
-    emailText(lead),
-    emailText(next),
-    emailButton(shareUrl, "Open the report link"),
+    emailEyebrow("Client report not sent", "bad", { look }),
+    emailHeading(subject, { look }),
+    emailText(lead, { look }),
+    emailText(next, { look }),
+    emailButton(shareUrl, "Open the report link", undefined, { look }),
     emailFootnote(
-      `You get this when a scheduled client report email fails. Manage clients at ${appOrigin}/beta/agency.`
+      `You get this when a scheduled client report email fails. Manage clients at ${appOrigin}/beta/agency.`,
+      { look }
     )
   ].join("");
   const text = [subject, "", lead, "", next, "", `Report link: ${shareUrl}`].join("\n");
