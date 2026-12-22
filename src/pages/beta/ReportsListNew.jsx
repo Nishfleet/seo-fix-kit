@@ -330,7 +330,6 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   const current = tabs.some((item) => item.id === tab) ? tab : "all";
   const runButton = (
     <Link className="app-button" to="/beta#new-audit">
-      <Icon name="plus" size={16} />
       Run an audit
     </Link>
   );
