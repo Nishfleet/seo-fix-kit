@@ -42,7 +42,6 @@ const AnalyticsSourceCard = lazy(() =>
 );
 const HighLevelCard = lazy(() => import("./HighLevelCard.jsx").then((module) => ({ default: module.HighLevelCard })));
 const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
-const SsoCard = lazy(() => import("./SsoCard.jsx").then((module) => ({ default: module.SsoCard })));
 const MicrosoftAdsCard = lazy(() =>
   import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
 );
@@ -635,7 +634,7 @@ function WebhookEventsEditor({ busy, onCancel, onSave, webhook }) {
   );
 }
 
-function EmailUpdatesCard() {
+export function EmailUpdatesCard() {
   const queryClient = useQueryClient();
   const preferences = useQuery({ queryKey: queryKeys.emailPreferences, queryFn: fetchEmailPreferences });
   const save = useMutation({
@@ -882,10 +881,12 @@ export function DeveloperApiPanel({
     <>
       {loadError && <LoadError message={loadError} onRetry={onRetry} />}
       <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>
-      <EmailUpdatesCard />
+      <p className="app-card-subtle">
+        Email and push alerts are in <Link to="/beta/settings/notifications">Settings, Notifications</Link>. Single
+        sign-on is in <Link to="/beta/settings/team">Settings, Team</Link>.
+      </p>
       <AuditWidgetCard />
       <Suspense fallback={null}>
-        <SsoCard />
         <HighLevelCard />
       </Suspense>
       <section className="app-card" aria-labelledby="api-keys-title">

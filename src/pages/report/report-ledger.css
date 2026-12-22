@@ -1,0 +1,494 @@
+/* The report in the simpler app look: one main button with everything else in a menu, the score and one
+   sentence instead of a ring and four boxes, and flat rows instead of cards. Loaded with the report, after
+   app.css, so it only restates what changes. */
+
+.report-layout {
+  gap: 24px;
+}
+
+.report-layout .report-header {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+.report-layout .report-header h1 {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.report-layout .report-header-meta {
+  font-size: 13.5px;
+}
+
+.report-layout .report-header-actions {
+  align-items: center;
+  flex-wrap: nowrap;
+  margin-top: 0;
+}
+
+.report-layout .report-header > .report-rerun-status {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.report-menu {
+  position: relative;
+}
+
+.report-menu > summary {
+  align-items: center;
+  cursor: pointer;
+  display: inline-flex;
+  justify-content: center;
+  list-style: none;
+  min-width: 0;
+  padding: 0;
+  width: 40px;
+}
+
+.report-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.report-menu-panel {
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px -8px rgba(13, 19, 17, 0.18);
+  display: grid;
+  gap: 1px;
+  inset-inline-end: 0;
+  min-width: 248px;
+  padding: 6px;
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 30;
+}
+
+.report-menu-panel .report-menu-item {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  justify-content: flex-start;
+  min-height: 36px;
+  padding: 0 10px;
+  text-align: start;
+  text-decoration: none;
+  width: 100%;
+}
+
+.report-menu-panel .report-menu-item:hover,
+.report-menu-panel .report-menu-item:focus-visible {
+  background: var(--surface-hover);
+}
+
+.report-menu-field {
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding: 10px 10px 6px;
+}
+
+.report-menu-field :is(label, p) {
+  font-size: 13px;
+}
+
+.report-summary {
+  align-items: center;
+  display: flex;
+  gap: 24px;
+}
+
+.report-layout .report-summary .score-ring,
+.report-layout .report-summary .score-ring.ok,
+.report-layout .report-summary .score-ring.bad,
+.report-layout .report-summary .score-ring.good {
+  align-items: baseline;
+  background: none;
+  border-radius: 0;
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  width: auto;
+}
+
+.report-layout .report-summary .score-ring strong {
+  color: var(--ink);
+  font-size: 44px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.report-layout .report-summary .score-ring span {
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+
+.report-layout .report-summary .score-ring.not-scored strong {
+  font-size: 20px;
+}
+
+.report-summary p {
+  border-inline-start: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 16px;
+  line-height: 24px;
+  margin: 0;
+  max-width: 640px;
+  padding-inline-start: 24px;
+}
+
+.report-summary p strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.report-layout .report-tabs {
+  border-bottom-color: var(--line);
+  gap: 22px;
+}
+
+.report-layout .report-tabs button {
+  font-weight: 500;
+  min-height: 42px;
+  padding: 0;
+}
+
+.report-layout .report-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--ink);
+}
+
+.report-layout .report-tab-count {
+  background: none;
+  color: var(--ink-muted);
+  padding: 0;
+}
+
+.report-layout .verdict-card {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.report-layout .verdict-card .app-card-head {
+  margin-bottom: 4px;
+}
+
+.report-layout .verdict-card h2 {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.report-layout .verdict-list li {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  padding: 12px 0;
+}
+
+.report-layout .verdict-list li:first-child {
+  border-top: 0;
+  padding-top: 8px;
+}
+
+.report-layout .verdict-list li::before {
+  align-items: center;
+  background: var(--ink);
+  border-radius: 999px;
+  color: var(--bg);
+  display: inline-flex;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  height: 22px;
+  justify-content: center;
+  width: 22px;
+}
+
+.report-layout .verdict-list :is(a, strong) {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.report-layout .verdict-list a:hover {
+  color: var(--accent);
+}
+
+.report-layout .verdict-actions {
+  margin-top: 6px;
+}
+
+.report-layout .verdict-actions .app-button {
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink);
+}
+
+.report-layout .findings-section h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.report-layout .severity-filter {
+  background: none;
+  border: 0;
+  gap: 4px;
+  padding: 0;
+}
+
+.report-layout .severity-filter button {
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+.report-layout .severity-filter button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.report-layout .severity-filter button[aria-pressed="true"] .severity-filter-count {
+  color: inherit;
+  opacity: 0.7;
+}
+
+.report-layout .issue-toolbar input,
+.report-layout .issue-toolbar select {
+  background: var(--surface-field, transparent);
+  border-color: var(--line);
+  border-radius: 8px;
+  min-height: 36px;
+}
+
+.issue-more {
+  flex: none;
+}
+
+.issue-more[open] {
+  flex-basis: 100%;
+}
+
+.issue-more > summary {
+  align-items: center;
+  border-radius: 8px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 500;
+  gap: 6px;
+  list-style: none;
+  min-height: 36px;
+  padding: 0 10px;
+}
+
+.issue-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.issue-more > summary::after {
+  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  content: "";
+  height: 6px;
+  margin-top: -3px;
+  transform: rotate(45deg);
+  width: 6px;
+}
+
+.issue-more > summary:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.issue-more-panel {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.report-layout .finding-list:has(> .finding-row) {
+  background: var(--card-bg, transparent);
+}
+
+.report-layout .finding-row summary {
+  gap: 14px;
+  padding: 12px 16px;
+}
+
+.report-layout .finding-row summary > span {
+  align-items: center;
+  background: none;
+  color: var(--ink-muted);
+  display: inline-flex;
+  font-size: 12.5px;
+  font-weight: 500;
+  gap: 7px;
+  min-width: 84px;
+  padding: 0;
+  text-align: start;
+  text-transform: capitalize;
+}
+
+.report-layout .finding-row summary > span::before {
+  background: var(--sev, var(--ink-muted));
+  border-radius: 2px;
+  content: "";
+  flex: none;
+  height: 8px;
+  width: 8px;
+}
+
+.report-layout .finding-row.critical {
+  --sev: var(--error, #c43d2f);
+}
+
+.report-layout .finding-row.warning {
+  --sev: var(--warning, #b7791f);
+}
+
+.report-layout .finding-row summary h3 {
+  font-size: 14.5px;
+}
+
+@media (max-width: 560px) {
+  .report-layout .report-header {
+    flex-direction: row;
+  }
+
+  .report-layout .report-header-main {
+    flex: 1 1 100%;
+  }
+
+  .report-summary {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .report-summary p {
+    border: 0;
+    font-size: 15px;
+    line-height: 22px;
+    padding: 0;
+  }
+
+  .report-layout .report-summary .score-ring strong {
+    font-size: 40px;
+  }
+
+  .report-layout .verdict-list li {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+}
+
+/* Inside a row, gains and search value read as plain text, not pills. */
+.report-layout :is(.verdict-list, .finding-row summary) :is(.score-gain, .search-value) {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  font-size: 13px;
+  padding: 0;
+}
+
+.report-layout :is(.verdict-list, .finding-row summary) .score-gain {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.report-layout :is(.verdict-list, .finding-row summary) .search-value {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.report-layout .finding-row summary > span {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  height: auto;
+  line-height: 20px;
+}
+
+.report-layout .finding-row summary .finding-row-tag:not(.platform-limit) {
+  display: none;
+}
+
+.report-layout .verdict-list li > span {
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 560px) {
+  .report-layout .verdict-list li > span {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+
+  .report-layout .finding-row summary {
+    column-gap: 12px;
+    padding: 12px 40px 12px 14px;
+    position: relative;
+    row-gap: 2px;
+  }
+
+  .report-layout .finding-row summary h3 {
+    flex-basis: 100%;
+    order: -1;
+  }
+
+  .report-layout .finding-row summary > span {
+    min-width: 0;
+  }
+
+  .report-layout .finding-row summary::after {
+    margin: 0;
+    position: absolute;
+    right: 16px;
+    top: 18px;
+  }
+
+  .report-layout .finding-row[open] summary::after {
+    margin: 0;
+    top: 22px;
+  }
+}
+
+.report-menu:not([open]) > .report-menu-panel {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .report-menu-panel {
+    inset-inline: 0 auto;
+    max-width: calc(100vw - 32px);
+  }
+}

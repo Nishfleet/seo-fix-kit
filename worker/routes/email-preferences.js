@@ -189,7 +189,7 @@ const notFoundPage = (origin) =>
       title: "This link doesn’t work",
       message:
         "The unsubscribe link is out of date or was copied incompletely. You can turn audit emails off from the Alerts page in the app.",
-      action: `<div class="links"><a class="btn btn-primary" href="${origin}/beta/developers">Open email settings</a></div>`
+      action: `<div class="links"><a class="btn btn-primary" href="${origin}/beta/settings/notifications">Open email settings</a></div>`
     }),
     404
   );
@@ -206,7 +206,7 @@ async function showUnsubscribe(request, env) {
       unsubscribePageHtml(origin, {
         title: "You’re already unsubscribed",
         message: `${who} doesn’t get audit emails. Sign-in links and receipts still arrive.`,
-        action: `<div class="links"><a class="btn btn-secondary" href="${origin}/beta/developers">Turn them back on</a></div>`
+        action: `<div class="links"><a class="btn btn-secondary" href="${origin}/beta/settings/notifications">Turn them back on</a></div>`
       })
     );
   }
@@ -230,7 +230,7 @@ async function confirmUnsubscribe(request, env) {
     unsubscribePageHtml(origin, {
       title: "You’re unsubscribed",
       message: `${escapeHtml(maskEmail(preferences.ownerEmail))} won’t get audit emails anymore. Sign-in links and receipts still arrive. Changed your mind? Turn them back on from the Alerts page.`,
-      action: `<div class="links"><a class="btn btn-secondary" href="${origin}/beta/developers">Email settings</a></div>`
+      action: `<div class="links"><a class="btn btn-secondary" href="${origin}/beta/settings/notifications">Email settings</a></div>`
     })
   );
 }
@@ -310,7 +310,7 @@ async function showTeamDueUnsubscribe(request, env) {
       unsubscribePageHtml(url.origin, {
         title: "You’re already unsubscribed",
         message: `${who} doesn’t get the daily email about fixes that are due. Your fixes are still listed under My fixes in the app.`,
-        action: `<div class="links"><a class="btn btn-secondary" href="${url.origin}/beta/developers">Turn it back on</a></div>`
+        action: `<div class="links"><a class="btn btn-secondary" href="${url.origin}/beta/settings/notifications">Turn it back on</a></div>`
       })
     );
   }
@@ -332,7 +332,7 @@ async function confirmTeamDueUnsubscribe(request, env) {
     unsubscribePageHtml(url.origin, {
       title: "You’re unsubscribed",
       message: `${escapeHtml(maskEmail(preferences.ownerEmail))} won’t get the daily due fixes email any more. Changed your mind? Turn it back on under Email updates in the app.`,
-      action: `<div class="links"><a class="btn btn-secondary" href="${url.origin}/beta/developers">Email settings</a></div>`
+      action: `<div class="links"><a class="btn btn-secondary" href="${url.origin}/beta/settings/notifications">Email settings</a></div>`
     })
   );
 }

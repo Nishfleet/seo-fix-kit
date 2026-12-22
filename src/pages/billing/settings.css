@@ -1,0 +1,124 @@
+/* Settings: one tab at a time, each section a row with its title on the left and its controls on the right. */
+
+.settings-page {
+  max-width: 1040px;
+}
+
+.settings-tabs {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.settings-panel > .app-card,
+.settings-panel > section.app-card {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+  column-gap: 48px;
+  display: grid;
+  grid-auto-rows: min-content;
+  row-gap: 0;
+  grid-template-columns: minmax(180px, 280px) minmax(0, 1fr);
+  margin: 0;
+  padding: 24px 0;
+}
+
+.settings-panel > .app-card > * {
+  grid-column: 2;
+  margin-block: 0;
+  min-width: 0;
+}
+
+.settings-panel > .app-card > * + * {
+  margin-top: 12px;
+}
+
+.settings-panel > .app-card > .app-card-head:first-child {
+  align-self: start;
+  display: block;
+  grid-column: 1;
+  grid-row: 1 / span 12;
+}
+
+.settings-panel > .app-card > .app-card-head:first-child h2 {
+  font-size: 15px;
+  margin: 0 0 4px;
+}
+
+.settings-panel > .app-card > .app-card-head:first-child .app-card-subtle {
+  font-size: 13px;
+}
+
+.settings-panel > .app-card:empty {
+  display: none;
+}
+
+.settings-panel > .app-card:last-child {
+  border-bottom: 0;
+}
+
+.settings-list {
+  display: grid;
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+
+.settings-list li {
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 12px 0;
+}
+
+.settings-list li span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settings-list small {
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.settings-form {
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+}
+
+.settings-form-actions {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+@media (max-width: 860px) {
+  .settings-panel > .app-card,
+  .settings-panel > section.app-card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px 0;
+  }
+
+  .settings-panel > .app-card > .app-card-head:first-child {
+    grid-column: 1;
+    grid-row: auto;
+    margin-bottom: 12px;
+  }
+
+  .settings-panel > .app-card > * {
+    grid-column: 1;
+  }
+}
+
+.settings-panel > .app-card > .app-card-head:first-child + * {
+  margin-top: 0;
+}
