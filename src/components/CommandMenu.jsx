@@ -34,7 +34,6 @@ function rememberRecent(item) {
   }
 }
 
-
 const isMac = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || globalThis.navigator?.userAgent || "");
 
 function keyLabel(key) {
