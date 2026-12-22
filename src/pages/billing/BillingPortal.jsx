@@ -435,7 +435,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
       Pro is on. Every report is unlocked and your verified sites are rerun every week.
       {trialEndsAt ? (
         <> Your free trial ends {formatDate(trialEndsAt)}. Cancel before then and you pay nothing.</>
-      ) : renewsAt ? (
+      ) : renewsAt && !billing?.manageBilling ? (
         <> Renews {formatDate(renewsAt)}.</>
       ) : (
         ""
@@ -477,15 +477,13 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                 </h2>
                 <Badge tone={monitoringActive || agencyActive ? "good" : "info"}>{planName}</Badge>
               </div>
-              <p className="app-card-text">
-                Signed in as <strong>{billing.owner?.email || ownerEmail}</strong>. {planText}
-              </p>
-              {billing.manageBilling && <ManageBillingButton />}
+              <p className="app-card-text">{planText}</p>
               {billing.manageBilling && (
                 <Suspense fallback={null}>
                   <PlanLifecycle />
                 </Suspense>
               )}
+              {billing.manageBilling && <ManageBillingButton />}
               {monitoring.checkoutReady && !monitoringActive && !agencyActive && (
                 <div>
                   {annualReady.proof_monitoring && (
@@ -571,23 +569,10 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
 
             {billing.referral && <ReferralCard referral={billing.referral} />}
 
-            <section className="app-card" aria-labelledby="fixpack-title">
-              <div className="app-card-head">
-                <h2 id="fixpack-title">{billing?.product?.name || "SEO Fix Pack"}</h2>
-                {!pricingUnavailable && <strong className="billing-price">{priceLabel}</strong>}
-              </div>
-              <p className="app-card-text">
-                One guided repair pass on a report’s problems, plus one rerun to check the fixes.
-              </p>
-              <p className="app-footnote">
-                One-time payment per report. Buy it from the Problems tab of any report. You see the final price before
-                you pay.
-              </p>
-            </section>
-
             <section className="app-card" aria-labelledby="requests-title">
               <div className="app-card-head">
                 <h2 id="requests-title">Fix Packs</h2>
+                {!requests.length && !pricingUnavailable && <strong className="billing-price">{priceLabel}</strong>}
               </div>
               {requests.length ? (
                 <ul className="site-list">
@@ -640,13 +625,10 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                   })}
                 </ul>
               ) : (
-                <EmptyState icon="wrench">
-                  No Fix Packs yet.{" "}
-                  <Link className="inline-link" to="/beta#new-audit">
-                    Run an audit
-                  </Link>
-                  , then buy one from the report if you want help with the fixes.
-                </EmptyState>
+                <p className="app-card-text">
+                  One guided repair pass on a report’s problems, plus a rerun to check the fixes. One payment per
+                  report, bought from its Problems tab, and you see the final price first.
+                </p>
               )}
             </section>
 
