@@ -47,7 +47,6 @@ import {
   pollAuditJob,
   loadAdmin
 } from "../../lib/requests.js";
-import { AdminDashboard } from "../admin/AdminDashboard.jsx";
 import { DeveloperApiPanel, ReportsPage } from "./CustomerDashboard.jsx";
 import { Overview } from "./HomePage.jsx";
 import { SitesPage } from "./SitesPage.jsx";
@@ -82,6 +81,9 @@ const TeaserReport = lazy(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
 );
 const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
+const AdminDashboard = lazy(() =>
+  import("../admin/AdminDashboard.jsx").then((module) => ({ default: module.AdminDashboard }))
+);
 const LookGallery = lazy(() => import("./LookGallery.jsx"));
 const ProblemPage = lazy(() =>
   import("../../components/look/ProblemPage.jsx").then((module) => ({ default: module.ProblemPage }))
@@ -770,15 +772,17 @@ export function BetaApp() {
   if (isAdminRoute) {
     return shell(
       <div className="app-page app-page-wide">
-        <AdminDashboard
-          adminData={adminData}
-          adminMessage={adminMessage}
-          adminStatus={adminStatus}
-          adminToken={adminToken}
-          onLoad={() => loadAdmin(adminToken, setAdminData, setAdminStatus, setAdminMessage, () => setAdminToken(""))}
-          onTokenChange={setAdminToken}
-          onInviteCreated={() => loadAdmin("", setAdminData, setAdminStatus, setAdminMessage)}
-        />
+        <Suspense fallback={<LoadingAuditState />}>
+          <AdminDashboard
+            adminData={adminData}
+            adminMessage={adminMessage}
+            adminStatus={adminStatus}
+            adminToken={adminToken}
+            onLoad={() => loadAdmin(adminToken, setAdminData, setAdminStatus, setAdminMessage, () => setAdminToken(""))}
+            onTokenChange={setAdminToken}
+            onInviteCreated={() => loadAdmin("", setAdminData, setAdminStatus, setAdminMessage)}
+          />
+        </Suspense>
       </div>
     );
   }
