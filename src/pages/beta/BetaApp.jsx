@@ -53,7 +53,6 @@ import { Overview } from "./HomePage.jsx";
 import { SitesPage } from "./SitesPage.jsx";
 import { siteHostFromPath } from "../../lib/site-paths.js";
 import { SignIn } from "./SignIn.jsx";
-import { BillingPortal } from "../billing/BillingPortal.jsx";
 import "../../app.css";
 import "../../design/app-ledger.css";
 import { sentences } from "../../lib/sentences.js";
@@ -76,6 +75,9 @@ const TeaserReport = lazy(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
 );
 const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
+const BillingPortal = lazy(() =>
+  import("../billing/BillingPortal.jsx").then((module) => ({ default: module.BillingPortal }))
+);
 const SocialLeadsCard = lazy(() =>
   import("./SocialLeadsCard.jsx").then((module) => ({ default: module.SocialLeadsCard }))
 );
@@ -793,7 +795,9 @@ export function BetaApp() {
 
   if (isBillingRoute)
     return shell(
-      <BillingPortal ownerEmail={ownerEmail} onAccountDeleted={accountDeleted} onSignedOut={signedOutEverywhere} />
+      <Suspense fallback={<LoadingAuditState message="Loading settings…" />}>
+        <BillingPortal ownerEmail={ownerEmail} onAccountDeleted={accountDeleted} onSignedOut={signedOutEverywhere} />
+      </Suspense>
     );
 
   if (section === "report") {
