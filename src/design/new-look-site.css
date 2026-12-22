@@ -516,7 +516,7 @@
   body:has(.site-header)
   main
   :is(.panel, .package-card, .receipt)
-  > :is(strong, span):first-child {
+  > :is(strong, span:first-child) {
   color: var(--ink);
   font-size: 14px;
   font-weight: var(--weight-semibold);
@@ -595,4 +595,203 @@
 
 :root[data-look="new"] body:has(.site-header) main .band.case-band + .band {
   border-top: 0;
+}
+
+/* Folded sections: content a click away, as in the app. */
+:root[data-look="new"] body:has(.site-header) main details.fold {
+  border-top: 1px solid var(--line-2);
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold:last-of-type {
+  border-bottom: 1px solid var(--line-2);
+  margin-bottom: 48px;
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold > summary {
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: var(--weight-semibold);
+  list-style: none;
+  padding: 18px 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold > summary::after {
+  color: var(--ink-3);
+  content: "+";
+  float: right;
+  font-weight: var(--weight-regular);
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold[open] > summary::after {
+  content: "−";
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold > .band {
+  border-top: 0;
+  padding: 8px 0 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold > :is(.receipt, .boundary) {
+  margin-bottom: 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main details.fold .band h2 {
+  font-size: 18px;
+}
+
+/* Case study: each score carries what changed to get there. */
+:root[data-look="new"] body:has(.site-header) main .score-steps .panel {
+  align-content: start;
+}
+
+:root[data-look="new"] body:has(.site-header) main .step-change {
+  border-top: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 8px 0 0;
+  padding-top: 12px;
+}
+
+/* How it works: each step of the loop drawn on a small crawl map. */
+:root[data-look="new"] body:has(.site-header) main .loop-map {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .loop-map i {
+  aspect-ratio: 1;
+  background: var(--square-fine);
+  border-radius: 1.5px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .loop-map .sq-bad {
+  background: var(--bad);
+}
+
+:root[data-look="new"] body:has(.site-header) main .loop-map .sq-warn {
+  background: var(--warn);
+}
+
+:root[data-look="new"] body:has(.site-header) main .loop-map .sq-notice {
+  background: var(--square-notice);
+}
+
+:root[data-look="new"] body:has(.site-header) main .loop-map .sq-fixed {
+  background: var(--accent-line);
+}
+
+:root[data-look="new"] body:has(.site-header) main .loop-map .sq-dim {
+  background: var(--line-2);
+}
+
+:root[data-look="new"] body:has(.site-header) main .fold-link {
+  margin: 0 0 24px;
+}
+
+/* Free check: one example result under the field, then the four facts as a plain list. */
+:root[data-look="new"] body:has(.site-header) main .check-example {
+  background: var(--surface-well);
+  border-radius: 12px;
+  margin: 0 0 32px;
+  padding: 28px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example-label {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin: 0 0 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example h2 {
+  font-size: 20px;
+  margin: 0 0 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example table {
+  background: var(--surface-card);
+  border-collapse: collapse;
+  border-radius: 8px;
+  font-size: 15px;
+  overflow: hidden;
+  width: 100%;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example :is(th, td) {
+  border-top: 1px solid var(--line-2);
+  color: var(--ink);
+  font-weight: var(--weight-regular);
+  padding: 12px 16px;
+  text-align: left;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example thead th {
+  border-top: 0;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example .is-bad {
+  color: var(--bad);
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example-note {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 16px 0 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-facts {
+  gap: 24px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-facts .panel {
+  background: none;
+  border-radius: 0;
+  border-top: 1px solid var(--line-2);
+  padding: 16px 0 0;
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main .check-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .check-example {
+    padding: 20px 16px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .check-example :is(th, td) {
+    padding: 10px 8px;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-example {
+  margin-top: 16px;
+}
+
+/* Sample report on phones: the false alarms table wraps inside the page instead of running off it. */
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table {
+    min-width: 0;
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table :is(th, td) {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    padding: 8px 6px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table thead th:nth-child(2),
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table td:nth-of-type(1) {
+    white-space: nowrap;
+    width: 56px;
+  }
 }

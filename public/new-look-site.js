@@ -126,6 +126,113 @@
     title.parentElement.classList.add("case-band");
   };
 
+
+  const fold = (title, nodes, extra) => {
+    const details = make("details", { className: "fold" });
+    details.append(make("summary", {}, title), ...nodes);
+    if (extra) details.append(extra);
+    return details;
+  };
+
+  const caseStudy = () => {
+    const panels = [...document.querySelectorAll("main .panel.score")];
+    if (panels.length !== 3) return;
+    const changed = [...document.querySelectorAll("main section > h2")].find((h) => h.textContent.trim() === "What changed");
+    const items = changed ? [...changed.parentElement.querySelectorAll("li")] : [];
+    const first = panels[0].querySelector("p")?.textContent.match(/(\d+) problems/);
+    const notes = [first ? `The first audit found ${first[1]} problems.` : "", ...items.map((li) => li.textContent.trim())];
+    panels.forEach((panel, index) => {
+      if (notes[index]) panel.append(make("p", { className: "step-change" }, notes[index]));
+    });
+    if (items.length === 2) changed.parentElement.hidden = true;
+    const receipt = document.querySelector("main .receipt");
+    const boundary = document.querySelector("main .boundary");
+    const end = document.querySelector("main .site-cta");
+    if (receipt && end) end.before(fold("Case details", [receipt]));
+    if (boundary && end) {
+      const heading = boundary.querySelector("h2");
+      end.before(fold(heading?.textContent.trim() || "What this case study does not claim", [boundary]));
+      if (heading) heading.hidden = true;
+    }
+    document.querySelector("main .grid")?.classList.add("score-steps");
+  };
+
+  const loopMap = (step) => {
+    const map = make("div", { className: "loop-map" });
+    map.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 72; i += 1) {
+      const row = Math.floor(i / 18);
+      let state = (i * 7) % 5 === 0 ? "warn" : (i * 11) % 6 === 0 ? "notice" : "fine";
+      if (row === 0) state = step === 2 ? "bad" : step === 3 ? "fixed" : "bad";
+      if (row === 1 && i % 4 === 0) state = step === 3 ? "fixed" : "bad";
+      if (step === 2 && row !== 0) state = "dim";
+      map.append(make("i", { className: `sq-${state}` }));
+    }
+    return map;
+  };
+
+  const howItWorks = () => {
+    const loop = [...document.querySelectorAll("main .band > h2")].find((h) => h.textContent.trim() === "The audit loop");
+    if (!loop) return;
+    loop.parentElement.classList.add("loop-band");
+    loop.parentElement.querySelectorAll(".panel").forEach((panel, index) => panel.prepend(loopMap(index + 1)));
+    const bands = [...document.querySelectorAll("main .band")].filter((band) =>
+      /^Compared with/.test(band.querySelector("h2")?.textContent.trim() || "")
+    );
+    const end = document.querySelector("main .site-cta");
+    if (!bands.length || !end) return;
+    const more = make("p", { className: "fold-link" });
+    more.append(make("a", { href: "/vs" }, "All comparisons with other SEO tools"));
+    end.before(fold(`How SEO Fix Kit compares with other tools (${bands.length - 1})`, bands, more));
+  };
+
+  const ROWS = [
+    ["Main heading", "Missing", "Present"],
+    ["Words on the page", "41", "1,284"],
+    ["Title", "Present", "Present"],
+    ["Internal links", "3", "48"],
+    ["Price in the schema", "Missing", "Missing"]
+  ];
+
+  const checkExample = () => {
+    const form = document.querySelector("main .check-form");
+    const grid = document.querySelector('main section.grid[aria-label="What the check returns"]');
+    if (!form || document.querySelector(".check-example")) return;
+    const card = make("section", { className: "check-example" });
+    card.setAttribute("aria-label", "Example result");
+    card.append(
+      make("p", { className: "check-example-label" }, "Example result · a product page built with JavaScript"),
+      make("h2", {}, "What a simple crawler reads, next to what the browser shows")
+    );
+    const table = make("table");
+    const head = make("tr");
+    head.append(make("th"), make("th", { scope: "col" }, "Raw HTML"), make("th", { scope: "col" }, "Real browser"));
+    table.append(make("thead"), make("tbody"));
+    table.tHead.append(head);
+    for (const [label, raw, real] of ROWS) {
+      const row = make("tr");
+      const bad = (value) => (value === "Missing" || value === "41" || value === "3" ? "is-bad" : "");
+      row.append(
+        make("th", { scope: "row" }, label),
+        make("td", { className: bad(raw) }, raw),
+        make("td", { className: real === "Missing" ? "is-bad" : "" }, real)
+      );
+      table.tBodies[0].append(row);
+    }
+    card.append(
+      table,
+      make(
+        "p",
+        { className: "check-example-note" },
+        "Two warnings a raw-HTML scanner would raise are false alarms here. One real problem is left: the price is missing from the schema, with the fix and the markup to add."
+      )
+    );
+    if (grid) {
+      grid.before(card);
+      grid.classList.add("check-facts");
+    } else form.closest("section").after(card);
+  };
+
   const run = () => {
     if (document.documentElement.dataset.look !== "new") return;
     const table = document.querySelector("table.compare");
@@ -139,6 +246,9 @@
       shortenButtons();
     }
     caseFigure();
+    caseStudy();
+    howItWorks();
+    checkExample();
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run, { once: true });
