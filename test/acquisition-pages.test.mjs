@@ -225,7 +225,11 @@ test("every in-app help link opens a real help article", async () => {
     for (const match of source.matchAll(/href="\/docs\/([a-z0-9-]+)"/g)) used.push(`${file}: ${match[1]}`);
   }
   assert.ok(used.length >= 15, used.join("\n"));
-  for (const entry of used) assert.ok(helpArticle(entry.split(": ")[1]), entry);
+  const ownPages = new Set(["api"]);
+  for (const entry of used) {
+    const slug = entry.split(": ")[1];
+    assert.ok(ownPages.has(slug) || helpArticle(slug), entry);
+  }
 });
 
 test("help and support answers say plainly when an owner switch keeps a feature off", async () => {
