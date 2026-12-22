@@ -13,6 +13,7 @@ import { publicUrlStatus } from "./url-safety.js";
 import { cleanText, signed } from "./text.js";
 import { bareHost } from "./url.js";
 import { CLIENT_LOOK_CSS, CLIENT_LOOK_SCRIPT } from "./client-look.js";
+import { clientReportTopHtml } from "./client-look-blocks.js";
 import { rankTrend } from "./rank-trend.js";
 import { reportReviewThemes } from "./review-themes.js";
 
@@ -177,6 +178,7 @@ export function buildWhiteLabelReportHtml({
             }
           </aside>
         </section>
+        ${clientReportTopHtml({ report, served, pagesScanned, maxPages, crawlDay, t })}
 
         <section class="meta-grid" aria-label="${escapeHtml(t("auditSummary"))}">
           ${metric(t("pages"), `${pagesScanned}${maxPages ? `/${maxPages}` : ""}`)}
