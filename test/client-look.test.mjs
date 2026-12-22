@@ -118,3 +118,18 @@ test("a dead or lapsed report link shows a message, not a password form", () => 
   assert.match(html, /cl-message/);
   assert.doesNotMatch(html, /<form class="password-form"/);
 });
+
+test("a dead link page names the problem once", () => {
+  const html = buildWhiteLabelReportHtml({
+    report: {},
+    branding: { agencyName: "Northlight Digital" },
+    share: { id: "x" },
+    origin: "https://seofixkit.com",
+    locked: true,
+    gone: true,
+    error: "This report is not available right now. Ask Northlight Digital for a new link."
+  });
+  const body = html.slice(html.indexOf("<body"));
+  assert.equal((body.match(/not available/gi) || []).length, 1);
+  assert.match(body, /<h1>This link isn(’|'|&#39;)t available\.<\/h1>/);
+});
