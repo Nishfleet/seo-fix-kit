@@ -430,8 +430,11 @@ function reportListItem(row, summary = parseJson(row.summary_json, {})) {
     url: row.url,
     targetHost: row.target_host || safeHostname(row.url),
     score: row.score,
+    ...(row.served_error ? { notScored: true } : {}),
     scoreChange:
-      row.score == null || row.previous_score == null ? null : Number(row.score) - Number(row.previous_score),
+      row.served_error || row.score == null || row.previous_score == null
+        ? null
+        : Number(row.score) - Number(row.previous_score),
     pagesScanned: summary.pagesScanned || 0,
     totalFindings: summary.totalFindings || 0,
     toFix: summaryToFix(summary),
@@ -452,9 +455,9 @@ async function listReports(request, env, ctx = null) {
   const scope = hostInClause(access, "target_host");
   const nowIso = new Date().toISOString();
   const rows = await env.WAITLIST_DB.prepare(
-    `SELECT id, url, target_host, score, summary_json, created_at, expires_at,
+    `SELECT id, url, target_host, score, summary_json, created_at, expires_at, served_error,
       (SELECT p.score FROM audit_reports p WHERE p.owner_email = r.owner_email AND p.target_host IS r.target_host
-        AND p.url = r.url AND p.score IS NOT NULL AND (p.created_at < r.created_at OR (p.created_at = r.created_at AND p.id < r.id))
+        AND p.url = r.url AND p.score IS NOT NULL AND p.served_error IS NULL AND (p.created_at < r.created_at OR (p.created_at = r.created_at AND p.id < r.id))
         ORDER BY p.created_at DESC, p.id DESC LIMIT 1) AS previous_score
       FROM audit_reports r WHERE owner_email = ?
       AND (expires_at IS NULL OR expires_at > ?)${scope.sql}

@@ -588,7 +588,8 @@ const server = http.createServer(async (request, response) => {
         owner_email: ownerEmail,
         owner_session_hash: "e2e",
         target_host: new URL(report.url).hostname,
-        expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString()
+        expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+        ...(servedError ? { served_error: servedError.code || "error" } : {})
       });
       for (const row of serpSnapshots || []) {
         env.WAITLIST_DB.insert("serp_snapshots", { owner_email: ownerEmail, ...row });

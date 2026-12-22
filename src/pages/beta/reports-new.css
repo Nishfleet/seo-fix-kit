@@ -80,6 +80,12 @@
   width: 64px;
 }
 
+:root[data-look="new"] .rl-table .rl-not-scored {
+  color: var(--ink-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
 :root[data-look="new"] .rl-table .rl-change {
   width: 84px;
 }

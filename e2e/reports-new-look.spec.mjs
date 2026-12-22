@@ -86,3 +86,35 @@ test("in the new look sorting orders every report, not only the first page", asy
   await expect(page.getByRole("row").nth(1)).toContainText("site-25.example");
   await expect(page.getByText("1 – 26 of 26 reports")).toBeVisible();
 });
+
+test("in the new look an audit that hit an error page reads Not scored and the next change skips it", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "reports-error-page");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+
+  const seed = (data) =>
+    request.post("/__e2e/reports", { data: { ownerEmail: email, reportUrl: "https://fernway.example/", ...data } });
+  await seed({ score: 72, daysAgo: 9 });
+  await seed({ score: 0, daysAgo: 5, servedError: { code: "challenge", title: "A bot check answered" } });
+  await seed({ score: 80, daysAgo: 1 });
+
+  await page.goto("/beta/reports?look=new");
+  const blocked = page.getByRole("row").filter({ hasText: "Not scored" });
+  await expect(blocked).toHaveCount(1);
+  await expect(blocked).toContainText("fernway.example");
+  if (!isMobile) {
+    await expect(blocked.getByRole("cell").nth(2)).toHaveText("—");
+    await expect(blocked.getByRole("cell").nth(4)).toHaveText("—");
+    await expect(page.getByRole("row").filter({ hasText: "80" })).toContainText("+8");
+  }
+  await page.getByRole("button", { name: "Score" }).click();
+  await expect(page.getByRole("row").last()).toContainText("Not scored");
+});

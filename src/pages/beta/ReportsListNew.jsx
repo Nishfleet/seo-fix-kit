@@ -45,7 +45,7 @@ function moveFocus(event, scope) {
 }
 
 const SORTS = {
-  score: (item) => Number(item.score ?? -1),
+  score: (item) => (item.notScored ? -1 : Number(item.score ?? -1)),
   change: (item) => (item.scoreChange == null ? -999 : Number(item.scoreChange)),
   date: (item) => Date.parse(item.createdAt || item.savedAt || item.generatedAt || "") || 0
 };
@@ -168,10 +168,12 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
                     {path && <span className="rl-path">{path}</span>}
                   </Link>
                 </td>
-                <td className="nl-num rl-score">{item.score ?? "—"}</td>
+                <td className="nl-num rl-score">
+                  {item.notScored ? <span className="rl-not-scored">Not scored</span> : (item.score ?? "—")}
+                </td>
                 <td className={`nl-num rl-wide${change < 0 ? " nl-bad" : ""}`}>{changeText(item.scoreChange)}</td>
                 <td className="nl-num rl-wide">{count(item.pagesScanned)}</td>
-                <td className="nl-num rl-wide">{count(item.toFix ?? item.totalFindings)}</td>
+                <td className="nl-num rl-wide">{item.notScored ? "—" : count(item.toFix ?? item.totalFindings)}</td>
                 <td className="rl-date">
                   {shortDate(item.createdAt || item.savedAt || item.generatedAt)}
                   <span aria-hidden="true" className="rl-chevron">
