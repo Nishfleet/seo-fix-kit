@@ -687,7 +687,7 @@ function WidgetTab() {
         </p>
         {!widget.data.active && (
           <StatusMessage tone="info">
-            Turn the widget on under <a href="/beta/developers">Alerts &amp; API</a> first.
+            Turn the widget on under <a href="/beta/developers/widget">Developers, Audit widget</a> first.
           </StatusMessage>
         )}
         <fieldset className="agency-areas">
@@ -707,9 +707,9 @@ function WidgetTab() {
         </div>
         <p className="app-card-text">
           Every lead is emailed to you. To send it to HubSpot, Pipedrive, a Google Sheet or anything else, add a webhook
-          under <a href="/beta/developers">Alerts &amp; API</a>. It gets a signed lead.created event with the email,
-          site, score and top problems. In Zapier, paste a “Catch Hook” URL there. A Slack or Teams webhook posts the
-          lead to your channel.
+          under <a href="/beta/developers/widget">Developers, Audit widget</a>. It gets a signed lead.created event with
+          the email, site, score and top problems. In Zapier, paste a “Catch Hook” URL there. A Slack or Teams webhook
+          posts the lead to your channel.
         </p>
       </section>
     </>

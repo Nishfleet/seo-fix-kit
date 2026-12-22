@@ -282,7 +282,7 @@ test("an owner embeds the audit widget and a visitor gets a score", async ({ pag
   await page.goto(await signInLinkFor(request, email));
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
-  await page.goto("/beta/developers");
+  await page.goto("/beta/developers/widget");
   const card = page.locator(".audit-widget-card");
   await expect(card.getByRole("link", { name: "See Agency Workspace" })).toBeVisible();
   await expect(card.getByRole("button", { name: "Get the widget" })).toHaveCount(0);
