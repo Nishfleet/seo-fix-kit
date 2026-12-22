@@ -87,6 +87,26 @@ globalThis.fetch = async (input, options = {}) => {
   }
   if (url.startsWith("https://hooks.slack.com/services/T0000/")) return new Response("ok");
   if (url.startsWith("https://discord.com/api/webhooks/0000/")) return new Response(null, { status: 204 });
+  const subscriptionPayments = url.match(
+    /^https:\/\/test\.dodopayments\.com\/payments\?subscription_id=(sub_e2e[\w-]*)/
+  );
+  if (subscriptionPayments) {
+    const sub = subscriptionPayments[1];
+    return Response.json({
+      items: [1, 2].map((month) => ({
+        payment_id: `pay_e2e_${month}_${sub}`,
+        status: "succeeded",
+        created_at: new Date(Date.now() - (month - 1) * 30 * 86_400_000).toISOString(),
+        total_amount: 9900,
+        currency: "USD",
+        subscription_id: sub
+      }))
+    });
+  }
+  const invoice = url.match(/^https:\/\/test\.dodopayments\.com\/invoices\/payments\/pay_e2e_\d+_sub_e2e/);
+  if (invoice) return new Response("%PDF-1.4 e2e receipt", { headers: { "content-type": "application/pdf" } });
+  const planPayment = url.match(/^https:\/\/test\.dodopayments\.com\/payments\/pay_e2e_\d+_(sub_e2e[\w-]*)$/);
+  if (planPayment) return Response.json({ payment_id: url.split("/").pop(), subscription_id: planPayment[1] });
   if (url.startsWith(`${DODO_API}/subscriptions/sub_e2e`)) {
     return Response.json({
       status: "active",
