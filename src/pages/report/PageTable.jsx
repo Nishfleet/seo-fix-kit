@@ -2,6 +2,10 @@ import { useState } from "react";
 import { formatLoadMs } from "../../lib/format.js";
 import { scoreClass } from "../../lib/score-tone.js";
 import { TableExportMenu } from "./TableExportMenu.jsx";
+import { newLookOn } from "../../lib/new-look.js";
+
+const redirects = (page) => Number(page.status) >= 300 && Number(page.status) < 400;
+const scored = (page) => !(newLookOn() && redirects(page));
 
 function inlinksLabel(page) {
   if (page.inlinks == null) return "–";
@@ -68,7 +72,11 @@ function cell(key, page, problems) {
     case "page":
       return <span title={page.url}>{pathOf(page)}</span>;
     case "score":
-      return <strong className={scoreClass(page.score)}>{page.score}</strong>;
+      return scored(page) ? (
+        <strong className={scoreClass(page.score)}>{page.score}</strong>
+      ) : (
+        <span title={`Redirects with ${page.status}, so it has no score of its own`}>—</span>
+      );
     case "problems":
       return <span>{problems}</span>;
     case "indexable":
@@ -190,7 +198,11 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
           <article className="page-summary-card" key={`card-${page.url}`}>
             <div>
               <span>{pathOf(page)}</span>
-              <strong className={scoreClass(page.score)}>{page.score}/100</strong>
+              {scored(page) ? (
+                <strong className={scoreClass(page.score)}>{page.score}/100</strong>
+              ) : (
+                <span>Redirects ({page.status})</span>
+              )}
             </div>
             <dl>
               {visible

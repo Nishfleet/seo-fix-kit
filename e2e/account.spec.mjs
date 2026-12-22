@@ -1298,6 +1298,27 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await more.click();
   await expect(page.getByRole("button", { name: /^Check now/ })).toBeDisabled();
   await expect(page.getByRole("button", { name: /^Check now/ })).toContainText("Already checked in the last 24 hours");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/beta/ai-visibility?look=new");
+  await expect(page.getByRole("heading", { level: 1, name: "AI visibility" })).toBeVisible();
+  const figure = page.getByText(/^\d+ of \d+ answers$/);
+  await expect(figure).toBeVisible();
+  const [named, answers] = (await figure.innerText()).match(/\d+/g).map(Number);
+  expect(named).toBeLessThanOrEqual(answers);
+  await expect(figure.locator("xpath=preceding-sibling::strong")).toHaveText(`${Math.round((named * 100) / answers)}%`);
+  await expect(page.getByRole("heading", { name: "Who gets named" })).toBeVisible();
+  const grid = page.getByRole("table", { name: "Each question, per engine" });
+  await page.getByRole("tab", { name: /Missed by an engine/ }).click();
+  await grid.getByRole("button").first().click();
+  await expect(grid.locator('tr[aria-current="true"]')).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.screenshot({
+    path: testInfo.outputPath(`ai-visibility-new-${isMobile ? "phone" : "desktop"}.png`),
+    fullPage: true
+  });
+  await page.goto("/beta/ai-visibility?look=old");
+  await expect(page.getByText(/AI assistants mention you in/)).toBeVisible();
 });
 
 test("a report owner uploads a competitor's Top Pages export and gets a content calendar", async ({
@@ -1470,4 +1491,38 @@ test("an agency sees clients needing attention first and opens one in a side pan
   await expect(page.getByRole("heading", { name: "Client emails" })).toBeVisible();
   await page.getByRole("button", { name: "‹ Clients" }).click();
   await expect(list).toBeVisible();
+});
+
+test("the report in the new look leads with the path to a higher score and marks the open problem", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "report-new-look");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+
+  await page.goto(`/beta/reports/${id}?look=new`);
+  const focal = page.getByRole("region", { name: "Score and what to fix first" });
+  await expect(focal.getByRole("heading", { name: /^After the first/ })).toBeVisible();
+  const path = focal.getByLabel(/^Score \d+ now, about \d+ after these fixes$/);
+  const [now, after] = (await path.getAttribute("aria-label")).match(/\d+/g).map(Number);
+  expect(after).toBeGreaterThan(now);
+  const areas = page.getByRole("complementary", { name: "Where the problems are" });
+  const counts = await areas.locator(".rnl-area-count").allInnerTexts();
+  const total = counts.reduce((sum, value) => sum + Number(value), 0);
+  await expect(page.getByRole("tab", { name: new RegExp(`^To fix ${total}$`) })).toBeVisible();
+
+  const first = page.getByRole("button", { name: /Missing meta description/ });
+  await first.click();
+  await expect(page.getByRole("dialog", { name: "Missing meta description" })).toBeVisible();
+  await expect(page.locator('li.rnl-row[aria-current="true"]')).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: /^Pages/ }).click();
+  await expect(page.locator(":root")).toHaveAttribute("data-look", "new");
+  await page.screenshot({ path: testInfo.outputPath("report-new-look.png"), fullPage: true });
 });

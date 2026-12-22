@@ -128,6 +128,7 @@ const whereLabel = (finding, affected) => (affected.length > 1 ? `${affected.len
  *   area?: string,
  *   number?: number,
  *   selected?: boolean,
+ *   columns?: boolean,
  *   onOpen: () => void
  * }} props
  */
@@ -139,8 +140,41 @@ export function ProblemRow({
   area = "",
   number = 0,
   selected = false,
+  columns = false,
   onOpen
 }) {
+  if (columns)
+    return (
+      <li
+        aria-current={selected || undefined}
+        className={`finding-row rnl-row ${finding.severity}`}
+        data-shortcut-row=""
+        id={findingAnchor(finding)}
+      >
+        <button aria-haspopup="dialog" className="finding-row-button" onClick={onOpen} type="button">
+          <span className="rnl-row-num">{number > 0 ? number : ""}</span>
+          <span className="rnl-row-title">
+            {title || finding.title}
+            {finding.platformLimit && <PlatformLimitTag finding={finding} />}
+          </span>
+          <span className="rnl-row-sev">
+            <i aria-hidden="true" />
+            {severityLabel(finding.severity)}
+          </span>
+          <span className="rnl-row-area">{area || "—"}</span>
+          <span className="rnl-row-pages">{affected.length > 1 ? affected.length : 1}</span>
+          <span
+            className="rnl-row-gain"
+            title={plan?.scoreGain > 0 ? `About +${plan.scoreGain} points once fixed` : ""}
+          >
+            {plan?.scoreGain > 0 ? `+${plan.scoreGain}` : "—"}
+          </span>
+          <span className="rnl-row-meta">
+            {[severityLabel(finding.severity), area, whereLabel(finding, affected)].filter(Boolean).join(" · ")}
+          </span>
+        </button>
+      </li>
+    );
   return (
     <li className={`finding-row ${finding.severity}`} data-shortcut-row="" id={findingAnchor(finding)}>
       <button

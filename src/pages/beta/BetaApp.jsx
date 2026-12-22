@@ -807,7 +807,7 @@ export function BetaApp() {
 
   if (section === "report") {
     return shell(
-      <div className="app-page">
+      <div className={newLookOn() ? "app-page nl-page" : "app-page"}>
         <nav className="app-breadcrumb" aria-label="Breadcrumb">
           <Link to="/beta/reports">Reports</Link>
           <span aria-hidden="true">/</span>
