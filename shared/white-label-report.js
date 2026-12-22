@@ -162,7 +162,7 @@ export function buildWhiteLabelReportHtml({
         <section class="cover">
           <div>
             <p class="eyebrow">${escapeHtml(t("reportEyebrow"))}</p>
-            <h1>${escapeHtml(host || report.url || t("websiteAudit"))}</h1>
+            <h1${String(host || report.url || "").length > 14 ? ' class="long-title"' : ""}>${breakable(host || report.url || t("websiteAudit"))}</h1>
             ${clientName ? `<p class="client-line">${escapeHtml(t("preparedFor", { name: clientName }))}</p>` : ""}
             ${report.auditTemplate?.label ? `<p class="client-line">${escapeHtml(t("scope", { label: report.auditTemplate.label }))}</p>` : ""}
             <p>${escapeHtml(t("intro"))}</p>
@@ -364,6 +364,7 @@ function fullHtml({ title, branding, body, language = "en" }) {
       .brand-logo img { height: 100%; object-fit: contain; width: 100%; }
       .brand-lockup strong { display: block; font-size: 20px; overflow-wrap: anywhere; }
       .brand-lockup span { color: var(--muted); display: block; font-size: 13px; margin-top: 2px; }
+      .brand-lockup .brand-logo { color: #fff; display: inline-flex; font-size: 15px; margin-top: 0; }
       .cover {
         align-items: stretch;
         display: grid;
@@ -379,6 +380,7 @@ function fullHtml({ title, branding, body, language = "en" }) {
         overflow-wrap: anywhere;
       }
       .cover p { color: var(--muted); font-size: 18px; line-height: 1.6; margin: 0; max-width: 760px; }
+      .cover h1.long-title { font-size: clamp(30px, 4.4vw, 52px); line-height: 1.05; }
       .client-line { color: var(--brand) !important; font-weight: 800; margin-bottom: 12px !important; }
       .eyebrow {
         color: var(--accent) !important;
@@ -413,7 +415,10 @@ function fullHtml({ title, branding, body, language = "en" }) {
         border-radius: 8px;
         padding: 16px;
       }
-      .metric strong { display: block; font-size: 26px; }
+      .metric { min-width: 0; }
+      .metric strong { display: block; font-size: 26px; overflow-wrap: anywhere; }
+      .metric-long { grid-column: span 2; }
+      .metric-long strong { font-size: 20px; line-height: 1.3; }
       .metric span { color: var(--muted); display: block; font-size: 13px; font-weight: 750; margin-top: 4px; }
       .section {
         border-top: 1px solid var(--line);
@@ -591,8 +596,10 @@ const effortRepairs = (repairs, title, effort, work, proof, empty, listClass) =>
     listClass
   );
 
+const breakable = (value) => escapeHtml(String(value)).replace(/\.(?=[a-z])/gi, ".<wbr>");
+
 const metric = (label, value) =>
-  `<div class="metric"><strong>${escapeHtml(String(value))}</strong><span>${escapeHtml(label)}</span></div>`;
+  `<div class="metric${String(value).length > 12 ? " metric-long" : ""}"><strong>${breakable(value)}</strong><span>${escapeHtml(label)}</span></div>`;
 
 function summaryCopy({ report, findings, pagesScanned, t = clientTranslator("en") }) {
   const critical = Number(report.summary?.critical || 0);
