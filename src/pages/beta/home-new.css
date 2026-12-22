@@ -4,7 +4,7 @@
   display: flex;
   gap: 16px;
   justify-content: space-between;
-  margin-bottom: 24px;
+  margin-bottom: 8px;
 }
 
 :root[data-look="new"] .nl-home-head .nl-title {
