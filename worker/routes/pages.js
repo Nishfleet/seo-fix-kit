@@ -6,6 +6,7 @@ import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
 import { DEMO_REPORT_SCRIPT, DEMO_REPORT_STYLE, demoReportMain } from "./demo-report.js";
 import { publicPlans } from "../lib/plan-pricing.js";
 import { trackedEnginesText } from "../lib/ai-answer-engines.js";
+import { dodoAgencyAnnualProductId, dodoMonitoringAnnualProductId } from "../../shared/dodo.js";
 import { articleFor, CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
 import { GLOSSARY } from "../../shared/glossary.js";
 import { VAT_INVOICE_LINE } from "../../shared/pricing-flags.js";
@@ -39,18 +40,20 @@ const socialImageMeta = () => `
     <meta property="og:image:height" content="${SOCIAL_IMAGE_HEIGHT}" />
     <meta property="og:image:alt" content="SEO Fix Kit: the SEO audit that checks its own work" />`;
 
+const yearlyBillingOn = (env = {}) => Boolean(dodoMonitoringAnnualProductId(env) || dodoAgencyAnnualProductId(env));
+
 const llmsText = (origin, env = {}) => `# SEO Fix Kit
 
 SEO Fix Kit is a self-serve SEO and AI-search audit that renders every page in a real browser, shows the evidence for each problem, and ships the fixes as ready-to-ship files or, where the owner connects them, as a GitHub pull request or a previewed WordPress, Shopify or Webflow change that can be undone. A rerun confirms what got fixed.
 
-How buying works: the audit is free and shows a site's score and how many problems it found by area and severity. A one-time Fix Pack unlocks one report with every problem, its evidence and fix files. Pro (billed monthly; yearly billing is coming soon) unlocks every report you run, weekly re-audits and one-click CMS fixes. Data features such as Search Console, AI visibility tracking, keyword volumes and rank tracking are listed on /pricing only while they are switched on, so check there for what is live. Agency Workspace (billed monthly) adds client branding, report domains, the lead-capture audit widget and 25 client sites. Prices are on /pricing.
+How buying works: the audit is free and shows a site's score and how many problems it found by area and severity. A one-time Fix Pack unlocks one report with every problem, its evidence and fix files. Pro (billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly; yearly billing is coming soon"}) unlocks every report you run, weekly re-audits and one-click CMS fixes. Data features such as Search Console, AI visibility tracking, keyword volumes and rank tracking are listed on /pricing only while they are switched on, so check there for what is live. Agency Workspace (billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly"}) adds client branding, report domains, the lead-capture audit widget and 25 client sites. Prices are on /pricing.
 
 ## Pages
 - [${origin}/](https://seofixkit.com/): Homepage: what the audit checks, how fixes ship, and the free check.
 - [${origin}/check](https://seofixkit.com/check): Anonymous one-page browser-rendered SEO audit. No account, no stored report, no ranking promises.
 - [${origin}/demo](https://seofixkit.com/demo): Public sample report for a made-up 46-page React app: score breakdown, raw-vs-rendered evidence, fixes, AI fix prompts, repair queue and a rerun.
 - [${origin}/methodology](https://seofixkit.com/methodology): Proof standard, limits, and boundaries. No ranking or citation guarantees.
-- [${origin}/pricing](https://seofixkit.com/pricing): Pricing: the free audit, the one-time Fix Pack per report, and the Pro and Agency Workspace plans, billed monthly. Dodo checkout is the price source of truth.
+- [${origin}/pricing](https://seofixkit.com/pricing): Pricing: the free audit, the one-time Fix Pack per report, and the Pro and Agency Workspace plans, billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly"}. Dodo checkout is the price source of truth.
 - [${origin}/proof](https://seofixkit.com/proof): Case study: a before/after repair proof receipt, published with consent.
 - [${origin}/small-business-seo-audit](https://seofixkit.com/small-business-seo-audit): Proof-backed SEO audit for small businesses. Check one page free, pay only when real fixes exist.
 - [${origin}/rendered-vs-static-seo-audit](https://seofixkit.com/rendered-vs-static-seo-audit): Renders pages in a real browser to compare raw HTML with the rendered DOM — guarding static-crawler false positives and showing AI crawler visibility for JavaScript-blind crawlers like GPTBot, ClaudeBot, PerplexityBot, and CCBot.
@@ -1628,7 +1631,7 @@ const privacyHtml = (origin) =>
       <p>Last updated: December 8, 2026.</p>`
   });
 
-const supportHtml = (origin) =>
+const supportHtml = (origin, env = {}) =>
   policyPageHtml({
     origin,
     title: "Support: help with audits, billing and fixes",
@@ -1644,7 +1647,7 @@ const supportHtml = (origin) =>
       <h2>Plans, cancellation and refunds</h2>
       <ul>
         <li>The Fix Pack covers one repair pass on one report, plus reruns that confirm what got fixed.</li>
-        <li>Pro and Agency Workspace renew monthly until you cancel. Yearly billing is coming soon; yearly plans will get a reminder email before each renewal. Cancel or pause any time under Billing in your account; you are not charged again.</li>
+        <li>${yearlyBillingOn(env) ? "Pro and Agency Workspace renew monthly or yearly, whichever you chose, until you cancel. Yearly plans get a reminder email before each renewal." : "Pro and Agency Workspace renew monthly until you cancel. Yearly billing is coming soon; yearly plans will get a reminder email before each renewal."} Cancel or pause any time under Billing in your account; you are not charged again.</li>
         <li>Refunds: a full Fix Pack refund on request within 14 days of payment if the repair pass has not started, and a full refund of your first Pro or Agency Workspace payment on request within 14 days. The full terms are on the <a href="${origin}/terms">terms page</a>.</li>
         <li>No ranking, traffic, or revenue promise is made.</li>
       </ul>
@@ -1890,7 +1893,7 @@ ${BLOG_POSTS.map(
 </rss>
 `;
 
-const termsHtml = (origin) =>
+const termsHtml = (origin, env = {}) =>
   policyPageHtml({
     origin,
     title: "Terms of service for audits and subscriptions",
@@ -1902,7 +1905,7 @@ const termsHtml = (origin) =>
 
       <h2>The service</h2>
       <ul>
-        <li>SEO Fix Kit provides SEO audits, a one-time Fix Pack (one repair pass on the confirmed problems in one report, plus reruns that confirm the fixes), and plans billed monthly (yearly billing is coming soon): Pro, which unlocks every report you run, and Agency Workspace, which adds client branding, the audit widget and more client sites. The <a href="${origin}/pricing">pricing page</a> lists what each includes.</li>
+        <li>SEO Fix Kit provides SEO audits, a one-time Fix Pack (one repair pass on the confirmed problems in one report, plus reruns that confirm the fixes), and plans billed ${yearlyBillingOn(env) ? "monthly or yearly" : "monthly (yearly billing is coming soon)"}: Pro, which unlocks every report you run, and Agency Workspace, which adds client branding, the audit widget and more client sites. The <a href="${origin}/pricing">pricing page</a> lists what each includes.</li>
         <li>Fixes reach your site only when you approve them: a previewed CMS change you can undo, or a GitHub pull request you merge yourself.</li>
         <li>Reports are diagnostic. They reflect what the crawl and browser render could observe at scan time and may miss issues outside that scope.</li>
         <li>No ranking, indexing, traffic, revenue, or search-engine outcome is promised or implied, before or after repairs.</li>
@@ -1928,7 +1931,7 @@ const termsHtml = (origin) =>
 
       <h2>Pro and Agency Workspace plans</h2>
       <ul>
-        <li>Plans are billed monthly today. Yearly billing is coming soon; once it is offered you choose monthly or yearly at checkout. Monthly plans are billed in advance and renew automatically on the same day each month. Yearly plans are billed for the whole year in advance and renew automatically for another year on the same date. Both renew until you cancel, at the price shown at checkout plus any tax. Where yearly billing is offered it costs less than twelve monthly payments; the <a href="${origin}/pricing">pricing page</a> shows the prices.</li>
+        <li>${yearlyBillingOn(env) ? "You choose monthly or yearly billing at checkout." : "Plans are billed monthly today. Yearly billing is coming soon; once it is offered you choose monthly or yearly at checkout."} Monthly plans are billed in advance and renew automatically on the same day each month. Yearly plans are billed for the whole year in advance and renew automatically for another year on the same date. Both renew until you cancel, at the price shown at checkout plus any tax. Where yearly billing is offered it costs less than twelve monthly payments; the <a href="${origin}/pricing">pricing page</a> shows the prices.</li>
         <li>We email yearly subscribers 15 to 45 days before each yearly renewal with the date, the amount and how to cancel, and we email monthly subscribers a reminder of their renewal terms once a year.</li>
         <li>Cancel any time under Billing in your account, in one step, or by emailing support. Cancelling stops all future charges and your plan stays on until the end of the period you paid for. We email you to confirm the cancellation. Payments already made for a started month or year are not refunded, except as below or where the law requires.</li>
         <li>You can pause a monthly or yearly plan for 1 to 3 months instead of cancelling. You are not charged while paused, and the plan resumes automatically at the end of the pause.</li>

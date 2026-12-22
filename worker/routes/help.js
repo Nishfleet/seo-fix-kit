@@ -266,8 +266,8 @@ export function helpMarkdown(origin, slug, installs = {}) {
   return article ? helpArticleMarkdown(article, origin, installs) : null;
 }
 
-export const llmsFullText = (origin) =>
-  `${llmsText(origin)}
+export const llmsFullText = (origin, env = {}) =>
+  `${llmsText(origin, env)}
 # Help center (full text)
 
 ${HELP_ARTICLES.map((article) => helpArticleMarkdown(article, origin)).join("\n---\n\n")}`;
