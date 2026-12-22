@@ -210,7 +210,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          npx cf previews deploy --preview-name "pr-$PR" | tee "$RUNNER_TEMP/preview.out"
+          npx cf previews deploy --preview-name "pr-$PR" > "$RUNNER_TEMP/preview.out" 2>&1 || true
+          node server/deploy-log.mjs "$RUNNER_TEMP/preview.out"
           url=$(grep -m1 -oE 'https://pr-[0-9]+-[a-z0-9.-]+' "$RUNNER_TEMP/preview.out" || true)
           curl -fsS -o /dev/null --retry 5 --retry-all-errors --retry-delay 5 "${url:?Cloudflare made no preview link}"
           echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
@@ -251,18 +252,23 @@ jobs:
       # cf deploy always runs strict in CI and stops when the Worker was last changed in the
       # Cloudflare dashboard (adding a secret there counts). The repo config is the source of
       # truth (owner's decision, 11 Dec 2026), so only that conflict is answered and deployed.
+      # cf prints that drift with every dashboard variable's value, and this log is public, so
+      # its output only goes to files and reaches the log through server/deploy-log.mjs, which
+      # hides every value and flags key-like plain-text variables by name.
       - id: deploy
         run: |
-          set -o pipefail
           status=0
-          npx cf deploy --prebuilt --message "$GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/deploy.log" || status=$?
+          npx cf deploy --prebuilt --message "$GITHUB_SHA" > "$RUNNER_TEMP/deploy.log" 2>&1 || status=$?
+          node server/deploy-log.mjs "$RUNNER_TEMP/deploy.log"
           # cf can still exit 0 after aborting, so the log decides.
           if grep -q "Aborting the upload operation" "$RUNNER_TEMP/deploy.log"; then
             grep -q "set via the Cloudflare Dashboard" "$RUNNER_TEMP/deploy.log" || exit 1
             echo "::warning::The Worker was last changed in the Cloudflare dashboard; deploying the repo config over it."
-            printf 'y\n%.0s' $(seq 20) | CI=false script -qefc "npx cf deploy --prebuilt --message $GITHUB_SHA" /dev/null | tee "$RUNNER_TEMP/deploy-again.log"
+            again=0
+            printf 'y\n%.0s' $(seq 20) | CI=false script -qefc "npx cf deploy --prebuilt --message $GITHUB_SHA" /dev/null > "$RUNNER_TEMP/deploy-again.log" 2>&1 || again=$?
+            node server/deploy-log.mjs "$RUNNER_TEMP/deploy-again.log"
             if grep -q "Aborting the upload operation" "$RUNNER_TEMP/deploy-again.log"; then exit 1; fi
-            exit 0
+            exit "$again"
           fi
           exit "$status"
       # Deep smoke (server/smoke-production.mjs): /api/health fields, /api/deep-health with the

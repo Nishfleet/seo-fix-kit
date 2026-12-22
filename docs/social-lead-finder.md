@@ -60,7 +60,7 @@ Never used: Facebook groups (no scraping), Google results (no scraping), and any
 
 ## Setup for the owner
 
-1. X (optional): create an app in the X Developer Console, buy pay-per-use credits, set `X_BEARER_TOKEN`.
+1. X (optional): create an app in the X Developer Console, buy pay-per-use credits, and add `X_BEARER_TOKEN` to the Worker as type **Secret** (Workers > seo-fix-kit > Settings > Variables and Secrets > Add, type Secret). Never add it as a plain-text variable: the next deploy removes plain-text dashboard variables, and a plain-text value counts as exposed. The deploy log hides values and flags such a variable by name; if it does, regenerate the token and add it again as a Secret.
 2. Reddit (optional): create a "script" or "web" app at reddit.com/prefs/apps, request Data API access, and once
    Reddit approves this use in writing set `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET`, a `REDDIT_USER_AGENT` like
    `web:seofixkit-lead-finder:1.0 (by /u/<username>)`, and `REDDIT_DATA_API_APPROVED=true`.
