@@ -442,6 +442,10 @@
   padding: 8px;
 }
 
+:root[data-look="new"] .nl-panel:has(> .nl-panel-head) {
+  grid-template-rows: auto 1fr;
+}
+
 :root[data-look="new"] .nl-panel-head {
   align-items: center;
   display: flex;
