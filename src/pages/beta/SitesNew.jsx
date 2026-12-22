@@ -126,7 +126,7 @@ export function SitesListNew({
                   <th style={{ width: 120 }} className="nl-num" scope="col">
                     Problems
                   </th>
-                  <th style={{ width: 120 }} className="nl-wide-only" scope="col">
+                  <th style={{ width: 200 }} className="nl-wide-only" scope="col">
                     Weekly check
                   </th>
                 </tr>
