@@ -60,6 +60,7 @@ import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { forgetAccountSummary } from "../../lib/account-warmup.js";
 import { newLookOn } from "../../lib/new-look.js";
+import { ProblemBoundary, ProblemPage } from "../../components/look/ProblemPage.jsx";
 newLookOn();
 
 const loadReportView = () => import("../report/ReportView.jsx");
@@ -113,6 +114,7 @@ let pendingSignOut = Promise.resolve();
 
 /** @type {Set<unknown>} */
 const SESSION_QUERY_ROOTS = new Set(["session", "access-token"]);
+const HOME_PATHS = new Set(["/beta", "/beta/", "/beta/connect-ai", "/beta/leads"]);
 
 export function BetaApp() {
   const location = useLocation();
@@ -757,7 +759,7 @@ export function BetaApp() {
       userEmail={session?.userEmail || ""}
       showOps={accountData?.owner?.accessMode === "founder-override" || isAdminRoute}
     >
-      {children}
+      {newLookOn() ? <ProblemBoundary resetKey={location.pathname}>{children}</ProblemBoundary> : children}
     </AppShell>
   );
 
@@ -820,7 +822,21 @@ export function BetaApp() {
         </nav>
         <section className="audit-stage" aria-live="polite">
           {reportQuery.isPending && <LoadingAuditState message="Loading report…" />}
-          {reportQuery.isError && (
+          {reportQuery.isError && newLookOn() && (
+            <ProblemPage
+              back={{ to: "/beta/reports", label: "Back to reports" }}
+              detail={reportQuery.error?.message || ""}
+              kind={
+                reportQuery.error?.status === 403
+                  ? "noAccess"
+                  : reportQuery.error?.status === 404
+                    ? "reportMissing"
+                    : "error"
+              }
+              onRetry={[403, 404].includes(reportQuery.error?.status) ? null : () => reportQuery.refetch()}
+            />
+          )}
+          {reportQuery.isError && !newLookOn() && (
             <ErrorAuditState
               hint={
                 reportQuery.error?.status === 503
@@ -961,6 +977,10 @@ export function BetaApp() {
         />
       </div>
     );
+  }
+
+  if (newLookOn() && section === "overview" && !HOME_PATHS.has(location.pathname)) {
+    return shell(<ProblemPage kind="notFound" />);
   }
 
   const auditPanel = (
