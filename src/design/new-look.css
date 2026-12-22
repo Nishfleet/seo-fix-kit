@@ -19,6 +19,7 @@
   --accent-button: #00704a;
   --accent-hover: #005c3d;
   --accent-soft: #e3f2eb;
+  --row-open: #f2f8f5;
   --accent-line: #00915e;
   --bad: #c23a2f;
   --bad-soft: #fbeceb;
@@ -131,6 +132,112 @@
   margin: 16px 10px 4px;
 }
 
+/* Account menu at the top of the sidebar. The menu floats above the sidebar and the page. */
+:root[data-look="new"] .nl-account {
+  position: relative;
+}
+
+:root[data-look="new"] .nl-account-button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-account-button:hover,
+:root[data-look="new"] .nl-account-button[aria-expanded="true"] {
+  background: var(--surface-well);
+}
+
+:root[data-look="new"] .nl-account-button svg {
+  color: var(--ink-3);
+  flex: none;
+  margin-inline-start: auto;
+}
+
+:root[data-look="new"] .nl-account-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .nl-account-menu {
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 1px rgba(26, 43, 66, 0.08),
+    0 12px 32px -8px rgba(26, 43, 66, 0.24);
+  display: grid;
+  gap: 4px;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
+  padding: 8px;
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: 60;
+}
+
+:root[data-look="new"] .nl-account-who {
+  border-bottom: 1px solid var(--line-2);
+  color: var(--ink-3);
+  font-size: 12px;
+  margin: 0 0 4px;
+  overflow: hidden;
+  padding: 4px 8px 8px;
+  text-overflow: ellipsis;
+}
+
+:root[data-look="new"] .nl-account-menu :is(.app-workspace, .ui-language) {
+  display: grid;
+  gap: 4px;
+  padding: 4px 8px;
+}
+
+:root[data-look="new"] .nl-account-item {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 14px;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .nl-account-item:hover {
+  background: var(--surface-well);
+}
+
+:root[data-look="new"] .nl-account-item svg {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .app-sidebar {
+  z-index: 30;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .app-sidebar .nl-account {
+    display: none;
+  }
+}
+
 /* Main column and the top bar. */
 :root[data-look="new"] .app-main {
   background: var(--bg);
@@ -148,6 +255,42 @@
   position: sticky;
   top: 0;
   z-index: 20;
+}
+
+:root[data-look="new"] .nl-topbar-inner {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin: 0 auto;
+  max-width: 960px;
+  width: 100%;
+}
+
+:root[data-look="new"] .app-main:has(.nl-page) .nl-topbar-inner {
+  max-width: 1280px;
+}
+
+:root[data-look="new"] .app-main:has(.app-page-wide) .nl-topbar-inner {
+  max-width: 1240px;
+}
+
+:root[data-look="new"] .crawl-map-filter {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+
+:root[data-look="new"] .crawl-map-filter:hover {
+  background: var(--surface-well);
+}
+
+:root[data-look="new"] .crawl-map-filter[aria-pressed="true"] {
+  background: var(--row-open);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 :root[data-look="new"] .nl-search {
@@ -208,7 +351,22 @@
 
 /* Page width and type. Pages built for the new look use .nl-page. */
 :root[data-look="new"] .app-page.nl-page {
+  gap: 16px;
   max-width: 1280px;
+}
+
+:root[data-look="new"] .nl-page > .nl-section-head {
+  margin: 24px 0 0;
+}
+
+:root[data-look="new"] .nl-card > .nl-chart {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+:root[data-look="new"] .nl-card > .nl-chart > .nl-chart-plot {
+  flex: 1 0 auto;
 }
 
 :root[data-look="new"] .app-page-header h1,
@@ -274,6 +432,11 @@
   filter: none;
 }
 
+:root[data-look="new"] .app-shell :is(button, .app-button, .app-button-secondary):disabled {
+  filter: none;
+  opacity: 0.5;
+}
+
 :root[data-look="new"] .app-shell .app-button-secondary {
   background: var(--surface-card);
   border: 1px solid var(--line-1);
@@ -292,6 +455,10 @@
   display: grid;
   gap: 8px;
   padding: 8px;
+}
+
+:root[data-look="new"] .nl-panel:has(> .nl-panel-head) {
+  grid-template-rows: auto 1fr;
 }
 
 :root[data-look="new"] .nl-panel-head {
@@ -792,7 +959,7 @@
 
 :root[data-look="new"] .app-shell :is(tr, .nl-row):is([aria-current="true"], [aria-selected="true"]) > *,
 :root[data-look="new"] .app-shell .nl-row:is([aria-current="true"], [aria-selected="true"]) {
-  background: var(--accent-soft);
+  background: var(--row-open);
 }
 
 :root[data-look="new"] .nl-table :where(th, td):first-child {
@@ -919,6 +1086,160 @@
 .nl-table-wrap {
   max-width: 100%;
   overflow-x: auto;
+}
+
+/* Crawl map (site page and report): the same look wherever it appears. */
+:root[data-look="new"] .crawl-map-head h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+
+:root[data-look="new"] .crawl-map {
+  display: grid;
+  gap: 14px;
+}
+
+:root[data-look="new"] .crawl-map-head {
+  align-items: baseline;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+:root[data-look="new"] .crawl-map-sections {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .crawl-map-sections li {
+  align-items: start;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 120px minmax(0, 1fr);
+}
+
+:root[data-look="new"] .crawl-map-label {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .crawl-map-label code,
+:root[data-look="new"] .crawl-map-label strong {
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .crawl-map-label strong {
+  font-weight: 500;
+}
+
+:root[data-look="new"] .crawl-map-label span {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+:root[data-look="new"] .crawl-map-squares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding-top: 2px;
+}
+
+:root[data-look="new"] .crawl-map-square {
+  background: #e4e7e5;
+  border-radius: 2px;
+  display: inline-block;
+  height: 9px;
+  width: 9px;
+}
+
+:root[data-look="new"] .crawl-map-square.critical {
+  background: #c2362b;
+}
+
+:root[data-look="new"] .crawl-map-square.warning {
+  background: #d4a02a;
+}
+
+:root[data-look="new"] .crawl-map-square.notice {
+  background: #aab4bf;
+}
+
+:root[data-look="new"] .crawl-map-square.fixed {
+  background: #3aa776;
+}
+
+:root[data-look="new"] .crawl-map-legend {
+  color: var(--ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 8px 20px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .crawl-map-legend li {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+:root[data-look="new"] .crawl-map-count {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look="new"] .crawl-map-squares {
+  border-radius: 4px;
+  cursor: crosshair;
+}
+
+:root[data-look="new"] .crawl-map-squares:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+:root[data-look="new"] .crawl-map-square.active {
+  box-shadow:
+    0 0 0 2px var(--surface, #fff),
+    0 0 0 3.5px var(--ink);
+}
+
+:root[data-look="new"] .crawl-map-detail {
+  color: var(--ink-soft);
+  font-size: 13px;
+  margin: 0;
+  min-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .crawl-map-detail code {
+  color: var(--ink);
+  font-size: 12.5px;
+  margin-inline-end: 6px;
+}
+
+@media (max-width: 640px) {
+  :root[data-look="new"] .crawl-map-sections li {
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .crawl-map-label {
+    display: flex;
+    gap: 8px;
+  }
 }
 
 /* Phone */
