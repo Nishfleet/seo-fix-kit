@@ -42,7 +42,7 @@ function SectionBands({ pages, section, onSection, onAll }) {
       <div className="rnl-bands-head">
         <h3 className="nl-card-title">Pages by section</h3>
         <p className="nl-band-key rnl-band-key">
-          <span>{per === 1 ? "Each square is a page" : `Each square is ${per} pages`}</span>
+          <span>{per === 1 ? "1 page a square" : `${per} pages a square`}</span>
           {TONES.filter(([tone]) => present.has(tone)).map(([tone, text]) => (
             <span key={tone}>
               <i aria-hidden="true" data-tone={tone} />
