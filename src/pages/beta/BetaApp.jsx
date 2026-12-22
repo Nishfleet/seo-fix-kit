@@ -772,7 +772,7 @@ export function BetaApp() {
   if (isAdminRoute) {
     return shell(
       <div className="app-page app-page-wide">
-        <Suspense fallback={<LoadingAuditState />}>
+        <Suspense fallback={<LoadingAuditState message="Loading the admin dashboard" />}>
           <AdminDashboard
             adminData={adminData}
             adminMessage={adminMessage}
