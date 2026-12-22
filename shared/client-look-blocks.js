@@ -1,4 +1,5 @@
 import { escapeHtml } from "./html.js";
+import { proposalPlan } from "./proposal-scope.js";
 import { crawlMapSections, pagesOf } from "../src/lib/crawl-map.js";
 import { pagesPerSquare } from "../src/lib/crawl-band.js";
 
@@ -50,17 +51,11 @@ function sectionRows(report) {
 }
 
 function firstFixes(report) {
-  const seen = new Set();
-  const fixes = [];
-  for (const item of Array.isArray(report.repairPlan) ? report.repairPlan : []) {
-    const title = String(item?.title || "")
-      .replace(/ on \/\S*$/, "")
-      .trim();
-    if (!title || seen.has(title)) continue;
-    seen.add(title);
-    fixes.push({ title, gain: Math.max(0, Number(item.scoreGain) || 0), severity: item.severity });
-    if (fixes.length >= 3) break;
-  }
+  const fixes = proposalPlan(report, 3).map((item) => ({
+    title: String(item.title).trim(),
+    gain: Math.max(0, Number(item.scoreGain) || 0),
+    severity: item.severity
+  }));
   if (!fixes.length) return "";
   return `<div class="cl-fixes"><h3>Fix these first</h3><ol>${fixes
     .map(

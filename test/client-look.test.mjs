@@ -46,6 +46,7 @@ test("the new-look report top shows score, change, sections and the first fixes,
       repairPlan: [
         { title: "Missing title on /blog/1", scoreGain: 8, severity: "critical" },
         { title: "Missing title on /blog/2", scoreGain: 8, severity: "critical" },
+        { title: "Missing title on home", scoreGain: 8, severity: "critical" },
         { title: "Slow image", scoreGain: 2, severity: "warning" }
       ]
     }
@@ -56,6 +57,7 @@ test("the new-look report top shows score, change, sections and the first fixes,
   assert.match(top, /38 pages checked, of up to 50 allowed for this audit/);
   assert.match(top, /\/blog<\/span>/);
   assert.equal(top.match(/Missing title</g)?.length, 1);
+  assert.doesNotMatch(top, /Missing title on home/);
   assert.match(top, /\+8 points/);
   const site = clientPortalSiteHtml({
     t,
