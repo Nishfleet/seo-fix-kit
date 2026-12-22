@@ -275,3 +275,40 @@ test("sentences built from values translate through {0} patterns, in text and at
   assert.equal(translateText("Copy for Sheets", dictionary), "Copiar para Sheets");
   assert.equal(translateText("Renews soon", dictionary), "Renews soon");
 });
+
+test("a whole sentence with element slots follows the translation's word order and falls back to English when broken", async () => {
+  const { sentenceParts } = await import("../shared/ui-language.js");
+  const { extractStrings } = await import("../server/extract-ui-strings.js");
+  const source = "Your score goes from {0} to {1} once the top {2} are in.";
+  const english = ["Your score goes from ", "0", " to ", "1", " once the top ", "2", " are in."];
+  assert.deepEqual(sentenceParts(source, null), english);
+  assert.deepEqual(sentenceParts(source, { [source]: "Con {2}, tu nota pasa de {0} a {1}." }), [
+    "Con ",
+    "2",
+    ", tu nota pasa de ",
+    "0",
+    " a ",
+    "1",
+    "."
+  ]);
+  assert.deepEqual(sentenceParts(source, { [source]: "<b>{0}</b> {1} {2}" }), ["<b>", "0", "</b> ", "1", " ", "2", ""]);
+  for (const broken of [
+    "{0} {1}",
+    "{0} {1} {2} {3}",
+    "{0} {0} {1} {2}",
+    "{0} {1} {2} {",
+    "{0} {1} {2}}",
+    "",
+    "   ",
+    7,
+    null
+  ]) {
+    assert.deepEqual(sentenceParts(source, { [source]: broken }), english, `falls back for ${JSON.stringify(broken)}`);
+  }
+  assert.deepEqual(
+    extractStrings(
+      'const a = <Sentence as="li" text="Most of the damage is in {0}: {1}." values={[x]} />;\nconst b = <Sentence text={n === 1 ? "{0} open problem" : "{0} open problems"} />;'
+    ),
+    ["Most of the damage is in {0}: {1}.", "{0} open problem", "{0} open problems"]
+  );
+});

@@ -9,6 +9,7 @@ import { proposalPlan, proposalScore } from "../../../shared/proposal-scope.js";
 import { useNewLook } from "../../lib/new-look.js";
 import "../beta/agency.css";
 import "./agency-kit-new.css";
+import Sentence from "../../components/Sentence.jsx";
 
 const enc = encodeURIComponent;
 
@@ -568,9 +569,11 @@ export function PeerCard({ reportId, nl = false }) {
       <div className="agency-peer">
         {peer ? (
           <>
-            <p>
-              <strong>{`Better than ${peer.scorePercentile}%`}</strong> of {peer.sites} similar {peer.label}
-            </p>
+            <Sentence
+              as="p"
+              text="{0} of {1} similar {2}"
+              values={[<strong key="s">{`Better than ${peer.scorePercentile}%`}</strong>, peer.sites, peer.label]}
+            />
             <p className="app-card-subtle">
               {`Score ${data.score} against a median of ${peer.medianScore}.`}
               {peer.issuesPercentile === null ? "" : <> {`Fewer issues than ${peer.issuesPercentile}% of them.`}</>}
@@ -583,10 +586,11 @@ export function PeerCard({ reportId, nl = false }) {
           <p className="app-card-subtle">Not enough similar sites yet. A comparison shows once 20 have been audited.</p>
         )}
         {hasImpl && (
-          <p>
-            <strong>{impl.rate}%</strong> of recommended fixes shipped ({impl.shipped} of {impl.recommended}, across{" "}
-            {impl.audits} audits)
-          </p>
+          <Sentence
+            as="p"
+            text="{0} of recommended fixes shipped ({1} of {2}, across {3} audits)"
+            values={[<strong key="s">{`${impl.rate}%`}</strong>, impl.shipped, impl.recommended, impl.audits]}
+          />
         )}
       </div>
     </section>

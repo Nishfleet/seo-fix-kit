@@ -38,6 +38,7 @@ import { useNewLook } from "../../lib/new-look.js";
 import { shortDate as lookDate } from "../../lib/look-date.js";
 import { silentEngines, answerCounts, cellCounts, dotState, rowMissed } from "../../lib/ai-visibility-counts.js";
 import "./ai-visibility-page.css";
+import Sentence from "../../components/Sentence.jsx";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -457,16 +458,20 @@ function Hero({ site, summary }) {
       </div>
       <p>
         {rate ? (
-          <>
-            AI assistants mention you in <strong>{`${rate}% of answers`}</strong>.
-          </>
+          <Sentence
+            text="AI assistants mention you in {0}."
+            values={[<strong key="s">{`${rate}% of answers`}</strong>]}
+          />
         ) : (
           <>AI assistants don&apos;t mention you in any answers yet.</>
         )}
         {rival && (
           <>
             {" "}
-            When they don&apos;t, they most often name <strong>{rival}</strong> instead.
+            <Sentence
+              text="When they don't, they most often name {0} instead."
+              values={[<strong key="s">{rival}</strong>]}
+            />
           </>
         )}
       </p>
