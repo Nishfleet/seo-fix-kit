@@ -286,7 +286,7 @@ export function emailButton(href, label, t, { look = "", accent = "" } = {}) {
       "</td>",
       "</tr>",
       "</table>",
-      `<p class="sfk-ink3" style="color:${NL.ink3};font-size:12px;line-height:18px;margin:14px 0 24px;word-break:break-all">${escapeHtml(emailPasteLinkLine(t))} <a href="${url}" class="sfk-ink3" style="color:${NL.ink3};text-decoration:underline">${url}</a></p>`
+      `<p class="sfk-ink3" style="color:${NL.ink3};font-size:12px;line-height:18px;margin:14px 0 24px;${NL_WRAP}">${escapeHtml(emailPasteLinkLine(t))} <a href="${url}" class="sfk-ink3" style="color:${NL.ink3};text-decoration:underline">${emailBreakDomains(url).replace(/(\w)\//g, "$1/<wbr>")}</a></p>`
     ].join("");
   }
   return [

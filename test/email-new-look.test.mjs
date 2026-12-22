@@ -98,6 +98,8 @@ test("displayed domains break only at their dots and never mid-word", () => {
   assert.doesNotMatch(heading, /break-word"|word-break:break-word/);
   assert.doesNotMatch(emailHeading("a.example"), /<wbr>/);
   assert.match(clientReport("new").html, /brightsmilefamilydental\.<wbr>example/);
+  assert.match(clientReport("new").html, />https:\/\/reports\.<wbr>northlight\.<wbr>example\/<wbr>r\/<wbr>5e1c<\/a>/);
+  assert.doesNotMatch(clientReport("new").html, /break-all/);
   assert.doesNotMatch(clientReport().html, /<wbr>/);
 });
 
