@@ -1,13 +1,61 @@
 import { Card, Columns, Panel } from "../../components/look/Look.jsx";
 import { formatCount } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
-import { CrawlMap } from "../beta/CrawlMap.jsx";
+import { CrawlBand, CrawlBandKey } from "../../components/look/CrawlBand.jsx";
+import { bandFromPages, pagesPerSquare } from "../../lib/crawl-band.js";
+import { crawlMapSections } from "../../lib/crawl-map.js";
+
+const BAND_SQUARES = 48;
+const BAND_STATE = { critical: "critical", warning: "warning", fixed: "fixed" };
+const BAND_RANK = { critical: 0, warning: 1, fixed: 2, fine: 3 };
 
 const SEVERITY_WORDS = [
   ["critical", "critical"],
   ["warning", "warnings"],
   ["notice", "notices"]
 ];
+
+function SectionBands({ pages, section, onSection }) {
+  const sections = crawlMapSections(pages);
+  if (!sections.length) return null;
+  const per = pagesPerSquare(Math.max(...sections.map((item) => item.pages.length)), BAND_SQUARES);
+  return (
+    <div className="rnl-bands">
+      <div className="rnl-bands-head">
+        <h3 className="nl-card-title">Pages by section</h3>
+        <CrawlBandKey per={per} />
+      </div>
+      <ul className="rnl-band-list">
+        {sections.map((item) => {
+          const states = item.pages
+            .map((page) => BAND_STATE[page.tone] || "fine")
+            .sort((a, b) => BAND_RANK[a] - BAND_RANK[b]);
+          const losing = states.filter((state) => state === "critical" || state === "warning").length;
+          const count = item.pages.length;
+          const pressed = section === item.label;
+          return (
+            <li key={item.label}>
+              <button
+                aria-label={`Show only ${item.label}: ${formatCount(count)} ${count === 1 ? "page" : "pages"}, ${formatCount(losing)} losing points`}
+                aria-pressed={pressed}
+                className="rnl-band-row"
+                disabled={!onSection}
+                onClick={() => onSection?.(pressed ? null : item.label)}
+                type="button"
+              >
+                <span className="rnl-band-name">{item.label}</span>
+                <CrawlBand cells={bandFromPages(states, per)} />
+                <span className="rnl-band-meta">
+                  {formatCount(count)} {count === 1 ? "page" : "pages"}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 function medianScore(pages) {
   const scores = pages
@@ -126,8 +174,8 @@ export function ReportOverview({
                 <ol className="rnl-steps">
                   <li className="rnl-step-now">{score} now</li>
                   {steps.map((step, index) => (
-                    <li className={`rnl-step-${index + 1}`} key={step.label}>
-                      <strong>+{step.gain}</strong> <span>{step.label}</span>
+                    <li className={`rnl-step-${index + 1}`} key={step.label} title={step.label}>
+                      <span>Fix {index + 1}</span> <strong>+{step.gain}</strong>
                     </li>
                   ))}
                 </ol>
@@ -145,12 +193,8 @@ export function ReportOverview({
                 scores {median}).
               </p>
             )}
+            {pages.length > 1 && <SectionBands onSection={onSection} pages={pages} section={section} />}
           </Card>
-          {pages.length > 1 && (
-            <Card className="rnl-map">
-              <CrawlMap onSection={onSection} pages={pages} selected={section} />
-            </Card>
-          )}
         </Panel>
       }
       side={

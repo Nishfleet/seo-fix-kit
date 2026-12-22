@@ -53,6 +53,7 @@ import { cleanText, isSafeReportId, isSafeUuid, normalizeEmail, parseJson } from
 import { body, flag, parseJsonBody, text, z } from "../lib/validation.js";
 import { applyIgnoredIssues, ignoreRuleFor } from "../../shared/ignored-issues.js";
 import { buildReportDelta } from "../../shared/report-delta.js";
+import { HISTORY_STEPS, reportSteps } from "../../shared/report-steps.js";
 import { deleteIgnoreRule, ignoreRulesFor, saveIgnoreRule } from "../lib/ignored-issues.js";
 import { contentPolicyFor, saveContentPolicy } from "../lib/content-policy.js";
 import { contentPolicyText, parseContentPolicy } from "../../shared/content-policy.js";
@@ -448,6 +449,10 @@ async function compareReports(request, env) {
     .bind(base.owner_email || access.ownerEmail, host, reportId, new Date().toISOString())
     .all();
   const options = rows.results.map((row) => ({ id: row.id, createdAt: row.created_at, score: row.score ?? null }));
+  if (url.searchParams.get("steps") === "1") {
+    if (!(await hasFullReportAccess(env, access, reportId))) return planRequiredResponse();
+    return jsonNoStore({ ok: true, options, steps: await historySteps(env, access, base, options) });
+  }
   const otherId = String(url.searchParams.get("with") || "");
   if (!otherId) return jsonNoStore({ ok: true, options });
   if (!options.some((option) => option.id === otherId)) {
@@ -469,6 +474,35 @@ async function compareReports(request, env) {
     newer: { id: newer.id, createdAt: newer.created_at },
     older: { id: older.id, createdAt: older.created_at }
   });
+}
+
+async function historySteps(env, access, base, options) {
+  const earlier = options
+    .filter((option) => String(option.createdAt) < String(base.created_at))
+    .slice(0, HISTORY_STEPS - 1)
+    .reverse();
+  const rules = await ignoreRulesFor(env, base.owner_email || access.ownerEmail, base.target_host || "");
+  const baseReport = parseJson(base.report_json, {});
+  const rows = await Promise.all(earlier.map((option) => ownerReportRow(env, option.id, access).catch(() => null)));
+  const checks = earlier.flatMap((option, index) =>
+    rows[index]
+      ? [
+          {
+            id: option.id,
+            createdAt: option.createdAt,
+            score: option.score,
+            report: applyIgnoredIssues({ ...parseJson(rows[index].report_json, {}), id: option.id }, rules)
+          }
+        ]
+      : []
+  );
+  checks.push({
+    id: base.id,
+    createdAt: base.created_at,
+    score: Number.isFinite(Number(baseReport.score)) ? Number(baseReport.score) : null,
+    report: applyIgnoredIssues({ ...baseReport, id: base.id }, rules)
+  });
+  return reportSteps(checks);
 }
 
 async function saveReportCollaboration(request, env) {

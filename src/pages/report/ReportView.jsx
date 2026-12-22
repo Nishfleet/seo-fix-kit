@@ -52,6 +52,7 @@ import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { ReportOverview } from "./ReportOverview.jsx";
+import { CrawlMap } from "../beta/CrawlMap.jsx";
 import { EmptyState, FilterPill } from "../../components/look/Look.jsx";
 import { PillMenu } from "./ReportFilters.jsx";
 import { ScoreHistory } from "./ScoreHistory.jsx";
@@ -195,7 +196,7 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
     Boolean(issueQuery.trim()) || issueCategoryFilter !== "all" || severityFilter !== "all" || Boolean(sectionPaths);
   const issueGroups = useMemo(() => groupByProblem(shownIssues), [shownIssues]);
   const allGroups = useMemo(() => groupByProblem(issues), [issues]);
-  const [openProblem, setOpenProblem] = useState("");
+  const [openProblem, setOpenProblem] = useState(() => linkedProblem(issues));
   const competitorBenchmark = report.competitorBenchmark || null;
   const crawlInventory = report.crawlInventory || report.crawl_inventory || null;
   const renderedCrawlScale = report.renderedCrawlScale || report.rendered_crawl_scale || null;
@@ -1120,9 +1121,9 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
               {newLook && report.id && !report.teaser && (
                 <ScoreHistory reportId={report.id} scannedAt={report.scannedAt} score={score} />
               )}
-              {["ready", "first_run", "skipped_served_error"].includes(reportDelta?.status) ? (
+              {newLook ? null : ["ready", "first_run", "skipped_served_error"].includes(reportDelta?.status) ? (
                 <ReportDeltaPanel delta={reportDelta} reportId={report.teaser ? "" : report.id || ""} />
-              ) : newLook ? null : (
+              ) : (
                 <p className="quiet-note">
                   This is the first check of this site. Check again later to see what changed.
                 </p>
@@ -1149,6 +1150,11 @@ export function ReportView({ report: original, onRerun, rerunStatus, rerunMessag
             </div>
 
             <div className="report-tab-panel" hidden={active !== "pages"} {...tabPanelProps("pages")}>
+              {newLook && mapPages.length > 1 && (
+                <div className="rnl-map">
+                  <CrawlMap pages={mapPages} />
+                </div>
+              )}
               <section className="page-table-section" aria-labelledby="pages-title">
                 <div className="section-heading">
                   <h2 id="pages-title">Every page we checked</h2>
@@ -1235,6 +1241,14 @@ const SEVERITY_WORDS = [
   ["notice", "notices"]
 ];
 const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
+
+function linkedProblem(issues) {
+  if (typeof window === "undefined") return "";
+  const wanted = new URLSearchParams(window.location.search).get("problem");
+  if (!wanted) return "";
+  const match = issues.find((issue) => issue.id === wanted || issuePatternKey(issue.title) === wanted);
+  return match ? issuePatternKey(match.title) : "";
+}
 
 function groupByProblem(findings) {
   const groups = new Map();

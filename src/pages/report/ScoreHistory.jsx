@@ -1,27 +1,74 @@
+import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../api.js";
 import { Card, EmptyState, LoadingState } from "../../components/look/Look.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
+import { formatCount } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
+import { TableExportMenu } from "./TableExportMenu.jsx";
+
+const signed = (value) => (value === null ? "—" : value === 0 ? "0" : `${value > 0 ? "+" : "−"}${Math.abs(value)}`);
+const count = (value) => (value === null ? "—" : formatCount(value));
+
+function fallbackSteps(options, score, scannedAt) {
+  const earlier = options
+    .filter((option) => Number.isFinite(option.score) && String(option.createdAt) < String(scannedAt || "9999"))
+    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  const rows = [...earlier, ...(Number.isFinite(score) ? [{ id: "now", createdAt: scannedAt || "", score }] : [])];
+  return rows.map((row, index) => ({
+    id: row.id,
+    createdAt: row.createdAt,
+    score: row.score,
+    change: index > 0 ? row.score - rows[index - 1].score : null,
+    open: null,
+    fixedCount: null,
+    newCount: null,
+    fixed: [],
+    new: []
+  }));
+}
+
+function TitleList({ heading, items, total }) {
+  if (!total) return null;
+  return (
+    <div className="rnl-check-list">
+      <h4>
+        {heading} <span>{formatCount(total)}</span>
+      </h4>
+      <ul>
+        {items.map((item) => (
+          <li className={item.severity} key={item.title}>
+            <i aria-hidden="true" />
+            {item.title}
+          </li>
+        ))}
+      </ul>
+      {total > items.length && <p className="nl-caption">and {formatCount(total - items.length)} more</p>}
+    </div>
+  );
+}
 
 /** @param {{ reportId: string, score: number, scannedAt?: string }} props
  */
 export function ScoreHistory({ reportId, score, scannedAt }) {
-  const options = useQuery({
-    queryKey: ["report", reportId, "compare"],
-    queryFn: () => apiFetch(`/api/reports/${encodeURIComponent(reportId)}/compare`),
+  const [open, setOpen] = useState("");
+  const history = useQuery({
+    queryKey: ["report", reportId, "compare", "steps"],
+    queryFn: () => apiFetch(`/api/reports/${encodeURIComponent(reportId)}/compare?steps=1`),
     enabled: Boolean(reportId),
     retry: false
   });
-  if (options.isPending && reportId) return <LoadingState label="Loading score history" minHeight={260} />;
-  const earlier = (options.data?.options || [])
-    .filter((option) => Number.isFinite(option.score) && String(option.createdAt) < String(scannedAt || "9999"))
-    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
-  const points = [
-    ...earlier.map((option) => ({ label: shortDate(option.createdAt), value: Number(option.score) })),
-    ...(Number.isFinite(score) ? [{ label: scannedAt ? shortDate(scannedAt) : "Now", value: score }] : [])
-  ];
-  if (points.length < 2)
+  const options = useQuery({
+    queryKey: ["report", reportId, "compare"],
+    queryFn: () => apiFetch(`/api/reports/${encodeURIComponent(reportId)}/compare`),
+    enabled: Boolean(reportId) && history.isError,
+    retry: false
+  });
+  if (reportId && (history.isPending || (history.isError && options.isPending)))
+    return <LoadingState label="Loading score history" minHeight={260} />;
+  const steps = history.data?.steps || fallbackSteps(options.data?.options || [], score, scannedAt);
+  const scored = steps.filter((step) => Number.isFinite(step.score));
+  if (scored.length < 2)
     return (
       <EmptyState
         minHeight={200}
@@ -29,21 +76,111 @@ export function ScoreHistory({ reportId, score, scannedAt }) {
         title="No history yet"
       />
     );
-  const first = points[0].value;
-  const change = score - first;
+  const points = scored.map((step) => ({
+    label: step.createdAt ? shortDate(step.createdAt) : "Now",
+    value: Number(step.score)
+  }));
+  const change = points[points.length - 1].value - points[0].value;
+  const newestFirst = [...steps].reverse();
+  const exportRows = [
+    ["Date", "Score", "Change", "Fixed", "New", "Still open"],
+    ...newestFirst.map((step) => [
+      step.createdAt ? step.createdAt.slice(0, 10) : "",
+      step.score ?? "",
+      step.change ?? "",
+      step.fixedCount ?? "",
+      step.newCount ?? "",
+      step.open ?? ""
+    ])
+  ];
   return (
-    <Card
-      className="rnl-history"
-      title={
-        <>
-          Score over {points.length} checks{" "}
-          <span className="rnl-history-change">
-            {change === 0 ? "no change" : `${change > 0 ? "+" : "−"}${Math.abs(change)} since ${points[0].label}`}
-          </span>
-        </>
-      }
-    >
-      <ScoreChart height={220} label="Score at each check" points={points} />
-    </Card>
+    <>
+      <Card
+        className="rnl-history"
+        title={
+          <>
+            Score over {points.length} checks{" "}
+            <span className="rnl-history-change">
+              {change === 0 ? "no change" : `${signed(change)} since ${points[0].label}`}
+            </span>
+          </>
+        }
+      >
+        <ScoreChart height={220} label="Score at each check" points={points} />
+      </Card>
+      <div className="rnl-checks-head">
+        <h2>Checks</h2>
+        <TableExportMenu filename="score-history" label="checks" rows={exportRows} />
+      </div>
+      <table className="nl-table rnl-checks">
+        <caption className="sr-only">Each check of this site, newest first</caption>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th className="nl-num" scope="col">
+              Score
+            </th>
+            <th className="nl-num" scope="col">
+              Change
+            </th>
+            <th className="nl-num" scope="col">
+              Fixed
+            </th>
+            <th className="nl-num" scope="col">
+              New
+            </th>
+            <th className="nl-num" scope="col">
+              Still open
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {newestFirst.map((step) => {
+            const opens = Boolean(step.fixedCount || step.newCount);
+            const expanded = open === step.id;
+            const date = step.createdAt ? shortDate(step.createdAt) : "Now";
+            return (
+              <Fragment key={step.id}>
+                <tr aria-current={expanded ? "true" : undefined}>
+                  <th scope="row">
+                    {opens ? (
+                      <button
+                        aria-controls={`check-${step.id}`}
+                        aria-expanded={expanded}
+                        className="rnl-check-toggle"
+                        onClick={() => setOpen(expanded ? "" : step.id)}
+                        type="button"
+                      >
+                        <span aria-hidden="true" className="rnl-check-caret" />
+                        {date}
+                        {step.id === reportId && <span className="rnl-check-this"> · this report</span>}
+                      </button>
+                    ) : (
+                      <span className="rnl-check-date">
+                        {date}
+                        {step.id === reportId && <span className="rnl-check-this"> · this report</span>}
+                      </span>
+                    )}
+                  </th>
+                  <td className="nl-num">{step.score ?? "—"}</td>
+                  <td className="nl-num">{signed(step.change)}</td>
+                  <td className="nl-num">{count(step.fixedCount)}</td>
+                  <td className="nl-num">{count(step.newCount)}</td>
+                  <td className="nl-num">{count(step.open)}</td>
+                </tr>
+                {expanded && (
+                  <tr className="rnl-check-detail" id={`check-${step.id}`}>
+                    <td colSpan={6}>
+                      <TitleList heading="Fixed" items={step.fixed} total={step.fixedCount} />
+                      <TitleList heading="New" items={step.new} total={step.newCount} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
   );
 }
