@@ -159,6 +159,21 @@ async function prospectReportIds(env, owner) {
   return new Set(rows.results.map((row) => row.report_id));
 }
 
+const HISTORY_WEEKS = 12;
+const WEEK_MS = 7 * 86_400_000;
+
+function addWeeklyScore(client, row, nowMs) {
+  if (row.served_error || row.score == null) return;
+  const week = Math.floor((nowMs - Date.parse(row.created_at)) / WEEK_MS);
+  if (!(week >= 0 && week < HISTORY_WEEKS) || client.weeks.has(week)) return;
+  client.weeks.set(week, { at: row.created_at, score: Number(row.score) });
+}
+
+function weeklyHistory(weeks) {
+  if (weeks.size < 3) return [];
+  return [...weeks.entries()].sort(([a], [b]) => b - a).map(([, point]) => point);
+}
+
 export async function listAgencyClients(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
@@ -211,6 +226,7 @@ export async function listAgencyClients(request, env) {
     auditBody: intakeAuditBody(parseJson(row.answers_json, {}))
   }));
   const clients = new Map();
+  const nowMs = Date.now();
   for (const row of reports.results) {
     const client = clients.get(row.target_host) || {
       host: row.target_host,
@@ -220,6 +236,7 @@ export async function listAgencyClients(request, env) {
       lastScore: row.served_error ? null : row.score,
       lastNotScored: Boolean(row.served_error),
       previousScore: null,
+      weeks: new Map(),
       lastReportId: row.id,
       lastAuditAt: row.created_at,
       reports: 0,
@@ -233,6 +250,7 @@ export async function listAgencyClients(request, env) {
       timeZone: ""
     };
     if (client.reports > 0 && client.previousScore === null && !row.served_error) client.previousScore = row.score;
+    addWeeklyScore(client, row, nowMs);
     client.reports += 1;
     if (!prospects.has(row.id)) client.clientReports += 1;
     clients.set(row.target_host, client);
@@ -287,8 +305,9 @@ export async function listAgencyClients(request, env) {
     workspace: { language: workspace.clientLanguage || "en", timeZone: workspace.timeZone || "UTC" },
     clients: list.map((client) => ({
       ...Object.fromEntries(
-        Object.entries(client).filter(([key]) => key !== "clientReports" && key !== "previousScore")
+        Object.entries(client).filter(([key]) => !["clientReports", "previousScore", "weeks"].includes(key))
       ),
+      scoreHistory: weeklyHistory(client.weeks),
       scoreChange:
         client.previousScore == null || client.lastScore == null ? null : client.lastScore - client.previousScore
     }))
