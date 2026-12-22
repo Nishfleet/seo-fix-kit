@@ -5,6 +5,8 @@ import {
   DOGFOOD_BRAND,
   disclosureLine,
   finishReply,
+  currentKeywords,
+  DEFAULT_KEYWORDS,
   intentScore,
   leadBrand,
   replyWarnings,
@@ -523,4 +525,46 @@ test("X reads are capped per customer each day, so one busy account never stops 
 
   const founder = await scanLeads(env, FOUNDER, "dogfood", options);
   assert.equal(typeof founder.sources.x, "number", "customers' reads never block the owner's own scans");
+});
+
+test("the X query asks for first-person problems about search, and drops replies, quotes, reposts and promo", () => {
+  const query = xSearchQuery(DEFAULT_KEYWORDS.agency);
+  assert.ok(query.length <= 512, `${query.length} characters`);
+  assert.match(query, /^\("why is my website not" OR /);
+  assert.match(query, /\(seo OR google OR chatgpt/);
+  for (const part of ["-is:retweet", "-is:reply", "-is:quote", "-is:nullcast", "lang:en", "-giveaway", "-dm", "-#seo"])
+    assert.ok(query.includes(part), part);
+  assert.ok(xSearchQuery(DEFAULT_KEYWORDS.dogfood).length <= 512);
+  assert.deepEqual(
+    currentKeywords("dogfood", [
+      "how do I show up in ChatGPT",
+      "get my site cited by ChatGPT",
+      "AEO help",
+      "why isn't my site showing in AI answers",
+      "seo audit my site"
+    ]),
+    DEFAULT_KEYWORDS.dogfood,
+    "the old untouched defaults move to the new ones"
+  );
+  assert.deepEqual(currentKeywords("agency", ["my own phrase"]), ["my own phrase"], "keywords someone typed stay");
+});
+
+test("a question used as a headline for a link, or off-topic, scores below the bar; real asks pass", () => {
+  const headline = intentScore({
+    body: "Why is my website not showing up on Google? Our checker shows whether Google fetched the page or what blocks it. https://example.com/checker"
+  });
+  assert.ok(headline.score < 40, `headline scored ${headline.score}`);
+  const offTopic = intentScore({
+    body: "How do I get my business to the next level? Here is what I learned about leadership."
+  });
+  assert.ok(offTopic.score < 40, `off-topic scored ${offTopic.score}`);
+  assert.ok(
+    intentScore({
+      body: "Why isn't my site showing up on Google? I submitted the sitemap 3 weeks ago https://example.shop"
+    }).score >= 40
+  );
+  assert.ok(
+    intentScore({ body: "Can anyone recommend an SEO person for a small plumbing business? Our rankings tanked" })
+      .score >= 40
+  );
 });

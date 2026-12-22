@@ -2,6 +2,7 @@ import { parseForumReply } from "../../shared/ai-visibility-depth.js";
 import { robotsAccess } from "../../shared/robots-access.js";
 import {
   DEFAULT_KEYWORDS,
+  currentKeywords,
   DEFAULT_SUBREDDITS,
   LEAD_STATUSES,
   MIN_INTENT,
@@ -132,7 +133,7 @@ function settingsView(row, mode) {
   return {
     mode,
     enabled: Boolean(row?.enabled),
-    keywords: row ? parseJson(row.keywords_json, []) : [...DEFAULT_KEYWORDS[mode]],
+    keywords: row ? currentKeywords(mode, parseJson(row.keywords_json, [])) : [...DEFAULT_KEYWORDS[mode]],
     subreddits: row ? parseJson(row.subreddits_json, []) : [...DEFAULT_SUBREDDITS[mode]],
     sources: row ? parseJson(row.sources_json, []) : [...SEARCH_SOURCES],
     brand: row?.brand || "",
