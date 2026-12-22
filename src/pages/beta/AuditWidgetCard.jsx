@@ -79,7 +79,7 @@ export function AuditWidgetCard() {
               Turn off widget
             </button>
           </div>
-          <h3 className="audit-widget-leads-title">Leads ({leads.length})</h3>
+          <h3 className="audit-widget-leads-title">{`Leads (${leads.length})`}</h3>
           {leads.length ? (
             <ul className="audit-widget-leads" aria-label="Widget leads">
               {leads.map((lead) => (
