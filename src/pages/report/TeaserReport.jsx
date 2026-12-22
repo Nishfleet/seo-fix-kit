@@ -10,6 +10,10 @@ import { requestFixQuote } from "../../lib/requests.js";
 import { teaserStakes } from "../../lib/teaser-stakes.js";
 import { FixRequestStatusPanel } from "./RepairOfferPanels.jsx";
 import { ScoreRing, ServedErrorNotice } from "./ScoreRing.jsx";
+import { Card, Columns, Panel } from "../../components/look/Look.jsx";
+import { HostName } from "../../components/look/HostName.jsx";
+import { newLookOn, wholePrice } from "../../lib/new-look.js";
+import { shortDate } from "../../lib/look-date.js";
 
 const SEVERITY_LABELS = { critical: "Critical", warning: "Warning", notice: "Notice" };
 
@@ -39,6 +43,22 @@ export function TeaserReport({ report }) {
       setMessage(outcome.message);
     }
   }
+
+  if (newLookOn())
+    return (
+      <NewTeaser
+        checkoutParam={checkoutParam}
+        host={host}
+        locked={locked}
+        message={message}
+        pricing={pricing}
+        report={report}
+        servedError={servedError}
+        stakes={stakes}
+        status={status}
+        unlock={unlock}
+      />
+    );
 
   return (
     <div className="report-layout teaser-report">
@@ -349,6 +369,183 @@ export function TeaserReport({ report }) {
             {pricing.status === "error" && <small className="checkout-message error">{pricing.message}</small>}
           </span>
         </aside>
+      )}
+    </div>
+  );
+}
+
+const SEVERITY_WORDS = {
+  critical: ["critical", "critical"],
+  warning: ["warning", "warnings"],
+  notice: ["notice", "notices"]
+};
+
+function NewTeaser({ report, locked, host, stakes, pricing, status, message, unlock, servedError, checkoutParam }) {
+  const score = Number.isFinite(Number(report.score)) ? Number(report.score) : null;
+  const gain = stakes.score ? stakes.score.to - stakes.score.from : 0;
+  const target = score !== null && gain > 0 ? Math.min(100, score + gain) : null;
+  const pages = report.summary?.pagesScanned || 0;
+  const problems = locked.problems || locked.locked;
+  const counts = { critical: 0, warning: 0, notice: 0 };
+  for (const item of problems) counts[item.severity] = (counts[item.severity] || 0) + 1;
+  const breakdown = ["critical", "warning", "notice"]
+    .filter((key) => counts[key] > 0)
+    .map((key) => `${formatCount(counts[key])} ${SEVERITY_WORDS[key][counts[key] === 1 ? 0 : 1]}`)
+    .join(" · ");
+  const shown = problems.slice(0, 8);
+  const buttonText =
+    status === "submitting"
+      ? "Opening checkout…"
+      : problems.length === 1
+        ? "Unlock the fix"
+        : `Unlock all ${formatCount(problems.length)} fixes`;
+  return (
+    <div className="report-layout teaser-report rnl-teaser">
+      <header className="report-header">
+        <div className="report-header-main">
+          <h1>
+            <HostName host={host} />
+            {pages > 0 && <span className="rnl-h1-pages"> {plural(pages, "page")}</span>}
+          </h1>
+          <p className="report-header-meta">
+            <span>Checked {report.scannedAt ? shortDate(report.scannedAt) : "just now"}</span>
+          </p>
+        </div>
+      </header>
+      <ServedErrorNotice report={report} />
+      {checkoutParam === "cancelled" && (
+        <StatusMessage tone="info">{checkoutReturnNotice("cancelled").text}</StatusMessage>
+      )}
+      {(checkoutParam === "return" || report.fixRequest) && (
+        <FixRequestStatusPanel fixRequest={report.fixRequest} checkoutReturned={checkoutParam === "return"} />
+      )}
+      {!servedError && (
+        <Columns
+          main={
+            <Panel className="rnl-focal" label="Score and the locked fixes">
+              <Card
+                className="rnl-hero"
+                title={target ? `Score after the first ${plural(stakes.score.fixes, "fix", "fixes")}` : "Score"}
+              >
+                <p
+                  aria-label={
+                    target
+                      ? `Score ${score} now, about ${target} after these fixes`
+                      : `Score ${score ?? "unknown"} out of 100`
+                  }
+                  className="rnl-path-figure"
+                >
+                  <span>{score ?? "—"}</span>
+                  {target ? (
+                    <>
+                      <span aria-hidden="true" className="rnl-arrow">
+                        →
+                      </span>
+                      <strong>{target}</strong>
+                    </>
+                  ) : (
+                    <span className="rnl-out-of">/100</span>
+                  )}
+                </p>
+                <p className="rnl-hero-facts">
+                  <span>
+                    {locked.total ? (
+                      <>
+                        <strong>{formatCount(problems.length)}</strong> {problems.length === 1 ? "problem" : "problems"}
+                        {breakdown ? `: ${breakdown}` : ""}
+                      </>
+                    ) : (
+                      <>No problems on the pages checked.</>
+                    )}
+                  </span>
+                </p>
+                {shown.length > 0 && (
+                  <table className="nl-table rnl-issue-table rnl-teaser-table">
+                    <caption className="sr-only">Problems found, locked until you unlock the fixes</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Problem</th>
+                        <th scope="col">Severity</th>
+                        <th scope="col">Area</th>
+                        <th className="nl-num" scope="col">
+                          Pages
+                        </th>
+                        <th className="nl-num" scope="col">
+                          Gain
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shown.map((item) => (
+                        <tr className={item.severity} key={item.id}>
+                          <td>
+                            <span className="rnl-teaser-lock">Locked</span>
+                          </td>
+                          <td className="rnl-row-sev">
+                            <i aria-hidden="true" />
+                            {SEVERITY_LABELS[item.severity] || item.severity}
+                          </td>
+                          <td>{item.area || "—"}</td>
+                          <td className="nl-num">{"pages" in item ? formatCount(item.pages) : "—"}</td>
+                          <td className="nl-num">{item.scoreGain > 0 ? `+${item.scoreGain}` : "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                {problems.length > shown.length && (
+                  <p className="nl-caption">and {plural(problems.length - shown.length, "more problem")}.</p>
+                )}
+              </Card>
+            </Panel>
+          }
+          side={
+            locked.total > 0 && (
+              <Card fill title="Unlock the fixes">
+                <ul className="rnl-teaser-stakes">
+                  {target && (
+                    <li>
+                      Your score goes from {score} to <strong>{target}</strong> once the top{" "}
+                      {plural(stakes.score.fixes, "fix", "fixes")} are in.
+                    </li>
+                  )}
+                  {stakes.clicks > 0 && (
+                    <li>
+                      The affected pages get <strong>{formatCount(stakes.clicks)}</strong> Google clicks a month.
+                    </li>
+                  )}
+                  {stakes.pages > 0 && <li>{plural(stakes.pages, "page")} need a change.</li>}
+                  <li>Each problem&rsquo;s page, the proof and a fix ready to paste, then a check that it worked.</li>
+                </ul>
+                <p className="rnl-teaser-price">
+                  {pricing.status === "available" ? (
+                    <>
+                      <strong>{wholePrice(pricing.displayPrice)}</strong> once, for this report.
+                    </>
+                  ) : (
+                    <>One payment, for this report.</>
+                  )}
+                </p>
+                <EarlyBird offer={report.earlyBird} />
+                <button
+                  className="app-button rnl-teaser-buy"
+                  disabled={status === "submitting" || !["available", "error"].includes(pricing.status)}
+                  onClick={unlock}
+                  type="button"
+                >
+                  {buttonText}
+                </button>
+                <a className="rnl-link" href="/beta/billing">
+                  Or see plans that unlock every report
+                </a>
+                {message && <small className={`checkout-message ${status}`}>{message}</small>}
+                {pricing.status === "error" && <small className="checkout-message error">{pricing.message}</small>}
+                <p className="nl-caption">We don&rsquo;t guarantee rankings or traffic.</p>
+              </Card>
+            )
+          }
+          sideLabel="Unlock the fixes"
+        />
       )}
     </div>
   );

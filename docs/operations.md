@@ -224,7 +224,9 @@ of the app's own site in the same founder account once a day, through the
 normal queue, browser and report storage. It keeps a fresh full report of
 seofixkit.com in the founder's dashboard and proves a signed-in audit still
 finishes (`/api/status` `lastAuditCompletedAt`). It skips while an audit of the
-site started in the last 24 hours. `SEOFIXKIT_SELF_AUDIT=off` turns it off.
+site started in the last 24 hours, or while the live Worker version is less than 20 minutes
+old (`VERSION_METADATA`), so a deploy's cold start never shows up as slow pages; the next 15-minute run
+starts it. `SEOFIXKIT_SELF_AUDIT=off` turns it off.
 The founder account is `OWN_BRAND_OWNER_EMAIL`, else the newest founder
 sign-in, else the newest admin session, else whoever verified the app's own
 domain. `/api/status` `ownSiteAudit` shows the last self-audit's status and

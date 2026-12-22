@@ -11,6 +11,7 @@ import { localSeoPackTeaser } from "./local-seo-pack.js";
 import { rankTrackingTeaser } from "./rank-tracking.js";
 import { clicksAtStake } from "./proof-forecast.js";
 import { reportServedError } from "./served-error.js";
+import { issuePatternKey } from "./fix-patterns.js";
 
 const AREAS = [
   [
@@ -81,7 +82,29 @@ function teaserSummary(report = {}) {
   });
   const rank = (severity) => SEVERITIES.indexOf(severity);
   locked.sort((a, b) => rank(a.severity) - rank(b.severity) || b.scoreGain - a.scoreGain);
+  const grouped = new Map();
+  findings.forEach((finding) => {
+    const key = issuePatternKey(finding.title);
+    const row = grouped.get(key);
+    const severity = String(finding.severity);
+    if (row) {
+      row.pages += 1;
+      if (rank(severity) < rank(row.severity)) row.severity = severity;
+      return;
+    }
+    grouped.set(key, {
+      id: `problem-${grouped.size + 1}`,
+      severity,
+      area: teaserArea(finding.title),
+      pages: 1,
+      scoreGain: Number(plan.find((item) => issuePatternKey(item.title) === key)?.scoreGain || 0)
+    });
+  });
+  const problems = [...grouped.values()].sort(
+    (a, b) => rank(a.severity) - rank(b.severity) || b.scoreGain - a.scoreGain
+  );
   return {
+    problems,
     total: findings.length,
     ...counts,
     pages: pages.size,

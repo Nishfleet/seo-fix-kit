@@ -5,6 +5,8 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { SearchValue } from "./ScoreGain.jsx";
 import { findingAnchor, formatLoadMs } from "../../lib/format.js";
 import { Suspense, lazy } from "react";
+import { newLookOn } from "../../lib/new-look.js";
+import { pagesOf } from "../../lib/crawl-map.js";
 
 const IgnoreIssueControl = lazy(() =>
   import("./IgnoreIssue.jsx").then((module) => ({ default: module.IgnoreIssueControl }))
@@ -17,6 +19,68 @@ const PlatformLimitTag = ({ finding }) => (
     Safe to ignore on {finding.platformLimit.platform}
   </small>
 );
+
+const SHOWN_PAGES = 5;
+
+const pathOfUrl = (url) => {
+  try {
+    return new URL(url).pathname || "/";
+  } catch {
+    return String(url || "");
+  }
+};
+
+function sharedSection(affected = []) {
+  if (affected.length < 2) return "";
+  const firsts = new Set(affected.map((url) => pathOfUrl(url).split("/").filter(Boolean)[0] || ""));
+  const [only] = [...firsts];
+  return firsts.size === 1 && only ? `/${only}` : "";
+}
+
+function sameProblemLine(affected, allPages) {
+  const count = affected.length;
+  if (count < 2) return "";
+  const pages = (n) => `${n.toLocaleString("en-US")} ${n === 1 ? "page" : "pages"}`;
+  const section = sharedSection(affected);
+  if (section) {
+    const total = allPages.filter(
+      (page) => pathOfUrl(page.url) === section || pathOfUrl(page.url).startsWith(`${section}/`)
+    ).length;
+    if (total > count) return `Same problem on ${count.toLocaleString("en-US")} of ${pages(total)} under ${section}.`;
+    return `Same problem on all ${pages(count)} under ${section}.`;
+  }
+  if (allPages.length > 0 && allPages.length <= count) return `Same problem on every page checked (${pages(count)}).`;
+  return `Same problem on ${pages(count)}.`;
+}
+
+function Evidence({ finding, affected }) {
+  const paths = affected.map(pathOfUrl);
+  return (
+    <section className="rnl-evidence" aria-label="What we saw">
+      <h4>What we saw</h4>
+      {finding.evidence && <p>{finding.evidence}</p>}
+      {paths.length > 1 && (
+        <>
+          <ul className="rnl-evidence-pages">
+            {paths.slice(0, SHOWN_PAGES).map((path) => (
+              <li key={path}>{path}</li>
+            ))}
+          </ul>
+          {paths.length > SHOWN_PAGES && (
+            <details className="rnl-evidence-more">
+              <summary>{paths.length - SHOWN_PAGES} more pages</summary>
+              <ul className="rnl-evidence-pages">
+                {paths.slice(SHOWN_PAGES).map((path) => (
+                  <li key={path}>{path}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
 
 const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
   <>
@@ -37,8 +101,13 @@ const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
         <small>Paste into ChatGPT, Claude, Cursor or Lovable.</small>
       </div>
     )}
+    {!compact && newLookOn() && <Evidence affected={affected} finding={finding} />}
     <details className="finding-more" open={compact || undefined}>
-      <summary>What we saw{affected.length > 1 ? `, ${affected.length} pages` : ""} and more</summary>
+      <summary>
+        {!compact && newLookOn()
+          ? "More details"
+          : `What we saw${affected.length > 1 ? `, ${affected.length} pages` : ""} and more`}
+      </summary>
       <dl>
         {finding.pageLabel && (
           <div>
@@ -221,6 +290,7 @@ export function ProblemBody({ finding, plan, report, affected = [], area = "", n
           .filter(Boolean)
           .join(" · ")}
       </p>
+      {newLookOn() && affected.length > 1 && <p className="rnl-same">{sameProblemLine(affected, pagesOf(report))}</p>}
       {plan?.scoreGain > 0 && (
         <p className="problem-panel-gain">
           About <strong>+{plan.scoreGain} points</strong> once fixed

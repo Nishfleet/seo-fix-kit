@@ -67,3 +67,17 @@ export function useNewLook() {
   }, [on, preview]);
   return on;
 }
+
+/** @param {string} price
+ * @returns {string}
+ */
+export function wholePrice(price) {
+  return String(price || "").replace(/([.,])00(?=\D*$)/, "");
+}
+
+/** @param {string} host
+ * @returns {string[]}
+ */
+export function hostParts(host) {
+  return String(host || "").split(/(?<=\.)/);
+}

@@ -1,4 +1,5 @@
 import { buildPageChanges } from "./page-changes.js";
+import { issuePatternKey } from "./fix-patterns.js";
 import { reportServedError } from "./served-error.js";
 import { cleanText, numberOrZero, signed } from "./text.js";
 
@@ -100,6 +101,8 @@ export function buildReportDelta(currentReport = {}, previousReport = null) {
     },
     fixedIssues: fixedIssues.slice(0, 20),
     newIssues: newIssues.slice(0, 20),
+    fixedProblems: groupByProblem(fixedIssues),
+    newProblems: groupByProblem(newIssues),
     persistentIssues: persistentIssues.slice(0, 20),
     pageChanges: buildPageChanges(currentReport, previousReport)
   };
@@ -183,6 +186,35 @@ const issueRows = (report = {}) =>
       source: finding.source || "",
       type: finding.type || ""
     }));
+
+const SHOWN_PROBLEMS = 50;
+const SHOWN_PAGES = 10;
+
+/** @param {Array<{ title: string, severity: string, pageUrl: string, pageLabel: string }>} issues */
+export function groupByProblem(issues = []) {
+  const groups = new Map();
+  for (const issue of issues) {
+    const key = issuePatternKey(issue.title);
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        title: key,
+        severity: issue.severity,
+        pages: 0,
+        shownPages: []
+      };
+      groups.set(key, group);
+    }
+    group.pages += 1;
+    if (group.shownPages.length < SHOWN_PAGES) group.shownPages.push(issue.pageLabel || issue.pageUrl || "");
+  }
+  return [...groups.values()].sort((a, b) => b.pages - a.pages).slice(0, SHOWN_PROBLEMS);
+}
+
+/** @param {any} [report] */
+export function openIssueKeys(report = {}) {
+  return new Set(issueRows(report).map((issue) => issue.key));
+}
 
 function mapByIssueKey(issues = []) {
   const map = new Map();

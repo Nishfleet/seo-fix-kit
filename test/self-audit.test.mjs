@@ -85,3 +85,20 @@ test("without a founder session, the last admin or the verified owner of the app
   assert.equal(status.ownSiteAudit.status, "queued", "the status API shows the last self-audit, without the email");
   assert.ok(!JSON.stringify(status.ownSiteAudit).includes("@"));
 });
+
+test("the self-audit waits 20 minutes after a deploy, so a cold start never reads as slow pages", async () => {
+  const { env, sent } = world();
+  const now = Date.parse("2026-12-22T18:00:00Z");
+  const fresh = { ...env, VERSION_METADATA: { id: "v2", tag: "", timestamp: "2026-12-22T17:56:00.000Z" } };
+  assert.deepEqual(await runSelfAudit(fresh, { now }), { skipped: "fresh-deploy" });
+  assert.equal(sent.length, 0);
+  const settled = await runSelfAudit(fresh, { now: now + 30 * 60_000 });
+  assert.equal(settled.started, true);
+  assert.equal(sent.length, 1);
+});
+
+test("a missing or unreadable deploy time never blocks the self-audit", async () => {
+  const { env } = world();
+  const now = Date.parse("2026-12-22T18:00:00Z");
+  assert.equal((await runSelfAudit({ ...env, VERSION_METADATA: { timestamp: "not a date" } }, { now })).started, true);
+});

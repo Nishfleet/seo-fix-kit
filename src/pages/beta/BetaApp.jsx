@@ -48,7 +48,6 @@ import {
   delay,
   loadAdmin
 } from "../../lib/requests.js";
-import { AdminDashboard } from "../admin/AdminDashboard.jsx";
 import { DeveloperApiPanel, ReportsPage } from "./CustomerDashboard.jsx";
 import { Overview } from "./HomePage.jsx";
 import { SitesPage } from "./SitesPage.jsx";
@@ -96,6 +95,9 @@ const TeaserReport = lazy(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
 );
 const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
+const AdminDashboard = lazy(() =>
+  import("../admin/AdminDashboard.jsx").then((module) => ({ default: module.AdminDashboard }))
+);
 const LookGallery = lazy(() => import("./LookGallery.jsx"));
 const ProblemPage = lazy(() =>
   import("../../components/look/ProblemPage.jsx").then((module) => ({ default: module.ProblemPage }))
@@ -735,7 +737,7 @@ export function BetaApp() {
     }
   }
 
-  async function rerunReport(source) {
+  async function rerunReport(source, morePages = 0) {
     setRerunStatus("loading");
     setRerunMessage("Starting a fresh check…");
     auditPollRef.current?.abort();
@@ -746,7 +748,7 @@ export function BetaApp() {
         method: "POST",
         body: {
           url: source.url,
-          maxPages: Number(source.summary?.maxPages || DEFAULT_CRAWL_PAGES),
+          maxPages: Number(morePages || source.summary?.maxPages || DEFAULT_CRAWL_PAGES),
           extractionRules: source.customExtraction?.rules || [],
           ...(source.crawlSettings ? { crawlSettings: { ...source.crawlSettings, reuseAuth: true } } : {})
         },
@@ -813,15 +815,17 @@ export function BetaApp() {
   if (isAdminRoute) {
     return shell(
       <div className="app-page app-page-wide">
-        <AdminDashboard
-          adminData={adminData}
-          adminMessage={adminMessage}
-          adminStatus={adminStatus}
-          adminToken={adminToken}
-          onLoad={() => loadAdmin(adminToken, setAdminData, setAdminStatus, setAdminMessage, () => setAdminToken(""))}
-          onTokenChange={setAdminToken}
-          onInviteCreated={() => loadAdmin("", setAdminData, setAdminStatus, setAdminMessage)}
-        />
+        <Suspense fallback={<LoadingAuditState message="Loading the admin dashboard" />}>
+          <AdminDashboard
+            adminData={adminData}
+            adminMessage={adminMessage}
+            adminStatus={adminStatus}
+            adminToken={adminToken}
+            onLoad={() => loadAdmin(adminToken, setAdminData, setAdminStatus, setAdminMessage, () => setAdminToken(""))}
+            onTokenChange={setAdminToken}
+            onInviteCreated={() => loadAdmin("", setAdminData, setAdminStatus, setAdminMessage)}
+          />
+        </Suspense>
       </div>
     );
   }
@@ -909,8 +913,15 @@ export function BetaApp() {
           {report && !report.teaser && (
             <Suspense fallback={<LoadingAuditState message="Loading report…" />}>
               <ReportView
-                onRerun={() => rerunReport(report)}
+                onRerun={(morePages) => rerunReport(report, morePages)}
+                onSchedule={() => createSchedule(report.url)}
                 report={report}
+                scheduled={(accountData?.schedules || []).some(
+                  (schedule) =>
+                    safeHostnameLabel(schedule.targetHost || schedule.targetUrl) === safeHostnameLabel(report.url)
+                )}
+                scheduleMessage={[].concat(scheduleMessage).join(" ")}
+                scheduleStatus={scheduleStatus}
                 rerunMessage={rerunMessage}
                 rerunStatus={rerunStatus}
               />
@@ -992,7 +1003,7 @@ export function BetaApp() {
 
   if (section === "developers") {
     return shell(
-      <div className="app-page settings-page">
+      <div className={newLookOn() ? "app-page nl-page settings-page" : "app-page settings-page"}>
         <PageHeader title="Developers" />
         <DeveloperApiPanel
           apiTokenSecret={apiTokenSecret}

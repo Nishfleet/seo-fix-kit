@@ -150,7 +150,7 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
               Pages
             </th>
             <th className="nl-num rl-wide" scope="col">
-              Problems
+              To fix
             </th>
             <SortHead className="rl-date" field="date" label="Date" onSort={onSort} sort={sort} />
           </tr>
@@ -171,7 +171,7 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
                 <td className="nl-num rl-score">{item.score ?? "—"}</td>
                 <td className={`nl-num rl-wide${change < 0 ? " nl-bad" : ""}`}>{changeText(item.scoreChange)}</td>
                 <td className="nl-num rl-wide">{count(item.pagesScanned)}</td>
-                <td className="nl-num rl-wide">{count(item.totalFindings)}</td>
+                <td className="nl-num rl-wide">{count(item.toFix ?? item.totalFindings)}</td>
                 <td className="rl-date">
                   {shortDate(item.createdAt || item.savedAt || item.generatedAt)}
                   <span aria-hidden="true" className="rl-chevron">
@@ -198,7 +198,7 @@ function LoadingTable() {
             <th className="nl-num rl-score">Score</th>
             <th className="nl-num rl-wide rl-change">Change</th>
             <th className="nl-num rl-wide">Pages</th>
-            <th className="nl-num rl-wide">Problems</th>
+            <th className="nl-num rl-wide">To fix</th>
             <th className="rl-date">Date</th>
           </tr>
         </thead>

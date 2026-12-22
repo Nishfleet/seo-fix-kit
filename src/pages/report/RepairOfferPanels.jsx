@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { newLookOn, wholePrice } from "../../lib/new-look.js";
 import { repairSprintEligibilityFromProposals } from "../../../shared/offers.js";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -259,7 +260,9 @@ export function FixQuotePanel({ report, hasPriorityFixes, compact = false }) {
   const checkoutDisabled = fixPackCheckoutDisabled({ hasPriorityFixes, pricingStatus: pricing.status, status });
   const priceLabel =
     pricing.status === "available"
-      ? pricing.displayPrice
+      ? newLookOn()
+        ? wholePrice(pricing.displayPrice)
+        : pricing.displayPrice
       : pricing.status === "loading"
         ? "Loading price…"
         : "Price unavailable";

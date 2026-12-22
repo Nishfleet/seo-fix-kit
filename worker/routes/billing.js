@@ -166,7 +166,7 @@ const AGENCY_OFFER = {
   name: "Agency Workspace",
   productKey: "seofixkit_agency_workspace",
   offerKey: OFFER_KEYS.AGENCY_WORKSPACE,
-  description: "Branded client reports, report domains, the audit widget, team seats and fix files for every report."
+  description: "Branded client reports, the audit widget, team seats and fix files for every report."
 };
 
 const SUBSCRIPTION_PLANS = {

@@ -184,7 +184,7 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
 
   await page.goto("/beta/reports");
   const row = page.getByRole("table", { name: "Reports" }).getByRole("row", { name: /acme-widgets\.example/ });
-  await expect(row.locator(".app-table-num").nth(1)).toHaveText("6");
+  await expect(row.locator(".app-table-num").nth(1)).toHaveText("5");
   if (!isMobile) await expect(row.locator(".app-table-num").nth(0)).toHaveText("3");
 
   await page.goto(`/beta/reports/${id}`);
@@ -315,6 +315,29 @@ test("an owner turns on a live score badge and its public score page", async ({ 
   await page.goto(scorePage);
   await expect(page.getByRole("heading", { level: 1, name: "acme-widgets.example" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Check your site free" })).toBeVisible();
+});
+
+test("an agency with no logo saves its branding and sees link dates as a day", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "branding");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+
+  await page.goto(`/beta/reports/${id}?look=old#share`);
+  const clientPanel = page.locator(".client-report-panel");
+  await expect(clientPanel.getByLabel("Logo URL")).toHaveValue("");
+  await clientPanel.getByLabel("Agency name").fill("Northlight Digital");
+  await clientPanel.getByRole("button", { name: "Save branding" }).click();
+  await expect(clientPanel.getByRole("status")).toContainText("Branding saved.");
+
+  await clientPanel.getByLabel("Expires after (days)").fill("30");
+  await clientPanel.getByRole("button", { name: "Create link" }).click();
+  await expect(clientPanel.locator(".client-share-row")).toContainText(/Expires \d{1,2} [A-Z][a-z]{2} \d{4}/);
 });
 
 test("an agency pastes a list of client sites and gets a result for each", async ({ page, request }, testInfo) => {
@@ -1317,6 +1340,7 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   expect(named).toBeLessThanOrEqual(answers);
   await expect(figure.locator("xpath=preceding-sibling::strong")).toHaveText(`${Math.round((named * 100) / answers)}%`);
   await expect(page.getByRole("heading", { name: "Who gets named" })).toBeVisible();
+  await expect(page.getByText(/didn't answer this week|answers? didn't come back/)).toBeVisible();
   const grid = page.getByRole("table", { name: "Each question, per engine" });
   await page.getByRole("tab", { name: /Missed by an engine/ }).click();
   await grid.getByRole("button").first().click();
@@ -1517,7 +1541,7 @@ test("the report in the new look leads with the path to a higher score and marks
 
   await page.goto(`/beta/reports/${id}?look=new`);
   const focal = page.getByRole("region", { name: "Score and what to fix first" });
-  await expect(focal.getByRole("heading", { name: /^After the first/ })).toBeVisible();
+  await expect(focal.getByRole("heading", { name: /^Score after the first/ })).toBeVisible();
   const path = focal.getByLabel(/^Score \d+ now, about \d+ after these fixes$/);
   const [now, after] = (await path.getAttribute("aria-label")).match(/\d+/g).map(Number);
   expect(after).toBeGreaterThan(now);
@@ -1531,7 +1555,72 @@ test("the report in the new look leads with the path to a higher score and marks
   await expect(page.getByRole("dialog", { name: "Missing meta description" })).toBeVisible();
   await expect(page.locator('li.rnl-row[aria-current="true"]')).toHaveCount(1);
   await page.keyboard.press("Escape");
+  await page.locator("summary", { hasText: "Severity" }).click();
+  await page.getByRole("button", { name: /^Critical/ }).click();
+  await expect(page.getByRole("tab", { name: /^To fix \d+$/ })).not.toHaveText(`To fix${total}`);
+  await page.getByRole("button", { name: "Clear Severity" }).click();
+  await expect(page.getByRole("tab", { name: new RegExp(`^To fix ${total}$`) })).toBeVisible();
+  await page.getByRole("tab", { name: /^History/ }).click();
+  await expect(page.getByText("No history yet")).toBeVisible();
   await page.getByRole("tab", { name: /^Pages/ }).click();
   await expect(page.locator(":root")).toHaveAttribute("data-look", "new");
   await page.screenshot({ path: testInfo.outputPath("report-new-look.png"), fullPage: true });
+
+  await page.goto(`/beta/reports/${id}?look=new&problem=${encodeURIComponent("Missing meta description")}`);
+  await expect(page.getByRole("dialog", { name: "Missing meta description" })).toBeVisible();
+});
+
+test("the busy report in the new look keeps the list in view and counts history like the top", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "report-busy");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await request.post("/__e2e/reports", {
+    data: { ownerEmail: email, daysAgo: 14, score: 40, reportUrl: "https://fernway-supply.example/" }
+  });
+  await request.post("/__e2e/reports", { data: { ownerEmail: email, daysAgo: 7, score: 47, busy: true } });
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, busy: true } })).json();
+
+  await page.goto(`/beta/reports/${id}?look=new`);
+  const focal = page.getByRole("region", { name: "Score and what to fix first" });
+  await expect(focal.getByText(/^8 open problems/)).toBeVisible();
+  if (!isMobile) await expect(page.locator("li.rnl-row").first()).toBeInViewport();
+  const collections = focal.getByRole("button", { name: /^Show only \/collections: 96 pages/ });
+  await collections.click();
+  await expect(collections).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("tab", { name: /^To fix \d+$/ })).not.toHaveText(/To fix\s*8$/);
+  await collections.click();
+
+  await page
+    .getByRole("button", { name: /Canonical tag points to the staging site/ })
+    .first()
+    .click();
+  await expect(page.getByText("Same problem on 2 of 96 pages under /collections.")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("tab", { name: /^Pages/ }).click();
+  const scores = await page
+    .getByRole("table", { name: "Crawled pages" })
+    .locator(".page-table-row:not(.page-table-head) .page-table-cell:nth-child(2)")
+    .allInnerTexts();
+  const numbers = scores.map(Number).filter(Number.isFinite);
+  expect(numbers.slice(0, 20)).toEqual([...numbers.slice(0, 20)].sort((a, b) => a - b));
+
+  await page.getByRole("tab", { name: /^History/ }).click();
+  const checks = page.getByRole("table", { name: "Each check of this site, newest first" });
+  await expect(checks.getByRole("row")).toHaveCount(4);
+  if (isMobile) await expect(checks.getByRole("row").nth(1)).toContainText("8 open");
+  else await expect(checks.getByRole("row").nth(1).getByRole("cell").last()).toHaveText("8");
+  await checks
+    .getByRole("button", { name: /this report|^\d+ \w+/ })
+    .last()
+    .click();
+  await expect(checks.getByRole("heading", { name: /^Fixed|^New/ }).first()).toBeVisible();
 });

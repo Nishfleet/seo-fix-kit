@@ -511,3 +511,7 @@
     max-height: none;
   }
 }
+
+:root[data-look="new"] .akit-nl-pick-pages {
+  color: var(--ink-2);
+}

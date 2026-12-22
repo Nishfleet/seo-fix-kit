@@ -1,6 +1,14 @@
 import { useId, useState } from "react";
 import { chartDomain } from "../../lib/chart-domain.js";
 
+function scaleTicks(low, high) {
+  const span = Math.max(1, high - low);
+  const step = [1, 2, 5, 10, 20, 25, 50].find((size) => span / size <= 4) || 50;
+  const ticks = [];
+  for (let tick = Math.ceil(low / step) * step; tick <= high; tick += step) ticks.push(tick);
+  return ticks;
+}
+
 /** @typedef {{ label: string, value: number }} ChartPoint
  */
 
@@ -12,7 +20,8 @@ import { chartDomain } from "../../lib/chart-domain.js";
  *   seriesLabel?: string,
  *   domain?: [number, number],
  *   height?: number,
- *   formatValue?: (value: number) => string
+ *   formatValue?: (value: number) => string,
+ *   scale?: boolean
  * }} props
  */
 export function ScoreChart({
@@ -23,7 +32,8 @@ export function ScoreChart({
   seriesLabel = "Score",
   domain,
   height = 220,
-  formatValue = (value) => String(Math.round(value))
+  formatValue = (value) => String(Math.round(value)),
+  scale = false
 }) {
   const [active, setActive] = useState(/** @type {number | null} */ (null));
   const tableId = useId();
@@ -35,6 +45,7 @@ export function ScoreChart({
   const line = (series) =>
     series.map((point, index) => `${x(index, series.length).toFixed(2)},${y(point.value).toFixed(2)}`).join(" ");
   if (!count) return null;
+  const ticks = scale ? scaleTicks(low, high) : [];
   const pick = (clientX, rect) => {
     const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
     setActive(Math.round(ratio * (count - 1)));
@@ -81,7 +92,7 @@ export function ScoreChart({
         aria-valuemin={0}
         aria-valuenow={active ?? count - 1}
         aria-valuetext={announce(active ?? count - 1)}
-        className="nl-chart-plot"
+        className={scale ? "nl-chart-plot nl-chart-scaled" : "nl-chart-plot"}
         onBlur={() => setActive(null)}
         onKeyDown={onKeyDown}
         onPointerLeave={() => setActive(null)}
@@ -90,6 +101,20 @@ export function ScoreChart({
         style={{ height }}
         tabIndex={0}
       >
+        {ticks.map((tick) => (
+          <span aria-hidden="true" className="nl-chart-grid" key={tick} style={{ top: `${y(tick)}%` }}>
+            <span>{formatValue(tick)}</span>
+          </span>
+        ))}
+        {scale &&
+          points.map((at, index) => (
+            <span
+              aria-hidden="true"
+              className="nl-chart-mark"
+              key={`${at.label}-${index}`}
+              style={{ left: `${x(index)}%`, top: `${y(at.value)}%` }}
+            />
+          ))}
         <svg aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 100 100">
           {compare && compare.length > 1 && (
             <polyline
@@ -125,7 +150,7 @@ export function ScoreChart({
           </>
         )}
       </div>
-      <div aria-hidden="true" className="nl-chart-axis">
+      <div aria-hidden="true" className={scale ? "nl-chart-axis nl-chart-scaled" : "nl-chart-axis"}>
         <span>{points[0].label}</span>
         {count > 1 && <span>{points[count - 1].label}</span>}
       </div>

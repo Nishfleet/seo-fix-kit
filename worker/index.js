@@ -12,6 +12,7 @@ import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.j
 import * as support from "./routes/support.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
+import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
 import { shellWithSummary, wantsInlineSummary } from "./lib/beta-shell.js";
 import { isSafeUuid } from "./lib/text.js";
 import { apiRateLimits, rateLimitHeaders } from "./lib/api-key-caps.js";
@@ -1027,6 +1028,11 @@ const feedback = {
   listFeedback: lazy(load_feedback, "listFeedback"),
   approveFeedback: lazy(load_feedback, "approveFeedback")
 };
+const load_subscription_payments = () => import("./routes/subscription-payments.js");
+const subscriptionPaymentRoutes = {
+  subscriptionPayments: lazy(load_subscription_payments, "subscriptionPayments"),
+  subscriptionReceipt: lazy(load_subscription_payments, "subscriptionReceipt")
+};
 const load_retention = () => import("./routes/retention.js");
 const retention = {
   billingLifecycle: lazy(load_retention, "billingLifecycle"),
@@ -1094,9 +1100,9 @@ app.use("*", async (c, next) => {
   await next();
   if (c.req.method !== "GET" || !c.res || c.res.status !== 200) return;
   if (!LIVE_COPY_TYPES.test(c.res.headers.get("content-type") || "")) return;
-  if (liveCmsNames(c.env).length === 3) return;
+  if (liveCmsNames(c.env).length === 3 && reportDomainsOn(c.env)) return;
   const text = await c.res.clone().text();
-  const live = withLiveCmsClaims(text, c.env);
+  const live = withLiveReportDomainClaims(withLiveCmsClaims(text, c.env), c.env);
   if (live === text) return;
   const headers = new Headers(c.res.headers);
   headers.delete("content-length");
@@ -1336,6 +1342,8 @@ app.post("/api/billing/nonprofit-request", route(packaging.createNonprofitReques
 app.get("/api/billing/summary", route(getBillingSummary));
 app.post("/api/billing/portal", route(openBillingPortal));
 app.get("/api/billing/lifecycle", route(retention.billingLifecycle));
+app.get("/api/billing/subscription-payments", route(subscriptionPaymentRoutes.subscriptionPayments));
+app.get("/api/billing/receipts/:paymentId", route(subscriptionPaymentRoutes.subscriptionReceipt));
 app.post("/api/billing/cancel", route(retention.cancelPlan));
 app.post("/api/billing/save", route(retention.acceptSaveOffer));
 app.post("/api/billing/keep", route(retention.keepPlan));
