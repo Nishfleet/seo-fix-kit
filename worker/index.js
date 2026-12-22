@@ -11,6 +11,7 @@ import { referralsOn } from "./lib/referrals.js";
 import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.js";
 import * as support from "./routes/support.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
+import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { shellWithSummary, wantsInlineSummary } from "./lib/beta-shell.js";
 import { isSafeUuid } from "./lib/text.js";
 import { apiRateLimits, rateLimitHeaders } from "./lib/api-key-caps.js";
@@ -1085,6 +1086,23 @@ app.use("*", async (c, next) => {
   const marked = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
   c.res = undefined;
   c.res = marked;
+});
+
+const LIVE_COPY_TYPES = /^text\/(html|plain|markdown)/;
+
+app.use("*", async (c, next) => {
+  await next();
+  if (c.req.method !== "GET" || !c.res || c.res.status !== 200) return;
+  if (!LIVE_COPY_TYPES.test(c.res.headers.get("content-type") || "")) return;
+  if (liveCmsNames(c.env).length === 3) return;
+  const text = await c.res.clone().text();
+  const live = withLiveCmsClaims(text, c.env);
+  if (live === text) return;
+  const headers = new Headers(c.res.headers);
+  headers.delete("content-length");
+  const rewritten = new Response(live, { status: c.res.status, statusText: c.res.statusText, headers });
+  c.res = undefined;
+  c.res = rewritten;
 });
 
 app.use("*", async (c, next) => {
