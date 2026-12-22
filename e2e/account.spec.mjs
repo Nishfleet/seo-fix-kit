@@ -1273,6 +1273,27 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await more.click();
   await expect(page.getByRole("button", { name: /^Check now/ })).toBeDisabled();
   await expect(page.getByRole("button", { name: /^Check now/ })).toContainText("Already checked in the last 24 hours");
+  await page.keyboard.press("Escape");
+
+  await page.goto("/beta/ai-visibility?look=new");
+  await expect(page.getByRole("heading", { level: 1, name: "AI visibility" })).toBeVisible();
+  const figure = page.getByText(/^\d+ of \d+ answers$/);
+  await expect(figure).toBeVisible();
+  const [named, answers] = (await figure.innerText()).match(/\d+/g).map(Number);
+  expect(named).toBeLessThanOrEqual(answers);
+  await expect(figure.locator("xpath=preceding-sibling::strong")).toHaveText(`${Math.round((named * 100) / answers)}%`);
+  await expect(page.getByRole("heading", { name: "Who gets named" })).toBeVisible();
+  const grid = page.getByRole("table", { name: "Each question, per engine" });
+  await page.getByRole("tab", { name: /Missed by an engine/ }).click();
+  await grid.getByRole("button").first().click();
+  await expect(grid.locator('tr[aria-current="true"]')).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.screenshot({
+    path: testInfo.outputPath(`ai-visibility-new-${isMobile ? "phone" : "desktop"}.png`),
+    fullPage: true
+  });
+  await page.goto("/beta/ai-visibility?look=old");
+  await expect(page.getByText(/AI assistants mention you in/)).toBeVisible();
 });
 
 test("a report owner uploads a competitor's Top Pages export and gets a content calendar", async ({
