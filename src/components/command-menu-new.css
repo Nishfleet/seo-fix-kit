@@ -1,0 +1,106 @@
+:root[data-look="new"] .command-menu.command-nl {
+  background: var(--surface-card, white);
+  border: 1px solid var(--line-1);
+  border-radius: 12px;
+  box-shadow: 0 16px 48px color-mix(in srgb, var(--ink) 16%, transparent);
+  color: var(--ink);
+  margin-top: 10vh;
+  width: min(600px, calc(100vw - 32px));
+}
+
+:root[data-look="new"] .command-menu.command-nl[open] {
+  animation: command-nl-in 150ms ease-out;
+}
+
+:root[data-look="new"] .command-menu.command-nl::backdrop {
+  backdrop-filter: none;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+@keyframes command-nl-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.99);
+  }
+}
+
+:root[data-look="new"] .command-nl .command-menu-input {
+  border-bottom: 1px solid var(--line-1);
+  color: var(--ink);
+  font-size: 15px;
+  height: 52px;
+  padding: 0 20px;
+}
+
+:root[data-look="new"] .command-nl .command-menu-input:focus-visible {
+  box-shadow: none;
+}
+
+:root[data-look="new"] .command-nl .command-menu-input::placeholder {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .command-nl-list {
+  display: block;
+  padding: 6px 8px 8px;
+}
+
+:root[data-look="new"] .command-nl-group {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 10px 12px 4px;
+}
+
+:root[data-look="new"] .command-nl-option {
+  align-items: baseline;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  min-height: 36px;
+  padding: 8px 12px;
+}
+
+:root[data-look="new"] .command-nl-option[aria-selected="true"] {
+  background: var(--surface-well);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-look="new"] .command-nl-label {
+  font-size: 14px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .command-nl-option small {
+  color: var(--ink-3);
+  flex-shrink: 0;
+  font-size: 12px;
+}
+
+:root[data-look="new"] .command-nl-empty {
+  color: var(--ink-2);
+  font-size: 14px;
+  padding: 20px;
+}
+
+:root[data-look="new"] .command-nl-empty .text-button {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+:root[data-look="new"] .command-nl .command-menu-foot {
+  border-top: 1px solid var(--line-1);
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="new"] .command-menu.command-nl[open] {
+    animation: none;
+  }
+}
