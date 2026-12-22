@@ -263,8 +263,10 @@ async function fakeAnswerEngine(url, init) {
 }
 
 const sentEmails = [];
-/** Every database call on a request with the x-e2e-db-delay header waits that many milliseconds, so a test can make the
+/** Every database call on a request with the x-e2e-slow-db header waits SLOW_DB_MS, so a test can make the
  * account summary slow while the page shell itself stays fast. */
+const SLOW_DB_MS = 1500;
+
 function slowDatabase(database, ms) {
   const wrap = (target) =>
     new Proxy(target, {
@@ -564,7 +566,7 @@ const server = http.createServer(async (request, response) => {
     const pending = [];
     const ctx = { waitUntil: (promise) => pending.push(promise), passThroughOnException() {} };
     let requestEnv = request.headers["x-e2e-teaser"] === "true" ? { ...env, SEOFIXKIT_TEASER_REPORTS: "true" } : env;
-    const dbDelay = Math.min(Math.max(Number(request.headers["x-e2e-db-delay"]) || 0, 0), 5000);
+    const dbDelay = request.headers["x-e2e-slow-db"] === "true" ? SLOW_DB_MS : 0;
     if (dbDelay > 0) requestEnv = { ...requestEnv, WAITLIST_DB: slowDatabase(requestEnv.WAITLIST_DB, dbDelay) };
     const result = await worker.fetch(new Request(url, { method: request.method, headers, body }), requestEnv, ctx);
 

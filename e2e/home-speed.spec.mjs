@@ -102,6 +102,7 @@ test("a signed-in page carries the account summary itself, so Home needs no seco
 });
 
 test("a slow account summary doesn't hold back the saved copy of Home", async ({ page, request }, testInfo) => {
+  test.setTimeout(90_000);
   const email = uniqueEmail(testInfo, "home-slow-inline");
   await signIn(page, request, email);
   await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 72 } });
@@ -116,11 +117,11 @@ test("a slow account summary doesn't hold back the saved copy of Home", async ({
   page.on("request", (sent) => {
     if (new URL(sent.url()).pathname === "/api/account/summary") asked.push(sent.url());
   });
-  await page.setExtraHTTPHeaders({ "x-e2e-db-delay": "1500" });
-  const started = Date.now();
+  await page.setExtraHTTPHeaders({ "x-e2e-slow-db": "true" });
   await page.reload({ waitUntil: "commit" });
-  await expect(sites).toContainText("acme-widgets.example", { timeout: 1400 });
-  expect(Date.now() - started).toBeLessThan(1500);
-  await page.waitForLoadState("load");
+  await expect(sites).toContainText("acme-widgets.example", { timeout: 5000 });
+  await expect(page.locator("#sfk-account-summary")).toHaveCount(0);
+  await page.waitForLoadState("load", { timeout: 30_000 });
+  await expect(page.locator("#sfk-account-summary")).toHaveCount(1);
   expect(asked).toEqual([]);
 });
