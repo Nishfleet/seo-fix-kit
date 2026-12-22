@@ -154,9 +154,9 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
           <h2>Approve the fixes you want made</h2>
         </div>
         <div className="proposal-summary">
-          <span>{approvedCount} approved</span>
-          <span>{executableCount} supported</span>
-          <span>{proposals.length} total</span>
+          <span>{`${approvedCount} approved`}</span>
+          <span>{`${executableCount} supported`}</span>
+          <span>{`${proposals.length} total`}</span>
         </div>
       </div>
       <div className={`repair-sprint-strip ${currentRepairSprint.status}`}>
@@ -308,7 +308,7 @@ export function FixQuotePanel({ report, hasPriorityFixes, compact = false }) {
         <div>
           <p className="paid-panel-lead">
             <strong>Your fix files come with the Fix Pack</strong>
-            <span>{priceLabel}, one-time for this report.</span>
+            <span>{`${priceLabel}, one-time for this report.`}</span>
           </p>
           <details className="paid-panel-more">
             <summary>What you get</summary>
