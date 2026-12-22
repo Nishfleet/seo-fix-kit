@@ -148,7 +148,7 @@ export function ReportsPage({ accountData, message, status, onRetry }) {
         description="Every audit you run is saved here for 30 days."
         actions={
           <Link className="app-button" to="/beta#new-audit">
-            New audit
+            Run an audit
           </Link>
         }
       />
