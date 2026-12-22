@@ -64,7 +64,7 @@ export function IntegrationsList() {
     },
     {
       name: "Your CMS",
-      text: "Publish fixes to WordPress, Shopify, Webflow and more.",
+      text: "Publish fixes to WordPress, Ghost, Contentful and more.",
       state: { label: "Per site", tone: "muted" },
       to: "/beta/sites"
     },

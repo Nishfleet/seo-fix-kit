@@ -1,7 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { apiFetch } from "../../api.js";
-import { writeAdCopy } from "../../lib/requests.js";
+import { fetchGoogleStatus, writeAdCopy } from "../../lib/requests.js";
+import { queryKeys } from "../../lib/queries.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { formatCount } from "../../lib/format.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
@@ -325,7 +327,22 @@ function AiAdCopy({ reportId, accounts = [] }) {
   );
 }
 
+const joinOr = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`);
+
+function useConnectableAds() {
+  const status = (path) => () => apiFetch(path, { requireOkFlag: false });
+  const google = useQuery({ queryKey: queryKeys.google, queryFn: fetchGoogleStatus, retry: false });
+  const microsoft = useQuery({ queryKey: ["microsoft-ads"], queryFn: status("/api/microsoft-ads"), retry: false });
+  const openai = useQuery({ queryKey: ["openai-ads"], queryFn: status("/api/openai-ads"), retry: false });
+  return [
+    google.data?.adsReady && PLATFORM_NAMES.google,
+    microsoft.data?.configured && PLATFORM_NAMES.microsoft,
+    openai.data?.configured && PLATFORM_NAMES.openai
+  ].filter(Boolean);
+}
+
 export default function PaidAdsPanel({ ads, reportId }) {
+  const connectable = useConnectableAds();
   const plan = ads.keywordPlan || { alreadyWinning: [], bidGaps: [] };
   const copy = ads.adCopy || { headlines: [], descriptions: [] };
   const dropped = ads.clickIds?.dropped || [];
@@ -343,7 +360,8 @@ export default function PaidAdsPanel({ ads, reportId }) {
           {!ads.account &&
             !ads.microsoftAccount &&
             !ads.openaiAccount &&
-            "Connect Google Ads, Microsoft Advertising or OpenAI Ads on Sites to check spend, search terms and Quality Score too."}
+            connectable.length > 0 &&
+            `Connect ${joinOr(connectable)} on Sites to check spend, search terms and Quality Score too.`}
         </p>
       </div>
       <ul className="paid-ads-checks">
