@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, lazy, Suspense, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
-import { PageHeader } from "../../components/AppShell.jsx";
-import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
-import { formatDate } from "../../lib/format.js";
+import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { Icon } from "../../components/Icon.jsx";
 import { queryKeys } from "../../lib/queries.js";
+import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import {
   addAiVisibilitySite,
   fetchAiVisibility,
@@ -32,6 +32,7 @@ import { TableExport } from "../../components/TableExport.jsx";
 import { countryName } from "../../lib/countries.js";
 import { CodingAgentPanel } from "./CodingAgentPanel.jsx";
 import { AiFollowUps } from "./AiFollowUps.jsx";
+import "./ai-visibility-page.css";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -49,84 +50,130 @@ const lines = (value) =>
 const competitorsFromText = (value) =>
   lines(value.replaceAll(",", "\n")).map((entry) => (entry.includes(".") ? { url: entry } : { name: entry }));
 
+const listText = (items) => new Intl.ListFormat("en", { type: "conjunction" }).format(items);
+const shortDate = (value) => new Intl.DateTimeFormat("en", { day: "numeric", month: "short" }).format(new Date(value));
+const ROWS_SHOWN = 8;
+
+const VIEWS = {
+  scores: "Scores and trend",
+  competitors: "Competitors",
+  sources: "Sources AI cites",
+  next: "What to do next",
+  followups: "Questions AI suggests next",
+  changes: "Did a change move AI answers?",
+  demand: "AI search demand",
+  answers: "Every answer",
+  settings: "Questions and settings",
+  add: "Track another site"
+};
+
+function usePageParams() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const params = new URLSearchParams(location.search);
+  const set = (patch) => {
+    const next = new URLSearchParams(window.location.search);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    const search = next.toString();
+    navigate(`${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`, { replace: true });
+  };
+  return { params: { site: params.get("site") || "", view: params.get("view") || "" }, setParams: set };
+}
+
 export function AiVisibilityPage() {
   const query = useQuery({ queryKey: queryKeys.aiVisibility, queryFn: fetchAiVisibility });
+  const { params, setParams } = usePageParams();
   const data = query.data;
   const engines = (data?.engines || []).filter((engine) => engine.on);
+  if (!data)
+    return (
+      <div className="app-page aiv-page">
+        <Head title="AI visibility" />
+        {query.isPending && <SkeletonRows rows={3} label="Loading AI visibility" />}
+        {query.isError && <LoadError message={query.error.message} onRetry={() => query.refetch()} />}
+      </div>
+    );
+  if (!data.plan.included) return <Locked />;
+  if (!data.sites.length) return <FirstSite engines={engines} limit={data.plan.siteLimit} ready={data.ready} />;
+  const site = data.sites.find((row) => row.host === params.site) || data.sites[0];
   return (
-    <div className="app-page">
-      <PageHeader
+    <SiteView
+      data={data}
+      engines={engines}
+      key={site.id}
+      onParams={setParams}
+      site={site}
+      sites={data.sites}
+      view={VIEWS[params.view] && (params.view !== "demand" || data.demandOn) ? params.view : ""}
+    />
+  );
+}
+
+function Head({ title, description = null, actions = null, children = null }) {
+  return (
+    <header className="aiv-head">
+      <div className="aiv-head-text">
+        <h1>{title}</h1>
+        {description && <p>{description}</p>}
+        {children}
+      </div>
+      {actions && <div className="aiv-head-actions">{actions}</div>}
+    </header>
+  );
+}
+
+const Locked = () => (
+  <div className="app-page aiv-page">
+    <Head title="AI visibility" />
+    <section className="aiv-blank" aria-labelledby="aiv-locked">
+      <h2 id="aiv-locked">See what AI answers say about you</h2>
+      <p>
+        Every week we ask the answer engines the questions your buyers ask, then show how often you are named, how often
+        a competitor is named instead, and which sites they quote. Included with the Pro and Agency Workspace plans.
+      </p>
+      <a className="app-button" href="/beta/billing">
+        See plans
+      </a>
+    </section>
+  </div>
+);
+
+const engineNames = (engines) =>
+  listText(
+    engines
+      .filter((engine) => !engine.optIn)
+      .map((engine) => PROVIDER_LABELS[engine.key])
+      .filter(Boolean)
+  );
+
+function FirstSite({ engines, limit, ready }) {
+  return (
+    <div className="app-page aiv-page">
+      <Head
         title="AI visibility"
-        description="Which buyer questions AI answer engines answer with your brand, which with a competitor, what they get wrong and which sources they cite. Checked every week, with your top questions checked daily if you choose."
+        description={`See how often ${engineNames(engines) || "AI answer engines"} name your brand when buyers ask about what you sell.`}
       />
-      {query.isPending && <SkeletonRows rows={3} label="Loading AI visibility" />}
-      {query.isError && <LoadError message={query.error.message} onRetry={() => query.refetch()} />}
-      {data && !data.plan.included && <LockedCard />}
-      {data?.plan.included && (
-        <>
-          <DataAllowanceMeter />
-          {!data.ready && (
-            <StatusMessage tone="info">
-              Checks are not switched on yet. Add your sites now: the first check runs as soon as they are.
-            </StatusMessage>
-          )}
-          {data.ready && (
-            <p className="app-card-subtle aiv-engines">
-              We ask{" "}
-              {new Intl.ListFormat("en", { type: "conjunction" }).format(
-                engines
-                  .filter((engine) => !engine.optIn)
-                  .map((engine) => PROVIDER_LABELS[engine.key])
-                  .filter(Boolean)
-              )}{" "}
-              with live web search on. Yahoo Scout isn&apos;t asked directly, because no data source offers it per
-              question. It answers with Claude and Bing&apos;s index, so your Claude results are the closest guide, and
-              you can check it yourself at{" "}
-              <a href="https://scout.yahoo.com/" target="_blank" rel="noreferrer">
-                scout.yahoo.com
-              </a>
-              .
-            </p>
-          )}
-          <AddSiteCard full={data.sites.length >= data.plan.siteLimit} limit={data.plan.siteLimit} />
-          {data.sites.length ? (
-            data.sites.map((site) => (
-              <SiteCard
-                dailyTopLimit={data.plan.dailyTopLimit || 0}
-                demandOn={Boolean(data.demandOn)}
-                engines={engines}
-                key={site.id}
-                ready={data.ready}
-                repeatLimit={data.plan.repeatLimit || 1}
-                site={site}
-              />
-            ))
-          ) : (
-            <EmptyState icon="sparkle">No sites tracked yet. Add one above.</EmptyState>
-          )}
-        </>
-      )}
+      <section className="aiv-blank" aria-labelledby="aiv-add">
+        <h2 id="aiv-add">
+          Track a site <HelpLink article="ai-visibility" label="AI visibility" />
+        </h2>
+        <p>
+          We write the questions from your latest audit and your Search Console queries, and take competitors from your
+          benchmark. You can edit both after. Up to {limit} sites on your plan.
+        </p>
+        {!ready && (
+          <p className="app-card-subtle">Checks are not switched on yet. The first one runs as soon as they are.</p>
+        )}
+        <AddSiteForm />
+      </section>
     </div>
   );
 }
 
-const LockedCard = () => (
-  <section className="app-card" aria-labelledby="aiv-locked">
-    <div className="app-card-head">
-      <h2 id="aiv-locked">See what AI answers say about you</h2>
-    </div>
-    <p className="app-card-text">
-      Every week we ask the answer engines the questions your buyers ask, then show how often you are named, how often a
-      competitor is named instead, and which sites they quote, with the pages to publish and the listings to win.
-      Included with the Pro and Agency Workspace plans.
-    </p>
-    <a className="app-button" href="/beta/billing">
-      See plans
-    </a>
-  </section>
-);
-
-function AddSiteCard({ full, limit }) {
+function AddSiteForm({ full = false, onAdded = () => {} }) {
   const queryClient = useQueryClient();
   const [url, setUrl] = useState("");
   const [competitors, setCompetitors] = useState("");
@@ -136,6 +183,7 @@ function AddSiteCard({ full, limit }) {
       setUrl("");
       setCompetitors("");
       queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
+      onAdded();
     }
   });
   const submit = (event) => {
@@ -143,53 +191,56 @@ function AddSiteCard({ full, limit }) {
     add.mutate({ url, ...(competitors.trim() ? { competitors: competitorsFromText(competitors) } : {}) });
   };
   return (
-    <section className="app-card" aria-labelledby="aiv-add">
-      <div className="app-card-head">
-        <h2 id="aiv-add">
-          Track a site <HelpLink article="ai-visibility" label="AI visibility" />
-        </h2>
-        <span className="app-progress-label">Up to {limit} sites on your plan</span>
-      </div>
-      <p className="app-card-text">
-        We write the questions from your latest audit and your Search Console queries, and take competitors from your
-        benchmark. You can edit both after.
-      </p>
-      <form className="aiv-form" onSubmit={submit}>
-        <label htmlFor="aiv-url">Your site</label>
-        <input
-          autoCapitalize="none"
-          id="aiv-url"
-          inputMode="url"
-          onChange={(event) => setUrl(event.target.value)}
-          placeholder="example.com"
-          required
-          spellCheck={false}
-          value={url}
-        />
-        <label htmlFor="aiv-competitors">Competitors (optional, comma separated)</label>
-        <input
-          autoCapitalize="none"
-          id="aiv-competitors"
-          onChange={(event) => setCompetitors(event.target.value)}
-          placeholder="rival.com, other.io"
-          spellCheck={false}
-          value={competitors}
-        />
-        <button className="app-button" disabled={add.isPending || full} type="submit">
-          {full ? "Site limit reached" : add.isPending ? "Adding…" : "Start tracking"}
-        </button>
-        {add.error && <StatusMessage tone="error">{add.error.message}</StatusMessage>}
-      </form>
-    </section>
+    <form className="aiv-form" onSubmit={submit}>
+      <label htmlFor="aiv-url">Your site</label>
+      <input
+        autoCapitalize="none"
+        id="aiv-url"
+        inputMode="url"
+        onChange={(event) => setUrl(event.target.value)}
+        placeholder="example.com"
+        required
+        spellCheck={false}
+        value={url}
+      />
+      <label htmlFor="aiv-competitors">Competitors (optional, comma separated)</label>
+      <input
+        autoCapitalize="none"
+        id="aiv-competitors"
+        onChange={(event) => setCompetitors(event.target.value)}
+        placeholder="rival.com, other.io"
+        spellCheck={false}
+        value={competitors}
+      />
+      <button className="app-button" disabled={add.isPending || full} type="submit">
+        {full ? "Site limit reached" : add.isPending ? "Adding…" : "Start tracking"}
+      </button>
+      {add.error && <StatusMessage tone="error">{add.error.message}</StatusMessage>}
+    </form>
   );
 }
 
-function SiteCard({ site, ready, repeatLimit, dailyTopLimit, demandOn = false, engines = [] }) {
+const answered = (row) => Object.values(row.providers || {}).filter((cell) => cell && !cell.error);
+
+function mostNamed(cells) {
+  const counts = new Map();
+  for (const cell of cells)
+    if (!cell.mentioned) for (const name of cell.competitors || []) counts.set(name, (counts.get(name) || 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+}
+
+function questionRows(summary) {
+  const lost = new Set((summary.lostCitations || []).filter((row) => !row.withinNoise).map((row) => row.prompt));
+  return (summary.prompts || []).map((row) => {
+    const cells = answered(row);
+    const named = cells.some((cell) => cell.mentioned);
+    return { ...row, named, lost: lost.has(row.prompt), instead: named ? "" : mostNamed(cells) };
+  });
+}
+
+function SiteView({ data, site, sites, engines, view, onParams }) {
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [verdicts, setVerdicts] = useState(false);
-  const [demand, setDemand] = useState(false);
+  const [question, setQuestion] = useState(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
   const run = useMutation({ mutationFn: () => runAiVisibilitySite(site.id), onSuccess: refresh });
   const toggle = useMutation({
@@ -198,153 +249,541 @@ function SiteCard({ site, ready, repeatLimit, dailyTopLimit, demandOn = false, e
   });
   const remove = useMutation({ mutationFn: () => removeAiVisibilitySite(site.id), onSuccess: refresh });
   const summary = site.latest?.summary;
-  const brand = summary?.shareOfVoice?.find((row) => row.isBrand);
   const error = run.error || toggle.error || remove.error;
+  const asked = summary?.engines?.length
+    ? summary.engines.map((key) => PROVIDER_LABELS[key] || key)
+    : engines.filter((engine) => !engine.optIn).map((engine) => PROVIDER_LABELS[engine.key] || engine.key);
+  const count = site.prompts.length + (site.local?.areas?.length || 0) * 2;
+  const status = site.running
+    ? `Checking now: ${site.running.progress.done} of ${site.running.progress.total} answers`
+    : site.dailyRunning
+      ? "Checking your top questions now"
+      : site.latest
+        ? `Last checked ${shortDate(site.latest.finishedAt)}`
+        : data.ready
+          ? "First check starts within 15 minutes."
+          : "Waiting for checks to be switched on.";
+  const open = (key) => onParams({ site: sites.length > 1 ? site.host : "", view: key });
+  const close = () => onParams({ view: "" });
+  const canRun = data.ready && site.canRunNow && !run.isPending;
+  const items = [
+    ...(summary
+      ? [
+          "scores",
+          "competitors",
+          "sources",
+          "next",
+          "followups",
+          "changes",
+          ...(data.demandOn ? ["demand"] : []),
+          "answers"
+        ]
+      : []
+    ).map((key) => ({ key, label: VIEWS[key], onSelect: () => open(key) })),
+    { divider: true, key: "site" },
+    {
+      key: "run",
+      label: site.running || site.dailyRunning ? "Checking…" : site.canRunNow ? "Check now" : "Checked today",
+      disabled: !canRun,
+      onSelect: () => run.mutate()
+    },
+    { key: "settings", label: "Questions and settings", onSelect: () => open("settings") },
+    { key: "add", label: "Track another site", onSelect: () => open("add") },
+    {
+      key: "pause",
+      label: site.status === "paused" ? "Resume weekly checks" : "Pause weekly checks",
+      disabled: toggle.isPending,
+      onSelect: () => toggle.mutate()
+    },
+    {
+      key: "remove",
+      label: "Stop tracking this site",
+      danger: true,
+      disabled: remove.isPending,
+      onSelect: () => window.confirm(`Stop tracking ${site.host} and delete its history?`) && remove.mutate()
+    }
+  ];
   return (
-    <section className="app-card aiv-site" aria-label={`AI visibility for ${site.host}`}>
-      <div className="app-card-head">
-        <div>
-          <h2>
-            {site.brand.name} <span className="aiv-host">{site.host}</span>
-          </h2>
-          <p className="app-card-subtle">
-            {site.running ? (
-              <>
-                Checking now: {site.running.progress.done} of {site.running.progress.total} answers
-              </>
-            ) : site.dailyRunning ? (
-              "Checking your top questions now"
-            ) : site.latest ? (
-              <>Last checked {formatDate(site.latest.finishedAt)}</>
-            ) : ready ? (
-              "First check starts within 15 minutes."
-            ) : (
-              "Waiting for checks to be switched on."
-            )}
-            {site.status === "paused" && " · Paused"}
-            {site.market && ` · Asked from: ${countryName(site.market)}`}
-          </p>
-        </div>
-        <div className="site-row-actions">
-          {ready && (
-            <button
-              className="app-button-secondary"
-              disabled={run.isPending || !site.canRunNow}
-              onClick={() => run.mutate()}
-              title={site.canRunNow ? undefined : "Checked in the last 24 hours"}
-              type="button"
-            >
-              {site.running || site.dailyRunning ? "Checking…" : site.canRunNow ? "Check now" : "Checked today"}
+    <div className="app-page aiv-page">
+      <Head
+        actions={
+          <>
+            <MoreMenu items={items} />
+            <button className="app-button aiv-primary" onClick={() => open("settings")} type="button">
+              <Icon name="plus" size={16} />
+              Add questions
             </button>
-          )}
-          <button className="app-button-secondary" onClick={() => setEditing((value) => !value)} type="button">
-            {editing ? "Close" : "Edit"}
-          </button>
-          <button className="text-button" disabled={toggle.isPending} onClick={() => toggle.mutate()} type="button">
-            {site.status === "paused" ? "Resume" : "Pause"}
-          </button>
+          </>
+        }
+        description={
+          <>
+            {count} question{count === 1 ? "" : "s"} asked to {listText(asked)} every week · {status}
+            {site.status === "paused" && " · Paused"}
+          </>
+        }
+        title="AI visibility"
+      >
+        {sites.length > 1 && (
+          <nav aria-label="Tracked sites" className="aiv-site-switch">
+            {sites.map((row) => (
+              <button
+                aria-current={row.id === site.id ? "page" : undefined}
+                key={row.id}
+                onClick={() => onParams({ site: row.host, view: "" })}
+                type="button"
+              >
+                {row.host}
+              </button>
+            ))}
+          </nav>
+        )}
+      </Head>
+      {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      <section aria-label={`AI visibility for ${site.host}`} className="aiv-body">
+        {summary ? (
+          <>
+            <Hero site={site} summary={summary} />
+            <Questions
+              engines={summary.engines || Object.keys(summary.byProvider || {})}
+              onOpen={setQuestion}
+              summary={summary}
+            />
+          </>
+        ) : (
+          <p className="aiv-waiting">
+            Tracking {count} questions against {site.competitors.length} competitors. Results show here after the first
+            check.
+          </p>
+        )}
+      </section>
+      {view && (
+        <Drawer onClose={close} title={VIEWS[view]}>
+          <ViewBody data={data} engines={engines} onDone={close} site={site} sites={sites} view={view} />
+        </Drawer>
+      )}
+      {question && (
+        <Drawer onClose={() => setQuestion(null)} title={question.prompt}>
+          <QuestionDetail row={question} site={site} />
+        </Drawer>
+      )}
+    </div>
+  );
+}
+
+function Sparkline({ values }) {
+  const width = 120;
+  const height = 28;
+  const low = Math.min(...values);
+  const span = Math.max(...values) - low || 1;
+  const points = values
+    .map(
+      (value, index) => `${(index / (values.length - 1)) * width},${height - 2 - ((value - low) / span) * (height - 4)}`
+    )
+    .join(" ");
+  const last = points.split(" ").at(-1).split(",");
+  return (
+    <svg aria-hidden="true" className="aiv-spark" height={height} viewBox={`0 0 ${width} ${height}`} width={width}>
+      <polyline fill="none" points={points} stroke="currentColor" strokeWidth="1.5" />
+      <circle cx={last[0]} cy={last[1]} fill="currentColor" r="2.5" />
+    </svg>
+  );
+}
+
+function Hero({ site, summary }) {
+  const rate = summary.mentionRate ?? 0;
+  const trend = (site.trend || []).filter((point) => typeof point.mentionRate === "number");
+  const change = trend.length > 1 ? trend.at(-1).mentionRate - trend[0].mentionRate : null;
+  const rival = mostNamed(questionRows(summary).flatMap(answered));
+  return (
+    <div className="aiv-hero">
+      <div className="aiv-hero-figure">
+        <strong>{rate}%</strong>
+        {change !== null && (
+          <span className="aiv-hero-trend">
+            <span data-direction={change > 0 ? "up" : change < 0 ? "down" : "flat"}>
+              {change > 0 ? "+" : ""}
+              {change} since {shortDate(trend[0].at)}
+            </span>
+            <Sparkline values={trend.map((point) => point.mentionRate)} />
+          </span>
+        )}
+      </div>
+      <p>
+        {rate ? (
+          <>
+            AI assistants mention you in <strong>{rate}% of answers</strong>.
+          </>
+        ) : (
+          <>AI assistants don&apos;t mention you in any answers yet.</>
+        )}
+        {rival && (
+          <>
+            {" "}
+            When they don&apos;t, they most often name <code>{rival}</code> instead.
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function Questions({ summary, engines, onOpen }) {
+  const rows = questionRows(summary);
+  const tabs = [
+    { key: "all", label: "All", rows },
+    { key: "missing", label: "Not mentioned", rows: rows.filter((row) => !row.named) },
+    { key: "lost", label: "Lost a citation", rows: rows.filter((row) => row.lost) }
+  ].filter((tab) => tab.key !== "lost" || tab.rows.length);
+  const [tab, setTab] = useState("all");
+  const [all, setAll] = useState(false);
+  const current = tabs.find((entry) => entry.key === tab) || tabs[0];
+  const shown = all ? current.rows : current.rows.slice(0, ROWS_SHOWN);
+  const tableId = useId();
+  return (
+    <div className="aiv-questions">
+      <div aria-label="Filter questions" className="aiv-tabs" role="tablist">
+        {tabs.map((entry) => (
           <button
-            className="text-button"
-            disabled={remove.isPending}
-            onClick={() => window.confirm(`Stop tracking ${site.host} and delete its history?`) && remove.mutate()}
+            aria-controls={tableId}
+            aria-selected={entry.key === current.key}
+            key={entry.key}
+            onClick={() => {
+              setTab(entry.key);
+              setAll(false);
+            }}
+            role="tab"
             type="button"
           >
-            Remove
+            {entry.label} <span>{entry.rows.length}</span>
           </button>
-        </div>
+        ))}
       </div>
-      {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
-      {editing && (
-        <EditForm
-          dailyTopLimit={dailyTopLimit}
-          engines={engines}
-          onSaved={() => setEditing(false)}
-          repeatLimit={repeatLimit}
-          site={site}
-        />
-      )}
-      {summary ? (
-        <>
-          <SegmentedMetrics brandShare={brand?.share} summary={summary} />
-          {site.trend.length > 1 && (
-            <Suspense fallback={<SkeletonRows rows={3} />}>
-              <AiVisibilityTrendChart site={site} trend={site.trend} />
-            </Suspense>
-          )}
-          <Moves moves={site.moves} />
-          <ModelShifts trend={site.trend} />
-          <DailyTop daily={site.daily} host={site.host} />
-          <LocalAreas areas={summary.areas} directories={summary.directories} />
-          {summary.lookalikes?.length > 0 && (
-            <StatusMessage tone="info">
-              {`Look-alike sites cited in AI answers: ${summary.lookalikes
-                .map((row) => `${row.host} (${row.reason}, ${row.answers} answer${row.answers === 1 ? "" : "s"})`)
-                .join(", ")}. Check who owns them.`}
-            </StatusMessage>
-          )}
-          <ShareOfVoice rows={summary.shareOfVoice} />
-          <RecommendationStrength rows={summary.recommendation} />
-          <SourcePosition rows={summary.sourcePosition} />
-          <ProductMentions products={summary.products} />
-          <CodingAgentPanel site={site} summary={summary.codingAgent} />
-          <Recommendations items={summary.recommendations || []} />
-          <DepthSections host={site.host} summary={summary} />
-          {summary.chatgptVerdicts?.rows?.length > 0 && (
-            <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
-              <AiChatgptVerdicts host={site.host} verdicts={summary.chatgptVerdicts} />
-            </Suspense>
-          )}
-          {(summary.appSearches?.length > 0 || summary.retrievedNotCited || summary.appBrands) && (
-            <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
-              <AiAppSearches
-                brands={summary.appBrands}
-                retrieved={summary.retrievedNotCited}
-                searches={summary.appSearches}
-              />
-            </Suspense>
-          )}
-          {(summary.aspects || Object.keys(summary.sentiment?.byEngine || {}).length > 1) && (
-            <Suspense fallback={<SkeletonRows rows={3} label="Loading" />}>
-              <AiSentimentAspects
-                aspects={summary.aspects}
-                brand={site.brand?.name || site.host}
-                sentiment={summary.sentiment}
-              />
-            </Suspense>
-          )}
-          <AiFollowUps id={site.id} />
-          <TopicCompare id={site.id} />
-          <ConsensusCheck id={site.id} />
-          <button className="text-button" onClick={() => setVerdicts((value) => !value)} type="button">
-            {verdicts ? "Hide before and after" : "Did a change move AI answers?"}
-          </button>
-          {verdicts && (
-            <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
-              <AiFixVerdicts host={site.host} />
-            </Suspense>
-          )}
-          {demandOn && (
-            <button className="text-button" onClick={() => setDemand((value) => !value)} type="button">
-              {demand ? "Hide AI search demand" : "AI search demand and any brand's mentions"}
-            </button>
-          )}
-          {demandOn && demand && (
-            <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>
-              <AiPromptDemand site={site} />
-            </Suspense>
-          )}
-          <button className="text-button" onClick={() => setOpen((value) => !value)} type="button">
-            {open ? "Hide questions and answers" : "Show every question and answer"}
-          </button>
-          {open && <SiteDetail id={site.id} />}
-        </>
+      {current.rows.length ? (
+        <table className="aiv-qtable" id={tableId}>
+          <caption className="aiv-sr">Each question, per engine</caption>
+          <thead>
+            <tr>
+              <th scope="col">Question</th>
+              {engines.map((key) => (
+                <th className="aiv-dot-col" key={key} scope="col">
+                  {PROVIDER_LABELS[key] || key}
+                </th>
+              ))}
+              <th scope="col">Named instead</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((row) => (
+              <tr key={row.prompt}>
+                <th scope="row">
+                  <button className="aiv-question" onClick={() => onOpen(row)} type="button">
+                    {row.prompt}
+                  </button>
+                </th>
+                {engines.map((key) => (
+                  <Dot cell={row.providers[key]} engine={PROVIDER_LABELS[key] || key} key={key} />
+                ))}
+                <td className="aiv-instead">{row.instead}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       ) : (
-        <p className="app-card-text">
-          Tracking {site.prompts.length + (site.local?.areas?.length || 0) * 2} questions against{" "}
-          {site.competitors.length} competitors. Results show here after the first check.
+        <p className="aiv-waiting">Every question names you. Nothing to show here.</p>
+      )}
+      {current.rows.length > ROWS_SHOWN && (
+        <p className="aiv-more-rows">
+          Showing {shown.length} of {current.rows.length}.{" "}
+          <button className="text-button" onClick={() => setAll((value) => !value)} type="button">
+            {all ? "Show fewer" : "Show all"}
+          </button>
         </p>
       )}
-    </section>
+    </div>
+  );
+}
+
+function Dot({ cell, engine }) {
+  const state = !cell ? "none" : cell.error ? "error" : cell.mentioned ? "named" : "missing";
+  const text = {
+    none: "Not asked",
+    error: "No answer",
+    named: cell?.cited ? "Named and cited" : `Named #${cell?.position}`,
+    missing: "Not named"
+  }[state];
+  return (
+    <td className="aiv-dot-col" data-engine={engine}>
+      <span aria-hidden="true" className="aiv-dot" data-state={state} title={text} />
+      <span className="aiv-sr">{text}</span>
+    </td>
+  );
+}
+
+function MoreMenu({ items }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef(null);
+  const menuId = useId();
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (event) => {
+      if (!wrap.current?.contains(event.target)) setOpen(false);
+    };
+    const escape = (event) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        wrap.current?.querySelector("button")?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  return (
+    <div className="aiv-menu-wrap" ref={wrap}>
+      <button
+        aria-controls={menuId}
+        aria-expanded={open}
+        aria-label="More actions"
+        className="app-button-secondary aiv-icon-button"
+        onClick={() => setOpen((value) => !value)}
+        type="button"
+      >
+        <Icon name="more" size={18} />
+      </button>
+      {open && (
+        <div className="aiv-menu" id={menuId}>
+          {items.map((item) =>
+            item.divider ? (
+              <hr key={item.key} />
+            ) : (
+              <button
+                data-danger={item.danger || undefined}
+                disabled={item.disabled}
+                key={item.key}
+                onClick={() => {
+                  setOpen(false);
+                  item.onSelect();
+                }}
+                type="button"
+              >
+                {item.label}
+              </button>
+            )
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Drawer({ title, onClose, children }) {
+  const ref = useRef(null);
+  const titleId = useId();
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return undefined;
+    if (!dialog.open) dialog.showModal();
+    dialog.querySelector("[data-autofocus]")?.focus();
+    const outside = (event) => event.target === dialog && dialog.close();
+    dialog.addEventListener("click", outside);
+    return () => dialog.removeEventListener("click", outside);
+  }, []);
+  return (
+    <dialog aria-labelledby={titleId} className="aiv-drawer" onClose={onClose} ref={ref}>
+      <div className="aiv-drawer-head">
+        <h2 id={titleId}>{title}</h2>
+        <button aria-label="Close" className="aiv-icon-button" onClick={() => ref.current?.close()} type="button">
+          <Icon name="x" size={18} />
+        </button>
+      </div>
+      <div className="aiv-drawer-body">{children}</div>
+    </dialog>
+  );
+}
+
+const Loading = ({ children }) => <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>{children}</Suspense>;
+
+function ViewBody({ view, site, sites, data, engines, onDone }) {
+  const summary = site.latest?.summary;
+  const brand = summary?.shareOfVoice?.find((row) => row.isBrand);
+  if (view === "add")
+    return (
+      <>
+        <p className="app-card-subtle">Up to {data.plan.siteLimit} sites on your plan.</p>
+        <AddSiteForm full={sites.length >= data.plan.siteLimit} onAdded={onDone} />
+      </>
+    );
+  if (view === "settings")
+    return (
+      <>
+        {site.market && <p className="app-card-subtle">Questions are asked from {countryName(site.market)}.</p>}
+        {data.ready && engines.length > 0 && (
+          <p className="app-card-subtle">
+            We ask {engineNames(engines)} with live web search on. Yahoo Scout isn&apos;t asked directly, because no
+            data source offers it per question. It answers with Claude and Bing&apos;s index, so your Claude results are
+            the closest guide, and you can check it yourself at{" "}
+            <a href="https://scout.yahoo.com/" rel="noreferrer" target="_blank">
+              scout.yahoo.com
+            </a>
+            .
+          </p>
+        )}
+        <EditForm
+          dailyTopLimit={data.plan.dailyTopLimit || 0}
+          engines={engines}
+          focusQuestions
+          onSaved={onDone}
+          repeatLimit={data.plan.repeatLimit || 1}
+          site={site}
+        />
+        <DataAllowanceMeter />
+      </>
+    );
+  if (!summary) return <p className="app-card-text">Results show here after the first check.</p>;
+  if (view === "scores")
+    return (
+      <>
+        <SegmentedMetrics brandShare={brand?.share} summary={summary} />
+        {site.trend.length > 1 && (
+          <Loading>
+            <AiVisibilityTrendChart site={site} trend={site.trend} />
+          </Loading>
+        )}
+        <Moves moves={site.moves} />
+        <ModelShifts trend={site.trend} />
+        <DailyTop daily={site.daily} host={site.host} />
+        <LocalAreas areas={summary.areas} directories={summary.directories} />
+      </>
+    );
+  if (view === "competitors")
+    return (
+      <>
+        <ShareOfVoice rows={summary.shareOfVoice} />
+        <RecommendationStrength rows={summary.recommendation} />
+        <SourcePosition rows={summary.sourcePosition} />
+        <TopicCompare id={site.id} />
+      </>
+    );
+  if (view === "sources")
+    return (
+      <>
+        {summary.lookalikes?.length > 0 && (
+          <StatusMessage tone="info">
+            {`Look-alike sites cited in AI answers: ${summary.lookalikes
+              .map((row) => `${row.host} (${row.reason}, ${row.answers} answer${row.answers === 1 ? "" : "s"})`)
+              .join(", ")}. Check who owns them.`}
+          </StatusMessage>
+        )}
+        <TopSources sources={summary.topSources} />
+        <CitedSourceValue sources={summary.citedSources} />
+        <ConsensusCheck id={site.id} />
+        {(summary.appSearches?.length > 0 || summary.retrievedNotCited || summary.appBrands) && (
+          <Loading>
+            <AiAppSearches
+              brands={summary.appBrands}
+              retrieved={summary.retrievedNotCited}
+              searches={summary.appSearches}
+            />
+          </Loading>
+        )}
+        {summary.chatgptVerdicts?.rows?.length > 0 && (
+          <Loading>
+            <AiChatgptVerdicts host={site.host} verdicts={summary.chatgptVerdicts} />
+          </Loading>
+        )}
+      </>
+    );
+  if (view === "next")
+    return (
+      <>
+        <Recommendations items={summary.recommendations || []} />
+        <ProductMentions products={summary.products} />
+        <CodingAgentPanel site={site} summary={summary.codingAgent} />
+        <DepthSections host={site.host} summary={summary} />
+        {(summary.aspects || Object.keys(summary.sentiment?.byEngine || {}).length > 1) && (
+          <Loading>
+            <AiSentimentAspects
+              aspects={summary.aspects}
+              brand={site.brand?.name || site.host}
+              sentiment={summary.sentiment}
+            />
+          </Loading>
+        )}
+      </>
+    );
+  if (view === "followups") return <AiFollowUps id={site.id} />;
+  if (view === "changes")
+    return (
+      <Loading>
+        <AiFixVerdicts host={site.host} />
+      </Loading>
+    );
+  if (view === "demand")
+    return (
+      <Loading>
+        <AiPromptDemand site={site} />
+      </Loading>
+    );
+  return <SiteDetail id={site.id} />;
+}
+
+function TopSources({ sources = [] }) {
+  if (!sources.length) return null;
+  return (
+    <div className="aiv-local">
+      <h3>Sites the answers cite most</h3>
+      <TableExport
+        filename="ai-cited-sources"
+        label="cited sources"
+        rows={[
+          ["Source", "Citations", "Your site"],
+          ...sources.map((source) => [source.host, source.count, source.own ? "Yes" : ""])
+        ]}
+      />
+      <ul className="aiv-sources">
+        {sources.map((source) => (
+          <li key={source.host}>
+            {source.host} <span>{source.count}</span>
+            {source.own && <Badge tone="good">Your site</Badge>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function QuestionDetail({ row, site }) {
+  const query = useQuery({
+    queryKey: queryKeys.aiVisibilitySite(site.id),
+    queryFn: () => fetchAiVisibilitySite(site.id)
+  });
+  const answers = (query.data?.site.answers || []).filter((answer) => answer.prompt === row.prompt);
+  return (
+    <>
+      <ul className="aiv-engine-list">
+        {Object.entries(row.providers).map(([key, cell]) => (
+          <li key={key}>
+            <strong>{PROVIDER_LABELS[key] || key}</strong>
+            <Cell cell={cell} plain />
+          </li>
+        ))}
+      </ul>
+      {query.isPending && <SkeletonRows rows={2} label="Loading answers" />}
+      {query.isError && <LoadError message={query.error.message} onRetry={() => query.refetch()} />}
+      {answers.length > 0 && <h3 className="aiv-answers-title">What each engine answered</h3>}
+      {answers.map((answer) => (
+        <div className="aiv-answer-text" key={answer.index}>
+          <strong>
+            {PROVIDER_LABELS[answer.provider] || answer.provider}
+            {answer.repeat > 0 && <> (ask {answer.repeat + 1})</>}
+          </strong>
+          <p>{answer.error ? <>No answer: {answer.error}</> : answer.excerpt}</p>
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -577,23 +1016,24 @@ function Recommendations({ items }) {
   );
 }
 
-function Cell({ cell }) {
-  if (!cell) return <td>—</td>;
+function Cell({ cell, plain = false }) {
+  const Wrap = plain ? "span" : "td";
+  if (!cell) return <Wrap>—</Wrap>;
   if (cell.error)
     return (
-      <td>
+      <Wrap>
         <Badge tone="neutral">No answer</Badge>
-      </td>
+      </Wrap>
     );
   return (
-    <td>
+    <Wrap>
       {cell.mentioned ? (
         <Badge tone="good">{cell.cited ? "Named + cited" : <>Named #{cell.position}</>}</Badge>
       ) : (
         <Badge tone="bad">Not named</Badge>
       )}
       {cell.competitors?.length > 0 && <small>{cell.competitors.join(", ")}</small>}
-    </td>
+    </Wrap>
   );
 }
 
@@ -632,56 +1072,14 @@ function SiteDetail({ id }) {
           ])
         ]}
       />
-      <div className="aiv-table-wrap">
-        <table className="log-bots aiv-grid">
-          <caption>Each question, per engine</caption>
-          <thead>
-            <tr>
-              <th scope="col">Question</th>
-              {engines.map((key) => (
-                <th key={key} scope="col">
-                  {PROVIDER_LABELS[key] || key}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {summary.prompts.map((row) => (
-              <tr key={row.prompt}>
-                <th scope="row">
-                  {row.prompt}
-                  <PromptTags tag={tags[row.prompt]} />
-                </th>
-                {engines.map((key) => (
-                  <Cell cell={row.providers[key]} key={key} />
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {summary.topSources.length > 0 && (
-        <>
-          <h3>Sources the answers cite</h3>
-          <TableExport
-            filename="ai-cited-sources"
-            label="cited sources"
-            rows={[
-              ["Source", "Citations", "Your site"],
-              ...summary.topSources.map((source) => [source.host, source.count, source.own ? "Yes" : ""])
-            ]}
-          />
-          <ul className="aiv-sources">
-            {summary.topSources.map((source) => (
-              <li key={source.host}>
-                {source.host} <span>{source.count}</span>
-                {source.own && <Badge tone="good">Your site</Badge>}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <CitedSourceValue sources={summary.citedSources} />
+      <ul className="aiv-tag-list">
+        {summary.prompts.map((row) => (
+          <li key={row.prompt}>
+            {row.prompt}
+            <PromptTags tag={tags[row.prompt]} />
+          </li>
+        ))}
+      </ul>
       <h3>Answers</h3>
       {site.answers.map((answer) => (
         <details className="aiv-answer" key={answer.index}>
@@ -701,7 +1099,7 @@ function SiteDetail({ id }) {
   );
 }
 
-function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [] }) {
+function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [], focusQuestions = false }) {
   const queryClient = useQueryClient();
   const [brand, setBrand] = useState(site.brand.name);
   const [aliases, setAliases] = useState(site.brand.aliases.join(", "));
@@ -774,6 +1172,7 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [] }) {
       />
       <label htmlFor={`aiv-prompts-${site.id}`}>Questions to ask (one per line, up to 25)</label>
       <textarea
+        data-autofocus={focusQuestions || undefined}
         id={`aiv-prompts-${site.id}`}
         onChange={(event) => setPrompts(event.target.value)}
         rows={10}
