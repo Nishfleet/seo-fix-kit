@@ -1388,7 +1388,10 @@ test("client reports carry AI visibility: the PDF section, the email line and Lo
       language,
       aiVisibility
     });
-  assert.match(email(ai).text, /AI answers: named in 45%, cited in 20%, share of voice 55%\./);
+  assert.match(
+    email(ai).text,
+    /AI answers: you’re named in 45% and your site is linked in 20%\. Of all mentions of you and your competitors, 55% are you\./
+  );
   assert.match(email(ai, "de").text, /KI-Antworten: genannt in 45 %/);
   assert.doesNotMatch(email(null).text, /AI answers/);
 
