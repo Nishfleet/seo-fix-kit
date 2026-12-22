@@ -29,9 +29,11 @@ function pageStates(report, previous) {
   const now = findingsByPage(report);
   let critical = 0;
   let warning = 0;
+  let notice = 0;
   for (const findings of now.values()) {
     if (findings.some((finding) => finding.severity === "critical")) critical += 1;
     else if (findings.some((finding) => finding.severity === "warning")) warning += 1;
+    else if (findings.some((finding) => finding.severity === "notice")) notice += 1;
   }
   const scanned = new Set((report?.pages || []).map((page) => String(page.finalUrl || page.url || "")));
   let fixed = 0;
@@ -41,7 +43,7 @@ function pageStates(report, previous) {
       const stillScanned = scanned.size === 0 || scanned.has(url);
       if (serious && stillScanned && !now.has(url)) fixed += 1;
     }
-  return { critical, warning, fixed: previous ? fixed : null };
+  return { critical, warning, notice, fixed: previous ? fixed : null };
 }
 
 const SEVERITIES = ["critical", "warning", "notice"];

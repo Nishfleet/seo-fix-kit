@@ -57,7 +57,7 @@ test("page states count each page once, by its worst problem, and fixed pages ag
     fixedIssues: [{ title: "Missing title", pageUrl: `${SITE}/a`, severity: "critical" }]
   };
   const digest = buildHomeDigest(report, previous, delta);
-  assert.deepEqual(digest.pageStates, { critical: 1, warning: 1, fixed: 2 });
+  assert.deepEqual(digest.pageStates, { critical: 1, warning: 1, notice: 0, fixed: 2 });
   assert.deepEqual(digest.changes, {
     broke: [{ title: "Broken link", url: `${SITE}/`, severity: "critical", pages: 1 }],
     fixed: [
@@ -102,7 +102,7 @@ test("a first audit has no fixed count and no changes, rather than zeros", () =>
   assert.deepEqual(digest, {
     toFix: 0,
     gains: {},
-    pageStates: { critical: 0, warning: 0, fixed: null },
+    pageStates: { critical: 0, warning: 0, notice: 0, fixed: null },
     topLosers: [],
     changes: null
   });

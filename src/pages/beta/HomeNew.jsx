@@ -263,7 +263,11 @@ export function HomeNew({
     : changes.reduce((sum, change) => sum + change.problems, 0);
   const pagesKnown = progress.some((site) => site.pageStates && Number(site.pagesNow) > 0);
   const pagesWithProblems = progress.reduce(
-    (sum, site) => sum + (Number(site.pageStates?.critical) || 0) + (Number(site.pageStates?.warning) || 0),
+    (sum, site) =>
+      sum +
+      (Number(site.pageStates?.critical) || 0) +
+      (Number(site.pageStates?.warning) || 0) +
+      (Number(site.pageStates?.notice) || 0),
     0
   );
   const pagesTotal = progress.reduce((sum, site) => sum + (Number(site.pagesNow) || 0), 0);
@@ -373,7 +377,7 @@ export function HomeNew({
                         bad={problemsChange > 0}
                         change={changesKnown || changes.length ? signed(problemsChange) : ""}
                         label="To fix"
-                        note={changesKnown || changes.length ? "since the last check" : "problems"}
+                        note={changesKnown || changes.length ? "since last check" : "problems"}
                         value={problems.toLocaleString("en-GB")}
                       />
                       {pagesKnown && (
