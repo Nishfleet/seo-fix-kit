@@ -12,6 +12,8 @@ import { platformSeoSummaryCopy } from "./platform-seo-audit.js";
 import { publicUrlStatus } from "./url-safety.js";
 import { cleanText, signed } from "./text.js";
 import { bareHost } from "./url.js";
+import { CLIENT_LOOK_CSS, CLIENT_LOOK_SCRIPT } from "./client-look.js";
+import { clientReportTopHtml } from "./client-look-blocks.js";
 import { rankTrend } from "./rank-trend.js";
 import { reportReviewThemes } from "./review-themes.js";
 
@@ -76,6 +78,7 @@ export function buildWhiteLabelReportHtml({
   share = {},
   origin = "",
   locked = false,
+  gone = false,
   error = "",
   includeDraftBriefs = false,
   clientSummary = null,
@@ -98,6 +101,24 @@ export function buildWhiteLabelReportHtml({
   const shareId = cleanText(share.id || "", 160);
   const reportUrl = shareId ? `${origin || ""}/r/${encodeURIComponent(shareId)}` : "";
   const pdfUrl = shareId ? `${origin || ""}/r/${encodeURIComponent(shareId)}.pdf` : "";
+
+  if (locked && gone) {
+    return fullHtml({
+      title: t("goneEyebrow"),
+      branding: cleanBrand,
+      language: t.language,
+      body: `
+        <main class="shell locked-shell">
+          ${brandHeader(cleanBrand, t)}
+          <section class="cover locked-cover cl-message">
+            <p class="eyebrow">${escapeHtml(t("goneEyebrow"))}</p>
+            <h1>${escapeHtml(t("goneTitle"))}</h1>
+            <p>${escapeHtml(error)}</p>
+          </section>
+        </main>
+      `
+    });
+  }
 
   if (locked) {
     return fullHtml({
@@ -176,6 +197,7 @@ export function buildWhiteLabelReportHtml({
             }
           </aside>
         </section>
+        ${clientReportTopHtml({ report, served, pagesScanned, maxPages, crawlDay, t })}
 
         <section class="meta-grid" aria-label="${escapeHtml(t("auditSummary"))}">
           ${metric(t("pages"), `${pagesScanned}${maxPages ? `/${maxPages}` : ""}`)}
@@ -196,7 +218,7 @@ export function buildWhiteLabelReportHtml({
           <p>${escapeHtml(served ? t("unreachableLine", { host: host || report.url || "" }) : summaryCopy({ report, findings, pagesScanned, t }))}</p>
           <div class="actions print-hidden">
             <button type="button" data-print>${escapeHtml(t("print"))}</button>
-            ${reportUrl ? `<a href="${escapeHtml(reportUrl)}">${escapeHtml(t("clientLink"))}</a>` : ""}
+            ${reportUrl ? `<a class="cl-self-link" href="${escapeHtml(reportUrl)}">${escapeHtml(t("clientLink"))}</a>` : ""}
             ${pdfUrl ? `<a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadPdf"))}</a>` : ""}
           </div>
         </section>
@@ -517,6 +539,8 @@ function fullHtml({ title, branding, body, language = "en" }) {
         a { color: inherit; }
       }
     </style>
+    ${CLIENT_LOOK_CSS}
+    ${CLIENT_LOOK_SCRIPT}
   </head>
   <body>
     ${body}

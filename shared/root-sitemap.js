@@ -55,7 +55,7 @@ export const ROOT_PUBLIC_PATHS = [
 ];
 
 export const ROOT_PUBLIC_LASTMODS = {
-  "/": "2026-12-22T06:14:40Z",
+  "/": "2026-12-22T18:39:00Z",
   "/demo": "2026-12-21T20:16:18Z",
   "/check": "2026-12-14T14:41:02Z",
   "/methodology": "2026-12-13T05:18:47Z",
@@ -140,7 +140,7 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/docs/api-keys": "2026-12-10T07:17:19Z",
   "/docs/webhooks": "2026-12-18T18:42:26Z",
   "/docs/mcp": "2026-12-10T09:08:57Z",
-  "/changelog": "2026-12-11T01:35:38Z",
+  "/changelog": "2026-12-22T18:39:00Z",
   "/checks": "2026-12-21T20:26:35Z",
   "/seo-myths": "2026-12-21T20:26:35Z",
   "/issues": "2026-12-21T20:26:35Z",

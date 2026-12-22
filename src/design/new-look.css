@@ -75,7 +75,7 @@
 
 /* Sidebar: white, one hairline, rows 32 high, the active item is accent text with no box. */
 :root[data-look="new"] .app-sidebar {
-  background: #ffffff;
+  background: var(--sidebar-bg);
   border-inline-end: 1px solid var(--line-1);
   padding: 14px 12px;
 }
@@ -240,13 +240,13 @@
 
 /* Main column and the top bar. */
 :root[data-look="new"] .app-main {
-  background: #ffffff;
+  background: var(--bg);
   padding: 0 40px 72px;
 }
 
 :root[data-look="new"] .nl-topbar {
   align-items: center;
-  background: #ffffff;
+  background: var(--bg);
   display: flex;
   gap: 8px;
   height: 60px;
@@ -315,7 +315,7 @@
 }
 
 :root[data-look="new"] .nl-search kbd {
-  background: #ffffff;
+  background: var(--surface-card);
   border: 1px solid var(--line-1);
   border-radius: 4px;
   color: var(--ink-3);
@@ -424,7 +424,7 @@
   background: var(--accent-button);
   border: 0;
   box-shadow: none;
-  color: #ffffff;
+  color: var(--accent-ink);
 }
 
 :root[data-look="new"] .app-shell .app-button:hover:not(:disabled) {
@@ -438,7 +438,7 @@
 }
 
 :root[data-look="new"] .app-shell .app-button-secondary {
-  background: #ffffff;
+  background: var(--surface-card);
   border: 1px solid var(--line-1);
   box-shadow: none;
   color: var(--ink);
@@ -717,7 +717,7 @@
 
 :root[data-look="new"] .nl-chart-dot {
   background: var(--accent-line);
-  border: 2px solid #ffffff;
+  border: 2px solid var(--surface-card);
   border-radius: 50%;
   box-shadow: 0 0 0 1px var(--accent-line);
   height: 10px;
@@ -728,7 +728,7 @@
 }
 
 :root[data-look="new"] .nl-chart-tip {
-  background: #ffffff;
+  background: var(--surface-card);
   border-radius: 8px;
   box-shadow:
     0 0 0 1px rgba(26, 43, 66, 0.08),
@@ -939,7 +939,7 @@
 }
 
 :root[data-look="new"] .nl-seg button[aria-checked="true"] {
-  background: #ffffff;
+  background: var(--surface-card);
   box-shadow: 0 0 0 1px var(--line-1);
   color: var(--ink);
 }
@@ -1336,4 +1336,49 @@
   :root[data-look="new"] .app-tabbar .app-tab.active {
     color: var(--accent);
   }
+}
+
+/* Dark: on whenever the app is dark (no data-theme="light" on html, from Settings > Appearance). Same tokens,
+   navy surfaces; every text colour is AA on the card, the well and the page. */
+:root[data-look="new"]:not([data-theme="light"]) body {
+  background: #0b131e;
+}
+
+:root[data-look="new"]:not([data-theme="light"]) .app-shell,
+:root[data-look="new"]:not([data-theme="light"]) .app-more {
+  color-scheme: dark;
+
+  --ink: #e8edf4;
+  --ink-2: #b0bccb;
+  --ink-3: #8a9bb0;
+  --line-1: #2a3749;
+  --line-2: #1f2a3a;
+  --surface-well: #0f1825;
+  --surface-card: #141e2d;
+  --border-card: #2a3749;
+  --accent: #4fd69c;
+  --accent-button: #3cc68b;
+  --accent-hover: #5ad8a2;
+  --accent-soft: rgba(79, 214, 156, 0.14);
+  --row-open: #16302a;
+  --accent-line: #4fd69c;
+  --bad: #ff8a7a;
+  --bad-soft: rgba(255, 138, 122, 0.14);
+  --warn: #eaa847;
+  --warn-ink: #f2bd6b;
+  --square-fine: #263347;
+  --square-fixed: #3cc68b;
+  --nl-focus: 0 0 0 3px rgba(79, 214, 156, 0.32);
+
+  --bg: #0b131e;
+  --bg-raised: #141e2d;
+  --sidebar-bg: #0b131e;
+  --surface-hover: #1a2637;
+  --surface-strong: #213045;
+  --surface-field: #0f1825;
+  --line-strong: #364559;
+  --line-hover: #46566b;
+  --accent-ink: #06140d;
+  --line-accent: rgba(79, 214, 156, 0.36);
+  --card-bg: #141e2d;
 }

@@ -60,6 +60,7 @@ import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { forgetAccountSummary } from "../../lib/account-warmup.js";
 import { newLookOn } from "../../lib/new-look.js";
+import { ProblemBoundary } from "../../components/look/ProblemBoundary.jsx";
 import { StartupFallback } from "../../components/StartupGuard.jsx";
 newLookOn();
 
@@ -82,6 +83,9 @@ const TeaserReport = lazy(() =>
 );
 const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
 const LookGallery = lazy(() => import("./LookGallery.jsx"));
+const ProblemPage = lazy(() =>
+  import("../../components/look/ProblemPage.jsx").then((module) => ({ default: module.ProblemPage }))
+);
 const BillingPortal = lazy(() =>
   import("../billing/BillingPortal.jsx").then((module) => ({ default: module.BillingPortal }))
 );
@@ -114,6 +118,7 @@ let pendingSignOut = Promise.resolve();
 
 /** @type {Set<unknown>} */
 const SESSION_QUERY_ROOTS = new Set(["session", "access-token"]);
+const HOME_PATHS = new Set(["/beta", "/beta/", "/beta/connect-ai", "/beta/leads"]);
 
 export function BetaApp() {
   const location = useLocation();
@@ -750,15 +755,15 @@ export function BetaApp() {
     replaceUrl("/beta");
   }
 
-  const shell = (children) => (
+  const shell = (children, current = section) => (
     <AppShell
       onSignOut={signOut}
       ownerEmail={ownerEmail}
-      section={section}
+      section={current}
       userEmail={session?.userEmail || ""}
       showOps={accountData?.owner?.accessMode === "founder-override" || isAdminRoute}
     >
-      {children}
+      {newLookOn() ? <ProblemBoundary resetKey={location.pathname}>{children}</ProblemBoundary> : children}
     </AppShell>
   );
 
@@ -815,7 +820,23 @@ export function BetaApp() {
         </nav>
         <section className="audit-stage" aria-live="polite">
           {reportQuery.isPending && <LoadingAuditState message="Loading report…" />}
-          {reportQuery.isError && (
+          {reportQuery.isError && newLookOn() && (
+            <Suspense fallback={null}>
+              <ProblemPage
+                back={{ to: "/beta/reports", label: "Back to reports" }}
+                detail={reportQuery.error?.message || ""}
+                kind={
+                  reportQuery.error?.status === 403
+                    ? "noAccess"
+                    : reportQuery.error?.status === 404
+                      ? "reportMissing"
+                      : "error"
+                }
+                onRetry={[403, 404].includes(reportQuery.error?.status) ? null : () => reportQuery.refetch()}
+              />
+            </Suspense>
+          )}
+          {reportQuery.isError && !newLookOn() && (
             <ErrorAuditState
               hint={
                 reportQuery.error?.status === 503
@@ -955,6 +976,15 @@ export function BetaApp() {
           webhookUrl={webhookUrl}
         />
       </div>
+    );
+  }
+
+  if (newLookOn() && section === "overview" && !HOME_PATHS.has(location.pathname)) {
+    return shell(
+      <Suspense fallback={null}>
+        <ProblemPage kind="notFound" />
+      </Suspense>,
+      "notFound"
     );
   }
 
