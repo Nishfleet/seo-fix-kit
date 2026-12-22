@@ -737,14 +737,18 @@ function clientReportShareId(pathname, suffix = "") {
 
 function clientReportLockedResponse(request, branding, share, status = 401, error = "", report = {}) {
   const url = new URL(request.url);
-  return new Response(buildWhiteLabelReportHtml({ report, branding, share, origin: url.origin, locked: true, error }), {
-    status,
-    headers: secureHeaders({
-      "cache-control": "no-store",
-      "content-type": "text/html; charset=utf-8",
-      "x-robots-tag": "noindex, nofollow"
-    })
-  });
+  const gone = status === 403 || status === 404;
+  return new Response(
+    buildWhiteLabelReportHtml({ report, branding, share, origin: url.origin, locked: true, gone, error }),
+    {
+      status,
+      headers: secureHeaders({
+        "cache-control": "no-store",
+        "content-type": "text/html; charset=utf-8",
+        "x-robots-tag": "noindex, nofollow"
+      })
+    }
+  );
 }
 
 const whiteLabelPdfVersionForHtml = async (html) => (await sha256Hex(`white-label-pdf:v1:${html}`)).slice(0, 32);

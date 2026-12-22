@@ -2186,11 +2186,11 @@ app.get("/sitemap.xml", async (c) => {
   );
 });
 app.get("/llms.txt", (c) => textResponse(pages.llmsText(originOf(c), c.env), "text/plain; charset=utf-8"));
-app.get("/llms-full.txt", (c) => textResponse(llmsFullText(originOf(c)), "text/plain; charset=utf-8"));
+app.get("/llms-full.txt", (c) => textResponse(llmsFullText(originOf(c), c.env), "text/plain; charset=utf-8"));
 
 app.get("/privacy", htmlPage(pages.privacyHtml));
-app.get("/support", htmlPage(pages.supportHtml));
-app.get("/terms", htmlPage(pages.termsHtml));
+app.get("/support", (c) => textResponse(pages.supportHtml(originOf(c), c.env), "text/html; charset=utf-8"));
+app.get("/terms", (c) => textResponse(pages.termsHtml(originOf(c), c.env), "text/html; charset=utf-8"));
 app.get("/dpa", htmlPage(pages.dpaHtml));
 for (const path of ["/.well-known/security.txt", "/security.txt"]) {
   app.get(path, (c) => textResponse(pages.securityTxt(originOf(c)), "text/plain; charset=utf-8"));

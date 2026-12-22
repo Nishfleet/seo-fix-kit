@@ -12,6 +12,7 @@ import {
   sourceNote,
   withAbsoluteLogo
 } from "./white-label-report.js";
+import { clientPortalSiteHtml } from "./client-look-blocks.js";
 
 export { prospectRows, rankProspects } from "./agency-prospects.js";
 
@@ -201,12 +202,12 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       <div>
         <p class="eyebrow">${e("proposalEyebrow")}</p>
         <h1>${escapeHtml(proposal.title)}</h1>
-        <p class="client-line">${e("proposalFor", { client, agency: brand.agencyName })}</p>
+        <p class="client-line">${e("proposalFor", { client, agency: brand.agencyName })}<span class="nl-only"> · ${escapeHtml(proposal.host || "")}</span></p>
         ${proposal.note ? `<p>${escapeHtml(proposal.note)}</p>` : ""}
       </div>
-      <aside class="score-card"><span>${e("scoreAfter")}</span><strong>${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</strong><small>/100</small></aside>
+      <aside class="score-card"><span>${e("scoreAfter")}</span><strong>${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</strong><small>/100</small><span class="nl-only cl-move" aria-hidden="true"><b>${escapeHtml(String(proposal.score ?? 0))}</b><i>→</i><b class="cl-after">${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</b></span></aside>
     </section>
-    <section class="meta-grid" aria-label="${e("proposalSummary")}">
+    <section class="meta-grid proposal-meta" aria-label="${e("proposalSummary")}">
       ${metric(t("scoreToday"), `${proposal.score ?? 0}/100`)}
       ${metric(t("fixesInScope"), items.length)}
       ${metric(t("critical"), items.filter((item) => item.severity === "critical").length)}
@@ -281,11 +282,12 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
     (client) => `
     <section class="section">
       <div class="section-title"><p class="eyebrow">${escapeHtml(client.host)}</p><h2>${escapeHtml(client.name || client.host)}</h2></div>
+      ${clientPortalSiteHtml({ client, base, locale: locale?.locale || t.language, t })}
       ${implementationLine(client.implementation)}
       ${aiTraffic(client.aiTraffic)}
       ${
         client.reports.length
-          ? `<ul class="portal-list">${client.reports
+          ? `<ul class="portal-list cl-old">${client.reports
               .map(
                 (report) =>
                   `<li><span><strong>${escapeHtml(report.createdAt ? formatClientDate(report.createdAt, dateOptions) : report.date || "")}</strong> · ${escapeHtml(report.notScored ? t("notScored") : t("scoreOf", { score: report.score ?? "–" }))}</span><a href="${escapeHtml(`${base}/reports/${encodeURIComponent(report.id)}`)}">${escapeHtml(t("openReport"))}</a></li>`
@@ -313,7 +315,7 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
     body: `
     <section class="cover"><div><p class="eyebrow">${escapeHtml(t("clientPortal"))}</p><h1>${escapeHtml(t("yourReports"))}</h1><p class="client-line">${escapeHtml(t("signedInAs", { email }))}</p></div></section>
     ${sections.join("") || `<section class="section"><p class="muted">${escapeHtml(t("nothingShared"))}</p></section>`}
-    <form method="post" action="${escapeHtml(`${base}/logout`)}" class="section"><button type="submit">${escapeHtml(t("signOut"))}</button></form>`
+    <form method="post" action="${escapeHtml(`${base}/logout`)}" class="section cl-signout"><button type="submit">${escapeHtml(t("signOut"))}</button></form>`
   });
 }
 
@@ -381,7 +383,7 @@ export function portalMessageHtml({ branding = {}, origin = "", title, message, 
     branding,
     origin,
     t,
-    body: `<section class="section"><div class="section-title"><h2>${escapeHtml(title)}</h2></div><p>${escapeHtml(message)}</p></section>`
+    body: `<section class="section cl-message"><div class="section-title"><h2>${escapeHtml(title)}</h2></div><p>${escapeHtml(message)}</p></section>`
   });
 }
 
