@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNewLook } from "../../lib/new-look.js";
 import { TONES, countBy, crawlMapSections, sectionSummary, squareText } from "../../lib/crawl-map.js";
 
 const HINT = "Point at, tap or tab to a square to see its page.";
@@ -50,8 +51,13 @@ function SectionSquares({ section, sectionIndex, active, onPick }) {
   );
 }
 
-export function CrawlMap({ pages, previous }) {
+const pageCount = (count) => `${count.toLocaleString("en-US")} ${count === 1 ? "page" : "pages"}`;
+
+/** @param {{ pages: any[], previous?: any[] | null, onSection?: (label: string | null) => void, selected?: string | null }} props
+ */
+export function CrawlMap({ pages, previous, onSection, selected = null }) {
   const [active, setActive] = useState(null);
+  const newLook = useNewLook();
   const sections = crawlMapSections(pages, previous);
   if (!sections.length) return null;
   const counts = countBy(sections);
@@ -65,20 +71,35 @@ export function CrawlMap({ pages, previous }) {
       <ul className="crawl-map-sections">
         {sections.map((section, sectionIndex) => (
           <li key={section.label}>
-            <span className="crawl-map-label" aria-hidden="true">
-              {section.label.startsWith("/") ? <code>{section.label}</code> : <strong>{section.label}</strong>}
-              <span>{section.pages.length.toLocaleString("en-US")} pages</span>
-            </span>
+            {onSection ? (
+              <button
+                aria-label={`Show only ${section.label}`}
+                aria-pressed={selected === section.label}
+                className="crawl-map-label crawl-map-filter"
+                onClick={() => onSection(selected === section.label ? null : section.label)}
+                type="button"
+              >
+                {section.label.startsWith("/") ? <code>{section.label}</code> : <strong>{section.label}</strong>}
+                <span>{pageCount(section.pages.length)}</span>
+              </button>
+            ) : (
+              <span className="crawl-map-label" aria-hidden="true">
+                {section.label.startsWith("/") ? <code>{section.label}</code> : <strong>{section.label}</strong>}
+                <span>{pageCount(section.pages.length)}</span>
+              </span>
+            )}
             <SectionSquares active={active} onPick={setActive} section={section} sectionIndex={sectionIndex} />
           </li>
         ))}
       </ul>
-      <p className="crawl-map-detail" aria-live="polite">
+      <p aria-live="polite" className={newLook && !picked ? "crawl-map-detail nl-visually-hidden" : "crawl-map-detail"}>
         {picked ? (
           <>
             <code>{picked.path}</code>{" "}
             {picked.detail || (picked.tone === "fixed" ? "Fixed since last audit" : "No problems")}
           </>
+        ) : newLook ? (
+          ""
         ) : (
           HINT
         )}

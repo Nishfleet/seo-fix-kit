@@ -16,7 +16,7 @@ export const APP_SECTIONS = [
         }
       ]
     : []),
-  { key: "agency", icon: "queue", label: "Clients", path: "/beta/agency" },
+  { key: "agency", icon: "queue", newLookIcon: "people", label: "Clients", path: "/beta/agency" },
   {
     key: "developers",
     icon: "code",

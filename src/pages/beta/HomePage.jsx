@@ -29,8 +29,8 @@ function ScoreChange({ value, since }) {
 }
 
 function siteLine(site) {
-  const problems = Number(site.issuesNow) || 0;
-  const count = problems === 1 ? "1 problem" : `${problems.toLocaleString("en-US")} problems`;
+  const problems = Number(site.toFix ?? site.issuesNow) || 0;
+  const count = problems === 1 ? "1 problem to fix" : `${problems.toLocaleString("en-US")} problems to fix`;
   if (site.checks > 1) return `${count} in the latest audit`;
   if (site.nextCheckAt) return `${count}. Next check ${formatShortDate(site.nextCheckAt)}`;
   return `${count}. Rerun to start your trend.`;
@@ -118,18 +118,21 @@ function fixWhere({ item, hosts }) {
   return item.targetHost || "Saved report";
 }
 
-function NextFixes({ items, nextAction, total }) {
+function NextFixes({ items, nextAction, toFixByReport }) {
   if (!items.length) return null;
   const shown = groupFixes(items).slice(0, 3);
-  const covered = shown.reduce((sum, group) => sum + group.count, 0);
-  const more = Math.max(0, total - covered);
+  const reportToFix = toFixByReport.get(nextAction?.href || "");
+  const shownThere = shown.filter((group) => group.item.reportPath === nextAction?.href).length;
+  const more = reportToFix == null ? 0 : Math.max(0, reportToFix - shownThere);
   return (
     <section className="home-section" aria-labelledby="home-fixes-title">
       <div className="home-section-head">
         <h2 id="home-fixes-title">Fix next</h2>
         {nextAction?.href && (
           <a className="app-card-link" href={nextAction.href}>
-            {more ? `${more.toLocaleString("en-US")} more in the report` : "Open the report"}
+            {more
+              ? `${more.toLocaleString("en-US")} ${shownThere ? "more" : "to fix"} in the report`
+              : "Open the report"}
           </a>
         )}
       </div>
@@ -209,7 +212,11 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
   const primaryAction = accountData?.nextActions?.[0];
   const repairAgent = accountData?.repairAgent || {};
   const repairItems = repairAgent.nextItems || [];
-  const openFixes = Number(metrics.openRepairs || repairAgent.counts?.active || repairItems.length) || 0;
+  const toFixByReport = new Map(
+    (accountData?.progress || [])
+      .filter((site) => site.reportPath && site.toFix != null)
+      .map((site) => [site.reportPath, Number(site.toFix)])
+  );
   const sites = accountData?.sites || [];
   const schedules = accountData?.schedules || [];
   const verifiedCount = metrics.verifiedSites || sites.filter((site) => site.status === "verified").length;
@@ -351,7 +358,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
       {loaded && hasReports && (
         <>
           <SiteScores sites={(accountData?.progress || []).slice(0, HOME_SITES)} />
-          <NextFixes items={repairItems} nextAction={primaryAction} total={openFixes} />
+          <NextFixes items={repairItems} nextAction={primaryAction} toFixByReport={toFixByReport} />
         </>
       )}
       {loaded && !setupDone && <SetupSteps onAudit={openAudit} steps={steps} />}

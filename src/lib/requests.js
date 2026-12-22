@@ -11,8 +11,10 @@ const send = (method, path, body, fallbackError) => apiFetch(path, { method, bod
 const sendOrFail = (path, options) =>
   apiFetch(path, options).catch((error) => ({ ok: false, error: error.message || options.fallbackError }));
 
+export const STARTUP_TIMEOUT_MS = 15_000;
+
 export async function fetchSession() {
-  const { response, payload } = await apiRequest("/api/beta/session");
+  const { response, payload } = await apiRequest("/api/beta/session", { signal: startupSignal() });
   if (response.status === 401) {
     storageRemove(BETA_SESSION_KEY);
     storageRemove(BETA_EMAIL_KEY);
@@ -76,7 +78,14 @@ export async function verifyAccessCode(email, code, funnelKey) {
 }
 
 export const fetchAccountSummary = async () =>
-  apiFetch("/api/account/summary", { fallbackError: "Your dashboard didn’t load. Try again." });
+  apiFetch("/api/account/summary", {
+    fallbackError: "Your dashboard didn’t load. Try again.",
+    signal: startupSignal()
+  });
+
+function startupSignal() {
+  return typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(STARTUP_TIMEOUT_MS) : undefined;
+}
 
 export async function fetchReportsPage(cursor) {
   const query = cursor ? `?cursor=${enc(cursor)}` : "";
