@@ -97,8 +97,10 @@ export function NewHomePage() {
                 Find what’s costing you Google and AI search traffic. Then ship the fix.
               </h1>
               <p className="home-lede enter" style={{ "--enter-delay": "90ms" }}>
-                Every page loaded in a real browser and checked for what Google and AI crawlers can read. See your score
-                free, then unlock the evidence and code for each fix.
+                <span className="home-lede-long">
+                  Every page loaded in a real browser and checked for what Google and AI crawlers can read.{" "}
+                </span>
+                See your score free, then unlock the evidence and code for each fix.
               </p>
               <div className="enter" style={{ "--enter-delay": "140ms" }}>
                 <HeroCheckForm />

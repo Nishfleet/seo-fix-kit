@@ -1192,6 +1192,10 @@
 }
 
 @media (max-width: 720px) {
+  .nh .home-lede-long {
+    display: none;
+  }
+
   .nh .landing-form-row {
     flex-direction: column;
   }
