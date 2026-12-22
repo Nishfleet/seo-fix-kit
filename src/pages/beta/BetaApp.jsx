@@ -52,6 +52,7 @@ import { DeveloperApiPanel, Overview, ReportsPage, SitesPage } from "./CustomerD
 import { SignIn } from "./SignIn.jsx";
 import { BillingPortal } from "../billing/BillingPortal.jsx";
 import "../../app.css";
+import "../../design/app-ledger.css";
 import { sentences } from "../../lib/sentences.js";
 const loadReportView = () => import("../report/ReportView.jsx");
 
@@ -71,6 +72,9 @@ const TeaserReport = lazy(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
 );
 const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
+const SocialLeadsCard = lazy(() =>
+  import("./SocialLeadsCard.jsx").then((module) => ({ default: module.SocialLeadsCard }))
+);
 const PushCard = lazy(() => import("./PushCard.jsx"));
 const AiVisibilityPage = lazy(() =>
   import("./AiVisibilityPage.jsx").then((module) => ({ default: module.AiVisibilityPage }))
@@ -82,13 +86,14 @@ const AUDIT_SCOPES = [
 ];
 
 const SECTION_TITLES = {
-  overview: "Overview",
+  overview: "Home",
   reports: "Reports",
   sites: "Sites & monitoring",
   aiVisibility: "AI visibility",
+  leads: "Leads",
   agency: "Clients",
-  developers: "Alerts & API",
-  billing: "Billing",
+  developers: "Developers",
+  billing: "Settings",
   admin: "Ops"
 };
 
@@ -103,7 +108,8 @@ export function BetaApp() {
   const navigate = useNavigate();
   const reportId = reportIdFromPath(location.pathname);
   const isAdminRoute = location.pathname === "/beta/admin";
-  const isBillingRoute = location.pathname.startsWith("/beta/billing");
+  const isBillingRoute =
+    location.pathname.startsWith("/beta/billing") || location.pathname.startsWith("/beta/settings");
   const inviteParams = new URLSearchParams(location.search);
   const replaceUrl = (path) => navigate(path, { replace: true });
   const accessToken = inviteParams.get("access") || "";
@@ -293,7 +299,7 @@ export function BetaApp() {
         ? report?.url
           ? `${safeHostnameLabel(report.url)} report`
           : "Report"
-        : SECTION_TITLES[section] || "Overview";
+        : SECTION_TITLES[section] || "Home";
   useEffect(() => {
     document.title = `${pageTitle} · SEO Fix Kit`;
   }, [pageTitle]);
@@ -873,6 +879,17 @@ export function BetaApp() {
     );
   }
 
+  if (section === "leads") {
+    return shell(
+      <div className="app-page">
+        <PageHeader title="Leads" />
+        <Suspense fallback={<LoadingAuditState message="Loading leads…" />}>
+          <SocialLeadsCard isFounder={accountData?.owner?.accessMode === "founder-override"} />
+        </Suspense>
+      </div>
+    );
+  }
+
   if (section === "agency") {
     return shell(
       <Suspense fallback={<LoadingAuditState message="Loading clients…" />}>
@@ -885,7 +902,7 @@ export function BetaApp() {
     return shell(
       <div className="app-page">
         <PageHeader
-          title="Alerts & API"
+          title="Developers"
           description="Get alerts when audits finish and when fixed problems come back, collect leads with a free audit on your own site, and run audits from your own code."
         />
         <Suspense fallback={null}>

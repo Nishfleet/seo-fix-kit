@@ -1,13 +1,7 @@
 import { buildKeywordVolumes, summarizeSeries } from "../shared/keyword-volume.js";
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, goToSection, signInLinkFor, signOutOfApp, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
-const SECTIONS = ["Overview", "Reports", "Sites", "AI visibility", "Alerts & API", "Billing"];
-
-async function openAppNav(page, isMobile) {
-  const nav = page.getByRole("navigation", { name: "App" });
-  if (isMobile) await nav.scrollIntoViewIfNeeded();
-  return nav;
-}
+const SECTIONS = ["Home", "Reports", "Sites", "AI visibility", "Leads", "Developers", "Settings"];
 
 test("a new visitor signs up from the homepage and lands in their workspace", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "signup");
@@ -18,7 +12,7 @@ test("a new visitor signs up from the homepage and lands in their workspace", as
   await expect(page.getByText(/check your (email|inbox)/i)).toBeVisible();
 
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await expect(page).toHaveURL(/\/beta$/);
 
   const setup = page.getByRole("region", { name: "Set up your account" });
@@ -36,17 +30,16 @@ test("a returning user signs in, visits every section and signs out", async ({ p
   await expect(page.getByText(/check your (email|inbox)/i)).toBeVisible();
 
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   if (!isMobile) await expect(page.locator(".app-account-email")).toHaveText(email);
 
   for (const section of SECTIONS) {
-    const nav = await openAppNav(page, isMobile);
-    await nav.getByRole("link", { name: section, exact: true }).click();
+    const current = await goToSection(page, section, isMobile);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(nav.getByRole("link", { name: section, exact: true })).toHaveAttribute("aria-current", "page");
+    if (current) await expect(current).toHaveAttribute("aria-current", "page");
   }
 
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOutOfApp(page, isMobile);
   await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
   await page.goto("/beta/reports");
   await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
@@ -69,7 +62,7 @@ test("the 6-digit code from the sign-in email signs in on this device", async ({
     .not.toBe("");
   await page.getByLabel("Or enter the code").fill(code);
   await page.getByRole("button", { name: "Sign in with code" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 });
 
 test("the code from a homepage sign-up email works on another device without sending a new one", async ({
@@ -93,7 +86,7 @@ test("the code from a homepage sign-up email works on another device without sen
   await expect(page.getByRole("heading", { name: "Enter your code" })).toBeVisible();
   await page.getByLabel("Code", { exact: true }).fill(code);
   await page.getByRole("button", { name: "Sign in with code" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   const messages = await (await request.get(`/__e2e/emails?to=${encodeURIComponent(email)}`)).json();
   expect(messages.length, "no second email was needed").toBe(1);
 });
@@ -115,13 +108,13 @@ test("a used sign-in link cannot sign anyone in again", async ({ page, request, 
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   const link = await signInLinkFor(request, email);
   await page.goto(link);
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   const stranger = await browser.newContext();
   const strangerPage = await stranger.newPage();
   await strangerPage.goto(link);
   await expect(strangerPage.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
-  await expect(strangerPage.getByRole("heading", { level: 1, name: "Overview" })).toHaveCount(0);
+  await expect(strangerPage.getByRole("heading", { level: 1, name: "Home" })).toHaveCount(0);
   await stranger.close();
 });
 
@@ -136,7 +129,7 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   await page.route("**/api/pricing-preview", (route) =>
     route.fulfill({ json: { pricing: { displayPrice: "$49", currency: "USD" } } })
@@ -200,7 +193,7 @@ test("a report shows what each fix is worth and hands over ready-to-paste AI fix
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await page.route("**/api/pricing-preview", (route) =>
     route.fulfill({ json: { pricing: { displayPrice: "$49", currency: "USD" } } })
   );
@@ -233,7 +226,7 @@ test("an owner turns on a live score badge and its public score page", async ({ 
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await page.route("**/api/pricing-preview", (route) =>
     route.fulfill({ json: { pricing: { displayPrice: "$49", currency: "USD" } } })
   );
@@ -264,7 +257,7 @@ test("an agency pastes a list of client sites and gets a result for each", async
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   await page.goto("/beta/sites");
   await page.getByText("Add many sites at once").click();
@@ -287,7 +280,7 @@ test("an owner embeds the audit widget and a visitor gets a score", async ({ pag
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   await page.goto("/beta/developers");
   const card = page.locator(".audit-widget-card");
@@ -442,7 +435,7 @@ test("Check again reruns a report and leads with what changed", async ({ page, r
     })
   ).json();
   await page.goto(link);
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   await page.route("**/api/pricing-preview", (route) =>
     route.fulfill({ json: { pricing: { displayPrice: "$49", currency: "USD" } } })
@@ -488,7 +481,7 @@ test("leaving a report while Check again is still queued stops polling the audit
   const link = await signInLinkFor(request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await page.goto(link);
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   await page.route("**/api/pricing-preview", (route) =>
     route.fulfill({ json: { pricing: { displayPrice: "$49", currency: "USD" } } })
@@ -506,7 +499,7 @@ test("leaving a report while Check again is still queued stops polling the audit
   await page.getByRole("button", { name: "Check again" }).click();
   await expect.poll(() => polls).toBeGreaterThan(0);
   await page.getByRole("link", { name: "SEO Fix Kit", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   const pollsWhenLeft = polls;
   for (let tick = 0; tick < 4; tick += 1) {
@@ -518,7 +511,8 @@ test("leaving a report while Check again is still queued stops polling the audit
 
 test("the next person to sign in on a shared browser never sees the last person's reports while theirs load or fail", async ({
   page,
-  request
+  request,
+  isMobile
 }, testInfo) => {
   const first = uniqueEmail(testInfo, "first");
   const next = uniqueEmail(testInfo, "next");
@@ -529,19 +523,19 @@ test("the next person to sign in on a shared browser never sees the last person'
   const firstLink = await signInLinkFor(request, first);
   await request.post("/__e2e/reports", { data: { ownerEmail: first } });
   await page.goto(firstLink);
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await page.goto("/beta/reports");
   const firstPersonsReport = page.getByRole("table", { name: "Reports" }).getByRole("row", { name: /acme-widgets/ });
   await expect(firstPersonsReport).toBeVisible();
 
   const otherTab = await page.context().newPage();
   await otherTab.goto("/beta");
-  await otherTab.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOutOfApp(otherTab, isMobile);
   await otherTab.getByLabel("Email").fill(next);
   await typeLikeAPerson(otherTab);
   await otherTab.getByRole("button", { name: "Email me a sign-in link" }).click();
   await otherTab.goto(await signInLinkFor(request, next));
-  await expect(otherTab.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(otherTab.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await otherTab.close();
 
   let workspace = "held";
@@ -580,7 +574,7 @@ test("an owner deletes their account from Billing and their reports go with it",
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await request.post("/__e2e/reports", { data: { ownerEmail: email } });
 
   await page.goto("/beta/billing");
@@ -606,7 +600,7 @@ test("an owner deletes their account from Billing and their reports go with it",
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await page.goto("/beta/reports");
   await expect(page.getByText("No reports yet.")).toBeVisible();
 });
@@ -618,7 +612,7 @@ test("a report owner uploads a server log and sees what Googlebot crawled", asyn
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
 
   await page.goto(`/beta/reports/${id}`);
@@ -653,7 +647,7 @@ test("a report owner sees who to ask for a link and tracks outreach", async ({ p
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   const linkProfile = {
     status: "ready",
     builtAt: "2026-11-01T00:00:00Z",
@@ -689,7 +683,7 @@ test("a paying owner never contacts a site again, from any of their sites", asyn
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
   const linkProfile = {
     status: "ready",
@@ -787,7 +781,7 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   await page.goto("/beta/sites");
   const card = page.getByRole("region", { name: "Google data" });
@@ -856,7 +850,7 @@ test("the AI answers panel shows the AEO fixes: JavaScript-only text, blocked se
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   const site = "https://acme-widgets.example";
   const rendered = (path, extra = {}) => ({
@@ -944,7 +938,7 @@ test("a paid report shows monthly Google searches with ranges and confidence", a
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   const series = (count, peak) =>
     Array.from({ length: 24 }, (_, index) => ({
@@ -992,7 +986,7 @@ test("a report shows each keyword's ranking trend and compares periods", async (
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   const day = (daysAgo) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
   const keyword = (name, position, history) => ({
@@ -1077,7 +1071,7 @@ test("an owner charts years of search demand for tracked keywords, Trends style"
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   const today = new Date();
   const monthsAgo = (ago) => {
@@ -1170,7 +1164,7 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   await page.goto("/beta/ai-visibility");
   await expect(page.getByRole("heading", { name: "See what AI answers say about you" })).toBeVisible();
@@ -1216,7 +1210,7 @@ test("a report owner uploads a competitor's Top Pages export and gets a content 
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
 
   await page.goto(`/beta/reports/${id}`);

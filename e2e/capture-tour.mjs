@@ -32,7 +32,7 @@ await page.clock.fastForward(3_000);
 await page.getByRole("button", { name: "Email me a sign-in link" }).click();
 const link = await signInLink(EMAIL);
 await page.goto(`${BASE}${link.pathname}${link.search}`);
-await page.getByRole("heading", { level: 1, name: "Overview" }).waitFor();
+await page.getByRole("heading", { level: 1, name: "Home" }).waitFor();
 
 const seeded = await fetch(`${BASE}/__e2e/reports`, {
   method: "POST",

@@ -1,9 +1,9 @@
 import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
 const LANGUAGES = {
-  he: { Overview: "סקירה כללית", Reports: "דוחות", "Sign out": "התנתקות" },
-  fa: { Overview: "نمای کلی", Reports: "گزارش‌ها", "Sign out": "خروج" },
-  ur: { Overview: "جائزہ", Reports: "رپورٹیں", "Sign out": "سائن آؤٹ" }
+  he: { Home: "בית", Reports: "דוחות", "Sign out": "התנתקות" },
+  fa: { Home: "خانه", Reports: "گزارش‌ها", "Sign out": "خروج" },
+  ur: { Home: "ہوم", Reports: "رپورٹیں", "Sign out": "سائن آؤٹ" }
 };
 
 async function signIn(page, request, testInfo) {
@@ -13,7 +13,7 @@ async function signIn(page, request, testInfo) {
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   return email;
 }
 
@@ -27,7 +27,7 @@ for (const [language, dictionary] of Object.entries(LANGUAGES)) {
     await page.goto(`/beta?lang=${language}`);
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.locator("html")).toHaveAttribute("lang", language);
-    await expect(page.getByRole("heading", { level: 1, name: dictionary.Overview })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: dictionary.Home })).toBeVisible();
 
     const layout = await page.evaluate(() => {
       const width = document.documentElement.clientWidth;
