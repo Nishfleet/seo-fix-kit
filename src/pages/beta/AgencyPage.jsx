@@ -320,7 +320,12 @@ function ClientsTab({
   sort,
   onSort
 }) {
-  const List = look ? ClientTable : ClientList;
+  const list = (props) =>
+    look ? (
+      <ClientTable {...props} openHost={openHost} />
+    ) : (
+      <ClientList clients={props.clients} label={props.label} onOpen={props.onOpen} />
+    );
   if (!active.length && !archived.length) {
     return (
       <div className="agency-empty">
@@ -345,14 +350,13 @@ function ClientsTab({
   return (
     <>
       {active.length > 0 ? (
-        <List
-          clients={active}
-          label={sort ? "Clients" : "Clients, needing attention first"}
-          onOpen={onOpen}
-          onSort={onSort}
-          openHost={openHost}
-          sort={sort}
-        />
+        list({
+          clients: active,
+          label: sort ? "Clients" : "Clients, needing attention first",
+          onOpen,
+          onSort,
+          sort
+        })
       ) : (
         <p className="agency-note">Every client is archived.</p>
       )}
@@ -364,9 +368,7 @@ function ClientsTab({
           </button>
         </div>
       )}
-      {showArchived && archived.length > 0 && (
-        <List clients={archived} label="Archived clients" onOpen={onOpen} openHost={openHost} />
-      )}
+      {showArchived && archived.length > 0 && list({ clients: archived, label: "Archived clients", onOpen })}
     </>
   );
 }
