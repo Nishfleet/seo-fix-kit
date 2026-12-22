@@ -260,3 +260,21 @@ a {
     flex: none;
   }
 }
+
+.app-startup-card {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  max-width: 420px;
+  padding: 24px;
+}
+
+.app-startup-card h1 {
+  font-size: 20px;
+  margin: 8px 0 0;
+}
+
+.app-startup-card p {
+  color: var(--ink-2);
+  margin: 0;
+}

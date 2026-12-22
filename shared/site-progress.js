@@ -88,3 +88,48 @@ export function buildSiteProgress(reports = [], schedules = [], { limit = 4 } = 
     .sort((a, b) => String(b.latestAt).localeCompare(String(a.latestAt)))
     .slice(0, limit);
 }
+
+const DAY_MS = 86_400_000;
+const WEEK_MS = 7 * DAY_MS;
+const WEEKS = 52;
+
+function mondayOf(ms) {
+  const date = new Date(ms);
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+}
+
+/** @returns {{ weeklyFrom: string, weekly: (number | null)[] }} the last score of each week, oldest first, for the
+ * 52 weeks ending this one. A week with no check is null. */
+export function weeklyScores(points = [], now = Date.now()) {
+  const thisWeek = mondayOf(now);
+  const weekly = Array(WEEKS).fill(null);
+  for (const point of points) {
+    const at = Date.parse(point.createdAt);
+    if (!Number.isFinite(at)) continue;
+    const index = WEEKS - 1 - Math.round((thisWeek - mondayOf(at)) / WEEK_MS);
+    if (index >= 0 && index < WEEKS) weekly[index] = point.score;
+  }
+  return { weeklyFrom: new Date(thisWeek - (WEEKS - 1) * WEEK_MS).toISOString().slice(0, 10), weekly };
+}
+
+const countOrNull = (value) =>
+  Number.isFinite(Number(value)) && value !== null && value !== "" ? Number(value) : null;
+
+/** @returns {object} a site's progress with what Home shows beside it, read from its latest report's stored summary.
+ * Fields the summary doesn't hold (reports saved before they were stored) are null, never zero. */
+export function homeSiteFields(site, summary = {}, now = Date.now()) {
+  const home = summary.home || {};
+  return {
+    ...site,
+    toFix: countOrNull(home.toFix),
+    scorePrev: site.points?.length > 1 ? site.points.at(-2).score : null,
+    pagesNow: countOrNull(summary.pagesScanned),
+    critical: countOrNull(summary.critical),
+    warnings: countOrNull(summary.warnings),
+    notices: countOrNull(summary.notices),
+    ...weeklyScores(site.points, now),
+    pageStates: home.pageStates || null,
+    changes: home.changes || null,
+    topLosers: home.topLosers || null
+  };
+}

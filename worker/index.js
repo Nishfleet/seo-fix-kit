@@ -12,6 +12,7 @@ import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.j
 import * as support from "./routes/support.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
 import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
+import { shellWithSummary, wantsInlineSummary } from "./lib/beta-shell.js";
 import { isSafeUuid } from "./lib/text.js";
 import { apiRateLimits, rateLimitHeaders } from "./lib/api-key-caps.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
@@ -2295,7 +2296,7 @@ app.get("/demo", htmlPage(pages.demoHtml));
 app.get("/check", (c) =>
   textResponse(checkHtml(originOf(c), { teaser: teaserReportsOn(c.env) }), "text/html; charset=utf-8")
 );
-app.get("/methodology", htmlPage(pages.methodologyHtml));
+app.get("/methodology", (c) => textResponse(pages.methodologyHtml(originOf(c), c.env), "text/html; charset=utf-8"));
 app.get("/pricing", async (c) =>
   textResponse(
     pages.pricingHtml(
@@ -2413,7 +2414,14 @@ for (const path of [
 }
 
 async function betaShell(c) {
-  return withPrivateHeaders(await c.env.ASSETS.fetch(new Request(new URL("/beta-shell", c.req.url), c.req.raw)));
+  const shell = c.env.ASSETS.fetch(new Request(new URL("/beta-shell", c.req.url), c.req.raw));
+  if (!wantsInlineSummary(c.req.raw)) return withPrivateHeaders(await shell);
+  const summary = account
+    .getAccountSummary(c.req.raw, c.env, executionContext(c))
+    .then(async (response) => ({ status: response.status, text: await response.text() }));
+  const page = withPrivateHeaders(await shell);
+  if (page.status !== 200 || !(page.headers.get("content-type") || "").includes("text/html")) return page;
+  return shellWithSummary(page, summary);
 }
 app.get("/beta", betaShell);
 app.get("/beta/*", betaShell);
