@@ -32,3 +32,27 @@ export function readyIntegrations(env = {}) {
   };
   return new Set(Object.keys(ready).filter((key) => ready[key]));
 }
+
+const CMS_FIXES = [
+  ["wordpress", "WordPress"],
+  ["shopify", "Shopify"],
+  ["webflow", "Webflow"]
+];
+
+const joinNames = (names, word) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${word} ${names.at(-1)}`;
+
+/** @param {Record<string, any>} env @returns {string[]} the CMSs whose one-click fixes are switched on */
+export function liveCmsNames(env = {}) {
+  const ready = readyIntegrations(env);
+  return CMS_FIXES.filter(([key]) => ready.has(key)).map(([, name]) => name);
+}
+
+/** @param {string} text @param {Record<string, any>} env */
+export function withLiveCmsClaims(text, env = {}) {
+  const names = liveCmsNames(env);
+  if (!names.length || names.length === CMS_FIXES.length) return text;
+  return text
+    .replaceAll("WordPress, Shopify or Webflow", joinNames(names, "or"))
+    .replaceAll("WordPress, Shopify and Webflow", joinNames(names, "and"));
+}
