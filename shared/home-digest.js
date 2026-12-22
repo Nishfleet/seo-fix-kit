@@ -89,6 +89,20 @@ function listed(issues = []) {
     .map((issue) => ({ title: String(issue.title || ""), url: String(issue.pageUrl || ""), severity: issue.severity }));
 }
 
+const GAINS_LIMIT = 40;
+
+function planGains(report) {
+  const gains = {};
+  for (const item of report?.repairPlan || []) {
+    const gain = Number(item?.scoreGain);
+    const title = String(item?.title || "");
+    if (!title || !(gain > 0) || title in gains) continue;
+    gains[title] = gain;
+    if (Object.keys(gains).length >= GAINS_LIMIT) break;
+  }
+  return gains;
+}
+
 /** @returns {number} problems on the report's To fix list: open findings grouped by problem, as ReportView does. */
 export function countToFix(report) {
   const open = (report?.findings || []).filter((finding) => finding && finding.severity !== "good");
@@ -100,6 +114,7 @@ export function buildHomeDigest(report, previous = null, delta = null) {
   const compared = delta?.status === "ready";
   return {
     toFix: countToFix(report),
+    gains: planGains(report),
     pageStates: pageStates(report, previous?.id ? previous : null),
     topLosers: topLosers(report),
     changes: compared

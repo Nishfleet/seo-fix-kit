@@ -68,5 +68,25 @@ test("page states count each page once, by its worst problem, and fixed pages ag
 
 test("a first audit has no fixed count and no changes, rather than zeros", () => {
   const digest = buildHomeDigest({ url: SITE, pages: pages("/"), findings: [] });
-  assert.deepEqual(digest, { toFix: 0, pageStates: { critical: 0, warning: 0, fixed: null }, topLosers: [], changes: null });
+  assert.deepEqual(digest, {
+    toFix: 0,
+    gains: {},
+    pageStates: { critical: 0, warning: 0, fixed: null },
+    topLosers: [],
+    changes: null
+  });
+});
+
+test("each fix keeps the points its report's plan says it is worth", () => {
+  const digest = buildHomeDigest({
+    url: SITE,
+    findings: [],
+    repairPlan: [
+      { title: "Add missing titles", scoreGain: 5 },
+      { title: "Compress images", scoreGain: 0 },
+      { title: "Add missing titles", scoreGain: 2 },
+      { title: "Fix broken links", scoreGain: 3 }
+    ]
+  });
+  assert.deepEqual(digest.gains, { "Add missing titles": 5, "Fix broken links": 3 });
 });

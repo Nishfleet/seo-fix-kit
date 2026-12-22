@@ -155,6 +155,7 @@ async function getAccountSummary(request, env, ctx = null) {
     repairActionRows.results,
     schedules
   );
+  repairAgent.nextItems = withFixPoints(repairAgent.nextItems, reportRows);
   const uptimeAlerts = { included: uptimeIncluded };
   const keyPagePlan = keyPageWatchPlan(entitlements);
   const keyPageWatch = {
@@ -212,6 +213,14 @@ async function siteProgressForHome(env, ctx, ownerEmail, sites) {
 }
 
 const TO_FIX_BACKFILL_LIMIT = 4;
+
+function withFixPoints(items = [], reportRows = []) {
+  const gains = new Map(reportRows.map((row) => [row.id, parseJson(row.summary_json, {}).home?.gains || {}]));
+  return items.map((item) => {
+    const points = Number(gains.get(item.reportId)?.[item.title]);
+    return { ...item, points: points > 0 ? points : null };
+  });
+}
 
 async function reportSummaries(env, ownerEmail, ids) {
   if (!ids.length) return [];
