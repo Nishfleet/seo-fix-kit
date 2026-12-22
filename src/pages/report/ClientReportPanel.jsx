@@ -30,13 +30,17 @@ const DEFAULT_BRANDING = {
 async function fetchClientTools(reportId) {
   const [brandingPayload, sharesPayload, domainsPayload] = await Promise.all([
     loadReportBranding(),
-    loadReportShares(reportId),
+    loadReportShares(reportId).catch((error) => {
+      if (error?.payload?.code === "PLAN_REQUIRED") return { shares: [], paused: true };
+      throw error;
+    }),
     loadReportDomains()
   ]);
   return {
     unlocked: brandingPayload.unlocked !== false,
     branding: brandingPayload.branding || {},
     shares: sharesPayload.shares || [],
+    paused: sharesPayload.paused === true,
     domains: domainsPayload.domains || [],
     domainsEnabled: domainsPayload.enabled !== false || (domainsPayload.domains || []).length > 0
   };
@@ -391,6 +395,12 @@ export function ClientReportPanel({ report }) {
       </div>
 
       <div className="client-share-list">
+        {tools.data?.paused && (
+          <StatusMessage tone="error">
+            Your client links are paused because your plan no longer includes full reports. Clients who open them are
+            asked to contact you for a new link. Renew your plan in Settings and the same links work again.
+          </StatusMessage>
+        )}
         {shares.map((share) => (
           <article className="client-share-row" key={share.id}>
             <div>

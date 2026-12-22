@@ -706,3 +706,28 @@ test("report domains say they're off until the server can route them", async () 
   listed = await (await call("GET", "/api/report-domains")).json();
   assert.equal(listed.enabled, true);
 });
+
+test("a client link paused by a lapsed plan names the agency, and the agency sees why", async () => {
+  const { db, env, call } = world();
+  env.SEOFIXKIT_TEASER_REPORTS = "true";
+  const saved = await call("POST", "/api/branding", { agencyName: "Northlight Digital" });
+  assert.equal(saved.status, 200, await saved.text());
+  const share = await (await call("POST", "/api/reports/client-report-0001/share", { clientName: "Client Co" })).json();
+  let list = await call("GET", "/api/reports/client-report-0001/shares");
+  assert.equal(list.status, 200);
+  await db
+    .prepare("UPDATE offer_entitlements SET status = 'cancelled', revoked_at = ?")
+    .bind(new Date(Date.now() - 60 * 86_400_000).toISOString())
+    .run();
+  const page = await call("GET", `/r/${share.share.id}`);
+  assert.equal(page.status, 403);
+  const html = await page.text();
+  assert.match(html, /Ask Northlight Digital for a new link\./);
+  assert.doesNotMatch(html, /SEO Fix Kit plan/);
+  const pdf = await call("GET", `/r/${share.share.id}.pdf`);
+  assert.equal(pdf.status, 403);
+  assert.match((await pdf.json()).error, /Ask Northlight Digital for a new link\./);
+  list = await call("GET", "/api/reports/client-report-0001/shares");
+  assert.equal(list.status, 402);
+  assert.equal((await list.json()).code, "PLAN_REQUIRED");
+});

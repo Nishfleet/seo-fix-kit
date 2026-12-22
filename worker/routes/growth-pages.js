@@ -170,7 +170,16 @@ export function integrationHtml(origin, slug, env = {}) {
           ? `<section class="growth-section">
         <h2>More ${esc(category.label.toLowerCase())}</h2>
         <div class="growth-grid">${siblings
-          .map((entry) => card(origin, `/integrations/${entry.slug}`, entry.name, entry.summary))
+          .map((entry) =>
+            card(
+              origin,
+              `/integrations/${entry.slug}`,
+              entry.name,
+              entry.summary,
+              entry.status === "soon" ? entry.soonLabel || "Coming soon" : "",
+              " soon"
+            )
+          )
           .join("")}</div>
         <p class="growth-note"><a href="${origin}/integrations">All integrations</a></p>
       </section>`
