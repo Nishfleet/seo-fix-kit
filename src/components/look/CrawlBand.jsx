@@ -78,7 +78,7 @@ export function CrawlBandRows({
 export function CrawlBandKey({ per, states, note }) {
   return (
     <p className="nl-band-key">
-      <span>{note || (per === 1 ? "Each square is a page" : `Each square is ${per} pages`)}</span>
+      <span>{note || (per === 1 ? "1 page a square" : `${per} pages a square`)}</span>
       {MAP_STATES.filter((state) => !states || states.includes(cellState(state.key))).map((state) => (
         <span key={state.key}>
           <i aria-hidden="true" data-state={cellState(state.key)} />

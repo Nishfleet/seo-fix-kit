@@ -337,7 +337,6 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
           <>
             <MoreMenu items={items} />
             <button className="app-button aiv-primary" onClick={() => open("settings")} type="button">
-              <Icon name="plus" size={16} />
               Add questions
             </button>
           </>
@@ -820,7 +819,7 @@ function MoreMenu({ items }) {
         onClick={() => setOpen((value) => !value)}
         type="button"
       >
-        <Icon name="more" size={18} />
+        <Icon name="more" />
       </button>
       {open && (
         <div className="aiv-menu" id={menuId}>
