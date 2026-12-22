@@ -702,6 +702,10 @@
   padding-top: 24px;
 }
 
+.app-shell .report-layout .report-tab-panel > .findings-section + .fix-section {
+  border-top: 0;
+}
+
 .app-shell .report-layout .page-table {
   border: 0;
   border-radius: 0;

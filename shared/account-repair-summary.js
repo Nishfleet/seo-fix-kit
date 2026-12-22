@@ -18,7 +18,7 @@ function repairAccountSummaryFromItems(contexts, schedules) {
 
   const nextItems = [...regressionItems, ...queueItems]
     .sort((a, b) => a.rank - b.rank || severityRank(a.severity) - severityRank(b.severity) || a.priority - b.priority)
-    .slice(0, 6);
+    .slice(0, 12);
   const counts = queueItems.reduce(
     (totals, item) => {
       totals.total += 1;

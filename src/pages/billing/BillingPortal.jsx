@@ -15,7 +15,7 @@ import {
 } from "../../monitoring-checkout.js";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
-import { formatDate } from "../../lib/format.js";
+import { formatDate, formatDay } from "../../lib/format.js";
 import { checkoutReturnNotice, statusLabel } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
 import { deleteOwnAccount, fetchBillingSummary, fetchPublicPlans, requestEmailChange } from "../../lib/requests.js";
@@ -584,12 +584,16 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                 <ul className="site-list">
                   {requests.map((request) => {
                     const readiness = request.deliveryReadiness || {};
-                    const dates = [
-                      request.paidAt && `Paid ${formatDate(request.paidAt)}`,
-                      request.dueAt && `Due ${formatDate(request.dueAt)}`,
-                      request.nextUpdateAt && `Next update ${formatDate(request.nextUpdateAt)}`,
-                      request.deliveredAt && `Delivered ${formatDate(request.deliveredAt)}`
+                    const facts = [
+                      request.issueCount > 0 &&
+                        `${request.issueCount} ${request.issueCount === 1 ? "problem" : "problems"}`,
+                      request.score !== null && request.score !== undefined && `score ${request.score}`,
+                      request.paidAt && `Paid ${formatDay(request.paidAt)}`,
+                      request.dueAt && `Due ${formatDay(request.dueAt)}`,
+                      request.nextUpdateAt && `Next update ${formatDay(request.nextUpdateAt)}`,
+                      request.deliveredAt && `Delivered ${formatDay(request.deliveredAt)}`
                     ].filter(Boolean);
+                    const waiting = readiness.status && readiness.status !== "delivered" && !readiness.readyForDelivery;
                     return (
                       <li className="site-row" key={request.id}>
                         <div className="site-row-main">
@@ -599,13 +603,19 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                               {request.statusLabel || statusLabel(request.status)}
                             </Badge>
                           </div>
-                          <p>
-                            {request.issueCount || 0} problems · score {request.score ?? "–"}
-                            {dates.length ? <> · {dates.join(" · ")}</> : ""}
-                          </p>
+                          {facts.length > 0 && <p>{facts.join(" · ")}</p>}
                           {readiness.status && (
                             <p className="site-row-note">
-                              <strong>{deliveryReadinessLabel(readiness)}.</strong> {deliveryReadinessText(readiness)}
+                              {waiting ? (
+                                <>
+                                  <strong>Not ready yet.</strong> We’re preparing your fix files and the rerun report.
+                                </>
+                              ) : (
+                                <>
+                                  <strong>{deliveryReadinessLabel(readiness)}.</strong>{" "}
+                                  {deliveryReadinessText(readiness)}
+                                </>
+                              )}
                             </p>
                           )}
                         </div>
@@ -662,7 +672,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                         key={`${payment.id}-${payment.type}`}
                       >
                         <span role="cell" className="app-table-muted">
-                          {date ? formatDate(date) : "–"}
+                          {date ? formatDay(date) : "–"}
                         </span>
                         <span role="cell" className="app-table-primary">
                           {payment.reportPath ? (

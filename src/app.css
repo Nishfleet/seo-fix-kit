@@ -3215,6 +3215,22 @@
   fill: var(--accent-strong);
 }
 
+.progress-spark.down polyline {
+  stroke: var(--error, #b42318);
+}
+
+.progress-spark.down circle {
+  fill: var(--error, #b42318);
+}
+
+.progress-spark.flat polyline {
+  stroke: var(--ink-muted);
+}
+
+.progress-spark.flat circle {
+  fill: var(--ink-muted);
+}
+
 @media (max-width: 640px) {
   .progress-row {
     gap: 12px;
@@ -4130,7 +4146,16 @@
 }
 
 .app-table-row-payments {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 0.8fr) auto;
+  grid-template-columns: 112px minmax(0, 1fr) 88px 96px;
+}
+
+.app-table-row-payments > :last-child {
+  justify-self: end;
+}
+
+.app-table-row-payments .app-table-primary {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .app-table-primary a {
@@ -4383,7 +4408,7 @@
   }
 
   .app-table-row-payments {
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) 80px 88px;
   }
 
   .app-table-row-payments > :first-child {

@@ -24,8 +24,16 @@ function Sparkline({ points }) {
     3 + (height - 6) * (1 - (point.score - low) / span)
   ]);
   const [lastX, lastY] = xy[xy.length - 1];
+  const change = scores[scores.length - 1] - scores[0];
+  const tone = change > 0 ? "up" : change < 0 ? "down" : "flat";
   return (
-    <svg aria-hidden="true" className="progress-spark" height={height} viewBox={`0 0 ${width} ${height}`} width={width}>
+    <svg
+      aria-hidden="true"
+      className={`progress-spark ${tone}`}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      width={width}
+    >
       <polyline fill="none" points={xy.map(([x, y]) => `${x},${y}`).join(" ")} />
       <circle cx={lastX} cy={lastY} r="3" />
     </svg>
@@ -33,7 +41,7 @@ function Sparkline({ points }) {
 }
 
 function ScoreChange({ value, since }) {
-  if (!value) return <span className="progress-change">No change since {formatShortDate(since)}</span>;
+  if (!value) return <span className="progress-change">No change</span>;
   return (
     <span className={`progress-change ${value > 0 ? "good" : "bad"}`}>
       {value > 0 ? "+" : "−"}
@@ -93,9 +101,31 @@ function SiteScores({ sites }) {
   );
 }
 
+function groupFixes(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = item.title || item.nextActionLabel || item.id;
+    const group = groups.get(key);
+    if (group) {
+      group.count += 1;
+      if (item.targetHost && !group.hosts.includes(item.targetHost)) group.hosts.push(item.targetHost);
+    } else {
+      groups.set(key, { item, count: 1, hosts: item.targetHost ? [item.targetHost] : [] });
+    }
+  }
+  return [...groups.values()];
+}
+
+function fixWhere({ item, hosts }) {
+  if (hosts.length > 1) return `${hosts.length} sites`;
+  return item.targetHost || "Saved report";
+}
+
 function NextFixes({ items, nextAction, total }) {
   if (!items.length) return null;
-  const more = Math.max(0, total - Math.min(items.length, 3));
+  const shown = groupFixes(items).slice(0, 3);
+  const covered = shown.reduce((sum, group) => sum + group.count, 0);
+  const more = Math.max(0, total - covered);
   return (
     <section className="home-section" aria-labelledby="home-fixes-title">
       <div className="home-section-head">
@@ -107,21 +137,27 @@ function NextFixes({ items, nextAction, total }) {
         )}
       </div>
       <ol className="home-fixes">
-        {items.slice(0, 3).map((item) => (
-          <li key={item.id}>
-            <a href={item.reportPath || nextAction?.href || "/beta"}>
-              <span className={`home-dot ${item.severity || "notice"}`} aria-hidden="true" />
-              <span className="home-fix-text">
-                <strong>{item.title || item.nextActionLabel}</strong>
-                <span>
-                  {item.targetHost || "Saved report"}
-                  <span className="visually-hidden">, {item.severity || "notice"}</span>
+        {shown.map((group) => {
+          const { item } = group;
+          const href = group.hosts.length > 1 ? "/beta/reports" : item.reportPath || nextAction?.href || "/beta";
+          return (
+            <li key={item.id}>
+              <a href={href}>
+                <span className={`home-dot ${item.severity || "notice"}`} aria-hidden="true" />
+                <span className="home-fix-text">
+                  <strong>{item.title || item.nextActionLabel}</strong>
+                  <span>
+                    {fixWhere(group)}
+                    <span className="visually-hidden">, {item.severity || "notice"}</span>
+                  </span>
                 </span>
-              </span>
-              <span className="home-fix-cta">{item.nextActionLabel || "Open"} →</span>
-            </a>
-          </li>
-        ))}
+                <span className="home-fix-cta">
+                  {group.hosts.length > 1 ? "See the sites" : item.nextActionLabel || "Open"} →
+                </span>
+              </a>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );

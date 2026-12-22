@@ -315,8 +315,10 @@ function Sparkline({ points }) {
     3 + (height - 6) * (1 - (point.score - low) / span)
   ]);
   const [lastX, lastY] = xy[xy.length - 1];
+  const change = scores[scores.length - 1] - scores[0];
+  const tone = change > 0 ? "up" : change < 0 ? "down" : "flat";
   return (
-    <svg aria-hidden="true" className="progress-spark" height={height} viewBox={`0 0 ${width} ${height}`} width={width}>
+    <svg aria-hidden="true" className={`progress-spark ${tone}`} height={height} viewBox={`0 0 ${width} ${height}`} width={width}>
       <polyline fill="none" points={xy.map(([x, y]) => `${x},${y}`).join(" ")} />
       <circle cx={lastX} cy={lastY} r="3" />
     </svg>
