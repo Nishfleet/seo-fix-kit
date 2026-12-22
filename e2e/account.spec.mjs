@@ -1176,27 +1176,51 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await page.getByLabel("Your site").fill("acme-widgets.example");
   await page.getByLabel(/Competitors/).fill("globex.com, initech.io");
   await page.getByRole("button", { name: "Start tracking" }).click();
-  const card = page.getByRole("region", { name: "AI visibility for acme-widgets.example" });
-  await expect(card.getByText("First check starts within 15 minutes.")).toBeVisible();
+  await expect(page.getByText(/First check starts within 15 minutes\./)).toBeVisible();
 
   for (let tick = 0; tick < 4; tick += 1) await request.post("/__e2e/ai-visibility/tick");
   await page.reload();
-  await expect(card.getByText("Answers that name you")).toBeVisible();
-  await expect(card.getByRole("list", { name: "Share of voice" }).getByText("Globex")).toBeVisible();
-  await expect(card.getByText(/Get covered on g2\.com/)).toBeVisible();
-  await expect(card.getByRole("heading", { name: "How answers talk about you" })).toBeVisible();
-  await card.getByRole("button", { name: "Edit" }).click();
-  await card.getByLabel(/Ask as/).fill("small cafe owner");
-  await card.getByRole("button", { name: "Suggest questions" }).click();
-  await card.getByRole("button", { name: "Save" }).click();
-  await card.getByRole("button", { name: "Show every question and answer" }).click();
-  await expect(card.getByRole("table", { name: "Each question, per engine" })).toBeVisible();
+  const results = page.getByRole("region", { name: "AI visibility for acme-widgets.example" });
+  await expect(results.getByText(/AI assistants mention you in/)).toBeVisible();
+  const questions = results.getByRole("table", { name: "Each question, per engine" });
+  await expect(questions).toBeVisible();
+  await results.getByRole("tab", { name: /Not mentioned/ }).click();
+  await expect(questions.getByRole("cell", { name: "Globex" }).first()).toBeVisible();
+
+  const more = page.getByRole("button", { name: "More actions" });
+  await more.click();
+  await page.getByRole("button", { name: "Competitors" }).click();
+  const competitors = page.getByRole("dialog", { name: "Competitors" });
+  await expect(competitors.getByRole("list", { name: "Share of voice" }).getByText("Globex")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(competitors).toBeHidden();
+
+  await more.click();
+  await page.getByRole("button", { name: "What to do next" }).click();
+  const next = page.getByRole("dialog", { name: "What to do next" });
+  await expect(next.getByText(/Get covered on g2\.com/)).toBeVisible();
+  await expect(next.getByRole("heading", { name: "How answers talk about you" })).toBeVisible();
+  await next.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "Add questions" }).click();
+  const settings = page.getByRole("dialog", { name: "Questions and settings" });
+  await expect(settings.getByLabel(/Questions to ask/)).toBeFocused();
+  await settings.getByLabel(/Ask as/).fill("small cafe owner");
+  await settings.getByRole("button", { name: "Suggest questions" }).click();
+  await settings.getByRole("button", { name: "Save" }).click();
+  await expect(settings).toBeHidden();
+
+  await questions.getByRole("button").first().click();
+  const answer = page.getByRole("dialog").filter({ hasText: "What each engine answered" });
+  await expect(answer).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.screenshot({
     path: testInfo.outputPath(`ai-visibility-${isMobile ? "phone" : "desktop"}.png`),
     fullPage: true
   });
 
-  await expect(card.getByRole("button", { name: "Checked today" })).toBeDisabled();
+  await more.click();
+  await expect(page.getByRole("button", { name: "Checked today" })).toBeDisabled();
 });
 
 test("a report owner uploads a competitor's Top Pages export and gets a content calendar", async ({
