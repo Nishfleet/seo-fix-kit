@@ -1764,7 +1764,7 @@ const changelogHtml = (origin) =>
     title: "Changelog",
     description: "What's new in SEO Fix Kit: new checks, integrations and fixes, newest first.",
     eyebrow: "Changelog",
-    heading: "What's new",
+    heading: "What’s new",
     lead: "New checks, integrations and fixes, newest first.",
     body: changelogWeeks()
       .map(
