@@ -7,6 +7,8 @@ import { HelpLink } from "../../components/HelpLink.jsx";
 import { formatShortDate } from "../../lib/format.js";
 import "./home.css";
 import { Sparkline } from "../../components/Sparkline.jsx";
+import { useNewLook } from "../../lib/new-look.js";
+import { HomeNew } from "./HomeNew.jsx";
 
 const PasskeyNudge = lazy(() => import("./PasskeyNudge.jsx"));
 const PasskeyRequiredCard = lazy(() => import("./PasskeyRequiredCard.jsx"));
@@ -198,6 +200,7 @@ function SetupSteps({ steps, onAudit }) {
 
 export function Overview({ accountData, auditPanel, message, status, onRetry }) {
   const location = useLocation();
+  const newLook = useNewLook();
   const metrics = accountData?.metrics || {};
   const reports = accountData?.recentReports || [];
   const primaryAction = accountData?.nextActions?.[0];
@@ -266,6 +269,41 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
   useEffect(() => {
     if (location.hash === "#new-audit") focusAudit();
   }, [location.hash]);
+
+  if (newLook) {
+    return (
+      <HomeNew
+        accountData={accountData}
+        auditPanel={auditPanel}
+        auditRef={auditRef}
+        fixes={groupFixes(repairItems).slice(0, 3)}
+        fixesHref={primaryAction?.href || ""}
+        footer={
+          <>
+            {loaded && !setupDone && <SetupSteps onAudit={openAudit} steps={steps} />}
+            {loaded && (
+              <Suspense fallback={null}>
+                <TeamInviteCard />
+                <PasskeyRequiredCard>
+                  <PasskeyNudge />
+                </PasskeyRequiredCard>
+              </Suspense>
+            )}
+          </>
+        }
+        message={message}
+        onCloseAudit={() => {
+          setAuditOpen(false);
+          setHashClosed(true);
+        }}
+        onOpenAudit={openAudit}
+        onRetry={onRetry}
+        openFixes={openFixes}
+        showAudit={showAudit}
+        status={status}
+      />
+    );
+  }
 
   return (
     <div className="app-page app-home">
