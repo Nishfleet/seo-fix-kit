@@ -23,7 +23,7 @@ import { signState, verifyState } from "../lib/secret-box.js";
 
 export const GHL_STATE_COOKIE = "sfk_ghl_state";
 const STATE_TTL_SECONDS = 900;
-const SETTINGS_PATH = "/beta/developers";
+const SETTINGS_PATH = "/beta/developers/integrations";
 const OFF_MESSAGE = "HighLevel is switching on soon.";
 
 const stateCookie = (request, value, maxAge) =>

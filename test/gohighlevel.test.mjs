@@ -169,7 +169,7 @@ test("connecting a sub-account checks state, stores a sealed token and lists it"
 
   const done = await call(`/api/gohighlevel/callback?code=loc-code&state=${state}`, { cookie });
   assert.equal(done.status, 303);
-  assert.match(done.headers.get("location"), /\/beta\/developers\?highlevel=connected/);
+  assert.match(done.headers.get("location"), /\/beta\/developers\/integrations\?highlevel=connected/);
   const token = fake.calls.find((item) => item.path === "/oauth/token");
   assert.equal(token.form.grant_type, "authorization_code");
   assert.equal(token.form.redirect_uri, `${ORIGIN}/api/gohighlevel/callback`);

@@ -108,7 +108,7 @@ export function ghlLeadNote(lead, problems = [], origin = "") {
     `SEO Fix Kit audit of ${lead.url}`,
     `Score: ${lead.score}/100, ${lead.problems} problems found.`,
     ...(problems.length ? ["Fix these first:", ...problems.map((item) => `- ${clean(item.title, 200)}`)] : []),
-    origin ? `All your audit leads: ${origin}/beta/developers` : ""
+    origin ? `All your audit leads: ${origin}/beta/developers/widget` : ""
   ].filter(Boolean);
   return { body: lines.join("\n").slice(0, 5000) };
 }

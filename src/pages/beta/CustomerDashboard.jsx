@@ -1,6 +1,8 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { Link } from "../../lib/router.jsx";
+import { useLocation, useNavigate } from "../../lib/router-hooks.js";
+import "../billing/settings.css";
 import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -808,6 +810,80 @@ function KeyCapCell({ busy, onSave, token }) {
   );
 }
 
+const DEVELOPER_TABS = [
+  ["keys", "API keys"],
+  ["webhooks", "Webhooks and chat"],
+  ["widget", "Audit widget"],
+  ["integrations", "Integrations"],
+  ["docs", "Docs"]
+];
+
+function developerTabFromPath(pathname = "") {
+  const key = pathname.replace(/^\/beta\/developers\/?/, "").split("/")[0];
+  return DEVELOPER_TABS.some(([tab]) => tab === key) ? key : "keys";
+}
+
+function DeveloperTabs({ tab }) {
+  const navigate = useNavigate();
+  return (
+    <div className="report-tabs settings-tabs" role="tablist" aria-label="Developers">
+      {DEVELOPER_TABS.map(([key, label]) => (
+        <button
+          aria-controls="developers-panel"
+          aria-selected={tab === key}
+          key={key}
+          onClick={() => navigate(`/beta/developers/${key}`)}
+          role="tab"
+          type="button"
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function QuickStart({ code }) {
+  return (
+    <section className="app-card" aria-labelledby="quick-start-title">
+      <div className="app-card-head">
+        <div>
+          <h2 id="quick-start-title">Quick start</h2>
+          <p className="app-card-subtle">Run an audit with your API key and get its ID back.</p>
+        </div>
+      </div>
+      <CodeBlock code={code} />
+      <ul className="api-endpoints" aria-label="Main endpoints">
+        <li>
+          <code>POST /v1/audits</code>
+          <span>Run an audit</span>
+        </li>
+        <li>
+          <code>GET /v1/audits/{"{audit_id}"}</code>
+          <span>Check status and score</span>
+        </li>
+        <li>
+          <code>GET /v1/audits/{"{audit_id}"}/issues</code>
+          <span>List the problems found</span>
+        </li>
+        <li>
+          <code>GET /v1/projects</code>
+          <span>List your projects</span>
+        </li>
+      </ul>
+      <p className="app-card-text">
+        <a className="inline-link" href="/docs/api">
+          Full API reference
+        </a>{" "}
+        ·{" "}
+        <a className="inline-link" href="/docs/mcp">
+          MCP server for AI agents
+        </a>
+      </p>
+    </section>
+  );
+}
+
 export function DeveloperApiPanel({
   apiTokenSecret,
   developerData,
@@ -830,6 +906,8 @@ export function DeveloperApiPanel({
   webhookSites = [],
   webhookUrl
 }) {
+  const tab = developerTabFromPath(useLocation().pathname);
+  const [creating, setCreating] = useState(false);
   const tokens = developerData?.tokens || [];
   const [keyExpiry, setKeyExpiry] = useState("365");
   const [keyAccess, setKeyAccess] = useState("read_write");
@@ -847,283 +925,312 @@ export function DeveloperApiPanel({
     `  -d '{"url": "https://example.com/"}'`
   ].join("\n");
 
-  if (loadError && !developerData) return <LoadError message={loadError} onRetry={onRetry} />;
+  if (loadError && !developerData && (tab === "keys" || tab === "webhooks"))
+    return (
+      <>
+        <DeveloperTabs tab={tab} />
+        <LoadError message={loadError} onRetry={onRetry} />
+      </>
+    );
 
   return (
     <>
+      <DeveloperTabs tab={tab} />
       {loadError && <LoadError message={loadError} onRetry={onRetry} />}
       <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>
-      <p className="app-card-subtle">
-        Email and push alerts are in <Link to="/beta/settings/notifications">Settings, Notifications</Link>. Single
-        sign-on is in <Link to="/beta/settings/team">Settings, Team</Link>.
-      </p>
-      <AuditWidgetCard />
-      <Suspense fallback={null}>
-        <HighLevelCard />
-      </Suspense>
-      <section className="app-card" aria-labelledby="api-keys-title">
-        <div className="app-card-head">
-          <div>
-            <h2 id="api-keys-title">
-              API keys <HelpLink article="api-keys" label="API keys" />
-            </h2>
-            <p className="app-card-subtle">
-              Run audits and read results from your own code. Each API or MCP call uses one unit; cap a key to keep a
-              client or script within budget. A read-only key can read and look things up but can never apply fixes or
-              change anything, so use one for scheduled agents.
-            </p>
-          </div>
-          <div className="app-card-actions">
-            {!loading && (
-              <span className="app-progress-label">
-                {liveKeys} of {API_KEY_LIMIT} used
-              </span>
-            )}
-            <label className="visually-hidden" htmlFor="api-key-expiry">
-              New key expires
-            </label>
-            <select
-              disabled={busy || loading}
-              id="api-key-expiry"
-              onChange={(event) => setKeyExpiry(event.target.value)}
-              value={keyExpiry}
-            >
-              <option value="30">Expires in 30 days</option>
-              <option value="90">Expires in 90 days</option>
-              <option value="365">Expires in 1 year</option>
-              <option value="">Never expires</option>
-            </select>
-            <label className="visually-hidden" htmlFor="api-key-access">
-              New key can
-            </label>
-            <select
-              disabled={busy || loading}
-              id="api-key-access"
-              onChange={(event) => setKeyAccess(event.target.value)}
-              value={keyAccess}
-            >
-              <option value="read_write">Read and write</option>
-              <option value="read_only">Read only</option>
-            </select>
-            <button
-              className="app-button"
-              disabled={busy || loading || liveKeys >= API_KEY_LIMIT}
-              onClick={() => onApiTokenCreate(keyExpiry ? Number(keyExpiry) : null, keyAccess === "read_only")}
-              type="button"
-            >
-              Create API key
-            </button>
-          </div>
-        </div>
-        {apiTokenSecret && (
-          <SecretBox title="Copy this key now. You won’t be able to see it again." value={apiTokenSecret} />
-        )}
-        {loading ? (
-          <SkeletonRows rows={2} label="Loading API keys" />
-        ) : tokens.length ? (
-          <div className="app-table" role="table" aria-label="API keys">
-            <div className="app-table-row app-table-headrow app-table-row-keys" role="row">
-              <span role="columnheader">Name</span>
-              <span role="columnheader">Key</span>
-              <span role="columnheader">Last used</span>
-              <span role="columnheader">This month</span>
-              <span role="columnheader">
-                <span className="visually-hidden">Actions</span>
-              </span>
-            </div>
-            {tokens.map((token) => (
-              <div className="app-table-row app-table-row-keys" role="row" key={token.id}>
-                <span role="cell" className="app-table-primary">
-                  {token.label || "API key"}
-                  {token.readOnly && <small className="app-table-muted"> Read only</small>}
-                  {token.expiresAt && (
-                    <small className="app-table-muted">
-                      {" "}
-                      {expired(token) ? "Expired" : "Expires"} {formatDate(token.expiresAt)}
-                    </small>
-                  )}
-                </span>
-                <span role="cell">
-                  <code className="app-code">
-                    {token.tokenPrefix
-                      ? token.tokenPrefix.includes("...")
-                        ? token.tokenPrefix.replace("...", "…")
-                        : `${token.tokenPrefix}…`
-                      : "hidden"}
-                  </code>
-                </span>
-                <span role="cell" className="app-table-muted">
-                  {token.lastUsedAt ? formatDate(token.lastUsedAt) : "Never"}
-                </span>
-                <span role="cell">
-                  <KeyCapCell busy={busy} onSave={onApiTokenCapSave} token={token} />
-                </span>
-                <span role="cell" className="app-table-action">
-                  <ConfirmButton
-                    confirmLabel="Revoke key"
-                    disabled={busy}
-                    label="Revoke"
-                    onConfirm={() => onApiTokenRevoke(token.id)}
-                  />
-                </span>
+      <div
+        className="settings-panel"
+        id="developers-panel"
+        role="tabpanel"
+        aria-label={DEVELOPER_TABS.find(([key]) => key === tab)[1]}
+      >
+        {tab === "widget" && <AuditWidgetCard />}
+        {tab === "integrations" && (
+          <Suspense fallback={<SkeletonRows rows={2} label="Loading integrations" />}>
+            <HighLevelCard />
+            <section className="app-card" aria-labelledby="site-connections-title">
+              <div className="app-card-head">
+                <div>
+                  <h2 id="site-connections-title">Site connections</h2>
+                  <p className="app-card-subtle">Data sources and publishing, set up for each site.</p>
+                </div>
               </div>
-            ))}
-          </div>
-        ) : (
-          <EmptyState icon="lock">No API keys yet. Create one to run audits from your own code.</EmptyState>
-        )}
-      </section>
-
-      <section className="app-card" aria-labelledby="webhooks-title">
-        <div className="app-card-head">
-          <div>
-            <h2 id="webhooks-title">
-              Alerts and webhooks <HelpLink article="webhooks" label="Webhooks" />
-            </h2>
-            <p className="app-card-subtle">
-              Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL to get a message in a
-              channel when an audit finishes, a page turns noindex or breaks, a rerun confirms a fix, or a fixed problem
-              comes back. Any other HTTPS URL gets a signed JSON request instead.
-            </p>
-          </div>
-        </div>
-        <form className="developer-webhook-form" onSubmit={onWebhookCreate}>
-          <label htmlFor="webhook-url">Chat webhook or endpoint URL</label>
-          <div className="audit-row">
-            <input
-              autoCapitalize="none"
-              autoComplete="off"
-              id="webhook-url"
-              inputMode="url"
-              onChange={(event) => onWebhookUrlChange(event.target.value)}
-              placeholder="https://hooks.slack.com/services/…"
-              required
-              spellCheck={false}
-              type="url"
-              value={webhookUrl}
-            />
-            <button disabled={busy || loading} type="submit">
-              Add
-            </button>
-          </div>
-          {webhookSiteOptions.length > 1 && (
-            <fieldset className="webhook-sites">
-              <legend>Only for these sites</legend>
-              {webhookSiteOptions.map((host) => (
-                <label key={host}>
-                  <input
-                    checked={webhookSites.includes(host)}
-                    onChange={(event) =>
-                      onWebhookSitesChange(
-                        event.target.checked ? [...webhookSites, host] : webhookSites.filter((item) => item !== host)
-                      )
-                    }
-                    type="checkbox"
-                  />
-                  {host}
-                </label>
-              ))}
-              <p className="webhook-sites-hint">
-                {!webhookSites.length
-                  ? "Leave all off to get alerts for every site."
-                  : webhookSites.length === 1
-                    ? "Only alerts about this site go to this channel."
-                    : "Only alerts about these sites go to this channel."}
+              <p className="app-card-text">
+                Search Console, Analytics, Bing Webmaster Tools and your CMS connect from each site on the{" "}
+                <Link className="inline-link" to="/beta/sites">
+                  Sites
+                </Link>{" "}
+                page. GitHub pull requests connect from a report’s fixes.{" "}
+                <a className="inline-link" href="/integrations">
+                  See every integration
+                </a>
               </p>
-            </fieldset>
-          )}
-        </form>
-        {webhookSecret && (
-          <SecretBox title="Signing secret. Copy it now. You won’t be able to see it again." value={webhookSecret} />
+            </section>
+          </Suspense>
         )}
-        {loading ? (
-          <SkeletonRows rows={1} label="Loading webhooks" />
-        ) : webhooks.length ? (
-          <div className="app-table" role="table" aria-label="Webhook endpoints">
-            {webhooks.map((webhook) => (
-              <div className="app-table-row app-table-row-hooks" role="row" key={webhook.id}>
-                <span role="cell" className="app-table-primary">
-                  {CHAT_CHANNELS[webhook.kind] || webhook.url}
-                  <span className="webhook-row-sites">
-                    {webhook.sites?.length ? `Sites: ${webhook.sites.join(", ")}` : "All sites"}
-                  </span>
-                </span>
-                <span role="cell" className="app-table-muted">
-                  {webhookEventsSummary(webhook)}
-                  {webhook.lastDeliveryStatus ? <> · last delivery: {webhook.lastDeliveryStatus}</> : ""}
-                </span>
-                <span role="cell" className="app-table-action">
-                  <button
-                    aria-expanded={editingHook === webhook.id}
-                    className="text-button"
-                    disabled={busy}
-                    onClick={() => setEditingHook(editingHook === webhook.id ? "" : webhook.id)}
-                    type="button"
-                  >
-                    Edit alerts
-                  </button>
-                  {webhook.kind === "webhook" && onWebhookRotate && (
-                    <ConfirmButton
-                      confirmLabel="Replace secret"
-                      disabled={busy}
-                      label="New secret"
-                      onConfirm={() => onWebhookRotate(webhook.id)}
-                    />
-                  )}
-                  <ConfirmButton
-                    confirmLabel="Remove endpoint"
-                    disabled={busy}
-                    label="Remove"
-                    onConfirm={() => onWebhookRevoke(webhook.id)}
-                  />
-                </span>
-                {editingHook === webhook.id && (
-                  <WebhookEventsEditor
-                    busy={busy}
-                    onCancel={() => setEditingHook("")}
-                    onSave={async (events) => {
-                      if (await onWebhookUpdate?.(webhook.id, { events })) setEditingHook("");
-                    }}
-                    webhook={webhook}
-                  />
-                )}
+        {tab === "docs" && <QuickStart code={quickStart} />}
+        {tab === "keys" && (
+          <section className="app-card" aria-labelledby="api-keys-title">
+            <div className="app-card-head">
+              <div>
+                <h2 id="api-keys-title">
+                  API keys <HelpLink article="api-keys" label="API keys" />
+                </h2>
+                <p className="app-card-subtle">
+                  Run audits and read results from your own code or an AI agent. Each API or MCP call uses one unit; cap
+                  a key to keep a script within budget.
+                </p>
               </div>
-            ))}
-          </div>
-        ) : (
-          <EmptyState icon="plug">
-            No alerts yet. Add a Slack, Teams, Discord or Google Chat webhook URL above to get alerts in a channel.
-          </EmptyState>
+            </div>
+            <div className="developer-key-bar">
+              {!loading && (
+                <span className="app-progress-label">
+                  {liveKeys} of {API_KEY_LIMIT} keys
+                </span>
+              )}
+              {!creating && (
+                <button
+                  className="app-button"
+                  disabled={busy || loading || liveKeys >= API_KEY_LIMIT}
+                  onClick={() => setCreating(true)}
+                  type="button"
+                >
+                  Create API key
+                </button>
+              )}
+            </div>
+            {creating && (
+              <form
+                className="settings-form developer-key-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  onApiTokenCreate(keyExpiry ? Number(keyExpiry) : null, keyAccess === "read_only");
+                  setCreating(false);
+                }}
+              >
+                <label htmlFor="api-key-access">Access</label>
+                <select
+                  disabled={busy || loading}
+                  id="api-key-access"
+                  onChange={(event) => setKeyAccess(event.target.value)}
+                  value={keyAccess}
+                >
+                  <option value="read_write">Read and write</option>
+                  <option value="read_only">Read only (can never apply fixes or change anything)</option>
+                </select>
+                <label htmlFor="api-key-expiry">Expires</label>
+                <select
+                  disabled={busy || loading}
+                  id="api-key-expiry"
+                  onChange={(event) => setKeyExpiry(event.target.value)}
+                  value={keyExpiry}
+                >
+                  <option value="30">In 30 days</option>
+                  <option value="90">In 90 days</option>
+                  <option value="365">In 1 year</option>
+                  <option value="">Never</option>
+                </select>
+                <div className="settings-form-actions">
+                  <button className="app-button" disabled={busy || loading || liveKeys >= API_KEY_LIMIT} type="submit">
+                    Create API key
+                  </button>
+                  <button className="text-button" onClick={() => setCreating(false)} type="button">
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+            {apiTokenSecret && (
+              <SecretBox title="Copy this key now. You won’t be able to see it again." value={apiTokenSecret} />
+            )}
+            {loading ? (
+              <SkeletonRows rows={2} label="Loading API keys" />
+            ) : tokens.length ? (
+              <div className="app-table" role="table" aria-label="API keys">
+                <div className="app-table-row app-table-headrow app-table-row-keys" role="row">
+                  <span role="columnheader">Name</span>
+                  <span role="columnheader">Key</span>
+                  <span role="columnheader">Last used</span>
+                  <span role="columnheader">This month</span>
+                  <span role="columnheader">
+                    <span className="visually-hidden">Actions</span>
+                  </span>
+                </div>
+                {tokens.map((token) => (
+                  <div className="app-table-row app-table-row-keys" role="row" key={token.id}>
+                    <span role="cell" className="app-table-primary">
+                      {token.label || "API key"}
+                      <small className="app-table-muted"> {token.readOnly ? "Read only" : "Read and write"}</small>
+                      {token.expiresAt && (
+                        <small className="app-table-muted">
+                          {" "}
+                          {expired(token) ? "Expired" : "Expires"} {formatDate(token.expiresAt)}
+                        </small>
+                      )}
+                    </span>
+                    <span role="cell">
+                      <code className="app-code">
+                        {token.tokenPrefix
+                          ? token.tokenPrefix.includes("...")
+                            ? token.tokenPrefix.replace("...", "…")
+                            : `${token.tokenPrefix}…`
+                          : "hidden"}
+                      </code>
+                    </span>
+                    <span role="cell" className="app-table-muted">
+                      {token.lastUsedAt ? formatDate(token.lastUsedAt) : "Never"}
+                    </span>
+                    <span role="cell">
+                      <KeyCapCell busy={busy} onSave={onApiTokenCapSave} token={token} />
+                    </span>
+                    <span role="cell" className="app-table-action">
+                      <ConfirmButton
+                        confirmLabel="Revoke key"
+                        disabled={busy}
+                        label="Revoke"
+                        onConfirm={() => onApiTokenRevoke(token.id)}
+                      />
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState icon="lock">No API keys yet. Create one to run audits from your own code.</EmptyState>
+            )}
+          </section>
         )}
-      </section>
+        {tab === "keys" && !loading && !tokens.length && <QuickStart code={quickStart} />}
 
-      <section className="app-card" aria-labelledby="quick-start-title">
-        <div className="app-card-head">
-          <h2 id="quick-start-title">Quick start</h2>
-        </div>
-        <p className="app-card-text">
-          Run an audit with your API key. The response includes an audit ID you can check for status.
-        </p>
-        <CodeBlock code={quickStart} />
-        <ul className="api-endpoints" aria-label="Main endpoints">
-          <li>
-            <code>POST /v1/audits</code>
-            <span>Run an audit</span>
-          </li>
-          <li>
-            <code>GET /v1/audits/{"{audit_id}"}</code>
-            <span>Check status and score</span>
-          </li>
-          <li>
-            <code>GET /v1/audits/{"{audit_id}"}/issues</code>
-            <span>List the problems found</span>
-          </li>
-          <li>
-            <code>GET /v1/projects</code>
-            <span>List your projects</span>
-          </li>
-        </ul>
-      </section>
+        {tab === "webhooks" && (
+          <section className="app-card" aria-labelledby="webhooks-title">
+            <div className="app-card-head">
+              <div>
+                <h2 id="webhooks-title">
+                  Alerts and webhooks <HelpLink article="webhooks" label="Webhooks" />
+                </h2>
+                <p className="app-card-subtle">
+                  Paste a Slack, Microsoft Teams (Workflows), Discord or Google Chat webhook URL to get a message in a
+                  channel when an audit finishes, a page turns noindex or breaks, a rerun confirms a fix, or a fixed
+                  problem comes back. Any other HTTPS URL gets a signed JSON request instead.
+                </p>
+              </div>
+            </div>
+            <form className="developer-webhook-form" onSubmit={onWebhookCreate}>
+              <label htmlFor="webhook-url">Chat webhook or endpoint URL</label>
+              <div className="audit-row">
+                <input
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  id="webhook-url"
+                  inputMode="url"
+                  onChange={(event) => onWebhookUrlChange(event.target.value)}
+                  placeholder="https://hooks.slack.com/services/…"
+                  required
+                  spellCheck={false}
+                  type="url"
+                  value={webhookUrl}
+                />
+                <button disabled={busy || loading} type="submit">
+                  Add
+                </button>
+              </div>
+              {webhookSiteOptions.length > 1 && (
+                <fieldset className="webhook-sites">
+                  <legend>Only for these sites</legend>
+                  {webhookSiteOptions.map((host) => (
+                    <label key={host}>
+                      <input
+                        checked={webhookSites.includes(host)}
+                        onChange={(event) =>
+                          onWebhookSitesChange(
+                            event.target.checked
+                              ? [...webhookSites, host]
+                              : webhookSites.filter((item) => item !== host)
+                          )
+                        }
+                        type="checkbox"
+                      />
+                      {host}
+                    </label>
+                  ))}
+                  <p className="webhook-sites-hint">
+                    {!webhookSites.length
+                      ? "Leave all off to get alerts for every site."
+                      : webhookSites.length === 1
+                        ? "Only alerts about this site go to this channel."
+                        : "Only alerts about these sites go to this channel."}
+                  </p>
+                </fieldset>
+              )}
+            </form>
+            {webhookSecret && (
+              <SecretBox
+                title="Signing secret. Copy it now. You won’t be able to see it again."
+                value={webhookSecret}
+              />
+            )}
+            {loading ? (
+              <SkeletonRows rows={1} label="Loading webhooks" />
+            ) : webhooks.length ? (
+              <div className="app-table" role="table" aria-label="Webhook endpoints">
+                {webhooks.map((webhook) => (
+                  <div className="app-table-row app-table-row-hooks" role="row" key={webhook.id}>
+                    <span role="cell" className="app-table-primary">
+                      {CHAT_CHANNELS[webhook.kind] || webhook.url}
+                      <span className="webhook-row-sites">
+                        {webhook.sites?.length ? `Sites: ${webhook.sites.join(", ")}` : "All sites"}
+                      </span>
+                    </span>
+                    <span role="cell" className="app-table-muted">
+                      {webhookEventsSummary(webhook)}
+                      {webhook.lastDeliveryStatus ? <> · last delivery: {webhook.lastDeliveryStatus}</> : ""}
+                    </span>
+                    <span role="cell" className="app-table-action">
+                      <button
+                        aria-expanded={editingHook === webhook.id}
+                        className="text-button"
+                        disabled={busy}
+                        onClick={() => setEditingHook(editingHook === webhook.id ? "" : webhook.id)}
+                        type="button"
+                      >
+                        Edit alerts
+                      </button>
+                      {webhook.kind === "webhook" && onWebhookRotate && (
+                        <ConfirmButton
+                          confirmLabel="Replace secret"
+                          disabled={busy}
+                          label="New secret"
+                          onConfirm={() => onWebhookRotate(webhook.id)}
+                        />
+                      )}
+                      <ConfirmButton
+                        confirmLabel="Remove endpoint"
+                        disabled={busy}
+                        label="Remove"
+                        onConfirm={() => onWebhookRevoke(webhook.id)}
+                      />
+                    </span>
+                    {editingHook === webhook.id && (
+                      <WebhookEventsEditor
+                        busy={busy}
+                        onCancel={() => setEditingHook("")}
+                        onSave={async (events) => {
+                          if (await onWebhookUpdate?.(webhook.id, { events })) setEditingHook("");
+                        }}
+                        webhook={webhook}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState icon="plug">
+                No alerts yet. Add a Slack, Teams, Discord or Google Chat webhook URL above to get alerts in a channel.
+              </EmptyState>
+            )}
+          </section>
+        )}
+      </div>
     </>
   );
 }

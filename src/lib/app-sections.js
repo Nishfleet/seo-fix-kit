@@ -45,6 +45,6 @@ export function sectionFromPath(pathname = "") {
   if (pathname === "/beta/ai-visibility") return "aiVisibility";
   if (pathname === "/beta/leads" && SOCIAL_LEADS_ENABLED) return "leads";
   if (pathname === "/beta/agency") return "agency";
-  if (pathname === "/beta/developers") return "developers";
+  if (pathname === "/beta/developers" || pathname.startsWith("/beta/developers/")) return "developers";
   return "overview";
 }

@@ -55,7 +55,7 @@ export const BROKEN_SERVICES = {
     lead: "Your HighLevel lead sync stopped working.",
     impact: "Until you reconnect, audit leads and scores stop reaching HighLevel.",
     reconnect: "Reconnect HighLevel",
-    path: "/beta/developers"
+    path: "/beta/developers/integrations"
   },
   gitlab: {
     service: "GitLab",

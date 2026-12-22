@@ -910,11 +910,8 @@ export function BetaApp() {
 
   if (section === "developers") {
     return shell(
-      <div className="app-page">
-        <PageHeader
-          title="Developers"
-          description="Get alerts when audits finish and when fixed problems come back, collect leads with a free audit on your own site, and run audits from your own code."
-        />
+      <div className="app-page settings-page">
+        <PageHeader title="Developers" />
         <DeveloperApiPanel
           apiTokenSecret={apiTokenSecret}
           developerData={developerData}
