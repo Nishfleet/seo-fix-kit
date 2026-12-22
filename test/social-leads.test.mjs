@@ -423,3 +423,42 @@ test("no source file holds an endpoint that posts, replies, messages or votes", 
     );
   }
 });
+
+test("X reads are capped per customer each day, so one busy account never stops the others", async () => {
+  const env = worldEnv();
+  const PRO = { ownerEmail: "pro@example.com", accessMode: "self-serve" };
+  const day = new Date(NOW).toISOString().slice(0, 10);
+  for (const [who, plan] of [
+    [PRO, "proof_monitoring"],
+    [AGENCY, "agency_workspace"]
+  ]) {
+    env.WAITLIST_DB.insert("offer_entitlements", {
+      id: `ent-${plan}`,
+      owner_email: who.ownerEmail,
+      offer_key: plan,
+      status: "active",
+      source: "dodo_subscription",
+      provider: "dodo",
+      created_at: new Date(NOW).toISOString(),
+      updated_at: new Date(NOW).toISOString()
+    });
+    await saveLeadSettings(env, who.ownerEmail, "agency", { brand: "Acme SEO", sources: ["x"] });
+    env.WAITLIST_DB.insert("social_lead_usage", { day, scope: `${who.ownerEmail}|agency`, kind: "x-post", count: 95 });
+  }
+  env.WAITLIST_DB.insert("social_lead_usage", { day, scope: "*", kind: "x-post", count: 5000 });
+  await saveLeadSettings(env, FOUNDER.ownerEmail, "dogfood", { keywords: ["show up in ChatGPT"], sources: ["x"] });
+  const { calls, fetcher } = vendorStub({ judge: false });
+  const options = { fetcher, now: NOW, audit, isPrivate: async () => false };
+  const xCalls = () => calls.filter((call) => new URL(call.url).hostname === "api.x.com");
+
+  const pro = await scanLeads(env, PRO, "agency", options);
+  assert.equal(pro.sources.x, "daily limit reached", "Pro reads 100 posts a day");
+  assert.equal(xCalls().length, 0);
+
+  const agency = await scanLeads(env, AGENCY, "agency", options);
+  assert.equal(typeof agency.sources.x, "number", "Agency still has 205 of its 300 left");
+  assert.equal(new URL(xCalls()[0].url).searchParams.get("max_results"), "100");
+
+  const founder = await scanLeads(env, FOUNDER, "dogfood", options);
+  assert.equal(typeof founder.sources.x, "number", "customers' reads never block the owner's own scans");
+});

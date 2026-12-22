@@ -46,7 +46,7 @@ Statuses are `new`, `replied` and `dismissed`. Only the owner changes them.
 | Source | State | Why |
 | --- | --- | --- |
 | Manual | On | The owner pastes a Reddit or X post link and what they asked. We never fetch the post. Works with no keys. |
-| X | Off until `X_BEARER_TOKEN` is set | X API v2 recent search on the owner's own developer app, pay per use (about $0.005 per post read, credits bought up front, no subscription). Capped at `SOCIAL_LEADS_X_POSTS_PER_DAY` posts a day across all accounts (default 100). Agency customers pay their reads from their plan's monthly data allowance. Reading and searching is allowed; we never post, so X's automation rules on replies don't apply. |
+| X | Off until `X_BEARER_TOKEN` is set | X API v2 recent search on the owner's own developer app, pay per use (about $0.005 per post read, credits bought up front, no subscription). Capped per account and mode each day (see Caps), never across all accounts, so one busy customer can't use up other customers' searches. Customers' reads are charged to their plan's monthly data allowance and burn cap. The owner's own scans count against the daily ceiling for spend with no customer behind it (`DATA_SPEND_DAILY_USD`). Reading and searching is allowed; we never post, so X's automation rules on replies don't apply. |
 | Reddit | Off until `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` and `REDDIT_DATA_API_APPROVED=true` are set | Since the Responsible Builder Policy (November 2025) every Data API app needs Reddit's approval first, and commercial use needs Reddit's written approval and agreement. Finding sales leads is commercial use, so Reddit search stays off until Reddit approves this use in writing. Once approved, app-only OAuth (`client_credentials`) reads search and subreddit rules well inside the free 100 queries a minute, capped at 400 calls a day. |
 
 Never used: Facebook groups (no scraping), Google results (no scraping), and any monthly-subscription API.
@@ -54,6 +54,7 @@ Never used: Facebook groups (no scraping), Google results (no scraping), and any
 ## Caps
 
 - 25 new leads per owner and mode a day (`SOCIAL_LEADS_PER_DAY`), 8 manual scans a day, 30 posts added by hand a day.
+- X posts read per account and mode a day: Pro 100 (at most $0.50 a day, about $15 a month), Agency Workspace 300 ($1.50 a day, about $45 a month), the owner's own account 200 ($1 a day). A scan reads at most 100 posts. Under 10 left, X is skipped and the scan shows "daily limit reached".
 - Scheduled scans: 5 due owners per 15-minute run, each owner at most every 4 hours.
 - Leads stuck in the queue for 30 minutes are drafted by the next scheduled run (5 per run).
 
