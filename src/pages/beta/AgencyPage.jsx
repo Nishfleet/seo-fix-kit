@@ -16,6 +16,10 @@ import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { UI_LANGUAGES } from "../../../shared/ui-language.js";
 import "./agency.css";
 import { scoreClass } from "../../lib/score-tone.js";
+import { useNewLook } from "../../lib/new-look.js";
+import { shortDate } from "../../lib/look-date.js";
+import { TrendLine } from "../../components/look/TrendLine.jsx";
+import { EmptyState as EmptyStateNew, LoadingState } from "../../components/look/Look.jsx";
 
 const enc = encodeURIComponent;
 const get = (path) => apiFetch(path, { fallbackError: "This didn’t load. Try again." });
@@ -41,6 +45,7 @@ const ACCESS_STATUS = [
 ];
 
 export default function AgencyPage() {
+  const look = useNewLook();
   const clients = useQuery({ queryKey: KEYS.clients, queryFn: () => get("/api/agency/clients") });
   const [tab, setTab] = useState("clients");
   const { search } = useLocation();
@@ -56,6 +61,7 @@ export default function AgencyPage() {
   }
   const [adding, setAdding] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [clientSort, setClientSort] = useState(/** @type {{ key: string, dir: string } | null} */ (null));
   const data = clients.data?.unlocked ? clients.data : null;
   const active = data ? sortByAttention(data.clients.filter((client) => !client.archived)) : [];
   const archived = data ? data.clients.filter((client) => client.archived) : [];
@@ -63,13 +69,20 @@ export default function AgencyPage() {
   const average = scored.length
     ? Math.round(scored.reduce((sum, client) => sum + client.lastScore, 0) / scored.length)
     : null;
+  const shown = look && clientSort ? sortClients(active, clientSort) : active;
   const openClient = data?.clients.find((client) => client.host === openHost) || null;
+  const order = [...shown, ...(showArchived ? archived : [])].map((client) => client.host);
+  const openIndex = order.indexOf(openHost);
+  const onSort = (key) =>
+    setClientSort((current) =>
+      current?.key === key ? { key, dir: current.dir === "desc" ? "asc" : "desc" } : { key, dir: "desc" }
+    );
   const showClients = () => {
     setTab("clients");
     setShowArchived(true);
   };
   return (
-    <div className="app-page agency-page">
+    <div className={`app-page agency-page${look ? " nl-page" : ""}`}>
       <PageHeader
         title="Clients"
         description={
@@ -87,7 +100,11 @@ export default function AgencyPage() {
                 onSettings={() => setTab("settings")}
               />
               {data.clients.length > 0 && (
-                <button className="app-button" onClick={() => setAdding(true)} type="button">
+                <button
+                  className={look && tab !== "clients" ? "app-button-secondary" : "app-button"}
+                  onClick={() => setAdding(true)}
+                  type="button"
+                >
                   <Icon name="plus" size={14} />
                   Add a client
                 </button>
@@ -123,20 +140,35 @@ export default function AgencyPage() {
           )}
           {tab === "clients" && (
             <ClientsTab
-              active={active}
+              active={shown}
+              onSort={onSort}
+              sort={clientSort}
               archived={archived}
+              look={look}
               onAdd={() => setAdding(true)}
               onOpen={setOpenHost}
+              openHost={openClient ? openHost : ""}
               onProspects={() => setTab("prospects")}
               setShowArchived={setShowArchived}
               showArchived={showArchived}
             />
           )}
-          {tab === "prospects" && <ProspectsTab />}
-          {tab === "proposals" && <ProposalsTab />}
-          {tab === "widget" && <WidgetTab />}
+          {tab === "prospects" && (look ? <ProspectsNew /> : <ProspectsTab />)}
+          {tab === "proposals" && (look ? <ProposalsNew /> : <ProposalsTab />)}
+          {tab === "widget" && (look ? <WidgetNew /> : <WidgetTab />)}
           {tab === "settings" && <SettingsTab />}
-          {openClient && <ClientPanel client={openClient} onClose={() => setOpenHost("")} workspace={data.workspace} />}
+          {openClient && (
+            <ClientPanel
+              client={openClient}
+              key={openClient.host}
+              look={look}
+              onClose={() => setOpenHost("")}
+              onNext={openIndex >= 0 && openIndex < order.length - 1 ? () => setOpenHost(order[openIndex + 1]) : null}
+              onPrevious={openIndex > 0 ? () => setOpenHost(order[openIndex - 1]) : null}
+              position={openIndex >= 0 ? `${openIndex + 1} of ${order.length}` : ""}
+              workspace={data.workspace}
+            />
+          )}
           {adding && <AddClient data={data} onClose={() => setAdding(false)} />}
         </>
       )}
@@ -144,7 +176,7 @@ export default function AgencyPage() {
   );
 }
 
-const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
 
 function sortByAttention(list) {
   const rank = (client) => (client.awaitingApproval ? 0 : client.scoreChange < 0 ? 1 : 2);
@@ -275,7 +307,20 @@ function Attention({ awaiting, newIntake, onOpen, onAdd }) {
   );
 }
 
-function ClientsTab({ active, archived, onOpen, onAdd, onProspects, showArchived, setShowArchived }) {
+function ClientsTab({
+  active,
+  archived,
+  look,
+  onOpen,
+  openHost,
+  onAdd,
+  onProspects,
+  showArchived,
+  setShowArchived,
+  sort,
+  onSort
+}) {
+  const List = look ? ClientTable : ClientList;
   if (!active.length && !archived.length) {
     return (
       <div className="agency-empty">
@@ -300,7 +345,14 @@ function ClientsTab({ active, archived, onOpen, onAdd, onProspects, showArchived
   return (
     <>
       {active.length > 0 ? (
-        <ClientList clients={active} label="Clients, needing attention first" onOpen={onOpen} />
+        <List
+          clients={active}
+          label={sort ? "Clients" : "Clients, needing attention first"}
+          onOpen={onOpen}
+          onSort={onSort}
+          openHost={openHost}
+          sort={sort}
+        />
       ) : (
         <p className="agency-note">Every client is archived.</p>
       )}
@@ -313,7 +365,7 @@ function ClientsTab({ active, archived, onOpen, onAdd, onProspects, showArchived
         </div>
       )}
       {showArchived && archived.length > 0 && (
-        <ClientList clients={archived} label="Archived clients" onOpen={onOpen} />
+        <List clients={archived} label="Archived clients" onOpen={onOpen} openHost={openHost} />
       )}
     </>
   );
@@ -363,6 +415,105 @@ function ClientList({ clients, label, onOpen }) {
   );
 }
 
+const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : "0");
+
+const CLIENT_SORTS = {
+  score: (client) => (typeof client.lastScore === "number" ? client.lastScore : -1),
+  change: (client) => (typeof client.scoreChange === "number" ? client.scoreChange : -999),
+  date: (client) => Date.parse(client.lastAuditAt || "") || 0
+};
+
+function sortClients(list, sort) {
+  const value = CLIENT_SORTS[sort.key];
+  return [...list].sort((a, b) => (sort.dir === "desc" ? value(b) - value(a) : value(a) - value(b)));
+}
+
+function SortHead({ label, field, sort, onSort, className }) {
+  const on = sort?.key === field;
+  if (!onSort) {
+    return (
+      <th className={className} scope="col">
+        {label}
+      </th>
+    );
+  }
+  return (
+    <th aria-sort={on ? (sort.dir === "asc" ? "ascending" : "descending") : "none"} className={className} scope="col">
+      <button className="agency-nl-sort" onClick={() => onSort(field)} type="button">
+        {label}
+        <span aria-hidden="true" className={on ? "agency-nl-sort-mark agency-nl-sort-on" : "agency-nl-sort-mark"}>
+          {on && sort.dir === "asc" ? "↑" : "↓"}
+        </span>
+      </button>
+    </th>
+  );
+}
+
+function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = null }) {
+  return (
+    <div className="agency-nl-scroll">
+      <table aria-label={label} className="nl-table agency-nl-table">
+        <thead>
+          <tr>
+            <th className="agency-nl-client" scope="col">
+              Client
+            </th>
+            <SortHead className="nl-num agency-nl-score" field="score" label="Score" onSort={onSort} sort={sort} />
+            <th className="agency-nl-trend" scope="col">
+              12 weeks
+            </th>
+            <SortHead className="nl-num agency-nl-change" field="change" label="Change" onSort={onSort} sort={sort} />
+            <SortHead className="agency-nl-date" field="date" label="Last audit" onSort={onSort} sort={sort} />
+            <th className="agency-nl-portal" scope="col">
+              Portal
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {clients.map((client) => {
+            const history = (client.scoreHistory || []).map((point) => point.score);
+            const change = typeof client.scoreChange === "number" ? client.scoreChange : null;
+            return (
+              <tr
+                aria-current={client.host === openHost ? "true" : undefined}
+                className="agency-nl-row"
+                key={client.host}
+                onClick={() => onOpen(client.host)}
+              >
+                <td className="agency-nl-client">
+                  <button className="agency-nl-open" onClick={() => onOpen(client.host)} type="button">
+                    <span className="agency-nl-name">{client.name || client.host}</span>
+                    {client.name && <span className="agency-nl-host">{client.host}</span>}
+                  </button>
+                  {client.awaitingApproval && <span className="agency-nl-flag">Report waiting</span>}
+                  {client.archived && <span className="agency-nl-flag agency-nl-flag-plain">Archived</span>}
+                </td>
+                <td className="nl-num agency-nl-score">
+                  {client.lastNotScored ? <span className="agency-nl-muted">—</span> : (client.lastScore ?? "—")}
+                </td>
+                <td className="agency-nl-trend">
+                  {history.length >= 3 ? (
+                    <TrendLine label={`Score over 12 weeks: ${history.join(", ")}`} values={history} />
+                  ) : (
+                    <span className="agency-nl-muted">—</span>
+                  )}
+                </td>
+                <td className={`nl-num agency-nl-change${change < 0 ? " nl-bad" : ""}`}>
+                  {change === null ? "—" : signed(change)}
+                </td>
+                <td className="agency-nl-date">{shortDate(client.lastAuditAt) || "—"}</td>
+                <td className="agency-nl-portal">
+                  {client.portalUsers.length ? plural(client.portalUsers.length, "login") : "Not invited"}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function AddClient({ data, onClose }) {
   return (
     <Dialog className="agency-add" label="Add a client" onClose={onClose}>
@@ -391,7 +542,7 @@ function AddClient({ data, onClose }) {
   );
 }
 
-function ClientPanel({ client, workspace, onClose }) {
+function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevious = null, position = "" }) {
   const queryClient = useQueryClient();
   const accessDone = client.access.filter((row) => row.status === "granted" || row.status === "not-needed").length;
   const [portalEmail, setPortalEmail] = useState("");
@@ -422,32 +573,80 @@ function ClientPanel({ client, workspace, onClose }) {
   const languageName = UI_LANGUAGES[regional.language] || `Default (${UI_LANGUAGES[workspace?.language] || "English"})`;
   const latest = `/beta/reports/${enc(client.lastReportId)}`;
   return (
-    <Dialog className="agency-panel" label={client.name || client.host} onClose={onClose}>
+    <Dialog
+      className={`agency-panel${look ? " agency-nl-panel" : ""}`}
+      label={client.name || client.host}
+      onClose={onClose}
+    >
+      {look && (onNext || onPrevious) && (
+        <div className="agency-nl-stepper">
+          <button
+            aria-label="Previous client"
+            className="nl-icon-button"
+            disabled={!onPrevious}
+            onClick={() => onPrevious?.()}
+            type="button"
+          >
+            <span aria-hidden="true">↑</span>
+          </button>
+          <button
+            aria-label="Next client"
+            className="nl-icon-button"
+            disabled={!onNext}
+            onClick={() => onNext?.()}
+            type="button"
+          >
+            <span aria-hidden="true">↓</span>
+          </button>
+          <span className="agency-nl-caption">{position}</span>
+        </div>
+      )}
       <h2>{client.name || client.host}</h2>
       <p className="agency-muted">
         {client.name ? <>{client.host} · </> : ""}
-        {plural(client.reports, "audit")} · last {formatDay(client.lastAuditAt)}
+        {plural(client.reports, "audit")} · last {look ? shortDate(client.lastAuditAt) : formatDay(client.lastAuditAt)}
       </p>
-      <div className="agency-panel-score">
-        {client.lastNotScored ? (
-          <Badge tone="warn">Not scored: error page</Badge>
-        ) : (
-          <strong className={scoreClass(client.lastScore, "agency-score")}>{client.lastScore ?? "–"}</strong>
-        )}
-        {typeof client.scoreChange === "number" && client.scoreChange !== 0 && (
-          <span className={client.scoreChange > 0 ? "agency-rise" : "agency-drop"}>
-            {client.scoreChange > 0 ? "+" : "−"}
-            {Math.abs(client.scoreChange)} since the audit before
-          </span>
-        )}
-      </div>
-      {(client.awaitingApproval || typeof implementation?.rate === "number") && (
-        <p className="agency-panel-line">
-          {client.awaitingApproval &&
-            `The report from ${formatDay(client.awaitingApproval.since || client.lastAuditAt)} waits for your approval before it emails out. `}
-          {typeof implementation?.rate === "number" &&
-            `${implementation.shipped} of ${implementation.recommended} recommended fixes shipped since ${formatDay(implementation.from)}.`}
-        </p>
+      {look ? (
+        <PanelScore client={client} />
+      ) : (
+        <div className="agency-panel-score">
+          {client.lastNotScored ? (
+            <Badge tone="warn">Not scored: error page</Badge>
+          ) : (
+            <strong className={scoreClass(client.lastScore, "agency-score")}>{client.lastScore ?? "–"}</strong>
+          )}
+          {typeof client.scoreChange === "number" && client.scoreChange !== 0 && (
+            <span className={client.scoreChange > 0 ? "agency-rise" : "agency-drop"}>
+              {client.scoreChange > 0 ? "+" : "−"}
+              {Math.abs(client.scoreChange)} since the audit before
+            </span>
+          )}
+        </div>
+      )}
+      {look ? (
+        <>
+          {client.awaitingApproval && (
+            <p className="agency-panel-line">
+              The report from {shortDate(client.awaitingApproval.since || client.lastAuditAt)} waits for your approval
+              before it emails out.
+            </p>
+          )}
+          {typeof implementation?.rate === "number" && (
+            <p className="agency-panel-line">
+              {implementation.shipped} of {implementation.recommended} fixes you sent were made since{" "}
+              {shortDate(implementation.from)}.
+            </p>
+          )}
+        </>
+      ) : (
+        (client.awaitingApproval || typeof implementation?.rate === "number") && (
+          <p className="agency-panel-line">
+            {client.awaitingApproval &&
+              `The report from ${formatDay(client.awaitingApproval.since || client.lastAuditAt)} waits for your approval before it emails out. `}
+            {typeof implementation?.rate === "number" &&
+              `${implementation.shipped} of ${implementation.recommended} recommended fixes shipped since ${formatDay(implementation.from)}.`}
+          </p>
+        )
       )}
       <div className="agency-panel-actions">
         {client.awaitingApproval ? (
@@ -577,6 +776,41 @@ function ClientPanel({ client, workspace, onClose }) {
   );
 }
 
+function PanelScore({ client }) {
+  const history = client.scoreHistory || [];
+  const change = typeof client.scoreChange === "number" ? client.scoreChange : null;
+  return (
+    <div className="agency-nl-score-block">
+      <div className="agency-nl-figure">
+        <span className="agency-nl-caption">Score</span>
+        <span className="agency-nl-value">
+          {client.lastNotScored ? "Not scored" : (client.lastScore ?? "—")}
+          {change !== null && change !== 0 && (
+            <span className={`agency-nl-delta${change < 0 ? " nl-bad" : ""}`}>
+              {signed(change)} since the audit before
+            </span>
+          )}
+        </span>
+        {client.lastNotScored && <span className="agency-nl-caption">The last audit reached an error page.</span>}
+      </div>
+      {history.length >= 3 && (
+        <figure className="agency-nl-history">
+          <TrendLine
+            height={64}
+            label={`Score over the last 12 weeks: ${history.map((point) => point.score).join(", ")}`}
+            values={history.map((point) => point.score)}
+            width={552}
+          />
+          <figcaption>
+            <span>{shortDate(history[0].at)}</span>
+            <span>{shortDate(history.at(-1).at)}</span>
+          </figcaption>
+        </figure>
+      )}
+    </div>
+  );
+}
+
 function Section({ label, value = "", children }) {
   return (
     <details className="agency-section">
@@ -640,7 +874,7 @@ function WorkLog({ host }) {
   );
 }
 
-function LeadFinder({ onUse }) {
+function LeadFinder({ onUse, quiet = false }) {
   const [category, setCategory] = useState(LEAD_CATEGORIES[0].key);
   const [city, setCity] = useState("");
   const [picked, setPicked] = useState(/** @type {Set<string>} */ (new Set()));
@@ -658,7 +892,7 @@ function LeadFinder({ onUse }) {
       return next;
     });
   return (
-    <section className="app-card" aria-labelledby="agency-leads">
+    <section className={quiet ? "agency-nl-leads" : "app-card"} aria-labelledby="agency-leads">
       <div className="app-card-head">
         <h2 id="agency-leads">Find businesses to pitch</h2>
       </div>
@@ -694,7 +928,11 @@ function LeadFinder({ onUse }) {
           placeholder="City or town, like Leeds, UK"
           value={city}
         />
-        <button className="app-button" disabled={search.isPending || city.trim().length < 2} type="submit">
+        <button
+          className={quiet ? "app-button-secondary" : "app-button"}
+          disabled={search.isPending || city.trim().length < 2}
+          type="submit"
+        >
           {search.isPending ? "Searching…" : "Find businesses"}
         </button>
       </form>
@@ -710,7 +948,7 @@ function LeadFinder({ onUse }) {
             <>
               <div className="agency-lead-actions">
                 <button
-                  className="app-button"
+                  className={quiet ? "app-button-secondary" : "app-button"}
                   disabled={!picked.size}
                   onClick={() => onUse([...picked].slice(0, 100))}
                   type="button"
@@ -869,6 +1107,201 @@ function ProspectsTab() {
   );
 }
 
+const NEED_LABEL = (need) => (need >= 60 ? "High" : need >= 30 ? "Medium" : "Low");
+
+function ProspectsNew() {
+  const queryClient = useQueryClient();
+  const prospects = useQuery({
+    queryKey: KEYS.prospects,
+    queryFn: () => get("/api/agency/prospects"),
+    refetchInterval: (query) =>
+      (query.state.data?.prospects || []).some((row) => row.status === "queued" || row.status === "running")
+        ? 5000
+        : false
+  });
+  const [checking, setChecking] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [fileName, setFileName] = useState("");
+  const [list, setList] = useState("");
+  const start = useMutation({
+    mutationFn: () => send("POST", "/api/agency/prospects", { list }),
+    onSuccess: (data) => {
+      setList("");
+      setChecking(false);
+      queryClient.setQueryData(KEYS.prospects, data);
+    }
+  });
+  const rows = prospects.data?.prospects || [];
+  const done = rows.filter((row) => row.status === "done").length;
+  const checkButton = (
+    <button className="app-button" onClick={() => setChecking(true)} type="button">
+      Check a list
+    </button>
+  );
+  return (
+    <>
+      {prospects.isError && <LoadError message={prospects.error.message} onRetry={() => prospects.refetch()} />}
+      {prospects.isPending ? (
+        <LoadingState label="Loading prospects" rows={4} />
+      ) : rows.length ? (
+        <>
+          <div className="agency-nl-toolbar">
+            <span className="agency-nl-muted">
+              {done === rows.length ? plural(rows.length, "site") : `${done} of ${rows.length} checked`}, most in need
+              first
+            </span>
+            <span className="agency-nl-toolbar-actions">
+              {rows.length > 1 && (
+                <details className="agency-nl-more agency-nl-export">
+                  <summary className="app-button-secondary">Export</summary>
+                  <div className="agency-nl-menu">
+                    <TableExport filename="prospects" label="prospects" rows={prospectRows(rows)} />
+                  </div>
+                </details>
+              )}
+              {checkButton}
+            </span>
+          </div>
+          {start.data?.overLimit > 0 && (
+            <StatusMessage tone="info">{start.data.overLimit} sites over the limit of 100 were left out.</StatusMessage>
+          )}
+          <div className="agency-nl-scroll">
+            <table aria-label="Prospects ranked by need" className="nl-table agency-nl-table agency-nl-prospects">
+              <thead>
+                <tr>
+                  <th className="agency-nl-client" scope="col">
+                    Site
+                  </th>
+                  <th className="agency-nl-wide" scope="col">
+                    Need
+                  </th>
+                  <th className="nl-num" scope="col">
+                    Score
+                  </th>
+                  <th className="nl-num agency-nl-wide" scope="col">
+                    Critical
+                  </th>
+                  <th className="agency-nl-top" scope="col">
+                    Biggest problem
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.id}>
+                    <td className="agency-nl-client">
+                      {row.reportId ? (
+                        <a className="agency-nl-link" href={`/beta/reports/${enc(row.reportId)}`}>
+                          {row.host}
+                        </a>
+                      ) : (
+                        <span className="agency-nl-name">{row.host}</span>
+                      )}
+                      {row.status === "done" && (
+                        <span className={row.need >= 60 ? "agency-nl-need-sub nl-bad" : "agency-nl-need-sub"}>
+                          {NEED_LABEL(row.need)} need · {row.need}
+                        </span>
+                      )}
+                    </td>
+                    {row.status === "done" ? (
+                      <>
+                        <td className={row.need >= 60 ? "agency-nl-wide nl-bad" : "agency-nl-wide"}>
+                          {NEED_LABEL(row.need)} <span className="agency-nl-muted">{row.need}</span>
+                        </td>
+                        <td className="nl-num">{row.score}</td>
+                        <td className="nl-num agency-nl-wide">{row.critical}</td>
+                        <td className="agency-nl-top">{row.top[0]?.title || "No big problems"}</td>
+                      </>
+                    ) : (
+                      <td className="agency-nl-muted" colSpan={4}>
+                        {row.status === "failed" ? row.error || "The check didn’t finish." : "Checking…"}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : (
+        <EmptyStateNew
+          action={checkButton}
+          minHeight={240}
+          text="Paste their sites or find local businesses. Each homepage gets a quick check, then the list is ranked by how much each one needs help."
+          title="Find clients who need you most"
+        />
+      )}
+      {checking && (
+        <Dialog className="agency-panel agency-nl-panel" label="Check a list" onClose={() => setChecking(false)}>
+          <h2>Check a list</h2>
+          <p className="agency-muted">Up to 100 sites at a time. Each homepage gets a one-page check.</p>
+          <form
+            className="aiv-form agency-wide agency-nl-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              start.mutate();
+            }}
+          >
+            <label htmlFor="prospect-list">Websites, one per line</label>
+            <textarea
+              id="prospect-list"
+              onChange={(event) => setList(event.target.value)}
+              placeholder={"acme.com\nhttps://shop.example.org"}
+              rows={6}
+              value={list}
+            />
+            <div className="agency-nl-file">
+              <input
+                accept=".csv,.txt,text/csv,text/plain"
+                className="nl-visually-hidden"
+                id="prospect-file"
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  if (file) {
+                    setFileName(file.name);
+                    setList(await file.text());
+                  }
+                }}
+                type="file"
+              />
+              <label className="app-button-secondary" htmlFor="prospect-file">
+                Upload a CSV
+              </label>
+              <span className="agency-nl-muted">{fileName || "or paste above"}</span>
+            </div>
+            {start.error && <StatusMessage tone="error">{start.error.message}</StatusMessage>}
+            <div className="agency-nl-panel-foot">
+              <button className="app-button-secondary" onClick={() => setChecking(false)} type="button">
+                Cancel
+              </button>
+              <button className="app-button" disabled={start.isPending || !list.trim()} type="submit">
+                {start.isPending ? "Starting…" : "Check these sites"}
+              </button>
+            </div>
+          </form>
+          {finding ? (
+            <LeadFinder
+              onUse={(sites) => {
+                setList(sites.join("\n"));
+                setFinding(false);
+                document.getElementById("prospect-list")?.focus();
+              }}
+              quiet
+            />
+          ) : (
+            <p className="agency-nl-finder-link">
+              No list yet?{" "}
+              <button className="agency-nl-text-link" onClick={() => setFinding(true)} type="button">
+                Find local businesses to pitch
+              </button>
+            </p>
+          )}
+        </Dialog>
+      )}
+    </>
+  );
+}
+
 function ProposalsTab() {
   const queryClient = useQueryClient();
   const proposals = useQuery({ queryKey: KEYS.proposals, queryFn: () => get("/api/agency/proposals") });
@@ -917,6 +1350,90 @@ function ProposalsTab() {
         ))}
       </ul>
     </section>
+  );
+}
+
+function ProposalsNew() {
+  const queryClient = useQueryClient();
+  const proposals = useQuery({ queryKey: KEYS.proposals, queryFn: () => get("/api/agency/proposals") });
+  const revoke = useMutation({
+    mutationFn: (/** @type {string} */ id) => send("DELETE", `/api/agency/proposals/${enc(id)}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEYS.proposals })
+  });
+  const rows = proposals.data?.proposals || [];
+  if (proposals.isPending) return <LoadingState label="Loading proposals" rows={3} />;
+  if (proposals.isError) return <LoadError message={proposals.error.message} onRetry={() => proposals.refetch()} />;
+  if (!rows.length) {
+    return (
+      <EmptyStateNew
+        action={
+          <a className="agency-nl-text-link" href="/beta/reports">
+            Open a report
+          </a>
+        }
+        minHeight={240}
+        text="Open a report and use Make a proposal. Its fixes become a priced plan with a booking link."
+        title="No proposals yet"
+      />
+    );
+  }
+  return (
+    <div className="agency-nl-scroll">
+      {revoke.error && <StatusMessage tone="error">{revoke.error.message}</StatusMessage>}
+      <table aria-label="Proposals" className="nl-table agency-nl-table agency-nl-proposals">
+        <thead>
+          <tr>
+            <th className="agency-nl-client" scope="col">
+              Proposal
+            </th>
+            <th scope="col">Client</th>
+            <th className="nl-num" scope="col">
+              Price
+            </th>
+            <th className="agency-nl-date" scope="col">
+              Status
+            </th>
+            <th className="agency-nl-actions" scope="col">
+              <span className="nl-visually-hidden">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr className="agency-nl-hoverrow" key={row.id}>
+              <td className="agency-nl-client">
+                <a className="agency-nl-link" href={`${row.url}?preview=1`} rel="noreferrer" target="_blank">
+                  {row.title}
+                </a>
+                <span className="agency-nl-host">{plural(row.items, "fix", "fixes")}</span>
+              </td>
+              <td className="agency-nl-cell-cut">{row.clientName || row.host}</td>
+              <td className="nl-num">
+                {row.price} <span className="agency-nl-muted">{row.billing}</span>
+              </td>
+              <td className="agency-nl-date">
+                {row.firstViewedAt ? `Opened ${shortDate(row.firstViewedAt)}` : `Sent ${shortDate(row.createdAt)}`}
+              </td>
+              <td className="agency-nl-actions">
+                <span className="agency-nl-rowactions">
+                  <CopyButton className="text-button" label="Copy link" value={row.url} />
+                  <details className="agency-nl-more">
+                    <summary aria-label={`More for ${row.title}`}>
+                      <Icon name="more" size={16} />
+                    </summary>
+                    <div className="agency-nl-menu">
+                      <button disabled={revoke.isPending} onClick={() => revoke.mutate(row.id)} type="button">
+                        Withdraw
+                      </button>
+                    </div>
+                  </details>
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -978,6 +1495,77 @@ function WidgetTab() {
         </p>
       </section>
     </>
+  );
+}
+
+function WidgetNew() {
+  const queryClient = useQueryClient();
+  const widget = useQuery({ queryKey: KEYS.widget, queryFn: () => get("/api/agency/widget") });
+  const save = useMutation({
+    mutationFn: (/** @type {string[]} */ areas) => send("PUT", "/api/agency/widget", { areas }),
+    onSuccess: (data) =>
+      queryClient.setQueryData(KEYS.widget, (/** @type {Record<string, unknown>} */ old) => ({
+        ...old,
+        areas: data.areas
+      }))
+  });
+  if (widget.isPending) return <LoadingState label="Loading the lead widget" rows={4} />;
+  if (widget.isError) return <LoadError message={widget.error.message} onRetry={() => widget.refetch()} />;
+  const chosen = new Set(widget.data.areas);
+  const toggle = (area) => {
+    const next = new Set(chosen);
+    if (next.has(area)) next.delete(area);
+    else next.add(area);
+    save.mutate([...next]);
+  };
+  return (
+    <div className="agency-nl-rows">
+      <div className="agency-nl-setting">
+        <div>
+          <h3>Widget</h3>
+          <p>An audit box on your site that turns visitors into leads.</p>
+        </div>
+        <div className="agency-nl-setting-control">
+          <span className={widget.data.active ? "agency-nl-state agency-nl-state-on" : "agency-nl-state"}>
+            {widget.data.active ? "On" : "Off"}
+          </span>
+          <a className="agency-nl-text-link" href="/beta/developers/widget">
+            {widget.data.active ? "Embed code and style" : "Turn it on"}
+          </a>
+        </div>
+      </div>
+      <div className="agency-nl-setting">
+        <div>
+          <h3>Problems it shows</h3>
+          <p>Pick the areas you sell. With none picked, visitors see their biggest problems from any area.</p>
+        </div>
+        <fieldset className="agency-nl-setting-control agency-nl-areas" disabled={save.isPending}>
+          <legend className="nl-visually-hidden">Areas the widget shows</legend>
+          {widget.data.allAreas.map((area) => (
+            <label key={area}>
+              <input checked={chosen.has(area)} onChange={() => toggle(area)} type="checkbox" />
+              {area}
+            </label>
+          ))}
+          {save.error && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
+        </fieldset>
+      </div>
+      <div className="agency-nl-setting">
+        <div>
+          <h3>Where leads go</h3>
+          <p>Every lead is emailed to you with their site, score and top problems.</p>
+        </div>
+        <div className="agency-nl-setting-control agency-nl-setting-stack">
+          <a className="agency-nl-text-link" href="/beta/developers/widget">
+            Send them to a CRM with a webhook
+          </a>
+          <span className="agency-nl-muted">
+            HubSpot, Pipedrive, a Google Sheet, Zapier’s Catch Hook, Slack or Teams. Each gets a signed lead.created
+            event.
+          </span>
+        </div>
+      </div>
+    </div>
   );
 }
 
