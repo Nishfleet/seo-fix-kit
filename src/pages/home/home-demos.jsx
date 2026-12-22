@@ -392,7 +392,7 @@ export function CrawlDemo() {
             <p className="crawl-demo-meta">1,248 pages · example site</p>
           </div>
           <p className="crawl-demo-score">
-            <span className="crawl-demo-delta">+5</span>
+            <span className="crawl-demo-delta">{SCORE_BEFORE} →</span>
             <strong ref={scoreRef}>{SCORE_AFTER}</strong>
           </p>
         </div>
