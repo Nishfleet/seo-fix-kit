@@ -74,6 +74,25 @@ function SiteScores({ sites }) {
   );
 }
 
+function HomeSkeleton() {
+  return (
+    <div className="home-skeleton" aria-busy="true">
+      <section className="home-section" aria-label="Loading your sites">
+        <div className="home-section-head">
+          <span className="home-skeleton-title" aria-hidden="true" />
+        </div>
+        <SkeletonRows rows={HOME_SITES} label="Loading your sites" />
+      </section>
+      <section className="home-section" aria-label="Loading what to fix next">
+        <div className="home-section-head">
+          <span className="home-skeleton-title" aria-hidden="true" />
+        </div>
+        <SkeletonRows rows={3} label="Loading what to fix next" />
+      </section>
+    </div>
+  );
+}
+
 function groupFixes(items) {
   const groups = new Map();
   for (const item of items) {
@@ -230,7 +249,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
     }
   ];
   const setupDone = steps.every((step) => step.done);
-  const showAudit = !hasReports || auditOpen || hashWantsAudit;
+  const showAudit = (loaded && !hasReports) || auditOpen || hashWantsAudit;
 
   const focusAudit = () => {
     requestAnimationFrame(() => {
@@ -261,11 +280,7 @@ export function Overview({ accountData, auditPanel, message, status, onRetry }) 
           ) : null
         }
       />
-      {!loaded && status === "loading" && (
-        <section className="app-card" aria-label="Loading your dashboard">
-          <SkeletonRows rows={4} label="Loading your dashboard" />
-        </section>
-      )}
+      {!loaded && status === "loading" && <HomeSkeleton />}
       {status === "error" && <LoadError message={message} onRetry={onRetry} />}
       {showAudit && (
         <section className="app-card home-audit" id="new-audit" ref={auditRef} aria-labelledby="new-audit-title">

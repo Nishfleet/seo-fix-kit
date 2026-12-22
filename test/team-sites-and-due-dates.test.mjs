@@ -547,3 +547,22 @@ test("only the workspace owner can approve an app sign-in", async () => {
   assert.equal(allowed.status, 303);
   assert.match(allowed.headers.get("location"), /^http:\/\/localhost:40001\/callback\?code=/);
 });
+
+test("the report list gives each report its change since the last audit of that page, and the total", async () => {
+  const { env, owner } = await setup();
+  const insert = (id, score, createdAt) =>
+    env.WAITLIST_DB.prepare(
+      `INSERT INTO audit_reports (id, url, origin, score, summary_json, report_json, created_at, updated_at,
+        owner_email, target_host) VALUES (?, 'https://alpha.dev/', 'https://alpha.dev/', ?, '{}', '{}', ?, ?, ?, 'alpha.dev')`
+    )
+      .bind(id, score, createdAt, createdAt, OWNER)
+      .run();
+  await insert("report-alpha-old", 64, "2026-01-01T00:00:00.000Z");
+  const list = await call(env, "/api/reports", { cookie: owner });
+  assert.equal(list.status, 200, list.text);
+  assert.equal(list.json.total, 3);
+  const byId = Object.fromEntries(list.json.reports.map((item) => [item.id, item.scoreChange]));
+  assert.equal(byId[REPORT_A], 6);
+  assert.equal(byId[REPORT_B], null);
+  assert.equal(byId["report-alpha-old"], null);
+});

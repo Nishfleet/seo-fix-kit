@@ -658,3 +658,40 @@ test("review mode holds the client email until the agency approves and sends it,
   assert.equal(sent.length, 1);
   assert.deepEqual(await releaseHeldClientReports(env), { checked: 0, sent: 0 });
 });
+
+test("agency clients carry a 12-week score line from stored audits, and none with fewer than three weeks", async () => {
+  const { db, call } = world();
+  const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const seed = (id, host, score, days, extra = {}) =>
+    db.insert("audit_reports", {
+      id,
+      url: `https://${host}/`,
+      origin: `https://${host}`,
+      score,
+      summary_json: "{}",
+      report_json: "{}",
+      created_at: ago(days),
+      updated_at: ago(days),
+      owner_email: OWNER,
+      owner_session_hash: "s",
+      target_host: host,
+      expires_at: later(30),
+      ...extra
+    });
+  seed("trend-1", "trend.example", 60, 1);
+  seed("trend-2", "trend.example", 58, 3);
+  seed("trend-3", "trend.example", 55, 9);
+  seed("trend-4", "trend.example", 40, 20, { served_error: 1 });
+  seed("trend-5", "trend.example", 50, 30);
+  seed("trend-6", "trend.example", 10, 200);
+  seed("thin-1", "thin.example", 70, 2);
+  seed("thin-2", "thin.example", 65, 10);
+  const listed = await (await call("GET", "/api/agency/clients")).json();
+  const trend = listed.clients.find((client) => client.host === "trend.example");
+  assert.deepEqual(
+    trend.scoreHistory.map((point) => point.score),
+    [50, 55, 60]
+  );
+  assert.equal(trend.scoreChange, 2);
+  assert.deepEqual(listed.clients.find((client) => client.host === "thin.example").scoreHistory, []);
+});

@@ -283,6 +283,7 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
     targetHost,
     score: saved.score,
     totalFindings: saved.summary?.totalFindings,
+    pagesScanned: saved.summary?.pagesScanned ?? saved.pages?.length,
     createdAt: now,
     issueKeys: reportIssueFingerprints(saved),
     servedError,
@@ -309,8 +310,8 @@ async function recordScoreHistory(env, row) {
   try {
     await env.WAITLIST_DB.prepare(
       `INSERT OR IGNORE INTO score_history (owner_email, report_id, url, target_host, score, total_findings,
-        created_at, issue_keys_json, audit_template, platform, served_error) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-        WHERE EXISTS (SELECT 1 FROM audit_reports WHERE id = ?)`
+        created_at, issue_keys_json, audit_template, platform, served_error, pages_scanned) SELECT ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM audit_reports WHERE id = ?)`
     )
       .bind(
         row.ownerEmail,
@@ -324,6 +325,9 @@ async function recordScoreHistory(env, row) {
         row.template || null,
         row.platform || null,
         row.servedError || null,
+        Number.isFinite(Number(row.pagesScanned)) && Number(row.pagesScanned) > 0
+          ? Math.round(Number(row.pagesScanned))
+          : null,
         row.reportId
       )
       .run();

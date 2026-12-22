@@ -12,7 +12,7 @@ import { prospectRows } from "../../../shared/agency-prospects.js";
 import { LEAD_CATEGORIES, leadRows } from "../../../shared/agency-leads.js";
 import { formatDate, formatDay, formatShortDate } from "../../lib/format.js";
 import { pollAuditJob } from "../../lib/requests.js";
-import { useNavigate } from "../../lib/router-hooks.js";
+import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { UI_LANGUAGES } from "../../../shared/ui-language.js";
 import "./agency.css";
 import { scoreClass } from "../../lib/score-tone.js";
@@ -43,7 +43,17 @@ const ACCESS_STATUS = [
 export default function AgencyPage() {
   const clients = useQuery({ queryKey: KEYS.clients, queryFn: () => get("/api/agency/clients") });
   const [tab, setTab] = useState("clients");
+  const { search } = useLocation();
   const [openHost, setOpenHost] = useState("");
+  const [seenSearch, setSeenSearch] = useState("");
+  if (search !== seenSearch) {
+    setSeenSearch(search);
+    const host = new URLSearchParams(search).get("client");
+    if (host) {
+      setTab("clients");
+      setOpenHost(host);
+    }
+  }
   const [adding, setAdding] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const data = clients.data?.unlocked ? clients.data : null;
