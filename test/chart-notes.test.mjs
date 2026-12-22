@@ -367,6 +367,22 @@ test("the dashboard trend carries the notes inside its date range, without the a
   assert.ok(site.notes.every((entry) => (entry.end || entry.day) >= "2026-09-20" && entry.day <= "2026-10-20"));
 });
 
+test("the summary lists progress for every audited site, not only the four Home shows", async () => {
+  const { db, call } = world();
+  for (let i = 0; i < 6; i += 1)
+    db.seed("score_history", {
+      owner_email: OWNER,
+      report_id: `history-site-${i}`,
+      url: `https://site-${i}.example/`,
+      target_host: `site-${i}.example`,
+      score: 60 + i,
+      created_at: `2026-10-1${i}T08:00:00.000Z`
+    });
+  const summary = await (await call("/api/account/summary")).json();
+  const hosts = summary.progress.map((site) => site.host);
+  for (let i = 0; i < 6; i += 1) assert.ok(hosts.includes(`site-${i}.example`), `site-${i}.example has progress`);
+});
+
 test("the daily refresh stores the dashboard feed once a day and keeps the old list when Google is unreachable", async () => {
   resetGoogleUpdatesCache();
   const store = new Map();
