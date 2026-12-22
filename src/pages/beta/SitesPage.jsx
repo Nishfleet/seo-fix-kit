@@ -1,0 +1,716 @@
+import { useQuery } from "@tanstack/react-query";
+import { lazy, Suspense, useState } from "react";
+import { Link } from "../../lib/router.jsx";
+import { useLocation, useNavigate } from "../../lib/router-hooks.js";
+import StatusMessage from "../../StatusMessage.jsx";
+import { PageHeader } from "../../components/AppShell.jsx";
+import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { ConfirmButton } from "../../components/ConfirmButton.jsx";
+import { CopyButton } from "../../components/CopyButton.jsx";
+import { HelpLink } from "../../components/HelpLink.jsx";
+import { formatDate, formatShortDate, hostKey, safeHostnameLabel } from "../../lib/format.js";
+import { auditScheduleDetail, expiryDetail, keyPageDetail, uptimeDetail } from "../../lib/labels.js";
+import { queryKeys } from "../../lib/queries.js";
+import { fetchReport } from "../../lib/requests.js";
+import { CrawlMap } from "./CrawlMap.jsx";
+import { pagesOf } from "../../lib/crawl-map.js";
+import { sitePath } from "../../lib/site-paths.js";
+import "./sites.css";
+
+const GoogleDataCard = lazy(() =>
+  import("./GoogleDataCard.jsx").then((module) => ({ default: module.GoogleDataCard }))
+);
+const AiSearchHistoryCard = lazy(() =>
+  import("./AiSearchHistoryCard.jsx").then((module) => ({ default: module.AiSearchHistoryCard }))
+);
+const BingWebmasterCard = lazy(() =>
+  import("./BingWebmasterCard.jsx").then((module) => ({ default: module.BingWebmasterCard }))
+);
+const ClientReportRecipients = lazy(() =>
+  import("./ClientReportRecipients.jsx").then((module) => ({ default: module.ClientReportRecipients }))
+);
+const LargeCrawlCard = lazy(() =>
+  import("./LargeCrawlCard.jsx").then((module) => ({ default: module.LargeCrawlCard }))
+);
+const AnalyticsSourceCard = lazy(() =>
+  import("./AnalyticsSourceCard.jsx").then((module) => ({ default: module.AnalyticsSourceCard }))
+);
+const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
+const MicrosoftAdsCard = lazy(() =>
+  import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
+);
+const OpenaiAdsCard = lazy(() => import("./OpenaiAdsCard.jsx").then((module) => ({ default: module.OpenaiAdsCard })));
+const SparkNotes = lazy(() => import("./SparkNotes.jsx"));
+const SparkNotesList = lazy(() => import("./SparkNotes.jsx").then((module) => ({ default: module.SparkNotesList })));
+
+const TABS = [
+  ["overview", "Overview"],
+  ["reports", "Reports"],
+  ["pages", "Pages"],
+  ["settings", "Settings"]
+];
+
+const reportIdOf = (path) => String(path || "").match(/^\/beta\/reports\/([^/?#]+)/)?.[1] || "";
+
+function scheduleFor(schedules, host) {
+  return schedules.find((schedule) => hostKey(schedule.targetHost || schedule.targetUrl) === hostKey(host));
+}
+
+function siteEntries(accountData) {
+  const sites = accountData?.sites || [];
+  const schedules = accountData?.schedules || [];
+  const progress = accountData?.progress || [];
+  const byHost = new Map();
+  for (const site of sites) byHost.set(hostKey(site.host), { host: site.host, site });
+  for (const schedule of schedules) {
+    const host = schedule.targetHost || safeHostnameLabel(schedule.targetUrl);
+    const key = hostKey(host);
+    if (!key) continue;
+    const entry = byHost.get(key);
+    if (entry?.site?.status === "verified" || !entry) byHost.set(key, { host, ...entry, schedule });
+  }
+  for (const row of progress) {
+    const key = hostKey(row.host);
+    const entry = byHost.get(key);
+    if (entry) entry.progress = row;
+  }
+  return [...byHost.values()];
+}
+
+function scoreTone(score) {
+  const value = Number(score);
+  if (!Number.isFinite(value)) return "";
+  return value >= 90 ? "good" : value >= 70 ? "ok" : "bad";
+}
+
+function statusLine(entry, monitoringLocked) {
+  if (entry.site && entry.site.status !== "verified") return "Not verified yet";
+  if (entry.schedule) {
+    const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;
+    return next ? `Checked weekly · next on ${formatShortDate(next)}` : "Checked weekly";
+  }
+  return monitoringLocked ? "Weekly checks come with Pro" : "Weekly checks are off";
+}
+
+function AddSite({ isFounder, onSiteClaim, onSiteHostChange, siteHost, siteMessage, siteStatus }) {
+  const [mode, setMode] = useState("one");
+  return (
+    <section className="app-card sites-add" aria-labelledby="add-site-title">
+      <div className="app-card-head">
+        <h2 id="add-site-title">
+          Add a site <HelpLink article="verify-site" label="Verify your site" />
+        </h2>
+      </div>
+      <div className="sites-add-choice" role="radiogroup" aria-label="How many sites">
+        {[
+          ["one", "One site"],
+          ["many", "Add many sites at once"]
+        ].map(([key, label]) => (
+          <button
+            aria-checked={mode === key}
+            className={mode === key ? "active" : ""}
+            key={key}
+            onClick={() => setMode(key)}
+            role="radio"
+            type="button"
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {mode === "one" ? (
+        <form className="site-claim-form" onSubmit={onSiteClaim}>
+          <p className="app-card-text">
+            Enter your domain. We’ll give you a tag to paste into your homepage (or a DNS record) that shows you own it.
+            {isFounder ? " Founder accounts can audit any site without verifying." : ""}
+          </p>
+          <label htmlFor="site-host">Domain</label>
+          <div className="audit-row">
+            <input
+              autoCapitalize="none"
+              autoComplete="off"
+              id="site-host"
+              inputMode="url"
+              onChange={(event) => onSiteHostChange(event.target.value)}
+              placeholder="example.com"
+              required
+              spellCheck={false}
+              type="text"
+              value={siteHost}
+            />
+            <button disabled={siteStatus === "loading"} type="submit">
+              {siteStatus === "loading" ? "Adding…" : "Add site"}
+            </button>
+          </div>
+          <StatusMessage tone={siteStatus}>{siteMessage}</StatusMessage>
+        </form>
+      ) : (
+        <Suspense fallback={<SkeletonRows rows={1} label="Loading" />}>
+          <BulkSites />
+        </Suspense>
+      )}
+    </section>
+  );
+}
+
+function SitesList(props) {
+  const { accountData, message, onRetry, onScheduleAll, scheduleMessage, scheduleStatus, siteStatus, status } = props;
+  const location = useLocation();
+  const loaded = Boolean(accountData);
+  const sites = accountData?.sites || [];
+  const schedules = accountData?.schedules || [];
+  const monitoring = accountData?.monitoring || {};
+  const monitoringLocked = monitoring.status === "plan_required" || monitoring.limit === 0;
+  const entries = siteEntries(accountData);
+  const [addOpen, setAddOpen] = useState(false);
+  const showAdd = addOpen || (loaded && !entries.length) || siteStatus === "error";
+  const unmonitored = sites.filter((site) => site.status === "verified" && !scheduleFor(schedules, site.host));
+  const accountsOpen = loaded && /[?&](google|bing|microsoft|openai)=/.test(location.search);
+  return (
+    <div className="app-page app-sites">
+      <PageHeader
+        title="Sites"
+        description="Each site you own, its score and its weekly check. Open one to see every page."
+        actions={
+          loaded && entries.length > 0 ? (
+            <button
+              aria-expanded={showAdd}
+              className="app-button"
+              onClick={() => setAddOpen((open) => !open)}
+              type="button"
+            >
+              Add a site
+            </button>
+          ) : null
+        }
+      />
+      {status === "error" && <LoadError message={message} onRetry={onRetry} />}
+      {showAdd && (
+        <div onFocusCapture={() => setAddOpen(true)}>
+          <AddSite {...props} isFounder={accountData?.owner?.accessMode === "founder-override"} />
+        </div>
+      )}
+      {!showAdd && <StatusMessage tone={siteStatus}>{props.siteMessage}</StatusMessage>}
+      <section className="sites-list-section" aria-labelledby="your-sites-title">
+        <div className="sites-section-head">
+          <h2 id="your-sites-title">Your sites</h2>
+          {loaded && !monitoringLocked && (
+            <span className="app-progress-label">
+              {schedules.length} of {monitoring.limit ?? 5} weekly checks used
+            </span>
+          )}
+        </div>
+        {unmonitored.length > 1 && !monitoringLocked && (
+          <button
+            className="text-button sites-all"
+            disabled={scheduleStatus === "loading"}
+            onClick={() => onScheduleAll(unmonitored.map((site) => `https://${site.host}/`))}
+            type="button"
+          >
+            Turn on weekly checks for all verified sites
+          </button>
+        )}
+        <StatusMessage tone={scheduleStatus}>{scheduleMessage}</StatusMessage>
+        {!loaded ? (
+          status === "error" ? (
+            <p className="app-empty">Your sites will show here once this page loads.</p>
+          ) : (
+            <SkeletonRows rows={2} label="Loading your sites" />
+          )
+        ) : entries.length ? (
+          <ul className="sites-list">
+            {entries.map((entry) => {
+              const score = entry.progress?.scoreNow;
+              const checked = entry.progress?.latestAt;
+              return (
+                <li key={hostKey(entry.host)}>
+                  <Link className="sites-row" to={sitePath(entry.host)}>
+                    <span className="sites-row-main">
+                      <h3>{entry.host}</h3>
+                      <span>{statusLine(entry, monitoringLocked)}</span>
+                    </span>
+                    <span className="sites-row-checked">
+                      {checked ? `Last audit ${formatShortDate(checked)}` : "No audit yet"}
+                    </span>
+                    <span className={`sites-row-score ${scoreTone(score)}`}>
+                      {score === undefined || score === null ? "–" : score}
+                      <span className="visually-hidden"> score</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <EmptyState icon="browser">No sites yet. Add your first one above.</EmptyState>
+        )}
+        <p className="app-footnote">
+          {monitoring.message || "Weekly checks are free for verified sites during the beta."}
+        </p>
+      </section>
+      <details className="sites-accounts" open={accountsOpen || undefined}>
+        <summary>Connected accounts</summary>
+        <p className="app-card-subtle">Google, Bing and ad accounts you connect are shared by all your sites.</p>
+        <Suspense fallback={null}>
+          <GoogleDataCard sites={sites} />
+          <BingWebmasterCard />
+          <MicrosoftAdsCard />
+          <OpenaiAdsCard />
+        </Suspense>
+      </details>
+    </div>
+  );
+}
+
+const VerificationRecord = ({ title, note = "", fields, recommended = false }) => (
+  <div className={`verification-record${recommended ? " recommended" : ""}`}>
+    <dt>{title}</dt>
+    {note && <dd className="verification-note">{note}</dd>}
+    {fields.map(([label, value]) => (
+      <dd key={label}>
+        <span className="verification-field-label">{label}</span>
+        <code>{value}</code>
+        <CopyButton className="text-button accent-text" label={`Copy ${label.toLowerCase()}`} value={value} />
+      </dd>
+    ))}
+  </div>
+);
+
+function Verification({ site }) {
+  return (
+    <dl className="verification-records">
+      {site.metaTag && (
+        <VerificationRecord
+          recommended
+          title="Easiest: paste a tag into your homepage"
+          note="In Wix, Squarespace, Shopify or WordPress, open your site’s header or SEO settings, paste this tag, and publish."
+          fields={[["Tag", site.metaTag]]}
+        />
+      )}
+      <VerificationRecord
+        title="Or: DNS TXT record"
+        fields={[
+          ["Name", site.dnsName],
+          ["Value", site.dnsValue]
+        ]}
+      />
+      <VerificationRecord
+        title="Or: file on your site"
+        fields={[
+          ["Path", site.filePath || site.fileUrl],
+          ["Contents", site.fileContents]
+        ]}
+      />
+    </dl>
+  );
+}
+
+function Sparkline({ points }) {
+  const width = 120;
+  const height = 32;
+  const scores = points.map((point) => point.score);
+  const low = Math.max(0, Math.min(...scores) - 5);
+  const high = Math.min(100, Math.max(...scores) + 5);
+  const span = Math.max(1, high - low);
+  const xy = points.map((point, index) => [
+    points.length === 1 ? width / 2 : 3 + (index * (width - 6)) / (points.length - 1),
+    3 + (height - 6) * (1 - (point.score - low) / span)
+  ]);
+  const [lastX, lastY] = xy[xy.length - 1];
+  return (
+    <svg aria-hidden="true" className="progress-spark" height={height} viewBox={`0 0 ${width} ${height}`} width={width}>
+      <polyline fill="none" points={xy.map(([x, y]) => `${x},${y}`).join(" ")} />
+      <circle cx={lastX} cy={lastY} r="3" />
+    </svg>
+  );
+}
+
+function useReport(path) {
+  const id = reportIdOf(path);
+  return useQuery({ queryKey: queryKeys.report(id), queryFn: () => fetchReport(id), enabled: Boolean(id) });
+}
+
+function SiteOverview({ entry }) {
+  const progress = entry.progress;
+  const points = progress?.points || [];
+  const withReports = points.filter((point) => point.reportPath);
+  const latestPath = progress?.reportPath || "";
+  const previousPath = withReports.length > 1 ? withReports[withReports.length - 2].reportPath : "";
+  const latest = useReport(latestPath);
+  const previous = useReport(previousPath);
+  if (!progress) {
+    return (
+      <EmptyState icon="file">No audit of this site yet. Run one to see its score and every page here.</EmptyState>
+    );
+  }
+  const problems = Number(progress.issuesNow) || 0;
+  const latestPoint = points[points.length - 1];
+  const pages = pagesOf(latest.data);
+  const before = previous.data ? pagesOf(previous.data) : [];
+  return (
+    <>
+      <section className="site-score" aria-label="Score">
+        <div className="site-score-number">
+          <strong>{progress.scoreNow}</strong>
+          {progress.checks > 1 && (
+            <span
+              className={`progress-change ${progress.scoreChange > 0 ? "good" : progress.scoreChange < 0 ? "bad" : ""}`}
+            >
+              {progress.scoreChange > 0 ? "+" : progress.scoreChange < 0 ? "−" : "±"}
+              {Math.abs(progress.scoreChange)} since {formatShortDate(progress.since)}
+            </span>
+          )}
+          {progress.checks > 1 && (
+            <div className={progress.notes?.length ? "site-spark spark-notes-wrap" : "site-spark"}>
+              <Sparkline points={points} />
+              {progress.notes?.length > 0 && (
+                <Suspense fallback={null}>
+                  <SparkNotes notes={progress.notes} points={points} />
+                </Suspense>
+              )}
+            </div>
+          )}
+        </div>
+        <p className="site-score-line">
+          <strong>{problems === 1 ? "1 problem" : `${problems.toLocaleString("en-US")} problems`}</strong> in the{" "}
+          {formatShortDate(latestPoint?.createdAt)} audit.
+        </p>
+        {latestPath && (
+          <Link className="app-button-secondary" to={latestPath}>
+            Open the report →
+          </Link>
+        )}
+      </section>
+      {progress.notes?.length > 0 && (
+        <Suspense fallback={null}>
+          <SparkNotesList notes={progress.notes} />
+        </Suspense>
+      )}
+      {latest.isLoading ? (
+        <SkeletonRows rows={3} label="Loading every page" />
+      ) : pages.length ? (
+        <CrawlMap pages={pages} previous={before.length ? before : null} reportPath={latestPath} />
+      ) : null}
+    </>
+  );
+}
+
+function SiteReports({ entry }) {
+  const points = [...(entry.progress?.points || [])].reverse();
+  if (!points.length) return <EmptyState icon="file">No reports for this site yet.</EmptyState>;
+  return (
+    <>
+      <div className="app-table" role="table" aria-label="Reports for this site">
+        <div className="app-table-row app-table-headrow site-reports-row" role="row">
+          <span role="columnheader">Date</span>
+          <span role="columnheader">Score</span>
+          <span role="columnheader">Problems</span>
+        </div>
+        {points.map((point) => (
+          <div className="app-table-row app-table-linkrow site-reports-row" role="row" key={point.createdAt}>
+            <span role="cell" className="app-table-primary">
+              {point.reportPath ? (
+                <Link className="app-table-rowlink" to={point.reportPath}>
+                  {formatDate(point.createdAt)}
+                </Link>
+              ) : (
+                formatDate(point.createdAt)
+              )}
+            </span>
+            <span role="cell" className="app-table-num">
+              {point.score}
+            </span>
+            <span role="cell" className="app-table-num">
+              {Number(point.issues || 0).toLocaleString("en-US")}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="app-footnote">
+        Reports of other pages on this site are under <Link to="/beta/reports">Reports</Link>.
+      </p>
+    </>
+  );
+}
+
+function SitePages({ entry }) {
+  const latestPath = entry.progress?.reportPath || "";
+  const latest = useReport(latestPath);
+  if (!latestPath) return <EmptyState icon="file">Run an audit to list this site’s pages.</EmptyState>;
+  if (latest.isLoading) return <SkeletonRows rows={4} label="Loading pages" />;
+  const pages = pagesOf(latest.data)
+    .map((page) => ({ ...page, problems: (page.critical || 0) + (page.warnings || 0) + (page.notices || 0) }))
+    .sort((a, b) => b.critical - a.critical || b.problems - a.problems || String(a.url).localeCompare(b.url));
+  if (!pages.length) {
+    return (
+      <EmptyState icon="file">
+        The page list is in <Link to={`${latestPath}#pages`}>the latest report</Link>.
+      </EmptyState>
+    );
+  }
+  const shown = pages.slice(0, 100);
+  return (
+    <>
+      <div className="app-table" role="table" aria-label="Pages in the latest audit">
+        <div className="app-table-row app-table-headrow site-pages-row" role="row">
+          <span role="columnheader">Page</span>
+          <span role="columnheader">Critical</span>
+          <span role="columnheader">Problems</span>
+        </div>
+        {shown.map((page) => (
+          <div className="app-table-row site-pages-row" role="row" key={page.url}>
+            <span role="cell" className="app-table-primary site-pages-path">
+              {page.path || page.url}
+            </span>
+            <span role="cell" className="app-table-num">
+              {page.critical || 0}
+            </span>
+            <span role="cell" className="app-table-num">
+              {page.problems}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="app-footnote">
+        {pages.length > shown.length
+          ? `Showing the ${shown.length} pages with the most problems of ${pages.length.toLocaleString("en-US")}. `
+          : ""}
+        <Link to={`${latestPath}#pages`}>Open every page in the report</Link>
+      </p>
+    </>
+  );
+}
+
+function SiteSettings({ entry, accountData, ...props }) {
+  const { onScheduleCreate, onScheduleDelete, onSiteRemove, onSiteVerify, scheduleMessage, scheduleStatus } = props;
+  const { siteMessage, siteStatus } = props;
+  const navigate = useNavigate();
+  const monitoring = accountData?.monitoring || {};
+  const monitoringLocked = monitoring.status === "plan_required" || monitoring.limit === 0;
+  const uptimeIncluded = Boolean(accountData?.uptimeAlerts?.included);
+  const agencyExtras = Boolean(accountData?.agencyExtras);
+  const site = entry.site;
+  const verified = !site || site.status === "verified";
+  const monitor = entry.schedule;
+  const siteList = site ? [site] : [];
+  return (
+    <>
+      <section className="site-setting" aria-labelledby="weekly-title">
+        <h2 id="weekly-title">Weekly checks</h2>
+        <StatusMessage tone={scheduleStatus}>{scheduleMessage}</StatusMessage>
+        {verified && monitor ? (
+          <>
+            <p>
+              Checked {monitor.cadenceLabel?.toLowerCase() || "weekly"}.{" "}
+              {monitor.maxPages > 1 || site ? auditScheduleDetail(monitor) : `Checks ${monitor.targetUrl} every week.`}
+            </p>
+            <p className="site-setting-note">{uptimeDetail(monitor, uptimeIncluded)}</p>
+            <p className="site-setting-note">{keyPageDetail(monitor, accountData?.keyPageWatch)}</p>
+            {expiryDetail(monitor) && <p className="site-setting-note">{expiryDetail(monitor)}</p>}
+            {agencyExtras && (
+              <Suspense fallback={null}>
+                <ClientReportRecipients schedule={monitor} />
+              </Suspense>
+            )}
+            <button
+              className="app-button-secondary"
+              disabled={scheduleStatus === "loading"}
+              onClick={() => onScheduleDelete(monitor.id)}
+              type="button"
+            >
+              Pause weekly checks
+            </button>
+          </>
+        ) : !verified ? (
+          <p>Verify the site first, then turn on weekly checks.</p>
+        ) : monitoringLocked ? (
+          <>
+            <p>Weekly checks come with Pro and Agency Workspace.</p>
+            <Link className="app-button-secondary" to="/beta/billing">
+              Get weekly checks with Pro
+            </Link>
+          </>
+        ) : (
+          <>
+            <p>We rerun the audit every week and show what’s fixed, still open or new.</p>
+            <button
+              className="app-button-secondary"
+              disabled={scheduleStatus === "loading"}
+              onClick={() => onScheduleCreate(`https://${entry.host}/`)}
+              type="button"
+            >
+              Turn on weekly checks
+            </button>
+          </>
+        )}
+      </section>
+      {site && !verified && (
+        <section className="site-setting" aria-labelledby="verify-title">
+          <h2 id="verify-title">Verify that you own it</h2>
+          <p>Add one of these to your site, then click Verify. Most people use the homepage tag.</p>
+          <Verification site={site} />
+          <button
+            className="app-button-secondary"
+            disabled={siteStatus === "loading"}
+            onClick={() => onSiteVerify(site.id)}
+            type="button"
+          >
+            Verify
+          </button>
+          <StatusMessage tone={siteStatus}>{siteMessage}</StatusMessage>
+        </section>
+      )}
+      {site && verified && (
+        <section className="site-setting site-sources" aria-labelledby="sources-title">
+          <h2 id="sources-title">Data sources</h2>
+          <p className="site-setting-note">Connect these to rank fixes by real traffic. Each one is optional.</p>
+          {[
+            { title: "Google data", detail: "Search Console and GA4", Card: GoogleDataCard },
+            { title: "AI search history", detail: "Search Console and Bing AI exports", Card: AiSearchHistoryCard },
+            {
+              title: "Traffic without GA4",
+              detail: "Plausible, Fathom, Matomo, PostHog or Umami",
+              Card: AnalyticsSourceCard
+            },
+            { title: "Large crawl", detail: "Every page of a big site, in the background", Card: LargeCrawlCard }
+          ].map(({ title, detail, Card }) => (
+            <details className="site-source" key={title}>
+              <summary>
+                <strong>{title}</strong>
+                <span>{detail}</span>
+              </summary>
+              <Suspense fallback={<SkeletonRows rows={1} label={`Loading ${title}`} />}>
+                <Card sites={siteList} />
+              </Suspense>
+            </details>
+          ))}
+        </section>
+      )}
+      {site && onSiteRemove && (
+        <section className="site-setting site-remove" aria-labelledby="remove-title">
+          <h2 id="remove-title">Remove this site</h2>
+          <p>Stops its weekly checks and tracking. Its reports stay under Reports.</p>
+          <ConfirmButton
+            confirmLabel={`Remove ${site.host} and stop its tracking`}
+            disabled={siteStatus === "loading"}
+            label="Remove"
+            onConfirm={async () => {
+              await onSiteRemove(site.host);
+              navigate("/beta/sites");
+            }}
+          />
+        </section>
+      )}
+    </>
+  );
+}
+
+function SitePage({ host, ...props }) {
+  const { accountData, message, onRetry, onRunAudit, onSiteVerify, siteStatus, status } = props;
+  const [tab, setTab] = useState("overview");
+  const loaded = Boolean(accountData);
+  const entry = siteEntries(accountData).find((item) => hostKey(item.host) === host);
+  const monitoringLocked = accountData?.monitoring?.status === "plan_required" || accountData?.monitoring?.limit === 0;
+  const unverified = entry?.site && entry.site.status !== "verified";
+  const counts = { reports: entry?.progress?.points?.length || 0 };
+  const select = (key, focus = false) => {
+    setTab(key);
+    if (focus) document.getElementById(`site-tab-${key}`)?.focus();
+  };
+  const onKeyDown = (event) => {
+    const keys = TABS.map(([key]) => key);
+    const index = keys.indexOf(tab);
+    if (event.key === "ArrowRight") select(keys[(index + 1) % keys.length], true);
+    else if (event.key === "ArrowLeft") select(keys[(index - 1 + keys.length) % keys.length], true);
+    else if (event.key === "Home") select(keys[0], true);
+    else if (event.key === "End") select(keys[keys.length - 1], true);
+    else return;
+    event.preventDefault();
+  };
+  return (
+    <div className="app-page app-site">
+      <nav className="site-crumbs" aria-label="Breadcrumb">
+        <Link to="/beta/sites">Sites</Link>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{entry?.host || host}</span>
+      </nav>
+      <PageHeader
+        title={entry?.host || host}
+        description={entry ? statusLine(entry, monitoringLocked) : ""}
+        actions={
+          entry ? (
+            unverified ? (
+              <button
+                className="app-button"
+                disabled={siteStatus === "loading"}
+                onClick={() => onSiteVerify(entry.site.id)}
+                type="button"
+              >
+                Verify
+              </button>
+            ) : (
+              <button
+                className="app-button"
+                onClick={() => onRunAudit(`https://${hostKey(entry.host)}/`)}
+                type="button"
+              >
+                Run an audit
+              </button>
+            )
+          ) : null
+        }
+      />
+      {status === "error" && <LoadError message={message} onRetry={onRetry} />}
+      {!loaded ? (
+        status === "error" ? null : (
+          <SkeletonRows rows={3} label="Loading this site" />
+        )
+      ) : !entry ? (
+        <EmptyState icon="browser">
+          {host} isn’t one of your sites. <Link to="/beta/sites">See your sites</Link> or add it there.
+        </EmptyState>
+      ) : (
+        <>
+          <div className="report-tabs" role="tablist" aria-label="Site sections">
+            {TABS.map(([key, label]) => (
+              <button
+                aria-controls={`site-panel-${key}`}
+                aria-selected={tab === key}
+                id={`site-tab-${key}`}
+                key={key}
+                onClick={() => select(key)}
+                onKeyDown={onKeyDown}
+                role="tab"
+                tabIndex={tab === key ? 0 : -1}
+                type="button"
+              >
+                {label}
+                {key === "reports" && counts.reports > 0 && <span className="report-tab-count">{counts.reports}</span>}
+              </button>
+            ))}
+          </div>
+          <div aria-labelledby={`site-tab-${tab}`} className="site-panel" id={`site-panel-${tab}`} role="tabpanel">
+            {tab === "overview" &&
+              (unverified ? (
+                <section className="site-setting" aria-labelledby="verify-first-title">
+                  <h2 id="verify-first-title">Verify that you own it</h2>
+                  <p>Add one of these to your site, then click Verify. Most people use the homepage tag.</p>
+                  <Verification site={entry.site} />
+                  <StatusMessage tone={props.siteStatus}>{props.siteMessage}</StatusMessage>
+                </section>
+              ) : (
+                <SiteOverview entry={entry} />
+              ))}
+            {tab === "reports" && <SiteReports entry={entry} />}
+            {tab === "pages" && <SitePages entry={entry} />}
+            {tab === "settings" && <SiteSettings accountData={accountData} entry={entry} {...props} />}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function SitesPage({ host = "", ...props }) {
+  return host ? <SitePage host={host} {...props} /> : <SitesList {...props} />;
+}

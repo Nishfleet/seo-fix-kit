@@ -785,6 +785,7 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   await page.goto("/beta/sites");
+  await page.getByText("Connected accounts").click();
   const card = page.getByRole("region", { name: "Google data" });
   await expect(card.getByRole("link", { name: "Unlock with a paid plan" })).toBeVisible();
   await card.screenshot({ path: testInfo.outputPath("google-locked.png") });
@@ -799,6 +800,7 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
     await route.fulfill({ status: 302, headers: { location: back.toString() } });
   });
   await page.reload();
+  await page.getByText("Connected accounts").click();
   await card.getByRole("button", { name: "Connect Google" }).click();
   await expect(page).toHaveURL(/\/beta\/sites\?google=connected$/);
   expect(consent.searchParams.get("code_challenge_method")).toBe("S256");
@@ -836,6 +838,7 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
   await panel.screenshot({ path: testInfo.outputPath("search-performance.png") });
 
   await page.goto("/beta/sites");
+  await page.getByText("Connected accounts").click();
   await card.getByRole("button", { name: "Disconnect and revoke access" }).click();
   await expect(card.getByRole("button", { name: "Connect Google" })).toBeVisible();
 });
@@ -1293,6 +1296,46 @@ test("the admin opens the revenue and product panel from beta ops", async ({ pag
   await expect(panel.getByRole("table", { name: "Refund and dispute rate, 30 days" })).toBeVisible();
   await expect(panel.getByRole("table", { name: "Weekly feature adoption by plan" })).toContainText("MCP calls");
   await page.screenshot({ path: testInfo.outputPath("revenue-product.png"), fullPage: true });
+});
+
+test("an owner opens a site from the Sites list and sees its score, every page and its settings", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "site-page");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  const link = await signInLinkFor(request, email);
+  await request.post("/__e2e/site", { data: { ownerEmail: email } });
+  await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 61, daysAgo: 7 } });
+  await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 72 } });
+  await page.goto(link);
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+
+  await page.goto("/beta/sites");
+  await expect(page.getByRole("button", { name: "Add a site" })).toBeVisible();
+  await page.getByRole("link", { name: /acme-widgets\.example/ }).click();
+  await expect(page).toHaveURL(/\/beta\/sites\/acme-widgets\.example$/);
+  await expect(page.getByRole("heading", { level: 1, name: "acme-widgets.example" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("region", { name: "Score" })).toContainText("72");
+  await expect(page.getByRole("region", { name: "Every page, by section" })).toBeVisible();
+
+  await page.getByRole("tab", { name: /^Reports/ }).click();
+  await expect(page.getByRole("table", { name: "Reports for this site" }).getByRole("row")).toHaveCount(3);
+  await page.getByRole("tab", { name: "Settings" }).click();
+  await expect(page.getByRole("button", { name: "Pause weekly checks" })).toBeVisible();
+  await page.getByText("Google data").first().click();
+  await expect(page.getByRole("region", { name: "Google data" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Overview" }).click();
+  await page.getByRole("button", { name: "Run an audit" }).click();
+  await expect(page).toHaveURL(/\/beta#new-audit$/);
+  await expect(page.getByLabel("Page or site URL")).toHaveValue("https://acme-widgets.example/");
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(page.viewportSize().width);
 });
 
 test("an agency sees clients needing attention first and opens one in a side panel", async ({
