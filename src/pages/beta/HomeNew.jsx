@@ -293,9 +293,7 @@ export function HomeNew({
           problems,
           falling: fallingSites(progress)
         })
-      : loaded
-        ? { lead: "Start with one audit.", rest: "Fix what it finds, then rerun to confirm." }
-        : { lead: "Home", rest: "" };
+      : { lead: "Home", rest: "" };
   const several = progress.length > 1;
   const points = series.map((point) => ({ label: shortDate(point.at), value: point.value }));
   const compare = before.map((point) => ({ label: shortDate(point.at), value: point.value }));
@@ -309,10 +307,15 @@ export function HomeNew({
   return (
     <div className="app-page app-home nl-page nl-home">
       <header className="nl-home-head">
-        <h1 className="nl-title nl-home-title">
-          {title.lead}
-          {title.rest && <span className="nl-title-rest"> {title.rest}</span>}
-        </h1>
+        <div>
+          <h1 className="nl-title nl-home-title">
+            {title.lead}
+            {title.rest && <span className="nl-title-rest"> {title.rest}</span>}
+          </h1>
+          {loaded && !hasReports && (
+            <p className="nl-lede">Start with one audit. Fix what it finds, then rerun to confirm.</p>
+          )}
+        </div>
         {loaded && hasReports && !showAudit && (
           <button className="app-button" onClick={onOpenAudit} type="button">
             Run an audit
