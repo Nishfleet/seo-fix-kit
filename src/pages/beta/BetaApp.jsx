@@ -55,8 +55,12 @@ import { siteHostFromPath } from "../../lib/site-paths.js";
 import { SignIn } from "./SignIn.jsx";
 import "../../app.css";
 import "../../design/app-ledger.css";
+import "../../design/new-look.css";
 import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
+import { newLookOn } from "../../lib/new-look.js";
+newLookOn();
+
 const loadReportView = () => import("../report/ReportView.jsx");
 
 function checkedSiteName(value) {
@@ -75,6 +79,7 @@ const TeaserReport = lazy(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
 );
 const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
+const LookGallery = lazy(() => import("./LookGallery.jsx"));
 const BillingPortal = lazy(() =>
   import("../billing/BillingPortal.jsx").then((module) => ({ default: module.BillingPortal }))
 );
@@ -902,6 +907,14 @@ export function BetaApp() {
           <SocialLeadsCard isFounder={accountData?.owner?.accessMode === "founder-override"} />
         </Suspense>
       </div>
+    );
+  }
+
+  if (section === "look") {
+    return shell(
+      <Suspense fallback={null}>
+        <LookGallery />
+      </Suspense>
     );
   }
 

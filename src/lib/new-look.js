@@ -1,17 +1,57 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 
 export const NEW_LOOK_ENABLED = false;
 const PREVIEW_KEY = "seofixkit-look";
+const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/** @param {string} search
+ * @param {string | null} stored
+ * @returns {"new" | "old"}
+ */
+export function resolveLook(search, stored) {
+  const asked = new URLSearchParams(search || "").get("look");
+  if (asked === "new" || asked === "old") return asked;
+  return stored === "new" ? "new" : "old";
+}
 
 function readPreview() {
   try {
-    const asked = new URLSearchParams(window.location.search).get("look");
-    if (asked === "new") window.localStorage.setItem(PREVIEW_KEY, "new");
-    if (asked === "old") window.localStorage.removeItem(PREVIEW_KEY);
-    return window.localStorage.getItem(PREVIEW_KEY) === "new";
+    const look = resolveLook(window.location.search, window.localStorage.getItem(PREVIEW_KEY));
+    if (look === "new") window.localStorage.setItem(PREVIEW_KEY, "new");
+    else window.localStorage.removeItem(PREVIEW_KEY);
+    return look === "new";
   } catch {
     return false;
   }
+}
+
+export function newLookOn() {
+  if (NEW_LOOK_ENABLED) return true;
+  return typeof window !== "undefined" && readPreview();
+}
+
+let holders = 0;
+let robots = null;
+
+/** @param {boolean} preview */
+function holdLook(preview) {
+  holders += 1;
+  if (holders > 1) return;
+  document.documentElement.dataset.look = "new";
+  if (preview && !document.querySelector('meta[name="robots"][content*="noindex"]')) {
+    robots = document.createElement("meta");
+    robots.name = "robots";
+    robots.content = "noindex, nofollow";
+    document.head.appendChild(robots);
+  }
+}
+
+function releaseLook() {
+  holders = Math.max(0, holders - 1);
+  if (holders > 0) return;
+  delete document.documentElement.dataset.look;
+  robots?.remove();
+  robots = null;
 }
 
 const subscribe = () => () => {};
@@ -20,21 +60,10 @@ const onServer = () => false;
 export function useNewLook() {
   const preview = useSyncExternalStore(subscribe, () => !NEW_LOOK_ENABLED && readPreview(), onServer);
   const on = NEW_LOOK_ENABLED || preview;
-  useEffect(() => {
+  useBrowserLayoutEffect(() => {
     if (!on) return undefined;
-    const root = document.documentElement;
-    root.dataset.look = "new";
-    let robots = null;
-    if (preview && !document.querySelector('meta[name="robots"][content*="noindex"]')) {
-      robots = document.createElement("meta");
-      robots.name = "robots";
-      robots.content = "noindex, nofollow";
-      document.head.appendChild(robots);
-    }
-    return () => {
-      delete root.dataset.look;
-      robots?.remove();
-    };
+    holdLook(preview);
+    return releaseLook;
   }, [on, preview]);
   return on;
 }

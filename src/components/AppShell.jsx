@@ -8,11 +8,13 @@ import { openJumpMenu } from "../lib/shortcuts.js";
 import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher.jsx";
 import { saveEmailLanguage } from "../lib/requests.js";
+import { useNewLook } from "../lib/new-look.js";
 
 const BillingNotice = lazy(() => import("./BillingNotice.jsx").then((module) => ({ default: module.BillingNotice })));
 
 export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showOps = false, children }) {
   const who = userEmail || ownerEmail;
+  const newLook = useNewLook();
   useEffect(() => {
     const root = document.documentElement;
     const previous = root.dataset.theme;
@@ -100,6 +102,7 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
         </div>
       </aside>
       <main className="app-main" id="app-main" tabIndex={-1}>
+        {newLook && <TopBar />}
         {ownerEmail && (
           <Suspense fallback={null}>
             <BillingNotice />
@@ -164,6 +167,23 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function TopBar() {
+  return (
+    <div className="nl-topbar">
+      <button className="nl-search" onClick={openJumpMenu} type="button">
+        <Icon name="search" size={16} />
+        <span>Search sites, reports and pages</span>
+        <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(globalThis.navigator?.platform || "") ? "⌘K" : "Ctrl K"}</kbd>
+      </button>
+      <span className="nl-topbar-actions">
+        <button aria-label="Help" className="nl-icon-button" onClick={openChat} title="Help" type="button">
+          <Icon name="help" size={18} />
+        </button>
+      </span>
     </div>
   );
 }
