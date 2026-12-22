@@ -81,3 +81,22 @@ test("Home counts a site's problems the way the report's To fix list does", asyn
   await expect(tab).toBeVisible();
   expect(Number((await tab.innerText()).match(/\d+/)?.[0])).toBe(homeCount);
 });
+
+test("a signed-in page carries the account summary itself, so Home needs no second request", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "home-inline");
+  await signIn(page, request, email);
+  await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 72 } });
+  const html = await (await page.request.get("/beta")).text();
+  expect(html).toContain('data-summary="inline"');
+  expect(html).toMatch(/<script type="application\/json" id="sfk-account-summary">\{"status":200,"body":\{"ok":true/);
+  const asked = [];
+  page.on("request", (sent) => {
+    if (new URL(sent.url()).pathname === "/api/account/summary") asked.push(sent.url());
+  });
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Your sites" })).toContainText("acme-widgets.example");
+  expect(asked).toEqual([]);
+});

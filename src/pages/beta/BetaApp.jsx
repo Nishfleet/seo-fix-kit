@@ -60,8 +60,8 @@ import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { forgetAccountSummary } from "../../lib/account-warmup.js";
 import { newLookOn } from "../../lib/new-look.js";
-newLookOn();
 import { StartupFallback } from "../../components/StartupGuard.jsx";
+newLookOn();
 
 const loadReportView = () => import("../report/ReportView.jsx");
 

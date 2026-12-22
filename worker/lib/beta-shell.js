@@ -1,0 +1,65 @@
+import { nonceContentSecurityPolicy, SCRIPT_NONCE_PLACEHOLDER } from "./http.js";
+
+const SESSION_COOKIES = /(?:^|;\s*)(?:sfk_beta_session|__Host-sfk_session)=[^;]/;
+export const SUMMARY_ELEMENT_ID = "sfk-account-summary";
+
+/** @returns {boolean} true when the page can carry the account summary: a signed-in workspace page that isn't the
+ * ops page or a sign-in link. */
+export function wantsInlineSummary(request) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  if (!(path === "/beta" || path.startsWith("/beta/")) || path.startsWith("/beta/admin")) return false;
+  if (path.startsWith("/beta/brief/") || url.searchParams.has("access")) return false;
+  return SESSION_COOKIES.test(request.headers.get("cookie") || "");
+}
+
+function compactJson(text) {
+  try {
+    return JSON.stringify(JSON.parse(String(text)));
+  } catch {
+    return "null";
+  }
+}
+
+/** @returns {string} JSON that is safe inside a script element. */
+export const scriptSafeJson = (text) =>
+  String(text)
+    .replace(/</g, "\\u003c")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+
+/** @param {Response} shell @param {Promise<{ status: number, text: string } | null>} summary @returns {Promise<Response>} the page with the account summary streamed in before </body>. */
+export async function shellWithSummary(shell, summary) {
+  const headers = new Headers(shell.headers);
+  const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+  headers.set(
+    "content-security-policy",
+    nonceContentSecurityPolicy(headers.get("content-security-policy") || "", nonce)
+  );
+  headers.set("cache-control", "private, no-store");
+  headers.set("vary", "cookie");
+  headers.delete("content-length");
+  const html = (await shell.text()).replaceAll(SCRIPT_NONCE_PLACEHOLDER, `nonce="${nonce}"`);
+  const cut = html.lastIndexOf("</body>");
+  if (cut < 0) return new Response(html, { status: shell.status, headers });
+  const head = html.slice(0, cut).replace(/<html\b/, '<html data-summary="inline"');
+  const tail = html.slice(cut);
+  const encoder = new TextEncoder();
+  const { readable, writable } = new TransformStream();
+  const writer = writable.getWriter();
+  writer.write(encoder.encode(head)).catch(() => null);
+  summary
+    .catch(() => null)
+    .then((result) => {
+      const status = Number(result?.status || 0);
+      const json = `{"status":${status},"body":${status === 200 ? compactJson(result?.text) : "null"}}`;
+      return writer.write(
+        encoder.encode(
+          `<script type="application/json" id="${SUMMARY_ELEMENT_ID}">${scriptSafeJson(json)}</script>${tail}`
+        )
+      );
+    })
+    .catch(() => null)
+    .finally(() => writer.close().catch(() => null));
+  return new Response(readable, { status: shell.status, statusText: shell.statusText, headers });
+}

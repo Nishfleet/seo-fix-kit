@@ -38,6 +38,15 @@ export async function fetchAccountSummaryEarly() {
   throw new ApiError(apiErrorMessage(payload, SUMMARY_ERROR), { status: response.status, payload });
 }
 
+function readInlineSummary() {
+  if (globalThis.document?.documentElement?.getAttribute("data-summary") !== "inline") return null;
+  try {
+    return JSON.parse(document.getElementById("sfk-account-summary")?.textContent || "null");
+  } catch {
+    return null;
+  }
+}
+
 function readCachedSummary(now = Date.now()) {
   try {
     const saved = JSON.parse(storageGet(CACHE_KEY, "local") || "null");
@@ -56,8 +65,14 @@ export function forgetAccountSummary() {
 export function warmAccountSummary(location = globalThis.location) {
   if (!location || !isWorkspacePath(location.pathname)) return;
   if (new URLSearchParams(location.search).has("access")) return;
-  const cached = readCachedSummary();
+  const inline = readInlineSummary();
+  if (inline?.status === 200 && inline.body?.ok) {
+    queryClient.setQueryData(queryKeys.account, inline.body);
+    return;
+  }
+  const cached = inline?.status === 401 ? null : readCachedSummary();
   if (cached) queryClient.setQueryData(queryKeys.account, cached.data, { updatedAt: cached.savedAt });
+  if (inline?.status === 401) return;
   queryClient.prefetchQuery({ queryKey: queryKeys.account, queryFn: fetchAccountSummaryEarly, staleTime: 0 });
 }
 
