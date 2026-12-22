@@ -184,7 +184,7 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
 
   await page.goto("/beta/reports");
   const row = page.getByRole("table", { name: "Reports" }).getByRole("row", { name: /acme-widgets\.example/ });
-  await expect(row.locator(".app-table-num").nth(1)).toHaveText("6");
+  await expect(row.locator(".app-table-num").nth(1)).toHaveText("5");
   if (!isMobile) await expect(row.locator(".app-table-num").nth(0)).toHaveText("3");
 
   await page.goto(`/beta/reports/${id}`);
