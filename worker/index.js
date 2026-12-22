@@ -2204,7 +2204,7 @@ app.get("/sitemap.xml", async (c) => {
   );
 });
 app.get("/llms.txt", (c) => textResponse(pages.llmsText(originOf(c), c.env), "text/plain; charset=utf-8"));
-app.get("/llms-full.txt", (c) => textResponse(llmsFullText(originOf(c)), "text/plain; charset=utf-8"));
+app.get("/llms-full.txt", (c) => textResponse(llmsFullText(originOf(c), c.env), "text/plain; charset=utf-8"));
 
 app.get("/privacy", htmlPage(pages.privacyHtml));
 app.get("/support", htmlPage(pages.supportHtml));

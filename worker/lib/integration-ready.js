@@ -48,11 +48,54 @@ export function liveCmsNames(env = {}) {
   return CMS_FIXES.filter(([key]) => ready.has(key)).map(([, name]) => name);
 }
 
+const NAMED_LISTS = [
+  "Shopify, Wix, Webflow, Sanity, Magento and headless CMSs",
+  "GitHub, GitLab, Shopify, WordPress, Webflow, Wix, BigCommerce, Magento, Ghost, Contentful, Sanity, Storyblok and Strapi",
+  "Google, Bing, GitHub, Shopify, WordPress and Webflow",
+  "WordPress, Shopify, Webflow, Ghost, Contentful, Sanity, Wix, HubSpot and others"
+];
+
+const APOS = "(?:'|&#39;|\u2019)";
+
+const SHOPIFY_ONLY = [
+  [/It works with WordPress, the edge worker and Shopify\./g, "It works with WordPress and the edge worker."],
+  ["WordPress, Shopify (as a URL redirect), HubSpot", "WordPress, HubSpot"],
+  [
+    new RegExp(
+      ` ?On Shopify, if the panel asks, approve SEO Fix Kit${APOS}s updated permissions in your Shopify admin and reconnect once(?:, so the key file can be added)?\\.`,
+      "g"
+    ),
+    ""
+  ],
+  [
+    new RegExp(
+      ` ?If the old site${APOS}s Shopify store is connected for fixes, you can add the Sure and Likely redirects to it in one click\\.`,
+      "g"
+    ),
+    ""
+  ]
+];
+
+const withoutNames = (list, off) => {
+  const [head, tail] = list.split(" and ");
+  const kept = [...head.split(", "), tail].filter((name) => !off.includes(name));
+  return joinNames(kept, "and");
+};
+
 /** @param {string} text @param {Record<string, any>} env */
 export function withLiveCmsClaims(text, env = {}) {
   const names = liveCmsNames(env);
   if (!names.length || names.length === CMS_FIXES.length) return text;
-  return text
+  const off = CMS_FIXES.map(([, name]) => name).filter((name) => !names.includes(name));
+  let out = text
     .replaceAll("WordPress, Shopify or Webflow", joinNames(names, "or"))
-    .replaceAll("WordPress, Shopify and Webflow", joinNames(names, "and"));
+    .replaceAll("WordPress, Shopify and Webflow", joinNames(names, "and"))
+    .replaceAll("(WordPress, Shopify, Webflow)", `(${names.join(", ")})`)
+    .replaceAll(
+      "(Google, Bing, GitHub, Shopify, WordPress, Webflow)",
+      `(${["Google", "Bing", "GitHub", ...names].join(", ")})`
+    );
+  for (const list of NAMED_LISTS) out = out.replaceAll(list, withoutNames(list, off));
+  if (off.includes("Shopify")) for (const [from, to] of SHOPIFY_ONLY) out = out.replaceAll(from, to);
+  return out;
 }

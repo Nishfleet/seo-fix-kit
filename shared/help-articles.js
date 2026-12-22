@@ -352,6 +352,14 @@ export const HELP_ARTICLES = [
     ],
     body: [
       "The **Apply the fixes in your CMS** panel appears on unlocked reports.",
+      {
+        whenOff: "shopifyFixes",
+        text: "Fixes in Shopify aren't switched on yet. The Shopify steps below apply once they are. Until then, copy each fix from the report into your Shopify admin."
+      },
+      {
+        whenOff: "webflowFixes",
+        text: "Fixes in Webflow aren't switched on yet. The Webflow steps below apply once they are. Until then, copy each fix from the report into Webflow."
+      },
       { heading: "Connect your CMS" },
       {
         list: [
