@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildSiteProgress } from "../shared/site-progress.js";
+import { buildSiteProgress, homeSiteFields, weeklyScores } from "../shared/site-progress.js";
 
 const row = (url, score, createdAt, pagesScanned) => ({ url, score, totalFindings: 3, createdAt, pagesScanned });
 
@@ -46,4 +46,40 @@ test("rows with an unknown page count from before counts were stored count as wh
   ]);
   assert.equal(site.scoreNow, 68);
   assert.equal(site.checks, 2);
+});
+
+test("Home's weekly line keeps the last score of each week and leaves weeks with no check empty", () => {
+  const now = Date.parse("2026-12-22T12:00:00Z");
+  const { weeklyFrom, weekly } = weeklyScores(
+    [
+      { score: 60, createdAt: "2026-12-07T09:00:00Z" },
+      { score: 64, createdAt: "2026-12-10T09:00:00Z" },
+      { score: 71, createdAt: "2026-12-21T09:00:00Z" },
+      { score: 75, createdAt: "2026-12-22T09:00:00Z" },
+      { score: 10, createdAt: "2025-01-01T09:00:00Z" }
+    ],
+    now
+  );
+  assert.equal(weekly.length, 52);
+  assert.equal(weeklyFrom, "2025-12-29");
+  assert.deepEqual(weekly.slice(-3), [64, null, 75]);
+  assert.equal(weekly.filter((score) => score !== null).length, 2);
+});
+
+test("Home's site fields come from the latest report's summary, and are null when it has none", () => {
+  const site = { host: "shop.example", points: [{ score: 70 }, { score: 75 }] };
+  const filled = homeSiteFields(site, {
+    pagesScanned: 412,
+    critical: 3,
+    warnings: 9,
+    notices: 0,
+    home: { pageStates: { critical: 2, warning: 5, fixed: 4 }, changes: null, topLosers: [] }
+  });
+  assert.equal(filled.scorePrev, 70);
+  assert.equal(filled.pagesNow, 412);
+  assert.equal(filled.notices, 0);
+  assert.deepEqual(filled.pageStates, { critical: 2, warning: 5, fixed: 4 });
+  const empty = homeSiteFields({ host: "shop.example", points: [{ score: 75 }] }, {});
+  for (const key of ["scorePrev", "pagesNow", "critical", "pageStates", "changes", "topLosers"])
+    assert.equal(empty[key], null, key);
 });

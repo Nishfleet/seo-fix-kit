@@ -3,12 +3,21 @@ import { useLocation, useNavigationType } from "./lib/router-hooks.js";
 import { reportIdFromPath } from "./lib/browser.js";
 import { useNewLook } from "./lib/new-look.js";
 import { WaitlistPage } from "./pages/LandingPage.jsx";
+import { StartupFallback, StartupGuard } from "./components/StartupGuard.jsx";
+import { loadBetaApp, loadedBetaApp } from "./lib/workspace-loader.js";
 
 const NewHomePage = lazy(() =>
   import("./pages/home/NewHomePage.jsx").then((module) => ({ default: module.NewHomePage }))
 );
 const SharedBrief = lazy(() => import("./pages/brief/SharedBrief.jsx"));
-const BetaApp = lazy(() => import("./pages/beta/BetaApp.jsx").then((module) => ({ default: module.BetaApp })));
+const BetaApp = lazy(() => {
+  const ready = loadedBetaApp();
+  if (ready) {
+    const resolved = { then: (resolve) => resolve({ default: ready }) };
+    return /** @type {Promise<{ default: typeof ready }>} */ (/** @type {unknown} */ (resolved));
+  }
+  return loadBetaApp().then((module) => ({ default: module.BetaApp }));
+});
 
 export default function App() {
   return (
@@ -36,16 +45,16 @@ function PublicHome() {
 
 function BetaRoute() {
   const { pathname } = useLocation();
-  if (pathname.startsWith("/beta/brief/"))
-    return (
-      <Suspense fallback={<div className="app-loading" aria-busy="true" />}>
-        <SharedBrief pathname={pathname} />
-      </Suspense>
-    );
   return (
-    <Suspense fallback={<div className="app-loading" aria-busy="true" />}>
-      <BetaApp key={reportIdFromPath(pathname) || "workspace"} />
-    </Suspense>
+    <StartupGuard>
+      <Suspense fallback={<StartupFallback />}>
+        {pathname.startsWith("/beta/brief/") ? (
+          <SharedBrief pathname={pathname} />
+        ) : (
+          <BetaApp key={reportIdFromPath(pathname) || "workspace"} />
+        )}
+      </Suspense>
+    </StartupGuard>
   );
 }
 
