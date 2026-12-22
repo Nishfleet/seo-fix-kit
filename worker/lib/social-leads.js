@@ -41,7 +41,7 @@ export const SOCIAL_LEAD_LIMITS = Object.freeze({
   manualPerDay: 30,
   perSearch: 25,
   dueOwnersPerRun: 5,
-  xPostsPerDay: 100,
+  xPostsPerDay: Object.freeze({ proof_monitoring: 100, agency_workspace: 300, founder: 200 }),
   redditCallsPerDay: 400
 });
 
@@ -123,6 +123,10 @@ async function addUsage(env, scope, kind, count, now) {
 }
 
 const ownerScope = (owner, mode) => `${owner}|${mode}`;
+
+export function xPostsPerDay(plan) {
+  return SOCIAL_LEAD_LIMITS.xPostsPerDay[plan] ?? 0;
+}
 
 function settingsView(row, mode) {
   return {
@@ -377,7 +381,7 @@ async function searchX(env, settings, { fetcher, now, budget, allowance }) {
     if (posts.length) await allowance.take(posts.length * X_POST_READ_USD, "x");
   }
   budget.x -= posts.length;
-  await addUsage(env, "*", "x-post", posts.length, now);
+  await addUsage(env, budget.scope, "x-post", posts.length, now);
   const users = new Map((payload?.includes?.users || []).map((user) => [user.id, user.username]));
   const keywordOf = (text) =>
     settings.keywords.find((keyword) => text.toLowerCase().includes(keyword.toLowerCase())) || settings.keywords[0];
@@ -493,9 +497,8 @@ export async function scanLeads(env, access, mode, options = {}) {
   const status = sourceStatus(env);
   const budget = {
     reddit: SOCIAL_LEAD_LIMITS.redditCallsPerDay - (await usage(env, "*", "reddit-call", now)),
-    x:
-      limitOf(env, "SOCIAL_LEADS_X_POSTS_PER_DAY", SOCIAL_LEAD_LIMITS.xPostsPerDay) -
-      (await usage(env, "*", "x-post", now))
+    x: xPostsPerDay(plan) - (await usage(env, scope, "x-post", now)),
+    scope
   };
   const result = { sources: {}, fetched: 0, fresh: 0, leads: 0, skippedLowIntent: 0, overDailyCap: 0 };
   const posts = [];
@@ -510,8 +513,10 @@ export async function scanLeads(env, access, mode, options = {}) {
       result.sources.reddit = `failed: ${cleanText(error?.message, 120)}`;
     }
   }
-  if (settings.sources.includes("x") && status.x.on) {
-    const allowance = plan === "founder" ? null : await monthlyAllowance(env, owner, plan, now);
+  if (settings.sources.includes("x") && status.x.on && budget.x < 10) {
+    result.sources.x = "daily limit reached";
+  } else if (settings.sources.includes("x") && status.x.on) {
+    const allowance = await monthlyAllowance(env, owner, plan, now);
     try {
       const found = await searchX(env, settings, { fetcher, now, budget, allowance });
       posts.push(...found);
@@ -520,7 +525,7 @@ export async function scanLeads(env, access, mode, options = {}) {
       if (error instanceof SocialLeadError) throw error;
       result.sources.x = `failed: ${cleanText(error?.message, 120)}`;
     } finally {
-      if (allowance) await recordSpend(env, owner, "x-api-social-leads", allowance, now);
+      await recordSpend(env, owner, "x-api-social-leads", allowance, now);
     }
   }
   result.fetched = posts.length;
