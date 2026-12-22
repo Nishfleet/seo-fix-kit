@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { resolveLook } from "../src/lib/new-look.js";
+import { bandFromCounts, bandFromPages, bandSummary, pagesPerSquare } from "../src/lib/crawl-band.js";
+import { chartDomain } from "../src/lib/chart-domain.js";
+
+test("the new look is off unless asked for", () => {
+  assert.equal(resolveLook("", ""), "old");
+  assert.equal(resolveLook("?x=1", "something"), "old");
+  assert.equal(resolveLook("", "new"), "new");
+});
+
+test("the address wins over the stored choice", () => {
+  assert.equal(resolveLook("?look=new", ""), "new");
+  assert.equal(resolveLook("?look=old", "new"), "old");
+  assert.equal(resolveLook("?look=bogus", "new"), "new");
+});
+
+test("one scale of pages per square across sites", () => {
+  assert.equal(pagesPerSquare(74, 156), 1);
+  assert.equal(pagesPerSquare(1248, 156), 8);
+  assert.equal(pagesPerSquare(0), 1);
+});
+
+test("a square shows the worst page it holds", () => {
+  const cells = bandFromPages(["fine", "fixed", "critical", "warning", "fine", "fine", "fixed"], 3);
+  assert.deepEqual(
+    cells.map((cell) => cell.state),
+    ["critical", "warning", "fixed"]
+  );
+  assert.equal(cells[2].pages, 1);
+});
+
+test("counts fill a band without losing pages", () => {
+  const cells = bandFromCounts({ pages: 100, critical: 5, warning: 10, fixed: 20 }, 4);
+  assert.equal(cells.length, 25);
+  const sum = bandSummary(cells);
+  assert.equal(sum.critical + sum.warning + sum.fixed + sum.fine, 100);
+  assert.equal(cells[0].state, "critical");
+  const clamped = bandFromCounts({ pages: 3, critical: 9 }, 1);
+  assert.deepEqual(
+    clamped.map((cell) => cell.state),
+    ["critical", "critical", "critical"]
+  );
+});
+
+test("the chart pads its range unless given one", () => {
+  assert.deepEqual(chartDomain([70, 70], undefined), [68, 72]);
+  assert.deepEqual(chartDomain([], undefined), [0, 100]);
+  assert.deepEqual(chartDomain([1, 2], [0, 100]), [0, 100]);
+});
+
+test("one date format: day and short month, the year only when it differs", async () => {
+  const { shortDate } = await import("../src/lib/look-date.js");
+  const now = new Date("2026-12-22T12:00:00Z");
+  assert.equal(shortDate("2026-12-22T08:00:00Z", now), "22 Dec");
+  assert.equal(shortDate("2026-09-03T08:00:00Z", now), "3 Sep");
+  assert.equal(shortDate("2025-12-22T08:00:00Z", now), "22 Dec 2025");
+  assert.equal(shortDate("nonsense", now), "");
+});

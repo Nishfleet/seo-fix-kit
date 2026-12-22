@@ -1,0 +1,983 @@
+/* The new look (Stripe-level pass, Dec 2026). Every rule here sits under :root[data-look="new"], which only
+   src/lib/new-look.js sets, and only for a browser that opened the app with ?look=new. With the switch off this
+   file changes nothing. Values and rules: /mnt/project-files/ui-polish/redesign/new-look-guide.md. */
+
+:root[data-look="new"] .app-shell,
+:root[data-look="new"] .app-more {
+  color-scheme: light;
+
+  --ink: #1a2b42;
+  --ink-2: #45566d;
+  --ink-3: #627189;
+  --line-1: #dbe2eb;
+  --line-2: #edf1f6;
+  --surface-well: #f5f7fa;
+  --surface-card: #ffffff;
+  --border-card: #dbe2eb;
+  --shadow-card: none;
+  --accent: #007a50;
+  --accent-button: #00704a;
+  --accent-hover: #005c3d;
+  --accent-soft: #e3f2eb;
+  --accent-line: #00915e;
+  --bad: #c23a2f;
+  --bad-soft: #fbeceb;
+  --warn: #c27a12;
+  --warn-ink: #8a5a12;
+  --square-fine: #dfe5ec;
+  --square-fixed: #00915e;
+  --nl-focus: 0 0 0 3px rgba(0, 122, 80, 0.28);
+
+  --bg: #ffffff;
+  --bg-raised: #ffffff;
+  --sidebar-bg: #ffffff;
+  --surface: var(--surface-well);
+  --surface-hover: #eef2f7;
+  --surface-strong: #e6ecf3;
+  --surface-sunken: var(--surface-well);
+  --surface-field: #ffffff;
+  --line: var(--line-1);
+  --line-strong: #c9d3df;
+  --line-hover: #b5c1cf;
+  --ink-soft: var(--ink-2);
+  --ink-muted: var(--ink-3);
+  --ink-placeholder: var(--ink-3);
+  --ink-fade: var(--ink-3);
+  --accent-ink: #ffffff;
+  --accent-strong: var(--accent);
+  --accent-surface: var(--accent-soft);
+  --line-accent: rgba(0, 122, 80, 0.32);
+  --card-bg: #ffffff;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --btn-primary-bg: var(--accent-button);
+  --btn-primary-bg-hover: var(--accent-hover);
+  --btn-primary-shadow: none;
+  --btn-primary-shadow-hover: none;
+  --focus-ring: var(--nl-focus), 0 0 0 1px var(--accent);
+}
+
+:root[data-look="new"] body {
+  background: #ffffff;
+}
+
+:root[data-look="new"] .app-shell {
+  color: var(--ink);
+  font-size: 14px;
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+
+:root[data-look="new"] .app-shell :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+/* Sidebar: white, one hairline, rows 32 high, the active item is accent text with no box. */
+:root[data-look="new"] .app-sidebar {
+  background: #ffffff;
+  border-inline-end: 1px solid var(--line-1);
+  padding: 14px 12px;
+}
+
+:root[data-look="new"] .app-brand {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+:root[data-look="new"] .app-brand-mark i {
+  background: var(--ink);
+}
+
+:root[data-look="new"] .app-brand-mark i:nth-child(5) {
+  background: var(--accent-line);
+}
+
+:root[data-look="new"] .app-sidebar .app-jump {
+  display: none;
+}
+
+:root[data-look="new"] .app-sidebar nav.app-nav a {
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  height: 32px;
+  padding: 0 10px;
+}
+
+:root[data-look="new"] .app-sidebar nav.app-nav a svg {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .app-sidebar nav.app-nav a:hover {
+  background: var(--surface-well);
+  color: var(--ink);
+}
+
+:root[data-look="new"] .app-sidebar nav.app-nav a.active {
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+:root[data-look="new"] .app-sidebar nav.app-nav a.active svg {
+  color: var(--accent);
+}
+
+:root[data-look="new"] .app-nav-group {
+  color: var(--ink-3);
+  font-size: 12px;
+  margin: 16px 10px 4px;
+}
+
+/* Main column and the top bar. */
+:root[data-look="new"] .app-main {
+  background: #ffffff;
+  padding: 0 40px 72px;
+}
+
+:root[data-look="new"] .nl-topbar {
+  align-items: center;
+  background: #ffffff;
+  display: flex;
+  gap: 8px;
+  height: 60px;
+  margin: 0 -40px 24px;
+  padding: 0 40px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+:root[data-look="new"] .nl-search {
+  align-items: center;
+  background: var(--surface-well);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--ink-3);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 14px;
+  gap: 8px;
+  height: 36px;
+  max-width: 480px;
+  padding: 0 8px 0 12px;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-search:hover {
+  border-color: var(--line-1);
+}
+
+:root[data-look="new"] .nl-search kbd {
+  background: #ffffff;
+  border: 1px solid var(--line-1);
+  border-radius: 4px;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 12px;
+  margin-inline-start: auto;
+  padding: 1px 6px;
+}
+
+:root[data-look="new"] .nl-topbar-actions {
+  display: flex;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+:root[data-look="new"] .nl-icon-button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink-2);
+  cursor: pointer;
+  display: inline-flex;
+  height: 32px;
+  justify-content: center;
+  width: 32px;
+}
+
+:root[data-look="new"] .nl-icon-button:hover {
+  background: var(--surface-well);
+  color: var(--ink);
+}
+
+/* Page width and type. Pages built for the new look use .nl-page. */
+:root[data-look="new"] .app-page.nl-page {
+  max-width: 1280px;
+}
+
+:root[data-look="new"] .app-page-header h1,
+:root[data-look="new"] .nl-title {
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+:root[data-look="new"] .nl-lede {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 4px 0 0;
+}
+
+:root[data-look="new"] .nl-section-head {
+  align-items: center;
+  border-bottom: 1px solid var(--line-1);
+  display: flex;
+  gap: 12px;
+  margin: 32px 0 16px;
+  padding-bottom: 12px;
+}
+
+:root[data-look="new"] .nl-section-head h2 {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-section-actions {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+:root[data-look="new"] .nl-caption {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+/* Buttons: 32 high, radius 6. One accent button per screen; the rest are white with a hairline. */
+:root[data-look="new"] .app-shell :where(.app-button, .app-button-secondary, .danger-button) {
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+:root[data-look="new"] .app-shell .app-button {
+  background: var(--accent-button);
+  border: 0;
+  box-shadow: none;
+  color: #ffffff;
+}
+
+:root[data-look="new"] .app-shell .app-button:hover:not(:disabled) {
+  background: var(--accent-hover);
+  filter: none;
+}
+
+:root[data-look="new"] .app-shell .app-button-secondary {
+  background: #ffffff;
+  border: 1px solid var(--line-1);
+  box-shadow: none;
+  color: var(--ink);
+}
+
+:root[data-look="new"] .app-shell .app-button-secondary:hover:not(:disabled) {
+  background: var(--surface-well);
+}
+
+/* Tinted panel holding white cards. No borders, no shadows. */
+:root[data-look="new"] .nl-panel {
+  background: var(--surface-well);
+  border-radius: 12px;
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+}
+
+:root[data-look="new"] .nl-panel-head {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px 4px;
+}
+
+:root[data-look="new"] .nl-panel-title {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-panel-actions {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+:root[data-look="new"] .nl-card {
+  background: var(--surface-card);
+  border-radius: 8px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 24px;
+}
+
+:root[data-look="new"] .nl-card-fill {
+  flex: 1;
+}
+
+:root[data-look="new"] .nl-card-head {
+  align-items: baseline;
+  display: flex;
+  gap: 8px;
+}
+
+:root[data-look="new"] .nl-card-title {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-card-action {
+  font-size: 14px;
+  margin-inline-start: auto;
+}
+
+:root[data-look="new"] .app-shell :where(.nl-card, .nl-panel, .nl-side) a:not([class]) {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .app-shell :where(.nl-card, .nl-panel, .nl-side) a:not([class]):hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+/* Main column plus side column. Both end on the same line: the last side card grows. */
+:root[data-look="new"] .nl-cols {
+  align-items: stretch;
+  display: grid;
+  gap: 28px;
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+
+:root[data-look="new"] .nl-cols-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-side {
+  background: var(--surface-well);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+}
+
+:root[data-look="new"] .nl-side > :last-child,
+:root[data-look="new"] .nl-cols-main > :last-child {
+  flex: 1;
+}
+
+@media (max-width: 1100px) {
+  :root[data-look="new"] .nl-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Small figure: caption, value in regular weight, change in ink. Only trouble gets colour. */
+:root[data-look="new"] .nl-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 40px;
+}
+
+:root[data-look="new"] .nl-figure {
+  display: grid;
+  gap: 2px;
+}
+
+:root[data-look="new"] .nl-figure-label {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+:root[data-look="new"] .nl-figure-value {
+  align-items: baseline;
+  color: var(--ink);
+  display: flex;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  gap: 8px;
+}
+
+:root[data-look="new"] .nl-figure-change {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+:root[data-look="new"] .nl-figure-note {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+:root[data-look="new"] .nl-bad {
+  color: var(--bad);
+}
+
+/* Trend line */
+:root[data-look="new"] .nl-trend polyline {
+  stroke: var(--accent-line);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+:root[data-look="new"] .nl-trend-bad polyline {
+  stroke: var(--bad);
+}
+
+/* Chart: no gridlines, first and last labels only, a 2px line, the comparison dashed in grey. */
+:root[data-look="new"] .nl-chart {
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-chart-legend {
+  color: var(--ink-2);
+  display: flex;
+  font-size: 12px;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+:root[data-look="new"] .nl-chart-legend span {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+:root[data-look="new"] .nl-chart-swatch {
+  border-top: 2px solid var(--accent-line);
+  display: inline-block;
+  width: 14px;
+}
+
+:root[data-look="new"] .nl-chart-swatch-compare {
+  border-top: 2px dashed #9aa7b8;
+}
+
+:root[data-look="new"] .nl-chart-plot {
+  border-bottom: 1px solid var(--line-2);
+  border-radius: 2px;
+  cursor: crosshair;
+  position: relative;
+}
+
+:root[data-look="new"] .nl-chart-plot svg {
+  display: block;
+  height: 100%;
+  overflow: visible;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-chart-line {
+  stroke: var(--accent-line);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+:root[data-look="new"] .nl-chart-compare {
+  stroke: #9aa7b8;
+  stroke-dasharray: 4 4;
+  stroke-width: 1.5;
+}
+
+:root[data-look="new"] .nl-chart-rule {
+  border-left: 1px solid var(--line-1);
+  bottom: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+}
+
+:root[data-look="new"] .nl-chart-dot {
+  background: var(--accent-line);
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--accent-line);
+  height: 10px;
+  pointer-events: none;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 10px;
+}
+
+:root[data-look="new"] .nl-chart-tip {
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 1px rgba(26, 43, 66, 0.08),
+    0 6px 20px -6px rgba(26, 43, 66, 0.22);
+  display: grid;
+  font-size: 12px;
+  gap: 4px;
+  min-width: 150px;
+  padding: 8px 10px;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  transform: translateX(12px);
+  z-index: 2;
+}
+
+:root[data-look="new"] .nl-chart-tip-left {
+  transform: translateX(calc(-100% - 12px));
+}
+
+:root[data-look="new"] .nl-chart-tip-date {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .nl-chart-tip-row {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+:root[data-look="new"] .nl-chart-tip-row strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+:root[data-look="new"] .nl-chart-tip-compare,
+:root[data-look="new"] .nl-chart-tip-compare strong {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .nl-chart-axis {
+  color: var(--ink-3);
+  display: flex;
+  font-size: 12px;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+/* Crawl-map band: a square per page (or per group of pages), one row per site. */
+:root[data-look="new"] .nl-bands {
+  display: grid;
+  gap: 12px;
+}
+
+:root[data-look="new"] .nl-band-list {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .nl-band-row {
+  align-items: center;
+  border-radius: 6px;
+  color: var(--ink);
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) minmax(96px, auto);
+  min-height: 40px;
+  padding: 6px 8px;
+  text-decoration: none;
+}
+
+:root[data-look="new"] a.nl-band-row:hover {
+  background: var(--surface-well);
+}
+
+:root[data-look="new"] .nl-band-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .nl-band-meta {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+:root[data-look="new"] .nl-band {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+:root[data-look="new"] .nl-band i,
+:root[data-look="new"] .nl-band-key i {
+  background: var(--square-fine);
+  border-radius: 1.5px;
+  display: inline-block;
+  height: 8px;
+  width: 8px;
+}
+
+:root[data-look="new"] .nl-band i[data-state="critical"],
+:root[data-look="new"] .nl-band-key i[data-state="critical"] {
+  background: var(--bad);
+}
+
+:root[data-look="new"] .nl-band i[data-state="warning"],
+:root[data-look="new"] .nl-band-key i[data-state="warning"] {
+  background: var(--warn);
+}
+
+:root[data-look="new"] .nl-band i[data-state="fixed"],
+:root[data-look="new"] .nl-band-key i[data-state="fixed"] {
+  background: var(--square-fixed);
+}
+
+:root[data-look="new"] .nl-band-key {
+  color: var(--ink-3);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0 8px;
+}
+
+:root[data-look="new"] .nl-band-key span {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+/* Filter pills: grey label, accent value, dashed outline until set. */
+:root[data-look="new"] .nl-pills {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:root[data-look="new"] .nl-pill {
+  align-items: center;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  display: inline-flex;
+  height: 28px;
+}
+
+:root[data-look="new"] .nl-pill-set {
+  border-style: solid;
+}
+
+:root[data-look="new"] .nl-pill button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  color: var(--ink-2);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 6px;
+  height: 100%;
+  padding: 0 10px;
+}
+
+:root[data-look="new"] .nl-pill-value {
+  border-inline-start: 1px solid var(--line-1);
+  color: var(--accent);
+  padding-inline-start: 6px;
+}
+
+:root[data-look="new"] .nl-pill .nl-pill-clear {
+  color: var(--ink-3);
+  margin-inline-start: -6px;
+  min-width: 24px;
+  padding: 0 8px 0 4px;
+}
+
+/* Segmented control: for ranges such as 4 weeks, 12 weeks, 1 year. */
+:root[data-look="new"] .nl-seg {
+  background: var(--surface-well);
+  border-radius: 8px;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+}
+
+:root[data-look="new"] .nl-seg button {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink-2);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  height: 28px;
+  padding: 0 10px;
+}
+
+:root[data-look="new"] .nl-seg button[aria-checked="true"] {
+  background: #ffffff;
+  box-shadow: 0 0 0 1px var(--line-1);
+  color: var(--ink);
+}
+
+/* Table: 12px grey headers, 44px rows split by a soft line, numbers right-aligned in tabular figures. */
+:root[data-look="new"] .nl-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-table th {
+  border-bottom: 1px solid var(--line-1);
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  height: 32px;
+  padding: 0 12px;
+  text-align: start;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .nl-table td {
+  border-bottom: 1px solid var(--line-2);
+  color: var(--ink);
+  height: 44px;
+  padding: 0 12px;
+}
+
+:root[data-look="new"] .nl-table :where(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+:root[data-look="new"] .nl-table :where(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+:root[data-look="new"] .nl-table .nl-num {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+:root[data-look="new"] .nl-table tbody tr:hover td {
+  background: var(--surface-well);
+}
+
+/* A row whose side panel is open stays marked behind it: pale fill and a 2px accent line on its left edge.
+   Mark it with aria-current="true" (or aria-selected="true" in a grid). Works on table rows and list rows. */
+:root[data-look="new"] .app-shell :is(tr, .nl-row):is([aria-current="true"], [aria-selected="true"]) > :first-child {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-look="new"] .app-shell :is(tr, .nl-row):is([aria-current="true"], [aria-selected="true"]) > *,
+:root[data-look="new"] .app-shell .nl-row:is([aria-current="true"], [aria-selected="true"]) {
+  background: var(--accent-soft);
+}
+
+:root[data-look="new"] .nl-table :where(th, td):first-child {
+  padding-inline-start: 8px;
+}
+
+/* Empty, loading and no-match states keep the card's size. */
+:root[data-look="new"] .nl-empty {
+  align-content: center;
+  border: 1px dashed var(--line-strong);
+  border-radius: 8px;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 24px;
+  text-align: center;
+}
+
+:root[data-look="new"] .nl-empty-title {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-empty-text {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0;
+  max-width: 44ch;
+}
+
+:root[data-look="new"] .nl-empty-action {
+  margin-top: 8px;
+}
+
+:root[data-look="new"] .nl-loading {
+  align-content: start;
+  display: grid;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+:root[data-look="new"] .nl-loading-bar {
+  animation: nl-pulse 1.4s ease-in-out infinite;
+  background: var(--surface-strong);
+  border-radius: 4px;
+  display: block;
+  height: 12px;
+}
+
+@keyframes nl-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="new"] .nl-loading-bar {
+    animation: none;
+  }
+}
+
+:root[data-look="new"] .nl-nomatch {
+  align-items: center;
+  background: var(--surface-well);
+  border-radius: 8px;
+  color: var(--ink-2);
+  display: flex;
+  font-size: 14px;
+  gap: 12px;
+  min-height: 40px;
+  padding: 8px 16px;
+}
+
+:root[data-look="new"] .nl-nomatch-actions {
+  margin-inline-start: auto;
+}
+
+.nl-visually-hidden {
+  block-size: 1px;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+}
+
+/* Tabs: always plain labels with an accent underline on the selected one. Never boxed tabs. Use .report-tabs
+   (existing screens) or .nl-tabs with role="tablist". */
+:root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) {
+  border-bottom: 1px solid var(--line-1);
+  display: flex;
+  gap: 24px;
+}
+
+:root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) :is(button, a) {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: -1px;
+  padding: 8px 0 10px;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) :is(button, a):hover {
+  color: var(--ink);
+}
+
+:root[data-look="new"]
+  .app-shell
+  :is(.report-tabs, .nl-tabs)
+  :is(button[aria-selected="true"], a[aria-current="page"]) {
+  border-bottom-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.nl-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Phone */
+@media (max-width: 860px) {
+  :root[data-look="new"] .nl-wide-only {
+    display: none;
+  }
+
+  :root[data-look="new"] .nl-title {
+    font-size: 24px;
+  }
+
+  :root[data-look="new"] .nl-panel-head {
+    flex-wrap: wrap;
+    padding: 8px 8px 4px;
+  }
+
+  :root[data-look="new"] .nl-panel-actions {
+    margin-inline-start: 0;
+  }
+
+  :root[data-look="new"] .nl-chart-plot {
+    height: 160px !important;
+  }
+
+  :root[data-look="new"] .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .app-sidebar {
+    padding: 0 16px;
+  }
+
+  :root[data-look="new"] .app-main {
+    padding: 0 16px calc(96px + env(safe-area-inset-bottom));
+  }
+
+  :root[data-look="new"] .nl-topbar {
+    display: none;
+  }
+
+  :root[data-look="new"] .nl-page {
+    padding-top: 20px;
+  }
+
+  :root[data-look="new"] .nl-card {
+    padding: 16px;
+  }
+
+  :root[data-look="new"] .nl-band-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  :root[data-look="new"] .nl-band-row .nl-band {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  :root[data-look="new"] .app-tabbar .app-tab.active {
+    color: var(--accent);
+  }
+}

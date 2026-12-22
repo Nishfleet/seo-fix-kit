@@ -37,6 +37,7 @@ export const APP_SECTIONS = [
 
 export function sectionFromPath(pathname = "") {
   if (pathname === "/beta/admin") return "admin";
+  if (pathname === "/beta/look") return "look";
   if (pathname.startsWith("/beta/billing") || pathname.startsWith("/beta/settings")) return "billing";
   if (pathname.startsWith("/beta/reports/")) return "report";
   if (pathname === "/beta/reports") return "reports";
