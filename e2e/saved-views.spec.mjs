@@ -24,6 +24,7 @@ test("problem filters live in the URL, survive a reload and save as a named view
   await expect(page.getByPlaceholder("Search problems, pages or fixes")).toHaveValue("title");
   await expect(page.getByRole("button", { name: /^Critical/ })).toHaveAttribute("aria-pressed", "true");
 
+  await page.getByText("Sort, save or export").click();
   await page.getByRole("button", { name: "Save view" }).click();
   await page.getByPlaceholder("Name this view").fill("Critical titles");
   await page.getByLabel("Share with the team").check();

@@ -167,6 +167,7 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
   await search.fill("pricing");
   await expect(rows.filter({ hasText: "/pricing" })).toHaveCount(await rows.count());
   await expect(page.getByText(/Showing \d+ of 6/)).toBeVisible();
+  await page.getByText("Sort, save or export").click();
   const download = page.waitForEvent("download");
   await page.getByRole("group", { name: "Export problems" }).getByRole("button", { name: "Download CSV" }).click();
   expect((await download).suggestedFilename()).toMatch(/problems\.csv$/);
@@ -204,7 +205,7 @@ test("a report shows what each fix is worth and hands over ready-to-paste AI fix
   await expect(verdict.getByText("+12 pts", { exact: true })).toBeVisible();
   await expect(verdict.getByText("+16 pts · 2 pages")).toHaveCount(1);
   await expect(verdict.getByRole("link", { name: "Missing meta description", exact: true })).toBeVisible();
-  await expect(verdict.getByText(/score could rise by about 28 points/)).toBeVisible();
+  await expect(page.locator(".report-summary").getByText(/score could rise by about 28 points/)).toBeVisible();
   await page.getByRole("button", { name: "Copy AI prompt for the top fixes" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
   const [all] = await page.evaluate(() => window.__copied);
