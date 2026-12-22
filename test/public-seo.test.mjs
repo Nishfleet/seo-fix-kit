@@ -11,6 +11,7 @@ const homepage = readFileSync(new URL("../index.html", import.meta.url), "utf8")
 const viteConfig = readFileSync(new URL("../vite.config.js", import.meta.url), "utf8");
 const BUILT_ASSETS = new Set([
   "/tokens.css",
+  "/new-look-site.css",
   ...[...viteConfig.matchAll(/"([\w-]+\.js)": "(?:shared|src)\//g)].map(([, name]) => `/${name}`)
 ]);
 const SPA_ROUTES = new Set(["/", "/beta"]);

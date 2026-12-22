@@ -122,7 +122,7 @@ code {
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
     main.hero-light > :is(section, .band, .grid, .panel):not(.enter) {
-      animation: sfk-enter linear both;
+      animation: sfk-enter linear forwards;
       animation-range: entry 0% entry 55%;
       animation-timeline: view();
     }
