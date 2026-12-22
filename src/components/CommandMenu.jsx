@@ -7,6 +7,33 @@ import { queryKeys } from "../lib/queries.js";
 import { fetchAccountSummary } from "../lib/requests.js";
 import { useLocation, useNavigate } from "../lib/router-hooks.js";
 import { SHORTCUT_GROUPS, filterJumpItems } from "../lib/shortcuts.js";
+import { groupJumpResults } from "../lib/command-groups.js";
+import { useNewLook } from "../lib/new-look.js";
+import { shortDate } from "../lib/look-date.js";
+import { fillAuditUrl } from "../lib/audit-prefill.js";
+import "./command-menu-new.css";
+
+const RECENT_KEY = "seofixkit-jump-recent";
+
+function readRecent() {
+  try {
+    const list = JSON.parse(window.localStorage.getItem(RECENT_KEY) || "[]");
+    return Array.isArray(list) ? list.filter((entry) => typeof entry?.id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberRecent(item) {
+  if (!item?.id || item.mode || item.tab || String(item.id).startsWith("audit-")) return;
+  try {
+    const next = [{ id: item.id }, ...readRecent().filter((entry) => entry.id !== item.id)].slice(0, 6);
+    window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+  } catch {
+    return;
+  }
+}
+
 
 const isMac = () => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || globalThis.navigator?.userAgent || "");
 
@@ -42,7 +69,7 @@ function clientItems(data) {
     }));
 }
 
-function jumpItems(account, onReport, clients) {
+function jumpItems(account, onReport, clients, look = false) {
   const items = [];
   if (onReport) {
     for (const [key, label] of REPORT_TABS) {
@@ -68,7 +95,7 @@ function jumpItems(account, onReport, clients) {
     items.push({
       id: `report-${report.id}`,
       label: host,
-      hint: `Report · ${Number.isFinite(Number(report.score)) ? `score ${report.score} · ` : ""}${formatDate(report.createdAt)}`,
+      hint: `Report · ${Number.isFinite(Number(report.score)) ? `score ${report.score} · ` : ""}${look ? shortDate(report.createdAt) : formatDate(report.createdAt)}`,
       keywords: report.url,
       path: report.reportPath || `/beta/reports/${report.id}`
     });
@@ -130,8 +157,17 @@ export default function CommandMenu({ mode, onClose, onMode }) {
     staleTime: 60_000
   });
   const onReport = location.pathname.startsWith("/beta/reports/");
-  const all = useMemo(() => jumpItems(account.data, onReport, clients.data), [account.data, onReport, clients.data]);
-  const results = useMemo(() => filterJumpItems(all, query), [all, query]);
+  const look = useNewLook();
+  const all = useMemo(
+    () => jumpItems(account.data, onReport, clients.data, look),
+    [account.data, onReport, clients.data, look]
+  );
+  const [recent] = useState(readRecent);
+  const groups = useMemo(() => (look ? groupJumpResults(all, query, recent) : []), [look, all, query, recent]);
+  const results = useMemo(
+    () => (look ? groups.flatMap((group) => group.items) : filterJumpItems(all, query)),
+    [look, groups, all, query]
+  );
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -149,10 +185,12 @@ export default function CommandMenu({ mode, onClose, onMode }) {
   function choose(item) {
     if (!item) return;
     if (item.mode) return onMode(item.mode);
+    rememberRecent(item);
     onClose();
     if (item.tab) document.getElementById(`report-tab-${item.tab}`)?.click();
     else if (item.href) window.location.assign(item.href);
     else navigate(item.path);
+    if (item.fill) fillAuditUrl(item.fill);
   }
 
   function onKeyDown(event) {
@@ -171,7 +209,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
   return (
     <dialog
       aria-label={mode === "help" ? "Keyboard shortcuts" : "Jump to"}
-      className={mode === "help" ? "command-menu is-help" : "command-menu"}
+      className={`${mode === "help" ? "command-menu is-help" : "command-menu"}${look ? " command-nl" : ""}`}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -207,23 +245,72 @@ export default function CommandMenu({ mode, onClose, onMode }) {
             role="combobox"
             value={query}
           />
-          <ul className="command-menu-list" id={listId} role="listbox">
-            {results.map((item, index) => (
-              <li
-                aria-selected={index === active}
-                id={optionId(index)}
-                key={item.id}
-                onClick={() => choose(item)}
-                onKeyDown={onKeyDown}
-                onMouseMove={() => setActive(index)}
-                role="option"
-              >
-                <span>{item.label}</span>
-                <small>{item.hint}</small>
-              </li>
+          {look ? (
+            <div className="command-menu-list command-nl-list" id={listId} role="listbox">
+              {groups.map((group) => (
+                <div aria-labelledby={`${listId}-${group.kind}`} key={group.kind} role="group">
+                  <div className="command-nl-group" id={`${listId}-${group.kind}`} role="presentation">
+                    {group.title}
+                  </div>
+                  {group.items.map((item) => {
+                    const index = results.indexOf(item);
+                    return (
+                      <div
+                        aria-selected={index === active}
+                        className="command-nl-option"
+                        id={optionId(index)}
+                        key={item.id}
+                        onClick={() => choose(item)}
+                        onKeyDown={onKeyDown}
+                        onMouseMove={() => setActive(index)}
+                        role="option"
+                        tabIndex={-1}
+                      >
+                        <span className="command-nl-label">{item.label}</span>
+                        <small>{item.hint}</small>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <ul className="command-menu-list" id={listId} role="listbox">
+              {results.map((item, index) => (
+                <li
+                  aria-selected={index === active}
+                  id={optionId(index)}
+                  key={item.id}
+                  onClick={() => choose(item)}
+                  onKeyDown={onKeyDown}
+                  onMouseMove={() => setActive(index)}
+                  role="option"
+                >
+                  <span>{item.label}</span>
+                  <small>{item.hint}</small>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!results.length &&
+            (look ? (
+              <p className="command-menu-empty command-nl-empty">
+                No results for “{query.trim()}”.{" "}
+                <button
+                  className="text-button"
+                  onClick={() => {
+                    setQuery("");
+                    setActive(0);
+                    inputRef.current?.focus();
+                  }}
+                  type="button"
+                >
+                  Clear
+                </button>
+              </p>
+            ) : (
+              <p className="command-menu-empty">Nothing matches “{query}”.</p>
             ))}
-          </ul>
-          {!results.length && <p className="command-menu-empty">Nothing matches “{query}”.</p>}
           <p className="command-menu-foot">
             <span>
               <kbd>↑</kbd>
