@@ -384,3 +384,50 @@ test.describe("404", () => {
     ).toBeVisible();
   });
 });
+
+test.describe("new public look", () => {
+  test("visitors and crawlers keep today's homepage", async ({ page, request }) => {
+    const html = await (await request.get("/")).text();
+    expect(html).toContain("Can Google and AI answers read your site?");
+    await page.goto("/");
+    await expect(page.locator("html")).not.toHaveAttribute("data-look", "new");
+    await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
+  });
+
+  test("the preview shows the new homepage, kept out of search, until it is switched off", async ({ page }) => {
+    await page.goto("/?look=new");
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: "Find what’s costing you Google and AI search traffic. Then ship the fix."
+      })
+    ).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-look", "new");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+
+    const demo = page.getByRole("figure", { name: /Crawl map of an example shop/ });
+    await demo.scrollIntoViewIfNeeded();
+    const toggle = demo.getByRole("button", { name: /crawl map animation/ });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(demo).toHaveAttribute("data-stage", "done");
+
+    await page.getByLabel("Page to check").fill("example.com");
+    await expect(page.getByRole("button", { name: "Check it free" })).toBeVisible();
+
+    await page.goto("/?look=old");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Can Google and AI answers read your site?" })
+    ).toBeVisible();
+    await expect(page.locator("html")).not.toHaveAttribute("data-look", "new");
+  });
+
+  test("with reduced motion the crawl map shows its finished state", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/?look=new");
+    const demo = page.getByRole("figure", { name: /Crawl map of an example shop/ });
+    await expect(demo).toHaveAttribute("data-stage", "done");
+    await expect(demo.getByText("412 of 412 product pages fixed.")).toBeVisible();
+    await page.goto("/?look=old");
+  });
+});

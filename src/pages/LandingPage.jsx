@@ -423,7 +423,7 @@ export function ProofTicker() {
   );
 }
 
-const HeroCheckForm = () => (
+export const HeroCheckForm = () => (
   <form
     className="landing-form"
     action="/check"
@@ -462,7 +462,7 @@ const HeroCheckForm = () => (
   </form>
 );
 
-function AccessForm() {
+export function AccessForm() {
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
   const [status, setStatus] = useState("idle");
