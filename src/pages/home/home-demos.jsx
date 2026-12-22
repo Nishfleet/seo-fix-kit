@@ -4,83 +4,178 @@ const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayout
 
 export const EXAMPLE_HOST = "fernwaysupply.example";
 
-const TOP_FIXES = [
-  { title: "Product schema is missing the price", line: "Critical · Structured data · 412 pages", gain: 5 },
-  { title: "Collection pages have no meta description", line: "Critical · Content · 64 pages", gain: 4 },
-  { title: "Help articles load a 900 KB header image", line: "Warning · Speed · 118 pages", gain: 2 }
+const FIX_FIRST = [
+  {
+    title: "Product schema has no price",
+    severity: "critical",
+    label: "Critical",
+    area: "Structured data",
+    pages: 412,
+    gain: 5
+  },
+  {
+    title: "Canonical tag points to the staging site",
+    severity: "critical",
+    label: "Critical",
+    area: "Indexing",
+    pages: 64,
+    gain: 4
+  },
+  {
+    title: "Hero image is lazy-loaded, so it paints late",
+    severity: "warning",
+    label: "Warning",
+    area: "Performance",
+    pages: 64,
+    gain: 2
+  }
 ];
 
-const LATER_FIXES = [
-  { title: "Blog titles run past 60 characters", line: "Warning · Content · 90 pages", gain: 1, sev: "warning" },
-  { title: "Guides link to pages that moved", line: "Notice · Links · 40 pages", gain: 1, sev: "notice" }
+const THEN = [
+  {
+    title: "Blog posts marked noindex by mistake",
+    severity: "critical",
+    label: "Critical",
+    area: "Indexing",
+    pages: 8,
+    gain: 2
+  },
+  {
+    title: "Breadcrumb schema is invalid",
+    severity: "warning",
+    label: "Warning",
+    area: "Structured data",
+    pages: 286,
+    gain: 2
+  }
 ];
+
+const LOST = [
+  { area: "Structured data", points: 9 },
+  { area: "Indexing", points: 8 },
+  { area: "Performance", points: 6 },
+  { area: "Content", points: 4 },
+  { area: "Links", points: 2 }
+];
+
+const NAV = ["Home", "Reports", "Sites", "AI visibility", "Clients"];
+
+function ReportRow({ row, number = 0 }) {
+  return (
+    <tr>
+      <td className="rw-n">{number ? <span>{number}</span> : null}</td>
+      <td className="rw-title">{row.title}</td>
+      <td className="rw-sevcol">
+        <i className={`rw-sev rw-sev-${row.severity}`} />
+        {row.label}
+      </td>
+      <td className="rw-area">{row.area}</td>
+      <td className="rw-num">{row.pages.toLocaleString("en-US")}</td>
+      <td className="rw-num">+{row.gain}</td>
+    </tr>
+  );
+}
 
 export function ReportWindow() {
   return (
     <figure className="report-window" aria-labelledby="report-window-caption">
       <div className="report-window-frame" aria-hidden="true">
         <div className="rw-side">
-          <span className="rw-brand">SEO Fix Kit</span>
-          <span>Home</span>
-          <span className="is-active">Reports</span>
-          <span>Sites</span>
-          <span>AI visibility</span>
-          <span>Clients</span>
+          <span className="rw-brand">
+            <BrandMark />
+            SEO Fix Kit
+          </span>
+          {NAV.map((item) => (
+            <span className={item === "Reports" ? "is-active" : undefined} key={item}>
+              {item}
+            </span>
+          ))}
         </div>
         <div className="rw-main">
           <p className="rw-crumbs">Reports / {EXAMPLE_HOST}</p>
           <div className="rw-head">
             <div>
-              <p className="rw-host">{EXAMPLE_HOST}</p>
-              <p className="rw-meta">Audited Mon 7 Dec · 1,248 pages loaded in a real browser</p>
+              <p className="rw-host">
+                {EXAMPLE_HOST} <span>1,248 pages</span>
+              </p>
+              <p className="rw-meta">Checked 7 Dec · next check 14 Dec · compared with 30 Nov</p>
             </div>
             <span className="rw-button">Download fix files</span>
           </div>
-          <div className="rw-score">
-            <p className="rw-score-value">
-              71<span>/100</span>
-            </p>
-            <p>
-              <strong>34 problems</strong> on 875 pages: 6 critical, 13 warnings and 15 notices. Fix the first three
-              below and your score could go from 71 to <strong>82</strong>.
-            </p>
+          <div className="rw-overview">
+            <div className="rw-panel">
+              <div className="rw-card">
+                <p className="rw-cap">Score</p>
+                <p className="rw-fig">
+                  71 <span>/100 · +3 since 30 Nov</span>
+                </p>
+              </div>
+              <div className="rw-card">
+                <p className="rw-cap">Open problems</p>
+                <p className="rw-fig">
+                  34 <span>6 critical · 13 warnings · 15 notices</span>
+                </p>
+              </div>
+              <div className="rw-card rw-card-wide">
+                <p className="rw-cap">After the first three fixes</p>
+                <p className="rw-fig">71 → 82</p>
+                <div className="rw-path">
+                  <i style={{ width: "71%" }} />
+                  <i className="rw-step" style={{ width: "5%" }} />
+                  <i className="rw-step rw-step-2" style={{ width: "4%" }} />
+                  <i className="rw-step rw-step-3" style={{ width: "2%" }} />
+                </div>
+              </div>
+            </div>
+            <div className="rw-lost">
+              <p className="rw-lost-title">Where points are lost</p>
+              {LOST.map(({ area, points }) => (
+                <p className="rw-lost-row" key={area}>
+                  <span>{area}</span>
+                  <i style={{ "--w": `${(points / 9) * 100}%` }} />
+                  <span>−{points}</span>
+                </p>
+              ))}
+            </div>
           </div>
           <p className="rw-tabs">
             <span className="is-active">
               To fix <em>34</em>
             </span>
-            <span>Fixed</span>
+            <span>
+              Fixed <em>12</em>
+            </span>
             <span>
               Pages <em>1,248</em>
             </span>
             <span>History</span>
           </p>
-          <p className="rw-group">Fix these first</p>
-          <ol className="rw-rows">
-            {TOP_FIXES.map((row, index) => (
-              <li className="enter" key={row.title} style={{ "--enter-delay": `${360 + index * 70}ms` }}>
-                <span className="rw-num">{index + 1}</span>
-                <span className="rw-row-text">
-                  <strong>{row.title}</strong>
-                  <span>{row.line}</span>
-                </span>
-                <span className="rw-gain">+{row.gain}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="rw-group">Then</p>
-          <ul className="rw-rows rw-rows-later">
-            {LATER_FIXES.map((row) => (
-              <li key={row.title}>
-                <span className={`rw-dot rw-dot-${row.sev}`} />
-                <span className="rw-row-text">
-                  <strong>{row.title}</strong>
-                  <span>{row.line}</span>
-                </span>
-                <span className="rw-gain">+{row.gain}</span>
-              </li>
-            ))}
-          </ul>
+          <table className="rw-table">
+            <thead>
+              <tr>
+                <th />
+                <th>Problem</th>
+                <th className="rw-sevcol">Severity</th>
+                <th className="rw-area">Area</th>
+                <th className="rw-num">Pages</th>
+                <th className="rw-num">Gain</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="rw-group">
+                <td colSpan={6}>Fix these first · +11 points</td>
+              </tr>
+              {FIX_FIRST.map((row, index) => (
+                <ReportRow key={row.title} number={index + 1} row={row} />
+              ))}
+              <tr className="rw-group">
+                <td colSpan={6}>Then</td>
+              </tr>
+              {THEN.map((row) => (
+                <ReportRow key={row.title} row={row} />
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
       <figcaption id="report-window-caption">
@@ -88,6 +183,16 @@ export function ReportWindow() {
         from 71 to 82.
       </figcaption>
     </figure>
+  );
+}
+
+export function BrandMark() {
+  return (
+    <span className="brand-grid" aria-hidden="true">
+      {Array.from({ length: 9 }, (_, index) => (
+        <i key={index} />
+      ))}
+    </span>
   );
 }
 
@@ -113,8 +218,8 @@ const FIXED_SECTION = 0;
 const SCORE_BEFORE = 71;
 const SCORE_AFTER = 76;
 const LOOP = { ship: 1300, sweepStart: 1900, sweepEnd: 3700, rerun: 3900, rewind: 8600, end: 9400 };
-const PITCH = 10;
-const SQUARE = 8;
+const PITCH = 7;
+const SQUARE = 6;
 
 function shuffled(items, seed) {
   let state = seed;
@@ -297,7 +402,7 @@ export function CrawlDemo() {
                 ref={(node) => {
                   canvases.current[index] = node;
                 }}
-                style={{ height: `${Math.ceil(section.pages / 72) * PITCH - 2}px` }}
+                style={{ height: `${Math.ceil(section.pages / 64) * PITCH - 1}px` }}
               />
             </div>
           ))}
@@ -341,19 +446,99 @@ export function CrawlDemo() {
             <path d="m3.5 8.5 3 3 6-7" />
           </svg>
           <span>
-            <strong>Rerun, Mon 14 Dec:</strong> 412 of 412 product pages fixed. Score +5.
+            <strong>Rerun, 14 Dec:</strong> 412 of 412 product pages fixed. Score +5.
           </span>
         </p>
       </div>
-      <figcaption>
-        {still ? "The finished state is shown because reduced motion is on." : "Plays on a loop while it is on screen."}{" "}
-        {!still && (
+      {!still && (
+        <figcaption>
           <button type="button" className="crawl-demo-toggle" aria-pressed={paused} onClick={() => setPaused(!paused)}>
             {paused ? "Play" : "Pause"}
             <span className="sr-only"> the crawl map animation</span>
           </button>
-        )}
-      </figcaption>
+        </figcaption>
+      )}
     </figure>
+  );
+}
+
+export function ProblemExample() {
+  return (
+    <article className="evidence-card" aria-labelledby="problem-example-title">
+      <p className="evidence-kicker">One of the 7 · tinystudio.in/support</p>
+      <h3 id="problem-example-title">The support page doesn’t tell search engines what it is</h3>
+      <dl className="evidence-steps">
+        <div>
+          <dt>What we saw</dt>
+          <dd>No structured data on /support, so Google and AI answers can’t tell it is the contact page.</dd>
+        </div>
+        <div>
+          <dt>Suggested fix</dt>
+          <dd>
+            <pre>
+              <code>
+                <ins>{'+ <script type="application/ld+json">'}</ins>
+                {"\n"}
+                <ins>{'+ { "@type": "ContactPage", "url": "/support" }'}</ins>
+                {"\n"}
+                <ins>{"+ </script>"}</ins>
+              </code>
+            </pre>
+          </dd>
+        </div>
+        <div>
+          <dt>Rerun</dt>
+          <dd>
+            <strong>Fixed</strong> in the first change, which took the score from 85 to 99.
+          </dd>
+        </div>
+      </dl>
+    </article>
+  );
+}
+
+export function CrawlerExample() {
+  return (
+    <article className="evidence-card" aria-labelledby="crawler-example-title">
+      <p className="evidence-kicker">AI search · example product page</p>
+      <h3 id="crawler-example-title">What the AI crawlers can read</h3>
+      <p className="evidence-lead">
+        GPTBot, ClaudeBot and PerplexityBot read the raw HTML and don’t run JavaScript. Google renders the page.
+      </p>
+      <table className="evidence-table">
+        <thead>
+          <tr>
+            <th scope="col">
+              <span className="sr-only">Check</span>
+            </th>
+            <th scope="col">Raw HTML</th>
+            <th scope="col">Real browser</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Main heading</th>
+            <td className="is-bad">Missing</td>
+            <td>Present</td>
+          </tr>
+          <tr>
+            <th scope="row">Words on the page</th>
+            <td className="is-bad">41</td>
+            <td>1,284</td>
+          </tr>
+          <tr>
+            <th scope="row">Price in the schema</th>
+            <td className="is-bad">Missing</td>
+            <td className="is-bad">Missing</td>
+          </tr>
+          <tr>
+            <th scope="row">robots.txt lets them in</th>
+            <td>Yes</td>
+            <td>Yes</td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="evidence-foot">Fix: render the product text on the server, and add the price to the schema.</p>
+    </article>
   );
 }
