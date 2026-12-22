@@ -564,7 +564,7 @@ const server = http.createServer(async (request, response) => {
     const pending = [];
     const ctx = { waitUntil: (promise) => pending.push(promise), passThroughOnException() {} };
     let requestEnv = request.headers["x-e2e-teaser"] === "true" ? { ...env, SEOFIXKIT_TEASER_REPORTS: "true" } : env;
-    const dbDelay = Number(request.headers["x-e2e-db-delay"] || 0);
+    const dbDelay = Math.min(Math.max(Number(request.headers["x-e2e-db-delay"]) || 0, 0), 5000);
     if (dbDelay > 0) requestEnv = { ...requestEnv, WAITLIST_DB: slowDatabase(requestEnv.WAITLIST_DB, dbDelay) };
     const result = await worker.fetch(new Request(url, { method: request.method, headers, body }), requestEnv, ctx);
 
@@ -578,7 +578,8 @@ const server = http.createServer(async (request, response) => {
     response.writeHead(result.status, outHeaders);
     if (result.body) {
       const reader = result.body.getReader();
-      for (let part = await reader.read(); !part.done; part = await reader.read()) response.write(Buffer.from(part.value));
+      for (let part = await reader.read(); !part.done; part = await reader.read())
+        response.write(Buffer.from(part.value));
     }
     response.end();
     await Promise.allSettled(pending);
