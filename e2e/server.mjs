@@ -9,6 +9,7 @@ import { runAiVisibility } from "../worker/lib/ai-visibility.js";
 import { createTestD1 } from "../test/support/d1.mjs";
 import { fakeWordPress } from "../test/support/fake-wordpress.mjs";
 import { projectedScore, withScoreGains } from "../shared/audit-engine.js";
+import { scoreBreakdown } from "../shared/fix-patterns.js";
 import { rankRepairPlanBySearchValue } from "../shared/search-data.js";
 import { buildBusyReport } from "./fixtures/busy-report.mjs";
 
@@ -478,6 +479,7 @@ const server = http.createServer(async (request, response) => {
       const id = seedId("acme-widgets-example");
       const report = {
         ...REPORT_FIXTURE,
+        summary: { ...REPORT_FIXTURE.summary, scoring: scoreBreakdown(REPORT_FIXTURE.findings) },
         repairPlan: searchPerformance ? rankRepairPlanBySearchValue(FIXTURE_PLAN, searchPerformance) : FIXTURE_PLAN,
         ...(searchPerformance ? { searchPerformance } : {}),
         ...(keywordVolumes ? { keywordVolumes } : {}),

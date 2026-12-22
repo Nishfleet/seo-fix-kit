@@ -45,6 +45,11 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
   expect(picked).toBeGreaterThan(0);
   await expect(preview.getByText(String(picked), { exact: true })).toBeVisible();
   await expect(preview.getByRole("definition").last()).toContainText(/^48\D+\d+/);
+  const shown = Number((await preview.getByRole("definition").last().textContent()).match(/^48\D+(\d+)/)[1]);
+  const gains = (await proposal.getByRole("checkbox", { checked: true }).locator("..").allTextContents()).map((text) =>
+    Number(text.match(/\+(\d+)\s*$/)?.[1] || 0)
+  );
+  expect(shown).toBe(Math.min(100, 48 + gains.reduce((sum, gain) => sum + gain, 0)));
 
   await proposal.getByRole("button", { name: "Create proposal" }).click();
   await expect(proposal.getByRole("status")).toContainText("Proposal ready.");
@@ -53,6 +58,13 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
 
   const listed = await (await page.request.get("/api/agency/proposals")).json();
   expect(JSON.stringify(listed)).toContain("Northlight Digital: local SEO repair plan");
+  const sent = await (await page.request.get(await link.getAttribute("href"))).text();
+  expect(sent).toContain(`<strong>${shown}</strong><small>/100</small>`);
+
+  await page.goto(`/beta/reports/${id}?look=new`);
+  const path = page.locator(".rnl-path");
+  await expect(path.getByRole("heading", { name: `After the first ${picked} fixes` })).toBeVisible();
+  await expect(path.locator(".rnl-path-figure strong")).toHaveText(String(shown));
 });
 
 test("in the new look the Share tab leads with a client link and opens each setting in a side panel", async ({
