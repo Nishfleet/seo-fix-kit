@@ -54,7 +54,19 @@ const listText = (items) => new Intl.ListFormat("en", { type: "conjunction" }).f
 const shortDate = (value) => new Intl.DateTimeFormat("en", { day: "numeric", month: "short" }).format(new Date(value));
 const ROWS_SHOWN = 8;
 
+const INSIGHTS = {
+  scores: "Branded and unbranded scores, the trend over time and what moved",
+  competitors: "Share of voice and how strongly answers recommend each brand",
+  sources: "The sites answers quote, which are worth pitching, and who backs your claims",
+  next: "The pages to publish and the listings to win",
+  followups: "Questions engines suggest after answering, to track next",
+  changes: "Whether a change on your site moved the answers",
+  demand: "How often people ask AI about your topics",
+  answers: "Read every answer in full and download them"
+};
+
 const VIEWS = {
+  insights: "Insights",
   scores: "Scores and trend",
   competitors: "Competitors",
   sources: "Sources AI cites",
@@ -156,17 +168,12 @@ function FirstSite({ engines, limit, ready }) {
         title="AI visibility"
         description={`See how often ${engineNames(engines) || "AI answer engines"} name your brand when buyers ask about what you sell.`}
       />
-      <section className="aiv-blank" aria-labelledby="aiv-add">
+      <section className="aiv-blank aiv-start" aria-labelledby="aiv-add">
         <h2 id="aiv-add">
           Track a site <HelpLink article="ai-visibility" label="AI visibility" />
         </h2>
-        <p>
-          We write the questions from your latest audit and your Search Console queries, and take competitors from your
-          benchmark. You can edit both after. Up to {limit} sites on your plan.
-        </p>
-        {!ready && (
-          <p className="app-card-subtle">Checks are not switched on yet. The first one runs as soon as they are.</p>
-        )}
+        <p>We write the questions from your latest audit, and your plan tracks up to {limit} sites.</p>
+        {!ready && <p className="app-card-subtle">Checks are not switched on yet. The first one runs as soon as they are.</p>}
         <AddSiteForm />
       </section>
     </div>
@@ -266,28 +273,23 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
   const open = (key) => onParams({ site: sites.length > 1 ? site.host : "", view: key });
   const close = () => onParams({ view: "" });
   const canRun = data.ready && site.canRunNow && !run.isPending;
+  const runHint = !data.ready
+    ? "Checks are not switched on yet"
+    : site.running || site.dailyRunning
+      ? "A check is running now"
+      : site.canRunNow
+        ? ""
+        : "Already checked in the last 24 hours";
   const items = [
-    ...(summary
-      ? [
-          "scores",
-          "competitors",
-          "sources",
-          "next",
-          "followups",
-          "changes",
-          ...(data.demandOn ? ["demand"] : []),
-          "answers"
-        ]
-      : []
-    ).map((key) => ({ key, label: VIEWS[key], onSelect: () => open(key) })),
-    { divider: true, key: "site" },
+    ...(summary ? [{ key: "insights", label: "Insights", hint: "Trend, competitors, sources and more", onSelect: () => open("insights") }] : []),
+    ...(summary ? [{ divider: true, key: "site" }] : []),
     {
       key: "run",
-      label: site.running || site.dailyRunning ? "Checking…" : site.canRunNow ? "Check now" : "Checked today",
+      label: run.isPending ? "Starting…" : "Check now",
+      hint: runHint,
       disabled: !canRun,
       onSelect: () => run.mutate()
     },
-    { key: "settings", label: "Questions and settings", onSelect: () => open("settings") },
     { key: "add", label: "Track another site", onSelect: () => open("add") },
     {
       key: "pause",
@@ -358,7 +360,7 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
       </section>
       {view && (
         <Drawer onClose={close} title={VIEWS[view]}>
-          <ViewBody data={data} engines={engines} onDone={close} site={site} sites={sites} view={view} />
+          <ViewBody data={data} engines={engines} onDone={close} onOpen={open} site={site} sites={sites} view={view} />
         </Drawer>
       )}
       {question && (
@@ -419,7 +421,7 @@ function Hero({ site, summary }) {
         {rival && (
           <>
             {" "}
-            When they don&apos;t, they most often name <code>{rival}</code> instead.
+            When they don&apos;t, they most often name <strong>{rival}</strong> instead.
           </>
         )}
       </p>
@@ -483,13 +485,19 @@ function Questions({ summary, engines, onOpen }) {
                 {engines.map((key) => (
                   <Dot cell={row.providers[key]} engine={PROVIDER_LABELS[key] || key} key={key} />
                 ))}
-                <td className="aiv-instead">{row.instead}</td>
+                <td className="aiv-instead" data-label="Named instead">{row.instead}</td>
               </tr>
             ))}
           </tbody>
         </table>
       ) : (
         <p className="aiv-waiting">Every question names you. Nothing to show here.</p>
+      )}
+      {current.rows.length > 0 && (
+        <p aria-hidden="true" className="aiv-key">
+          <span className="aiv-dot" data-state="named" /> Mentioned <span className="aiv-dot" data-state="missing" /> Not
+          mentioned <span className="aiv-dot" data-state="error" /> No answer
+        </p>
       )}
       {current.rows.length > ROWS_SHOWN && (
         <p className="aiv-more-rows">
@@ -570,6 +578,7 @@ function MoreMenu({ items }) {
                 type="button"
               >
                 {item.label}
+                {item.hint && <small>{item.hint}</small>}
               </button>
             )
           )}
@@ -606,7 +615,7 @@ function Drawer({ title, onClose, children }) {
 
 const Loading = ({ children }) => <Suspense fallback={<SkeletonRows rows={2} label="Loading" />}>{children}</Suspense>;
 
-function ViewBody({ view, site, sites, data, engines, onDone }) {
+function ViewBody({ view, site, sites, data, engines, onDone, onOpen }) {
   const summary = site.latest?.summary;
   const brand = summary?.shareOfVoice?.find((row) => row.isBrand);
   if (view === "add")
@@ -643,6 +652,21 @@ function ViewBody({ view, site, sites, data, engines, onDone }) {
       </>
     );
   if (!summary) return <p className="app-card-text">Results show here after the first check.</p>;
+  if (view === "insights")
+    return (
+      <ul className="aiv-insights">
+        {Object.entries(INSIGHTS)
+          .filter(([key]) => key !== "demand" || data.demandOn)
+          .map(([key, text]) => (
+            <li key={key}>
+              <button onClick={() => onOpen(key)} type="button">
+                <strong>{VIEWS[key]}</strong>
+                <span>{text}</span>
+              </button>
+            </li>
+          ))}
+      </ul>
+    );
   if (view === "scores")
     return (
       <>
