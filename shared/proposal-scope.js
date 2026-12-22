@@ -1,4 +1,4 @@
-import { issuePatternKey, scoreFindingKey, scoreFindings } from "./fix-patterns.js";
+import { issuePatternKey } from "./fix-patterns.js";
 
 export function proposalPlan(report = {}, limit = 30) {
   const plan = Array.isArray(report.repairPlan) ? report.repairPlan : [];
@@ -24,11 +24,7 @@ export function proposalPlan(report = {}, limit = 30) {
 export function proposalScore(report = {}, items = []) {
   const score = Math.max(0, Math.min(100, Number(report.score) || 0));
   const keys = new Set(items.map((item) => issuePatternKey(item.title)));
-  if (Array.isArray(report.findings) && report.findings.length) {
-    const after = scoreFindings(report.findings.filter((finding) => !keys.has(scoreFindingKey(finding))));
-    return Math.max(score, Math.min(100, after));
-  }
-  const gain = proposalPlan(report).reduce(
+  const gain = proposalPlan(report, Infinity).reduce(
     (sum, item) => sum + (keys.has(item.key) ? Math.max(0, Number(item.scoreGain) || 0) : 0),
     0
   );
