@@ -93,10 +93,11 @@ test("the code from a homepage sign-up email works on another device without sen
 
 test("someone with a code types their email and opens the code box straight away", async ({ page }, testInfo) => {
   await page.goto("/beta");
-  await page.getByRole("button", { name: "I have a code" }).click();
+  await page.getByRole("button", { name: "Have a code?" }).click();
+  await page.getByRole("button", { name: "Code from my sign-in email" }).click();
   await expect(page.getByText("Enter your email first, then the code.")).toBeVisible();
   await page.getByLabel("Email").fill(uniqueEmail(testInfo, "hascode"));
-  await page.getByRole("button", { name: "I have a code" }).click();
+  await page.getByRole("button", { name: "Code from my sign-in email" }).click();
   await expect(page.getByLabel("Code", { exact: true })).toBeVisible();
 });
 

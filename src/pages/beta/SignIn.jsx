@@ -5,6 +5,7 @@ import { verifyAccessCode } from "../../lib/requests.js";
 import { CHECK_URL_KEY } from "../../lib/constants.js";
 import { storageGet } from "../../storage.js";
 import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
+import "./sign-in.css";
 
 const SsoButtons = lazy(() => import("./SsoButtons.jsx").then((module) => ({ default: module.SsoButtons })));
 
@@ -34,6 +35,7 @@ export function SignIn({
   const [resent, setResent] = useState(false);
   const [passkey, setPasskey] = useState({ status: "idle", message: "" });
   const [code, setCode] = useState("");
+  const [codeChoices, setCodeChoices] = useState(false);
   const [codeState, setCodeState] = useState({ status: "idle", message: "" });
   const busy = status === "submitting" || passkey.status === "working";
   const canUsePasskey = passkeysSupported();
@@ -99,9 +101,14 @@ export function SignIn({
   }
 
   return (
-    <div className="signin-shell">
+    <div className="signin-shell signin-plain">
       <header className="signin-brand">
         <a className="app-brand" href="/">
+          <span aria-hidden="true" className="signin-mark">
+            {Array.from({ length: 9 }, (_, index) => (
+              <i key={index} />
+            ))}
+          </span>
           SEO Fix Kit
         </a>
       </header>
@@ -154,7 +161,7 @@ export function SignIn({
               </p>
             )}
             {inbox && (
-              <a className="signin-submit signin-inbox" href={inbox.href} rel="noopener noreferrer" target="_blank">
+              <a className="signin-secondary signin-inbox" href={inbox.href} rel="noopener noreferrer" target="_blank">
                 {inbox.label}
               </a>
             )}
@@ -263,34 +270,58 @@ export function SignIn({
             </Suspense>
             <div className="signin-alt">
               {canUsePasskey && (
+                <button className="signin-secondary" disabled={busy} onClick={passkeySignIn} type="button">
+                  {passkey.status === "working" ? "Waiting for your passkey…" : "Sign in with a passkey"}
+                </button>
+              )}
+              {useCode ? (
+                <button className="text-button" onClick={() => setUseCode(false)} type="button">
+                  Email me a link instead
+                </button>
+              ) : (
                 <>
-                  <button className="text-button accent-text" disabled={busy} onClick={passkeySignIn} type="button">
-                    {passkey.status === "working" ? "Waiting for your passkey…" : "Sign in with a passkey"}
+                  <button
+                    aria-controls="signin-code-choices"
+                    aria-expanded={codeChoices}
+                    className="text-button"
+                    onClick={() => setCodeChoices((value) => !value)}
+                    type="button"
+                  >
+                    Have a code?
                   </button>
-                  <span aria-hidden="true"> · </span>
+                  {codeChoices && (
+                    <div className="signin-code-choices" id="signin-code-choices">
+                      <button
+                        className="text-button"
+                        onClick={() => {
+                          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+                            setCodeState({ status: "error", message: "Enter your email first, then the code." });
+                            document.getElementById("beta-email")?.focus();
+                            return;
+                          }
+                          setCodeState({ status: "idle", message: "" });
+                          setUseCode(false);
+                          setCodeOnly(true);
+                          setLinkSent(true);
+                        }}
+                        type="button"
+                      >
+                        Code from my sign-in email
+                      </button>
+                      <button
+                        className="text-button"
+                        onClick={() => {
+                          setCodeChoices(false);
+                          setUseCode(true);
+                        }}
+                        type="button"
+                      >
+                        Invite code
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
-              <button
-                className="text-button accent-text"
-                onClick={() => {
-                  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-                    setCodeState({ status: "error", message: "Enter your email first, then the code." });
-                    document.getElementById("beta-email")?.focus();
-                    return;
-                  }
-                  setCodeState({ status: "idle", message: "" });
-                  setUseCode(false);
-                  setCodeOnly(true);
-                  setLinkSent(true);
-                }}
-                type="button"
-              >
-                I have a code
-              </button>
-              <span aria-hidden="true"> · </span>
-              <button className="text-button accent-text" onClick={() => setUseCode((value) => !value)} type="button">
-                {useCode ? "Email me a link instead" : "I have an invite code"}
-              </button>
             </div>
           </>
         )}
