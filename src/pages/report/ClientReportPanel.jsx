@@ -44,7 +44,8 @@ async function fetchClientTools(reportId) {
     branding: brandingPayload.branding || {},
     shares: sharesPayload.shares || [],
     paused: sharesPayload.paused === true,
-    domains: domainsPayload.domains || []
+    domains: domainsPayload.domains || [],
+    domainsEnabled: domainsPayload.enabled !== false || (domainsPayload.domains || []).length > 0
   };
 }
 
@@ -61,6 +62,7 @@ export function ClientReportPanel({ report }) {
   const shares = tools.data?.shares || NO_ITEMS;
   const domains = tools.data?.domains || NO_ITEMS;
   const brandingUnlocked = tools.data?.unlocked !== false;
+  const domainsEnabled = tools.data?.domainsEnabled !== false;
   const [domainName, setDomainName] = useState("");
   const [clientName, setClientName] = useState(() => safeHostnameLabel(report.url));
   const [password, setPassword] = useState("");
@@ -275,70 +277,72 @@ export function ClientReportPanel({ report }) {
               />
             </form>
 
-            <form className="client-report-card" onSubmit={onDomainCreate}>
-              <div className="client-report-card-head">
-                <strong>Custom domain</strong>
-                <button disabled={status === "loading"} type="submit">
-                  Add domain
-                </button>
-              </div>
-              <label htmlFor="report-domain">Report subdomain</label>
-              <input
-                id="report-domain"
-                onChange={(event) => setDomainName(event.target.value)}
-                placeholder="reports.example.com"
-                required
-                value={domainName}
-              />
-              <div className="domain-list">
-                {domains.map((domain) => (
-                  <article className={`domain-row ${domain.status}`} key={domain.id}>
-                    <div>
-                      <strong>{domain.domain}</strong>
-                      <span>{domain.status === "verified" ? "Verified" : "Not verified yet"}</span>
-                      {domain.cnameTarget && <code>CNAME {domain.cnameTarget}</code>}
-                      {domain.dnsName ? (
-                        <code>
-                          {domain.dnsType || "TXT"} {domain.dnsName}
-                          {" -> "}
-                          {domain.dnsValue || domain.verificationToken}
-                        </code>
-                      ) : (
-                        <code>
-                          {domain.verificationPath}
-                          {" -> "}
-                          {domain.verificationToken}
-                        </code>
-                      )}
-                      {domain.lastError && <small>{domain.lastError}</small>}
-                    </div>
-                    <div className="domain-actions">
-                      {domain.status !== "verified" && (
+            {domainsEnabled && (
+              <form className="client-report-card" onSubmit={onDomainCreate}>
+                <div className="client-report-card-head">
+                  <strong>Custom domain</strong>
+                  <button disabled={status === "loading"} type="submit">
+                    Add domain
+                  </button>
+                </div>
+                <label htmlFor="report-domain">Report subdomain</label>
+                <input
+                  id="report-domain"
+                  onChange={(event) => setDomainName(event.target.value)}
+                  placeholder="reports.example.com"
+                  required
+                  value={domainName}
+                />
+                <div className="domain-list">
+                  {domains.map((domain) => (
+                    <article className={`domain-row ${domain.status}`} key={domain.id}>
+                      <div>
+                        <strong>{domain.domain}</strong>
+                        <span>{domain.status === "verified" ? "Verified" : "Not verified yet"}</span>
+                        {domain.cnameTarget && <code>CNAME {domain.cnameTarget}</code>}
+                        {domain.dnsName ? (
+                          <code>
+                            {domain.dnsType || "TXT"} {domain.dnsName}
+                            {" -> "}
+                            {domain.dnsValue || domain.verificationToken}
+                          </code>
+                        ) : (
+                          <code>
+                            {domain.verificationPath}
+                            {" -> "}
+                            {domain.verificationToken}
+                          </code>
+                        )}
+                        {domain.lastError && <small>{domain.lastError}</small>}
+                      </div>
+                      <div className="domain-actions">
+                        {domain.status !== "verified" && (
+                          <button
+                            className="text-button accent-text"
+                            disabled={status === "loading"}
+                            onClick={() => onDomainVerify(domain.id)}
+                            type="button"
+                          >
+                            Verify
+                          </button>
+                        )}
                         <button
-                          className="text-button accent-text"
+                          className="text-button"
                           disabled={status === "loading"}
-                          onClick={() => onDomainVerify(domain.id)}
+                          onClick={() => onDomainRevoke(domain.id)}
                           type="button"
                         >
-                          Verify
+                          Remove
                         </button>
-                      )}
-                      <button
-                        className="text-button"
-                        disabled={status === "loading"}
-                        onClick={() => onDomainRevoke(domain.id)}
-                        type="button"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </article>
-                ))}
-                {!domains.length && (
-                  <p className="quiet-note">No custom domain yet. Add a subdomain like reports.example.com.</p>
-                )}
-              </div>
-            </form>
+                      </div>
+                    </article>
+                  ))}
+                  {!domains.length && (
+                    <p className="quiet-note">No custom domain yet. Add a subdomain like reports.example.com.</p>
+                  )}
+                </div>
+              </form>
+            )}
           </>
         ) : (
           <div className="client-report-card client-report-locked">
