@@ -251,7 +251,13 @@
 }
 
 .app-home .passkey-line p {
+  flex: 1 1 0;
   margin: 0;
+  min-width: 0;
+}
+
+.app-home .passkey-line > :not(p, .passkey-line-dismiss) {
+  flex-basis: 100%;
 }
 
 .app-home .passkey-line .text-button {
