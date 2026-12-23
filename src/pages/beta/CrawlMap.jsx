@@ -63,7 +63,7 @@ export function CrawlMap({ pages, previous, onSection, selected = null }) {
   if (!sections.length) return null;
   const counts = countBy(sections);
   const tones = (newLook ? MAP_STATES.map((state) => [state.key, state.label]) : TONES).filter(
-    ([key]) => key !== "fixed" || previous
+    ([key]) => key !== "fixed" || counts.fixed > 0
   );
   const picked = active ? sections[active.section]?.pages[active.index] : null;
   return (

@@ -87,7 +87,7 @@ export function SegmentedMetrics({ summary, brandShare }) {
         <Stat
           label="Share of voice"
           range={whole ? summary.shareOfVoice?.find((row) => row.isBrand)?.shareRange : null}
-          value={whole ? `${brandShare ?? 0}%` : pct(cell?.share)}
+          value={whole ? pct(brandShare) : pct(cell?.share)}
         />
         {whole ? (
           <Stat label="Average rank when named" value={summary.averagePosition ? `#${summary.averagePosition}` : "–"} />

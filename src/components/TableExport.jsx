@@ -25,7 +25,9 @@ function save(filename, blob) {
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-export function TableExport({ filename, rows, label = "table", title = "", className = "" }) {
+const BUTTON_NAMES = { csv: "Download CSV", excel: "Download Excel", sheets: "Copy for Sheets" };
+
+export function TableExport({ filename, rows, label = "table", title = "", className = "", names = BUTTON_NAMES }) {
   const [status, setStatus] = useState(/** @type {import("react").ReactNode} */ (""));
   useEffect(() => {
     if (!status) return undefined;
@@ -45,7 +47,14 @@ export function TableExport({ filename, rows, label = "table", title = "", class
             </summary>
           }
         >
-          <TableExport className="report-menu-field" filename={filename} label={label} rows={rows} title={title} />
+          <TableExport
+            className="report-menu-field"
+            filename={filename}
+            label={label}
+            names={names}
+            rows={rows}
+            title={title}
+          />
         </ReportMenu>
       </div>
     );
@@ -60,7 +69,7 @@ export function TableExport({ filename, rows, label = "table", title = "", class
         title={`Download ${file}. Opens in Excel, Numbers or Google Sheets.`}
         type="button"
       >
-        Download CSV
+        {names.csv}
       </button>
       <button
         className="table-export-button"
@@ -68,7 +77,7 @@ export function TableExport({ filename, rows, label = "table", title = "", class
         title={`Download ${file.replace(/\.csv$/, ".xlsx")} for Excel`}
         type="button"
       >
-        Download Excel
+        {names.excel}
       </button>
       <button
         className="table-export-button"
@@ -86,7 +95,7 @@ export function TableExport({ filename, rows, label = "table", title = "", class
         title="Copy the table, then paste it into Google Sheets"
         type="button"
       >
-        Copy for Sheets
+        {names.sheets}
       </button>
       <span className="table-export-status" aria-live="polite">
         {status}

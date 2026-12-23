@@ -415,7 +415,8 @@ const FIXES_CSS = `<style>
   .portal-fix p { margin: 0; }
   .portal-fix-actions { align-items: flex-start; display: flex; flex-wrap: wrap; gap: 10px; }
   .portal-fix-actions form { margin: 0; }
-  .portal-fix-actions details { flex: 1 1 260px; }
+  .portal-fix-actions details { flex: 0 1 auto; }
+  .portal-fix-actions details[open] { flex: 1 1 220px; }
   .portal-fix-actions summary { align-items: center; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); cursor: pointer; display: inline-flex; font-weight: 700; list-style: none; min-height: 44px; padding: 0 16px; }
   .portal-fix-actions summary::-webkit-details-marker { display: none; }
   .portal-reject { display: grid; gap: 8px; margin-top: 10px; max-width: 420px; }
@@ -439,7 +440,7 @@ export function portalFixesHtml({ fixes = [], action, csrf, notice = "", t = cli
   const items = fixes
     .map(
       (fix) => `<li class="portal-fix">
-        <div class="portal-fix-head"><strong>${escapeHtml(fix.title)}</strong><span>${/^[a-z]+$/.test(fix.severity || "") ? `${severity(fix.severity)} ` : ""}${escapeHtml(fix.page || "")}</span></div>
+        <div class="portal-fix-head"><strong>${escapeHtml(fix.title)}</strong><span>${/^[a-z]+$/.test(fix.severity || "") ? `${severity(fix.severity)} ` : ""}${escapeHtml(fix.page === "/" ? t("homePage") : fix.page || "")}</span></div>
         ${fix.change ? `<p>${escapeHtml(fix.change)}</p>` : ""}
         <div class="portal-fix-actions">
           <form method="post" action="${escapeHtml(action)}">${hidden(fix.id)}<input type="hidden" name="decision" value="approve" /><button type="submit">${escapeHtml(t("fixApprove"))}</button></form>

@@ -1061,3 +1061,15 @@ test("every area a proposal can show has a name in each client language", async 
   assert.equal(clientText("de", "area_Images"), "Bilder");
   assert.equal(clientText("fr", "area_Content"), "Contenu");
 });
+
+test("portal fixes name the home page instead of a bare slash, and the reject button sits beside approve", () => {
+  const fixes = [{ id: "h1", title: "Add a title", severity: "high", page: "/" }];
+  const german = portalFixesHtml({ fixes, action: "/x", csrf: "c", t: clientTranslator("de") });
+  assert.match(german, /<span class="badge badge-high">[^<]+<\/span> Startseite<\/span>/);
+  assert.doesNotMatch(german, /<\/span> \/<\/span>/);
+  assert.match(portalFixesHtml({ fixes, action: "/x", csrf: "c" }), /<\/span> Home page<\/span>/);
+  assert.match(german, /\.portal-fix-actions details \{ flex: 0 1 auto; \}/);
+  assert.match(german, /\.portal-fix-actions details\[open\] \{ flex: 1 1 220px; \}/);
+  assert.doesNotMatch(german, /\.portal-fix-actions details\[open\] \{ flex-basis: 100%; \}/);
+  assert.doesNotMatch(german, /flex: 1 1 260px/);
+});
