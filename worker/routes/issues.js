@@ -108,8 +108,8 @@ export function issueHtml(origin, slug) {
         <h2>How ${escapeHtml(subjectOf(entry))} looks in a report</h2>
         <p>${escapeHtml(`In an SEO Fix Kit report, ${subjectOf(entry)} shows up with the page and the evidence, like this:`)}</p>
         <p class="issue-example">${escapeHtml(entry.example)}</p>
-        <h2>Check your fix for ${escapeHtml(subjectOf(entry))} worked</h2>
-        <p>${escapeHtml(`To check your fix for ${subjectOf(entry)} worked, rerun the audit once the fix is live.`)} The problem drops off the report, and the repair board marks it fixed.</p>
+        <h2>Check that your fix for ${escapeHtml(subjectOf(entry))} worked</h2>
+        <p>${escapeHtml(`To check that your fix for ${subjectOf(entry)} worked, rerun the audit once the fix is live.`)} The problem drops off the report, and the repair board marks it fixed.</p>
         <p><a href="${escapeHtml(entry.source)}" rel="noopener">Read the reference guidance</a> · <a href="${url}.md">Markdown</a></p>
       </section>${
         related.length
