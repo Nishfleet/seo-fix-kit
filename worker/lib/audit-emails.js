@@ -215,7 +215,7 @@ async function overdueFixCount(env, ownerEmail, host, today = zonedDay()) {
  */
 function formatNextCheck(value, { locale = "", timeZone = "" } = {}, t = same) {
   const zone = cleanTimeZone(timeZone);
-  const tag = t.locale || (/^en(-|$)/.test(locale) ? locale : "en-US");
+  const tag = t.locale || (/^en(-|$)/.test(locale) ? locale : "en-GB");
   const date = new Date(value);
   const format = (lang) => {
     const day = date.toLocaleDateString(lang, {
@@ -236,7 +236,7 @@ function formatNextCheck(value, { locale = "", timeZone = "" } = {}, t = same) {
   try {
     return format(tag);
   } catch {
-    return format("en-US");
+    return format("en-GB");
   }
 }
 
