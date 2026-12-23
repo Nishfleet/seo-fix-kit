@@ -2,9 +2,10 @@ import { DEFAULT_CRAWL_PAGES } from "../../shared/crawl-depth.js";
 import { ApiError, apiFetch, apiRequest, downloadFile, isAbortError } from "../api.js";
 import { storageRemove, storageSet } from "../storage.js";
 import { fixPackCheckoutBody } from "../fix-pack-checkout.js";
-import { trackingPayload } from "./browser.js";
 import { BETA_SESSION_KEY, BETA_EMAIL_KEY } from "./constants.js";
 import { currentUiLanguage } from "./ui-language.js";
+
+export { fetchPaywallVariants, fetchPublicPlans, postAccessRequest } from "./public-requests.js";
 
 const enc = encodeURIComponent;
 const send = (method, path, body, fallbackError) => apiFetch(path, { method, body, fallbackError });
@@ -40,24 +41,6 @@ export const saveEmailLanguage = (language, replace = false) =>
 export const fetchWorkspaces = () => apiFetch("/api/team/workspaces", { fallbackError: "Couldn’t load workspaces." });
 
 export const switchWorkspace = (owner) => send("POST", "/api/team/workspace", { owner }, "Couldn’t switch workspace.");
-
-export async function postAccessRequest({ email, company = "", source, formStartedAt, returnTo = "", funnelKey = "" }) {
-  return apiFetch("/api/access/request", {
-    method: "POST",
-    headers: funnelKey ? { "x-seofixkit-funnel-key": funnelKey } : {},
-    body: {
-      email,
-      company,
-      source,
-      uiLanguage: currentUiLanguage(),
-      ...(returnTo ? { returnTo } : {}),
-      ...(funnelKey ? { funnelKey } : {}),
-      ...trackingPayload(formStartedAt)
-    },
-    requireOkFlag: false,
-    fallbackError: "The sign-in link didn’t send. Check your email address and try again."
-  });
-}
 
 export async function verifyAccessToken(token, funnelKey) {
   return apiFetch("/api/access/verify", {
@@ -414,13 +397,6 @@ export async function fetchPricingPreview() {
   });
   return payload.pricing || {};
 }
-
-export const fetchPublicPlans = async () => apiFetch("/api/public-pricing", { fallbackError: "Plans didn’t load." });
-
-export const fetchPaywallVariants = async (surface) =>
-  apiFetch(`/api/paywall/variants?surface=${encodeURIComponent(surface)}`, {
-    fallbackError: "Plans didn’t load."
-  });
 
 export async function loadAdmin(token, setAdminData, setAdminStatus, setAdminMessage, onSessionReady) {
   setAdminStatus("loading");

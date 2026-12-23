@@ -7,7 +7,7 @@ import { SiteFooter, SiteHeader } from "../components/SiteChrome.jsx";
 import { readOrCreateFunnelKey, sendAccessBeacon } from "../lib/browser.js";
 import { usePaywallPlans } from "../lib/paywall.js";
 import { queryKeys } from "../lib/queries.js";
-import { fetchPublicPlans, postAccessRequest } from "../lib/requests.js";
+import { fetchPublicPlans, postAccessRequest } from "../lib/public-requests.js";
 import "./landing.css";
 
 const PLATFORMS = ["Shopify", "WordPress", "Webflow", "Squarespace", "Wix", "Framer", "Next.js", "Ghost", "HubSpot"];
