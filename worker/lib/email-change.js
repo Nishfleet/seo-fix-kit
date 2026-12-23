@@ -234,7 +234,7 @@ export async function requestEmailChange(env, { userEmail, newEmail, origin, now
   await send(
     env,
     from,
-    (t) => emailChangeNoticeMessage({ oldEmail: from, newEmail: to, done: false, t }),
+    (t) => emailChangeNoticeMessage({ oldEmail: from, newEmail: to, done: false, at: created, t }),
     "email-change-requested",
     language
   );
@@ -389,7 +389,14 @@ export async function confirmEmailChange(env, token, now = new Date()) {
   await send(
     env,
     pending.user_email,
-    (t) => emailChangeNoticeMessage({ oldEmail: pending.user_email, newEmail: pending.new_email, done: true, t }),
+    (t) =>
+      emailChangeNoticeMessage({
+        oldEmail: pending.user_email,
+        newEmail: pending.new_email,
+        done: true,
+        at: now.toISOString(),
+        t
+      }),
     "email-changed",
     language
   );

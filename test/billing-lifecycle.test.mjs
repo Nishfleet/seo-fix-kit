@@ -24,10 +24,20 @@ test("a failed renewal and a cancellation each get one email, and the digest cou
       event: "subscription_inactive",
       from_status: from,
       to_status: "inactive",
-      detail_json: JSON.stringify({ eventType }),
+      detail_json: JSON.stringify({ eventType, webhookId: `wh-${id}` }),
       created_at: iso(0)
     });
   event("e1", "card@acme.dev", "proof_monitoring", "subscription.on_hold");
+  db.insert("dodo_webhook_events", {
+    webhook_id: "wh-e1",
+    event_type: "subscription.on_hold",
+    status: "processed",
+    payload_json: JSON.stringify({ data: { recurring_pre_tax_amount: 9900, currency: "USD" } }),
+    first_received_at: iso(0),
+    last_received_at: iso(0),
+    created_at: iso(0),
+    updated_at: iso(0)
+  });
   event("e2", "bye@acme.dev", "agency_workspace", "subscription.cancelled");
   event("e3", "again@acme.dev", "proof_monitoring", "subscription.cancelled", "inactive");
   for (const [id, owner, offer] of [
@@ -54,6 +64,11 @@ test("a failed renewal and a cancellation each get one email, and the digest cou
   assert.equal(subjects["bye@acme.dev"], "Your Agency Workspace plan is cancelled");
   assert.equal(subjects["again@acme.dev"], undefined, "only a real active-to-inactive change emails");
   assert.equal(sent.filter((m) => m.to === "card@acme.dev").length, 1);
+  assert.match(
+    sent.find((m) => m.to === "card@acme.dev").text,
+    /^Amount: \$99\.00\nFailed on: \d{1,2} [A-Z][a-z]{2} \d{4}$/m,
+    "the failed-payment email says how much and when"
+  );
   assert.match(sent.find((m) => m.to === "bye@acme.dev").text, /what made you cancel/);
 
   assert.deepEqual(
