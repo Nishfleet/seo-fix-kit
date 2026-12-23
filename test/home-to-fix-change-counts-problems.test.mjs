@@ -45,15 +45,14 @@ test("the digest stores the problem count at the check before, and a first check
   assert.equal(buildHomeDigest(report).toFixBefore, null);
 });
 
-test("a site's count from before comes from its digest, or else the previous report's own summary", () => {
+test("a site's count from before comes from its latest digest, and only once it has two checks", () => {
   const site = { host: "units.example", points: twoChecks };
   assert.equal(homeSiteFields(site, { home: { toFix: 7, toFixBefore: 6 } }).toFixBefore, 6);
-  assert.equal(homeSiteFields(site, { home: { toFix: 7 } }, undefined, { home: { toFix: 9 } }).toFixBefore, 9);
   assert.equal(homeSiteFields(site, { home: { toFix: 7 } }).toFixBefore, null);
   assert.equal(homeSiteFields({ ...site, points: twoChecks.slice(1) }, { home: { toFixBefore: 4 } }).toFixBefore, null);
 });
 
-test("the account summary reads the previous report's problem count, not its finding count", async () => {
+test("the account summary backfills the previous report's problem count, not its finding count, and saves it", async () => {
   const db = createTestD1();
   const owner = "units@example.com";
   const token = randomBytes(32).toString("hex");
@@ -106,4 +105,9 @@ test("the account summary reads the previous report's problem count, not its fin
   assert.equal(site.toFix, 2);
   assert.equal(site.toFixBefore, 1);
   assert.equal(toFixChange(site), 1);
+  const saved = await db
+    .prepare("SELECT summary_json FROM audit_reports WHERE id = ?")
+    .bind("units-newer-0002")
+    .first();
+  assert.equal(JSON.parse(String(saved?.summary_json)).home.toFixBefore, 1);
 });
