@@ -1557,3 +1557,9 @@
 :root[data-look="new"] .security-lost-device .text-button {
   font-size: 13px;
 }
+
+/* Sites, add a site: "One site" or "Add many sites at once" is the shared segmented control. */
+:root[data-look="new"] .sites-add-choice {
+  margin-bottom: 14px;
+  width: fit-content;
+}
