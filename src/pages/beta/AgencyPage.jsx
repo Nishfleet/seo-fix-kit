@@ -960,7 +960,7 @@ function LeadFinder({ onUse, quiet = false }) {
                   onClick={() => onUse([...picked].slice(0, 100))}
                   type="button"
                 >
-                  Check {Math.min(picked.size, 100)} {picked.size === 1 ? "site" : "sites"}
+                  {picked.size === 1 ? "Check 1 site" : `Check ${Math.min(picked.size, 100)} sites`}
                 </button>
                 <TableExport filename={`leads-${search.data.category}`} label="leads" rows={leadRows(leads)} />
               </div>
