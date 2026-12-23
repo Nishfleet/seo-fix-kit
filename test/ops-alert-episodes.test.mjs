@@ -18,8 +18,12 @@ function scriptedDelivery(script) {
     call += 1;
     lines.push(line);
     if (outcome === "throw") throw new Error("ntfy answered 502");
-    if (outcome === "nobody") return { pushed: 0, emailed: false, emailSkipped: "push_only" };
-    return { pushed: 1, emailed: false, emailSkipped: "push_only" };
+    if (outcome === "nobody")
+      return {
+        delivered: false,
+        error: "Not delivered: no push target is set, and the email was not sent (push_only)."
+      };
+    return { delivered: true };
   };
   return { deliver, lines };
 }
@@ -71,7 +75,7 @@ test("retries stop after the attempt limit, and an episode nobody heard about cl
     await syncAlertEpisodes(env, [OUTAGE], deliver, tick(index));
   }
   assert.equal(lines.length, ALERT_MAX_ATTEMPTS);
-  assert.equal(db.rows("SELECT status FROM ops_digest_runs")[0].status, "skipped");
+  assert.equal(db.rows("SELECT status FROM ops_digest_runs")[0].status, "error");
   await syncAlertEpisodes(env, [], deliver, tick(20));
   assert.equal(lines.length, ALERT_MAX_ATTEMPTS);
 });

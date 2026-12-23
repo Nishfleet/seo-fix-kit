@@ -48,11 +48,12 @@ function verifyJwt(jwt) {
   };
 }
 
-function signIn(db, email = OWNER) {
+function signIn(db, email = OWNER, workspaceOwner = null) {
   const token = randomBytes(32).toString("hex");
   db.insert("beta_sessions", {
     token_hash: createHash("sha256").update(token).digest("hex"),
     owner_email: email,
+    workspace_owner: workspaceOwner,
     created_at: iso(0),
     expires_at: iso(-1),
     last_seen_at: iso(0),
@@ -91,7 +92,9 @@ function markPaid(db) {
   });
 }
 
-function fakeGitHub({ failPullWith = 0, site = null } = {}) {
+const GITHUB_USER = { id: 9001, login: "octo-dev" };
+
+function fakeGitHub({ failPullWith = 0, site = null, permission = "write", slow = false } = {}) {
   const calls = [];
   const repos = [
     { id: 101, full_name: "acme/site", archived: false, permissions: { push: true } },
@@ -115,6 +118,12 @@ function fakeGitHub({ failPullWith = 0, site = null } = {}) {
         ? reply({ access_token: "user-token" })
         : reply({ error: "bad_verification_code" });
     }
+    if (route === "GET api.github.com/user") return reply(GITHUB_USER);
+    if (route === `GET api.github.com/repos/acme/site/collaborators/${GITHUB_USER.login}/permission`) {
+      if (!permission) return reply({ message: "Not Found" }, 404);
+      return reply({ permission, role_name: permission, user: GITHUB_USER });
+    }
+    if (slow && route === "GET api.github.com/repositories/101") await new Promise((done) => setTimeout(done, 50));
     if (route === "GET api.github.com/user/installations") {
       return reply({ installations: [{ id: 7, account: { login: "acme" } }] });
     }
@@ -240,6 +249,16 @@ test("a fix pull request needs the report's Fix Pack, a pushable repo, and puts 
   });
   assert.ok(verifyJwt(tokenRequest.auth.replace("Bearer ", "")).ok);
 
+  const permissionCheck = github.calls.find((entry) => entry.path.endsWith("/collaborators/octo-dev/permission"));
+  assert.equal(permissionCheck.auth, "Bearer repo-token", "asked with the installation token, before any write");
+  assert.ok(
+    github.calls.indexOf(permissionCheck) <
+      github.calls.findIndex((entry) => entry.method === "POST" && entry.path.startsWith("/repos/"))
+  );
+  assert.deepEqual(db.rows("SELECT github_user_id, github_login FROM github_repo_grants"), [
+    { github_user_id: 9001, github_login: "octo-dev" }
+  ]);
+
   const tree = github.calls.find((entry) => entry.method === "POST" && entry.path.endsWith("/git/trees"));
   assert.equal(tree.body.base_tree, "base-tree");
   assert.deepEqual(
@@ -285,4 +304,128 @@ test("another account can't open a pull request on someone else's connected repo
   );
   assert.equal(response.status, 404, "the report itself is not theirs");
   assert.ok(!github.calls.some((entry) => entry.path.includes("access_tokens")));
+});
+
+async function connectedAndPaid({ permission = "write", slow = false } = {}) {
+  const db = createTestD1();
+  seedReport(db, fixture());
+  markPaid(db);
+  const session = signIn(db);
+  const github = fakeGitHub({ permission, slow });
+  await withFetch(github.handler, () => connect(db, session));
+  const open = () =>
+    withFetch(github.handler, () =>
+      call(db, `/api/reports/${REPORT_ID}/github-pr`, { session, method: "POST", body: { repoId: 101 } })
+    );
+  return { db, github, open };
+}
+
+const writesToGitHub = (github) =>
+  github.calls.filter((entry) => entry.method === "POST" && entry.path.startsWith("/repos/"));
+
+test("someone removed from the GitHub repository can't open a fix pull request, and the repository is dropped", async () => {
+  const { db, github, open } = await connectedAndPaid({ permission: null });
+  const response = await open();
+  assert.equal(response.status, 403);
+  const body = await response.json();
+  assert.equal(body.code, "GITHUB_RECONNECT");
+  assert.match(body.error, /octo-dev can no longer push to acme\/site.*Connect GitHub again/);
+  assert.deepEqual(writesToGitHub(github), []);
+  assert.deepEqual(db.rows("SELECT repo_id FROM github_repo_grants WHERE repo_id = 101"), []);
+  assert.deepEqual(db.rows("SELECT * FROM github_fix_pull_requests"), []);
+});
+
+test("a GitHub user downgraded to read on the repository can't open a fix pull request", async () => {
+  const { db, github, open } = await connectedAndPaid({ permission: "read" });
+  const response = await open();
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).code, "GITHUB_RECONNECT");
+  assert.deepEqual(writesToGitHub(github), []);
+  assert.deepEqual(db.rows("SELECT repo_id FROM github_repo_grants WHERE repo_id = 101"), []);
+});
+
+test("a GitHub maintainer or admin can still open a fix pull request", async () => {
+  for (const permission of ["maintain", "admin"]) {
+    const { open } = await connectedAndPaid({ permission });
+    assert.equal((await open()).status, 200, permission);
+  }
+});
+
+test("a repository connected before push access was rechecked asks to connect GitHub again", async () => {
+  const db = createTestD1();
+  seedReport(db, fixture());
+  markPaid(db);
+  const session = signIn(db);
+  db.insert("github_repo_grants", {
+    owner_email: OWNER,
+    repo_id: 101,
+    repo_full_name: "acme/site",
+    installation_id: 7,
+    account_login: "acme",
+    granted_at: iso(30)
+  });
+  const github = fakeGitHub();
+  const response = await withFetch(github.handler, () =>
+    call(db, `/api/reports/${REPORT_ID}/github-pr`, { session, method: "POST", body: { repoId: 101 } })
+  );
+  assert.equal(response.status, 409);
+  const body = await response.json();
+  assert.equal(body.code, "GITHUB_RECONNECT");
+  assert.match(body.error, /^Connect GitHub again/);
+  assert.deepEqual(github.calls, [], "no installation token is minted for an unchecked grant");
+  assert.deepEqual(db.rows("SELECT repo_id FROM github_repo_grants"), []);
+});
+
+test("the audit log names the team member who connected GitHub and opened the pull request, not the owner", async () => {
+  const db = createTestD1();
+  seedReport(db, fixture());
+  markPaid(db);
+  const member = "dev@agency.example";
+  db.insert("offer_entitlements", {
+    id: "ent-1",
+    owner_email: OWNER,
+    offer_key: "agency_workspace",
+    status: "active",
+    created_at: iso(1),
+    updated_at: iso(1)
+  });
+  db.insert("team_members", {
+    id: "tm-1",
+    owner_email: OWNER,
+    member_email: member,
+    role: "admin",
+    status: "active",
+    created_at: iso(1),
+    updated_at: iso(1)
+  });
+  const session = signIn(db, member, OWNER);
+  const github = fakeGitHub();
+  await withFetch(github.handler, async () => {
+    assert.match((await connect(db, session)).response.headers.get("location"), /github=connected/);
+    const opened = await call(db, `/api/reports/${REPORT_ID}/github-pr`, {
+      session,
+      method: "POST",
+      body: { repoId: 101 }
+    });
+    assert.equal(opened.status, 200);
+  });
+  const events = db.rows("SELECT owner_email, actor, action, target FROM workspace_audit_log ORDER BY action");
+  assert.deepEqual(
+    events.map(({ owner_email, actor, action }) => ({ owner_email, actor, action })),
+    [
+      { owner_email: OWNER, actor: member, action: "github.connected" },
+      { owner_email: OWNER, actor: member, action: "github.pr_opened" }
+    ]
+  );
+  assert.match(events[0].target, /as octo-dev$/);
+});
+
+test("a double click opens one fix pull request", async () => {
+  const { db, github, open } = await connectedAndPaid({ slow: true });
+  const statuses = (await Promise.all([open(), open()])).map((response) => response.status).sort();
+  assert.deepEqual(statuses, [200, 409]);
+  assert.equal(github.calls.filter((entry) => entry.path.endsWith("/pulls")).length, 1);
+  assert.equal(db.rows("SELECT id FROM github_fix_pull_requests").length, 1);
+  assert.deepEqual(db.rows("SELECT * FROM github_fix_pr_claims"), [], "the claim is let go once the request ends");
+  assert.equal((await open()).status, 200, "a later click opens another");
 });

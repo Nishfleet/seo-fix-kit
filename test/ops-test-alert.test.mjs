@@ -51,7 +51,7 @@ test("a test alert answers 503 and says why when nothing can carry it", async ()
   assert.equal(none.status, 503);
   assert.deepEqual(
     { ok: none.body.ok, pushed: none.body.pushed, emailed: none.body.emailed, emailSkipped: none.body.emailSkipped },
-    { ok: false, pushed: 0, emailed: false, emailSkipped: "push_only" }
+    { ok: false, pushed: 0, emailed: false, emailSkipped: "no_admin_email" }
   );
   const refused = await testAlert(
     { ALERT_NTFY_URL: "https://ntfy.sh/sfk-test-topic" },

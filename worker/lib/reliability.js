@@ -375,7 +375,7 @@ export async function reliabilityAlerts(env, now = Date.now()) {
       )
     });
   }
-  const [stalledCrawls, stuckTranslations, failedTranslations] = await Promise.all([
+  const [stalledCrawls, stuckTranslations, failedTranslations, stuckAiRuns] = await Promise.all([
     count(
       env,
       `SELECT COUNT(*) AS count FROM large_crawl_jobs WHERE status IN ('queued', 'running') AND updated_at < ?`,
@@ -386,8 +386,17 @@ export async function reliabilityAlerts(env, now = Date.now()) {
     ]),
     count(env, `SELECT COUNT(*) AS count FROM report_translations WHERE status = 'failed' AND updated_at >= ?`, [
       iso(now - DAY_MS)
+    ]),
+    count(env, `SELECT COUNT(*) AS count FROM ai_visibility_runs WHERE status = 'running' AND started_at < ?`, [
+      iso(now - DAY_MS)
     ])
   ]);
+  if (stuckAiRuns > 0) {
+    conditions.push({
+      key: "ai-visibility-stuck",
+      line: `${stuckAiRuns} AI visibility check(s) have been running for more than 24 hours. "Run now" refuses those sites and their daily checks don't start. Check the AI spend ceilings and the cron:runAiVisibility heartbeat.`
+    });
+  }
   if (stalledCrawls > 0) {
     conditions.push({
       key: "large-crawl-backlog",

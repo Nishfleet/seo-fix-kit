@@ -4,7 +4,7 @@ const PER_MILLION = Object.freeze({
     [/^claude-haiku/, 1, 5],
     [/^claude-sonnet-5/, 2, 10],
     [/^claude-sonnet/, 3, 15],
-    [/^claude-opus-5-5/, 4, 20],
+    [/^claude-opus-5-[56]/, 4, 20],
     [/^claude-opus/, 5, 25],
     [/^claude-(fable|mythos)-5-2/, 8, 40],
     [/^claude-(fable|mythos)/, 10, 50],
@@ -106,6 +106,21 @@ export function priceAiUsageUsd(provider, model, usage) {
     (count(usage.input) * inputPrice + count(usage.output) * outputPrice) / 1_000_000 +
     count(usage.searches) * (SEARCH_USD[provider] || 0)
   );
+}
+
+/** @type {{ input: number, output: number, searches: number }} the token use of one typical AI visibility answer
+ * that searches the web: the question plus the search results read, a written answer, and two searches. Used only
+ * until real answers for that model have been measured. */
+export const TYPICAL_ANSWER_USAGE = Object.freeze({ input: 12_000, output: 1_000, searches: 2 });
+
+/** @param {string} provider
+ * @param {string} model
+ * @returns {number | null} what one typical answer costs at the model's list price, or null for an engine that is
+ *   not priced by tokens */
+export function typicalAnswerCostUsd(provider, model) {
+  if (!PER_MILLION[provider]) return null;
+  const searches = provider === "perplexity" ? 1 : TYPICAL_ANSWER_USAGE.searches;
+  return Number(priceAiUsageUsd(provider, model, { ...TYPICAL_ANSWER_USAGE, searches }).toFixed(4));
 }
 
 export function estimateAiCostUsd(provider, model, payload) {

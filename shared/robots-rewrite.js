@@ -1,18 +1,10 @@
+import { robotsRuleMatches } from "./robots-match.js";
+
 const DIRECTIVE = /^\s*([A-Za-z-]+)\s*:\s*([^#]*)/;
 
 function directiveOf(line) {
   const match = String(line).match(DIRECTIVE);
   return match ? { field: match[1].toLowerCase(), value: match[2].trim() } : null;
-}
-
-function ruleMatches(rulePath, path) {
-  if (!rulePath) return false;
-  const anchored = rulePath.endsWith("$");
-  const pattern = (anchored ? rulePath.slice(0, -1) : rulePath)
-    .split("*")
-    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
-    .join(".*");
-  return new RegExp(`^${pattern}${anchored ? "$" : ""}`).test(path);
 }
 
 function readGroups(lines) {
@@ -37,7 +29,7 @@ function readGroups(lines) {
   return groups;
 }
 
-const blocks = (rule, path) => rule.field === "disallow" && ruleMatches(rule.value, path);
+const blocks = (rule, path) => rule.field === "disallow" && robotsRuleMatches(rule.value, path);
 
 function rulesFor(rules, path) {
   const kept = [];

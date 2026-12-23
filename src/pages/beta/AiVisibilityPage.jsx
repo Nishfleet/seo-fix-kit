@@ -36,7 +36,14 @@ import { Card, Columns, EmptyState, Panel, SectionHead } from "../../components/
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate as lookDate } from "../../lib/look-date.js";
-import { silentEngines, answerCounts, cellCounts, dotState, rowMissed } from "../../lib/ai-visibility-counts.js";
+import {
+  silentEngines,
+  answerCounts,
+  cellCounts,
+  dotState,
+  rowMissed,
+  trimmedRunText
+} from "../../lib/ai-visibility-counts.js";
 import "./ai-visibility-page.css";
 import Sentence from "../../components/Sentence.jsx";
 
@@ -413,6 +420,7 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
         )}
       </Head>
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      <StatusMessage tone="info">{trimmedRunText(summary?.trimmed, dateText)}</StatusMessage>
       <section aria-label={`AI visibility for ${site.host}`} className="aiv-body">
         {newLook ? (
           summary ? (
@@ -1203,6 +1211,7 @@ function Moves({ moves }) {
         moveText(`${PROVIDER_LABELS[engine] || engine} ${MOVE_LABELS[metric].toLowerCase()}`, pair[metric])
       )
   );
+  const shifts = Object.values(moves || {}).find((move) => move?.modelChanged?.length)?.modelChanged || [];
   if (!rows.length && !engineRows.length) return null;
   return (
     <p className="app-card-subtle">
@@ -1214,6 +1223,13 @@ function Moves({ moves }) {
         </Fragment>
       ))}
       . AI answers vary from run to run, so a change inside both checks’ likely ranges is normal variation.
+      {shifts.map((shift) => (
+        <Fragment key={shift.provider}>
+          {" "}
+          {PROVIDER_LABELS[shift.provider] || shift.provider} answered with a different model this time ({shift.from} to{" "}
+          {shift.to}), so part of this change may come from the new model, not from your site.
+        </Fragment>
+      ))}
     </p>
   );
 }

@@ -1,6 +1,6 @@
 export const ALERT_MAX_ATTEMPTS = 3;
 const STUCK_SEND_MS = 10 * 60_000;
-const RETRYABLE = new Set(["error", "skipped"]);
+const RETRYABLE = new Set(["error"]);
 
 /** @param {string} summary */
 const storedLine = (summary) => {
@@ -18,17 +18,16 @@ export function alertNeedsRetry(row, now) {
   return row.status === "running" && Date.parse(row.updated_at) < now - STUCK_SEND_MS;
 }
 
-/** @param {any} db @param {string} digestKey @param {string} line @param {(line: string) => Promise<{ pushed: number, emailed: boolean, emailSkipped: string }>} deliver */
+/** @typedef {(line: string) => Promise<{ delivered: boolean, error?: string }>} AlertSender */
+
+/** @param {any} db @param {string} digestKey @param {string} line @param {AlertSender} deliver */
 async function deliverRow(db, digestKey, line, deliver) {
   const outcome = await deliver(line).then(
-    ({ pushed, emailed, emailSkipped }) => {
-      const delivered = pushed > 0 || emailed;
-      return {
-        status: delivered ? "sent" : "skipped",
-        error: emailed ? "" : emailSkipped,
-        sentAt: delivered ? new Date().toISOString() : ""
-      };
-    },
+    ({ delivered, error = "" }) => ({
+      status: delivered ? "sent" : "error",
+      error: delivered ? "" : String(error || "Not delivered.").slice(0, 1000),
+      sentAt: delivered ? new Date().toISOString() : ""
+    }),
     (caught) => ({ status: "error", error: String(caught?.message || "Alert failed.").slice(0, 1000), sentAt: "" })
   );
   await db
@@ -62,7 +61,7 @@ async function insertClaimed(db, { digestKey, alertKey, kind, line, at, closedAt
   return inserted?.meta?.changes > 0;
 }
 
-/** @param {{ WAITLIST_DB: any }} env @param {Array<{ key: string, line: string }>} conditions @param {(line: string) => Promise<{ pushed: number, emailed: boolean, emailSkipped: string }>} deliver @param {number} [now] */
+/** @param {{ WAITLIST_DB: any }} env @param {Array<{ key: string, line: string }>} conditions @param {AlertSender} deliver @param {number} [now] */
 export async function syncAlertEpisodes(env, conditions, deliver, now = Date.now()) {
   const db = env.WAITLIST_DB;
   const at = new Date(now).toISOString();
