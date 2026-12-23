@@ -3144,6 +3144,8 @@ async function processAddonWebhook(env, eventType, payment, webhookId) {
   });
 }
 
+const DISPUTE_OPEN_EVENTS = new Set(["dispute.opened", "dispute.challenged"]);
+const DISPUTE_CLOSED_EVENTS = new Set(["dispute.accepted", "dispute.lost", ...DODO_DISPUTE_RESOLVED_EVENTS]);
 const PLAN_REVOKE_EVENTS = new Set(["refund.succeeded", "dispute.accepted", "dispute.lost"]);
 const PLAN_RESTORE_EVENTS = new Set(["dispute.won"]);
 const ENDED_PLAN_STATUSES = ["cancelled", "canceled", "expired", "inactive"];
@@ -3541,6 +3543,24 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
   }
 
   if (DODO_DISPUTE_EVENTS.has(eventType)) {
+    if (DISPUTE_OPEN_EVENTS.has(eventType) && DISPUTE_CLOSED_EVENTS.has(fixRequest.dispute_event || "")) {
+      await logFixRequestEvent(env, {
+        fixRequestId: fixRequest.id,
+        event: "dispute_event_after_close",
+        actorType: "dodo",
+        fromStatus: fixRequest.status || "new",
+        toStatus: fixRequest.status || "new",
+        reason: eventType,
+        detail: { webhookId, paymentId: payment.paymentId, closedBy: fixRequest.dispute_event }
+      });
+      return {
+        ok: true,
+        ignored: true,
+        status: "ignored",
+        reason: "dispute_already_closed",
+        fixRequestId: fixRequest.id
+      };
+    }
     await env.WAITLIST_DB.prepare(
       `UPDATE fix_requests
        SET pre_dispute_status = CASE WHEN status = 'disputed' THEN pre_dispute_status ELSE status END,
@@ -3793,8 +3813,8 @@ async function replayPendingMoneyEvents(env, paymentId, currentWebhookId = "") {
     if (!event?.data) continue;
     const pending = extractDodoPayment(event.data);
     const result = await processDodoPaymentWebhook(env, row.event_type, pending, row.webhook_id);
-    if (result.status === "processed") {
-      await markDodoWebhookProcessed(env, row.webhook_id, "processed", "", result.fixRequestId || "");
+    if (result.status === "processed" || result.status === "ignored") {
+      await markDodoWebhookProcessed(env, row.webhook_id, result.status, "", result.fixRequestId || "");
     }
   }
 }
