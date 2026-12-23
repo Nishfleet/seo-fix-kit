@@ -12,6 +12,7 @@ import { useNewLook } from "../lib/new-look.js";
 import { shortDate } from "../lib/look-date.js";
 import { fillAuditUrl } from "../lib/audit-prefill.js";
 import "./command-menu-new.css";
+import { useRestoreFocus } from "../lib/use-restore-focus.js";
 
 const RECENT_KEY = "seofixkit-jump-recent";
 
@@ -141,6 +142,7 @@ function ShortcutSheet() {
 
 export default function CommandMenu({ mode, onClose, onMode }) {
   const dialogRef = useRef(null);
+  useRestoreFocus();
   const inputRef = useRef(null);
   const listId = useId();
   const navigate = useNavigate();

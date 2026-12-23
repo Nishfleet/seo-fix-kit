@@ -52,6 +52,8 @@ function assetFile(pathname) {
 const ASSETS = {
   async fetch(input) {
     const { pathname } = new URL(typeof input === "string" ? input : input.url);
+    // A page whose asset lookup fails, so a browser test can see the Worker's 500 page.
+    if (pathname === "/e2e-server-error") throw new Error("e2e forced failure at /srv/worker/internal.js:42");
     const file = assetFile(pathname);
     if (!file) {
       return new Response(fs.readFileSync(path.join(DIST, "404.html")), {
@@ -634,6 +636,7 @@ const server = http.createServer(async (request, response) => {
     const pending = [];
     const ctx = { waitUntil: (promise) => pending.push(promise), passThroughOnException() {} };
     let requestEnv = request.headers["x-e2e-teaser"] === "true" ? { ...env, SEOFIXKIT_TEASER_REPORTS: "true" } : env;
+    if (request.headers["x-e2e-maintenance"] === "true") requestEnv = { ...requestEnv, MAINTENANCE_MODE: "true" };
     const pageRequest = url.pathname === "/beta" || url.pathname.startsWith("/beta/");
     const dbDelay = pageRequest && request.headers["x-e2e-slow-db"] === "true" ? SLOW_DB_MS : 0;
     if (dbDelay > 0) requestEnv = { ...requestEnv, WAITLIST_DB: slowDatabase(requestEnv.WAITLIST_DB, dbDelay) };

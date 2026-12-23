@@ -15,7 +15,7 @@
 
 :root[data-look="new"] .audit-form :is(input, select, textarea) {
   background: var(--surface-card);
-  border: 1px solid var(--line-2);
+  border: 1px solid var(--line-1);
   border-radius: 6px;
   color: var(--ink);
   color-scheme: light;
@@ -127,8 +127,49 @@
 }
 
 :root[data-look="new"] .audit-more {
-  border-top: 1px solid var(--line-1);
   margin-top: 16px;
+}
+
+:root[data-look="new"] .audit-more > summary {
+  align-items: center;
+  color: var(--ink-2);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 500;
+  gap: 6px;
+  list-style: none;
+  min-height: 32px;
+}
+
+:root[data-look="new"] .audit-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+:root[data-look="new"] .audit-more > summary::after {
+  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  content: "";
+  height: 6px;
+  margin-top: -3px;
+  transform: rotate(45deg);
+  width: 6px;
+}
+
+:root[data-look="new"] .audit-more[open] > summary::after {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+
+:root[data-look="new"] .audit-more > summary:focus-visible {
+  border-radius: 4px;
+  box-shadow: var(--focus-ring);
+  outline: none;
+}
+
+:root[data-look="new"] .audit-more-body {
+  border-top: 1px solid var(--line-1);
+  margin-top: 8px;
 }
 
 :root[data-look="new"] .audit-fold {

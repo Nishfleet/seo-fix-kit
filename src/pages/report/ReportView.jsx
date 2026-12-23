@@ -56,7 +56,7 @@ import { ReportOverview } from "./ReportOverview.jsx";
 import { FixedProblems } from "./FixedProblems.jsx";
 import { groupByProblem as groupFixedByProblem } from "../../../shared/report-delta.js";
 import { CrawlMap } from "../beta/CrawlMap.jsx";
-import { Card, EmptyState, FilterPill } from "../../components/look/Look.jsx";
+import { Card, EmptyState, FilterPill, NoMatches } from "../../components/look/Look.jsx";
 import { HostName } from "../../components/look/HostName.jsx";
 import { PillMenu } from "./ReportFilters.jsx";
 import { ScoreHistory } from "./ScoreHistory.jsx";
@@ -580,22 +580,37 @@ export function ReportView({
   const filterCount = [issueQuery.trim(), issueCategoryFilter !== "all", severityFilter !== "all"].filter(
     Boolean
   ).length;
+  const problemSeverityFilters = SEVERITY_FILTERS.map((filter) => ({
+    ...filter,
+    count:
+      filter.key === "all"
+        ? allGroups.length
+        : groupByProblem(issues.filter((issue) => issue.severity === filter.key)).length
+  }));
+  const problemCategories = issueCategories.map((item) => ({
+    ...item,
+    count: groupByProblem(issues.filter((issue) => issueCategory(issue) === item.key)).length
+  }));
+  const clearProblemFilters = () => {
+    setSection(null);
+    setProblemFilters({ q: "", category: "all", severity: "all" });
+  };
   const newFilters = newLook && issues.length > 3 && (
     <div className="rnl-toolbar">
       <div className="nl-pills">
         <PillMenu
           label="Severity"
           onChange={setSeverityFilter}
-          options={severityFilters
+          options={problemSeverityFilters
             .filter((filter) => filter.key === "all" || filter.count)
             .map((filter) => ({ key: filter.key, label: filter.label, count: filter.count }))}
           value={severityFilter}
         />
-        {issueCategories.length > 1 && (
+        {problemCategories.length > 1 && (
           <PillMenu
             label="Area"
             onChange={setIssueCategoryFilter}
-            options={[{ key: "all", label: "All areas" }, ...issueCategories]}
+            options={[{ key: "all", label: "All areas" }, ...problemCategories]}
             value={issueCategoryFilter}
           />
         )}
@@ -887,6 +902,7 @@ export function ReportView({
           }}
           offer={
             !fixPackBought &&
+            !filesReady &&
             topFixes.length > 0 && (
               <section className="fix-section rnl-offer" id="fix-pack" aria-label="Fix Pack">
                 <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
@@ -1025,17 +1041,20 @@ export function ReportView({
             <div className="report-tab-panel" hidden={active !== "problems"} {...tabPanelProps("problems")}>
               <section className="findings-section" aria-label="Problems to fix">
                 {newFilters}
-                {issueFiltersOn && newLook && (
+                {issueFiltersOn && newLook && issueGroups.length === 0 && (
+                  <NoMatches
+                    actions={
+                      <button className="app-button-secondary" onClick={clearProblemFilters} type="button">
+                        Clear filters
+                      </button>
+                    }
+                    title="No problems match these filters."
+                  />
+                )}
+                {issueFiltersOn && newLook && issueGroups.length > 0 && (
                   <p className="quiet-note" aria-live="polite">
                     {`Showing ${formatCount(issueGroups.length)} of ${formatCount(allGroups.length)}.`}{" "}
-                    <button
-                      className="text-button"
-                      onClick={() => {
-                        setSection(null);
-                        setProblemFilters({ q: "", category: "all", severity: "all" });
-                      }}
-                      type="button"
-                    >
+                    <button className="text-button" onClick={clearProblemFilters} type="button">
                       Clear filters
                     </button>
                   </p>
@@ -1088,7 +1107,9 @@ export function ReportView({
                   ) : (
                     <p className="quiet-note">No critical problems or warnings on the pages checked.</p>
                   ))}
-                {issues.length > 0 && !shownIssues.length && <p className="quiet-note">Nothing matches this filter.</p>}
+                {issues.length > 0 && !shownIssues.length && !newLook && (
+                  <p className="quiet-note">Nothing matches this filter.</p>
+                )}
                 {openProps && (
                   <SidePanel
                     className="problem-panel"
@@ -1266,6 +1287,12 @@ export function ReportView({
                 <Suspense fallback={null}>
                   <ReportConnections host={hostKey(report.url)} reportId={report.id} />
                 </Suspense>
+              )}
+              {report.pages?.length > 0 && newLook && (
+                <div className="section-heading rnl-proof-head">
+                  <h2>Raw HTML and the loaded page</h2>
+                  <p>What each page sends before scripts run, next to what a browser ends up showing.</p>
+                </div>
               )}
               {report.pages?.length > 0 && (
                 <section className="proof-grid" aria-label="Page evidence">

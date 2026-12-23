@@ -17,6 +17,7 @@ import { shouldSkipOwnedInternalEmail, sendWorkerEmail } from "../lib/email.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { csvCell, sha256Hex } from "../lib/security.js";
 import {
+  cleanText,
   cleanInviteCode,
   cleanIsoDateText,
   cleanUrlText,
@@ -67,20 +68,26 @@ const InviteBody = body(
   { ownerEmail: "email" }
 );
 
+const kept = (maxLength) =>
+  z
+    .union([z.string(), z.number()])
+    .nullish()
+    .transform((value) => (value === undefined ? undefined : cleanText(value ?? "", maxLength)));
+
 const FixRequestAdminBody = body(
   {
     status: z.preprocess(
       (value) => blankToUndefined(typeof value === "string" ? value.trim().toLowerCase() : value),
       z.enum([...FIX_REQUEST_STATUSES], { error: "Choose a valid fulfillment status." }).optional()
     ),
-    assignedTo: text(160),
-    adminNote: text(2000),
-    customerNote: text(2000),
-    deliveryUrl: text(600),
-    finalReportId: text(180),
-    dueAt: text(80),
-    nextUpdateAt: text(80),
-    statusReason: text(500)
+    assignedTo: kept(160),
+    adminNote: kept(2000),
+    customerNote: kept(2000),
+    deliveryUrl: kept(600),
+    finalReportId: kept(180),
+    dueAt: kept(80),
+    nextUpdateAt: kept(80),
+    statusReason: kept(500)
   },
   {
     assigned_to: "assignedTo",
@@ -93,6 +100,16 @@ const FixRequestAdminBody = body(
     status_reason: "statusReason"
   }
 );
+
+const MAX_INVITE_TTL_DAYS = 365;
+const FUNNEL_MAX_DAYS = 90;
+const FUNNEL_DEFAULT_DAYS = 7;
+
+function funnelWindowDays(raw) {
+  const days = Math.floor(Number(raw));
+  if (raw == null || raw === "" || Number.isNaN(days)) return FUNNEL_DEFAULT_DAYS;
+  return Math.min(Math.max(days, 1), FUNNEL_MAX_DAYS);
+}
 
 async function exportLeadsCsv(request, env) {
   const admin = await adminAccessStatus(request, env, "export-leads");
@@ -309,7 +326,7 @@ async function getFunnelSummary(request, env) {
   await logAdminAction(request, env, "view-funnel", true, admin.actorEmail);
 
   const url = new URL(request.url);
-  const windowDays = Math.max(1, Math.min(Number(url.searchParams.get("windowDays") || 7), 90));
+  const windowDays = funnelWindowDays(url.searchParams.get("windowDays"));
   const summary = await summarizeAccessEvents(env, { windowMs: windowDays * 24 * 60 * 60 * 1000 });
 
   return jsonNoStore({
@@ -341,7 +358,9 @@ async function createInvite(request, env) {
   const id = crypto.randomUUID();
   const codeHash = await sha256Hex(code);
   const maxUses = Math.min(Math.max(body.maxUses || 1, 1), 10);
-  const expiresAt = body.expiresAt || isoDaysFromNow(body.ttlDays || DEFAULT_INVITE_TTL_DAYS);
+  if (body.expiresAt && body.expiresAt <= now) return json({ error: "Pick an expiry date in the future." }, 400);
+  const ttlDays = Math.min(Math.max(Math.floor(body.ttlDays || DEFAULT_INVITE_TTL_DAYS), 1), MAX_INVITE_TTL_DAYS);
+  const expiresAt = body.expiresAt || isoDaysFromNow(ttlDays);
   const label = body.label || "Private beta invite";
 
   await env.WAITLIST_DB.prepare(
@@ -402,10 +421,21 @@ async function updateFixRequestAdmin(request, env) {
   }
 
   const now = new Date().toISOString();
-  const { assignedTo, adminNote, customerNote, finalReportId, statusReason } = body;
-  let deliveryUrl = cleanUrlText(body.deliveryUrl, 600);
-  const dueAt = cleanIsoDateText(body.dueAt || existing.due_at || "");
-  const nextUpdateAt = cleanIsoDateText(body.nextUpdateAt || existing.next_update_at || "");
+  const keep = (value, saved) => (value === undefined ? String(saved || "") : value);
+  const assignedTo = keep(body.assignedTo, existing.assigned_to);
+  const adminNote = keep(body.adminNote, existing.admin_note);
+  const customerNote = keep(body.customerNote, existing.customer_note);
+  const finalReportId = keep(body.finalReportId, existing.final_report_id);
+  const statusReason = keep(body.statusReason, existing.status_reason);
+  let deliveryUrl = cleanUrlText(keep(body.deliveryUrl, existing.delivery_url), 600);
+  const dueAt = cleanIsoDateText(keep(body.dueAt, existing.due_at));
+  const nextUpdateAt = cleanIsoDateText(keep(body.nextUpdateAt, existing.next_update_at));
+  for (const [field, value, cleaned] of [
+    ["dueAt", body.dueAt, dueAt],
+    ["nextUpdateAt", body.nextUpdateAt, nextUpdateAt]
+  ]) {
+    if (value && !cleaned) return jsonNoStore({ error: "Use a date like 2026-12-31T17:00.", field }, 400);
+  }
   const finalReportStatus = finalReportId
     ? await validateFinalReportForFixRequest(env, existing, finalReportId)
     : { ok: true, beforeAfterSummary: null };

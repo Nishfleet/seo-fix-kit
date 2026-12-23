@@ -2,6 +2,14 @@ import { lazy, Suspense, useState } from "react";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatPercent, formatPosition, safeHostnameLabel } from "../../lib/format.js";
 import { TableExport } from "../../components/TableExport.jsx";
+import { newLookOn } from "../../lib/new-look.js";
+import { shortDate } from "../../lib/look-date.js";
+
+/** @param {{ startDate: string, endDate: string }} range */
+const rangeLabel = (range) =>
+  newLookOn()
+    ? `${shortDate(range.startDate)} – ${shortDate(range.endDate)}`
+    : `${range.startDate} to ${range.endDate}`;
 
 export function CompetitorBenchmarkPanel({ benchmark }) {
   const summary = benchmark.summary || {};
@@ -827,17 +835,7 @@ function GoogleSearchPerformance({ performance, site, bing, onEngine }) {
         </p>
         <h2 id="search-performance-title">The fixes are ordered by the traffic and conversions behind them</h2>
         <p>
-          Last {performance.windowDays} days
-          {performance.range ? (
-            <>
-              {" "}
-              ({performance.range.startDate} to {performance.range.endDate})
-            </>
-          ) : (
-            ""
-          )}
-          , from {[gsc, analytics?.name].filter(Boolean).join(" and ")}. Within each severity, a fix on a page that
-          converts comes before a fix on a page nobody visits.{" "}
+          {`Last ${performance.windowDays} days${performance.range ? ` (${rangeLabel(performance.range)})` : ""}, from ${[gsc, analytics?.name].filter(Boolean).join(" and ")}. Within each severity, a fix on a page that converts comes before a fix on a page nobody visits.`}{" "}
           <a href="/docs/search-console-numbers" target="_blank" rel="noopener">
             Why these can differ from Search Console or GA4
           </a>

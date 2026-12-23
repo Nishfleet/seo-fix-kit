@@ -36,7 +36,7 @@ import { publishedClientSummary } from "../lib/client-summary.js";
 const sharePaused = (branding) => {
   const name = branding?.agencyName;
   const sender = name && name !== defaultBranding().agencyName ? name : "the sender";
-  return `This report is not available right now. Ask ${sender} for a new link.`;
+  return `Sharing for this report is paused. Ask ${sender} for a new link.`;
 };
 
 const REPORT_SHARE_PASSWORD_MIN_LENGTH = 10;

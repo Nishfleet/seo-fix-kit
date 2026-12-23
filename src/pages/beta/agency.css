@@ -1604,3 +1604,46 @@
     justify-content: flex-end;
   }
 }
+
+/* Clients without Agency Workspace: the same locked card as AI visibility (one hairline card, a 16px title, one
+   paragraph and one button) instead of a ruled section. */
+:root[data-look="new"] .agency-page .app-card.agency-locked {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 24px;
+}
+
+:root[data-look="new"] .agency-page .agency-locked .app-card-head {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .agency-page .agency-locked .app-card-head h2 {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+}
+
+:root[data-look="new"] .agency-page .agency-locked .app-card-text {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+  max-width: 64ch;
+}
+
+:root[data-look="new"] .agency-page .agency-locked .app-button {
+  margin-top: 8px;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .agency-page > .app-page-header:first-child {
+    margin-top: 0;
+  }
+}

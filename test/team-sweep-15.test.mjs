@@ -3,6 +3,7 @@ import test from "node:test";
 import worker from "../worker/index.js";
 import { canManageMember, canReachMember, zonedDay } from "../shared/team-access.js";
 import { localizeEmail } from "../worker/lib/email-language.js";
+import { lookupText } from "../shared/ui-language.js";
 import { sendLifecycleEmails } from "../worker/lib/lifecycle-emails.js";
 import {
   clientCommentMessage,
@@ -237,16 +238,18 @@ test("team emails translate every sentence and fall back to English when one is 
       clientCommentMessage({ clientEmail: "c@client.dev", issueTitle: "Missing title", body: "Hi", link: ORIGIN, t })
   ];
   const known = new Set(uiStrings);
+  const extracted = Object.fromEntries(uiStrings.map((text) => [text, text]));
   for (const build of builds) {
     const used = [];
     build((text) => {
       used.push(text);
       return text;
     });
-    for (const text of used) assert.ok(known.has(text), `"${text}" is extracted for translation`);
+    for (const text of used)
+      assert.ok(known.has(text) || lookupText(text, extracted), `"${text}" is extracted for translation`);
     const layout = ["For help, email {0}."];
     for (const text of layout) assert.ok(known.has(text), `"${text}" is extracted for translation`);
-    const dictionary = Object.fromEntries([...used, ...layout].map((text) => [text, `[de] ${text}`]));
+    const dictionary = Object.fromEntries([...used, ...layout, "due {0}"].map((text) => [text, `[de] ${text}`]));
     const german = await localizeEmail(build, dictionary, "de");
     assert.equal(german.language, "de");
     assert.match(german.subject, /^\[de\] /);
