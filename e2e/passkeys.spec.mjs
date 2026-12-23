@@ -1,4 +1,4 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, finishSignIn, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
 const PORT = Number(process.env.E2E_PORT || 4321);
 const HOST = `http://localhost:${PORT}`;
@@ -28,8 +28,7 @@ test("an owner adds a passkey, signs in with it, then signs out everywhere", asy
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page.getByText(/check your (email|inbox)/i)).toBeVisible();
-  await page.goto(`${HOST}${await signInLinkFor(request, email)}`);
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await finishSignIn(page, request, email, { origin: HOST });
 
   await page.goto(`${HOST}/beta/settings/security`);
   const security = page.getByRole("region", { name: "Sign-in and security" });

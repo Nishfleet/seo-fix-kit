@@ -1,16 +1,11 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 test("in the new look search opens with starting points and offers an audit of a typed domain", async ({
   page,
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "search-look");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   for (const [score, daysAgo] of [
     [58, 15],
     [60, 8],

@@ -1,4 +1,4 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, finishSignIn, signIn, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
 test("the app can be installed and offers push on the alerts page", async ({ page, request }, testInfo) => {
   const manifest = await (await request.get("/manifest.webmanifest")).json();
@@ -16,8 +16,7 @@ test("the app can be installed and offers push on the alerts page", async ({ pag
   await page.getByLabel("Email").fill(email);
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await finishSignIn(page, request, email);
   await expect
     .poll(() => page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration("/"))))
     .toBe(true);
@@ -32,12 +31,7 @@ test("after the first visit a reload takes the app's built files from its own ca
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "asset-cache");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   await expect.poll(() => page.evaluate(async () => Boolean((await navigator.serviceWorker.ready).active))).toBe(true);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();

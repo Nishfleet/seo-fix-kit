@@ -1,15 +1,6 @@
-import { expect, signInLinkFor, signOutOfApp, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, signOutOfApp, test, uniqueEmail } from "./fixtures.mjs";
 
 const CACHE_KEY = "seofixkit_account_summary";
-
-async function signIn(page, request, email) {
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
-}
 
 test("the page starts the account summary itself, before the app code asks for it", async ({ page }) => {
   const html = await (await page.request.get("/beta")).text();

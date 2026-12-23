@@ -1,4 +1,4 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, finishSignIn, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
 const SHOTS = process.env.PROBLEM_SHOTS || "";
 
@@ -10,8 +10,7 @@ async function signIn(page, request, testInfo) {
   await page.getByLabel("Email").fill(email);
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await finishSignIn(page, request, email);
 }
 
 async function shot(page, name, testInfo) {
