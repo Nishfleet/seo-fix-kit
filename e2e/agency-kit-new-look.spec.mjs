@@ -229,7 +229,7 @@ test("in the new look a client's report link passes the contrast check and lists
   expect(violations.flatMap((violation) => violation.nodes.map((node) => node.target.join(" ")))).toEqual([]);
 });
 
-test("in the new look Clients draws a trend from two audits and its header stacks like Sites on a phone", async ({
+test("in the new look Clients draws a trend from three audits, shows a dash for two, and its header stacks like Sites on a phone", async ({
   page,
   request
 }, testInfo) => {
@@ -238,6 +238,7 @@ test("in the new look Clients draws a trend from two audits and its header stack
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
   for (const [score, daysAgo] of [
+    [77, 16],
     [75, 9],
     [73, 1]
   ]) {
@@ -283,7 +284,10 @@ test("in the new look Clients draws a trend from two audits and its header stack
     await expect(row.locator(".agency-nl-date")).toBeHidden();
   } else {
     await expect(page.getByRole("columnheader", { name: /Client · needing attention first/ })).toBeVisible();
-    await expect(row.getByRole("img", { name: /Score over 12 weeks: 75, 73/ })).toBeVisible();
+    await expect(row.getByRole("img", { name: /Score over 12 weeks: 77, 75, 73/ })).toBeVisible();
+    const steady = page.locator(".agency-nl-row", { hasText: "steadyco.example" });
+    await expect(steady.locator(".agency-nl-trend"), "two checks are not a trend yet").toHaveText("–");
+    await expect(steady.locator(".agency-nl-trend svg")).toHaveCount(0);
     await expect(row.locator(".agency-nl-change")).toHaveText("−2");
     await expect(
       page.locator(".agency-nl-row", { hasText: "steadyco.example" }).locator(".agency-nl-change")

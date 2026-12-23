@@ -24,7 +24,11 @@ import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { LoadingState, NoMatches } from "../../components/look/Look.jsx";
 import { shownNextStepOn } from "../../../shared/proposal-shown-day.js";
 import { useRestoreFocus } from "../../lib/use-restore-focus.js";
+
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
+
+/** @description A trend needs three checks: two only draw a straight line between them (the rule Sites follows). */
+const TREND_CHECKS = 3;
 
 const enc = encodeURIComponent;
 const get = (path) => apiFetch(path, { fallbackError: "This didn’t load. Try again." });
@@ -651,7 +655,7 @@ function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = n
                   {client.lastNotScored ? <span className="agency-nl-muted">–</span> : (client.lastScore ?? "–")}
                 </td>
                 <td className="agency-nl-trend">
-                  {history.length >= 2 ? (
+                  {history.length >= TREND_CHECKS ? (
                     <TrendLine label={`Score over 12 weeks: ${history.join(", ")}`} values={history} />
                   ) : (
                     <span className="agency-nl-muted">–</span>
@@ -950,7 +954,7 @@ function PanelScore({ client }) {
         </span>
         {client.lastNotScored && <span className="agency-nl-caption">The last audit reached an error page.</span>}
       </div>
-      {history.length >= 2 && (
+      {history.length >= TREND_CHECKS && (
         <figure className="agency-nl-history">
           <TrendLine
             height={64}
