@@ -11,7 +11,12 @@ name: Synthetic checks
 on:
   schedule:
     - cron: "*/15 * * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Only send a test alert through the real alert path (push and admin email)"
+        type: boolean
+        default: false
 
 concurrency:
   group: synthetic
@@ -33,7 +38,13 @@ jobs:
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
+      - name: Send a test alert
+        if: ${{ inputs.test_alert }}
+        env:
+          SYNTHETIC_CHECK_TOKEN: ${{ secrets.SYNTHETIC_CHECK_TOKEN }}
+        run: node server/smoke-production.mjs test-alert
       - name: Run the synthetic checks
+        if: ${{ !inputs.test_alert }}
         env:
           SYNTHETIC_CHECK_TOKEN: ${{ secrets.SYNTHETIC_CHECK_TOKEN }}
           SYNTHETIC_CANARY_EMAIL: ${{ secrets.SYNTHETIC_CANARY_EMAIL }}

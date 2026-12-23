@@ -219,8 +219,22 @@ export async function reportResults({ base, env, results, fetcher = fetch }) {
   return response.ok;
 }
 
+/** @description Asks the Worker to send a test alert through the real alert path (push and admin email) and says what carried it. Fails when nothing did, or when the ops token is missing. */
+export async function sendTestAlert({ base, env = {}, fetcher = fetch }) {
+  if (!env.OPS_TOKEN) fail("SYNTHETIC_CHECK_TOKEN is unset, so the Worker can't be asked to send a test alert");
+  const response = await fetcher(`${base}/api/ops/test-alert`, {
+    method: "POST",
+    headers: { "x-ops-token": env.OPS_TOKEN }
+  });
+  const result = await readJson(response, "test alert");
+  const targets = (result.pushTargets || []).join(", ") || "none";
+  const summary = `pushed to ${result.pushed || 0} of ${targets}; ${result.emailed ? "email sent" : `email skipped (${result.emailSkipped || "unknown"})`}`;
+  if (!response.ok || result.ok !== true) fail(`no alert was delivered: ${summary}`);
+  return summary;
+}
+
 async function main() {
-  const mode = process.argv[2] === "synthetic" ? "synthetic" : "deploy";
+  const mode = ["synthetic", "test-alert"].includes(process.argv[2]) ? process.argv[2] : "deploy";
   const base = String(process.env.SMOKE_BASE_URL || "https://seofixkit.com").replace(/\/+$/, "");
   const env = {
     OPS_TOKEN: process.env.SYNTHETIC_CHECK_TOKEN || "",
@@ -232,6 +246,10 @@ async function main() {
     GITHUB_TOKEN: process.env.GITHUB_TOKEN || "",
     GITHUB_REPOSITORY: process.env.GITHUB_REPOSITORY || ""
   };
+  if (mode === "test-alert") {
+    console.log(`Test alert: ${await sendTestAlert({ base, env })}`);
+    return;
+  }
   const results = await runChecks({
     base,
     mode,
