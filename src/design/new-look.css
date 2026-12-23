@@ -1592,6 +1592,7 @@
 :root[data-look="new"] .app-shell .heard-about .text-button,
 :root[data-look="new"] .app-shell .heard-about-thanks {
   font-size: 14px;
+}
 
 /* Sites, add a site: "One site" or "Add many sites at once" is the shared segmented control. */
 :root[data-look="new"] .sites-add-choice {
