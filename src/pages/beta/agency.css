@@ -1301,10 +1301,44 @@
   }
 }
 
+:root[data-look="new"] .agency-nl-scroll > .form-message {
+  margin-bottom: 20px;
+}
+
+:root[data-look="new"] .agency-nl-phone-sub {
+  display: none;
+}
+
 @media (max-width: 640px) {
   :root[data-look="new"] .agency-nl-proposals :is(th, td):nth-child(2),
+  :root[data-look="new"] .agency-nl-proposals :is(th, td):nth-child(3),
   :root[data-look="new"] .agency-nl-proposals :is(th, td):nth-child(4) {
     display: none;
+  }
+
+  :root[data-look="new"] .agency-nl-proposals .agency-nl-client {
+    width: auto;
+  }
+
+  :root[data-look="new"] .agency-nl-proposals td.agency-nl-client {
+    padding-block: 10px;
+    white-space: normal;
+  }
+
+  :root[data-look="new"] .agency-nl-proposals .agency-nl-link {
+    overflow-wrap: anywhere;
+  }
+
+  :root[data-look="new"] .agency-nl-phone-sub {
+    color: var(--ink-3);
+    display: block;
+    font-size: 13px;
+    line-height: 1.4;
+    margin-top: 2px;
+  }
+
+  :root[data-look="new"] .agency-nl-phone-sub .agency-nl-due {
+    font-size: 13px;
   }
 }
 

@@ -936,3 +936,9 @@
     flex: none;
   }
 }
+
+:root[data-look="new"] .aiv-nl-questions > .nl-section-head {
+  border-bottom: 0;
+  margin-bottom: 4px;
+  padding-bottom: 0;
+}

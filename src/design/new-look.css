@@ -1558,6 +1558,41 @@
   font-size: 13px;
 }
 
+/* "How did you hear about us?" on Home: one quiet line like the passkey nudge under it, with a short picker and
+   32px controls, not a full-width form. */
+:root[data-look="new"] .app-shell .heard-about {
+  border-top-color: var(--line);
+  font-size: 14px;
+  gap: 8px 12px;
+  padding-top: 16px;
+}
+
+:root[data-look="new"] .app-shell .heard-about label {
+  font-weight: 400;
+}
+
+:root[data-look="new"] .app-shell .heard-about select {
+  border-radius: 6px;
+  flex: 0 1 240px;
+  min-height: 32px;
+  padding-block: 0;
+}
+
+:root[data-look="new"] .app-shell .heard-about input {
+  border-radius: 6px;
+  flex: 0 1 200px;
+  min-height: 32px;
+}
+
+:root[data-look="new"] .app-shell .heard-about .app-button-secondary {
+  min-height: 32px;
+  padding-block: 0;
+}
+
+:root[data-look="new"] .app-shell .heard-about .text-button,
+:root[data-look="new"] .app-shell .heard-about-thanks {
+  font-size: 14px;
+
 /* Sites, add a site: "One site" or "Add many sites at once" is the shared segmented control. */
 :root[data-look="new"] .sites-add-choice {
   margin-bottom: 14px;

@@ -77,6 +77,22 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
   await expect(page.getByText("1 proposal passed its next-step date with no answer.")).toBeVisible();
   const row = page.getByRole("row", { name: /Northlight Digital/ });
   await expect(row).toContainText("Follow up: no answer by");
+  const note = page.getByText("1 proposal passed its next-step date with no answer.");
+  const table = page.getByRole("table", { name: "Proposals" });
+  const gap = (await table.boundingBox()).y - ((await note.boundingBox()).y + (await note.boundingBox()).height);
+  expect(gap, "the note sits clear of the table header").toBeGreaterThanOrEqual(16);
+  const title = row.getByRole("link", { name: "Northlight Digital: local SEO repair plan" });
+  expect(await title.evaluate((link) => link.scrollWidth <= link.clientWidth + 1)).toBe(true);
+  if (testInfo.project.name.includes("mobile")) {
+    const sub = row.locator(".agency-nl-phone-sub");
+    await expect(sub).toBeVisible();
+    await expect(sub).toContainText("Bright Smile Family Dental · $1,450");
+    await expect(sub.locator(".agency-follow-up")).toContainText("Follow up: no answer by");
+    expect((await sub.boundingBox()).y).toBeGreaterThan((await title.boundingBox()).y);
+  } else {
+    await expect(row.locator(".agency-nl-phone-sub")).toBeHidden();
+  }
+  await table.screenshot({ path: testInfo.outputPath("proposals.png") });
   await row.getByLabel(/^More for/).click();
   await row.getByRole("button", { name: "Client said yes" }).click();
   await expect(row).toContainText("Client said yes");

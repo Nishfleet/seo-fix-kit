@@ -10,7 +10,14 @@ import { MOVED_PATHS } from "../shared/growth-paths.js";
 import { referralsOn } from "./lib/referrals.js";
 import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.js";
 import * as support from "./routes/support.js";
-import { json, secureHeaders, withPrivateHeaders, withScriptNonce, withSecurityHeaders } from "./lib/http.js";
+import {
+  json,
+  jsonNoStore,
+  secureHeaders,
+  withPrivateHeaders,
+  withScriptNonce,
+  withSecurityHeaders
+} from "./lib/http.js";
 import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
 import { shellWithSummary, STREAMED_PAGES, wantsInlineSummary } from "./lib/beta-shell.js";
@@ -1248,6 +1255,20 @@ app.get("/api/health", (c) =>
     version: VERSION
   })
 );
+/** @description What the Worker sees of a request (never the IP itself), so a front door in front of it can be
+ * checked: host and scheme as received, the visitor's country and data centre, and whether a client IP arrived. */
+app.get("/api/edge-check", (c) => {
+  const url = new URL(c.req.url);
+  const cf = /** @type {{ country?: string, colo?: string, asn?: number } | undefined} */ (c.req.raw.cf);
+  return jsonNoStore({
+    host: url.hostname,
+    https: url.protocol === "https:",
+    country: cf?.country || null,
+    colo: cf?.colo || null,
+    asn: cf?.asn || null,
+    clientIp: Boolean(c.req.header("cf-connecting-ip"))
+  });
+});
 app.get("/api/status", route(status.getStatusJson));
 app.all("/api/deep-health", route(getDeepHealth));
 app.post("/api/ops/report", route(recordOpsReport));
