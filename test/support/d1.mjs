@@ -88,12 +88,56 @@ class TestD1Statement {
   }
 }
 
+/** @description The schema every migration leaves behind, read once per process: running all the migrations for
+ * each test database took about 280ms, and replaying their end state takes about 25ms.
+ * @type {{ tables: string, rows: { sql: string, values: import("node:sqlite").SQLInputValue[] }[], rest: string } | null}
+ */
+let migrated = null;
+
+function migratedSchema() {
+  if (migrated) return migrated;
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec("PRAGMA foreign_keys = ON");
+  for (const migration of MIGRATIONS) sqlite.exec(migration);
+  const objects = sqlite
+    .prepare(
+      "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid"
+    )
+    .all();
+  const tables = objects.filter(({ type }) => type === "table");
+  const rows = [];
+  for (const { name } of [...tables, { name: "sqlite_sequence" }]) {
+    const exists = sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name = ?").get(name);
+    if (!exists) continue;
+    for (const row of sqlite.prepare(`SELECT * FROM "${name}"`).all()) {
+      const columns = Object.keys(row);
+      rows.push({
+        sql: `INSERT INTO "${name}" (${columns.map((column) => `"${column}"`).join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+        values: Object.values(row)
+      });
+    }
+  }
+  migrated = {
+    tables: tables.map(({ sql }) => `${sql};`).join("\n"),
+    rows,
+    rest: objects
+      .filter(({ type }) => type !== "table")
+      .map(({ sql }) => `${sql};`)
+      .join("\n")
+  };
+  sqlite.close();
+  return migrated;
+}
+
 export class TestD1 {
   constructor() {
+    const schema = migratedSchema();
     this.sqlite = new DatabaseSync(":memory:");
+    this.sqlite.exec(schema.tables);
+    for (const { sql, values } of schema.rows) this.sqlite.prepare(sql).run(...values);
+    this.sqlite.exec(schema.rest);
     // upstream: https://developers.cloudflare.com/d1/sql-api/foreign-keys/ — D1's foreign key enforcement is equivalent to SQLite's PRAGMA foreign_keys = on, so this fake runs it too.
     this.sqlite.exec("PRAGMA foreign_keys = ON");
-    for (const migration of MIGRATIONS) this.sqlite.exec(migration);
   }
 
   prepare(sql) {
