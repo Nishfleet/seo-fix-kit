@@ -89,6 +89,48 @@ test("brand authority scores Wikidata, Wikipedia, its readers, linked profiles a
   assert.deepEqual(profileNetworks(["twitter.com/acme", "x.com/acme", "example.com/about"]), ["X"]);
 });
 
+test("AI tool directories count as profiles and are suggested only to sites that sell an AI product", async () => {
+  const { missingProfiles, siteKind } = await import("../shared/brand-authority.js");
+  assert.deepEqual(
+    profileNetworks([
+      "theresanaiforthat.com/ai/acme/",
+      "futurepedia.io/tool/acme",
+      "toolify.ai/tool/acme",
+      "toolify.ai/de/tool/acme",
+      "futuretools.io/tools/acme",
+      "topai.tools/t/acme"
+    ]),
+    ["Future Tools", "Futurepedia", "There's An AI For That", "TopAI.tools", "Toolify"].sort()
+  );
+  assert.deepEqual(profileNetworks(["theresanaiforthat.com/", "futurepedia.io/ai-tools/seo"]), []);
+
+  const app = ["Organization", "SoftwareApplication"];
+  assert.equal(siteKind({ schemaTypes: app, text: ["Acme | AI meeting notes"] }), "ai");
+  assert.equal(siteKind({ schemaTypes: app, text: ["", "Write emails with GPT-4 in one click"] }), "ai");
+  assert.equal(
+    siteKind({ schemaTypes: app, text: ["Acme | Invoicing for plumbers", "Send invoices, get paid"] }),
+    "software"
+  );
+  assert.equal(siteKind({ schemaTypes: app, text: ["Thai food and Shanghai tours"] }), "software");
+  assert.equal(siteKind({ schemaTypes: ["Organization"], text: ["An AI agency"] }), "any");
+  assert.equal(siteKind({ schemaTypes: ["Product"], text: ["AI-powered blender"] }), "store");
+
+  const aiNames = ["There's An AI For That", "Futurepedia", "Toolify", "Future Tools", "TopAI.tools"];
+  const ai = missingProfiles(["LinkedIn", "Crunchbase", "X", "YouTube"], "ai", 20).map((item) => item.network);
+  assert.ok(aiNames.every((name) => ai.includes(name)));
+  assert.ok(ai.includes("Product Hunt") && ai.includes("G2"));
+  assert.ok(!ai.includes("Yelp"));
+  const firstSix = missingProfiles([], "ai").map((item) => item.network);
+  assert.ok(firstSix.includes("There's An AI For That") && firstSix.includes("Futurepedia"));
+  for (const kind of ["software", "store", "local", "any"]) {
+    const names = missingProfiles([], kind, 50).map((item) => item.network);
+    assert.ok(!names.some((name) => aiNames.includes(name)), kind);
+  }
+  assert.ok(
+    !missingProfiles(["There's An AI For That"], "ai", 50).some((item) => item.network === "There's An AI For That")
+  );
+});
+
 test("brand authority knows more profile sites and suggests free ones that fit the kind of site", async () => {
   const { missingProfiles, siteKind } = await import("../shared/brand-authority.js");
   assert.deepEqual(
