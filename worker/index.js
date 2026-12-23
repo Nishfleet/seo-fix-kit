@@ -282,6 +282,8 @@ const requestFixPack = lazy(load_billing, "requestFixPack");
 const requestAgencyCheckout = lazy(load_billing, "requestAgencyCheckout");
 const requestMonitoringCheckout = lazy(load_billing, "requestMonitoringCheckout");
 const requestRepairSprintCheckout = lazy(load_billing, "requestRepairSprintCheckout");
+const load_answer_model_compare = () => import("./routes/answer-model-compare.js");
+const compareModelsAdmin = lazy(load_answer_model_compare, "compareModelsAdmin");
 const load_admin = () => import("./routes/admin.js");
 const admin = {
   createAdminBetaSession: lazy(load_admin, "createAdminBetaSession"),
@@ -1987,6 +1989,10 @@ app.get("/admin/funnel", route(admin.getFunnelSummary));
 app.get("/admin/metrics/revenue", route(getRevenueMetrics));
 app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
 app.post("/admin/invites", route(admin.createInvite));
+app.post(
+  "/admin/ai-visibility/compare-models",
+  route((request, env) => compareModelsAdmin(request, env))
+);
 app.post("/admin/reviewer-access", route(grantReviewerAccess));
 app.delete("/admin/reviewer-access", route(revokeReviewerAccess));
 app.patch("/admin/fix-requests/:id", route(admin.updateFixRequestAdmin));
