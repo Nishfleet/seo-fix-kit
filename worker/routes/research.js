@@ -3,7 +3,6 @@ import { KEYWORD_MARKETS } from "../../shared/keyword-volume.js";
 import { markTrackedRows, trackedKeywordSet } from "../../shared/keyword-table.js";
 import { saveBrokenProspects } from "../lib/broken-backlinks.js";
 import { registrableDomain } from "../../shared/link-graph.js";
-import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import {
   BACKLINK_REPORTS,
   BULK_MAX_TARGETS,
@@ -44,8 +43,7 @@ import { trafficEstimate } from "../lib/traffic-estimate.js";
 import { APP_MODES, ENGINE_MODES, appIdFrom } from "../../shared/engine-keywords.js";
 import { TRAFFIC_COMPARE_MAX, measuredTraffic } from "../../shared/traffic-estimate.js";
 import { readSerpSnapshots } from "../lib/serp-snapshots.js";
-import { ownerReportRow } from "../lib/report-data.js";
-import { parseJson } from "../lib/text.js";
+import { readOwnedReport } from "../lib/report-store.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
 function domainFrom(value) {
@@ -381,16 +379,16 @@ async function ownedReport(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   const reportId = decodeURIComponent(new URL(request.url).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
-  const row = await ownerReportRow(env, reportId, access);
-  const parsed = row ? parseJson(row.report_json, null) : null;
-  if (!parsed) return { response: json({ error: "Report not found." }, 404) };
+  const owned = await readOwnedReport(env, access, reportId);
+  if (!owned) return { response: json({ error: "Report not found." }, 404) };
+  const { row, report } = owned;
   return {
     who: {
       ownerEmail: row.owner_email || access.ownerEmail,
       accessMode: access.accessMode,
       scope: { reportId: row.id || reportId }
     },
-    report: reportWithAuditRow(parsed, row, reportId)
+    report
   };
 }
 
