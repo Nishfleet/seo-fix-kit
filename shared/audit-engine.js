@@ -5363,17 +5363,29 @@ function renderCoverageBriefLines(pages = []) {
   ];
 }
 
+const BRIEF_SEVERITY = { critical: "Critical", warning: "Warning", notice: "Notice" };
+
+function briefDate(value) {
+  const date = new Date(value || "");
+  return Number.isNaN(date.getTime())
+    ? ""
+    : new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+        date
+      );
+}
+
 function buildRepairBrief(report) {
   const { url: startUrl, score, summary, pages, findings, repairPlan, performance } = report;
   const lines = [
     "# SEO Fix Kit repair brief",
     "",
     `Site: ${startUrl}`,
+    ...(briefDate(report.scannedAt) ? [`Checked: ${briefDate(report.scannedAt)}`] : []),
     `Scanned pages: ${summary.pagesScanned}`,
     ...renderCoverageBriefLines(pages),
     `Score: ${score}/100`,
-    `Issues: ${summary.critical} critical, ${summary.warnings} warnings, ${summary.notices} notices`,
-    `False positives avoided: ${summary.guardedFalsePositives}`,
+    `Issues: ${summary.critical} critical, ${summary.warnings} ${summary.warnings === 1 ? "warning" : "warnings"}, ${summary.notices} ${summary.notices === 1 ? "notice" : "notices"}`,
+    ...(summary.guardedFalsePositives ? [`False positives avoided: ${summary.guardedFalsePositives}`] : []),
     ""
   ];
 
@@ -5383,13 +5395,15 @@ function buildRepairBrief(report) {
     lines.push("## Fix order", "");
     for (const item of repairPlan) {
       lines.push(
-        `${item.priority}. [${item.severity}] ${item.title}`,
+        `${item.priority}. [${BRIEF_SEVERITY[item.severity] || item.severity}] ${item.title}`,
         `   Proof: ${item.proof}`,
         `   Fix: ${item.fix}`,
         `   Acceptance check: ${item.acceptance}`
       );
       if (item.snippet) {
-        lines.push("", "```html", String(item.snippet || "").replaceAll("```", "` ` `"), "```", "");
+        const snippet = String(item.snippet || "");
+        const language = /^\s*</.test(snippet) ? "html" : /^\s*[{["]/.test(snippet) ? "json" : "text";
+        lines.push("", `\`\`\`${language}`, snippet.replaceAll("```", "` ` `"), "```", "");
       }
     }
   }

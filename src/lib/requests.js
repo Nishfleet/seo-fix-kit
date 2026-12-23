@@ -327,7 +327,7 @@ export function delay(milliseconds, signal) {
 }
 
 export function fetchBrief(id) {
-  return downloadFile(`/api/reports/${enc(id)}/brief.md`, `seofixkit-${id}.md`);
+  return downloadFile(`/api/reports/${enc(id)}/brief.md`, "repair-brief.md");
 }
 
 export async function requestFixQuote(reportId, selectedRepair) {

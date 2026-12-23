@@ -148,24 +148,37 @@ export async function serveBadgeSvg(request, env, params) {
   });
 }
 
+export function trendScale(scores = []) {
+  const clamp = (value) => Math.max(0, Math.min(100, value));
+  const low = clamp(Math.min(...scores));
+  const high = clamp(Math.max(...scores));
+  const span = Math.max(20, high - low);
+  const floor = Math.max(0, Math.min(low - (span - (high - low)) / 2, 100 - span));
+  return { floor, ceiling: floor + span };
+}
+
 function sparkline(points = []) {
   if (points.length < 2) return "";
   const width = 560;
   const height = 120;
-  const step = width / (points.length - 1);
-  const y = (score) => height - 8 - (Math.max(0, Math.min(100, score)) / 100) * (height - 16);
+  const pad = 8;
+  const step = (width - pad * 2) / (points.length - 1);
+  const { floor, ceiling } = trendScale(points.map((point) => point.score));
+  const y = (score) =>
+    height - pad - ((Math.max(floor, Math.min(ceiling, score)) - floor) / (ceiling - floor)) * (height - pad * 2);
   const path = points.map(
-    (point, index) => `${index ? "L" : "M"}${(index * step).toFixed(1)},${y(point.score).toFixed(1)}`
+    (point, index) => `${index ? "L" : "M"}${(pad + index * step).toFixed(1)},${y(point.score).toFixed(1)}`
   );
   const last = points.at(-1);
   return `<svg class="score-trend" viewBox="0 0 ${width} ${height}" role="img" aria-label="Score over the last ${points.length} checks" preserveAspectRatio="none">
       <path d="${path.join(" ")}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-      <circle cx="${((points.length - 1) * step).toFixed(1)}" cy="${y(last.score).toFixed(1)}" r="5" fill="currentColor"/>
-    </svg>`;
+    </svg><span class="score-trend-dot" style="left:calc(${(((pad + (points.length - 1) * step) / width) * 100).toFixed(2)}% - 6px);top:calc(${((y(last.score) / height) * 100).toFixed(2)}% - 6px)"></span>`;
 }
 
-const formatDate = (value) =>
-  new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value));
+export const formatDate = (value) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+    new Date(value)
+  );
 
 function scoreSummary(points = []) {
   const latest = points.at(-1) || null;
@@ -192,7 +205,7 @@ const MARK_SVG = `<svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="t
   .map(([x, y, on]) => `<rect x="${x}" y="${y}" width="18" height="18" rx="5" fill="${on ? "#0f7a56" : "#d3ebdf"}"/>`)
   .join("")}</svg>`;
 
-export function scoreCardHtml({ host, points }) {
+export function scoreCardHtml({ host, points, origin = "https://seofixkit.com" }) {
   const { latest, first, score, change } = scoreSummary(points);
   const tone = scoreTone(score);
   return `<!doctype html>
@@ -200,18 +213,22 @@ export function scoreCardHtml({ host, points }) {
   <head>
     <meta charset="utf-8" />
     <style>
+      @font-face { font-family: "Inter Card"; src: url("${origin}/fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
       * { box-sizing: border-box; }
       html, body { margin: 0; width: 1200px; height: 630px; }
-      body { background: #f6f4ee; color: #0b0f0d; display: flex; flex-direction: column; font-family: Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; justify-content: space-between; padding: 64px 72px; }
+      body { background: #f6f4ee; color: #0b0f0d; display: flex; flex-direction: column; font-family: "Inter Card", Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; justify-content: space-between; padding: 64px 72px; }
       .top { align-items: center; display: flex; gap: 18px; font-size: 30px; font-weight: 700; }
       .host { font-size: ${host.length > 26 ? 46 : 64}px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .row { align-items: flex-end; display: flex; gap: 40px; }
-      .score { color: ${tone.color}; font-size: 220px; font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: -0.05em; line-height: 0.8; }
+      .score { color: #0b0f0d; font-size: 220px; font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: -0.05em; line-height: 0.8; }
       .out { color: #5b6b63; font-size: 48px; font-weight: 600; margin-left: -24px; }
       .change { background: #dcefe5; border-radius: 999px; color: #0f7a56; font-size: 36px; font-weight: 700; padding: 10px 26px; white-space: nowrap; }
       .foot { color: #5b6b63; display: flex; font-size: 28px; justify-content: space-between; }
-      .trend { align-self: stretch; color: ${tone.color}; margin-left: auto; min-width: 0; width: 360px; }
-      .trend svg { height: 100%; width: 100%; }
+      .tone { align-items: center; color: #5b6b63; display: inline-flex; font-size: 28px; font-weight: 600; gap: 12px; margin-bottom: 18px; }
+      .tone::before { background: ${tone.color}; border-radius: 50%; content: ""; height: 16px; width: 16px; }
+      .trend { align-self: flex-end; color: #0f7a56; height: 176px; margin-left: auto; min-width: 0; position: relative; width: 360px; }
+      .trend svg { display: block; height: 100%; width: 100%; }
+      .score-trend-dot { background: #0f7a56; border: 3px solid #f6f4ee; border-radius: 50%; height: 12px; position: absolute; width: 12px; box-sizing: content-box; transform: translate(-3px, -3px); }
     </style>
   </head>
   <body>
@@ -220,7 +237,7 @@ export function scoreCardHtml({ host, points }) {
       <p class="host">${escapeHtml(host)}</p>
       <div class="row">
         <span class="score">${latest ? score : "–"}</span><span class="out">/100</span>
-        ${change > 0 ? `<span class="change">+${change} points</span>` : ""}
+        ${change > 0 ? `<span class="change">+${change} points</span>` : latest ? `<span class="tone">${tone.label === "ok" ? "Room to improve" : tone.label === "good" ? "Good" : "Needs work"}</span>` : ""}
         <div class="trend">${sparkline(points.map((point) => ({ score: Number(point.score) })))}</div>
       </div>
     </div>
@@ -260,6 +277,9 @@ export function scorePageHtml(origin, { id, host, points }) {
     <meta property="og:image" content="${pageUrl}/card.png?v=${scoreCardVersion(points)}" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${escapeHtml(latest ? `${host}: SEO score ${score} out of 100` : `${host}, checked by SEO Fix Kit`)}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SEO Fix Kit" />
     <meta name="twitter:card" content="summary_large_image" />${publicAssetHead(origin)}
     <style>
       main { margin: 0 auto; max-width: 720px; min-width: 0; padding: clamp(40px, 7vw, 88px) 22px 72px; }
@@ -272,6 +292,8 @@ export function scorePageHtml(origin, { id, host, points }) {
       .score-change { background: color-mix(in srgb, #0f7a56 12%, transparent); border-radius: 999px; color: #0f7a56; font-size: 14px; font-weight: 600; padding: 4px 10px; }
       .score-meta { color: var(--ink-soft); margin: 0 0 20px; }
       .score-trend { color: ${tone.color}; display: block; height: 120px; width: 100%; }
+      .score-trend-wrap { position: relative; }
+      .score-trend-dot { background: ${tone.color}; border: 2px solid #fff; border-radius: 50%; height: 10px; position: absolute; width: 10px; }
       .score-share { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
       .score-cta { margin-top: 32px; }
       .score-cta p { color: var(--ink-soft); margin: 0 0 16px; }
@@ -295,7 +317,7 @@ export function scorePageHtml(origin, { id, host, points }) {
               } · ${points.length} ${points.length === 1 ? "check" : "checks"} shown`
             : "No checks yet."
         }</p>
-        ${sparkline(points.map((point) => ({ score: Number(point.score) })))}
+        <div class="score-trend-wrap">${sparkline(points.map((point) => ({ score: Number(point.score) })))}</div>
       </section>
       <div class="score-share" aria-label="Share this score">
         <a class="btn btn-secondary btn-sm" href="https://x.com/intent/post?text=${encodeURIComponent(shareText)}&amp;url=${encodeURIComponent(pageUrl)}" target="_blank" rel="noopener">Share on X</a>
@@ -318,15 +340,18 @@ async function renderScoreCard(env, html) {
     const page = await browser.newPage();
     await page.setViewport({ width: 1200, height: 630 });
     await page.setContent(html, { waitUntil: "load" });
+    await page.evaluate("document.fonts.ready").catch(() => {});
     return await page.screenshot({ type: "png" });
   } finally {
     await browser?.close?.().catch(() => {});
   }
 }
 
+const SCORE_CARD_DESIGN = "2";
+
 export function scoreCardVersion(points = []) {
   let hash = 2166136261;
-  for (const char of points.map((point) => `${point.score}@${point.created_at}`).join("|")) {
+  for (const char of `${SCORE_CARD_DESIGN}#${points.map((point) => `${point.score}@${point.created_at}`).join("|")}`) {
     hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
   }
   return (hash >>> 0).toString(36);
@@ -350,7 +375,7 @@ export async function serveScoreCard(request, env, params, origin) {
   if (cached?.customMetadata?.version === version) return new Response(cached.body, { headers });
   if (!env.BROWSER) return fallback();
   try {
-    const png = await renderScoreCard(env, scoreCardHtml({ host: badge.target_host, points }));
+    const png = await renderScoreCard(env, scoreCardHtml({ host: badge.target_host, points, origin }));
     await env.REPORTS?.put(key, png, { httpMetadata: { contentType: "image/png" }, customMetadata: { version } }).catch(
       () => {}
     );

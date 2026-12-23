@@ -1,3 +1,4 @@
+import { WIDGET_HEIGHT_MESSAGE, widgetEmbedCode } from "../../shared/audit-widget-embed.js";
 import { teaserReportsOn } from "../lib/plan-access.js";
 import { teaserArea } from "../../shared/report-teaser.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
@@ -31,10 +32,6 @@ const WidgetCheckBody = body({
 function newWidgetId() {
   const bytes = crypto.getRandomValues(new Uint8Array(10));
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-export function widgetEmbedCode(origin, id) {
-  return `<iframe src="${origin}/embed/${id}" title="Free SEO check" width="100%" height="480" loading="lazy" style="border:0;max-width:640px;width:100%"></iframe>`;
 }
 
 async function activeWidget(env, id) {
@@ -240,10 +237,12 @@ export function widgetPageHtml(origin, { id, brand }) {
     <meta name="robots" content="noindex, nofollow" />
     <title>Free SEO check</title>
     <style>
+      @font-face { font-family: "Inter Widget"; src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
       :root { --brand: ${brand.color}; --ink: #0b1712; --soft: #4b5a53; --line: #dfe5e1; --bg: #fff; color-scheme: light; }
       * { box-sizing: border-box; }
-      body { background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; margin: 0; }
-      main { border: 1px solid var(--line); border-radius: 16px; margin: 0 auto; max-width: 640px; padding: clamp(18px, 4vw, 28px); }
+      html, body { background: transparent; }
+      body { color: var(--ink); font: 15px/1.5 "Inter Widget", Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; margin: 0; }
+      main { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; margin: 0 auto; max-width: 640px; padding: clamp(18px, 4vw, 28px); }
       h1 { font-size: 22px; line-height: 1.25; margin: 0 0 6px; }
       p { color: var(--soft); margin: 0 0 16px; }
       label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; }
@@ -268,7 +267,7 @@ export function widgetPageHtml(origin, { id, brand }) {
   <body>
     <main>
       <form id="check" novalidate>
-        <h1>How healthy is your site's SEO?</h1>
+        <h1>How healthy is your site’s SEO?</h1>
         <p>Get a free score and the top problems to fix in about 30 seconds.</p>
         <label for="url">Website</label>
         <input id="url" name="url" type="url" inputmode="url" autocomplete="url" placeholder="yourwebsite.com" required />
@@ -293,6 +292,13 @@ export function widgetPageHtml(origin, { id, brand }) {
             : "The team behind this site has your results and will follow up with the full fix list."
         )
       ).replace(/</g, "\\u003c")};
+      const plural = (count, one, many) => count + " " + (Number(count) === 1 ? one : many);
+      const sendHeight = () => {
+        if (window.parent === window) return;
+        window.parent.postMessage({ type: ${JSON.stringify(WIDGET_HEIGHT_MESSAGE)}, height: Math.ceil(document.documentElement.getBoundingClientRect().height) }, "*");
+      };
+      if ("ResizeObserver" in window) new ResizeObserver(sendHeight).observe(document.documentElement);
+      addEventListener("load", sendHeight);
       const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -311,20 +317,27 @@ export function widgetPageHtml(origin, { id, brand }) {
               timeToSubmitMs: Date.now() - startedAt
             })
           });
-          const data = await response.json();
-          if (!response.ok) throw new Error(data.error || "The check didn't finish. Try again.");
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.ok) {
+            throw new Error(
+              data.error ||
+                (response.status === 429
+                  ? "Too many checks from here right now. Try again in a few minutes."
+                  : "The check didn’t finish. Try again in a minute.")
+            );
+          }
           const host = new URL(data.url).hostname;
           const items = data.problems.map((p) => "<li><span class='sev " + esc(p.severity) + "'>" + esc(p.severity) + "</span>" + esc(p.title) + "</li>").join("");
           result.innerHTML =
             "<h1>" + esc(host) + "</h1>" +
             "<div class='score'><strong>" + esc(data.score) + "</strong><span>/100</span></div>" +
-            "<p>" + esc(data.issues.critical) + " critical, " + esc(data.issues.warnings) + " warnings, " + esc(data.issues.notices) + " notices.</p>" +
+            "<p>" + esc(data.issues.critical) + " critical, " + esc(plural(data.issues.warnings, "warning", "warnings")) + ", " + esc(plural(data.issues.notices, "notice", "notices")) + ".</p>" +
             (items ? "<div><strong>Fix these first</strong><ol>" + items + "</ol></div>" : "<p>No problems found on this page.</p>") +
             "<p>" + esc(doneMessage) + "</p>";
           form.hidden = true;
           result.hidden = false;
         } catch (failure) {
-          error.textContent = failure.message;
+          error.textContent = failure instanceof TypeError ? "We couldn’t reach the checker. Check your connection and try again." : failure.message;
           error.hidden = false;
           button.disabled = false;
           button.textContent = "Check my site";

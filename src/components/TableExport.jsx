@@ -8,7 +8,8 @@ function download(filename, rows) {
 
 async function downloadExcel(filename, rows, label) {
   const { XLSX_TYPE, xlsxWorkbook } = await import("../../shared/xlsx.js");
-  save(filename.replace(/\.csv$/, ".xlsx"), new Blob([xlsxWorkbook([{ name: label, rows }])], { type: XLSX_TYPE }));
+  const sheet = String(label || "Sheet 1").replace(/^./, (first) => first.toUpperCase());
+  save(filename.replace(/\.csv$/, ".xlsx"), new Blob([xlsxWorkbook([{ name: sheet, rows }])], { type: XLSX_TYPE }));
 }
 
 function save(filename, blob) {
