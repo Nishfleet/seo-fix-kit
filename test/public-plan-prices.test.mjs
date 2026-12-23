@@ -44,24 +44,20 @@ const pricingPageLabels = () => {
 test("the fallback list prices are the prices the pricing page shows for the live Dodo products", () => {
   const labels = pricingPageLabels();
   assert.deepEqual(labels, {
-    [OFFER_KEYS.MONITORING]: "$49.99/mo",
-    [OFFER_KEYS.AGENCY_WORKSPACE]: "$149.99/mo"
+    [OFFER_KEYS.MONITORING]: "$99/mo",
+    [OFFER_KEYS.AGENCY_WORKSPACE]: "$249/mo"
   });
   for (const { key } of PLANS) {
     assert.equal(planListPriceLabel(key), labels[key]);
     assert.equal(OFFER_CATALOG.find((offer) => offer.key === key).priceRange, labels[key]);
   }
   const plan = readFileSync(new URL("../docs/launch-plan.md", import.meta.url), "utf8");
-  assert.match(
-    plan,
-    /Pro \$49\.99\/mo, Agency Workspace \$149\.99\/mo/,
-    "the owner's launch plan names the same prices"
-  );
+  assert.match(plan, /Pro \$99\/mo, Agency Workspace \$249\/mo/, "the owner's launch plan names the same prices");
 });
 
 test("revenue estimates fall back to the same list prices", () => {
-  assert.equal(listPriceMinor({}, OFFER_KEYS.MONITORING), 4999);
-  assert.equal(listPriceMinor({}, OFFER_KEYS.AGENCY_WORKSPACE), 14999);
+  assert.equal(listPriceMinor({}, OFFER_KEYS.MONITORING), 9900);
+  assert.equal(listPriceMinor({}, OFFER_KEYS.AGENCY_WORKSPACE), 24900);
 });
 
 const PRICE_MENTION = /(Pro|Agency Workspace)\b[^.$]{0,40}?(\$\d[\d,]*(?:\.\d{2})?)(\/mo| a month| per month)/g;
@@ -90,8 +86,8 @@ test("the agencies and press pages show Dodo's price when Dodo answers", async (
   try {
     const env = { ...ENV, DODO_SEOFIXKIT_API_KEY: "key", DODO_SEOFIXKIT_ENVIRONMENT: "test" };
     const press = visibleText((await renderPublic("/press", env)).html);
-    assert.match(press, /Pro at \$49\.99\/mo and Agency Workspace at \$149\.99\/mo/);
-    assert.match(visibleText((await renderPublic("/agencies", env)).html), /Agency Workspace is \$149\.99\/mo/);
+    assert.match(press, /Pro at \$99\/mo and Agency Workspace at \$249\/mo/);
+    assert.match(visibleText((await renderPublic("/agencies", env)).html), /Agency Workspace is \$249\/mo/);
     assert.ok(
       asked.some((url) => url.endsWith("/products/pdt_agency")),
       "the price came from Dodo"

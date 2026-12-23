@@ -51,8 +51,16 @@ export default function AgencyPage() {
   const { search } = useLocation();
   const [openHost, setOpenHost] = useState("");
   const [seenSearch, setSeenSearch] = useState("");
+  const followUps =
+    useQuery({
+      queryKey: KEYS.proposals,
+      queryFn: () => get("/api/agency/proposals"),
+      enabled: Boolean(clients.data?.unlocked)
+    }).data?.followUps || 0;
   if (search !== seenSearch) {
     setSeenSearch(search);
+    const wanted = new URLSearchParams(search).get("tab");
+    if (TABS.some(([key]) => key === wanted)) setTab(wanted);
     const host = new URLSearchParams(search).get("client");
     if (host) {
       setTab("clients");
@@ -134,6 +142,11 @@ export default function AgencyPage() {
                 <button aria-selected={tab === key} key={key} onClick={() => setTab(key)} role="tab" type="button">
                   {label}
                   {key === "clients" && active.length > 0 && <span className="agency-tab-count">{active.length}</span>}
+                  {key === "proposals" && followUps > 0 && (
+                    <span aria-label={`${followUps} to follow up`} className="agency-tab-count agency-tab-due">
+                      {followUps}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -1294,13 +1307,79 @@ function ProspectsNew() {
   );
 }
 
-function ProposalsTab() {
+function nextStepLine(row) {
+  if (row.answer === "yes") return "Client said yes";
+  if (row.answer === "no") return "Client said no";
+  if (!row.nextStepOn) return "";
+  return row.followUpDue
+    ? `Follow up: no answer by ${shortDate(row.nextStepOn)}`
+    : `Next step by ${shortDate(row.nextStepOn)}`;
+}
+
+function FollowUpNote({ count }) {
+  if (!count) return null;
+  return (
+    <StatusMessage tone="warning">
+      {count === 1
+        ? "1 proposal passed its next-step date with no answer. Follow up with the client, or mark their answer."
+        : `${count} proposals passed their next-step date with no answer. Follow up with each client, or mark their answers.`}
+    </StatusMessage>
+  );
+}
+
+function useProposalActions() {
   const queryClient = useQueryClient();
-  const proposals = useQuery({ queryKey: KEYS.proposals, queryFn: () => get("/api/agency/proposals") });
+  const done = () => queryClient.invalidateQueries({ queryKey: KEYS.proposals });
   const revoke = useMutation({
     mutationFn: (/** @type {string} */ id) => send("DELETE", `/api/agency/proposals/${enc(id)}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEYS.proposals })
+    onSuccess: done
   });
+  const answer = useMutation({
+    mutationFn: (/** @type {{id: string, answer: string}} */ input) =>
+      send("PUT", `/api/agency/proposals/${enc(input.id)}/answer`, { answer: input.answer }),
+    onSuccess: done
+  });
+  return { revoke, answer };
+}
+
+function AnswerButtons({ row, answer, className = undefined }) {
+  if (row.answer) {
+    return (
+      <button
+        className={className}
+        disabled={answer.isPending}
+        onClick={() => answer.mutate({ id: row.id, answer: "" })}
+        type="button"
+      >
+        Clear answer
+      </button>
+    );
+  }
+  return (
+    <>
+      <button
+        className={className}
+        disabled={answer.isPending}
+        onClick={() => answer.mutate({ id: row.id, answer: "yes" })}
+        type="button"
+      >
+        Client said yes
+      </button>
+      <button
+        className={className}
+        disabled={answer.isPending}
+        onClick={() => answer.mutate({ id: row.id, answer: "no" })}
+        type="button"
+      >
+        Client said no
+      </button>
+    </>
+  );
+}
+
+function ProposalsTab() {
+  const proposals = useQuery({ queryKey: KEYS.proposals, queryFn: () => get("/api/agency/proposals") });
+  const { revoke, answer } = useProposalActions();
   const rows = proposals.data?.proposals || [];
   if (proposals.isPending) return <SkeletonRows rows={2} label="Loading proposals" />;
   if (proposals.isError) return <LoadError message={proposals.error.message} onRetry={() => proposals.refetch()} />;
@@ -1317,6 +1396,8 @@ function ProposalsTab() {
       <div className="app-card-head">
         <h2 id="agency-proposals">Proposals</h2>
       </div>
+      <FollowUpNote count={proposals.data?.followUps || 0} />
+      {answer.error && <StatusMessage tone="error">{answer.error.message}</StatusMessage>}
       <ul className="agency-list" aria-label="Proposals">
         {rows.map((row) => (
           <li key={row.id}>
@@ -1332,12 +1413,16 @@ function ProposalsTab() {
               ) : (
                 <>{`Sent ${formatDate(row.createdAt)}`}</>
               )}
+              {nextStepLine(row) && (
+                <span className={row.followUpDue ? "agency-follow-up" : undefined}>{` · ${nextStepLine(row)}`}</span>
+              )}
             </span>
             <span className="agency-actions">
               <CopyButton className="text-button" label="Copy link" value={row.url} />
               <a className="text-button" href={`${row.url}?preview=1`} rel="noreferrer" target="_blank">
                 Open
               </a>
+              <AnswerButtons answer={answer} className="text-button" row={row} />
               <button className="text-button" onClick={() => revoke.mutate(row.id)} type="button">
                 Withdraw
               </button>
@@ -1350,12 +1435,8 @@ function ProposalsTab() {
 }
 
 function ProposalsNew() {
-  const queryClient = useQueryClient();
   const proposals = useQuery({ queryKey: KEYS.proposals, queryFn: () => get("/api/agency/proposals") });
-  const revoke = useMutation({
-    mutationFn: (/** @type {string} */ id) => send("DELETE", `/api/agency/proposals/${enc(id)}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: KEYS.proposals })
-  });
+  const { revoke, answer } = useProposalActions();
   const rows = proposals.data?.proposals || [];
   if (proposals.isPending) return <LoadingState label="Loading proposals" rows={3} />;
   if (proposals.isError) return <LoadError message={proposals.error.message} onRetry={() => proposals.refetch()} />;
@@ -1375,7 +1456,9 @@ function ProposalsNew() {
   }
   return (
     <div className="agency-nl-scroll">
+      <FollowUpNote count={proposals.data?.followUps || 0} />
       {revoke.error && <StatusMessage tone="error">{revoke.error.message}</StatusMessage>}
+      {answer.error && <StatusMessage tone="error">{answer.error.message}</StatusMessage>}
       <table aria-label="Proposals" className="nl-table agency-nl-table agency-nl-proposals">
         <thead>
           <tr>
@@ -1409,6 +1492,11 @@ function ProposalsNew() {
               </td>
               <td className="agency-nl-date">
                 {row.firstViewedAt ? `Opened ${shortDate(row.firstViewedAt)}` : `Sent ${shortDate(row.createdAt)}`}
+                {nextStepLine(row) && (
+                  <span className={row.followUpDue ? "agency-nl-due agency-follow-up" : "agency-nl-due"}>
+                    {nextStepLine(row)}
+                  </span>
+                )}
               </td>
               <td className="agency-nl-actions">
                 <span className="agency-nl-rowactions">
@@ -1418,6 +1506,7 @@ function ProposalsNew() {
                       <Icon name="more" size={16} />
                     </summary>
                     <div className="agency-nl-menu">
+                      <AnswerButtons answer={answer} row={row} />
                       <button disabled={revoke.isPending} onClick={() => revoke.mutate(row.id)} type="button">
                         Withdraw
                       </button>

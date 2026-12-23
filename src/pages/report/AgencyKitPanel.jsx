@@ -4,8 +4,10 @@ import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { safeHostnameLabel } from "../../lib/format.js";
+import { shortDate } from "../../lib/look-date.js";
 import { PROPOSAL_CURRENCIES } from "../../../shared/agency-constants.js";
 import { proposalPlan, proposalScore } from "../../../shared/proposal-scope.js";
+import { dayOf, defaultNextStepOn } from "../../../shared/proposal-follow-up.js";
 import { useNewLook } from "../../lib/new-look.js";
 import "../beta/agency.css";
 import "./agency-kit-new.css";
@@ -333,8 +335,11 @@ export function ProposalCard({ report, nl = false }) {
     currency: "USD",
     billing: "once",
     bookingUrl: "",
-    note: ""
+    note: "",
+    nextStep: "",
+    nextStepOn: defaultNextStepOn()
   });
+  const [today] = useState(() => dayOf(Date.now()));
   const create = useMutation({
     mutationFn: () =>
       apiFetch(`/api/reports/${enc(report.id)}/proposals`, {
@@ -405,6 +410,25 @@ export function ProposalCard({ report, nl = false }) {
           <input id="proposal-booking" placeholder="https://cal.com/you" type="url" {...field("bookingUrl")} />
         </div>
       </div>
+      <div className="agency-fields">
+        <div className="akit-nl-wide">
+          <label htmlFor="proposal-next-step">Next step for the client</label>
+          <input
+            id="proposal-next-step"
+            maxLength={160}
+            placeholder={form.bookingUrl ? "Book a call to agree the work" : "Reply to say yes or ask questions"}
+            {...field("nextStep")}
+          />
+        </div>
+        <div>
+          <label htmlFor="proposal-next-step-on">By</label>
+          <input id="proposal-next-step-on" min={today} required type="date" {...field("nextStepOn")} />
+        </div>
+      </div>
+      <p className="app-card-subtle">
+        The client sees this on the proposal. If the date passes with no answer, we remind you here in the app. We never
+        email your client.
+      </p>
       <label htmlFor="proposal-note">Note to the client (optional)</label>
       <textarea id="proposal-note" maxLength={800} rows={2} {...field("note")} />
       <fieldset className="agency-areas-reset">
@@ -520,6 +544,14 @@ function ProposalPreview({ form, picked, plan, report }) {
         <div>
           <dt>Fixes</dt>
           <dd>{picked.size}</dd>
+        </div>
+        <div>
+          <dt>Next step</dt>
+          <dd>
+            {form.nextStep.trim() ||
+              (form.bookingUrl ? "Book a call to agree the work" : "Reply to say yes or ask questions")}
+            {form.nextStepOn && <span className="akit-nl-preview-unit">{` by ${shortDate(form.nextStepOn)}`}</span>}
+          </dd>
         </div>
         {hasScore && (
           <div>

@@ -272,7 +272,8 @@ function fixHref(item, hosts, fallback) {
  *   accountData: any, auditPanel: import("react").ReactNode, status: string, message: string, onRetry: () => void,
  *   showAudit: boolean, onOpenAudit: (event?: any) => void, onCloseAudit: () => void, auditRef: any,
  *   fixes: Array<{ item: any, count: number, hosts: string[] }>, fixesHref: string,
- *   footer: import("react").ReactNode, auditRun?: { status: string, host?: string }
+ *   footer: import("react").ReactNode, auditRun?: { status: string, host?: string },
+ *   notice?: import("react").ReactNode
  * }} props
  */
 export function HomeNew({
@@ -288,6 +289,7 @@ export function HomeNew({
   fixes,
   fixesHref,
   footer,
+  notice = null,
   auditRun
 }) {
   const [range, setRange] = useState("12");
@@ -390,6 +392,7 @@ export function HomeNew({
         />
       )}
       {status === "error" && <LoadError message={message} onRetry={onRetry} />}
+      {notice}
 
       {loaded && showAudit && (
         <Panel

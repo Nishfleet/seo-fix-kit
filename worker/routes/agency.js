@@ -26,6 +26,7 @@ import {
 import { cleanCommentBody, portalDiscussionHtml, withPortalDiscussion } from "../../shared/comments.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
 import { proposalScore } from "../../shared/proposal-scope.js";
+import { PROPOSAL_ANSWERS, cleanNextStepOn, followUpDue } from "../../shared/proposal-follow-up.js";
 import { emailButton, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { REPORT_LANGUAGES } from "../../shared/report-language.js";
@@ -99,8 +100,11 @@ const ProposalBody = body({
   currency: text(3),
   billing: text(8),
   bookingUrl: text(500),
-  note: text(800)
+  note: text(800),
+  nextStep: text(160),
+  nextStepOn: text(10)
 });
+const ProposalAnswerBody = body({ answer: text(3) });
 const WidgetSettingsBody = body({ areas: z.array(z.string().max(40)).max(20).nullish() });
 
 const nowIso = () => new Date().toISOString();
@@ -792,6 +796,11 @@ function proposalView(row, origin) {
     url: `${origin}/p/${row.id}`,
     firstViewedAt: row.first_viewed_at || "",
     viewCount: row.view_count || 0,
+    nextStep: row.next_step || "",
+    nextStepOn: row.next_step_on || "",
+    answer: row.answer || "",
+    answeredAt: row.answered_at || "",
+    followUpDue: followUpDue(row),
     createdAt: row.created_at
   };
 }
@@ -806,7 +815,35 @@ export async function listProposals(request, env) {
     .all();
   const origin = await proposalOrigin(env, gate.owner, new URL(request.url).origin);
   const visible = filterVisible(gate.access, rows.results, (row) => row.host);
-  return jsonNoStore({ ok: true, proposals: visible.map((row) => proposalView(row, origin)) });
+  const proposals = visible.map((row) => proposalView(row, origin));
+  return jsonNoStore({ ok: true, proposals, followUps: proposals.filter((row) => row.followUpDue).length });
+}
+
+export async function answerProposal(request, env, params) {
+  const gate = await agencyAccess(request, env);
+  if (gate.response) return gate.response;
+  const parsed = await parseJsonBody(request, ProposalAnswerBody);
+  if (parsed.error) return json(parsed.error, 400);
+  const answer = String(parsed.data.answer || "");
+  if (answer && !PROPOSAL_ANSWERS.includes(answer)) return json({ error: "Answer yes, no, or leave it empty." }, 400);
+  const now = nowIso();
+  const id = String(params.id || "");
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM agency_proposals WHERE id = ? AND owner_email = ? AND revoked_at IS NULL`
+  )
+    .bind(id, gate.owner)
+    .first();
+  if (!row || !filterVisible(gate.access, [row], (item) => item.host).length) {
+    return json({ error: "That proposal was not found." }, 404);
+  }
+  await env.WAITLIST_DB.prepare(
+    `UPDATE agency_proposals SET answer = ?, answered_at = ?, updated_at = ? WHERE id = ? AND owner_email = ?`
+  )
+    .bind(answer, answer ? now : null, now, id, gate.owner)
+    .run();
+  const saved = await env.WAITLIST_DB.prepare(`SELECT * FROM agency_proposals WHERE id = ?`).bind(id).first();
+  const origin = await proposalOrigin(env, gate.owner, new URL(request.url).origin);
+  return jsonNoStore({ ok: true, proposal: proposalView(saved, origin) });
 }
 
 export async function proposalOrigin(env, owner, origin) {
@@ -834,14 +871,16 @@ export async function createProposal(request, env, params) {
   if (bookingUrl && !/^https:\/\/[^\s]+$/i.test(bookingUrl)) {
     return json({ error: "The booking link must start with https://." }, 400);
   }
+  const nextStepOn = cleanNextStepOn(input.nextStepOn);
+  if (!nextStepOn) return json({ error: "Pick a next-step date from today to a year ahead." }, 400);
   const host = new URL(report.url).hostname.toLowerCase();
   const now = nowIso();
   const id = randomHex(12);
   const score = Number(report.score) || 0;
   await env.WAITLIST_DB.prepare(
     `INSERT INTO agency_proposals (id, owner_email, report_id, host, client_name, title, items_json, price_cents,
-      currency, billing, booking_url, note, score, projected_score, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?,
-      ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      currency, billing, booking_url, note, score, projected_score, next_step, next_step_on, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,
@@ -858,6 +897,8 @@ export async function createProposal(request, env, params) {
       input.note || null,
       score,
       proposalScore(report, items),
+      cleanText(input.nextStep || "", 160),
+      nextStepOn,
       now,
       now
     )
@@ -972,7 +1013,10 @@ export async function showProposal(request, env, params, origin, ctx) {
         billing: row.billing,
         bookingUrl: row.booking_url,
         score: row.score,
-        projectedScore: scope.projectedScore
+        projectedScore: scope.projectedScore,
+        nextStep: row.next_step || "",
+        nextStepOn: row.next_step_on || "",
+        answer: row.answer || ""
       }
     })
   );

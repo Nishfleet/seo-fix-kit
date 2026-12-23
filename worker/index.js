@@ -487,6 +487,7 @@ const agency = {
   startProspects: lazy(load_agency, "startProspects"),
   listProposals: lazy(load_agency, "listProposals"),
   revokeProposal: lazy(load_agency, "revokeProposal"),
+  answerProposal: lazy(load_agency, "answerProposal"),
   getWidgetSettings: lazy(load_agency, "getWidgetSettings"),
   saveWidgetSettings: lazy(load_agency, "saveWidgetSettings"),
   createProposal: lazy(load_agency, "createProposal"),
@@ -2163,6 +2164,7 @@ app.post("/api/agency/leads", badgeRoute(agencyLeads.findLeads));
 app.post("/api/agency/prospects", badgeRoute(agency.startProspects));
 app.get("/api/agency/proposals", badgeRoute(agency.listProposals));
 app.delete("/api/agency/proposals/:id", badgeRoute(agency.revokeProposal));
+app.put("/api/agency/proposals/:id/answer", badgeRoute(agency.answerProposal));
 app.get("/api/agency/widget", badgeRoute(agency.getWidgetSettings));
 app.put("/api/agency/widget", badgeRoute(agency.saveWidgetSettings));
 app.post("/api/reports/:id/proposals", badgeRoute(agency.createProposal));

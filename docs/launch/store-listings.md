@@ -13,8 +13,8 @@ them from Dodo and caches them for an hour). The Fix Pack has an early-bird pric
 | --- | --- | --- |
 | Free | $0 | Check any page with no account. With a free account, audit up to 1,000 pages of a site you verify and see the score and problem counts. |
 | Fix Pack | $99 early-bird price until 12 January 2027, then $299; one-time, per report | Unlocks one report for good: every problem, evidence, fix files, and a rerun. From 14 December 2026 to 12 January 2027 `/pricing` shows $99 with the badge "Early bird: save 67%", "Regular price $299" and "Offer ends 12 Jan 2027" (`shared/early-bird.js`); the badge shows only while Dodo charges $99. You raise the Dodo price on 13 January 2027 (`docs/launch/README.md`). |
-| Pro | $49.99 a month | 7-day free trial (`worker/lib/pro-trial.js`, default 7 days); checkout asks for a card. Every report unlocked. |
-| Agency Workspace | $149.99 a month | Branded client reports, the audit widget, 25 client sites (`shared/offers.js`). |
+| Pro | $99 a month | 7-day free trial (`worker/lib/pro-trial.js`, default 7 days); checkout asks for a card. Every report unlocked. |
+| Agency Workspace | $249 a month | Branded client reports, the audit widget, 25 client sites (`shared/offers.js`). |
 
 Pro and Agency Workspace amounts live only in Dodo, not in code. Check
 `https://seofixkit.com/pricing` shows these exact amounts before you paste them into
@@ -64,8 +64,8 @@ Fix Pack as $299, or drop its price, since store reviews can take weeks.
 - **Pricing in the listing** (billed through Shopify at the same prices, per `docs/shopify-app-store.md`; Shopify reads them from the Dodo products):
   - Free: check pages and see your score and problem counts.
   - Fix Pack: $299 one-time, per report. Review takes weeks, so the listing will go live after the early bird ends on 12 January 2027; if it is approved before then, Shopify charges the $99 early-bird price until you raise the Dodo price on 13 January.
-  - Pro: $49.99 every 30 days, 7-day free trial.
-  - Agency Workspace: $149.99 every 30 days.
+  - Pro: $99 every 30 days, 7-day free trial.
+  - Agency Workspace: $249 every 30 days.
 - **Category**: Marketing and conversion, then the SEO category the form offers.
 - **Search terms** (check the form for the limit): `seo audit`, `ai search`, `structured data`, `meta description`, `alt text`
 - **Support URL**: `https://seofixkit.com/support`

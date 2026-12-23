@@ -23,7 +23,7 @@ homework"). Nothing here has been submitted.
 - **Free tool link**: `https://seofixkit.com/check` (no account)
 - **Other links**: `https://seofixkit.com/demo`, `https://seofixkit.com/methodology`, `https://seofixkit.com/pricing`
 - **Support**: `support@seofixkit.com`, `https://seofixkit.com/support`
-- **Pricing model**: Freemium. Free; Fix Pack one-time per report, $99 early-bird price until 12 January 2027, then $299 (a listing that outlives the offer should say $299); Pro $49.99 a month with a 7-day free trial; Agency Workspace $149.99 a month.
+- **Pricing model**: Freemium. Free; Fix Pack one-time per report, $99 early-bird price until 12 January 2027, then $299 (a listing that outlives the offer should say $299); Pro $99 a month or $990 a year, with a 7-day free trial; Agency Workspace $249 a month or $2,490 a year.
 - **Platforms**: Web app. Integrations: WordPress plugin, Shopify app (in review once submitted), Chrome extension (in review once submitted), GitHub pull requests and a GitHub Action, MCP server for Claude, ChatGPT, Cursor and other MCP clients.
 - **Deployment**: Cloud, SaaS.
 - **Company**: founder-run, operated from India (`worker/routes/company-pages.js`).

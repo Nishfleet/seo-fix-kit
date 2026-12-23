@@ -6,7 +6,7 @@ every submission, post and message himself, from his own accounts.
 
 ## Before you submit or send anything
 
-- [ ] Open `https://seofixkit.com/pricing` and confirm: Free; Fix Pack $99 one-time per report, with the line "Early bird: save 67% Regular price $299. Offer ends 12 Jan 2027." (shown from 14 December 2026 to 12 January 2027, and only while Dodo charges $99); Pro $49.99 a month with a 7-day free trial (checkout asks for a card); Agency Workspace $149.99 a month. All amounts come from Dodo, cached for an hour (`worker/lib/plan-pricing.js`); the early-bird dates come from `SEOFIXKIT_LAUNCH_DATE` (`shared/early-bird.js`).
+- [ ] Open `https://seofixkit.com/pricing` and confirm: Free; Fix Pack $99 one-time per report, with the line "Early bird: save 67% Regular price $299. Offer ends 12 Jan 2027." (shown from 14 December 2026 to 12 January 2027, and only while Dodo charges $99); Pro $99 a month with a 7-day free trial (checkout asks for a card); Agency Workspace $249 a month. All amounts come from Dodo, cached for an hour (`worker/lib/plan-pricing.js`); the early-bird dates come from `SEOFIXKIT_LAUNCH_DATE` (`shared/early-bird.js`).
 - [ ] Confirm the GitHub pull request row shows on `/pricing` before any copy mentions pull requests (it appears only when the GitHub App is configured).
 - [ ] Clear the items still marked Open under "Fix before submitting" in `store-listings.md` (the rest are done on this branch).
 - [ ] Store images are in `store-assets/` (`store-assets/README.md` says which file goes in which form field). Screenshots are still yours to take; website screenshots are being captured into `store-assets/screenshots/`.
