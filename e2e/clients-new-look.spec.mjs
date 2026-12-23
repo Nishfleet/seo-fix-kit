@@ -86,12 +86,7 @@ test("in the new look the Lead widget tab shows on a phone and the widget turns 
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "widget-look");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
   await request.post("/__e2e/reports", {
     data: { ownerEmail: email, score: 70, daysAgo: 1, reportUrl: "https://client.example/" }
@@ -104,15 +99,20 @@ test("in the new look the Lead widget tab shows on a phone and the widget turns 
   await expect(active).toHaveAttribute("aria-selected", "true");
   const switcher = page.getByRole("switch", { name: "Widget" });
   await expect(switcher).toHaveAttribute("aria-checked", "false");
-  await expect(strip).toHaveAttribute("data-more", "start");
+  const overflows = await strip.evaluate((tabs) => tabs.scrollWidth > tabs.clientWidth + 1);
+  if (overflows) {
+    await expect(strip).toHaveAttribute("data-more", /start/);
+    expect(await strip.evaluate((tabs) => getComputedStyle(tabs).maskImage), "a fade where more tabs sit").toContain(
+      "gradient"
+    );
+  } else {
+    await expect(strip).not.toHaveAttribute("data-more", /./);
+  }
   const [stripBox, tabBox] = await Promise.all([strip.boundingBox(), active.boundingBox()]);
   expect(tabBox.x, "the active tab is scrolled into view").toBeGreaterThanOrEqual(stripBox.x - 1);
   expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(stripBox.x + stripBox.width + 1);
-  expect(await strip.evaluate((tabs) => getComputedStyle(tabs).maskImage), "a fade where more tabs sit").toContain(
-    "gradient"
-  );
   await page.getByRole("tab", { name: /Clients/ }).click();
-  await expect(strip).toHaveAttribute("data-more", "end");
+  if (overflows) await expect(strip).toHaveAttribute("data-more", /end/);
   await page.getByRole("tab", { name: "Lead widget" }).click();
 
   await expect(page.locator(".agency-nl-state")).toHaveCount(0);

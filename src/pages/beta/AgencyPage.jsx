@@ -104,15 +104,6 @@ export default function AgencyPage() {
       current?.key === key ? { key, dir: current.dir === "desc" ? "asc" : "desc" } : { key, dir: "desc" }
     );
   const tabsRef = useSelectedTabVisible(data ? tab : "");
-  const [tabEdges, setTabEdges] = useState("");
-  useEffect(() => {
-    const strip = tabsRef.current;
-    if (!look || !strip) return undefined;
-    const update = () => setTabEdges(moreEdges(strip));
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, [look, tabsRef, tab, data]);
   const addButton = data?.clients.length > 0 && (
     <button className="app-button" onClick={() => setAdding(true)} type="button">
       {!look && <Icon name="plus" size={14} />}
@@ -166,8 +157,6 @@ export default function AgencyPage() {
             <div
               aria-label="Agency tools"
               className="report-tabs agency-tabs"
-              data-more={look ? tabEdges : undefined}
-              onScroll={look ? (event) => setTabEdges(moreEdges(event.currentTarget)) : undefined}
               ref={tabsRef}
               role="tablist"
             >
@@ -229,12 +218,6 @@ export default function AgencyPage() {
       )}
     </div>
   );
-}
-
-function moreEdges(strip) {
-  const left = Math.abs(strip.scrollLeft);
-  const rest = strip.scrollWidth - strip.clientWidth;
-  return [rest > 1 && left > 1 ? "start" : "", rest > 1 && left < rest - 1 ? "end" : ""].filter(Boolean).join(" ");
 }
 
 const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
