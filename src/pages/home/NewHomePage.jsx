@@ -86,7 +86,13 @@ export function NewHomePage() {
 
   return (
     <div className="nh">
-      <SiteHeader />
+      <SiteHeader
+        navEnd={
+          <a className="nav-cta" href="/check">
+            Check a page
+          </a>
+        }
+      />
 
       <main id="main">
         <section className="home-hero" aria-labelledby="page-title">
@@ -232,12 +238,37 @@ export function NewHomePage() {
             <p className="home-copy">
               Create a free account to audit up to 1,000 pages, keep reports for 30 days and track your score.
             </p>
-            <AccessForm />
+            <AccessForm Sent={AccessSent} />
           </div>
         </section>
       </main>
 
       <SiteFooter />
+    </div>
+  );
+}
+
+function AccessSent({ accessUrl, email, onReset }) {
+  return (
+    <div className="landing-form access-sent" id="get-started" role="status">
+      <p className="access-sent-title">Check your inbox</p>
+      <p>
+        We sent a sign-in link and a code to <strong>{email}</strong>. The link expires in 15 minutes.
+      </p>
+      <p className="access-sent-actions">
+        {accessUrl ? (
+          <a className="inline-link" href={accessUrl}>
+            Open local access link
+          </a>
+        ) : (
+          <a className="inline-link" href={`/beta?code=1&email=${encodeURIComponent(email)}`}>
+            Enter the code instead
+          </a>
+        )}
+        <button className="inline-link" onClick={onReset} type="button">
+          Use a different email
+        </button>
+      </p>
     </div>
   );
 }

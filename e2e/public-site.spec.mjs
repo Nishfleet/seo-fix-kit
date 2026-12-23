@@ -1113,4 +1113,161 @@ test.describe("new public look", () => {
       expect(raw, path).toBe(0);
     }
   });
+  test("the sample report's raw and rendered headings fit their columns on a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/demo?look=new");
+    await page.getByRole("tab", { name: /Raw vs rendered/ }).click();
+    const cut = await page
+      .locator(".demo-proof thead th")
+      .evaluateAll(
+        (cells) => cells.filter((cell) => cell.clientWidth && cell.scrollWidth > cell.clientWidth + 1).length
+      );
+    expect(cut).toBe(0);
+  });
+
+  test("nothing runs off a 320px screen on the product pages, the home page and support", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    for (const path of ["/rendered-vs-static-seo-audit", "/?look=new", "/support"]) {
+      await page.goto(path.includes("?") ? path : `${path}?look=new`);
+      await page.waitForLoadState("networkidle");
+      const over = await page.evaluate(() => {
+        const width = document.documentElement.clientWidth;
+        return [...document.querySelectorAll("main *")]
+          .filter((element) => !element.closest("[role=tablist], .demo-scroll, pre, .tour-tabs"))
+          .filter((element) => {
+            const box = element.getBoundingClientRect();
+            return box.width > 0 && box.right > width + 1;
+          })
+          .map((element) => element.tagName + "." + element.className)
+          .slice(0, 3);
+      });
+      expect(over, path).toEqual([]);
+    }
+  });
+
+  test("the home evidence table stays inside its card on a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/?look=new");
+    const fits = await page
+      .locator(".evidence-table")
+      .first()
+      .evaluate((table) => {
+        const card = table.closest(".evidence-card");
+        const inner = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
+        return table.getBoundingClientRect().right <= inner + 1;
+      });
+    expect(fits).toBe(true);
+  });
+
+  test("a wrong address sent from the home page shows the same inline error on the page check", async ({ page }) => {
+    await page.goto("/pricing?look=new");
+    await page.evaluate(() => (window.location.href = "/check?look=new&url=not%20a%20url"));
+    await page.waitForURL(/\/check\?/);
+    await expect(page.locator("#url-field-error")).toBeVisible();
+    await expect(page.locator("#url-input")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("main .result.show .error-box")).toHaveCount(0);
+  });
+
+  test("after signing up on the home page the form becomes a confirmation that names the address", async ({ page }) => {
+    await page.route("**/api/access/request", (route) =>
+      route.fulfill({
+        json: { ok: true, status: "sent", message: "Check your email. We sent you a sign-in link and a code." }
+      })
+    );
+    await page.goto("/?look=new");
+    await page.waitForFunction(() => document.querySelector(".nh") && document.querySelector("#site-nav[data-keys]"));
+    await page.locator("#email").fill("you@shop.example");
+    await page.locator("#get-started").getByRole("button", { name: "Start free" }).click();
+    const sent = page.locator(".access-sent");
+    await expect(sent).toContainText("you@shop.example");
+    await sent.getByRole("button", { name: "Use a different email" }).click();
+    await expect(page.locator("#email")).toBeVisible();
+  });
+
+  test("the home page's phone menu ends on the main action", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/?look=new");
+    await page.waitForFunction(() => document.querySelector(".nh") && document.querySelector("#site-nav[data-keys]"));
+    await page.locator("[data-site-menu]").click();
+    await expect(page.locator("#site-nav .nav-cta")).toBeVisible();
+    await page.goto("/?look=old");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.locator("#site-nav .nav-cta")).toBeHidden();
+  });
+
+  test("the preview stylesheet is written into the page, so it blocks the first paint and pages don't jump", async ({
+    request
+  }) => {
+    const html = await (await request.get("/support")).text();
+    expect(html).toContain(`d.write('<link rel="stylesheet" href="/new-look-site.css">')`);
+    expect(html).not.toContain('l.href="/new-look-site.css"');
+  });
+
+  test("webhook event names never break mid-word", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/docs/webhooks?look=new");
+    const broken = await page
+      .locator(".event-grid code")
+      .evaluateAll((codes) => codes.filter((code) => code.getClientRects().length > 1).length);
+    expect(broken).toBe(0);
+  });
+
+  test("redirect warnings keep a passing verdict, and hop addresses get the full width on a phone", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.route("**/api/tools/live", (route) =>
+      route.fulfill({
+        json: {
+          url: "http://shop.example/old",
+          finalUrl: "https://shop.example/new",
+          status: 200,
+          chain: [
+            { status: 301, from: "http://shop.example/old", to: "https://shop.example/old" },
+            { status: 302, from: "https://shop.example/old", to: "https://shop.example/new" }
+          ],
+          headers: {}
+        }
+      })
+    );
+    await page.goto("/tools/redirect-checker?look=new");
+    await page.getByLabel("Page URL").fill("http://shop.example/old");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(page.locator(".verdict")).toHaveClass(/verdict-ok/);
+    const widths = await page
+      .locator(".verdict .tool-measure > div")
+      .first()
+      .evaluate((row) => [row.querySelector("dd").getBoundingClientRect().width, row.getBoundingClientRect().width]);
+    expect(widths[0]).toBeGreaterThan(widths[1] * 0.9);
+  });
+
+  test("support ends with a way to get help, and its address fits a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/support?look=new");
+    await expect(page.locator(".support-closer").getByRole("link", { name: "Email support" })).toBeVisible();
+    const fits = await page.locator(".support-mail").evaluate((mail) => {
+      const card = mail.parentElement.getBoundingClientRect();
+      return mail.getBoundingClientRect().right <= card.right + 1;
+    });
+    expect(fits).toBe(true);
+  });
+
+  test("small details: one point, a tall logo link, whole help cards and an unbroken product name", async ({
+    page
+  }) => {
+    await page.goto("/demo?look=new");
+    await expect(page.locator(".demo-issue-meta", { hasText: /−1 pts/ })).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/docs?look=new");
+    expect((await page.locator(".site-header .brand").boundingBox()).height).toBeGreaterThanOrEqual(40);
+    const card = page.locator(".help-cards:not(.related-list) > li").first();
+    const box = await card.boundingBox();
+    await page.mouse.click(box.x + box.width - 12, box.y + box.height - 12);
+    await expect(page).toHaveURL(/\/docs\/[a-z-]+/);
+    await page.goto("/press?look=new");
+    const names = await page
+      .locator("main :is(h1, h2, h3)")
+      .evaluateAll((headings) => headings.filter((heading) => heading.textContent.includes("SEO Fix Kit")).length);
+    expect(names).toBe(0);
+  });
 });

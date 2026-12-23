@@ -462,7 +462,7 @@ export const HeroCheckForm = () => (
   </form>
 );
 
-export function AccessForm() {
+export function AccessForm({ Sent = null } = {}) {
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
   const [status, setStatus] = useState("idle");
@@ -532,6 +532,9 @@ export function AccessForm() {
     }
   }
 
+  if (Sent && status === "success" && codeEmail)
+    return <Sent accessUrl={accessUrl} email={codeEmail} onReset={() => setStatus("idle")} />;
+
   return (
     <form
       className="landing-form"
@@ -560,7 +563,7 @@ export function AccessForm() {
           {status === "submitting" ? "Sending…" : "Start free"}
         </button>
       </div>
-      <label className="honeypot" htmlFor="company">
+      <label aria-hidden="true" className="honeypot" htmlFor="company">
         Company
         <input
           autoComplete="off"

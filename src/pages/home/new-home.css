@@ -672,7 +672,8 @@
 }
 
 .nh .home-title {
-  font-size: clamp(36px, 4.2vw, 56px) !important;
+  font-size: clamp(38px, 5vw, 56px) !important;
+  font-weight: 700;
   letter-spacing: -0.032em !important;
   line-height: 1.04 !important;
 }
@@ -1350,8 +1351,63 @@
   }
 }
 
+@media (max-width: 380px) {
+  .nh .evidence-card {
+    padding-inline: 12px;
+  }
+
+  .nh .evidence-table {
+    font-size: 13px;
+  }
+
+  .nh .evidence-table th,
+  .nh .evidence-table td {
+    padding: 8px 6px;
+  }
+
+  .nh .evidence-table thead th,
+  .nh .evidence-table td {
+    white-space: normal;
+  }
+}
+
 .nh .crawl-demo-toggle {
   margin: -12px -8px;
   min-height: 40px;
   padding: 12px 8px;
+}
+
+.nh .access-sent {
+  background: var(--surface-card, #fff);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  display: grid;
+  gap: 6px;
+  padding: 16px 20px;
+  text-align: left;
+}
+
+.nh .access-sent p {
+  margin: 0;
+}
+
+.nh .access-sent-title {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+
+.nh .access-sent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.nh .access-sent button.inline-link {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
 }

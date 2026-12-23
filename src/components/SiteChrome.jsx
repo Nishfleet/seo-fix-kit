@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
 
-export function SiteHeader() {
+export function SiteHeader({ navEnd = null }) {
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState(null);
   const navRef = useRef(null);
@@ -20,21 +20,9 @@ export function SiteHeader() {
       if (!gone && navRef.current)
         unwire = wireHeader({ nav: navRef.current, button: menuButtonRef.current, state, setOpen, setGroup });
     });
-    const onClick = (event) => {
-      if (!event.target.closest("[data-nav-group]")) setGroup(null);
-    };
-    const wide = window.matchMedia("(min-width: 761px)");
-    const onWide = () => {
-      setOpen(false);
-      setGroup(null);
-    };
-    document.addEventListener("click", onClick);
-    wide.addEventListener("change", onWide);
     return () => {
       gone = true;
       unwire?.();
-      document.removeEventListener("click", onClick);
-      wide.removeEventListener("change", onWide);
     };
   }, []);
 
@@ -96,6 +84,7 @@ export function SiteHeader() {
                 </a>
               )
             )}
+            {navEnd}
           </nav>
           <div className="site-header-actions">
             <a className="btn btn-primary btn-sm header-cta" href="/check">

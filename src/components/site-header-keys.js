@@ -35,6 +35,13 @@ export function wireHeader({ nav, button, state, setOpen, setGroup }) {
       button.focus();
     }
   });
+  listen(document, "click", (event) => {
+    if (!(/** @type {Element} */ (event.target).closest("[data-nav-group]"))) setGroup(() => null);
+  });
+  listen(window.matchMedia("(min-width: 761px)"), "change", () => {
+    setOpen(false);
+    setGroup(() => null);
+  });
   for (const box of nav.querySelectorAll("[data-nav-group]")) {
     const trigger = /** @type {HTMLElement} */ (box.querySelector("button"));
     const id = trigger.getAttribute("aria-controls").replace("site-nav-", "");
