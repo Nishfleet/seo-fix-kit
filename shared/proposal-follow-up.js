@@ -19,6 +19,13 @@ export function cleanNextStepOn(value, now = Date.now()) {
   return day;
 }
 
+export function liveNextStepOn(value, now = Date.now()) {
+  const day = String(value || "").trim();
+  if (!DATE.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`))) return "";
+  if (dayOf(Date.parse(`${day}T00:00:00Z`)) !== day || day < dayOf(now)) return "";
+  return day;
+}
+
 export function followUpDue(row = {}, now = Date.now()) {
   const day = String(row.next_step_on ?? row.nextStepOn ?? "");
   const answer = String(row.answer || "");

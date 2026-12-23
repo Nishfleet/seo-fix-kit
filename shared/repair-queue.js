@@ -1,5 +1,6 @@
 import { issuePatternKey } from "./fix-patterns.js";
 import { cleanText, severityRank, slug } from "./text.js";
+import { onSite } from "./url.js";
 
 const QUEUE_STATUSES = new Set([
   "open",
@@ -88,7 +89,7 @@ function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
   }
 
   return items
-    .filter((item) => item.issueId && item.title)
+    .filter((item) => item.issueId && item.title && onSite(item.pageUrl, report.url || report.origin))
     .sort((a, b) => severityRank(a.severity) - severityRank(b.severity) || a.priority - b.priority)
     .slice(0, REPAIR_QUEUE_ITEM_LIMIT)
     .map((item, index) => ({ ...item, priority: index + 1 }));

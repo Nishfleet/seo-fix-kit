@@ -768,6 +768,99 @@ test("a proposal counts one problem on several pages once, and its score is the 
   assert.equal(proposalScore({ ...report, score: 90 }, items), 100);
 });
 
+test("a proposal and the repair queue keep only fixes on the report's own site", async () => {
+  const { proposalPlan, proposalScore } = await import("../shared/proposal-scope.js");
+  const { deriveRepairQueueItems } = await import("../shared/repair-queue.js");
+  const { sentProposalScope } = await import("../shared/agency-kit.js");
+  const report = {
+    url: "https://orbitbikes.example/",
+    score: 53,
+    repairPlan: [
+      {
+        severity: "warning",
+        title: "Missing H1 on /bikes",
+        pageUrl: "https://www.orbitbikes.example/bikes",
+        scoreGain: 13
+      },
+      {
+        severity: "warning",
+        title: "Missing title on /shop",
+        pageUrl: "https://shop.orbitbikes.example/",
+        scoreGain: 4
+      },
+      {
+        severity: "warning",
+        title: "Hero image is lazy-loaded on /guides/oak-shelf-1",
+        pageUrl: "https://fernway-supply.example/guides/oak-shelf-1",
+        scoreGain: 20
+      },
+      { severity: "notice", title: "Refresh the buying guide", scoreGain: 0 }
+    ],
+    findings: [
+      { id: "f1", severity: "warning", title: "Missing H1 on /bikes", pageUrl: "https://www.orbitbikes.example/bikes" },
+      {
+        id: "f2",
+        severity: "warning",
+        title: "Hero image is lazy-loaded on /guides/oak-shelf-1",
+        pageUrl: "https://fernway-supply.example/guides/oak-shelf-1"
+      }
+    ]
+  };
+  assert.deepEqual(
+    proposalPlan(report).map((item) => item.title),
+    ["Missing H1 on /bikes", "Missing title on /shop", "Refresh the buying guide"]
+  );
+  const items = proposalItems(report, []);
+  assert.equal(items.length, 3);
+  assert.equal(items[0].pageUrl, "https://www.orbitbikes.example/bikes");
+  assert.equal(proposalScore(report, proposalItems(report, ["Hero image is lazy-loaded on /guides/oak-shelf-1"])), 53);
+  assert.equal(proposalScore(report, items), 53 + 13 + 4);
+
+  const stored = [
+    ...items,
+    {
+      title: "Blog posts noindex on /blog/oak-shelf-1",
+      severity: "warning",
+      scoreGain: 9,
+      pageUrl: "https://fernway-supply.example/blog/oak-shelf-1"
+    }
+  ];
+  const scope = sentProposalScope(stored, 53, 98, "orbitbikes.example");
+  assert.deepEqual(
+    scope.items.map((item) => item.title),
+    ["Missing H1 on /bikes", "Missing title on /shop", "Refresh the buying guide"]
+  );
+  assert.equal(scope.projectedScore, 70);
+  assert.equal(sentProposalScope(stored, null, null, "orbitbikes.example").items.length, 3);
+  const html = proposalHtml({
+    proposal: {
+      title: "Plan",
+      host: "orbitbikes.example",
+      items: scope.items,
+      score: 53,
+      projectedScore: scope.projectedScore
+    }
+  });
+  assert.doesNotMatch(html, /oak-shelf|Blog posts|Hero image/);
+
+  const queue = deriveRepairQueueItems(report, [
+    { id: "q1", issue_id: "old", title: "Blog posts noindex", page_url: "https://fernway-supply.example/blog/x" }
+  ]);
+  assert.ok(queue.length > 0);
+  assert.ok(
+    queue.every((item) => !item.pageUrl || item.pageUrl.includes("orbitbikes.example")),
+    JSON.stringify(queue)
+  );
+  assert.ok(!queue.some((item) => /Hero image|noindex/.test(item.title)));
+});
+
+test("the client panel says its implementation figure counts page problems found, not fixes sent", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../src/pages/beta/AgencyPage.jsx", import.meta.url), "utf8");
+  assert.match(source, /plural\(implementation\.recommended, "page problem"\)\} found since/);
+  assert.doesNotMatch(source, /fixes you sent/);
+});
+
 test("a client link paused by a lapsed plan names the agency, and the agency sees why", async () => {
   const { db, env, call } = world();
   env.SEOFIXKIT_TEASER_REPORTS = "true";

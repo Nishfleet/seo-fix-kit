@@ -1,10 +1,11 @@
 import { issuePatternKey } from "./fix-patterns.js";
+import { onSite } from "./url.js";
 
 export function proposalPlan(report = {}, limit = 30) {
   const plan = Array.isArray(report.repairPlan) ? report.repairPlan : [];
   const groups = new Map();
   for (const item of plan) {
-    if (!item?.title) continue;
+    if (!item?.title || !onSite(item.pageUrl, report.url || report.origin)) continue;
     const key = issuePatternKey(item.title);
     const group = groups.get(key);
     if (group) {

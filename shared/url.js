@@ -14,6 +14,13 @@ export function bareHost(value = "") {
   return hostname(value).replace(/^www\./, "");
 }
 
+export function onSite(value = "", site = "") {
+  const host = bareHost(value);
+  const own = bareHost(site);
+  if (!host || !own) return true;
+  return host === own || host.endsWith(`.${own}`) || own.endsWith(`.${host}`);
+}
+
 export function safeOrigin(value = "") {
   return parseUrl(value)?.origin || "";
 }
