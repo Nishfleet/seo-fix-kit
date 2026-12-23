@@ -54,6 +54,7 @@ npx playwright test e2e/<spec>.spec.mjs -g "<test title>" --project desktop \
 
 - Handles: use ARIA roles and names (`getByRole("button", { name: "Email me a sign-in link" })`), route paths from `ROOT_PUBLIC_PATHS` (`shared/audit-engine.js`) and `APP_SECTIONS` (`src/lib/app-sections.js`). Never CSS position or tab order.
 - Sign-in on the test server: submit the form, then read the link from `GET /__e2e/emails?to=<email>` (`signInLinkFor` in `e2e/fixtures.mjs`). Seed a report with `POST /__e2e/reports {"ownerEmail": ...}`. These helper routes exist only on the test server, never in production.
+- MCP tools: `node e2e/drive.mjs mcp <tool> '<json arguments>'` runs one call against its own fresh test server and prints the answer and the database rows it wrote. See `features/mcp.md`.
 - A new journey: add a test to the matching `e2e/*.spec.mjs` and run it as above. Do not drive the app with ad-hoc scripts.
 
 ## Evidence

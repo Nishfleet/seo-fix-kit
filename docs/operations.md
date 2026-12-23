@@ -201,12 +201,36 @@ endpoint answers 404 without it). The Worker alerts after two failures in a
 row; the run fails only when it cannot record its results. The weekly
 `d1-export.yml` reports its result to the same endpoint as a heartbeat.
 
+To prove an alert reaches a person, run the Synthetic checks workflow by
+hand with "Only send a test alert" ticked. It calls `POST /api/ops/test-alert`
+with the same token, and the Worker sends one test line the way every alert
+goes: push to `ALERT_NTFY_URL` and `SLACK_ALERT_WEBHOOK_URL`, and email to the
+admin address. The run fails, and says which way was skipped, when nothing
+carried it. Do this after changing any alert secret.
+
 After every deploy, the deploy job runs `node server/smoke-production.mjs
 deploy`: every `/api/health` field true, `/api/deep-health` ready
 (bindings, schema, checkout, and the Dodo webhook signature self-test, which
 signs and verifies a sample payload with the configured secret without
 exposing it), the `/check` heading, and the MCP check above. Any failure
 rolls back to the previous Worker version.
+
+## Migrations
+
+The deploy job applies new D1 migrations before it deploys the Worker, and a
+failed smoke check rolls the Worker back, but never the database. So every
+migration must work under the code before it: the version serving while the
+migration applies, and the version a rollback returns to.
+
+- **Expand:** a migration only adds: tables, columns (with a `DEFAULT` when
+  `NOT NULL`), indexes, rows.
+- **Contract:** dropping or renaming a table or column waits until a merged
+  PR has stopped reading it. That later migration carries a
+  `-- contract: nothing reads <name> since #<PR>` line.
+- `test/migration-safety.test.mjs` refuses `DROP TABLE`, `DROP COLUMN` and
+  `RENAME` in any migration after 0263 without that line. SQLite's
+  rebuild-a-table pattern (create, copy, drop, rename) counts as a contract
+  step.
 
 ## Scheduled work
 
@@ -350,7 +374,7 @@ and otherwise once a year.
 
 | Area | Names | Rotate by |
 | --- | --- | --- |
-| Admin and sessions | `ADMIN_EXPORT_TOKEN`, `SEOFIXKIT_COOKIE_SECRET`, `BETA_ACCESS_PASSWORD`, `INTERNAL_EMAIL_TOKEN` | Setting a new value. Rotating the cookie secret signs everyone out. |
+| Admin and sessions | `ADMIN_EXPORT_TOKEN`, `SEOFIXKIT_COOKIE_SECRET`, `BETA_ACCESS_PASSWORD`, `INTERNAL_EMAIL_TOKEN` | Setting a new value. Rotating the cookie secret signs everyone out. `BETA_ACCESS_PASSWORD` signs in founder emails only. |
 | Encryption at rest | `FIX_APPLY_ENCRYPTION_KEY`, `GOOGLE_TOKEN_KEY` | Do not rotate casually: stored CMS and Google tokens become unreadable and customers must reconnect. |
 | Payments | `DODO_SEOFIXKIT_API_KEY`, `DODO_SEOFIXKIT_WEBHOOK_SECRET`, `DODO_SEOFIXKIT_WEBHOOK_KEY`, `DODO_SEOFIXKIT_BRAND_ID`, `DODO_SEOFIXKIT_BUSINESS_ID`, `DODO_SEOFIXKIT_PRODUCT_*_ID`, `DODO_SEOFIXKIT_ENVIRONMENT` | Dodo dashboard, Developer: new key, update secret, delete old key. |
 | GitHub fix PRs | `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_PRIVATE_KEY` | GitHub App settings: new private key or client secret, update, revoke old. |

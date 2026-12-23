@@ -600,9 +600,14 @@ test.describe("new public look", () => {
     await page.goto("/press?look=new");
     const cards = page.locator("main .brand-previews a");
     expect(await cards.count()).toBeGreaterThanOrEqual(5);
-    const loaded = await page
-      .locator("main .brand-previews img")
-      .evaluateAll((images) => images.every((image) => image.complete && image.naturalWidth > 0));
+    const loaded = await page.locator("main .brand-previews img").evaluateAll(async (images) => {
+      for (const image of images) {
+        image.loading = "eager";
+        image.scrollIntoView();
+      }
+      await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
+      return images.every((image) => image.complete && image.naturalWidth > 0);
+    });
     expect(loaded).toBe(true);
   });
 
@@ -2190,5 +2195,132 @@ test.describe("new public look", () => {
         await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
       }
     }
+  });
+
+  test.describe("slow first loads", () => {
+    test.use({ allowFailedRequests: true });
+
+    test("a home page that fell back on a slow load keeps its look, the typed address and focus when the script arrives", async ({
+      page
+    }) => {
+      let release;
+      const held = new Promise((resolve) => (release = resolve));
+      await page.route(/\/assets\/index-[^/]*\.js$/, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto("/?look=new", { waitUntil: "commit" });
+      await page.locator("#hero-url").waitFor({ state: "attached" });
+      await page.evaluate(() => document.documentElement.setAttribute("data-boot", "old"));
+      const size = await page.locator("h1").evaluate((node) => getComputedStyle(node).fontSize);
+      await page.locator("#hero-url").click();
+      await page.keyboard.type("typed.example");
+      release();
+      await page.waitForFunction(() =>
+        Object.keys(document.getElementById("root")).some((key) => key.startsWith("__react"))
+      );
+      await page.waitForTimeout(300);
+      await expect(page.locator("#hero-url")).toHaveValue("typed.example");
+      await expect(page.locator("#hero-url")).toBeFocused();
+      await expect(page.locator("html")).not.toHaveAttribute("data-look", "new");
+      expect(await page.locator("h1").evaluate((node) => getComputedStyle(node).fontSize)).toBe(size);
+    });
+  });
+
+  test("the home check catches an address that isn't one before leaving the page", async ({ page }) => {
+    await page.goto("/?look=new");
+    const field = page.locator("#hero-url");
+    await field.fill("not a url");
+    await field.press("Enter");
+    await expect(page.locator("#hero-url-error")).toHaveText("Enter a full address, like example.com/about.");
+    await expect(page).toHaveURL(/\/\?look=new$/);
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+  });
+
+  test("opening the page check with an address from a link lands focus on its button", async ({ page }) => {
+    for (let run = 0; run < 3; run += 1) {
+      await page.goto("/?look=new");
+      await page.goto("/check?look=new&url=example.com");
+      await page.waitForLoadState("load");
+      await expect(page.locator("#check-button")).toBeFocused();
+    }
+  });
+
+  test("the free tools page check accepts a bare domain and explains an empty field inline", async ({ page }) => {
+    await page.goto("/tools?look=new");
+    const field = page.locator("#tools-check-url");
+    await expect(field).toHaveAttribute("type", "text");
+    await field.press("Enter");
+    await expect(page.locator("#tools-check-error")).toBeVisible();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(page).toHaveURL(/\/tools\?/);
+    await field.fill("not a url");
+    await expect(page.locator("#tools-check-error")).toBeHidden();
+    await field.press("Enter");
+    await expect(page).toHaveURL(/\/check\?url=not\+a\+url/);
+    await expect(page.locator("#url-field-error")).toBeVisible();
+    await expect(page.locator("#url-input")).toBeFocused();
+  });
+
+  test("next-step link cards share a height, carry an arrow, and sit under one divider", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/check?look=new");
+    const links = page.locator("main .next-step .next-links a");
+    await expect(links).toHaveCount(2);
+    const shapes = await links.evaluateAll((nodes) =>
+      nodes.map((node) => [node.getBoundingClientRect().height, getComputedStyle(node, "::after").content])
+    );
+    expect(Math.abs(shapes[0][0] - shapes[1][0])).toBeLessThan(1);
+    for (const [, arrow] of shapes) expect(arrow).toContain("→");
+    const lastFaq = page.locator("main .band:has(+ .next-step) > .faq > details").last();
+    expect(await lastFaq.evaluate((node) => getComputedStyle(node).borderBottomWidth)).toBe("0px");
+    await page.goto("/pricing?look=new");
+    const lone = page.locator("main .next-step .next-links a");
+    await expect(lone).toHaveCount(1);
+    expect((await lone.boundingBox()).width).toBeGreaterThan(500);
+  });
+
+  test("the chat panel's close button is a full tap target and its fields don't zoom phones", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/support?look=new");
+    await page.locator("#sfk-chat .sfk-chat-toggle").click();
+    const close = page.locator("#sfk-chat .sfk-chat-close");
+    await expect(close).toBeVisible();
+    const box = await close.boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(40);
+    expect(box.height).toBeGreaterThanOrEqual(40);
+    const sizes = await page
+      .locator("#sfk-chat :is(textarea, input:not([type='hidden']):not(.sfk-chat-trap))")
+      .evaluateAll((nodes) => nodes.map((node) => parseFloat(getComputedStyle(node).fontSize)));
+    expect(sizes.length).toBeGreaterThan(0);
+    for (const size of sizes) expect(size).toBeGreaterThanOrEqual(16);
+  });
+
+  test("tool text boxes are at least 16px on touch screens", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "touch screens");
+    for (const path of ["/tools/hreflang", "/tools/meta-tags"]) {
+      await page.goto(`${path}?look=new`);
+      const sizes = await page
+        .locator("main .tool-textarea")
+        .evaluateAll((nodes) => nodes.map((node) => parseFloat(getComputedStyle(node).fontSize)));
+      expect(sizes.length, path).toBeGreaterThan(0);
+      for (const size of sizes) expect(size, path).toBeGreaterThanOrEqual(16);
+    }
+  });
+
+  test("with the phone menu open the header is solid, and the integrations chips fade at the cut edge", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/pricing?look=new");
+    await page.getByRole("button", { name: "Menu" }).click();
+    const header = page.locator(".site-header");
+    expect(await header.evaluate((node) => getComputedStyle(node).backdropFilter)).toBe("none");
+    await page.goto("/integrations?look=new");
+    const chips = page.locator("main .group-chips");
+    await expect(chips).toBeVisible();
+    expect(await chips.evaluate((node) => getComputedStyle(node).maskImage)).toContain("linear-gradient");
   });
 });

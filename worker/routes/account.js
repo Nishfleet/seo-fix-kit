@@ -524,8 +524,11 @@ const DeleteAccountBody = body({ confirmEmail: text(254) });
 async function deleteOwnAccount(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (access.accessMode === "founder-override") {
-    return jsonNoStore({ error: "Founder sessions can't delete accounts. Use the admin deletion endpoint." }, 403);
+  if (access.accessMode === "founder-override" || access.accessMode === "support") {
+    return jsonNoStore(
+      { error: "Founder and support sessions can't delete accounts. Use the admin deletion endpoint." },
+      403
+    );
   }
   const parsed = await parseJsonBody(request, DeleteAccountBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);

@@ -30,7 +30,10 @@ import {
 import { body, email, isoDateSchema, optionalEmail, parseJsonBody, text, z } from "../lib/validation.js";
 import { deleteAccount, deletionBlockedMessage } from "../lib/account-deletion.js";
 import { eraseSubjectData, exportSubjectData } from "../lib/subject-data.js";
-import { adminAccessStatus, adminDeniedJson, createBetaSession, logAdminAction } from "../lib/auth.js";
+import { adminAccessStatus, adminDeniedJson, createBetaSession, isFounderEmail, logAdminAction } from "../lib/auth.js";
+import { recordWorkspaceEvent } from "../lib/audit-log.js";
+import { supportSignInMessage } from "../lib/account-emails.js";
+import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
 import { countRows } from "../lib/db.js";
 import { latencyOverBudget, speedDigestLines } from "../lib/performance.js";
 import { summarizeAccessEvents } from "../lib/access-events.js";
@@ -38,7 +41,7 @@ import { PRESERVED_FIX_REQUEST_STATUSES, hydrateReportRow, preserveFixRequestRep
 import { repairProposalSummaryForFixRequest } from "../lib/repair-proposal-summary.js";
 import { fixRequestResponse } from "../lib/serializers.js";
 import { pushAlertTargets, sendPushAlert } from "../lib/push-alerts.js";
-import { reliabilityAlerts, reliabilityDigest } from "../lib/reliability.js";
+import { opsTokenValid, reliabilityAlerts, reliabilityDigest } from "../lib/reliability.js";
 import { DEFAULT_INVITE_TTL_DAYS, randomInviteCode } from "./access.js";
 import { summarizeIssuePatterns } from "./reports.js";
 import {
@@ -173,6 +176,9 @@ async function exportLeadsCsv(request, env) {
   });
 }
 
+/** @type {number} how long an admin-made support session lasts */
+const SUPPORT_SESSION_SECONDS = 30 * 60;
+
 async function createAdminBetaSession(request, env) {
   const admin = await adminAccessStatus(request, env, "create-beta-proof-session");
   if (!admin.ok) return adminDeniedJson(admin);
@@ -182,15 +188,37 @@ async function createAdminBetaSession(request, env) {
   const { ownerEmail } = parsed.data;
   if (!ownerEmail) return jsonNoStore({ error: "Enter a valid owner email." }, 400);
 
+  const founder = await isFounderEmail(env, ownerEmail);
+  const accessMode = founder ? "founder-override" : "support";
   const session = await createBetaSession(request, env, {
     ownerEmail,
     inviteId: null,
-    accessMode: "founder-override",
-    signInMethod: "founder"
+    accessMode,
+    signInMethod: founder ? "founder" : "support",
+    ttlSeconds: SUPPORT_SESSION_SECONDS
   });
   await logAdminAction(request, env, "create-beta-proof-session", true, admin.actorEmail, ownerEmail);
+  await recordWorkspaceEvent(env, request, {
+    ownerEmail,
+    action: "support.signed_in",
+    target: `until ${session.expiresAt.slice(11, 16)} UTC`,
+    actor: admin.actorEmail
+  });
+  if (!founder && isEmailConfigured(env)) {
+    try {
+      const language = await recipientLanguage(env, ownerEmail).catch(() => "en");
+      const message = await localizeEmail(
+        (t) => supportSignInMessage({ minutes: SUPPORT_SESSION_SECONDS / 60, t }),
+        await dictionaryFor(env, language),
+        language
+      );
+      await sendWorkerEmail(env, { to: ownerEmail, ...message, tag: "support-sign-in" });
+    } catch (error) {
+      console.error("Support sign-in notice failed", error?.message || "");
+    }
+  }
 
-  const response = jsonNoStore({ ok: true, ownerEmail, accessMode: "founder-override", expiresAt: session.expiresAt });
+  const response = jsonNoStore({ ok: true, ownerEmail, accessMode, expiresAt: session.expiresAt });
   response.headers.append("set-cookie", session.cookie);
   return response;
 }
@@ -505,10 +533,10 @@ async function updateFixRequestAdmin(request, env) {
     ? JSON.stringify(finalReportStatus.beforeAfterSummary)
     : existing.before_after_summary_json || "";
 
-  await env.WAITLIST_DB.prepare(
+  const saved = await env.WAITLIST_DB.prepare(
     `UPDATE fix_requests SET status = ?, assigned_to = ?, admin_note = ?, customer_note = ?, delivery_url = ?,
       final_report_id = ?, due_at = ?, next_update_at = ?, status_reason = ?, in_progress_at = ?, delivered_at = ?,
-      before_after_summary_json = ?, updated_at = ? WHERE id = ?`
+      before_after_summary_json = ?, updated_at = ? WHERE id = ? AND status IS ? AND updated_at IS ?`
   )
     .bind(
       requestedStatus,
@@ -524,9 +552,17 @@ async function updateFixRequestAdmin(request, env) {
       deliveredAt,
       beforeAfterSummaryJson,
       now,
-      id
+      id,
+      existing.status,
+      existing.updated_at
     )
     .run();
+  if (!saved?.meta?.changes) {
+    return jsonNoStore(
+      { error: "This order changed while you were editing it. Reload it and try again.", code: "FIX_REQUEST_CHANGED" },
+      409
+    );
+  }
   await syncRepairProposalDeliveryState(env, {
     fixRequestId: id,
     status: requestedStatus,
@@ -788,6 +824,36 @@ async function buildOpsSnapshot(env, options = {}) {
 
 const SERVER_ERROR_ALERT_PER_HOUR = 5;
 
+/** @description Sends one ops alert line the one way every alert goes: push (ntfy, Slack) and an email to the admin address. Email is left out when it isn't configured, or when the admin address is one of our own inboxes the email rules skip. @returns {Promise<{ pushed: number, emailed: boolean, emailSkipped: string }>} */
+async function deliverOpsAlert(env, line) {
+  const adminEmail = adminNotificationEmail(env);
+  const emailReady = Boolean(adminEmail && isEmailConfigured(env));
+  const pushed = await sendPushAlert(env, line);
+  if (!emailReady || shouldSkipOwnedInternalEmail(env, { to: adminEmail, tag: "ops-alert" })) {
+    return { pushed, emailed: false, emailSkipped: emailReady ? "owned_internal_email" : "push_only" };
+  }
+  await sendWorkerEmail(env, {
+    to: adminEmail,
+    ...buildOpsAlertEmail({ appOrigin: "https://seofixkit.com", line }),
+    tag: "ops-alert"
+  });
+  return { pushed, emailed: true, emailSkipped: "" };
+}
+
+/** @description POST /api/ops/test-alert with the ops token: sends a test line through the real alert path, so a person can see an alert arrive. Answers 503 when nothing could carry it. */
+async function sendTestOpsAlert(request, env) {
+  if (!opsTokenValid(request, env)) return jsonNoStore({ error: "Not found." }, 404);
+  const result = await deliverOpsAlert(
+    env,
+    `Test alert sent ${new Date().toISOString()}. If you can read this, SEO Fix Kit ops alerts reach you.`
+  );
+  const delivered = result.pushed > 0 || result.emailed;
+  return jsonNoStore(
+    { ok: delivered, ...result, pushTargets: pushAlertTargets(env).map((target) => target.kind) },
+    delivered ? 200 : 503
+  );
+}
+
 async function sendUrgentOpsAlerts(env) {
   const adminEmail = adminNotificationEmail(env);
   const emailReady = Boolean(adminEmail && isEmailConfigured(env));
@@ -874,25 +940,15 @@ async function sendUrgentOpsAlerts(env) {
       .run();
     if (inserted?.meta?.changes === 0) continue;
     try {
-      const pushed = await sendPushAlert(env, condition.line);
-      if (!emailReady || shouldSkipOwnedInternalEmail(env, { to: adminEmail, tag: "ops-alert" })) {
+      const { pushed, emailed, emailSkipped } = await deliverOpsAlert(env, condition.line);
+      if (!emailed) {
         await env.WAITLIST_DB.prepare(
           `UPDATE ops_digest_runs SET status = ?, error = ?, updated_at = ? WHERE digest_key = ?`
         )
-          .bind(
-            pushed ? "sent" : "skipped",
-            emailReady ? "owned_internal_email" : "push_only",
-            new Date().toISOString(),
-            alertKey
-          )
+          .bind(pushed ? "sent" : "skipped", emailSkipped, new Date().toISOString(), alertKey)
           .run();
         continue;
       }
-      await sendWorkerEmail(env, {
-        to: adminEmail,
-        ...buildOpsAlertEmail({ appOrigin: "https://seofixkit.com", line: condition.line }),
-        tag: "ops-alert"
-      });
       await env.WAITLIST_DB.prepare(
         `UPDATE ops_digest_runs SET status = 'sent', sent_at = ?, updated_at = ? WHERE digest_key = ?`
       )
@@ -1040,6 +1096,7 @@ export {
   getAdminSummary,
   getFunnelSummary,
   sendDailyOpsDigest,
+  sendTestOpsAlert,
   sendUrgentOpsAlerts,
   syncRepairProposalDeliveryState,
   updateFixRequestAdmin

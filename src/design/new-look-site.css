@@ -2056,6 +2056,26 @@
   color: var(--accent);
 }
 
+/* Cards in one row share a height, carry an arrow, and a lone card reads as a full row, not a stub. */
+:root[data-look="new"] body:has(.site-header) main .next-links > li {
+  display: flex;
+}
+
+:root[data-look="new"] body:has(.site-header) main .next-links > li > a {
+  flex: 1;
+}
+
+:root[data-look="new"] body:has(.site-header) main .next-links > li > a:not(:has(.next-arrow))::after {
+  color: var(--accent);
+  content: "→" / "";
+  flex: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .next-step .next-links {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  max-width: 760px;
+}
+
 :root[data-look="new"] body:has(.site-header) .chip-ok {
   background: var(--accent-soft);
   color: #006b46;
@@ -3405,4 +3425,22 @@
     margin-right: 6px;
     vertical-align: 1px;
   }
+}
+
+/* With the phone menu open, the header is solid, so the blur doesn't lay a grey haze over the menu. */
+:root[data-look="new"] body:has(.site-header) .site-header:has(.site-menu-button[aria-expanded="true"]) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) main .group-chips {
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    padding-right: 40px;
+  }
+}
+
+/* A FAQ that ends its band would draw a rule right above the next band's own rule: keep one. */
+:root[data-look="new"] body:has(.site-header) main .band:has(+ .band) > .faq:last-child > details:last-child {
+  border-bottom: 0;
 }

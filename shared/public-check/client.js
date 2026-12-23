@@ -1,27 +1,13 @@
 import { checkHandoffHref } from "./check-handoff.js";
+import { publicUrlError } from "./url.js";
 
-const INVALID_URL = "Enter a valid public website URL.";
+export { publicUrlError };
+
 const STEPS = [
   "Waiting for the page to finish loading…",
   "Comparing the rendered page with the raw HTML…",
   "Checking each problem against the real page…"
 ];
-
-export function publicUrlError(value) {
-  const trimmed = String(value || "").trim();
-  if (!trimmed) return INVALID_URL;
-  const withProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  let parsed;
-  try {
-    parsed = new URL(withProtocol);
-  } catch {
-    return INVALID_URL;
-  }
-  if (!["http:", "https:"].includes(parsed.protocol)) return INVALID_URL;
-  const host = parsed.hostname.toLowerCase();
-  if (!host.includes(".") && !host.includes(":")) return INVALID_URL;
-  return "";
-}
 
 export function scoreTone(score) {
   if (score >= 90) return "good";
@@ -554,6 +540,19 @@ export function cameFromOwnSite(referrer = "", origin = "") {
   }
 }
 
+export function focusOnce(node) {
+  node.focus?.({ preventScroll: true });
+  if (typeof document === "undefined" || document.activeElement === node || document.readyState === "complete") return;
+  globalThis.addEventListener?.(
+    "load",
+    () => {
+      if (node.isConnected && (!document.activeElement || document.activeElement === document.body))
+        node.focus?.({ preventScroll: true });
+    },
+    { once: true }
+  );
+}
+
 export function mount() {
   const form = document.getElementById("check-form");
   const urlInput = document.getElementById("url-input");
@@ -574,7 +573,7 @@ export function mount() {
       result.classList.add("show");
       urlInput.setAttribute("aria-invalid", "true");
       urlInput.setAttribute("aria-describedby", box.id);
-      box.focus?.({ preventScroll: true });
+      focusOnce(box);
       return;
     }
     urlInput.removeAttribute?.("aria-invalid");
@@ -607,7 +606,7 @@ export function mount() {
   if (requested) {
     urlInput.value = requested.trim();
     if (cameFromOwnSite(document.referrer, location.origin)) form.requestSubmit();
-    else button.focus?.();
+    else focusOnce(button);
   }
 }
 

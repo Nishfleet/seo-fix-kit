@@ -4,6 +4,7 @@ import { SiteFooter, SiteHeader } from "../../components/SiteChrome.jsx";
 import { usePaywallPlans } from "../../lib/paywall.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchPublicPlans } from "../../lib/requests.js";
+import { publicUrlError } from "../../../shared/public-check/url.js";
 import { AccessForm, HeroCheckForm, ProofTicker } from "../LandingPage.jsx";
 import { CrawlDemo, CrawlerExample, ProblemExample, ReportWindow } from "./home-demos.jsx";
 import "../../design/new-look-site.css";
@@ -115,6 +116,13 @@ export function NewHomePage() {
       input.focus();
     };
     document.addEventListener("invalid", invalid, true);
+    const checkUrl = (event) => {
+      const input = event.target.querySelector?.("#hero-url");
+      if (!input || !input.value.trim() || !publicUrlError(input.value)) return;
+      event.preventDefault();
+      invalid({ target: input, preventDefault() {} });
+    };
+    document.addEventListener("submit", checkUrl, true);
     const land = (event) => {
       const anchor = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
       if (!anchor) return;
@@ -130,6 +138,7 @@ export function NewHomePage() {
     return () => {
       window.removeEventListener("hashchange", land);
       document.removeEventListener("invalid", invalid, true);
+      document.removeEventListener("submit", checkUrl, true);
       delete root.dataset.theme;
     };
   }, []);

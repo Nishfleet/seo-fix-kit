@@ -8,8 +8,11 @@ const E2E_DIR = new URL("../e2e/", import.meta.url);
 const KINDS = ["seed", "job", "mutate", "read"];
 
 /** @type {Record<string, string>} "METHOD /__e2e/path" of a read-only route that may answer without a scope, with
- *   the reason it can't let one test see another's data. Empty today: every route is scoped. */
-const GLOBAL_READ_ALLOWLIST = {};
+ *   the reason it can't let one test see another's data. No spec may call one. */
+const GLOBAL_READ_ALLOWLIST = {
+  "GET /__e2e/db/dump":
+    "e2e/drive.mjs starts its own test server for one person driving one call and diffs the whole database around it; no spec calls it"
+};
 
 const SEED_SAMPLES = {
   "POST /__e2e/site": { host: "isolation.example" },
@@ -139,6 +142,12 @@ test("the server serves /__e2e only through the route table, and every path the 
     called.filter(({ path }) => !paths.has(path)),
     [],
     "a spec calls a /__e2e path the server doesn't have"
+  );
+  const globalPaths = new Set(routes.filter((route) => route.scope === "global").map((route) => route.path));
+  assert.deepEqual(
+    called.filter(({ name, path }) => name.endsWith(".spec.mjs") && globalPaths.has(path)),
+    [],
+    "a spec reads a global route, so it could see other tests' rows"
   );
 });
 

@@ -54,7 +54,11 @@
   line-height: 1;
   cursor: pointer;
   color: inherit;
-  padding: 4px 8px;
+  padding: 0;
+  min-width: 40px;
+  min-height: 40px;
+  margin: -8px -8px -8px 0;
+  border-radius: var(--radius, 10px);
 }
 #sfk-chat form {
   display: grid;
@@ -67,6 +71,7 @@
 #sfk-chat textarea,
 #sfk-chat input {
   font: inherit;
+  font-size: 16px;
   padding: 8px 12px;
   background: var(--surface-field, #fff);
   color: inherit;

@@ -31,3 +31,4 @@ Each file has an H1, one paragraph, then four H2s in order: `Sub-features`, `How
 - [Free page check](./free-page-check.md): `/check` result card and the hand-off to sign-up.
 - [Sign-in and app sections](./sign-in.md): email link sign-in, the five app sections, sign-out.
 - [Reports and Fix Pack](./reports-fix-pack.md): the report view, filters, top fixes, and buying a Fix Pack.
+- [MCP server](./mcp.md): `/mcp` tools for AI assistants, driven from the command line with `e2e/drive.mjs`.

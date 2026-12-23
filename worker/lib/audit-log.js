@@ -3,6 +3,8 @@ import { cleanText } from "./text.js";
 
 const AUDIT_KEEP_DAYS = 400;
 
+const SUPPORT_ACTOR = "SEO Fix Kit support";
+
 const AUDIT_ACTIONS = Object.freeze({
   "team.member_added": "Teammate added",
   "team.member_removed": "Teammate removed",
@@ -55,6 +57,8 @@ const AUDIT_ACTIONS = Object.freeze({
   "passkey.blocked": "Teammate passkey blocked",
   "session.revoked": "Device signed out",
   "session.revoked_all": "Signed out everywhere",
+  "session.access_password": "Signed in with the access password",
+  "support.signed_in": "SEO Fix Kit support signed in",
   "issues.bulk_updated": "Problems updated in bulk",
   "comment.added": "Comment added",
   "comment.deleted": "Comment deleted",
@@ -185,13 +189,14 @@ async function sessionOwner(env, request) {
   const token = sessionToken(request);
   if (!token) return { owner: "", actor: "" };
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT s.owner_email, m.owner_email AS workspace FROM beta_sessions s LEFT JOIN team_members m ON m.owner_email =
+    `SELECT s.owner_email, s.access_mode, m.owner_email AS workspace FROM beta_sessions s LEFT JOIN team_members m ON m.owner_email =
       s.workspace_owner AND m.member_email = s.owner_email AND m.status = 'active' AND (m.revoked_at IS NULL OR
       m.revoked_at = '') WHERE s.token_hash = ? LIMIT 1`
   )
     .bind(await sha256Hex(token))
     .first();
-  return { owner: row?.workspace || row?.owner_email || "", actor: row?.owner_email || "" };
+  const actor = row?.access_mode === "support" ? SUPPORT_ACTOR : row?.owner_email || "";
+  return { owner: row?.workspace || row?.owner_email || "", actor };
 }
 
 async function auditRouteResponse(env, request, routeKey, params, response) {

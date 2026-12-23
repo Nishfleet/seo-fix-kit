@@ -6,8 +6,11 @@ import {
   betaAccessStatus,
   betaSessionTokenFromRequest,
   clearSessionCookies,
-  createBetaSession
+  createBetaSession,
+  isFounderEmail,
+  logAdminAction
 } from "../lib/auth.js";
+import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safety.js";
 import { safeBetaReturnPath } from "../../shared/public-check/check-handoff.js";
 import { dnsRecordCheck } from "../lib/dns.js";
@@ -501,6 +504,8 @@ async function betaLogin(request, env) {
     accessMode: invite.accessMode,
     signInMethod: "invite-code"
   });
+  if (invite.accessMode === "founder-override")
+    await recordWorkspaceEvent(env, request, { ownerEmail, action: "session.access_password" });
   await recordAccessEvent(env, {
     step: "session_created",
     funnelKey: funnelKeyFromRequest(request, body),
@@ -950,14 +955,26 @@ async function accessLinkQuotaStatus(request, env, ownerEmail = "") {
   return checkQuotaSet(env, checks);
 }
 
+/** @type {string} admin_audit_log action for every sign-in with BETA_ACCESS_PASSWORD; success = 1 for a founder account, 0 when refused */
+export const ACCESS_PASSWORD_ACTION = "access-password-sign-in";
+
+const INVITE_NOT_FOUND = Object.freeze({
+  ok: false,
+  status: 401,
+  error: "That invite code was not found. Check it for typos, or sign in with an email link."
+});
+
 async function inviteAccessStatus(request, env, ownerEmail, inviteCode, inviteCodeHash) {
   if (!inviteCode) {
     return { ok: false, status: 401, error: "Enter your invite code, or sign in with an email link instead." };
   }
 
-  const founderPassword = String(env.BETA_ACCESS_PASSWORD || "");
-  if (founderPassword && constantTimeEqual(inviteCode, founderPassword)) {
-    return { ok: true, inviteId: null, accessMode: "founder-override" };
+  const accessPassword = String(env.BETA_ACCESS_PASSWORD || "");
+  if (accessPassword && constantTimeEqual(inviteCode, accessPassword)) {
+    const founder = await isFounderEmail(env, ownerEmail);
+    await logAdminAction(request, env, ACCESS_PASSWORD_ACTION, founder, ownerEmail, founder ? "" : "refused");
+    if (founder) return { ok: true, inviteId: null, accessMode: "founder-override" };
+    return INVITE_NOT_FOUND;
   }
 
   const now = new Date().toISOString();
@@ -967,13 +984,7 @@ async function inviteAccessStatus(request, env, ownerEmail, inviteCode, inviteCo
     .bind(inviteCodeHash)
     .first();
 
-  if (!row?.id || row.status !== "active") {
-    return {
-      ok: false,
-      status: 401,
-      error: "That invite code was not found. Check it for typos, or sign in with an email link."
-    };
-  }
+  if (!row?.id || row.status !== "active") return INVITE_NOT_FOUND;
   if (row.owner_email !== ownerEmail) {
     return {
       ok: false,

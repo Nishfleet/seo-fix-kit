@@ -206,6 +206,26 @@ async function payLatestFixRequest(db, ownerEmail, deliverWebhook) {
   );
 }
 
+/** @description Every row of every table in the test database, keyed by table, so e2e/drive.mjs can show what a call wrote. Tables are read with their rowid where they have one. */
+function dumpDatabase(sqlite) {
+  const tables = sqlite
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'"
+    )
+    .all()
+    .map((row) => String(row.name));
+  const dump = {};
+  for (const table of tables) {
+    const quoted = `"${table.replace(/"/g, '""')}"`;
+    try {
+      dump[table] = sqlite.prepare(`SELECT rowid AS __rowid, * FROM ${quoted}`).all();
+    } catch {
+      dump[table] = sqlite.prepare(`SELECT * FROM ${quoted}`).all();
+    }
+  }
+  return dump;
+}
+
 /** @param {{ env: any, sentEmails: any[], githubPulls: any[],
  *   deliverWebhook: (payload: any, webhookId: string) => Promise<Response> }} deps
  * @returns {SeedRoute[]}
@@ -241,6 +261,13 @@ export function createSeedRoutes({ env, sentEmails, githubPulls, deliverWebhook 
       kind: "read",
       scope: "recipient",
       handle: ({ scope }) => sentEmails.filter((email) => email.to === scope)
+    },
+    {
+      method: "GET",
+      path: "/__e2e/db/dump",
+      kind: "read",
+      scope: "global",
+      handle: () => dumpDatabase(db.sqlite)
     },
     {
       method: "GET",
