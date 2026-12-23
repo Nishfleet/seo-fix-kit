@@ -259,7 +259,7 @@ function defaultProposedChangeForItem(item = {}) {
   const lines = [
     item.fix ? `Fix: ${item.fix}` : "",
     item.snippet ? `Snippet:\n${item.snippet}` : "",
-    item.acceptance ? `Acceptance check: ${item.acceptance}` : ""
+    item.acceptance ? `Done when: ${item.acceptance}` : ""
   ].filter(Boolean);
   return cleanText(lines.join("\n\n"), 4000);
 }

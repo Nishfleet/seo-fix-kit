@@ -229,7 +229,7 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
   await page.locator(".report-header").getByLabel("More actions").click();
   const download = page.waitForEvent("download");
   await page.getByRole("group", { name: "Export problems" }).getByRole("button", { name: "Download CSV" }).click();
-  expect((await download).suggestedFilename()).toMatch(/problems\.csv$/);
+  expect((await download).suggestedFilename()).toMatch(/^acme-widgets\.example-problems-\d{4}-\d{2}-\d{2}\.csv$/);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(rows).toHaveCount(5);
