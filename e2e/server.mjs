@@ -194,6 +194,9 @@ function fakeGoogle(url, options) {
       ]
     });
   }
+  if (url === "https://analyticsadmin.googleapis.com/v1beta/properties/4242") {
+    return Response.json({ name: "properties/4242", displayName: "Acme Widgets" });
+  }
   if (url === "https://analyticsadmin.googleapis.com/v1beta/properties/4242/dataStreams") {
     return Response.json({ dataStreams: [{ webStreamData: { defaultUri: "https://acme-widgets.example" } }] });
   }
