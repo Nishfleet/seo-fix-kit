@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fallingSites, homeTitle, nextCheckLine, sinceLastCheck, weeklyAverage } from "../src/lib/home-summary.js";
+import {
+  checkCount,
+  fallingSites,
+  fixNextFrom,
+  homeTitle,
+  nextCheckLine,
+  scoreSeries,
+  sinceLastCheck,
+  weeklyAverage
+} from "../src/lib/home-summary.js";
 
 const NOW = Date.parse("2026-12-22T12:00:00Z");
 const day = (n) => new Date(NOW - n * 86400000).toISOString();
@@ -45,7 +54,7 @@ test("since the last check lists falls first", () => {
 });
 
 test("the title leads with a site that fell, with the average in the rest", () => {
-  const base = { now: 74, before: 70, sites: 4, period: "over 12 weeks", recent: true, problems: 34 };
+  const base = { now: 74, before: 70, checks: 3, sites: 4, period: "over 12 weeks", recent: true, problems: 34 };
   assert.deepEqual(homeTitle({ ...base, falling: [{ host: "orbit.example", drop: 5 }] }), {
     lead: "orbit.example fell 5 points this week.",
     rest: "Average up 4 points over 12 weeks."
@@ -73,7 +82,7 @@ test("the title leads with a site that fell, with the average in the rest", () =
     rest: "4 sites, 34 to fix."
   });
   assert.equal(homeTitle({ ...base, now: 70, sites: 1, falling: [] }).lead, "Your score held at 70 over 12 weeks.");
-  assert.deepEqual(homeTitle({ ...base, before: null, sites: 1, falling: [] }), {
+  assert.deepEqual(homeTitle({ ...base, before: null, checks: 1, sites: 1, falling: [] }), {
     lead: "Your first check is done.",
     rest: "Score 74, 34 to fix."
   });
@@ -98,4 +107,91 @@ test("the next check is said once when every site shares the day", () => {
     "Next check 2026-12-24 for c.example, then 2026-12-29"
   );
   assert.equal(nextCheckLine([{ host: "a.example" }], day), "");
+});
+
+const TWO_CHECKS_ONE_WEEK = [
+  {
+    host: "seofixkit.example",
+    scorePrev: 75,
+    scoreNow: 73,
+    points: [
+      { score: 75, issues: 6, createdAt: day(1) },
+      { score: 73, issues: 9, createdAt: day(0) }
+    ]
+  }
+];
+
+test("a site checked twice in one week is never called a first check", () => {
+  assert.equal(checkCount(TWO_CHECKS_ONE_WEEK), 2);
+  assert.equal(checkCount([]), 0);
+  assert.equal(weeklyAverage(TWO_CHECKS_ONE_WEEK, { weeks: 12, now: NOW }).length, 1);
+  const series = scoreSeries(TWO_CHECKS_ONE_WEEK, { weeks: 12, now: NOW });
+  assert.deepEqual(
+    series.map((point) => point.value),
+    [75, 73]
+  );
+  const title = homeTitle({
+    now: series.at(-1).value,
+    before: series[0].value,
+    checks: checkCount(TWO_CHECKS_ONE_WEEK),
+    sites: 1,
+    period: "over 12 weeks",
+    recent: true,
+    problems: 9,
+    falling: fallingSites(TWO_CHECKS_ONE_WEEK)
+  });
+  assert.notEqual(title.lead, "Your first check is done.");
+  assert.equal(title.lead, "seofixkit.example fell 2 points this week.");
+  assert.equal(
+    homeTitle({
+      now: 73,
+      before: null,
+      checks: 2,
+      sites: 1,
+      period: "over 12 weeks",
+      recent: true,
+      problems: 9,
+      falling: []
+    }).lead,
+    "Score 73."
+  );
+});
+
+test("the score series keeps the weekly average once checks span weeks", () => {
+  assert.deepEqual(scoreSeries(SITES, { weeks: 4, now: NOW }), weeklyAverage(SITES, { weeks: 4, now: NOW }));
+  const one = [{ host: "a.example", points: [{ score: 60, createdAt: day(0) }] }];
+  assert.equal(scoreSeries(one, { weeks: 12, now: NOW }).length, 1);
+});
+
+test("Fix next follows each site's newest report and ignores repair items for that site", () => {
+  const sites = [
+    {
+      host: "seofixkit.example",
+      reportPath: "/beta/reports/new",
+      fixNext: [
+        { title: "Slow rendered load", severity: "warning", issueId: "a", points: 10 },
+        { title: "Accessibility barriers", severity: "warning", issueId: "b", points: 6 }
+      ]
+    },
+    { host: "other.example", reportPath: "/beta/reports/other", fixNext: null }
+  ];
+  const fallback = [
+    {
+      item: { id: "old", title: "Faceted URLs crawlable", targetHost: "www.seofixkit.example" },
+      count: 1,
+      hosts: ["www.seofixkit.example"]
+    },
+    { item: { id: "kept", title: "Missing title", targetHost: "other.example" }, count: 1, hosts: ["other.example"] }
+  ];
+  const fixes = fixNextFrom(sites, fallback);
+  assert.deepEqual(
+    fixes.map((fix) => [fix.item.title, fix.rank ?? null]),
+    [
+      ["Slow rendered load", 0],
+      ["Accessibility barriers", 1],
+      ["Missing title", null]
+    ]
+  );
+  assert.equal(fixes[0].item.reportPath, "/beta/reports/new");
+  assert.deepEqual(fixNextFrom([{ host: "seofixkit.example", fixNext: [] }], fallback.slice(0, 1)), []);
 });
