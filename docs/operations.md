@@ -4,14 +4,14 @@
 
 Check these first, in this order:
 
-1. `https://seofixkit.com/api/health`: `ok`, `browserRun`, `waitlistDb` and `emailNotifications` should all be `true`.
+1. `https://seofixkit.com/api/health`: `ok`, `browserRun`, `waitlistDb` and `emailNotifications` should all be `true`. `build.sha` is the commit serving and `build.versionId` the Cloudflare Worker version (see Rollback).
 2. `https://seofixkit.com/status` for the live check of each part.
 3. Cloudflare dashboard, Workers & Pages, `seo-fix-kit`, Logs (live tail) for the failing route.
 4. The `server_errors` table: `npx cf d1 query 887316c4-ca9d-4068-a7fa-1f530b479437 --sql "SELECT created_at, method, path, message FROM server_errors ORDER BY created_at DESC LIMIT 20"`.
 
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
-| Site down or 500 everywhere | Bad deploy | Cloudflare, Workers, `seo-fix-kit`, Deployments: roll back to the previous version. Then revert the PR on GitHub. |
+| Site down or 500 everywhere | Bad deploy | A deploy whose smoke fails rolls itself back. If it got past the smoke, roll back by hand: Runbooks, Rollback. Then revert the PR on GitHub. |
 | Free check says browsers are busy for more than 10 minutes | Browser Rendering limit reached, or a stuck crawl | Check Browser Rendering usage in Cloudflare. Pause large crawls by setting `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED=false`. |
 | Audits queued for more than 30 minutes (urgent alert email) | Queue consumer failing | Check the `AUDIT_QUEUE` consumer logs. Stale jobs are retried and failed automatically within 2 hours. |
 | Checkout button errors | Dodo key, product id or Dodo outage | Check [Dodo status](https://status.dodopayments.com) and the `DODO_SEOFIXKIT_*` secrets. Test mode vs live mode is `DODO_SEOFIXKIT_ENVIRONMENT`. |
@@ -66,6 +66,38 @@ incidents": what broke, why, and what stops it happening again.
 
 Each one: confirm, contain, tell people, then fix. Write it up under "Past
 incidents" afterwards.
+
+### Rollback (bad deploy)
+
+Automatic: the CI `deploy` job records the serving Worker version before it
+deploys. The deploy smoke (`node server/smoke-production.mjs deploy`) then
+needs `/api/health` to serve `build.sha` equal to the commit just deployed
+(`SMOKE_EXPECTED_SHA`, retried for about a minute), plus the health, page,
+MCP and admin checks. A failure rolls back to the recorded version, and
+`node server/smoke-production.mjs rollback` fails the job unless
+`build.versionId` is that version again. The commit stays on main.
+
+By hand, when a bad build got past the smoke:
+
+1. Confirm: `curl -s https://seofixkit.com/api/health | jq .build` shows the
+   bad `sha`. Find the version to go back to:
+   `npx cf workers deployments list --worker seo-fix-kit` (the deploy job's
+   summary also shows the version it replaced).
+2. Contain: `npx cf workers deployments create --worker seo-fix-kit --strategy percentage --versions '[{"version_id":"<id>","percentage":100}]'`
+   (the same command CI runs), or Cloudflare, Workers, `seo-fix-kit`,
+   Deployments.
+3. Verify: `SMOKE_EXPECTED_VERSION_ID=<id> node server/smoke-production.mjs rollback`
+   must print `ok`, then `node server/smoke-production.mjs deploy` with
+   `SMOKE_EXPECTED_SHA` set to that version's commit.
+4. Fix main: revert the bad PR (through the merge queue) before anything else
+   merges, or the next deploy ships the bad commit again. A rollback never
+   touches D1; migrations are expand-only (see Migrations), so the older
+   Worker runs on the newer schema.
+
+Not rehearsed yet: no rollback drill has been run, so the automatic path and
+the verify step are proven only by unit tests (`test/deploy-version.test.mjs`).
+Rehearse once in a quiet hour: run steps 1 to 3 to go back one version, run
+them again to return to the newest, and log the date and timings here.
 
 ### Dodo outage (checkout or webhooks failing)
 

@@ -27,10 +27,16 @@ export function falseFields(object, keys) {
   return keys.filter((key) => object?.[key] !== true);
 }
 
-export async function checkHealth({ base, fetcher }) {
+/** @param {{ base: string, fetcher: typeof fetch, env?: Record<string, string> }} options */
+export async function checkHealth({ base, fetcher, env = {} }) {
   const health = await readJson(await fetcher(`${base}/api/health`), "health");
   const off = falseFields(health, ["ok", "browserRun", "waitlistDb", "emailNotifications"]);
   if (off.length) fail(`/api/health has ${off.join(", ")} not true`);
+  const servedSha = String(health.build?.sha || "unknown");
+  const expectedSha = String(env.EXPECTED_SHA || "").trim();
+  if (expectedSha && servedSha !== expectedSha) {
+    fail(`/api/health serves build ${servedSha.slice(0, 12)}, not the deployed ${expectedSha.slice(0, 12)}`);
+  }
   const deep = await readJson(await fetcher(`${base}/api/deep-health`), "deep-health");
   const bindings = falseFields(deep.bindings, Object.keys(deep.bindings || {}));
   const billing = falseFields(deep.billing, ["checkoutReady", "webhookReady", "webhookSelfTest"]);
@@ -39,7 +45,17 @@ export async function checkHealth({ base, fetcher }) {
       `/api/deep-health not ready: ${[...bindings, ...billing, deep.schema?.criticalOk === true ? "" : "schema"].filter(Boolean).join(", ") || deep.status}`
     );
   }
-  return `version ${health.version}`;
+  return `version ${health.version}, build ${servedSha.slice(0, 12)}`;
+}
+
+/** @param {{ base: string, fetcher: typeof fetch, env?: Record<string, string> }} options */
+export async function checkServedVersion({ base, fetcher, env = {} }) {
+  const expected = String(env.EXPECTED_VERSION_ID || "").trim();
+  if (!expected) fail("no Worker version id to compare with (SMOKE_EXPECTED_VERSION_ID is empty)");
+  const health = await readJson(await fetcher(`${base}/api/health`), "health");
+  const served = String(health.build?.versionId || "");
+  if (served !== expected) fail(`/api/health serves Worker version ${served || "unknown"}, not ${expected}`);
+  return `Worker version ${served} (build ${String(health.build?.sha || "unknown").slice(0, 12)}) is serving`;
 }
 
 export async function checkPage({ base, fetcher }) {
@@ -251,6 +267,22 @@ export async function runChecks({
   return results;
 }
 
+/** @param {{ base: string, env: Record<string, string>, fetcher?: typeof fetch, attempts?: number, delayMs?: number }} options */
+export async function runRollbackCheck({ base, env, fetcher = fetch, attempts = 10, delayMs = 6000 }) {
+  const started = Date.now();
+  let outcome = { name: "rollback", ok: false, detail: "" };
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      outcome = { name: "rollback", ok: true, detail: await checkServedVersion({ base, fetcher, env }) };
+      break;
+    } catch (error) {
+      outcome = { name: "rollback", ok: false, detail: String(error?.message || error).slice(0, 300) };
+      if (attempt < attempts) await pause(delayMs);
+    }
+  }
+  return [{ ...outcome, durationMs: Date.now() - started }];
+}
+
 export async function reportResults({ base, env, results, fetcher = fetch }) {
   if (!env.OPS_TOKEN) return false;
   const response = await fetcher(`${base}/api/ops/report`, {
@@ -306,7 +338,7 @@ export async function syntheticFailures({
 }
 
 async function main() {
-  const mode = ["synthetic", "test-alert"].includes(process.argv[2]) ? process.argv[2] : "deploy";
+  const mode = ["synthetic", "test-alert", "rollback"].includes(process.argv[2]) ? process.argv[2] : "deploy";
   const base = String(process.env.SMOKE_BASE_URL || "https://seofixkit.com").replace(/\/+$/, "");
   const env = {
     OPS_TOKEN: process.env.SYNTHETIC_CHECK_TOKEN || "",
@@ -316,10 +348,18 @@ async function main() {
     DODO_TEST_PRODUCT_ID: process.env.DODO_SYNTHETIC_TEST_PRODUCT_ID || "",
     FORCE_ALL: process.env.SYNTHETIC_FORCE_ALL || "",
     GITHUB_TOKEN: process.env.GITHUB_TOKEN || "",
-    GITHUB_REPOSITORY: process.env.GITHUB_REPOSITORY || ""
+    GITHUB_REPOSITORY: process.env.GITHUB_REPOSITORY || "",
+    EXPECTED_SHA: process.env.SMOKE_EXPECTED_SHA || "",
+    EXPECTED_VERSION_ID: process.env.SMOKE_EXPECTED_VERSION_ID || ""
   };
   if (mode === "test-alert") {
     console.log(`Test alert: ${await sendTestAlert({ base, env })}`);
+    return;
+  }
+  if (mode === "rollback") {
+    const [result] = await runRollbackCheck({ base, env });
+    console.log(`${result.ok ? "ok  " : "FAIL"} rollback (${result.durationMs} ms) ${result.detail}`);
+    if (!result.ok) process.exit(1);
     return;
   }
   const results = await runChecks({

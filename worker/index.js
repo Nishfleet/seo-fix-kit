@@ -1265,7 +1265,7 @@ app.use("*", async (c, next) => {
 });
 
 app.get("/api/health", (c) =>
-  json({
+  jsonNoStore({
     ok: true,
     service: "seo-fix-kit",
     runtime: "cloudflare-worker",
@@ -1273,7 +1273,12 @@ app.get("/api/health", (c) =>
     waitlistDb: Boolean(c.env.WAITLIST_DB),
     emailNotifications: isEmailConfigured(c.env),
     maintenance: maintenanceOn(c.env),
-    version: VERSION
+    version: VERSION,
+    build: {
+      sha: c.env.BUILD_SHA || "unknown",
+      time: c.env.BUILD_TIME || "",
+      versionId: c.env.VERSION_METADATA?.id || ""
+    }
   })
 );
 /** @description What the Worker sees of a request (never the IP itself), so a front door in front of it can be

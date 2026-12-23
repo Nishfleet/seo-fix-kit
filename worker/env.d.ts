@@ -10,6 +10,8 @@ interface EnvVars {
   DODO_SEOFIXKIT_ENVIRONMENT: string;
   DODO_SEOFIXKIT_ADAPTIVE_CURRENCY_FEES_INCLUSIVE: string;
   INTERNAL_EMAIL_DOMAINS: string;
+  BUILD_SHA?: string;
+  BUILD_TIME?: string;
   ACCOUNT_ID: string;
   DATABASE_ID: string;
   SEOFIXKIT_TEASER_REPORTS?: string;

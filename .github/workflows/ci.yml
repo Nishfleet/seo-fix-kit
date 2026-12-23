@@ -386,6 +386,8 @@ jobs:
         timeout-minutes: 6
         env:
           SMOKE_MCP_TOKEN: ${{ secrets.SMOKE_MCP_TOKEN }}
+          # The build bakes GITHUB_SHA into BUILD_SHA (cloudflare.config.ts); /api/health must serve it.
+          SMOKE_EXPECTED_SHA: ${{ github.sha }}
         run: node server/smoke-production.mjs deploy
       - name: Roll back to the serving Worker version
         if: always() && steps.deploy.outcome == 'success' && steps.smoke.outcome != 'success'
@@ -394,6 +396,13 @@ jobs:
             --versions "[{\"version_id\":\"$PREVIOUS\",\"percentage\":100}]"
         env:
           PREVIOUS: ${{ steps.live.outputs.version_id }}
+      # A rollback that didn't take would otherwise look like any other red deploy.
+      - name: Check the rollback is serving
+        if: always() && steps.deploy.outcome == 'success' && steps.smoke.outcome != 'success'
+        timeout-minutes: 3
+        env:
+          SMOKE_EXPECTED_VERSION_ID: ${{ steps.live.outputs.version_id }}
+        run: node server/smoke-production.mjs rollback
 
   deploy-ran:
     # A main run whose checks passed must have deployed. GitHub skips a job without an error
