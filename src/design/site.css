@@ -156,6 +156,12 @@
   z-index: 60;
 }
 
+@media (min-width: 761px) and (max-width: 1100px) {
+  .site-nav-menu {
+    grid-template-columns: 264px;
+  }
+}
+
 .site-nav-menu::before {
   background: var(--bg-raised);
   border: 1px solid var(--line);
