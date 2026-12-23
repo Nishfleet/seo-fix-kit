@@ -201,6 +201,13 @@ endpoint answers 404 without it). The Worker alerts after two failures in a
 row; the run fails only when it cannot record its results. The weekly
 `d1-export.yml` reports its result to the same endpoint as a heartbeat.
 
+To prove an alert reaches a person, run the Synthetic checks workflow by
+hand with "Only send a test alert" ticked. It calls `POST /api/ops/test-alert`
+with the same token, and the Worker sends one test line the way every alert
+goes: push to `ALERT_NTFY_URL` and `SLACK_ALERT_WEBHOOK_URL`, and email to the
+admin address. The run fails, and says which way was skipped, when nothing
+carried it. Do this after changing any alert secret.
+
 After every deploy, the deploy job runs `node server/smoke-production.mjs
 deploy`: every `/api/health` field true, `/api/deep-health` ready
 (bindings, schema, checkout, and the Dodo webhook signature self-test, which

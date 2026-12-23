@@ -288,7 +288,8 @@ const admin = {
   updateFixRequestAdmin: lazy(load_admin, "updateFixRequestAdmin"),
   deleteAccountAdmin: lazy(load_admin, "deleteAccountAdmin"),
   exportSubjectAdmin: lazy(load_admin, "exportSubjectAdmin"),
-  eraseSubjectAdmin: lazy(load_admin, "eraseSubjectAdmin")
+  eraseSubjectAdmin: lazy(load_admin, "eraseSubjectAdmin"),
+  sendTestOpsAlert: lazy(load_admin, "sendTestOpsAlert")
 };
 const load_packaging = () => import("./routes/packaging.js");
 const packaging = {
@@ -1289,6 +1290,7 @@ app.get("/api/edge-check", (c) => {
 app.get("/api/status", route(status.getStatusJson));
 app.all("/api/deep-health", route(getDeepHealth));
 app.post("/api/ops/report", route(recordOpsReport));
+app.post("/api/ops/test-alert", route(admin.sendTestOpsAlert));
 
 app.post("/api/waitlist", route(access.joinWaitlist));
 app.get("/api/support/answers", route(support.getSupportAnswers));
