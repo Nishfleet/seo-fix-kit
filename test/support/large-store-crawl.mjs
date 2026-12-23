@@ -4,7 +4,7 @@ import { serveStore, storeEngine } from "./large-store-site.mjs";
 const pages = Number(process.argv[2] || 1000);
 const store = await serveStore(pages);
 try {
-  const report = await storeEngine().auditUrl(`${store.origin}/`, {
+  const report = await storeEngine(store).auditUrl(`${store.origin}/`, {
     maxPages: pages,
     pageSpeed: false,
     renderedCrawlTarget: 0

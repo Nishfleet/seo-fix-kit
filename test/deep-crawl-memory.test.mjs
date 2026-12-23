@@ -21,12 +21,13 @@ let origin;
  * crawl, and no page or response ever looks slow however many requests run beside it (one step per request made a busy
  * CI runner report slow pages in one crawl and not the other). */
 const TICK = 0.001;
-const engine = storeEngine({ now: () => (store?.served() || 0) * TICK, sleep: async () => {} });
+let engine;
 const options = { maxPages: PAGES, pageSpeed: false, renderedCrawlTarget: 0 };
 
 before(async () => {
   store = await serveStore(PAGES);
   origin = store.origin;
+  engine = storeEngine(store, { now: () => store.served() * TICK, sleep: async () => {} });
 });
 
 after(() => store?.close());
