@@ -991,72 +991,6 @@
       },
       {
         "priority": 4,
-        "key": "Missing meta description",
-        "severity": "warning",
-        "pages": 12,
-        "gain": 10,
-        "effort": "5-15 min",
-        "workType": "content",
-        "acceptance": "The page has one meta description of about 70 to 165 characters.",
-        "rerun": "fixed"
-      },
-      {
-        "priority": 5,
-        "key": "Unknown URLs return 200 instead of 404 (soft 404)",
-        "severity": "warning",
-        "pages": 1,
-        "gain": 5,
-        "effort": "30-90 min",
-        "workType": "technical",
-        "acceptance": "A request for a made-up path returns HTTP 404.",
-        "rerun": "fixed"
-      },
-      {
-        "priority": 6,
-        "key": "URLs work with and without a trailing slash",
-        "severity": "warning",
-        "pages": 1,
-        "gain": 5,
-        "effort": "15-45 min",
-        "workType": "review",
-        "acceptance": "Rerun the audit. This problem is gone, or marked needs review with the reason shown.",
-        "rerun": "fixed"
-      },
-      {
-        "priority": 7,
-        "key": "Duplicate title tags across crawled pages",
-        "severity": "warning",
-        "pages": 1,
-        "gain": 0,
-        "effort": "30-90 min",
-        "workType": "content",
-        "acceptance": "Every page you want in search has its own title.",
-        "rerun": "fixed"
-      },
-      {
-        "priority": 8,
-        "key": "Near-duplicate rendered content",
-        "severity": "warning",
-        "pages": 1,
-        "gain": 0,
-        "effort": "1-3 hours",
-        "workType": "content",
-        "acceptance": "Rerun the audit. This problem no longer shows.",
-        "rerun": "still_open"
-      },
-      {
-        "priority": 9,
-        "key": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
-        "severity": "warning",
-        "pages": 1,
-        "gain": 5,
-        "effort": "2-8 h",
-        "workType": "technical",
-        "acceptance": "Fetching the page with JavaScript off (curl or view-source) shows at least 40% of the rendered text.",
-        "rerun": "still_open"
-      },
-      {
-        "priority": 10,
         "key": "Title changed by JavaScript",
         "severity": "notice",
         "pages": 46,
@@ -1067,7 +1001,7 @@
         "rerun": "still_open"
       },
       {
-        "priority": 11,
+        "priority": 5,
         "key": "Title and H1 name different topics",
         "severity": "notice",
         "pages": 3,
@@ -1078,7 +1012,7 @@
         "rerun": "still_open"
       },
       {
-        "priority": 12,
+        "priority": 6,
         "key": "Structured data opportunity",
         "severity": "notice",
         "pages": 33,
@@ -1086,6 +1020,72 @@
         "effort": "15-30 min",
         "workType": "review",
         "acceptance": "The JSON-LD is valid and describes only what the page shows.",
+        "rerun": "still_open"
+      },
+      {
+        "priority": 7,
+        "key": "Meta description needs tightening",
+        "severity": "notice",
+        "pages": 3,
+        "gain": 2,
+        "effort": "5-15 min",
+        "workType": "content",
+        "acceptance": "The page has one meta description of about 70 to 165 characters.",
+        "rerun": "still_open"
+      },
+      {
+        "priority": 8,
+        "key": "Missing meta description",
+        "severity": "warning",
+        "pages": 12,
+        "gain": 10,
+        "effort": "5-15 min",
+        "workType": "content",
+        "acceptance": "The page has one meta description of about 70 to 165 characters.",
+        "rerun": "fixed"
+      },
+      {
+        "priority": 9,
+        "key": "Unknown URLs return 200 instead of 404 (soft 404)",
+        "severity": "warning",
+        "pages": 1,
+        "gain": 5,
+        "effort": "30-90 min",
+        "workType": "technical",
+        "acceptance": "A request for a made-up path returns HTTP 404.",
+        "rerun": "fixed"
+      },
+      {
+        "priority": 10,
+        "key": "Sitemap lists URLs whose canonical points elsewhere",
+        "severity": "notice",
+        "pages": 1,
+        "gain": 1,
+        "effort": "15-30 min",
+        "workType": "technical",
+        "acceptance": "Every URL in the sitemap loads with HTTP 200, is indexable and is its own canonical.",
+        "rerun": "fixed"
+      },
+      {
+        "priority": 11,
+        "key": "No RSS or Atom feed linked",
+        "severity": "notice",
+        "pages": 1,
+        "gain": 1,
+        "effort": "30-60 min",
+        "workType": "code",
+        "acceptance": "Rerun the audit. This problem is gone, or marked needs review with the reason shown.",
+        "rerun": "still_open"
+      },
+      {
+        "priority": 12,
+        "key": "Pages don't preload on hover",
+        "severity": "notice",
+        "pages": 1,
+        "gain": 1,
+        "effort": "5-15 min",
+        "workType": "review",
+        "acceptance": "Rerun the audit. This problem is gone, or marked needs review with the reason shown.",
         "rerun": "still_open"
       }
     ],

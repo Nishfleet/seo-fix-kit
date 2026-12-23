@@ -88,12 +88,22 @@ function Evidence({ finding, affected }) {
   );
 }
 
+const ONE_PAGE_WORDS = { these: "this", These: "This", each: "the", Each: "The" };
+
+const pageCopy = (text, affected) =>
+  affected.length !== 1 || typeof text !== "string"
+    ? text
+    : text.replace(
+        /\b(?:(these|These) pages|(each|Each) page)\b/g,
+        (_, these, each) => `${ONE_PAGE_WORDS[these || each]} page`
+      );
+
 const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
   <>
-    {!compact && <p className="finding-why">{finding.why}</p>}
+    {!compact && <p className="finding-why">{pageCopy(finding.why, affected)}</p>}
     <section className="finding-fix" aria-label="The fix">
       <h3>The fix</h3>
-      <p>{finding.fix}</p>
+      <p>{pageCopy(finding.fix, affected)}</p>
       {finding.snippet && <CodeBlock code={finding.snippet} />}
     </section>
     {finding.question === "eaa-business-size" && report?.url && !report.teaser && (

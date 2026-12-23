@@ -720,6 +720,13 @@ function NewOverview({ site, summary, onOpen }) {
   );
 }
 
+const STATUS_KEY = [
+  ["named", "Named in every answer"],
+  ["some", "In some"],
+  ["missing", "In none"],
+  ["error", "No answer"]
+];
+
 function NewQuestions({ summary, engines, onOpen, open }) {
   const rows = questionRows(summary);
   const tabs = [
@@ -737,9 +744,11 @@ function NewQuestions({ summary, engines, onOpen, open }) {
       <SectionHead
         actions={
           <p aria-hidden="true" className="aiv-nl-key">
-            <span className="aiv-dot" data-state="named" /> Named in every answer{" "}
-            <span className="aiv-dot" data-state="some" /> In some <span className="aiv-dot" data-state="missing" /> In
-            none <span className="aiv-dot" data-state="error" /> No answer
+            {STATUS_KEY.map(([state, label]) => (
+              <span key={state}>
+                <span className="aiv-dot" data-state={state} /> {label}
+              </span>
+            ))}
           </p>
         }
         title="Questions"

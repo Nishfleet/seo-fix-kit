@@ -3,6 +3,8 @@ import { useState } from "react";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { formatCount, formatDay } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
+import { Link } from "../../lib/router.jsx";
+import { sitePath } from "../../lib/site-paths.js";
 import { endSplitTest, loadCmsFixes, loadProof, saveGoal, startSplitTest } from "../../lib/requests.js";
 import { KeywordRankRow } from "./ImportedDataPanels.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
@@ -115,7 +117,7 @@ function GoalForm({ reportId, onSaved }) {
   });
   return (
     <form
-      className="cms-connect-option"
+      className="cms-connect-option proof-goal-form"
       onSubmit={(event) => {
         event.preventDefault();
         const day = parseDay(by);
@@ -215,7 +217,7 @@ function SplitTestStart({ reportId, onStarted }) {
   );
 }
 
-export default function ProofPanel({ reportId, forecast }) {
+export default function ProofPanel({ reportId, forecast, host = "" }) {
   const client = useQueryClient();
   const proof = useQuery({ queryKey: queryKeys.proof(reportId), queryFn: () => loadProof(reportId), retry: false });
   const refresh = () => client.invalidateQueries({ queryKey: queryKeys.proof(reportId) });
@@ -235,6 +237,14 @@ export default function ProofPanel({ reportId, forecast }) {
       {data && !data.connected && (
         <p className="cms-note">
           Connect Google Search Console on the Sites page to measure clicks before and after each fix.
+          {host && (
+            <>
+              {" "}
+              <Link className="rr6-connect-link" to={`${sitePath(host)}#connections`}>
+                Connect Search Console →
+              </Link>
+            </>
+          )}
         </p>
       )}
       {data?.impact?.length > 0 && (

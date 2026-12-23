@@ -1253,3 +1253,38 @@ test("portal fixes name the home page instead of a bare slash, and the reject bu
   );
   assert.doesNotMatch(german, /flex: 1 1 260px/);
 });
+
+test("the repair queue follows the To fix order and keeps every problem when one problem has 100+ pages", async () => {
+  const { deriveRepairQueueItems, REPAIR_QUEUE_ITEM_LIMIT } = await import("../shared/repair-queue.js");
+  const page = (path) => `https://orbit.example${path}`;
+  const finding = (id, severity, title, path) => ({ id, severity, title: `${title} on ${path}`, pageUrl: page(path) });
+  const report = {
+    url: "https://orbit.example/",
+    findings: [
+      ...Array.from({ length: 120 }, (_, index) =>
+        finding(`price-${index}`, "warning", "Product schema has no price", `/products/p-${index}`)
+      ),
+      ...Array.from({ length: 3 }, (_, index) =>
+        finding(`alt-${index}`, "notice", "Images missing alt attributes", `/blog/b-${index}`)
+      ),
+      finding("canonical", "critical", "Canonical tag points to the staging site", "/collections/a")
+    ],
+    repairPlan: [
+      {
+        severity: "critical",
+        title: "Canonical tag points to the staging site on /collections/a",
+        pageUrl: "https://elsewhere.example/collections/a",
+        scoreGain: 16
+      }
+    ]
+  };
+  const queue = deriveRepairQueueItems(report);
+  assert.equal(queue.length, REPAIR_QUEUE_ITEM_LIMIT);
+  assert.equal(queue[0].issueId, "canonical");
+  assert.match(queue[1].title, /^Product schema has no price/);
+  assert.match(queue.at(-1).title, /^Images missing alt attributes/);
+  assert.deepEqual(
+    queue.map((item) => item.priority),
+    queue.map((_, index) => index + 1)
+  );
+});

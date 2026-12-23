@@ -80,3 +80,10 @@
     grid-column: 1 / -1;
   }
 }
+
+.aiv-auto-track {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
