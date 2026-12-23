@@ -17,11 +17,39 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A push to main whose exact commit already passed this workflow in the merge queue skips the gates below and
+  # goes straight to deploy (which still smoke-tests and rolls back). Any other push, and a failed lookup, runs
+  # everything. The nightly e2e flake hunt is the second look at flaky tests.
+  queue-passed:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    outputs:
+      tested: ${{ steps.lookup.outputs.tested }}
+    steps:
+      - name: Did the merge queue pass this exact commit?
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          found=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?event=merge_group&head_sha=$SHA&status=success&per_page=5" \
+            --jq "[.workflow_runs[] | select(.head_sha == \"$SHA\" and .event == \"merge_group\" and .conclusion == \"success\" and .path == \".github/workflows/ci.yml\")] | length" 2>/dev/null) || found=0
+          case "$found" in ''|*[!0-9]*) found=0 ;; esac
+          if [ "$found" -gt 0 ]; then tested=true; else tested=false; fi
+          echo "merge-queue runs that passed $SHA: $found; skip the gates: $tested"
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+
   # Every gate that used to run in one serial job now runs in parallel jobs:
   # static checks, unit tests + build budget, and the e2e suite in 4 shards.
   # Playwright spent ~140s of the old ~200s job on 2 workers; 4 shards cut that ~4x,
   # and 4 workers per shard (one per runner vCPU) cut each shard's run by about a quarter.
   static:
+    needs: [queue-passed]
+    if: ${{ !cancelled() && needs.queue-passed.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -42,6 +70,8 @@ jobs:
       - run: npm run format:check
 
   unit:
+    needs: [queue-passed]
+    if: ${{ !cancelled() && needs.queue-passed.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -62,6 +92,8 @@ jobs:
 
   e2e:
     # Playwright 1.60 has no browser for ubuntu-latest (26.04), run 41306471560.
+    needs: [queue-passed]
+    if: ${{ !cancelled() && needs.queue-passed.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -149,6 +181,8 @@ jobs:
   # Lab timing budgets: /, /check, /pricing and /tools on a throttled phone must stay
   # under the LCP, TBT and CLS budgets in e2e/perf-budgets.json.
   perf:
+    needs: [queue-passed]
+    if: ${{ !cancelled() && needs.queue-passed.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -174,7 +208,7 @@ jobs:
   # The job name check is the required check; it passes only when every gate passed.
   check:
     if: always()
-    needs: [static, unit, e2e, perf, e2e-changed]
+    needs: [queue-passed, static, unit, e2e, perf, e2e-changed]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -182,9 +216,13 @@ jobs:
         env:
           RESULTS: ${{ needs.static.result }} ${{ needs.unit.result }} ${{ needs.e2e.result }} ${{ needs.perf.result }}
           CHANGED: ${{ needs.e2e-changed.result }}
+          QUEUE_PASSED: ${{ needs.queue-passed.outputs.tested }}
         run: |
-          echo "static unit e2e perf: $RESULTS; changed e2e tests repeated: $CHANGED"
-          for r in $RESULTS; do [ "$r" = success ] || { echo "::error::a gate did not pass ($r)"; exit 1; }; done
+          echo "static unit e2e perf: $RESULTS; changed e2e tests repeated: $CHANGED; merge queue passed this commit: ${QUEUE_PASSED:-n/a}"
+          # On main, gates skipped because the merge queue already passed this exact commit count as passed.
+          for r in $RESULTS; do
+            [ "$r" = success ] || { [ "$QUEUE_PASSED" = true ] && [ "$r" = skipped ]; } || { echo "::error::a gate did not pass ($r)"; exit 1; }
+          done
           # The repeat run is for pull requests only; the merge queue and main skip it.
           [ "$CHANGED" = success ] || [ "$CHANGED" = skipped ] || { echo "::error::a changed e2e test failed when repeated ($CHANGED)"; exit 1; }
 

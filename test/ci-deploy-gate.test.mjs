@@ -45,3 +45,24 @@ test("deploy runs only when every check passed, and a green main run that skippe
   assert.deepEqual([...guard.needs].sort(), ["check", "deploy"]);
   assert.match(guard.when, /always\(\)/);
 });
+
+test("main skips the gates only when the merge queue passed the same commit, and check and deploy still hold", () => {
+  const jobs = ciJobs();
+  const lookup = jobs.get("queue-passed");
+  assert.ok(lookup, "the queue-passed lookup job exists");
+  assert.match(lookup.when, /github\.event_name == 'push'/);
+  for (const gate of ["static", "unit", "e2e", "perf"]) {
+    const job = jobs.get(gate);
+    assert.deepEqual(job.needs, ["queue-passed"], gate);
+    assert.match(job.when, /!cancelled\(\)/, gate);
+    assert.match(job.when, /needs\.queue-passed\.outputs\.tested != 'true'/, gate);
+  }
+  const check = jobs.get("check");
+  assert.ok(check.needs.includes("queue-passed"));
+  const text = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const lookupScript = text.slice(text.indexOf("\n  queue-passed:\n"), text.indexOf("\n  static:\n"));
+  assert.match(lookupScript, /event=merge_group&head_sha=\$SHA&status=success/);
+  assert.match(lookupScript, /\|\| found=0/, "a failed lookup runs everything");
+  const checkScript = text.slice(text.indexOf("\n  check:\n"), text.indexOf("\n  dependency-review:\n"));
+  assert.match(checkScript, /\[ "\$QUEUE_PASSED" = true \] && \[ "\$r" = skipped \]/);
+});
