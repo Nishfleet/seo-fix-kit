@@ -571,17 +571,28 @@ const server = http.createServer(async (request, response) => {
         servedError
       } = JSON.parse((await readBody(request)).toString());
       const id = seedId("acme-widgets-example");
+      const rehost = (value) =>
+        reportUrl
+          ? JSON.parse(
+              JSON.stringify(value).replace(
+                /https:\/\/(acme-widgets|fernway-supply)\.example/g,
+                new URL(reportUrl).origin
+              )
+            )
+          : value;
+      const fixtureReport = rehost(REPORT_FIXTURE);
+      const fixturePlan = rehost(FIXTURE_PLAN);
       const report = {
-        ...REPORT_FIXTURE,
-        summary: { ...REPORT_FIXTURE.summary, scoring: scoreBreakdown(REPORT_FIXTURE.findings) },
-        repairPlan: searchPerformance ? rankRepairPlanBySearchValue(FIXTURE_PLAN, searchPerformance) : FIXTURE_PLAN,
+        ...fixtureReport,
+        summary: { ...fixtureReport.summary, scoring: scoreBreakdown(REPORT_FIXTURE.findings) },
+        repairPlan: searchPerformance ? rankRepairPlanBySearchValue(fixturePlan, searchPerformance) : fixturePlan,
         ...(searchPerformance ? { searchPerformance } : {}),
         ...(keywordVolumes ? { keywordVolumes } : {}),
         ...(linkProfile ? { linkProfile } : {}),
         ...(rankTracking ? { rankTracking } : {}),
         ...(serpInsights ? { serpInsights } : {}),
-        projectedScore: projectedScore(FIXTURE_PLAN, REPORT_FIXTURE.findings),
-        ...(busy ? buildBusyReport({ drop: busyDrop || {} }) : {}),
+        projectedScore: projectedScore(fixturePlan, REPORT_FIXTURE.findings),
+        ...(busy ? rehost(buildBusyReport({ drop: busyDrop || {} })) : {}),
         id,
         reportPath: `/beta/reports/${id}`,
         ...(score === undefined ? {} : { score }),
@@ -591,21 +602,18 @@ const server = http.createServer(async (request, response) => {
         ...(pageSummaries ? { pageSummaries } : {}),
         ...(segmentBaseline ? { segmentBaseline } : {}),
         ...(reportUrl ? { url: reportUrl, origin: new URL(reportUrl).origin } : {}),
-        ...(findings ? { findings, repairPlan: findings.length ? FIXTURE_PLAN : [] } : {}),
+        ...(findings ? { findings, repairPlan: findings.length ? fixturePlan : [] } : {}),
         ...(servedError ? { servedError } : {})
       };
       const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
       if (busy) report.scannedAt = now;
-      const reportJson = reportUrl
-        ? JSON.stringify(report).replace(/https:\/\/(acme-widgets|fernway-supply)\.example/g, new URL(reportUrl).origin)
-        : JSON.stringify(report);
       env.WAITLIST_DB.insert("audit_reports", {
         id,
         url: report.url,
         origin: report.origin,
         score: report.score,
         summary_json: JSON.stringify(report.summary),
-        report_json: reportJson,
+        report_json: JSON.stringify(report),
         created_at: now,
         updated_at: now,
         owner_email: ownerEmail,
