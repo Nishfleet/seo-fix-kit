@@ -12,9 +12,11 @@ export default defineConfig(({ isPreview }) => ({
     workersDev: false,
     // Version URLs on, so a preview gets a link; workers.dev stays off (drive's shape).
     previewUrls: true,
+    // Query strings stay out of logs and traces, since sign-in callbacks carry one-time values there.
     observability: {
       enabled: true,
-      headSamplingRate: 1
+      headSamplingRate: 1,
+      redactQueryString: true
     },
     assets: {
       notFoundHandling: "404-page",

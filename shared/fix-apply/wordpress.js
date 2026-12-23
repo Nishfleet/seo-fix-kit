@@ -315,9 +315,55 @@ export async function wordpressCurrentUser(request, connection) {
   return wpJson(request, connection, "GET", "wp/v2/users/me", { context: "edit" });
 }
 
+/** @param {(url: string, init?: RequestInit) => Promise<Response>} request @param {{ meta: { restRoot: string }, credentials: { userLogin: string, appPassword: string } }} connection @returns {Promise<string>} */
+export async function wordpressPasswordInUse(request, connection) {
+  const item = await wpJson(request, connection, "GET", "wp/v2/users/me/application-passwords/introspect");
+  if (!item?.uuid) throw new Error("WordPress did not say which application password is in use.");
+  return String(item.uuid);
+}
+
+/** @param {(url: string, init?: RequestInit) => Promise<Response>} request @param {{ meta: { restRoot: string }, credentials: { userLogin: string, appPassword: string } }} connection @param {string} uuid */
+export async function deleteWordPressAppPassword(request, connection, uuid) {
+  try {
+    await wpJson(request, connection, "DELETE", `wp/v2/users/me/application-passwords/${encodeURIComponent(uuid)}`);
+  } catch (error) {
+    if (error?.status !== 404) throw error;
+  }
+}
+
+/** @param {(url: string, init?: RequestInit) => Promise<Response>} request @param {{ meta: { restRoot: string }, credentials: { userLogin: string, appPassword: string } }} connection @param {Date} [now] */
+export async function replaceWordPressAppPassword(request, connection, now = new Date()) {
+  const previousUuid = await wordpressPasswordInUse(request, connection);
+  const created = await wpJson(
+    request,
+    connection,
+    "POST",
+    "wp/v2/users/me/application-passwords",
+    {},
+    { name: `SEO Fix Kit (${now.toISOString().slice(0, 19).replace("T", " ")} UTC)`, app_id: WORDPRESS_APP_ID }
+  );
+  if (!created?.uuid || !created?.password) throw new Error("WordPress did not return a new application password.");
+  const credentials = {
+    userLogin: connection.credentials.userLogin,
+    appPassword: String(created.password),
+    uuid: String(created.uuid)
+  };
+  try {
+    if ((await wordpressPasswordInUse(request, { ...connection, credentials })) !== credentials.uuid)
+      throw new Error("WordPress did not accept the new application password.");
+  } catch (error) {
+    await deleteWordPressAppPassword(request, connection, credentials.uuid).catch(() => {});
+    throw error;
+  }
+  return { credentials, previousUuid };
+}
+
 export async function revokeWordPressAppPassword(request, connection) {
   const passwords = await wpJson(request, connection, "GET", "wp/v2/users/me/application-passwords");
-  const ours = (Array.isArray(passwords) ? passwords : []).filter((item) => item.app_id === WORDPRESS_APP_ID);
+  const own = connection.credentials?.uuid || (await wordpressPasswordInUse(request, connection).catch(() => ""));
+  const ours = (Array.isArray(passwords) ? passwords : [])
+    .filter((item) => item.app_id === WORDPRESS_APP_ID)
+    .sort((a, b) => Number(a.uuid === own) - Number(b.uuid === own));
   for (const item of ours) {
     await wpJson(request, connection, "DELETE", `wp/v2/users/me/application-passwords/${item.uuid}`);
   }
