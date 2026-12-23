@@ -1,17 +1,25 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState(null);
+  const navRef = useRef(null);
+  const menuButtonRef = useRef(null);
+  const state = useRef({ open, group });
 
   useEffect(() => {
-    const onKey = (event) => {
-      if (event.key !== "Escape") return;
-      setGroup(null);
-      if (!group) setOpen(false);
-    };
+    state.current = { open, group };
+  });
+
+  useEffect(() => {
+    let unwire = null;
+    let gone = false;
+    import("./site-header-keys.js").then(({ wireHeader }) => {
+      if (!gone && navRef.current)
+        unwire = wireHeader({ nav: navRef.current, button: menuButtonRef.current, state, setOpen, setGroup });
+    });
     const onClick = (event) => {
       if (!event.target.closest("[data-nav-group]")) setGroup(null);
     };
@@ -20,15 +28,19 @@ export function SiteHeader() {
       setOpen(false);
       setGroup(null);
     };
-    document.addEventListener("keydown", onKey);
     document.addEventListener("click", onClick);
     wide.addEventListener("change", onWide);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      gone = true;
+      unwire?.();
       document.removeEventListener("click", onClick);
       wide.removeEventListener("change", onWide);
     };
-  }, [group]);
+  }, []);
+
+  useEffect(() => {
+    if (open) navRef.current?.querySelector("a[href], button")?.focus();
+  }, [open]);
 
   return (
     <>
@@ -40,7 +52,7 @@ export function SiteHeader() {
           <a className="brand" href="/">
             SEO Fix Kit
           </a>
-          <nav aria-label="Main" className="site-nav" data-open={open || undefined} id="site-nav">
+          <nav aria-label="Main" className="site-nav" data-open={open || undefined} id="site-nav" ref={navRef}>
             {SITE_NAV.map((entry) =>
               entry.items ? (
                 <div
@@ -93,7 +105,9 @@ export function SiteHeader() {
               aria-controls="site-nav"
               aria-expanded={open}
               className="site-menu-button"
+              data-site-menu
               onClick={() => setOpen((value) => !value)}
+              ref={menuButtonRef}
               type="button"
             >
               Menu

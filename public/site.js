@@ -91,10 +91,23 @@
   const button = document.querySelector("[data-site-menu]");
   const nav = button && document.getElementById(button.getAttribute("aria-controls"));
 
+  const focusables = () =>
+    [...nav.querySelectorAll("a[href], button:not([disabled])")].filter((element) => element.offsetParent !== null);
+
   function setOpen(open) {
     button.setAttribute("aria-expanded", String(open));
     nav.toggleAttribute("data-open", open);
+    if (open) focusables()[0]?.focus();
   }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab" || !nav || button.getAttribute("aria-expanded") !== "true") return;
+    const items = [...focusables(), button];
+    const index = items.indexOf(document.activeElement);
+    if (index === -1) return;
+    event.preventDefault();
+    items[event.shiftKey ? (index === 0 ? items.length - 1 : index - 1) : (index + 1) % items.length].focus();
+  });
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;

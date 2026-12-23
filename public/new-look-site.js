@@ -1274,6 +1274,74 @@
     }
   };
 
+  const copyButton = (getText, label) => {
+    const button = make("button", { type: "button", className: "code-copy" }, "Copy");
+    button.setAttribute("aria-label", label);
+    button.addEventListener("click", async () => {
+      await navigator.clipboard?.writeText(getText()).catch(() => {});
+      button.textContent = "Copied";
+      setTimeout(() => (button.textContent = "Copy"), 1600);
+    });
+    return button;
+  };
+
+  const eventGrid = () => {
+    const heading = [...document.querySelectorAll("main h2")].find((h2) => h2.textContent.trim() === "Events");
+    if (!heading || heading.nextElementSibling?.classList.contains("event-grid")) return;
+    const paras = [];
+    for (let node = heading.nextElementSibling; node && node.tagName === "P"; node = node.nextElementSibling) paras.push(node);
+    const names = [];
+    let prefix = "";
+    for (const code of paras.flatMap((para) => [...para.querySelectorAll("code")])) {
+      const text = code.textContent.trim();
+      if (/^[a-z_]+\.[a-z_.]+$/.test(text)) {
+        prefix = text.split(".")[0];
+        names.push(text);
+      } else if (/^\.[a-z_]+$/.test(text) && prefix) names.push(`${prefix}${text}`);
+    }
+    const unique = [...new Set(names)];
+    if (unique.length < 8) return;
+    const grid = make("ul", { className: "event-grid" });
+    grid.setAttribute("aria-label", `${unique.length} event names`);
+    for (const name of unique) {
+      const item = make("li");
+      item.append(make("code", {}, name));
+      grid.append(item);
+    }
+    heading.after(grid);
+    const details = make("details", { className: "fold event-notes" });
+    details.append(make("summary", {}, "What each event means"));
+    grid.after(details);
+    details.append(...paras);
+  };
+
+  const roundSix = () => {
+    const path = location.pathname.replace(/\/$/, "");
+    for (const pre of document.querySelectorAll("main pre:is(.help-code, .api-code)")) {
+      if (pre.parentElement.classList.contains("code-wrap")) continue;
+      const wrap = make("div", { className: "code-wrap" });
+      pre.before(wrap);
+      wrap.append(pre, copyButton(() => pre.textContent, `Copy ${pre.getAttribute("aria-label") || "code"}`));
+    }
+    if (path === "/docs/webhooks") eventGrid();
+    for (const para of document.querySelectorAll("main p.dot-links")) {
+      const walker = document.createTreeWalker(para, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode())
+        if (node.parentElement === para && / · /.test(node.data)) node.data = node.data.replace(/ · /g, "\u00a0· ");
+    }
+    if (/^\/blog\/[^/]+$/.test(path) && path !== "/blog/feed.xml") document.querySelector("main")?.classList.add("nl-article");
+    if (["/support", "/privacy", "/terms", "/dpa", "/security", "/accessibility"].includes(path)) {
+      const main = document.querySelector("main");
+      main?.classList.add("nl-prose");
+      const updated = [...document.querySelectorAll("main p")].find((para) => /^Last updated:/.test(para.textContent.trim()));
+      const title = document.querySelector("main h1");
+      if (updated && title && !updated.classList.contains("byline")) {
+        updated.classList.add("byline");
+        title.after(updated);
+      }
+    }
+  };
+
   const run = () => {
     if (document.documentElement.dataset.look !== "new") return;
     const table = document.querySelector("table.compare");
@@ -1319,6 +1387,7 @@
     if (page) page();
     if (/^\/vs\/[^/]+\/?$/.test(location.pathname)) vsDetailPage();
     roundFive();
+    roundSix();
   };
 
   const start = () => {

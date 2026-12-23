@@ -491,7 +491,7 @@ function methodologyHtml(origin, env = {}) {
       <section class="band">
         <h2>What it checks today</h2>
         <ul class="check-list">
-          <li>One-page checks at <a href="${origin}/check">${origin}/check</a>, with no account and nothing stored. You get the rendered evidence, the false alarms that were ruled out, and the real problems with fixes.</li>
+          <li>One-page checks with the <a href="${origin}/check">free page check</a>, with no account and nothing stored. You get the rendered evidence, the false alarms that were ruled out, and the real problems with fixes.</li>
           <li>Site audits of up to 1,000 pages for sites you have verified. Before verification, you can run a one-page audit.</li>
           <li>Rendered page checks, a sitemap inventory of up to 50,000 URLs, internal links and duplicate content, page load waterfalls, WordPress and online store checks, AI Answer Readiness, draft-only growth briefs, competitor homepage comparisons, and imports of your backlink, local and keyword data.</li>
           <li>A repair queue on every report: evidence, status, draft actions, approvals, implementation notes for your developer, confirmation after each rerun, and teammate assignment. Reports with real problems offer the Fix Pack.</li>
@@ -565,7 +565,7 @@ function methodologyHtml(origin, env = {}) {
       <section class="band">
         <h2>Compared with free AI SEO agent skills</h2>
         <p>Free SEO skills you install in an AI agent are useful for quick one-page checks: read a page, spot a missing title, draft a fix. Open-source SEO tooling is good at that, and you should keep using it. Those skills run one prompt at a time and keep nothing between runs.</p>
-        <p>SEO Fix Kit handles what needs a server: audits of up to 1,000 pages, a sitemap inventory of up to 50,000 URLs, staged large crawls, a repair queue that keeps approvals and rerun results, implementation notes, and the Fix Pack. For one page, <a href="${origin}/check">${origin}/check</a> is free with no account. For a whole site, see <a href="${origin}/pricing">pricing</a>.</p>
+        <p>SEO Fix Kit handles what needs a server: audits of up to 1,000 pages, a sitemap inventory of up to 50,000 URLs, staged large crawls, a repair queue that keeps approvals and rerun results, implementation notes, and the Fix Pack. For one page, the <a href="${origin}/check">page check</a> is free with no account. For a whole site, see <a href="${origin}/pricing">pricing</a>.</p>
       </section>
     `
   });
@@ -1050,8 +1050,8 @@ const renderedVsStaticAuditHtml = (origin) =>
       <section class="band">
         <h2>See it on a real page</h2>
         <ul class="check-list">
-          <li><a href="${origin}/demo">${origin}/demo</a>: a sample report that shows a raw-HTML false alarm next to the rendered evidence.</li>
-          <li><a href="${origin}/check">${origin}/check</a>: paste any public URL to see the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, nothing stored.</li>
+          <li><a href="${origin}/demo">Sample report</a>: shows a raw-HTML false alarm next to the rendered evidence.</li>
+          <li><a href="${origin}/check">Free page check</a>: paste any public URL to see the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, nothing stored.</li>
           <li>Reports for verified sites add internal link analysis, page load waterfalls and rerun comparisons.</li>
         </ul>
       </section>
@@ -1163,7 +1163,7 @@ const aiAnswerReadinessHtml = (origin, env = {}) => {
       <section class="band">
         <h2>How to run the check</h2>
         <ul class="check-list">
-          <li>Free: paste a public URL at <a href="${origin}/check">${origin}/check</a> to see the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, nothing stored.</li>
+          <li>Free: paste a public URL into the <a href="${origin}/check">free page check</a> to see the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, nothing stored.</li>
           <li>Reports for verified sites include AI Answer Readiness next to the rest of the audit. Connect Search Console, or import its rows, to rank the problems by traffic.</li>
           <li>Read the limits on <a href="${origin}/methodology">How it works</a> before relying on any readiness signal.</li>
         </ul>
@@ -1222,7 +1222,7 @@ function shopifySeoAuditHtml(origin) {
       `${s.completed}-store sample of public Shopify sites.`,
     body: `
       <section class="grid three" aria-label="How to start">
-        <article class="panel proof"><strong>Free one-page check</strong><p>Paste a product, collection or home page at <a href="${origin}/check">${origin}/check</a>. You get the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, no email, nothing stored.</p></article>
+        <article class="panel proof"><strong>Free one-page check</strong><p>Paste a product, collection or home page into the <a href="${origin}/check">free page check</a>. You get the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, no email, nothing stored.</p></article>
         <article class="panel"><strong>Audit the whole store</strong><p>Sign in with an emailed link to run audits. Once you verify the site, each audit can cover up to 1,000 pages — every product, collection and content page.</p></article>
         <article class="panel"><strong>Fix Pack when you need it</strong><p>One repair pass on one report, plus one rerun after the fixes ship. You see the price at checkout before you pay.</p></article>
       </section>
