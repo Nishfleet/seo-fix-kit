@@ -689,7 +689,7 @@ test("review mode holds the client email until the agency approves and sends it,
   assert.deepEqual(await releaseHeldClientReports(env), { checked: 0, sent: 0 });
 });
 
-test("agency clients carry a 12-week score line from stored audits, and none with fewer than three weeks", async () => {
+test("agency clients carry a 12-week score line from every scored audit, like Sites, and none from a single audit", async () => {
   const { db, call } = world();
   const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
   const seed = (id, host, score, days, extra = {}) =>
@@ -716,14 +716,20 @@ test("agency clients carry a 12-week score line from stored audits, and none wit
   seed("trend-6", "trend.example", 10, 200);
   seed("thin-1", "thin.example", 70, 2);
   seed("thin-2", "thin.example", 65, 10);
+  seed("one-1", "one.example", 80, 2);
   const listed = await (await call("GET", "/api/agency/clients")).json();
   const trend = listed.clients.find((client) => client.host === "trend.example");
   assert.deepEqual(
     trend.scoreHistory.map((point) => point.score),
-    [50, 55, 60]
+    [50, 55, 58, 60]
   );
-  assert.equal(trend.scoreChange, 2);
-  assert.deepEqual(listed.clients.find((client) => client.host === "thin.example").scoreHistory, []);
+  assert.equal(trend.scoreChange, 2, "Change is since the previous audit, the same figure as Home's this week");
+  assert.deepEqual(
+    listed.clients.find((client) => client.host === "thin.example").scoreHistory.map((point) => point.score),
+    [65, 70],
+    "two audits draw a line, as Sites does"
+  );
+  assert.deepEqual(listed.clients.find((client) => client.host === "one.example").scoreHistory, []);
 });
 
 test("report domains say they're off until the server can route them", async () => {

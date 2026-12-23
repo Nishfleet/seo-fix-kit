@@ -878,18 +878,25 @@
 }
 
 :root[data-look="new"] .agency-nl-open {
+  align-items: baseline;
   background: none;
   border: 0;
   color: var(--ink);
   cursor: pointer;
+  display: inline-flex;
   font: inherit;
   max-width: 100%;
-  overflow: hidden;
+  min-width: 0;
   padding: 0;
   text-align: start;
-  text-overflow: ellipsis;
   vertical-align: middle;
   white-space: nowrap;
+}
+
+:root[data-look="new"] .agency-nl-open > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 :root[data-look="new"] .app-shell .agency-nl-open:focus-visible {
@@ -903,6 +910,10 @@
 :root[data-look="new"] .agency-nl-host {
   color: var(--ink-3);
   margin-inline-start: 8px;
+}
+
+:root[data-look="new"] .agency-nl-open .agency-nl-host {
+  flex: 0 0 auto;
 }
 
 :root[data-look="new"] .agency-nl-flag {
@@ -940,7 +951,7 @@
   background: var(--surface-card);
   border: 0;
   border-inline-start: 1px solid var(--line-1);
-  box-shadow: -8px 0 24px color-mix(in srgb, var(--ink) 8%, transparent);
+  box-shadow: var(--shadow-md);
   color: var(--ink);
   width: min(600px, 100vw);
 }
@@ -977,6 +988,7 @@
 :root[data-look="new"] .agency-nl-score-block {
   display: grid;
   gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
   margin: 20px 0 12px;
 }
 
@@ -1064,8 +1076,28 @@
     width: 72px;
   }
 
+  :root[data-look="new"] .agency-nl-open {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  :root[data-look="new"] .agency-nl-open > span {
+    max-width: 100%;
+  }
+
   :root[data-look="new"] .agency-nl-host {
     display: none;
+  }
+
+  :root[data-look="new"] .agency-nl-open .agency-nl-host {
+    display: block;
+    font-size: 13px;
+    margin-inline-start: 0;
+  }
+
+  :root[data-look="new"] .agency-nl-panel {
+    border-inline-start: 0;
+    box-shadow: none;
   }
 }
 
@@ -1533,33 +1565,6 @@
     gap: 12px;
     grid-template-columns: minmax(0, 1fr);
   }
-
-  :root[data-look="new"] .agency-page .app-page-header {
-    align-items: center;
-    column-gap: 12px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  :root[data-look="new"] .agency-page .app-page-header > div:first-child {
-    display: contents;
-  }
-
-  :root[data-look="new"] .agency-page .app-page-header h1 {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  :root[data-look="new"] .agency-page .app-page-header > div:first-child p {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    margin-top: 4px;
-  }
-
-  :root[data-look="new"] .agency-page .app-page-actions {
-    grid-column: 2;
-    grid-row: 1;
-  }
 }
 
 .agency-tab-due {
@@ -1581,6 +1586,23 @@
 :root[data-look="new"] .agency-nl-due.agency-follow-up {
   color: var(--warning);
   font-weight: 500;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .agency-page .app-page-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  :root[data-look="new"] .app-page.agency-page > .app-page-header:first-child {
+    margin-top: 0;
+  }
+
+  :root[data-look="new"] .agency-page .app-page-actions {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+  }
 }
 
 /* Clients without Agency Workspace: the same locked card as AI visibility (one hairline card, a 16px title, one
