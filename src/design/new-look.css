@@ -662,6 +662,7 @@
 }
 
 :root[data-look="new"] .nl-figure {
+  align-content: start;
   display: grid;
   gap: 2px;
 }
@@ -1404,6 +1405,7 @@
   }
 
   :root[data-look="new"] .app-sidebar {
+    flex-direction: row;
     padding: 0 16px;
   }
 
