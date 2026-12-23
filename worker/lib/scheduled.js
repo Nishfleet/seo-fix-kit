@@ -14,6 +14,7 @@ import {
   runDueAuditSchedules
 } from "../routes/audits.js";
 import { sendDailyOpsDigest, sendUrgentOpsAlerts } from "../routes/admin.js";
+import { settleUnpaidShopifyCharges } from "../routes/billing.js";
 import { recheckPendingSiteClaims } from "../routes/access.js";
 import { runDueLargeRenderedCrawlWorkers } from "../routes/large-crawls.js";
 import { runKeyPageWatch } from "./key-page-watch.js";
@@ -119,6 +120,7 @@ function scheduledLanes(env, extra = {}) {
       ["ensureDodoProducts", (scheduledEnv) => ensureDodoProducts(scheduledEnv)],
       ["resumeDuePauses", (scheduledEnv) => resumeDuePauses(scheduledEnv)],
       ["expireShopifyTestPlans", (scheduledEnv) => expireShopifyTestPlans(scheduledEnv)],
+      ["settleUnpaidShopifyCharges", (scheduledEnv) => settleUnpaidShopifyCharges(scheduledEnv)],
       [
         "sendLifecycleEmails",
         (scheduledEnv) => sendLifecycleEmails(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })

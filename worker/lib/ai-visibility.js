@@ -114,6 +114,9 @@ const OFFER_LIST = Object.keys(AI_VISIBILITY_OFFERS)
   .map((key) => `'${key}'`)
   .join(", ");
 
+const ownedBy = (alias, ownerEmail) => (ownerEmail ? ` AND ${alias}.owner_email = ?` : "");
+const ownerBinds = (ownerEmail) => (ownerEmail ? [ownerEmail] : []);
+
 const PLAN_SQL = (site) => `(${site}.access_mode = 'founder-override' OR EXISTS (
   SELECT 1 FROM offer_entitlements e
   WHERE e.owner_email = ${site}.owner_email AND e.offer_key IN (${OFFER_LIST})
@@ -293,15 +296,15 @@ function answerCosts(env) {
   return async () => (costs ||= answerUnitCosts(env, { queued: true, measured: await recentAnswerCosts(env) }));
 }
 
-async function startDueRuns(env, engines, now, fetcher, tick) {
+async function startDueRuns(env, engines, now, fetcher, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
   const due = await db
     .prepare(
       `SELECT * FROM ai_visibility_sites s WHERE s.status = 'active' AND s.next_run_at <= ? AND ${PLAN_SQL("s")} AND
-        NOT EXISTS (SELECT 1 FROM ai_visibility_runs r WHERE r.site_id = s.id AND r.status = 'running') ORDER BY
+        NOT EXISTS (SELECT 1 FROM ai_visibility_runs r WHERE r.site_id = s.id AND r.status = 'running')${ownedBy("s", ownerEmail)} ORDER BY
         s.next_run_at ASC LIMIT ?`
     )
-    .bind(now, STARTS_PER_TICK)
+    .bind(now, ...ownerBinds(ownerEmail), STARTS_PER_TICK)
     .all();
   let started = 0;
   const costs = answerCosts(env);
@@ -376,19 +379,20 @@ async function startDueRuns(env, engines, now, fetcher, tick) {
   return started;
 }
 
-async function startDailyRuns(env, engines, now, tick) {
+async function startDailyRuns(env, engines, now, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
   const due = await db
     .prepare(
       `SELECT * FROM ai_visibility_sites s WHERE s.status = 'active' AND s.daily_top > 0 AND (s.daily_next_at IS NULL OR
         s.daily_next_at <= ?) AND s.next_run_at > ? AND ${PLAN_SQL("s")} AND NOT EXISTS (SELECT 1 FROM
-        ai_visibility_runs r WHERE r.site_id = s.id AND (r.status = 'running' OR (r.kind = 'full' AND r.started_at > ?)))
+        ai_visibility_runs r WHERE r.site_id = s.id AND (r.status = 'running' OR (r.kind = 'full' AND r.started_at > ?)))${ownedBy("s", ownerEmail)}
         ORDER BY s.daily_next_at ASC LIMIT ?`
     )
     .bind(
       now,
       addHours(now, DAILY_QUIET_HOURS.beforeFull),
       addHours(now, -DAILY_QUIET_HOURS.afterFull),
+      ...ownerBinds(ownerEmail),
       STARTS_PER_TICK
     )
     .all();
@@ -658,7 +662,7 @@ async function releaseUnasked(db, claims) {
         .run();
 }
 
-async function sampleRuns(env, fetcher, now, tick) {
+async function sampleRuns(env, fetcher, now, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
   const stopAt = Math.min(Date.now() + SAMPLE_WINDOW_MS, tick.deadline);
   let budget = SAMPLES_PER_TICK;
@@ -672,8 +676,9 @@ async function sampleRuns(env, fetcher, now, tick) {
     const runs = await db
       .prepare(
         `SELECT r.* FROM ai_visibility_runs r JOIN ai_visibility_sites s ON s.id = r.site_id WHERE r.status = 'running'
-          AND r.cursor < r.total AND ${PLAN_SQL("s")} ORDER BY r.started_at ASC LIMIT 4`
+          AND r.cursor < r.total AND ${PLAN_SQL("s")}${ownedBy("r", ownerEmail)} ORDER BY r.started_at ASC LIMIT 4`
       )
+      .bind(...ownerBinds(ownerEmail))
       .all();
     const claims = [];
     for (const run of runs.results) {
@@ -710,7 +715,7 @@ const ANSWER_WAIT_MS = 60_000;
 const ANSWER_GIVE_UP_MS = 2 * 3_600_000;
 const ANSWER_COLLECT_LIMIT = 120;
 
-async function collectAnswers(env, fetcher, now, tick) {
+async function collectAnswers(env, fetcher, now, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
   const rows =
     (
@@ -718,9 +723,9 @@ async function collectAnswers(env, fetcher, now, tick) {
         .prepare(
           `SELECT t.task_id, t.run_id, t.item_index, t.provider, t.posted_at, r.owner_email, r.site_id, r.plan_json,
             r.status AS run_status FROM ai_answer_tasks t LEFT JOIN ai_visibility_runs r ON r.id = t.run_id WHERE
-            t.status = 'posted' AND t.posted_at <= ? ORDER BY t.posted_at ASC LIMIT ?`
+            t.status = 'posted' AND t.posted_at <= ?${ownedBy("r", ownerEmail)} ORDER BY t.posted_at ASC LIMIT ?`
         )
-        .bind(new Date(Date.parse(now) - ANSWER_WAIT_MS).toISOString(), ANSWER_COLLECT_LIMIT)
+        .bind(new Date(Date.parse(now) - ANSWER_WAIT_MS).toISOString(), ...ownerBinds(ownerEmail), ANSWER_COLLECT_LIMIT)
         .all()
     ).results || [];
   let collected = 0;
@@ -762,7 +767,11 @@ async function collectAnswers(env, fetcher, now, tick) {
     );
     collected += 1;
   });
-  await db.prepare(`DELETE FROM ai_answer_tasks WHERE status != 'posted' AND done_at < ?`).bind(addDays(now, -7)).run();
+  if (!ownerEmail)
+    await db
+      .prepare(`DELETE FROM ai_answer_tasks WHERE status != 'posted' AND done_at < ?`)
+      .bind(addDays(now, -7))
+      .run();
   return collected;
 }
 
@@ -814,15 +823,16 @@ async function giveUpStalledRuns(env, now) {
     .run();
 }
 
-async function finishRuns(env, now, pageFetcher, webhookOptions, fetcher, tick) {
+async function finishRuns(env, now, pageFetcher, webhookOptions, fetcher, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
   const lostBefore = new Date(Date.parse(now) - LOST_CLAIM_MINUTES * 60_000).toISOString();
   const ready = await db
     .prepare(
       `SELECT r.*, (SELECT COUNT(*) FROM ai_visibility_samples x WHERE x.run_id = r.id) AS answered FROM
         ai_visibility_runs r WHERE r.status = 'running' AND r.cursor >= r.total AND NOT EXISTS (SELECT 1 FROM
-        ai_answer_tasks t WHERE t.run_id = r.id AND t.status = 'posted') LIMIT 20`
+        ai_answer_tasks t WHERE t.run_id = r.id AND t.status = 'posted')${ownedBy("r", ownerEmail)} LIMIT 20`
     )
+    .bind(...ownerBinds(ownerEmail))
     .all();
   let finished = 0;
   for (const run of ready.results) {
@@ -1070,23 +1080,30 @@ function boundedFetcher(fetcher, signal) {
 }
 
 /** @param {any} env
- * @param {{ fetcher?: any, pageFetcher?: any, webhookOptions?: any, stopAt?: number }} [options] stopAt is the
- *   latest moment (epoch ms) the tick may run to, usually the cron lane's own deadline. The tick also never runs
- *   longer than TICK_BUDGET_MS. Every phase stops starting work at that point and vendor calls still in flight are
- *   cut off, so a hung vendor can't hold the lane; the rest waits for the next tick.
+ * @param {{ fetcher?: any, pageFetcher?: any, webhookOptions?: any, stopAt?: number, ownerEmail?: string }} [options]
+ *   stopAt is the latest moment (epoch ms) the tick may run to, usually the cron lane's own deadline. The tick also
+ *   never runs longer than TICK_BUDGET_MS. Every phase stops starting work at that point and vendor calls still in
+ *   flight are cut off, so a hung vendor can't hold the lane; the rest waits for the next tick. `ownerEmail` limits
+ *   the tick to that owner's sites and runs and skips the global clean-up, and the cron leaves it out.
  */
-export async function runAiVisibility(env, { fetcher, pageFetcher, webhookOptions = {}, stopAt } = {}) {
+export async function runAiVisibility(
+  env,
+  { fetcher, pageFetcher, webhookOptions = {}, stopAt, ownerEmail = "" } = {}
+) {
   const now = new Date().toISOString();
   const engines = configuredEngines(env, { withOptIn: true });
   if (!engines.length) return { started: 0, sampled: 0, finished: 0 };
   const tick = tickClock(Math.min(Number(stopAt) || Infinity, Date.now() + TICK_BUDGET_MS));
   const asks = boundedFetcher(fetcher || safeFetch, tick.signal);
   const pages = boundedFetcher(pageFetcher || safeFetch, tick.signal);
-  const started = (await startDueRuns(env, engines, now, asks, tick)) + (await startDailyRuns(env, engines, now, tick));
-  const sampled = await sampleRuns(env, asks, now, tick);
-  const collected = await collectAnswers(env, asks, now, tick);
-  await giveUpStalledRuns(env, now);
-  const finished = await finishRuns(env, now, pages, webhookOptions, asks, tick);
+  const started =
+    (await startDueRuns(env, engines, now, asks, tick, ownerEmail)) +
+    (await startDailyRuns(env, engines, now, tick, ownerEmail));
+  const sampled = await sampleRuns(env, asks, now, tick, ownerEmail);
+  const collected = await collectAnswers(env, asks, now, tick, ownerEmail);
+  if (!ownerEmail) await giveUpStalledRuns(env, now);
+  const finished = await finishRuns(env, now, pages, webhookOptions, asks, tick, ownerEmail);
+  if (ownerEmail) return { started, sampled, collected, finished };
   await env.WAITLIST_DB.prepare(`DELETE FROM ai_visibility_samples WHERE created_at < ?`)
     .bind(addDays(now, -SAMPLE_RETENTION_DAYS))
     .run();

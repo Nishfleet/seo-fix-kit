@@ -412,6 +412,32 @@ function locatedTool(tool, context) {
   return country ? { ...tool, user_location: { type: "approximate", country } } : tool;
 }
 
+const anthropicFallbacks = (model) => /^claude-(opus-5|fable-5|sonnet-5-[56])/.test(String(model || ""));
+
+/** @param {string} model
+ * @param {string} prompt
+ * @param {Record<string, any>} [context]
+ * @returns {Record<string, any>} the Messages API body an AI visibility answer sends to Claude: effort and the dynamic
+ * web search tool on every model from the 4.6 generation on, the basic search tool and no effort on Haiku 4.
+ */
+export function anthropicAnswerBody(model, prompt, context = {}) {
+  const legacy = /^claude-haiku-4/.test(String(model || ""));
+  return {
+    model,
+    max_tokens: 4096,
+    system: context.system || SYSTEM_HINT,
+    ...(legacy ? {} : { output_config: { effort: "low" } }),
+    ...(anthropicFallbacks(model) ? { fallbacks: "default" } : {}),
+    tools: [
+      locatedTool(
+        { type: legacy ? "web_search_20250305" : "web_search_20260209", name: "web_search", max_uses: 3 },
+        context
+      )
+    ],
+    messages: [{ role: "user", content: prompt }]
+  };
+}
+
 const ENGINES = {
   openai: {
     keys: ["AI_VISIBILITY_OPENAI_API_KEY"],
@@ -441,33 +467,15 @@ const ENGINES = {
     modelVar: "AI_VISIBILITY_ANTHROPIC_MODEL",
     defaultModel: "claude-opus-5-5",
     async ask(env, model, prompt, fetcher, context = {}) {
-      const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
       const payload = await postJson(
         fetcher,
         "https://api.anthropic.com/v1/messages",
         {
           "x-api-key": env.AI_VISIBILITY_ANTHROPIC_API_KEY,
           "anthropic-version": "2023-06-01",
-          ...(fallbacks ? { "anthropic-beta": "server-side-fallback-2026-07-01" } : {})
+          ...(anthropicFallbacks(model) ? { "anthropic-beta": "server-side-fallback-2026-07-01" } : {})
         },
-        {
-          model,
-          max_tokens: 4096,
-          system: context.system || SYSTEM_HINT,
-          ...(/^claude-haiku-4/.test(model) ? {} : { output_config: { effort: "low" } }),
-          ...(fallbacks ? { fallbacks: "default" } : {}),
-          tools: [
-            locatedTool(
-              {
-                type: /^claude-haiku/.test(model) ? "web_search_20250305" : "web_search_20260209",
-                name: "web_search",
-                max_uses: 3
-              },
-              context
-            )
-          ],
-          messages: [{ role: "user", content: prompt }]
-        }
+        anthropicAnswerBody(model, prompt, context)
       );
       if (payload.stop_reason === "refusal") throw new EngineError("The model declined to answer.");
       return parseAnthropic(payload);

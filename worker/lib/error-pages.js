@@ -51,11 +51,16 @@ export function wantsJsonNotFound(request) {
   return acceptQuality(accept, ["application/json"]) > 0 && !isPageRequest(request);
 }
 
+/** @description A short random reference a customer can quote, for errors that have no request to name them. */
+export function newReference() {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export function requestReference(request) {
   const ray = (request.headers.get("cf-ray") || "").trim();
   if (/^[A-Za-z0-9-]{8,64}$/.test(ray)) return ray;
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return newReference();
 }
 
 /** @param {Request} request @param {{ error: string, code: string }} body @param {number} status @param {string} [reference] */

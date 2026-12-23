@@ -783,9 +783,8 @@
 }
 
 :root[data-look="new"] .aiv-nl .aiv-head-actions .aiv-icon-button svg {
-  height: 20px;
-  stroke-width: 3;
-  width: 20px;
+  height: 16px;
+  width: 16px;
 }
 
 :root[data-look="new"] .aiv-nl-count {

@@ -618,3 +618,181 @@ test("Amazon connect uses Seller Central consent with the app ID and stores the 
   const listed = await (await call(db, "/api/channels", { session, env })).json();
   assert.equal(listed.connections.amazon.label, "Germany");
 });
+
+const GOOGLE_ENV = { GOOGLE_OAUTH_CLIENT_ID: "cid", GOOGLE_OAUTH_CLIENT_SECRET: "sec", GOOGLE_TOKEN_KEY: KEY };
+const GOOGLE_SCOPE =
+  "https://www.googleapis.com/auth/webmasters.readonly https://www.googleapis.com/auth/analytics.readonly";
+
+test("disconnecting Google and connecting again keeps search history older than 16 months", async () => {
+  const { saveGoogleConnection } = await import("../worker/lib/google.js");
+  const db = createTestD1();
+  const session = signIn(db);
+  seed(db);
+  const env = { WAITLIST_DB: db, FIX_APPLY_ENCRYPTION_KEY: KEY, ...GOOGLE_ENV };
+  const connect = () =>
+    saveGoogleConnection(env, OWNER, { refreshToken: "refresh", scope: GOOGLE_SCOPE, googleEmail: "o@gmail.example" });
+  await connect();
+  const oldDay = iso(800).slice(0, 10);
+  const site = "sc-domain:acme-widgets.example";
+  db.insert("search_history", {
+    owner_email: OWNER,
+    site,
+    day: oldDay,
+    clicks: 41,
+    impressions: 900,
+    updated_at: iso(0)
+  });
+  db.insert("traffic_alerts", {
+    owner_email: OWNER,
+    site,
+    target_host: "acme-widgets.example",
+    status: "drop",
+    episode_day: iso(20).slice(0, 10),
+    alerted_at: iso(20),
+    alert_json: '{"drop":0.4}',
+    updated_at: iso(0)
+  });
+  db.insert("google_site_links", {
+    owner_email: OWNER,
+    target_host: "acme-widgets.example",
+    gsc_site_url: site,
+    ga4_property_id: "properties/1",
+    ga4_property_name: "Acme",
+    auto: 1,
+    updated_at: iso(0)
+  });
+  const revoked = [];
+  const response = await withFetch(
+    async (url, init = {}) => {
+      if (String(url).startsWith("https://oauth2.googleapis.com/revoke")) revoked.push(String(init.body));
+      return reply({});
+    },
+    () => call(db, "/api/google", { session, method: "DELETE", env: GOOGLE_ENV })
+  );
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).revokedAtGoogle, true);
+  assert.deepEqual(revoked, ["token=refresh"], "the refresh token is revoked at Google");
+  assert.equal(db.rows("SELECT * FROM google_connections").length, 0, "the connection is gone");
+  assert.equal(db.rows("SELECT * FROM google_site_links").length, 0, "property choices belong to the old connection");
+  const history = () => db.rows("SELECT day, clicks FROM search_history WHERE owner_email = ? ORDER BY day", OWNER);
+  assert.deepEqual(history(), [{ day: oldDay, clicks: 41 }], "clicks history Google no longer has is kept");
+  assert.equal(db.rows("SELECT status FROM traffic_alerts")[0]?.status, "drop", "the alert history is kept");
+
+  await connect();
+  const recentDay = iso(3).slice(0, 10);
+  const { loadSearchHistory, saveSearchHistory } = await import("../worker/lib/search-history.js");
+  const { searchHistoryRanges } = await import("../shared/search-pulse.js");
+  const stored = await loadSearchHistory(env, OWNER, site);
+  const fresh = [{ keys: [recentDay], clicks: 7, impressions: 80 }];
+  const merged = await saveSearchHistory(env, OWNER, site, stored, fresh, searchHistoryRanges());
+  assert.equal(merged[0].day, oldDay, "the next sync's history still starts with the kept day");
+  assert.deepEqual(
+    history().map((row) => row.day),
+    [oldDay, recentDay],
+    "after connecting again, new days join the kept history"
+  );
+});
+
+test("an account with 60 GA4 properties over two pages can link property 40, and it is auto-matched", async () => {
+  const { siteLinkFor, saveGoogleConnection } = await import("../worker/lib/google.js");
+  const db = createTestD1();
+  const session = signIn(db);
+  seed(db);
+  const env = { WAITLIST_DB: db, FIX_APPLY_ENCRYPTION_KEY: KEY, ...GOOGLE_ENV };
+  await saveGoogleConnection(env, OWNER, { refreshToken: "r", scope: GOOGLE_SCOPE, googleEmail: "o@gmail.example" });
+  const ids = Array.from({ length: 60 }, (_, index) => index + 1);
+  const summary = (from, to) =>
+    [0, 1].map((half) => ({
+      displayName: `Agency ${from}-${half}`,
+      propertySummaries: ids
+        .slice(from + half * ((to - from) / 2), from + (half + 1) * ((to - from) / 2))
+        .map((n) => ({ property: `properties/${1000 + n}`, displayName: `Client ${n}` }))
+    }));
+  const pages = [];
+  const streams = [];
+  let inFlight = 0;
+  let mostInFlight = 0;
+  const google = async (url) => {
+    const href = String(url);
+    if (href.startsWith("https://oauth2.googleapis.com/token")) return reply({ access_token: "ya29" });
+    if (href.endsWith("/webmasters/v3/sites")) return reply({ siteEntry: [] });
+    if (href.includes("/accountSummaries")) {
+      const token = new URL(href).searchParams.get("pageToken");
+      pages.push(token || "");
+      return token === "page-2"
+        ? reply({ accountSummaries: summary(30, 60) })
+        : reply({
+            accountSummaries: summary(0, 30),
+            nextPageToken: "page-2"
+          });
+    }
+    const stream = href.match(/properties\/(\d+)\/dataStreams$/);
+    if (stream) {
+      streams.push(stream[1]);
+      inFlight += 1;
+      mostInFlight = Math.max(mostInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      inFlight -= 1;
+      const n = Number(stream[1]) - 1000;
+      return reply({ dataStreams: [{ webStreamData: { defaultUri: `https://www.client${n}.example/` } }] });
+    }
+    const property = href.match(/v1beta\/properties\/(\d+)$/);
+    if (property) {
+      return Number(property[1]) - 1000 <= 60
+        ? reply({ name: `properties/${property[1]}`, displayName: `Client ${Number(property[1]) - 1000}` })
+        : reply({ error: { status: "PERMISSION_DENIED", message: "No access" } }, 403);
+    }
+    throw new Error(`unexpected ${href}`);
+  };
+  await withFetch(google, async () => {
+    const listing = await call(db, "/api/google/properties", { session, env: GOOGLE_ENV });
+    const listed = await listing.json();
+    assert.equal(listing.status, 200, JSON.stringify(listed));
+    assert.equal(listed.properties.length, 60, "every property on both pages is listed");
+    assert.deepEqual(pages, ["", "page-2"], "the second page is read with Google's page token");
+    assert.equal(streams.length, 0, "listing alone reads no data streams");
+
+    const saved = await call(db, "/api/google/sites", {
+      session,
+      method: "PUT",
+      env: GOOGLE_ENV,
+      body: { host: "client40.example", gscSiteUrl: "", ga4PropertyId: "properties/1040" }
+    });
+    const body = await saved.json();
+    assert.equal(saved.status, 200, JSON.stringify(body));
+    assert.equal(body.ga4PropertyName, "Client 40");
+    assert.equal(
+      db.rows("SELECT ga4_property_id FROM google_site_links WHERE target_host = ?", "client40.example")[0]
+        ?.ga4_property_id,
+      "properties/1040"
+    );
+
+    const foreign = await call(db, "/api/google/sites", {
+      session,
+      method: "PUT",
+      env: GOOGLE_ENV,
+      body: { host: "client40.example", gscSiteUrl: "", ga4PropertyId: "properties/9999" }
+    });
+    assert.equal(foreign.status, 400);
+    assert.match((await foreign.json()).error, /not in your Google account/);
+
+    streams.length = 0;
+    const suggested = await (
+      await call(db, "/api/google/properties?host=client40.example", { session, env: GOOGLE_ENV })
+    ).json();
+    assert.equal(suggested.suggestion.ga4PropertyId, "properties/1040");
+    assert.ok(streams.length <= 5, `streams are read only for likely matches, read ${streams.length}`);
+
+    db.prepare("DELETE FROM google_site_links").run();
+    const link = await siteLinkFor(env, OWNER, "www.client40.example", "ya29", { analytics: true });
+    assert.equal(link.ga4PropertyId, "properties/1040", "property 40 is matched on the first audit");
+    assert.equal(link.ga4PropertyName, "Client 40");
+
+    streams.length = 0;
+    mostInFlight = 0;
+    const none = await siteLinkFor(env, OWNER, "nowhere.example", "ya29", { analytics: true });
+    assert.equal(none.ga4PropertyId, "");
+    assert.equal(streams.length, 60, "with no likely match every property's streams are checked");
+    assert.ok(mostInFlight <= 5, `at most 5 stream reads at once, saw ${mostInFlight}`);
+  });
+});

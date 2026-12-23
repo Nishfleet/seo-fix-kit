@@ -123,6 +123,34 @@ export async function revokeUserToken(env, userToken) {
 
 const MAX_PAGES = 10;
 
+export async function signedInUser(userToken) {
+  const user = await api("/user", { token: userToken });
+  const id = Number(user?.id);
+  if (!Number.isSafeInteger(id) || id <= 0 || !user?.login) {
+    throw new GitHubError("GitHub didn't say who signed in.", 502);
+  }
+  return { id, login: String(user.login) };
+}
+
+const PUSH_ROLES = new Set(["admin", "maintain", "write"]);
+
+/** @param {string} token
+ * @param {string} fullName
+ * @param {{ id: number, login: string }} user
+ */
+export async function canStillPush(token, fullName, user) {
+  try {
+    const result = await api(`/repos/${fullName}/collaborators/${encodeURIComponent(user.login)}/permission`, {
+      token
+    });
+    if (Number(result?.user?.id) !== Number(user.id)) return false;
+    return PUSH_ROLES.has(String(result?.permission || "")) || PUSH_ROLES.has(String(result?.role_name || ""));
+  } catch (error) {
+    if (error instanceof GitHubError && error.status === 404) return false;
+    throw error;
+  }
+}
+
 export async function pushableRepos(userToken) {
   const repos = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {

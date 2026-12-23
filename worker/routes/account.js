@@ -206,25 +206,38 @@ async function getAccountSummary(request, env, ctx = null) {
 
 async function siteProgressForHome(env, ctx, ownerEmail, sites) {
   const ids = [...new Set(sites.map((site) => reportIdFromPath(site.reportPath)).filter(Boolean))];
+  const previousOf = new Map(
+    sites
+      .map((site) => [reportIdFromPath(site.reportPath), reportIdFromPath(site.points?.at(-2)?.reportPath)])
+      .filter(([latest, before]) => latest && before && latest !== before)
+  );
   const [withNotes, rows] = await Promise.all([
     withProgressNotes(env, ownerEmail, sites),
     reportSummaries(env, ownerEmail, ids)
   ]);
-  const summaries = await withToFix(env, ctx, ownerEmail, rows, { fixNext: true });
+  const summaries = await withToFix(env, ctx, ownerEmail, rows, { fixNext: true, previousOf });
   return withNotes.map((site) => homeSiteFields(site, summaries.get(reportIdFromPath(site.reportPath)) || {}));
 }
 
 const TO_FIX_BACKFILL_LIMIT = 4;
 
-async function withToFix(env, ctx, ownerEmail, rows, { fixNext = false } = {}) {
+/** @param {any} env @param {any} ctx @param {string} ownerEmail @param {any[]} rows
+ * @param {{ fixNext?: boolean, previousOf?: Map<string, string> }} [options] previousOf maps a report to the one
+ * checked before it, so a backfill also stores that report's problem count (toFixBefore) in the same read.
+ */
+async function withToFix(env, ctx, ownerEmail, rows, { fixNext = false, previousOf = new Map() } = {}) {
   const summaries = new Map(rows.map((row) => [row.id, parseJson(row.summary_json, {})]));
   const missing = [...summaries.keys()]
     .filter((id) => {
       const home = summaries.get(id).home;
-      return !Number.isFinite(Number(home?.toFix ?? NaN)) || (fixNext && !Array.isArray(home?.fixNext));
+      return (
+        !Number.isFinite(Number(home?.toFix ?? NaN)) ||
+        (fixNext && home?.fixNextComplete !== true) ||
+        (previousOf.has(id) && home?.toFixBefore === undefined)
+      );
     })
     .slice(0, TO_FIX_BACKFILL_LIMIT);
-  if (missing.length) await backfillToFix(env, ctx, ownerEmail, missing, summaries);
+  if (missing.length) await backfillToFix(env, ctx, ownerEmail, missing, summaries, previousOf);
   return summaries;
 }
 
@@ -247,32 +260,40 @@ async function reportSummaries(env, ownerEmail, ids) {
     .catch(() => []);
 }
 
-async function backfillToFix(env, ctx, ownerEmail, ids, summaries) {
+async function backfillToFix(env, ctx, ownerEmail, ids, summaries, previousOf = new Map()) {
   try {
+    const before = ids.map((id) => previousOf.get(id)).filter((id) => id && !ids.includes(id));
+    const wanted = [...new Set([...ids, ...before])];
     const { results } = await env.WAITLIST_DB.prepare(
-      `SELECT id, report_json FROM audit_reports WHERE owner_email = ? AND id IN (${ids.map(() => "?").join(", ")})`
+      `SELECT id, report_json FROM audit_reports WHERE owner_email = ? AND id IN (${wanted.map(() => "?").join(", ")})`
     )
-      .bind(ownerEmail, ...ids)
+      .bind(ownerEmail, ...wanted)
       .all();
+    const reports = new Map(
+      await Promise.all((results || []).map(async (row) => [row.id, parseJson(await reportJsonForRow(env, row), null)]))
+    );
     const updates = [];
-    for (const row of results || []) {
-      const report = parseJson(await reportJsonForRow(env, row), null);
+    for (const id of ids) {
+      const report = reports.get(id);
       if (!report) continue;
-      const summary = summaries.get(row.id) || {};
+      const summary = summaries.get(id) || {};
       const saved = Number(summary.home?.toFix ?? NaN);
+      const previous = previousOf.has(id) ? reports.get(previousOf.get(id)) : null;
       const next = {
         ...summary,
         home: {
           ...(summary.home || {}),
           toFix: Number.isFinite(saved) ? saved : countToFix(report),
-          fixNext: fixNextList(report)
+          toFixBefore: summary.home?.toFixBefore ?? (previous ? countToFix(previous) : null),
+          fixNext: fixNextList(report, Infinity),
+          fixNextComplete: true
         }
       };
-      summaries.set(row.id, next);
+      summaries.set(id, next);
       updates.push(
         env.WAITLIST_DB.prepare("UPDATE audit_reports SET summary_json = ? WHERE id = ? AND owner_email = ?").bind(
           JSON.stringify(next),
-          row.id,
+          id,
           ownerEmail
         )
       );
