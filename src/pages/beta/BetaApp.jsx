@@ -56,6 +56,8 @@ import { SignIn } from "./SignIn.jsx";
 import "../../app.css";
 import "../../design/app-ledger.css";
 import "../../design/new-look.css";
+import "../../design/new-look-print.css";
+import "../../design/new-look-feel.css";
 import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { forgetAccountSummary } from "../../lib/account-warmup.js";
@@ -821,7 +823,7 @@ export function BetaApp() {
   if (isAdminRoute) {
     return shell(
       <div className="app-page app-page-wide">
-        <Suspense fallback={<LoadingAuditState message="Loading the admin dashboard" />}>
+        <Suspense fallback={<LoadingAuditState page message="Loading the admin dashboard" />}>
           <AdminDashboard
             adminData={adminData}
             adminMessage={adminMessage}
@@ -859,7 +861,7 @@ export function BetaApp() {
 
   if (isBillingRoute)
     return shell(
-      <Suspense fallback={<LoadingAuditState message="Loading settings…" />}>
+      <Suspense fallback={<LoadingAuditState page message="Loading settings…" />}>
         <BillingPortal ownerEmail={ownerEmail} onAccountDeleted={accountDeleted} onSignedOut={signedOutEverywhere} />
       </Suspense>
     );
@@ -873,7 +875,7 @@ export function BetaApp() {
           <span>{report?.url ? safeHostnameLabel(report.url) : "Report"}</span>
         </nav>
         <section className="audit-stage" aria-live="polite">
-          {reportQuery.isPending && <LoadingAuditState message="Loading report…" />}
+          {reportQuery.isPending && <LoadingAuditState page message="Loading report…" />}
           {reportQuery.isError && newLookOn() && (
             <Suspense fallback={null}>
               <ProblemPage
@@ -913,12 +915,12 @@ export function BetaApp() {
             </ErrorAuditState>
           )}
           {report?.teaser && (
-            <Suspense fallback={<LoadingAuditState message="Loading report…" />}>
+            <Suspense fallback={<LoadingAuditState page message="Loading report…" />}>
               <TeaserReport report={report} />
             </Suspense>
           )}
           {report && !report.teaser && (
-            <Suspense fallback={<LoadingAuditState message="Loading report…" />}>
+            <Suspense fallback={<LoadingAuditState page message="Loading report…" />}>
               <ReportView
                 onRerun={(morePages) => rerunReport(report, morePages)}
                 onSchedule={() => createSchedule(report.url)}
@@ -975,7 +977,7 @@ export function BetaApp() {
 
   if (section === "aiVisibility") {
     return shell(
-      <Suspense fallback={<LoadingAuditState message="Loading AI visibility…" />}>
+      <Suspense fallback={<LoadingAuditState page message="Loading AI visibility…" />}>
         <AiVisibilityPage />
       </Suspense>
     );
@@ -985,7 +987,7 @@ export function BetaApp() {
     return shell(
       <div className="app-page">
         <PageHeader title="Leads" />
-        <Suspense fallback={<LoadingAuditState message="Loading leads…" />}>
+        <Suspense fallback={<LoadingAuditState page message="Loading leads…" />}>
           <SocialLeadsCard isFounder={accountData?.owner?.accessMode === "founder-override"} />
         </Suspense>
       </div>
@@ -1002,7 +1004,7 @@ export function BetaApp() {
 
   if (section === "agency") {
     return shell(
-      <Suspense fallback={<LoadingAuditState message="Loading clients…" />}>
+      <Suspense fallback={<LoadingAuditState page message="Loading clients…" />}>
         <AgencyPage />
       </Suspense>
     );

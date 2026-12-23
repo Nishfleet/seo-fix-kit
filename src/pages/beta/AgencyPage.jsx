@@ -20,6 +20,7 @@ import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { EmptyState as EmptyStateNew, LoadingState } from "../../components/look/Look.jsx";
+import { useRestoreFocus } from "../../lib/use-restore-focus.js";
 
 const enc = encodeURIComponent;
 const get = (path) => apiFetch(path, { fallbackError: "This didn’t load. Try again." });
@@ -218,6 +219,7 @@ const LockedCard = () => (
 );
 
 function Dialog({ label, className = "", onClose, children }) {
+  useRestoreFocus();
   const ref = useRef(/** @type {HTMLDialogElement | null} */ (null));
   useEffect(() => {
     const dialog = ref.current;

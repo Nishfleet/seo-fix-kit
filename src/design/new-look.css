@@ -103,6 +103,41 @@
   inset-inline-start: 0;
 }
 
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell :is(.text-button, .inline-link, .action-link):hover:not(:disabled) {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  :root[data-look="new"] .app-shell :is(.nl-seg, .segmented) button:not([aria-checked="true"], .active):hover {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+
+  :root[data-look="new"] .app-shell .rnl-pill-summary:hover {
+    border-color: var(--ink-3);
+    color: var(--ink);
+  }
+
+  :root[data-look="new"] .app-shell main summary:not([class]):hover {
+    color: var(--ink);
+  }
+}
+
+:root[data-look="new"] .app-shell main summary {
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="new"] :is(*, *::before, *::after) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @media (pointer: coarse) {
   :root[data-look="new"]
     .app-shell
