@@ -1055,8 +1055,8 @@ test("an expired or unknown client link keeps the agency's branding and hides th
 
 test("a proposal carries a dated next step: the client page shows it, and the agency is reminded in the app once it passes unanswered", async () => {
   const { db, call, sent } = world();
-  const { followUpDue, defaultNextStepOn, cleanNextStepOn, shownNextStepOn } =
-    await import("../shared/proposal-follow-up.js");
+  const { followUpDue, defaultNextStepOn, cleanNextStepOn } = await import("../shared/proposal-follow-up.js");
+  const { shownNextStepOn } = await import("../shared/proposal-shown-day.js");
   const today = new Date().toISOString().slice(0, 10);
 
   const plain = await (

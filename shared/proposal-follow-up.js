@@ -31,11 +31,3 @@ export function followUpDue(row = {}, now = Date.now()) {
   const answer = String(row.answer || "");
   return Boolean(DATE.test(day) && !answer && day < dayOf(now));
 }
-
-export function shownNextStepOn(row = {}) {
-  const day = String(row.next_step_on ?? row.nextStepOn ?? "");
-  const at = Date.parse(`${day}T00:00:00Z`);
-  if (!DATE.test(day) || !Number.isFinite(at) || dayOf(at) !== day) return "";
-  const created = Date.parse(String(row.created_at ?? row.createdAt ?? ""));
-  return Number.isFinite(created) && day < dayOf(created) ? "" : day;
-}

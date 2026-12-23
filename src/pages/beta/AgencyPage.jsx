@@ -22,8 +22,7 @@ import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { LoadingState, NoMatches } from "../../components/look/Look.jsx";
-import { shownNextStepOn } from "../../../shared/proposal-follow-up.js";
-import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
+import { shownNextStepOn } from "../../../shared/proposal-shown-day.js";
 import { useRestoreFocus } from "../../lib/use-restore-focus.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 
@@ -103,7 +102,6 @@ export default function AgencyPage() {
     setClientSort((current) =>
       current?.key === key ? { key, dir: current.dir === "desc" ? "asc" : "desc" } : { key, dir: "desc" }
     );
-  const tabsRef = useSelectedTabVisible(data ? tab : "");
   const addButton = data?.clients.length > 0 && (
     <button className="app-button" onClick={() => setAdding(true)} type="button">
       {!look && <Icon name="plus" size={14} />}
@@ -154,7 +152,7 @@ export default function AgencyPage() {
               ‹ Clients
             </button>
           ) : (
-            <div aria-label="Agency tools" className="report-tabs agency-tabs" ref={tabsRef} role="tablist">
+            <div aria-label="Agency tools" className="report-tabs agency-tabs" role="tablist">
               {TABS.map(([key, label]) => (
                 <button aria-selected={tab === key} key={key} onClick={() => setTab(key)} role="tab" type="button">
                   {label}
