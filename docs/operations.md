@@ -208,6 +208,23 @@ signs and verifies a sample payload with the configured secret without
 exposing it), the `/check` heading, and the MCP check above. Any failure
 rolls back to the previous Worker version.
 
+## Migrations
+
+The deploy job applies new D1 migrations before it deploys the Worker, and a
+failed smoke check rolls the Worker back, but never the database. So every
+migration must work under the code before it: the version serving while the
+migration applies, and the version a rollback returns to.
+
+- **Expand:** a migration only adds: tables, columns (with a `DEFAULT` when
+  `NOT NULL`), indexes, rows.
+- **Contract:** dropping or renaming a table or column waits until a merged
+  PR has stopped reading it. That later migration carries a
+  `-- contract: nothing reads <name> since #<PR>` line.
+- `test/migration-safety.test.mjs` refuses `DROP TABLE`, `DROP COLUMN` and
+  `RENAME` in any migration after 0263 without that line. SQLite's
+  rebuild-a-table pattern (create, copy, drop, rename) counts as a contract
+  step.
+
 ## Scheduled work
 
 The cron runs as five triggers, one per lane in `worker/lib/scheduled.js`
