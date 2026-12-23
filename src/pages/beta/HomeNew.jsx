@@ -124,8 +124,6 @@ function SinceLastCheck({ progress, lastCheck }) {
     );
   }
   const changes = sinceLastCheck(progress).filter((change) => change.score !== 0 || change.problems !== 0);
-  if (!progress.some((site) => (site.points || []).length > 1))
-    return <p className="nl-caption">Nothing to compare yet. Each site needs two checks.</p>;
   if (!changes.length) return <p className="nl-caption">{`Nothing changed at the last check on ${lastCheck}.`}</p>;
   const fixedTotal = changes.reduce((sum, change) => sum + Math.max(0, -change.problems), 0);
   const newTotal = changes.reduce((sum, change) => sum + Math.max(0, change.problems), 0);
@@ -165,7 +163,7 @@ function SinceLastCheck({ progress, lastCheck }) {
 }
 
 const EXAMPLE = [
-  { host: "fernwaysupply.example", pages: 1248, critical: 72, warning: 160, fixed: 41, score: 71, toFix: 34 }
+  { host: "fernway-supply.example", pages: 1248, critical: 72, warning: 160, fixed: 41, score: 71, toFix: 34 }
 ];
 
 function ExampleMap() {
@@ -485,9 +483,11 @@ export function HomeNew({
             }
             side={
               <>
-                <Card title="Since the last check">
-                  <SinceLastCheck lastCheck={lastCheck} progress={progress} />
-                </Card>
+                {checks > 1 && (
+                  <Card title="Since the last check">
+                    <SinceLastCheck lastCheck={lastCheck} progress={progress} />
+                  </Card>
+                )}
                 <Card action={fixesHref ? <a href={fixesHref}>All fixes</a> : null} fill title="Fix next">
                   {fixList.length ? (
                     <ol className="nl-home-fixes">

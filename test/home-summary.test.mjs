@@ -195,3 +195,13 @@ test("Fix next follows each site's newest report and ignores repair items for th
   assert.equal(fixes[0].item.reportPath, "/beta/reports/new");
   assert.deepEqual(fixNextFrom([{ host: "seofixkit.example", fixNext: [] }], fallback.slice(0, 1)), []);
 });
+
+test("the weekly chart ends on the newest check, not today", () => {
+  const sites = [
+    { host: "a.example", points: [0, 7, 14, 21].map((n, i) => ({ score: 60 + i, createdAt: day(n + 1) })).reverse() }
+  ];
+  const series = weeklyAverage(sites, { weeks: 4, now: NOW });
+  assert.equal(series.at(-1).at, Date.parse(day(1)));
+  assert.equal(series.at(-1).value, 60);
+  assert.equal(series.length, 4);
+});

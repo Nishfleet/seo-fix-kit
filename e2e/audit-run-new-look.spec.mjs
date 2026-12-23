@@ -39,7 +39,7 @@ test("in the new look an audit shows its pages filling in, then a failure with T
 
   await page.goto("/beta?look=new#new-audit");
   await page.locator("#audit-url").fill("https://fernway.example/");
-  await page.getByRole("button", { name: "Run audit" }).click();
+  await page.getByRole("button", { name: "Run an audit" }).click();
   const progress = page.getByRole("progressbar", { name: "Pages checked on fernway.example" });
   await expect(progress).toHaveAttribute("aria-valuenow", "7");
   await expect(progress).toHaveAttribute("aria-valuemax", "20");
@@ -55,7 +55,7 @@ test("in the new look an audit shows its pages filling in, then a failure with T
   await expect.poll(() => posts).toBe(2);
 });
 
-test("in the new look the audit form's Run audit button reads clearly in dark mode", async ({
+test("in the new look the audit form's Run an audit button reads clearly in dark mode", async ({
   page,
   request
 }, testInfo) => {
@@ -68,7 +68,7 @@ test("in the new look the audit form's Run audit button reads clearly in dark mo
   await page.goto(await signInLinkFor(request, email));
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await page.goto("/beta?look=new#new-audit");
-  const run = page.getByRole("button", { name: "Run audit" });
+  const run = page.getByRole("button", { name: "Run an audit" });
   await expect(run).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).include(".audit-row").withRules(["color-contrast"]).analyze();
   expect(violations.map((violation) => violation.id)).toEqual([]);
@@ -87,7 +87,7 @@ test("in the new look the audit form is 32px on a desktop and 40px with 16px tex
   await page.goto(await signInLinkFor(request, email));
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await page.goto("/beta?look=new#new-audit");
-  const run = page.getByRole("button", { name: "Run audit" });
+  const run = page.getByRole("button", { name: "Run an audit" });
   await expect(run).toBeVisible();
   const sizes = await page.evaluate(() =>
     [...document.querySelectorAll(".audit-row :is(input, button)")]
