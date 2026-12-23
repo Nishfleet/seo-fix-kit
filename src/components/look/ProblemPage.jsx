@@ -24,6 +24,12 @@ const KINDS = {
   }
 };
 
+const SAID = {
+  notFound: /not found|doesn.t exist/i,
+  reportMissing: /not found|expired|doesn.t exist/i,
+  noAccess: /\bhave access\b|\bpermission\b/i
+};
+
 export function ProblemPage({ kind = "notFound", detail = "", onRetry = null, back = null }) {
   const copy = KINDS[kind] || KINDS.notFound;
   const target = back || { to: "/beta", label: "Go to Home" };
@@ -32,7 +38,12 @@ export function ProblemPage({ kind = "notFound", detail = "", onRetry = null, ba
       .replace(/[.\s]+$/, "")
       .toLowerCase();
   const extra =
-    kind !== "error" && detail && ![copy.title, copy.text].some((line) => plain(line) === plain(detail)) ? detail : "";
+    kind !== "error" &&
+    detail &&
+    !SAID[kind]?.test(detail) &&
+    ![copy.title, copy.text].some((line) => plain(line) === plain(detail))
+      ? detail
+      : "";
   return (
     <div className="app-page nl-page nl-problem" role={kind === "error" ? "alert" : undefined}>
       <div className="nl-problem-body">

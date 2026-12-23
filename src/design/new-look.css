@@ -164,6 +164,7 @@
 
 :root[data-look="new"] .nl-account-button svg {
   color: var(--ink-3);
+  stroke-width: 3;
   flex: none;
   margin-inline-start: auto;
 }
@@ -176,7 +177,7 @@
 }
 
 :root[data-look="new"] .nl-account-menu {
-  background: #ffffff;
+  background: var(--surface-card);
   border-radius: 8px;
   box-shadow:
     0 0 0 1px rgba(26, 43, 66, 0.08),
@@ -189,6 +190,12 @@
   position: absolute;
   top: calc(100% + 4px);
   z-index: 60;
+}
+
+:root[data-look="new"]:not([data-theme="light"]) .nl-account-menu {
+  box-shadow:
+    0 0 0 1px var(--line-1),
+    0 12px 32px -8px rgba(0, 0, 0, 0.6);
 }
 
 :root[data-look="new"] .nl-account-who {
@@ -205,6 +212,23 @@
   display: grid;
   gap: 4px;
   padding: 4px 8px;
+}
+
+:root[data-look="new"] .nl-account-menu .app-workspace-label {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:root[data-look="new"] .nl-account-menu :is(.app-workspace, .ui-language) select {
+  border-color: var(--line-1);
+  border-radius: 6px;
+  font-size: 14px;
+  height: 32px;
+  min-height: 32px;
+  padding-block: 0;
 }
 
 :root[data-look="new"] .nl-account-item {
@@ -229,6 +253,39 @@
 
 :root[data-look="new"] .nl-account-item svg {
   color: var(--ink-3);
+}
+
+/* Phone "More" sheet: workspace and language pickers under the account line, like the desktop account menu. */
+:root[data-look="new"] .app-more-prefs {
+  border-bottom: 1px solid var(--line-1);
+  display: grid;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+:root[data-look="new"] .app-more-prefs:empty {
+  display: none;
+}
+
+:root[data-look="new"] .app-more-prefs :is(.app-workspace, .ui-language) {
+  display: grid;
+  gap: 4px;
+}
+
+:root[data-look="new"] .app-more-prefs .app-workspace-label {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+:root[data-look="new"] .app-more-prefs select {
+  border-color: var(--line-1);
+  border-radius: 6px;
+  font-size: 16px;
+  min-height: 40px;
+  width: 100%;
 }
 
 :root[data-look="new"] .app-sidebar {
@@ -1592,4 +1649,50 @@
 :root[data-look="new"] .app-shell .heard-about .text-button,
 :root[data-look="new"] .app-shell .heard-about-thanks {
   font-size: 14px;
+}
+
+/* Home notes under the page (team invite, passkey required): one hairline card on white, 16/700 title,
+   one line, white buttons so the page keeps a single green button. */
+:root[data-look="new"] .app-shell .nl-home-note {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  border-radius: 8px;
+  box-shadow: none;
+  margin-top: 16px;
+  padding: 20px 24px;
+}
+
+:root[data-look="new"] .app-shell .nl-home-note .app-card-head {
+  align-items: center;
+  gap: 12px 24px;
+}
+
+:root[data-look="new"] .app-shell .nl-home-note h2 {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+:root[data-look="new"] .app-shell .nl-home-note .app-card-subtle {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 4px 0 0;
+  max-width: 640px;
+}
+
+:root[data-look="new"] .app-shell .nl-home-note .app-card-actions {
+  align-items: center;
+  flex: none;
+  gap: 8px;
+}
+
+:root[data-look="new"] .app-shell .nl-home-note .text-button {
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 0 8px;
 }
