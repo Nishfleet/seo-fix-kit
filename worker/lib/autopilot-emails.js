@@ -1,5 +1,13 @@
-import { emailButton } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
+import {
+  emailButton,
+  emailEyebrow,
+  emailFootnote,
+  emailHeading,
+  emailList,
+  emailSubheading,
+  emailText
+} from "../../shared/email-layout.js";
 import { same } from "./email-language.js";
 
 export const AUTOPILOT_PAUSED =
@@ -35,6 +43,9 @@ export function buildAutopilotEmail(
       ? t("1 change didn't show on the live page, so Autopilot put the old value back.")
       : t(`${rolledBack} changes didn't show on the live page, so Autopilot put the old value back.`);
   const lines = (detail.kept || []).slice(0, 8).map((row) => keptLine(String(row.key || ""), row.pageUrl, t));
+  const undone = (detail.rolledBack || []).slice(0, 8).map((row) => keptLine(String(row.key || ""), row.pageUrl, t));
+  const keptHeading = t("Kept on the live site");
+  const undoneHeading = t("Put back to the old value");
   const leftNote = !leftChanged
     ? ""
     : leftChanged === 1
@@ -49,25 +60,23 @@ export function buildAutopilotEmail(
   const cta = t("See every change");
   const stop = t("Stop audit emails");
   const html = [
-    `<p style="color:#0b0f0d;font-size:20px;font-weight:650;line-height:28px;margin:0 0 12px">${escapeHtml(subject)}</p>`,
-    `<p style="color:#0b0f0d;font-size:14px;line-height:21px;margin:0">${escapeHtml(summary)}</p>`,
-    lines.length
-      ? `<ul style="color:#0b0f0d;font-size:14px;line-height:21px;margin:12px 0 0;padding-left:18px">${lines
-          .map((line) => `<li>${escapeHtml(line)}</li>`)
-          .join("")}</ul>`
-      : "",
+    emailEyebrow(t("Autopilot")),
+    emailHeading(subject),
+    emailText(summary, { size: 14 }),
+    lines.length ? emailSubheading(keptHeading) + emailList(lines, { mark: "✓" }) : "",
+    undone.length ? emailSubheading(undoneHeading) + emailList(undone, { mark: "↺", tone: "bad" }) : "",
     pausedNote
-      ? `<p style="color:#b42318;font-size:14px;line-height:21px;margin:12px 0 0">${escapeHtml(pausedNote)}</p>`
+      ? `<p class="sfk-bad" style="color:#b42318;font-size:14px;line-height:21px;margin:12px 0 0">${escapeHtml(pausedNote)}</p>`
       : "",
     emailButton(reportUrl, cta, t),
-    `<p style="color:#6b6f6c;font-size:12px;line-height:18px;margin:16px 0 0">${escapeHtml(why)} <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c;text-decoration:underline">${escapeHtml(stop)}</a>.</p>`
+    emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: stop })
   ].join("");
   const text = [
     subject,
     "",
     summary,
-    "",
-    ...lines.map((line) => `- ${line}`),
+    ...(lines.length ? ["", `${keptHeading}:`, ...lines.map((line) => `- ${line}`)] : []),
+    ...(undone.length ? ["", `${undoneHeading}:`, ...undone.map((line) => `- ${line}`)] : []),
     ...(pausedNote ? ["", pausedNote] : []),
     "",
     `${cta}: ${reportUrl}`,
@@ -93,11 +102,12 @@ function unfinishedEmail({ site, applied, leftChanged, detail, reportUrl }, { un
   const cta = t("See every change");
   const stop = t("Stop audit emails");
   const html = [
-    `<p style="color:#0b0f0d;font-size:20px;font-weight:650;line-height:28px;margin:0 0 12px">${escapeHtml(subject)}</p>`,
-    `<p style="color:#0b0f0d;font-size:14px;line-height:21px;margin:0">${escapeHtml(summary)}</p>`,
-    reason ? `<p style="color:#6b6f6c;font-size:13px;line-height:20px;margin:12px 0 0">${escapeHtml(reason)}</p>` : "",
+    emailEyebrow(t("Autopilot"), "bad"),
+    emailHeading(subject),
+    emailText(summary, { size: 14 }),
+    reason ? emailText(reason, { size: 14, tone: "muted" }) : "",
     emailButton(reportUrl, cta, t),
-    `<p style="color:#6b6f6c;font-size:12px;line-height:18px;margin:16px 0 0">${escapeHtml(why)} <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c;text-decoration:underline">${escapeHtml(stop)}</a>.</p>`
+    emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: stop })
   ].join("");
   const text = [
     subject,

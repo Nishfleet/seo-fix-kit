@@ -1,4 +1,4 @@
-import { emailButton, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
+import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { dictionaryFor, localizeEmail, recipientLanguage, same } from "./email-language.js";
 
@@ -28,6 +28,7 @@ export function accessLinkMessage({ ownerEmail, accessUrl, code, expiresMinutes,
   );
   const text = [ask, "", accessUrl, "", enter, "", expiry, ignore].join("\n");
   const html = [
+    emailEyebrow(t("Sign in"), "accent", { look }),
     emailHeading(t("Sign in to SEO Fix Kit"), { look }),
     emailText(strongIn(intro, ownerEmail), { html: true, look }),
     emailButton(accessUrl, t("Sign in"), t, { look }),
@@ -62,7 +63,7 @@ export async function localizedAccessLinkMessage(env, options) {
 }
 
 /** @param {{ origin: string, newEmail: string, link: string, t?: (text: string) => string }} options */
-export function emailChangeConfirmMessage({ origin, newEmail, link, t = same }) {
+export function emailChangeConfirmMessage({ newEmail, link, t = same }) {
   const subject = t("Confirm your new SEO Fix Kit sign-in email");
   const ignore = t("If this wasn't you, ignore this email and nothing changes.");
   return {
@@ -70,18 +71,40 @@ export function emailChangeConfirmMessage({ origin, newEmail, link, t = same }) 
     preheader: t("The link works for one hour."),
     text: `${t(`Someone asked to make ${newEmail} the sign-in email for an SEO Fix Kit account. Confirm the change here within an hour: ${link}`)}\n\n${ignore}`,
     html: [
+      emailEyebrow(t("Email change")),
       emailHeading(subject),
       emailText(
         t(`Someone asked to make ${newEmail} the sign-in email for an SEO Fix Kit account. Confirm within an hour.`)
       ),
       emailButton(link, t("Confirm my new email"), t),
-      emailFootnote(`${ignore} ${origin}`)
+      emailFootnote(ignore)
     ].join("")
   };
 }
 
-/** @param {{ oldEmail: string, newEmail: string, done: boolean, t?: (text: string) => string }} options */
-export function emailChangeNoticeMessage({ oldEmail, newEmail, done, t = same }) {
+function changeTime(iso, t) {
+  const time = Date.parse(iso || "");
+  if (!Number.isFinite(time)) return "";
+  const locale = t.locale || "en-GB";
+  const month = /^en\b/i.test(locale) ? "short" : "long";
+  const options = /** @type {const} */ ({
+    day: "numeric",
+    month,
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+    timeZoneName: "short"
+  });
+  try {
+    return new Date(time).toLocaleString(locale, options);
+  } catch {
+    return new Date(time).toLocaleString("en-GB", options);
+  }
+}
+
+/** @param {{ oldEmail: string, newEmail: string, done: boolean, at?: string, t?: (text: string) => string }} options */
+export function emailChangeNoticeMessage({ oldEmail, newEmail, done, at = "", t = same }) {
   const subject = t(done ? "Your SEO Fix Kit sign-in email changed" : "Someone asked to change your sign-in email");
   const body = done
     ? t(
@@ -90,7 +113,19 @@ export function emailChangeNoticeMessage({ oldEmail, newEmail, done, t = same })
     : t(
         `Someone signed in to your SEO Fix Kit account asked to change its sign-in email to ${newEmail}. Nothing changes until that address confirms. If this wasn't you, reply to this email and sign out your other sessions under Billing, Security.`
       );
-  return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
+  const when = changeTime(at, t);
+  const whenLine = when ? t(done ? `Changed: ${when}` : `Asked: ${when}`) : "";
+  return {
+    subject,
+    preheader: body.slice(0, 90),
+    text: [body, whenLine].filter(Boolean).join("\n\n"),
+    html: [
+      emailEyebrow(t("Email change")),
+      emailHeading(subject),
+      emailText(body),
+      whenLine ? emailText(whenLine, { size: 14, tone: "muted" }) : ""
+    ].join("")
+  };
 }
 
 /** @param {{ name: string, added: boolean, t?: (text: string) => string }} options */

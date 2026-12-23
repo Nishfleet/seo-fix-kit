@@ -196,10 +196,10 @@ test("paying owners get one weekly tasks email per week, and the audit email swi
   });
 
   await sendLifecycleEmails(env, { now: new Date("2026-12-08T09:00:00Z"), appOrigin: ORIGIN });
-  assert.equal(sent.filter((message) => /tasks for/.test(message.subject)).length, 0, "only sent on Mondays");
+  assert.equal(sent.filter((message) => /tasks? for/.test(message.subject)).length, 0, "only sent on Mondays");
   await sendLifecycleEmails(env, { now: MONDAY, appOrigin: ORIGIN });
   await sendLifecycleEmails(env, { now: MONDAY, appOrigin: ORIGIN });
-  const weekly = sent.filter((message) => /tasks for/.test(message.subject));
+  const weekly = sent.filter((message) => /tasks? for/.test(message.subject));
   assert.deepEqual(
     weekly.map((message) => message.to),
     ["pro@acme.dev"]

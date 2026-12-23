@@ -37,7 +37,7 @@ test("the default look renders the sign-in email exactly as before", () => {
   const html = emailLayout({ preheader: message.preheader, body: message.html });
   assert.equal(
     createHash("sha256").update(html).digest("hex"),
-    "f85f3dee9af109a8d9daaad9751da633b9bf76d90efcd2079d9c2e18f37704f3"
+    "c28ed152e3aa39bd20fc63ccb6e058fbd36c17a127ccc05468239dd7b48f909f"
   );
   assert.equal(signIn("old").html, message.html);
   assert.equal(emailLayout({ preheader: message.preheader, body: message.html, look: "old" }), html);
@@ -100,7 +100,8 @@ test("displayed domains break only at their dots and never mid-word", () => {
   assert.match(clientReport("new").html, /brightsmilefamilydental\.<wbr>example/);
   assert.match(clientReport("new").html, />https:\/\/reports\.<wbr>northlight\.<wbr>example\/<wbr>r\/<wbr>5e1c<\/a>/);
   assert.doesNotMatch(clientReport("new").html, /break-all/);
-  assert.doesNotMatch(clientReport().html, /<wbr>/);
+  assert.doesNotMatch(clientReport().html, /\.<wbr>|break-all/);
+  assert.match(clientReport().html, />https:\/\/reports\.northlight\.example\/<wbr>r\/<wbr>5e1c<\/a>/);
 });
 
 test("report emails use the app's words: Clients page, problems, and plain AI share", () => {

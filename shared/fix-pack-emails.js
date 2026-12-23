@@ -33,6 +33,9 @@ export function buildPaymentNotificationEmail({
     recipientType === "admin" ? `Paid: ${offer.name} for ${target}` : `Payment received: ${offer.name} for ${target}`
   );
   const amount = payment?.amount && payment?.currency ? formatMoneyMinorUnits(payment.currency, payment.amount) : "";
+  const paidOn = fixRequest.paid_at
+    ? formatEmailDate(fixRequest.paid_at, /** @type {{ locale?: string }} */ (t).locale)
+    : "";
   const intro = t(recipientType === "admin" ? offer.adminIntro : offer.ownerIntro);
   const next = t(offer.next);
   const scope = t(offer.scope);
@@ -43,6 +46,7 @@ export function buildPaymentNotificationEmail({
     t(`Site: ${fixRequest.target_url}`),
     t(`Report: ${reportUrl}`),
     amount ? t(`Amount: ${amount}`) : "",
+    paidOn ? t(`Date: ${paidOn}`) : "",
     payment?.paymentId ? t(`Payment ID: ${payment.paymentId}`) : "",
     "",
     next,
@@ -58,6 +62,7 @@ export function buildPaymentNotificationEmail({
     emailDetails([
       [t("Site"), target],
       [t("Amount"), amount],
+      [t("Date"), paidOn],
       [t("Payment ID"), payment?.paymentId || ""]
     ]),
     emailText(next, { size: 14 }),
@@ -134,8 +139,10 @@ export function buildStatusNotificationEmail({
         : "We've started work on your Fix Pack."
   );
   const locale = /** @type {{ locale?: string }} */ (t).locale;
-  const dueOn = fixRequest.due_at ? formatEmailDate(fixRequest.due_at, locale) : "";
-  const nextOn = fixRequest.next_update_at ? formatEmailDate(fixRequest.next_update_at, locale) : "";
+  const delivered = normalizedStatus === "delivered";
+  const dueOn = fixRequest.due_at && !delivered ? formatEmailDate(fixRequest.due_at, locale) : "";
+  const nextUpdate = fixRequest.next_update_at && !delivered ? formatEmailDate(fixRequest.next_update_at, locale) : "";
+  const nextOn = nextUpdate === dueOn ? "" : nextUpdate;
   const timeline = [dueOn ? t(`Expected by: ${dueOn}`) : "", nextOn ? t(`Next update by: ${nextOn}`) : ""].filter(
     Boolean
   );
@@ -168,15 +175,13 @@ export function buildStatusNotificationEmail({
     : finalReportUrl
       ? { href: finalReportUrl, label: openRerun }
       : { href: reportUrl, label: openReport };
-  const delivered = normalizedStatus === "delivered";
   const html = [
     emailEyebrow(t(delivered ? "Delivered" : "In progress")),
     emailHeading(intro),
     emailDetails([
       [t("Site"), target],
       [t("Original report"), emailLink(reportUrl, openReport), { html: true }],
-      deliveryUrl ? [t("Delivery"), emailLink(deliveryUrl, openDelivery), { html: true }] : null,
-      finalReportUrl ? [t("Final rerun"), emailLink(finalReportUrl, openRerun), { html: true }] : null,
+      finalReportUrl && deliveryUrl ? [t("Final rerun"), emailLink(finalReportUrl, openRerun), { html: true }] : null,
       [t("Note"), customerNote],
       [t("Expected by"), dueOn],
       [t("Next update by"), nextOn],
@@ -200,14 +205,18 @@ export function buildStatusNotificationEmail({
 export function formatEmailDate(value, locale = "en-GB") {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value || "");
-  const options = /** @type {const} */ ({ day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  let label;
+  const tag = locale || "en-GB";
+  const options = /** @type {const} */ ({
+    day: "numeric",
+    month: /^en\b/i.test(tag) ? "short" : "long",
+    year: "numeric",
+    timeZone: "UTC"
+  });
   try {
-    label = date.toLocaleDateString(locale || "en-GB", options);
+    return date.toLocaleDateString(tag, options);
   } catch {
-    label = date.toLocaleDateString("en-GB", options);
+    return date.toLocaleDateString("en-GB", options);
   }
-  return `${label} (UTC)`;
 }
 
 /** @param {any} summary

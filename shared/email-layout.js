@@ -90,6 +90,17 @@ export const emailBreakDomains = (html = "") =>
 
 export const emailPlain = (text = "") => emailBreakDomains(escapeHtml(text));
 
+export const emailKeepDates = (html = "") =>
+  String(html)
+    .replace(/(\d{1,2}\.?) (\p{L}{3,}\.?)(,?) (\d{4}|\d{1,2}:\d{2})\b/gu, "$1&nbsp;$2$3&nbsp;$4")
+    .replace(/(\p{L}{3,}\.?) (\d{1,2}), (\d{4})\b/gu, "$1&nbsp;$2,&nbsp;$3")
+    .replace(/(\d{1,2}:\d{2}) (\p{Lu}{2,5})\b/gu, "$1&nbsp;$2");
+
+const headingText = (text = "") => {
+  const value = String(text);
+  return /[^.]\.$/.test(value) && !/[.!?] /.test(value) ? value.slice(0, -1) : value;
+};
+
 const NL_WRAP = "word-break:normal;overflow-wrap:break-word;-webkit-hyphens:none;hyphens:none";
 
 const STYLE = `
@@ -100,6 +111,8 @@ a{text-decoration:none}
 .sfk-card{padding:28px 22px!important}
 .sfk-btn-table{width:100%!important}
 .sfk-btn-a{display:block!important;text-align:center!important}
+.sfk-pair,.sfk-pair tbody,.sfk-pair tr,.sfk-pair td{display:block!important;width:100%!important;box-sizing:border-box}
+.sfk-pair-cell{padding:0 0 10px!important}
 .sfk-stat{padding:0 8px!important}
 .sfk-stat-value{font-size:22px!important;line-height:30px!important}
 .sfk-stat-note{display:block!important}
@@ -140,8 +153,8 @@ export function emailEyebrow(text, tone = "accent", { look = "" } = {}) {
  */
 export function emailHeading(text, { look = "" } = {}) {
   if (isNewLook(look))
-    return `<p class="sfk-ink" style="color:${NL.ink};font-size:22px;font-weight:600;letter-spacing:-0.01em;line-height:30px;margin:0 0 12px;${NL_WRAP}">${emailPlain(text)}</p>`;
-  return `<p style="color:${INK};font-size:22px;font-weight:650;letter-spacing:-0.02em;line-height:30px;margin:0 0 14px">${escapeHtml(text)}</p>`;
+    return `<p class="sfk-ink" style="color:${NL.ink};font-size:22px;font-weight:600;letter-spacing:-0.01em;line-height:30px;margin:0 0 12px;${NL_WRAP}">${emailKeepDates(emailPlain(headingText(text)))}</p>`;
+  return `<p style="color:${INK};font-size:22px;font-weight:650;letter-spacing:-0.02em;line-height:30px;margin:0 0 14px">${emailKeepDates(escapeHtml(headingText(text)))}</p>`;
 }
 
 /** @param {string} text
@@ -150,10 +163,10 @@ export function emailHeading(text, { look = "" } = {}) {
 export function emailText(text, { html = false, size = 16, tone = "ink", look = "" } = {}) {
   if (isNewLook(look)) {
     const muted = tone === "muted" || size === 14;
-    return `<p class="${muted ? "sfk-ink2" : "sfk-ink"}" style="color:${muted ? NL.ink2 : NL.ink};font-size:${size === 14 ? 14 : 16}px;line-height:${size === 14 ? 22 : 26}px;margin:0 0 16px;${NL_WRAP}">${html ? text : emailPlain(text)}</p>`;
+    return `<p class="${muted ? "sfk-ink2" : "sfk-ink"}" style="color:${muted ? NL.ink2 : NL.ink};font-size:${size === 14 ? 14 : 16}px;line-height:${size === 14 ? 22 : 26}px;margin:0 0 16px;${NL_WRAP}">${emailKeepDates(html ? text : emailPlain(text))}</p>`;
   }
   const lineHeight = size === 14 ? 22 : 26;
-  return `<p class="sfk-${tone === "muted" ? "muted" : "ink"}" style="color:${toneColor(tone)};font-size:${size}px;line-height:${lineHeight}px;margin:0 0 14px">${html ? text : escapeHtml(text)}</p>`;
+  return `<p class="sfk-${tone === "muted" ? "muted" : "ink"}" style="color:${toneColor(tone)};font-size:${size}px;line-height:${lineHeight}px;margin:0 0 14px">${emailKeepDates(html ? text : escapeHtml(text))}</p>`;
 }
 
 /** @param {string} text
@@ -165,33 +178,38 @@ export function emailSubheading(text, { look = "" } = {}) {
 }
 
 /** @param {Array<string | [string, string]>} items
- * @param {{ mark?: string, tone?: "accent" | "bad" | "muted", look?: string }} [options]
+ * @param {{ mark?: string, tone?: "accent" | "bad" | "muted", look?: string, numbered?: boolean }} [options]
  */
-export function emailList(items, { mark = "&bull;", tone = "accent", look = "" } = {}) {
+export function emailList(items, { mark = "&bull;", tone = "accent", look = "", numbered = false } = {}) {
   if (!items.length) return "";
   const bad = tone === "bad";
+  const markFor = (/** @type {number} */ index) => (numbered ? `${index + 1}.` : mark);
   if (isNewLook(look))
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 4px">${items
-      .map((item) => {
-        const content = Array.isArray(item)
-          ? `<strong style="font-weight:600">${emailPlain(item[0])}</strong> ${emailPlain(item[1])}`
-          : emailPlain(item);
+      .map((item, index) => {
+        const content = emailKeepDates(
+          Array.isArray(item)
+            ? `<strong style="font-weight:600">${emailPlain(item[0])}</strong> ${emailPlain(item[1])}`
+            : emailPlain(item)
+        );
         return (
           "<tr>" +
-          `<td class="${bad ? "sfk-bad" : "sfk-ink3"}" width="22" style="color:${bad ? NL.bad : NL.ink3};font-size:15px;font-weight:600;line-height:24px;padding:0 0 6px;vertical-align:top;width:22px">${mark}</td>` +
+          `<td class="${bad ? "sfk-bad" : "sfk-ink3"}" width="22" style="color:${bad ? NL.bad : NL.ink3};font-size:15px;font-weight:600;line-height:24px;padding:0 0 6px;vertical-align:top;width:22px">${markFor(index)}</td>` +
           `<td class="sfk-ink" style="color:${NL.ink};font-size:15px;line-height:24px;padding:0 0 6px;vertical-align:top;${NL_WRAP}">${content}</td>` +
           "</tr>"
         );
       })
       .join("")}</table>`;
   const rows = items
-    .map((item) => {
-      const content = Array.isArray(item)
-        ? `<strong style="font-weight:600">${escapeHtml(item[0])}</strong> ${escapeHtml(item[1])}`
-        : escapeHtml(item);
+    .map((item, index) => {
+      const content = emailKeepDates(
+        Array.isArray(item)
+          ? `<strong style="font-weight:600">${escapeHtml(item[0])}</strong> ${escapeHtml(item[1])}`
+          : escapeHtml(item)
+      );
       return (
         "<tr>" +
-        `<td class="sfk-${tone}" width="22" style="color:${toneColor(tone)};font-size:15px;font-weight:700;line-height:24px;padding:0 0 8px;vertical-align:top;width:22px">${mark}</td>` +
+        `<td class="sfk-${tone}" width="22" style="color:${toneColor(tone)};font-size:15px;font-weight:700;line-height:24px;padding:0 0 8px;vertical-align:top;width:22px">${markFor(index)}</td>` +
         `<td style="color:${INK};font-size:15px;line-height:24px;padding:0 0 8px;vertical-align:top">${content}</td>` +
         "</tr>"
       );
@@ -211,7 +229,7 @@ export function emailDetails(rows, { look = "" } = {}) {
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:8px 0">${kept
       .map(([label, value, options], index) => {
         const border = `${index ? "" : `border-top:1px solid ${NL.rule};`}border-bottom:1px solid ${NL.rule};`;
-        const content = options?.html ? value : emailPlain(value);
+        const content = emailKeepDates(options?.html ? value : emailPlain(value));
         return (
           "<tr>" +
           `<td class="sfk-ink2 sfk-rule" style="${border}color:${NL.ink2};font-size:15px;line-height:22px;padding:11px 16px 11px 0;vertical-align:top;white-space:nowrap;width:1%">${escapeHtml(label)}</td>` +
@@ -223,7 +241,7 @@ export function emailDetails(rows, { look = "" } = {}) {
   const body = kept
     .map(([label, value, options], index) => {
       const border = index ? `border-top:1px solid ${LINE};` : "";
-      const content = options?.html ? value : escapeHtml(value);
+      const content = emailKeepDates(options?.html ? value : escapeHtml(value));
       return (
         "<tr>" +
         `<td class="sfk-muted sfk-rule" style="${border}color:${MUTED};font-size:14px;line-height:22px;padding:10px 16px 10px 0;vertical-align:top;white-space:nowrap;width:1%">${escapeHtml(label)}</td>` +
@@ -239,8 +257,8 @@ export function emailDetails(rows, { look = "" } = {}) {
  */
 export function emailCallout(html, { look = "" } = {}) {
   if (isNewLook(look))
-    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0"><tr><td class="sfk-well sfk-ink" bgcolor="${NL.well}" style="background:${NL.well};border-radius:8px;color:${NL.ink};font-size:14px;line-height:22px;padding:14px 16px">${html}</td></tr></table>`;
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 0"><tr><td class="sfk-tint" style="background:${EMAIL_COLORS.accentTint};border-radius:10px;color:${INK};font-size:14px;line-height:22px;padding:14px 16px">${html}</td></tr></table>`;
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0"><tr><td class="sfk-well sfk-ink" bgcolor="${NL.well}" style="background:${NL.well};border-radius:8px;color:${NL.ink};font-size:14px;line-height:22px;padding:14px 16px">${emailKeepDates(html)}</td></tr></table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 0"><tr><td class="sfk-tint" style="background:${EMAIL_COLORS.accentTint};border-radius:10px;color:${INK};font-size:14px;line-height:22px;padding:14px 16px">${emailKeepDates(html)}</td></tr></table>`;
 }
 
 /** @param {string} href
@@ -297,7 +315,36 @@ export function emailButton(href, label, t, { look = "", accent = "" } = {}) {
     "</td>",
     "</tr>",
     "</table>",
-    `<p class="sfk-muted" style="color:${MUTED};font-size:12px;line-height:18px;margin:12px 0 24px;word-break:break-all">${escapeHtml(emailPasteLinkLine(t))} <a href="${url}" class="sfk-muted" style="color:${MUTED};text-decoration:none">${url}</a></p>`
+    pasteLine(url, t)
+  ].join("");
+}
+
+const pasteLine = (/** @type {string} */ url, /** @type {((text: string) => string) | undefined} */ t, links = [url]) =>
+  `<p class="sfk-muted" style="color:${MUTED};font-size:12px;line-height:18px;margin:12px 0 24px;word-break:normal;overflow-wrap:anywhere">${escapeHtml(emailPasteLinkLine(t))} ${links
+    .map(
+      (href) =>
+        `<a href="${href}" class="sfk-muted" style="color:${MUTED};text-decoration:none">${href.replace(/(\w)\//g, "$1/<wbr>")}</a>`
+    )
+    .join("<br />")}</p>`;
+
+/** @param {Array<{ href: string, label: string }>} buttons
+ * @param {(text: string) => string} [t]
+ */
+export function emailButtonPair(buttons, t) {
+  const urls = buttons.map(({ href }) => escapeHtml(href));
+  const cells = buttons
+    .map(
+      ({ label }, index) =>
+        `<td class="sfk-pair-cell" width="50%" style="padding:0 ${index ? 0 : 10}px 0 0;vertical-align:top;width:50%">` +
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%"><tr>` +
+        `<td class="sfk-btn" align="center" bgcolor="${ACCENT}" style="background:${ACCENT};border-radius:10px;mso-padding-alt:14px 26px">` +
+        `<a class="sfk-btn-a" href="${urls[index]}" style="background:${ACCENT};border-radius:10px;color:#ffffff;display:block;font-family:${EMAIL_FONT};font-size:16px;font-weight:600;letter-spacing:-0.01em;line-height:20px;mso-padding-alt:0;padding:14px 26px;text-align:center;text-decoration:none;white-space:nowrap">${escapeHtml(label)}</a>` +
+        "</td></tr></table></td>"
+    )
+    .join("");
+  return [
+    `<table role="presentation" class="sfk-pair" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0"><tr>${cells}</tr></table>`,
+    pasteLine(urls[0], t, urls)
   ].join("");
 }
 

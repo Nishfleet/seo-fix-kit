@@ -1,9 +1,9 @@
 import {
   emailButton,
+  emailButtonPair,
   emailEyebrow,
   emailFootnote,
   emailHeading,
-  emailLink,
   emailList,
   emailText
 } from "../../shared/email-layout.js";
@@ -64,7 +64,8 @@ function render({
   unsubscribeUrl = "",
   t = same,
   translateBullets = true,
-  listMark = "✓"
+  listMark = "✓",
+  numbered = false
 }) {
   const copy = {
     headline: t(headline),
@@ -78,7 +79,7 @@ function render({
     emailEyebrow(t(eyebrow)),
     emailHeading(copy.headline),
     ...copy.paragraphs.map((text) => emailText(text)),
-    copy.bullets.length ? emailList(copy.bullets, { mark: listMark }) : "",
+    copy.bullets.length ? emailList(copy.bullets, { mark: listMark, numbered }) : "",
     emailButton(cta.href, copy.label, t),
     emailFootnote(copy.why, { unsubscribeUrl, unsubscribeLabel: copy.stop })
   ].join("");
@@ -86,7 +87,7 @@ function render({
     copy.headline,
     "",
     ...copy.paragraphs,
-    ...copy.bullets.map(([title, detail]) => `- ${title} ${detail}`),
+    ...copy.bullets.map(([title, detail], index) => `- ${numbered ? `${index + 1}. ` : ""}${title} ${detail}`),
     "",
     `${copy.label}: ${cta.href}`,
     "",
@@ -340,7 +341,9 @@ function buildRenewalNotice({
   const name = PLAN_NAMES[offerKey] || "plan";
   const yearly = interval === "year";
   const on = dateLabel(renewsAt, t);
-  const subject = yearly ? `Your yearly ${name} plan renews on ${on}` : `A yearly reminder about your ${name} plan`;
+  const subject = yearly
+    ? `Your yearly ${name} plan renews on ${on}`
+    : `Your monthly ${name} plan renews automatically`;
   const cost = priceLabel({ amount, amountMinor, currency }, t);
   const price = cost ? t(`${cost} (plus any tax shown at checkout)`) : t("the price shown under Billing");
   const body = render({
@@ -351,8 +354,8 @@ function buildRenewalNotice({
       yearly
         ? `Your ${name} plan renews automatically on ${on} for ${price}, for another year.`
         : on
-          ? `Your ${name} plan renews automatically every month for ${price}. The next renewal is on ${on}.`
-          : `Your ${name} plan renews automatically every month for ${price}.`,
+          ? `Your ${name} plan renews every month for ${price}. The next renewal is on ${on}. We send this reminder once a year.`
+          : `Your ${name} plan renews every month for ${price}. We send this reminder once a year.`,
       "To stop it renewing, open Billing and choose Cancel plan. It takes one step and you keep the plan until the end of the period you paid for."
     ],
     cta: { href: `${appOrigin}/beta/billing`, label: "Review or cancel my plan" },
@@ -393,7 +396,7 @@ function buildTrialEnding({
     eyebrow: "Trial ending",
     headline: subject,
     paragraphs: [
-      `Your free ${plan} trial ends on ${on}. After that, ${plan} renews automatically for ${price}, ${charged}.`,
+      `After that, ${plan} renews automatically for ${price}, ${charged}.`,
       `Want to stop? Open Billing and choose Cancel plan before then, and you won't be charged. Keep going and nothing changes, except your data allowance and AI visibility sites grow to the full ${plan} amounts.`
     ],
     cta: { href: `${appOrigin}/beta/billing`, label: "Review or cancel my trial" },
@@ -434,11 +437,13 @@ function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = fal
     headline: subject,
     paragraphs: [
       endedNow
-        ? `${name} has ended and you won't be charged again.`
+        ? until
+          ? `${name} ended on ${until} because it was paused, and you won't be charged again.`
+          : `${name} ended because it was paused, and you won't be charged again.`
         : until
           ? `${name} won't renew and you won't be charged again. Everything stays on until ${until}.`
-          : `${name} won't renew and you won't be charged again.`,
-      `After that, reports you made on the plan stay readable for ${READ_ONLY_GRACE_DAYS} days and are kept for ${REPORT_RETENTION_DAYS} days, then deleted. ${endedNow ? "You can start a plan again any time under Billing." : "Changed your mind? Keep your plan under Billing any time before it ends."}`
+          : `${name} won't renew and you won't be charged again. Everything stays on until the end of the period you paid for.`,
+      `${endedNow ? "From now on, reports" : until ? `After ${until}, reports` : "After that, reports"} you made on the plan stay readable for ${READ_ONLY_GRACE_DAYS} days and are kept for ${REPORT_RETENTION_DAYS} days, then deleted. ${endedNow ? "You can start a plan again any time under Billing." : "Changed your mind? Keep your plan under Billing any time before it ends."}`
     ],
     cta: { href: `${appOrigin}/beta/billing`, label: endedNow ? "Open billing" : "Keep my plan" },
     why: "You get this once, to confirm you cancelled."
@@ -624,8 +629,13 @@ function buildSupportCsat({ appOrigin, token, t = same }) {
     emailEyebrow(t("SEO Fix Kit support")),
     emailHeading(subject),
     emailText(intro),
-    emailButton(href("yes"), yes, t),
-    emailText(emailLink(href("no"), no), { html: true }),
+    emailButtonPair(
+      [
+        { href: href("yes"), label: yes },
+        { href: href("no"), label: no }
+      ],
+      t
+    ),
     emailFootnote(why)
   ].join("");
   const text = [subject, "", intro, "", `${yes}: ${href("yes")}`, `${no}: ${href("no")}`, "", why].join("\n");
@@ -684,20 +694,32 @@ function isoWeekKey(now) {
 function buildWeeklyTasks({ appOrigin, host = "", reportId = "", tasks = [], unsubscribeUrl, t = same }) {
   const site = host || "your site";
   const count = tasks.length;
-  const subject = count === 3 ? `This week's three tasks for ${site}` : `This week's tasks for ${site}`;
+  const subject =
+    count === 3
+      ? `This week's three tasks for ${site}`
+      : count === 1
+        ? `This week's task for ${site}`
+        : `This week's tasks for ${site}`;
   const body = render({
     t,
     eyebrow: "This week",
     headline:
       count === 1 ? `One fix for ${site} this week.` : `${count === 3 ? "Three" : "Two"} fixes for ${site} this week.`,
     paragraphs: [
-      "These are the fixes from your latest report that should raise your score the most. Do these first and leave the rest for later."
+      count === 1
+        ? "This is the fix from your latest report that should raise your score the most. Do it first and leave the rest for later."
+        : "These are the fixes from your latest report that should raise your score the most. Do these first and leave the rest for later."
     ],
     translateBullets: false,
-    listMark: "",
-    bullets: tasks.map((task, index) => [
-      `${index + 1}. ${task.title}.`,
-      [task.fix, task.scoreGain > 0 ? t(`About +${task.scoreGain} points.`) : ""].filter(Boolean).join(" ")
+    numbered: true,
+    bullets: tasks.map((task) => [
+      `${task.title}.`,
+      [
+        task.fix,
+        task.scoreGain === 1 ? t("About +1 point.") : task.scoreGain > 0 ? t(`About +${task.scoreGain} points.`) : ""
+      ]
+        .filter(Boolean)
+        .join(" ")
     ]),
     cta: {
       href: reportId ? `${appOrigin}/beta/reports/${encodeURIComponent(reportId)}` : `${appOrigin}/beta`,

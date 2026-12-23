@@ -124,7 +124,7 @@ test("the audit email says the site couldn't be reached, with the next step and 
       unsubscribeUrl: "u",
       locked: false
     });
-    assert.equal(email.subject, "We couldn’t reach shop.example: That domain is parked");
+    assert.equal(email.subject, "That domain is parked, so shop.example wasn’t scored");
     assert.match(email.text, /We got an error page instead of shop\.example, so this check wasn’t scored\./);
     assert.ok(email.text.includes(`Next step: ${served.servedError.nextStep}`));
     for (const body of [email.text, email.html, email.subject, email.preheader]) {
