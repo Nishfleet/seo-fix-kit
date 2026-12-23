@@ -2568,9 +2568,15 @@
     padding: 10px 0;
   }
 
-  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td) {
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td),
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):is(:first-child, :nth-child(2)) {
     border: 0;
     padding: 0;
+    width: auto;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):nth-child(2) {
+    overflow-wrap: normal;
   }
 
   :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):first-child code {
@@ -3172,37 +3178,6 @@
   min-width: 12em;
 }
 
-@media (max-width: 600px) {
-  :root[data-look="new"] body:has(.site-header) main .api-params,
-  :root[data-look="new"] body:has(.site-header) main .api-params :is(tbody, tr, th, td) {
-    display: block;
-  }
-
-  :root[data-look="new"] body:has(.site-header) main .api-params thead {
-    display: none;
-  }
-
-  :root[data-look="new"] body:has(.site-header) main .api-params tr {
-    border-bottom: 1px solid var(--line-2);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 10px;
-    padding: 10px 0;
-  }
-
-  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td) {
-    border: 0;
-    flex: 0 1 auto;
-    overflow-wrap: break-word;
-    padding: 0;
-  }
-
-  :root[data-look="new"] body:has(.site-header) main .api-params td:last-child {
-    flex-basis: 100%;
-    min-width: 0;
-  }
-}
-
 :root[data-look="new"] body:has(.site-header) main .code-wrap pre {
   padding-right: 72px;
 }
@@ -3225,4 +3200,36 @@
 
 :root[data-look="new"] body:has(.site-header) main .tool-notes + * {
   margin-top: 14px;
+}
+
+/* Round 10. */
+@media (max-width: 640px) {
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):is(:first-child, :nth-child(2)) {
+    width: auto;
+  }
+}
+
+@media (max-width: 360px) {
+  :root[data-look="new"] body:has(.site-header) main .btn-lg {
+    font-size: 15px;
+    padding-inline: 14px;
+  }
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] body:has(.site-header) main .support-mail {
+    padding-block: 10px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .hero-crumb a {
+    align-items: center;
+    display: inline-flex;
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] .site-footer .brand {
+    align-items: center;
+    display: inline-flex;
+    min-height: 40px;
+  }
 }

@@ -1527,4 +1527,55 @@ test.describe("new public look", () => {
       await expect(page.locator(".tool-field-error")).toHaveAttribute("role", "alert");
     });
   });
+
+  test("API parameter names and types never overlap on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/docs/api?look=new");
+    const overlaps = await page.locator(".api-params tbody tr").evaluateAll(
+      (rows) =>
+        rows.filter((row) => {
+          const name = (row.cells[0].querySelector("code") || row.cells[0]).getBoundingClientRect();
+          const type = row.cells[1].getBoundingClientRect();
+          return !(name.right <= type.left + 1 || type.top >= name.bottom - 1);
+        }).length
+    );
+    expect(overlaps).toBe(0);
+  });
+
+  test("the sample report's buttons and example addresses read cleanly on a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/demo?look=new");
+    const tall = await page
+      .locator(".demo-cta .btn")
+      .evaluateAll((buttons) => buttons.filter((button) => button.getBoundingClientRect().height > 56).length);
+    expect(tall).toBe(0);
+    await expect(page.locator("[aria-label='False alarms ruled out'] td wbr").first()).toBeAttached();
+  });
+
+  test("integration pages offer their main action in the hero", async ({ page }) => {
+    await page.goto("/integrations/shopify?look=new");
+    await expect(page.locator("main .hero-actions .btn-primary")).toBeVisible();
+  });
+
+  test("the home hero's page check uses an inline error, not the browser's bubble", async ({ page }) => {
+    await page.goto("/?look=new");
+    await page.waitForFunction(() => document.querySelector(".nh") && document.querySelector("#site-nav[data-keys]"));
+    await page.locator("#hero-url").press("Enter");
+    await expect(page.locator("#hero-url-error")).toHaveText(/Enter the address/);
+    await expect(page.locator("#hero-url")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  test.describe("failed requests, round 10", () => {
+    test.use({ allowFailedRequests: true });
+
+    test("a failure on our side doesn't ask for a different address", async ({ page }) => {
+      await page.route("**/api/public-check", (route) => route.fulfill({ status: 500, json: {} }));
+      await page.goto("/check?look=new");
+      await page.locator("#url-input").fill("https://example.com");
+      await page.locator("#url-input").press("Enter");
+      const box = page.locator("main .result .error-box");
+      await expect(box).toContainText("our side");
+      await expect(box).not.toContainText("another public URL");
+    });
+  });
 });
