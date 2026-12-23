@@ -52,7 +52,11 @@ export default function AgencyPage() {
   const [openHost, setOpenHost] = useState("");
   const [seenSearch, setSeenSearch] = useState("");
   const followUps =
-    useQuery({ queryKey: KEYS.proposals, queryFn: () => get("/api/agency/proposals") }).data?.followUps || 0;
+    useQuery({
+      queryKey: KEYS.proposals,
+      queryFn: () => get("/api/agency/proposals"),
+      enabled: Boolean(clients.data?.unlocked)
+    }).data?.followUps || 0;
   if (search !== seenSearch) {
     setSeenSearch(search);
     const wanted = new URLSearchParams(search).get("tab");
