@@ -48,16 +48,22 @@ export function wireHeader({ nav, button, state, setOpen, setGroup }) {
     const close = () => setGroup((value) => (value === id ? null : value));
     let openedAt = -Infinity;
     let timer = 0;
+    let enter = 0;
     listen(box, "pointerenter", (event) => {
       if (event.pointerType !== "mouse" || !hoverable()) return;
       clearTimeout(timer);
       if (state.current.group === id) return;
-      openedAt = event.timeStamp;
-      state.current = { ...state.current, group: id };
-      setGroup(() => id);
+      openedAt = event.timeStamp + (state.current.group ? 160 : 0);
+      const open = () => {
+        state.current = { ...state.current, group: id };
+        setGroup(() => id);
+      };
+      if (state.current.group) enter = window.setTimeout(open, 160);
+      else open();
     });
     listen(box, "pointerleave", (event) => {
       if (event.pointerType !== "mouse" || !hoverable()) return;
+      clearTimeout(enter);
       timer = window.setTimeout(() => {
         if (!box.contains(document.activeElement) || document.activeElement === trigger) close();
       }, 180);

@@ -385,7 +385,7 @@ export const DEMO_REPORT_STYLE = `
       .demo-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       .demo-table { border-collapse: collapse; min-width: 520px; width: 100%; }
       .demo-table caption { color: var(--ink-muted); font-size: 14px; padding-bottom: 10px; text-align: left; }
-      .demo-table th, .demo-table td { border-bottom: 1px solid var(--line); color: var(--ink-soft); font-size: 14px; overflow-wrap: anywhere; padding: 10px 12px; text-align: left; vertical-align: top; }
+      .demo-table th, .demo-table td { border-bottom: 1px solid var(--line); color: var(--ink-soft); font-size: 14px; overflow-wrap: break-word; padding: 10px 12px; text-align: left; vertical-align: top; }
       .demo-table thead th { color: var(--ink); font-size: 13px; }
       .demo-table tbody th, .demo-table tfoot th { color: var(--ink); font-weight: 600; }
       .demo-table tfoot th, .demo-table tfoot td { border-bottom: 0; color: var(--ink); font-weight: 700; }

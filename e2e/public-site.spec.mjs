@@ -1662,4 +1662,62 @@ test.describe("new public look", () => {
     await expect(page.locator(".tool-status")).not.toHaveText("Ready to check");
     await expect(page.locator("[data-tool-run]")).toBeFocused();
   });
+
+  test("a sign-up link to the home form lands on the form on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/?look=new#get-started");
+    await page.waitForFunction(() => document.querySelector(".nh") && document.querySelector("#site-nav[data-keys]"));
+    await expect
+      .poll(() => page.evaluate(() => document.getElementById("get-started").getBoundingClientRect().top))
+      .toBeGreaterThan(0);
+    const top = await page.evaluate(() => document.getElementById("get-started").getBoundingClientRect().top);
+    expect(top).toBeLessThan(400);
+  });
+
+  test("moving across a neighbouring menu button doesn't switch the open menu at once", async ({ page, isMobile }) => {
+    test.skip(isMobile, "hover needs a mouse");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/pricing?look=new");
+    const triggers = page.locator(".site-nav-trigger");
+    await triggers.nth(0).hover();
+    await expect(triggers.nth(0)).toHaveAttribute("aria-expanded", "true");
+    const box = await triggers.nth(1).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(triggers.nth(0)).toHaveAttribute("aria-expanded", "true");
+    await expect(triggers.nth(1)).toHaveAttribute("aria-expanded", "true");
+  });
+
+  test("raw and rendered tables on the sample report keep words whole", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/demo?look=new#pages");
+    const tall = await page
+      .locator(".demo-page-table thead th")
+      .evaluateAll((cells) =>
+        cells.filter((cell) => cell.getBoundingClientRect().height > 48).map((cell) => cell.textContent)
+      );
+    expect(tall).toEqual([]);
+  });
+
+  test("code copy buttons sit on a solid background and API prose keeps a readable width", async ({ page }) => {
+    await page.goto("/docs/api?look=new");
+    expect(
+      await page
+        .locator(".code-copy")
+        .first()
+        .evaluate((node) => getComputedStyle(node).backgroundColor)
+    ).toBe("rgb(255, 255, 255)");
+    const widths = await page
+      .locator(".api-op > p")
+      .evaluateAll((paras) => paras.map((para) => para.getBoundingClientRect().width));
+    const fontSize = await page
+      .locator(".api-op > p")
+      .first()
+      .evaluate((para) => parseFloat(getComputedStyle(para).fontSize));
+    expect(Math.max(...widths)).toBeLessThanOrEqual(fontSize * 45);
+  });
+
+  test("issue pages name what a report shows in a grammatical heading", async ({ page }) => {
+    await page.goto("/issues/core-web-vitals?look=new");
+    await expect(page.locator("main h2", { hasText: "What a report shows for" })).toHaveCount(1);
+  });
 });

@@ -3251,3 +3251,13 @@
     margin-left: 0;
   }
 }
+
+/* Round 12. */
+:root[data-look="new"] body:has(.site-header) main .code-copy {
+  background: #ffffff;
+  box-shadow: 0 0 0 4px #f5f7fa;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.api-op, section.band[id^="tag-"]) > p {
+  max-width: 68ch;
+}

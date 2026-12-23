@@ -65,16 +65,22 @@
       closeGroups(group);
       setGroup(group, open);
     });
+    let enterTimer;
     group.addEventListener("pointerenter", (event) => {
       if (event.pointerType !== "mouse" || !hoverable.matches) return;
       clearTimeout(leaveTimer);
       if (group.hasAttribute("data-open")) return;
-      closeGroups(group);
-      openedAt = Date.now();
-      setGroup(group, true);
+      const open = () => {
+        closeGroups(group);
+        openedAt = Date.now();
+        setGroup(group, true);
+      };
+      if (groups.some((other) => other !== group && other.hasAttribute("data-open"))) enterTimer = setTimeout(open, 160);
+      else open();
     });
     group.addEventListener("pointerleave", (event) => {
       if (event.pointerType !== "mouse" || !hoverable.matches) return;
+      clearTimeout(enterTimer);
       leaveTimer = setTimeout(() => {
         if (!group.contains(document.activeElement) || document.activeElement === trigger) setGroup(group, false);
       }, 180);
