@@ -38,7 +38,7 @@ function world() {
     last_seen_at: now,
     access_mode: "self-serve"
   });
-  const call = (path, { method = "GET", body, bearer = "", headers = {} } = {}) =>
+  const call = (path, { method = "GET", body, rawBody, bearer = "", headers = {} } = {}) =>
     app.fetch(
       new Request(`${ORIGIN}${path}`, {
         method,
@@ -47,7 +47,7 @@ function world() {
           ...(bearer ? { authorization: `Bearer ${bearer}` } : { cookie: `sfk_beta_session=${session}` }),
           ...headers
         },
-        body: body ? JSON.stringify(body) : undefined
+        body: rawBody ?? (body ? JSON.stringify(body) : undefined)
       }),
       env,
       ctx
@@ -158,4 +158,64 @@ test("the MCP server lists the CMS change tools only for a key with cms:write", 
   const writer = await toolNames(call, key(["cms:write"]));
   for (const name of ["apply_cms_fixes", "rollback_cms_fix", "set_redirect", "get_cms_fixes"])
     assert.ok(writer.includes(name), name);
+});
+
+async function signInAssistant(call, { readOnly }) {
+  const registered = await call("/oauth/register", {
+    method: "POST",
+    body: { client_name: "Claude Code", redirect_uris: ["http://localhost:33418/callback"] }
+  });
+  const { client_id } = await registered.json();
+  const verifier = randomBytes(32).toString("base64url");
+  const query = new URLSearchParams({
+    response_type: "code",
+    client_id,
+    redirect_uri: "http://localhost:40001/callback",
+    state: "st8",
+    code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    code_challenge_method: "S256"
+  });
+  const consent = await (await call(`/oauth/authorize?${query}`)).text();
+  assert.match(
+    consent,
+    /<input type="checkbox" name="cms_read_only" value="1"> Read-only \(can't change connected sites\)/
+  );
+  if (readOnly) query.set("cms_read_only", "1");
+  const approved = await call("/oauth/authorize", {
+    method: "POST",
+    headers: { origin: ORIGIN, "content-type": "application/x-www-form-urlencoded" },
+    rawBody: query.toString()
+  });
+  assert.equal(approved.status, 303);
+  const callback = new URL(approved.headers.get("location"));
+  const granted = await call("/oauth/token", {
+    method: "POST",
+    body: {
+      grant_type: "authorization_code",
+      code: callback.searchParams.get("code"),
+      code_verifier: verifier,
+      client_id,
+      redirect_uri: callback.origin + callback.pathname
+    }
+  });
+  assert.equal(granted.status, 200);
+  return (await granted.json()).access_token;
+}
+
+test("an assistant signed in with Read-only ticked gets cms:read only; left unticked it can change connected sites", async () => {
+  const { db, call } = world();
+  const scopesOf = (token) =>
+    JSON.parse(db.rows(`SELECT scopes_json FROM api_tokens WHERE token_hash = '${sha256(token)}'`)[0].scopes_json);
+
+  const reader = await signInAssistant(call, { readOnly: true });
+  assert.ok(scopesOf(reader).includes("cms:read"));
+  assert.ok(!scopesOf(reader).includes("cms:write"));
+  const refused = await call("/v1/audits/a1/cms-fixes/apply", { method: "POST", body: {}, bearer: reader });
+  assert.equal(refused.status, 403);
+  assert.equal((await refused.json()).code, "API_KEY_SCOPE");
+  assert.ok(!(await toolNames(call, reader)).includes("apply_cms_fixes"));
+
+  const writer = await signInAssistant(call, { readOnly: false });
+  assert.ok(scopesOf(writer).includes("cms:write"));
+  assert.ok((await toolNames(call, writer)).includes("apply_cms_fixes"));
 });

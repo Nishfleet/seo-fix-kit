@@ -359,7 +359,8 @@ redirect, plus any future `/v1` route under `fix-connections` or `autopilot`. `a
 the scope with `403 API_KEY_SCOPE` before it spends a unit, and the MCP server leaves the matching tools out of the
 list (`CMS_READ_TOOLS`, `CMS_WRITE_TOOLS`). Keys from the Developers page get `cms:read`; `cms:write` only when **Can
 change connected sites** is ticked (`"cms_write": true`, refused with `"access": "read_only"`). MCP OAuth tokens get
-both, since the owner approves each client on the consent screen. Signed-in browser sessions don't use scopes and keep
+both, since the owner approves each client on the consent screen, unless the owner ticks **Read-only (can't change
+connected sites)** there; that code is stored with `scope = 'cms:read'` and its token gets `cms:read` only. Signed-in browser sessions don't use scopes and keep
 their team-role checks. Every OpenAPI operation on these paths carries `x-required-scope`.
 
 `GET /v1/usage` (MCP `get_usage`) also returns the plan's paid data allowance: `data_allowance.total_usd`,
