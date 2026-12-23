@@ -198,8 +198,9 @@ export async function listAgencyClients(request, env) {
   const [reports, saved, users, prospects, accessRows, intakeLinks, intake, implementation, workspace] =
     await Promise.all([
       env.WAITLIST_DB.prepare(
-        `SELECT id, target_host, score, created_at, served_error FROM audit_reports WHERE owner_email = ? AND target_host
-        IS NOT NULL ORDER BY created_at DESC LIMIT 2000`
+        `SELECT id, target_host, score, created_at, served_error, json_extract(summary_json, '$.home.toFix') AS to_fix,
+        json_extract(summary_json, '$.home.changes.fixedCount') AS fixed_count FROM audit_reports WHERE owner_email = ?
+        AND target_host IS NOT NULL ORDER BY created_at DESC LIMIT 2000`
       )
         .bind(owner)
         .all(),
@@ -253,6 +254,8 @@ export async function listAgencyClients(request, env) {
       weeks: [],
       lastReportId: row.id,
       lastAuditAt: row.created_at,
+      toFix: row.served_error || row.to_fix == null ? null : Number(row.to_fix),
+      fixedSinceLast: row.served_error || row.fixed_count == null ? null : Number(row.fixed_count),
       reports: 0,
       clientReports: 0,
       portalUsers: [],

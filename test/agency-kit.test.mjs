@@ -190,6 +190,44 @@ test("templates, widget areas and proposals stay honest", () => {
   assert.equal(cleanSummary({ headline: "Good", wins: ["a", "b", "c", "d"] }).wins.length, 3);
 });
 
+test("the client panel counts problems to fix and fixed the way the latest report does", async () => {
+  const { buildHomeDigest } = await import("../shared/home-digest.js");
+  const { countToFix } = await import("../shared/fix-patterns.js");
+  const { db, call } = world();
+  const finding = (title, path, severity = "notice") => ({ title, severity, pageUrl: `https://client.example${path}` });
+  const before = {
+    id: "client-report-0001",
+    findings: [
+      finding("Missing title on /a", "/a", "critical"),
+      finding("Missing title on /b", "/b", "critical"),
+      finding("Images have no width and height", "/a"),
+      finding("Missing meta description", "/c")
+    ]
+  };
+  const after = { id: "client-report-0002", findings: before.findings.slice(0, 3) };
+  const summary = { home: buildHomeDigest(after, before) };
+  db.insert("audit_reports", {
+    id: "client-report-0002",
+    url: REPORT.url,
+    origin: "https://client.example",
+    score: 70,
+    summary_json: JSON.stringify(summary),
+    report_json: JSON.stringify({ ...REPORT, ...after }),
+    created_at: later(0.01),
+    updated_at: now(),
+    owner_email: OWNER,
+    owner_session_hash: "s",
+    target_host: "client.example",
+    expires_at: later(30)
+  });
+  const listed = await (await call("GET", "/api/agency/clients")).json();
+  const client = listed.clients.find((item) => item.host === "client.example");
+  assert.equal(client.toFix, countToFix(after));
+  assert.equal(client.toFix, 2);
+  assert.equal(client.fixedSinceLast, summary.home.changes.fixedCount);
+  assert.equal(client.fixedSinceLast, 1);
+});
+
 test("agency clients: list, archive pauses schedules, restore resumes, work log records it", async () => {
   const { db, call } = world();
   db.insert("audit_schedules", {
@@ -877,10 +915,13 @@ test("a proposal and the repair queue keep only fixes on the report's own site",
   assert.ok(!queue.some((item) => /Hero image|noindex/.test(item.title)));
 });
 
-test("the client panel says its implementation figure counts page problems found, not fixes sent", async () => {
+test("the new-look client panel counts what the report counts, worded as change since the last check", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("../src/pages/beta/AgencyPage.jsx", import.meta.url), "utf8");
-  assert.match(source, /plural\(implementation\.recommended, "page problem"\)\} found since/);
+  assert.match(source, /plural\(client\.toFix, "problem"\)\} to fix/);
+  assert.match(source, /fixed since the last check/);
+  assert.doesNotMatch(source, /page problem"\)\} found since/);
+  assert.doesNotMatch(source, /since the audit before/);
   assert.doesNotMatch(source, /fixes you sent/);
 });
 
@@ -1176,6 +1217,9 @@ test("portal fixes name the home page instead of a bare slash, and the reject bu
   assert.match(portalFixesHtml({ fixes, action: "/x", csrf: "c" }), /<\/span> Home page<\/span>/);
   assert.match(german, /\.portal-fix-actions details \{ flex: 0 1 auto; \}/);
   assert.match(german, /\.portal-fix-actions details\[open\] \{ flex: 1 1 220px; \}/);
-  assert.doesNotMatch(german, /\.portal-fix-actions details\[open\] \{ flex-basis: 100%; \}/);
+  assert.match(
+    german,
+    /@media \(max-width: 480px\) \{ \.portal-fix-actions details\[open\] \{ flex-basis: 100%; \} \}/
+  );
   assert.doesNotMatch(german, /flex: 1 1 260px/);
 });

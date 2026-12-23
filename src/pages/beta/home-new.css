@@ -13,6 +13,7 @@
 
 :root[data-look="new"] .nl-home-audit {
   margin-bottom: 24px;
+  scroll-margin-top: 76px;
 }
 
 :root[data-look="new"] .nl-home .nl-section-head a {

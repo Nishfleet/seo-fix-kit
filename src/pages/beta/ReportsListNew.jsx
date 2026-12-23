@@ -10,6 +10,7 @@ import { safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchReportsPage } from "../../lib/requests.js";
 import { auditJobDetail, statusLabel } from "../../lib/labels.js";
+import { reportsKeptFor } from "../../lib/reports-kept.js";
 import { fillAuditUrl } from "../../lib/audit-prefill.js";
 import "./reports-new.css";
 
@@ -178,7 +179,7 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
                 <td className="rl-date">
                   {shortDate(item.createdAt || item.savedAt || item.generatedAt)}
                   <span aria-hidden="true" className="rl-chevron">
-                    ›
+                    <Icon name="chevron" size={16} />
                   </span>
                 </td>
               </tr>
@@ -241,12 +242,12 @@ function FixPackTable({ requests }) {
       <EmptyState
         action={
           <a className="rl-text-link" href="/docs/fix-files">
-            How Fix Packs work
+            How Fix packs work
           </a>
         }
         minHeight={200}
         text="Buy one from the To fix tab of any report. We fix the problems and send the files back."
-        title="No Fix Packs yet"
+        title="No Fix packs yet"
       />
     );
   }
@@ -284,15 +285,6 @@ function matches(item, words) {
   if (!words) return true;
   const { host, path } = siteParts(item);
   return `${host}${path}`.toLowerCase().includes(words);
-}
-
-function keptFor(reports) {
-  const newest = reports.reduce((best, item) => (!best || item.createdAt > best.createdAt ? item : best), null);
-  if (!newest?.expiresAt) return "";
-  const days = Math.round((Date.parse(newest.expiresAt) - Date.parse(newest.createdAt)) / 86_400_000);
-  if (!Number.isFinite(days) || days <= 0) return "";
-  if (days > 300) return "New reports are kept for 12 months.";
-  return `New reports are kept for ${days >= 25 && days <= 40 ? 30 : days} days.`;
 }
 
 export default function ReportsListNew({ accountData, status, message, onRetry, myFixes }) {
@@ -351,7 +343,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   const tabs = [
     { id: "all", label: "All", count: total },
     ...(running.length ? [{ id: "running", label: "Running", count: running.length }] : []),
-    { id: "fixpacks", label: "Fix Packs", count: fixRequests.length }
+    { id: "fixpacks", label: "Fix packs", count: fixRequests.length }
   ];
   const current = tabs.some((item) => item.id === tab) ? tab : "all";
   const runButton = (
@@ -448,7 +440,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                 )}
                 {loaded && current === "all" && (
                   <footer className="rl-foot">
-                    <span>{keptFor(reports)}</span>
+                    <span>{reportsKeptFor(reports)}</span>
                     {Boolean(reports.length) && (
                       <span className="rl-pages">
                         <span aria-live="polite" className="rl-range">

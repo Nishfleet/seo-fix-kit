@@ -28,7 +28,8 @@ test("in the new look a client row stays marked while its panel is open, with a 
 
   await falling.getByRole("button", { name: /falling\.example/ }).click();
   const panel = page.getByRole("dialog", { name: "falling.example" });
-  await expect(panel.getByText("−14 since the audit before")).toBeVisible();
+  await expect(panel.getByText("−14 since the last check")).toBeVisible();
+  await expect(panel).not.toContainText("found since");
   await expect(panel.getByRole("img", { name: /Score over the last 12 weeks: 90, 84, 70/ })).toBeVisible();
   await expect(falling).toHaveAttribute("aria-current", "true");
   await expect(panel.getByText("1 of 2")).toBeVisible();
@@ -116,9 +117,23 @@ test("in the new look the Lead widget tab shows on a phone and the widget turns 
   await page.getByRole("tab", { name: "Lead widget" }).click();
 
   await expect(page.locator(".agency-nl-state")).toHaveCount(0);
+  await expect(page.locator(".agency-nl-rows"), "one rule under the tabs, not two").toHaveCSS(
+    "border-top-width",
+    "0px"
+  );
+  for (const [group, count] of [
+    ["Getting found", 5],
+    ["Site health", 4],
+    ["AI and ads", 3]
+  ])
+    await expect(page.getByRole("group", { name: group }).getByRole("checkbox")).toHaveCount(count);
   await expect(page.getByRole("link", { name: "Embed code and style" })).toHaveCount(0);
+  await expect(page.locator(".agency-nl-switch-state")).toHaveText("Off. Visitors can't run an audit from the box.");
   await switcher.click();
   await expect(switcher).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator(".agency-nl-switch-state")).toHaveText(
+    "On. Visitors can run an audit from the box on your site."
+  );
   await expect(page.getByRole("link", { name: "Embed code and style" })).toBeVisible();
   expect((await (await page.request.get("/api/agency/widget")).json()).active).toBe(true);
   await switcher.click();
