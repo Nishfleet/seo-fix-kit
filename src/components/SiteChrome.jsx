@@ -1,16 +1,43 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
+
+const HOVER = "(hover: hover) and (pointer: fine) and (min-width: 761px)";
+
+const focusablesIn = (root) =>
+  [...root.querySelectorAll("a[href], button:not([disabled])")].filter((element) => element.offsetParent !== null);
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState(null);
+  const navRef = useRef(null);
+  const menuButtonRef = useRef(null);
+  const openedAt = useRef(0);
+  const leaveTimer = useRef(0);
 
   useEffect(() => {
     const onKey = (event) => {
+      if (event.key === "Tab" && open && navRef.current) {
+        const items = [...focusablesIn(navRef.current), menuButtonRef.current];
+        const index = items.indexOf(document.activeElement);
+        if (index === -1) return;
+        const next = event.shiftKey ? (index === 0 ? items.length - 1 : index - 1) : (index + 1) % items.length;
+        event.preventDefault();
+        items[next].focus();
+        return;
+      }
       if (event.key !== "Escape") return;
-      setGroup(null);
-      if (!group) setOpen(false);
+      if (group) {
+        const trigger = document.querySelector(`[aria-controls="site-nav-${group}"]`);
+        const inside = trigger?.parentElement.contains(document.activeElement);
+        setGroup(null);
+        if (inside) trigger.focus();
+        return;
+      }
+      if (open) {
+        setOpen(false);
+        menuButtonRef.current?.focus();
+      }
     };
     const onClick = (event) => {
       if (!event.target.closest("[data-nav-group]")) setGroup(null);
@@ -28,7 +55,38 @@ export function SiteHeader() {
       document.removeEventListener("click", onClick);
       wide.removeEventListener("change", onWide);
     };
-  }, [group]);
+  }, [group, open]);
+
+  useEffect(() => {
+    if (open && navRef.current) focusablesIn(navRef.current)[0]?.focus();
+  }, [open]);
+
+  const hoverProps = (id) => ({
+    onPointerEnter: (event) => {
+      if (event.pointerType !== "mouse" || !window.matchMedia(HOVER).matches) return;
+      clearTimeout(leaveTimer.current);
+      if (group === id) return;
+      openedAt.current = event.timeStamp;
+      setGroup(id);
+    },
+    onPointerLeave: (event) => {
+      if (event.pointerType !== "mouse" || !window.matchMedia(HOVER).matches) return;
+      const box = event.currentTarget;
+      leaveTimer.current = setTimeout(() => {
+        const trigger = box.querySelector("button");
+        if (!box.contains(document.activeElement) || document.activeElement === trigger)
+          setGroup((value) => (value === id ? null : value));
+      }, 180);
+    },
+    onBlur: (event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setGroup((value) => (value === id ? null : value));
+    }
+  });
+
+  const toggleGroup = (id, event) => {
+    const justHovered = window.matchMedia(HOVER).matches && event.timeStamp - openedAt.current < 600;
+    setGroup((value) => (value === id ? (justHovered ? id : null) : id));
+  };
 
   return (
     <>
@@ -40,7 +98,7 @@ export function SiteHeader() {
           <a className="brand" href="/">
             SEO Fix Kit
           </a>
-          <nav aria-label="Main" className="site-nav" data-open={open || undefined} id="site-nav">
+          <nav aria-label="Main" className="site-nav" data-open={open || undefined} id="site-nav" ref={navRef}>
             {SITE_NAV.map((entry) =>
               entry.items ? (
                 <div
@@ -48,12 +106,13 @@ export function SiteHeader() {
                   data-nav-group
                   data-open={group === entry.id || undefined}
                   key={entry.id}
+                  {...hoverProps(entry.id)}
                 >
                   <button
                     aria-controls={`site-nav-${entry.id}`}
                     aria-expanded={group === entry.id}
                     className="site-nav-trigger"
-                    onClick={() => setGroup((value) => (value === entry.id ? null : entry.id))}
+                    onClick={(event) => toggleGroup(entry.id, event)}
                     type="button"
                   >
                     {entry.label}
@@ -93,7 +152,9 @@ export function SiteHeader() {
               aria-controls="site-nav"
               aria-expanded={open}
               className="site-menu-button"
+              data-site-menu
               onClick={() => setOpen((value) => !value)}
+              ref={menuButtonRef}
               type="button"
             >
               Menu

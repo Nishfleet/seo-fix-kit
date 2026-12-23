@@ -96,8 +96,33 @@ function wireTool(root, tool) {
     lastHtml = html;
     output.innerHTML = html;
     if (edited) loadImages(output);
+    if (tool.live) showFieldError(liveData?.error || "");
     const errors = result.notes.filter((note) => note.level === "error").length;
     if (edited) live.textContent = errors ? `Updated. ${errors} thing${errors === 1 ? "" : "s"} to fix.` : "Updated.";
+  }
+
+  function showFieldError(text) {
+    const input = form.elements.namedItem("url");
+    if (!input) return;
+    const id = `${input.id}-error`;
+    let box = form.querySelector(`#${CSS.escape(id)}`);
+    const described = (input.getAttribute("aria-describedby") || "").split(" ").filter((part) => part && part !== id);
+    if (!text) {
+      box?.remove();
+      input.removeAttribute("aria-invalid");
+      if (described.length) input.setAttribute("aria-describedby", described.join(" "));
+      else input.removeAttribute("aria-describedby");
+      return;
+    }
+    if (!box) {
+      box = document.createElement("p");
+      box.className = "tool-field-error";
+      box.id = id;
+      input.insertAdjacentElement("afterend", box);
+    }
+    box.textContent = text;
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", [...described, id].join(" "));
   }
 
   form.addEventListener("input", () => {
@@ -164,6 +189,10 @@ function wireTool(root, tool) {
     for (const field of tool.fields) {
       const control = form.elements.namedItem(field.name);
       if (control) control.value = values[field.name];
+    }
+    if (tool.live) {
+      submitTool();
+      return;
     }
     update();
   });

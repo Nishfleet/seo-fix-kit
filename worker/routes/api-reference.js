@@ -2,6 +2,8 @@ import { escapeHtml } from "../../shared/audit-engine.js";
 import { OPENAPI } from "../../shared/openapi.js";
 import { publicProductPageHtml } from "./pages.js";
 
+const prose = (text = "") => escapeHtml(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+
 const METHODS = ["get", "post", "put", "patch", "delete"];
 
 const resolve = (value) => {
@@ -49,7 +51,7 @@ const parameterRows = (operation) =>
   operation.parameters
     .map(
       (parameter) => `
-              <tr><th scope="row"><code>${escapeHtml(parameter.name)}</code></th><td>${escapeHtml(typeOf(parameter.schema || {}))}, ${escapeHtml(parameter.in)}${parameter.required ? ", required" : ""}</td><td>${escapeHtml(parameter.description || "")}</td></tr>`
+              <tr><th scope="row"><code>${escapeHtml(parameter.name)}</code></th><td>${escapeHtml(typeOf(parameter.schema || {}))}, ${escapeHtml(parameter.in)}${parameter.required ? ", required" : ""}</td><td>${prose(parameter.description)}</td></tr>`
     )
     .join("");
 
@@ -71,7 +73,7 @@ const bodyRows = (operation) => {
       const field = resolve(property);
       const type = typeOf(field);
       return `
-              <tr><th scope="row"><code>${escapeHtml(name)}</code></th><td>${escapeHtml(type)}, body${required.has(name) ? ", required" : ""}</td><td>${escapeHtml(field.description || (field.enum ? field.enum.join(", ") : ""))}</td></tr>`;
+              <tr><th scope="row"><code>${escapeHtml(name)}</code></th><td>${escapeHtml(type)}, body${required.has(name) ? ", required" : ""}</td><td>${prose(field.description || (field.enum ? field.enum.join(", ") : ""))}</td></tr>`;
     })
     .join("");
 };
@@ -79,12 +81,12 @@ const bodyRows = (operation) => {
 const operationHtml = (operation, origin) => {
   const rows = parameterRows(operation) + bodyRows(operation);
   const responses = Object.entries(operation.responses || {})
-    .map(([status, response]) => `<li><code>${status}</code> ${escapeHtml(resolve(response)?.description || "")}</li>`)
+    .map(([status, response]) => `<li><code>${status}</code> ${prose(resolve(response)?.description)}</li>`)
     .join("");
   return `
         <article class="api-op" id="${operation.operationId}">
           <h3><span class="api-method api-${operation.method}">${operation.method.toUpperCase()}</span> <code>${escapeHtml(operation.path)}</code></h3>
-          <p><strong>${escapeHtml(operation.summary)}.</strong> ${escapeHtml(operation.description || "")}</p>${
+          <p><strong>${escapeHtml(operation.summary)}.</strong> ${prose(operation.description)}</p>${
             rows
               ? `
           <div class="table-scroll"><table class="view-compare api-params"><thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Description</th></tr></thead><tbody>${rows}
@@ -140,7 +142,7 @@ pip install seofixkit           # Python, standard library only</code></pre>
           (tag) => `
       <section class="band" id="${slug(tag.name)}">
         <h2>${escapeHtml(tag.name)}</h2>
-        <p>${escapeHtml(tag.description || "")}</p>
+        <p>${prose(tag.description)}</p>
         ${operations
           .filter((operation) => operation.tags?.[0] === tag.name)
           .map((operation) => operationHtml(operation, origin))

@@ -124,7 +124,7 @@ function renderPreview(preview, measure) {
     case "verdict":
       return `<div class="tool-preview verdict ${preview.ok ? "verdict-ok" : "verdict-blocked"}" role="status">
           <p class="verdict-headline"><span aria-hidden="true">${preview.ok ? "✓" : "✕"}</span> ${esc(preview.headline)}</p>
-          <dl class="tool-measure">${preview.details.map((d) => `<div><dt>${esc(d.label)}</dt><dd><code>${esc(d.value)}</code></dd></div>`).join("")}</dl>
+          <dl class="tool-measure">${preview.details.map((d) => `<div><dt>${esc(d.label)}</dt><dd><code>${breakable(d.value)}</code></dd></div>`).join("")}</dl>
         </div>`;
     case "stats":
       return `<dl class="tool-stats">${preview.rows.map((row) => `<div><dt>${esc(row.label)}</dt><dd>${esc(row.value)}</dd></div>`).join("")}</dl>`;
@@ -146,6 +146,10 @@ function renderPreview(preview, measure) {
 }
 
 const NOTE_LABELS = { error: "Fix", warn: "Check", info: "Tip" };
+
+function breakable(text) {
+  return esc(text).replace(/(\/+|\.|\?|&amp;|=)/g, "$1<wbr>");
+}
 
 function renderNotes(notes) {
   if (!notes.length) return `<p class="tool-ok"><span aria-hidden="true">✓</span> No problems found.</p>`;
@@ -178,8 +182,18 @@ export function renderOutput(result, { measure = estimateTextWidth } = {}) {
     ? `${errors} thing${errors === 1 ? "" : "s"} to fix`
     : warnings
       ? `${warnings} thing${warnings === 1 ? "" : "s"} to check`
-      : "Ready to use";
-  return `<p class="tool-status${errors ? " has-errors" : ""}">${esc(status)}</p>
+      : result.checked === false
+        ? "Ready to check"
+        : result.checked
+          ? "Checked"
+          : "Ready to use";
+  const head = `<p class="tool-status${errors ? " has-errors" : result.checked === false ? " is-waiting" : ""}">${esc(status)}</p>`;
+  if (errors || warnings)
+    return `${head}
+        ${renderNotes(result.notes)}
+        ${renderPreview(result.preview, measure)}
+        ${code}`;
+  return `${head}
         ${renderPreview(result.preview, measure)}
         ${code}
         ${renderNotes(result.notes)}`;
