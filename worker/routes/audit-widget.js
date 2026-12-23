@@ -241,7 +241,7 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
     if (error?.code === "BROWSER_BUSY") {
       return jsonNoStore({ error: "All check browsers are busy right now. Wait a minute and try again." }, 503);
     }
-    return jsonNoStore({ error: friendlyCheckError(error?.message) }, 422);
+    return jsonNoStore({ error: await friendlyCheckError(error, { env, where: "widget-check" }) }, 422);
   }
   const summary = report.summary || {};
   const lead = {

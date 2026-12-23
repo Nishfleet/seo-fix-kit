@@ -1437,7 +1437,14 @@ async function processAuditJob(env, jobId, context = {}) {
     const message =
       error?.code === "BROWSER_BUSY"
         ? "Our audit browsers stayed busy for two hours, so this audit stopped. Run it again."
-        : cleanText(friendlyCheckError(error?.message || "The audit failed. Try another URL."), 260);
+        : cleanText(
+            await friendlyCheckError(error, {
+              env,
+              where: `audit-job:${jobId}`,
+              fallback: "The audit failed. Try another URL."
+            }),
+            260
+          );
     const failed = await env.WAITLIST_DB.prepare(
       `UPDATE audit_jobs
        SET status = 'failed', error = ?, completed_at = ?, updated_at = ?
