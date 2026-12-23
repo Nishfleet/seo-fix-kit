@@ -198,7 +198,8 @@ synthetic` every 15 minutes (GitHub can delay scheduled runs) and by hand:
 Results go to `POST /api/ops/report` with `SYNTHETIC_CHECK_TOKEN` (one value,
 set as a Worker secret and as a GitHub Actions repository secret; the
 endpoint answers 404 without it). The Worker alerts after two failures in a
-row; the run fails only when it cannot record its results. The weekly
+row, so the run itself fails only when it cannot record its results: then no
+alert can follow, and the red run is the alert. The weekly
 `d1-export.yml` reports its result to the same endpoint as a heartbeat.
 
 To prove an alert reaches a person, run the Synthetic checks workflow by

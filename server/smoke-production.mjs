@@ -233,6 +233,16 @@ export async function sendTestAlert({ base, env = {}, fetcher = fetch }) {
   return summary;
 }
 
+/** @description How a synthetic run ends. Recorded results pass the run, because the Worker owns alerting (two failures in a row). A run that couldn't record its results fails, whatever the checks said, since no alert can follow from it. */
+export function syntheticOutcome({ reported, results }) {
+  if (reported) return { exitCode: 0, line: "Results recorded. The Worker alerts after two failures in a row." };
+  const failed = results.filter((result) => !result.ok).length;
+  return {
+    exitCode: 1,
+    line: `Results not recorded (SYNTHETIC_CHECK_TOKEN unset or refused), so no alert can follow. ${failed} of ${results.length} check(s) failed.`
+  };
+}
+
 async function main() {
   const mode = ["synthetic", "test-alert"].includes(process.argv[2]) ? process.argv[2] : "deploy";
   const base = String(process.env.SMOKE_BASE_URL || "https://seofixkit.com").replace(/\/+$/, "");
@@ -262,12 +272,10 @@ async function main() {
   }
   if (mode === "synthetic") {
     const reported = await reportResults({ base, env, results }).catch(() => false);
-    console.log(
-      reported
-        ? "Results recorded. The Worker alerts after two failures in a row."
-        : "Results not recorded (SYNTHETIC_CHECK_TOKEN unset or refused)."
-    );
-    if (reported) return;
+    const outcome = syntheticOutcome({ reported, results });
+    console.log(outcome.line);
+    if (outcome.exitCode) process.exit(outcome.exitCode);
+    return;
   }
   if (results.some((result) => !result.ok)) process.exit(1);
 }

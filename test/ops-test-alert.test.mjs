@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { app } from "../worker/index.js";
-import { sendTestAlert } from "../server/smoke-production.mjs";
+import { sendTestAlert, syntheticOutcome } from "../server/smoke-production.mjs";
 import { createTestD1 } from "./support/d1.mjs";
 
 const TOKEN = "ops-test-token-0123456789";
@@ -86,4 +86,13 @@ test("the synthetic script's test-alert mode reports what carried the alert, and
     /no alert was delivered: pushed to 0 of none; email skipped \(push_only\)/
   );
   await assert.rejects(sendTestAlert({ base: "https://seofixkit.com", env: {} }), /SYNTHETIC_CHECK_TOKEN is unset/);
+});
+
+test("a synthetic run that can't record its results fails, even when every check passed", () => {
+  const passing = [{ name: "home", ok: true }];
+  assert.equal(syntheticOutcome({ reported: true, results: passing }).exitCode, 0);
+  assert.equal(syntheticOutcome({ reported: true, results: [{ name: "home", ok: false }] }).exitCode, 0);
+  const unrecorded = syntheticOutcome({ reported: false, results: passing });
+  assert.equal(unrecorded.exitCode, 1);
+  assert.match(unrecorded.line, /not recorded .* no alert can follow\. 0 of 1 check\(s\) failed/);
 });
