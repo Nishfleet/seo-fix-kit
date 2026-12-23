@@ -1603,7 +1603,7 @@ test("the busy report in the new look keeps the list in view and counts history 
   const focal = page.getByRole("region", { name: "Score and what to fix first" });
   await expect(focal.getByText(/^8 open problems/)).toBeVisible();
   if (!isMobile) await expect(page.locator("li.rnl-row").first()).toBeInViewport();
-  const collections = focal.getByRole("button", { name: /^Show only \/collections: 96 pages/ });
+  const collections = focal.getByRole("button", { name: /^\/collections 96 pages/ });
   await collections.click();
   await expect(collections).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("tab", { name: /^To fix \d+$/ })).not.toHaveText(/To fix\s*8$/);

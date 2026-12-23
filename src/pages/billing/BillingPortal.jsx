@@ -18,7 +18,7 @@ import {
 } from "../../monitoring-checkout.js";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
-import { formatDate, formatDay } from "../../lib/format.js";
+import { formatDay } from "../../lib/format.js";
 import { checkoutReturnNotice, statusLabel } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
 import { deleteOwnAccount, fetchBillingSummary, fetchPublicPlans, requestEmailChange } from "../../lib/requests.js";
@@ -333,7 +333,7 @@ function UpgradeConfirm({ upgrade, busy, onConfirm, onCancel }) {
           {next && (
             <>
               {" "}
-              {`The first charge is ${upgrade.nextAmount} on ${formatDate(upgrade.nextBillingDate)}, unless you cancel before then.`}
+              {`The first charge is ${upgrade.nextAmount} on ${formatDay(upgrade.nextBillingDate)}, unless you cancel before then.`}
             </>
           )}
         </p>
@@ -341,7 +341,7 @@ function UpgradeConfirm({ upgrade, busy, onConfirm, onCancel }) {
         <p className="app-card-text">
           You pay <strong>{upgrade.dueToday || "the prorated difference"}</strong> today for the rest of this billing
           period, charged to the card on your Pro plan.
-          {next && <> {`Then ${upgrade.nextAmount} from ${formatDate(upgrade.nextBillingDate)}.`}</>}
+          {next && <> {`Then ${upgrade.nextAmount} from ${formatDay(upgrade.nextBillingDate)}.`}</>}
         </p>
       )}
       <p className="app-footnote">If the payment fails you stay on Pro and nothing changes.</p>
@@ -507,7 +507,11 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
         body: { interval: interval("agency_workspace"), ...(confirm ? { confirm: true } : {}) }
       });
       if (!response.ok)
-        throw new Error(apiErrorMessage(payload, "Agency Workspace checkout is unavailable.", ["error"]));
+        throw new Error(
+          apiErrorMessage(payload, "The upgrade didn’t go through, and nothing was charged. Try again in a minute.", [
+            "error"
+          ])
+        );
       if (payload.mode === "upgrade_preview") {
         setAgencyUpgrade(payload.upgrade || {});
         setAgencyCheckoutStatus("idle");
@@ -533,17 +537,15 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const planText = agencyActive ? (
     <>
       Agency Workspace is on. Every report is unlocked, with client links and white-label reports.
-      {trialEndsAt && (
-        <> {`Your free trial ends ${formatDate(trialEndsAt)}. Cancel before then and you pay nothing.`}</>
-      )}
+      {trialEndsAt && <> {`Your free trial ends ${formatDay(trialEndsAt)}. Cancel before then and you pay nothing.`}</>}
     </>
   ) : monitoringActive ? (
     <>
       Pro is on. Every report is unlocked and your verified sites are rerun every week.
       {trialEndsAt ? (
-        <> {`Your free trial ends ${formatDate(trialEndsAt)}. Cancel before then and you pay nothing.`}</>
+        <> {`Your free trial ends ${formatDay(trialEndsAt)}. Cancel before then and you pay nothing.`}</>
       ) : renewsAt && !billing?.manageBilling ? (
-        <> {`Renews ${formatDate(renewsAt)}.`}</>
+        <> {`Renews ${formatDay(renewsAt)}.`}</>
       ) : (
         ""
       )}

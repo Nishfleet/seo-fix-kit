@@ -111,7 +111,12 @@ export function PaymentHistory({ payments, newLook }) {
                 {row.receipt && (
                   <>
                     {" "}
-                    <DownloadLink className="payment-receipt" filename={row.receiptName} href={row.receipt}>
+                    <DownloadLink
+                      className="payment-receipt"
+                      filename={row.receiptName}
+                      href={row.receipt}
+                      label={`Receipt, ${row.description}, ${day(row.date)}`}
+                    >
                       Receipt
                     </DownloadLink>
                   </>

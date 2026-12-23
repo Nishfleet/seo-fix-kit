@@ -243,3 +243,54 @@
 [dir="rtl"] .offline-notice:not([hidden]) {
   transform: translateX(50%);
 }
+
+:root[data-look="new"] .app-shell .rnl-band-row {
+  min-height: 24px;
+}
+
+@media (forced-colors: active) {
+  :root[data-look="new"] .app-shell :where([role="tab"]):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: -2px !important;
+  }
+
+  :root[data-look="new"] .app-shell :where([role="tab"]):focus-visible::after {
+    display: none;
+  }
+
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) :is(button, a) {
+    border-bottom-color: transparent;
+  }
+
+  :root[data-look="new"]
+    .app-shell
+    :is(.report-tabs, .nl-tabs)
+    :is(button[aria-selected="true"], a[aria-current="page"]) {
+    border-bottom: 3px solid Highlight;
+  }
+
+  :root[data-look="new"] .nl-seg button[aria-checked="true"],
+  :root[data-look="new"] .app-shell :is(.segmented, .nl-seg) :is([aria-pressed="true"], .active) {
+    border: 2px solid Highlight;
+  }
+
+  :root[data-look="new"] :is(.nl-band, .rnl-bar, .rnl-area-bar, .coach-spot) {
+    forced-color-adjust: none;
+  }
+
+  :root[data-look="new"] .app-shell :where(a, button, summary, [tabindex], input, select, textarea):focus-visible {
+    outline-color: Highlight !important;
+  }
+}
+
+:root[data-look="new"] .app-shell .payment-receipt {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  margin-inline-start: 8px;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .app-shell .payment-receipt:hover {
+  text-decoration: underline;
+}
