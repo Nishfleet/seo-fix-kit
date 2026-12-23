@@ -77,11 +77,18 @@ const DODO_WEBHOOK_SECRET = `whsec_${randomBytes(24).toString("base64")}`;
 let dodoSessions = 0;
 const realFetch = globalThis.fetch;
 const wordpress = fakeWordPress();
+const wordpressSites = new Map();
+function ownWordPress(url) {
+  const origin = new URL(url).origin;
+  if (!wordpressSites.has(origin)) wordpressSites.set(origin, fakeWordPress(origin));
+  return wordpressSites.get(origin);
+}
 globalThis.fetch = async (input, options = {}) => {
   const url = String(input instanceof Request ? input.url : input);
   if (url.startsWith("https://cloudflare-dns.com/"))
     return Response.json({ Answer: [{ type: 1, data: "93.184.215.14" }] });
   if (url.startsWith("https://acme-widgets.example/")) return wordpress.handle(url, options);
+  if (/^https:\/\/[a-z0-9-]+\.wp\.example\//.test(url)) return ownWordPress(url).handle(url, options);
   if (/^https:\/\/rival-(one|two)\.example\/$/.test(url)) return rivalPage(url);
   if (url === `${DODO_API}/checkouts/preview`) {
     return Response.json({ display_price: "$99.00", currency: "USD", total_amount: 9900 });
@@ -513,15 +520,16 @@ const server = http.createServer(async (request, response) => {
       const {
         ownerEmail,
         reportId = "acme-widgets-example-paid",
-        withPayment = false
+        withPayment = false,
+        siteUrl = "https://acme-widgets.example/"
       } = JSON.parse((await readBody(request)).toString());
       const now = new Date().toISOString();
       env.WAITLIST_DB.insert("fix_requests", {
         id: seedId("fr-paid"),
         report_id: reportId,
         owner_email: ownerEmail,
-        target_url: "https://acme-widgets.example/",
-        target_host: "acme-widgets.example",
+        target_url: siteUrl,
+        target_host: new URL(siteUrl).hostname,
         status: "paid",
         ...(withPayment ? { payment_id: seedId("pay_e2e"), payment_amount: 9900, payment_currency: "USD" } : {}),
         paid_at: now,
