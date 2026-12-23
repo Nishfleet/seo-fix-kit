@@ -274,6 +274,60 @@ test("every client report email puts the button's paste-link line in the client'
   }
 });
 
+test("client count lines read as sentences with the right plural in every language", () => {
+  const keys = {
+    fixedLine: "count",
+    openLine: "count",
+    olderAudits: "count",
+    aiTrafficTitle: "count",
+    bandPages: "pages"
+  };
+  for (const language of Object.keys(CLIENT_LANGUAGES)) {
+    for (const [key, name] of Object.entries(keys)) {
+      for (const n of [1, 2, 5]) {
+        const text = clientText(language, key, { [name]: n });
+        assert.doesNotMatch(text, /[:：]\s*\d+\s*[.。।]?$/, `${language} ${key} ${n}: ${text}`);
+      }
+    }
+    for (const n of [1, 2, 5]) {
+      const line = clientText(language, "aiTrafficLine", { sessions: String(n), events: String(n) });
+      assert.doesNotMatch(line, /[:：]\s*\d/, `${language} aiTrafficLine: ${line}`);
+    }
+  }
+  assert.equal(clientText("de", "fixedLine", { count: 1 }), "1 Problem seit dem letzten Bericht behoben.");
+  assert.equal(clientText("de", "fixedLine", { count: 2 }), "2 Probleme seit dem letzten Bericht behoben.");
+  assert.equal(
+    clientText("de", "openLine", { count: 1 }),
+    "1 Problem ist noch offen, im Bericht nach Priorität sortiert."
+  );
+  assert.equal(
+    clientText("de", "olderAudits", { count: 1 }),
+    "Der Fortschritt enthält 1 älteres Audit, dessen Bericht abgelaufen ist."
+  );
+  assert.equal(clientText("pl", "openLine", { count: 3 }), "3 problemy nadal otwarte, według priorytetu w raporcie.");
+  assert.equal(
+    clientText("pl", "openLine", { count: 5 }),
+    "5 problemów nadal otwartych, według priorytetu w raporcie."
+  );
+  assert.equal(clientText("ar", "fixedLine", { count: 2 }), "أُصلحت مشكلتان منذ التقرير السابق.");
+  assert.equal(clientText("fr", "bandPages", { pages: 1 }), "1 page");
+  assert.equal(clientText("de", "aiTrafficTitle", { count: "1,234" }), "1,234 Besuche über KI-Assistenten");
+  const message = buildClientReportEmail({
+    report: {
+      ...REPORT,
+      id: "rep-1",
+      reportDelta: { status: "ready", summary: { scoreDelta: 4, fixedIssuesCount: 2 } }
+    },
+    branding: { agencyName: "Bright Agency" },
+    shareUrl: "https://reports.bright.example/r/s1",
+    language: "de"
+  });
+  const text = visibleText(message.html);
+  assert.match(text, /2 Probleme seit dem letzten Bericht behoben\./);
+  assert.match(text, /2 Probleme sind noch offen, im Bericht nach Priorität sortiert\./);
+  assert.doesNotMatch(text, /behoben: \d|sortiert: \d/);
+});
+
 test("a client language and time zone saved in the agency page drive the report", async () => {
   const { call, portal } = portalWorld();
   const response = await call("PATCH", "/api/agency/clients/client.example", {
@@ -737,7 +791,8 @@ test("a German proposal, portal home and intake form leave no English in their o
   assert.match(visible(unknownArea), /x Content · /, "an area without a label falls back to its name");
   assert.match(home, /Aktueller Score/);
   assert.match(home, /Quelle: Website-Crawl · zuletzt 2026-12-20/);
-  assert.match(home, /Der Fortschritt enthält ältere Audits, deren Berichte abgelaufen sind: 4\./);
+  assert.match(home, /Der Fortschritt enthält 4 ältere Audits, deren Berichte abgelaufen sind\./);
+  assert.match(home, /6 Audits, 1\.–20\. Nov\. 2026/);
   assert.match(intake, /Für Ihr Team erstellt\./);
 });
 

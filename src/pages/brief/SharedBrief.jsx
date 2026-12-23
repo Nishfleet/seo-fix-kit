@@ -136,7 +136,6 @@ export default function SharedBrief({ pathname }) {
         <section className="shared-brief-unavailable">
           <h1>This brief isn’t available</h1>
           <p role="status">{state.error || "This link isn’t right. Ask the sender for a new one."}</p>
-          <a href="/">Go to SEO Fix Kit</a>
         </section>
       ) : state.status === "error" ? (
         <section className="app-card shared-brief-error">

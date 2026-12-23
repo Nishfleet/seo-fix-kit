@@ -617,7 +617,7 @@ function fullHtml({ title, branding, body, language = "en", social = "" }) {
         .cl-delta > p:has(+ .cl-history) { break-after: avoid; }
         .cl-history { break-inside: avoid; }
         tr, .finding { break-inside: avoid; }
-        .pages-table tbody tr:nth-last-child(-n + 2) { break-before: avoid; }
+        .pages-table tbody:is(.pages-lead, .pages-tail) { break-inside: avoid; }
         .meta-grid.cl-history { grid-template-columns: repeat(5, minmax(0, 1fr)); }
         .pages-table td .cl-old { display: none; }
         .pages-table td .nl-only { display: inline; }
@@ -1653,23 +1653,19 @@ function pagesTable(pages, t = clientTranslator("en")) {
       ? `<span class="cell-missing">${escapeHtml(t("cellMissing"))}</span>`
       : escapeHtml(value);
   const heads = columns.map(([key]) => cell("th", key, escapeHtml(key === "H1" ? key : t(key)))).join("");
+  const row = (page) => `
+          <tr>
+            <td>${pagePath(page.url || "")}</td>
+            ${columns.map(([key, read]) => cell("td", key, cellHtml(key, read(page)))).join("")}
+          </tr>`;
+  const split = sorted.length > 4;
+  const body = (rows, attrs) => (rows.length ? `<tbody${attrs}>${rows.map(row).join("")}</tbody>` : "");
   return `
     <table class="pages-table">
       <thead>
         <tr><th>${escapeHtml(t("colPage"))}</th>${heads}</tr>
       </thead>
-      <tbody>
-        ${sorted
-          .map(
-            (page) => `
-          <tr>
-            <td>${pagePath(page.url || "")}</td>
-            ${columns.map(([key, read]) => cell("td", key, cellHtml(key, read(page)))).join("")}
-          </tr>
-        `
-          )
-          .join("")}
-      </tbody>
+      ${body(split ? sorted.slice(0, 2) : [], ' class="pages-lead"')}${body(split ? sorted.slice(2, -2) : [], "")}${body(split ? sorted.slice(-2) : sorted, ' class="pages-tail"')}
     </table>
   `;
 }
