@@ -17,6 +17,8 @@ import {
 } from "./white-label-report.js";
 import { clientPortalSiteHtml, shortClientDate } from "./client-look-blocks.js";
 import { proposalPlan } from "./proposal-scope.js";
+import { liveNextStepOn } from "./proposal-follow-up.js";
+import { onSite } from "./url.js";
 
 export { prospectRows, rankProspects } from "./agency-prospects.js";
 
@@ -129,7 +131,8 @@ export function proposalItems(report = {}, titles = []) {
       severity: String(item.severity || "notice"),
       area: item.area,
       scoreGain: item.scoreGain,
-      pages: item.pages
+      pages: item.pages,
+      ...(item.pageUrl ? { pageUrl: String(item.pageUrl).slice(0, 600) } : {})
     }));
 }
 
@@ -138,10 +141,10 @@ export function projectedScore(score, items = []) {
   return Math.min(100, Math.round(base + items.reduce((sum, item) => sum + (Number(item.scoreGain) || 0), 0)));
 }
 
-export function sentProposalScope(items = [], score = null, projected = null) {
+export function sentProposalScope(items = [], score = null, projected = null, host = "") {
   const groups = new Map();
   for (const item of Array.isArray(items) ? items : []) {
-    if (!item?.title) continue;
+    if (!item?.title || (host && !onSite(item.pageUrl, `https://${host}/`))) continue;
     const key = issuePatternKey(item.title);
     const group = groups.get(key);
     if (group) {
@@ -211,10 +214,11 @@ function page({ title, branding, origin, body, t = clientTranslator("en"), label
   });
 }
 
-function nextStepHtml(proposal, booking, t, locale) {
+function nextStepHtml(proposal, booking, t, locale, now) {
   if (proposal.answer) return "";
   const step = String(proposal.nextStep || "").trim() || t(booking ? "nextStepBook" : "nextStepReply");
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(proposal.nextStepOn || "") ? `${proposal.nextStepOn}T12:00:00Z` : "";
+  const live = liveNextStepOn(proposal.nextStepOn, now);
+  const day = live ? `${live}T12:00:00Z` : "";
   const tag = locale?.locale || t.language;
   const date = day ? formatClientDate(day, { locale: tag, timeZone: "UTC", time: false }) : "";
   const newDate = day ? shortClientDate(day, t.language, { year: true }) : "";
@@ -227,7 +231,7 @@ function nextStepHtml(proposal, booking, t, locale) {
   return box(" cl-old");
 }
 
-export function proposalHtml({ proposal, branding = {}, origin = "", locale = null }) {
+export function proposalHtml({ proposal, branding = {}, origin = "", locale = null, now = Date.now() }) {
   const items = Array.isArray(proposal.items) ? proposal.items : [];
   const brand = normalizeBrandingInput(branding);
   const t = clientTranslator(locale?.language);
@@ -242,7 +246,8 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
     String(proposal.title || "")
       .toLowerCase()
       .includes(String(client).toLowerCase());
-  const bookDay = /^\d{4}-\d{2}-\d{2}$/.test(proposal.nextStepOn || "") ? `${proposal.nextStepOn}T12:00:00Z` : "";
+  const bookOn = liveNextStepOn(proposal.nextStepOn, now);
+  const bookDay = bookOn ? `${bookOn}T12:00:00Z` : "";
   const bookTag = locale?.locale || t.language;
   const bookBy =
     !proposal.answer && !String(proposal.nextStep || "").trim() && bookDay
@@ -293,7 +298,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       <div class="section-title"><p class="eyebrow cl-old">${e("investment")}</p><h2>${e("price")}</h2></div>
       <p class="price"><strong>${escapeHtml(formatMoney(proposal.priceCents, proposal.currency, bookTag))}</strong><span>${e(billing)}</span></p>
       <p>${e("proposalProof")}</p>
-      ${nextStepHtml(proposal, booking, t, locale)}
+      ${nextStepHtml(proposal, booking, t, locale, now)}
       ${booking ? `<p class="actions"><a class="cta" href="${escapeHtml(booking)}" rel="noopener" target="_blank">${e("bookCall")}</a>${bookBy ? `<span class="nl-only cl-book-by">${e("bookCallBy", { date: bookBy })}</span>` : ""}</p>` : `<p class="muted">${e("replyToGoAhead")}</p>`}
     </section>
     ${proposalFooterHtml(brand, t)}`
@@ -417,6 +422,7 @@ const FIXES_CSS = `<style>
   .portal-fix-actions form { margin: 0; }
   .portal-fix-actions details { flex: 0 1 auto; }
   .portal-fix-actions details[open] { flex: 1 1 220px; }
+  @media (max-width: 480px) { .portal-fix-actions details[open] { flex-basis: 100%; } }
   .portal-fix-actions summary { align-items: center; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); cursor: pointer; display: inline-flex; font-weight: 700; list-style: none; min-height: 44px; padding: 0 16px; }
   .portal-fix-actions summary::-webkit-details-marker { display: none; }
   .portal-reject { display: grid; gap: 8px; margin-top: 10px; max-width: 420px; }

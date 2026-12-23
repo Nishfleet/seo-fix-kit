@@ -28,7 +28,8 @@ test("in the new look a client row stays marked while its panel is open, with a 
 
   await falling.getByRole("button", { name: /falling\.example/ }).click();
   const panel = page.getByRole("dialog", { name: "falling.example" });
-  await expect(panel.getByText("−14 since the audit before")).toBeVisible();
+  await expect(panel.getByText("−14 since the last check")).toBeVisible();
+  await expect(panel).not.toContainText("found since");
   await expect(panel.getByRole("img", { name: /Score over the last 12 weeks: 90, 84, 70/ })).toBeVisible();
   await expect(falling).toHaveAttribute("aria-current", "true");
   await expect(panel.getByText("1 of 2")).toBeVisible();
@@ -62,8 +63,12 @@ test("in the new look Prospects keeps one main button and checks a list from a s
 
   await page.goto("/beta/agency?look=new");
   await page.getByRole("tab", { name: "Prospects" }).click();
-  await expect(page.getByRole("button", { name: "Add a client" })).toHaveClass(/app-button-secondary/);
+  await expect(page.getByRole("button", { name: "Add a client" }), "the main button stays put").toHaveClass(
+    /^app-button$/
+  );
   await expect(page.locator(".agency-page .app-button:not(.app-button-secondary)")).toHaveCount(1);
+  await expect(page.locator(".agency-page .nl-empty"), "no dashed empty box").toHaveCount(0);
+  await expect(page.locator(".agency-nl-empty")).toContainText("No prospects yet.");
 
   await page.getByRole("button", { name: "Check a list" }).click();
   const panel = page.getByRole("dialog", { name: "Check a list" });
@@ -73,4 +78,65 @@ test("in the new look Prospects keeps one main button and checks a list from a s
   const table = page.getByRole("table", { name: "Prospects ranked by need" });
   await expect(table.getByRole("row")).toHaveCount(3);
   await expect(table).toContainText("one.example");
+  await expect(page.getByRole("button", { name: "Check a list" })).toHaveClass(/app-button-secondary/);
+  await expect(page.locator(".agency-page .app-button:not(.app-button-secondary)")).toHaveCount(1);
+});
+
+test("in the new look the Lead widget tab shows on a phone and the widget turns on with a switch", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "widget-look");
+  await signIn(page, request, email);
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  await request.post("/__e2e/reports", {
+    data: { ownerEmail: email, score: 70, daysAgo: 1, reportUrl: "https://client.example/" }
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/beta/agency?look=new&tab=widget");
+  const strip = page.getByRole("tablist", { name: "Agency tools" });
+  const active = page.getByRole("tab", { name: "Lead widget" });
+  await expect(active).toHaveAttribute("aria-selected", "true");
+  const switcher = page.getByRole("switch", { name: "Widget" });
+  await expect(switcher).toHaveAttribute("aria-checked", "false");
+  const overflows = await strip.evaluate((tabs) => tabs.scrollWidth > tabs.clientWidth + 1);
+  if (overflows) {
+    await expect(strip).toHaveAttribute("data-more", /start/);
+    expect(await strip.evaluate((tabs) => getComputedStyle(tabs).maskImage), "a fade where more tabs sit").toContain(
+      "gradient"
+    );
+  } else {
+    await expect(strip).not.toHaveAttribute("data-more", /./);
+  }
+  const [stripBox, tabBox] = await Promise.all([strip.boundingBox(), active.boundingBox()]);
+  expect(tabBox.x, "the active tab is scrolled into view").toBeGreaterThanOrEqual(stripBox.x - 1);
+  expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(stripBox.x + stripBox.width + 1);
+  await page.getByRole("tab", { name: /Clients/ }).click();
+  if (overflows) await expect(strip).toHaveAttribute("data-more", /end/);
+  await page.getByRole("tab", { name: "Lead widget" }).click();
+
+  await expect(page.locator(".agency-nl-state")).toHaveCount(0);
+  await expect(page.locator(".agency-nl-rows"), "one rule under the tabs, not two").toHaveCSS(
+    "border-top-width",
+    "0px"
+  );
+  for (const [group, count] of [
+    ["Getting found", 5],
+    ["Site health", 4],
+    ["AI and ads", 3]
+  ])
+    await expect(page.getByRole("group", { name: group }).getByRole("checkbox")).toHaveCount(count);
+  await expect(page.getByRole("link", { name: "Embed code and style" })).toHaveCount(0);
+  await expect(page.locator(".agency-nl-switch-state")).toHaveText("Off. Visitors can't run an audit from the box.");
+  await switcher.click();
+  await expect(switcher).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator(".agency-nl-switch-state")).toHaveText(
+    "On. Visitors can run an audit from the box on your site."
+  );
+  await expect(page.getByRole("link", { name: "Embed code and style" })).toBeVisible();
+  expect((await (await page.request.get("/api/agency/widget")).json()).active).toBe(true);
+  await switcher.click();
+  await expect(switcher).toHaveAttribute("aria-checked", "false");
+  expect((await (await page.request.get("/api/agency/widget")).json()).active).toBe(false);
 });

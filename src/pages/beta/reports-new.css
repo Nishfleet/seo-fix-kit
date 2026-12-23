@@ -174,10 +174,18 @@
 }
 
 :root[data-look="new"] .rl-chevron {
-  color: var(--ink-3);
+  color: var(--ink-2);
+  display: inline-flex;
   float: inline-end;
   opacity: 0;
   transition: opacity 150ms ease;
+}
+
+@media (hover: none) {
+  :root[data-look="new"] .rl-chevron {
+    color: var(--ink-3);
+    opacity: 1;
+  }
 }
 
 :root[data-look="new"] .rl-row:is(:hover, :focus-within) .rl-chevron {
@@ -297,9 +305,13 @@
     display: none;
   }
 
+  :root[data-look="new"] .rl-table thead .nl-num {
+    width: 52px;
+  }
+
   :root[data-look="new"] .rl-table .rl-date {
-    padding-inline-start: 16px;
-    width: 84px;
+    padding-inline-start: 12px;
+    width: 76px;
   }
 
   :root[data-look="new"] .rl-table .rl-not-scored {

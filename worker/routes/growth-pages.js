@@ -354,7 +354,7 @@ export function templateHtml(origin, slug) {
     breadcrumbs: crumbs(origin, trail),
     body: `
       <div class="growth-actions">
-        <a class="btn btn-primary" href="${origin}${templateDownloadPath(item)}" download="${esc(item.filename)}">Download ${esc(item.filename)}</a>
+        <a class="btn btn-primary" href="${origin}${templateDownloadPath(item)}" download="${esc(item.filename)}">Download the template</a>
         ${item.interactive ? `<a class="btn btn-secondary" href="${origin}${item.interactive}">Use the interactive version</a>` : ""}
       </div>
       <section class="growth-section">

@@ -198,8 +198,9 @@ export async function listAgencyClients(request, env) {
   const [reports, saved, users, prospects, accessRows, intakeLinks, intake, implementation, workspace] =
     await Promise.all([
       env.WAITLIST_DB.prepare(
-        `SELECT id, target_host, score, created_at, served_error FROM audit_reports WHERE owner_email = ? AND target_host
-        IS NOT NULL ORDER BY created_at DESC LIMIT 2000`
+        `SELECT id, target_host, score, created_at, served_error, json_extract(summary_json, '$.home.toFix') AS to_fix,
+        json_extract(summary_json, '$.home.changes.fixedCount') AS fixed_count FROM audit_reports WHERE owner_email = ?
+        AND target_host IS NOT NULL ORDER BY created_at DESC LIMIT 2000`
       )
         .bind(owner)
         .all(),
@@ -253,6 +254,8 @@ export async function listAgencyClients(request, env) {
       weeks: [],
       lastReportId: row.id,
       lastAuditAt: row.created_at,
+      toFix: row.served_error || row.to_fix == null ? null : Number(row.to_fix),
+      fixedSinceLast: row.served_error || row.fixed_count == null ? null : Number(row.fixed_count),
       reports: 0,
       clientReports: 0,
       portalUsers: [],
@@ -805,7 +808,7 @@ function proposalView(row, origin) {
     title: row.title,
     price: formatMoney(row.price_cents, row.currency),
     billing: PROPOSAL_BILLING[row.billing] || PROPOSAL_BILLING.once,
-    items: sentProposalScope(parseJson(row.items_json, [])).items.length,
+    items: sentProposalScope(parseJson(row.items_json, []), null, null, row.host).items.length,
     url: `${origin}/p/${row.id}`,
     firstViewedAt: row.first_viewed_at || "",
     viewCount: row.view_count || 0,
@@ -1017,7 +1020,7 @@ export async function showProposal(request, env, params, origin, ctx) {
     clientLocaleFor(env, row.owner_email, row.host)
   ]);
   if (!(await workspaceViewer(request, env, row.owner_email))) await countProposalOpen(env, row, ctx);
-  const scope = sentProposalScope(parseJson(row.items_json, []), row.score, row.projected_score);
+  const scope = sentProposalScope(parseJson(row.items_json, []), row.score, row.projected_score, row.host);
   return htmlResponse(
     proposalHtml({
       branding,

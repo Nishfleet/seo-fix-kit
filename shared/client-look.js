@@ -140,7 +140,7 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .cl-signout button { min-height: 32px; }
   ${N} .proposal-meta .metric:first-child, ${N} .proposal-meta .metric:last-child { display: none; }
   ${N} .proposal-meta .metric:nth-child(2) { border-inline-start: 0; padding-inline-start: 0; }
-  ${N} .proposal-meta { grid-template-columns: repeat(auto-fill, minmax(140px, 180px)); }
+  ${N} .proposal-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   ${N} .score-card > :not(.cl-move, .cl-move-label) { display: none; }
   ${N} .score-card .cl-move { align-items: baseline; display: flex; gap: 10px; }
   ${N} .cl-move b { color: var(--muted); font-size: 32px; font-weight: 600; }
@@ -173,7 +173,6 @@ export const CLIENT_LOOK_CSS = `<style>
     ${N} .cover h1 { font-size: 26px; }
     ${N} .score-card { align-items: flex-start; border-inline-start: 0; border-top: 1px solid var(--line); padding: 16px 0 0; text-align: start; }
     ${N} .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    ${N} .proposal-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     ${N} .actions .cta { justify-content: center; width: 100%; }
     ${N} .metric { border-inline-start: 0; padding: 10px 0; }
     ${N} .pages-table .cl-phone-hide { display: none; }

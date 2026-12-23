@@ -1578,4 +1578,203 @@ test.describe("new public look", () => {
       await expect(box).not.toContainText("another public URL");
     });
   });
+
+  test("opening and closing the phone menu keeps the reader's place", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/pricing?look=new");
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    const box = await page.locator("[data-site-menu], .site-menu-button").first().boundingBox();
+    const tap = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await tap();
+    await expect(page.locator("#site-nav")).toHaveAttribute("data-open", /.*/);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await tap();
+    expect(await page.evaluate(() => window.scrollY)).toBe(1500);
+    await tap();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => window.scrollY)).toBe(1500);
+  });
+
+  test("the home preview never shows today's page while the new one loads", async ({ page }) => {
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route(/NewHomePage-[^/]*\.js$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/?look=new", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("html")).toHaveAttribute("data-boot", "new");
+    const hidden = await page
+      .locator("#root > .landing")
+      .evaluateAll((nodes) => nodes.every((node) => getComputedStyle(node).visibility === "hidden"));
+    expect(hidden).toBe(true);
+    release();
+    await expect(page.locator(".nh")).toBeVisible();
+  });
+
+  test("verdict lines wrap instead of running off a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/rendered-vs-static-seo-audit?look=new");
+    const over = await page
+      .locator("main .split-verdict")
+      .evaluateAll(
+        (lines) =>
+          lines.filter((line) => line.scrollWidth > line.clientWidth + 1 || line.getBoundingClientRect().right > 321)
+            .length
+      );
+    expect(over).toBe(0);
+  });
+
+  test("the score card's Rerun proof link opens and scrolls to that tab", async ({ page }) => {
+    await page.goto("/demo?look=new");
+    await page.locator(".demo-focal-head a", { hasText: "Rerun proof" }).click();
+    await expect(page.locator("#rerun")).toBeVisible();
+    await expect(page.locator("[data-tab='rerun']")).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+  });
+
+  test("a one-value phone table row uses the full width", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/ai-answer-readiness?look=new");
+    const cramped = await page
+      .locator(".stack-table tbody tr")
+      .evaluateAll(
+        (rows) =>
+          rows.filter(
+            (row) =>
+              row.cells.length === 2 &&
+              row.cells[1].getBoundingClientRect().width < row.getBoundingClientRect().width * 0.8
+          ).length
+      );
+    expect(cramped).toBe(0);
+  });
+
+  test("focus returns to Check after a live tool finishes", async ({ page }) => {
+    await page.route("**/api/tools/live", (route) =>
+      route.fulfill({
+        json: { url: "https://shop.example/", finalUrl: "https://shop.example/", status: 200, chain: [], headers: {} }
+      })
+    );
+    await page.goto("/tools/redirect-checker?look=new");
+    await page.locator("[data-tool-run]").click();
+    await expect(page.locator(".tool-status")).not.toHaveText("Ready to check");
+    await expect(page.locator("[data-tool-run]")).toBeFocused();
+  });
+
+  test("a sign-up link to the home form lands on the form on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/?look=new#get-started");
+    await page.waitForFunction(() => document.querySelector(".nh") && document.querySelector("#site-nav[data-keys]"));
+    await expect
+      .poll(() => page.evaluate(() => document.getElementById("get-started").getBoundingClientRect().top))
+      .toBeGreaterThan(0);
+    const top = await page.evaluate(() => document.getElementById("get-started").getBoundingClientRect().top);
+    expect(top).toBeLessThan(400);
+  });
+
+  test("moving across a neighbouring menu button doesn't switch the open menu at once", async ({ page, isMobile }) => {
+    test.skip(isMobile, "hover needs a mouse");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/pricing?look=new");
+    const triggers = page.locator(".site-nav-trigger");
+    await triggers.nth(0).hover();
+    await expect(triggers.nth(0)).toHaveAttribute("aria-expanded", "true");
+    const box = await triggers.nth(1).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(triggers.nth(0)).toHaveAttribute("aria-expanded", "true");
+    await expect(triggers.nth(1)).toHaveAttribute("aria-expanded", "true");
+  });
+
+  test("raw and rendered tables on the sample report keep words whole", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/demo?look=new#pages");
+    const tall = await page
+      .locator(".demo-page-table thead th")
+      .evaluateAll((cells) =>
+        cells.filter((cell) => cell.getBoundingClientRect().height > 48).map((cell) => cell.textContent)
+      );
+    expect(tall).toEqual([]);
+  });
+
+  test("code copy buttons sit on a solid background and API prose keeps a readable width", async ({ page }) => {
+    await page.goto("/docs/api?look=new");
+    expect(
+      await page
+        .locator(".code-copy")
+        .first()
+        .evaluate((node) => getComputedStyle(node).backgroundColor)
+    ).toBe("rgb(255, 255, 255)");
+    const widths = await page
+      .locator(".api-op > p")
+      .evaluateAll((paras) => paras.map((para) => para.getBoundingClientRect().width));
+    const fontSize = await page
+      .locator(".api-op > p")
+      .first()
+      .evaluate((para) => parseFloat(getComputedStyle(para).fontSize));
+    expect(Math.max(...widths)).toBeLessThanOrEqual(fontSize * 45);
+  });
+
+  test("issue pages name what a report shows in a grammatical heading", async ({ page }) => {
+    await page.goto("/issues/core-web-vitals?look=new");
+    await expect(page.locator("main h2", { hasText: "What a report shows for" })).toHaveCount(1);
+  });
+
+  test("an open group in the phone menu keeps the main button reachable on a small phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto("/pricing?look=new");
+    const box = await page.locator("[data-site-menu]").boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.locator("#site-nav .site-nav-trigger").first().click();
+    const spots = await page.evaluate(() => {
+      const nav = document.getElementById("site-nav");
+      const cta = nav.querySelector(".nav-cta");
+      return {
+        wide: nav.scrollWidth - nav.clientWidth,
+        right: cta.getBoundingClientRect().right,
+        left: cta.getBoundingClientRect().left
+      };
+    });
+    expect(spots.wide).toBeLessThanOrEqual(1);
+    expect(spots.right).toBeLessThanOrEqual(321);
+    expect(spots.left).toBeGreaterThanOrEqual(0);
+    await page.locator("#site-nav .nav-cta").scrollIntoViewIfNeeded();
+    await expect(page.locator("#site-nav .nav-cta")).toBeInViewport();
+  });
+
+  test("webhook event chips fit their boxes and the page check panels have room between them", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/docs/webhooks?look=new");
+    const tight = await page
+      .locator(".event-grid code")
+      .evaluateAll(
+        (chips) =>
+          chips.filter(
+            (chip) =>
+              chip.scrollWidth > chip.clientWidth + 1 ||
+              chip.getBoundingClientRect().right > chip.closest("li").getBoundingClientRect().right
+          ).length
+      );
+    expect(tight).toBe(0);
+    await page.goto("/check?look=new");
+    const gap = await page.evaluate(
+      () =>
+        document.querySelector(".check-example").getBoundingClientRect().top -
+        document.querySelector("form.check-form").getBoundingClientRect().bottom
+    );
+    expect(gap).toBeGreaterThanOrEqual(20);
+  });
+
+  test("the chat launcher is dark on dark app screens and white on public pages", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the sign-in screen hides the launcher on phones");
+    await page.addInitScript(() => localStorage.setItem("seofixkit-appearance", "dark"));
+    await page.goto("/beta?look=new");
+    const toggle = page.locator("#sfk-chat .sfk-chat-toggle");
+    await expect(toggle).toBeVisible();
+    expect(await toggle.evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe("rgb(255, 255, 255)");
+    await page.goto("/pricing?look=new");
+    await expect(toggle).toBeVisible();
+    expect(await toggle.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(255, 255, 255)");
+  });
 });

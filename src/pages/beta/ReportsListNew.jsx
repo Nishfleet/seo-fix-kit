@@ -10,6 +10,7 @@ import { safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchReportsPage } from "../../lib/requests.js";
 import { auditJobDetail, statusLabel } from "../../lib/labels.js";
+import { reportsKeptFor } from "../../lib/reports-kept.js";
 import { fillAuditUrl } from "../../lib/audit-prefill.js";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import "./reports-new.css";
@@ -165,7 +166,7 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
                 <td className="rl-date">
                   {shortDate(item.createdAt || item.savedAt || item.generatedAt)}
                   <span aria-hidden="true" className="rl-chevron">
-                    ›
+                    <Icon name="chevron" size={16} />
                   </span>
                 </td>
               </tr>
@@ -271,15 +272,6 @@ function matches(item, words) {
   if (!words) return true;
   const { host, path } = siteParts(item);
   return `${host}${path}`.toLowerCase().includes(words);
-}
-
-function keptFor(reports) {
-  const newest = reports.reduce((best, item) => (!best || item.createdAt > best.createdAt ? item : best), null);
-  if (!newest?.expiresAt) return "";
-  const days = Math.round((Date.parse(newest.expiresAt) - Date.parse(newest.createdAt)) / 86_400_000);
-  if (!Number.isFinite(days) || days <= 0) return "";
-  if (days > 300) return "New reports are kept for 12 months.";
-  return `New reports are kept for ${days >= 25 && days <= 40 ? 30 : days} days.`;
 }
 
 export default function ReportsListNew({ accountData, status, message, onRetry, myFixes }) {
@@ -435,7 +427,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                 )}
                 {loaded && current === "all" && (
                   <footer className="rl-foot">
-                    <span>{keptFor(reports)}</span>
+                    <span>{reportsKeptFor(reports)}</span>
                     {Boolean(reports.length) && (
                       <span className="rl-pages">
                         <span aria-live="polite" className="rl-range">

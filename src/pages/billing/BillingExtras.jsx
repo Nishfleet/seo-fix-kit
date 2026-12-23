@@ -4,7 +4,7 @@ import { useState } from "react";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, PanelLoadError } from "../../components/AppStates.jsx";
-import { DataAllowanceBar } from "../../components/DataAllowanceMeter.jsx";
+import { DataAllowanceBar, dollars } from "../../components/DataAllowanceMeter.jsx";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { spendLinesShown } from "../../../shared/pricing-flags.js";
 import { newLookOn } from "../../lib/new-look.js";
@@ -30,9 +30,6 @@ const sendNonprofitRequest = (body) =>
     fallbackError: "Your request wasn’t sent. Try again."
   });
 
-const dollars = (value) =>
-  `$${Number(value || 0).toLocaleString("en-US", { minimumFractionDigits: Number(value) % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
-
 /** @returns {boolean} true when the new look should say nothing has been spent instead of drawing an empty meter */
 const nothingSpent = (allowance) =>
   newLookOn() && !(Number(allowance.spentUsd) > 0) && !allowance.pausedUntil && allowance.level !== "full";
@@ -45,7 +42,7 @@ function SpendLines({ lines: allLines, spentUsd }) {
       {lines.map((line) => (
         <li key={line.feature}>
           <span>{line.feature}</span>
-          <span>${line.usd.toFixed(2)}</span>
+          <span>{newLookOn() ? dollars(line.usd) : `$${line.usd.toFixed(2)}`}</span>
         </li>
       ))}
     </ul>

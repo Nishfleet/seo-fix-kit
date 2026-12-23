@@ -115,7 +115,7 @@ export function issueHtml(origin, slug) {
         <h2>How to fix ${escapeHtml(subjectOf(entry))}</h2>
         <p>${escapeHtml(`To fix ${subjectOf(entry)}, follow ${entry.fix.length === 1 ? "this step" : `these ${entry.fix.length} steps`}.`)}</p>
         <ol>${entry.fix.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
-        <h2>How ${escapeHtml(subjectOf(entry))} looks in a report</h2>
+        <h2>What a report shows for ${escapeHtml(subjectOf(entry))}</h2>
         <p>${escapeHtml(`In an SEO Fix Kit report, ${subjectOf(entry)} shows up with the page and the evidence, like this:`)}</p>
         <p class="issue-example">${escapeHtml(entry.example)}</p>
         <h2>Check that your fix for ${escapeHtml(subjectOf(entry))} worked</h2>

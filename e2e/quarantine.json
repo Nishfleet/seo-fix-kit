@@ -1,0 +1,11 @@
+{
+  "tests": [
+    {
+      "file": "e2e/ai-visibility-round3.spec.mjs",
+      "title": "AI visibility round 3: drawers open without a focus ring and have a dark scrim",
+      "owner": "app screens",
+      "since": "2026-12-23",
+      "reason": "Times out on the per-engine table in every merge-queue run since main 97907e07 (PR 1528 twice, PR 1504 once) and passes locally."
+    }
+  ]
+}

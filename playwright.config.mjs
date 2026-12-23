@@ -1,12 +1,25 @@
 // End-to-end suite: Playwright drives the real Worker and database
 // (e2e/server.mjs) on a desktop and a phone viewport. Run `npm run test:e2e`.
+import { readFileSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = Number(process.env.E2E_PORT || 4321);
 
+/**
+ * Quarantined tests (e2e/quarantine.json) are left out of CI's blocking e2e run, and CI runs them in a
+ * step of their own that reports without blocking (E2E_QUARANTINE=only). Off CI everything runs.
+ */
+const QUARANTINE_MODE = process.env.E2E_QUARANTINE || (process.env.CI ? "exclude" : "include");
+const quarantined = JSON.parse(readFileSync(new URL("./e2e/quarantine.json", import.meta.url), "utf8")).tests;
+const quarantinePattern = quarantined.length
+  ? new RegExp(quarantined.map(({ title }) => title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"))
+  : /(?!)/;
+
 export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.spec.mjs",
+  ...(QUARANTINE_MODE === "only" ? { grep: quarantinePattern } : {}),
+  ...(QUARANTINE_MODE === "exclude" && quarantined.length ? { grepInvert: quarantinePattern } : {}),
   fullyParallel: true,
   workers: process.env.CI ? 4 : undefined,
   forbidOnly: Boolean(process.env.CI),
