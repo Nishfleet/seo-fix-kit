@@ -228,12 +228,15 @@ and fails (GitHub emails the repo owner) when one fails again or the Worker
 refused the results, so a failure is seen even when the Worker can't alert. The weekly
 `d1-export.yml` reports its result to the same endpoint as a heartbeat.
 
-To prove an alert reaches a person, run the Synthetic checks workflow by
-hand with "Only send a test alert" ticked. It calls `POST /api/ops/test-alert`
-with the same token, and the Worker sends one test line the way every alert
-goes: push to `ALERT_NTFY_URL` and `SLACK_ALERT_WEBHOOK_URL`, and email to the
-admin address. The run fails, and says which way was skipped, when nothing
-carried it. Do this after changing any alert secret.
+To prove an alert reaches a person, open the admin page and press "Send test
+alert" (or run the Synthetic checks workflow by hand with "Only send a test
+alert" ticked, which calls `POST /api/ops/test-alert` with the ops token). The
+Worker sends one test line the way every alert goes: push to `ALERT_NTFY_URL`
+and `SLACK_ALERT_WEBHOOK_URL`, and email to the admin address. Ops alerts and
+the daily digest are emailed to our own inboxes too; `INTERNAL_EMAIL_TOKEN`
+only holds back the fix-pack and payment copies. The admin page lists the last
+10 alerts. An alert that nothing carried is shown as failed with the reason,
+and the next run tries it again. Do this after changing any alert secret.
 
 After every deploy, the deploy job runs `node server/smoke-production.mjs
 deploy`: every `/api/health` field true, `/api/deep-health` ready

@@ -447,6 +447,16 @@ export const postAdminInvite = async (token, body) =>
     fallbackError: "Could not create invite."
   });
 
+/** @description Sends a test alert through the real alert path and returns what carried it, also when nothing did (503). */
+export async function postAdminTestAlert(token) {
+  const { payload, status } = await apiRequest("/admin/ops/test-alert", {
+    method: "POST",
+    headers: adminAuthHeaders(token)
+  });
+  if (payload && typeof payload.delivered === "boolean") return payload;
+  return { ok: false, delivered: false, error: payload?.error || `The test alert could not be sent (HTTP ${status}).` };
+}
+
 export const patchAdminFixRequest = async (token, id, body) =>
   sendOrFail(`/admin/fix-requests/${enc(id)}`, {
     method: "PATCH",

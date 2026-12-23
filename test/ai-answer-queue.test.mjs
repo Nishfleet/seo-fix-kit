@@ -8,6 +8,7 @@ import {
   parseLlmScraper
 } from "../worker/lib/ai-answer-engines.js";
 import { runAiVisibility } from "../worker/lib/ai-visibility.js";
+import { nextMonthStart } from "../shared/spend-budget.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const owner = "pro@trailco.dev";
@@ -211,7 +212,7 @@ const spend = (db, who) =>
     who
   )[0];
 
-test("with the data allowance used up and no API key, an answer is an error and nothing is asked", async () => {
+test("with the data allowance used up, the weekly check waits for the allowance to reset and nothing is asked", async () => {
   const db = createTestD1();
   trackedSite(db, ["openai"]);
   const month = new Date().toISOString().slice(0, 7);
@@ -219,12 +220,13 @@ test("with the data allowance used up and no API key, an answer is an error and 
   const { calls, fetcher } = scraperFetcher(() => scraped("Trailco is a good pick."));
   const env = { WAITLIST_DB: db, ...dfs };
   const result = await runAiVisibility(env, { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } });
-  assert.equal(result.finished, 1);
+  assert.equal(result.started, 0);
   assert.deepEqual(
     calls.filter((call) => call.href.includes("dataforseo")),
     []
   );
-  assert.match(db.rows(`SELECT error FROM ai_visibility_samples`)[0].error, /data allowance is used up/);
+  assert.equal(db.rows(`SELECT COUNT(*) AS n FROM ai_visibility_runs`)[0].n, 0, "no run full of errors");
+  assert.equal(db.rows(`SELECT next_run_at FROM ai_visibility_sites`)[0].next_run_at, nextMonthStart());
   assert.deepEqual(spend(db, owner), { usd: 999, calls: 1 });
 });
 
@@ -273,10 +275,61 @@ test("costs quote app answers at the scraper's price, and API-key engines at API
   const { answerUnitCosts } = await import("../worker/lib/ai-answer-engines.js");
   assert.equal(answerUnitCosts(dfs).openai, 0.004);
   assert.equal(answerUnitCosts(dfs, { queued: true }).gemini, 0.0012);
-  assert.equal(answerUnitCosts({ ...dfs, AI_VISIBILITY_OPENAI_API_KEY: "k" }).openai, 0.02);
+  assert.equal(answerUnitCosts({ ...dfs, AI_VISIBILITY_OPENAI_API_KEY: "k" }).openai, 0.025);
   assert.equal(answerUnitCosts({ ...dfs, AI_VISIBILITY_OPENAI_API_KEY: "k" }, { queued: true }).openai, 0.0012);
-  assert.equal(answerUnitCosts({}).openai, 0.02);
-  assert.equal(answerUnitCosts(dfs).anthropic, 0.05);
+  assert.equal(answerUnitCosts({}).openai, 0.025);
+});
+
+test("a Claude answer is quoted at the configured model's token and search prices, not a fixed figure", async () => {
+  const { answerUnitCosts } = await import("../worker/lib/ai-answer-engines.js");
+  const claude = (model) =>
+    answerUnitCosts({
+      AI_VISIBILITY_ANTHROPIC_API_KEY: "k",
+      ...(model ? { AI_VISIBILITY_ANTHROPIC_MODEL: model } : {})
+    }).anthropic;
+  const typical = (input, output) => Number(((12_000 * input + 1_000 * output) / 1e6 + 2 * 0.01).toFixed(4));
+  assert.equal(claude(), typical(4, 20), "the default Opus 5.5: $4 in, $20 out, $10 per 1,000 searches");
+  assert.equal(claude("claude-sonnet-5-6"), typical(2, 10));
+  assert.equal(claude("claude-haiku-5-5"), typical(0.1, 0.5));
+});
+
+test("once enough answers are measured, the quote is their real average cost for the model asked now", async () => {
+  const { answerUnitCosts, recentAnswerCosts } = await import("../worker/lib/ai-answer-engines.js");
+  const db = createTestD1();
+  const day = new Date().toISOString().slice(0, 10);
+  const log = (model, usd, feature = "ai-visibility", outcome = "ok") =>
+    db.insert("ai_call_log", {
+      at: `${day}T10:00:00.000Z`,
+      day,
+      feature,
+      provider: "anthropic",
+      model,
+      status: 200,
+      outcome,
+      input_tokens: 0,
+      output_tokens: 0,
+      searches: 0,
+      reserved_usd: 0.2,
+      usd,
+      ms: 10
+    });
+  const env = {
+    WAITLIST_DB: db,
+    AI_VISIBILITY_ANTHROPIC_API_KEY: "k",
+    AI_VISIBILITY_ANTHROPIC_MODEL: "claude-sonnet-5-6"
+  };
+  const priced = answerUnitCosts(env).anthropic;
+  for (let index = 0; index < 4; index += 1) log("claude-sonnet-5-6", 0.03);
+  log("claude-opus-5-5", 0.5);
+  log("claude-sonnet-5-6", 0.9, "ai-visibility-judge");
+  log("claude-sonnet-5-6", 0, "ai-visibility", "http-error");
+  assert.equal(
+    answerUnitCosts(env, { measured: await recentAnswerCosts(env) }).anthropic,
+    priced,
+    "4 answers is too few"
+  );
+  log("claude-sonnet-5-6", 0.08);
+  assert.equal(answerUnitCosts(env, { measured: await recentAnswerCosts(env) }).anthropic, 0.04);
 });
 
 test("ChatGPT's real searches, pages it read but didn't cite and brands it named are kept and summarised", async () => {
@@ -495,4 +548,94 @@ test("Perplexity is asked through DataForSEO's LLM responses when there is no Pe
     undefined,
     "a real key is used first"
   );
+});
+
+const hangs = (input, init = {}) =>
+  new Promise((_, reject) => {
+    const signal = init.signal;
+    if (signal?.aborted) return reject(signal.reason);
+    signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
+
+async function finishesWithin(ms, work) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`still running after ${ms} ms`)), ms);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+test("a tick whose AI vendor never answers stops at its deadline and leaves the unasked answers for the next tick", async () => {
+  const db = createTestD1();
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  db.insert("ai_visibility_sites", {
+    id: "s1",
+    owner_email: owner,
+    target_host: "trailco.com",
+    brand_json: JSON.stringify({ name: "Trailco", aliases: [] }),
+    competitors_json: "[]",
+    prompts_json: JSON.stringify(Array.from({ length: 8 }, (_, index) => ({ text: `Trail shoes question ${index}` }))),
+    engines_json: JSON.stringify(["anthropic"]),
+    repeats: 1,
+    next_run_at: at,
+    created_at: at,
+    updated_at: at
+  });
+  const env = { WAITLIST_DB: db, AI_VISIBILITY_ANTHROPIC_API_KEY: "k" };
+  const started = Date.now();
+  const tick = await finishesWithin(
+    5_000,
+    runAiVisibility(env, {
+      fetcher: hangs,
+      pageFetcher: hangs,
+      webhookOptions: { fetcher: hangs },
+      stopAt: started + 300
+    })
+  );
+  assert.ok(Date.now() - started < 2_000, `took ${Date.now() - started} ms`);
+  assert.equal(tick.started, 1);
+  const [run] = db.rows("SELECT status, cursor, total FROM ai_visibility_runs");
+  const asked = db.rows("SELECT COUNT(*) AS n FROM ai_visibility_samples")[0].n;
+  assert.equal(run.status, "running");
+  assert.equal(run.total, 8);
+  assert.equal(run.cursor, asked, "answers claimed but never asked go back to the queue");
+  assert.ok(asked < 8, `${asked} answers were asked before the deadline`);
+});
+
+test("collecting queued answers from a vendor that never answers stops at the tick's deadline and keeps the tasks", async () => {
+  const db = createTestD1();
+  trackedSite(db, ["openai"]);
+  const { fetcher } = scraperFetcher(() => scraped("Trailco is a good pick."));
+  const env = { WAITLIST_DB: db, ...dfs };
+  await runAiVisibility(env, { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } });
+  ageTasks(db, 5);
+  const slowGet = (input, init) => (String(input).includes("/task_get/") ? hangs(input, init) : fetcher(input, init));
+  const started = Date.now();
+  await finishesWithin(
+    5_000,
+    runAiVisibility(env, {
+      fetcher: slowGet,
+      pageFetcher: slowGet,
+      webhookOptions: { fetcher: slowGet },
+      stopAt: started + 300
+    })
+  );
+  assert.ok(Date.now() - started < 2_000, `took ${Date.now() - started} ms`);
+  assert.deepEqual(
+    db.rows("SELECT status FROM ai_answer_tasks").map((row) => row.status),
+    ["posted"]
+  );
+  assert.equal(db.rows("SELECT status FROM ai_visibility_runs")[0].status, "running");
 });
