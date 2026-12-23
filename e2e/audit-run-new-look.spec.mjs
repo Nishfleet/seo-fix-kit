@@ -73,3 +73,33 @@ test("in the new look the audit form's Run audit button reads clearly in dark mo
   const { violations } = await new AxeBuilder({ page }).include(".audit-row").withRules(["color-contrast"]).analyze();
   expect(violations.map((violation) => violation.id)).toEqual([]);
 });
+
+test("in the new look the audit form is 32px on a desktop and 40px with 16px text on a phone", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "audit-form-size");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await page.goto("/beta?look=new#new-audit");
+  const run = page.getByRole("button", { name: "Run audit" });
+  await expect(run).toBeVisible();
+  const sizes = await page.evaluate(() =>
+    [...document.querySelectorAll(".audit-row :is(input, button)")]
+      .filter((element) => element.getBoundingClientRect().height > 0)
+      .map((element) => ({
+        height: Math.round(element.getBoundingClientRect().height),
+        font: element.tagName === "INPUT" ? getComputedStyle(element).fontSize : undefined
+      }))
+  );
+  expect(sizes.length).toBeGreaterThan(1);
+  for (const size of sizes) {
+    expect(size.height).toBe(isMobile ? 40 : 32);
+    if (size.font) expect(size.font).toBe(isMobile ? "16px" : "14px");
+  }
+});

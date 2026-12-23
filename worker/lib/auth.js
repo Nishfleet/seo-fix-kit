@@ -199,7 +199,13 @@ async function betaAccessStatus(request, env) {
   const granted = grantedAccess.get(request);
   if (granted) return granted;
   const token = betaSessionTokenFromRequest(request);
-  if (!token) return { ok: false, status: 401, error: "Sign in to continue. This browser has no active session." };
+  if (!token)
+    return {
+      ok: false,
+      status: 401,
+      code: "SIGNED_OUT",
+      error: "Sign in to continue. This browser has no active session."
+    };
 
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
@@ -211,7 +217,7 @@ async function betaAccessStatus(request, env) {
     .first();
 
   if (!row?.token_hash || row.revoked_at || row.expires_at <= now) {
-    return { ok: false, status: 401, error: "Your session expired. Sign in again to continue." };
+    return { ok: false, status: 401, code: "SIGNED_OUT", error: "Your session expired. Sign in again to continue." };
   }
 
   const signInMethod = await effectiveSignIn(env, row);

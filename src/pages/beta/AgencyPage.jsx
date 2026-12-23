@@ -21,6 +21,7 @@ import { shortDate } from "../../lib/look-date.js";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { EmptyState as EmptyStateNew, LoadingState } from "../../components/look/Look.jsx";
 import { useRestoreFocus } from "../../lib/use-restore-focus.js";
+import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 
 const enc = encodeURIComponent;
 const get = (path) => apiFetch(path, { fallbackError: "This didn’t load. Try again." });
@@ -690,9 +691,11 @@ function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevio
                     <span className="app-card-subtle">
                       {user.lastLoginAt ? <>{`Signed in ${formatShortDate(user.lastLoginAt)}`}</> : "Not signed in yet"}
                     </span>
-                    <button className="text-button" onClick={() => removeUser.mutate(user.id)} type="button">
-                      Remove
-                    </button>
+                    <ConfirmButton
+                      confirmLabel={`Remove ${user.email}`}
+                      label="Remove"
+                      onConfirm={() => removeUser.mutate(user.id)}
+                    />
                   </li>
                 ))}
               </ul>
@@ -1429,9 +1432,11 @@ function ProposalsTab() {
                 Open
               </a>
               <AnswerButtons answer={answer} className="text-button" row={row} />
-              <button className="text-button" onClick={() => revoke.mutate(row.id)} type="button">
-                Withdraw
-              </button>
+              <ConfirmButton
+                confirmLabel="Withdraw proposal"
+                label="Withdraw"
+                onConfirm={() => revoke.mutate(row.id)}
+              />
             </span>
           </li>
         ))}
@@ -1519,9 +1524,13 @@ function ProposalsNew() {
                     </summary>
                     <div className="agency-nl-menu">
                       <AnswerButtons answer={answer} row={row} />
-                      <button disabled={revoke.isPending} onClick={() => revoke.mutate(row.id)} type="button">
-                        Withdraw
-                      </button>
+                      <ConfirmButton
+                        className=""
+                        confirmLabel="Withdraw proposal"
+                        disabled={revoke.isPending}
+                        label="Withdraw"
+                        onConfirm={() => revoke.mutate(row.id)}
+                      />
                     </div>
                   </details>
                 </span>
@@ -1711,9 +1720,19 @@ function IntakeLink({ host = "", url = "", variant = "" }) {
   const link = url || create.data?.url;
   const className = variant === "menu" ? "agency-menu-item" : host ? "text-button" : "app-button-secondary";
   const noun = host ? "intake form link" : "new client form link";
+  const sending = useRef(false);
+  const start = () => {
+    if (sending.current) return;
+    sending.current = true;
+    create.mutate(undefined, {
+      onSettled: () => {
+        sending.current = false;
+      }
+    });
+  };
   if (link) return <CopyButton className={className} label={`Copy ${noun}`} value={link} />;
   return (
-    <button className={className} disabled={create.isPending} onClick={() => create.mutate()} type="button">
+    <button className={className} disabled={create.isPending} onClick={start} type="button">
       {create.isPending ? "Creating…" : `Get ${noun}`}
     </button>
   );

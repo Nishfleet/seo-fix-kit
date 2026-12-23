@@ -5,6 +5,7 @@ import { cookieValue, json, secureHeaders } from "../lib/http.js";
 import { hasAnyPaidPlan } from "../lib/paid-features.js";
 import { checkQuotaSet, sha256Hex } from "../lib/security.js";
 import { hourWindow, randomHex } from "../lib/text.js";
+import { plainPageHtml } from "../lib/plain-page.js";
 import { insertApiToken } from "./developer-api.js";
 
 export const OAUTH_SCOPE = "seofixkit";
@@ -253,14 +254,14 @@ function htmlPage(title, bodyHtml, { status = 200, formTarget = "" } = {}) {
       (headers.get("content-security-policy") || "").replace(/form-action [^;]+/, `form-action 'self' ${formTarget}`)
     );
   }
-  const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)} · SEO Fix Kit</title><style>body{font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;background:#f6f7f9;color:#14181f;margin:0;display:grid;min-height:100vh;place-items:center}main{background:#fff;border:1px solid #e3e6ea;border-radius:14px;max-width:440px;width:calc(100% - 32px);padding:28px;box-sizing:border-box}h1{font-size:21px;margin:0 0 12px}p,li{color:#3b4350}ul{padding-left:20px}.row{display:flex;gap:10px;margin-top:22px}button,a.button{flex:1;font:inherit;font-weight:600;border-radius:9px;padding:11px 14px;text-align:center;text-decoration:none;cursor:pointer}button{background:#14181f;color:#fff;border:0}a.button{border:1px solid #cfd4da;color:#14181f}.small{font-size:13px;color:#5d6673}</style></head><body><main>${bodyHtml}</main></body></html>`;
+  const page = plainPageHtml({ title, body: bodyHtml });
   return new Response(page, { status, headers });
 }
 
-const errorPage = (message, status = 400) =>
+const errorPage = (message, status = 400, params = {}) =>
   htmlPage(
     "Sign-in problem",
-    `<h1>This sign-in link does not work</h1><p>${escapeHtml(message)}</p><p class="small">Start again from your MCP client.</p>`,
+    `<h1>This sign-in link doesn't work</h1><p>${escapeHtml(message)}</p><p class="small">Start again from ${isExtension(params) ? "the SEO Fix Kit extension in Chrome" : "the app you were connecting"}.</p>`,
     { status }
   );
 
@@ -275,10 +276,10 @@ function redirectWithParams(target, params) {
 
 async function validateAuthorize(env, params, origin) {
   const client = await loadClient(env, params.client_id);
-  if (!client) return { page: errorPage("This app is not registered with SEO Fix Kit any more.") };
+  if (!client) return { page: errorPage("This app isn't registered with SEO Fix Kit any more.", 400, params) };
   const redirectUri = String(params.redirect_uri || (client.redirectUris.length === 1 ? client.redirectUris[0] : ""));
   if (!client.redirectUris.some((registered) => redirectMatches(registered, redirectUri))) {
-    return { page: errorPage("The app's return address does not match the one it registered.") };
+    return { page: errorPage("The app's return address doesn't match the one it registered.", 400, params) };
   }
   const fail = (error, description) => ({
     redirect: redirectWithParams(redirectUri, {
@@ -335,7 +336,7 @@ export async function authorizePage(request, env) {
   if (checked.page) return checked.page;
   if (checked.redirect) return checked.redirect;
   const access = await betaAccessStatus(request, env);
-  if (access.code === "TEAM_ROLE") return errorPage(TEAMMATE_MESSAGE, 403);
+  if (access.code === "TEAM_ROLE") return errorPage(TEAMMATE_MESSAGE, 403, params);
   if (!access.ok) return signInHandoff(request, params, url);
   const paid = await hasAnyPaidPlan(env, access.ownerEmail, access);
   const target = new URL(checked.redirectUri);
@@ -357,12 +358,17 @@ export async function authorizePage(request, env) {
     : "<li>check pages and run audits of your verified sites</li><li>read your sites, reports, problems, fixes and big crawls, and your connected Search Console and Bing data</li><li>make the same changes you can make in your account, such as fixes, site settings and posts</li>";
   const response = htmlPage(
     extension ? "Connect the Chrome extension" : "Connect your AI assistant",
-    `<h1>Connect ${escapeHtml(checked.client.name)} to SEO Fix Kit?</h1>
-<p>Signed in as <strong>${escapeHtml(access.ownerEmail)}</strong>. This app calls itself "${escapeHtml(checked.client.name)}" and returns to <strong>${escapeHtml(returnsTo)}</strong>. Only allow it if you started this. It will be able to:</p>
+    `${
+      extension
+        ? `<h1>Connect the Chrome extension?</h1>
+<p>Signed in as <strong>${escapeHtml(access.ownerEmail)}</strong>. An extension that calls itself "${escapeHtml(checked.client.name)}" wants to connect. Only allow it if you just clicked Connect account in the extension. It will be able to:</p>`
+        : `<h1>Connect ${escapeHtml(checked.client.name)} to SEO Fix Kit?</h1>
+<p>Signed in as <strong>${escapeHtml(access.ownerEmail)}</strong>. This app calls itself "${escapeHtml(checked.client.name)}" and returns to <strong>${escapeHtml(returnsTo)}</strong>. Only allow it if you started this. It will be able to:</p>`
+    }
 <ul>${abilities}</ul>
-${paid ? "" : `<p class="small">You're not on a paid plan yet, so it gets previews: scores and problem counts. <a href="/pricing">See plans</a>.</p>`}
-<form method="post" action="/oauth/authorize">${hidden}<div class="row"><a class="button" href="${escapeHtml(cancel.toString())}">Cancel</a><button type="submit">Allow</button></div></form>
-<p class="small">Disconnect any time under Developer API in your account.</p>`,
+${paid ? "" : `<p class="small">You're not on a paid plan yet, so it gets previews: scores and problem counts. <a href="/pricing">See plans</a></p>`}
+<form method="post" action="/oauth/authorize">${hidden}<div class="row"><a class="button secondary" href="${escapeHtml(cancel.toString())}">Cancel</a><button type="submit">Allow</button></div></form>
+<p class="small">Disconnect any time under Developer API in your account.${extension ? ` Extension ID: ${escapeHtml(returnsTo.split(".")[0])}.` : ""}</p>`,
     { formTarget }
   );
   response.headers.append(
@@ -395,7 +401,7 @@ export async function approveAuthorize(request, env) {
   if (checked.page) return checked.page;
   if (checked.redirect) return checked.redirect;
   const access = await betaAccessStatus(request, env);
-  if (access.code === "TEAM_ROLE") return errorPage(TEAMMATE_MESSAGE, 403);
+  if (access.code === "TEAM_ROLE") return errorPage(TEAMMATE_MESSAGE, 403, params);
   if (!access.ok) return signInHandoff(request, params, url);
   const code = randomHex(32);
   await env.WAITLIST_DB.prepare(
