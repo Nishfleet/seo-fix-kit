@@ -183,7 +183,7 @@ test("a read-only key's MCP server lists only tools the key may call, says so, a
     token_hash: createHash("sha256").update(secret).digest("hex"),
     token_prefix: secret.slice(0, 12),
     label: "loop",
-    scopes_json: JSON.stringify(["audits:read", "projects:read", "read_only"]),
+    scopes_json: JSON.stringify(["audits:read", "cms:read", "projects:read", "read_only"]),
     status: "active",
     created_at: at,
     updated_at: at

@@ -313,7 +313,7 @@ test("WordPress: locked until paid, then connect, preview, apply, verify by live
   );
 });
 
-function seedKey(db, email) {
+function seedKey(db, email, scopes = ["cms:write"]) {
   const secret = `sfk_live_${randomBytes(24).toString("hex")}`;
   db.insert("api_tokens", {
     id: crypto.randomUUID(),
@@ -321,7 +321,7 @@ function seedKey(db, email) {
     token_hash: createHash("sha256").update(secret).digest("hex"),
     token_prefix: secret.slice(0, 12),
     label: "agent",
-    scopes_json: "[]",
+    scopes_json: JSON.stringify(scopes),
     status: "active",
     created_at: iso(0),
     updated_at: iso(0)
