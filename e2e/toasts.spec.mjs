@@ -28,7 +28,7 @@ test("adding and removing a teammate each confirm with a short notice that goes 
   await expect(notices.getByText(`Added ${mate} as editor`)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Remove", exact: true }).click();
-  await page.getByRole("button", { name: new RegExp(`^Remove ${mate.replace(/[.+]/g, "\\$&")}`) }).click();
+  await page.getByRole("button", { name: `Remove ${mate}`, exact: true }).click();
   await expect(notices.getByText("Teammate removed")).toBeVisible();
 });
 
