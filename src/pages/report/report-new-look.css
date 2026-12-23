@@ -2116,3 +2116,21 @@
 :root[data-look="new"] #report-panel-insights form.link-engine-actions > button {
   justify-self: start;
 }
+
+:root[data-look="new"] .search-ai-pages {
+  border-block-start: 1px solid var(--line-2);
+  display: grid;
+  gap: 8px;
+  margin-block-start: 24px;
+  padding-block-start: 16px;
+}
+
+:root[data-look="new"] .search-ai-pages h3 {
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] .search-ai-pages p {
+  color: var(--ink-2);
+  margin: 0;
+}

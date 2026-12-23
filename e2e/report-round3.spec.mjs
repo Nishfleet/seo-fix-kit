@@ -202,3 +202,61 @@ test("the score note reads the same on every screen and Insights lays each tool 
   const subreddit = await panel.getByLabel("Your subreddit (optional)").boundingBox();
   expect(Math.abs(keyword.width - subreddit.width)).toBeLessThan(2);
 });
+
+test("Insights shows how much Google traffic came from AI Overviews and AI Mode, and leaves it out without the data", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signIn(page, request, testInfo, "r3-ai-pages");
+  const performance = {
+    status: "ready",
+    windowDays: 28,
+    range: { startDate: "2026-11-01", endDate: "2026-11-28" },
+    sources: { searchConsole: "sc-domain:orbitbikes.example" },
+    totals: { clicks: 800, impressions: 20000, previousClicks: 700 },
+    pages: [{ url: "https://orbitbikes.example/", clicks: 800, impressions: 20000, position: 3.1, previousClicks: 700 }]
+  };
+  const aiPages = {
+    source: "search-console-generative-ai",
+    range: { startDate: "2026-11-01", endDate: "2026-11-28" },
+    totals: { clicks: 100, impressions: 4000, clickShare: 0.125, impressionShare: 0.2 },
+    pages: [
+      {
+        url: "https://orbitbikes.example/guides/fit",
+        clicks: 60,
+        impressions: 2000,
+        previousClicks: null,
+        clickShare: 0.5,
+        impressionShare: 0.4
+      }
+    ],
+    pageCount: 3
+  };
+  const id = await seed(request, {
+    ownerEmail: email,
+    reportUrl: "https://orbitbikes.example/",
+    searchPerformance: { ...performance, aiPages }
+  });
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await reportMenu(page, "Insights");
+  const panel = page.locator("#report-panel-insights");
+  await expect(
+    panel.getByText(/^12\.5% of Google clicks came from AI Overviews and AI Mode: 100 clicks/)
+  ).toBeVisible();
+  const row = panel
+    .getByRole("table", { name: "AI Overviews and AI Mode" })
+    .getByRole("row", { name: /\/guides\/fit/ });
+  await expect(row).toContainText("60");
+  await expect(row).toContainText("–");
+  await expect(row).toContainText("50%");
+
+  const plain = await seed(request, {
+    ownerEmail: email,
+    reportUrl: "https://orbitbikes.example/",
+    searchPerformance: performance
+  });
+  await page.goto(`/beta/reports/${plain}?look=new`);
+  await reportMenu(page, "Insights");
+  await expect(page.locator("#report-panel-insights").getByText(/ordered by the traffic/)).toBeVisible();
+  await expect(page.getByText(/AI Overviews and AI Mode/)).toHaveCount(0);
+});
