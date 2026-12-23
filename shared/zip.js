@@ -20,15 +20,44 @@ function dosDateTime(date) {
   return { time, day };
 }
 
+/** @description The most entries a ZIP without ZIP64 can list, since its end record counts them in 16 bits. */
+export const ZIP_MAX_ENTRIES = 0xffff;
+
+/** @description The largest entry or archive a ZIP without ZIP64 can describe, since its sizes and offsets are 32 bits. */
+export const ZIP_MAX_BYTES = 0xffffffff;
+
+/** @description Throws before any bytes are written when the entries would not fit a ZIP without ZIP64, so the
+ * writer never produces a file whose counts, sizes or offsets have wrapped. Each entry gives its encoded name and data
+ * sizes. */
+export function assertZipFits(entries) {
+  if (entries.length > ZIP_MAX_ENTRIES) {
+    throw new RangeError(`A ZIP can hold at most ${ZIP_MAX_ENTRIES} files; this one has ${entries.length}.`);
+  }
+  let archiveBytes = 22;
+  for (const { nameBytes, dataBytes } of entries) {
+    if (nameBytes > 0xffff) throw new RangeError(`A ZIP file name can be at most 65535 bytes; one is ${nameBytes}.`);
+    if (dataBytes > ZIP_MAX_BYTES) {
+      throw new RangeError(`A ZIP entry can be at most 4 GB without ZIP64; one is ${dataBytes} bytes.`);
+    }
+    archiveBytes += 30 + 46 + 2 * nameBytes + dataBytes;
+  }
+  if (archiveBytes > ZIP_MAX_BYTES) {
+    throw new RangeError(`A ZIP can be at most 4 GB without ZIP64; this one would be ${archiveBytes} bytes.`);
+  }
+}
+
 export function zipFiles(files = [], date = new Date()) {
   const encoder = new TextEncoder();
   const { time, day } = dosDateTime(date);
   const locals = [];
   const centrals = [];
   let offset = 0;
-  for (const file of files) {
-    const name = encoder.encode(file.path);
-    const data = typeof file.content === "string" ? encoder.encode(file.content) : file.content;
+  const encoded = files.map((file) => ({
+    name: encoder.encode(file.path),
+    data: typeof file.content === "string" ? encoder.encode(file.content) : file.content
+  }));
+  assertZipFits(encoded.map(({ name, data }) => ({ nameBytes: name.length, dataBytes: data.length })));
+  for (const { name, data } of encoded) {
     const crc = crc32(data);
     const local = new Uint8Array(30 + name.length);
     const lv = new DataView(local.buffer);
