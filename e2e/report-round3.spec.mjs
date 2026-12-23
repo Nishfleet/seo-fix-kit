@@ -157,7 +157,7 @@ test("the migration picker shows the app's short date", async ({ page, request }
   await reportMenu(page, "Insights");
   const picker = page.getByLabel("New or staging site");
   await expect(picker).toBeVisible();
-  const option = await picker.locator("option").first().innerText();
+  const option = await picker.locator('option:not([value=""])').first().innerText();
   expect(option).toMatch(/, \d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)( \d{4})?$/);
 });
 

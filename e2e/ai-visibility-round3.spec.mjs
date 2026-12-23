@@ -51,9 +51,9 @@ test("AI visibility round 3: the resting page reads calmly", async ({ page, requ
   if (await noAnswer.count()) {
     const style = await noAnswer.evaluate((element) => {
       const css = getComputedStyle(element);
-      return { opacity: css.opacity, border: css.borderTopStyle };
+      return { opacity: css.opacity, border: css.borderTopStyle, slash: css.backgroundImage.includes("gradient") };
     });
-    expect(style).toEqual({ opacity: "1", border: "dashed" });
+    expect(style).toEqual({ opacity: "1", border: "solid", slash: true });
   }
   const rows = page.locator(".aiv-nl-table tbody tr").filter({ has: page.locator(".aiv-instead:visible") });
   if (isMobile && (await rows.count())) {
@@ -218,8 +218,7 @@ test("AI visibility round 4: the missed tab counts what it says and Show all nam
 
 test("AI visibility round 4: drawers keep one card, link their links and fit the phone", async ({
   page,
-  request,
-  isMobile
+  request
 }, testInfo) => {
   await unnamedSite(page, request, testInfo, "aiv-r4-drawers");
   const scores = await openView(page, "Scores and trend");
@@ -244,7 +243,7 @@ test("AI visibility round 4: drawers keep one card, link their links and fit the
       cut: buttons.filter((button) => button.right > box.right + 1 || button.height > 40).length
     };
   });
-  expect(layout).toEqual({ rows: isMobile ? 2 : 1, cut: 0 });
+  expect(layout).toEqual({ rows: 1, cut: 0 });
   await page.keyboard.press("Escape");
   const sources = await openView(page, "Sources AI cites");
   const totals = sources.locator(".aiv-gpt-totals div").first();
@@ -367,10 +366,7 @@ test("AI visibility round 5: the Scores intent filter shows every option in full
     });
     expect(layout.clipped).toBe(0);
     expect(layout.overflow).toBe(false);
-    if (isMobile) {
-      expect(layout.rows.map((row) => row.length)).toEqual([2, 2]);
-      expect(Math.max(...layout.rows.flat()) - Math.min(...layout.rows.flat())).toBeLessThan(3);
-    }
+    expect(layout.rows.map((row) => row.length)).toEqual([4]);
   }
 });
 
@@ -450,4 +446,106 @@ test("AI visibility round 5: Sources keeps Placement with its value", async ({ p
     ]);
     expect(Math.abs(tops[0] - tops[1])).toBeLessThan(4);
   }
+});
+
+test("AI visibility round 6: the status key shows at every width and each state has its own mark", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-r6-key");
+  const key = page.locator(".aiv-nl-key");
+  for (const width of phoneWidths(isMobile)) {
+    await atWidth(page, width);
+    await expect(key).toBeVisible();
+    await expect(key).toContainText("Named in every answer");
+    await expect(key).toContainText("No answer");
+    const marks = await key.locator(".aiv-dot").evaluateAll((dots) =>
+      dots.map((dot) => {
+        const css = getComputedStyle(dot);
+        const box = dot.getBoundingClientRect();
+        return {
+          size: Math.round(box.width),
+          look: [css.borderTopStyle, css.backgroundImage, css.backgroundColor].join("|"),
+          dashed: css.borderTopStyle === "dashed",
+          inside: box.right <= window.innerWidth && box.left >= 0
+        };
+      })
+    );
+    expect(marks).toHaveLength(4);
+    expect(new Set(marks.map((mark) => mark.look)).size).toBe(4);
+    for (const mark of marks) expect(mark).toMatchObject({ dashed: false, inside: true });
+    expect(Math.min(...marks.map((mark) => mark.size))).toBeGreaterThanOrEqual(10);
+    const row = page.locator('.aiv-nl-table .aiv-dot[data-state="missing"]').first();
+    const keyMissing = await key.locator('.aiv-dot[data-state="missing"]').evaluate((dot) => {
+      const css = getComputedStyle(dot);
+      return [css.borderTopStyle, css.backgroundImage, css.width].join("|");
+    });
+    if (await row.count()) {
+      expect(
+        await row.evaluate((dot) => {
+          const css = getComputedStyle(dot);
+          return [css.borderTopStyle, css.backgroundImage, css.width].join("|");
+        })
+      ).toBe(keyMissing);
+    }
+  }
+});
+
+test("AI visibility round 6: the Scores intent control is one row of plain, readable segments", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-r6-intent");
+  const scores = await openView(page, "Scores and trend");
+  const intent = scores.getByRole("group", { name: "Intent" });
+  await expect(intent.getByRole("button")).toHaveCount(4);
+  for (const width of phoneWidths(isMobile)) {
+    await atWidth(page, width);
+    const layout = await intent.evaluate((group) => {
+      const dialog = group.closest("dialog");
+      const edge = dialog.getBoundingClientRect().right;
+      const buttons = [...group.querySelectorAll("button")];
+      const rest = buttons.filter((button) => button.getAttribute("aria-pressed") !== "true");
+      return {
+        rows: new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top))).size,
+        clipped: buttons.filter(
+          (button) => button.scrollWidth > button.clientWidth + 1 || button.getBoundingClientRect().right > edge + 1
+        ).length,
+        overflow: group.scrollWidth > group.clientWidth + 1 || dialog.scrollWidth > dialog.clientWidth + 1,
+        disabled: buttons.filter((button) => button.disabled).length,
+        faint: rest.filter(
+          (button) =>
+            getComputedStyle(button).opacity !== "1" ||
+            getComputedStyle(button).color !== getComputedStyle(rest[0]).color
+        ).length
+      };
+    });
+    expect(layout).toEqual({ rows: 1, clipped: 0, overflow: false, disabled: 0, faint: 0 });
+  }
+  const informational = intent.getByRole("button", { name: /^Info/ });
+  await informational.click();
+  await expect(informational).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    scores.locator(".aiv-metrics > div", { hasText: "Questions in this view" }).locator("strong")
+  ).toHaveText(/^\d+$/);
+});
+
+test("AI visibility round 6: auto-tracking suggested questions is a switch, not a browser checkbox", async ({
+  page,
+  request
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-r6-switch");
+  const follow = await openView(page, "Questions AI suggests next");
+  const auto = follow.getByRole("switch", { name: /Track the most suggested ones for me/ });
+  await expect(auto).toBeVisible();
+  await expect(follow.locator('input[type="checkbox"]')).toHaveCount(0);
+  await expect(auto).toHaveAttribute("aria-checked", "false");
+  await expect(auto).toHaveClass(/app-switch/);
+  await auto.click();
+  await expect(auto).toHaveAttribute("aria-checked", "true");
+  const box = await auto.boundingBox();
+  const edge = await follow.evaluate((dialog) => dialog.getBoundingClientRect().right);
+  expect(box.x + box.width).toBeLessThanOrEqual(edge);
 });

@@ -568,6 +568,7 @@ const server = http.createServer(async (request, response) => {
         busy,
         busyDrop,
         findings,
+        repairPlan,
         servedError,
         home
       } = JSON.parse((await readBody(request)).toString());
@@ -608,6 +609,7 @@ const server = http.createServer(async (request, response) => {
         ...(segmentBaseline ? { segmentBaseline } : {}),
         ...(reportUrl ? { url: reportUrl, origin: new URL(reportUrl).origin } : {}),
         ...(findings ? { findings, repairPlan: findings.length ? fixturePlan : [] } : {}),
+        ...(repairPlan ? { repairPlan } : {}),
         ...(servedError ? { servedError } : {})
       };
       const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();

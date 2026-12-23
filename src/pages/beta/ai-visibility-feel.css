@@ -3,10 +3,55 @@
   line-height: 36px;
 }
 
-:root[data-look="new"] .aiv-page .aiv-dot[data-state="error"] {
-  background: transparent;
-  border: 1.5px dashed var(--ink-3);
+:root[data-look="new"] .aiv-page.aiv-nl .aiv-dot {
+  border-width: 1.5px;
+  height: 10px;
+  width: 10px;
+}
+
+:root[data-look="new"] .aiv-page .aiv-dot[data-state="error"],
+:root[data-look="new"] .aiv-page.aiv-nl .aiv-dot[data-state="error"] {
+  background: linear-gradient(
+    135deg,
+    transparent calc(50% - 0.75px),
+    var(--ink-3) calc(50% - 0.75px),
+    var(--ink-3) calc(50% + 0.75px),
+    transparent calc(50% + 0.75px)
+  );
+  border: 1.5px solid var(--ink-3);
   opacity: 1;
+}
+
+:root[data-look="new"] .aiv-page .aiv-nl-key {
+  gap: 4px 14px;
+}
+
+:root[data-look="new"] .aiv-page .aiv-nl-key > span {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .aiv-page .aiv-nl-key .aiv-dot:not(:first-child) {
+  margin-inline-start: 0;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .aiv-page .aiv-nl-questions > .nl-section-head {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  :root[data-look="new"] .aiv-page .aiv-nl-questions .nl-section-actions {
+    flex: 1 1 100%;
+    margin-inline-start: 0;
+  }
+
+  :root[data-look="new"] .aiv-page .aiv-nl-key {
+    display: flex;
+    margin: 0;
+  }
 }
 
 :root[data-look="new"] .aiv-page .aiv-dot[data-state="none"] {
@@ -151,18 +196,24 @@
     white-space: normal;
   }
 
+  :root[data-look="new"] .aiv-drawer-body .aiv-segment-controls .severity-filter button {
+    padding-inline: 7px;
+  }
+
+  :root[data-look="new"] .aiv-drawer-body .aiv-segment-controls .aiv-seg-more {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+
   :root[data-look="new"] .aiv-drawer-body td.aiv-figure .aiv-range {
     color: var(--ink-3);
     display: block;
     font-size: 13px;
     white-space: nowrap;
-  }
-
-  :root[data-look="new"] .aiv-drawer-body .aiv-segment-controls .severity-filter[aria-label="Intent"] {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    overflow: visible;
-    width: 100%;
   }
 }
 
@@ -200,4 +251,10 @@
 
 :root[data-look="new"] .aiv-drawer-body .aiv-verdict-pick .aiv-verdict-help {
   flex: 1 1 100%;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-auto-track > span {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
 }

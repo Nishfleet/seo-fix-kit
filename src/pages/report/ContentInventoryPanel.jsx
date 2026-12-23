@@ -3,6 +3,8 @@ import { apiRequest } from "../../api.js";
 import { Metric } from "../../components/Metric.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { formatCount } from "../../lib/format.js";
+import { Link } from "../../lib/router.jsx";
+import { sitePath } from "../../lib/site-paths.js";
 
 const pathOf = (url) => {
   try {
@@ -17,7 +19,7 @@ const GRADE_TEXT = { strong: "Strong", close: "Close", behind: "Behind", unknown
 const monthLabel = (month) =>
   new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
 
-export default function ContentInventoryPanel({ reportId }) {
+export default function ContentInventoryPanel({ reportId, host = "" }) {
   const [month, setMonth] = useState("");
   const [inventory, setInventory] = useState(null);
 
@@ -48,7 +50,17 @@ export default function ContentInventoryPanel({ reportId }) {
         </p>
       </div>
       {!rows.length && (
-        <p className="field-note">Link this site’s Search Console property and the first grades arrive within a day.</p>
+        <p className="field-note">
+          Link this site’s Search Console property and the first grades arrive within a day.
+          {host && (
+            <>
+              {" "}
+              <Link className="rr6-connect-link" to={`${sitePath(host)}#connections`}>
+                Connect Search Console →
+              </Link>
+            </>
+          )}
+        </p>
       )}
       {rows.length > 0 && (
         <>

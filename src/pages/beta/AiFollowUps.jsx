@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -12,6 +13,7 @@ const answersText = (count) => `${count} answer${count === 1 ? "" : "s"}`;
 /** @param {{ id: string }} props the AI visibility site id */
 export function AiFollowUps({ id }) {
   const queryClient = useQueryClient();
+  const autoId = useId();
   const query = useQuery({ queryKey: queryKeys.aiFollowUps(id), queryFn: () => fetchAiFollowUps(id) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.aiVisibility });
   const track = useMutation({
@@ -63,15 +65,22 @@ export function AiFollowUps({ id }) {
       )}
       {track.error && <StatusMessage tone="error">{track.error.message}</StatusMessage>}
       {data.autoTrackLimit > 0 && (
-        <label>
-          <input
-            checked={data.autoTrack}
+        <div className="aiv-auto-track">
+          <span id={autoId}>
+            Track the most suggested ones for me (up to {data.autoTrackLimit} after each check, while there is room)
+          </span>
+          <button
+            aria-checked={Boolean(data.autoTrack)}
+            aria-labelledby={autoId}
+            className={`app-switch${data.autoTrack ? " on" : ""}`}
             disabled={auto.isPending}
-            onChange={(event) => auto.mutate(event.target.checked)}
-            type="checkbox"
-          />{" "}
-          Track the most suggested ones for me (up to {data.autoTrackLimit} after each check, while there is room)
-        </label>
+            onClick={() => auto.mutate(!data.autoTrack)}
+            role="switch"
+            type="button"
+          >
+            <span aria-hidden="true" />
+          </button>
+        </div>
       )}
       {auto.error && <StatusMessage tone="error">{auto.error.message}</StatusMessage>}
       <p className="app-card-subtle">

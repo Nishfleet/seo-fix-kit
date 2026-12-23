@@ -274,3 +274,80 @@
 :root[data-look="new"] .report-layout .rr5-sort-on {
   opacity: 1;
 }
+
+:root[data-look="new"] .report-layout .segments-start .text-button {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .report-layout .segments-start .text-button:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .problem-panel .code-block pre {
+    background: none;
+  }
+}
+
+:root[data-look="new"] .report-layout select:not([multiple]):not([size]) {
+  appearance: none;
+  background-color: var(--surface-field);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-3) 50%),
+    linear-gradient(135deg, var(--ink-3) 50%, transparent 50%);
+  background-position:
+    calc(100% - 18px) 50%,
+    calc(100% - 13px) 50%;
+  background-repeat: no-repeat;
+  background-size:
+    5px 5px,
+    5px 5px;
+  padding-inline-end: 36px;
+  text-overflow: ellipsis;
+}
+
+:root[data-look="new"] .report-layout .proof-goal-form {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+:root[data-look="new"] .report-layout .rr6-connect-link {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .report-layout .rr6-connect-link:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+:root[data-look="new"]
+  .app-shell
+  .report-layout:has(:is(#report-tab-share[aria-selected="true"], #report-view-share))
+  .report-header-actions
+  .app-button {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  color: var(--ink);
+}
+
+:root[data-look="new"]
+  .app-shell
+  .report-layout:has(:is(#report-tab-share[aria-selected="true"], #report-view-share))
+  .report-header-actions
+  .app-button:hover:not(:disabled) {
+  background: var(--surface-well);
+}
+
+:root[data-look="new"] .report-layout :is(input, textarea)::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}

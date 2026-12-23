@@ -24,19 +24,16 @@ const Stat = ({ label, value, range = null }) => (
   </div>
 );
 
-function Toggle({ label, keys, labels, value, onChange, available }) {
+function Toggle({ label, keys, labels, value, onChange }) {
   return (
     <div className="severity-filter" role="group" aria-label={label}>
       {keys.map((key) => (
-        <button
-          aria-pressed={value === key}
-          data-tone="all"
-          disabled={!available(key)}
-          key={key}
-          onClick={() => onChange(key)}
-          type="button"
-        >
-          {labels[key] || "All intents"}
+        <button aria-pressed={value === key} data-tone="all" key={key} onClick={() => onChange(key)} type="button">
+          {labels[key] || (
+            <span>
+              All<span className="aiv-seg-more"> intents</span>
+            </span>
+          )}
         </button>
       ))}
     </div>
@@ -56,21 +53,13 @@ export function SegmentedMetrics({ summary, brandShare }) {
       {segments && (
         <div className="aiv-segment-controls">
           <Toggle
-            available={(key) => Boolean(segmentRow(segments, key, intent))}
             keys={BRANDINGS}
             label="Branded or not"
             labels={BRANDING_LABELS}
             onChange={setBranding}
             value={branding}
           />
-          <Toggle
-            available={(key) => Boolean(segmentRow(segments, branding, key))}
-            keys={INTENTS}
-            label="Intent"
-            labels={INTENT_LABELS}
-            onChange={setIntent}
-            value={intent}
-          />
+          <Toggle keys={INTENTS} label="Intent" labels={INTENT_LABELS} onChange={setIntent} value={intent} />
         </div>
       )}
       <div className="aiv-metrics">

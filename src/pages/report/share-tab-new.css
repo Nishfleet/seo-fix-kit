@@ -294,24 +294,6 @@
   padding-top: 20px;
 }
 
-:root[data-look="new"]
-  .app-shell
-  .report-layout:has(:is(#report-tab-share[aria-selected="true"], #report-view-share))
-  .report-header-actions
-  .app-button {
-  background: var(--surface-card);
-  border: 1px solid var(--line-1);
-  color: var(--ink);
-}
-
-:root[data-look="new"]
-  .app-shell
-  .report-layout:has(:is(#report-tab-share[aria-selected="true"], #report-view-share))
-  .report-header-actions
-  .app-button:hover:not(:disabled) {
-  background: var(--surface-well);
-}
-
 @media (max-width: 720px) {
   :root[data-look="new"]
     .report-layout:has(:is(#report-tab-share[aria-selected="true"], #report-view-share))

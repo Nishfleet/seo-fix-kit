@@ -91,7 +91,9 @@ test("the problem drawer shows one plain code block with a sentence-case label t
   const pre = block.locator("pre");
   await expect(pre).toHaveCSS("overflow-x", "auto");
   await expect(pre).toHaveCSS("white-space", "pre");
-  expect(await pre.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("gradient");
+  const fade = await pre.evaluate((element) => getComputedStyle(element).backgroundImage);
+  if (isMobile) expect(fade).toBe("none");
+  else expect(fade).toContain("gradient");
   if (isMobile) expect(await pre.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
 });
 
@@ -406,4 +408,201 @@ test("Developers › Docs uses the problem drawer's code block", async ({ page, 
   const copy = block.getByRole("button", { name: "Copy code" });
   await expect(copy).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(copy).toHaveCSS("border-top-style", "none");
+});
+
+test("the Repair board lists fixes in the report's To fix order, Fix 1 first", async ({ page, request }, testInfo) => {
+  const email = await signIn(page, request, testInfo, "r6-board-order");
+  const finding = (id, severity, title, path) => ({
+    id,
+    severity,
+    title: `${title} on ${path}`,
+    pageUrl: `https://orbitbikes.example${path}`,
+    finalUrl: `https://orbitbikes.example${path}`,
+    pageLabel: path,
+    type: "issue",
+    confidence: "verified",
+    why: "Seen in the crawl.",
+    evidence: "Seen on the page.",
+    fix: "Fix it."
+  });
+  const findings = [
+    ...Array.from({ length: 110 }, (_, index) =>
+      finding(`r6-price-${index}`, "warning", "Product schema has no price", `/products/oak-stool-${index + 1}`)
+    ),
+    finding("r6-canonical", "critical", "Canonical tag points to the staging site", "/collections/ash-shelf-2")
+  ];
+  const repairPlan = [
+    {
+      severity: "critical",
+      title: "Canonical tag points to the staging site on /collections/ash-shelf-2",
+      pageUrl: "https://fernway-supply.example/collections/ash-shelf-2",
+      fix: "Point the canonical at the live URL.",
+      scoreGain: 16
+    }
+  ];
+  const id = await seed(request, { ownerEmail: email, reportUrl: "https://orbitbikes.example/", findings, repairPlan });
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await expect(page.locator(".rnl-row").first()).toContainText("Canonical tag points to the staging site");
+  await reportMenu(page, "Repair board");
+  const titles = page.locator(".team-repair-panel .issue-board-title h3");
+  await expect(titles.first()).toBeVisible();
+  await expect(titles.first()).toContainText("Canonical tag points to the staging site");
+  await expect(titles.nth(1)).toContainText("Product schema has no price");
+});
+
+test("Site migration only offers reports of the same site and never preselects another client", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signIn(page, request, testInfo, "r6-migration");
+  await seed(request, { ownerEmail: email, reportUrl: "https://lumenclinic.example/" });
+  const id = await seed(request, { ownerEmail: email, daysAgo: 1, reportUrl: "https://orbitbikes.example/" });
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await reportMenu(page, "Insights");
+  const picker = page.getByLabel("New or staging site");
+  await expect(picker).toBeVisible();
+  await expect(picker.locator("option", { hasText: "lumenclinic" })).toHaveCount(0);
+  await expect(picker).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Build the redirect map" })).toBeDisabled();
+
+  const staging = await seed(request, { ownerEmail: email, reportUrl: "https://staging.orbitbikes.example/" });
+  await page.reload();
+  await reportMenu(page, "Insights");
+  await expect(picker).toHaveValue(staging);
+  await expect(picker.locator("option", { hasText: "lumenclinic" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Build the redirect map" })).toBeEnabled();
+});
+
+test("Share and white-label keeps one green button: the header download turns secondary", async ({
+  page,
+  request
+}, testInfo) => {
+  await busyReport(page, request, testInfo, "r6-share-green");
+  const header = page.locator(".report-header-actions > .app-button").first();
+  await expect(header).toBeVisible();
+  const green = await header.evaluate((element) => getComputedStyle(element).backgroundColor);
+  await reportMenu(page, "Share and white-label");
+  await expect(page.getByRole("heading", { level: 2, name: "Share and white-label", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create link" })).toHaveCSS("background-color", green);
+  await expect(header).not.toHaveCSS("background-color", green);
+});
+
+test("the shortcuts sheet names the Repair board and Insights views without calling them tabs", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  test.skip(isMobile, "keyboard shortcuts are for desktop");
+  await busyReport(page, request, testInfo, "r6-shortcuts");
+  await page.locator("body").press("?");
+  const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText("Repair board", { exact: true })).toBeVisible();
+  await expect(sheet.getByText("Insights", { exact: true })).toBeVisible();
+  await expect(sheet.getByText(/Repair board tab|Insights tab/)).toHaveCount(0);
+});
+
+test("Insights: a muted rules placeholder, Search Console links, Goals without an inner card and app carets", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signIn(page, request, testInfo, "r6-insights");
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "proof_monitoring" } });
+  const id = await seed(request, { ownerEmail: email, busy: true, reportUrl: "https://orbitbikes.example/" });
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await reportMenu(page, "Insights");
+  const rules = page.locator(".content-policy-panel textarea");
+  await expect(rules).toBeVisible();
+  await expect(rules).toHaveValue("");
+  const [placeholder, ink3] = await rules.evaluate((element) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--ink-3)";
+    element.parentElement.append(probe);
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    return [getComputedStyle(element, "::placeholder").color, muted];
+  });
+  expect(placeholder).toBe(ink3);
+  const links = page.locator("#report-panel-insights").getByRole("link", { name: "Connect Search Console →" });
+  await expect(links.first()).toBeVisible();
+  for (const href of await links.evaluateAll((items) => items.map((item) => item.getAttribute("href"))))
+    expect(href).toBe("/beta/sites/orbitbikes.example#connections");
+  const goals = page.locator(".proof-goal-form");
+  await expect(goals).toBeVisible();
+  await expect(goals).toHaveCSS("border-top-style", "none");
+  await expect(goals).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const insights = page.locator("#report-panel-insights");
+  for (const select of [
+    insights.locator("#goal-metric"),
+    insights.locator("label", { hasText: "Country" }).locator("select")
+  ]) {
+    await expect(select).toHaveCSS("appearance", "none");
+    expect(await select.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("gradient");
+  }
+});
+
+test("the Repair board's selects use the app caret", async ({ page, request }, testInfo) => {
+  await busyReport(page, request, testInfo, "r6-board-selects");
+  await reportMenu(page, "Repair board");
+  const board = page.locator(".team-repair-panel");
+  const selects = [...(await board.locator(".repair-filter select").all()), board.locator("#team-role")];
+  expect(selects).toHaveLength(3);
+  for (const select of selects) {
+    await expect(select).toHaveCSS("appearance", "none");
+    expect(await select.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("gradient");
+  }
+});
+
+test("the Fixed tab heads its list with since the last check", async ({ page, request }, testInfo) => {
+  await busyReport(page, request, testInfo, "r6-fixed-title");
+  await page.getByRole("tab", { name: /^Fixed/ }).click();
+  await expect(page.locator("#fixed-title")).toHaveText("Fixed since the last check");
+});
+
+test("the problem drawer speaks of one page when the problem is on one page", async ({ page, request }, testInfo) => {
+  const email = await signIn(page, request, testInfo, "r6-drawer-copy");
+  const finding = (id, title, path, why, fix) => ({
+    id,
+    severity: "critical",
+    title: `${title} on ${path}`,
+    pageUrl: `https://orbitbikes.example${path}`,
+    finalUrl: `https://orbitbikes.example${path}`,
+    pageLabel: path,
+    type: "issue",
+    confidence: "verified",
+    why,
+    evidence: "Seen on the page.",
+    fix
+  });
+  const why = "Search engines may index the staging site instead of these pages.";
+  const fix = "Point the canonical at the live URL of each page.";
+  const findings = [
+    finding("r6-one", "Canonical tag points to the staging site", "/collections/ash-shelf-2", why, fix),
+    finding("r6-two-a", "Hreflang points to the staging site", "/a", why, fix),
+    finding("r6-two-b", "Hreflang points to the staging site", "/b", why, fix)
+  ];
+  const id = await seed(request, { ownerEmail: email, reportUrl: "https://orbitbikes.example/", findings });
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await page.locator(".rnl-row .finding-row-button", { hasText: "Canonical tag" }).click();
+  const drawer = page.locator(".problem-panel");
+  await expect(drawer.locator(".finding-why")).toContainText("instead of this page.");
+  await expect(drawer.locator(".finding-fix")).toContainText("the live URL of the page.");
+  await expect(drawer).not.toContainText(/these pages|each page/);
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await page.locator(".rnl-row .finding-row-button", { hasText: "Hreflang" }).click();
+  await expect(drawer.locator(".finding-why")).toContainText("instead of these pages.");
+  await expect(drawer.locator(".finding-fix")).toContainText("the live URL of each page.");
+});
+
+test("the Pages tab's segments action reads as a link with an arrow", async ({ page, request }, testInfo) => {
+  await busyReport(page, request, testInfo, "r6-segments");
+  await page.getByRole("tab", { name: /^Pages/ }).click();
+  const start = page.getByRole("button", { name: /Group pages into your own segments/ });
+  await expect(start).toBeVisible();
+  await expect(start).toHaveText("Group pages into your own segments →");
+  const accent = await page
+    .locator(".report-connections-link a")
+    .evaluate((element) => getComputedStyle(element).color);
+  await expect(start).toHaveCSS("color", accent);
+  await expect(start).toHaveCSS("font-weight", "500");
 });

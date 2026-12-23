@@ -7,9 +7,9 @@ export const GO_TARGETS = Object.freeze({
   a: { label: "Developers", path: "/beta/developers" },
   b: { label: "Settings", path: "/beta/settings" },
   p: { label: "To fix tab", tab: "problems" },
-  r: { label: "Repair board tab", tab: "repair" },
+  r: { label: "Repair board", tab: "repair" },
   e: { label: "Pages tab", tab: "pages" },
-  i: { label: "Insights tab", tab: "insights" }
+  i: { label: "Insights", tab: "insights" }
 });
 
 export const ROW_KEYS = Object.freeze({ x: "Select", a: "Assign", s: "Set status", i: "Ignore" });

@@ -2,6 +2,7 @@ import "./migration.css";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { redirectExport } from "../../../shared/redirect-export.js";
+import { onSite } from "../../../shared/url.js";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatDate } from "../../lib/format.js";
@@ -293,19 +294,21 @@ function Result({ result }) {
 
 export default function MigrationPanel({ reportId, siteUrl }) {
   const reports = useQuery({ queryKey: ["reports-page", ""], queryFn: () => fetchReportsPage(""), retry: false });
-  const choices = (reports.data?.reports || []).filter((item) => item.id !== reportId);
-  const [compareId, setCompareId] = useState("");
+  const choices = (reports.data?.reports || []).filter(
+    (item) => item.id !== reportId && item.url && siteUrl && onSite(item.url, siteUrl)
+  );
+  const [picked, setCompareId] = useState(/** @type {string | null} */ (null));
+  const compareId = picked ?? choices.find((item) => hostOf(item.url) !== hostOf(siteUrl))?.id ?? "";
   const [extraUrls, setExtraUrls] = useState("");
   const [state, setState] = useState({ status: "idle", error: "", result: null });
   const newLook = useNewLook();
-  if (reports.isSuccess && !choices.length) return null;
 
   async function submit(event) {
     event.preventDefault();
     setState({ status: "loading", error: "", result: null });
     const { ok, payload } = await apiRequest(`/api/reports/${encodeURIComponent(reportId)}/migration`, {
       method: "POST",
-      body: { compareReportId: compareId || choices[0]?.id, extraUrls }
+      body: { compareReportId: compareId, extraUrls }
     });
     if (!ok || !payload.ok) {
       setState({
@@ -332,7 +335,15 @@ export default function MigrationPanel({ reportId, siteUrl }) {
       <form className="content-score-form" onSubmit={submit}>
         <label>
           New or staging site
-          <select onChange={(event) => setCompareId(event.target.value)} value={compareId || choices[0]?.id || ""}>
+          <select
+            disabled={!choices.length}
+            onChange={(event) => setCompareId(event.target.value)}
+            required
+            value={compareId}
+          >
+            <option disabled value="">
+              {choices.length ? "Choose its report" : "No other report of this site yet"}
+            </option>
             {choices.map((item) => (
               <option key={item.id} value={item.id}>
                 {`${hostOf(item.url)}, ${newLook ? shortDate(item.createdAt) : formatDate(item.createdAt)}`}
@@ -350,7 +361,7 @@ export default function MigrationPanel({ reportId, siteUrl }) {
             value={extraUrls}
           />
         </label>
-        <button className="app-button" disabled={state.status === "loading" || !choices.length} type="submit">
+        <button className="app-button" disabled={state.status === "loading" || !compareId} type="submit">
           {state.status === "loading" ? "Matching the pages…" : "Build the redirect map"}
         </button>
       </form>

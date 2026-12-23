@@ -162,7 +162,7 @@ export default function SegmentsPanel({ report, pages }) {
     return canEdit ? (
       <p className="segments-start">
         <button className="text-button" onClick={() => setEditing(true)} type="button">
-          Group pages into your own segments
+          {newLook ? "Group pages into your own segments →" : "Group pages into your own segments"}
         </button>
       </p>
     ) : null;

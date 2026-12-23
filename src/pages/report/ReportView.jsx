@@ -326,7 +326,7 @@ export function ReportView({
     ),
     report.id && !report.teaser && (
       <Suspense key="content-inventory" fallback={null}>
-        <ContentInventoryPanel reportId={report.id} />
+        <ContentInventoryPanel host={hostKey(report.url)} reportId={report.id} />
       </Suspense>
     ),
     report.id && !report.teaser && (
@@ -473,7 +473,11 @@ export function ReportView({
     platformSeoAudit?.status === "ready" && <PlatformSeoAuditPanel key="platform" audit={platformSeoAudit} />,
     report.id && (
       <Suspense key="proof" fallback={null}>
-        <ProofPanel forecast={report.searchForecast || report.search_forecast || null} reportId={report.id} />
+        <ProofPanel
+          forecast={report.searchForecast || report.search_forecast || null}
+          host={hostKey(report.url)}
+          reportId={report.id}
+        />
       </Suspense>
     ),
     (storeMarkup?.status === "ready" || storeMarkup?.freeListings) && (
@@ -1168,7 +1172,7 @@ export function ReportView({
                   <h2 id="fixed-title">
                     {newLook && reportDelta?.previous?.scannedAt
                       ? `Fixed since ${shortDate(reportDelta.previous.scannedAt)}`
-                      : "Fixed since your last check"}
+                      : "Fixed since the last check"}
                   </h2>
                 </div>
                 {fixedSinceLast.length && newLook ? (

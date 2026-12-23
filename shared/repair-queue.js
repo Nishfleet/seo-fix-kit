@@ -1,4 +1,5 @@
 import { issuePatternKey } from "./fix-patterns.js";
+import { openFindings, toFixList } from "./fix-order.js";
 import { cleanText, severityRank, slug } from "./text.js";
 import { onSite } from "./url.js";
 
@@ -43,8 +44,10 @@ function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
   const consumedPlanKeys = new Set();
   const repairPlan = Array.isArray(report.repairPlan) ? report.repairPlan : [];
   const planByKey = new Map(repairPlan.map((item, index) => [repairPlanKey(item), { item, index }]));
+  const rank = toFixRank(report);
+  const problemRank = (item) => rank.get(issuePatternKey(item.title)) ?? rank.size;
 
-  for (const finding of reportIssuesForQueue(report)) {
+  for (const finding of reportIssuesForQueue(report, problemRank)) {
     const issueId = cleanId(finding.id) || fallbackIssueId(finding, items.length);
     if (seen.has(issueId)) continue;
     seen.add(issueId);
@@ -88,11 +91,19 @@ function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
     );
   }
 
-  return items
+  const order = new Map(items.map((item, index) => [item, index]));
+  const ranked = items
     .filter((item) => item.issueId && item.title && onSite(item.pageUrl, report.url || report.origin))
-    .sort((a, b) => severityRank(a.severity) - severityRank(b.severity) || a.priority - b.priority)
-    .slice(0, REPAIR_QUEUE_ITEM_LIMIT)
-    .map((item, index) => ({ ...item, priority: index + 1 }));
+    .sort(
+      (a, b) =>
+        problemRank(a) - problemRank(b) ||
+        (problemRank(a) === rank.size ? severityRank(a.severity) - severityRank(b.severity) : 0) ||
+        order.get(a) - order.get(b)
+    );
+  return keepEveryProblem(ranked, (item) => issuePatternKey(item.title)).map((item, index) => ({
+    ...item,
+    priority: index + 1
+  }));
 }
 
 function queueItemResponse(snapshot = {}, saved = {}, actions = []) {
@@ -265,10 +276,31 @@ function defaultProposedChangeForItem(item = {}) {
   return cleanText(lines.join("\n\n"), 4000);
 }
 
-const reportIssuesForQueue = (report = {}) =>
-  (Array.isArray(report.findings) ? report.findings : [])
-    .filter((finding) => finding?.id && finding.severity !== "good")
-    .slice(0, REPAIR_QUEUE_ITEM_LIMIT);
+const toFixRank = (report = {}) =>
+  new Map((Array.isArray(report.findings) ? toFixList(report) : []).map((item, index) => [String(item.key), index]));
+
+const reportIssuesForQueue = (report = {}, problemRank = () => 0) =>
+  keepEveryProblem(
+    (Array.isArray(report.findings) ? openFindings(report) : [])
+      .filter((finding) => finding?.id)
+      .map((finding, index) => ({ finding, index }))
+      .sort((a, b) => problemRank(a.finding) - problemRank(b.finding) || a.index - b.index)
+      .map(({ finding }) => finding),
+    (finding) => issuePatternKey(finding.title)
+  );
+
+function keepEveryProblem(list, keyOf, limit = REPAIR_QUEUE_ITEM_LIMIT) {
+  const kept = new Set();
+  const seen = new Set();
+  list.forEach((entry, at) => {
+    const key = keyOf(entry);
+    if (seen.has(key) || kept.size >= limit) return;
+    seen.add(key);
+    kept.add(at);
+  });
+  for (let at = 0; at < list.length && kept.size < limit; at += 1) kept.add(at);
+  return list.filter((_, at) => kept.has(at));
+}
 
 const repairPlanKey = (item = {}) =>
   [issuePatternKey(item.title || ""), item.pageUrl || item.page_url || "", item.pageLabel || item.page_label || ""]
