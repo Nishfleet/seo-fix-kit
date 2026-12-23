@@ -367,6 +367,26 @@ async function readBody(request) {
   return chunks.length ? Buffer.concat(chunks) : undefined;
 }
 
+/** @description Every row of every table in the test database, keyed by table, so e2e/drive.mjs can show what a call wrote. Tables are read with their rowid where they have one. */
+function dumpDatabase(sqlite) {
+  const tables = sqlite
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'"
+    )
+    .all()
+    .map((row) => String(row.name));
+  const dump = {};
+  for (const table of tables) {
+    const quoted = `"${table.replace(/"/g, '""')}"`;
+    try {
+      dump[table] = sqlite.prepare(`SELECT rowid AS __rowid, * FROM ${quoted}`).all();
+    } catch {
+      dump[table] = sqlite.prepare(`SELECT * FROM ${quoted}`).all();
+    }
+  }
+  return dump;
+}
+
 const server = http.createServer(async (request, response) => {
   try {
     const url = new URL(
@@ -377,6 +397,12 @@ const server = http.createServer(async (request, response) => {
       const to = url.searchParams.get("to");
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify(sentEmails.filter((email) => !to || email.to === to)));
+      return;
+    }
+
+    if (url.pathname === "/__e2e/db/dump") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify(dumpDatabase(env.WAITLIST_DB.sqlite)));
       return;
     }
 
