@@ -376,10 +376,11 @@ async function insertApiToken(
   ownerEmail,
   label,
   extraScopes = [],
-  { only = false, expiresInDays = null, viaSso = false } = {}
+  { only = false, expiresInDays = null, expiresInSeconds = null, viaSso = false } = {}
 ) {
   const now = new Date().toISOString();
-  const expiresAt = expiresInDays ? new Date(Date.now() + expiresInDays * 86_400_000).toISOString() : null;
+  const lifetimeMs = expiresInSeconds ? expiresInSeconds * 1000 : expiresInDays ? expiresInDays * 86_400_000 : 0;
+  const expiresAt = lifetimeMs ? new Date(Date.now() + lifetimeMs).toISOString() : null;
   const tokenSecret = randomApiTokenSecret();
   const row = {
     id: crypto.randomUUID(),
@@ -1689,7 +1690,7 @@ const apiTokenResponse = (row = {}, unitsThisMonth = 0) => ({
   createdAt: row.created_at || "",
   updatedAt: row.updated_at || "",
   lastUsedAt: row.last_used_at || "",
-  expiresAt: row.expires_at || "",
+  expiresAt: row.refresh_expires_at || row.expires_at || "",
   revokedAt: row.revoked_at || ""
 });
 

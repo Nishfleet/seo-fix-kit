@@ -59,6 +59,9 @@ const AUDIT_ACTIONS = Object.freeze({
   "session.revoked_all": "Signed out everywhere",
   "session.access_password": "Signed in with the access password",
   "support.signed_in": "SEO Fix Kit support signed in",
+  "email_change.requested": "Sign-in email change asked for",
+  "email_change.cancelled": "Sign-in email change cancelled",
+  "email_change.completed": "Sign-in email changed",
   "issues.bulk_updated": "Problems updated in bulk",
   "comment.added": "Comment added",
   "comment.deleted": "Comment deleted",
@@ -128,7 +131,13 @@ const AUDITED_ROUTES = new Map(
     "POST /api/passkeys/register": ["passkey.added", (json) => json?.passkey?.name],
     "DELETE /api/passkeys/:id": ["passkey.removed"],
     "POST /api/account/sessions/revoke": ["session.revoked"],
-    "POST /api/account/sessions/revoke-all": ["session.revoked_all"],
+    "POST /api/account/sessions/revoke-all": [
+      "session.revoked_all",
+      (json) =>
+        json?.signedOut
+          ? `${json.revoked} sessions, ${json.appsDisconnected || 0} connected apps, ${json.apiKeysRevoked || 0} API keys`
+          : `${json?.revoked || 0} other sessions`
+    ],
     "PUT /api/account/ip-allowlist": [
       "ip_allowlist.changed",
       (json) =>

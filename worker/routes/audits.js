@@ -93,6 +93,7 @@ import { pushGhlSummaryForHost } from "../lib/gohighlevel.js";
 import { filterVisible } from "../lib/team-sites.js";
 import { logServerError, runIsolatedSteps } from "../lib/server-errors.js";
 import { selfAwareFetch } from "../lib/self-fetch.js";
+import { hasFounderAccess, trustedAccessMode } from "../lib/founder-access.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
 const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
@@ -847,7 +848,7 @@ export const SCHEDULE_PLAN_PAUSED =
   "Paused: this site is over your plan's weekly check limit. Upgrade or turn off weekly checks on another site.";
 
 async function scheduleWithinPlan(env, schedule) {
-  if (schedule.access_mode === "founder-override") return true;
+  if (await hasFounderAccess(env, schedule.owner_email, schedule.access_mode)) return true;
   const monitoring = await monitoringAccessForOwner(env, schedule.owner_email);
   const ahead = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS count FROM audit_schedules WHERE owner_email = ? AND status = 'active' AND
@@ -873,7 +874,7 @@ async function runAuditSchedule(env, schedule, { tick = null } = {}) {
     ownerEmail: schedule.owner_email,
     sessionHash: schedule.owner_session_hash || "",
     inviteId: schedule.owner_invite_id || "",
-    accessMode: schedule.access_mode || "schedule"
+    accessMode: await trustedAccessMode(env, schedule.owner_email, schedule.access_mode || "schedule")
   };
 
   const lastRules = await env.WAITLIST_DB.prepare(

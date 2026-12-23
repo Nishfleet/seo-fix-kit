@@ -303,16 +303,10 @@ async function signInWithToken(request, env, body, row) {
   const session = await createBetaSession(request, env, {
     ownerEmail: row.owner_email,
     inviteId: null,
-    accessMode: "self-serve"
-  });
-  await recordAccessEvent(env, {
-    step: "session_created",
-    funnelKey: funnelKeyFromRequest(request, body),
-    ownerEmail: row.owner_email,
+    accessMode: "self-serve",
     source: "self-serve-access",
-    landingPath: landingPathFromRequest(body, "/beta"),
-    request,
-    metadata: { accessMode: "self-serve", expiresAt: session.expiresAt }
+    funnelKey: funnelKeyFromRequest(request, body),
+    landingPath: landingPathFromRequest(body, "/beta")
   });
   if (body.uiLanguage && body.uiLanguage !== "en")
     await fillWorkspaceLanguage(env, row.owner_email, body.uiLanguage).catch(() => "");
@@ -502,19 +496,14 @@ async function betaLogin(request, env) {
     ownerEmail,
     inviteId: invite.inviteId,
     accessMode: invite.accessMode,
-    signInMethod: "invite-code"
+    signInMethod: "invite-code",
+    source: invite.accessMode === "founder-override" ? "founder-override" : "invite",
+    funnelKey: funnelKeyFromRequest(request, body),
+    landingPath: landingPathFromRequest(body, "/beta"),
+    metadata: { inviteId: invite.inviteId }
   });
   if (invite.accessMode === "founder-override")
     await recordWorkspaceEvent(env, request, { ownerEmail, action: "session.access_password" });
-  await recordAccessEvent(env, {
-    step: "session_created",
-    funnelKey: funnelKeyFromRequest(request, body),
-    ownerEmail,
-    source: invite.accessMode === "founder-override" ? "founder-override" : "invite",
-    landingPath: landingPathFromRequest(body, "/beta"),
-    request,
-    metadata: { accessMode: invite.accessMode, inviteId: invite.inviteId, expiresAt: session.expiresAt }
-  });
   const response = jsonNoStore({
     ok: true,
     status: "unlocked",

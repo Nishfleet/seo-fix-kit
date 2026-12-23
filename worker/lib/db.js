@@ -46,6 +46,7 @@ async function cleanupExpiredRows(env) {
     ["admin_sessions", "expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)", [now, isoSecondsFromNow(-day)]],
     ["workspace_audit_log", "created_at < ?", [isoSecondsFromNow(-AUDIT_KEEP_DAYS * day)]],
     ["sso_states", "expires_at < ?", [now]],
+    ["email_change_codes", "created_at < ?", [isoSecondsFromNow(-7 * day)]],
     ["audit_usage", "updated_at < ?", [isoSecondsFromNow(-7 * day)]],
     ["rank_tasks", "status != 'posted' AND posted_at < ?", [isoSecondsFromNow(-14 * day)]],
     ["support_answer_views", "created_at < ?", [isoSecondsFromNow(-180 * day)]],

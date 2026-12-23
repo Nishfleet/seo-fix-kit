@@ -1,5 +1,4 @@
 import { stringifySetCookie } from "cookie";
-import { recordAccessEvent } from "../lib/access-events.js";
 import { dnsRecordCheck } from "../lib/dns.js";
 import { safeBetaReturnPath } from "../../shared/public-check/check-handoff.js";
 import { forgetSsoRequirement, ssoRequiredForEmail } from "../lib/sso-required.js";
@@ -185,15 +184,9 @@ async function finishSso(request, env, params) {
     ownerEmail: email,
     inviteId: null,
     accessMode: "self-serve",
-    signInMethod: domainRule ? "sso" : provider.id
-  });
-  await recordAccessEvent(env, {
-    step: "session_created",
-    ownerEmail: email,
+    signInMethod: domainRule ? "sso" : provider.id,
     source: `sso-${provider.id}`,
-    landingPath: pending.return_to,
-    request,
-    metadata: { accessMode: "self-serve", expiresAt: session.expiresAt }
+    landingPath: pending.return_to
   });
   return redirect(request, pending.return_to, [session.cookie, stateCookie(request, "", 0)]);
 }

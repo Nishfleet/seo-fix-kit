@@ -1,5 +1,6 @@
 import { isEmailConfigured } from "../../shared/fulfillment.js";
-import { emailChangeConfirmMessage, emailChangeNoticeMessage } from "./account-emails.js";
+import { emailChangeCodeMessage, emailChangeConfirmMessage, emailChangeNoticeMessage } from "./account-emails.js";
+import { recordWorkspaceEvent } from "./audit-log.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "./email-language.js";
 import { sendWorkerEmail } from "./email.js";
 import { openSecret, sealSecret, tokenContext as googleTokenContext } from "./google.js";
@@ -16,11 +17,15 @@ import { sealContext as bigQuerySealContext } from "./bigquery.js";
 import { callRailSealContext } from "./callrail.js";
 import { claritySealContext } from "./clarity.js";
 import { openJson, sealJson } from "./secret-box.js";
-import { sha256Hex } from "./security.js";
+import { constantTimeEqual, sha256Hex } from "./security.js";
 import { normalizeEmail } from "./text.js";
 
 export const EMAIL_CHANGE_TTL_MINUTES = 60;
+export const EMAIL_CHANGE_CODE_MINUTES = 10;
+export const EMAIL_CHANGE_CANCEL_HOURS = 72;
 const DAILY_REQUESTS = 3;
+const DAILY_CODES = 5;
+const CODE_ATTEMPTS = 3;
 
 export const IDENTITY_COLUMNS = Object.freeze([
   "owner_email",
@@ -37,7 +42,7 @@ export const IDENTITY_COLUMNS = Object.freeze([
   "referred_email"
 ]);
 
-const SKIP_TABLES = new Set(["email_change_requests", "account_email_moves", "d1_migrations"]);
+const SKIP_TABLES = new Set(["email_change_requests", "email_change_codes", "account_email_moves", "d1_migrations"]);
 
 const IN_USE_SQL = [
   `SELECT 1 AS used FROM beta_sessions WHERE owner_email = ?1
@@ -183,9 +188,20 @@ async function send(env, to, build, tag, language) {
   }
 }
 
-export async function requestEmailChange(env, { userEmail, newEmail, origin, now = new Date() }) {
-  const from = normalizeEmail(userEmail);
-  const to = cleanNewEmail(newEmail);
+const randomHex32 = () =>
+  [...crypto.getRandomValues(new Uint8Array(32))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+
+function randomSixDigits() {
+  const values = new Uint32Array(1);
+  const limit = Math.floor(0x1_0000_0000 / 1_000_000) * 1_000_000;
+  do crypto.getRandomValues(values);
+  while (values[0] >= limit);
+  return String(values[0] % 1_000_000).padStart(6, "0");
+}
+
+const codeHash = (id, code) => sha256Hex(`email-change-code:${id}:${code}`);
+
+async function checkNewEmail(env, from, to) {
   if (!to) return { ok: false, status: 400, error: "Enter a valid email address." };
   if (to === from) return { ok: false, status: 400, error: "That's already your sign-in email." };
   if (!isEmailConfigured(env))
@@ -197,6 +213,95 @@ export async function requestEmailChange(env, { userEmail, newEmail, origin, now
       error: "That address already has an SEO Fix Kit account. Use a different one, or delete that account first."
     };
   }
+  return { ok: true };
+}
+
+/** @param {any} env worker env
+ * @param {{ userEmail: string, newEmail: string, sessionHash: string, now?: Date }} options the signed-in person, the address they want, and the session asking
+ * @returns {Promise<{ ok: boolean, status?: number, error?: string, newEmail?: string }>} whether a 6-digit code went to the current address */
+export async function sendEmailChangeCode(env, { userEmail, newEmail, sessionHash, now = new Date() }) {
+  const from = normalizeEmail(userEmail);
+  const to = cleanNewEmail(newEmail);
+  const checked = await checkNewEmail(env, from, to);
+  if (!checked.ok) return checked;
+  const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
+  const recent = await env.WAITLIST_DB.prepare(
+    "SELECT COUNT(*) AS n FROM email_change_codes WHERE user_email = ? AND created_at > ?"
+  )
+    .bind(from, dayAgo)
+    .first();
+  if (Number(recent?.n || 0) >= DAILY_CODES)
+    return { ok: false, status: 429, error: "Too many codes asked for today. Try again tomorrow." };
+  const id = crypto.randomUUID();
+  const code = randomSixDigits();
+  const created = now.toISOString();
+  await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare("UPDATE email_change_codes SET used_at = ? WHERE user_email = ? AND used_at IS NULL").bind(
+      created,
+      from
+    ),
+    env.WAITLIST_DB.prepare(
+      `INSERT INTO email_change_codes (id, user_email, new_email, session_hash, code_hash, attempts, created_at,
+        expires_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?)`
+    ).bind(
+      id,
+      from,
+      to,
+      String(sessionHash || ""),
+      await codeHash(id, code),
+      created,
+      new Date(now.getTime() + EMAIL_CHANGE_CODE_MINUTES * 60_000).toISOString()
+    )
+  ]);
+  const language = await recipientLanguage(env, from).catch(() => "en");
+  const sent = await send(
+    env,
+    from,
+    (t) => emailChangeCodeMessage({ code, newEmail: to, minutes: EMAIL_CHANGE_CODE_MINUTES, t }),
+    "email-change-code",
+    language
+  );
+  if (!sent) return { ok: false, status: 503, error: "The code email didn't send. Try again in a minute." };
+  return { ok: true, newEmail: to };
+}
+
+async function spendEmailChangeCode(env, { from, to, sessionHash, code, now }) {
+  const wrong = { ok: false, status: 401, error: "That code isn't right, or it expired. Ask for a new one." };
+  if (!/^\d{6}$/.test(String(code || ""))) return wrong;
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT id, code_hash FROM email_change_codes WHERE user_email = ? AND new_email = ? AND session_hash = ? AND
+      used_at IS NULL AND expires_at > ? ORDER BY created_at DESC LIMIT 1`
+  )
+    .bind(from, to, String(sessionHash || ""), now.toISOString())
+    .first();
+  if (!row) return wrong;
+  const counted = await env.WAITLIST_DB.prepare(
+    `UPDATE email_change_codes SET attempts = attempts + 1, used_at = CASE WHEN attempts + 1 >= ? THEN ? ELSE used_at
+      END WHERE id = ? AND used_at IS NULL RETURNING attempts`
+  )
+    .bind(CODE_ATTEMPTS, now.toISOString(), row.id)
+    .first();
+  if (!counted) return wrong;
+  if (!constantTimeEqual(await codeHash(row.id, code), String(row.code_hash))) return wrong;
+  await env.WAITLIST_DB.prepare("UPDATE email_change_codes SET used_at = COALESCE(used_at, ?) WHERE id = ?")
+    .bind(now.toISOString(), row.id)
+    .run();
+  return { ok: true };
+}
+
+/** @param {any} env worker env
+ * @param {{ userEmail: string, newEmail: string, code: string, sessionHash: string, origin: string, request?: Request, now?: Date }} options the code from the current address proves a fresh sign-in
+ * @returns {Promise<{ ok: boolean, status?: number, error?: string, newEmail?: string }>} whether the confirmation link went out */
+export async function requestEmailChange(
+  env,
+  { userEmail, newEmail, code, sessionHash, origin, request, now = new Date() }
+) {
+  const from = normalizeEmail(userEmail);
+  const to = cleanNewEmail(newEmail);
+  const checked = await checkNewEmail(env, from, to);
+  if (!checked.ok) return checked;
+  const proved = await spendEmailChangeCode(env, { from, to, sessionHash, code, now });
+  if (!proved.ok) return proved;
   const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
   const recent = await env.WAITLIST_DB.prepare(
     "SELECT COUNT(*) AS n FROM email_change_requests WHERE user_email = ? AND created_at > ?"
@@ -206,22 +311,26 @@ export async function requestEmailChange(env, { userEmail, newEmail, origin, now
   if (Number(recent?.n || 0) >= DAILY_REQUESTS) {
     return { ok: false, status: 429, error: "You've asked for three email changes today. Try again tomorrow." };
   }
-  const token = [...crypto.getRandomValues(new Uint8Array(32))]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
+  const token = randomHex32();
+  const cancelToken = randomHex32();
   const created = now.toISOString();
+  await cancelPendingEmailChanges(env, from, created);
   await env.WAITLIST_DB.prepare(
-    `INSERT INTO email_change_requests (token_hash, user_email, new_email, created_at, expires_at) VALUES (?, ?, ?, ?, ?)`
+    `INSERT INTO email_change_requests (token_hash, user_email, new_email, created_at, expires_at, cancel_hash,
+      cancel_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       await sha256Hex(token),
       from,
       to,
       created,
-      new Date(now.getTime() + EMAIL_CHANGE_TTL_MINUTES * 60_000).toISOString()
+      new Date(now.getTime() + EMAIL_CHANGE_TTL_MINUTES * 60_000).toISOString(),
+      await sha256Hex(cancelToken),
+      new Date(now.getTime() + EMAIL_CHANGE_CANCEL_HOURS * 3_600_000).toISOString()
     )
     .run();
   const link = `${origin}/account/email-change?token=${token}`;
+  const cancelLink = `${origin}/account/email-change/cancel?token=${cancelToken}`;
   const language = await recipientLanguage(env, from).catch(() => "en");
   const sent = await send(
     env,
@@ -234,21 +343,94 @@ export async function requestEmailChange(env, { userEmail, newEmail, origin, now
   await send(
     env,
     from,
-    (t) => emailChangeNoticeMessage({ oldEmail: from, newEmail: to, done: false, at: created, t }),
+    (t) =>
+      emailChangeNoticeMessage({
+        oldEmail: from,
+        newEmail: to,
+        done: false,
+        at: created,
+        cancelLink,
+        cancelHours: EMAIL_CHANGE_CANCEL_HOURS,
+        t
+      }),
     "email-change-requested",
     language
   );
+  await recordWorkspaceEvent(env, request, { ownerEmail: from, action: "email_change.requested", target: to });
   return { ok: true, newEmail: to };
+}
+
+/** @param {any} env worker env
+ * @param {string} email the account's current sign-in email
+ * @param {string} at ISO time
+ * @returns {Promise<number>} how many pending changes were cancelled */
+export async function cancelPendingEmailChanges(env, email, at) {
+  const [requests] = await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(
+      "UPDATE email_change_requests SET cancelled_at = ? WHERE user_email = ? AND used_at IS NULL AND cancelled_at IS NULL"
+    ).bind(at, email),
+    env.WAITLIST_DB.prepare("UPDATE email_change_codes SET used_at = ? WHERE user_email = ? AND used_at IS NULL").bind(
+      at,
+      email
+    )
+  ]);
+  return Number(requests?.meta?.changes || 0);
+}
+
+/** @param {any} env worker env
+ * @param {string} token the cancel token from the notice sent to the old address
+ * @param {Request} [request] for the audit row
+ * @param {Date} [now]
+ * @returns {Promise<{ ok: boolean, state?: "cancelled" | "completed", error?: string }>} cancelled while pending; once completed, every session of the moved account is ended instead */
+export async function cancelEmailChangeByLink(env, token, request, now = new Date()) {
+  const row = await emailChangeForCancel(env, token, now);
+  if (!row)
+    return { ok: false, error: "This link has expired. If your email changed without you, reply to our email." };
+  const at = now.toISOString();
+  const completed = Boolean(row.used_at);
+  const account = completed ? row.new_email : row.user_email;
+  if (!completed)
+    await env.WAITLIST_DB.prepare(
+      "UPDATE email_change_requests SET cancelled_at = COALESCE(cancelled_at, ?) WHERE token_hash = ?"
+    )
+      .bind(at, row.token_hash)
+      .run();
+  await env.WAITLIST_DB.prepare("UPDATE beta_sessions SET revoked_at = ? WHERE owner_email = ? AND revoked_at IS NULL")
+    .bind(at, account)
+    .run();
+  await recordWorkspaceEvent(env, request, {
+    ownerEmail: account,
+    action: "email_change.cancelled",
+    target: completed ? `already changed to ${row.new_email}; every device signed out` : row.new_email,
+    actor: row.user_email
+  });
+  return { ok: true, state: completed ? "completed" : "cancelled" };
+}
+
+/** @param {any} env worker env
+ * @param {string} token the cancel token
+ * @param {Date} [now]
+ * @returns {Promise<any>} the request the token cancels, while its 72 hours last */
+export async function emailChangeForCancel(env, token, now = new Date()) {
+  if (!/^[a-f0-9]{64}$/.test(String(token || ""))) return null;
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT token_hash, user_email, new_email, used_at, cancelled_at, cancel_expires_at FROM email_change_requests
+      WHERE cancel_hash = ? LIMIT 1`
+  )
+    .bind(await sha256Hex(token))
+    .first();
+  if (!row || !row.cancel_expires_at || row.cancel_expires_at <= now.toISOString()) return null;
+  return row;
 }
 
 export async function pendingEmailChange(env, token, now = new Date()) {
   if (!/^[a-f0-9]{64}$/.test(String(token || ""))) return null;
   const row = await env.WAITLIST_DB.prepare(
-    "SELECT token_hash, user_email, new_email, expires_at, used_at FROM email_change_requests WHERE token_hash = ? LIMIT 1"
+    "SELECT token_hash, user_email, new_email, expires_at, used_at, cancelled_at FROM email_change_requests WHERE token_hash = ? LIMIT 1"
   )
     .bind(await sha256Hex(token))
     .first();
-  if (!row || row.used_at || row.expires_at <= now.toISOString()) return null;
+  if (!row || row.used_at || row.cancelled_at || row.expires_at <= now.toISOString()) return null;
   return row;
 }
 
@@ -373,7 +555,7 @@ export async function confirmEmailChange(env, token, now = new Date()) {
   if (!pending)
     return { ok: false, error: "This link has expired or was already used. Ask for a new one under Billing." };
   const claimed = await env.WAITLIST_DB.prepare(
-    "UPDATE email_change_requests SET used_at = ? WHERE token_hash = ? AND used_at IS NULL"
+    "UPDATE email_change_requests SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND cancelled_at IS NULL"
   )
     .bind(now.toISOString(), pending.token_hash)
     .run();
@@ -400,5 +582,11 @@ export async function confirmEmailChange(env, token, now = new Date()) {
     "email-changed",
     language
   );
+  await recordWorkspaceEvent(env, null, {
+    ownerEmail: pending.new_email,
+    action: "email_change.completed",
+    target: `from ${pending.user_email}`,
+    actor: pending.new_email
+  });
   return { ok: true, oldEmail: pending.user_email, newEmail: pending.new_email, ...moved };
 }
