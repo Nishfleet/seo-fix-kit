@@ -21,7 +21,7 @@ export const TEAM_ROUTE_GROUPS = [
     "member",
     "member",
     /^\/api\/(health|status|deep-health|edge-check|waitlist|public-check|public-pricing|pricing-preview)$/,
-    /^\/api\/(paywall\/variants|tools\/live|rum|ops\/report|crawler-hits)$/,
+    /^\/api\/(paywall\/variants|tools\/live|rum|ops\/report|ops\/test-alert|crawler-hits)$/,
     /^\/api\/ui-translations(\/[^/]+)?$/,
     /^\/api\/access\/(request|track|verify|verify-code)$/,
     /^\/api\/support\/(answers|answers\/shown|messages)$/,
@@ -110,6 +110,7 @@ export function teamAccessDecision({ path = "", method = "GET", role = "viewer" 
   const route = teamRouteGroup(path);
   const needed = route ? (READ_METHODS.has(verb) ? route.read : route.write) : "owner";
   if ((ROLE_LEVELS[role] ?? 0) >= LEVELS[needed]) return { ok: true };
+  if (role === "viewer" && !READ_METHODS.has(verb) && needed !== "owner") return { ok: false, error: DENIED.editor };
   return { ok: false, error: DENIED[needed] };
 }
 
