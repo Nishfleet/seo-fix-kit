@@ -39,7 +39,7 @@ test("an owner buys a Fix Pack from a report and sees the payment confirmed", as
   await expect(page.getByRole("button", { name: "Buy Fix Pack" })).toHaveCount(0);
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download fix files (.zip)" }).click();
-  expect((await download).suggestedFilename()).toBe("seo-fix-kit-acme-widgets-example-2026-10-12.zip");
+  expect((await download).suggestedFilename()).toBe("acme-widgets.example-fix-kit-2026-10-12.zip");
 
   await page.goto("/beta/billing");
   const fixPacks = page.locator("section", { has: page.getByRole("heading", { name: "Fix Packs" }) });

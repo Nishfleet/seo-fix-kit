@@ -23,7 +23,6 @@ export function AiFixVerdicts({ host }) {
   const verdicts = query.data?.verdicts || [];
   return (
     <div className="aiv-verdicts">
-      <h3>Did a change move AI answers?</h3>
       <p className="app-card-subtle">
         Each fix, fix pull request and note, judged on the same questions and engines {query.data?.windowDays || 28}{" "}
         days before and after. Moves smaller than chance read as no clear change.

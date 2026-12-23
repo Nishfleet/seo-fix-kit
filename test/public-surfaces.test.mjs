@@ -1,0 +1,331 @@
+import assert from "node:assert/strict";
+import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { WIDGET_FORM_HEIGHTS, widgetEmbedCode, widgetFormHeight } from "../shared/audit-widget-embed.js";
+import { browserLaunchError } from "../shared/failure-modes.js";
+import { app } from "../worker/index.js";
+import { buildWidgetLeadEmail, widgetCheckHandler } from "../worker/routes/audit-widget.js";
+import { badgeSvg, scoreCardHtml } from "../worker/routes/badges.js";
+import { friendlyCheckError } from "../worker/routes/public-check.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const ORIGIN = "https://seofixkit.com";
+const OWNER = "agency@example.com";
+const WIDGET = "a".repeat(20);
+const BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+const ctx = { waitUntil() {}, passThroughOnException() {} };
+const iso = (daysAgo = 0) => new Date(Date.now() - daysAgo * 86_400_000).toISOString();
+
+function widgetWorld() {
+  const db = createTestD1();
+  db.insert("offer_entitlements", {
+    id: "ent-agency",
+    owner_email: OWNER,
+    offer_key: "agency_workspace",
+    status: "active",
+    created_at: iso(1),
+    updated_at: iso(1)
+  });
+  db.insert("audit_widgets", { id: WIDGET, owner_email: OWNER, created_at: iso(1) });
+  return { db, env: { WAITLIST_DB: db } };
+}
+
+function widgetCheck(env, audit) {
+  const request = new Request(`${ORIGIN}/api/embed/${WIDGET}/check`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.7" },
+    body: JSON.stringify({ url: "visitor.example", email: "visitor@example.org", timeToSubmitMs: 5000 })
+  });
+  return widgetCheckHandler({ audit, isPrivateHost: async () => false })(request, env, { id: WIDGET }, ORIGIN, ctx);
+}
+
+const leads = (db) => db.prepare("SELECT email, url, score, problems FROM widget_leads").all();
+
+test("a check that can't start shows a plain message and keeps the reason out of the answer", () => {
+  const error = browserLaunchError(new TypeError("Cannot read properties of undefined (reading 'acquire')"));
+  assert.equal(error.code, "BROWSER_LAUNCH_FAILED");
+  assert.equal(error.message, "The check couldn't run right now. Try again in a minute.");
+  assert.match(error.cause.message, /acquire/);
+  assert.equal(friendlyCheckError(error.message), error.message);
+  for (const raw of [
+    "Cannot read properties of undefined (reading 'acquire')",
+    "TypeError: x is not a function",
+    "D1_ERROR: no such column",
+    "Something broke. Email support@seofixkit.com."
+  ]) {
+    const shown = friendlyCheckError(raw);
+    assert.doesNotMatch(shown, /Cannot read|is not a function|D1_|support@/, raw);
+  }
+});
+
+test("a widget check that fails still saves the lead, with no score, and tells the visitor nothing internal", async () => {
+  const { db, env } = widgetWorld();
+  const response = await widgetCheck(env, async () => {
+    throw browserLaunchError(new TypeError("Cannot read properties of undefined (reading 'acquire')"));
+  });
+  assert.equal(response.status, 422);
+  const body = await response.json();
+  assert.equal(body.error, "The check couldn't run right now. Try again in a minute.");
+  assert.doesNotMatch(JSON.stringify(body), /acquire|support@seofixkit|SEO Fix Kit/);
+  const { results } = await leads(db);
+  assert.deepEqual(results, [
+    { email: "visitor@example.org", url: "https://visitor.example/", score: null, problems: 0 }
+  ]);
+});
+
+test("a widget check that works fills in the saved lead's score", async () => {
+  const { db, env } = widgetWorld();
+  const response = await widgetCheck(env, async (url) => ({
+    url,
+    score: 64,
+    summary: { critical: 1, warnings: 2, notices: 0 },
+    repairPlan: []
+  }));
+  assert.equal(response.status, 200);
+  const { results } = await leads(db);
+  assert.deepEqual(results, [
+    { email: "visitor@example.org", url: "https://visitor.example/", score: 64, problems: 3 }
+  ]);
+});
+
+test("the lead email for a failed check says there is no score yet", () => {
+  const email = buildWidgetLeadEmail({
+    origin: ORIGIN,
+    lead: {
+      email: "visitor@example.org",
+      url: "https://visitor.example/",
+      score: null,
+      problems: 0,
+      checkFailed: true
+    },
+    problems: []
+  });
+  assert.equal(email.subject, "New lead: visitor@example.org (visitor.example)");
+  assert.match(email.text, /didn't finish, so there's no score yet/);
+  assert.doesNotMatch(email.subject + email.text, /null|\/100/);
+});
+
+test("the embed starts at the form's real height for its width, so the host page doesn't jump", () => {
+  const code = widgetEmbedCode(ORIGIN, "abc");
+  assert.match(code, /height="377"/);
+  assert.match(code, /w<300\?430:w<375\?407:w<480\?380:w<520\?400:377/);
+  assert.equal(widgetFormHeight(272), 430);
+  assert.equal(widgetFormHeight(342), 407);
+  assert.equal(widgetFormHeight(640), 377);
+  assert.equal(WIDGET_FORM_HEIGHTS.at(-1)[0], Infinity);
+});
+
+test("the badge mark is the logo's pattern, and a badge that is off says so instead of pending", async () => {
+  const favicon = readFileSync(new URL("../public/favicon.svg", import.meta.url), "utf8");
+  const cells = (svg) =>
+    [
+      ...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="12" height="12" rx="3\.5"[^>]*?(fill-opacity="0\.22")?\/>/g)
+    ].map(([, x, y, dim]) => `${x},${y},${dim ? "dim" : "on"}`);
+  assert.equal(cells(favicon).length, 9);
+  assert.deepEqual(cells(badgeSvg(80)), cells(favicon));
+  assert.match(badgeSvg(80), /fill="#0f7a56"/);
+
+  const env = { WAITLIST_DB: createTestD1() };
+  const response = await app.fetch(new Request(`${ORIGIN}/badge/${"b".repeat(20)}.svg`), env, ctx);
+  assert.equal(response.status, 404);
+  assert.match(response.headers.get("content-type"), /^image\/svg\+xml/);
+  const svg = await response.text();
+  assert.match(svg, /aria-label="SEO Fix Kit score: no longer shared"/);
+  assert.doesNotMatch(svg, /pending/);
+});
+
+test("during maintenance a badge is still an image and the widget is a small card a site can frame", async () => {
+  const env = { MAINTENANCE_MODE: "true" };
+  const badge = await app.fetch(
+    new Request(`${ORIGIN}/badge/${"b".repeat(20)}.svg`, { headers: { accept: "image/*" } }),
+    env,
+    ctx
+  );
+  assert.equal(badge.status, 200);
+  assert.match(badge.headers.get("content-type"), /^image\/svg\+xml/);
+  assert.match(await badge.text(), /aria-label="SEO Fix Kit score: SEO score"/);
+
+  const embed = await app.fetch(
+    new Request(`${ORIGIN}/embed/${WIDGET}`, { headers: { accept: BROWSER_ACCEPT } }),
+    env,
+    ctx
+  );
+  assert.equal(embed.status, 503);
+  assert.equal(embed.headers.get("x-frame-options"), null);
+  assert.match(embed.headers.get("content-security-policy"), /frame-ancestors \*/);
+  const html = await embed.text();
+  assert.match(html, /<h1>Back shortly<\/h1>/);
+  assert.doesNotMatch(html, /SEO Fix Kit|support@/);
+  assert.match(html, /seofixkit:widget-height/);
+});
+
+test("a turned-off widget is a framable card, not plain text", async () => {
+  const response = await app.fetch(
+    new Request(`${ORIGIN}/embed/${"c".repeat(20)}`, { headers: { accept: BROWSER_ACCEPT } }),
+    { WAITLIST_DB: createTestD1() },
+    ctx
+  );
+  assert.equal(response.status, 404);
+  assert.match(response.headers.get("content-type"), /^text\/html/);
+  assert.equal(response.headers.get("x-frame-options"), null);
+  assert.match(await response.text(), /This check isn’t available right now/);
+});
+
+test("the score card shows a drop in a neutral tone and says plainly when there is no score yet", () => {
+  const points = [
+    { score: 88, created_at: "2026-07-03T09:00:00Z" },
+    { score: 62, created_at: "2026-10-03T09:00:00Z" }
+  ];
+  const down = scoreCardHtml({ host: "shop.example", points });
+  assert.match(down, /\.trend \{ align-self: flex-end; color: #5b6b63;/);
+  assert.match(down, /\.score-trend-dot \{ background: #5b6b63;/);
+  const up = scoreCardHtml({ host: "shop.example", points: [...points].reverse() });
+  assert.match(up, /\.trend \{ align-self: flex-end; color: #0f7a56;/);
+  const empty = scoreCardHtml({ host: "shop.example", points: [] });
+  assert.match(empty, /<span class="empty">No score yet<\/span>/);
+  assert.doesNotMatch(empty, /class="score">|class="out">|–/);
+  assert.match(empty, /The first score appears after the next check/);
+});
+
+test("an unknown score page is the branded 404 page, and its card falls back to the site image", async () => {
+  const env = { WAITLIST_DB: createTestD1() };
+  const page = await app.fetch(new Request(`${ORIGIN}/score/${"d".repeat(20)}`), env, ctx);
+  assert.equal(page.status, 404);
+  assert.match(page.headers.get("content-type"), /^text\/html/);
+  assert.match(page.headers.get("x-robots-tag"), /noindex/);
+  assert.match(await page.text(), /<h1>Nothing to fix here\.<\/h1>/);
+  const card = await app.fetch(new Request(`${ORIGIN}/score/${"d".repeat(20)}/card.png`), env, ctx);
+  assert.equal(card.status, 302);
+  assert.equal(card.headers.get("location"), `${ORIGIN}/og-image.png`);
+});
+
+test("error pages follow the system colour scheme and leave out the chat launcher", async () => {
+  const notFound = await app.fetch(
+    new Request(`${ORIGIN}/score/${"d".repeat(20)}`),
+    { WAITLIST_DB: createTestD1() },
+    ctx
+  );
+  const html = await notFound.text();
+  assert.match(html, /prefers-color-scheme: dark\)"\)\.matches\)document\.documentElement\.dataset\.theme="dark"/);
+  assert.match(html, /data-no-chat/);
+});
+
+test("the maintenance page links only to what still works", async () => {
+  const response = await app.fetch(
+    new Request(`${ORIGIN}/pricing`, { headers: { accept: BROWSER_ACCEPT } }),
+    { MAINTENANCE_MODE: "true" },
+    ctx
+  );
+  const html = await response.text();
+  const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+  const footer = html.slice(html.indexOf("<footer"), html.indexOf("</footer>"));
+  assert.doesNotMatch(header, /Check a page|href="\/check"/);
+  assert.deepEqual(
+    [...header.matchAll(/href="([^"]+)"/g)].map(([, href]) => href),
+    ["/status"]
+  );
+  assert.doesNotMatch(footer, /<a /);
+  assert.match(html, /prefers-color-scheme: dark/);
+});
+
+test("OAuth and Shopify error pages give a way forward", async () => {
+  const query = new URLSearchParams({
+    response_type: "code",
+    client_id: "missing",
+    redirect_uri: "https://example.com/cb",
+    code_challenge: "a".repeat(43),
+    code_challenge_method: "S256"
+  });
+  const oauth = await (
+    await app.fetch(new Request(`${ORIGIN}/oauth/authorize?${query}`), { WAITLIST_DB: createTestD1() }, ctx)
+  ).text();
+  assert.match(oauth, /<a class="button primary" href="\/beta">Go to SEO Fix Kit<\/a>/);
+  assert.match(oauth, /<a class="button secondary" href="mailto:support@seofixkit\.com[^"]*">Contact support<\/a>/);
+
+  const shopify = await (await app.fetch(new Request(`${ORIGIN}/shopify?shop=acme.myshopify.com`), {}, ctx)).text();
+  assert.match(
+    shopify,
+    /<a class="button primary" href="https:\/\/admin\.shopify\.com\/" target="_top">Back to Shopify admin<\/a>/
+  );
+  assert.match(shopify, /Contact support<\/a>/);
+});
+
+test("the consent page lets a person switch account, which signs them out and comes back to the same request", async () => {
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const session = randomBytes(32).toString("hex");
+  db.insert("beta_sessions", {
+    token_hash: createHash("sha256").update(session).digest("hex"),
+    owner_email: OWNER,
+    created_at: iso(),
+    expires_at: iso(-1),
+    last_seen_at: iso(),
+    access_mode: "self-serve"
+  });
+  const registered = await app.fetch(
+    new Request(`${ORIGIN}/oauth/register`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ client_name: "Claude", redirect_uris: ["https://claude.ai/api/mcp/auth_callback"] })
+    }),
+    env,
+    ctx
+  );
+  const { client_id } = await registered.json();
+  const params = {
+    response_type: "code",
+    client_id,
+    redirect_uri: "https://claude.ai/api/mcp/auth_callback",
+    state: "st",
+    code_challenge: "a".repeat(43),
+    code_challenge_method: "S256"
+  };
+  const consent = await app.fetch(
+    new Request(`${ORIGIN}/oauth/authorize?${new URLSearchParams(params)}`, {
+      headers: { cookie: `sfk_beta_session=${session}` }
+    }),
+    env,
+    ctx
+  );
+  const page = await consent.text();
+  assert.match(page, /<form id="switch-account" method="post" action="\/oauth\/authorize\/switch-account">/);
+  assert.match(
+    page,
+    /<button class="link" type="submit" form="switch-account">Not you\? Use another account<\/button>/
+  );
+  assert.match(page, /<a href="\/beta\/developers">Developer API<\/a>/);
+  assert.equal(page.match(/Claude/g).length, 1, "the client is named once, in the heading");
+
+  const switched = await app.fetch(
+    new Request(`${ORIGIN}/oauth/authorize/switch-account`, {
+      method: "POST",
+      headers: {
+        origin: ORIGIN,
+        cookie: `sfk_beta_session=${session}`,
+        "content-type": "application/x-www-form-urlencoded"
+      },
+      body: new URLSearchParams(params).toString()
+    }),
+    env,
+    ctx
+  );
+  assert.equal(switched.status, 303);
+  assert.equal(switched.headers.get("location"), "/beta/connect-ai");
+  const cookies = switched.headers.getSetCookie().join("\n");
+  assert.match(cookies, /sfk_mcp_oauth=[^;]*client_id/);
+  assert.match(cookies, /Max-Age=0/);
+  const row = await db.prepare("SELECT revoked_at FROM beta_sessions").first();
+  assert.ok(row.revoked_at, "the old session is signed out");
+
+  const forged = await app.fetch(
+    new Request(`${ORIGIN}/oauth/authorize/switch-account`, {
+      method: "POST",
+      headers: { origin: "https://evil.example", "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(params).toString()
+    }),
+    env,
+    ctx
+  );
+  assert.equal(forged.status, 403);
+});

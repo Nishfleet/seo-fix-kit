@@ -162,7 +162,7 @@ export function crawlIntelligenceBriefLines(audit = {}) {
       );
       lines.push(`   Proof: ${item.proof}`);
       lines.push(`   Fix: ${item.fix}`);
-      lines.push(`   Acceptance check: ${item.acceptance}`);
+      lines.push(`   Done when: ${item.acceptance}`);
     }
     lines.push("");
   } else {

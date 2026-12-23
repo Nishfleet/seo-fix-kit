@@ -99,6 +99,75 @@
   font-size: 12px;
 }
 
+:root[data-look="new"] .command-menu.command-nl.is-help {
+  width: min(720px, calc(100vw - 32px));
+}
+
+:root[data-look="new"] .command-nl .command-menu-head {
+  border-bottom-color: var(--line-1);
+  min-height: 56px;
+  padding: 12px 16px 12px 20px;
+}
+
+:root[data-look="new"] .command-nl .command-menu-head h2 {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+:root[data-look="new"] .command-nl .command-menu-head .text-button {
+  border: 1px solid var(--line-1);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 28px;
+  padding: 0 10px;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .command-nl .command-sheet {
+  column-gap: 40px;
+  padding: 20px 20px 4px;
+}
+
+:root[data-look="new"] .command-nl .command-sheet section {
+  margin-bottom: 24px;
+}
+
+:root[data-look="new"] .command-nl .command-sheet h3 {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: normal;
+  margin: 0 0 8px;
+  text-transform: none;
+}
+
+:root[data-look="new"] .command-nl .command-sheet dl {
+  gap: 0;
+}
+
+:root[data-look="new"] .command-nl .command-sheet dl div {
+  color: var(--ink);
+  min-height: 32px;
+}
+
+:root[data-look="new"] .command-nl kbd {
+  background: var(--surface-well);
+  border: 1px solid var(--line-1);
+  border-radius: 4px;
+  box-shadow: none;
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  min-width: 20px;
+  padding: 4px 5px;
+  text-align: center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root[data-look="new"] .command-menu.command-nl[open] {
     animation: none;

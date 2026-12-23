@@ -3,6 +3,11 @@ import { zipFiles } from "./zip.js";
 export const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MAX_ROWS = 100_000;
 const MAX_CELL = 32_000;
+const MAX_LINKS = 65_000;
+const MAX_LINK_LENGTH = 2_000;
+const WRAP_OVER = 60;
+const STYLE = { header: 1, wrap: 2, link: 3 };
+const LINK = /^https?:\/\/[^\s"<>]+$/i;
 
 const xml = (value) =>
   String(value)
@@ -36,9 +41,11 @@ export function sheetNames(names = []) {
   });
 }
 
-function cellXml(value, ref, header) {
+export const isLinkCell = (value) => typeof value === "string" && value.length <= MAX_LINK_LENGTH && LINK.test(value);
+
+function cellXml(value, ref, styleId = 0) {
   if (value === null || value === undefined || value === "") return "";
-  const style = header ? ' s="1"' : "";
+  const style = styleId ? ` s="${styleId}"` : "";
   if (typeof value === "number" && Number.isFinite(value)) return `<c r="${ref}"${style}><v>${value}</v></c>`;
   if (typeof value === "boolean") return `<c r="${ref}" t="b"${style}><v>${value ? 1 : 0}</v></c>`;
   const text = (Array.isArray(value) ? value.join(" | ") : String(value)).slice(0, MAX_CELL);
@@ -73,6 +80,16 @@ function filterRange(rows = []) {
 function sheetXml(rows = []) {
   const kept = rows.slice(0, MAX_ROWS);
   const widths = columnWidths(kept);
+  const wrap = columnWidths(kept, { max: Infinity }).map((width) => width > WRAP_OVER);
+  const links = [];
+  const style = (value, r, c) => {
+    if (r === 0) return STYLE.header;
+    if (links.length < MAX_LINKS && isLinkCell(value)) {
+      links.push({ ref: `${columnName(c)}${r + 1}`, target: value });
+      return STYLE.link;
+    }
+    return wrap[c] ? STYLE.wrap : 0;
+  };
   const cols = widths.length
     ? `<cols>${widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join("")}</cols>`
     : "";
@@ -82,7 +99,7 @@ function sheetXml(rows = []) {
     .map(
       (row, r) =>
         `<row r="${r + 1}">${(Array.isArray(row) ? row : [])
-          .map((value, c) => cellXml(value, `${columnName(c)}${r + 1}`, r === 0))
+          .map((value, c) => cellXml(value, `${columnName(c)}${r + 1}`, style(value, r, c)))
           .join("")}</row>`
     )
     .join("");
@@ -90,24 +107,51 @@ function sheetXml(rows = []) {
     rows.length > 1
       ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
       : "";
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${frozen}${cols}<sheetData>${body}</sheetData>${filter}</worksheet>`;
+  const hyperlinks = links.length
+    ? `<hyperlinks>${links.map((link, index) => `<hyperlink ref="${link.ref}" r:id="rId${index + 1}"/>`).join("")}</hyperlinks>`
+    : "";
+  const print =
+    '<pageMargins left="0.4" right="0.4" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>';
+  return {
+    links,
+    content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>${frozen}${cols}<sheetData>${body}</sheetData>${filter}${hyperlinks}${print}</worksheet>`
+  };
+}
+
+function sheetRels(links, ns) {
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}/package/2006/relationships">${links
+    .map(
+      (link, index) =>
+        `<Relationship Id="rId${index + 1}" Type="${ns}/officeDocument/2006/relationships/hyperlink" Target="${xml(link.target)}" TargetMode="External"/>`
+    )
+    .join("")}</Relationships>`;
 }
 
 function definedNames(list, names) {
+  const quoted = (index) => `'${xml(names[index].replace(/'/g, "''"))}'`;
   const filters = list
     .map((sheet, index) => ({ index, range: filterRange(sheet.rows) }))
     .filter((entry) => entry.range)
     .map(
       ({ index, range }) =>
-        `<definedName name="_xlnm._FilterDatabase" localSheetId="${index}" hidden="1">'${xml(names[index].replace(/'/g, "''"))}'!${range}</definedName>`
+        `<definedName name="_xlnm._FilterDatabase" localSheetId="${index}" hidden="1">${quoted(index)}!${range}</definedName>`
     );
-  return filters.length ? `<definedNames>${filters.join("")}</definedNames>` : "";
+  const titles = list
+    .map((sheet, index) => ({ index, rows: sheet.rows || [] }))
+    .filter((entry) => entry.rows.length > 1)
+    .map(
+      ({ index }) =>
+        `<definedName name="_xlnm.Print_Titles" localSheetId="${index}">${quoted(index)}!$1:$1</definedName>`
+    );
+  const all = [...filters, ...titles];
+  return all.length ? `<definedNames>${all.join("")}</definedNames>` : "";
 }
 
 export function xlsxWorkbook(sheets = [], date = new Date()) {
   const list = sheets.length ? sheets : [{ name: "Sheet 1", rows: [] }];
   const names = sheetNames(list.map((sheet) => sheet.name));
   const ns = "http://schemas.openxmlformats.org";
+  const sheetsXml = list.map((sheet) => sheetXml(sheet.rows));
   const files = [
     {
       path: "[Content_Types].xml",
@@ -141,9 +185,16 @@ export function xlsxWorkbook(sheets = [], date = new Date()) {
     },
     {
       path: "xl/styles.xml",
-      content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
+      content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
     },
-    ...list.map((sheet, index) => ({ path: `xl/worksheets/sheet${index + 1}.xml`, content: sheetXml(sheet.rows) }))
+    ...sheetsXml.map((sheet, index) => ({ path: `xl/worksheets/sheet${index + 1}.xml`, content: sheet.content })),
+    ...sheetsXml
+      .map((sheet, index) => ({ sheet, index }))
+      .filter(({ sheet }) => sheet.links.length)
+      .map(({ sheet, index }) => ({
+        path: `xl/worksheets/_rels/sheet${index + 1}.xml.rels`,
+        content: sheetRels(sheet.links, ns)
+      }))
   ];
   return zipFiles(files, date);
 }

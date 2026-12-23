@@ -242,6 +242,11 @@
   </head>
   <body>
     <h1>SEO Fix Kit</h1>
+    <p class="status" id="loading" role="status">Loading…</p>
+    <section id="loadFailed" hidden>
+      <p class="error" id="loadError" role="alert"></p>
+      <div class="actions"><button class="primary" id="reload" type="button">Try again</button></div>
+    </section>
     <section id="connect" hidden>
       <p>Connect with an API key from Developers in your SEO Fix Kit account. It stays in your Google account.</p>
       <label for="key">API key</label>
@@ -304,10 +309,14 @@
       document.addEventListener("click", (event) => {
         if (event.target.closest("button")) lastButton = event.target.closest("button");
       });
+      const errorText = (error) =>
+        String(error?.message || error || "")
+          .replace(/^\s*(Exception|Error|ScriptError):\s*/i, "")
+          .trim() || "Something went wrong. Try again.";
       const fail = (error) => {
         const place = lastButton?.closest(".actions") || $("busy");
         place.after($("error"));
-        $("error").textContent = error.message || String(error);
+        $("error").textContent = errorText(error);
         $("busy").textContent = "";
         for (const button of document.querySelectorAll("button")) button.disabled = false;
         $("save").textContent = "Connect";
@@ -322,6 +331,8 @@
         $("busy").textContent = "";
       };
       const show = (state) => {
+        $("loading").textContent = "";
+        $("loadFailed").hidden = true;
         $("error").textContent = "";
         $("connect").hidden = state.connected;
         $("check").hidden = !state.connected;
@@ -340,8 +351,8 @@
         const checks = data.checks;
         const rows = [
           mark(checks.title.fits, `Title is ${checks.title.pixels}px wide (Google shows about 580px)`),
-          mark(checks.headings >= 2, `${checks.headings} section headings`),
-          `<li>${checks.wordCount} words</li>`
+          mark(checks.headings >= 2, `${checks.headings} section ${checks.headings === 1 ? "heading" : "headings"}`),
+          `<li>${Number(checks.wordCount).toLocaleString()} ${checks.wordCount === 1 ? "word" : "words"}</li>`
         ];
         if (checks.placement) {
           rows.push(mark(checks.placement.title, "Search term in the title"));
@@ -352,9 +363,18 @@
         const images = checks.images;
         if (images && images.images) {
           rows.push(
-            mark(!images.missing, `${images.images - images.missing} of ${images.images} images have alt text`)
+            mark(
+              !images.missing,
+              `${images.images - images.missing} of ${images.images} ${images.images - images.missing === 1 ? "images has" : "images have"} alt text`
+            )
           );
-          if (images.tooLong.length) rows.push(mark(false, `${images.tooLong.length} alt texts over 100 characters`));
+          if (images.tooLong.length)
+            rows.push(
+              mark(
+                false,
+                `${images.tooLong.length} ${images.tooLong.length === 1 ? "alt text" : "alt texts"} over 100 characters`
+              )
+            );
           if (images.fileNames.length)
             rows.push(mark(false, `Alt text that is a file name: ${images.fileNames.join(", ")}`));
           if (images.stuffed.length)
@@ -401,7 +421,17 @@
         done();
         $("scoreSaved").textContent = "Score this document";
         for (const button of document.querySelectorAll("button")) button.disabled = false;
-        if (!score || score.status !== "ready") return;
+        if (!score || score.status !== "ready") {
+          $(target).innerHTML =
+            '<p class="status" role="status">Still checking against the top results. This can take a minute.</p>' +
+            '<div class="actions"><button type="button" data-retry>Check again</button></div>';
+          $(target).querySelector("[data-retry]").onclick = () => {
+            if (target === "savedResult") $("scoreSaved").click();
+            else if (briefId) $("rescore").click();
+            else $("brief").click();
+          };
+          return;
+        }
         const actions = (score.actions || []).slice(0, 5).map((a) => `<li>${text(a)}</li>`);
         const terms = (score.terms || [])
           .slice(0, 30)
@@ -489,7 +519,22 @@
           .withFailureHandler(fail)
           .checkDraft({ keyword: $("keyword").value, title: $("title").value, competitors: $("competitors").value });
       };
-      google.script.run.withSuccessHandler(show).withFailureHandler(fail).sidebarState();
+      const loadState = () => {
+        $("loadFailed").hidden = true;
+        $("reload").disabled = true;
+        $("loading").textContent = "Loading…";
+        google.script.run
+          .withSuccessHandler(show)
+          .withFailureHandler((error) => {
+            $("loading").textContent = "";
+            $("loadError").textContent = errorText(error);
+            $("reload").disabled = false;
+            $("loadFailed").hidden = false;
+          })
+          .sidebarState();
+      };
+      $("reload").onclick = loadState;
+      loadState();
     </script>
   </body>
 </html>
