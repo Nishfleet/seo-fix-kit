@@ -150,7 +150,7 @@ test("weekly tasks pick the three biggest owner-fixable gains from the latest re
   assert.equal(isoWeekKey(MONDAY), "2026-W50");
 });
 
-test("paying owners get one weekly tasks email per week, and the audit email switch stops it", async () => {
+test("paying owners get one weekly tasks email per week, and the tips and offers switch stops it", async () => {
   const { env, db, sent } = makeEnv();
   const report = {
     url: "https://acme.dev/",
@@ -189,7 +189,7 @@ test("paying owners get one weekly tasks email per week, and the audit email swi
   });
   db.insert("email_preferences", {
     owner_email: "quiet@acme.dev",
-    audit_emails: "off",
+    marketing_emails: "off",
     unsubscribe_token: "a".repeat(48),
     created_at: "2026-12-01T00:00:00Z",
     updated_at: "2026-12-01T00:00:00Z"
@@ -209,7 +209,7 @@ test("paying owners get one weekly tasks email per week, and the audit email swi
     ["pro@acme.dev"]
   );
   assert.match(weekly[0].text, /Missing H1/);
-  assert.match(weekly[0].text, /Turn off audit emails to stop these/);
+  assert.match(weekly[0].text, /Stop tips and offers like this: .*\/email\/unsubscribe\/[a-f0-9]{48}\/marketing$/m);
 });
 
 const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
