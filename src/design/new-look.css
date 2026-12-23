@@ -290,6 +290,18 @@
   z-index: 30;
 }
 
+/* The sidebar is sticky and one screen tall, so on desktop the main column draws the same hairline on the same
+   pixel, which carries it down the full page height. */
+@media (min-width: 861px) {
+  :root[data-look="new"] .app-main {
+    box-shadow: -1px 0 0 var(--line-1);
+  }
+
+  :root[data-look="new"] .app-main:dir(rtl) {
+    box-shadow: 1px 0 0 var(--line-1);
+  }
+}
+
 @media (max-width: 860px) {
   :root[data-look="new"] .app-sidebar .nl-account {
     display: none;
@@ -467,6 +479,54 @@
 :root[data-look="new"] .nl-caption {
   color: var(--ink-3);
   font-size: 12px;
+}
+
+/* Icons keep their drawn size; a tight flex button (the ⋯ menu) must not squeeze them narrower. */
+:root[data-look="new"] .app-shell svg.icon {
+  flex: none;
+}
+
+/* Form fields: 32 high, radius 6, 14px text, the same height as the buttons beside them. The audit form keeps
+   its own taller fields (audit-form-new.css). On phones fields grow to 40 high with 16px text so taps land and
+   iOS doesn't zoom. */
+:root[data-look="new"]
+  .app-shell
+  :where(
+    input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [type="range"], [type="hidden"]),
+    select
+  ) {
+  border-radius: 6px;
+  font-size: 14px;
+  min-height: 32px;
+  padding-block: 0;
+  padding-inline: 10px;
+}
+
+:root[data-look="new"] .app-shell :where(select) {
+  padding-inline-end: 28px;
+}
+
+:root[data-look="new"] .app-shell :where(textarea) {
+  border-radius: 6px;
+  font-size: 14px;
+  min-height: 72px;
+  padding: 6px 10px;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"]
+    .app-shell
+    :where(
+      input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [type="range"], [type="hidden"]),
+      select
+    ) {
+    font-size: 16px;
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] .app-shell :where(textarea) {
+    font-size: 16px;
+  }
 }
 
 /* Buttons: 32 high, radius 6. One accent button per screen; the rest are white with a hairline. */
@@ -1470,13 +1530,20 @@
 
 :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > input,
 :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > select {
-  min-height: 40px;
+  min-height: 32px;
 }
 
 :root[data-look="new"] .settings-panel .audit-row button {
   box-shadow: none;
-  min-height: 40px;
+  min-height: 32px;
   padding-block: 0;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > :is(input, select),
+  :root[data-look="new"] .settings-panel .audit-row button {
+    min-height: 40px;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1642,6 +1709,12 @@
 :root[data-look="new"] .app-shell .heard-about .app-button-secondary {
   min-height: 32px;
   padding-block: 0;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .app-shell .heard-about :is(select, input, .app-button-secondary) {
+    min-height: 40px;
+  }
 }
 
 :root[data-look="new"] .app-shell .heard-about .text-button,
