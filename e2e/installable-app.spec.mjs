@@ -26,3 +26,34 @@ test("the app can be installed and offers push on the alerts page", async ({ pag
   await expect(page.getByRole("switch", { name: "Email updates" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Push notifications" })).toHaveCount(0);
 });
+
+test("after the first visit a reload takes the app's built files from its own cache, not the network", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "asset-cache");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await expect.poll(() => page.evaluate(async () => Boolean((await navigator.serviceWorker.ready).active))).toBe(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(async () => (await (await caches.open("sfk-assets-v1")).keys()).length))
+    .toBeGreaterThan(1);
+
+  const assets = [];
+  page.on("response", (response) => {
+    if (/\/assets\/[^/]+\.(?:js|css)$/.test(new URL(response.url()).pathname)) assets.push(response);
+  });
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  expect(assets.length).toBeGreaterThan(1);
+  expect(assets.filter((response) => !response.fromServiceWorker()).map((response) => response.url())).toEqual([]);
+
+  const api = await page.evaluate(async () => (await fetch("/api/account/summary")).status);
+  expect(api).toBe(200);
+});
