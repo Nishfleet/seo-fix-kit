@@ -149,9 +149,9 @@ export function auditJobDetail(job = {}) {
   return "Waiting to start…";
 }
 
-export function auditScheduleDetail(schedule = {}) {
-  const next = schedule.nextRunAt ? formatDate(schedule.nextRunAt) : "";
-  const last = schedule.lastRunAt ? formatDate(schedule.lastRunAt) : "";
+export function auditScheduleDetail(schedule = {}, formatDay = formatDate) {
+  const next = schedule.nextRunAt ? formatDay(schedule.nextRunAt) : "";
+  const last = schedule.lastRunAt ? formatDay(schedule.lastRunAt) : "";
   if (schedule.lastReportPath && last) return `Last checked ${last}. Next check ${next || "soon"}.`;
   if (last) return `Last checked ${last}. Next check ${next || "soon"}.`;
   return `First check ${next || "queued"}.`;

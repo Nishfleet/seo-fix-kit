@@ -3,10 +3,15 @@ import { useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { shortDate } from "../../lib/look-date.js";
+import { newLookOn } from "../../lib/new-look.js";
 import "./plan-lifecycle.css";
 
 const formatDate = (value) =>
-  value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(value)) : "";
+  !value
+    ? ""
+    : newLookOn()
+      ? shortDate(value)
+      : new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(value));
 
 const LIFECYCLE_KEY = ["billing-lifecycle"];
 
