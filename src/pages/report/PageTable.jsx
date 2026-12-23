@@ -65,13 +65,30 @@ const COLUMNS = [
   { key: "schema", label: "Schema", width: "minmax(120px, 0.8fr)", value: (page) => page.schemaTypes?.length }
 ];
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 25;
+const SORTABLE = new Set(["score", "problems"]);
+const FIRST_DIR = { score: "asc", problems: "desc" };
+const ORDER_NOTE = {
+  "score-asc": "Lowest score first.",
+  "score-desc": "Highest score first.",
+  "problems-desc": "Most problems first.",
+  "problems-asc": "Fewest problems first."
+};
 
 const NUMERIC = new Set(["score", "problems", "words", "linkScore", "inlinks", "links", "broken", "load"]);
 
-function worstFirst(pages) {
-  const rank = (page) => (scored(page) && Number.isFinite(Number(page.score)) ? Number(page.score) : 101);
-  return [...pages].sort((a, b) => rank(a) - rank(b));
+function sortPages(pages, sort, problemsOf) {
+  const scoreOf = (page) => (scored(page) && Number.isFinite(Number(page.score)) ? Number(page.score) : null);
+  const sign = sort.dir === "asc" ? 1 : -1;
+  const byScore = (a, b) => {
+    const left = scoreOf(a);
+    const right = scoreOf(b);
+    if (left === null || right === null) return (left === null ? 1 : 0) - (right === null ? 1 : 0);
+    return sign * (left - right);
+  };
+  const byProblems = (a, b) => sign * (problemsOf(a) - problemsOf(b));
+  const [first, second] = sort.key === "problems" ? [byProblems, byScore] : [byScore, byProblems];
+  return [...pages].sort((a, b) => first(a, b) || second(a, b) || pathOf(a).localeCompare(pathOf(b)));
 }
 
 const filled = (value) => value !== null && value !== undefined && value !== "" && value !== 0 && value !== false;
@@ -112,6 +129,7 @@ function cell(key, page, problems) {
 export function PageSummaryTable({ pages, problemsByPage = null }) {
   const [picked, setPicked] = useState(() => new Set(COLUMNS.filter((column) => column.shown).map((c) => c.key)));
   const [start, setStart] = useState(0);
+  const [sort, setSort] = useState({ key: "score", dir: "asc" });
   if (!pages?.length) return <p className="quiet-note">No page details were saved for this audit.</p>;
   const problemsOf = (page) =>
     problemsByPage ? problemsByPage.get(page.url) || 0 : page.critical + page.warnings + page.notices;
@@ -127,7 +145,14 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
   const template = { gridTemplateColumns: visible.map((column) => column.width).join(" ") };
   const paged = newLookOn() && pages.length > PAGE_SIZE;
   const first = paged ? Math.min(start, Math.floor((pages.length - 1) / PAGE_SIZE) * PAGE_SIZE) : 0;
-  const sorted = newLookOn() ? worstFirst(pages) : pages;
+  const sortable = newLookOn();
+  const sorted = sortable ? sortPages(pages, sort, problemsOf) : pages;
+  const sortBy = (key) => {
+    setSort((current) =>
+      current.key === key ? { key, dir: current.dir === "asc" ? "desc" : "asc" } : { key, dir: FIRST_DIR[key] }
+    );
+    setStart(0);
+  };
   const rows = paged ? sorted.slice(first, first + PAGE_SIZE) : sorted;
   return (
     <>
@@ -189,17 +214,41 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
           </fieldset>
         )}
       </TableExportMenu>
-      <div className="page-table page-table-fit" role="table" aria-label="Crawled pages">
+      {sortable && (
+        <p className="page-table-caption" id="page-table-order">
+          {ORDER_NOTE[`${sort.key}-${sort.dir}`]}
+        </p>
+      )}
+      <div
+        aria-describedby={sortable ? "page-table-order" : undefined}
+        aria-label="Crawled pages"
+        className="page-table page-table-fit"
+        role="table"
+      >
         <div className="page-table-row page-table-head" role="row" style={template}>
-          {visible.map((column) => (
-            <span
-              className={NUMERIC.has(column.key) ? "page-table-num" : undefined}
-              key={column.key}
-              role="columnheader"
-            >
-              {column.label}
-            </span>
-          ))}
+          {visible.map((column) => {
+            const canSort = sortable && SORTABLE.has(column.key);
+            const on = canSort && sort.key === column.key;
+            return (
+              <span
+                aria-sort={canSort ? (on ? (sort.dir === "asc" ? "ascending" : "descending") : "none") : undefined}
+                className={NUMERIC.has(column.key) ? "page-table-num" : undefined}
+                key={column.key}
+                role="columnheader"
+              >
+                {canSort ? (
+                  <button className="rr5-sort" onClick={() => sortBy(column.key)} type="button">
+                    {column.label}
+                    <span aria-hidden="true" className={on ? "rr5-sort-mark rr5-sort-on" : "rr5-sort-mark"}>
+                      {on && sort.dir === "asc" ? "↑" : "↓"}
+                    </span>
+                  </button>
+                ) : (
+                  column.label
+                )}
+              </span>
+            );
+          })}
         </div>
         {rows.map((page) => (
           <div className="page-table-row" role="row" key={page.url} style={template}>

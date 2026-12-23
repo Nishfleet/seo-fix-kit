@@ -628,21 +628,29 @@ function NewOverview({ site, summary, onOpen }) {
                     Competitors
                   </button>
                 </div>
-                <p className="nl-caption">Each brand&apos;s share of all brand mentions in these answers.</p>
-                <ul aria-label="Who gets named">
-                  {brands.map((row) => (
-                    <li data-brand={row.isBrand || undefined} key={row.name}>
-                      <span className="aiv-nl-brand">
-                        {row.name}
-                        {row.isBrand ? " (you)" : ""}
-                      </span>
-                      <span aria-hidden="true" className="aiv-nl-bar">
-                        <span style={{ width: `${voices ? row.share : 0}%` }} />
-                      </span>
-                      <span className="aiv-nl-share">{shareText(row, voices)}</span>
-                    </li>
-                  ))}
-                </ul>
+                {voices ? (
+                  <p className="nl-caption">Each brand&apos;s share of all brand mentions in these answers.</p>
+                ) : (
+                  <p className="aiv-nl-side-text aiv-nl-none">
+                    No brand was named in these answers yet, so there are no shares to compare.
+                  </p>
+                )}
+                {voices > 0 && (
+                  <ul aria-label="Who gets named">
+                    {brands.map((row) => (
+                      <li data-brand={row.isBrand || undefined} key={row.name}>
+                        <span className="aiv-nl-brand">
+                          {row.name}
+                          {row.isBrand ? " (you)" : ""}
+                        </span>
+                        <span aria-hidden="true" className="aiv-nl-bar">
+                          <span style={{ width: `${voices ? row.share : 0}%` }} />
+                        </span>
+                        <span className="aiv-nl-share">{shareText(row, voices)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
           </Card>
@@ -738,7 +746,7 @@ function NewQuestions({ summary, engines, onOpen, open }) {
                 {engines.map((key) => (
                   <CountDot cell={row.providers[key]} engine={PROVIDER_LABELS[key] || key} key={key} />
                 ))}
-                <td className="aiv-instead" data-label="Named instead">
+                <td className="aiv-instead" data-empty={row.instead ? undefined : true} data-label="Named instead">
                   {row.instead || "–"}
                 </td>
               </tr>
@@ -903,7 +911,11 @@ function ViewBody({ view, site, sites, data, engines, onDone, onOpen }) {
           <Sentence
             as="p"
             className="app-card-subtle"
-            text="We ask {0} with live web search on. Yahoo Scout isn't asked directly, because no data source offers it per question. It answers with Claude and Bing's index, so your Claude results are the closest guide, and you can check it yourself at {1}."
+            text={
+              engines.includes("anthropic")
+                ? "We ask {0} with live web search on. Yahoo Scout isn't asked directly, because no data source offers it per question. It answers with Claude and Bing's index, so your Claude results are the closest guide, and you can check it yourself at {1}."
+                : "We ask {0} with live web search on. Yahoo Scout isn't asked directly, because no data source offers it per question. You can check it yourself at {1}."
+            }
             values={[
               engineNames(engines),
               <a href="https://scout.yahoo.com/" key="a" rel="noreferrer" target="_blank">
@@ -1177,16 +1189,24 @@ function ShareOfVoice({ rows }) {
       />
       <ul className="aiv-sov" aria-label="Share of voice">
         {rows.map((row) => (
-          <li key={row.name} data-brand={row.isBrand || undefined}>
+          <li key={row.name} data-brand={row.isBrand || undefined} data-empty={total ? undefined : true}>
             <span>{row.name}</span>
-            <span className="aiv-bar" aria-hidden="true">
-              <span style={{ width: `${total ? row.share : 0}%` }} />
-            </span>
-            <span>
-              {shareText(row, total)}
-              {total && row.shareRange ? ` (likely ${rangeText(row.shareRange)})` : ""}
-              {` · named ${row.mentions}, cited ${row.citations}`}
-            </span>
+            {total > 0 && (
+              <span className="aiv-bar" aria-hidden="true">
+                <span style={{ width: `${row.share}%` }} />
+              </span>
+            )}
+            {total ? (
+              <span>
+                <span className="aiv-figure">
+                  {shareText(row, total)}
+                  {row.shareRange ? ` (likely ${rangeText(row.shareRange)})` : ""}
+                </span>
+                {` · named ${row.mentions}, cited ${row.citations}`}
+              </span>
+            ) : (
+              <span>{row.citations ? `Not named yet, cited ${row.citations}` : "Not named or cited yet"}</span>
+            )}
           </li>
         ))}
       </ul>
@@ -1212,11 +1232,13 @@ function RecommendationStrength({ rows }) {
           {rows.map((row) => (
             <tr key={row.name} data-brand={row.isBrand || undefined}>
               <th scope="row">{row.isBrand ? <strong>{row.name}</strong> : row.name}</th>
-              <td>
-                {row.topPick}%{row.topPickRange ? ` (${rangeText(row.topPickRange)})` : ""}
+              <td className="aiv-figure">
+                {row.topPick}%
+                {row.topPickRange && <span className="aiv-range">{` (${rangeText(row.topPickRange)})`}</span>}
               </td>
-              <td>
-                {row.recommended}%{row.recommendedRange ? ` (${rangeText(row.recommendedRange)})` : ""}
+              <td className="aiv-figure">
+                {row.recommended}%
+                {row.recommendedRange && <span className="aiv-range">{` (${rangeText(row.recommendedRange)})`}</span>}
               </td>
               <td>{row.strengthWhenNamed || "–"}</td>
             </tr>
@@ -1420,6 +1442,8 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [], foc
     site.competitors.map((entity) => entity.host || entity.name).join("\n")
   );
   const [prompts, setPrompts] = useState(site.prompts.map((prompt) => prompt.text).join("\n"));
+  const [resting, setResting] = useState(focusQuestions);
+  const wake = () => setResting(false);
   const [tagChoices, setTagChoices] = useState(() => savedTagChoices(site.prompts));
   const [personas, setPersonas] = useState((site.personas || []).join("\n"));
   const [places, setPlaces] = useState((site.places || []).join("\n"));
@@ -1486,8 +1510,12 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [], foc
       <label htmlFor={`aiv-prompts-${site.id}`}>Questions to ask (one per line, up to 25)</label>
       <textarea
         data-autofocus={focusQuestions || undefined}
+        data-resting={resting || undefined}
         id={`aiv-prompts-${site.id}`}
+        onBlur={wake}
         onChange={(event) => setPrompts(event.target.value)}
+        onKeyDown={wake}
+        onPointerDown={wake}
         rows={10}
         value={prompts}
       />

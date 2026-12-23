@@ -1,12 +1,12 @@
+import "./report-squares.css";
 import { Card, Columns, Panel } from "../../components/look/Look.jsx";
 import { formatCount } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
 import { CrawlBand } from "../../components/look/CrawlBand.jsx";
-import { pagesPerSquare } from "../../lib/crawl-band.js";
+import { sitePagesPerSquare } from "../../lib/crawl-band.js";
 import { countBy, crawlMapSections } from "../../lib/crawl-map.js";
 import { legendStates } from "../../lib/map-states.js";
 
-const BAND_SQUARES = 48;
 const PHONE_SECTIONS = 3;
 const BAND_MIN_PAGES = 10;
 const TONE_RANK = { critical: 0, warning: 1, notice: 2, fixed: 3, clean: 4 };
@@ -34,7 +34,7 @@ function SectionBands({ pages, section, onSection, onAll }) {
     return { ...item, tones, losing };
   });
   if (!sections.length) return null;
-  const per = pagesPerSquare(Math.max(...sections.map((item) => item.pages.length)), BAND_SQUARES);
+  const per = sitePagesPerSquare(pages.length);
   const counts = countBy(sections);
   return (
     <div className="rnl-bands">

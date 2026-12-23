@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolveLook } from "../src/lib/new-look.js";
 import { reportsKeptFor } from "../src/lib/reports-kept.js";
-import { bandFromCounts, bandFromPages, bandSummary, pagesPerSquare } from "../src/lib/crawl-band.js";
+import {
+  bandFromCounts,
+  bandFromPages,
+  bandSummary,
+  pagesPerSquare,
+  sitePagesPerSquare
+} from "../src/lib/crawl-band.js";
 import { chartDomain } from "../src/lib/chart-domain.js";
 
 test("the new look is off unless asked for", () => {
@@ -21,6 +27,13 @@ test("one scale of pages per square across sites", () => {
   assert.equal(pagesPerSquare(74, 156), 1);
   assert.equal(pagesPerSquare(1248, 156), 8);
   assert.equal(pagesPerSquare(0), 1);
+});
+
+test("one site is drawn at one scale on Home, Sites and the report", () => {
+  assert.equal(sitePagesPerSquare(160), 1);
+  assert.equal(sitePagesPerSquare(540), 4);
+  assert.equal(sitePagesPerSquare(1248), 8);
+  assert.equal(sitePagesPerSquare(0), 1);
 });
 
 test("a square shows the worst page it holds", () => {

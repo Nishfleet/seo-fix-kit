@@ -8,6 +8,13 @@ export function pagesPerSquare(largest, maxSquares = 240) {
   return Math.max(1, Math.ceil(Math.max(0, largest) / maxSquares));
 }
 
+export const SITE_SQUARES = 160;
+
+/** @param {number} pages the site's page count; one site is drawn at the same scale on every screen */
+export function sitePagesPerSquare(pages) {
+  return pagesPerSquare(pages, SITE_SQUARES);
+}
+
 /** @param {Array<"critical" | "warning" | "notice" | "fixed" | "fine">} pageStates
  * @param {number} per
  * @returns {Array<{ state: "critical" | "warning" | "notice" | "fixed" | "fine", pages: number }>}

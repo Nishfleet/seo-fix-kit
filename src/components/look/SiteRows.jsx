@@ -1,11 +1,10 @@
 import { CrawlBandRows } from "./CrawlBand.jsx";
 import { TrendLine } from "./TrendLine.jsx";
 import { lastCheckChange, toFixOf } from "../../lib/home-summary.js";
-import { bandFromCounts, pagesPerSquare } from "../../lib/crawl-band.js";
+import { SITE_SQUARES, bandFromCounts, sitePagesPerSquare } from "../../lib/crawl-band.js";
 
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0");
 const changeClass = (value) => (value == null ? "nl-zero" : value < 0 ? "nl-bad" : value === 0 ? "nl-zero" : "");
-const ONE_PAGE_SQUARES = 160;
 const count = (value, word) => `${value.toLocaleString("en-GB")} ${word}${value === 1 ? "" : "s"}`;
 
 function hasPageCounts(site) {
@@ -30,12 +29,10 @@ export function SiteRows({
   const changeLabel = wanted || "Change";
   const sites = worstFirst(unsorted);
   const banded = sites.some(hasPageCounts);
-  const per = banded
-    ? pagesPerSquare(Math.max(...sites.map((site) => Number(site.pagesNow) || 0)), ONE_PAGE_SQUARES)
-    : 1;
-  const small = (site) => hasPageCounts(site) && Number(site.pagesNow) <= ONE_PAGE_SQUARES;
+  const scales = [...new Set(sites.filter(hasPageCounts).map((site) => sitePagesPerSquare(Number(site.pagesNow))))];
+  const per = scales.length ? Math.max(...scales) : 1;
   const keyNote =
-    per > 1 && sites.some(small) ? `${per} pages a square, 1 on sites under ${ONE_PAGE_SQUARES} pages` : undefined;
+    scales.length > 1 ? `Up to ${per} pages a square, so each site fits one row of ${SITE_SQUARES}` : undefined;
   const rows = sites.map((site) => {
     const change = lastCheckChange(site);
     const toFix = toFixOf(site);
@@ -49,7 +46,7 @@ export function SiteRows({
       losing: Number(site.pageStates?.critical) || 0,
       name: `${site.host}: score ${site.scoreNow}${change == null ? "" : `, ${signed(change)} since the last check`}, ${count(toFix, "problem")} to fix${pages ? `, ${count(pages, "page")}` : ""}`,
       ...(hasPageCounts(site)
-        ? { cells: bandFromCounts({ pages, ...site.pageStates }, small(site) ? 1 : per) }
+        ? { cells: bandFromCounts({ pages, ...site.pageStates }, sitePagesPerSquare(pages)) }
         : { visual: <TrendLine values={(site.points || []).map((point) => Number(point.score))} /> }),
       meta: (
         <span className="nl-home-rowmeta">

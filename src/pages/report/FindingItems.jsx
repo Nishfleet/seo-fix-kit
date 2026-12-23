@@ -54,12 +54,17 @@ function sameProblemLine(affected, allPages) {
   return `Same problem on ${pages(count)}.`;
 }
 
+const onePath = (finding, affected) =>
+  affected.length <= 1 && String(finding.pageLabel || "").startsWith("/") ? finding.pageLabel : "";
+
 function Evidence({ finding, affected }) {
   const paths = affected.map(pathOfUrl);
+  const where = onePath(finding, affected);
   return (
     <section className="rnl-evidence" aria-label="What we saw">
       <h4>What we saw</h4>
       {finding.evidence && <p>{finding.evidence}</p>}
+      {where && !String(finding.evidence || "").includes(where) && <p>{`On ${where}.`}</p>}
       {paths.length > 1 && (
         <>
           <ul className="rnl-evidence-pages">
@@ -310,7 +315,12 @@ export function ProblemBody({ finding, plan, report, affected = [], area = "", n
   return (
     <>
       <p className="problem-panel-meta">
-        {[number > 0 ? `Fix ${number}` : "", severityLabel(finding.severity), area, whereLabel(finding, affected)]
+        {[
+          number > 0 ? `Fix ${number}` : "",
+          severityLabel(finding.severity),
+          area,
+          newLookOn() && onePath(finding, affected) ? "" : whereLabel(finding, affected)
+        ]
           .filter(Boolean)
           .join(" · ")}
       </p>

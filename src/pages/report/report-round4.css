@@ -1,6 +1,6 @@
-/* Report "…" menu: groups with quiet labels, kept inside the viewport with its own scroll. */
+/* Report "…" menu: groups with quiet labels, kept inside the viewport with its own scroll. ReportMenu sets the
+   height from the button to the bottom of the window, or opens it upward when there is more room above. */
 :root[data-look="new"] .report-header .rr4-menu {
-  max-height: max(240px, calc(100dvh - 200px));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -110,8 +110,8 @@
 
 :root[data-look="new"] .problem-panel .code-block pre {
   background:
-    linear-gradient(to right, var(--bg-raised) 60%, transparent) left center / 16px 100% no-repeat local,
-    linear-gradient(to left, var(--bg-raised) 60%, transparent) right center / 16px 100% no-repeat local,
+    linear-gradient(to right, var(--bg-raised) 50%, transparent) left center / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--bg-raised) 50%, transparent) right center / 32px 100% no-repeat local,
     linear-gradient(to right, color-mix(in srgb, var(--ink) 30%, transparent), transparent) left center / 14px 100%
       no-repeat scroll,
     linear-gradient(to left, color-mix(in srgb, var(--ink) 30%, transparent), transparent) right center / 14px 100%
@@ -148,4 +148,129 @@
   text-overflow: ellipsis;
   vertical-align: bottom;
   white-space: nowrap;
+}
+
+/* "Where the problems are" keeps its own height, so it never shows a block of empty card beside the score card. */
+:root[data-look="new"] .report-layout .nl-side > .nl-card-fill:has(.rnl-areas) {
+  flex: 0 0 auto;
+}
+
+/* A filter chip that holds a value (Sort is always set) has a solid edge; only an unset chip stays dashed. */
+:root[data-look="new"] .rnl-pill:has(.nl-pill-value) {
+  border-style: solid;
+}
+
+/* Form fields inside report tools: plain hairline fields; a disabled one is the same field, faded. */
+:root[data-look="new"]
+  .report-layout
+  .cms-connect-option
+  :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
+  background: var(--surface-field);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  color: var(--ink);
+}
+
+:root[data-look="new"]
+  .report-layout
+  :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea):disabled {
+  background: var(--surface-field);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+:root[data-look="new"] .report-layout .cms-connect-option [aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+/* Repair board: the Teammates form sits on the page with a hairline, not on a tinted panel. */
+:root[data-look="new"] .report-layout .team-member-card {
+  background: none;
+  border: 1px solid var(--line-1);
+}
+
+:root[data-look="new"] .report-layout .team-board-count {
+  color: var(--ink-2);
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+/* Repair board, Insights and Share open as their own view: a heading and a way back, with the tab strip unchanged
+   underneath the report rather than gaining a fifth tab. */
+:root[data-look="new"] .rr5-view-head {
+  border-bottom: 1px solid var(--line-1);
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding-bottom: 12px;
+}
+
+:root[data-look="new"] .rr5-view-head h2 {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+}
+
+:root[data-look="new"] .rr5-view-head h2:focus {
+  outline: none;
+}
+
+:root[data-look="new"] .rr5-view-back {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0;
+}
+
+:root[data-look="new"] .rr5-view-back:hover {
+  text-decoration: underline;
+}
+
+/* Report Pages table: Score and Problems sort from buttons in their headers; the caption says the order. */
+:root[data-look="new"] .report-layout .page-table-caption {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] .report-layout .rr5-sort {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0;
+}
+
+:root[data-look="new"] .report-layout .page-table-num .rr5-sort {
+  flex-direction: row-reverse;
+}
+
+:root[data-look="new"] .report-layout .rr5-sort:hover {
+  color: var(--ink);
+}
+
+:root[data-look="new"] .report-layout .rr5-sort-mark {
+  opacity: 0;
+  width: 10px;
+}
+
+:root[data-look="new"] .report-layout .rr5-sort:hover .rr5-sort-mark,
+:root[data-look="new"] .report-layout .rr5-sort-on {
+  opacity: 1;
 }

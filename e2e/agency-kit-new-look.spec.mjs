@@ -163,20 +163,20 @@ test("in the new look the Share tab leads with a client link and opens each sett
     );
     const summary = document.querySelector(".share-nl-options > summary");
     const tabs = document.querySelector(".report-tabs").getBoundingClientRect();
-    const tab = document.querySelector("#report-tab-share").getBoundingClientRect();
+    const view = document.querySelector("#report-view-share").getBoundingClientRect();
     return {
       primaries: primaries.map((element) => element.textContent.trim()),
       marks: [getComputedStyle(summary, "::before").content, getComputedStyle(summary, "::after").content].filter(
         (content) => content !== "none"
       ).length,
       width: document.querySelector(".share-nl").getBoundingClientRect().width / tabs.width,
-      tabInView: tab.left >= tabs.left && tab.right <= tabs.right - 32
+      viewInView: view.width > 0 && view.left >= tabs.left && view.right <= tabs.right
     };
   });
   expect(look.primaries).toEqual(["Create link"]);
   expect(look.marks).toBe(1);
   expect(look.width).toBeGreaterThan(0.95);
-  expect(look.tabInView).toBe(true);
+  expect(look.viewInView).toBe(true);
   if (isMobile) await expect(page.getByRole("complementary", { name: "Where the problems are" })).toBeHidden();
   await expect(send.getByLabel("Password", { exact: true })).toBeHidden();
   await send.getByText("Options").click();

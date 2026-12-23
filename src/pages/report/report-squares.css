@@ -1,0 +1,17 @@
+:root[data-look="new"] .rnl-band-row {
+  align-items: start;
+}
+
+:root[data-look="new"] .rnl-band-row .nl-band {
+  flex-wrap: wrap;
+  overflow: visible;
+  padding-block: 4px;
+}
+
+:root[data-look="new"] .rnl-band-row .nl-band i {
+  flex: none;
+}
+
+:root[data-look="new"] .rnl-band-row :is(.rnl-band-name, .rnl-band-meta) {
+  line-height: 20px;
+}
