@@ -408,7 +408,7 @@ function siteFooter(origin) {
 
 function pageSocialHead({ origin, title, description, path = "/" }) {
   const url = `${origin}${path}`;
-  const image = ogCardUrl(origin, path, title);
+  const image = ogCardUrl(origin, path, title, description);
   const jsonLd = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "WebPage",

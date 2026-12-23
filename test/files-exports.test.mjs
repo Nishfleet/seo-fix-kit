@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
 import {
   buildFixKitFiles,
@@ -385,8 +386,9 @@ test("the repair brief names severities in words and labels non-HTML code as tex
     ...demo,
     repairPlan: demo.repairPlan.filter((item) => /^Link: /.test(item.snippet || ""))
   });
-  assert.doesNotMatch(linkBrief, /```html\nLink: /);
-  assert.match(linkBrief, /```text\nLink: /);
+  assert.doesNotMatch(linkBrief, /```html\n +Link: /);
+  assert.match(linkBrief, /^ {3}```text\n {3}Link: [^\n]+\n {3}```$/m, "the code fence sits inside its list item");
+  assert.ok(brief.endsWith("content.\n"), "the brief ends with a newline");
   assert.doesNotMatch(brief, /False positives avoided: 0\b/);
   assert.match(brief, /^ {3}Done when: /m);
   assert.doesNotMatch(brief, /Acceptance check/);
@@ -549,6 +551,95 @@ test("the fix kit and brief rebuild stale snippets from stored page facts and dr
     repairBriefForDownload({ ...report, reportDelta: { status: "first_run" } }),
     /## Audit history delta[\s\S]*Re-run SEO Fix Kit/
   );
+});
+
+test("the fix kit and brief never suggest the brand as the H1, and drop a stored brand H1", async () => {
+  const { withFreshSnippets } = await import("../shared/fresh-snippets.js");
+  const fixture = JSON.parse(fs.readFileSync(new URL("../e2e/fixtures/report.json", import.meta.url), "utf8"));
+  const files = buildFixKitFiles(fixture);
+  const pricing = files.find((file) => file.path === "code/pricing.html").content;
+  assert.match(pricing, /<h1>Pricing<\/h1>/);
+  assert.doesNotMatch(files.map((file) => file.content).join("\n"), /<h1>Acme Widgets<\/h1>/);
+
+  const stored = {
+    ...fixture,
+    pageSummaries: [{ url: "https://acme-widgets.example/", title: "Acme Widgets" }],
+    repairPlan: [
+      {
+        severity: "critical",
+        title: "Missing H1 on home",
+        pageUrl: "https://acme-widgets.example/",
+        snippet: "<h1>Acme Widgets</h1>"
+      },
+      {
+        severity: "critical",
+        title: "Missing H1 on /about",
+        pageUrl: "https://acme-widgets.example/about",
+        snippet: "<h1>About the workshop</h1>"
+      }
+    ]
+  };
+  const fresh = withFreshSnippets(stored);
+  assert.equal(fresh.repairPlan[0].snippet, "<h1>[Name the topic of this page]</h1>", "a brand H1 is not kept");
+  assert.equal(fresh.repairPlan[1].snippet, "<h1>About the workshop</h1>", "a stored page H1 with no facts is kept");
+});
+
+test("the brief and FIXES.md agree on the problem count, and the brief says where the rest are", async () => {
+  const { repairBriefForDownload } = await import("../shared/fresh-snippets.js");
+  const fixture = JSON.parse(fs.readFileSync(new URL("../e2e/fixtures/report.json", import.meta.url), "utf8"));
+  const brief = repairBriefForDownload(fixture);
+  const fixes = kitFile(fixture, "FIXES.md");
+  assert.match(fixes, /^2 distinct problems/m);
+  assert.match(
+    brief,
+    /^3 fixes across 2 problems, most important first\. FIXES\.md in the fix kit lists the same 2 problems once each\.$/m
+  );
+  assert.match(
+    brief,
+    /^Not in the fix order: 2 warnings and 1 notice \(Social share image incomplete; Images missing alt attributes; Apple touch icon missing\)\. They are on the report's To fix list and in its Excel download\.$/m
+  );
+  assert.match(brief, /^ {3}Code: none is ready for this page\. Use the code in item 1 as the pattern/m);
+  assert.match(brief, /^ {3}```html\n {3}<h1>Pricing<\/h1>\n {3}```$/m);
+  assert.doesNotMatch(brief, /^```/m, "no fence breaks out of the numbered list");
+  assert.ok(brief.endsWith("\n") && !brief.endsWith("\n\n"), "one final newline");
+
+  const readme = kitFile(fixture, "README.md");
+  assert.doesNotMatch(readme, /Every problem once/);
+  assert.match(
+    readme,
+    /\*\*FIXES\.md\*\*: 2 problems from the audit's fix order, once each, most important first, with pages, points, the fix and a done-when check, then the smaller fixes that have ready code in code\/\. Not in this kit: 1 other problem \(Images missing alt attributes\)\. It is on the report's To fix list and in its Excel download\./
+  );
+  const complete = kitFile(
+    { ...fixture, findings: fixture.findings.filter((item) => item.severity === "critical") },
+    "README.md"
+  );
+  assert.match(complete, /\*\*FIXES\.md\*\*: Every problem the audit found, once each,/);
+});
+
+test("code fences in the brief nest under list items numbered 10 and up, multi-line code included", async () => {
+  const { buildRepairBrief } = await import("../shared/audit-engine.js");
+  const plan = Array.from({ length: 10 }, (_, index) => ({
+    priority: index + 1,
+    severity: "warning",
+    title: `Problem ${index + 1}`,
+    proof: "Seen.",
+    fix: "Fix it.",
+    acceptance: "Gone.",
+    snippet: index === 9 ? '<script type="application/ld+json">\n{\n  "@type": "WebPage"\n}\n</script>' : null
+  }));
+  const brief = buildRepairBrief({
+    url: "https://a.example/",
+    score: 50,
+    summary: { pagesScanned: 1, critical: 0, warnings: 10, notices: 0 },
+    pages: [],
+    findings: plan.map((item) => ({ ...item, evidence: item.proof })),
+    repairPlan: plan
+  });
+  assert.match(
+    brief,
+    /^10\. \[Warning\] Problem 10\n {4}Proof: Seen\.\n {4}Fix: Fix it\.\n {4}Done when: Gone\.\n\n {4}```html\n {4}<script type="application\/ld\+json">\n {4}\{\n {6}"@type": "WebPage"\n {4}\}\n {4}<\/script>\n {4}```$/m
+  );
+  assert.doesNotMatch(brief, /Not in the fix order/, "nothing is left out");
 });
 
 test("the repair brief stays a brief: top 30 fixes, a capped appendix of false positives and proof cut at a word", async () => {

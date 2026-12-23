@@ -6,12 +6,16 @@ import {
   canonicalSnippet,
   descriptionSnippet,
   headingSnippet,
+  isBrandHeading,
   langSnippet,
+  pathHeading,
   shortenTitle,
   siteName,
   suggestDescription,
+  suggestHeading,
   titleSnippet
 } from "../shared/snippet-builders.js";
+import { siteHeadingContext } from "../shared/audit-engine.js";
 
 const LEAD =
   "Northglen Tool Library lends drills, sanders and stud finders to anyone who lives in Northglen, six days a week.";
@@ -96,4 +100,53 @@ test("structured data: WebSite with the site's name on the home page, WebPage el
   assert.deepEqual(inner.isPartOf, { "@type": "WebSite", url: "https://northglen.example/" });
   assert.equal(inner.description, undefined, "no description is invented when the page has none");
   assert.equal(siteName("https://example.com/", { openGraph: { siteName: "Acme" }, title: "Home | Other" }), "Acme");
+});
+
+test("the H1 suggestion names the page's topic, never the brand, wherever the brand sits in the title", () => {
+  const site = "https://acme-widgets.example";
+  const at = (path) => ({ url: `${site}${path}` });
+  assert.equal(headingSnippet({ title: "Pricing | Acme Widgets" }, at("/pricing")), "<h1>Pricing</h1>");
+  assert.equal(headingSnippet({ title: "Acme Widgets – Pricing" }, at("/pricing")), "<h1>Pricing</h1>");
+  assert.equal(headingSnippet({ title: "Acme Widgets - Pricing" }, at("/pricing")), "<h1>Pricing</h1>");
+  assert.equal(
+    headingSnippet({ title: "Acme Widgets" }, at("/")),
+    "<h1>[Name the topic of this page]</h1>",
+    "a home page titled only with the brand gets the placeholder, not the brand"
+  );
+  assert.equal(
+    headingSnippet({ title: "Acme Widgets | Durable widgets for small workshops" }, at("/")),
+    "<h1>Durable widgets for small workshops</h1>"
+  );
+  assert.equal(headingSnippet({ title: "Acme Widgets" }, at("/pricing")), "<h1>Pricing</h1>", "the path stands in");
+  assert.equal(
+    headingSnippet({ title: "Northglen – Opening hours", openGraph: { siteName: "Northglen" } }),
+    "<h1>Opening hours</h1>",
+    "og:site_name names the brand when the host does not"
+  );
+  assert.equal(
+    headingSnippet(
+      { title: "Northglen – Opening hours" },
+      { url: "https://tools.example/hours", homeTitle: "Northglen – Home" }
+    ),
+    "<h1>Opening hours</h1>",
+    "a segment shared with the home page title is the brand"
+  );
+  assert.equal(suggestHeading({ title: "Acme Widgets" }, { url: `${site}/p/8f3a9c2e1b7d` }), "", "an id is no heading");
+});
+
+test("pages that share one title get their own H1 from the path, not the same H1 on every page", () => {
+  const site = "https://acme-widgets.example";
+  const shared = "Acme Widgets | Durable widgets for small workshops";
+  const pages = ["/", "/pricing", "/team-and-workshop"].map((path) => ({
+    url: `${site}${path}`,
+    rendered: { title: shared }
+  }));
+  const context = siteHeadingContext(pages, `${site}/`);
+  const headings = pages.map((page) => suggestHeading(page.rendered, context(page.url, shared)));
+  assert.deepEqual(headings, ["Durable widgets for small workshops", "Pricing", "Team and workshop"]);
+  assert.equal(new Set(headings).size, headings.length);
+  assert.equal(pathHeading(`${site}/blog/how-to-fix-h1.html`), "How to fix h1");
+  assert.equal(pathHeading(`${site}/`), "");
+  assert.equal(isBrandHeading("Acme Widgets", {}, { url: `${site}/pricing` }), true);
+  assert.equal(isBrandHeading("Pricing", {}, { url: `${site}/pricing` }), false);
 });
