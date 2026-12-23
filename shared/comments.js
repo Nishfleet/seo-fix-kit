@@ -104,7 +104,7 @@ export function portalDiscussionHtml({
             .portal-discussion .portal-comment-meta { color: var(--muted); font-size: 13px; margin-bottom: 4px; }
             .portal-comment-form { display: grid; gap: 10px; margin-top: 18px; }
             .portal-comment-form label { color: var(--muted); display: grid; font-size: 13px; font-weight: 700; gap: 6px; }
-            .portal-comment-form select, .portal-comment-form textarea { border: 1px solid var(--line); border-radius: 6px; font: inherit; padding: 10px 12px; width: 100%; }
+            .portal-comment-form select, .portal-comment-form textarea { background: #fff; border: 1px solid var(--line); border-radius: 6px; color: inherit; font: inherit; font-weight: 400; padding: 10px 12px; width: 100%; }
             .portal-comment-form textarea { min-height: 96px; resize: vertical; }
             .portal-comment-form button { justify-self: start; }
           </style>

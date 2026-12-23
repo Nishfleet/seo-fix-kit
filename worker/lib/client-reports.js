@@ -10,7 +10,7 @@ import {
   emailPlain,
   emailText
 } from "../../shared/email-layout.js";
-import { clientLayoutText, clientTranslator } from "../../shared/client-locale.js";
+import { clientColon, clientLayoutText, clientTranslator } from "../../shared/client-locale.js";
 import { escapeHtml } from "../../shared/html.js";
 import { apiServedError, reportServedError } from "../../shared/served-error.js";
 import { clientLocaleFor } from "./workspace-settings.js";
@@ -104,6 +104,7 @@ export function buildClientReportEmail({
   look = ""
 }) {
   const t = clientTranslator(language);
+  const colon = clientColon(language);
   const host = safeHostname(report.url || "") || "your site";
   const agency = branding.agencyName || "Your SEO team";
   const score = Math.round(Number(report.score || 0));
@@ -181,10 +182,10 @@ export function buildClientReportEmail({
     lines.join("\n\n"),
     ...summaryParts.text,
     "",
-    `${t("openTheReport")}: ${shareUrl}`,
-    `PDF: ${pdfUrl}`,
+    `${t("openTheReport")}${colon}${shareUrl}`,
+    `PDF${colon}${pdfUrl}`,
     "",
-    `${sentBy} ${t("stopReports")}: ${unsubscribeUrl}`
+    `${sentBy} ${t("stopReports")}${colon}${unsubscribeUrl}`
   ].join("\n");
   return {
     subject,

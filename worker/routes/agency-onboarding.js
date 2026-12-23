@@ -26,6 +26,7 @@ import { body, parseJsonBody, text } from "../lib/validation.js";
 import { dnsRecordCheck } from "./access.js";
 import { agencyAccess, hostParam, htmlResponse, knownClientHost, logWork, proposalOrigin } from "./agency.js";
 import { clientLocaleFor } from "../lib/workspace-settings.js";
+import { clientText } from "../../shared/client-locale.js";
 import { clientReportHostAccess, reportBrandingForOwner } from "./shares.js";
 
 const INTAKE_ID = /^[a-f0-9]{24}$/;
@@ -136,22 +137,22 @@ const FORM_FIELDS = [
 
 export async function intakePage(request, env, params, origin, ctx) {
   const id = String(params.id || "");
-  const gone = (branding = {}) =>
+  const gone = (locale = null) =>
     htmlResponse(
       portalMessageHtml({
-        branding,
         origin,
-        title: "Form not found",
-        message: "This form link was not found or was turned off. Ask the sender for a new link."
+        locale,
+        title: clientText(locale?.language || "en", "formNotFound"),
+        message: clientText(locale?.language || "en", "formGone")
       }),
       404
     );
   if (!INTAKE_ID.test(id)) return gone();
-  const link = await env.WAITLIST_DB.prepare(`SELECT * FROM agency_intake_links WHERE id = ? AND revoked_at IS NULL`)
-    .bind(id)
-    .first();
-  const hostCheck = await clientReportHostAccess(env, request, link ? { owner_email: link.owner_email } : null);
-  if (!link || !hostCheck.ok || !(await hasAgencyWorkspace(env, link.owner_email))) return gone();
+  const found = await env.WAITLIST_DB.prepare(`SELECT * FROM agency_intake_links WHERE id = ?`).bind(id).first();
+  const link = found && !found.revoked_at ? found : null;
+  const hostCheck = await clientReportHostAccess(env, request, found ? { owner_email: found.owner_email } : null);
+  if (!link || !hostCheck.ok || !(await hasAgencyWorkspace(env, link.owner_email)))
+    return gone(found && hostCheck.ok ? await clientLocaleFor(env, found.owner_email, found.host || "") : null);
   const [branding, locale] = await Promise.all([
     reportBrandingForOwner(env, link.owner_email),
     clientLocaleFor(env, link.owner_email, link.host || "")

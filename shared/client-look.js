@@ -91,6 +91,7 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .cl-change { color: var(--ink); font-size: 13px; font-weight: 600; }
   ${N} .cl-change.cl-down { color: #c23a2f; }
   ${N} .cl-counts { color: var(--ink); font-size: 13px; margin-top: 8px; }
+  ${N} .cl-count { white-space: nowrap; }
   ${N} .cl-source { color: var(--muted); font-size: 12px; margin-top: 8px; }
   ${N} .actions { gap: 8px; }
   ${N} .actions a[href$=".pdf"] { background: var(--brand); border-color: var(--brand); color: #fff; order: -1; }
@@ -108,9 +109,8 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .cl-notice { background: color-mix(in srgb, #627189 40%, #dfe5ec); }
   ${N} .cl-fixed { background: #00915e; }
   ${N} .cl-clean { background: #dfe5ec; }
-  ${N} .cl-key { align-items: center; color: var(--muted); display: flex; flex-wrap: wrap; font-size: 12px; gap: 4px 6px; margin: 10px 0 0; }
-  ${N} .cl-key .cl-sq { margin-inline-start: 6px; }
-  ${N} .cl-key .cl-sq:first-child { margin-inline-start: 0; }
+  ${N} .cl-key { align-items: center; color: var(--muted); display: flex; flex-wrap: wrap; font-size: 12px; gap: 4px 12px; margin: 10px 0 0; }
+  ${N} .cl-key-item { align-items: center; display: inline-flex; gap: 4px; white-space: nowrap; }
   ${N} .cl-fixes li { align-items: baseline; border-bottom: 1px solid var(--line); display: grid; font-size: 14px; gap: 10px; grid-template-columns: 8px minmax(0, 1fr) auto; padding: 8px 0; }
   ${N} .cl-fixes li:last-child { border-bottom: 0; }
   ${N} .cl-fixes strong { color: var(--brand); font-size: 13px; font-weight: 600; }
