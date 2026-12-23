@@ -19,14 +19,15 @@ export function cloudflareInsightsNotice({ homeHeaders = {}, homeUrl = "", now =
     issueId: "cloudflare-page-insights",
     title: before
       ? "Cloudflare starts sharing page insights with AI services on 15 January 2027"
-      : "Cloudflare shares page insights with AI services unless you turned it off",
+      : "Cloudflare shares page insights with AI services unless you turn it off",
     affectedPages: homeUrl ? [{ url: homeUrl, label: "home" }] : [],
     proof: `Your homepage is served through Cloudflare (its response carries Cloudflare's ${header(homeHeaders, "cf-ray") ? "cf-ray" : "server"} header).`,
-    why: `Cloudflare's "Share site and page insights" setting is on by default for existing sites from 15 January 2027, on every plan. It tells search and AI services about your site and its pages. Cloudflare says it doesn't share page content or visitor data, and it doesn't change crawler access, firewall rules or robots.txt. Insights already shared aren't taken back if you turn it off later.`,
-    fix: `Decide${before ? " before 15 January" : ""}. To opt out, open the Cloudflare dashboard for this site, go to Agent Readiness, then Overview, and turn off "Share site and page insights". Leave it on if you want AI services to learn about your pages sooner.`,
+    why: `Cloudflare's "Share site and page insights" setting is on by default for every site and plan. For sites added before 8 December 2026, sharing starts on 15 January 2027. It tells search and AI services that follow Cloudflare's responsible AI bot principles about your public pages: their addresses, whether they load and their type, whether content changed, interest by country in totals, and whether Cloudflare's security systems flagged the domain. Cloudflare says it doesn't share page text, images, files or anything about individual visitors, and switching it off doesn't block crawlers or change your firewall, bot or AI Crawl Control rules. Sharing may help AI services find your pages sooner, so it's your call.`,
+    fix: `Decide${before ? " before 15 January: if you turn it off by then, Cloudflare says nothing is shared" : ""}. The switch is in the Cloudflare dashboard for this domain, under Agent Readiness, then Overview. It's one switch for every recipient, and you can change it at any time.`,
     acceptance: "The setting is the way you want it in Cloudflare. This notice doesn't change your score.",
     estimatedEffort: "5 min",
     workType: "config",
+    docsUrl: "https://blog.cloudflare.com/ai-discovery/",
     advisory: true
   };
 }

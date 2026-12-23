@@ -19,10 +19,12 @@ test("the notice names the date before it, says it is on after it, and stops aft
   assert.match(before.title, /15 January 2027/);
   assert.match(before.fix, /before 15 January/);
   assert.match(before.fix, /Agent Readiness, then Overview/);
+  assert.match(before.why, /doesn't share page text/);
+  assert.equal(before.docsUrl, "https://blog.cloudflare.com/ai-discovery/");
   assert.equal(before.advisory, true);
   assert.deepEqual(before.affectedPages, [{ url: "https://a.com/", label: "home" }]);
   const after = cloudflareInsightsNotice({ homeHeaders: headers, now: new Date("2027-02-01") });
-  assert.match(after.title, /unless you turned it off/);
+  assert.match(after.title, /unless you turn it off/);
   assert.doesNotMatch(after.fix, /before 15 January/);
   assert.equal(cloudflareInsightsNotice({ homeHeaders: headers, now: new Date("2027-04-01") }), null);
 });
