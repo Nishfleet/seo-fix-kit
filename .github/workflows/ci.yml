@@ -88,6 +88,24 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+      # Quarantined tests (e2e/quarantine.json) still run and report here, but never fail the job.
+      - name: Quarantined tests (report only)
+        id: quarantine
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          E2E_QUARANTINE=only npx playwright test --shard=${{ matrix.shard }}/4 --pass-with-no-tests --output=test-results-quarantine || {
+            echo "::warning title=Quarantined e2e test failed::A test in e2e/quarantine.json failed again. It does not block merging; its owner in that file fixes it and takes it off the list."
+            exit 1
+          }
+      - if: ${{ steps.quarantine.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quarantine-report-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results-quarantine/
+          retention-days: 7
 
   # Lab timing budgets: /, /check, /pricing and /tools on a throttled phone must stay
   # under the LCP, TBT and CLS budgets in e2e/perf-budgets.json.
