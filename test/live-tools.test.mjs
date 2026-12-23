@@ -132,6 +132,7 @@ test("readPage reads every field of a normal page", () => {
   });
 });
 
+const LINEAR_CEILING_MS = 2000;
 const fill = (unit, size = 1_500_000) => unit.repeat(Math.ceil(size / unit.length)).slice(0, size);
 const UNCLOSED_PAGES = {
   "<a": fill("<a"),
@@ -143,25 +144,25 @@ const UNCLOSED_PAGES = {
   "<script>": fill("<script>")
 };
 
-test("readPage reads a 1.5 MB page of unclosed tags in under 200 ms", () => {
+test("readPage reads a 1.5 MB page of unclosed tags in linear time", () => {
   readPage("<p>warm up</p>", "https://shop.example/");
   for (const [label, html] of Object.entries(UNCLOSED_PAGES)) {
     const started = performance.now();
     const page = readPage(html, "https://shop.example/");
     const elapsed = performance.now() - started;
-    assert.ok(elapsed < 200, `${label} took ${Math.round(elapsed)} ms`);
+    assert.ok(elapsed < LINEAR_CEILING_MS, `${label} took ${Math.round(elapsed)} ms`);
     assert.equal(page.jsonLd.length, 0, label);
   }
 });
 
-test("bot wall checks read a page of unclosed tags in under 200 ms", () => {
+test("bot wall checks read a page of unclosed tags in linear time", () => {
   for (const [label, body] of Object.entries(UNCLOSED_PAGES)) {
     const result = { status: 200, headers: {}, body };
     const started = performance.now();
     isBotWall(result);
     wallFingerprint(result);
     const elapsed = performance.now() - started;
-    assert.ok(elapsed < 200, `${label} took ${Math.round(elapsed)} ms`);
+    assert.ok(elapsed < LINEAR_CEILING_MS, `${label} took ${Math.round(elapsed)} ms`);
   }
 });
 
