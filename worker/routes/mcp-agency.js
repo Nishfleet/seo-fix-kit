@@ -286,7 +286,13 @@ export function registerAgencyTools(server, call) {
       title: z.string().max(120).optional(),
       client_name: z.string().max(120).optional(),
       booking_url: z.string().max(500).optional().describe("https link to book a call"),
-      note: z.string().max(800).optional()
+      note: z.string().max(800).optional(),
+      next_step: z.string().max(160).optional().describe("What the client should do next, shown on the proposal"),
+      next_step_on: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .optional()
+        .describe("Date for the next step, YYYY-MM-DD; defaults to 14 days from now")
     }),
     ({ audit_id, ...body }) =>
       call(`/v1/audits/${enc(audit_id)}/proposals`, api.apiCreateProposal, { id: audit_id }, { method: "POST", body })
@@ -297,7 +303,7 @@ export function registerAgencyTools(server, call) {
     "list_proposals",
     "List proposals",
     READ,
-    `List open proposals with link, price, projected score and when the client first opened each. Use it to follow up on quotes. Returns up to 100 proposals.${AGENCY} Example: no inputs.`,
+    `List open proposals with link, price, projected score, when the client first opened each, the next step and its date, and whether a follow-up is due (date passed, no answer marked). Use it to follow up on quotes. Returns up to 100 proposals.${AGENCY} Example: no inputs.`,
     z.object({}),
     () => call("/v1/agency/proposals", api.apiListProposals, {})
   );
