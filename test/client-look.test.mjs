@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { portalLoginHtml, proposalHtml } from "../shared/agency-kit.js";
 import { buildWhiteLabelReportHtml } from "../shared/white-label-report.js";
-import { CLIENT_LOOK_SCRIPT } from "../shared/client-look.js";
+import { CLIENT_LOOK_CSS, CLIENT_LOOK_SCRIPT } from "../shared/client-look.js";
+import { clientText } from "../shared/client-locale.js";
 
 const branding = { agencyName: "Northlight Digital", brandColor: "#5b3cc4", accentColor: "#d9488f" };
 
@@ -190,7 +191,64 @@ test("the client report drops empty columns, doubled headings and the repeated p
     html,
     /<section class="section cl-old">\s*<div class="section-title">\s*<p class="eyebrow cl-old">Action plan/
   );
-  assert.match(html, /<span class="nl-only">Northlight · SEO audit report<\/span>/);
-  assert.match(html, /<span class="nl-only">Scanned 20 Dec 2026<\/span>/);
-  assert.match(html, /<span class="cl-old">Prepared for your team\.<\/span>/, "the old look keeps its footer");
+  assert.match(
+    html,
+    /<footer><span>Northlight · SEO audit report<\/span><span>Scanned 20 Dec 2026<\/span><\/footer>/,
+    "both looks (and so the PDF) name the agency and use the short day"
+  );
+  assert.doesNotMatch(html, /Prepared for your team/);
+});
+
+test("client report findings name their pages, colour severities, fold the lead-in and drop internal counts", () => {
+  const html = buildWhiteLabelReportHtml({
+    report: {
+      url: "https://acme.example/",
+      score: 70,
+      scannedAt: "2026-12-20T10:00:00.000Z",
+      summary: { critical: 1, warnings: 1, notices: 0, pagesScanned: 2, guardedFalsePositives: 4 },
+      findings: [
+        { title: "Pages without a title", severity: "critical", pageUrl: "https://acme.example/" },
+        {
+          title: "Images without alt text",
+          severity: "warning",
+          pageUrl: "https://acme.example/a",
+          pages: [
+            "https://acme.example/a",
+            "https://acme.example/b",
+            "https://acme.example/c",
+            "https://acme.example/d"
+          ]
+        }
+      ],
+      repairPlan: [
+        { title: "Pages without a title", fix: "Add one.", estimatedEffort: "15-30 min", workType: "content" },
+        { title: "Images without alt text", fix: "Describe them." }
+      ],
+      pageSummaries: [{ url: "https://acme.example/a", critical: 1, score: 60 }]
+    },
+    branding: { agencyName: "Northlight" }
+  });
+  assert.match(html, /<span class="nl-only">Page: acme\.example<\/span>/, "the home page reads as the host name");
+  assert.match(html, /<span class="nl-only">Pages: \/a, \/b, \/c \+1<\/span>/, "several pages are listed compactly");
+  assert.match(html, /<span class="badge badge-critical">/);
+  assert.match(html, /<span class="badge badge-warning">/);
+  assert.match(CLIENT_LOOK_CSS, /\.badge-critical \{[^}]*#c23a2f/);
+  assert.match(CLIENT_LOOK_CSS, /\.badge-warning \{[^}]*#c27a12/);
+  assert.match(
+    html,
+    /<section class="section cl-lead">\s*<div class="section-title cl-old">/,
+    "the new look drops the doubled heading"
+  );
+  assert.match(html, /<th class="cl-num">Score<\/th>/);
+  assert.match(html, /<td class="cl-num">60<\/td>/);
+  assert.match(html, /<span>15–30 min · Content<\/span>/);
+  assert.doesNotMatch(html, /\| review|15-30 min/, "no made-up effort line");
+  assert.doesNotMatch(html, /False alarms filtered/);
+  for (const language of ["es", "de", "fr", "pt"]) {
+    assert.notEqual(
+      clientText(language, "onPage", { pages: "/" }),
+      clientText("en", "onPage", { pages: "/" }),
+      language
+    );
+  }
 });
