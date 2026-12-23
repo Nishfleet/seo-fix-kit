@@ -122,6 +122,10 @@ interface EnvSecrets {
   DATA_SPEND_DAILY_USD?: string;
   AI_SPEND_DAILY_USD?: string;
   SYNTHETIC_CHECK_TOKEN?: string;
+  SYNTHETIC_CANARY_EMAIL?: string;
+  DODO_SYNTHETIC_TEST_API_KEY?: string;
+  DODO_SYNTHETIC_TEST_PRODUCT_ID?: string;
+  SEOFIXKIT_SYNTHETIC_PROBES?: string;
   ALERT_NTFY_URL?: string;
   SLACK_ALERT_WEBHOOK_URL?: string;
   MSADS_CLIENT_ID?: string;

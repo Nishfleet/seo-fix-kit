@@ -5,6 +5,7 @@ import { constantTimeEqual } from "./security.js";
 import { AI_SPEND_OWNER, BROWSER_SPEND_OWNER, aiCallBreakdown, aiDailyCeiling } from "./spend-budget.js";
 import { body, parseJsonBody, z } from "./validation.js";
 import { readUpstreamStatus, upstreamDigestLines } from "./upstream-status.js";
+import { IN_PROCESS_CHECK_NAMES } from "../../shared/synthetic-checks.js";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -104,24 +105,67 @@ const OpsReportBody = body({
   heartbeat: z.object({ name: NAME, ok: z.boolean(), error: z.string().max(300).optional() }).optional()
 });
 
+/** @description Stores one synthetic run, one row per check, in synthetic_checks (where syntheticFailureStreaks and the
+ * check SLO read them) and drops rows older than SYNTHETIC_KEEP_DAYS. Used by POST /api/ops/report and by the cron's
+ * in-process probes, so both land in the same place.
+ * @param {{ WAITLIST_DB: any }} env
+ * @param {Array<{ name: string, ok: boolean, durationMs?: number, detail?: string }>} checks
+ * @param {number} [now]
+ */
+export async function recordSyntheticChecks(env, checks, now = Date.now()) {
+  if (!checks.length) return;
+  await env.WAITLIST_DB.batch([
+    ...checks.map((check) =>
+      env.WAITLIST_DB.prepare(
+        `INSERT INTO synthetic_checks (check_name, ok, duration_ms, detail, created_at) VALUES (?, ?, ?, ?, ?)`
+      ).bind(
+        check.name,
+        check.ok ? 1 : 0,
+        Math.max(0, Math.floor(check.durationMs || 0)),
+        String(check.detail || "").slice(0, 300),
+        iso(now)
+      )
+    ),
+    env.WAITLIST_DB.prepare(`DELETE FROM synthetic_checks WHERE created_at < ?`).bind(
+      iso(now - SYNTHETIC_KEEP_DAYS * DAY_MS)
+    )
+  ]);
+}
+
+/** @description GET /api/health/synthetic: minutes since the cron's in-process probes last recorded a run, nothing
+ * else (no check names, results or details), so the outside watchdog can fail when they stop. Public like
+ * /api/health; 503 when the table can't be read, so the watchdog fails closed. The staleness limit lives in the
+ * watchdog (shared/synthetic-checks.js), not here.
+ * @param {Request} _request
+ * @param {{ WAITLIST_DB?: any }} env
+ */
+export async function getSyntheticHealth(_request, env) {
+  if (!env?.WAITLIST_DB) return jsonNoStore({ ok: false, lastRunMinutesAgo: null }, 503);
+  const now = Date.now();
+  try {
+    const row = await env.WAITLIST_DB.prepare(
+      `SELECT MAX(created_at) AS at FROM synthetic_checks WHERE check_name IN (${IN_PROCESS_CHECK_NAMES.map(() => "?").join(", ")})
+        AND created_at >= ?`
+    )
+      .bind(...IN_PROCESS_CHECK_NAMES, iso(now - 2 * DAY_MS))
+      .first();
+    const at = Date.parse(row?.at || "");
+    return jsonNoStore({
+      ok: true,
+      lastRunMinutesAgo: Number.isFinite(at) ? Math.max(0, Math.floor((now - at) / MINUTE_MS)) : null
+    });
+  } catch {
+    return jsonNoStore({ ok: false, lastRunMinutesAgo: null }, 503);
+  }
+}
+
 export async function recordOpsReport(request, env) {
   if (!opsTokenValid(request, env)) return jsonNoStore({ error: "Not found." }, 404);
   const parsed = await parseJsonBody(request, OpsReportBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const now = Date.now();
   const checks = parsed.data.checks || [];
-  if (checks.length) {
-    await env.WAITLIST_DB.batch([
-      ...checks.map((check) =>
-        env.WAITLIST_DB.prepare(
-          `INSERT INTO synthetic_checks (check_name, ok, duration_ms, detail, created_at) VALUES (?, ?, ?, ?, ?)`
-        ).bind(check.name, check.ok ? 1 : 0, check.durationMs || 0, check.detail || "", iso(now))
-      ),
-      env.WAITLIST_DB.prepare(`DELETE FROM synthetic_checks WHERE created_at < ?`).bind(
-        iso(now - SYNTHETIC_KEEP_DAYS * DAY_MS)
-      )
-    ]);
-  }
+  await recordSyntheticChecks(env, checks, now);
   if (parsed.data.heartbeat) {
     const { name, ok, error } = parsed.data.heartbeat;
     await recordHeartbeats(env, [{ name: `gh:${name}`, ok, error: error || "" }], now);

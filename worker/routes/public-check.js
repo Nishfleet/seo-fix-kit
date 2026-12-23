@@ -11,6 +11,7 @@ import { classifyCheckFailure, failureBody, servedPageFailure } from "../../shar
 import { BROWSER_LAUNCH_MESSAGE } from "../../shared/failure-modes.js";
 import { jsonNoStore } from "../lib/http.js";
 import { opsTokenValid } from "../lib/reliability.js";
+import { isInProcessProbe } from "../lib/in-process-probe.js";
 import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestNetworkHash } from "../lib/security.js";
 import { dayWindow, hourWindow } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
@@ -255,7 +256,7 @@ export function teaserFor(env, hostname, teaser) {
 }
 
 export function runPublicCheck(request, env) {
-  const synthetic = opsTokenValid(request, env);
+  const synthetic = opsTokenValid(request, env) || isInProcessProbe(request);
   return runPageCheck(request, env, {
     teaser: teaserReportsOn(env),
     ...(synthetic ? { quotaChecks: async () => [] } : {})

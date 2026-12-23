@@ -51,6 +51,7 @@ import { recheckDuePostStacks } from "./post-stack.js";
 import { runSocialLeadScans } from "./social-leads.js";
 import { SOCIAL_LEADS_ENABLED } from "../../shared/feature-switches.js";
 import { runSelfAudit } from "./self-audit.js";
+import { runSyntheticProbes } from "./synthetic-probes.js";
 
 const appOriginFor = (env) => String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
 
@@ -87,6 +88,7 @@ function scheduledLanes(env, extra = {}) {
       ["sendUrgentOpsAlerts", sendUrgentOpsAlerts]
     ],
     monitoring: [
+      ["runSyntheticProbes", (scheduledEnv) => runSyntheticProbes(scheduledEnv)],
       ["runUptimeChecks", (scheduledEnv) => runUptimeChecks(scheduledEnv)],
       ["runExpiryChecks", (scheduledEnv) => runExpiryChecks(scheduledEnv)],
       ["runTrafficAlerts", (scheduledEnv) => runTrafficAlerts(scheduledEnv)],

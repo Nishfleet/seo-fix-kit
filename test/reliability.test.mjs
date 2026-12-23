@@ -415,17 +415,8 @@ test("the production smoke script checks health fields, the /check page and the 
   assert.equal(bad[0].ok, false);
   assert.match(bad[0].detail, /browserRun/);
 
-  const at = (minute) => new Date(Date.UTC(2026, 11, 5, 10, minute));
   assert.deepEqual(
-    plannedChecks("synthetic", {}, at(0)).map(([name]) => name),
-    ["mcp"]
-  );
-  assert.deepEqual(
-    plannedChecks("synthetic", { OPS_TOKEN: "t", CANARY_EMAIL: "c@example.com" }, at(5)).map(([name]) => name),
-    ["public-check", "mcp", "sign-in"]
-  );
-  assert.deepEqual(
-    plannedChecks("synthetic", { OPS_TOKEN: "t", CANARY_EMAIL: "c@example.com" }, at(30)).map(([name]) => name),
-    ["public-check", "mcp"]
+    plannedChecks("synthetic", { OPS_TOKEN: "t", CANARY_EMAIL: "c@example.com" }).map(([name]) => name),
+    ["site", "check-page", "synthetic-freshness"]
   );
 });
