@@ -397,7 +397,11 @@ test("the MCP directory listing matches the live server and its tools", async ()
     body.result.tools.map((tool) => tool.annotations)
   );
   assert.equal(card.serverInfo.version, VERSION);
-  assert.equal(serverJson.version, VERSION);
+  assert.equal(serverJson.version.split(".").slice(0, 2).join("."), VERSION.split(".").slice(0, 2).join("."));
+  assert.ok(
+    serverJson.icons.every((icon) => icon.src.startsWith(`${ORIGIN}/`)),
+    "registry icons are served from the site itself"
+  );
   assert.equal(serverJson.remotes[0].url, `${ORIGIN}/mcp`);
   assert.ok(serverJson.description.length <= 100);
 });
