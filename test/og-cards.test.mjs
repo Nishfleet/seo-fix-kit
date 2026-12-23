@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import {
+  FIT_CARD_SCRIPT,
   cardDescription,
+  cardSentences,
   listedInSitemap,
   ogCardHtml,
   ogCardKey,
@@ -67,10 +69,26 @@ test("each public page shares its own card, named after its title", async () => 
   assert.match(image, /^https:\/\/seofixkit\.com\/og\/card\.png\?path=%2Fpricing&amp;v=[a-z0-9]+$/);
   const twitter = html.match(/<meta name="twitter:image" content="([^"]+)"/)?.[1];
   assert.equal(twitter, image);
-  const title = sharedHead(html)?.raw;
+  const shared = sharedHead(html);
+  const title = shared?.raw;
   assert.ok(title);
   assert.ok(html.includes(`<meta property="og:image:alt" content="${title}" />`), "the image alt is the page title");
-  assert.ok(image.endsWith(`v=${ogCardVersion(title)}`), "the card version follows the title");
+  assert.ok(
+    image.endsWith(`v=${ogCardVersion(title, shared.description, "/pricing")}`),
+    "the page and the card route compute the same version from what the page shares"
+  );
+});
+
+test("the card version changes when the title, the description or the section label changes", () => {
+  const base = ogCardVersion("Pricing - SEO Fix Kit", "Free checks.", "/pricing");
+  assert.notEqual(ogCardVersion("Plans - SEO Fix Kit", "Free checks.", "/pricing"), base);
+  assert.notEqual(ogCardVersion("Pricing - SEO Fix Kit", "Free checks and audits.", "/pricing"), base);
+  assert.notEqual(ogCardVersion("Pricing - SEO Fix Kit", "Free checks.", "/tools/pricing"), base);
+  assert.equal(ogCardVersion("Pricing - SEO Fix Kit", " Free   checks. ", "/pricing"), base, "spacing is not a change");
+  assert.equal(
+    ogCardUrl(ORIGIN, "/pricing", "Pricing - SEO Fix Kit", "Free checks."),
+    `${ORIGIN}/og/card.png?path=%2Fpricing&v=${base}`
+  );
 });
 
 test("the card reads the page's title, drops the brand suffix and names the section", () => {
@@ -102,11 +120,15 @@ test("a card that can't be drawn falls back to the site image", async () => {
   assert.equal(noBrowser.status, 302);
 });
 
-test("a drawn card is served from storage while the title is unchanged", async () => {
-  const title = sharedHead(await (await call("/pricing")).text())?.raw || "";
+test("a drawn card is served from storage while what it shows is unchanged", async () => {
+  const shared = sharedHead(await (await call("/pricing")).text());
+  assert.ok(shared);
   const png = new Uint8Array([137, 80, 78, 71]);
   const bucket = memoryBucket({
-    [ogCardKey("/pricing")]: { body: png, customMetadata: { version: ogCardVersion(title) } }
+    [ogCardKey("/pricing")]: {
+      body: png,
+      customMetadata: { version: ogCardVersion(shared.raw, shared.description, "/pricing") }
+    }
   });
   const hit = await call("/og/card.png?path=%2Fpricing", { REPORTS: bucket });
   assert.equal(hit.status, 200);
@@ -125,29 +147,38 @@ test("cards are only drawn for pages the sitemap lists", async () => {
   assert.equal(await listedInSitemap(env, ORIGIN, "/score/abc"), false);
 });
 
-test("card descriptions end on a whole sentence or word, and get a third line under a one-line title", () => {
+test("card descriptions show only whole sentences, and show none rather than a sentence cut short", () => {
   const long =
     "Find every broken link on your site in one pass. Each result names the page, the link text and the status code, so you can fix it in order of traffic.";
   assert.equal(cardDescription(long, 96), "Find every broken link on your site in one pass.");
+  assert.equal(cardDescription(long, 192), long);
   const run = "Order your fixes by traffic and see which pages lose the most clicks every week across the whole site";
-  const cut = cardDescription(run, 60);
-  assert.ok(cut.endsWith("…"), cut);
-  assert.ok(run.startsWith(cut.slice(0, -1)), "cut at a whole word");
-  assert.ok(cut.length <= 60);
+  assert.equal(cardDescription(run, 60), "", "one long sentence is left out, not cut");
   assert.equal(cardDescription("Short.", 96), "Short.");
+  assert.equal(cardDescription("Free SEO tools", 96), "Free SEO tools", "a short phrase that fits is whole");
+  assert.equal(
+    cardDescription("Audits in a real browser. Fixes for titles, links and more…", 192),
+    "Audits in a real browser.",
+    "a description that was already cut keeps only its whole sentences"
+  );
+  assert.equal(
+    cardDescription("Version 1.2 is out. It adds e.g. CSV export.", 192),
+    "Version 1.2 is out. It adds e.g. CSV export."
+  );
+  assert.deepEqual(cardSentences("One. Two? Three!", 10), ["One.", "Two?"]);
 
-  const short = ogCardHtml({ title: "Pricing", description: long, path: "/pricing" });
-  assert.match(short, /-webkit-line-clamp: 3; color: #4c5a53;/);
-  const shown = short.match(/<p>([^<]*)<\/p>/)?.[1] || "";
-  assert.ok(shown.length > 96 && shown.length <= 144 && shown.endsWith("…"), shown);
-  assert.ok(long.startsWith(`${shown.slice(0, -1)} `), "the third line ends on a whole word");
-  const wide = ogCardHtml({
-    title: "How to find and fix every broken internal link on a large site",
-    description: long,
-    path: "/blog/x"
-  });
-  assert.match(wide, /-webkit-line-clamp: 2; color: #4c5a53;/);
-  assert.match(wide, /<p>Find every broken link on your site in one pass\.<\/p>/);
+  const card = ogCardHtml({ title: "Pricing", description: long, path: "/pricing" });
+  assert.match(card, /-webkit-line-clamp: 4; color: #4c5a53;/);
+  assert.ok(
+    card.includes(
+      "<p><span>Find every broken link on your site in one pass.</span><span> Each result names the page, the link text and the status code, so you can fix it in order of traffic.</span></p>"
+    ),
+    "each sentence is its own span, so the renderer can drop the last ones that do not fit"
+  );
+  assert.ok(!card.includes("…"));
+  assert.match(FIT_CARD_SCRIPT, /parts\[parts\.length - 1\]\.remove\(\)/);
+  assert.match(FIT_CARD_SCRIPT, /p\.remove\(\)/);
+  assert.ok(!ogCardHtml({ title: "Pricing", description: run.repeat(3), path: "/pricing" }).includes("<p>"));
 });
 
 test("every sitemap section has a card label, including the free check, templates and audit landing pages", () => {

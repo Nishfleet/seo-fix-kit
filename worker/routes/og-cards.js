@@ -1,9 +1,8 @@
 import { escapeHtml } from "../../shared/html.js";
-import { clipAtWord } from "../../shared/text.js";
 import { secureHeaders } from "../lib/http.js";
 import { selfRequest } from "../lib/self-fetch.js";
 
-const OG_CARD_DESIGN = "2";
+const OG_CARD_DESIGN = "3";
 const MAX_PATH = 200;
 const FALLBACK_IMAGE = "/og-image.png";
 
@@ -75,16 +74,20 @@ function hash(value) {
 /** @param {string} origin
  * @param {string} path
  * @param {string} title
+ * @param {string} [description]
  */
-export function ogCardUrl(origin, path, title) {
+export function ogCardUrl(origin, path, title, description = "") {
   const safe = ogCardPath(path);
   if (!safe) return `${origin}${FALLBACK_IMAGE}`;
-  return `${origin}/og/card.png?path=${encodeURIComponent(safe)}&v=${ogCardVersion(title)}`;
+  return `${origin}/og/card.png?path=${encodeURIComponent(safe)}&v=${ogCardVersion(title, description, safe)}`;
 }
 
-/** @param {string} title */
-export function ogCardVersion(title) {
-  return hash(`${OG_CARD_DESIGN}#${title}`);
+/** @param {string} title the shared og:title @param {string} [description] the shared og:description @param {string} [path] the page path, which sets the section label @returns {string} a version that changes when anything drawn on the card changes */
+export function ogCardVersion(title, description = "", path = "") {
+  const text = String(description || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return hash(`${OG_CARD_DESIGN}#${title}#${text}#${ogCardSection(path)}`);
 }
 
 /** @param {string} path */
@@ -98,29 +101,56 @@ export function ogCardSection(path) {
   return SECTIONS[first] || (/^[a-z0-9-]+-seo-audit$/.test(first) ? "SEO audit" : "");
 }
 
-const CARD_TEXT_WIDTH = 736;
+const DESCRIPTION_LINES = 4;
 const DESCRIPTION_LINE_CHARS = 48;
 
-/** @param {string} title @param {number} size @returns {number} */
-function titleLines(title, size) {
-  return Math.ceil(title.length / Math.floor(CARD_TEXT_WIDTH / (size * 0.55)));
-}
-
-/** @param {string} text @param {number} maxChars @returns {string} the text cut to whole sentences within maxChars, or at a whole word with "…" */
-export function cardDescription(text, maxChars) {
+/** @param {string} text @param {number} maxChars @returns {string[]} the leading whole sentences that fit in maxChars, or none, so the card never shows a sentence cut short */
+export function cardSentences(text, maxChars) {
   const clean = String(text || "")
     .replace(/\s+/g, " ")
     .trim();
-  if (clean.length <= maxChars) return clean;
-  const sentences = clean.match(/[^.!?]+[.!?]+(?=\s|$)/g) || [];
-  let fitted = "";
-  for (const sentence of sentences) {
-    const next = `${fitted} ${sentence.trim()}`.trim();
-    if (next.length > maxChars) break;
-    fitted = next;
+  if (!clean) return [];
+  const sentences = [];
+  for (const piece of clean.split(/(?<=[.!?]["')\]]?)\s+/)) {
+    const last = sentences.length - 1;
+    if (last >= 0 && /\b(e\.g|i\.e|vs|incl|approx|no)\.$/i.test(sentences[last])) sentences[last] += ` ${piece}`;
+    else sentences.push(piece);
   }
-  return fitted.length >= maxChars * 0.5 ? fitted : clipAtWord(clean, maxChars - 1);
+  const fitted = [];
+  let length = -1;
+  for (const [index, sentence] of sentences.entries()) {
+    const whole = /[.!?]["')\]]?$/.test(sentence) || index === sentences.length - 1;
+    if (!whole || /(…|\.\.\.)$/.test(sentence)) break;
+    if (length + 1 + sentence.length > maxChars) break;
+    fitted.push(sentence);
+    length += 1 + sentence.length;
+  }
+  return fitted;
 }
+
+/** @param {string} text @param {number} maxChars @returns {string} the leading whole sentences of the text that fit in maxChars, or "" */
+export function cardDescription(text, maxChars) {
+  return cardSentences(text, maxChars).join(" ");
+}
+
+const MIN_SECTION_GAP = 24;
+
+export const FIT_CARD_SCRIPT = `(() => {
+  const p = document.querySelector("p");
+  if (!p) return 0;
+  const brand = document.querySelector(".brand");
+  const section = document.querySelector(".section");
+  const fits = () =>
+    p.scrollHeight <= p.clientHeight + 1 &&
+    section.getBoundingClientRect().top - brand.getBoundingClientRect().bottom >= ${MIN_SECTION_GAP};
+  let parts = p.querySelectorAll("span");
+  while (parts.length && !fits()) {
+    parts[parts.length - 1].remove();
+    parts = p.querySelectorAll("span");
+  }
+  if (!parts.length) p.remove();
+  return parts.length;
+})()`;
 
 /** @param {string} html
  */
@@ -169,8 +199,7 @@ function crawlMap(seed) {
  */
 export function ogCardHtml({ title, description = "", path, origin = "https://seofixkit.com" }) {
   const size = title.length > 70 ? 54 : title.length > 44 ? 62 : 72;
-  const lines = titleLines(title, size) <= 1 ? 3 : 2;
-  const text = cardDescription(description, lines * DESCRIPTION_LINE_CHARS);
+  const sentences = cardSentences(description, DESCRIPTION_LINES * DESCRIPTION_LINE_CHARS);
   const host = new URL(origin).host.replace(/^www\./, "");
   return `<!doctype html>
 <html lang="en">
@@ -185,7 +214,7 @@ export function ogCardHtml({ title, description = "", path, origin = "https://se
       .brand { align-items: center; display: flex; font-size: 26px; font-weight: 700; gap: 14px; letter-spacing: -0.01em; }
       .section { color: #0f7a56; font-size: 24px; font-weight: 650; letter-spacing: 0; margin: auto 0 18px; }
       h1 { -webkit-box-orient: vertical; -webkit-line-clamp: 3; display: -webkit-box; font-size: ${size}px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.06; margin: 0; overflow: hidden; text-wrap: balance; }
-      p { -webkit-box-orient: vertical; -webkit-line-clamp: ${lines}; color: #4c5a53; display: -webkit-box; font-size: 26px; line-height: 1.38; margin: 22px 0 0; overflow: hidden; }
+      p { -webkit-box-orient: vertical; -webkit-line-clamp: ${DESCRIPTION_LINES}; color: #4c5a53; display: -webkit-box; font-size: 26px; line-height: 1.38; margin: 22px 0 0; overflow: hidden; }
       .url { color: #5b6b63; font-size: 22px; font-weight: 500; margin-top: 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .url b { color: #0b0f0d; font-weight: 600; }
       .side { align-self: end; }
@@ -202,7 +231,7 @@ export function ogCardHtml({ title, description = "", path, origin = "https://se
       <div class="brand">${MARK}<span>SEO Fix Kit</span></div>
       <div class="section">${escapeHtml(ogCardSection(path))}</div>
       <h1>${escapeHtml(title)}</h1>
-      ${text ? `<p>${escapeHtml(text)}</p>` : ""}
+      ${sentences.length ? `<p>${sentences.map((sentence, index) => `<span>${index ? " " : ""}${escapeHtml(sentence)}</span>`).join("")}</p>` : ""}
       <div class="url"><b>${escapeHtml(host)}</b>${escapeHtml(path)}</div>
     </div>
     <div class="side">${crawlMap(path)}</div>
@@ -230,6 +259,7 @@ async function renderCard(env, html) {
     await page.setViewport({ width: 1200, height: 630 });
     await page.setContent(html, { waitUntil: "load" });
     await page.evaluate("document.fonts.ready").catch(() => {});
+    await page.evaluate(FIT_CARD_SCRIPT);
     return await page.screenshot({ type: "png" });
   } finally {
     await browser?.close?.().catch(() => {});
@@ -250,7 +280,7 @@ export async function serveOgCard(request, env, origin) {
   }
   const shared = sharedHead(await page.text());
   if (!shared) return fallback();
-  const version = ogCardVersion(shared.raw);
+  const version = ogCardVersion(shared.raw, shared.description, path);
   const key = ogCardKey(path);
   const headers = secureHeaders({
     "content-type": "image/png",

@@ -215,7 +215,7 @@ import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
 import { fetchPublicUrl, isPrivateHost, safeFetch } from "./url-safety.js";
 import { inlineSchemaJson } from "./inline-markup.js";
 import { backgroundImageFindings } from "./background-image-rules.js";
-import { clipAtWord, severityRank } from "./text.js";
+import { clipAtWord, plural, severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
 import { hreflangSlip } from "./iso-codes.js";
 
@@ -4304,6 +4304,34 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
   };
 }
 
+/** @param {any[]} pages @param {string} startUrl @returns {(url: string, title: string) => { url: string, homeTitle: string, sharedTitle: boolean }} the site facts an H1 suggestion needs to tell the page topic from the site name */
+export function siteHeadingContext(pages = [], startUrl = "") {
+  const counts = new Map();
+  let homeTitle = "";
+  for (const page of pages) {
+    const title = String(page?.rendered?.title || page?.title || "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!title) continue;
+    counts.set(title, (counts.get(title) || 0) + 1);
+    try {
+      if (!homeTitle && new URL(page.url).pathname === "/") homeTitle = title;
+    } catch {
+      continue;
+    }
+  }
+  if (!homeTitle && startUrl) {
+    const start = pages.find((page) => page?.url === startUrl);
+    homeTitle = String(start?.rendered?.title || start?.title || "").trim();
+  }
+  return (url, title) => {
+    const key = String(title || "")
+      .replace(/\s+/g, " ")
+      .trim();
+    return { url, homeTitle, sharedTitle: Boolean(key) && (counts.get(key) || 0) > 1 };
+  };
+}
+
 function buildFindings({
   pages,
   startUrl,
@@ -4443,6 +4471,7 @@ function buildFindings({
       workType: "code"
     });
   }
+  const headingContext = siteHeadingContext(pages, startUrl);
   for (const page of pages) {
     activePage = page;
     const rendered = page.rendered;
@@ -4931,7 +4960,7 @@ function buildFindings({
         "The H1 is the main heading. It tells visitors and search engines what the page is about.",
         "No rendered H1 found.",
         "Add one H1 at the top of the page that names its topic.",
-        { source: DOCS.javascript, snippet: headingSnippet(rendered) }
+        { source: DOCS.javascript, snippet: headingSnippet(rendered, headingContext(page.url, rendered.title)) }
       );
     } else if (rendered.h1s.length > 1) {
       issue(
@@ -5377,6 +5406,31 @@ function briefDate(value) {
       );
 }
 
+/** @param {any[]} findings @param {any[]} repairPlan @returns {string[]} a line that counts the open problems the fix order leaves out and says where they are, or none */
+function briefLeftOutLines(findings = [], repairPlan = []) {
+  const planned = new Set(repairPlan.map((item) => `${item.title}\n${item.pageUrl || ""}`));
+  const left = findings.filter(
+    (finding) =>
+      Object.hasOwn(BRIEF_SEVERITY, finding?.severity) && !planned.has(`${finding.title}\n${finding.pageUrl || ""}`)
+  );
+  if (!left.length) return [];
+  const counts = [
+    ["critical", "critical", "critical"],
+    ["warning", "warning", "warnings"],
+    ["notice", "notice", "notices"]
+  ]
+    .map(([severity, one, many]) => [left.filter((finding) => finding.severity === severity).length, one, many])
+    .filter(([count]) => count)
+    .map(([count, one, many]) => plural(Number(count), String(one), String(many)));
+  const phrase = counts.length > 1 ? `${counts.slice(0, -1).join(", ")} and ${counts.at(-1)}` : counts[0];
+  const names = [...new Set(left.map((finding) => issuePatternKey(finding.title)))];
+  const named = `${names.slice(0, 5).join("; ")}${names.length > 5 ? `; and ${names.length - 5} more` : ""}`;
+  return [
+    `Not in the fix order: ${phrase} (${named}). ${left.length === 1 ? "It is" : "They are"} on the report's To fix list and in its Excel download.`,
+    ""
+  ];
+}
+
 export function buildRepairBrief(report) {
   const { url: startUrl, score, summary, pages, findings, repairPlan, performance } = report;
   const lines = [
@@ -5395,27 +5449,50 @@ export function buildRepairBrief(report) {
     lines.push("## Fix order", "", "No critical repairs found in this scan.", "");
   } else {
     lines.push("## Fix order", "");
-    if (repairPlan.length > BRIEF_MAX_FIXES) {
+    const problems = new Set(repairPlan.map((item) => issuePatternKey(item.title))).size;
+    const across = problems < repairPlan.length ? ` across ${plural(problems, "problem")}` : "";
+    const same = problems === 1 ? "the same problem" : `the same ${problems} problems once each`;
+    lines.push(
+      repairPlan.length > BRIEF_MAX_FIXES
+        ? `The top ${BRIEF_MAX_FIXES} of ${repairPlan.length} fixes${across}, most important first. The other ${repairPlan.length - BRIEF_MAX_FIXES} are in fixes.csv in the fix kit and on the report's To fix list.`
+        : `${repairPlan.length === 1 ? "1 fix" : `${repairPlan.length} fixes${across}, most important first`}. FIXES.md in the fix kit lists ${same}.`,
+      ""
+    );
+    const shown = repairPlan.slice(0, BRIEF_MAX_FIXES);
+    shown.forEach((item, index) => {
+      const number = index + 1;
+      const indent = " ".repeat(`${number}. `.length);
       lines.push(
-        `The top ${BRIEF_MAX_FIXES} of ${repairPlan.length} fixes, most important first. The other ${repairPlan.length - BRIEF_MAX_FIXES} are in fixes.csv in the fix kit and on the report's To fix list.`,
-        ""
-      );
-    }
-    for (const item of repairPlan.slice(0, BRIEF_MAX_FIXES)) {
-      lines.push(
-        `${item.priority}. [${BRIEF_SEVERITY[item.severity] || item.severity}] ${item.title}`,
-        `   Proof: ${item.proof}`,
-        `   Fix: ${item.fix}`,
-        `   Done when: ${item.acceptance}`
+        `${number}. [${BRIEF_SEVERITY[item.severity] || item.severity}] ${item.title}`,
+        `${indent}Proof: ${item.proof}`,
+        `${indent}Fix: ${item.fix}`,
+        `${indent}Done when: ${item.acceptance}`
       );
       if (item.snippet) {
-        const snippet = String(item.snippet || "");
+        const snippet = String(item.snippet || "").replaceAll("```", "` ` `");
         const language = /^\s*</.test(snippet) ? "html" : /^\s*[{["]/.test(snippet) ? "json" : "text";
-        lines.push("", `\`\`\`${language}`, snippet.replaceAll("```", "` ` `"), "```", "");
+        lines.push(
+          "",
+          `${indent}\`\`\`${language}`,
+          ...snippet.split("\n").map((line) => (line ? `${indent}${line}` : "")),
+          `${indent}\`\`\``,
+          ""
+        );
+      } else {
+        const key = issuePatternKey(item.title);
+        const pattern = shown.findIndex(
+          (other, at) => at < index && other.snippet && issuePatternKey(other.title) === key
+        );
+        if (pattern >= 0) {
+          lines.push(
+            `${indent}Code: none is ready for this page. Use the code in item ${pattern + 1} as the pattern and write this page's own text; don't paste the same text on every page.`
+          );
+        }
       }
-    }
+    });
     if (lines.at(-1)) lines.push("");
   }
+  lines.push(...briefLeftOutLines(findings, repairPlan));
 
   if (pages[0]?.rendered) {
     const facts = pages[0].rendered;
@@ -5496,7 +5573,7 @@ export function buildRepairBrief(report) {
   }
 
   lines.push("Re-run SEO Fix Kit after shipping changes and keep only fixes that match visible page content.");
-  return lines.join("\n");
+  return `${lines.join("\n")}\n`;
 }
 
 function buildFixPack(page, origin, findings = [], declaredImages = []) {

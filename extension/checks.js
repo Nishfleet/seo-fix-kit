@@ -158,7 +158,7 @@ export function pageChecks(facts) {
   else if (facts.canonicalCount > 1) add("bad", `${facts.canonicalCount} canonical links, Google may ignore them all`);
   else if (!sameUrl(facts.canonical, facts.url)) add("warn", "Canonical points to another URL", facts.canonical);
   else add("good", "Canonical points to this page");
-  if (!facts.h1.length) add("warn", "No H1 heading");
+  if (!facts.h1.length) add("bad", "No H1 heading");
   else if (facts.h1.length > 1) add("warn", `${facts.h1.length} H1 headings`, facts.h1.join(" | "));
   else add("good", "One H1", facts.h1[0]);
   if (!facts.lang) add("warn", "No lang attribute on <html>");

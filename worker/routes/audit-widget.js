@@ -30,6 +30,7 @@ const WIDGET_ID = /^[a-f0-9]{20}$/;
 const LEADS_SHOWN = 50;
 const DEFAULT_COLOR = "#0f7a56";
 const WIDGET_INK = "#0b1712";
+const WIDGET_EDGE = "#87918c";
 
 /** @param {string} color */
 export function widgetBrandColors(color) {
@@ -38,7 +39,8 @@ export function widgetBrandColors(color) {
   return {
     brand,
     buttonText: onWhite >= 4.5 || onWhite >= colorContrast(brand, WIDGET_INK) ? "#ffffff" : WIDGET_INK,
-    score: onWhite >= 3 ? brand : WIDGET_INK
+    score: onWhite >= 3 ? brand : WIDGET_INK,
+    edge: onWhite < 1.5 ? WIDGET_EDGE : "transparent"
   };
 }
 
@@ -288,7 +290,7 @@ export function widgetPageHtml(origin, { id, brand }) {
     <title>Free SEO check</title>
     <style>
       @font-face { font-family: "Inter Widget"; src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
-      :root { --brand: ${colors.brand}; --on-brand: ${colors.buttonText}; --score: ${colors.score}; --ink: ${WIDGET_INK}; --soft: #4b5a53; --line: #dfe5e1; --bg: #fff; color-scheme: light; }
+      :root { --brand: ${colors.brand}; --on-brand: ${colors.buttonText}; --score: ${colors.score}; --edge: ${colors.edge}; --ink: ${WIDGET_INK}; --soft: #4b5a53; --line: #dfe5e1; --bg: #fff; color-scheme: light; }
       * { box-sizing: border-box; }
       html, body { background: transparent; }
       body { color: var(--ink); font: 15px/1.5 "Inter Widget", Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; margin: 0; }
@@ -298,9 +300,10 @@ export function widgetPageHtml(origin, { id, brand }) {
       p { color: var(--soft); margin: 0 0 16px; }
       label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; }
       input { border: 1px solid var(--line); border-radius: 10px; font: inherit; margin: 0 0 14px; min-height: 44px; padding: 0 12px; width: 100%; }
-      input[aria-invalid="true"] { border-color: #b42318; }
       input:focus { border-color: var(--score); outline: 2px solid color-mix(in srgb, var(--brand) 25%, transparent); }
-      button { background: var(--brand); border: 0; border-radius: 10px; color: var(--on-brand); cursor: pointer; font-family: inherit; font-size: 15px; font-weight: 600; min-height: 46px; padding: 0 18px; width: 100%; }
+      input[aria-invalid="true"], input[aria-invalid="true"]:focus { border-color: #b42318; }
+      input[aria-invalid="true"]:focus { outline: 2px solid color-mix(in srgb, #b42318 35%, transparent); }
+      button { background: var(--brand); border: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--edge); color: var(--on-brand); cursor: pointer; font-family: inherit; font-size: 15px; font-weight: 600; min-height: 46px; padding: 0 18px; width: 100%; }
       button[disabled] { opacity: .7; cursor: progress; }
       .trap { left: -9999px; position: absolute; }
       .error { color: #b42318; font-size: 14px; margin: 10px 0 0; }

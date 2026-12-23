@@ -704,6 +704,12 @@ JS;
 		}
 		$now = isset($data['current']) && is_array($data['current']) ? $data['current'] : array();
 		$before = isset($data['previous']) && is_array($data['previous']) ? $data['previous'] : array();
+		if ((float) ($now['impressions'] ?? 0) <= 0) {
+			echo '<p><strong>' . esc_html__('No Search Console data yet', 'seo-fix-kit-connector') . '</strong></p>';
+			echo '<p class="seofixkit-caption">' . esc_html__('Google can take a few days to report a new site. This box fills in once it does.', 'seo-fix-kit-connector') . '</p>';
+			self::dashboard_link($data);
+			return;
+		}
 		$cells = array(
 			array(__('Clicks', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['clicks'] ?? 0)), self::change_label($now['clicks'] ?? null, $before['clicks'] ?? null)),
 			array(__('Impressions', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['impressions'] ?? 0)), self::change_label($now['impressions'] ?? null, $before['impressions'] ?? null)),
@@ -736,6 +742,10 @@ JS;
 			}
 			echo '</tbody></table>';
 		}
+		self::dashboard_link($data);
+	}
+
+	private static function dashboard_link($data) {
 		if (!empty($data['reportUrl'])) {
 			echo '<p class="seofixkit-foot"><a href="' . esc_url($data['reportUrl']) . '" target="_blank" rel="noopener">' . esc_html__('Open in SEO Fix Kit', 'seo-fix-kit-connector') . ' <span aria-hidden="true">&rarr;</span></a></p>';
 		}

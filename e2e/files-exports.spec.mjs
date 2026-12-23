@@ -40,6 +40,11 @@ test("a Fix Pack owner downloads files that open cleanly: zip, CSV, Excel and br
   for (const name of names) expect(name.startsWith(`${folder}/`), name).toBe(true);
   const readme = text(entries.get(`${folder}/README.md`));
   expect(readme).toContain("Made from your audit on 12 Oct 2026");
+  expect(readme).not.toContain("Every problem once");
+  expect(readme).toContain("Not in this kit: 1 other problem (Images missing alt attributes)");
+  const pricing = text(entries.get(`${folder}/code/pricing.html`));
+  expect(pricing).toContain("<h1>Pricing</h1>");
+  expect(pricing).not.toContain("<h1>Acme Widgets</h1>");
   for (const name of names.filter((entry) => entry.endsWith(".csv"))) {
     expect(text(entries.get(name)).startsWith("\uFEFF"), name).toBe(true);
     expect(readme).toContain(`**${name.slice(folder.length + 1)}**`);
@@ -61,7 +66,12 @@ test("a Fix Pack owner downloads files that open cleanly: zip, CSV, Excel and br
   download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download brief" }).click();
   expect((await download).suggestedFilename()).toBe("acme-widgets.example-repair-brief-2026-10-12.md");
-  await saved(await download, testInfo);
+  const brief = text(await saved(await download, testInfo));
+  expect(brief).toContain("3 fixes across 2 problems");
+  expect(brief).toContain("Not in the fix order: 2 warnings and 1 notice");
+  expect(brief).toMatch(/^ {3}```html$/m);
+  expect(brief).not.toMatch(/^```/m);
+  expect(brief.endsWith("\n")).toBe(true);
 
   await menu();
   const thisList = page.getByRole("group", { name: "Export problems" });
