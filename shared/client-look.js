@@ -65,6 +65,7 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} form.section button { background: #fff; border: 1px solid var(--line); color: var(--ink); }
   .nl-only { display: none; }
   ${N} .nl-only { display: revert; }
+  ${N} .brand-lockup .nl-only { display: block; }
   ${N} .eyebrow { color: var(--muted) !important; font-weight: 600; }
   ${N} .cover:has(+ .cl-top) .score-card, ${N} .shell > .meta-grid:not(.proposal-meta), ${N} .shell > .meta-grid:not(.proposal-meta) + .source-note, ${N} .cl-old, ${N} .cl-old + .source-note { display: none; }
   ${N} .cover:has(+ .cl-top) { grid-template-columns: 1fr; padding-bottom: 20px; }

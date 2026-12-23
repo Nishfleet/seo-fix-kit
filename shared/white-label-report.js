@@ -24,13 +24,15 @@ export { brandHeader, fullHtml, metric, withAbsoluteLogo };
 
 export { dayLabel, implementationLine, peerBenchmarkSection, rangeLabel, sourceNote };
 
+export const DEFAULT_FOOTER_TEXT = "Prepared for your team.";
+
 export function defaultBranding() {
   return normalizeBrandingInput({
     agencyName: "SEO Fix Kit",
     logoUrl: "/brand/mark.svg",
     brandColor: DEFAULT_BRAND_COLOR,
     accentColor: DEFAULT_ACCENT_COLOR,
-    footerText: "Prepared for your team."
+    footerText: DEFAULT_FOOTER_TEXT
   });
 }
 
@@ -51,7 +53,7 @@ export function normalizeBrandingInput(input = {}, fallback = {}) {
     ),
     footerText:
       cleanText(input.footerText ?? input.footer_text ?? fallback.footerText ?? fallback.footer_text ?? "", 180) ||
-      "Prepared for your team."
+      DEFAULT_FOOTER_TEXT
   };
 }
 
@@ -574,7 +576,7 @@ function withAbsoluteLogo(branding, origin) {
   return { ...branding, logoUrl: `${origin.replace(/\/+$/, "")}${branding.logoUrl}` };
 }
 
-function brandHeader(branding, t = clientTranslator("en")) {
+function brandHeader(branding, t = clientTranslator("en"), label = "") {
   const logo = branding.logoUrl
     ? `<span class="brand-logo"><img src="${escapeHtml(branding.logoUrl)}" alt="" /></span>`
     : `<span class="brand-logo">${escapeHtml(initials(branding.agencyName))}</span>`;
@@ -584,7 +586,7 @@ function brandHeader(branding, t = clientTranslator("en")) {
         ${logo}
         <div>
           <strong>${escapeHtml(branding.agencyName)}</strong>
-          ${branding.customDomain ? `<span>${escapeHtml(branding.customDomain)}</span>` : `<span>${escapeHtml(t("reportLabel"))}</span>`}
+          ${branding.customDomain ? `<span>${escapeHtml(branding.customDomain)}</span>` : label ? `<span class="cl-old">${escapeHtml(t("reportLabel"))}</span><span class="nl-only">${escapeHtml(label)}</span>` : `<span>${escapeHtml(t("reportLabel"))}</span>`}
         </div>
       </div>
     </header>
