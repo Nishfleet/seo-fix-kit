@@ -292,6 +292,20 @@ test("an owner connects Plausible for a site, the key is sealed, audits use it, 
   );
   assert.equal(failing.traffic, null);
   assert.match(failing.warning, /Plausible data could not be read/);
+  const brokenRows = () => db.rows("SELECT service, ref, label FROM broken_connections");
+  assert.deepEqual(brokenRows(), [{ service: "analytics", ref: "example.com", label: "Plausible" }]);
+  await trafficSourceForAudit(
+    env,
+    { ownerEmail: OWNER, host: "example.com", accessMode: "founder-override", range: RANGE },
+    { fetcher: async () => new Response("busy", { status: 503 }) }
+  );
+  assert.equal(brokenRows().length, 1, "an outage at the analytics tool doesn't clear or re-mark it");
+  await trafficSourceForAudit(
+    env,
+    { ownerEmail: OWNER, host: "example.com", accessMode: "founder-override", range: RANGE },
+    { fetcher }
+  );
+  assert.deepEqual(brokenRows(), [], "a working key clears the broken mark");
 
   await deleteSource(request("DELETE"), env, { host: "example.com" });
   assert.equal(
