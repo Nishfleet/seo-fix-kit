@@ -7,8 +7,8 @@ import { formatCount } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
 import { TableExportMenu } from "./TableExportMenu.jsx";
 
-const signed = (value) => (value === null ? "—" : value === 0 ? "0" : `${value > 0 ? "+" : "−"}${Math.abs(value)}`);
-const count = (value) => (value === null ? "—" : formatCount(value));
+const signed = (value) => (value == null ? "–" : value === 0 ? "0" : `${value > 0 ? "+" : "−"}${Math.abs(value)}`);
+const count = (value) => (value == null ? "–" : formatCount(value));
 
 function fallbackSteps(options, score, scannedAt) {
   const earlier = options
@@ -208,7 +208,7 @@ export function ScoreHistory({ reportId, score, scannedAt }) {
                       <span className="rnl-check-date rnl-check-label">{label}</span>
                     )}
                   </th>
-                  <td className="nl-num">{step.score ?? "—"}</td>
+                  <td className="nl-num">{step.score ?? "–"}</td>
                   <td className="nl-num">{signed(step.change)}</td>
                   <td className="nl-num rnl-check-wide">{count(step.fixedCount)}</td>
                   <td className="nl-num rnl-check-wide">{count(step.newCount)}</td>

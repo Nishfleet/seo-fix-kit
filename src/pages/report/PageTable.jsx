@@ -221,7 +221,7 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
             <div>
               <span>{pathOf(page)}</span>
               {scored(page) ? (
-                <strong className={scoreClass(page.score)}>{page.score}/100</strong>
+                <strong className={scoreClass(page.score)}>{newLookOn() ? page.score : `${page.score}/100`}</strong>
               ) : (
                 <span>{`Redirects (${page.status})`}</span>
               )}

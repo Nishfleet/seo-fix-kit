@@ -79,13 +79,20 @@ export function segmentBaseline(report = {}) {
   };
 }
 
+export const compareSections = (a, b) => b.losing - a.losing || b.pages - a.pages;
+
+export function segmentScore(rows = []) {
+  if (!rows.length) return null;
+  const average = Math.floor(rows.reduce((sum, row) => sum + (Number(row.score) || 0), 0) / rows.length);
+  const troubled = rows.some((row) => Number(row.critical) > 0 || Number(row.warnings) > 0);
+  return troubled ? Math.min(average, 99) : average;
+}
+
 function totals(rows = []) {
-  const score = rows.length
-    ? Math.round(rows.reduce((sum, row) => sum + (Number(row.score) || 0), 0) / rows.length)
-    : null;
   return {
     pages: rows.length,
-    score,
+    score: segmentScore(rows),
+    losing: rows.filter((row) => Number(row.critical) > 0 || Number(row.warnings) > 0).length,
     critical: rows.reduce((sum, row) => sum + (Number(row.critical) || 0), 0),
     warnings: rows.reduce((sum, row) => sum + (Number(row.warnings) || 0), 0),
     notices: rows.reduce((sum, row) => sum + (Number(row.notices) || 0), 0)
@@ -134,4 +141,9 @@ export function summarizeSegments(pageSummaries = [], segments = [], baseline = 
   );
   if (now.other.length) rows.push(row(OTHER_SEGMENT, "", now.other, before ? before.other : null));
   return rows;
+}
+
+export function inSectionOrder(rows = []) {
+  const named = rows.filter((row) => row.name !== OTHER_SEGMENT).sort(compareSections);
+  return [...named, ...rows.filter((row) => row.name === OTHER_SEGMENT)];
 }

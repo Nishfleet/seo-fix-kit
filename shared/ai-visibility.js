@@ -577,6 +577,14 @@ function asQuestion(query) {
   return `What are the best options for ${text}?`;
 }
 
+export function topicInSentence(topic) {
+  const words = String(topic || "").split(" ");
+  const [first = "", ...rest] = words;
+  if (!/^\p{Lu}\p{Ll}*$/u.test(first)) return topic;
+  if (rest.some((word) => /\p{Lu}/u.test(word))) return topic;
+  return first.toLowerCase() + (rest.length ? ` ${rest.join(" ")}` : "");
+}
+
 const titleTopics = (title, brand, host) =>
   String(title || "")
     .split(/\s[|\-–—:·•]\s|\s[|·•]\s?/)
@@ -635,7 +643,7 @@ export function buildBuyerPrompts({
       ...titleTopics(page.title, brand.name, brand.host),
       ...titleTopics(page.h1, brand.name, brand.host)
     ]) {
-      add(templates[used % templates.length].replace("%s", topic.charAt(0).toLowerCase() + topic.slice(1)), "page");
+      add(templates[used % templates.length].replace("%s", topicInSentence(topic)), "page");
       used += 1;
       if (out.length >= limit - Math.min(2, competitors.length) - 1) break;
     }

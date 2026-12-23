@@ -1,13 +1,5 @@
 import { useId, useState } from "react";
-import { chartDomain } from "../../lib/chart-domain.js";
-
-function scaleTicks(low, high) {
-  const span = Math.max(1, high - low);
-  const step = [1, 2, 5, 10, 20, 25, 50].find((size) => span / size <= 4) || 50;
-  const ticks = [];
-  for (let tick = Math.ceil(low / step) * step; tick <= high; tick += step) ticks.push(tick);
-  return ticks;
-}
+import { chartDomain, scaleDomain } from "../../lib/chart-domain.js";
 
 /** @typedef {{ label: string, value: number }} ChartPoint
  */
@@ -39,13 +31,15 @@ export function ScoreChart({
   const tableId = useId();
   const count = points.length;
   const values = [...points.map((point) => point.value), ...(compare || []).map((point) => point.value)];
-  const [low, high] = chartDomain(values, domain);
+  const [rawLow, rawHigh] = chartDomain(values, domain);
+  const scaled = scale ? scaleDomain(rawLow, rawHigh) : null;
+  const [low, high] = scaled ? scaled.domain : [rawLow, rawHigh];
   const x = (index, total = count) => (total <= 1 ? 50 : (index / (total - 1)) * 100);
   const y = (value) => 100 - ((value - low) / (high - low || 1)) * 100;
   const line = (series) =>
     series.map((point, index) => `${x(index, series.length).toFixed(2)},${y(point.value).toFixed(2)}`).join(" ");
   if (!count) return null;
-  const ticks = scale ? scaleTicks(low, high) : [];
+  const ticks = scaled ? scaled.ticks : [];
   const pick = (clientX, rect) => {
     const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
     setActive(Math.round(ratio * (count - 1)));
