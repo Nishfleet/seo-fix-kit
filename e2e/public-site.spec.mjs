@@ -728,6 +728,90 @@ test.describe("new public look", () => {
     await expect(page.locator('main [role="alert"]', { hasText: "valid public website URL" })).toHaveCount(1);
   });
 
+  test("the API section list marks the section on screen, also after scrolling back up", async ({ page }) => {
+    await page.goto("/docs/api?look=new");
+    const current = page.locator(".side-nav a[aria-current]");
+    await expect(current).toHaveAttribute("href", "#tag-audits");
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+    await expect(current).not.toHaveAttribute("href", "#tag-audits");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(current).toHaveAttribute("href", "#tag-audits");
+  });
+
+  test("Escape in a header menu closes it and returns to its button, and tabbing out closes it", async ({
+    page,
+    isMobile
+  }) => {
+    test.skip(isMobile, "desktop menus");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/pricing");
+    const trigger = page.locator(".site-nav-trigger").first();
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Enter");
+    const links = await page.locator("[data-nav-group]").first().locator(".site-nav-menu a").count();
+    for (let index = 0; index <= links; index += 1) await page.keyboard.press("Tab");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("preview pages don't shift while the preview script rearranges them", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.shifted = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.shifted += entry.value;
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    for (const path of ["/agencies", "/support", "/check"]) {
+      await page.goto(`${path}?look=new`);
+      await page.waitForTimeout(1200);
+      expect(await page.evaluate(() => window.shifted), path).toBeLessThan(0.05);
+    }
+  });
+
+  test("after a wrong address the page check puts focus back in the field", async ({ page }) => {
+    await page.goto("/check?look=new");
+    await page.fill("#url-input", "not a url");
+    await page.locator("#check-button").click();
+    await expect(page.locator("#url-field-error")).toBeVisible();
+    await expect(page.locator("#url-input")).toBeFocused();
+  });
+
+  test("a template preview leaves out columns that are blank and names them", async ({ page }) => {
+    await page.goto("/templates/seo-fix-tracker?look=new");
+    const head = page.locator("main .csv-table tr").first().locator("th, td");
+    const blank = await page
+      .locator("main .csv-table tr")
+      .evaluateAll(
+        (rows) =>
+          rows[0].cells.length &&
+          [...rows[0].cells]
+            .map((cell, index) => rows.slice(1).every((row) => !row.cells[index]?.textContent.trim()))
+            .filter(Boolean).length
+      );
+    expect(blank).toBe(0);
+    expect(await head.count()).toBeGreaterThan(1);
+    await expect(page.locator("main .csv-note")).toContainText("Blank columns to fill in:");
+  });
+
+  test("preview text uses typographic apostrophes", async ({ page }) => {
+    await page.goto("/seo-myths?look=new");
+    await expect(page.locator("h1")).toContainText("\u2019");
+    expect(await page.evaluate(() => (document.querySelector("main").innerText.match(/'/g) || []).length)).toBe(0);
+  });
+
+  test("the phone header buttons are tall enough to tap", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/pricing?look=new");
+    for (const selector of [".header-cta", ".site-menu-button"]) {
+      const box = await page.locator(`.site-header ${selector}`).boundingBox();
+      expect(box.height, selector).toBeGreaterThanOrEqual(40);
+    }
+  });
+
   for (const width of [320, 768, 1024]) {
     test(`public pages fit a ${width}px screen without sideways scrolling`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
