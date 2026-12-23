@@ -809,6 +809,7 @@
 }
 
 .nh .rw-host span {
+  white-space: nowrap;
   color: var(--ink-3);
   font-weight: var(--weight-regular);
 }
@@ -1322,4 +1323,29 @@
   font-size: 12px;
   position: absolute;
   right: 18px;
+}
+
+@media (max-width: 480px) {
+  .nh .evidence-table th,
+  .nh .evidence-table td {
+    padding: 10px;
+  }
+
+  .nh .evidence-table thead th,
+  .nh .evidence-table td {
+    white-space: nowrap;
+    width: 1%;
+  }
+
+  .nh .evidence-table tbody th {
+    text-wrap: balance;
+  }
+
+  .nh .home-proof {
+    padding-inline: 8px;
+  }
+
+  .nh .evidence-card {
+    padding-inline: 16px;
+  }
 }

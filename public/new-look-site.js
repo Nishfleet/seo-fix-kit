@@ -847,6 +847,8 @@
           if (!error || !result.classList.contains("show")) return;
           show(error.textContent.trim());
           result.classList.remove("show");
+          error.removeAttribute("role");
+          error.textContent = "";
         }).observe(result, { attributes: true, childList: true, subtree: true });
     }
     const csv = document.querySelector("main pre.growth-preview");
@@ -1090,6 +1092,195 @@
     scoreBox.classList.add("demo-score-folded");
   };
 
+  const sideLayout = (aside, nodes, current) => {
+    const main = document.querySelector("main");
+    const layout = make("div", { className: "side-layout" });
+    const body = make("div", { className: "side-body" });
+    nodes[0].before(layout);
+    body.append(...nodes);
+    layout.append(aside, body);
+    const links = [...aside.querySelectorAll("a[href^='#']")];
+    if (current) current.setAttribute("aria-current", "page");
+    if (!links.length || !("IntersectionObserver" in window)) return main;
+    const byId = new Map(links.map((link) => [link.hash.slice(1), link]));
+    const seen = new Set();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) entry.isIntersecting ? seen.add(entry.target.id) : seen.delete(entry.target.id);
+        const first = [...byId.keys()].find((id) => seen.has(id));
+        if (!first) return;
+        for (const link of links) link.removeAttribute("aria-current");
+        const active = byId.get(first);
+        active.setAttribute("aria-current", "true");
+        const bar = aside.querySelector("ul");
+        if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: active.offsetLeft - 16 });
+      },
+      { rootMargin: "-20% 0px -70% 0px" }
+    );
+    for (const id of byId.keys()) {
+      const target = document.getElementById(id);
+      if (target) observer.observe(target);
+    }
+    return main;
+  };
+
+  const apiPage = () => {
+    const tags = document.querySelector("main .api-nav");
+    const sections = [...document.querySelectorAll("main > section.band[id^='tag-']")];
+    if (!tags || !sections.length || document.querySelector(".side-layout")) return;
+    const aside = make("nav", { className: "side-nav", ariaLabel: "API sections" });
+    aside.append(make("p", { className: "side-title" }, "Endpoints"));
+    const list = make("ul");
+    for (const section of sections) {
+      const title = section.querySelector("h2")?.textContent.trim() || section.id;
+      const count = section.querySelectorAll(".api-op").length;
+      const item = make("li");
+      const link = make("a", { href: `#${section.id}` }, title);
+      if (count) link.append(make("span", { className: "side-count" }, String(count)));
+      item.append(link);
+      list.append(item);
+    }
+    aside.append(list);
+    tags.hidden = true;
+    sideLayout(aside, sections);
+  };
+
+  const helpArticle = async () => {
+    const article = document.querySelector("main > article.help-article");
+    if (!article || document.querySelector(".side-layout")) return;
+    const nodes = [article];
+    let next = article.nextElementSibling;
+    while (next && next.matches("section.band")) {
+      nodes.push(next);
+      next = next.nextElementSibling;
+    }
+    let html;
+    try {
+      html = await (await fetch("/docs", { credentials: "same-origin" })).text();
+    } catch {
+      return;
+    }
+    const index = new DOMParser().parseFromString(html, "text/html");
+    const groups = [...index.querySelectorAll("main section.help-category")];
+    if (!groups.length) return;
+    const aside = make("nav", { className: "side-nav side-help", ariaLabel: "Help center" });
+    aside.append(make("a", { className: "side-title side-home", href: "/docs" }, "Help center"));
+    let current;
+    for (const group of groups) {
+      const details = make("details");
+      const summary = make("summary", {}, group.querySelector("h2")?.textContent.trim() || "");
+      const list = make("ul");
+      for (const card of group.querySelectorAll(".help-cards > li > a")) {
+        const link = make("a", { href: new URL(card.getAttribute("href"), location.origin).pathname }, card.textContent.trim());
+        if (link.getAttribute("href") === location.pathname) {
+          current = link;
+          details.open = true;
+        }
+        const item = make("li");
+        item.append(link);
+        list.append(item);
+      }
+      details.append(summary, list);
+      aside.append(details);
+    }
+    sideLayout(aside, nodes, current);
+  };
+
+  const hoverMenus = () => {
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    for (const group of document.querySelectorAll(".site-header [data-nav-group]")) {
+      if (group.dataset.hover) continue;
+      group.dataset.hover = "1";
+      const trigger = group.querySelector("button");
+      let timer;
+      let openedAt = 0;
+      const set = (open) => {
+        trigger.setAttribute("aria-expanded", String(open));
+        group.toggleAttribute("data-open", open);
+      };
+      group.addEventListener("pointerenter", () => {
+        if (window.innerWidth < 761) return;
+        clearTimeout(timer);
+        for (const other of document.querySelectorAll(".site-header [data-nav-group][data-open]")) {
+          if (other !== group) {
+            other.removeAttribute("data-open");
+            other.querySelector("button").setAttribute("aria-expanded", "false");
+          }
+        }
+        if (!group.hasAttribute("data-open")) {
+          openedAt = Date.now();
+          set(true);
+        }
+      });
+      group.addEventListener("pointerleave", () => {
+        if (window.innerWidth < 761) return;
+        timer = setTimeout(() => set(false), 180);
+      });
+      group.addEventListener(
+        "click",
+        (event) => {
+          if (event.target.closest("button") === trigger && Date.now() - openedAt < 600) event.stopPropagation();
+        },
+        true
+      );
+    }
+  };
+
+  const roundFour = () => {
+    const path = location.pathname;
+    const heroEyebrow = document.querySelector("main > section.hero > .eyebrow");
+    const crumb = document.querySelector("main :is(.issue-crumb, .help-crumb)");
+    if (heroEyebrow && crumb && !crumb.closest(".hero")) {
+      crumb.classList.add("eyebrow", "hero-crumb");
+      heroEyebrow.replaceWith(crumb);
+    }
+    const previews = document.querySelector("main .brand-previews");
+    if (previews) {
+      const list = previews.closest("section")?.querySelector("ul.check-list");
+      if (list && [...list.querySelectorAll("a")].every((link) => previews.querySelector(`a[href="${link.getAttribute("href")}"]`))) list.hidden = true;
+    }
+    for (const column of document.querySelectorAll("main .roadmap-column")) {
+      const items = [...column.querySelectorAll(".roadmap-item")];
+      if (items.length <= 4 || column.querySelector(".roadmap-more")) continue;
+      for (const item of items.slice(4)) item.hidden = true;
+      const more = make("button", { type: "button", className: "roadmap-more" }, `Show all ${items.length}`);
+      more.addEventListener("click", () => {
+        for (const item of items) item.hidden = false;
+        more.remove();
+        items[4].querySelector("a")?.focus();
+      });
+      column.append(more);
+    }
+    for (const para of document.querySelectorAll("main p")) {
+      if (para.querySelectorAll("a").length >= 3 && (para.textContent.match(/ · /g) || []).length >= 2) para.classList.add("dot-links");
+    }
+    const plans = document.querySelector("main .plans");
+    if (plans && !plans.querySelector(".btn-primary")) {
+      const featured = plans.querySelector(".plan:has(.plan-badge) .btn") || plans.querySelector(".plan .btn");
+      featured?.classList.replace("btn-secondary", "btn-primary");
+    }
+    for (const block of document.querySelectorAll("main .tool-code .code-block")) {
+      if (block.dataset.fade) continue;
+      block.dataset.fade = "1";
+      const update = () => block.classList.toggle("is-clipped", block.scrollHeight - block.scrollTop - block.clientHeight > 4);
+      block.addEventListener("scroll", update, { passive: true });
+      new MutationObserver(update).observe(block, { childList: true, characterData: true, subtree: true });
+      update();
+    }
+    if (/^\/blog\/[^/]+$/.test(path)) {
+      const last = [...document.querySelectorAll("main > section.band")].pop();
+      const back = last?.querySelector('a[href$="/blog"]');
+      if (last && back && !last.querySelector("h2")) {
+        const link = make("a", { href: back.getAttribute("href"), className: "link-arrow" }, "All guides ");
+        link.append(make("span", { className: "arrow", ariaHidden: "true" }, "→"));
+        const para = make("p", { className: "post-back" });
+        para.append(link);
+        last.replaceChildren(para);
+        last.classList.add("post-end");
+      }
+    }
+  };
+
   const run = () => {
     if (document.documentElement.dataset.look !== "new") return;
     const table = document.querySelector("table.compare");
@@ -1110,6 +1301,10 @@
     methodologyGroups();
     linkRows();
     roundThree();
+    hoverMenus();
+    roundFour();
+    if (location.pathname === "/docs/api") apiPage();
+    if (/^\/docs\/[^/]+$/.test(location.pathname)) helpArticle();
     const page = {
       "/small-business-seo-audit": smallBusiness,
       "/rendered-vs-static-seo-audit": renderedVsStatic,

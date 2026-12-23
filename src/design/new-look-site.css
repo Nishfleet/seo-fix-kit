@@ -2390,3 +2390,332 @@
 :root[data-look="new"] body:has(.site-header) main :is(p, li, dd) {
   text-wrap: pretty;
 }
+
+/* Round 4: side navigation for long reference pages and help articles. */
+:root[data-look="new"] body:has(.site-header) main .side-layout {
+  align-items: start;
+  column-gap: 56px;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-body > :first-child {
+  margin-top: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-nav {
+  align-self: start;
+  max-height: calc(100vh - var(--header-height) - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px 0 24px;
+  position: sticky;
+  top: calc(var(--header-height) + 16px);
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-title {
+  color: var(--ink-3);
+  display: block;
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  margin: 0 0 8px;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-nav ul {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-nav li a {
+  align-items: baseline;
+  border-radius: 6px;
+  color: var(--ink-2);
+  display: flex;
+  font-size: 14px;
+  gap: 8px;
+  justify-content: space-between;
+  line-height: 1.35;
+  padding: 6px 10px;
+  text-decoration: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-nav li a:hover {
+  background: var(--surface-well);
+  color: var(--ink);
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-nav li a[aria-current] {
+  background: var(--surface-well);
+  color: var(--accent);
+  font-weight: var(--weight-semibold);
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-count {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-regular);
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-help details {
+  border-top: 1px solid var(--line-2);
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-help summary {
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  padding: 10px 10px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-help summary::after {
+  color: var(--ink-3);
+  content: "+";
+  float: right;
+  font-weight: var(--weight-regular);
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-help details[open] > summary::after {
+  content: "−";
+}
+
+@media (max-width: 1000px) {
+  :root[data-look="new"] body:has(.site-header) main .side-layout {
+    display: block;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-help {
+    display: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help) {
+    background: var(--bg);
+    border-bottom: 1px solid var(--line-2);
+    margin: 0 -20px;
+    max-height: none;
+    overflow: visible;
+    padding: 0 20px;
+    top: var(--header-height);
+    z-index: 3;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help) .side-title {
+    display: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help) ul {
+    display: flex;
+    gap: 4px;
+    margin: 0;
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+    overflow-x: auto;
+    padding: 8px 32px 8px 0;
+    scrollbar-width: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help) li a {
+    white-space: nowrap;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help) .side-count {
+    display: none;
+  }
+}
+
+@media (max-width: 1000px) {
+  :root[data-look="new"]:has(.side-nav:not(.side-help)) {
+    scroll-padding-top: calc(var(--header-height) + 72px);
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-help summary {
+  align-items: baseline;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-help summary::after {
+  float: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-body > .band:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+@media (max-width: 640px) {
+  :root[data-look="new"] body:has(.site-header) main .api-params thead {
+    display: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-params tr {
+    border-bottom: 1px solid var(--line-2);
+    display: grid;
+    gap: 2px 12px;
+    grid-template-columns: auto 1fr;
+    padding: 10px 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td) {
+    border: 0;
+    padding: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):first-child code {
+    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):nth-child(2) {
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Round 4: page structure. */
+:root[data-look="new"] body:has(.site-header) main .hero-crumb {
+  font-size: 14px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .hero-crumb a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .hero-crumb a:hover {
+  text-decoration: underline;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.issue-body, .help-article) {
+  max-width: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.issue-body, .help-article) > * {
+  max-width: 760px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .issue-cards > li:only-child {
+  grid-column: 1 / -1;
+}
+
+:root[data-look="new"] body:has(.site-header) main .growth-grid {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+:root[data-look="new"] body:has(.site-header) main .brand-previews {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+:root[data-look="new"] body:has(.site-header) main .brand-previews + p {
+  margin-top: 24px;
+}
+
+@media (max-width: 640px) {
+  :root[data-look="new"] body:has(.site-header) main .brand-previews {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .roadmap-more {
+  background: var(--surface);
+  border: 0;
+  border-radius: 8px;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  margin-top: 8px;
+  min-height: 44px;
+  width: 100%;
+}
+
+:root[data-look="new"] body:has(.site-header) main .roadmap-more:hover {
+  text-decoration: underline;
+}
+
+:root[data-look="new"] body:has(.site-header) main .dot-links a {
+  white-space: nowrap;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tool-code .code-block.is-clipped {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+}
+
+:root[data-look="new"]
+  body:has(.site-header)
+  main
+  :is(pre.api-code, .tool-code-bar, .tool-code .code-block, pre.code-block) {
+  background: var(--surface-well);
+}
+
+:root[data-look="new"] body:has(.site-header) main .byline {
+  color: var(--ink-3);
+  font-size: 14px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .post-end {
+  border-top: 0;
+  padding-top: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) :is(.vs-strengths) {
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) .site-foot nav {
+    gap: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .site-foot nav > a {
+    align-items: center;
+    display: flex;
+    min-height: 40px;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main [hidden] {
+  display: none !important;
+}
+
+:root[data-look="new"] body:has(.site-header) main > .hero:has(.growth-crumbs) > .eyebrow {
+  display: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main > .hero .growth-crumbs {
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .growth-section + .growth-section:not(:has(.growth-grid)) {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 8px;
+}
+
+/* Controls that sit above a divided section keep the section rhythm. */
+:root[data-look="new"]
+  body:has(.site-header)
+  main
+  :is(.growth-actions, .list-filter, .group-chips):not(:has(+ .group-chips)) {
+  margin-bottom: 48px;
+}
+
+@media (max-width: 379px) {
+  :root[data-look="new"] .site-header .brand {
+    gap: 8px;
+  }
+}

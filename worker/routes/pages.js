@@ -1352,6 +1352,7 @@ function publicProductPageHtml({
   eyebrow,
   heading,
   lead,
+  byline = "",
   body,
   faq = [],
   softwareDescription = null,
@@ -1409,6 +1410,7 @@ ${extraLd.join("\n")}
       ul { margin: 0; padding-left: 22px; }
       .eyebrow { margin: 0 0 16px; }
       .lead { color: var(--ink-soft); font-size: clamp(18px, 2.2vw, 22px); line-height: 1.55; margin: 24px 0 0; max-width: 760px; }
+      .byline { color: var(--ink-muted); font-size: 14px; margin: 16px 0 0; }
       .hero { margin-bottom: 48px; }
       .band { border-top: 1px solid var(--line); padding: 40px 0; }
       .band > p:last-child { margin-bottom: 0; }
@@ -1446,7 +1448,12 @@ ${extraLd.join("\n")}
         ${breadcrumbs}
         <p class="eyebrow">${escapeHtml(eyebrow)}</p>
         <h1>${escapeHtml(heading)}</h1>
-        <p class="lead">${escapeHtml(lead)}</p>
+        <p class="lead">${escapeHtml(lead)}</p>${
+          byline
+            ? `
+        <p class="byline">${byline}</p>`
+            : ""
+        }
       </section>
       ${body}
       ${faqSection}
@@ -1943,7 +1950,8 @@ const blogPostHtml = (origin, slug) => {
     description: post.description,
     eyebrow: "Blog",
     heading: post.title,
-    lead: `${post.description} Published ${longDate(post.date)} by the SEO Fix Kit team.`,
+    lead: post.description,
+    byline: `Published <time datetime="${post.date}">${longDate(post.date)}</time> by the SEO Fix Kit team`,
     body: `${post.sections
       .map(
         (section) => `
