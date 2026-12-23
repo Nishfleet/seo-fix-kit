@@ -33,18 +33,29 @@ import { hasFullReportAccess } from "../lib/plan-access.js";
 import { reportInsights } from "../lib/agency-insights.js";
 import { publishedClientSummary } from "../lib/client-summary.js";
 
-const sharePaused = (branding) => {
+const senderName = (branding) => {
   const name = branding?.agencyName;
-  const sender = name && name !== defaultBranding().agencyName ? name : "the sender";
-  return `Sharing for this report is paused. Ask ${sender} for a new link.`;
+  return name && name !== defaultBranding().agencyName ? name : "the sender";
 };
+const sharePaused = (branding) => `Sharing for this report is paused. Ask ${senderName(branding)} for a new link.`;
+const linkGoneText = (branding) =>
+  `This report link was not found or has expired. Ask ${senderName(branding)} for a new link.`;
+const reportGoneText = (branding) => `This report no longer exists. Ask ${senderName(branding)} for a new link.`;
 
 const REPORT_SHARE_PASSWORD_MIN_LENGTH = 10;
 
-const LINK_GONE = "This report link was not found or has expired. Ask the sender for a new link.";
-
-const linkGone = (request, id, error = LINK_GONE) =>
-  clientReportLockedResponse(request, defaultBranding(), { id }, 404, error);
+async function linkGone(request, env, id, domainCheck = null, error = "") {
+  const check = domainCheck || (await clientReportHostAccess(env, request, null));
+  let owner = check.domain?.owner_email || "";
+  if (!owner && check.ok && isSafeUuid(id)) {
+    const row = await env.WAITLIST_DB.prepare(`SELECT owner_email FROM report_share_links WHERE id = ? LIMIT 1`)
+      .bind(id)
+      .first();
+    owner = row?.owner_email || "";
+  }
+  const branding = owner ? await savedBrandingForOwner(env, owner) : defaultBranding();
+  return clientReportLockedResponse(request, branding, { id }, 404, error || linkGoneText(branding));
+}
 
 async function liveShareReportRow(env, share) {
   const row = await env.WAITLIST_DB.prepare(
@@ -279,16 +290,16 @@ const revokeReportShare = revokeOwnedRoute(
 async function getClientReportPdf(request, env) {
   const url = new URL(request.url);
   const id = clientReportShareId(url.pathname, ".pdf");
-  if (!isSafeUuid(id)) return json({ error: LINK_GONE }, 404);
+  if (!isSafeUuid(id)) return json({ error: linkGoneText() }, 404);
   const share = await activeReportShare(env, id);
   const domainCheck = await clientReportHostAccess(env, request, share);
   if (!domainCheck.ok) return json({ error: domainCheck.error }, 404);
-  if (!share) return json({ error: LINK_GONE }, 404);
+  if (!share) return json({ error: linkGoneText() }, 404);
   const branding = await reportBrandingForOwner(env, share.owner_email);
   const shareView = await localizedShare(env, share);
   const reportRow = await liveShareReportRow(env, share);
   if (!reportRow) {
-    return json({ error: "This report no longer exists. Ask the sender for a new link." }, 404);
+    return json({ error: reportGoneText(branding) }, 404);
   }
   if (!(await hasFullReportAccess(env, { ownerEmail: share.owner_email }, share.report_id))) {
     return json({ error: sharePaused(await savedBrandingForOwner(env, share.owner_email)) }, 403);
@@ -313,23 +324,17 @@ async function getClientReportPdf(request, env) {
 async function getClientReport(request, env) {
   const url = new URL(request.url);
   const id = clientReportShareId(url.pathname);
-  if (!isSafeUuid(id)) return linkGone(request, id);
+  if (!isSafeUuid(id)) return linkGone(request, env, id);
 
   const share = await activeReportShare(env, id);
   const domainCheck = await clientReportHostAccess(env, request, share);
-  if (!domainCheck.ok) return linkGone(request, id, domainCheck.error);
-  if (!share) return linkGone(request, id);
+  if (!domainCheck.ok) return linkGone(request, env, id, domainCheck, domainCheck.error);
+  if (!share) return linkGone(request, env, id, domainCheck);
   const branding = await reportBrandingForOwner(env, share.owner_email);
   const shareView = await localizedShare(env, share);
   const reportRow = await liveShareReportRow(env, share);
   if (!reportRow) {
-    return clientReportLockedResponse(
-      request,
-      branding,
-      shareView,
-      404,
-      "This report no longer exists. Ask the sender for a new link."
-    );
+    return clientReportLockedResponse(request, branding, shareView, 404, reportGoneText(branding));
   }
   if (!(await hasFullReportAccess(env, { ownerEmail: share.owner_email }, share.report_id))) {
     const saved = await savedBrandingForOwner(env, share.owner_email);
@@ -370,11 +375,11 @@ async function getClientReport(request, env) {
 async function unlockClientReport(request, env) {
   const url = new URL(request.url);
   const id = clientReportShareId(url.pathname, "/unlock");
-  if (!isSafeUuid(id)) return linkGone(request, id);
+  if (!isSafeUuid(id)) return linkGone(request, env, id);
   const share = await activeReportShare(env, id);
   const domainCheck = await clientReportHostAccess(env, request, share);
-  if (!domainCheck.ok) return linkGone(request, id, domainCheck.error);
-  if (!share) return linkGone(request, id);
+  if (!domainCheck.ok) return linkGone(request, env, id, domainCheck, domainCheck.error);
+  if (!share) return linkGone(request, env, id, domainCheck);
   const branding = await reportBrandingForOwner(env, share.owner_email);
   const shareView = await localizedShare(env, share);
   const parsed = await passwordFromRequest(request);
@@ -674,7 +679,11 @@ async function clientReportHostAccess(env, request, share) {
   if (!(await hasAgencyExtras(env, domain.owner_email)))
     return { ok: false, error: "This report domain is no longer active. Ask the sender for a new link." };
   if (share && domain.owner_email !== share.owner_email)
-    return { ok: false, error: "This report link was not found on this domain. Ask the sender for a new link." };
+    return {
+      ok: false,
+      domain,
+      error: "This report link was not found on this domain. Ask the sender for a new link."
+    };
   return { ok: true, domain };
 }
 
