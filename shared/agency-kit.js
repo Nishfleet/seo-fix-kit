@@ -6,6 +6,7 @@ import { TEASER_AREAS, teaserArea } from "./report-teaser.js";
 import {
   aiTrafficBody,
   brandHeader,
+  DEFAULT_FOOTER_TEXT,
   fullHtml,
   implementationLine,
   metric,
@@ -195,27 +196,28 @@ const PAGE_CSS = `<style>
   .intake-form .trap { left: -9999px; position: absolute; }
 </style>`;
 
-function page({ title, branding, origin, body, t = clientTranslator("en") }) {
+function page({ title, branding, origin, body, t = clientTranslator("en"), label = "" }) {
   const brand = withAbsoluteLogo(normalizeBrandingInput(branding), origin);
   return fullHtml({
     title,
     branding: brand,
     language: t.language,
-    body: `${PAGE_CSS}<main class="shell">${brandHeader(brand, t)}${body}</main>`
+    body: `${PAGE_CSS}<main class="shell">${brandHeader(brand, t, label)}${body}</main>`
   });
 }
 
 function nextStepHtml(proposal, booking, t, locale) {
   if (proposal.answer) return "";
   const step = String(proposal.nextStep || "").trim() || t(booking ? "nextStepBook" : "nextStepReply");
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(proposal.nextStepOn || "")
-    ? formatClientDate(`${proposal.nextStepOn}T12:00:00Z`, {
-        locale: locale?.locale || t.language,
-        timeZone: "UTC",
-        time: false
-      })
-    : "";
-  return `<div class="notice next-step" role="note"><p class="eyebrow">${escapeHtml(t("nextStep"))}</p><p class="next-step-text"><strong>${escapeHtml(step)}</strong></p>${date ? `<p>${escapeHtml(t("nextStepBy", { date }))}</p>` : ""}</div>`;
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(proposal.nextStepOn || "") ? `${proposal.nextStepOn}T12:00:00Z` : "";
+  const tag = locale?.locale || t.language;
+  const date = day ? formatClientDate(day, { locale: tag, timeZone: "UTC", time: false }) : "";
+  const newDate =
+    day && /^en\b/i.test(tag) ? formatClientDate(day, { locale: "en-GB", timeZone: "UTC", time: false }) : date;
+  const by = (value) => escapeHtml(t("nextStepBy", { date: value }));
+  const dateLine =
+    newDate === date ? by(date) : `<span class="cl-old">${by(date)}</span><span class="nl-only">${by(newDate)}</span>`;
+  return `<div class="notice next-step" role="note"><p class="eyebrow">${escapeHtml(t("nextStep"))}</p><p class="next-step-text"><strong>${escapeHtml(step)}</strong></p>${date ? `<p>${dateLine}</p>` : ""}</div>`;
 }
 
 export function proposalHtml({ proposal, branding = {}, origin = "", locale = null }) {
@@ -232,10 +234,11 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
     branding: brand,
     origin,
     t,
+    label: t("proposalEyebrow"),
     body: `
     <section class="cover">
       <div>
-        <p class="eyebrow">${e("proposalEyebrow")}</p>
+        <p class="eyebrow cl-old">${e("proposalEyebrow")}</p>
         <h1>${escapeHtml(proposal.title)}</h1>
         <p class="client-line">${e("proposalFor", { client, agency: brand.agencyName })}<span class="nl-only"> · ${escapeHtml(proposal.host || "")}</span></p>
         ${proposal.note ? `<p>${escapeHtml(proposal.note)}</p>` : ""}
@@ -249,7 +252,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       ${metric(t("site"), proposal.host)}
     </section>
     <section class="section">
-      <div class="section-title"><p class="eyebrow">${e("scopeEyebrow")}</p><h2>${e("weWillFix")}</h2></div>
+      <div class="section-title"><p class="eyebrow cl-old">${e("scopeEyebrow")}</p><h2>${e("weWillFix")}</h2></div>
       <ol class="scope">${items
         .map(
           (item) =>
@@ -258,14 +261,21 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
         .join("")}</ol>
     </section>
     <section class="section">
-      <div class="section-title"><p class="eyebrow">${e("investment")}</p><h2>${e("price")}</h2></div>
+      <div class="section-title"><p class="eyebrow cl-old">${e("investment")}</p><h2>${e("price")}</h2></div>
       <p class="price"><strong>${escapeHtml(formatMoney(proposal.priceCents, proposal.currency))}</strong><span>${e(billing)}</span></p>
       <p>${e("proposalProof")}</p>
       ${nextStepHtml(proposal, booking, t, locale)}
       ${booking ? `<p class="actions"><a class="cta" href="${escapeHtml(booking)}" rel="noopener" target="_blank">${e("bookCall")}</a></p>` : `<p class="muted">${e("replyToGoAhead")}</p>`}
     </section>
-    <footer>${escapeHtml(brand.footerText || t("proposalFooter", { agency: brand.agencyName }))}</footer>`
+    ${proposalFooterHtml(brand, t)}`
   });
+}
+
+function proposalFooterHtml(brand, t) {
+  const named = escapeHtml(t("proposalFooter", { agency: brand.agencyName }));
+  if (brand.footerText && brand.footerText !== DEFAULT_FOOTER_TEXT)
+    return `<footer>${escapeHtml(brand.footerText)}</footer>`;
+  return `<footer><span class="cl-old">${escapeHtml(brand.footerText || named)}</span><span class="nl-only">${named}</span></footer>`;
 }
 
 export function portalLoginHtml({

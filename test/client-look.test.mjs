@@ -137,3 +137,30 @@ test("a dead link page names the problem once", () => {
   assert.equal((body.match(/<h1[\s>]/g) || []).length, 1);
   assert.ok(body.includes(error));
 });
+
+test("a proposal in the new look says Proposal in the header, drops repeated eyebrows, uses day-month dates and names the agency", () => {
+  const html = proposalHtml({
+    branding,
+    proposal: {
+      title: "Local SEO plan",
+      host: "a.example",
+      items: [{ title: "Missing title", area: "Content", severity: "warning" }],
+      priceCents: 145000,
+      nextStepOn: "2027-01-08"
+    }
+  });
+  assert.match(html, /<span class="cl-old">SEO audit report<\/span><span class="nl-only">Proposal<\/span>/);
+  assert.match(html, /<p class="eyebrow cl-old">Proposal<\/p>/);
+  assert.match(html, /<p class="eyebrow cl-old">Scope<\/p><h2>What we will fix<\/h2>/);
+  assert.match(html, /<p class="eyebrow cl-old">Investment<\/p><h2>Price<\/h2>/);
+  assert.match(html, /<span class="cl-old">By Jan 8, 2027<\/span><span class="nl-only">By 8 Jan 2027<\/span>/);
+  assert.match(
+    html,
+    /<footer><span class="cl-old">Prepared for your team\.<\/span><span class="nl-only">Northlight Digital · SEO proposal<\/span><\/footer>/
+  );
+  const custom = proposalHtml({
+    branding: { ...branding, footerText: "Northlight Digital, Leeds" },
+    proposal: { title: "Plan", host: "a.example", items: [], priceCents: 100 }
+  });
+  assert.match(custom, /<footer>Northlight Digital, Leeds<\/footer>/);
+});
