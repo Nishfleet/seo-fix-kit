@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { cleanupExpiredRows } from "../worker/lib/db.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const OWNER = "owner@site.example";
+const DAY = 86_400_000;
+const iso = (ms) => new Date(ms).toISOString();
+
+test("old call rows are pruned and old outreach mail loses its body and address", async () => {
+  const db = createTestD1();
+  const now = Date.now();
+  for (const [day, calls] of [
+    [iso(now - 900 * DAY).slice(0, 10), 3],
+    [iso(now - 10 * DAY).slice(0, 10), 4]
+  ])
+    db.insert("callrail_daily_calls", {
+      owner_email: OWNER,
+      target_host: "site.example",
+      day,
+      landing_path: "/",
+      source: "organic",
+      calls
+    });
+  const message = (id, status, at) =>
+    db.insert("outreach_messages", {
+      id,
+      owner_email: OWNER,
+      site_domain: "site.example",
+      prospect_domain: "blog.net",
+      to_email: "ed@blog.net",
+      subject: "Hi",
+      body: "Hello Ed",
+      step: 0,
+      provider: "google",
+      status,
+      send_at: at,
+      sent_at: status === "sent" ? at : null,
+      created_at: at
+    });
+  message("old", "sent", iso(now - 400 * DAY));
+  message("new", "sent", iso(now - 10 * DAY));
+  await cleanupExpiredRows({ WAITLIST_DB: db });
+  assert.deepEqual(
+    db.rows("SELECT calls FROM callrail_daily_calls").map((row) => row.calls),
+    [4]
+  );
+  assert.deepEqual(db.rows("SELECT id, to_email, body FROM outreach_messages ORDER BY id"), [
+    { id: "new", to_email: "ed@blog.net", body: "Hello Ed" },
+    { id: "old", to_email: "", body: "" }
+  ]);
+});

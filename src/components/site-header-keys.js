@@ -1,4 +1,4 @@
-const HOVER = "(hover: hover) and (pointer: fine) and (min-width: 761px)";
+const HOVER = "(hover: hover) and (pointer: fine) and (min-width: 961px)";
 
 /** @param {HTMLElement} root */
 export const focusablesIn = (root) =>
@@ -38,7 +38,7 @@ export function wireHeader({ nav, button, state, setOpen, setGroup }) {
   listen(document, "click", (event) => {
     if (!(/** @type {Element} */ (event.target).closest("[data-nav-group]"))) setGroup(() => null);
   });
-  listen(window.matchMedia("(min-width: 761px)"), "change", () => {
+  listen(window.matchMedia("(min-width: 961px)"), "change", () => {
     setOpen(false);
     setGroup(() => null);
   });

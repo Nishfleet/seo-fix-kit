@@ -145,7 +145,7 @@ function renderPreview(preview, measure) {
   }
 }
 
-const NOTE_LABELS = { error: "Fix", warn: "Check", info: "Tip" };
+const NOTE_LABELS = { fail: "Didn’t run", error: "Fix", warn: "Check", info: "Tip" };
 
 function breakable(text) {
   return esc(text).replace(/(\/+|\.|\?|&amp;|=)/g, "$1<wbr>");
@@ -153,12 +153,12 @@ function breakable(text) {
 
 function renderNotes(notes) {
   if (!notes.length) return `<p class="tool-ok"><span aria-hidden="true">✓</span> No problems found.</p>`;
-  const order = { error: 0, warn: 1, info: 2 };
+  const order = { fail: -1, error: 0, warn: 1, info: 2 };
   return `<ul class="tool-notes">${[...notes]
     .sort((a, b) => order[a.level] - order[b.level])
     .map(
       (note) =>
-        `<li class="note-${note.level}"><span class="note-tag">${NOTE_LABELS[note.level]}</span>${note.href ? `<a href="${note.href}">${esc(note.text)}</a>` : esc(note.text)}</li>`
+        `<li class="note-${note.level}"><span class="note-tag">${NOTE_LABELS[note.level]}</span>${note.href ? `<a href="${note.href}">${esc(note.text)}</a>` : esc(note.text)}${note.level === "fail" ? ` <button class="btn btn-secondary btn-sm" type="button" data-tool-retry>Try again</button>` : ""}</li>`
     )
     .join("")}</ul>`;
 }
@@ -179,21 +179,25 @@ export function renderOutput(result, { measure = estimateTextWidth } = {}) {
     : "";
   const warnings = result.notes.filter((note) => note.level === "warn").length;
   const waiting = result.checked === false;
-  const status = errors
-    ? `${errors} thing${errors === 1 ? "" : "s"} to fix`
-    : warnings
-      ? `${warnings} thing${warnings === 1 ? "" : "s"} to check`
-      : waiting
-        ? "Ready to check"
-        : result.checked
-          ? "Checked"
-          : "Ready to use";
+  const failedRun = result.notes.some((note) => note.level === "fail");
+  const status = failedRun
+    ? "The check didn’t run"
+    : errors
+      ? `${errors} thing${errors === 1 ? "" : "s"} to fix`
+      : warnings
+        ? `${warnings} thing${warnings === 1 ? "" : "s"} to check`
+        : waiting
+          ? "Ready to check"
+          : result.checked
+            ? "Checked"
+            : "Ready to use";
   const notes = renderNotes(result.notes);
-  return `<p class="tool-status${errors ? " has-errors" : waiting ? " is-waiting" : ""}">${esc(status)}</p>
-        ${errors || warnings ? notes : ""}
+  const lead = failedRun || errors || warnings;
+  return `<p class="tool-status${failedRun ? " is-failed" : errors ? " has-errors" : waiting ? " is-waiting" : ""}">${esc(status)}</p>
+        ${lead ? notes : ""}
         ${renderPreview(result.preview, measure)}
         ${code}
-        ${errors || warnings ? "" : notes}`;
+        ${lead ? "" : notes}`;
 }
 
 export function renderChecklist(checklist) {

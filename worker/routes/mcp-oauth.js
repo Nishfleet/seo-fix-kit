@@ -8,6 +8,7 @@ import { hourWindow, randomHex } from "../lib/text.js";
 import { plainPageHtml } from "../lib/plain-page.js";
 import { betaLogout } from "./access.js";
 import { insertApiToken, randomApiTokenSecret } from "./developer-api.js";
+import { CMS_READ_SCOPE, CMS_WRITE_SCOPE } from "../../shared/cms-scopes.js";
 
 export const OAUTH_SCOPE = "seofixkit";
 export const MCP_OAUTH_SCOPE = "mcp:oauth";
@@ -395,7 +396,7 @@ export async function authorizePage(request, env) {
   const signedInAs = `<p class="who">Signed in as <strong>${escapeHtml(access.ownerEmail)}</strong>. <button class="link" type="submit" form="switch-account">Not you? Use another account</button></p>`;
   const abilities = extension
     ? "<li>show the open problems, assignee and 28-day clicks for the page you're viewing</li><li>approve AI fixes and re-check that page</li>"
-    : "<li>check pages and run audits of your verified sites</li><li>read your sites, reports, problems, fixes and big crawls, and your connected Search Console and Bing data</li><li>make the same changes you can make in your account, such as fixes, site settings and posts</li>";
+    : "<li>check pages and run audits of your verified sites</li><li>read your sites, reports, problems, fixes and big crawls, and your connected Search Console and Bing data</li><li>make the same changes you can make in your account, such as fixes, site settings and posts</li><li>change titles, descriptions and redirects on the sites you connected, each of which you can undo</li>";
   const response = htmlPage(
     extension ? "Connect the Chrome extension" : "Connect your AI assistant",
     `${
@@ -410,7 +411,11 @@ ${signedInAs}
 <ul>${abilities}</ul>
 ${paid ? "" : `<p class="small">You're not on a paid plan yet, so it gets previews: scores and problem counts. <a href="/pricing">See plans</a></p>`}
 <form id="switch-account" method="post" action="/oauth/authorize/switch-account">${hidden}</form>
-<form method="post" action="/oauth/authorize">${hidden}<div class="row"><a class="button secondary" href="${escapeHtml(cancel.toString())}">Cancel</a><button type="submit">Allow</button></div></form>
+<form method="post" action="/oauth/authorize">${hidden}${
+      extension
+        ? ""
+        : '<p class="small"><label><input type="checkbox" name="cms_read_only" value="1"> Read-only (can\'t change connected sites)</label></p>'
+    }<div class="row"><a class="button secondary" href="${escapeHtml(cancel.toString())}">Cancel</a><button type="submit">Allow</button></div></form>
 <p class="small">Disconnect any time under <a href="/beta/developers">Developer API</a> in your account.${extension ? ` Extension ID: ${escapeHtml(returnsTo.split(".")[0])}.` : ""}</p>`,
     { formTarget }
   );
@@ -473,7 +478,8 @@ export function resumeAuthorize(request) {
 export async function approveAuthorize(request, env) {
   const url = new URL(request.url);
   if (!sentFromOwnPage(request, url)) return errorPage("This form must be sent from SEO Fix Kit.", 403);
-  const params = authorizeParams(await readForm(request));
+  const form = await readForm(request);
+  const params = authorizeParams(form);
   const checked = await validateAuthorize(env, params, url.origin);
   if (checked.page) return checked.page;
   if (checked.redirect) return checked.redirect;
@@ -492,13 +498,15 @@ export async function approveAuthorize(request, env) {
       checked.redirectUri,
       params.code_challenge,
       new Date(Date.now() + CODE_TTL_SECONDS * 1000).toISOString(),
-      isExtension(params) ? EXTENSION_SCOPE : null,
+      isExtension(params) ? EXTENSION_SCOPE : String(form.cms_read_only || "") === "1" ? CMS_READ_SCOPE : null,
       access.signInMethod === "sso" ? 1 : 0
     )
     .run();
   return redirectWithParams(checked.redirectUri, { code, state: params.state, iss: url.origin });
 }
 
+/** @param {string | null | undefined} granted the scope saved on the code or refresh token */
+const mcpScopes = (granted) => (granted === CMS_READ_SCOPE ? [MCP_OAUTH_SCOPE] : [MCP_OAUTH_SCOPE, CMS_WRITE_SCOPE]);
 const refreshExpiry = () => new Date(Date.now() + REFRESH_TOKEN_DAYS * 86_400_000).toISOString();
 const accessExpiry = () => new Date(Date.now() + ACCESS_TOKEN_SECONDS * 1000).toISOString();
 const newRefreshToken = () => `sfk_refresh_${randomHex(32)}`;
@@ -545,7 +553,7 @@ export async function exchangeToken(request, env) {
         viaSso,
         expiresInDays: EXTENSION_TOKEN_DAYS
       })
-    : await insertApiToken(env, row.owner_email, label, [MCP_OAUTH_SCOPE], {
+    : await insertApiToken(env, row.owner_email, label, mcpScopes(row.scope), {
         viaSso,
         expiresInSeconds: ACCESS_TOKEN_SECONDS
       });

@@ -19,6 +19,13 @@ import { body, optionalEmail, parseJsonBody, text } from "./validation.js";
 import { teamAccessDecision } from "../../shared/team-access.js";
 import { effectiveSignIn, passkeyGateFor } from "./workspace-security.js";
 import { READ_ONLY_SCOPE, readOnlyKeyAllows } from "../../shared/read-only-keys.js";
+import {
+  CMS_READ_SCOPE,
+  CMS_SCOPE_MESSAGES,
+  CMS_WRITE_SCOPE,
+  cmsScopeFor,
+  scopesAllowCms
+} from "../../shared/cms-scopes.js";
 import { ipAccessStatus } from "./ip-allowlist.js";
 import { SSO_SESSION_METHODS, ssoRequiredForEmail } from "./sso-required.js";
 import { memberHostsFor, siteScopeBlock } from "./team-sites.js";
@@ -358,6 +365,16 @@ function extensionOnlyKey(scopesJson) {
 
 export { READ_ONLY_SCOPE, readOnlyKeyAllows };
 
+/** @param {string} scopesJson @returns {string[]} */
+function parseScopes(scopesJson) {
+  try {
+    const scopes = JSON.parse(scopesJson || "[]");
+    return Array.isArray(scopes) ? scopes.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
 function readOnlyKey(scopesJson) {
   try {
     const scopes = JSON.parse(scopesJson || "[]");
@@ -417,6 +434,10 @@ async function apiAccessStatus(request, env) {
       error:
         "This API key is read-only, so it can't change anything: no fixes, rollbacks, audits, site changes or posts. Use a read-write key for this."
     };
+  const scopes = parseScopes(row.scopes_json);
+  const cmsScope = cmsScopeFor(request.method, pathname);
+  if (cmsScope && !scopesAllowCms(scopes, cmsScope))
+    return { ok: false, status: 403, code: "API_KEY_SCOPE", error: CMS_SCOPE_MESSAGES[cmsScope] };
   if (seenLongAgo(row.last_used_at, now))
     await env.WAITLIST_DB.prepare(`UPDATE api_tokens SET last_used_at = ?, updated_at = ? WHERE id = ?`)
       .bind(now, now, row.id)
@@ -440,7 +461,8 @@ async function apiAccessStatus(request, env) {
     accessMode: "api",
     sessionHash: row.token_hash,
     apiTokenId: row.id,
-    readOnly: readOnlyKey(row.scopes_json)
+    readOnly: readOnlyKey(row.scopes_json),
+    cms: { read: scopesAllowCms(scopes, CMS_READ_SCOPE), write: scopesAllowCms(scopes, CMS_WRITE_SCOPE) }
   };
 }
 

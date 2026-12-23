@@ -26,6 +26,7 @@
     "cf:dry-run": "cf deploy --dry-run",
     "submit:indexnow": "node server/submit-index-now.js",
     "push:keys": "node server/generate-vapid-keys.js",
+    "billing-states": "node server/generate-billing-states-doc.js",
     "integration-events": "node server/generate-integration-events.js && prettier --write integrations/zapier/events.js integrations/n8n/nodes/events.js",
     "sdk": "node server/generate-sdk.js && prettier --write integrations/sdk-js",
     "schema-vocab": "node server/schema-vocab.js",

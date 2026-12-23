@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import test from "node:test";
 import { WIDGET_FORM_HEIGHTS, widgetEmbedCode, widgetFormHeight } from "../shared/audit-widget-embed.js";
 import { browserLaunchError } from "../shared/failure-modes.js";
@@ -48,6 +49,39 @@ function widgetCheck(env, audit, fields = { url: "visitor.example", email: "visi
   });
   return widgetCheckHandler({ audit, isPrivateHost: async () => false })(request, env, { id: WIDGET }, ORIGIN, ctx);
 }
+
+/** @param {Buffer} png an 8-bit RGBA, non-interlaced PNG */
+const pngPixels = (png) => {
+  const width = png.readUInt32BE(16);
+  const height = png.readUInt32BE(20);
+  assert.deepEqual([...png.subarray(24, 29)], [8, 6, 0, 0, 0], "8-bit RGBA, not interlaced");
+  const chunks = [];
+  for (let at = 8; at < png.length; at += png.readUInt32BE(at) + 12)
+    if (png.toString("latin1", at + 4, at + 8) === "IDAT")
+      chunks.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
+  const raw = inflateSync(Buffer.concat(chunks));
+  const stride = width * 4;
+  const out = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[y * (stride + 1)];
+    for (let x = 0; x < stride; x += 1) {
+      const value = raw[y * (stride + 1) + 1 + x];
+      const left = x >= 4 ? out[y * stride + x - 4] : 0;
+      const up = y > 0 ? out[(y - 1) * stride + x] : 0;
+      const corner = x >= 4 && y > 0 ? out[(y - 1) * stride + x - 4] : 0;
+      const guess = left + up - corner;
+      const paeth =
+        Math.abs(guess - left) <= Math.abs(guess - up) && Math.abs(guess - left) <= Math.abs(guess - corner)
+          ? left
+          : Math.abs(guess - up) <= Math.abs(guess - corner)
+            ? up
+            : corner;
+      const predictor = [0, left, up, (left + up) >> 1, paeth][filter];
+      out[y * stride + x] = (value + predictor) & 255;
+    }
+  }
+  return out;
+};
 
 const leads = (db) => db.prepare("SELECT email, url, score, problems FROM widget_leads").all();
 
@@ -319,6 +353,83 @@ test("the widget shows its result before writing it and moves focus to the resul
       outline: "solid",
       formHidden: true
     });
+
+    await page.goto("https://widget.test/embed");
+    await page.fill("#url", "visitor.example");
+    await page.fill("#email", "visitor@example.org");
+    await page.waitForTimeout(1300);
+    await page.getByRole("button", { name: "Check my site" }).click();
+    await page.locator("#result h1").waitFor();
+    assert.deepEqual(
+      await page.evaluate(() => {
+        const heading = document.querySelector("#result h1");
+        return {
+          focused: document.activeElement === heading,
+          focusVisible: heading.matches(":focus-visible"),
+          outline: getComputedStyle(heading).outlineStyle
+        };
+      }),
+      { focused: true, focusVisible: false, outline: "none" },
+      "a mouse click still moves focus to the result, without a ring around it"
+    );
+  } finally {
+    await browser.close();
+  }
+});
+
+test("after a server or network error the widget puts focus back on its button", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    let answer = null;
+    await page.route("https://widget.test/**", (route) => route.abort());
+    await page.route("https://widget.test/embed", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: widgetPageHtml("https://widget.test", { id: WIDGET, brand: { name: "", color: "#0f7a56" } })
+      })
+    );
+    await page.route(`https://widget.test/api/embed/${WIDGET}/check`, (route) => answer(route));
+    await page.goto("https://widget.test/embed");
+    await page.fill("#url", "visitor.example");
+    await page.fill("#email", "visitor@example.org");
+    await page.waitForTimeout(1300);
+    const submit = page.getByRole("button", { name: "Check my site" });
+    for (const [outcome, respond, message] of [
+      [
+        "429",
+        (route) => route.fulfill({ status: 429, contentType: "application/json", body: "{}" }),
+        "Too many checks from here right now. Try again in a few minutes."
+      ],
+      [
+        "422",
+        (route) =>
+          route.fulfill({
+            status: 422,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "We couldn’t load that page." })
+          }),
+        "We couldn’t load that page."
+      ],
+      [
+        "network",
+        (route) => route.abort("internetdisconnected"),
+        "We couldn’t reach the checker. Check your connection and try again."
+      ]
+    ]) {
+      answer = respond;
+      await submit.click();
+      await page.waitForFunction(() => !document.querySelector("#check button").disabled);
+      assert.deepEqual(
+        await page.evaluate(() => ({
+          error: document.getElementById("error").textContent,
+          focus: document.activeElement?.tagName,
+          invalid: [...document.querySelectorAll("[aria-invalid]")].length
+        })),
+        { error: message, focus: "BUTTON", invalid: 0 },
+        outcome
+      );
+    }
   } finally {
     await browser.close();
   }
@@ -405,7 +516,7 @@ test("the score card shows a drop in a neutral tone and says plainly when there 
   assert.match(empty, /The first score appears after the next check/);
 });
 
-test("the score page keeps its change pill on one line and never starts a meta line with a dot, from 320 to 1280", async () => {
+test("the score page shows a green 14px change pill on one line and never starts a meta line with a dot, from 320 to 1280", async () => {
   const siteCss = ["tokens", "base", "site"]
     .map((name) => readFileSync(new URL(`../src/design/${name}.css`, import.meta.url), "utf8"))
     .join("\n");
@@ -444,9 +555,19 @@ test("the score page keeps its change pill on one line and never starts a meta l
           lineStarts: spans
             .filter((span, index) => index === 0 || span.offsetTop > spans[index - 1].offsetTop)
             .map((span) => span.textContent.trim()[0]),
-          overflow: document.documentElement.scrollWidth - window.innerWidth
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          pill: (({ color, fontSize, fontWeight }) => ({ color, fontSize, fontWeight }))(
+            getComputedStyle(document.querySelector(".score-change"))
+          ),
+          outOf: getComputedStyle(document.querySelector(".score-out")).fontSize
         };
       });
+      assert.deepEqual(
+        layout.pill,
+        { color: "rgb(15, 122, 86)", fontSize: "14px", fontWeight: "600" },
+        `${width}px: the change pill is green and smaller than the score`
+      );
+      assert.equal(layout.outOf, "20px", `${width}px: "/100" keeps its own size`);
       assert.equal(layout.pillLines, 1, `${width}px: the pill stays on one line`);
       assert.deepEqual(layout.spanLines, [1, 1, 1], `${width}px: each meta item stays whole`);
       assert.ok(!layout.lineStarts.includes("·"), `${width}px: no line starts with a dot`);
@@ -823,6 +944,45 @@ test("signing in partway through an app or extension connect names what is being
   assert.equal(spoofed.app, "");
   assert.doesNotMatch(spoofed.html, /Evil Corp/);
   assert.equal((await served("", "/beta")).html, shellHtml, "other workspace pages are left alone");
+});
+
+test("the browser tab icon is the pixel-fitted mark: plain pages link the SVG with the .ico as fallback", () => {
+  const plain = plainPageHtml({ title: "Signing in", body: "<h1>Opening SEO Fix Kit…</h1>" });
+  assert.match(
+    plain,
+    /<link rel="icon" href="\/favicon\.ico" sizes="32x32"><link rel="icon" href="\/favicon\.svg" type="image\/svg\+xml">/
+  );
+  const ico = readFileSync(new URL("../public/favicon.ico", import.meta.url));
+  const frames = new Map(
+    Array.from({ length: ico.readUInt16LE(4) }, (_, index) => {
+      const entry = 6 + index * 16;
+      return [
+        ico[entry] || 256,
+        ico.subarray(ico.readUInt32LE(entry + 12), ico.readUInt32LE(entry + 12) + ico.readUInt32LE(entry + 8))
+      ];
+    })
+  );
+  assert.deepEqual(
+    [...frames.keys()].sort((a, b) => a - b),
+    [16, 32, 48]
+  );
+  for (const size of [16, 32]) {
+    const frame = frames.get(size);
+    const header = frame.readUInt32LE(0);
+    assert.equal(frame.readUInt16LE(14), 32, `${size}px frame is 32-bit`);
+    const icoPixels = Buffer.alloc(size * size * 4);
+    for (let y = 0; y < size; y += 1)
+      for (let x = 0; x < size; x += 1) {
+        const from = header + ((size - 1 - y) * size + x) * 4;
+        const to = (y * size + x) * 4;
+        icoPixels.set([frame[from + 2], frame[from + 1], frame[from], frame[from + 3]], to);
+      }
+    assert.deepEqual(
+      icoPixels,
+      pngPixels(readFileSync(new URL(`../extension/icons/icon-${size}.png`, import.meta.url))),
+      `${size}px frame`
+    );
+  }
 });
 
 test("the connect flow keeps one mark: the plain pages draw the favicon's green tile, and connect sign-in shows it", () => {
