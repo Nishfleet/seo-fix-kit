@@ -26,7 +26,7 @@ export function accessLinkMessage({ ownerEmail, accessUrl, code, expiresMinutes,
   const other = t(
     `Signing in on another device, or in the installed app? Enter this code on the sign-in page instead: ${code}`
   );
-  const text = [ask, "", accessUrl, "", enter, "", expiry, ignore].join("\n");
+  const text = [ask, "", accessUrl, "", enter, "", expiry, "", ignore].join("\n");
   const html = [
     emailEyebrow(t("Sign in"), "accent", { look }),
     emailHeading(t("Sign in to SEO Fix Kit"), { look }),

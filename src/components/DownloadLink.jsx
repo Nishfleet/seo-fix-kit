@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { downloadFile } from "../api.js";
 
-/** @param {{ href: string, filename?: string, className?: string, children: import("react").ReactNode }} props */
-export function DownloadLink({ href, filename, className, children }) {
+/** @param {{ href: string, filename?: string, className?: string, label?: string, children: import("react").ReactNode }} props */
+export function DownloadLink({ href, filename, className, children, label = undefined }) {
   const [state, setState] = useState({ busy: false, error: "" });
   return (
     <>
       <a
         aria-busy={state.busy || undefined}
+        aria-label={label}
         className={className}
         download={filename || true}
         href={href}

@@ -159,6 +159,12 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
                 <span className="app-account-email">{who}</span>
               </p>
             )}
+            {newLook && ownerEmail && (
+              <div className="app-more-prefs">
+                <WorkspaceSwitcher />
+                <UiLanguagePicker onEmailLanguage={saveEmailLanguage} />
+              </div>
+            )}
             <nav aria-label="More pages" className="app-more-nav">
               {rest.map((item) => link(item))}
               <button

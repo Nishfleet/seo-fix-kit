@@ -269,6 +269,8 @@ function criticalCopy({ critical, host, title = "", locked }, t) {
   return { subject, headline };
 }
 
+const noteText = (note) => (note[1] ? `${note[0]} (${note[1]})` : note[0] || "");
+
 /** @param {{ report: any, job: any, appOrigin: string, unsubscribeUrl: string, served: import("../../shared/served-error.js").ServedError, t?: (text: string) => string, look?: string }} input
  */
 function buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, served, t = same, look = "" }) {
@@ -413,7 +415,7 @@ function buildAuditEmail({
           t("Score"),
           `${score}`,
           scoreDelta > 0 ? GOOD : scoreDelta < 0 ? BAD : INK,
-          scoreDelta ? `${t("out of 100")} (${change})` : t("out of 100")
+          scoreDelta ? [t("out of 100"), change] : [t("out of 100")]
         ],
         criticalCount ? [t("Critical changes"), String(criticalCount), BAD, ""] : null,
         fixedCount || !changeRows ? [t("Fixed"), String(fixedCount), fixedCount ? GOOD : INK, ""] : null,
@@ -421,21 +423,27 @@ function buildAuditEmail({
         criticalCount ? null : [t("Still open"), String(stillOpen), INK, ""]
       ].filter((stat) => stat !== null)
     : [
-        [t("Score"), `${score}`, INK, t("out of 100")],
+        [t("Score"), `${score}`, INK, [t("out of 100")]],
         [t("Problems"), String(openCount), openCount ? BAD : GOOD, ""],
         [t("Pages checked"), String(pagesScanned), INK, ""]
       ];
 
+  const narrow = stats.length >= 4;
+  const noteStyle = `color:${MUTED};font-size:12px;font-weight:500;letter-spacing:0;line-height:16px`;
   const statCells = stats
     .map(
       ([label, value, color, note], index) =>
         `<td class="sfk-stat" style="${index ? `border-left:1px solid ${LINE};` : ""}padding:0 14px;vertical-align:top;width:${Math.floor(100 / stats.length)}%">` +
         `<div class="sfk-muted" style="color:${MUTED};font-size:12px;line-height:16px;white-space:nowrap">${escapeHtml(label)}</div>` +
         `<div class="sfk-stat-value ${toneClass(color)}" style="color:${color};font-size:26px;font-weight:650;letter-spacing:-0.02em;line-height:34px">${escapeHtml(value)}` +
-        (note
-          ? ` <span class="sfk-muted sfk-stat-note" style="color:${MUTED};font-size:12px;font-weight:500;letter-spacing:0;line-height:16px">${escapeHtml(note)}</span>`
+        (note && !narrow
+          ? ` <span class="sfk-muted sfk-stat-note" style="${noteStyle}">${escapeHtml(noteText(note))}</span>`
           : "") +
-        "</div></td>"
+        "</div>" +
+        (note && narrow
+          ? `<div class="sfk-muted" style="${noteStyle}">${note.map((part, at) => `<span style="white-space:nowrap">${escapeHtml(at ? `(${part})` : part)}</span>`).join(" ")}</div>`
+          : "") +
+        "</td>"
     )
     .join("");
 
@@ -523,10 +531,14 @@ function buildAuditEmail({
     `${copy.stop}: ${unsubscribeUrl}`
   ].join("\n");
 
+  const counts = [
+    fixedCount || !changeRows ? t(`Fixed: ${fixedCount}`) : "",
+    newCount || !changeRows ? t(`New: ${newCount}`) : ""
+  ].filter(Boolean);
   const preheader = delta
-    ? scoreDelta
-      ? t(`Score ${score} (${change} since last check). Fixed: ${fixedCount} · New: ${newCount}`)
-      : t(`Score ${score}. Fixed: ${fixedCount} · New: ${newCount}`)
+    ? [scoreDelta ? t(`Score ${score} (${change} since last check).`) : t(`Score ${score}.`), counts.join(" · ")]
+        .filter(Boolean)
+        .join(" ")
     : fixes.length
       ? t(`First fix: ${fixes[0].title}`)
       : pagesScanned === 1
@@ -583,7 +595,9 @@ function newLookAuditHtml({
     (changed && color === BAD
       ? `<span class="sfk-bad" style="color:${NL.bad}">${escapeHtml(value)}</span>`
       : escapeHtml(value)) +
-    (note ? ` <span class="sfk-ink3" style="color:${NL.ink3};font-weight:400">${escapeHtml(note)}</span>` : "");
+    (note
+      ? ` <span class="sfk-ink3" style="color:${NL.ink3};font-weight:400">${escapeHtml(noteText(note))}</span>`
+      : "");
   const fixBlock = fixes.length
     ? emailSubheading(fixHeading, { look }) +
       fixes

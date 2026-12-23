@@ -5398,7 +5398,7 @@ function buildRepairBrief(report) {
         `${item.priority}. [${BRIEF_SEVERITY[item.severity] || item.severity}] ${item.title}`,
         `   Proof: ${item.proof}`,
         `   Fix: ${item.fix}`,
-        `   Acceptance check: ${item.acceptance}`
+        `   Done when: ${item.acceptance}`
       );
       if (item.snippet) {
         const snippet = String(item.snippet || "");

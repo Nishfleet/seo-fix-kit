@@ -87,7 +87,7 @@ const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
   <>
     {!compact && <p className="finding-why">{finding.why}</p>}
     <section className="finding-fix" aria-label="The fix">
-      <h4>The fix</h4>
+      <h3>The fix</h3>
       <p>{finding.fix}</p>
       {finding.snippet && <CodeBlock code={finding.snippet} />}
     </section>
