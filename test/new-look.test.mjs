@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolveLook } from "../src/lib/new-look.js";
-import { reportsKeptFor } from "../src/lib/labels.js";
+import { reportsKeptFor } from "../src/lib/reports-kept.js";
 import { bandFromCounts, bandFromPages, bandSummary, pagesPerSquare } from "../src/lib/crawl-band.js";
 import { chartDomain } from "../src/lib/chart-domain.js";
 

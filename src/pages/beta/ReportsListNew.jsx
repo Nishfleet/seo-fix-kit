@@ -9,7 +9,8 @@ import { shortDate } from "../../lib/look-date.js";
 import { safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchReportsPage } from "../../lib/requests.js";
-import { auditJobDetail, reportsKeptFor, statusLabel } from "../../lib/labels.js";
+import { auditJobDetail, statusLabel } from "../../lib/labels.js";
+import { reportsKeptFor } from "../../lib/reports-kept.js";
 import { fillAuditUrl } from "../../lib/audit-prefill.js";
 import "./reports-new.css";
 
