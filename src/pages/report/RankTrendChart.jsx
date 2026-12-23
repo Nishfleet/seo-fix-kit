@@ -5,9 +5,9 @@ import { GOOGLE_UPDATES } from "../../../shared/google-updates.js";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { AddNoteForm, NoteMarkers, NotesList, UpcomingUpdates } from "../../components/ChartNotes.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { useChartWidth } from "../../lib/use-chart-width.js";
 import "../beta/ai-visibility-trend.css";
 
-const WIDTH = 640;
 const HEIGHT = 200;
 const PAD = { top: 12, right: 12, bottom: 24, left: 36 };
 const METRICS = [
@@ -58,6 +58,7 @@ export default function RankTrendChart({ points, site }) {
   const query = useQuery({ queryKey: key, queryFn: () => loadNotes(host), enabled: Boolean(host), retry: false });
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const { ref: plotRef, width: WIDTH } = useChartWidth();
   if (points.length < 2) return null;
   const metric = METRICS.find((row) => row.key === metricKey);
   const days = points.map((point) => point.day);
@@ -122,7 +123,7 @@ export default function RankTrendChart({ points, site }) {
           ))}
         </ul>
       )}
-      <div className="trend-chart-plot">
+      <div className="trend-chart-plot" ref={plotRef}>
         <svg
           aria-label={`${metric.label} from ${shortDate(days[0])} to ${shortDate(days.at(-1))}`}
           className="aiv-trend-svg"

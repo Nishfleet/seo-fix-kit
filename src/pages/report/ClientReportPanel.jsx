@@ -15,6 +15,7 @@ import {
   revokeReportShare
 } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
+import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 
 const NO_ITEMS = [];
 const DEFAULT_LOGO = "/brand/mark.svg";
@@ -303,14 +304,12 @@ export function ClientReportPanel({ report, view = "all" }) {
                   Verify
                 </button>
               )}
-              <button
-                className="text-button"
+              <ConfirmButton
+                confirmLabel="Remove domain"
                 disabled={status === "loading"}
-                onClick={() => onDomainRevoke(domain.id)}
-                type="button"
-              >
-                Remove
-              </button>
+                label="Remove"
+                onConfirm={() => onDomainRevoke(domain.id)}
+              />
             </div>
           </article>
         ))}
@@ -362,14 +361,12 @@ export function ClientReportPanel({ report, view = "all" }) {
             <a className="text-button accent-text" href={share.pdfPath || `${share.sharePath}.pdf`}>
               PDF
             </a>
-            <button
-              className="text-button"
+            <ConfirmButton
+              confirmLabel="Revoke link"
               disabled={status === "loading"}
-              onClick={() => onShareRevoke(share.id)}
-              type="button"
-            >
-              Revoke
-            </button>
+              label="Revoke"
+              onConfirm={() => onShareRevoke(share.id)}
+            />
           </div>
         </article>
       ))}

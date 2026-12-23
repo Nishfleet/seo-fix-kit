@@ -63,8 +63,14 @@ export class StartupGuard extends Component {
     return { failed: true };
   }
 
+  componentDidUpdate() {
+    if (this.state.failed && navigator.onLine === false) window.addEventListener("online", reload, { once: true });
+  }
+
   render() {
     if (!this.state.failed) return this.props.children;
+    if (navigator.onLine === false)
+      return <StartupProblem title="You’re offline" detail="SEO Fix Kit will load again as soon as you reconnect." />;
     return (
       <StartupProblem
         title="SEO Fix Kit didn’t load"
