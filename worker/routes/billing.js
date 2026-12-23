@@ -122,6 +122,15 @@ import {
 } from "../lib/text.js";
 import { body, flag, parseJsonBody, text, z } from "../lib/validation.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import {
+  ADMIN_FIX_REQUEST_MOVES,
+  FIX_REQUEST_MONEY_RETURNED,
+  FIX_REQUEST_PAID_LIKE,
+  PLAN_ENDED,
+  PLAN_FINAL,
+  PLAN_PAUSED,
+  PLAN_STATUSES
+} from "../../shared/billing-states.js";
 
 const ReportCheckoutBody = body({
   reportId: text(140),
@@ -267,9 +276,9 @@ const FIX_PACK_DUE_DAYS = 5;
 
 const FIX_PACK_NEXT_UPDATE_DAYS = 2;
 
-const PAID_LIKE_FIX_REQUEST_STATUSES = new Set(["paid", "in_progress", "delivered"]);
+const PAID_LIKE_FIX_REQUEST_STATUSES = new Set(FIX_REQUEST_PAID_LIKE);
 
-const REBUY_BLOCKED_FIX_REQUEST_STATUSES = new Set(["refunded", "refund_failed", "disputed"]);
+const REBUY_BLOCKED_FIX_REQUEST_STATUSES = new Set(FIX_REQUEST_MONEY_RETURNED);
 
 const REPAIR_SPRINT_BLOCKED_FIX_REQUEST_STATUSES = new Set(REBUY_BLOCKED_FIX_REQUEST_STATUSES);
 
@@ -1627,7 +1636,7 @@ async function shopifySubscriptionUpdated(env, shop, payload = {}) {
     env,
     { subscriptionId: id },
     row.owner_email,
-    status === "FROZEN" ? "on_hold" : status.toLowerCase(),
+    shopifyPlanStatus(status),
     now,
     plan
   );
@@ -1643,12 +1652,18 @@ async function shopifySubscriptionUpdated(env, shop, payload = {}) {
   return { revoked: true };
 }
 
+function shopifyPlanStatus(status = "") {
+  if (status === "FROZEN") return "on_hold";
+  const lower = status.toLowerCase();
+  return PLAN_STATUSES.includes(lower) ? lower : "inactive";
+}
+
 async function endFrozenShopifyPlan(env, row, subscriptionId, status) {
   if (status === "FROZEN" || !row.revoked_at || !SHOPIFY_FROZEN_STATUSES.includes(row.status)) {
     return { ignored: true, duplicate: true };
   }
   const now = new Date().toISOString();
-  const toStatus = status.toLowerCase();
+  const toStatus = shopifyPlanStatus(status);
   const updated = await env.WAITLIST_DB.prepare(
     `UPDATE offer_entitlements SET status = ?, updated_at = ? WHERE id = ? AND status IN ('on_hold', 'frozen')`
   )
@@ -2625,18 +2640,7 @@ function isAllowedAdminStatusTransition(currentStatus, requestedStatus) {
   const current = normalizeFixRequestStatus(currentStatus, "new");
   const requested = normalizeFixRequestStatus(requestedStatus, current);
   if (current === requested) return ADMIN_EDITABLE_FIX_REQUEST_STATUSES.has(requested) || requested === "paid";
-  const allowed = {
-    new: new Set(["checkout_created"]),
-    checkout_created: new Set(["checkout_created"]),
-    payment_failed: new Set(["checkout_created"]),
-    paid: new Set(["in_progress", "delivered"]),
-    in_progress: new Set(["delivered"]),
-    delivered: new Set([]),
-    refunded: new Set([]),
-    refund_failed: new Set([]),
-    disputed: new Set([])
-  };
-  return Boolean(allowed[current]?.has(requested));
+  return Boolean(ADMIN_FIX_REQUEST_MOVES.get(current)?.has(requested));
 }
 
 async function validateFinalReportForFixRequest(env, fixRequest, finalReportId) {
@@ -3166,15 +3170,15 @@ async function processAddonWebhook(env, eventType, payment, webhookId) {
   });
 }
 
-const PAUSED_PLAN_STATUSES = new Set(["on_hold", "failed", "paused"]);
+const PAUSED_PLAN_STATUSES = new Set(PLAN_PAUSED);
 const ENDED_SUBSCRIPTION_EVENTS = ["subscription.cancelled", "subscription.canceled", "subscription.expired"];
 const DISPUTE_OPEN_EVENTS = new Set(["dispute.opened", "dispute.challenged"]);
 const DISPUTE_CLOSED_EVENTS = new Set(["dispute.accepted", "dispute.lost", ...DODO_DISPUTE_RESOLVED_EVENTS]);
 const PLAN_REVOKE_EVENTS = new Set(["refund.succeeded", "dispute.accepted", "dispute.lost"]);
 const PLAN_RESTORE_EVENTS = new Set(["dispute.won"]);
-const ENDED_PLAN_STATUSES = ["cancelled", "canceled", "expired", "inactive"];
+const ENDED_PLAN_STATUSES = PLAN_ENDED;
 const REVERSIBLE_PLAN_STATUSES = [...ENDED_PLAN_STATUSES, ...PAUSED_PLAN_STATUSES];
-const FINAL_PLAN_STATUSES = ["refunded", "disputed", "plan_changed", ...ENDED_PLAN_STATUSES];
+const FINAL_PLAN_STATUSES = PLAN_FINAL;
 
 async function subscriptionIdForPayment(env, payment) {
   if (payment.subscriptionId) return payment.subscriptionId;
@@ -3909,7 +3913,7 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
         identity.ownerEmail || normalizeEmail(subscription.metadataOwnerEmail || subscription.customerEmail || "");
       if (ownerEmail) {
         const now = new Date().toISOString();
-        const result = await revokePlanEntitlement(env, subscription, ownerEmail, identity.reason, now, plan);
+        const result = await revokePlanEntitlement(env, subscription, ownerEmail, "inactive", now, plan);
         await logOfferEntitlementEvent(env, {
           offerKey: plan.offerKey,
           ownerEmail,
