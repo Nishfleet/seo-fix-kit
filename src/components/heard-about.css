@@ -1,5 +1,6 @@
 .heard-about {
   align-items: center;
+  min-width: 0;
   border-top: 1px solid var(--line);
   color: var(--ink-muted);
   display: flex;
@@ -24,6 +25,7 @@
 
 .heard-about select {
   flex: 0 1 340px;
+  min-width: 0;
   width: auto;
 }
 
