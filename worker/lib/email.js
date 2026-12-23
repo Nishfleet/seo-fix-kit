@@ -8,8 +8,6 @@ const INTERNAL_EMAIL_TAGS = new Set([
   "fix-pack-delivery",
   "fix-pack-payment",
   "fix-pack-status",
-  "ops-alert",
-  "ops-digest",
   "repair-sprint-payment"
 ]);
 

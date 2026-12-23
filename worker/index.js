@@ -291,7 +291,8 @@ const admin = {
   deleteAccountAdmin: lazy(load_admin, "deleteAccountAdmin"),
   exportSubjectAdmin: lazy(load_admin, "exportSubjectAdmin"),
   eraseSubjectAdmin: lazy(load_admin, "eraseSubjectAdmin"),
-  sendTestOpsAlert: lazy(load_admin, "sendTestOpsAlert")
+  sendTestOpsAlert: lazy(load_admin, "sendTestOpsAlert"),
+  sendAdminTestAlert: lazy(load_admin, "sendAdminTestAlert")
 };
 const load_packaging = () => import("./routes/packaging.js");
 const packaging = {
@@ -1977,6 +1978,7 @@ app.get("/admin/funnel", route(admin.getFunnelSummary));
 app.get("/admin/metrics/revenue", route(getRevenueMetrics));
 app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
 app.post("/admin/invites", route(admin.createInvite));
+app.post("/admin/ops/test-alert", route(admin.sendAdminTestAlert));
 app.post("/admin/reviewer-access", route(grantReviewerAccess));
 app.delete("/admin/reviewer-access", route(revokeReviewerAccess));
 app.patch("/admin/fix-requests/:id", route(admin.updateFixRequestAdmin));
