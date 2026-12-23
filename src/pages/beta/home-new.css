@@ -315,7 +315,10 @@
 
 :root[data-look="new"] .nl-home-example {
   display: grid;
+  background: none;
+  box-shadow: none;
   gap: 12px;
+  padding-inline: 0;
 }
 
 :root[data-look="new"] .nl-home-example .nl-caption {
