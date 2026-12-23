@@ -596,13 +596,16 @@ const server = http.createServer(async (request, response) => {
       };
       const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
       if (busy) report.scannedAt = now;
+      const reportJson = reportUrl
+        ? JSON.stringify(report).replace(/https:\/\/(acme-widgets|fernway-supply)\.example/g, new URL(reportUrl).origin)
+        : JSON.stringify(report);
       env.WAITLIST_DB.insert("audit_reports", {
         id,
         url: report.url,
         origin: report.origin,
         score: report.score,
         summary_json: JSON.stringify(report.summary),
-        report_json: JSON.stringify(report),
+        report_json: reportJson,
         created_at: now,
         updated_at: now,
         owner_email: ownerEmail,
