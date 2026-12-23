@@ -1555,19 +1555,6 @@
   justify-content: flex-end;
 }
 
-/* Sign-in in the new look: the same navy ink and green button as the app (same values as the token block above). */
-:root[data-look="new"] .signin-shell.signin-plain,
-:root[data-look="new"][data-theme="light"] .signin-shell.signin-plain {
-  --ink: #1a2b42;
-  --ink-soft: #45566d;
-  --ink-muted: #627189;
-  --line-strong: #c9d3df;
-  --line-hover: #b5c1cf;
-  --btn-primary-bg: #00704a;
-  --btn-primary-bg-hover: #005c3d;
-  --focus-ring: 0 0 0 3px rgba(0, 122, 80, 0.28), 0 0 0 1px #007a50;
-}
-
 @media (max-width: 720px) {
   :root[data-look="new"] .settings-panel .app-table-row-payments {
     grid-template-columns: 64px minmax(0, 1fr) 80px;

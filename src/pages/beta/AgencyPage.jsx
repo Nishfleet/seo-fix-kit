@@ -202,7 +202,7 @@ function sortByAttention(list) {
 }
 
 const LockedCard = () => (
-  <section className="app-card" aria-labelledby="agency-locked">
+  <section className="app-card agency-locked" aria-labelledby="agency-locked">
     <div className="app-card-head">
       <h2 id="agency-locked">Run your agency from one place</h2>
     </div>

@@ -70,7 +70,13 @@ const AuditRunNew = lazy(() => import("./AuditRunNew.jsx"));
 const loadAuditRun = () => import("./AuditRunNew.jsx");
 
 function AuditMore({ newLook, children }) {
-  if (newLook) return <div className="audit-more">{children}</div>;
+  if (newLook)
+    return (
+      <details className="audit-more">
+        <summary>More options</summary>
+        <div className="audit-more-body">{children}</div>
+      </details>
+    );
   return (
     <details className="advanced-inputs">
       <summary>More options</summary>
@@ -846,6 +852,7 @@ export function BetaApp() {
         onPasskeySignIn={setSignedIn}
         returningToReport={Boolean(reportId)}
         status={signInStatus}
+        verifying={Boolean(linkSigningIn)}
       />
     );
   }

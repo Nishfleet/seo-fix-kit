@@ -15,7 +15,7 @@
   color: var(--ink);
   display: flex;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   gap: 8px;
   margin: 0;
 }
@@ -67,7 +67,7 @@
 }
 
 :root[data-look="new"] .ar-done {
-  background: color-mix(in srgb, var(--ink) 38%, white);
+  background: color-mix(in srgb, var(--ink) 38%, var(--surface-card));
   box-shadow: none;
 }
 
@@ -129,7 +129,7 @@
 }
 
 :root[data-look="new"] .ar-failed .ar-title {
-  color: var(--bad);
+  color: var(--ink);
 }
 
 :root[data-look="new"] .ar-reason {
