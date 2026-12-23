@@ -1416,9 +1416,15 @@ async function dueTeamFixes(env, now) {
   return [...byMember].map(([memberEmail, groups]) => ({ memberEmail, ...groups })).slice(0, 200);
 }
 
+/** @description Runs every lifecycle email selector and sends what is due. `processed` counts the selectors run and
+ * `failed` the ones that threw, so the scheduler's heartbeat sees a selector that keeps failing.
+ * @param {Record<string, any>} env
+ * @param {{ now?: Date, appOrigin?: string }} [options]
+ * @returns {Promise<{ sent: string[], processed: number, failed: number }>}
+ */
 async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https://seofixkit.com" } = {}) {
   const sent = [];
-  if (!env.EMAIL || !emailSender(env)) return sent;
+  if (!env.EMAIL || !emailSender(env)) return { sent, processed: 0, failed: 0 };
   const jobs = [
     async () =>
       (await dueFixPackReminders(env, now)).map((row) => ({
@@ -1654,6 +1660,7 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
       }))
   ];
   const dictionaries = new Map();
+  let failed = 0;
   for (const job of jobs) {
     try {
       const emails = await job();
@@ -1666,10 +1673,11 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         if (await claimAndSend(env, options)) sent.push(`${email.kind} ${email.ownerEmail}`);
       }
     } catch (error) {
+      failed += 1;
       console.error("Lifecycle emails failed", error);
     }
   }
-  return sent;
+  return { sent, processed: jobs.length, failed };
 }
 
 export {

@@ -38,7 +38,7 @@ import { PRESERVED_FIX_REQUEST_STATUSES, hydrateReportRow, preserveFixRequestRep
 import { repairProposalSummaryForFixRequest } from "../lib/repair-proposal-summary.js";
 import { fixRequestResponse } from "../lib/serializers.js";
 import { pushAlertTargets, sendPushAlert } from "../lib/push-alerts.js";
-import { opsTokenValid, reliabilityAlerts, reliabilityDigest } from "../lib/reliability.js";
+import { opsTokenValid, reliabilityAlerts, reliabilityDigest, scheduledJobsSummary } from "../lib/reliability.js";
 import { DEFAULT_INVITE_TTL_DAYS, randomInviteCode } from "./access.js";
 import { summarizeIssuePatterns } from "./reports.js";
 import {
@@ -219,7 +219,8 @@ async function getAdminSummary(request, env) {
     fixQueue,
     notificationRows,
     eventRows,
-    opsHealth
+    opsHealth,
+    scheduledJobs
   ] = await Promise.all([
     countRows(env, "waitlist_leads"),
     countRows(env, "beta_invites"),
@@ -253,7 +254,8 @@ async function getAdminSummary(request, env) {
       `SELECT fix_request_id, event, actor_type, actor_email, from_status, to_status, reason, created_at FROM
         fix_request_events ORDER BY created_at DESC LIMIT 200`
     ).all(),
-    buildOpsSnapshot(env, { includeTest })
+    buildOpsSnapshot(env, { includeTest }),
+    scheduledJobsSummary(env)
   ]);
   const notificationsByFixRequest = groupNotificationsByFixRequest(notificationRows.results);
   const eventsByFixRequest = groupEventsByFixRequest(eventRows.results);
@@ -281,6 +283,7 @@ async function getAdminSummary(request, env) {
       emailNotificationsConfigured: isEmailConfigured(env)
     },
     opsHealth,
+    scheduledJobs,
     paymentHealth: {
       dodo: {
         checkoutReady: dodoConfig.checkoutReady,

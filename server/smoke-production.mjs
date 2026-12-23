@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { LANE_NAMES, laneStaleReason } from "../shared/cron-lanes.js";
 
 export const CHECK_PAGE_MARKER = "Check any page the way a browser sees it.";
 const MCP_ACCEPT = "application/json, text/event-stream";
@@ -164,12 +165,27 @@ export async function checkLiveLag({ fetcher, env = {}, now = new Date() }) {
   return summary;
 }
 
+/** @description The external dead-man's switch for the cron: fails when any lane hasn't started within its interval plus grace, or hasn't finished a run within interval, budget and grace, or is missing. The limits live here in the checker (shared/cron-lanes.js), not in the answer, so a broken Worker can't loosen them. */
+export async function checkCronFreshness({ base, fetcher }) {
+  const response = await fetcher(`${base}/api/health/cron`);
+  const payload = await readJson(response, "cron health");
+  if (!response.ok || payload.ok !== true) fail(`/api/health/cron answered HTTP ${response.status}`);
+  const byLane = new Map((payload.lanes || []).map((age) => [age.lane, age]));
+  const stale = LANE_NAMES.map((lane) =>
+    laneStaleReason(byLane.get(lane) || { lane, startedMinutesAgo: null, finishedMinutesAgo: null })
+  ).filter(Boolean);
+  if (stale.length) fail(stale.join("; "));
+  const oldest = Math.max(...LANE_NAMES.map((lane) => byLane.get(lane).startedMinutesAgo));
+  return `${LANE_NAMES.length} lanes fresh, oldest start ${oldest} min ago`;
+}
+
 export function plannedChecks(mode, env = {}, now = new Date()) {
   const checks = [];
   if (mode === "deploy") {
     checks.push(["health", checkHealth], ["check-page", checkPage], ["mcp", checkMcp]);
     return checks;
   }
+  checks.push(["cron-freshness", checkCronFreshness]);
   if (env.OPS_TOKEN) checks.push(["public-check", checkPublicCheck]);
   checks.push(["mcp", checkMcp]);
   if (env.CANARY_EMAIL && (env.FORCE_ALL === "true" || now.getUTCMinutes() < 15)) {
@@ -233,6 +249,36 @@ export async function sendTestAlert({ base, env = {}, fetcher = fetch }) {
   return summary;
 }
 
+/** @description Whether a synthetic run must fail: a check that fails again on a second try, or results the Worker
+ * was given a token for but refused. Recording happens first, so the SLO keeps the first result, and the GitHub job
+ * goes red (and GitHub emails the owner) even when the Worker, or its cron, can't raise the alert itself.
+ * @param {{ base: string, env: Record<string, string>, results: Array<{ name: string, ok: boolean }>, reported: boolean, fetcher?: typeof fetch, delayMs?: number, now?: Date }} options
+ * @returns {Promise<string[]>}
+ */
+export async function syntheticFailures({
+  base,
+  env,
+  results,
+  reported,
+  fetcher = fetch,
+  delayMs = 0,
+  now = new Date()
+}) {
+  const problems = [];
+  if (env.OPS_TOKEN && !reported) problems.push("the Worker refused the results (POST /api/ops/report)");
+  const failed = new Set(results.filter((result) => !result.ok).map((result) => result.name));
+  if (!failed.size) return problems;
+  await pause(delayMs);
+  for (const [name, check] of plannedChecks("synthetic", env, now).filter(([planned]) => failed.has(planned))) {
+    try {
+      await check({ base, fetcher, env, now });
+    } catch (error) {
+      problems.push(`${name} failed twice: ${String(error?.message || error).slice(0, 300)}`);
+    }
+  }
+  return problems;
+}
+
 async function main() {
   const mode = ["synthetic", "test-alert"].includes(process.argv[2]) ? process.argv[2] : "deploy";
   const base = String(process.env.SMOKE_BASE_URL || "https://seofixkit.com").replace(/\/+$/, "");
@@ -267,7 +313,10 @@ async function main() {
         ? "Results recorded. The Worker alerts after two failures in a row."
         : "Results not recorded (SYNTHETIC_CHECK_TOKEN unset or refused)."
     );
-    if (reported) return;
+    const problems = await syntheticFailures({ base, env, results, reported, delayMs: 30_000 });
+    for (const problem of problems) console.log(`FAIL ${problem}`);
+    if (problems.length) process.exit(1);
+    return;
   }
   if (results.some((result) => !result.ok)) process.exit(1);
 }
