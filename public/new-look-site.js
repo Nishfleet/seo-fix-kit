@@ -668,10 +668,28 @@
     check.append(make("label", { htmlFor: "tools-check-url" }, "Free page check: see a page the way a browser does"));
     const row = make("div", { className: "tools-check-row" });
     row.append(
-      make("input", { id: "tools-check-url", name: "url", type: "url", className: "field", placeholder: "https://example.com/about", required: true }),
+      make("input", { id: "tools-check-url", name: "url", type: "text", inputMode: "url", autocapitalize: "off", spellcheck: false, autocomplete: "url", className: "field", placeholder: "example.com/about" }),
       make("button", { className: "btn btn-primary", type: "submit" }, "Check this page")
     );
     check.append(row);
+    const field = row.querySelector("input");
+    const note = make("p", { className: "field-error", id: "tools-check-error", role: "alert" });
+    note.hidden = true;
+    check.append(note);
+    check.addEventListener("submit", (event) => {
+      if (field.value.trim()) return;
+      event.preventDefault();
+      note.textContent = "Enter the address of a public page, like example.com/about.";
+      note.hidden = false;
+      field.setAttribute("aria-invalid", "true");
+      field.setAttribute("aria-describedby", note.id);
+      field.focus();
+    });
+    field.addEventListener("input", () => {
+      note.hidden = true;
+      field.removeAttribute("aria-invalid");
+      field.removeAttribute("aria-describedby");
+    });
     const groups = [...document.querySelectorAll("main .tools-category")];
     const seen = new Set();
     const items = [];
@@ -884,10 +902,16 @@
           const top = box.top + window.scrollY - 96;
           if (Math.abs(checkForm.getBoundingClientRect().top - 96) > 4) window.scrollTo({ top: Math.max(0, top), behavior: "instant" });
         };
+        const keep = () => {
+          const at = document.activeElement;
+          if (!at || at === document.body || at === error) input.focus({ preventScroll: true });
+          land();
+        };
         input.focus({ preventScroll: true });
         land();
-        requestAnimationFrame(land);
-        setTimeout(land, 350);
+        requestAnimationFrame(keep);
+        setTimeout(keep, 350);
+        if (document.readyState !== "complete") addEventListener("load", keep, { once: true });
       };
       if (result) {
         moveError();

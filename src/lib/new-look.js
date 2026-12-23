@@ -58,7 +58,11 @@ const subscribe = () => () => {};
 const onServer = () => false;
 
 export function useNewLook() {
-  const preview = useSyncExternalStore(subscribe, () => !NEW_LOOK_ENABLED && readPreview(), onServer);
+  const preview = useSyncExternalStore(
+    subscribe,
+    () => !NEW_LOOK_ENABLED && document.documentElement.dataset.boot !== "old" && readPreview(),
+    onServer
+  );
   const on = NEW_LOOK_ENABLED || preview;
   useBrowserLayoutEffect(() => {
     if (!on) return undefined;

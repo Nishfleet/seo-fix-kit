@@ -554,6 +554,19 @@ export function cameFromOwnSite(referrer = "", origin = "") {
   }
 }
 
+export function focusOnce(node) {
+  node.focus?.({ preventScroll: true });
+  if (typeof document === "undefined" || document.activeElement === node || document.readyState === "complete") return;
+  globalThis.addEventListener?.(
+    "load",
+    () => {
+      if (node.isConnected && (!document.activeElement || document.activeElement === document.body))
+        node.focus?.({ preventScroll: true });
+    },
+    { once: true }
+  );
+}
+
 export function mount() {
   const form = document.getElementById("check-form");
   const urlInput = document.getElementById("url-input");
@@ -574,7 +587,7 @@ export function mount() {
       result.classList.add("show");
       urlInput.setAttribute("aria-invalid", "true");
       urlInput.setAttribute("aria-describedby", box.id);
-      box.focus?.({ preventScroll: true });
+      focusOnce(box);
       return;
     }
     urlInput.removeAttribute?.("aria-invalid");
@@ -607,7 +620,7 @@ export function mount() {
   if (requested) {
     urlInput.value = requested.trim();
     if (cameFromOwnSite(document.referrer, location.origin)) form.requestSubmit();
-    else button.focus?.();
+    else focusOnce(button);
   }
 }
 
