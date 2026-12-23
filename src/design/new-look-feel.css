@@ -112,6 +112,16 @@
   transform: rotate(135deg);
 }
 
+/* One disclosure mark per summary: the shared chevron above. Marks a component draws itself (a trailing chevron,
+   ›, ▾ or +) are dropped, and an icon-only summary such as the Settings help button gets no chevron at all. */
+:root[data-look="new"] .app-shell :is(main, dialog) summary:not([class])::after {
+  content: none;
+}
+
+:root[data-look="new"] .app-shell :is(main, dialog) .settings-hint > summary:not([class])::before {
+  content: none;
+}
+
 :root[data-look="new"] .app-shell .rnl-areas {
   grid-template-columns: max-content minmax(0, 1fr) 28px;
 }

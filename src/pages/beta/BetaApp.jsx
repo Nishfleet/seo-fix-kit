@@ -889,11 +889,13 @@ export function BetaApp() {
   if (section === "report") {
     return shell(
       <div className={newLookOn() ? "app-page nl-page" : "app-page"}>
-        <nav className="app-breadcrumb" aria-label="Breadcrumb">
-          <Link to="/beta/reports">Reports</Link>
-          <span aria-hidden="true">/</span>
-          <span>{report?.url ? safeHostnameLabel(report.url) : "Report"}</span>
-        </nav>
+        {!(reportQuery.isError && newLookOn()) && (
+          <nav className="app-breadcrumb" aria-label="Breadcrumb">
+            <Link to="/beta/reports">Reports</Link>
+            <span aria-hidden="true">/</span>
+            <span>{report?.url ? safeHostnameLabel(report.url) : "Report"}</span>
+          </nav>
+        )}
         <section className="audit-stage">
           {reportQuery.isPending && <LoadingAuditState page message="Loading report…" />}
           {reportQuery.isError && newLookOn() && (

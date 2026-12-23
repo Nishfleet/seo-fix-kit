@@ -11,12 +11,14 @@ import { saveEmailLanguage } from "../lib/requests.js";
 import { useNewLook } from "../lib/new-look.js";
 import { AccountMenu } from "./look/AccountMenu.jsx";
 import { moveInTablist } from "../lib/tablist-keys.js";
+import { useTabStrips } from "../lib/use-tab-strips.js";
 
 const BillingNotice = lazy(() => import("./BillingNotice.jsx").then((module) => ({ default: module.BillingNotice })));
 
 export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showOps = false, children }) {
   const who = userEmail || ownerEmail;
   const newLook = useNewLook();
+  useTabStrips(newLook);
   useEffect(() => {
     const root = document.documentElement;
     const previous = root.dataset.theme;
