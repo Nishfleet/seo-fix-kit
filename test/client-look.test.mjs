@@ -780,7 +780,7 @@ test("the dead shared brief page is a centred card like the dead report and prop
   const css = await readFile(new URL("../src/pages/brief/brief-new.css", import.meta.url), "utf8");
   const jsx = await readFile(new URL("../src/pages/brief/SharedBrief.jsx", import.meta.url), "utf8");
   const rule = (selector) =>
-    css.match(new RegExp(`\n${selector.replace(/[.[\]()"]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] || "";
+    css.match(new RegExp(`\n${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] || "";
   const head = rule(':root[data-look="new"] .shared-brief-gone .shared-brief-head');
   assert.match(head, /justify-content: center;/);
   assert.match(head, /justify-self: center;/);
