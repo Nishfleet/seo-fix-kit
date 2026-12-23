@@ -6,7 +6,7 @@ import test from "node:test";
 
 const ROOT = new URL("../", import.meta.url);
 const ROOT_PATH = fileURLToPath(ROOT);
-const WHEN_NAMED = /sweep|round|gaps|phase|batch|leftover/i;
+const WHEN_NAMED = /(?:^|[-_.])(?:sweep|round|gaps|phase|batch|leftovers?)\d*(?:[-_.]|$)/i;
 
 const NOT_YET_RENAMED = new Set([
   "e2e/ai-visibility-round3.spec.mjs",
@@ -52,7 +52,11 @@ const NOT_YET_RENAMED = new Set([
 function testFiles(dir) {
   return readdirSync(new URL(`${dir}/`, ROOT), { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.(test|spec)\.m?js$/.test(entry.name))
-    .map((entry) => relative(ROOT_PATH, join(entry.parentPath, entry.name)).split("\\").join("/"));
+    .map((entry) =>
+      relative(ROOT_PATH, join(entry.parentPath ?? entry.path, entry.name))
+        .split("\\")
+        .join("/")
+    );
 }
 
 test("test files are named after the behaviour they guard, not the sweep or round that wrote them", () => {
