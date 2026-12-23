@@ -47,6 +47,30 @@ const REPORT = {
   repairPlan: [{ severity: "critical", title: "Missing title", fix: "Add a title.", scoreGain: 8 }]
 };
 
+function visibleText(html) {
+  let out = "";
+  let skip = "";
+  for (const part of html.split("<")) {
+    const end = part.indexOf(">");
+    if (end === -1) {
+      if (!skip) out += part;
+      continue;
+    }
+    const tag = part.slice(0, end).trim().toLowerCase();
+    const name = tag.replace(/^\//, "").split(/[\s/]/)[0];
+    if (skip) {
+      if (tag.startsWith("/") && name === skip) skip = "";
+      continue;
+    }
+    if (name === "style" || name === "script") {
+      skip = name;
+      continue;
+    }
+    out += ` ${part.slice(end + 1)}`;
+  }
+  return out.replace(/\s+/g, " ");
+}
+
 function portalWorld({ clientLanguage = null, clientZone = null, workspace = null } = {}) {
   const db = createTestD1();
   const sessionToken = randomBytes(32).toString("hex");
@@ -536,10 +560,7 @@ test("a German portal report has no English left in the score block, audit histo
     page,
     discussion([{ issueId: "f1", authorKind: "client", createdAt: "2026-12-21T10:00:00Z", body: "Geht das?" }])
   );
-  const text = html
-    .replace(/<(style|script)\b[\s\S]*?<\/\1[^>]*>/gi, "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ");
+  const text = visibleText(html);
   for (const english of [
     "2 critical",
     "3 warnings",
@@ -649,11 +670,7 @@ test("score block, audit history and discussion strings exist in every client la
 
 test("a German proposal, portal home and intake form leave no English in their own copy", () => {
   const locale = { language: "de", locale: "de", timeZone: "Europe/Berlin" };
-  const visible = (html) =>
-    html
-      .replace(/<(style|script)\b[\s\S]*?<\/\1[^>]*>/gi, "")
-      .replace(/<[^>]+>/g, " ")
-      .replace(/\s+/g, " ");
+  const visible = visibleText;
   const proposal = visible(
     proposalHtml({
       locale,
