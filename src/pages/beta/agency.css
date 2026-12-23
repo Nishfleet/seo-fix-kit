@@ -1056,10 +1056,6 @@
   border-color: var(--line-1);
 }
 
-:root[data-look="new"] .agency-section summary::after {
-  content: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   :root[data-look="new"] .agency-nl-panel[open] {
     animation: none;
@@ -1273,7 +1269,7 @@
   display: none;
 }
 
-:root[data-look="new"] .app-shell .agency-nl-more summary:not([class])::before {
+:root[data-look="new"] .app-shell .agency-nl-more summary:not([class])::after {
   content: none;
 }
 

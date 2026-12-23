@@ -321,8 +321,8 @@ test("in the new look Clients draws a trend from two audits and its header stack
     );
   expect(marks.length).toBeGreaterThan(2);
   for (const [before, after] of marks) {
-    expect(before, "the shared chevron").not.toBe("none");
-    expect(after, "no second chevron").toBe("none");
+    expect(after, "the shared chevron").not.toBe("none");
+    expect(before, "no second chevron").toBe("none");
   }
   const content = await panel.locator(".agency-dialog-body").evaluate((body) => {
     const box = body.getBoundingClientRect();
