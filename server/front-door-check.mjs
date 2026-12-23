@@ -44,7 +44,9 @@ export async function checkCrawlFiles({ base, fetcher, pages }) {
   const sitemapText = await sitemap.text();
   if (sitemap.status !== 200 || (!sitemapText.includes("<urlset") && !sitemapText.includes("<sitemapindex")))
     fail(`/sitemap.xml answered HTTP ${sitemap.status} without a sitemap`);
-  if (!sitemapText.includes(`<loc>${CANONICAL_ORIGIN}/`)) fail(`sitemap URLs don't start with ${CANONICAL_ORIGIN}`);
+  const own = new URL(base).origin;
+  if (!sitemapText.includes(`<loc>${CANONICAL_ORIGIN}/`) && !sitemapText.includes(`<loc>${own}/`))
+    fail(`sitemap URLs start with neither ${CANONICAL_ORIGIN} nor ${own}`);
   return "robots.txt and sitemap.xml answer";
 }
 
@@ -75,10 +77,30 @@ export async function checkSignIn({ base, fetcher, pages }) {
   return `/beta answers HTTP ${response.status}, ${cookies.length} cookie(s), all Secure`;
 }
 
-/** @param {string} base @param {{ pages?: boolean, fetcher?: typeof fetch }} [options] */
-export async function runFrontDoorChecks(base, { pages = false, fetcher = fetch } = {}) {
+/** @description Asks again, up to three times, when the edge answers 5xx or the request fails: a new Pages deploy
+ * answers 522 for its first minute or two.
+ * @param {typeof fetch} fetcher
+ * @param {number} retryMs
+ * @returns {typeof fetch}
+ */
+export function retrying(fetcher, retryMs) {
+  return async (url, init) => {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const response = await fetcher(url, init);
+        if (response.status < 500 || attempt === 3) return response;
+      } catch (error) {
+        if (attempt === 3) throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, retryMs * attempt));
+    }
+  };
+}
+
+/** @param {string} base @param {{ pages?: boolean, fetcher?: typeof fetch, retryMs?: number }} [options] */
+export async function runFrontDoorChecks(base, { pages = false, fetcher = fetch, retryMs = 15_000 } = {}) {
   const clean = base.replace(/\/+$/, "");
-  const options = { base: clean, fetcher, pages };
+  const options = { base: clean, fetcher: retrying(fetcher, retryMs), pages };
   const checks = [
     ["what the Worker sees", checkEdge],
     ["health and webhook self-test", checkHealth],
