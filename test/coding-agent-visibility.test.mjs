@@ -289,7 +289,7 @@ test("a full run asks coding agent tasks as a coding agent, keeps them out of th
   assert.equal(summary.mentionRate, 100, "only the one buyer question counts toward the main rates");
   const calls = (vendor) =>
     db.rows(`SELECT calls FROM vendor_spend WHERE owner_email = '*ai' AND vendor = ?`, vendor)[0]?.calls || 0;
-  assert.equal(calls("anthropic:ai-visibility"), 3, "one buyer question and two coding agent tasks");
+  assert.equal(calls("anthropic:ai-visibility+paid"), 3, "one buyer question and two coding agent tasks");
   const charged = db.rows(
     `SELECT usd FROM vendor_spend WHERE owner_email = ? AND vendor = 'all' AND length(month) = 10`,
     owner
