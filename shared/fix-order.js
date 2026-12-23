@@ -1,4 +1,5 @@
 import { distinctFixes, issuePatternKey } from "./fix-patterns.js";
+import { ISSUE_CATEGORIES, affectedUrls, issueCategory } from "./issue-list.js";
 import { ownerCanFix } from "./platform-limits.js";
 
 const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
@@ -54,26 +55,54 @@ export function planFor(plan, finding) {
   );
 }
 
-/** @param {any} report
- * @param {number} [limit]
- * @returns {Array<{ title: string, severity: string, issueId: string, points: number | null, first: boolean }>} the
- * report's To fix list as it shows it: "Fix these first", then the rest, one entry per problem.
- */
-export function fixNextList(report, limit = 5) {
+export function issueArea(finding) {
+  const key = issueCategory(finding);
+  return ISSUE_CATEGORIES.find((item) => item.key === key)?.label || "Other";
+}
+
+export function toFixList(report) {
   const issues = openFindings(report);
   const groups = problemGroups(issues);
   const plan = report?.repairPlan || [];
   const first = fixFirst(report, issues)
     .map((fix) => groups.find((group) => group.key === issuePatternKey(fix.title)))
     .filter(Boolean);
-  return [...first, ...groups.filter((group) => !first.includes(group))].slice(0, limit).map((group, index) => {
-    const points = Number(planFor(plan, group.finding)?.scoreGain);
+  return [...first, ...groups.filter((group) => !first.includes(group))].map((group, index) => {
+    const planned = planFor(plan, group.finding);
+    const pages = affectedUrls(group.finding, issues).length;
+    const gain = Number(planned?.scoreGain);
     return {
-      title: group.key,
+      key: group.key,
+      title: pages > 1 ? group.key : String(group.finding.title),
+      titles: [
+        ...new Set(
+          issues.filter((issue) => issuePatternKey(issue.title) === group.key).map((issue) => String(issue.title))
+        )
+      ],
       severity: String(group.finding.severity || "notice"),
-      issueId: String(group.finding.id || ""),
-      points: points > 0 ? points : null,
+      finding: group.finding,
+      fix: String(planned?.fix || group.finding.fix || ""),
+      area: issueArea(group.finding),
+      scoreGain: gain > 0 ? gain : 0,
+      pages: Math.max(1, pages),
       first: index < first.length
     };
   });
+}
+
+/** @param {any} report
+ * @param {number} [limit]
+ * @returns {Array<{ title: string, severity: string, issueId: string, points: number | null, first: boolean }>} the
+ * report's To fix list as it shows it: "Fix these first", then the rest, one entry per problem.
+ */
+export function fixNextList(report, limit = 5) {
+  return toFixList(report)
+    .slice(0, limit)
+    .map((item) => ({
+      title: item.key,
+      severity: item.severity,
+      issueId: String(item.finding.id || ""),
+      points: item.scoreGain > 0 ? item.scoreGain : null,
+      first: item.first
+    }));
 }

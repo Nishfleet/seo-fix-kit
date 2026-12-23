@@ -847,9 +847,9 @@ test("a German proposal, portal home and intake form leave no English in their o
   assert.match(proposal, /Missing title Such-Snippets · kritisch · \+8 Punkte/);
   const unknownArea = proposalHtml({
     locale,
-    proposal: { title: "Plan", items: [{ title: "x", severity: "notice", area: "Content" }] }
+    proposal: { title: "Plan", items: [{ title: "x", severity: "notice", area: "Widgets" }] }
   });
-  assert.match(visible(unknownArea), /x Content · /, "an area without a label falls back to its name");
+  assert.match(visible(unknownArea), /x Widgets · /, "an area without a label falls back to its name");
   assert.match(home, /Aktueller Score/);
   assert.match(home, /Quelle: Website-Crawl · zuletzt 2026-12-20/);
   assert.match(home, /Der Fortschritt enthält 4 ältere Audits, deren Berichte abgelaufen sind\./);

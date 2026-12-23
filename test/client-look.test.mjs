@@ -44,6 +44,12 @@ test("the new-look report top shows score, change, sections and the first fixes,
         { url: "https://a.example/team/1", warnings: 1 },
         { url: "https://a.example/team/2" }
       ],
+      findings: [
+        { title: "Missing title on /blog/1", severity: "critical", pageUrl: "https://a.example/blog/1" },
+        { title: "Missing title on /blog/2", severity: "critical", pageUrl: "https://a.example/blog/2" },
+        { title: "Missing title on home", severity: "critical", pageUrl: "https://a.example/" },
+        { title: "Slow image", severity: "warning", pageUrl: "https://a.example/team/1" }
+      ],
       repairPlan: [
         { title: "Missing title on /blog/1", scoreGain: 8, severity: "critical" },
         { title: "Missing title on /blog/2", scoreGain: 8, severity: "critical" },

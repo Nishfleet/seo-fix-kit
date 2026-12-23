@@ -764,6 +764,11 @@ test("a proposal counts one problem on several pages once, and its score is the 
   const { proposalPlan, proposalScore } = await import("../shared/proposal-scope.js");
   const report = {
     score: 48,
+    findings: [
+      { severity: "critical", title: "Missing meta description on home", pageUrl: "https://x/" },
+      { severity: "warning", title: "Missing H1 on /pricing", pageUrl: "https://x/pricing" },
+      { severity: "critical", title: "Missing meta description on /about", pageUrl: "https://x/about" }
+    ],
     repairPlan: [
       { severity: "critical", title: "Missing meta description on home", scoreGain: 16 },
       { severity: "warning", title: "Missing H1 on /pricing", scoreGain: 12 },
@@ -783,6 +788,106 @@ test("a proposal counts one problem on several pages once, and its score is the 
   assert.equal(proposalScore(report, items), 48 + 16 + 12);
   assert.equal(proposalScore(report, items.slice(0, 1)), 48 + 16);
   assert.equal(proposalScore({ ...report, score: 90 }, items), 100);
+});
+
+test("the client proposal page and the report's To fix list show the same fixes, score and areas", async () => {
+  const { withScoreGains } = await import("../shared/audit-engine.js");
+  const { scoreFindings, countToFix } = await import("../shared/fix-patterns.js");
+  const { fixFirst, openFindings, problemGroups } = await import("../shared/fix-order.js");
+  const { ISSUE_CATEGORIES, issueCategory } = await import("../shared/issue-list.js");
+  const page = (path) => `https://orbit.example${path}`;
+  const findings = [
+    {
+      severity: "critical",
+      title: "Canonical tag points to the staging site on /collections/ash-shelf-2",
+      pageUrl: page("/collections/ash-shelf-2")
+    },
+    { severity: "warning", title: "Product schema has no price", pageUrl: page("/products/a") },
+    { severity: "warning", title: "Product schema has no price", pageUrl: page("/products/b") },
+    { severity: "notice", title: "Two or more pages share a title", pageUrl: page("/blog/a") },
+    { severity: "notice", title: "Images have no width and height", pageUrl: page("/products/a") },
+    { severity: "notice", title: "Images have no width and height", pageUrl: page("/products/b") },
+    { severity: "notice", title: "Missing meta description", pageUrl: page("/guides/a") }
+  ];
+  const score = scoreFindings(findings);
+  const repairPlan = withScoreGains(
+    [
+      ...findings.map((finding) => ({ ...finding, fix: `Fix: ${finding.title}` })),
+      {
+        severity: "warning",
+        title: "Pages are losing search clicks and need a refresh",
+        pageUrl: page("/blog/old"),
+        source: "search-console-content-refresh",
+        scoreGain: 9
+      }
+    ],
+    findings,
+    score
+  );
+  const report = { url: page("/"), score, findings, repairPlan };
+  const { db, call } = world();
+  db.insert("audit_reports", {
+    id: "orbit-report-0001",
+    url: report.url,
+    origin: "https://orbit.example",
+    score,
+    summary_json: "{}",
+    report_json: JSON.stringify(report),
+    created_at: now(),
+    updated_at: now(),
+    owner_email: OWNER,
+    owner_session_hash: "s",
+    target_host: "orbit.example",
+    expires_at: later(30)
+  });
+  const issues = openFindings(report);
+  const groups = problemGroups(issues);
+  const label = (finding) => ISSUE_CATEGORIES.find((item) => item.key === issueCategory(finding)).label;
+  const gainOf = (key) =>
+    Number(repairPlan.find((item) => item.title === groups.find((group) => group.key === key).finding.title).scoreGain);
+  const firstKeys = fixFirst(report, issues).map((fix) => groups.find((group) => fix.title.startsWith(group.key)).key);
+  const reportAfter = score + firstKeys.reduce((sum, key) => sum + gainOf(key), 0);
+
+  const proposalPage = async (items) => {
+    const created = await call("POST", "/api/reports/orbit-report-0001/proposals", { items, price: 900 });
+    assert.equal(created.status, 201);
+    const { proposal } = await created.json();
+    const html = await (await call("GET", `/p/${proposal.id}`)).text();
+    const scope = html.slice(
+      html.indexOf('<ol class="scope">'),
+      html.indexOf("</ol>", html.indexOf('<ol class="scope">'))
+    );
+    return {
+      titles: [...scope.matchAll(/<li><strong>([^<]+)<\/strong>/g)].map((match) => match[1]),
+      areas: [...scope.matchAll(/<\/strong><span>([^<]+) · /g)].map((match) => match[1]),
+      after: Number(html.match(/<b class="cl-after">(\d+)<\/b>/)[1])
+    };
+  };
+
+  const all = await proposalPage([]);
+  assert.equal(all.titles.length, countToFix(report));
+  assert.ok(!all.titles.includes("Pages are losing search clicks and need a refresh"));
+  assert.deepEqual(
+    all.areas,
+    all.titles.map((title) => label(groups.find((group) => title.startsWith(group.key)).finding))
+  );
+  assert.equal(all.areas[all.titles.indexOf("Images have no width and height")], "Images");
+  assert.equal(all.areas[all.titles.indexOf("Missing meta description")], "Content");
+  assert.equal(all.after, Math.min(100, score + groups.reduce((sum, group) => sum + gainOf(group.key), 0)));
+
+  const first = await proposalPage(firstKeys);
+  assert.equal(first.titles.length, firstKeys.length);
+  assert.equal(first.after, reportAfter);
+
+  const { proposalDefaultPicks, proposalPlan } = await import("../shared/proposal-scope.js");
+  const plan = proposalPlan(report);
+  const picks = proposalDefaultPicks(plan);
+  const withGain = firstKeys.filter((key) => gainOf(key) > 0);
+  assert.deepEqual(
+    plan.filter((item) => picks.includes(item.title)).map((item) => item.key),
+    withGain,
+    "the proposal starts with the fixes the report's score path counts"
+  );
 });
 
 test("a client link paused by a lapsed plan names the agency, and the agency sees why", async () => {
@@ -942,6 +1047,19 @@ test("portal fixes show a translated severity badge and translated labels, and t
   assert.match(german, /Ihre Agentur weiß jetzt, dass Sie die Korrektur freigegeben haben\./);
   assert.doesNotMatch(german, /Approve|Reject|Your approval|Note for your agency/);
   assert.equal(portalFixesHtml({ fixes: [], action: "/x", csrf: "c", notice: "bogus" }), "");
+});
+
+test("every area a proposal can show has a name in each client language", async () => {
+  const { ISSUE_CATEGORIES } = await import("../shared/issue-list.js");
+  const { CLIENT_LANGUAGES, clientText, hasClientStrings } = await import("../shared/client-locale.js");
+  for (const language of Object.keys(CLIENT_LANGUAGES).filter((code) => hasClientStrings(code))) {
+    for (const { label } of ISSUE_CATEGORIES) {
+      const name = clientText(language, `area_${label}`);
+      assert.ok(name && !name.startsWith("area_"), `${language}: ${label}`);
+    }
+  }
+  assert.equal(clientText("de", "area_Images"), "Bilder");
+  assert.equal(clientText("fr", "area_Content"), "Contenu");
 });
 
 test("portal fixes name the home page instead of a bare slash, and the reject button sits beside approve", () => {

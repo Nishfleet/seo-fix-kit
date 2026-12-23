@@ -9,7 +9,7 @@ import { languageDirection, translateReport } from "../../../shared/report-langu
 import { useUrlFilters } from "../../lib/use-url-filters.js";
 import { SavedViews } from "./SavedViews.jsx";
 import { issuePatternKey } from "../../../shared/fix-patterns.js";
-import { fixFirst, openFindings, problemGroups } from "../../../shared/fix-order.js";
+import { fixFirst, issueArea, openFindings, problemGroups } from "../../../shared/fix-order.js";
 import { reportExportFilename } from "../../../shared/table-csv.js";
 import {
   ISSUE_CATEGORIES,
@@ -537,7 +537,6 @@ export function ReportView({
       {rerunStatus === "loading" ? "Checking…" : "Check again"}
     </button>
   );
-  const categoryLabels = new Map(ISSUE_CATEGORIES.map((item) => [item.key, item.label]));
   const planFor = (finding) =>
     topFixes.find((fix) => fix.title === finding.title) ||
     topFixes.find((fix) => issuePatternKey(fix.title) === issuePatternKey(finding.title));
@@ -564,7 +563,7 @@ export function ReportView({
     .filter((step) => step.gain > 0);
   const areaCounts = new Map();
   for (const group of allGroups) {
-    const label = categoryLabels.get(issueCategory(group.finding)) || "Other";
+    const label = issueArea(group.finding);
     areaCounts.set(label, (areaCounts.get(label) || 0) + 1);
   }
   const problemAreas = [...areaCounts]
@@ -715,7 +714,7 @@ export function ReportView({
     const affected = affectedUrls(group.finding, issues);
     return {
       affected: report.teaser ? [] : affected,
-      area: categoryLabels.get(issueCategory(group.finding)) || "",
+      area: issueArea(group.finding),
       finding: group.finding,
       number,
       plan: planFor(group.finding),
