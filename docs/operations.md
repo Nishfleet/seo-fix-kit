@@ -87,11 +87,27 @@ incidents" afterwards.
 1. Confirm: Cloudflare Email Service logs show bounces or rejections, the
    `notification-errors` alert, the synthetic `sign-in` check failing,
    customers reporting missing sign-in links.
+   `GET /admin/email-health` shows the last 24 hours of sends by status, the
+   suppression list by reason, today's bulk room and whether Cloudflare's daily
+   limit was hit.
 2. Contain: lifecycle and marketing emails can wait; sign-in links must keep
-   working.
+   working. Set `SEOFIXKIT_BULK_EMAIL_DAILY_CAP=0` to stop bulk mail (the launch
+   email, win-back, upsell, nudges, roadmap and blog) for the day. Sign-in,
+   receipts, billing notices and ops alerts are never held by the cap.
 3. Check SPF, DKIM and DMARC on seofixkit.com in Cloudflare DNS, the sender
-   in `SEOFIXKIT_EMAIL_FROM`, and blocklists (MXToolbox). Drop hard-bounced
-   addresses before resuming.
+   in `SEOFIXKIT_EMAIL_FROM`, and blocklists (MXToolbox).
+4. Hard bounces and complaints suppress the address automatically through the
+   `seofixkit-email-events` queue. Suppressed addresses get no lifecycle,
+   alert or client mail, but sign-in and payment emails are still attempted.
+   Add or lift one by hand with `POST /admin/email-suppressions`
+   (`{"email": "...", "action": "suppress" | "unsuppress"}`).
+
+Email limits: bulk mail stops at `SEOFIXKIT_BULK_EMAIL_DAILY_CAP` sends a day
+(default 150). When `SEOFIXKIT_EMAIL_DAILY_LIMIT` is set to Cloudflare's daily
+quota, bulk mail also stops at 60% of it. Once Cloudflare returns
+`E_DAILY_LIMIT_EXCEEDED`, bulk mail waits until the next UTC day. The send
+log (`email_sends`) keeps a SHA-256 of each address, never the address, for 30
+days.
 
 ### AI provider model retirement
 
@@ -166,8 +182,10 @@ Both are off by default. Conditions: audits queued over 30 minutes, webhook
 errors, customer email errors, audit failures, a server error spike,
 overdue Fix Packs, SLO burns, a synthetic check failing twice in a row,
 large crawls with no progress for 2 hours, report translations stuck or
-failing, any scheduled job failing for over 2 hours (lifecycle emails and
-app translation included), the cron not running for an hour, the weekly D1
+failing, any scheduled job not ok for over 2 hours (failed, too many failed
+items, or cut short by its lane's time budget; lifecycle emails and app
+translation included), a cron lane stale (see Scheduled work), the cron not
+running for an hour, the weekly D1
 backup workflow failing or older than 8 days, and the daily R2 backup older
 than 36 hours.
 
@@ -176,6 +194,13 @@ than 36 hours.
 `.github/workflows/synthetic.yml` runs `node server/smoke-production.mjs
 synthetic` every 15 minutes (GitHub can delay scheduled runs) and by hand:
 
+- `cron-freshness`: `GET /api/health/cron` (public, lane names and ages
+  only) must show every lane in `shared/cron-lanes.js` started within 45
+  minutes (15-minute interval plus 30 minutes' grace) and finished a run
+  within 57 minutes (plus the 12-minute budget). This is the dead-man's
+  switch: it runs outside the Worker, so it catches a deploy with no
+  triggers, a crash in `scheduled()`, a Cloudflare cron incident or a stuck
+  lease, none of which the Worker can alert on itself.
 - `public-check`: the free check on the site's own fixture page, sent with
   `x-ops-token`, which skips the public rate limits for this probe only.
   Needs `SYNTHETIC_CHECK_TOKEN`. About 100 short browser sessions a day.
@@ -198,7 +223,9 @@ synthetic` every 15 minutes (GitHub can delay scheduled runs) and by hand:
 Results go to `POST /api/ops/report` with `SYNTHETIC_CHECK_TOKEN` (one value,
 set as a Worker secret and as a GitHub Actions repository secret; the
 endpoint answers 404 without it). The Worker alerts after two failures in a
-row; the run fails only when it cannot record its results. The weekly
+row. The GitHub run then re-runs each failed check once, 30 seconds later,
+and fails (GitHub emails the repo owner) when one fails again or the Worker
+refused the results, so a failure is seen even when the Worker can't alert. The weekly
 `d1-export.yml` reports its result to the same endpoint as a heartbeat.
 
 To prove an alert reaches a person, open the admin page and press "Send test
@@ -242,6 +269,16 @@ The cron runs as five triggers, one per lane in `worker/lib/scheduled.js`
 (:01), crawls (:02), messaging (:03) and data (:04). Each lane is its own
 invocation with its own CPU, wall and subrequest budget, and stops starting new
 jobs after 12 minutes. A trigger the code doesn't know runs every lane.
+
+Heartbeats (`ops_heartbeats`): `lane:<lane>` is stamped when a lane run
+starts (`updated_at`, state `running`) and when it finishes (`last_ok_at`).
+Each job's `cron:<job>` row is written as that job ends, with a state: `ok`,
+`failed` (it threw), `degraded` (it returned `{ processed, failed }` item
+counts and more than 20% of items failed, `ITEM_FAILURE_LIMIT`) or
+`cut_short` (the lane's budget ran out before it started). Uptime checks,
+traffic alerts and lifecycle email selectors report item counts. A job that
+is not ok for 2 hours alerts, and admin shows a "Scheduled jobs" panel with
+each lane's ages, every job that is not ok, and the current alert lines.
 
 Failure sweepers in the audits lane:
 
@@ -526,3 +563,13 @@ them; otherwise you get the files and exact steps.
 **10. "Do you work with agencies / white label?"**
 Yes. Agency Workspace adds your branding on reports and PDFs, your own report
 domain, team seats and client share links. Happy to do a 15-minute call.
+
+## PR previews
+
+A preview runs the pull request's code, so it never uses production resources. It deploys to its own Worker and gets a staging D1 database and a staging R2 bucket. It has no email, queue, backup or cron bindings, and no production secrets, because secrets belong to each Worker.
+
+Previews are skipped until the owner sets them up. To set them up:
+
+1. In Cloudflare, create a Worker named `seo-fix-kit-preview`, a D1 database `seofixkit_preview` and an R2 bucket for it. Apply the migrations to the new database.
+2. In GitHub, go to Settings → Secrets and variables → Actions → Variables. Set `PREVIEW_WORKER` (the Worker name), `PREVIEW_D1_ID` (the new database id) and `PREVIEW_R2_BUCKET` (the bucket name).
+3. Add any secrets a preview needs to the preview Worker only, using test-mode keys. Never copy production keys there.

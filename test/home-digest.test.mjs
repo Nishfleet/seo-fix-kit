@@ -128,7 +128,9 @@ test("a first audit has no fixed count and no changes, rather than zeros", () =>
   const digest = buildHomeDigest({ url: SITE, pages: pages("/"), findings: [] });
   assert.deepEqual(digest, {
     toFix: 0,
+    toFixBefore: null,
     fixNext: [],
+    fixNextComplete: true,
     gains: {},
     pageStates: { critical: 0, warning: 0, notice: 0, fixed: null },
     topLosers: [],

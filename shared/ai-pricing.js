@@ -4,7 +4,7 @@ const PER_MILLION = Object.freeze({
     [/^claude-haiku/, 1, 5],
     [/^claude-sonnet-5/, 2, 10],
     [/^claude-sonnet/, 3, 15],
-    [/^claude-opus-5-5/, 4, 20],
+    [/^claude-opus-5-[56]/, 4, 20],
     [/^claude-opus/, 5, 25],
     [/^claude-(fable|mythos)-5-2/, 8, 40],
     [/^claude-(fable|mythos)/, 10, 50],

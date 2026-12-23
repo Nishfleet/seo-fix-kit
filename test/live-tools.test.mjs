@@ -3,6 +3,7 @@ import test from "node:test";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import { LIVE_TOOL_SLUGS } from "../shared/free-tools/live-slugs.js";
 import { renderOutput } from "../shared/free-tools/render.js";
+import { isBotWall, wallFingerprint } from "../shared/bot-walls.js";
 import { inspectUrl, readPage } from "../worker/routes/live-tools.js";
 
 const PAGE = `<!doctype html><html><head><title>Shoes</title>
@@ -84,6 +85,85 @@ test("readPage resolves the canonical and counts only visible words", () => {
   assert.equal(page.canonical, "https://shop.example/shoes");
   assert.equal(page.title, "Shoes");
   assert.equal(page.rawWords, 3);
+});
+
+const RICH_PAGE = `<!DOCTYPE html><HTML lang="en"><HEAD><TITLE>Trail &amp; Road Shoes</TITLE>
+<META NAME="googlebot" CONTENT="nosnippet"><meta name='robots' content='max-image-preview:large'>
+<link rel="stylesheet" href="/a.css"><link rel=canonical href="https://shop.example/shoes/trail">
+<style>body { color: red }</style>
+<script type='application/ld+json'>{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"Shop"},{"@type":"BreadcrumbList","itemListElement":[]}]}</script>
+</HEAD><body><header><nav>Home &rsaquo; Shoes</nav></header><main itemscope itemtype="https://schema.org/Product">
+<h1>Trail shoes</h1><p>Grip on wet rock, 280 g each.</p><noscript>Enable JavaScript</noscript><template><p>Hidden</p></template>
+<!-- a comment --><SCRIPT>window.x = "<p>not text</p>";</SCRIPT></main></body></HTML>`;
+
+test("readPage reads every field of a normal page", () => {
+  assert.deepEqual(readPage(PAGE, "https://shop.example/shoes"), {
+    title: "Shoes",
+    canonical: "https://shop.example/shoes",
+    canonicalCount: 1,
+    metaRobots: "noindex, follow",
+    rawWords: 3,
+    jsonLd: [
+      { text: '{"@context":"https://schema.org","@type":"Product","name":"Shoe"}', types: ["Product"] },
+      { text: "{ broken", types: [] }
+    ],
+    jsonLdProblems: [
+      "JSON-LD block 2 is not valid JSON, so search engines ignore it.",
+      "Product is missing offers or review or aggregateRating (see https://developers.google.com/search/docs/appearance/structured-data/product-snippet)."
+    ],
+    microdata: false
+  });
+  assert.deepEqual(readPage(RICH_PAGE, "https://shop.example/shoes"), {
+    title: "Trail & Road Shoes",
+    canonical: "https://shop.example/shoes/trail",
+    canonicalCount: 1,
+    metaRobots: "nosnippet, max-image-preview:large",
+    rawWords: 11,
+    jsonLd: [
+      {
+        text: '{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"Shop"},{"@type":"BreadcrumbList","itemListElement":[]}]}',
+        types: ["Organization", "BreadcrumbList"]
+      }
+    ],
+    jsonLdProblems: [
+      "BreadcrumbList is missing itemListElement (see https://developers.google.com/search/docs/appearance/structured-data/breadcrumb)."
+    ],
+    microdata: true
+  });
+});
+
+const LINEAR_CEILING_MS = 2000;
+const fill = (unit, size = 1_500_000) => unit.repeat(Math.ceil(size / unit.length)).slice(0, size);
+const UNCLOSED_PAGES = {
+  "<a": fill("<a"),
+  "<meta ": fill("<meta "),
+  "unclosed JSON-LD script": fill('<script type="application/ld+json">'),
+  "<title>": fill("<title>"),
+  "<title ": fill("<title "),
+  "<head ": fill("<head "),
+  "<script>": fill("<script>")
+};
+
+test("readPage reads a 1.5 MB page of unclosed tags in linear time", () => {
+  readPage("<p>warm up</p>", "https://shop.example/");
+  for (const [label, html] of Object.entries(UNCLOSED_PAGES)) {
+    const started = performance.now();
+    const page = readPage(html, "https://shop.example/");
+    const elapsed = performance.now() - started;
+    assert.ok(elapsed < LINEAR_CEILING_MS, `${label} took ${Math.round(elapsed)} ms`);
+    assert.equal(page.jsonLd.length, 0, label);
+  }
+});
+
+test("bot wall checks read a page of unclosed tags in linear time", () => {
+  for (const [label, body] of Object.entries(UNCLOSED_PAGES)) {
+    const result = { status: 200, headers: {}, body };
+    const started = performance.now();
+    isBotWall(result);
+    wallFingerprint(result);
+    const elapsed = performance.now() - started;
+    assert.ok(elapsed < LINEAR_CEILING_MS, `${label} took ${Math.round(elapsed)} ms`);
+  }
 });
 
 test("the AI crawler checker and robots tester read a __usage_ai-training group for ClaudeBot", async () => {

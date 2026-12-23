@@ -85,19 +85,19 @@ const pngPixels = (png) => {
 
 const leads = (db) => db.prepare("SELECT email, url, score, problems FROM widget_leads").all();
 
-test("a check that can't start shows a plain message and keeps the reason out of the answer", () => {
+test("a check that can't start shows a plain message and keeps the reason out of the answer", async () => {
   const error = browserLaunchError(new TypeError("Cannot read properties of undefined (reading 'acquire')"));
   assert.equal(error.code, "BROWSER_LAUNCH_FAILED");
   assert.equal(error.message, "The check couldn't run right now. Try again in a minute.");
   assert.match(error.cause.message, /acquire/);
-  assert.equal(friendlyCheckError(error.message), error.message);
+  assert.equal(await friendlyCheckError(error.message), error.message);
   for (const raw of [
     "Cannot read properties of undefined (reading 'acquire')",
     "TypeError: x is not a function",
     "D1_ERROR: no such column",
     "Something broke. Email support@seofixkit.com."
   ]) {
-    const shown = friendlyCheckError(raw);
+    const shown = await friendlyCheckError(raw);
     assert.doesNotMatch(shown, /Cannot read|is not a function|D1_|support@/, raw);
   }
 });

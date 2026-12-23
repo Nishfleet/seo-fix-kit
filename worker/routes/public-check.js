@@ -10,6 +10,8 @@ import { lookupHost } from "../../shared/url-safety.js";
 import { classifyCheckFailure, failureBody, servedPageFailure } from "../../shared/check-failures.js";
 import { BROWSER_LAUNCH_MESSAGE } from "../../shared/failure-modes.js";
 import { jsonNoStore } from "../lib/http.js";
+import { newReference } from "../lib/error-pages.js";
+import { logServerError } from "../lib/server-errors.js";
 import { opsTokenValid } from "../lib/reliability.js";
 import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestNetworkHash } from "../lib/security.js";
 import { dayWindow, hourWindow } from "../lib/text.js";
@@ -40,20 +42,48 @@ const TEASER_NEXT_STEP_COPY =
 const BOUNDARY_COPY =
   "This check measured one public page at scan time. It is not a full site audit, and no report or URL is stored: only short-lived rate-limit counters are kept, under pseudonymous keys (a keyed hash of your network and a hash of the checked site), and they expire automatically. It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility.";
 
-const INTERNAL_ERROR =
-  /\b(?:Cannot read propert|is not a function|is not defined|is not iterable|Unexpected token|Maximum call stack|D1_|SQLITE_|TypeError|ReferenceError|SyntaxError|RangeError)|support@seofixkit\.com/;
+const DEFAULT_CHECK_ERROR = "The check failed. Try another public URL.";
 
-export function friendlyCheckError(raw) {
-  const message = String(raw || "The check failed. Try another public URL.").slice(0, 260);
+/** @description Messages written for customers that may be shown exactly as thrown. Anything else is replaced with a reference. */
+const SAFE_CHECK_MESSAGES = new Set([
+  DEFAULT_CHECK_ERROR,
+  "The audit failed. Try another URL.",
+  BROWSER_LAUNCH_MESSAGE,
+  "Audit capacity is busy right now. Your audit stays queued and retries automatically.",
+  "The audit browser stopped responding, so the crawl stopped early.",
+  "That address didn't return a web page. Check the URL and try again.",
+  "This URL points at a private or internal address and cannot be audited.",
+  "Enter a valid public website URL.",
+  "Only public http and https URLs can be audited.",
+  "Use a public website URL, not a private or local address.",
+  "URLs with embedded credentials are not supported.",
+  "Redirect target must be a public website URL.",
+  "Too many redirects before reaching a public URL."
+]);
+
+const SAFE_CHECK_PATTERNS = [/^Unsupported URL scheme "[a-z][a-z0-9+.-]{0,30}"\.$/i];
+
+/** @description The wording a customer sees when a check fails for a reason not written for them. */
+export const unexpectedCheckErrorMessage = (reference) =>
+  `The check stopped because of a problem on our side. Try again in a minute. If it keeps happening, quote reference ${reference}.`;
+
+/** @description Turns a failed check into text that is safe to show a customer. Known messages pass through; anything
+ * else is logged with a reference and the customer sees only that reference.
+ * @param {unknown} raw the thrown error or its message
+ * @param {{ env?: any, where?: string, fallback?: string }} [options]
+ * @returns {Promise<string>}
+ */
+export async function friendlyCheckError(raw, { env = null, where = "check", fallback = DEFAULT_CHECK_ERROR } = {}) {
+  const thrown = raw && typeof raw === "object" ? /** @type {{ message?: unknown }} */ (raw).message : raw;
+  const message = String(thrown || fallback).slice(0, 260);
   const failure = classifyCheckFailure(message);
   if (failure.code !== "CHECK_FAILED") return `${failure.message} ${failure.nextStep}`;
   if (/ERR_ABORTED/i.test(message)) return "The page did not finish loading. Try again in a moment.";
   if (/net::ERR/i.test(message)) return "The page could not be loaded from that address. Check the URL and try again.";
-  if (INTERNAL_ERROR.test(message)) {
-    console.error("check failed", message);
-    return BROWSER_LAUNCH_MESSAGE;
-  }
-  return message;
+  if (SAFE_CHECK_MESSAGES.has(message) || SAFE_CHECK_PATTERNS.some((pattern) => pattern.test(message))) return message;
+  const reference = newReference();
+  await logServerError(env, `${where} (ref ${reference})`, raw || message);
+  return unexpectedCheckErrorMessage(reference);
 }
 
 export function validatePublicCheckUrl(input) {
@@ -316,7 +346,10 @@ export async function runPageCheck(request, env, { teaser, quotaChecks, audit = 
       return response;
     }
     if (failure.code === "CHECK_FAILED")
-      return jsonNoStore(failureBody(failure, { error: friendlyCheckError(error?.message) }), 422);
+      return jsonNoStore(
+        failureBody(failure, { error: await friendlyCheckError(error, { env, where: "public-check" }) }),
+        422
+      );
     return jsonNoStore(failureBody(failure, { checkedUrl: validated.url }), 422);
   }
 }
@@ -432,7 +465,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       .error-box .error-retry { margin-top: 12px; min-height: 44px; padding: 0 18px; }
       .result-card { background: var(--card-bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-md); overflow: hidden; }
       .result-head { align-items: flex-start; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; padding: 22px 24px; }
-      .result-head h2 { font-size: clamp(22px, 3vw, 28px); margin: 0; overflow-wrap: anywhere; }
+      .result-head h2 { font-size: clamp(22px, 3vw, 28px); margin: 0; overflow-wrap: break-word; }
       .result-meta { color: var(--ink-muted); font-size: 14px; margin: 4px 0 0; overflow-wrap: anywhere; }
       .result-tally { display: flex; flex-wrap: wrap; gap: 8px; }
       .tally { border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; padding: 6px 12px; white-space: nowrap; }
@@ -449,7 +482,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       .crawler-note { color: var(--ink-muted); font-size: 14px; margin: 10px 0 0; }
       .crawler-summary { color: var(--ink); font-size: 15px; font-weight: 600; margin: 0 0 10px; }
       .result-head h2:focus { outline: none; }
-      .result-head h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+      .result-head h2:not([tabindex="-1"]):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
       .compare-form { display: grid; gap: 8px; }
       .compare-form label { color: var(--ink); font-size: 14px; font-weight: 600; }
       .compare-form .row { display: flex; gap: 10px; }
@@ -494,6 +527,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       .empty-note { background: var(--success-surface); border: 1px solid var(--line-accent); border-radius: var(--radius-lg); color: var(--success); font-size: 15px; margin: 0; padding: 14px 16px; }
       .result-next { align-items: center; background: var(--surface-sunken); border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 12px 16px; justify-content: space-between; padding: 16px 24px; }
       .result-next p { color: var(--ink); font-size: 16px; font-weight: 600; margin: 0; }
+      .result-next > * { min-width: 0; overflow-wrap: anywhere; }
       .result-foot { align-items: center; background: var(--accent-surface); border-top: 1px solid var(--line-accent); display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; padding: 20px 24px; }
       .result-foot p { margin: 0; }
       .result-foot strong { color: var(--ink); display: block; font-size: 17px; }
@@ -507,7 +541,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
       .box-min { min-width: 0; }
       .result-head { align-items: center; }
-      .result-title { flex: 1; }
+      .result-title { flex: 1 1 240px; min-width: 0; }
       .score { align-items: baseline; border: 1px solid var(--line); border-radius: 14px; display: inline-flex; flex: none; gap: 2px; padding: 10px 14px; }
       .score strong { font-size: 34px; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1; }
       .score span { color: var(--ink-muted); font-size: 14px; font-weight: 600; }

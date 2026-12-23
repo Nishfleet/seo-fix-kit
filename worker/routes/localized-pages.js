@@ -48,9 +48,13 @@ export async function withPageHreflang(response, env, origin, path) {
   });
 }
 
+export async function isLocalizedPageReady(env, lang, path) {
+  return ((await readyMap(env))[path] || []).includes(lang);
+}
+
 export async function localizedPageResponse({ env, origin, lang, path, renderEnglish }) {
-  const readyLangs = (await readyMap(env))[path] || [];
-  if (!readyLangs.includes(lang)) return null;
+  if (!(await isLocalizedPageReady(env, lang, path))) return null;
+  const ready = await readyMap(env);
   const english = await renderEnglish(path);
   if (!isHtml(english)) return null;
   const [html, dictionary] = await Promise.all([english.text(), dictionaryFor(env, lang)]);
@@ -59,7 +63,7 @@ export async function localizedPageResponse({ env, origin, lang, path, renderEng
   headers.set("content-language", lang);
   if (!headers.get("cache-control")?.includes("private"))
     headers.set("cache-control", "public, max-age=3600, stale-while-revalidate=86400");
-  return new Response(localizeHtml(html, { lang, path, origin, dictionary, readyLangs }), { status: 200, headers });
+  return new Response(localizeHtml(html, { lang, path, origin, dictionary, ready }), { status: 200, headers });
 }
 
 export async function refreshLocalizedPages(env, renderEnglish) {
