@@ -132,6 +132,38 @@ export async function checkDodoTestCheckout({ base, fetcher, env = {} }) {
   return "session created";
 }
 
+/** @description How long merged work may wait before it is live: one synthetic sample over this fails, and two in a row (15 minutes apart) alert, so work unreleased for about 30 minutes raises the alarm. */
+export const LIVE_LAG_LIMIT_MINUTES = 15;
+
+/** @description Fails when main holds commits that production doesn't serve yet and the oldest of them was merged more than LIVE_LAG_LIMIT_MINUTES ago. Production is the newest GitHub "production" deployment whose latest status is success: the CI deploy job marks one only after the smoke checks pass, and a rollback leaves it failed. */
+export async function checkLiveLag({ fetcher, env = {}, now = new Date() }) {
+  const api = `https://api.github.com/repos/${env.GITHUB_REPOSITORY}`;
+  const headers = { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: "application/vnd.github+json" };
+  const get = async (path, label) => {
+    const response = await fetcher(`${api}${path}`, { headers });
+    if (!response.ok) fail(`${label} answered HTTP ${response.status}`);
+    return readJson(response, label);
+  };
+  const deployments = await get("/deployments?environment=production&per_page=20", "deployments");
+  let live = null;
+  for (const deployment of deployments) {
+    const [latest] = await get(`/deployments/${deployment.id}/statuses?per_page=1`, "deployment statuses");
+    if (latest?.state === "success") {
+      live = deployment.sha;
+      break;
+    }
+  }
+  if (!live) fail("no successful production deployment among the last 20");
+  const compare = await get(`/compare/${live}...main`, "compare");
+  const waiting = compare.commits || [];
+  if (!compare.ahead_by || !waiting.length) return `live is main (${live.slice(0, 7)})`;
+  const oldest = waiting[0];
+  const minutes = Math.floor((now.getTime() - Date.parse(oldest.commit.committer.date)) / 60_000);
+  const summary = `${compare.ahead_by} commit(s) on main not live; oldest ${oldest.sha.slice(0, 7)} merged ${minutes} min ago; live ${live.slice(0, 7)}`;
+  if (minutes > LIVE_LAG_LIMIT_MINUTES) fail(summary);
+  return summary;
+}
+
 export function plannedChecks(mode, env = {}, now = new Date()) {
   const checks = [];
   if (mode === "deploy") {
@@ -144,6 +176,7 @@ export function plannedChecks(mode, env = {}, now = new Date()) {
     checks.push(["sign-in", checkSignIn]);
   }
   if (env.DODO_TEST_API_KEY && env.DODO_TEST_PRODUCT_ID) checks.push(["dodo-checkout", checkDodoTestCheckout]);
+  if (env.GITHUB_TOKEN && env.GITHUB_REPOSITORY) checks.push(["live-lag", checkLiveLag]);
   return checks;
 }
 
@@ -164,7 +197,7 @@ export async function runChecks({
     let outcome = { name, ok: false, detail: "" };
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
-        outcome = { name, ok: true, detail: String(await check({ base, fetcher, env })).slice(0, 300) };
+        outcome = { name, ok: true, detail: String(await check({ base, fetcher, env, now })).slice(0, 300) };
         break;
       } catch (error) {
         outcome = { name, ok: false, detail: String(error?.message || error).slice(0, 300) };
@@ -195,7 +228,9 @@ async function main() {
     CANARY_EMAIL: process.env.SYNTHETIC_CANARY_EMAIL || "",
     DODO_TEST_API_KEY: process.env.DODO_SYNTHETIC_TEST_API_KEY || "",
     DODO_TEST_PRODUCT_ID: process.env.DODO_SYNTHETIC_TEST_PRODUCT_ID || "",
-    FORCE_ALL: process.env.SYNTHETIC_FORCE_ALL || ""
+    FORCE_ALL: process.env.SYNTHETIC_FORCE_ALL || "",
+    GITHUB_TOKEN: process.env.GITHUB_TOKEN || "",
+    GITHUB_REPOSITORY: process.env.GITHUB_REPOSITORY || ""
   };
   const results = await runChecks({
     base,

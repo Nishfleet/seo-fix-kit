@@ -187,6 +187,13 @@ synthetic` every 15 minutes (GitHub can delay scheduled runs) and by hand:
 - `dodo-checkout`: a Dodo test-mode checkout session, only when
   `DODO_SYNTHETIC_TEST_API_KEY` (secret) and `DODO_SYNTHETIC_TEST_PRODUCT_ID`
   (variable) are set.
+- `live-lag`: merged work that isn't live. It finds the newest GitHub
+  `production` deployment whose latest status is success (the CI deploy job
+  marks it only after the deploy smoke checks pass; a rollback leaves it
+  failed) and compares it with main. It fails when the oldest commit on main
+  that isn't live was merged more than 15 minutes ago
+  (`LIVE_LAG_LIMIT_MINUTES`), so two failures in a row mean merged work has
+  waited about 30 minutes. Uses the workflow's read-only `GITHUB_TOKEN`.
 
 Results go to `POST /api/ops/report` with `SYNTHETIC_CHECK_TOKEN` (one value,
 set as a Worker secret and as a GitHub Actions repository secret; the
