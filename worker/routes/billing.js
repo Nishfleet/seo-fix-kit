@@ -3478,26 +3478,28 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
   }
 
   if (DODO_REFUND_SUCCESS_EVENTS.has(eventType)) {
-    if (isPartialRefund(fixRequest, payment)) {
+    const newRefund = await recordFixRequestRefund(env, fixRequest, payment, webhookId, now);
+    const refundTotal = Number(fixRequest.refund_amount || 0) + (newRefund ? Number(payment.amount || 0) : 0);
+    if (isPartialRefund(fixRequest, payment, refundTotal)) {
+      if (!newRefund) {
+        return { ok: true, status: "processed", partialRefund: true, repeat: true, fixRequestId: fixRequest.id };
+      }
       await env.WAITLIST_DB.prepare(
         `UPDATE fix_requests
          SET refund_id = ?,
-             refund_amount = COALESCE(refund_amount, 0) + ?,
+             refund_amount = ?,
              refund_currency = ?,
              refund_reason = ?,
              updated_at = ?
-         WHERE id = ?
-           AND (? = '' OR COALESCE(refund_id, '') != ?)`
+         WHERE id = ?`
       )
         .bind(
           payment.refundId || "",
-          payment.amount || 0,
+          refundTotal,
           payment.currency || "",
           payment.refundReason || "",
           now,
-          fixRequest.id,
-          payment.refundId || "",
-          payment.refundId || ""
+          fixRequest.id
         )
         .run();
       await updateFixRequestPaymentRecord(env, payment, "partially_refunded", now);
@@ -3531,7 +3533,7 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
     )
       .bind(
         payment.refundId || "",
-        refundedSoFar(fixRequest, payment) || null,
+        refundTotal || null,
         payment.currency || "",
         payment.refundReason || "",
         now,
@@ -3667,17 +3669,37 @@ function expectedAmountIssue(fixRequest = {}, payment = {}) {
   return "";
 }
 
+async function recordFixRequestRefund(env, fixRequest, payment, webhookId, now) {
+  const refundKey = payment.refundId ? `refund:${payment.refundId}` : `webhook:${webhookId}`;
+  const result = await env.WAITLIST_DB.prepare(
+    `INSERT OR IGNORE INTO fix_request_refunds
+      (refund_key, fix_request_id, payment_id, amount, currency, webhook_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(
+      refundKey,
+      fixRequest.id,
+      payment.paymentId || "",
+      Number(payment.amount || 0),
+      payment.currency || "",
+      webhookId,
+      now
+    )
+    .run();
+  const recordedBeforeLedger = Boolean(payment.refundId) && fixRequest.refund_id === payment.refundId;
+  return Boolean(result?.meta?.changes) && !recordedBeforeLedger;
+}
+
 function refundedSoFar(fixRequest = {}, payment = {}) {
   const repeat = payment.refundId && fixRequest.refund_id === payment.refundId;
   return (repeat ? 0 : Number(fixRequest.refund_amount || 0)) + Number(payment.amount || 0);
 }
 
-function isPartialRefund(fixRequest = {}, payment = {}) {
+function isPartialRefund(fixRequest = {}, payment = {}, total = refundedSoFar(fixRequest, payment)) {
   const paid = Number(fixRequest.payment_amount || 0);
   const paidCurrency = normalizeCurrencyCode(fixRequest.payment_currency || "");
   const refundCurrency = normalizeCurrencyCode(payment.currency || "");
   const sameCurrency = !paidCurrency || !refundCurrency || paidCurrency === refundCurrency;
-  const total = refundedSoFar(fixRequest, payment);
   if (paid && sameCurrency && total >= paid) return false;
   if (payment.isPartialRefund) return true;
   const refunded = Number(payment.amount || 0);
