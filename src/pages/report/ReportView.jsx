@@ -569,11 +569,11 @@ export function ReportView({
     count:
       filter.key === "all"
         ? allGroups.length
-        : groupByProblem(issues.filter((issue) => issue.severity === filter.key)).length
+        : problemGroups(issues.filter((issue) => issue.severity === filter.key)).length
   }));
   const problemCategories = issueCategories.map((item) => ({
     ...item,
-    count: groupByProblem(issues.filter((issue) => issueCategory(issue) === item.key)).length
+    count: problemGroups(issues.filter((issue) => issueCategory(issue) === item.key)).length
   }));
   const clearProblemFilters = () => {
     setSection(null);
