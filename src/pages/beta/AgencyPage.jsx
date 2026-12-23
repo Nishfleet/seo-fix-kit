@@ -154,12 +154,7 @@ export default function AgencyPage() {
               ‹ Clients
             </button>
           ) : (
-            <div
-              aria-label="Agency tools"
-              className="report-tabs agency-tabs"
-              ref={tabsRef}
-              role="tablist"
-            >
+            <div aria-label="Agency tools" className="report-tabs agency-tabs" ref={tabsRef} role="tablist">
               {TABS.map(([key, label]) => (
                 <button aria-selected={tab === key} key={key} onClick={() => setTab(key)} role="tab" type="button">
                   {label}
