@@ -3179,7 +3179,15 @@ async function processSubscriptionPaymentReversal(env, eventType, payment) {
   )
     .bind(subscriptionId)
     .all();
-  if (!plans.length) return null;
+  if (!plans.length) {
+    return {
+      ok: false,
+      status: "error",
+      reason: "plan_not_found",
+      errorText: heldPlanReversalError(subscriptionId),
+      subscriptionId
+    };
+  }
   const now = new Date().toISOString();
   const toStatus = eventType.startsWith("dispute.") ? "disputed" : "refunded";
   let changed = 0;
@@ -4013,6 +4021,10 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
   };
 }
 
+function heldPlanReversalError(subscriptionId) {
+  return `unmatched_refund_or_dispute: plan_not_found ${subscriptionId}`;
+}
+
 async function replayPendingPlanReversals(env, subscriptionId) {
   if (!subscriptionId) return;
   const { results = [] } = await env.WAITLIST_DB.prepare(
@@ -4020,10 +4032,10 @@ async function replayPendingPlanReversals(env, subscriptionId) {
      FROM dodo_webhook_events
      WHERE status = 'error'
        AND (event_type LIKE 'refund.%' OR event_type LIKE 'dispute.%')
-       AND json_extract(payload_json, '$.data.subscription_id') = ?
+       AND (error = ? OR json_extract(payload_json, '$.data.subscription_id') = ?)
      ORDER BY first_received_at, webhook_id`
   )
-    .bind(subscriptionId)
+    .bind(heldPlanReversalError(subscriptionId), subscriptionId)
     .all();
   for (const row of results) {
     const event = parseJson(row.payload_json, null);

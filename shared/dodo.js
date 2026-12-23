@@ -372,7 +372,13 @@ export function extractDodoSubscription(subscription = {}) {
     trialPeriodDays: Number(subscription.trial_period_days ?? subscription.trialPeriodDays ?? 0) || 0,
     metadataTrialDays: Number(metadata.trial_days ?? metadata.trialDays ?? 0) || 0,
     nextBillingDate: firstText(subscription.next_billing_date, subscription.nextBillingDate),
-    currentPeriodStart: firstText(subscription.current_period_start, subscription.currentPeriodStart, period.start),
+    currentPeriodStart: firstText(
+      subscription.current_period_start,
+      subscription.currentPeriodStart,
+      period.start,
+      subscription.previous_billing_date,
+      subscription.previousBillingDate
+    ),
     currentPeriodEnd: firstText(
       subscription.current_period_end,
       subscription.currentPeriodEnd,

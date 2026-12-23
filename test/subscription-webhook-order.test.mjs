@@ -46,7 +46,12 @@ const PLANS = {
 
 function stubDodo() {
   const original = globalThis.fetch;
-  globalThis.fetch = async () => Response.json({ ok: true, status: "cancelled" });
+  globalThis.fetch = async (input) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.endsWith("/payments/pay_pro_1"))
+      return Response.json({ payment_id: "pay_pro_1", subscription_id: "sub_pro" });
+    return Response.json({ ok: true, status: "cancelled" });
+  };
   return () => (globalThis.fetch = original);
 }
 
@@ -75,38 +80,46 @@ function webhook(payload, id) {
   });
 }
 
-function subscriptionEvent(planName, status, periodEnd = "") {
+function subscriptionEvent(planName, status, nextBillingDate = "2026-11-01T00:00:00.000Z") {
   const plan = PLANS[planName];
   return {
+    business_id: "biz_1",
     type: `subscription.${status}`,
+    timestamp: new Date().toISOString(),
     data: {
+      payload_type: "Subscription",
       subscription_id: plan.subscriptionId,
       status: status === "renewed" ? "active" : status,
       brand_id: "brand-1",
-      customer: { email: OWNER },
-      product_cart: [{ product_id: plan.productId, quantity: 1 }],
-      metadata: { product_key: plan.productKey, offer_key: plan.offerKey, owner_email: OWNER },
-      ...(periodEnd ? { current_period_end: periodEnd } : {})
+      customer: { customer_id: "cus_1", email: OWNER, name: "Owner" },
+      product_id: plan.productId,
+      quantity: 1,
+      previous_billing_date: "2026-10-01T00:00:00.000Z",
+      next_billing_date: nextBillingDate,
+      cancel_at_next_billing_date: false,
+      metadata: { product_key: plan.productKey, offer_key: plan.offerKey, owner_email: OWNER }
     }
   };
 }
 
 function reversal(type) {
-  return {
-    type,
-    data: {
-      payment_id: "pay_pro_1",
-      subscription_id: "sub_pro",
-      refund_id: "ref_1",
-      currency: "USD",
-      brand_id: "brand-1"
-    }
-  };
+  const base = { payment_id: "pay_pro_1", business_id: "biz_1", brand_id: "brand-1", currency: "USD" };
+  const data = type.startsWith("refund.")
+    ? { ...base, payload_type: "Refund", refund_id: "ref_1", amount: 9900, is_partial: false, status: "succeeded" }
+    : {
+        ...base,
+        payload_type: "Dispute",
+        dispute_id: "dsp_1",
+        amount: "9900",
+        dispute_status: type.slice(8),
+        dispute_stage: "chargeback"
+      };
+  return { business_id: "biz_1", type, timestamp: new Date().toISOString(), data };
 }
 
 const EVENTS = {
   proActive: subscriptionEvent("pro", "active"),
-  proRenewed: subscriptionEvent("pro", "renewed"),
+  proRenewed: subscriptionEvent("pro", "renewed", "2026-12-01T00:00:00.000Z"),
   proOnHold: subscriptionEvent("pro", "on_hold"),
   proCancelled: subscriptionEvent("pro", "cancelled"),
   proExpired: subscriptionEvent("pro", "expired"),
@@ -114,7 +127,7 @@ const EVENTS = {
   proDisputeLost: reversal("dispute.lost"),
   proDisputeWon: reversal("dispute.won"),
   agencyActive: subscriptionEvent("agency", "active"),
-  agencyRenewed: subscriptionEvent("agency", "renewed"),
+  agencyRenewed: subscriptionEvent("agency", "renewed", "2026-12-01T00:00:00.000Z"),
   agencyOnHold: subscriptionEvent("agency", "on_hold"),
   agencyCancelled: subscriptionEvent("agency", "cancelled")
 };
