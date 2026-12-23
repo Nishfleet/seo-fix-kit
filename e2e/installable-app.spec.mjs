@@ -42,7 +42,7 @@ test("after the first visit a reload takes the app's built files from its own ca
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await expect
-    .poll(() => page.evaluate(async () => (await (await caches.open("sfk-assets-v1")).keys()).length))
+    .poll(() => page.evaluate(async () => (await (await globalThis.caches.open("sfk-assets-v1")).keys()).length))
     .toBeGreaterThan(1);
 
   const assets = [];
@@ -56,4 +56,19 @@ test("after the first visit a reload takes the app's built files from its own ca
 
   const api = await page.evaluate(async () => (await fetch("/api/account/summary")).status);
   expect(api).toBe(200);
+
+  const oldFile = "/assets/old-deploy-AbCdEf12.js";
+  await page.evaluate(async (path) => {
+    const cache = await globalThis.caches.open("sfk-assets-v1");
+    await cache.put(path, new Response("", { headers: { date: "Mon, 01 Jun 2026 00:00:00 GMT" } }));
+    const [first] = (await cache.keys()).filter((key) => /\/assets\/index-[^/]+\.js$/.test(key.url));
+    await cache.delete(first);
+  }, oldFile);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(async (path) => Boolean(await (await globalThis.caches.open("sfk-assets-v1")).match(path)), oldFile)
+    )
+    .toBe(false);
 });

@@ -7,10 +7,22 @@ const ASSET_CACHE = "sfk-assets-v1";
 const ASSET_PATH = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(?:js|css|woff2?|svg|png|webp|avif)$/;
 const ASSET_LIMIT = 200;
 
+const ASSET_MAX_AGE_MS = 30 * 86_400_000;
+
+// Each deploy gives changed files new names, so a page never gets an old copy of a file it asks for. Files from
+// old deploys are cleared out: anything fetched over 30 days ago, and the oldest beyond 200 files.
 async function keepAsset(cache, request, response) {
   await cache.put(request, response);
   const keys = await cache.keys();
-  await Promise.all(keys.slice(0, Math.max(0, keys.length - ASSET_LIMIT)).map((key) => cache.delete(key)));
+  const extra = new Set(keys.slice(0, Math.max(0, keys.length - ASSET_LIMIT)));
+  const now = Date.now();
+  await Promise.all(
+    keys.map(async (key) => {
+      const saved = extra.has(key) ? null : await cache.match(key);
+      const fetchedAt = Date.parse(saved?.headers.get("date") || "");
+      if (extra.has(key) || now - fetchedAt > ASSET_MAX_AGE_MS) await cache.delete(key);
+    })
+  );
 }
 
 async function cachedAsset(event) {
