@@ -55,7 +55,7 @@ test("in the new look an audit shows its pages filling in, then a failure with T
   await expect.poll(() => posts).toBe(2);
 });
 
-test("in the new look the audit form's Run audit button reads clearly in dark mode", async ({
+test("in the new look the audit form's Run an audit button reads clearly in dark mode", async ({
   page,
   request
 }, testInfo) => {
