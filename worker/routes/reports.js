@@ -1,4 +1,5 @@
 import { issueSheets } from "../../shared/issue-list.js";
+import { reportExportFilename } from "../../shared/table-csv.js";
 import { XLSX_TYPE, xlsxWorkbook } from "../../shared/xlsx.js";
 import { issuePatternKey, projectedScore } from "../../shared/audit-engine.js";
 import { normalizeFixRequestStatus } from "../../shared/fulfillment.js";
@@ -921,7 +922,7 @@ async function getSavedReport(request, env) {
     return new Response(xlsxWorkbook(issueSheets(issues, report.repairPlan || [])), {
       headers: {
         "cache-control": "no-store",
-        "content-disposition": `attachment; filename="seofixkit-${id}-issues.xlsx"`,
+        "content-disposition": `attachment; filename="${reportExportFilename({ host: row.target_host, what: "problems", date: report.scannedAt, ext: "xlsx" })}"`,
         "content-type": XLSX_TYPE,
         "x-robots-tag": "noindex, nofollow"
       }
@@ -932,7 +933,7 @@ async function getSavedReport(request, env) {
     return new Response(report.repairBrief || "# SEO Fix Kit repair brief\n", {
       headers: {
         "cache-control": "no-store",
-        "content-disposition": `attachment; filename="seofixkit-${id}.md"`,
+        "content-disposition": `attachment; filename="${reportExportFilename({ host: row.target_host, what: "repair brief", date: report.scannedAt, ext: "md" })}"`,
         "content-type": "text/markdown; charset=utf-8",
         "x-robots-tag": "noindex, nofollow"
       }

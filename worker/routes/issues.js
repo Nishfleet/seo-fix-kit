@@ -15,10 +15,20 @@ const STYLE = `
       .issue-crumb { font-size: 14px; }
       @media (max-width: 760px) { .issue-cards { grid-template-columns: 1fr; } }`;
 
+const cardLine = (why) => {
+  const sentences = why.split(/(?<=\.) /);
+  let line = sentences[0];
+  for (const next of sentences.slice(1)) {
+    if (line.length >= 70) break;
+    line = `${line} ${next}`;
+  }
+  return line.replace(/\.$/, "");
+};
+
 const card = (entry, origin) => `
           <li>
             <a href="${origin}/issues/${entry.slug}"><strong>${escapeHtml(entry.name)}</strong></a>
-            <span>${escapeHtml(entry.why.split(". ")[0].replace(/\.$/, ""))}.</span>
+            <span>${escapeHtml(cardLine(entry.why))}.</span>
           </li>`;
 
 export const issuesIndexHtml = (origin) =>

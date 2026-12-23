@@ -207,7 +207,9 @@ export function localSeoAuditBriefLines(audit = {}) {
   if (audit.repairOpportunities?.length) {
     lines.push("### Local SEO repair actions", "");
     for (const item of audit.repairOpportunities.slice(0, 8)) {
-      lines.push(`${item.priority}. [${item.severity}] ${item.title}`);
+      lines.push(
+        `${item.priority}. [${String(item.severity).replace(/^./, (first) => first.toUpperCase())}] ${item.title}`
+      );
       lines.push(`   Proof: ${item.proof}`);
       lines.push(`   Fix: ${item.fix}`);
       lines.push(`   Acceptance check: ${item.acceptance}`);

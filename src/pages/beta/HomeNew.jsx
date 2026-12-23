@@ -7,9 +7,12 @@ import { CrawlBandRows } from "../../components/look/CrawlBand.jsx";
 import { bandFromCounts, pagesPerSquare } from "../../lib/crawl-band.js";
 import { shortDate } from "../../lib/look-date.js";
 import {
+  checkCount,
   fallingSites,
+  fixNextFrom,
   homeTitle,
   nextCheckLine,
+  scoreSeries,
   sinceLastCheck,
   toFixOf,
   weeklyAverage
@@ -245,17 +248,20 @@ function Glance({ glance }) {
   );
 }
 
-/** @param {Array<{ item: any, count: number, hosts: string[] }>} fixes */
+const NO_RANK = 99;
+
+/** @param {Array<{ item: any, count: number, hosts: string[], rank?: number }>} fixes */
 function byProblem(fixes) {
   const groups = new Map();
   for (const fix of fixes) {
     const key = fix.item.title ? issuePatternKey(fix.item.title) : fix.item.nextActionLabel || fix.item.id;
     const group = groups.get(key);
     if (!group) {
-      groups.set(key, { ...fix, hosts: [...fix.hosts] });
+      groups.set(key, { ...fix, hosts: [...fix.hosts], rank: fix.rank ?? NO_RANK });
       continue;
     }
     group.count += fix.count;
+    group.rank = Math.min(group.rank, fix.rank ?? NO_RANK);
     for (const host of fix.hosts) if (!group.hosts.includes(host)) group.hosts.push(host);
     if ((Number(fix.item.points) || 0) > (Number(group.item.points) || 0)) group.item = fix.item;
   }
@@ -298,9 +304,11 @@ export function HomeNew({
   const progress = useMemo(() => accountData?.progress || [], [accountData]);
   const weeks = Number(range);
   const [now] = useState(() => Date.now());
-  const series = useMemo(() => weeklyAverage(progress, { weeks, now }), [progress, weeks, now]);
+  const checks = checkCount(progress);
+  const series = useMemo(() => scoreSeries(progress, { weeks, now }), [progress, weeks, now]);
   const before = useMemo(() => weeklyAverage(progress, { weeks, now, offsetWeeks: weeks }), [progress, weeks, now]);
   const changes = useMemo(() => sinceLastCheck(progress), [progress]);
+  const fixList = useMemo(() => fixNextFrom(progress, fixes), [progress, fixes]);
   const latest = series.at(-1)?.value ?? null;
   const first = series.length > 1 ? series[0].value : null;
   const problems = progress.reduce((sum, site) => sum + toFixOf(site), 0);
@@ -335,6 +343,7 @@ export function HomeNew({
       ? homeTitle({
           now: latest,
           before: first,
+          checks,
           sites: progress.length,
           period: PERIOD[weeks] || `over ${weeks} weeks`,
           recent,
@@ -461,7 +470,7 @@ export function HomeNew({
                         scale
                         seriesLabel={several ? "Average score" : "Score"}
                       />
-                    ) : (
+                    ) : checks > 1 ? null : (
                       <p className="nl-caption nl-home-onecheck">
                         {nextCheck
                           ? `One check so far. The trend starts with the next check (${nextCheck.replace(/^Next check /, "")}).`
@@ -480,10 +489,10 @@ export function HomeNew({
                   <SinceLastCheck lastCheck={lastCheck} progress={progress} />
                 </Card>
                 <Card action={fixesHref ? <a href={fixesHref}>All fixes</a> : null} fill title="Fix next">
-                  {fixes.length ? (
+                  {fixList.length ? (
                     <ol className="nl-home-fixes">
-                      {byProblem(fixes)
-                        .sort((a, b) => (Number(b.item.points) || 0) - (Number(a.item.points) || 0))
+                      {byProblem(fixList)
+                        .sort((a, b) => a.rank - b.rank || (Number(b.item.points) || 0) - (Number(a.item.points) || 0))
                         .slice(0, 5)
                         .map(({ item, hosts }) => (
                           <li key={item.id}>

@@ -34,3 +34,11 @@ export function selfAwareFetch(env, base = safeFetch) {
     );
   };
 }
+
+/** @param {any} env
+ * @param {string} url
+ */
+export function selfRequest(env, url) {
+  if (!selfHandler) return null;
+  return selfHandler(new Request(url), env, { waitUntil() {}, passThroughOnException() {} });
+}

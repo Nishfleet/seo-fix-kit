@@ -37,7 +37,7 @@ test("the default look renders the sign-in email exactly as before", () => {
   const html = emailLayout({ preheader: message.preheader, body: message.html });
   assert.equal(
     createHash("sha256").update(html).digest("hex"),
-    "1b43e38cba8589167392f639ca9e0a6082029c2c4f1b79eebf45ec5a5e096517"
+    "f4fca218cf48e5fba9faecb8071534d5f1f3481b3967ab209ceefe53751bcd6a"
   );
   assert.equal(signIn("old").html, message.html);
   assert.equal(emailLayout({ preheader: message.preheader, body: message.html, look: "old" }), html);
@@ -70,7 +70,58 @@ test("an agency email in the new look puts the agency colour on its button and l
   });
   assert.match(html, /class="sfk-logo"/);
   assert.match(html, new RegExp(`\\.sfk-link\\{color:${emailLookColors("#5b3cc4").darkLink}!important`));
-  assert.doesNotMatch(clientReport().html, /#5b3cc4/);
+});
+
+test("an agency email in the default look carries the agency colour, a styled PDF link and a footnote", () => {
+  const { html } = clientReport();
+  assert.match(html, /class="sfk-btnb" align="center" bgcolor="#5b3cc4"/);
+  assert.match(html, /class="sfk-btnb-a"[^>]*color:#ffffff/);
+  assert.doesNotMatch(html, /#0f7a56|class="sfk-btn-a"/);
+  assert.match(
+    html,
+    /<a class="sfk-ink" href="[^"]*5e1c\.pdf" style="color:#5b3cc4;font-weight:600;text-decoration:underline">/
+  );
+  assert.match(
+    html,
+    /<p class="sfk-muted sfk-rule"[^>]*>Sent by Northlight Digital\.[^<]*<a [^>]*class="sfk-muted"[^>]*underline">Stop/
+  );
+  const pale = buildClientReportEmail({
+    report: { id: "rep_1", url: "https://a.example/", score: 84, findings: [] },
+    branding: { ...branding, brandColor: "#f5c518" },
+    clientName: "Amara",
+    shareUrl: "https://a.example/r",
+    pdfUrl: "https://a.example/r.pdf",
+    unsubscribeUrl: "https://a.example/u"
+  }).html;
+  assert.match(pale, /class="sfk-btn" align="center" bgcolor="#0f7a56"/, "a pale colour falls back to the default");
+  assert.doesNotMatch(pale, /#f5c518/);
+});
+
+test("the client report email opens with a heading and its score in both looks", () => {
+  const moved = (look) =>
+    buildClientReportEmail({
+      report: {
+        id: "rep_1",
+        url: "https://brightsmilefamilydental.example/",
+        score: 84,
+        findings: [],
+        reportDelta: { status: "ready", summary: { scoreDelta: 6, fixedIssuesCount: 2 } }
+      },
+      branding,
+      clientName: "Amara",
+      shareUrl: "https://reports.northlight.example/r/5e1c",
+      pdfUrl: "https://reports.northlight.example/r/5e1c.pdf",
+      unsubscribeUrl: "https://seofixkit.com/email/client-unsubscribe/tok",
+      look
+    }).html;
+  for (const html of [moved(""), moved("new")]) {
+    assert.match(
+      html,
+      /^<p [^>]*font-size:22px[^>]*>Your SEO report for (<span[^>]*>)?brightsmilefamilydental\.example(<\/span>)?<\/p>/
+    );
+    assert.match(html, /<\/p><table[^>]*>.*?>SEO score<\/td><td[^>]*>84\/100 \(up 6\)<\/td>.*?<\/table><p /);
+  }
+  assert.match(clientReport().html, />SEO score<\/td><td[^>]*>84\/100<\/td>/);
 });
 
 test("a pale agency colour gets dark button text so the label stays readable", () => {
@@ -88,16 +139,27 @@ test("the new-look header draws the app's navy grid mark instead of the green ap
   assert.match(emailLayout({ body: "<p>hi</p>" }), /app-icon-48\.png/);
 });
 
-test("displayed domains break only at their dots and never mid-word", () => {
+test("displayed domains stay whole, while long links break only at their dots and slashes", () => {
+  const whole = (domain) => `<span style="white-space:nowrap">${domain}</span>`;
   assert.equal(emailBreakDomains("brightsmile.example"), "brightsmile.<wbr>example");
-  assert.equal(emailPlain("Report for <a.example>"), "Report for &lt;a.<wbr>example&gt;");
+  assert.equal(emailPlain("Report for <a.example>"), `Report for &lt;${whole("a.example")}&gt;`);
   assert.equal(emailPlain("Score 4.5 for Dr. Okafor"), "Score 4.5 for Dr. Okafor");
+  assert.equal(emailPlain("See https://a.example/x and b@c.example"), "See https://a.example/x and b@c.example");
   const heading = emailHeading("Your report for brightsmilefamilydental.example is ready", { look: "new" });
-  assert.match(heading, /brightsmilefamilydental\.<wbr>example/);
+  assert.match(heading, new RegExp(whole("brightsmilefamilydental\\.example")));
   assert.match(heading, /word-break:normal;overflow-wrap:break-word;-webkit-hyphens:none;hyphens:none/);
   assert.doesNotMatch(heading, /break-word"|word-break:break-word/);
   assert.doesNotMatch(emailHeading("a.example"), /<wbr>/);
-  assert.match(clientReport("new").html, /brightsmilefamilydental\.<wbr>example/);
+  assert.match(clientReport("new").html, new RegExp(whole("brightsmilefamilydental\\.example")));
+  const unreachable = buildClientReportEmail({
+    report: { id: "rep_1", url: "https://brightsmilefamilydental.example/", servedError: { title: "Parked" } },
+    branding,
+    clientName: "Amara",
+    shareUrl: "https://reports.northlight.example/r/5e1c",
+    pdfUrl: "https://reports.northlight.example/r/5e1c.pdf",
+    unsubscribeUrl: "https://seofixkit.com/email/client-unsubscribe/tok"
+  });
+  assert.match(unreachable.html, new RegExp(whole("brightsmilefamilydental\\.example")));
   assert.match(clientReport("new").html, />https:\/\/reports\.<wbr>northlight\.<wbr>example\/<wbr>r\/<wbr>5e1c<\/a>/);
   assert.doesNotMatch(clientReport("new").html, /break-all/);
   assert.doesNotMatch(clientReport().html, /\.<wbr>|break-all/);

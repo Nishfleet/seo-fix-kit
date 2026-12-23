@@ -282,6 +282,11 @@ test("another owner cannot read a saved report, and anonymous requests are rejec
   assert.equal(workbook.status, 200, await workbook.clone().text());
   assert.match(workbook.headers.get("content-type"), /spreadsheetml/);
   assert.equal(new Uint8Array(await workbook.arrayBuffer())[0], 0x50);
+  const workbookName = /filename="([^"]+)"/.exec(workbook.headers.get("content-disposition"))?.[1] || "";
+  assert.match(workbookName, /-problems(?:-\d{4}-\d{2}-\d{2})?\.xlsx$/);
+  assert.ok(!workbookName.includes(id), workbookName);
+  const brief = await call(world, `/api/reports/${id}/brief.md`, { session: ownerSession });
+  assert.match(brief.headers.get("content-disposition"), /-repair-brief(?:-\d{4}-\d{2}-\d{2})?\.md"$/);
 
   const missing = await call(world, "/api/reports/no-such-report-exists-here", { session: rivalSession });
   assert.equal(missing.status, 404);

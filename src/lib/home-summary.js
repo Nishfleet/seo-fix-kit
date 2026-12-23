@@ -41,6 +41,34 @@ export function weeklyAverage(sites, { weeks, now = Date.now(), offsetWeeks = 0 
   return out;
 }
 
+/** @param {Array<{ points?: Array<unknown> }>} sites
+ * @returns {number} how many checks the most-checked site has: the one count every "first check", "one check so far"
+ * and "since the last check" line on Home reads, so they can't disagree.
+ */
+export function checkCount(sites) {
+  return sites.reduce((most, site) => Math.max(most, (site.points || []).length), 0);
+}
+
+/** @param {Array<{ points?: Array<{ score: number, createdAt: string }> }>} sites
+ * @param {{ weeks: number, now?: number }} options
+ * @returns {Array<{ at: number, value: number }>} the weekly average, or the average at each check when every check
+ * falls inside one week, so a site checked twice always has a line to draw.
+ */
+export function scoreSeries(sites, { weeks, now = Date.now() }) {
+  const weekly = weeklyAverage(sites, { weeks, now });
+  if (weekly.length > 1 || checkCount(sites) < 2) return weekly;
+  const start = now - weeks * 7 * DAY;
+  const times = [...new Set(sites.flatMap((site) => (site.points || []).map((point) => time(point.createdAt))))]
+    .filter((at) => Number.isFinite(at) && at >= start && at <= now)
+    .sort((a, b) => a - b);
+  const byCheck = [];
+  for (const at of times) {
+    const value = averageAt(sites, at);
+    if (value != null) byCheck.push({ at, value });
+  }
+  return byCheck.length > 1 ? byCheck : weekly;
+}
+
 /** @param {Array<{ host: string, points?: Array<{ score: number, issues?: number, createdAt: string }> }>} sites
  */
 export function sinceLastCheck(sites) {
@@ -58,6 +86,18 @@ export function sinceLastCheck(sites) {
       };
     })
     .sort((a, b) => a.score - b.score || String(b.at).localeCompare(String(a.at)));
+}
+
+/** @param {{ scorePrev?: number | null, scoreNow?: number, points?: Array<{ score: number, createdAt?: string }> }} site
+ * @returns {number | null} the score change since the check before the latest: what Home, Sites, a site's page and
+ * Clients all call "Change". Null for a site with one check.
+ */
+export function lastCheckChange(site) {
+  const points = site?.points || [];
+  const prev = site?.scorePrev ?? points.at(-2)?.score;
+  if (prev == null) return null;
+  const now = Number(site?.scoreNow ?? points.at(-1)?.score);
+  return Number.isFinite(now) ? Math.round(now - Number(prev)) : null;
 }
 
 const pts = (value) => `${value} ${value === 1 ? "point" : "points"}`;
@@ -79,23 +119,25 @@ export function fallingSites(sites) {
     .sort((a, b) => b.drop - a.drop || a.host.localeCompare(b.host));
 }
 
-/** @param {{ now: number | null, before: number | null, sites: number, period: string, recent: boolean, problems: number, falling: Array<{ host: string, drop: number }>, reasonFor?: (host: string) => string }} input
+/** @param {{ now: number | null, before: number | null, checks: number, sites: number, period: string, recent: boolean, problems: number, falling: Array<{ host: string, drop: number }>, reasonFor?: (host: string) => string }} input
  * @returns {{ lead: string, rest: string }}
  */
-export function homeTitle({ now, before, sites, period, recent, problems, falling, reasonFor = () => "" }) {
+export function homeTitle({ now, before, checks, sites, period, recent, problems, falling, reasonFor = () => "" }) {
   if (now == null) return { lead: "Home", rest: "" };
   const value = Math.round(now);
   const counts = `${sites > 1 ? `${many(sites, "site")}, ` : ""}${problems.toLocaleString("en-GB")} to fix.`;
-  if (before == null)
+  if (checks <= 1)
     return { lead: "Your first check is done.", rest: `Score ${value}, ${problems.toLocaleString("en-GB")} to fix.` };
-  const change = Math.round(now - before);
+  const change = before == null ? null : Math.round(now - before);
   const subject = sites > 1 ? "Average" : "Score";
   const trend =
-    change > 0
-      ? `${subject} up ${pts(change)} ${period}`
-      : change < 0
-        ? `${subject} down ${pts(-change)} ${period}`
-        : `${subject} held at ${value} ${period}`;
+    change == null
+      ? `${subject} ${value}`
+      : change > 0
+        ? `${subject} up ${pts(change)} ${period}`
+        : change < 0
+          ? `${subject} down ${pts(-change)} ${period}`
+          : `${subject} held at ${value} ${period}`;
   if (falling.length) {
     const [worst, ...others] = falling;
     const when = recent ? "this week" : "at the last check";
@@ -106,6 +148,7 @@ export function homeTitle({ now, before, sites, period, recent, problems, fallin
       rest: reason ? `${reason}${more ? ` ${more.trim()}` : ""}` : `${more}${trend}.`
     };
   }
+  if (change == null) return { lead: `${trend}.`, rest: counts };
   const lead =
     change > 0
       ? `${sites > 1 ? "Scores are" : "Your score is"} up ${pts(change)} ${period}.`
@@ -138,4 +181,39 @@ export function nextCheckLine(sites, formatDay) {
   }
   const [[day, group]] = ordered;
   return `Next check ${day} for ${group.length === 1 ? group[0].host : many(group.length, "site")}, then ${ordered[1][0]}`;
+}
+
+const bare = (host) =>
+  String(host || "")
+    .toLowerCase()
+    .replace(/^www\./, "");
+
+/** @typedef {{ item: any, count: number, hosts: string[], rank?: number }} HomeFix */
+
+/** @param {Array<{ host: string, reportPath?: string, fixNext?: Array<{ title: string, severity: string, issueId?: string, points?: number | null }> | null }>} sites
+ * @param {HomeFix[]} [fallback] repair items, used only for sites whose newest report has no stored list.
+ * @returns {HomeFix[]} each site's newest report's To fix list in the report's own order, so Home's Fix next never
+ * names a problem that report doesn't.
+ */
+export function fixNextFrom(sites, fallback = []) {
+  const listed = sites.filter((site) => Array.isArray(site.fixNext));
+  const covered = new Set(listed.map((site) => bare(site.host)));
+  const fromReports = listed.flatMap((site) =>
+    (site.fixNext || []).map((fix, rank) => ({
+      item: {
+        id: `${site.host}:${fix.title}`,
+        title: fix.title,
+        severity: fix.severity,
+        points: fix.points ?? null,
+        issueId: fix.issueId || "",
+        reportPath: site.reportPath || "",
+        targetHost: site.host
+      },
+      count: 1,
+      hosts: [site.host],
+      rank
+    }))
+  );
+  const rest = fallback.filter((fix) => !fix.hosts.some((host) => covered.has(bare(host))));
+  return [...fromReports, ...rest];
 }

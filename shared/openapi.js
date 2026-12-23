@@ -8070,7 +8070,7 @@ export const OPENAPI = {
         }
       },
       BadRequest: {
-        description: "The request is not valid. field names the bad field when there is one.",
+        description: "The request is not valid. When one field is wrong, the response names it in field.",
         content: {
           "application/json": {
             schema: { $ref: "#/components/schemas/Error" },

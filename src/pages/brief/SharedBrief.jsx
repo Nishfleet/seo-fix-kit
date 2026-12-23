@@ -1,6 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
+import "./shared-brief-editor-new.css";
+import { shortDate } from "../../lib/look-date.js";
 import { scoreDraft } from "../../../shared/content-score.js";
 import { BriefNotes, BriefPlan, LiveScore } from "../report/BriefScore.jsx";
 import { DraftConflict, DraftVersions } from "../report/DraftVersions.jsx";
@@ -140,7 +142,9 @@ export default function SharedBrief({ pathname }) {
               {editable
                 ? "Write the page here. The score updates as you type against the pages that rank for this search term, and your draft saves for the person who shared it."
                 : "The brief and the current draft, scored against the pages that rank for this search term."}{" "}
-              Compared with {data.brief.benchmark.competitors.length} pages, read {formatDay(data.brief.checkedAt)}.
+              {`Compared with ${data.brief.benchmark.competitors.length} pages, read ${
+                newLook ? shortDate(data.brief.checkedAt) : formatDay(data.brief.checkedAt)
+              }.`}
             </p>
           </div>
           <BriefNotes notes={data.brief.notes} />

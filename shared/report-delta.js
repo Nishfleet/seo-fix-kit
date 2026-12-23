@@ -156,7 +156,9 @@ function reportDeltaBriefLines(delta) {
   if (delta.newIssues.length) {
     lines.push("### New since previous run", "");
     for (const issue of delta.newIssues.slice(0, 8)) {
-      lines.push(`- [${issue.severity}] ${issue.title}${issue.pageLabel ? ` (${issue.pageLabel})` : ""}`);
+      lines.push(
+        `- [${String(issue.severity).replace(/^./, (first) => first.toUpperCase())}] ${issue.title}${issue.pageLabel ? ` (${issue.pageLabel})` : ""}`
+      );
     }
     lines.push("");
   }

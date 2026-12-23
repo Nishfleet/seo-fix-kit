@@ -1,6 +1,23 @@
-import { Component, Suspense, lazy } from "react";
+import { Component, Suspense } from "react";
+import { lazyRetry } from "../../lib/lazy-retry.js";
 
-const ProblemPage = lazy(() => import("./ProblemPage.jsx").then((module) => ({ default: module.ProblemPage })));
+const ProblemPage = lazyRetry(() =>
+  import("./ProblemPage.jsx")
+    .then((module) => ({ default: module.ProblemPage }))
+    .catch(() => ({ default: PlainProblem }))
+);
+
+function PlainProblem({ onRetry }) {
+  return (
+    <div className="app-page nl-page" role="alert">
+      <h1>This part didn’t load</h1>
+      <p>Check your connection, then try again.</p>
+      <button className="app-button" onClick={onRetry} type="button">
+        Try again
+      </button>
+    </div>
+  );
+}
 
 export class ProblemBoundary extends Component {
   constructor(props) {

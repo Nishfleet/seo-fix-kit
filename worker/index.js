@@ -2149,6 +2149,7 @@ app.get("/v1/audits/:id/gbp-performance", route(localReport.getGbpPerformance));
 app.get("/v1/audits/:id/local-grid", route(localReport.getLocalGrid));
 app.get("/badge/:file{[a-f0-9]+\\.svg}", badgeRoute(badges.serveBadgeSvg));
 app.get("/score/:id/card.png", badgeRoute(badges.serveScoreCard));
+app.get("/og/card.png", async (c) => (await import("./routes/og-cards.js")).serveOgCard(c.req.raw, c.env, originOf(c)));
 app.get("/score/:id", badgeRoute(badges.showScorePage));
 app.get("/api/widget", badgeRoute(auditWidget.getAuditWidget));
 app.post("/api/widget", badgeRoute(auditWidget.createAuditWidget));

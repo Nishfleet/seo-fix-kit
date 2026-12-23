@@ -61,6 +61,7 @@ const PLAN_NAMES = { [OFFER_KEYS.MONITORING]: "Pro", [OFFER_KEYS.AGENCY_WORKSPAC
 
 function render({
   eyebrow,
+  eyebrowTone = "accent",
   headline,
   paragraphs,
   bullets = [],
@@ -72,6 +73,7 @@ function render({
   listMark = "✓",
   numbered = false,
   details = [],
+  detailsFirst = false,
   stopLabel = "Stop these emails"
 }) {
   const copy = {
@@ -84,10 +86,11 @@ function render({
     details: details.map(([label, value]) => [t(label), value])
   };
   const html = [
-    emailEyebrow(t(eyebrow)),
+    emailEyebrow(t(eyebrow), eyebrowTone),
     emailHeading(copy.headline),
+    detailsFirst ? emailDetails(copy.details) : "",
     ...copy.paragraphs.map((text) => emailText(text)),
-    emailDetails(copy.details),
+    detailsFirst ? "" : emailDetails(copy.details),
     copy.bullets.length ? emailList(copy.bullets, { mark: listMark, numbered }) : "",
     emailButton(cta.href, copy.label, t),
     emailFootnote(copy.why, { unsubscribeUrl, unsubscribeLabel: copy.stop })
@@ -95,8 +98,12 @@ function render({
   const text = [
     copy.headline,
     "",
-    ...copy.paragraphs,
-    ...(copy.details.length ? ["", ...copy.details.map(([label, value]) => `${label}: ${value}`)] : []),
+    ...(detailsFirst && copy.details.length ? [...copy.details.map(([label, value]) => `${label}: ${value}`), ""] : []),
+    ...copy.paragraphs.flatMap((text, index) => (index ? ["", text] : [text])),
+    ...(!detailsFirst && copy.details.length
+      ? ["", ...copy.details.map(([label, value]) => `${label}: ${value}`)]
+      : []),
+    ...(copy.bullets.length ? [""] : []),
     ...copy.bullets.map(([title, detail], index) => `- ${numbered ? `${index + 1}. ` : ""}${title} ${detail}`),
     "",
     `${copy.label}: ${cta.href}`,
@@ -252,6 +259,7 @@ function buildPaymentFailed({
   const body = render({
     t,
     eyebrow: followUpDay ? "Reminder" : "Action needed",
+    eyebrowTone: "bad",
     headline: subject,
     paragraphs: [
       shopify
@@ -267,6 +275,7 @@ function buildPaymentFailed({
       ["Amount", priceLabel({ amountMinor, currency }, t)],
       ["Failed on", dateLabel(failedAt, t)]
     ].filter(([, value]) => value),
+    detailsFirst: true,
     cta: shopify
       ? { href: `${appOrigin}/beta/billing`, label: "Open billing" }
       : { href: `${appOrigin}/beta/billing`, label: "Update payment details" },
@@ -286,7 +295,15 @@ function buildPaymentFailed({
   };
 }
 
-function buildRecovered({ appOrigin, offerKey, resumed = false, t = same }) {
+function buildRecovered({
+  appOrigin,
+  offerKey,
+  resumed = false,
+  amountMinor = 0,
+  currency = "",
+  paidAt = "",
+  t = same
+}) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const subject = resumed ? `${name} is back on` : `Payment received: ${name} is back on`;
   const body = render({
@@ -298,6 +315,13 @@ function buildRecovered({ appOrigin, offerKey, resumed = false, t = same }) {
         ? `Your ${name} plan has resumed. Every report is unlocked again and weekly checks pick up from here.`
         : `Thanks for updating your card. The payment went through and your ${name} plan is fully on again.`
     ],
+    details: resumed
+      ? []
+      : [
+          ["Amount", priceLabel({ amountMinor, currency }, t)],
+          ["Paid on", dateLabel(paidAt, t)]
+        ].filter(([, value]) => value),
+    detailsFirst: true,
     cta: { href: `${appOrigin}/beta`, label: "Open my dashboard" },
     why: "You get this once, to confirm your plan is on again."
   });
@@ -369,19 +393,23 @@ function buildRenewalNotice({
     ? `Your yearly ${name} plan renews on ${on}`
     : `Your monthly ${name} plan renews automatically`;
   const cost = priceLabel({ amount, amountMinor, currency }, t);
-  const price = cost ? t(`${cost} (plus any tax shown at checkout)`) : t("the price shown under Billing");
   const body = render({
     t,
     eyebrow: "Renewal notice",
     headline: subject,
     paragraphs: [
       yearly
-        ? `Your ${name} plan renews automatically on ${on} for ${price}, for another year.`
-        : on
-          ? `Your ${name} plan renews every month for ${price}. The next renewal is on ${on}.`
-          : `Your ${name} plan renews every month for ${price}.`,
+        ? `Your ${name} plan renews automatically for another year.`
+        : cost
+          ? `Your ${name} plan renews automatically every month.`
+          : `Your ${name} plan renews automatically every month, for the price shown under Billing.`,
       "To stop it renewing, open Billing and choose Cancel plan. It takes one step and you keep the plan until the end of the period you paid for."
     ],
+    details: [
+      ["Amount", cost ? t(`${cost} (plus any tax shown at checkout)`) : ""],
+      ["Renews on", on]
+    ].filter(([, value]) => value),
+    detailsFirst: true,
     cta: { href: `${appOrigin}/beta/billing`, label: "Review or cancel my plan" },
     why: yearly
       ? "You get this before each yearly renewal, as automatic-renewal laws require."
@@ -477,7 +505,7 @@ function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = fal
   return {
     subject: t(subject),
     ...body,
-    preheader: t(until ? `Your plan stays on until ${until}.` : "You won't be charged again."),
+    preheader: t(until && !endedNow ? `Your plan stays on until ${until}.` : "You won't be charged again."),
     tag: "cancel-confirmed"
   };
 }
@@ -1041,10 +1069,11 @@ async function dueDunningFollowUps(env, now) {
     const { issue } = lifecycleStateFromEvents(events);
     const day = issue ? dunningFollowUpDay(issue.since, now) : 0;
     const charge = [...events].reverse().find((row) => lifecycleEventKind(row)) || {};
+    const priced = [...events].reverse().find((row) => lifecycleEventKind(row) && row.amount_minor) || charge;
     if (day)
       due.push({
-        amount_minor: charge.amount_minor,
-        currency: charge.currency,
+        amount_minor: priced.amount_minor,
+        currency: priced.currency,
         created_at: charge.created_at,
         owner_email: ownerEmail,
         offer_key: issue.offerKey,
@@ -1059,7 +1088,7 @@ async function dueDunningFollowUps(env, now) {
 
 async function dueRecoveries(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, offer_key, from_status FROM offer_entitlement_events
+    `SELECT id, owner_email, offer_key, from_status, created_at, ${CHARGE_COLUMNS} FROM offer_entitlement_events
       WHERE event = 'subscription_active' AND from_status IN ('on_hold', 'failed', 'paused')
         AND offer_key IN (?, ?) AND created_at >= ?
         AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlement_events.owner_email
@@ -1451,7 +1480,15 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         kind: `recovered:${row.id}`,
         marketing: false,
         build: (_unsubscribeUrl, t) =>
-          buildRecovered({ appOrigin, offerKey: row.offer_key, resumed: row.from_status === "paused", t })
+          buildRecovered({
+            appOrigin,
+            offerKey: row.offer_key,
+            resumed: row.from_status === "paused",
+            amountMinor: Number(row.amount_minor) || 0,
+            currency: row.currency || "",
+            paidAt: row.created_at || "",
+            t
+          })
       })),
     async () =>
       (await duePauseEndings(env, now)).map((row) => ({

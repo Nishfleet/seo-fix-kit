@@ -29,16 +29,17 @@ import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 import { RUM_WINDOW_DAYS, ownRumAttribute } from "../../shared/real-visitors.js";
 import { formatSpeedValue } from "../lib/performance.js";
 import { HELP_ARTICLES } from "../../shared/help-articles.js";
+import { ogCardUrl } from "./og-cards.js";
 
 const SOCIAL_IMAGE_PATH = "/og-image.png";
 const SOCIAL_IMAGE_WIDTH = 1200;
 const SOCIAL_IMAGE_HEIGHT = 630;
 
-const socialImageMeta = () => `
+const socialImageMeta = (alt = "SEO Fix Kit: the SEO audit that checks its own work") => `
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="${SOCIAL_IMAGE_WIDTH}" />
     <meta property="og:image:height" content="${SOCIAL_IMAGE_HEIGHT}" />
-    <meta property="og:image:alt" content="SEO Fix Kit: the SEO audit that checks its own work" />`;
+    <meta property="og:image:alt" content="${escapeHtml(alt)}" />`;
 
 const yearlyBillingOn = (env = {}) => Boolean(dodoMonitoringAnnualProductId(env) || dodoAgencyAnnualProductId(env));
 
@@ -407,7 +408,7 @@ function siteFooter(origin) {
 
 function pageSocialHead({ origin, title, description, path = "/" }) {
   const url = `${origin}${path}`;
-  const image = `${origin}${SOCIAL_IMAGE_PATH}`;
+  const image = ogCardUrl(origin, path, title);
   const jsonLd = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "WebPage",
@@ -424,11 +425,11 @@ function pageSocialHead({ origin, title, description, path = "/" }) {
     <meta property="og:title" content="${escapeHtml(title)}" />
     <meta property="og:description" content="${escapeHtml(description)}" />
     <meta property="og:url" content="${url}" />
-    <meta property="og:image" content="${image}" />${socialImageMeta()}
+    <meta property="og:image" content="${escapeHtml(image)}" />${socialImageMeta(title)}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${escapeHtml(title)}" />
     <meta name="twitter:description" content="${escapeHtml(description)}" />
-    <meta name="twitter:image" content="${image}" />
+    <meta name="twitter:image" content="${escapeHtml(image)}" />
     <script type="application/ld+json">${jsonLd}</script>`;
 }
 
@@ -1352,6 +1353,7 @@ function publicProductPageHtml({
   eyebrow,
   heading,
   lead,
+  byline = "",
   body,
   faq = [],
   softwareDescription = null,
@@ -1409,6 +1411,7 @@ ${extraLd.join("\n")}
       ul { margin: 0; padding-left: 22px; }
       .eyebrow { margin: 0 0 16px; }
       .lead { color: var(--ink-soft); font-size: clamp(18px, 2.2vw, 22px); line-height: 1.55; margin: 24px 0 0; max-width: 760px; }
+      .byline { color: var(--ink-muted); font-size: 14px; margin: 16px 0 0; }
       .hero { margin-bottom: 48px; }
       .band { border-top: 1px solid var(--line); padding: 40px 0; }
       .band > p:last-child { margin-bottom: 0; }
@@ -1446,7 +1449,12 @@ ${extraLd.join("\n")}
         ${breadcrumbs}
         <p class="eyebrow">${escapeHtml(eyebrow)}</p>
         <h1>${escapeHtml(heading)}</h1>
-        <p class="lead">${escapeHtml(lead)}</p>
+        <p class="lead">${escapeHtml(lead)}</p>${
+          byline
+            ? `
+        <p class="byline">${byline}</p>`
+            : ""
+        }
       </section>
       ${body}
       ${faqSection}
@@ -1943,7 +1951,8 @@ const blogPostHtml = (origin, slug) => {
     description: post.description,
     eyebrow: "Blog",
     heading: post.title,
-    lead: `${post.description} Published ${longDate(post.date)} by the SEO Fix Kit team.`,
+    lead: post.description,
+    byline: `Published <time datetime="${post.date}">${longDate(post.date)}</time> by the SEO Fix Kit team`,
     body: `${post.sections
       .map(
         (section) => `
@@ -2138,7 +2147,7 @@ const LOST_PAGE_STYLE = `      main { margin: 0 auto; max-width: 1120px; min-wid
       .result-fix { color: var(--ink-muted); font-size: 14px; }
       .result-fix strong { color: var(--ink); font-weight: 600; }
       @media (max-width: 860px) { .lost { grid-template-columns: 1fr; } .result { margin: 0; } }
-      @media (max-width: 520px) { .links { align-items: stretch; flex-direction: column; } .links .btn { width: 100%; } }
+      @media (max-width: 520px) { .links { align-items: stretch; flex-direction: column; } .links .btn { width: 100%; } .result-bar { gap: 6px; padding: 12px; } .result-bar span { white-space: nowrap; } .result-body { padding: 14px; } .result-row { padding: 10px 12px; } .result-row code { overflow-wrap: anywhere; white-space: normal; } }
 `;
 
 // upstream: https://developers.cloudflare.com/workers/static-assets/routing/ — Cloudflare serves dist/404.html for unknown paths when "not_found_handling" is "404-page".

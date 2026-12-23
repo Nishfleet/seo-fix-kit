@@ -1,6 +1,9 @@
 import { EMPTY_CRAWL_FORM, crawlFormChanged, crawlSettingsPayload } from "../../lib/crawl-form.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { lazyRetry } from "../../lib/lazy-retry.js";
+import { guardRepeatSubmits } from "../../lib/submit-guard.js";
+import { OfflineNotice } from "../../components/OfflineNotice.jsx";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { AUDIT_TEMPLATES } from "../../../shared/agency-constants.js";
@@ -14,7 +17,7 @@ import {
   MAPS_COST_USD,
   gridCostUsd
 } from "../../../shared/local-rank-grid.js";
-import { apiFetch, isAbortError } from "../../api.js";
+import { apiFetch, isAbortError, SIGNED_OUT_EVENT } from "../../api.js";
 import { storageGet, storageRemove, storageSet } from "../../storage.js";
 import { AppShell, PageHeader } from "../../components/AppShell.jsx";
 import { LoadingAuditState, ErrorAuditState } from "../../components/AuditStates.jsx";
@@ -68,7 +71,7 @@ import { StartupFallback } from "../../components/StartupGuard.jsx";
 newLookOn();
 
 const loadReportView = () => import("../report/ReportView.jsx");
-const AuditRunNew = lazy(() => import("./AuditRunNew.jsx"));
+const AuditRunNew = lazyRetry(() => import("./AuditRunNew.jsx"));
 const loadAuditRun = () => import("./AuditRunNew.jsx");
 
 function AuditMore({ newLook, children }) {
@@ -94,29 +97,29 @@ function checkedSiteName(value) {
     return "";
   }
 }
-const ReportView = lazy(() => loadReportView().then((module) => ({ default: module.ReportView })));
+const ReportView = lazyRetry(() => loadReportView().then((module) => ({ default: module.ReportView })));
 
-const CrawlSettingsFields = lazy(() =>
+const CrawlSettingsFields = lazyRetry(() =>
   import("./CrawlSettingsFields.jsx").then((module) => ({ default: module.CrawlSettingsFields }))
 );
-const TeaserReport = lazy(() =>
+const TeaserReport = lazyRetry(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
 );
-const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
-const AdminDashboard = lazy(() =>
+const AgencyPage = lazyRetry(() => import("./AgencyPage.jsx"));
+const AdminDashboard = lazyRetry(() =>
   import("../admin/AdminDashboard.jsx").then((module) => ({ default: module.AdminDashboard }))
 );
-const LookGallery = lazy(() => import("./LookGallery.jsx"));
-const ProblemPage = lazy(() =>
+const LookGallery = lazyRetry(() => import("./LookGallery.jsx"));
+const ProblemPage = lazyRetry(() =>
   import("../../components/look/ProblemPage.jsx").then((module) => ({ default: module.ProblemPage }))
 );
-const BillingPortal = lazy(() =>
+const BillingPortal = lazyRetry(() =>
   import("../billing/BillingPortal.jsx").then((module) => ({ default: module.BillingPortal }))
 );
-const SocialLeadsCard = lazy(() =>
+const SocialLeadsCard = lazyRetry(() =>
   import("./SocialLeadsCard.jsx").then((module) => ({ default: module.SocialLeadsCard }))
 );
-const AiVisibilityPage = lazy(() =>
+const AiVisibilityPage = lazyRetry(() =>
   import("./AiVisibilityPage.jsx").then((module) => ({ default: module.AiVisibilityPage }))
 );
 
@@ -306,7 +309,9 @@ export function BetaApp() {
     },
     enabled: isAuthed && Boolean(reportId),
     refetchInterval: (query) =>
-      query.state.data?.teaser &&
+      query.state.data &&
+      (query.state.data.teaser ||
+        !["paid", "in_progress", "delivered"].includes(query.state.data.fixRequest?.status)) &&
       new URLSearchParams(window.location.search).get("checkout") === "return" &&
       query.state.dataUpdateCount < 40
         ? 3000
@@ -354,6 +359,18 @@ export function BetaApp() {
   useEffect(() => {
     document.title = `${pageTitle} · SEO Fix Kit`;
   }, [pageTitle]);
+
+  const expiredRef = useRef(() => {});
+  expiredRef.current = () => {
+    if (isAuthed) markSignedOut();
+  };
+  useEffect(() => guardRepeatSubmits(document), []);
+
+  useEffect(() => {
+    const expired = () => expiredRef.current();
+    window.addEventListener(SIGNED_OUT_EVENT, expired);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, expired);
+  }, []);
 
   useEffect(() => {
     if (isAuthed) registerAppWorker();
@@ -816,6 +833,7 @@ export function BetaApp() {
       userEmail={session?.userEmail || ""}
       showOps={accountData?.owner?.accessMode === "founder-override" || isAdminRoute}
     >
+      <OfflineNotice />
       {newLookOn() ? <ProblemBoundary resetKey={location.pathname}>{children}</ProblemBoundary> : children}
     </AppShell>
   );

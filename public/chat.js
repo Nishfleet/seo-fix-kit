@@ -1,5 +1,6 @@
 (() => {
   if (document.getElementById("sfk-chat")) return;
+  if (/^\/(oauth\/|beta\/connect-ai(\/|$))/.test(location.pathname)) return;
   const started = Date.now();
   let answers = null;
   const session = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : "";

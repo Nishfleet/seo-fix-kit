@@ -81,18 +81,18 @@
   outline-offset: 2px;
 }
 
-:root[data-look="new"] .app-shell main summary:not([class]) {
+:root[data-look="new"] .app-shell :is(main, dialog) summary:not([class]) {
   align-items: center;
   display: inline-flex;
   gap: 6px;
   list-style: none;
 }
 
-:root[data-look="new"] .app-shell main summary:not([class])::-webkit-details-marker {
+:root[data-look="new"] .app-shell :is(main, dialog) summary:not([class])::-webkit-details-marker {
   display: none;
 }
 
-:root[data-look="new"] .app-shell main summary:not([class])::before {
+:root[data-look="new"] .app-shell :is(main, dialog) summary:not([class])::before {
   border-block-end: 1.5px solid currentColor;
   border-inline-end: 1.5px solid currentColor;
   content: "";
@@ -104,11 +104,11 @@
   width: 6px;
 }
 
-:root[data-look="new"] .app-shell main details[open] > summary:not([class])::before {
+:root[data-look="new"] .app-shell :is(main, dialog) details[open] > summary:not([class])::before {
   transform: rotate(45deg);
 }
 
-:root[dir="rtl"][data-look="new"] .app-shell main details:not([open]) > summary:not([class])::before {
+:root[dir="rtl"][data-look="new"] .app-shell :is(main, dialog) details:not([open]) > summary:not([class])::before {
   transform: rotate(135deg);
 }
 
@@ -126,4 +126,171 @@
   :root[data-look="new"] .app-shell .report-layout .rnl-row .finding-row-button {
     grid-template-columns: 24px minmax(0, 1fr) 104px minmax(0, 176px) 56px 48px 12px;
   }
+}
+
+:root[data-look="new"] .app-shell .nl-cols:has(> .nl-cols-main > .rnl-focal) {
+  align-items: start;
+}
+
+:root[data-look="new"] .app-shell .nl-panel.rnl-focal {
+  border: 0;
+}
+
+:root[data-look="new"] .app-shell .table-export-menu {
+  display: inline-flex;
+  justify-self: end;
+}
+
+:root[data-look="new"] .app-shell .table-export-menu > details {
+  position: relative;
+}
+
+:root[data-look="new"] .app-shell .table-export-menu > details:not([open]) > .report-menu-panel {
+  display: none;
+}
+
+:root[data-look="new"] .app-shell .table-export-menu .report-menu-panel {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  border-radius: 8px;
+  box-shadow:
+    0 12px 32px rgba(15, 23, 42, 0.14),
+    0 2px 6px rgba(15, 23, 42, 0.06);
+  inset-inline-end: 0;
+  min-width: 220px;
+  padding: 4px;
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: 30;
+}
+
+:root[data-look="new"] .app-shell .table-export-menu .report-menu-field {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .app-shell .table-export-menu .table-export {
+  align-items: stretch;
+  display: grid;
+  gap: 0;
+}
+
+:root[data-look="new"] .app-shell .table-export-menu .table-export-title {
+  color: var(--ink-3);
+  font-size: 12px;
+  padding: 6px 10px 4px;
+}
+
+:root[data-look="new"] .app-shell .table-export-menu .table-export-button {
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 400;
+  justify-content: flex-start;
+  min-height: 32px;
+  padding: 0 10px;
+  text-align: start;
+}
+
+:root[data-look="new"] .app-shell .table-export-menu .table-export-button:hover {
+  background: var(--surface-hover);
+}
+
+:root[data-look="new"] .app-shell .table-export-menu .table-export-status:not(:empty) {
+  color: var(--ink-2);
+  font-size: 13px;
+  padding: 6px 10px;
+}
+
+:root[data-look="new"] .app-shell :is(.app-breadcrumb, .site-crumbs) > :not(a) {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  :root[data-look="new"] .app-shell .table-export-menu .report-menu-panel {
+    inset-inline: auto 0;
+    max-width: calc(100vw - 32px);
+  }
+}
+
+:root[data-look="new"] .app-shell .table-export-summary {
+  align-items: center;
+  display: inline-flex;
+  list-style: none;
+}
+
+:root[data-look="new"] .app-shell .table-export-summary::-webkit-details-marker {
+  display: none;
+}
+
+.offline-notice:not([hidden]) {
+  background: #1a2332;
+  border-radius: 8px;
+  bottom: 24px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.24);
+  color: #fff;
+  font-size: 14px;
+  inset-inline-start: 50%;
+  padding: 10px 16px;
+  position: fixed;
+  transform: translateX(-50%);
+  z-index: 80;
+}
+
+[dir="rtl"] .offline-notice:not([hidden]) {
+  transform: translateX(50%);
+}
+
+:root[data-look="new"] .app-shell .rnl-band-row {
+  min-height: 24px;
+}
+
+@media (forced-colors: active) {
+  :root[data-look="new"] .app-shell :where([role="tab"]):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: -2px !important;
+  }
+
+  :root[data-look="new"] .app-shell :where([role="tab"]):focus-visible::after {
+    display: none;
+  }
+
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) :is(button, a) {
+    border-bottom-color: transparent;
+  }
+
+  :root[data-look="new"]
+    .app-shell
+    :is(.report-tabs, .nl-tabs)
+    :is(button[aria-selected="true"], a[aria-current="page"]) {
+    border-bottom: 3px solid Highlight;
+  }
+
+  :root[data-look="new"] .nl-seg button[aria-checked="true"],
+  :root[data-look="new"] .app-shell :is(.segmented, .nl-seg) :is([aria-pressed="true"], .active) {
+    border: 2px solid Highlight;
+  }
+
+  :root[data-look="new"] :is(.nl-band, .rnl-bar, .rnl-area-bar, .coach-spot) {
+    forced-color-adjust: none;
+  }
+
+  :root[data-look="new"] .app-shell :where(a, button, summary, [tabindex], input, select, textarea):focus-visible {
+    outline-color: Highlight !important;
+  }
+}
+
+:root[data-look="new"] .app-shell .payment-receipt {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  margin-inline-start: 8px;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .app-shell .payment-receipt:hover {
+  text-decoration: underline;
 }

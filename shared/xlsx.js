@@ -27,7 +27,8 @@ export function sheetNames(names = []) {
         .replace(/^'+|'+$/g, "")
         .replace(/\s+/g, " ")
         .trim()
-        .slice(0, 31) || `Sheet ${index + 1}`;
+        .slice(0, 31)
+        .trim() || `Sheet ${index + 1}`;
     let name = base;
     for (let n = 2; used.has(name.toLowerCase()); n += 1) name = `${base.slice(0, 31 - String(n).length - 1)} ${n}`;
     used.add(name.toLowerCase());
@@ -44,9 +45,40 @@ function cellXml(value, ref, header) {
   return `<c r="${ref}" t="inlineStr"${style}><is><t xml:space="preserve">${xml(text)}</t></is></c>`;
 }
 
+const cellText = (value) =>
+  value === null || value === undefined ? "" : Array.isArray(value) ? value.join(" | ") : String(value);
+
+export function columnWidths(rows = [], { min = 8, max = 60, sample = 500 } = {}) {
+  const widths = [];
+  for (const row of rows.slice(0, sample)) {
+    (Array.isArray(row) ? row : []).forEach((value, index) => {
+      const longest = Math.max(
+        0,
+        ...cellText(value)
+          .split(/\r?\n/)
+          .map((line) => line.length)
+      );
+      widths[index] = Math.max(widths[index] || 0, longest);
+    });
+  }
+  return Array.from(widths, (width = 0) => Math.min(max, Math.max(min, width + 2)));
+}
+
+function filterRange(rows = []) {
+  const kept = rows.slice(0, MAX_ROWS);
+  const lastColumn = Math.max(0, ...kept.map((row) => (Array.isArray(row) ? row.length : 0)));
+  return kept.length > 1 && lastColumn ? `$A$1:$${columnName(lastColumn - 1)}$${kept.length}` : "";
+}
+
 function sheetXml(rows = []) {
-  const body = rows
-    .slice(0, MAX_ROWS)
+  const kept = rows.slice(0, MAX_ROWS);
+  const widths = columnWidths(kept);
+  const cols = widths.length
+    ? `<cols>${widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join("")}</cols>`
+    : "";
+  const range = filterRange(rows);
+  const filter = range ? `<autoFilter ref="${range.replace(/\$/g, "")}"/>` : "";
+  const body = kept
     .map(
       (row, r) =>
         `<row r="${r + 1}">${(Array.isArray(row) ? row : [])
@@ -58,7 +90,18 @@ function sheetXml(rows = []) {
     rows.length > 1
       ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
       : "";
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${frozen}<sheetData>${body}</sheetData></worksheet>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${frozen}${cols}<sheetData>${body}</sheetData>${filter}</worksheet>`;
+}
+
+function definedNames(list, names) {
+  const filters = list
+    .map((sheet, index) => ({ index, range: filterRange(sheet.rows) }))
+    .filter((entry) => entry.range)
+    .map(
+      ({ index, range }) =>
+        `<definedName name="_xlnm._FilterDatabase" localSheetId="${index}" hidden="1">'${xml(names[index].replace(/'/g, "''"))}'!${range}</definedName>`
+    );
+  return filters.length ? `<definedNames>${filters.join("")}</definedNames>` : "";
 }
 
 export function xlsxWorkbook(sheets = [], date = new Date()) {
@@ -83,7 +126,7 @@ export function xlsxWorkbook(sheets = [], date = new Date()) {
       path: "xl/workbook.xml",
       content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}/spreadsheetml/2006/main" xmlns:r="${ns}/officeDocument/2006/relationships"><sheets>${names
         .map((name, index) => `<sheet name="${xml(name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`)
-        .join("")}</sheets></workbook>`
+        .join("")}</sheets>${definedNames(list, names)}</workbook>`
     },
     {
       path: "xl/_rels/workbook.xml.rels",

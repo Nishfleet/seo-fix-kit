@@ -96,7 +96,7 @@ export function clientReportTopHtml({ report = {}, served = false, pagesScanned 
       ${change ? `<span class="cl-change${Number(delta) < 0 ? " cl-down" : ""}">${escapeHtml(change)} since ${escapeHtml(shortClientDate(before))}</span>` : ""}
       ${counts.length ? `<span class="cl-counts">${escapeHtml(counts.join(" · "))}</span>` : ""}
       <span class="cl-pages">${escapeHtml(pagesLine)}</span>
-      ${crawlDay ? `<span class="cl-source">Source: site crawl · ${escapeHtml(crawlDay)}</span>` : ""}
+      ${crawlDay ? `<span class="cl-source">Source: Site crawl · ${escapeHtml(crawlDay)}</span>` : ""}
     </div>
     <div class="cl-top-main">${sectionRows(report)}${firstFixes(report)}</div>
   </section>`;

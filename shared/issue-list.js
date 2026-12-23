@@ -121,13 +121,34 @@ export function affectedUrls(finding, issues = []) {
   return [...new Set(urls.length ? urls : [pageOf(finding)].filter(Boolean))];
 }
 
+const SEVERITY_LABEL = { critical: "Critical", warning: "Warning", notice: "Notice", good: "Passed" };
+
+export const severityLabel = (severity) => SEVERITY_LABEL[severity] || severity || "";
+
+export function pointsValue(value) {
+  if (value === null || value === undefined || value === "") return "";
+  const number = Number(value);
+  return Number.isFinite(number) ? number : value;
+}
+
+const pointsByTitle = (plan = []) => new Map(plan.map((item) => [item.title, pointsValue(item.scoreGain)]));
+
+export function bySeverity(issues = []) {
+  return issues
+    .map((issue, index) => ({ issue, index }))
+    .sort(
+      (a, b) => (SEVERITY_RANK[a.issue.severity] ?? 3) - (SEVERITY_RANK[b.issue.severity] ?? 3) || a.index - b.index
+    )
+    .map(({ issue }) => issue);
+}
+
 export function issueRows(issues = [], plan = []) {
-  const points = new Map(plan.map((item) => [item.title, item.scoreGain ?? ""]));
+  const points = pointsByTitle(plan);
   const categories = new Map(ISSUE_CATEGORIES.map((item) => [item.key, item.label]));
   return [
     ["Severity", "Category", "Problem", "Page", "Evidence", "Fix", "Points", "Guidance"],
     ...issues.map((issue) => [
-      issue.severity,
+      severityLabel(issue.severity),
       categories.get(issueCategory(issue)),
       issue.title,
       pageOf(issue),
@@ -144,21 +165,22 @@ export function issuesCsv(issues = [], plan = []) {
 }
 
 export function issueSheets(issues = [], plan = [], { maxSheets = 150 } = {}) {
+  const ordered = bySeverity(issues);
   const groups = new Map();
-  for (const issue of issues) {
+  for (const issue of ordered) {
     const key = issuePatternKey(issue.title);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(issue);
   }
-  const points = new Map(plan.map((item) => [item.title, item.scoreGain ?? ""]));
+  const points = pointsByTitle(plan);
   return [
-    { name: "All issues", rows: issueRows(issues, plan) },
-    ...[...groups.values()].slice(0, maxSheets).map((group) => ({
-      name: group[0].title,
+    { name: "All issues", rows: issueRows(ordered, plan) },
+    ...[...groups.entries()].slice(0, maxSheets).map(([key, group]) => ({
+      name: key || group[0].title,
       rows: [
         ["Severity", "Page", "Evidence", "Fix", "Points"],
         ...group.map((issue) => [
-          issue.severity,
+          severityLabel(issue.severity),
           pageOf(issue),
           issue.evidence,
           issue.fix,

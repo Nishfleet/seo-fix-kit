@@ -3,6 +3,7 @@ import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { createTeamMember, loadTeam, revokeTeamMember } from "../../lib/requests.js";
+import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 
 const TEAM_KEY = ["settings-team"];
 const ROLES = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
@@ -109,14 +110,12 @@ export default function TeamSettings() {
                       {member.overLimit ? " · No seat on your plan" : ""}
                     </small>
                   </span>
-                  <button
-                    className="text-button"
+                  <ConfirmButton
+                    confirmLabel={`Remove ${member.email || "teammate"}`}
                     disabled={remove.isPending}
-                    onClick={() => remove.mutate(member.id)}
-                    type="button"
-                  >
-                    Remove
-                  </button>
+                    label="Remove"
+                    onConfirm={() => remove.mutate(member.id)}
+                  />
                 </li>
               ))}
             </ul>

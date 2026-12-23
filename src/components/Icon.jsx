@@ -1,3 +1,5 @@
+const FILLED = new Set(["more"]);
+
 const PATHS = {
   arrowRight: "M5 12h14M13 6l6 6-6 6",
   browser:
@@ -26,7 +28,7 @@ const PATHS = {
   message: "M4.5 5.5h15v10.5H9l-4.5 4V5.5ZM8.5 9.5h7M8.5 12.5h4.5",
   settings:
     "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 3.5l1.6 2.3 2.8-.4.6 2.7 2.5 1.3-1.1 2.6 1.1 2.6-2.5 1.3-.6 2.7-2.8-.4L12 20.5l-1.6-2.3-2.8.4-.6-2.7-2.5-1.3L5.6 12 4.5 9.4 7 8.1l.6-2.7 2.8.4L12 3.5Z",
-  more: "M5 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0ZM11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0ZM17 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0Z",
+  more: "M3.25 12a1.75 1.75 0 1 0 3.5 0 1.75 1.75 0 1 0-3.5 0ZM10.25 12a1.75 1.75 0 1 0 3.5 0 1.75 1.75 0 1 0-3.5 0ZM17.25 12a1.75 1.75 0 1 0 3.5 0 1.75 1.75 0 1 0-3.5 0Z",
   signOut: "M14 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H14M10 12h10M16.5 8.5 20 12l-3.5 3.5"
 };
 
@@ -35,7 +37,7 @@ export function Icon({ name, size = 20, className = "" }) {
     <svg
       aria-hidden="true"
       className={`icon ${className}`.trim()}
-      fill="none"
+      fill={FILLED.has(name) ? "currentColor" : "none"}
       height={size}
       stroke="currentColor"
       strokeLinecap="round"

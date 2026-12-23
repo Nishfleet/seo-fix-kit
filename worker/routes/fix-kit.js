@@ -1,4 +1,4 @@
-import { buildFixKitFiles, fixKitFilename, fixKitManifest } from "../../shared/fix-kit-files.js";
+import { fixKitFilename, fixKitManifest, fixKitZipFiles } from "../../shared/fix-kit-files.js";
 import { zipFiles } from "../../shared/zip.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
@@ -38,9 +38,7 @@ export async function downloadFixKit(request, env, params) {
     return json({ error: "The fix files come with the Fix Pack for this report.", code: "FIX_KIT_LOCKED" }, 402);
   }
   const filename = fixKitFilename(context.report);
-  const folder = filename.replace(/\.zip$/, "");
-  const files = buildFixKitFiles(context.report).map((file) => ({ ...file, path: `${folder}/${file.path}` }));
-  return new Response(zipFiles(files), {
+  return new Response(zipFiles(fixKitZipFiles(context.report)), {
     headers: {
       "content-type": "application/zip",
       "content-disposition": `attachment; filename="${filename}"`,
