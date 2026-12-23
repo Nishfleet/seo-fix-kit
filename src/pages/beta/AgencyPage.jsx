@@ -1316,6 +1316,10 @@ function nextStepLine(row) {
     : `Next step by ${shortDate(row.nextStepOn)}`;
 }
 
+function proposalSent(row) {
+  return row.firstViewedAt ? `Opened ${shortDate(row.firstViewedAt)}` : `Sent ${shortDate(row.createdAt)}`;
+}
+
 function FollowUpNote({ count }) {
   if (!count) return null;
   return (
@@ -1485,13 +1489,19 @@ function ProposalsNew() {
                   {row.title}
                 </a>
                 <span className="agency-nl-host">{plural(row.items, "fix", "fixes")}</span>
+                <span className="agency-nl-phone-sub">
+                  {`${row.clientName || row.host} · ${row.price} ${row.billing}`}
+                  <span className={row.followUpDue ? "agency-nl-due agency-follow-up" : "agency-nl-due"}>
+                    {nextStepLine(row) || proposalSent(row)}
+                  </span>
+                </span>
               </td>
               <td className="agency-nl-cell-cut">{row.clientName || row.host}</td>
               <td className="nl-num">
                 {row.price} <span className="agency-nl-muted">{row.billing}</span>
               </td>
               <td className="agency-nl-date">
-                {row.firstViewedAt ? `Opened ${shortDate(row.firstViewedAt)}` : `Sent ${shortDate(row.createdAt)}`}
+                {proposalSent(row)}
                 {nextStepLine(row) && (
                   <span className={row.followUpDue ? "agency-nl-due agency-follow-up" : "agency-nl-due"}>
                     {nextStepLine(row)}
