@@ -42,14 +42,14 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(cachedAsset(event).catch(() => networkAsset(request)));
 });
 
-// A page that moves on cancels its pending file loads. Without this worker the browser drops those quietly;
-// a rejected respondWith makes Firefox log it as a failed load, so a cancelled load gets an empty answer.
+// When a file can't be fetched (the page moved on and cancelled it, or the network is down) the worker answers
+// 503 instead of failing, which the page treats as the same failed load; a failed respondWith makes Firefox
+// report a service worker error on top.
 async function networkAsset(request) {
   try {
     return await fetch(request);
-  } catch (error) {
-    if (request.signal?.aborted || error?.name === "AbortError") return new Response(null, { status: 499 });
-    throw error;
+  } catch {
+    return new Response(null, { status: 503, statusText: "Service Unavailable" });
   }
 }
 
