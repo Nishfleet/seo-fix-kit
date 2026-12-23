@@ -59,9 +59,10 @@ test("in the new look section names show in full and fold-outs use the quiet arr
   await expect(summary).toBeVisible();
   const marker = await summary.evaluate((element) => ({
     listStyle: getComputedStyle(element).listStyleType,
-    arrow: getComputedStyle(element, "::before").content
+    arrow: getComputedStyle(element, "::after").content,
+    extra: getComputedStyle(element, "::before").content
   }));
-  expect(marker).toEqual({ listStyle: "none", arrow: '""' });
+  expect(marker).toEqual({ listStyle: "none", arrow: '""', extra: "none" });
 });
 
 test.describe("first report tour", () => {
@@ -92,6 +93,26 @@ test.describe("first report tour", () => {
     expect(look).toEqual({ radius: "8px", background: "rgb(255, 255, 255)", nextRadius: "6px", nextHeight: 32 });
     await testInfo.attach("tour-new-look", { body: await page.screenshot(), contentType: "image/png" });
   });
+});
+
+test("in the new look the problem panel has one fold-out mark and one green button", async ({
+  page,
+  request
+}, testInfo) => {
+  await busyReport(page, request, testInfo, "feel-panel-marks");
+  await page.locator(".finding-row-button").first().click();
+  const panel = page.locator("dialog.side-panel");
+  await expect(panel).toBeVisible();
+  const more = panel.locator(".finding-more > summary");
+  await expect(more).toBeVisible();
+  const marks = await more.evaluate((element) => [
+    getComputedStyle(element, "::before").content,
+    getComputedStyle(element, "::after").content,
+    getComputedStyle(element).listStyleType
+  ]);
+  expect(marks).toEqual(["none", '""', "none"]);
+  await expect(panel.locator(".app-button")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Copy AI fix prompt" })).toHaveClass(/app-button-secondary/);
 });
 
 test("in the new look a small report's score card fits its content and the breadcrumb names only the parent", async ({

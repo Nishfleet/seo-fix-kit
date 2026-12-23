@@ -201,7 +201,7 @@ function ImportNotes({ analysis }) {
   );
 }
 
-const shareText = (value) => (value === null || value === undefined ? "—" : `${value}%`);
+const shareText = (value) => (value === null || value === undefined ? "–" : `${value}%`);
 
 export function AiSearchHistoryCard({ sites = [] }) {
   const hosts = [...new Set(sites.filter((site) => site.status === "verified").map((site) => hostKey(site.host)))];

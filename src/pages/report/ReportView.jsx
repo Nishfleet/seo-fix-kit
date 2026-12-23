@@ -54,6 +54,7 @@ import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { ReportOverview } from "./ReportOverview.jsx";
+import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { FixedProblems } from "./FixedProblems.jsx";
 import { groupByProblem as groupFixedByProblem } from "../../../shared/report-delta.js";
 import { CrawlMap } from "../beta/CrawlMap.jsx";
@@ -1174,11 +1175,14 @@ export function ReportView({
                   <DeltaIssueColumn empty="" issues={fixedSinceLast} title="" tone="fixed" />
                 ) : newLook ? (
                   <EmptyState
+                    action={onRerun ? rerunButton("app-button-secondary", false) : null}
                     minHeight={120}
                     text={
                       reportDelta?.status === "ready"
                         ? "Nothing fixed since the last check yet."
-                        : "Fix something, then press Check again. What you fixed shows up here."
+                        : onRerun
+                          ? "Fix something, then check this site again. What you fixed shows up here."
+                          : "Fix something, then run a new audit of this site. What you fixed shows up here."
                     }
                     title="Nothing fixed yet"
                   />
@@ -1421,7 +1425,7 @@ function ReportTabs({ tabs, children, selectRef, aside }) {
     if (fromHash === "fix-pack") return "problems";
     return keys.includes(fromHash) ? fromHash : keys[0];
   });
-  const listRef = useRef(null);
+  const listRef = useSelectedTabVisible(active);
 
   function select(key, focus = false) {
     setActive(key);

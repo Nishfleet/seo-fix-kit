@@ -34,7 +34,6 @@ function SectionBands({ pages, section, onSection, onAll }) {
     return { ...item, tones, losing };
   });
   if (!sections.length) return null;
-  sections.sort((a, b) => b.losing - a.losing || b.pages.length - a.pages.length);
   const per = pagesPerSquare(Math.max(...sections.map((item) => item.pages.length)), BAND_SQUARES);
   const present = new Set(sections.flatMap((item) => item.tones));
   return (

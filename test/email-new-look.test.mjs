@@ -37,9 +37,19 @@ test("the default look renders the sign-in email exactly as before", () => {
   const html = emailLayout({ preheader: message.preheader, body: message.html });
   assert.equal(
     createHash("sha256").update(html).digest("hex"),
-    "f4fca218cf48e5fba9faecb8071534d5f1f3481b3967ab209ceefe53751bcd6a"
+    "b1a83ef02f6664d7587f893377ef3bfb97b17d380e866aed836c71146055deb9"
   );
   assert.equal(signIn("old").html, message.html);
+  assert.match(
+    message.html,
+    /Or paste this link into your browser: <a href="[^"]+" class="sfk-link" style="color:#0f7a56;text-decoration:underline">/,
+    "the paste-this-link URL is an underlined link colour, not muted grey"
+  );
+  assert.match(
+    html,
+    /\.sfk-muted a\.sfk-link\{color:#98f0cc!important\}/,
+    "and stays a light link colour in dark mode"
+  );
   assert.equal(emailLayout({ preheader: message.preheader, body: message.html, look: "old" }), html);
 });
 
@@ -77,6 +87,8 @@ test("an agency email in the default look carries the agency colour, a styled PD
   assert.match(html, /class="sfk-btnb" align="center" bgcolor="#5b3cc4"/);
   assert.match(html, /class="sfk-btnb-a"[^>]*color:#ffffff/);
   assert.doesNotMatch(html, /#0f7a56|class="sfk-btn-a"/);
+  assert.match(html, /your browser: <a href="[^"]+" class="sfk-ink" style="color:#5b3cc4;text-decoration:underline">/);
+  assert.match(emailLayout({ body: html }), /\.sfk-muted a\.sfk-ink\{color:#f2f1ea!important\}/);
   assert.match(
     html,
     /<a class="sfk-ink" href="[^"]*5e1c\.pdf" style="color:#5b3cc4;font-weight:600;text-decoration:underline">/

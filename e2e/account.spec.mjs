@@ -29,7 +29,7 @@ test("a new visitor signs up from the homepage and lands in their workspace", as
 
   const setup = page.getByRole("region", { name: "Set up your account" });
   await expect(setup.getByRole("listitem").first()).toContainText("Run your first audit");
-  await setup.getByRole("link", { name: "Run an audit" }).click();
+  await setup.getByRole("link", { name: "Run audit" }).click();
   await expect(page.getByLabel("Page or site URL")).toBeFocused();
 });
 

@@ -245,7 +245,7 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
           ? "In progress. The audit keeps running if you leave this page."
           : "Start with your homepage, pricing page or best-selling product page.",
       to: "#new-audit",
-      cta: "Run an audit"
+      cta: newLook ? "Run an audit" : "Run audit"
     },
     {
       done: Number(metrics.repairItems || 0) > 0,

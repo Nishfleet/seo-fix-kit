@@ -102,4 +102,19 @@ test("in the new look the audit form is 32px on a desktop and 40px with 16px tex
     expect(size.height).toBe(isMobile ? 40 : 32);
     if (size.font) expect(size.font).toBe(isMobile ? "16px" : "14px");
   }
+  await expect(page.getByRole("button", { name: "Run an audit", exact: true })).toBeVisible();
+  await page.locator("#audit-url").focus();
+  const ring = await page.locator("#audit-url").evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { outline: style.outlineStyle, shadow: style.boxShadow };
+  });
+  expect(ring.outline).toBe("none");
+  expect(ring.shadow).toMatch(/ 3px$/);
+  const marks = await page
+    .locator(".audit-more > summary")
+    .evaluate((element) => [
+      getComputedStyle(element, "::before").content,
+      getComputedStyle(element, "::after").content
+    ]);
+  expect(marks.filter((content) => content !== "none")).toHaveLength(1);
 });

@@ -1,3 +1,4 @@
+import { compareSections } from "../../shared/page-segments.js";
 import { summarizePages } from "./page-scoring.js";
 
 const MAX_SECTIONS = 7;
@@ -74,7 +75,13 @@ export function crawlMapSections(pages, previous = null) {
   const shown = named.slice(0, MAX_SECTIONS - 1);
   const shownKeys = new Set(shown.map(([key]) => key));
   const other = [...groups.entries()].filter(([key]) => !shownKeys.has(key)).flatMap(([, list]) => list);
-  const sections = shown.map(([key, list]) => ({ label: key, pages: list }));
+  const rank = ([, list]) => ({
+    losing: list.filter((page) => page.tone === "critical" || page.tone === "warning").length,
+    pages: list.length
+  });
+  const sections = [...shown]
+    .sort((a, b) => compareSections(rank(a), rank(b)))
+    .map(([key, list]) => ({ label: key, pages: list }));
   if (other.length) sections.push({ label: "Other", pages: other });
   return sections;
 }

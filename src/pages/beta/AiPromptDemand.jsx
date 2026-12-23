@@ -6,7 +6,7 @@ import { countryName } from "../../lib/countries.js";
 import { LLM_PLATFORMS } from "../../../shared/ai-prompt-demand.js";
 import "./ai-prompt-demand.css";
 
-const number = (value) => (value == null ? "—" : Number(value).toLocaleString("en"));
+const number = (value) => (value == null ? "–" : Number(value).toLocaleString("en"));
 const money = (value) => `$${Number(value || 0).toFixed(2)}`;
 
 function PromptVolumes({ siteId }) {

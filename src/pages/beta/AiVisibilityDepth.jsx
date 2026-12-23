@@ -316,19 +316,14 @@ export function DepthSections({ summary, host }) {
   );
 }
 
-const TIER_TONES = { community: "good", listing: "good", editorial: "good", paid: "warn" };
 const money = (value) => `$${Math.round(value).toLocaleString("en-US")}`;
 const mentionedText = (value) => (value === true ? "Yes" : value === false ? "No" : "Not checked");
 
 export function CitedSourceValue({ sources = [] }) {
   if (!sources.length) return null;
   return (
-    <>
-      <h3>Where to get cited, best value first</h3>
-      <p className="app-card-subtle">
-        Sites the answers cite for your questions, cheapest per citation first. Costs are estimates unless the site
-        states a price.
-      </p>
+    <section aria-labelledby="aiv-cited-title" className="aiv-local aiv-cited">
+      <h3 id="aiv-cited-title">Where to get cited, best value first</h3>
       <TableExport
         filename="ai-cited-sources-value"
         label="cited sources by value"
@@ -359,60 +354,57 @@ export function CitedSourceValue({ sources = [] }) {
           ])
         ]}
       />
-      <div className="aiv-table-wrap">
-        <table className="log-bots aiv-grid">
-          <caption>Cited sites ranked by value for money</caption>
-          <thead>
-            <tr>
-              <th scope="col">Site</th>
-              <th scope="col">Cited in</th>
-              <th scope="col">Names you</th>
-              <th scope="col">Placement</th>
-              <th scope="col">Cost</th>
-              <th scope="col">Citations per $100</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sources.map((row) => (
-              <tr key={row.domain}>
-                <th scope="row">
-                  {row.urls?.[0] ? (
-                    <a href={row.urls[0]} rel="noopener noreferrer" target="_blank">
-                      {row.domain}
-                    </a>
-                  ) : (
-                    row.domain
-                  )}
-                </th>
-                <td>
-                  {row.answers} answers, {row.prompts} questions
-                  <br />
-                  <span className="app-card-subtle">{engineList(row.engines)}</span>
-                </td>
-                <td>{mentionedText(row.youMentioned)}</td>
-                <td>
-                  <Badge tone={TIER_TONES[row.cost.tier] || "neutral"}>{row.cost.label}</Badge>
-                  <br />
-                  <span className="app-card-subtle">{row.cost.basis}</span>
-                </td>
-                <td>
-                  {row.cost.costUsd ? money(row.cost.costUsd) : "Free"}
-                  {row.cost.costUsd > 0 && (
-                    <>
-                      <br />
-                      <span className="app-card-subtle">
-                        {row.cost.costSource === "their page" ? "Their price" : "Estimate"}
-                      </span>
-                    </>
-                  )}
-                </td>
-                <td>{row.valueScore}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
+      <p className="app-card-subtle">
+        Sites the answers cite for your questions, cheapest per citation first. Costs are estimates unless the site
+        states a price.
+      </p>
+      <ol aria-label="Cited sites ranked by value for money" className="aiv-cited-list">
+        {sources.map((row) => (
+          <li key={row.domain}>
+            <div className="aiv-cited-head">
+              <strong className="aiv-cited-site" title={row.domain}>
+                {row.urls?.[0] ? (
+                  <a href={row.urls[0]} rel="noopener noreferrer" target="_blank">
+                    {row.domain}
+                  </a>
+                ) : (
+                  row.domain
+                )}
+              </strong>
+              <Badge tone="neutral">{row.cost.label}</Badge>
+            </div>
+            <dl className="aiv-cited-facts">
+              <div>
+                <dt>Cited in</dt>
+                <dd>{`${row.answers} ${row.answers === 1 ? "answer" : "answers"}, ${row.prompts} ${row.prompts === 1 ? "question" : "questions"} · ${engineList(row.engines)}`}</dd>
+              </div>
+              <div>
+                <dt>Names you</dt>
+                <dd>{mentionedText(row.youMentioned)}</dd>
+              </div>
+              <div>
+                <dt>Cost</dt>
+                <dd>
+                  {row.cost.costUsd
+                    ? `${money(row.cost.costUsd)} · ${row.cost.costSource === "their page" ? "their price" : "estimate"}`
+                    : "Free"}
+                </dd>
+              </div>
+              <div>
+                <dt>Citations per $100</dt>
+                <dd>{row.valueScore ?? "–"}</dd>
+              </div>
+              {row.cost.basis && (
+                <div className="aiv-cited-basis">
+                  <dt>Placement</dt>
+                  <dd>{row.cost.basis}</dd>
+                </div>
+              )}
+            </dl>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -646,7 +638,7 @@ export function TopicCompare({ id }) {
                       {row.google.overviewCited} of {row.google.overviews}
                     </>
                   ) : (
-                    "—"
+                    "–"
                   )}
                 </td>
                 <td title={row.ai?.questions.join("\n")}>
@@ -655,7 +647,7 @@ export function TopicCompare({ id }) {
                       {row.ai.mentionRate}% of {row.ai.answers}
                     </>
                   ) : (
-                    "—"
+                    "–"
                   )}
                   {row.ai && <small> · cited {row.ai.citationRate}%</small>}
                 </td>
