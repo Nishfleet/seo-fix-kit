@@ -2520,9 +2520,18 @@ app.notFound(async (c) => {
   const { pathname } = new URL(c.req.url);
   if (API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return json({ error: "Not found." }, 404);
   const asset = await c.env.ASSETS.fetch(c.req.raw);
+  if (asset.status === 404 && slashlessTarget(c.req.raw)) return c.redirect(slashlessTarget(c.req.raw), 301);
   if (asset.status === 404 && wantsJsonNotFound(c.req.raw)) return json({ error: "Not found." }, 404);
   return withAssetHeaders(asset, pathname);
 });
+
+function slashlessTarget(request) {
+  if (!["GET", "HEAD"].includes(request.method)) return "";
+  const { pathname, search } = new URL(request.url);
+  const trimmed = pathname.replace(/\/+$/, "");
+  if (!trimmed || trimmed === pathname || trimmed.startsWith("//")) return "";
+  return `${trimmed}${search}`;
+}
 
 const isAppErrorCode = (code) =>
   typeof code === "string" && /^[A-Z][A-Z0-9_]+$/.test(code) && !/^(SQLITE|ERR_|E[A-Z]+$)/.test(code);

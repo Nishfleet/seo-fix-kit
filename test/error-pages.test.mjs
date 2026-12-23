@@ -246,6 +246,39 @@ test("a page path that is not there answers a JSON caller in JSON and a browser 
   assert.equal(page.status, 200, "a page that exists is still served");
 });
 
+test("a page address with a trailing slash moves for good to the address without one", async () => {
+  const assets = {
+    fetch(request) {
+      const { pathname } = new URL(request.url);
+      if (["/", "/pricing"].includes(pathname))
+        return new Response("<h1>Pricing</h1>", { headers: { "content-type": "text/html" } });
+      return new Response("<h1>Nothing to fix here.</h1>", { status: 404, headers: { "content-type": "text/html" } });
+    }
+  };
+  const send = (path, method = "GET") =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, { method, headers: { accept: BROWSER_ACCEPT } }),
+      { ASSETS: assets },
+      ctx()
+    );
+
+  for (const [path, target] of [
+    ["/pricing/", "/pricing"],
+    ["/vs/screaming-frog/", "/vs/screaming-frog"],
+    ["/pricing//?plan=pro", "/pricing?plan=pro"]
+  ]) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await send(path, method);
+      assert.equal(response.status, 301, `${method} ${path}`);
+      assert.equal(new URL(response.headers.get("location"), ORIGIN).href, `${ORIGIN}${target}`, `${method} ${path}`);
+    }
+  }
+  assert.equal((await send("/")).status, 200, "the home page keeps its slash");
+  assert.equal((await send("/no-such-page")).status, 404, "a missing page without a slash is still a 404");
+  assert.equal((await send("//evil.example/")).status, 404, "never redirects off the site");
+  assert.equal((await send("/pricing/", "POST")).status, 404, "only reads move");
+});
+
 test("the light-only new look keeps error pages light when the system is dark", async () => {
   const { chromium } = await import("playwright");
   const { notFoundHtml } = await import("../worker/routes/pages.js");
