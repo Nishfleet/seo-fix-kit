@@ -1,7 +1,8 @@
 # Moves seofixkit.com and www onto the Pages front door (edge/) or back onto the Worker's own custom
 # domains, in one run. "pages" checks the pages.dev copy first, writes down today's DNS records and
 # Worker domains in the log, switches, and goes back to the Worker by itself if Pages isn't answering
-# both names within 10 minutes or the live checks fail. Run by hand only.
+# both names within 10 minutes or the live checks fail. "trial" puts only the spare name edge.seofixkit.com on
+# Pages so its speed can be measured first, and "trial-off" removes it. Run by hand only.
 name: front-door
 on:
   workflow_dispatch:
@@ -10,7 +11,7 @@ on:
         description: "Where seofixkit.com should point"
         required: true
         type: choice
-        options: [pages, worker]
+        options: [pages, worker, trial, trial-off]
 permissions:
   contents: read
 concurrency:
