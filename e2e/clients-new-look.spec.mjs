@@ -117,6 +117,16 @@ test("in the new look the Lead widget tab shows on a phone and the widget turns 
   await page.getByRole("tab", { name: "Lead widget" }).click();
 
   await expect(page.locator(".agency-nl-state")).toHaveCount(0);
+  await expect(page.locator(".agency-nl-rows"), "one rule under the tabs, not two").toHaveCSS(
+    "border-top-width",
+    "0px"
+  );
+  for (const [group, count] of [
+    ["Getting found", 5],
+    ["Site health", 4],
+    ["AI and ads", 3]
+  ])
+    await expect(page.getByRole("group", { name: group }).getByRole("checkbox")).toHaveCount(count);
   await expect(page.getByRole("link", { name: "Embed code and style" })).toHaveCount(0);
   await expect(page.locator(".agency-nl-switch-state")).toHaveText("Off. Visitors can't run an audit from the box.");
   await switcher.click();

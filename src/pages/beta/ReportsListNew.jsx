@@ -178,7 +178,7 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
                 <td className="rl-date">
                   {shortDate(item.createdAt || item.savedAt || item.generatedAt)}
                   <span aria-hidden="true" className="rl-chevron">
-                    ›
+                    <Icon name="chevron" size={16} />
                   </span>
                 </td>
               </tr>
@@ -241,12 +241,12 @@ function FixPackTable({ requests }) {
       <EmptyState
         action={
           <a className="rl-text-link" href="/docs/fix-files">
-            How Fix Packs work
+            How Fix packs work
           </a>
         }
         minHeight={200}
         text="Buy one from the To fix tab of any report. We fix the problems and send the files back."
-        title="No Fix Packs yet"
+        title="No Fix packs yet"
       />
     );
   }
@@ -342,7 +342,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   const tabs = [
     { id: "all", label: "All", count: total },
     ...(running.length ? [{ id: "running", label: "Running", count: running.length }] : []),
-    { id: "fixpacks", label: "Fix Packs", count: fixRequests.length }
+    { id: "fixpacks", label: "Fix packs", count: fixRequests.length }
   ];
   const current = tabs.some((item) => item.id === tab) ? tab : "all";
   const runButton = (

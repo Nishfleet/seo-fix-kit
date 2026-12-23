@@ -136,7 +136,7 @@ export default function AgencyPage() {
           )
         }
       />
-      {clients.isPending && <SkeletonRows rows={3} label="Loading clients" />}
+      {clients.isPending && (look ? <ClientsLoading /> : <SkeletonRows rows={3} label="Loading clients" />)}
       {clients.isError && <LoadError message={clients.error.message} onRetry={() => clients.refetch()} />}
       {clients.data && !clients.data.unlocked && <LockedCard />}
       {data && (
@@ -557,6 +557,45 @@ function SortHead({ label, field, sort, onSort, className }) {
   );
 }
 
+function ClientsLoading() {
+  const bar = (className = "") => <span className={`nl-loading-bar agency-nl-bar ${className}`} />;
+  return (
+    <div aria-busy="true" aria-label="Loading clients" className="agency-nl-loading" role="status">
+      <div aria-hidden="true" className="agency-nl-loading-tabs">
+        {["Clients", "Prospects", "Proposals", "Lead widget"].map((label) => (
+          <span key={label}>{label}</span>
+        ))}
+      </div>
+      <table aria-hidden="true" className="nl-table agency-nl-table agency-nl-clients">
+        <thead>
+          <tr>
+            <th className="agency-nl-client">Client</th>
+            <th className="nl-num agency-nl-score">Score</th>
+            <th className="agency-nl-trend">Trend</th>
+            <th className="nl-num agency-nl-change">Change</th>
+            <th className="agency-nl-date">Last audit</th>
+            <th className="agency-nl-portal">Portal</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[44, 32, 50, 38].map((width) => (
+            <tr key={width}>
+              <td className="agency-nl-client">
+                <span className="nl-loading-bar agency-nl-bar" style={{ width: `${width}%` }} />
+              </td>
+              <td className="nl-num agency-nl-score">{bar("agency-nl-bar-short")}</td>
+              <td className="agency-nl-trend">{bar("agency-nl-bar-trend")}</td>
+              <td className="nl-num agency-nl-change">{bar("agency-nl-bar-short")}</td>
+              <td className="agency-nl-date">{bar("agency-nl-bar-date")}</td>
+              <td className="agency-nl-portal">{bar("agency-nl-bar-date")}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function moveFocus(event) {
   const step = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[event.key];
   if (!step || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -571,11 +610,12 @@ function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = n
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div className="agency-nl-scroll" onKeyDown={moveFocus}>
-      <table aria-label={label} className="nl-table agency-nl-table">
+      <table aria-label={label} className="nl-table agency-nl-table agency-nl-clients">
         <thead>
           <tr>
             <th className="agency-nl-client" scope="col">
               Client
+              {onSort && !sort && <span className="agency-nl-order"> · needing attention first</span>}
             </th>
             <SortHead className="nl-num agency-nl-score" field="score" label="Score" onSort={onSort} sort={sort} />
             <th className="agency-nl-trend" scope="col">
@@ -1828,16 +1868,22 @@ function WidgetNew() {
           <h3>Problems it shows</h3>
           <p>Pick the areas you sell. With none picked, visitors see their biggest problems from any area.</p>
         </div>
-        <fieldset className="agency-nl-setting-control agency-nl-areas" disabled={save.isPending}>
-          <legend className="nl-visually-hidden">Areas the widget shows</legend>
-          {widget.data.allAreas.map((area) => (
-            <label key={area}>
-              <input checked={chosen.has(area)} onChange={() => toggle(area)} type="checkbox" />
-              {area}
-            </label>
-          ))}
+        <div className="agency-nl-setting-control">
+          <div className="agency-nl-area-groups">
+            {areaGroups(widget.data.allAreas).map(([title, areas]) => (
+              <fieldset className="agency-nl-areas" disabled={save.isPending} key={title}>
+                <legend>{title}</legend>
+                {areas.map((area) => (
+                  <label key={area}>
+                    <input checked={chosen.has(area)} onChange={() => toggle(area)} type="checkbox" />
+                    {area}
+                  </label>
+                ))}
+              </fieldset>
+            ))}
+          </div>
           {save.error && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
-        </fieldset>
+        </div>
       </div>
       <div className="agency-nl-setting">
         <div>
@@ -1856,6 +1902,19 @@ function WidgetNew() {
       </div>
     </div>
   );
+}
+
+const AREA_GROUPS = [
+  ["Getting found", ["Indexing", "Search snippets", "Google listings", "Structured data", "Links"]],
+  ["Site health", ["Speed", "Security", "Page structure", "Content quality"]],
+  ["AI and ads", ["AI crawler access", "AI answers", "Paid ads"]]
+];
+
+function areaGroups(all) {
+  const known = new Set(AREA_GROUPS.flatMap(([, areas]) => areas));
+  const groups = AREA_GROUPS.map(([title, areas]) => [title, areas.filter((area) => all.includes(area))]);
+  const rest = all.filter((area) => !known.has(area));
+  return [...groups, ["Other", rest]].filter(([, areas]) => areas.length);
 }
 
 function AccessChecklist({ host, items }) {

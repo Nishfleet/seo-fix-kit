@@ -279,7 +279,10 @@ test("in the new look Clients draws a trend from two audits and its header stack
       ledeBox.y + ledeBox.height - 1
     );
     expect(Math.abs(addBox.x - titleBox.x), "the main button lines up with the title").toBeLessThan(2);
+    await expect(row.locator(".agency-nl-change"), "a phone keeps the change and drops the date").toHaveText("−2");
+    await expect(row.locator(".agency-nl-date")).toBeHidden();
   } else {
+    await expect(page.getByRole("columnheader", { name: /Client · needing attention first/ })).toBeVisible();
     await expect(row.getByRole("img", { name: /Score over 12 weeks: 75, 73/ })).toBeVisible();
     await expect(row.locator(".agency-nl-change")).toHaveText("−2");
     await expect(
