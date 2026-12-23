@@ -171,7 +171,9 @@ const PATTERNS = [
 ];
 
 export function classifyCheckFailure(error) {
-  if (/** @type {{ code?: string }} */ (error)?.code === "BROWSER_BUSY") return failure("BROWSER_BUSY");
+  const code = /** @type {{ code?: string }} */ (error)?.code;
+  if (code === "BROWSER_BUSY") return failure("BROWSER_BUSY");
+  if (code === "BROWSER_LAUNCH_FAILED") return failure("CHECK_FAILED");
   const text = errorText(error);
   for (const [code, pattern] of PATTERNS) if (pattern.test(text)) return failure(code);
   return failure("CHECK_FAILED");

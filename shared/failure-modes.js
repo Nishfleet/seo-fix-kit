@@ -21,6 +21,8 @@ function classifyBrowserLaunchError(error) {
   return status === 429 || BUSY_PATTERN.test(text) ? "busy" : "fatal";
 }
 
+const BROWSER_LAUNCH_MESSAGE = "The check couldn't run right now. Try again in a minute.";
+
 function browserLaunchError(error) {
   if (classifyBrowserLaunchError(error) === "busy") {
     const busyError = new Error("Audit capacity is busy right now. Your audit stays queued and retries automatically.");
@@ -32,9 +34,8 @@ function browserLaunchError(error) {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 160);
-  const launchError = new Error(
-    `Our audit browser could not start${reason ? ` (${reason})` : ""}, so this audit stopped. Try again later. If it keeps happening, email support@seofixkit.com.`
-  );
+  console.error("audit browser could not start", reason);
+  const launchError = new Error(BROWSER_LAUNCH_MESSAGE);
   launchError.code = "BROWSER_LAUNCH_FAILED";
   launchError.cause = error;
   return launchError;
@@ -79,6 +80,7 @@ async function retryOnceOnTransient(attempt, { baseMs = 1000, jitterMs = 1000, r
 }
 
 export {
+  BROWSER_LAUNCH_MESSAGE,
   PAGESPEED_REASONS,
   browserLaunchError,
   browserLooksDead,

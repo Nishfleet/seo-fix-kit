@@ -8,6 +8,7 @@ import { severityRank } from "../../shared/text.js";
 import { servedErrorPage } from "../../shared/error-pages.js";
 import { lookupHost } from "../../shared/url-safety.js";
 import { classifyCheckFailure, failureBody, servedPageFailure } from "../../shared/check-failures.js";
+import { BROWSER_LAUNCH_MESSAGE } from "../../shared/failure-modes.js";
 import { jsonNoStore } from "../lib/http.js";
 import { opsTokenValid } from "../lib/reliability.js";
 import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestNetworkHash } from "../lib/security.js";
@@ -37,12 +38,19 @@ const TEASER_NEXT_STEP_COPY =
 const BOUNDARY_COPY =
   "This check measured one public page at scan time. It is not a full site audit, and no report or URL is stored: only short-lived rate-limit counters are kept, under pseudonymous keys (a keyed hash of your network and a hash of the checked site), and they expire automatically. It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility.";
 
+const INTERNAL_ERROR =
+  /\b(?:Cannot read propert|is not a function|is not defined|is not iterable|Unexpected token|Maximum call stack|D1_|SQLITE_|TypeError|ReferenceError|SyntaxError|RangeError)|support@seofixkit\.com/;
+
 export function friendlyCheckError(raw) {
   const message = String(raw || "The check failed. Try another public URL.").slice(0, 260);
   const failure = classifyCheckFailure(message);
   if (failure.code !== "CHECK_FAILED") return `${failure.message} ${failure.nextStep}`;
   if (/ERR_ABORTED/i.test(message)) return "The page did not finish loading. Try again in a moment.";
   if (/net::ERR/i.test(message)) return "The page could not be loaded from that address. Check the URL and try again.";
+  if (INTERNAL_ERROR.test(message)) {
+    console.error("check failed", message);
+    return BROWSER_LAUNCH_MESSAGE;
+  }
   return message;
 }
 
