@@ -822,5 +822,6 @@ test("a render that takes longer than the limit is reported as a slow rendered l
   const report = await slowEngine.auditUrl(`${running["clean-site"].origin}/clean`, AUDIT_OPTIONS);
   const slow = reportIssues(report).find((finding) => /^Slow rendered load/.test(finding.title));
   assert.ok(slow, "the slow render was reported");
-  assert.match(slow.evidence || JSON.stringify(slow), /Rendered audit reached network almost-idle in \d+ms/);
+  const ms = Number(String(slow.evidence).match(/(\d+)\s*ms/)?.[1]);
+  assert.ok(ms >= 5_000, `evidence reports the measured slow load: ${slow.evidence}`);
 });
