@@ -154,6 +154,7 @@ ul {
 .view {
   display: grid;
   gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
   padding: 16px 16px 20px;
 }
 
@@ -187,7 +188,9 @@ ul {
 
 .summary-text {
   display: grid;
+  flex: 1 1 auto;
   gap: 1px;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 
@@ -284,6 +287,7 @@ ul {
 .groups {
   display: grid;
   gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .groups:empty {
@@ -294,6 +298,8 @@ ul {
 .account {
   display: grid;
   gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 
 .group-title {
@@ -390,12 +396,15 @@ details.group > summary:hover {
 
 .check-body {
   display: grid;
+  flex: 1 1 auto;
   gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 
 .check-label {
   font-weight: 500;
+  overflow-wrap: anywhere;
   line-height: 1.4;
 }
 
@@ -526,22 +535,27 @@ details.group > summary:hover {
 
 .account-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
 }
 
 .account-pitch {
   display: grid;
   gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   padding: 14px;
 }
 
 .account-copy {
   color: var(--ink-soft);
+  overflow-wrap: anywhere;
 }
 
 .account-meta {
   display: grid;
   gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
   padding: 12px 14px;
 }
 
@@ -557,6 +571,7 @@ details.group > summary:hover {
 .account-result {
   color: var(--ink-muted);
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .account-sub:empty,
@@ -573,6 +588,7 @@ details.group > summary:hover {
 .account-section {
   border-top: 1px solid var(--line);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .account-section > .group-title {
@@ -592,6 +608,7 @@ details.group > summary:hover {
 .fix {
   display: grid;
   gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
   padding: 10px 14px 12px;
 }
 
@@ -626,6 +643,8 @@ details.group > summary:hover {
 
 .fix-result {
   font-size: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .fix-result.done {
@@ -661,6 +680,7 @@ details.group > summary:hover {
 }
 
 .account-who > span {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

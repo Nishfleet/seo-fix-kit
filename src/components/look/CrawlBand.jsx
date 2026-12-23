@@ -40,7 +40,7 @@ export function CrawlBandRows({
             `${row.label}: ${formatCount(row.pages)} pages, ${formatCount(row.losing)} with critical problems`;
           const body = (
             <>
-              <span className="nl-band-name">
+              <span className="nl-band-name" title={row.label}>
                 {row.label}
                 {row.sub && <small className="nl-band-sub">{row.sub}</small>}
               </span>

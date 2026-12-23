@@ -213,7 +213,12 @@ export function SiteConnections({ entry, reportId }) {
           <ul>
             {group.rows.map((row) => (
               <li key={row.key}>
-                <button className="site-connection-row" onClick={() => setOpen(row.key)} type="button">
+                <button
+                  aria-current={open === row.key ? "true" : undefined}
+                  className="site-connection-row"
+                  onClick={() => setOpen(row.key)}
+                  type="button"
+                >
                   <strong>{row.title}</strong>
                   <span className="site-source-detail">{row.detail}</span>
                   {row.state && (

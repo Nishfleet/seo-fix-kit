@@ -41,20 +41,21 @@ export function buildPaymentNotificationEmail({
   const scope = t(offer.scope);
   const stays = t("Your report stays in your workspace. It does not expire.");
   const text = [
-    intro,
-    "",
-    t(`Site: ${fixRequest.target_url}`),
-    t(`Report: ${reportUrl}`),
-    amount ? t(`Amount: ${amount}`) : "",
-    paidOn ? t(`Date: ${paidOn}`) : "",
-    payment?.paymentId ? t(`Payment ID: ${payment.paymentId}`) : "",
-    "",
-    next,
-    stays,
-    scope
+    [intro],
+    [
+      t(`Site: ${fixRequest.target_url}`),
+      t(`Report: ${reportUrl}`),
+      amount ? t(`Amount: ${amount}`) : "",
+      paidOn ? t(`Date: ${paidOn}`) : "",
+      payment?.paymentId ? t(`Payment ID: ${payment.paymentId}`) : ""
+    ],
+    [next],
+    [stays],
+    [scope]
   ]
-    .filter((line) => line !== "")
-    .join("\n");
+    .map((block) => block.filter(Boolean).join("\n"))
+    .filter(Boolean)
+    .join("\n\n");
 
   const html = [
     emailEyebrow(t(recipientType === "admin" ? "New payment" : "Payment received")),
@@ -75,7 +76,9 @@ export function buildPaymentNotificationEmail({
     subject,
     text,
     html,
-    preheader: `${intro} ${t(`Site: ${target}`)}.`,
+    preheader: amount
+      ? t(paidOn ? `${amount} paid on ${paidOn} for ${target}.` : `${amount} paid for ${target}.`)
+      : `${intro} ${t(`Site: ${target}`)}.`,
     reportUrl,
     reportTitle: report?.title || target
   };
@@ -151,21 +154,22 @@ export function buildStatusNotificationEmail({
   const stays = t("Your reports stay in your workspace. They do not expire.");
   const scope = t(FIX_PACK_SCOPE);
   const text = [
-    intro,
-    "",
-    t(`Site: ${fixRequest.target_url}`),
-    t(`Original report: ${reportUrl}`),
-    deliveryUrl ? t(`Delivery: ${deliveryUrl}`) : "",
-    finalReportUrl ? t(`Final rerun: ${finalReportUrl}`) : "",
-    customerNote ? `${t("Note")}: ${customerNote}` : "",
-    ...timeline,
-    ...proof,
-    "",
-    stays,
-    scope
+    [intro],
+    [
+      t(`Site: ${fixRequest.target_url}`),
+      t(`Original report: ${reportUrl}`),
+      deliveryUrl ? t(`Delivery: ${deliveryUrl}`) : "",
+      finalReportUrl ? t(`Final rerun: ${finalReportUrl}`) : "",
+      customerNote ? `${t("Note")}: ${customerNote}` : "",
+      ...timeline,
+      ...proof
+    ],
+    [stays],
+    [scope]
   ]
-    .filter((line) => line !== "")
-    .join("\n");
+    .map((block) => block.filter(Boolean).join("\n"))
+    .filter(Boolean)
+    .join("\n\n");
 
   const openReport = t("Open report");
   const openDelivery = t("Open delivery notes");

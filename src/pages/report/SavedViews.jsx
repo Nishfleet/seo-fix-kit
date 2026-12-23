@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { cleanFilters, filtersAreDefault } from "../../../shared/saved-views.js";
 import { queryKeys } from "../../lib/queries.js";
 import { createSavedView, deleteSavedView, fetchSavedViews } from "../../lib/requests.js";
+import { toast } from "../../lib/toast.js";
 
 const sameFilters = (scope, a, b) => JSON.stringify(cleanFilters(scope, a)) === JSON.stringify(cleanFilters(scope, b));
 
@@ -13,6 +14,7 @@ export function SavedViews({ scope, filters, onApply }) {
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState("");
   const nameRef = useRef(null);
+  const deleting = useRef(null);
   const drafting = Boolean(draft);
   useEffect(() => {
     if (drafting) nameRef.current?.focus();
@@ -25,6 +27,7 @@ export function SavedViews({ scope, filters, onApply }) {
     mutationFn: () => createSavedView({ scope, name: draft.name, shared: draft.shared, filters }),
     onSuccess: (data) => {
       store(data);
+      toast(`Saved view “${draft.name.trim()}”`);
       setDraft(null);
       setError("");
     },
@@ -35,6 +38,16 @@ export function SavedViews({ scope, filters, onApply }) {
     onSuccess: (data) => {
       store(data);
       setError("");
+      const view = deleting.current;
+      if (!view) return;
+      toast(`Deleted view “${view.name}”`, {
+        undo: () =>
+          createSavedView({ scope, name: view.name, shared: Boolean(view.shared), filters: view.filters || {} })
+            .then(store)
+            .catch((failure) =>
+              toast(failure.message || "The view didn’t come back. Save it again.", { tone: "error" })
+            )
+      });
     },
     onError: (failure) => setError(failure.message)
   });
@@ -81,7 +94,10 @@ export function SavedViews({ scope, filters, onApply }) {
         <button
           className="text-button"
           disabled={remove.isPending}
-          onClick={() => remove.mutate(active.id)}
+          onClick={() => {
+            deleting.current = active;
+            remove.mutate(active.id);
+          }}
           type="button"
         >
           Delete view

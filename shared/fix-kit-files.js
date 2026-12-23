@@ -5,7 +5,8 @@ import { reportFixPrompt, reportPlatform, siteFramework } from "./ai-fix-prompt.
 import { fixTopic, frameworkGuide, verifyCommand, whereToFix } from "./fix-guidance.js";
 import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
 import { lineDiff, rewriteRobots } from "./robots-rewrite.js";
-import { csv, slug } from "./text.js";
+import { csv, plural, slug } from "./text.js";
+import { reportExportFilename } from "./table-csv.js";
 import { extractionCsvRows } from "./custom-extraction.js";
 import { GROWTH_PLAYBOOK_PATH, buildGrowthPlaybook } from "./playbook-files.js";
 import { STORE_FEED_DESCRIPTIONS, expiredItemsCsvRows, storeFeedFiles } from "./store-markup.js";
@@ -104,10 +105,16 @@ export function withMedia(sitemap = "", summaries = []) {
   return filled.replace(/<urlset\b([^>]*)>/, `<urlset$1${namespaces}>`);
 }
 
+const PAGE_COLUMN_NOTES = {
+  "Why not indexable": "whether search engines can index it and why not",
+  "Internal link score": "internal link score",
+  "Inbound internal links": "inbound links"
+};
+
 function pagesCsvRows(report = {}) {
   const summaries = report.pageSummaries || [];
   if (!summaries.length) return [];
-  return [
+  const rows = [
     [
       "URL",
       "Final URL",
@@ -141,6 +148,26 @@ function pagesCsvRows(report = {}) {
       page.notices ?? 0
     ])
   ];
+  const keep = rows[0].map((_, column) => rows.slice(1).some((row) => row[column] !== ""));
+  return rows.map((row) => row.filter((_, column) => keep[column]));
+}
+
+function pagesCsvDescription(header = []) {
+  const notes = [
+    "status",
+    ...Object.entries(PAGE_COLUMN_NOTES)
+      .filter(([column]) => header.includes(column))
+      .map(([, note]) => note),
+    ...[
+      ["Title", "title"],
+      ["H1", "H1"],
+      ["Words", "words"]
+    ]
+      .filter(([column]) => header.includes(column))
+      .map(([, note]) => note),
+    "problems"
+  ];
+  return `Every page the audit loaded: ${notes.slice(0, -1).join(", ")} and ${notes.at(-1)}.`;
 }
 
 function brokenLinks(report = {}) {
@@ -188,6 +215,8 @@ function headSnippetFiles(report = {}) {
       .join("\n\n");
     return {
       path: `code/${name}.html`,
+      page,
+      fixes: findings.map((finding) => String(finding.title || "")),
       content: `<!-- Code for ${page}. Title, meta and link tags go in <head>; replace the old tag if one exists. Other elements go where the page content is. -->\n\n${body}\n`
     };
   });
@@ -229,29 +258,93 @@ function robotsFile(report = {}) {
   };
 }
 
+const LLMS_SUMMARY_TODO = "TODO: one sentence on what the site offers and who it is for.";
+
 function llmsFile(report = {}) {
   if (report.llmsTxt?.ok) return null;
   const first = report.pages?.[0]?.rendered || {};
-  const links = (report.pageSummaries || [])
-    .filter((page) => page.status >= 200 && page.status < 300 && page.title)
+  const summaries = (report.pageSummaries || []).filter((page) => page.status >= 200 && page.status < 300);
+  const home = summaries.find((page) => page.url === report.url) || summaries[0] || {};
+  const seen = new Map();
+  for (const page of summaries) {
+    const title = String(page.title || "").trim();
+    if (title) seen.set(title, (seen.get(title) || 0) + 1);
+  }
+  const pathOf = (url) => {
+    try {
+      return new URL(url).pathname;
+    } catch {
+      return url;
+    }
+  };
+  const links = summaries
+    .filter((page) => String(page.title || "").trim())
     .slice(0, 25)
-    .map((page) => `${page.title.replace(/\|/g, "-")} | ${page.url}`)
+    .map((page) => {
+      const title = page.title.trim().replace(/\|/g, "-");
+      return `${seen.get(page.title.trim()) > 1 ? `${title} (${pathOf(page.url)})` : title} | ${page.url}`;
+    })
     .join("\n");
-  const name = (first.title || report.origin || "").split(/\s[|\-–—]\s/)[0];
+  const title = first.title || home.title || "";
+  const name =
+    String(first.openGraph?.siteName || "").trim() ||
+    title.split(/\s[|\-–—]\s/)[0].trim() ||
+    reportHostname(report).replace(/^www\./, "");
+  const summary =
+    first.description || first.openGraph?.description || home.description || home.metaDescription || LLMS_SUMMARY_TODO;
   return {
     path: "llms.txt",
-    content: llmsTxt({ siteName: name, summary: first.description || "", links: links ? `## Pages\n${links}` : "" })
-      .code
+    content: llmsTxt({ siteName: name, summary, links: links ? `## Pages\n${links}` : "" }).code
   };
 }
 
-function fixesMarkdown(report, groups) {
+const PROJECTION_FIXES = 3;
+
+export function fixKitProjection(score, groups = []) {
+  const now = Number(score);
+  if (score === null || score === undefined || score === "" || !Number.isFinite(now)) return null;
+  const top = groups.slice(0, PROJECTION_FIXES);
+  const gain = top.reduce((sum, group) => sum + Math.max(0, Number(group.scoreGain) || 0), 0);
+  const to = Math.min(100, now + gain);
+  return to > now ? { from: now, to, fixes: top.length } : null;
+}
+
+function projectionLine(projection, total) {
+  if (!projection) return "";
+  const which =
+    projection.fixes >= total
+      ? total === 1
+        ? "Fixing it"
+        : total === 2
+          ? "Fixing both"
+          : `Fixing all ${total}`
+      : projection.fixes === 1
+        ? "Fixing the top problem"
+        : `Fixing the top ${projection.fixes}`;
+  return ` ${which} could take it to about ${projection.to}.`;
+}
+
+function extraCodeFixes(groups, codeFiles) {
+  const listed = new Set(groups.map((group) => group.key));
+  return codeFiles
+    .map((file) => ({
+      path: file.path,
+      page: file.page,
+      titles: [...new Set((file.fixes || []).filter((title) => !listed.has(issuePatternKey(title))))]
+    }))
+    .filter((file) => file.titles.length);
+}
+
+function fixesMarkdown(report, groups, codeFiles = []) {
   const guide = frameworkGuide(siteFramework(report));
+  const projection = fixKitProjection(report.score, groups);
   const lines = [
     `# Fix list for ${report.url || report.origin}`,
     "",
-    `Score now: ${report.score ?? "?"}/100.${report.projectedScore ? ` Fixing the top ${report.projectedScore.fixes} could take it to about ${report.projectedScore.to}.` : ""}`,
-    `${groups.length} distinct problems, most important first. Tick each one off when its "Done when" check passes, then rerun the audit.`,
+    `Score now: ${report.score ?? "?"}/100.${projectionLine(projection, groups.length)}`,
+    groups.length
+      ? `${plural(groups.length, "distinct problem")}, most important first. Tick each one off when its "Done when" check passes, then rerun the audit.`
+      : "No problems to fix. Keep this kit for the site-root files.",
     ""
   ];
   groups.forEach((group, index) => {
@@ -275,6 +368,19 @@ function fixesMarkdown(report, groups) {
     if (group.snippet) lines.push("", `\`\`\`${snippetLanguage(group.snippet)}`, group.snippet.trim(), "```");
     lines.push("");
   });
+  const extras = extraCodeFixes(groups, codeFiles);
+  if (extras.length) {
+    lines.push(
+      "## Also in code/",
+      "",
+      "Smaller fixes that are ready to paste but not in the list above. Each file says which tag fixes what.",
+      ""
+    );
+    for (const extra of extras) {
+      lines.push(`- [ ] **${extra.path}** (${extra.page}): ${extra.titles.join("; ")}`);
+    }
+    lines.push("");
+  }
   return lines.join("\n");
 }
 
@@ -297,6 +403,7 @@ const FALLBACK_DESCRIPTIONS = [
 ];
 
 function readme(report, files, groups) {
+  const pagesFile = files.find((file) => file.path === "pages.csv");
   const platform = reportPlatform(report);
   const describe = {
     "FIXES.md": "Every problem once, most important first, with pages, points, the fix and a done-when check.",
@@ -306,14 +413,14 @@ function readme(report, files, groups) {
     "robots.txt.diff": "What changes in your current robots.txt, line by line. Your other rules stay as they are.",
     "robots-additions.txt": "Lines to add to your robots.txt so search and AI answer crawlers can read the site.",
     "sitemap.xml": "Every indexable page the audit found. Upload it to your site root if you have no sitemap.",
-    "llms.txt": "A starter llms.txt for AI tools. Check the summary, then upload it to your site root.",
+    "llms.txt":
+      "A starter llms.txt for AI tools. Check the name and the > summary line (replace it if it starts with TODO), then upload it to your site root.",
     "broken-links.csv": "Every broken link, the page it sits on, and the error. Fix the link or add a redirect.",
     "internal-links.csv":
       "Pages that already mention a weaker page without linking to it, with the words to turn into the link.",
     "user-pages.csv":
       "Search results, share links, print copies and thin user pages that search engines can index, with the exact noindex or canonical tag for each.",
-    "pages.csv":
-      "Every page the audit loaded: status, whether search engines can index it and why not, internal link score, inbound links, title, H1, words and problems.",
+    "pages.csv": pagesCsvDescription(pagesFile?.header),
     "extraction.csv": "What your custom extraction rules found on each page, with the number of matches per rule.",
     ...STORE_FEED_DESCRIPTIONS,
     ...VERTICAL_FILE_DESCRIPTIONS
@@ -321,7 +428,7 @@ function readme(report, files, groups) {
   const lines = [
     `# SEO Fix Kit files for ${report.url || report.origin}`,
     "",
-    `Made from your audit on ${fixKitDate(report.scannedAt) || "the report date"}${platform ? ` (site built with ${platform})` : ""}. ${groups.length} problems to fix.`,
+    `Made from your audit on ${fixKitDate(report.scannedAt) || "the report date"}${platform ? ` (site built with ${platform})` : ""}. ${groups.length ? `${plural(groups.length, "problem")} to fix.` : "No problems to fix."}`,
     "",
     "## What's inside",
     ""
@@ -334,7 +441,7 @@ function readme(report, files, groups) {
   const codeFiles = files.filter((file) => file.path.startsWith("code/"));
   if (codeFiles.length) {
     lines.push(
-      `- **code/** (${codeFiles.length} files): ready-to-paste code for each page (head tags and page elements), one file per page.`
+      `- **code/** (${plural(codeFiles.length, "file")}): ready-to-paste code for each page (head tags and page elements), one file per page.`
     );
   }
   const playbook = files.find((file) => file.path === GROWTH_PLAYBOOK_PATH);
@@ -359,8 +466,9 @@ function readme(report, files, groups) {
 
 export function buildFixKitFiles(report = {}) {
   const groups = groupedFixes(report);
+  const codeFiles = headSnippetFiles(report);
   const files = [];
-  files.push({ path: "FIXES.md", content: fixesMarkdown(report, groups) });
+  files.push({ path: "FIXES.md", content: fixesMarkdown(report, groups, codeFiles) });
   files.push({
     path: "fixes.csv",
     content: csv([
@@ -411,7 +519,7 @@ export function buildFixKitFiles(report = {}) {
       ])
     });
   const pageRows = pagesCsvRows(report);
-  if (pageRows.length) files.push({ path: "pages.csv", content: csv(pageRows) });
+  if (pageRows.length) files.push({ path: "pages.csv", header: pageRows[0], content: csv(pageRows) });
   const extractionRows = extractionCsvRows(report.customExtraction);
   if (extractionRows.length) files.push({ path: "extraction.csv", content: csv(extractionRows) });
   const citationRows = citationChecklistRows(report.localSeoPack, {
@@ -423,7 +531,7 @@ export function buildFixKitFiles(report = {}) {
   files.push(...verticalFixFiles(report));
   const expiredRows = expiredItemsCsvRows(report);
   if (expiredRows.length) files.push({ path: "expired-items.csv", content: csv(expiredRows) });
-  files.push(...headSnippetFiles(report));
+  files.push(...codeFiles);
   const playbook = buildGrowthPlaybook(report);
   if (playbook) files.push(playbook);
   files.unshift({ path: "README.md", content: readme(report, files, groups) });
@@ -455,8 +563,7 @@ function reportHostname(report) {
 }
 
 export function fixKitFilename(report = {}) {
-  const day = /^\d{4}-\d{2}-\d{2}/.exec(String(report.scannedAt || ""))?.[0];
-  return `seo-fix-kit-${slug(reportHostname(report).replace(/^www\./, ""), "site", 60)}${day ? `-${day}` : ""}.zip`;
+  return reportExportFilename({ host: reportHostname(report), what: "fix kit", date: report.scannedAt, ext: "zip" });
 }
 
 export function fixKitZipFiles(report = {}) {

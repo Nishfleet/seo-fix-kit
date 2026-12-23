@@ -186,7 +186,7 @@
   grid-template-columns: 300px;
 }
 
-.site-nav-group:hover > .site-nav-menu,
+:root:not(.js) .site-nav-group:hover > .site-nav-menu,
 :root:not(.js) .site-nav-group:focus-within > .site-nav-menu,
 .site-nav-group[data-open] > .site-nav-menu {
   opacity: 1;

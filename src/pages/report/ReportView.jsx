@@ -10,6 +10,7 @@ import { useUrlFilters } from "../../lib/use-url-filters.js";
 import { SavedViews } from "./SavedViews.jsx";
 import { issuePatternKey } from "../../../shared/fix-patterns.js";
 import { fixFirst, openFindings, problemGroups } from "../../../shared/fix-order.js";
+import { reportExportFilename } from "../../../shared/table-csv.js";
 import {
   ISSUE_CATEGORIES,
   ISSUE_SORTS,
@@ -63,6 +64,15 @@ import { PillMenu } from "./ReportFilters.jsx";
 import { ScoreHistory } from "./ScoreHistory.jsx";
 import { IssueTable } from "./IssueTable.jsx";
 import { crawlMapSections, pagesOf } from "../../lib/crawl-map.js";
+
+/** @param {string} url */
+function reportHost(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
 
 const FirstReportTour = lazy(() => import("./FirstReportTour.jsx"));
 
@@ -828,7 +838,12 @@ export function ReportView({
             {!report.teaser && (
               <TableExport
                 className="report-menu-field"
-                filename={`${report.domain || report.url || "report"}-problems`}
+                filename={reportExportFilename({
+                  host: report.domain || reportHost(report.url),
+                  what: "problems",
+                  date: report.scannedAt,
+                  ext: "csv"
+                })}
                 label="problems"
                 rows={issueRows(shownIssues, report.repairPlan || [])}
                 title="This list"

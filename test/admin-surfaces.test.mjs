@@ -50,21 +50,99 @@ test("the funnel reads a non-number window as the 7-day default instead of faili
   }
 });
 
-test("an invite's lifetime stays between one day and a year, and a past expiry is refused", async () => {
+test("an invite's lifetime and uses must be whole numbers in range, and a past expiry is refused", async () => {
   const { db, call } = world();
-  const huge = await call("POST", "/admin/invites", { body: { email: "a@example.com", ttlDays: 1e12 } });
-  assert.equal(huge.status, 200);
-  const hugeDays = (Date.parse((await huge.json()).invite.expiresAt) - Date.now()) / DAY;
-  assert.ok(hugeDays > 364 && hugeDays <= 365, String(hugeDays));
+  for (const [field, value, pattern] of [
+    ["ttlDays", 1e12, /Days must be a whole number from 1 to 365/],
+    ["ttlDays", -3, /Days must be a whole number from 1 to 365/],
+    ["ttlDays", 0, /Days must be a whole number/],
+    ["ttlDays", 2.5, /Days must be a whole number/],
+    ["maxUses", 2.7, /Uses must be a whole number from 1 to 10/],
+    ["maxUses", 0, /Uses must be a whole number/],
+    ["maxUses", 11, /Uses must be a whole number/],
+    ["maxUses", "abc", /Uses must be a whole number/]
+  ]) {
+    const response = await call("POST", "/admin/invites", { body: { email: "bad@example.com", [field]: value } });
+    assert.equal(response.status, 400, `${field}=${value}`);
+    assert.match((await response.json()).error, pattern, `${field}=${value}`);
+  }
+  assert.equal(db.rows("SELECT COUNT(*) AS n FROM beta_invites WHERE owner_email = 'bad@example.com'")[0].n, 0);
 
-  const negative = await call("POST", "/admin/invites", { body: { email: "b@example.com", ttlDays: -10 } });
-  const negativeDays = (Date.parse((await negative.json()).invite.expiresAt) - Date.now()) / DAY;
-  assert.ok(negativeDays > 0.99 && negativeDays <= 1, String(negativeDays));
+  const year = await call("POST", "/admin/invites", { body: { email: "a@example.com", ttlDays: 365, maxUses: 3 } });
+  assert.equal(year.status, 200);
+  const invite = (await year.json()).invite;
+  const yearDays = (Date.parse(invite.expiresAt) - Date.now()) / DAY;
+  assert.ok(yearDays > 364 && yearDays <= 365, String(yearDays));
+  assert.equal(invite.maxUses, 3);
+
+  const plain = await call("POST", "/admin/invites", { body: { email: "b@example.com", ttlDays: "", maxUses: null } });
+  assert.equal(plain.status, 200);
+  const defaults = (await plain.json()).invite;
+  assert.equal(defaults.maxUses, 1);
+  assert.ok((Date.parse(defaults.expiresAt) - Date.now()) / DAY > 13.9);
 
   const past = await call("POST", "/admin/invites", { body: { email: "c@example.com", expiresAt: "2001-01-01" } });
   assert.equal(past.status, 400);
   assert.match((await past.json()).error, /future/);
   assert.equal(db.rows("SELECT COUNT(*) AS n FROM beta_invites WHERE owner_email = 'c@example.com'")[0].n, 0);
+});
+
+test("revenue by channel counts only kept fix packs, and the refund rate follows the payments made in the window", async () => {
+  const { db, call } = world();
+  db.seed("waitlist_leads", {
+    email: "buyer@example.com",
+    utm_source: "launch",
+    created_at: ago(60),
+    updated_at: ago(60)
+  });
+  const order = (id, extra) =>
+    db.seed("fix_requests", {
+      id,
+      report_id: `r-${id}`,
+      owner_email: "buyer@example.com",
+      target_url: "https://x.example.com/",
+      target_host: "x.example.com",
+      status: "delivered",
+      is_test: 0,
+      payment_amount: 9900,
+      payment_currency: "USD",
+      paid_at: ago(50),
+      delivered_at: ago(49),
+      created_at: ago(50),
+      updated_at: ago(49),
+      ...extra
+    });
+  order("kept", {});
+  order("won", { dispute_event: "dispute.won" });
+  order("lost", { dispute_event: "dispute.lost" });
+  order("open", { dispute_event: "dispute.opened" });
+  order("refunded", { status: "refunded", refunded_at: ago(45) });
+  order("undelivered", { status: "paid", delivered_at: null });
+  const event = (webhookId, eventType, paymentId, daysAgo) =>
+    db.seed("dodo_webhook_events", {
+      webhook_id: webhookId,
+      event_type: eventType,
+      payment_id: paymentId,
+      status: "processed",
+      payload_json: JSON.stringify({ type: eventType, data: {} }),
+      first_received_at: ago(daysAgo),
+      last_received_at: ago(daysAgo),
+      created_at: ago(daysAgo),
+      updated_at: ago(daysAgo)
+    });
+  event("wh-old", "payment.succeeded", "pay_old", 40);
+  event("wh-old-refund", "refund.succeeded", "pay_old", 2);
+  event("wh-new", "payment.succeeded", "pay_new", 3);
+
+  const response = await call("GET", "/admin/metrics/revenue");
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  const launch = body.channels.find((row) => row.channel === "launch");
+  assert.equal(launch.fixPackMinor, 2 * 9900);
+  assert.deepEqual(
+    [body.rates.allPayments.paid, body.rates.allPayments.refunded, body.rates.allPayments.refundPct],
+    [1, 0, 0]
+  );
 });
 
 test("a fix request PATCH changes only the fields it sends", async () => {

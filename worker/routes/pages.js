@@ -29,16 +29,17 @@ import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 import { RUM_WINDOW_DAYS, ownRumAttribute } from "../../shared/real-visitors.js";
 import { formatSpeedValue } from "../lib/performance.js";
 import { HELP_ARTICLES } from "../../shared/help-articles.js";
+import { ogCardUrl } from "./og-cards.js";
 
 const SOCIAL_IMAGE_PATH = "/og-image.png";
 const SOCIAL_IMAGE_WIDTH = 1200;
 const SOCIAL_IMAGE_HEIGHT = 630;
 
-const socialImageMeta = () => `
+const socialImageMeta = (alt = "SEO Fix Kit: the SEO audit that checks its own work") => `
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="${SOCIAL_IMAGE_WIDTH}" />
     <meta property="og:image:height" content="${SOCIAL_IMAGE_HEIGHT}" />
-    <meta property="og:image:alt" content="SEO Fix Kit: the SEO audit that checks its own work" />`;
+    <meta property="og:image:alt" content="${escapeHtml(alt)}" />`;
 
 const yearlyBillingOn = (env = {}) => Boolean(dodoMonitoringAnnualProductId(env) || dodoAgencyAnnualProductId(env));
 
@@ -407,7 +408,7 @@ function siteFooter(origin) {
 
 function pageSocialHead({ origin, title, description, path = "/" }) {
   const url = `${origin}${path}`;
-  const image = `${origin}${SOCIAL_IMAGE_PATH}`;
+  const image = ogCardUrl(origin, path, title);
   const jsonLd = JSON.stringify({
     "@context": "https://schema.org",
     "@type": "WebPage",
@@ -424,11 +425,11 @@ function pageSocialHead({ origin, title, description, path = "/" }) {
     <meta property="og:title" content="${escapeHtml(title)}" />
     <meta property="og:description" content="${escapeHtml(description)}" />
     <meta property="og:url" content="${url}" />
-    <meta property="og:image" content="${image}" />${socialImageMeta()}
+    <meta property="og:image" content="${escapeHtml(image)}" />${socialImageMeta(title)}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${escapeHtml(title)}" />
     <meta name="twitter:description" content="${escapeHtml(description)}" />
-    <meta name="twitter:image" content="${image}" />
+    <meta name="twitter:image" content="${escapeHtml(image)}" />
     <script type="application/ld+json">${jsonLd}</script>`;
 }
 
@@ -2128,6 +2129,9 @@ ${pageSocialHead({ origin, title: brandedTitle(title), description: fitDescripti
   </body>
 </html>`;
 
+const SYSTEM_THEME_SCRIPT = `
+    <script nonce="__SFK_NONCE__">try{if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.dataset.theme="dark"}catch(e){}</script>`;
+
 const LOST_PAGE_STYLE = `      main { margin: 0 auto; max-width: 1120px; min-width: 0; padding: clamp(40px, 6vw, 72px) 22px 64px; }
       .lost { align-items: center; display: grid; gap: clamp(32px, 5vw, 64px); grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); }
       h1 { font-size: var(--text-display); line-height: var(--leading-display); margin: 16px 0 20px; min-width: 0; overflow-wrap: break-word; }
@@ -2161,7 +2165,7 @@ function notFoundHtml(origin = "") {
     <title>Page not found - SEO Fix Kit</title>
     <meta name="description" content="${description}" />
     <meta name="robots" content="noindex, nofollow" />
-    <link rel="canonical" href="https://seofixkit.com/" />${publicAssetHead("https://seofixkit.com")}
+    <link rel="canonical" href="https://seofixkit.com/" />${publicAssetHead("https://seofixkit.com", { chat: false })}${SYSTEM_THEME_SCRIPT}
     <style>
 ${LOST_PAGE_STYLE}    </style>
   </head>
@@ -2206,12 +2210,12 @@ const ERROR_PAGE_STYLE = `      .chip-warn { background: var(--warning-surface);
       .ref-copy { margin-left: 4px; vertical-align: baseline; }
 `;
 
-const errorPageHead = (title, description, { chat = true } = {}) => `
+const errorPageHead = (title, description) => `
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(title)} - SEO Fix Kit</title>
     <meta name="description" content="${escapeHtml(description)}" />
-    <meta name="robots" content="noindex, nofollow" />${publicAssetHead("https://seofixkit.com", { rum: false, chat })}
+    <meta name="robots" content="noindex, nofollow" />${publicAssetHead("https://seofixkit.com", { rum: false, chat: false })}${SYSTEM_THEME_SCRIPT}
     <style>
 ${LOST_PAGE_STYLE}${ERROR_PAGE_STYLE}    </style>`;
 
@@ -2286,20 +2290,32 @@ function shortWait(seconds) {
   return minutes < 90 ? `~${minutes} min` : `~${Math.round(minutes / 60)} h`;
 }
 
+/** @param {string} origin */
+const maintenanceHeader = (origin) => `<a class="site-skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="site-header-inner">
+        <span class="brand">SEO Fix Kit</span>
+        <div class="site-header-actions" style="margin-left: auto">
+          <a class="btn btn-secondary btn-sm" href="${origin}/status">System status</a>
+        </div>
+      </div>
+    </header>`;
+
+const maintenanceFooter = () => `<footer class="site-foot">
+        <div class="site-foot-brand">
+          <span class="brand">SEO Fix Kit</span>
+          <p>${SITE_TAGLINE}</p>
+        </div>
+      </footer>`;
+
 function maintenanceHtml({ origin = "", retryHref = "/", retryAfterSeconds = 600 } = {}) {
   const wait = roughWait(retryAfterSeconds);
   return `<!doctype html>
 <html lang="en" data-theme="light">
-  <head>${errorPageHead(
-    "Down for maintenance",
-    "SEO Fix Kit is down for planned maintenance and will be back shortly.",
-    {
-      chat: false
-    }
-  )}
+  <head>${errorPageHead("Down for maintenance", "SEO Fix Kit is down for planned maintenance and will be back shortly.")}
   </head>
   <body>
-    ${siteHeader(origin)}
+    ${maintenanceHeader(origin)}
     <main class="hero-light" id="main">
       <section class="lost">
         <div class="enter">
@@ -2324,7 +2340,7 @@ function maintenanceHtml({ origin = "", retryHref = "/", retryAfterSeconds = 600
         </figure>
       </section>
     </main>
-    ${siteFooter(origin)}
+    ${maintenanceFooter()}
     <script nonce="__SFK_NONCE__">
       for (const el of document.querySelectorAll("[data-auto-retry]")) {
         setTimeout(() => location.reload(), Number(el.dataset.autoRetry) * 1000);

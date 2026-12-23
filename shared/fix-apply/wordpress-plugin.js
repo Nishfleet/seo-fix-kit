@@ -433,8 +433,8 @@ final class SEOFixKit_Connector {
 			var img = score.images;
 			if (img && img.images) {
 				var notes = [];
-				if (img.missing) notes.push(img.missing + ' of ' + img.images + ' images have no alt text.');
-				if (img.tooLong.length) notes.push(img.tooLong.length + ' alt texts run past 100 characters.');
+				if (img.missing) notes.push(img.missing + ' of ' + img.images + (img.missing === 1 ? ' images has' : ' images have') + ' no alt text.');
+				if (img.tooLong.length) notes.push(img.tooLong.length + (img.tooLong.length === 1 ? ' alt text runs' : ' alt texts run') + ' past 100 characters.');
 				if (img.fileNames.length) notes.push('Alt text that is a file name: ' + img.fileNames.join(', ') + '.');
 				if (img.stuffed.length) notes.push('Alt text that stuffs keywords: ' + img.stuffed.join(', ') + '.');
 				if (img.duplicates.length) notes.push('The same alt text on more than one image: ' + img.duplicates.join(', ') + '.');
@@ -1626,6 +1626,7 @@ JS;
 .seofixkit .seofixkit-actions .spinner{float:none;margin:0}
 .seofixkit .seofixkit-actions .spinner:not(.is-active){display:none}
 .seofixkit .seofixkit-findings{margin-top:12px}
+.seofixkit .seofixkit-more{margin:8px 0 0}
 .seofixkit .seofixkit-findings td,.seofixkit .seofixkit-findings th{padding:8px 10px}
 .seofixkit .seofixkit-findings th:first-child,.seofixkit .seofixkit-findings td:first-child{width:96px}
 .seofixkit-sev{display:inline-block;font-size:12px;line-height:20px;padding:0 8px;border-radius:10px;background:#f0f0f1;color:#3c434a;font-weight:500}
@@ -1696,12 +1697,18 @@ JS;
 			$score = isset($result['score']) ? (int) $result['score'] : 0;
 			echo '<h2>' . esc_html__('Your home page', 'seo-fix-kit-connector') . '</h2>';
 			echo '<p class="seofixkit-score">' . esc_html(number_format_i18n($score)) . ' <span>' . esc_html__('out of 100', 'seo-fix-kit-connector') . '</span></p>';
+			$critical = isset($issues['critical']) ? (int) $issues['critical'] : 0;
+			$warnings = isset($issues['warnings']) ? (int) $issues['warnings'] : 0;
+			$notices = isset($issues['notices']) ? (int) $issues['notices'] : 0;
 			$line = sprintf(
-				/* translators: 1: critical problems, 2: warnings, 3: notices */
-				__('%1$d critical, %2$d warnings, %3$d notices.', 'seo-fix-kit-connector'),
-				isset($issues['critical']) ? (int) $issues['critical'] : 0,
-				isset($issues['warnings']) ? (int) $issues['warnings'] : 0,
-				isset($issues['notices']) ? (int) $issues['notices'] : 0
+				/* translators: 1: critical problems, 2: warnings, 3: notices, each already counted with its own word */
+				__('%1$s, %2$s, %3$s.', 'seo-fix-kit-connector'),
+				/* translators: %s: number of critical problems */
+				sprintf(_n('%s critical', '%s critical', $critical, 'seo-fix-kit-connector'), number_format_i18n($critical)),
+				/* translators: %s: number of warnings */
+				sprintf(_n('%s warning', '%s warnings', $warnings, 'seo-fix-kit-connector'), number_format_i18n($warnings)),
+				/* translators: %s: number of notices */
+				sprintf(_n('%s notice', '%s notices', $notices, 'seo-fix-kit-connector'), number_format_i18n($notices))
 			);
 			if (!empty($result['checkedAt'])) {
 				$line .= ' ' . sprintf(
@@ -1718,14 +1725,26 @@ JS;
 					'warning' => __('Warning', 'seo-fix-kit-connector'),
 					'notice' => __('Notice', 'seo-fix-kit-connector'),
 				);
+				$shown = 0;
 				foreach (array_slice($result['findings'], 0, 10) as $finding) {
 					if (is_array($finding)) {
 						$severity = isset($finding['severity']) ? (string) $finding['severity'] : 'notice';
 						$label = isset($labels[$severity]) ? $labels[$severity] : ucfirst($severity);
 						echo '<tr><td><span class="seofixkit-sev seofixkit-sev-' . esc_attr($severity) . '">' . esc_html($label) . '</span></td><td>' . esc_html(self::finding_label($finding)) . '</td></tr>';
+						$shown++;
 					}
 				}
 				echo '</tbody></table>';
+				$more = max(count($result['findings']), $critical + $warnings + $notices) - $shown;
+				if ($shown > 0 && $more > 0) {
+					echo '<p class="seofixkit-more">' . esc_html(
+						sprintf(
+							/* translators: %s: number of problems not listed above */
+							_n('And %s more problem.', 'And %s more problems.', $more, 'seo-fix-kit-connector'),
+							number_format_i18n($more)
+						)
+					) . ' <a href="' . esc_url($audit) . '" target="_blank" rel="noopener">' . esc_html__('See them all in the full audit', 'seo-fix-kit-connector') . '</a></p>';
+				}
 			}
 			echo '<div class="seofixkit-actions"><a class="button button-primary" href="' . esc_url($audit) . '" target="_blank" rel="noopener">' . esc_html__('Audit the whole site', 'seo-fix-kit-connector') . '</a></div>';
 			echo '<details style="margin-top:16px"><summary>' . esc_html__('Check again', 'seo-fix-kit-connector') . '</summary>';

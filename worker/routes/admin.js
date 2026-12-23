@@ -27,7 +27,7 @@ import {
   normalizeEmail,
   parseJson
 } from "../lib/text.js";
-import { body, email, isoDateSchema, number, optionalEmail, parseJsonBody, text, z } from "../lib/validation.js";
+import { body, email, isoDateSchema, optionalEmail, parseJsonBody, text, z } from "../lib/validation.js";
 import { deleteAccount, deletionBlockedMessage } from "../lib/account-deletion.js";
 import { eraseSubjectData, exportSubjectData } from "../lib/subject-data.js";
 import { adminAccessStatus, adminDeniedJson, createBetaSession, logAdminAction } from "../lib/auth.js";
@@ -56,13 +56,28 @@ const AccountDeletionBody = body({ email: email(), confirmEmail: text(254) });
 
 const AdminBetaSessionBody = body({ ownerEmail: optionalEmail() }, { email: "ownerEmail" });
 
+const MAX_INVITE_USES = 10;
+const MAX_INVITE_TTL_DAYS = 365;
+
+/** @param {number} max @param {string} message */
+const wholeNumberUpTo = (max, message) =>
+  z.preprocess(
+    blankToUndefined,
+    z.coerce
+      .number({ error: message })
+      .int({ error: message })
+      .min(1, { error: message })
+      .max(max, { error: message })
+      .optional()
+  );
+
 const InviteBody = body(
   {
     email: optionalEmail(),
     code: z.union([z.string(), z.number()]).nullish(),
-    maxUses: number(),
+    maxUses: wholeNumberUpTo(MAX_INVITE_USES, `Uses must be a whole number from 1 to ${MAX_INVITE_USES}.`),
     expiresAt: z.preprocess(blankToUndefined, isoDateSchema.optional()),
-    ttlDays: number(),
+    ttlDays: wholeNumberUpTo(MAX_INVITE_TTL_DAYS, `Days must be a whole number from 1 to ${MAX_INVITE_TTL_DAYS}.`),
     label: text(120)
   },
   { ownerEmail: "email" }
@@ -101,7 +116,6 @@ const FixRequestAdminBody = body(
   }
 );
 
-const MAX_INVITE_TTL_DAYS = 365;
 const FUNNEL_MAX_DAYS = 90;
 const FUNNEL_DEFAULT_DAYS = 7;
 
@@ -357,9 +371,9 @@ async function createInvite(request, env) {
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
   const codeHash = await sha256Hex(code);
-  const maxUses = Math.min(Math.max(body.maxUses || 1, 1), 10);
+  const maxUses = body.maxUses ?? 1;
   if (body.expiresAt && body.expiresAt <= now) return json({ error: "Pick an expiry date in the future." }, 400);
-  const ttlDays = Math.min(Math.max(Math.floor(body.ttlDays || DEFAULT_INVITE_TTL_DAYS), 1), MAX_INVITE_TTL_DAYS);
+  const ttlDays = body.ttlDays ?? DEFAULT_INVITE_TTL_DAYS;
   const expiresAt = body.expiresAt || isoDaysFromNow(ttlDays);
   const label = body.label || "Private beta invite";
 

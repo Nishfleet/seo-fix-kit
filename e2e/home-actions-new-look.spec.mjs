@@ -7,7 +7,7 @@ async function signIn(page, request, email) {
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 }
 
 test("in the new look a team invite sits under the Home title, fields match 32px buttons and ⋯ keeps its size", async ({

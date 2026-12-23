@@ -165,7 +165,7 @@ test("the popup has one main button, puts the signed-in account first and recove
     assert.match(await alert.textContent(), /Can't reach SEO Fix Kit/);
     assert.doesNotMatch(await page.locator("body").textContent(), /Failed to fetch/);
     await page.getByRole("button", { name: "Try again" }).click();
-    await page.getByText("1 open problem on this page").waitFor();
+    await page.getByText("1 open problem in the 20 Dec audit").waitFor();
 
     const order = await page.evaluate(() =>
       [...document.querySelectorAll("#view > *")]
@@ -178,10 +178,167 @@ test("the popup has one main button, puts the signed-in account first and recove
       await page.getByRole("link", { name: "Open report" }).getAttribute("href"),
       "https://seofixkit.com/beta/reports/r1"
     );
+    assert.equal(await page.locator("#account-title").textContent(), "Your last full audit");
     const sub = await page.locator(".account-sub").first().textContent();
-    assert.match(sub, /Audited 20 Dec/);
     assert.doesNotMatch(sub, /paid plan/, "a plan upsell isn't a fact about the page");
     assert.match(await page.locator(".account-who").textContent(), /Signed in as owner@acme\.example/);
+  } finally {
+    await browser.close();
+  }
+});
+
+const LONG_EMAIL = "owner-with-a-really-very-long-address@acme-widgets-example.com";
+
+function answerWith(body) {
+  return (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ ok: true, account: { email: LONG_EMAIL }, audited: true, ...body })
+    });
+}
+
+async function overflowing(page) {
+  return page.evaluate(() => {
+    const card = document.querySelector(".account-card").getBoundingClientRect();
+    const out = [...document.querySelectorAll("#view *")]
+      .filter((node) => node.getClientRects().length && !node.closest(".sr-only"))
+      .filter((node) => node.getBoundingClientRect().right > card.right + 0.5)
+      .map((node) => node.className || node.tagName);
+    return { cardWidth: card.width, out, docWider: document.documentElement.scrollWidth > window.innerWidth };
+  });
+}
+
+test("a long account email never widens the popup: it ends in an ellipsis and Disconnect stays in view", async () => {
+  assert.ok(LONG_EMAIL.length >= 60);
+  const browser = await chromium.launch();
+  try {
+    const page = await openPopup(browser, {
+      token: "sfk_ext_token",
+      page: answerWith({
+        locked: false,
+        report: { id: "r1", url: "https://seofixkit.com/beta/reports/r1", auditedAt: "2026-12-20T09:00:00Z" },
+        findings: [
+          {
+            id: "f1",
+            title: "Page is set to noindex but appears in the sitemap and gets internal links from 14 pages",
+            severity: "critical",
+            assignee: { email: "dana@acme.example", name: "" }
+          },
+          ...Array.from({ length: 7 }, (_, i) => ({
+            id: `w${i}`,
+            title: `Warning ${i + 1}`,
+            severity: "warning",
+            assignee: null
+          }))
+        ],
+        problems: 9,
+        assignee: { email: "dana@acme.example", name: "Dana", problems: 1 },
+        clicks: { status: "ready", clicks: 1234 },
+        fixes: [{ id: "x1", label: "Title", before: "Acme", value: "Acme Widgets | ".repeat(8) }]
+      })
+    });
+    await page.getByRole("button", { name: "Disconnect" }).waitFor();
+    const layout = await overflowing(page);
+    assert.equal(layout.cardWidth, 348, "the card keeps the popup's width");
+    assert.deepEqual(layout.out, [], "nothing sticks out of the account card");
+    assert.equal(layout.docWider, false);
+    const email = page.locator(".account-email");
+    assert.equal(await email.getAttribute("title"), LONG_EMAIL);
+    assert.ok(await email.evaluate((node) => node.scrollWidth > node.clientWidth), "the email is cut with an ellipsis");
+    assert.equal(await email.evaluate((node) => getComputedStyle(node).textOverflow), "ellipsis");
+    assert.ok(await page.getByRole("button", { name: "Disconnect" }).isVisible());
+
+    assert.match(await page.locator("#summary-detail").textContent(), /^Live check/);
+    assert.equal(await page.locator(".account-stat").textContent(), "9 open problems in the 20 Dec audit");
+    assert.equal(await page.locator(".account-more").textContent(), "3 more in the report");
+    const body = await page.locator("#account").textContent();
+    assert.match(body, /Assigned to Dana/);
+    assert.doesNotMatch(body, /Assigned to dana/, "one person, one spelling");
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the locked popup names its audit once and still fits a long email", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await openPopup(browser, {
+      token: "sfk_ext_token",
+      page: answerWith({
+        locked: true,
+        problems: 4,
+        upgradeUrl: "https://seofixkit.com/pricing",
+        report: { id: "r1", url: "https://seofixkit.com/beta/reports/r1", auditedAt: "2026-12-20T09:00:00Z" }
+      })
+    });
+    await page.getByRole("button", { name: "Disconnect" }).waitFor();
+    assert.deepEqual((await overflowing(page)).out, []);
+    const text = await page.locator("#account").textContent();
+    assert.match(text, /4 problems in the 20 Dec audit/);
+    assert.equal(text.match(/audit/gi).length, 2, `"audit" in the heading and the count only: ${text}`);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the toolbar icons are rounded tiles with the logo's 3x3 pattern, drawn on whole pixels", async () => {
+  const manifest = JSON.parse(read("extension/manifest.json"));
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    for (const [size, file] of Object.entries(manifest.action.default_icon)) {
+      const png = readFileSync(new URL(`../extension/${file}`, import.meta.url)).toString("base64");
+      const pixels = await page.evaluate(async (src) => {
+        const image = new window.Image();
+        image.src = src;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0);
+        return { width: image.naturalWidth, data: [...context.getImageData(0, 0, canvas.width, canvas.height).data] };
+      }, `data:image/png;base64,${png}`);
+      const n = Number(size);
+      assert.equal(pixels.width, n, `${file} is ${n}px`);
+      const at = (x, y) => pixels.data.slice((y * n + x) * 4, (y * n + x) * 4 + 4);
+      for (const [x, y] of [
+        [0, 0],
+        [n - 1, 0],
+        [0, n - 1],
+        [n - 1, n - 1]
+      ]) {
+        assert.ok(at(x, y)[3] < 128, `${file} has a rounded corner at ${x},${y}`);
+      }
+      const white = (pixel) => pixel[0] > 240 && pixel[1] > 240 && pixel[2] > 240 && pixel[3] === 255;
+      const reach = Math.max(1, Math.round(n / 24));
+      const cell = (column, row) => {
+        const cx = Math.round(n / 2 + (column - 1) * n * 0.28 - 0.5);
+        const cy = Math.round(n / 2 + (row - 1) * n * 0.28 - 0.5);
+        let count = 0;
+        for (let y = cy - reach; y <= cy + reach; y++) {
+          for (let x = cx - reach; x <= cx + reach; x++) if (white(at(x, y))) count += 1;
+        }
+        return count;
+      };
+      const on = ["2,0", "0,1", "2,1", "1,2"];
+      for (let row = 0; row < 3; row++) {
+        for (let column = 0; column < 3; column++) {
+          const lit = cell(column, row);
+          if (on.includes(`${column},${row}`))
+            assert.equal(lit, (reach * 2 + 1) ** 2, `${file} cell ${column},${row} is on`);
+          else assert.equal(lit, 0, `${file} cell ${column},${row} is off`);
+        }
+      }
+      const corner = Math.ceil(n / 4);
+      const inCorner = (x, y) => (x < corner || x >= n - corner) && (y < corner || y >= n - corner);
+      const soft = [];
+      for (let y = 0; y < n; y++) {
+        for (let x = 0; x < n; x++) if (!inCorner(x, y) && at(x, y)[3] !== 255) soft.push(`${x},${y}`);
+      }
+      assert.deepEqual(soft, [], `${file} is a full tile with no soft edge outside its rounded corners`);
+    }
   } finally {
     await browser.close();
   }
@@ -266,6 +423,98 @@ test("the Docs sidebar shows its progress and puts an error under the button tha
   }
 });
 
+async function openSidebar(browser, answers) {
+  const page = await browser.newPage({ viewport: { width: 300, height: 760 } });
+  await page.route("https://docs.test/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: read("integrations/google-docs/Sidebar.html") })
+  );
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.fulfill({ contentType: "text/css", body: "" }));
+  await page.addInitScript((initial) => {
+    window.__answer = initial;
+    window.__calls = [];
+    const runner = () => {
+      let ok = () => {};
+      let fail = () => {};
+      const proxy = new Proxy(
+        {},
+        {
+          get(_, name) {
+            if (name === "withSuccessHandler") return (fn) => ((ok = fn), proxy);
+            if (name === "withFailureHandler") return (fn) => ((fail = fn), proxy);
+            return () => {
+              window.__calls.push(name);
+              const queue = window.__answer[name] || [{}];
+              const answer = queue.length > 1 ? queue.shift() : queue[0];
+              setTimeout(() => (answer.fail ? fail(new Error(answer.fail)) : ok(answer.ok)), 0);
+            };
+          }
+        }
+      );
+      return proxy;
+    };
+    window.google = {
+      script: {
+        get run() {
+          return runner();
+        }
+      }
+    };
+  }, answers);
+  await page.goto("https://docs.test/sidebar");
+  return page;
+}
+
+test("the Docs sidebar shows a failed first load with a way to try again, without Apps Script's prefix", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await openSidebar(browser, {
+      sidebarState: [
+        { fail: "Exception: Service Documents failed while accessing document." },
+        { ok: { connected: true, title: "Trail shoes", site: "acme.example" } }
+      ]
+    });
+    const alert = page.getByRole("alert").filter({ hasText: "Service Documents" });
+    await alert.waitFor();
+    assert.equal(await alert.textContent(), "Service Documents failed while accessing document.");
+    assert.ok(await alert.isVisible(), "the error is on screen, not in a hidden section");
+    await page.getByRole("button", { name: "Try again" }).click();
+    await page.getByRole("button", { name: "Check draft" }).waitFor();
+    assert.ok(await page.getByRole("button", { name: "Check draft" }).isVisible());
+    assert.equal(await page.locator("#loadFailed").isVisible(), false);
+    assert.equal(await page.locator("#loading").isVisible(), false);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the Docs sidebar says a score is still coming and lets the writer check again", async () => {
+  const browser = await chromium.launch();
+  try {
+    const ready = {
+      status: "ready",
+      score: 74,
+      page: { wordCount: 1812 },
+      benchmark: { wordCount: 2100, competitors: [] },
+      missingCount: 1,
+      actions: [],
+      terms: []
+    };
+    const page = await openSidebar(browser, {
+      sidebarState: [{ ok: { connected: true, title: "Trail shoes", site: "acme.example" } }],
+      startBrief: [{ ok: { brief: { id: "b1" }, score: { status: "scoring" } } }],
+      scoreDocument: [{ ok: ready }]
+    });
+    await page.getByLabel("Search term").fill("trail shoes");
+    await page.getByRole("button", { name: "Score against the top results" }).click();
+    await page.getByText("Still checking against the top results").waitFor();
+    await page.getByRole("button", { name: "Check again" }).click();
+    await page.getByText("1,812 words; the top results average 2,100. 1 term missing.").waitFor();
+    assert.deepEqual(await page.evaluate(() => window.__calls), ["sidebarState", "startBrief", "scoreDocument"]);
+  } finally {
+    await browser.close();
+  }
+});
+
 test("the WordPress plugin's editor script still parses, and its admin screens load their styles on their own screens only", () => {
   const script = WORDPRESS_PLUGIN_PHP.match(/return <<<'JS'\n([\s\S]*?)\nJS;/)[1];
   assert.doesNotThrow(() => new Function(script), "the block editor sidebar script is valid JavaScript");
@@ -282,6 +531,28 @@ test("the WordPress plugin's editor script still parses, and its admin screens l
     "position moves in places, not percent"
   );
   assert.doesNotMatch(WORDPRESS_PLUGIN_PHP, /#1a7f37/, "gains are not painted green");
+});
+
+test("the WordPress check page counts in whole words and says when the list is cut short", () => {
+  assert.doesNotMatch(WORDPRESS_PLUGIN_PHP, /%2\$d warnings|%3\$d notices/);
+  for (const [one, many] of [
+    ["%s warning", "%s warnings"],
+    ["%s notice", "%s notices"],
+    ["And %s more problem.", "And %s more problems."]
+  ]) {
+    assert.ok(WORDPRESS_PLUGIN_PHP.includes(`_n('${one}', '${many}', `), `${many} goes through _n()`);
+  }
+  assert.match(WORDPRESS_PLUGIN_PHP, /array_slice\(\$result\['findings'\], 0, 10\)/);
+  assert.match(
+    WORDPRESS_PLUGIN_PHP,
+    /\$more = max\(count\(\$result\['findings'\]\), \$critical \+ \$warnings \+ \$notices\) - \$shown;/
+  );
+  assert.match(
+    WORDPRESS_PLUGIN_PHP,
+    /href="' \. esc_url\(\$audit\) \. '"[^>]*>' \. esc_html__\('See them all in the full audit'/
+  );
+  const script = WORDPRESS_PLUGIN_PHP.match(/return <<<'JS'\n([\s\S]*?)\nJS;/)[1];
+  assert.doesNotMatch(script, /' images have no alt text\.'|' alt texts run past/);
 });
 
 test("pages opened from Shopify and app sign-in carry the brand, one main button and a way out", async () => {

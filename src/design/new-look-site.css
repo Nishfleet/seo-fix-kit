@@ -2719,3 +2719,70 @@
     gap: 8px;
   }
 }
+
+/* The preview script rearranges server pages once the HTML is parsed. Until it has, everything under the hero
+   waits unseen, so nothing visible moves (no layout shift). If the script never runs, it all shows after 1.2s. */
+@keyframes nl-show {
+  to {
+    visibility: visible;
+  }
+}
+
+:root[data-look="new"]:not(.nl-ready) body:has(.site-header):not(:has(.nh)) main > :not(.hero) {
+  animation: nl-show 0s 1.2s forwards;
+  visibility: hidden;
+}
+
+/* Round 5. */
+:root[data-look="new"] body:has(.site-header) main .api-responses {
+  display: grid;
+  gap: 4px;
+}
+
+:root[data-look="new"] body:has(.site-header) main ol.growth-steps:has(> li:only-child) {
+  list-style: none;
+  padding-left: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main ol.growth-steps:has(> li:only-child) > li {
+  background: var(--surface-well);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] .site-header :is(.header-cta, .site-menu-button) {
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.growth-crumbs, .hero-crumb, .help-crumb, .issue-crumb) a {
+    display: inline-block;
+    margin-block: -11px;
+    padding-block: 11px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.prompt-copy, .group-chips button, .roadmap-more) {
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help) li a {
+    align-items: center;
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .site-foot {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :root[data-look="new"] body:has(.site-header) .site-foot-brand {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main .growth-terms li > a {
+    display: inline-block;
+    margin-block: -10px -8px;
+    padding-block: 10px 8px;
+  }
+}
