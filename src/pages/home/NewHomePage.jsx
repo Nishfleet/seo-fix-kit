@@ -81,14 +81,22 @@ export function NewHomePage() {
     root.dataset.theme = "light";
     const invalid = (event) => {
       const input = event.target;
-      if (input.id !== "email" || !input.closest("#get-started")) return;
+      const copy = {
+        email: ["Enter your email address to get a sign-in link.", "Enter a full email address, like you@company.com."],
+        "hero-url": [
+          "Enter the address of a public page, like example.com/about.",
+          "Enter a full address, like example.com/about."
+        ]
+      }[input.id];
+      if (!copy) return;
       event.preventDefault();
       const row = input.closest(".landing-form-row");
-      let note = document.getElementById("email-error");
+      const id = `${input.id}-error`;
+      let note = document.getElementById(id);
       if (!note) {
         note = document.createElement("p");
         note.className = "field-error";
-        note.id = "email-error";
+        note.id = id;
         note.setAttribute("role", "alert");
         row.after(note);
         input.addEventListener(
@@ -101,11 +109,9 @@ export function NewHomePage() {
           { once: true }
         );
       }
-      note.textContent = input.value
-        ? "Enter a full email address, like you@company.com."
-        : "Enter your email address to get a sign-in link.";
+      note.textContent = copy[input.value ? 1 : 0];
       input.setAttribute("aria-invalid", "true");
-      input.setAttribute("aria-describedby", "email-error");
+      input.setAttribute("aria-describedby", id);
       input.focus();
     };
     document.addEventListener("invalid", invalid, true);

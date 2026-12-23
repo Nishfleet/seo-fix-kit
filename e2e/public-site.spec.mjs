@@ -1411,4 +1411,171 @@ test.describe("new public look", () => {
       await expect(page.locator(".tool-notes .note-error")).toHaveCount(0);
     });
   });
+
+  test("the sample report's false-alarm caption and headers read normally on phones and desktop", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/demo?look=new");
+    const caption = page.locator("[aria-label='False alarms ruled out'] caption");
+    expect((await caption.boundingBox()).width).toBeGreaterThan(200);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const header = page.locator("[aria-label='False alarms ruled out'] thead th", { hasText: "Pages" });
+    const box = await header.evaluate((node) => ({
+      height: node.getBoundingClientRect().height,
+      line: parseFloat(getComputedStyle(node).lineHeight) || 20
+    }));
+    expect(box.height).toBeLessThan(box.line * 2 + 24);
+  });
+
+  test("API parameter types keep whole words on a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/docs/api?look=new");
+    const broken = await page.locator(".api-params tbody td:nth-child(2)").evaluateAll((cells) =>
+      cells.flatMap((cell) => {
+        const text = cell.firstChild;
+        if (!text || text.nodeType !== 3) return [];
+        return [...text.data.matchAll(/[A-Za-z]+/g)]
+          .filter((match) => {
+            const range = document.createRange();
+            range.setStart(text, match.index);
+            range.setEnd(text, match.index + match[0].length);
+            return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1;
+          })
+          .map((match) => match[0]);
+      })
+    );
+    expect(broken).toEqual([]);
+  });
+
+  test("the home crawl map's Pause button sits clear of the card above it", async ({ page }) => {
+    await page.goto("/?look=new");
+    await page.waitForFunction(() => document.querySelector(".nh") && document.querySelector("#site-nav[data-keys]"));
+    const toggle = page.locator(".crawl-demo-toggle");
+    await expect(toggle).toBeVisible();
+    const gap = await page.evaluate(() => {
+      const card = document.querySelector(".crawl-demo-rerun").getBoundingClientRect();
+      const button = document.querySelector(".crawl-demo-toggle").getBoundingClientRect();
+      return button.top - card.bottom;
+    });
+    expect(gap).toBeGreaterThanOrEqual(0);
+  });
+
+  test("the home sign-up field turns red with its error, and the success links are easy to tap", async ({ page }) => {
+    await page.goto("/?look=new");
+    await page.waitForFunction(() => document.querySelector(".nh") && document.querySelector("#site-nav[data-keys]"));
+    const field = page.locator("#email");
+    const calm = await field.evaluate((node) => getComputedStyle(node).borderColor);
+    await page.locator("#get-started").getByRole("button", { name: "Start free" }).click();
+    await expect(page.locator("#email-error")).toBeVisible();
+    await expect.poll(() => field.evaluate((node) => getComputedStyle(node).borderColor)).not.toBe(calm);
+    await page.route("**/api/access/request", (route) =>
+      route.fulfill({ json: { ok: true, status: "sent", message: "Sent." } })
+    );
+    await field.fill("you@shop.example");
+    await page.locator("#get-started").getByRole("button", { name: "Start free" }).click();
+    const heights = await page
+      .locator(".access-sent-actions .inline-link")
+      .evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height));
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(40);
+  });
+
+  test("sample report links and small buttons are at least 40px tall on a touch screen", async ({ browser }) => {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await page.goto("/demo?look=new");
+    const short = await page
+      .locator("main :is(.demo-focal-head a, .demo-bands a, .btn-sm)")
+      .evaluateAll((nodes) =>
+        nodes
+          .filter((node) => node.offsetParent && node.getBoundingClientRect().height < 40)
+          .map((node) => node.textContent.trim())
+      );
+    expect(short).toEqual([]);
+    await context.close();
+  });
+
+  test.describe("failed requests, round 9", () => {
+    test.use({ allowFailedRequests: true });
+
+    test("a page-check failure on our side keeps its retry button, and a wrong address reads as sentences", async ({
+      page
+    }) => {
+      await page.route("**/api/public-check", (route) =>
+        route.fulfill({ status: 500, json: { error: "Rendering timed out.", code: "RENDER_TIMEOUT" } })
+      );
+      await page.goto("/check?look=new");
+      await page.locator("#url-input").fill("https://example.com");
+      await page.locator("#url-input").press("Enter");
+      await expect(page.locator("main .result .error-retry")).toBeVisible();
+      await page.unroute("**/api/public-check");
+      await page.route("**/api/public-check", (route) =>
+        route.fulfill({
+          status: 400,
+          json: { error: "This URL points at a private or internal address and cannot be checked." }
+        })
+      );
+      await page.goto("/check?look=new");
+      await page.locator("#url-input").fill("http://192.168.0.1");
+      await page.locator("#url-input").press("Enter");
+      await expect(page.locator("#url-field-error")).toContainText("private");
+      const text = await page.locator("#url-field-error").textContent();
+      expect(text).toMatch(/private or internal/);
+      expect(text).not.toMatch(/[a-z][A-Z]/);
+    });
+
+    test("a redirect-checker error is announced", async ({ page }) => {
+      await page.goto("/tools/redirect-checker?look=new");
+      await expect(page.locator(".tool-field-error")).toHaveAttribute("role", "alert");
+    });
+  });
+
+  test("API parameter names and types never overlap on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/docs/api?look=new");
+    const overlaps = await page.locator(".api-params tbody tr").evaluateAll(
+      (rows) =>
+        rows.filter((row) => {
+          const name = (row.cells[0].querySelector("code") || row.cells[0]).getBoundingClientRect();
+          const type = row.cells[1].getBoundingClientRect();
+          return !(name.right <= type.left + 1 || type.top >= name.bottom - 1);
+        }).length
+    );
+    expect(overlaps).toBe(0);
+  });
+
+  test("the sample report's buttons and example addresses read cleanly on a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/demo?look=new");
+    const tall = await page
+      .locator(".demo-cta .btn")
+      .evaluateAll((buttons) => buttons.filter((button) => button.getBoundingClientRect().height > 56).length);
+    expect(tall).toBe(0);
+    await expect(page.locator("[aria-label='False alarms ruled out'] td wbr").first()).toBeAttached();
+  });
+
+  test("integration pages offer their main action in the hero", async ({ page }) => {
+    await page.goto("/integrations/shopify?look=new");
+    await expect(page.locator("main .hero-actions .btn-primary")).toBeVisible();
+  });
+
+  test("the home hero's page check uses an inline error, not the browser's bubble", async ({ page }) => {
+    await page.goto("/?look=new");
+    await page.waitForFunction(() => document.querySelector(".nh") && document.querySelector("#site-nav[data-keys]"));
+    await page.locator("#hero-url").press("Enter");
+    await expect(page.locator("#hero-url-error")).toHaveText(/Enter the address/);
+    await expect(page.locator("#hero-url")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  test.describe("failed requests, round 10", () => {
+    test.use({ allowFailedRequests: true });
+
+    test("a failure on our side doesn't ask for a different address", async ({ page }) => {
+      await page.route("**/api/public-check", (route) => route.fulfill({ status: 500, json: {} }));
+      await page.goto("/check?look=new");
+      await page.locator("#url-input").fill("https://example.com");
+      await page.locator("#url-input").press("Enter");
+      const box = page.locator("main .result .error-box");
+      await expect(box).toContainText("our side");
+      await expect(box).not.toContainText("another public URL");
+    });
+  });
 });

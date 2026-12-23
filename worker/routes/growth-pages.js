@@ -155,7 +155,7 @@ export function integrationHtml(origin, slug, env = {}) {
     body: `
       <section class="growth-section">
         <h2>What the ${esc(item.name)} integration does</h2>
-        <p>${esc(`The ${item.name} integration ${item.status === "soon" ? "will do" : "does"} ${item.does.length === 1 ? "one thing" : `${item.does.length} things`} for SEO Fix Kit users:`)}</p>
+        <p>${esc(`What the ${item.name} integration ${item.status === "soon" ? "will do once it switches on" : "does"}:`)}</p>
         <ul class="check-list">${list(item.does)}</ul>
         ${item.plan ? `<p class="growth-note">${esc(item.plan)}</p>` : ""}
       </section>
