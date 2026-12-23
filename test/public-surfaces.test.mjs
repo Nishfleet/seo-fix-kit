@@ -409,6 +409,7 @@ test("the score page keeps its change pill on one line and never starts a meta l
   const siteCss = ["tokens", "base", "site"]
     .map((name) => readFileSync(new URL(`../src/design/${name}.css`, import.meta.url), "utf8"))
     .join("\n");
+  const interFont = readFileSync(new URL("../public/fonts/inter-latin-wght-normal.woff2", import.meta.url));
   const points = [48, 55, 61, 70, 74].map((score, index) => ({
     score,
     total_findings: 6,
@@ -424,9 +425,12 @@ test("the score page keeps its change pill on one line and never starts a meta l
         const { pathname } = new URL(route.request().url());
         if (pathname === "/score/" + "d".repeat(20)) return route.fulfill({ contentType: "text/html", body: html });
         if (pathname === "/tokens.css") return route.fulfill({ contentType: "text/css", body: siteCss });
+        if (pathname === "/fonts/inter-latin-wght-normal.woff2")
+          return route.fulfill({ contentType: "font/woff2", body: interFont });
         return route.abort();
       });
       await page.goto(`https://score.test/score/${"d".repeat(20)}`);
+      await page.evaluate(() => document.fonts.ready);
       const layout = await page.evaluate(() => {
         const lines = (element) => {
           const range = document.createRange();
