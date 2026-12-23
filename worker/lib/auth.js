@@ -219,6 +219,13 @@ async function betaAccessStatus(request, env) {
   if (!row?.token_hash || row.revoked_at || row.expires_at <= now) {
     return { ok: false, status: 401, code: "SIGNED_OUT", error: "Your session expired. Sign in again to continue." };
   }
+  const founder = await isFounderEmail(env, row.owner_email);
+  if (!founder && row.access_mode === "founder-override" && FOUNDER_ONLY_METHODS.has(String(row.sign_in_method))) {
+    await env.WAITLIST_DB.prepare(`UPDATE beta_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL`)
+      .bind(now, tokenHash)
+      .run();
+    return { ok: false, status: 401, code: "SIGNED_OUT", error: "Your session expired. Sign in again to continue." };
+  }
 
   const signInMethod = await effectiveSignIn(env, row);
   if (!SSO_SESSION_METHODS.has(signInMethod) && (await ssoRequiredForEmail(env, row.owner_email)))
@@ -250,8 +257,8 @@ async function betaAccessStatus(request, env) {
       .bind(now, workspaceOwner, tokenHash)
       .run();
 
-  let accessMode = cleanAccessMode(row.access_mode || (row.invite_id ? "invite" : "founder-override"));
-  if (accessMode !== "founder-override" && (await isFounderEmail(env, row.owner_email))) {
+  let accessMode = cleanAccessMode(row.access_mode || (row.invite_id ? "invite" : "self-serve"));
+  if (accessMode !== "founder-override" && accessMode !== "support" && founder) {
     accessMode = "founder-override";
     await env.WAITLIST_DB.prepare(`UPDATE beta_sessions SET access_mode = ? WHERE token_hash = ?`)
       .bind(accessMode, tokenHash)
@@ -537,6 +544,7 @@ const SIGN_IN_METHODS = new Set([
   "microsoft",
   "invite-code",
   "founder",
+  "support",
   "shopify"
 ]);
 
@@ -579,11 +587,23 @@ export async function isFounderEmail(env, email) {
   return hashes.has(await sha256Hex(clean));
 }
 
+/** @type {Set<string>} sign-in methods that may only carry founder access: the access password and admin-made sessions */
+const FOUNDER_ONLY_METHODS = new Set(["invite-code", "founder"]);
+
+/** @param {Request} request
+ * @param {any} env worker env
+ * @param {{ ownerEmail: string, inviteId?: string | null, accessMode?: string, signInMethod?: string, passkeyId?: string | null, ttlSeconds?: number }} access the new session; ttlSeconds shortens it below the 7-day default
+ * @returns {Promise<{ expiresAt: string, cookie: string }>} the expiry and the Set-Cookie value */
 async function createBetaSession(request, env, access) {
   const token = randomToken();
   const tokenHash = await sha256Hex(token);
   const now = new Date().toISOString();
-  const expiresAt = isoSecondsFromNow(BETA_SESSION_TTL_SECONDS);
+  const ttlSeconds = Math.min(
+    Math.max(Number(access.ttlSeconds) || BETA_SESSION_TTL_SECONDS, 60),
+    BETA_SESSION_TTL_SECONDS
+  );
+  const expiresAt = isoSecondsFromNow(ttlSeconds);
+  const support = access.accessMode === "support";
   const workspaceOwner = await defaultWorkspaceFor(env, access.ownerEmail);
   await env.WAITLIST_DB.prepare(
     `INSERT INTO beta_sessions (token_hash, owner_email, created_at, expires_at, last_seen_at, ip_hash, user_agent,
@@ -599,7 +619,9 @@ async function createBetaSession(request, env, access) {
       await requestIpHash(request),
       cleanText(request.headers.get("user-agent") || "", 500),
       access.inviteId || null,
-      (await isFounderEmail(env, access.ownerEmail)) ? "founder-override" : cleanAccessMode(access.accessMode),
+      !support && (await isFounderEmail(env, access.ownerEmail))
+        ? "founder-override"
+        : cleanAccessMode(access.accessMode),
       requestCountry(request),
       SIGN_IN_METHODS.has(access.signInMethod) ? access.signInMethod : "email-link",
       workspaceOwner,
@@ -607,7 +629,7 @@ async function createBetaSession(request, env, access) {
     )
     .run();
 
-  return { expiresAt, cookie: sessionCookie(request, token, BETA_SESSION_TTL_SECONDS) };
+  return { expiresAt, cookie: sessionCookie(request, token, ttlSeconds) };
 }
 
 function betaSessionTokenFromRequest(request) {

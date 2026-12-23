@@ -85,7 +85,7 @@ function cleanAccessMode(input) {
   const mode = String(input || "")
     .trim()
     .toLowerCase();
-  return ["invite", "self-serve", "founder-override", "api"].includes(mode) ? mode : "invite";
+  return ["invite", "self-serve", "founder-override", "support", "api"].includes(mode) ? mode : "invite";
 }
 
 const randomHex = (length) =>
