@@ -1175,23 +1175,25 @@ export function ReportView({
                   <IgnoredIssuesList findings={report.ignoredFindings} reportId={report.id} />
                 </Suspense>
               )}
-              <section className="guard-section" aria-labelledby="guards-title">
-                <div className="section-heading">
-                  <h2 id="guards-title">False alarms filtered out</h2>
-                  <p>These show up in the raw HTML but are fine once the page loads in a browser.</p>
-                </div>
-                {guarded.length && newLook ? (
-                  <IssueTable caption="False alarms filtered out" issues={guarded.slice(0, 6)} />
-                ) : guarded.length ? (
-                  <div className="guard-list">
-                    {guarded.slice(0, 6).map((finding) => (
-                      <FindingItem key={finding.id} finding={finding} compact />
-                    ))}
+              {!(newLook && !guarded.length) && (
+                <section className="guard-section" aria-labelledby="guards-title">
+                  <div className="section-heading">
+                    <h2 id="guards-title">False alarms filtered out</h2>
+                    <p>These show up in the raw HTML but are fine once the page loads in a browser.</p>
                   </div>
-                ) : (
-                  <p className="quiet-note">None on the pages checked.</p>
-                )}
-              </section>
+                  {guarded.length && newLook ? (
+                    <IssueTable caption="False alarms filtered out" issues={guarded.slice(0, 6)} />
+                  ) : guarded.length ? (
+                    <div className="guard-list">
+                      {guarded.slice(0, 6).map((finding) => (
+                        <FindingItem key={finding.id} finding={finding} compact />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="quiet-note">None on the pages checked.</p>
+                  )}
+                </section>
+              )}
             </div>
 
             <div className="report-tab-panel" hidden={active !== "history"} {...tabPanelProps("history")}>
