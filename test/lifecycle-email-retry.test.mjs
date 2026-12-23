@@ -9,10 +9,9 @@ import {
   MAX_SEND_ATTEMPTS,
   deliverOnce,
   releaseExpiredEmailClaims,
-  emailErrorCode,
-  retryDelayMs,
-  sendFailureIsRetryable
+  retryDelayMs
 } from "../worker/lib/email-claims.js";
+import { canRetryNow, emailErrorCode, sendFailureIsRetryable, suppressRecipient } from "../worker/lib/email-guard.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const HOUR = 3_600_000;
@@ -274,4 +273,65 @@ test("a claim store with a table or column name that isn't a plain SQL name is r
   const db = createTestD1();
   const store = { table: "report_sends; DROP TABLE users", keyColumns: ["id"], keyOf: () => ["x"] };
   await assert.rejects(deliverOnce(db, { now: NOW, send: async () => {} }, store), /unsafe table or column name/);
+});
+
+test("a daily limit is retried on a later run but never straight away, and a permanent refusal is never retried", async () => {
+  assert.equal(canRetryNow(providerError("E_DAILY_LIMIT_EXCEEDED")), false);
+  assert.equal(sendFailureIsRetryable(providerError("E_DAILY_LIMIT_EXCEEDED")), true);
+  assert.equal(canRetryNow(providerError("E_RATE_LIMIT_EXCEEDED")), true);
+  assert.equal(canRetryNow(providerError("E_RECIPIENT_SUPPRESSED")), false);
+  assert.equal(canRetryNow(new TypeError("fetch failed")), true);
+});
+
+const winBack = {
+  ownerEmail: "gone@acme.dev",
+  kind: "win-back:gone",
+  appOrigin: "https://seofixkit.com",
+  build: (unsubscribeUrl) => ({
+    subject: "Come back",
+    html: "<p>Back</p>",
+    text: "Back",
+    tag: "win-back",
+    unsubscribeUrl
+  })
+};
+
+test("a lifecycle email to a suppressed recipient is marked failed and never retried", async () => {
+  const { db, env, calls } = world();
+  await suppressRecipient(env, { email: winBack.ownerEmail, reason: "hard_bounce", source: "test", now: NOW });
+
+  assert.equal((await claimAndSend(env, { ...winBack, now: NOW })).status, "failed");
+  assert.equal(row(db, winBack.kind).status, "failed");
+  assert.equal(row(db, winBack.kind).attempts, 1);
+  assert.match(row(db, winBack.kind).last_error, /E_RECIPIENT_SUPPRESSED/);
+  assert.equal(row(db, winBack.kind).next_attempt_at, null);
+
+  assert.equal((await claimAndSend(env, { ...winBack, now: at(2 * 24 * HOUR) })).status, "held");
+  assert.equal(calls(), 0, "the provider is never asked");
+});
+
+test("a bulk email held back by the reserved quota is marked retry and claimed again on the next run", async () => {
+  const { db, env, sent } = world();
+  env.SEOFIXKIT_BULK_EMAIL_DAILY_CAP = "0";
+
+  assert.equal((await claimAndSend(env, { ...winBack, now: NOW })).status, "retry");
+  assert.equal(row(db, winBack.kind).status, "retry");
+  assert.match(row(db, winBack.kind).last_error, /E_BULK_QUOTA_RESERVED/);
+  assert.equal(row(db, winBack.kind).next_attempt_at, at(retryDelayMs(1)).toISOString());
+  assert.equal((await claimAndSend(env, { ...winBack, now: at(60_000) })).status, "held");
+
+  env.SEOFIXKIT_BULK_EMAIL_DAILY_CAP = "10";
+  assert.equal((await claimAndSend(env, { ...winBack, now: at(retryDelayMs(1)) })).status, "sent");
+  assert.equal(row(db, winBack.kind).status, "sent");
+  assert.equal(row(db, winBack.kind).attempts, 2);
+  assert.equal(sent.length, 1);
+});
+
+test("quota refusals wait for a following run: never retried now, but retryable", async () => {
+  for (const code of ["E_DAILY_LIMIT_EXCEEDED", "E_BULK_QUOTA_RESERVED"]) {
+    assert.equal(canRetryNow(providerError(code)), false, code);
+    assert.equal(canRetryNow(new Error(`${code}: paused`)), false, `${code} in the message only`);
+    assert.equal(sendFailureIsRetryable(providerError(code)), true, code);
+  }
+  assert.equal(sendFailureIsRetryable(providerError("E_RECIPIENT_SUPPRESSED")), false);
 });

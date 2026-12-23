@@ -1,57 +1,9 @@
+import { emailErrorCode, sendFailureIsRetryable } from "./email-guard.js";
+
 const CLAIM_LEASE_MS = 10 * 60_000;
 const MAX_SEND_ATTEMPTS = 5;
 const RETRY_BACKOFF_MS = [15 * 60_000, 60 * 60_000, 4 * 3_600_000, 12 * 3_600_000];
 const ERROR_TEXT_LIMIT = 300;
-
-/** @description Cloudflare Email Service codes that are about the provider's capacity, so the same message can go through on a retry. */
-const RETRYABLE_CODES = new Set([
-  "E_RATE_LIMIT_EXCEEDED",
-  "E_DAILY_LIMIT_EXCEEDED",
-  "E_INTERNAL_SERVER_ERROR",
-  "E_DELIVERY_FAILED"
-]);
-
-/** @description Cloudflare Email Service codes that are about the message, sender or recipient, so sending it again can't work. */
-const PERMANENT_CODES = new Set([
-  "E_VALIDATION_ERROR",
-  "E_FIELD_MISSING",
-  "E_TOO_MANY_RECIPIENTS",
-  "E_SENDER_NOT_VERIFIED",
-  "E_SENDER_DOMAIN_NOT_AVAILABLE",
-  "E_RECIPIENT_NOT_ALLOWED",
-  "E_RECIPIENT_SUPPRESSED",
-  "E_CONTENT_TOO_LARGE",
-  "E_HEADER_NOT_ALLOWED",
-  "E_HEADER_USE_API_FIELD",
-  "E_HEADER_VALUE_INVALID",
-  "E_HEADER_VALUE_TOO_LONG",
-  "E_HEADER_NAME_INVALID",
-  "E_HEADERS_TOO_LARGE",
-  "E_HEADERS_TOO_MANY"
-]);
-
-/** @param {unknown} error */
-function emailErrorCode(error) {
-  const record = /** @type {{ code?: unknown, message?: unknown }} */ (error && typeof error === "object" ? error : {});
-  const code = String(record.code || "");
-  if (/^E_[A-Z_]+$/.test(code)) return code;
-  return String(record.message || error || "").match(/\bE_[A-Z_]+\b/)?.[0] || "";
-}
-
-/** @description A failed send is retried when the provider was busy, over a limit or down (429, 5xx and their Cloudflare codes), and when the cause is unknown, such as a network error, because a lost billing notice costs more than a few capped retries. It is permanent when the provider says the message itself can't be sent.
- * @param {unknown} error
- */
-function sendFailureIsRetryable(error) {
-  const code = emailErrorCode(error);
-  if (RETRYABLE_CODES.has(code)) return true;
-  if (PERMANENT_CODES.has(code)) return false;
-  const record = /** @type {{ status?: unknown, statusCode?: unknown }} */ (
-    error && typeof error === "object" ? error : {}
-  );
-  const status = Number(record.status || record.statusCode || 0);
-  if (status >= 400 && status < 500) return status === 408 || status === 429;
-  return true;
-}
 
 /** @param {unknown} error */
 function errorText(error) {
@@ -269,10 +221,8 @@ export {
   claimEmail,
   deliverOnce,
   deliveryReport,
-  emailErrorCode,
   recordEmailFailure,
   releaseExpiredEmailClaims,
   retryDelayMs,
-  sendFailureIsRetryable,
   settleEmail
 };
