@@ -766,7 +766,11 @@ export function DeveloperApiPanel({
             )}
             {apiTokenSecret && (
               <SecretBox
-                title={secretSaysIt ? developerMessage : "Copy this key now. You won’t be able to see it again."}
+                title={
+                  secretSaysIt
+                    ? `${developerMessage} Copy this key now. You won’t be able to see it again.`
+                    : "Copy this key now. You won’t be able to see it again."
+                }
                 value={apiTokenSecret}
               />
             )}
@@ -916,7 +920,9 @@ export function DeveloperApiPanel({
             {webhookSecret && (
               <SecretBox
                 title={
-                  secretSaysIt ? developerMessage : "Signing secret. Copy it now. You won’t be able to see it again."
+                  secretSaysIt
+                    ? `${developerMessage} Copy the signing secret now. You won’t be able to see it again.`
+                    : "Signing secret. Copy it now. You won’t be able to see it again."
                 }
                 value={webhookSecret}
               />
