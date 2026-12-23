@@ -19,7 +19,7 @@
 
 :root[data-look="new"] .nl-problem h1 {
   color: var(--ink);
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.25;
@@ -57,5 +57,9 @@
 @media (max-width: 640px) {
   :root[data-look="new"] .nl-problem {
     padding-top: 24px;
+  }
+
+  :root[data-look="new"] .nl-problem h1 {
+    font-size: 24px;
   }
 }
