@@ -3205,6 +3205,8 @@ async function followEmailMoves(env, record) {
   }
 }
 
+const WEBHOOK_LEASE_SECONDS = 300;
+
 async function reserveDodoWebhookEvent(env, { webhookId, eventType, payment, payloadHash, payloadText }) {
   if (!webhookId) throw new Error("Missing Dodo webhook id.");
   const now = new Date().toISOString();
@@ -3242,18 +3244,15 @@ async function reserveDodoWebhookEvent(env, { webhookId, eventType, payment, pay
     return { duplicate: false, conflict: true };
   }
   if (existing?.status === "processed" || existing?.status === "ignored") return { duplicate: true };
-  if (existing?.status === "received" && existing.last_received_at > isoSecondsFromNow(-60)) {
-    return { duplicate: false, inFlight: true };
-  }
   if (existing) {
-    await env.WAITLIST_DB.prepare(
+    const claimed = await env.WAITLIST_DB.prepare(
       `UPDATE dodo_webhook_events
-       SET received_count = received_count + 1, last_received_at = ?, updated_at = ?
-       WHERE webhook_id = ?`
+       SET received_count = received_count + 1, status = 'received', last_received_at = ?, updated_at = ?
+       WHERE webhook_id = ? AND (status = 'error' OR (status = 'received' AND last_received_at <= ?))`
     )
-      .bind(now, now, webhookId)
+      .bind(now, now, webhookId, isoSecondsFromNow(-WEBHOOK_LEASE_SECONDS))
       .run();
-    return { duplicate: false };
+    return Number(claimed?.meta?.changes || 0) === 1 ? { duplicate: false } : { duplicate: false, inFlight: true };
   }
   throw new Error("Webhook receipt could not be reserved.");
 }

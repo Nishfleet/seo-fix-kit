@@ -556,10 +556,11 @@ test("a failed private audit shows a plain-English reason, not a browser error c
   assert.match(job.error, /does not resolve/);
 });
 
-test("a Dodo webhook already being processed is not processed twice at once", async () => {
+async function replayReceivedDodoWebhook(receivedSecondsAgo) {
   const db = createTestD1();
   const secret = `whsec_${randomBytes(24).toString("base64")}`;
   const body = JSON.stringify({ type: "payment.succeeded", data: { payment_id: "pay_1", metadata: {} } });
+  const receivedAt = new Date(Date.now() - receivedSecondsAgo * 1000).toISOString();
   db.insert("dodo_webhook_events", {
     webhook_id: "wh_inflight",
     event_type: "payment.succeeded",
@@ -570,11 +571,11 @@ test("a Dodo webhook already being processed is not processed twice at once", as
     payload_hash: createHash("sha256").update(body).digest("hex"),
     payload_json: body,
     received_count: 1,
-    first_received_at: new Date().toISOString(),
-    last_received_at: new Date().toISOString(),
+    first_received_at: receivedAt,
+    last_received_at: receivedAt,
     processed_at: "",
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString()
+    created_at: receivedAt,
+    updated_at: receivedAt
   });
   const timestamp = String(Math.floor(Date.now() / 1000));
   const key = Buffer.from(secret.replace(/^whsec_/, ""), "base64");
@@ -590,8 +591,25 @@ test("a Dodo webhook already being processed is not processed twice at once", as
       headers: { "webhook-id": "wh_inflight", "webhook-timestamp": timestamp, "webhook-signature": signature }
     }
   );
+  return { response, row: db.rows("SELECT received_count, status FROM dodo_webhook_events")[0] };
+}
+
+test("a Dodo webhook already being processed is not processed twice at once", async () => {
+  const { response, row } = await replayReceivedDodoWebhook(0);
   assert.equal(response.status, 503, "Dodo retries later instead of a second copy running alongside the first");
-  assert.equal(db.rows("SELECT received_count FROM dodo_webhook_events")[0].received_count, 1);
+  assert.equal(row.received_count, 1);
+});
+
+test("a Dodo webhook still within its five-minute processing lease is not run a second time", async () => {
+  const { response, row } = await replayReceivedDodoWebhook(120);
+  assert.equal(response.status, 503, "slow Dodo calls can keep the first copy running past a minute");
+  assert.equal(row.received_count, 1);
+});
+
+test("a Dodo webhook whose processing lease ran out is picked up again", async () => {
+  const { response, row } = await replayReceivedDodoWebhook(360);
+  assert.notEqual(response.status, 503);
+  assert.equal(row.received_count, 2);
 });
 
 test("one customer's audits never take more than two of the shared audit slots", async () => {
