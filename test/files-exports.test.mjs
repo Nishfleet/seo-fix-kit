@@ -116,7 +116,7 @@ test("FIXES.md adds the listed gains to the score it shows, capped at 100, with 
     repairPlan: [plan("Missing H1 on home", 16), plan("Missing title on home", 12)]
   };
   const fixes = kitFile(report, "FIXES.md");
-  assert.match(fixes, /Score now: 20\/100\. Fixing all 2 could take it to about 48\./);
+  assert.match(fixes, /Score now: 20\/100\. Fixing both could take it to about 48\./);
   assert.match(fixes, /about \+16 points/);
   assert.match(fixes, /about \+12 points/);
   assert.match(fixes, /^2 distinct problems, most important first/m);

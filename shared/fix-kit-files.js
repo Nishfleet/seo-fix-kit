@@ -315,7 +315,9 @@ function projectionLine(projection, total) {
     projection.fixes >= total
       ? total === 1
         ? "Fixing it"
-        : `Fixing all ${total}`
+        : total === 2
+          ? "Fixing both"
+          : `Fixing all ${total}`
       : projection.fixes === 1
         ? "Fixing the top problem"
         : `Fixing the top ${projection.fixes}`;
