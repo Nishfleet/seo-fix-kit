@@ -951,6 +951,7 @@ test("portal fixes name the home page instead of a bare slash, and the reject bu
   assert.doesNotMatch(german, /<\/span> \/<\/span>/);
   assert.match(portalFixesHtml({ fixes, action: "/x", csrf: "c" }), /<\/span> Home page<\/span>/);
   assert.match(german, /\.portal-fix-actions details \{ flex: 0 1 auto; \}/);
-  assert.match(german, /\.portal-fix-actions details\[open\] \{ flex-basis: 100%; \}/);
+  assert.match(german, /\.portal-fix-actions details\[open\] \{ flex: 1 1 220px; \}/);
+  assert.doesNotMatch(german, /\.portal-fix-actions details\[open\] \{ flex-basis: 100%; \}/);
   assert.doesNotMatch(german, /flex: 1 1 260px/);
 });

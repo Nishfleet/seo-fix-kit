@@ -4368,6 +4368,14 @@ export function clientLanguage(...codes) {
   return "en";
 }
 
+export function requestLanguage(header) {
+  const codes = String(header || "")
+    .split(",")
+    .map((part) => part.split(";")[0].trim().split("-")[0])
+    .filter((code) => hasClientStrings(code.toLowerCase()));
+  return clientLanguage(...codes);
+}
+
 export function hasClientStrings(code) {
   return code === "en" || Object.hasOwn(STRINGS, String(code || ""));
 }

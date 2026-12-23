@@ -935,6 +935,14 @@ test("German dead links, password errors, withdrawn proposals, gone forms and un
   assert.ok(withdrawn.text.includes(clientText("de", "proposalGone")));
   noEnglish("withdrawn proposal", withdrawn.text);
   assert.ok((await fetchText(`/p/${"b".repeat(24)}`)).text.includes("This proposal isn’t available"));
+  const germanBrowser = { headers: { "accept-language": "de-DE,de;q=0.9,en;q=0.5" } };
+  const unknownGerman = await fetchText(`/p/${"b".repeat(24)}`, germanBrowser);
+  assert.ok(unknownGerman.text.includes(clientText("de", "proposalNotFound")), unknownGerman.text);
+  const noPortal = await fetchText("/portal/unknown-portal", germanBrowser);
+  assert.equal(noPortal.status, 404);
+  assert.ok(noPortal.text.includes(clientText("de", "portalNotFound")), noPortal.text);
+  assert.ok(noPortal.text.includes(clientText("de", "askPortalLink")));
+  assert.ok((await fetchText("/portal/unknown-portal")).text.includes("Portal not found"));
 
   const intakeId = "c".repeat(24);
   db.insert("agency_intake_links", {

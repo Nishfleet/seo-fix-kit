@@ -1659,7 +1659,7 @@ function pagesTable(pages, t = clientTranslator("en")) {
   const heads = columns.map(([key]) => cell("th", key, escapeHtml(key === "H1" ? key : t(key)))).join("");
   const row = (page) => `
           <tr>
-            <td>${pagePath(page.url || "")}</td>
+            <td>${pagePath(page.url || "", t)}</td>
             ${columns.map(([key, read]) => cell("td", key, cellHtml(key, read(page)))).join("")}
           </tr>`;
   const split = sorted.length > 4;
@@ -1674,16 +1674,17 @@ function pagesTable(pages, t = clientTranslator("en")) {
   `;
 }
 
-function pagePath(url) {
+function pagePath(url, t = clientTranslator("en")) {
   let parsed;
   try {
     parsed = new URL(url);
   } catch {
-    return escapeHtml(url);
+    return escapeHtml(url === "/" ? t("homePage") : url);
   }
   const path = `${parsed.pathname}${parsed.search}` || "/";
   if (path === url) return escapeHtml(url);
-  return `<span class="cl-old">${escapeHtml(url)}</span><span class="nl-only">${escapeHtml(path)}</span>`;
+  const shown = path === "/" ? t("homePage") : path;
+  return `<span class="cl-old">${escapeHtml(url)}</span><span class="nl-only">${escapeHtml(shown)}</span>`;
 }
 
 function pageProblemCount(page = {}) {

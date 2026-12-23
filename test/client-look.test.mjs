@@ -889,3 +889,25 @@ test("a report with no per-page results leaves out the pages section instead of 
     assert.ok(withPages.includes(`<h2>${t("pagesChecked")}</h2>`), language);
   }
 });
+
+test("the pages table names the home page the way the findings do", () => {
+  for (const language of ["en", "de"]) {
+    const t = clientTranslator(language);
+    const html = buildWhiteLabelReportHtml({
+      branding,
+      share: { locale: { language } },
+      report: {
+        url: "https://a.example/",
+        score: 70,
+        findings: [],
+        pages: [
+          { url: "https://a.example/", status: 200 },
+          { url: "https://a.example/about", status: 200 }
+        ]
+      }
+    });
+    assert.ok(html.includes(`<span class="nl-only">${t("homePage")}</span>`), language);
+    assert.ok(!html.includes('<span class="nl-only">/</span>'), language);
+    assert.ok(html.includes('<span class="nl-only">/about</span>'), language);
+  }
+});
