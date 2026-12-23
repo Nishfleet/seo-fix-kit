@@ -69,6 +69,7 @@
 }
 
 :root[data-look="new"] .command-nl-label {
+  flex: 0 1 auto;
   font-size: 14px;
   min-width: 0;
   overflow: hidden;
@@ -78,8 +79,36 @@
 
 :root[data-look="new"] .command-nl-option small {
   color: var(--ink-3);
-  flex-shrink: 0;
+  flex: 0 10000 auto;
   font-size: 12px;
+  min-width: 0;
+  overflow: hidden;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .command-nl-sub {
+  min-height: 30px;
+  padding-block: 5px;
+  padding-inline-start: 28px;
+}
+
+:root[data-look="new"] .command-nl-sub .command-nl-label {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  :root[data-look="new"] .command-nl-option:not(.command-nl-sub) {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  :root[data-look="new"] .command-nl-option:not(.command-nl-sub) small {
+    flex: 1 1 100%;
+    text-align: start;
+  }
 }
 
 :root[data-look="new"] .command-nl-empty {

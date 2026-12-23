@@ -455,7 +455,7 @@ export const HELP_ARTICLES = [
           "**/** searches the problem list.",
           "**J** and **K** move to the next or previous problem, and **Enter** opens it.",
           "**X** selects the problem you're on for bulk changes, **A** picks an assignee, **S** sets the status and **I** ignores it.",
-          "**G** then a letter goes somewhere: **G H** Overview, **G L** Reports, **G S** Sites, **G R** the repair board, **G P** problems."
+          "**G** then the first letter of a place goes there: **G H** Home, **G R** Reports, **G S** Sites, **G A** AI visibility, **G C** Clients, **G D** Developers and **G ,** Settings (the comma, as in most apps). On a report, **G F** opens To fix, **G B** the repair board, **G P** Pages and **G I** Insights."
         ]
       },
       "Shortcuts never fire while you're typing in a field. Press **Esc** to leave the field first."
