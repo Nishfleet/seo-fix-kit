@@ -75,7 +75,9 @@ export function buildPaymentNotificationEmail({
     subject,
     text,
     html,
-    preheader: `${intro} ${t(`Site: ${target}`)}.`,
+    preheader: amount
+      ? t(paidOn ? `${amount} paid on ${paidOn} for ${target}.` : `${amount} paid for ${target}.`)
+      : `${intro} ${t(`Site: ${target}`)}.`,
     reportUrl,
     reportTitle: report?.title || target
   };

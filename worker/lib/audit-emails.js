@@ -531,10 +531,14 @@ function buildAuditEmail({
     `${copy.stop}: ${unsubscribeUrl}`
   ].join("\n");
 
+  const counts = [
+    fixedCount || !changeRows ? t(`Fixed: ${fixedCount}`) : "",
+    newCount || !changeRows ? t(`New: ${newCount}`) : ""
+  ].filter(Boolean);
   const preheader = delta
-    ? scoreDelta
-      ? t(`Score ${score} (${change} since last check). Fixed: ${fixedCount} · New: ${newCount}`)
-      : t(`Score ${score}. Fixed: ${fixedCount} · New: ${newCount}`)
+    ? [scoreDelta ? t(`Score ${score} (${change} since last check).`) : t(`Score ${score}.`), counts.join(" · ")]
+        .filter(Boolean)
+        .join(" ")
     : fixes.length
       ? t(`First fix: ${fixes[0].title}`)
       : pagesScanned === 1

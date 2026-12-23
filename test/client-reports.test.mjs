@@ -62,6 +62,11 @@ test("the client email is branded, names the change and never mentions SEO Fix K
   assert.match(message.text, /2 problems still open/);
   assert.match(message.html, /Sent by Bright Agency/);
   assert.doesNotMatch(message.html + message.text, /SEO Fix Kit/i);
+  assert.match(message.text, /The site scores 81 out of 100 \(up 6\)\./);
+  assert.match(message.html, />SEO score<\/td><td[^>]*>81\/100 \(up 6\)</);
+  assert.doesNotMatch(message.html, /out of 100/, "the HTML states the score once, in the score row");
+  for (const look of ["", "new"])
+    assert.doesNotMatch(buildClientReportEmail({ report, branding, look }).html, /out of 100/, look);
 });
 
 test("a client report says which data is missing while a connection is broken", () => {
@@ -105,6 +110,7 @@ test("a client report names the period of a 14-day schedule instead of saying th
   });
   assert.match(message.text, /covering the last 14 days/);
   assert.doesNotMatch(message.text, /this week/);
+  assert.match(message.html, />This report covers the last 14 days\.</);
 });
 
 async function setup({ agency }) {

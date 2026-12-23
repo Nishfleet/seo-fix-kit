@@ -112,7 +112,7 @@ const EN = {
   invitePreheader: "Sign in to see the reports for {host}.",
   inviteBody: "{agency} gave you access to the SEO reports for {host}.",
   inviteCta: "Open your client portal",
-  inviteSignIn: "Sign in with this email address.",
+  inviteSignIn: "Sign in with {email}.",
   loginSubject: "Sign in to {agency}",
   loginPreheader: "Your sign-in link works for {minutes} minutes.",
   loginCta: "Sign in to your SEO reports",
@@ -151,6 +151,7 @@ const EN = {
   downloadThePdf: "Download the PDF",
   sentBy: "Sent by {agency}. Reply to this email to reach them.",
   stopReports: "Stop these reports",
+  reportPeriod: "This report covers the last {days} days.",
   reportLineDays:
     "Here is the latest SEO report for {host}, covering the last {days} days. The site scores {score} out of 100{change}.",
   missingData:
@@ -266,7 +267,7 @@ const STRINGS = {
     invitePreheader: "Inicia sesión para ver los informes de {host}.",
     inviteBody: "{agency} te ha dado acceso a los informes SEO de {host}.",
     inviteCta: "Abrir tu portal de clientes",
-    inviteSignIn: "Inicia sesión con esta dirección de correo.",
+    inviteSignIn: "Inicia sesión con {email}.",
     loginSubject: "Inicia sesión en {agency}",
     loginPreheader: "Tu enlace de acceso funciona durante {minutes} minutos.",
     loginCta: "Inicia sesión en tus informes SEO",
@@ -303,6 +304,7 @@ const STRINGS = {
     downloadThePdf: "Descargar el PDF",
     sentBy: "Enviado por {agency}. Responde a este correo para contactar con ellos.",
     stopReports: "Dejar de recibir estos informes",
+    reportPeriod: "Este informe cubre los últimos {days} días.",
     reportLineDays:
       "Este es el último informe SEO de {host}, de los últimos {days} días. El sitio obtiene {score} de 100{change}.",
     missingData:
@@ -411,7 +413,7 @@ const STRINGS = {
     invitePreheader: "Melden Sie sich an, um die Berichte für {host} zu sehen.",
     inviteBody: "{agency} hat Ihnen Zugang zu den SEO-Berichten für {host} gegeben.",
     inviteCta: "Kundenportal öffnen",
-    inviteSignIn: "Melden Sie sich mit dieser E-Mail-Adresse an.",
+    inviteSignIn: "Melden Sie sich mit {email} an.",
     loginSubject: "Bei {agency} anmelden",
     loginPreheader: "Ihr Anmeldelink gilt {minutes} Minuten.",
     loginCta: "Bei Ihren SEO-Berichten anmelden",
@@ -448,6 +450,7 @@ const STRINGS = {
     downloadThePdf: "PDF herunterladen",
     sentBy: "Gesendet von {agency}. Antworten Sie auf diese E-Mail, um sie zu erreichen.",
     stopReports: "Diese Berichte abbestellen",
+    reportPeriod: "Dieser Bericht umfasst die letzten {days} Tage.",
     reportLineDays:
       "Hier ist der aktuelle SEO-Bericht für {host} über die letzten {days} Tage. Die Website erreicht {score} von 100{change}.",
     missingData:
@@ -556,7 +559,7 @@ const STRINGS = {
     invitePreheader: "Connectez-vous pour voir les rapports de {host}.",
     inviteBody: "{agency} vous a donné accès aux rapports SEO de {host}.",
     inviteCta: "Ouvrir votre portail client",
-    inviteSignIn: "Connectez-vous avec cette adresse e-mail.",
+    inviteSignIn: "Connectez-vous avec {email}.",
     loginSubject: "Connexion à {agency}",
     loginPreheader: "Votre lien de connexion est valable {minutes} minutes.",
     loginCta: "Accéder à vos rapports SEO",
@@ -593,6 +596,7 @@ const STRINGS = {
     downloadThePdf: "Télécharger le PDF",
     sentBy: "Envoyé par {agency}. Répondez à cet e-mail pour les joindre.",
     stopReports: "Ne plus recevoir ces rapports",
+    reportPeriod: "Ce rapport couvre les {days} derniers jours.",
     reportLineDays:
       "Voici le dernier rapport SEO de {host}, sur les {days} derniers jours. Le site obtient {score} sur 100{change}.",
     missingData:
@@ -701,7 +705,7 @@ const STRINGS = {
     invitePreheader: "Entre para ver os relatórios de {host}.",
     inviteBody: "{agency} deu a você acesso aos relatórios SEO de {host}.",
     inviteCta: "Abrir seu portal do cliente",
-    inviteSignIn: "Entre com este endereço de e-mail.",
+    inviteSignIn: "Entre com {email}.",
     loginSubject: "Entrar em {agency}",
     loginPreheader: "Seu link de acesso vale por {minutes} minutos.",
     loginCta: "Entrar nos seus relatórios SEO",
@@ -738,6 +742,7 @@ const STRINGS = {
     downloadThePdf: "Baixar o PDF",
     sentBy: "Enviado por {agency}. Responda a este e-mail para falar com eles.",
     stopReports: "Parar de receber estes relatórios",
+    reportPeriod: "Este relatório cobre os últimos {days} dias.",
     reportLineDays:
       "Aqui está o relatório SEO mais recente de {host}, dos últimos {days} dias. O site tem {score} de 100{change}.",
     missingData:
@@ -846,7 +851,7 @@ const STRINGS = {
     invitePreheader: "Accedi per vedere i report di {host}.",
     inviteBody: "{agency} ti ha dato accesso ai report SEO di {host}.",
     inviteCta: "Apri il tuo portale clienti",
-    inviteSignIn: "Accedi con questo indirizzo email.",
+    inviteSignIn: "Accedi con {email}.",
     loginSubject: "Accedi a {agency}",
     loginPreheader: "Il tuo link di accesso vale {minutes} minuti.",
     loginCta: "Accedi ai tuoi report SEO",
@@ -883,6 +888,7 @@ const STRINGS = {
     downloadThePdf: "Scarica il PDF",
     sentBy: "Inviato da {agency}. Rispondi a questa email per contattarli.",
     stopReports: "Non ricevere più questi report",
+    reportPeriod: "Questo report copre gli ultimi {days} giorni.",
     reportLineDays:
       "Ecco l’ultimo report SEO di {host}, relativo agli ultimi {days} giorni. Il sito ottiene {score} su 100{change}.",
     missingData:
@@ -990,7 +996,7 @@ const STRINGS = {
     invitePreheader: "Log in om de rapporten voor {host} te zien.",
     inviteBody: "{agency} heeft je toegang gegeven tot de SEO-rapporten voor {host}.",
     inviteCta: "Open je klantportaal",
-    inviteSignIn: "Log in met dit e-mailadres.",
+    inviteSignIn: "Log in met {email}.",
     loginSubject: "Inloggen bij {agency}",
     loginPreheader: "Je inloglink werkt {minutes} minuten.",
     loginCta: "Inloggen bij je SEO-rapporten",
@@ -1027,6 +1033,7 @@ const STRINGS = {
     downloadThePdf: "PDF downloaden",
     sentBy: "Verstuurd door {agency}. Beantwoord deze e-mail om hen te bereiken.",
     stopReports: "Stop deze rapporten",
+    reportPeriod: "Dit rapport beslaat de afgelopen {days} dagen.",
     reportLineDays:
       "Hier is het nieuwste SEO-rapport voor {host}, over de afgelopen {days} dagen. De site scoort {score} van de 100{change}.",
     missingData:
@@ -1133,7 +1140,7 @@ const STRINGS = {
     invitePreheader: "サインインして{host}のレポートをご覧ください。",
     inviteBody: "{agency}が{host}のSEOレポートへのアクセス権を付与しました。",
     inviteCta: "クライアントポータルを開く",
-    inviteSignIn: "このメールアドレスでサインインしてください。",
+    inviteSignIn: "{email} でサインインしてください。",
     loginSubject: "{agency}にサインイン",
     loginPreheader: "サインインリンクの有効期限は{minutes}分です。",
     loginCta: "SEOレポートにサインイン",
@@ -1170,6 +1177,7 @@ const STRINGS = {
     downloadThePdf: "PDFをダウンロード",
     sentBy: "{agency}から送信。このメールに返信すると担当者に届きます。",
     stopReports: "このレポートの配信を停止",
+    reportPeriod: "このレポートは過去{days}日間が対象です。",
     reportLineDays: "{host}の最新SEOレポートです（過去{days}日間）。サイトのスコアは100点中{score}点です{change}。",
     missingData:
       "接続の更新が必要なため、このレポートには{missing}のデータが含まれていません。{agency}に通知済みで、次回のレポートには再び含まれます。"
@@ -1274,7 +1282,7 @@ const STRINGS = {
     invitePreheader: "{host} की रिपोर्ट देखने के लिए साइन इन करें।",
     inviteBody: "{agency} ने आपको {host} की SEO रिपोर्ट का एक्सेस दिया है।",
     inviteCta: "अपना क्लाइंट पोर्टल खोलें",
-    inviteSignIn: "इसी ईमेल पते से साइन इन करें।",
+    inviteSignIn: "{email} से साइन इन करें।",
     loginSubject: "{agency} में साइन इन करें",
     loginPreheader: "आपका साइन-इन लिंक {minutes} मिनट तक काम करता है।",
     loginCta: "अपनी SEO रिपोर्ट में साइन इन करें",
@@ -1310,6 +1318,7 @@ const STRINGS = {
     downloadThePdf: "PDF डाउनलोड करें",
     sentBy: "{agency} द्वारा भेजा गया। उनसे संपर्क करने के लिए इस ईमेल का जवाब दें।",
     stopReports: "ये रिपोर्ट बंद करें",
+    reportPeriod: "यह रिपोर्ट पिछले {days} दिनों की है।",
     reportLineDays: "यह {host} की पिछले {days} दिनों की ताज़ा SEO रिपोर्ट है। साइट का स्कोर 100 में से {score} है{change}।",
     missingData:
       "इस रिपोर्ट में {missing} का डेटा नहीं है, क्योंकि उस कनेक्शन को फिर से जोड़ना होगा। {agency} को बता दिया गया है और अगली रिपोर्ट में यह फिर से होगा।"
@@ -1417,7 +1426,7 @@ const STRINGS = {
     invitePreheader: "Zaloguj się, aby zobaczyć raporty dla {host}.",
     inviteBody: "{agency} przyznaje Ci dostęp do raportów SEO dla {host}.",
     inviteCta: "Otwórz portal klienta",
-    inviteSignIn: "Zaloguj się tym adresem e-mail.",
+    inviteSignIn: "Zaloguj się adresem {email}.",
     loginSubject: "Zaloguj się do {agency}",
     loginPreheader: "Link do logowania działa przez {minutes} minut.",
     loginCta: "Zaloguj się do raportów SEO",
@@ -1454,6 +1463,7 @@ const STRINGS = {
     downloadThePdf: "Pobierz PDF",
     sentBy: "Wysłane przez {agency}. Odpowiedz na tę wiadomość, aby się z nimi skontaktować.",
     stopReports: "Wyłącz te raporty",
+    reportPeriod: "Ten raport obejmuje ostatnie {days} dni.",
     reportLineDays:
       "Oto najnowszy raport SEO dla {host} z ostatnich {days} dni. Witryna ma wynik {score} na 100{change}.",
     missingData:
@@ -1562,7 +1572,7 @@ const STRINGS = {
     invitePreheader: "Logga in för att se rapporterna för {host}.",
     inviteBody: "{agency} har gett dig åtkomst till SEO-rapporterna för {host}.",
     inviteCta: "Öppna din kundportal",
-    inviteSignIn: "Logga in med den här e-postadressen.",
+    inviteSignIn: "Logga in med {email}.",
     loginSubject: "Logga in hos {agency}",
     loginPreheader: "Din inloggningslänk fungerar i {minutes} minuter.",
     loginCta: "Logga in till dina SEO-rapporter",
@@ -1599,6 +1609,7 @@ const STRINGS = {
     downloadThePdf: "Ladda ned PDF:en",
     sentBy: "Skickat av {agency}. Svara på det här mejlet för att nå dem.",
     stopReports: "Sluta skicka de här rapporterna",
+    reportPeriod: "Rapporten gäller de senaste {days} dagarna.",
     reportLineDays:
       "Här är den senaste SEO-rapporten för {host}, för de senaste {days} dagarna. Webbplatsen får {score} av 100{change}.",
     missingData:
@@ -1707,7 +1718,7 @@ const STRINGS = {
     invitePreheader: "{host} raporlarını görmek için giriş yapın.",
     inviteBody: "{agency} size {host} SEO raporlarına erişim verdi.",
     inviteCta: "Müşteri portalınızı açın",
-    inviteSignIn: "Bu e-posta adresiyle giriş yapın.",
+    inviteSignIn: "{email} adresiyle giriş yapın.",
     loginSubject: "{agency} hesabına giriş yapın",
     loginPreheader: "Giriş bağlantınız {minutes} dakika geçerlidir.",
     loginCta: "SEO raporlarınıza giriş yapın",
@@ -1744,6 +1755,7 @@ const STRINGS = {
     downloadThePdf: "PDF’i indir",
     sentBy: "{agency} tarafından gönderildi. Onlara ulaşmak için bu e-postayı yanıtlayın.",
     stopReports: "Bu raporları durdur",
+    reportPeriod: "Bu rapor son {days} günü kapsıyor.",
     reportLineDays:
       "{host} için son {days} günü kapsayan en güncel SEO raporu hazır. Sitenin puanı 100 üzerinden {score}{change}.",
     missingData:
@@ -1851,7 +1863,7 @@ const STRINGS = {
     invitePreheader: "Masuk untuk melihat laporan {host}.",
     inviteBody: "{agency} memberi Anda akses ke laporan SEO {host}.",
     inviteCta: "Buka portal klien Anda",
-    inviteSignIn: "Masuk dengan alamat email ini.",
+    inviteSignIn: "Masuk dengan {email}.",
     loginSubject: "Masuk ke {agency}",
     loginPreheader: "Tautan masuk Anda berlaku {minutes} menit.",
     loginCta: "Masuk ke laporan SEO Anda",
@@ -1888,6 +1900,7 @@ const STRINGS = {
     downloadThePdf: "Unduh PDF",
     sentBy: "Dikirim oleh {agency}. Balas email ini untuk menghubungi mereka.",
     stopReports: "Hentikan laporan ini",
+    reportPeriod: "Laporan ini mencakup {days} hari terakhir.",
     reportLineDays:
       "Berikut laporan SEO terbaru untuk {host}, mencakup {days} hari terakhir. Skor situs ini {score} dari 100{change}.",
     missingData:
@@ -1993,7 +2006,7 @@ const STRINGS = {
     invitePreheader: "로그인하여 {host} 보고서를 확인하세요.",
     inviteBody: "{agency}에서 {host} SEO 보고서에 대한 접근 권한을 드렸습니다.",
     inviteCta: "고객 포털 열기",
-    inviteSignIn: "이 이메일 주소로 로그인하세요.",
+    inviteSignIn: "{email}(으)로 로그인하세요.",
     loginSubject: "{agency}에 로그인",
     loginPreheader: "로그인 링크는 {minutes}분 동안 유효합니다.",
     loginCta: "SEO 보고서에 로그인",
@@ -2029,6 +2042,7 @@ const STRINGS = {
     downloadThePdf: "PDF 다운로드",
     sentBy: "{agency}에서 보냈습니다. 이 이메일에 답장하면 담당자에게 전달됩니다.",
     stopReports: "이 보고서 수신 중지",
+    reportPeriod: "이 보고서는 최근 {days}일을 다룹니다.",
     reportLineDays: "{host}의 최근 {days}일 SEO 보고서입니다. 사이트 점수는 100점 만점에 {score}점입니다{change}.",
     missingData:
       "연결을 갱신해야 해서 이 보고서에는 {missing} 데이터가 빠져 있습니다. {agency}에 알렸으며 다음 보고서에는 다시 포함됩니다."
@@ -2133,7 +2147,7 @@ const STRINGS = {
     invitePreheader: "登录即可查看 {host} 的报告。",
     inviteBody: "{agency} 已授予您访问 {host} SEO 报告的权限。",
     inviteCta: "打开您的客户门户",
-    inviteSignIn: "请使用此邮箱地址登录。",
+    inviteSignIn: "请使用 {email} 登录。",
     loginSubject: "登录 {agency}",
     loginPreheader: "您的登录链接 {minutes} 分钟内有效。",
     loginCta: "登录查看 SEO 报告",
@@ -2169,6 +2183,7 @@ const STRINGS = {
     downloadThePdf: "下载 PDF",
     sentBy: "由 {agency} 发送。回复此邮件即可联系他们。",
     stopReports: "停止接收这些报告",
+    reportPeriod: "本报告涵盖最近 {days} 天。",
     reportLineDays: "这是 {host} 最近 {days} 天的 SEO 报告。网站得分为 {score}/100{change}。",
     missingData:
       "由于该连接需要重新授权，本报告未包含来自 {missing} 的数据。{agency} 已收到通知，下一份报告会重新包含这些数据。"
@@ -2274,7 +2289,7 @@ const STRINGS = {
     invitePreheader: "سجّل الدخول لعرض تقارير {host}.",
     inviteBody: "منحتك {agency} حق الوصول إلى تقارير SEO الخاصة بـ {host}.",
     inviteCta: "افتح بوابة العملاء",
-    inviteSignIn: "سجّل الدخول بعنوان البريد هذا.",
+    inviteSignIn: "سجّل الدخول باستخدام {email}.",
     loginSubject: "تسجيل الدخول إلى {agency}",
     loginPreheader: "رابط الدخول يعمل لمدة {minutes} دقيقة.",
     loginCta: "سجّل الدخول إلى تقارير SEO",
@@ -2310,6 +2325,7 @@ const STRINGS = {
     downloadThePdf: "تنزيل ملف PDF",
     sentBy: "أرسلته {agency}. ردّ على هذه الرسالة للتواصل معهم.",
     stopReports: "إيقاف هذه التقارير",
+    reportPeriod: "يغطي هذا التقرير آخر {days} يومًا.",
     reportLineDays: "إليك أحدث تقرير SEO لموقع {host} عن آخر {days} يومًا. درجة الموقع {score} من 100{change}.",
     missingData:
       "لا يتضمن هذا التقرير بيانات {missing} لأن هذا الاتصال يحتاج إلى تجديد. تم إبلاغ {agency}، وسيتضمنها التقرير القادم مجددًا."

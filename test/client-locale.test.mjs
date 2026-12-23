@@ -189,9 +189,21 @@ test("portal invite and sign-in emails use the agency colour, and sign-in opens 
   assert.match(login.html, /class="sfk-btnb" align="center" bgcolor="#5b3cc4"/);
   assert.match(
     login.html,
-    /letter-spacing:-0\.02em;line-height:30px;margin:0 0 14px">Sign in to Northlight Digital<\/p><p class="sfk-ink"[^>]*>The link works for 15 minutes\./
+    /letter-spacing:-0\.02em;line-height:30px;margin:0 0 14px">Sign in to Northlight Digital<\/p><table/
+  );
+  assert.match(
+    login.html,
+    /Sign in to Northlight Digital<\/p>.*class="sfk-btnb".*<p class="sfk-muted sfk-rule"[^>]*>The link works for 15 minutes\. If you didn&#39;t ask for it, ignore this email\./s,
+    "the ignore-this line is a footnote under the button"
   );
   assert.equal(login.html.match(/The link works for/g)?.length, 1);
+  assert.match(
+    invite.html,
+    /line-height:30px;margin:0 0 14px">Northlight Digital shared your SEO reports<\/p><p class="sfk-ink"/,
+    "the invite opens with a heading"
+  );
+  assert.match(invite.html, />Sign in with <strong>cfo@client\.example<\/strong>\.<\/p>/);
+  assert.match(invite.text, /^Sign in with cfo@client\.example\.$/m);
 });
 
 test("every client report email puts the button's paste-link line in the client's language", () => {

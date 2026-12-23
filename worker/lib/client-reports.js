@@ -121,13 +121,15 @@ export function buildClientReportEmail({
   const localProfile =
     localDepth?.performance && !localDepth.performance.metricsMissing ? localDepth.performance : null;
   const reviewHeadline = reviewThemesHeadline(reportReviewThemes(reviewThemes));
+  const days = Math.max(1, Math.round(Number(intervalDays) || 7));
+  const scoreLine = served
+    ? t("unreachableLine", { host })
+    : Number(intervalDays) === 7
+      ? t("reportLine", { host, score, change })
+      : t("reportLineDays", { host, score, change, days });
   const lines = [
     t("greeting", { name: clientName }),
-    served
-      ? t("unreachableLine", { host })
-      : Number(intervalDays) === 7
-        ? t("reportLine", { host, score, change })
-        : t("reportLineDays", { host, score, change, days: Math.max(1, Math.round(Number(intervalDays) || 7)) }),
+    scoreLine,
     served && served.nextStep ? t("unreachableNext", { step: served.nextStep }) : "",
     delta && fixed ? t("fixedLine", { count: fixed }) : "",
     served ? "" : t("openLine", { count: open }),
@@ -164,10 +166,12 @@ export function buildClientReportEmail({
   const summaryParts = summaryEmailParts(summary);
   const heading = served ? subject : t("reportHeading", { host });
   const scoreRow = served ? [] : [[t("seoScore"), `${score}/100${change}`]];
+  const period = Number(intervalDays) === 7 ? "" : t("reportPeriod", { days });
+  const htmlLines = served ? lines : lines.flatMap((line) => (line === scoreLine ? (period ? [period] : []) : [line]));
   const html = [
     emailHeading(heading),
     emailDetails(scoreRow),
-    ...lines.map((line) => `<p style="margin:0 0 14px">${emailKeepDomains(escapeHtml(line))}</p>`),
+    ...htmlLines.map((line) => `<p style="margin:0 0 14px">${emailKeepDomains(escapeHtml(line))}</p>`),
     summaryParts.html,
     emailButton(shareUrl, t("openTheReport"), clientLayoutText(t), { accent: branding.brandColor || "" }),
     emailText(emailLink(pdfUrl, t("downloadThePdf"), { accent: branding.brandColor || "" }), { html: true }),
@@ -189,7 +193,7 @@ export function buildClientReportEmail({
         ? newLookClientHtml({
             heading,
             scoreRow,
-            lines,
+            lines: htmlLines,
             summary,
             shareUrl,
             pdfUrl,
@@ -200,7 +204,7 @@ export function buildClientReportEmail({
           })
         : html,
     text,
-    preheader: lines[1],
+    preheader: scoreLine,
     tag: "client-report",
     language: t.language
   };

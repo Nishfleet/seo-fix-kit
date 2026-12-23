@@ -1002,6 +1002,15 @@ test("emails agree with themselves: counts, dates, plurals, labels and links", a
       "the amount and date sit right under the heading, as on receipts"
     );
   }
+  assert.equal(endedPaused.preheader, "You won't be charged again.", "an ended plan doesn't say it stays on");
+  assert.equal(scheduled.preheader, "You won't be charged again.");
+  assert.equal((await en(BUILDS.buildCancelScheduled[0])).preheader, "Your plan stays on until 12 Dec 2026.");
+  assert.equal(receipt.preheader, "€49.00 paid on 5 Dec 2026 for acme.dev.");
+  assert.equal(sprint.preheader, "$349.00 paid on 5 Dec 2026 for acme.dev.");
+  assert.equal(twice.preheader, "Score 82.", "no zero counts beside critical changes");
+  assert.equal(moved.preheader, "Score 82 (+6 since last check). Fixed: 2");
+  assert.equal(four.preheader, "Score 82 (+6 since last check). Fixed: 2 · New: 1");
+  assert.equal(flat.preheader, "Score 82. Fixed: 0 · New: 0", "with no change at all the zero counts stay");
   const oneRecord = await en(OWNER_BUILDS.buildDeletionEmail[1]);
   assert.match(oneRecord.text, /We kept your payment record, which/);
   assert.match(

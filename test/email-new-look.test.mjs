@@ -151,7 +151,15 @@ test("displayed domains stay whole, while long links break only at their dots an
   assert.doesNotMatch(heading, /break-word"|word-break:break-word/);
   assert.doesNotMatch(emailHeading("a.example"), /<wbr>/);
   assert.match(clientReport("new").html, new RegExp(whole("brightsmilefamilydental\\.example")));
-  assert.match(clientReport().html, new RegExp(whole("brightsmilefamilydental\\.example")));
+  const unreachable = buildClientReportEmail({
+    report: { id: "rep_1", url: "https://brightsmilefamilydental.example/", servedError: { title: "Parked" } },
+    branding,
+    clientName: "Amara",
+    shareUrl: "https://reports.northlight.example/r/5e1c",
+    pdfUrl: "https://reports.northlight.example/r/5e1c.pdf",
+    unsubscribeUrl: "https://seofixkit.com/email/client-unsubscribe/tok"
+  });
+  assert.match(unreachable.html, new RegExp(whole("brightsmilefamilydental\\.example")));
   assert.match(clientReport("new").html, />https:\/\/reports\.<wbr>northlight\.<wbr>example\/<wbr>r\/<wbr>5e1c<\/a>/);
   assert.doesNotMatch(clientReport("new").html, /break-all/);
   assert.doesNotMatch(clientReport().html, /\.<wbr>|break-all/);

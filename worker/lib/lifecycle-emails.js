@@ -497,7 +497,7 @@ function buildCancelScheduled({ appOrigin, offerKey, endsAt = "", endedNow = fal
   return {
     subject: t(subject),
     ...body,
-    preheader: t(until ? `Your plan stays on until ${until}.` : "You won't be charged again."),
+    preheader: t(until && !endedNow ? `Your plan stays on until ${until}.` : "You won't be charged again."),
     tag: "cancel-confirmed"
   };
 }
