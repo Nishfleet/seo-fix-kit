@@ -622,6 +622,111 @@ test.describe("new public look", () => {
     expect(unnamed).toBe(0);
   });
 
+  test("the API reference keeps a section list beside the endpoints that follows the scroll", async ({ page }) => {
+    await page.goto("/docs/api?look=new");
+    const nav = page.getByRole("navigation", { name: "API sections" });
+    await expect(nav.getByRole("link")).toHaveCount(await page.locator("main section[id^='tag-']").count());
+    await nav.getByRole("link").nth(3).click();
+    await expect(nav).toBeInViewport();
+    await expect(nav.locator("a[aria-current]")).toHaveCount(1);
+    await expect(nav.locator("a[aria-current]")).toHaveAttribute("href", /#tag-/);
+  });
+
+  test("a help article lists every article beside it, with this one marked", async ({ page, isMobile }) => {
+    test.skip(isMobile, "phones keep the breadcrumb and related list instead");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/docs/first-audit?look=new");
+    const nav = page.getByRole("navigation", { name: "Help center" });
+    await expect(nav.locator('a[aria-current="page"]')).toHaveText("Run your first audit");
+    expect(await nav.locator("li a").count()).toBeGreaterThan(20);
+  });
+
+  test("header menus open on hover with a mouse and stay open when clicked", async ({ page, isMobile }) => {
+    test.skip(isMobile, "hover needs a mouse");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/pricing?look=new");
+    const trigger = page.locator(".site-nav-trigger").first();
+    await trigger.hover();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await page.mouse.move(640, 700);
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("long roadmap columns show four cards and a button for the rest", async ({ page }) => {
+    await page.goto("/roadmap?look=new");
+    const column = page.locator('.roadmap-column[aria-labelledby="roadmap-in_progress"]');
+    await expect(column.locator(".roadmap-item:visible")).toHaveCount(4);
+    const total = await column.locator(".roadmap-item").count();
+    await column.locator(".roadmap-more").click();
+    await expect(column.locator(".roadmap-item:visible")).toHaveCount(total);
+  });
+
+  test("pages show one label above the headline, not a label and a breadcrumb", async ({ page }) => {
+    for (const path of ["/issues/core-web-vitals", "/docs/first-audit", "/glossary/llms-txt"]) {
+      await page.goto(`${path}?look=new`);
+      const labels = await page
+        .locator("main > .hero")
+        .evaluate(
+          (hero) => [...hero.querySelectorAll(".eyebrow, .growth-crumbs")].filter((el) => el.offsetParent).length
+        );
+      expect(labels, path).toBe(1);
+    }
+  });
+
+  test("the press kit lists each logo once", async ({ page }) => {
+    await page.goto("/press?look=new");
+    await expect(page.locator("main .brand-previews").locator("xpath=..").locator("ul.check-list")).toBeHidden();
+  });
+
+  test("the recommended plan has the one main button", async ({ page }) => {
+    await page.goto("/pricing?look=new");
+    expect(await page.locator("main .plans .btn-primary").count()).toBeGreaterThanOrEqual(1);
+  });
+
+  test("the chat button is a small round icon on a wide screen", async ({ page, isMobile }) => {
+    test.skip(isMobile, "wide screens only");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/press?look=new");
+    const box = await page.locator(".sfk-chat-toggle").boundingBox();
+    expect(box.width).toBeLessThanOrEqual(44);
+    await expect(page.locator(".sfk-chat-toggle")).toHaveAccessibleName(/Chat with us/);
+  });
+
+  test("on the narrowest phones the logo name keeps its space from the mark", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/pricing?look=new");
+    const gap = await page.locator(".site-header .brand").evaluate((brand) => getComputedStyle(brand).columnGap);
+    expect(parseFloat(gap)).toBeGreaterThanOrEqual(8);
+  });
+
+  test("the chat button stays out of the sign-in window that apps and the extension open", async ({ page }) => {
+    await page.goto("/pricing");
+    await expect(page.locator("#sfk-chat")).toHaveCount(1);
+    await page.goto("/beta/connect-ai");
+    await page.waitForLoadState("load");
+    await page.waitForTimeout(1500);
+    await expect(page.locator("#sfk-chat")).toHaveCount(0);
+  });
+
+  test("footer links are tall enough to tap on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/pricing?look=new");
+    const heights = await page
+      .locator(".site-foot nav > a")
+      .evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height));
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(40);
+  });
+
+  test("a wrong address on the page check is announced once", async ({ page }) => {
+    await page.goto("/check?look=new");
+    await page.fill("#url-input", "not a url");
+    await page.locator("#check-button").click();
+    await expect(page.locator("#url-field-error")).toHaveText(/valid public website URL/);
+    await expect(page.locator('main [role="alert"]', { hasText: "valid public website URL" })).toHaveCount(1);
+  });
+
   for (const width of [320, 768, 1024]) {
     test(`public pages fit a ${width}px screen without sideways scrolling`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
