@@ -507,7 +507,15 @@
   }
 
   :root[data-look="new"] .nl-sites-col-num {
-    width: 56px;
+    width: 76px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-num {
+    width: 64px;
+  }
+
+  :root[data-look="new"] :is(.nl-sites-table, .nl-site-reports, .nl-site-pages) :is(th, td).nl-num {
+    padding-inline: 8px 0;
   }
 
   :root[data-look="new"] .nl-list-search {
