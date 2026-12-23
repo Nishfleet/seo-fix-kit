@@ -15,8 +15,9 @@ import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestNetworkHash } fr
 import { dayWindow, hourWindow } from "../lib/text.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { selfHosts } from "../lib/self-fetch.js";
+import { escapeHtml } from "../../shared/html.js";
+import { ogCardUrl } from "./og-cards.js";
 import {
-  SOCIAL_IMAGE_PATH,
   faqList,
   publicAssetHead,
   siteCtaBand,
@@ -376,7 +377,10 @@ export function checkJsonLd(origin, { teaser = false } = {}) {
   return `<script type="application/ld+json">${jsonLd}</script>`;
 }
 
+const CHECK_TITLE = "Free SEO Page Check - SEO Fix Kit";
+
 export function checkHtml(origin, { teaser = false } = {}) {
+  const image = escapeHtml(ogCardUrl(origin, "/check", CHECK_TITLE, socialDescription(teaser)));
   return `<!doctype html>
 <html lang="en" data-theme="light">
   <head>
@@ -390,11 +394,11 @@ export function checkHtml(origin, { teaser = false } = {}) {
     <meta property="og:title" content="Free SEO Page Check - SEO Fix Kit" />
     <meta property="og:description" content="${socialDescription(teaser)}" />
     <meta property="og:url" content="${origin}/check" />
-    <meta property="og:image" content="${origin}${SOCIAL_IMAGE_PATH}" />${socialImageMeta()}
+    <meta property="og:image" content="${image}" />${socialImageMeta(CHECK_TITLE)}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Free SEO Page Check - SEO Fix Kit" />
     <meta name="twitter:description" content="${socialDescription(teaser)}" />
-    <meta name="twitter:image" content="${origin}${SOCIAL_IMAGE_PATH}" />
+    <meta name="twitter:image" content="${image}" />
     ${checkJsonLd(origin, { teaser })}
     <style>
       * { box-sizing: border-box; }

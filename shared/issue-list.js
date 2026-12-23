@@ -195,7 +195,7 @@ export function issueSheets(issues = [], plan = [], { maxSheets = 150 } = {}) {
     groups.get(key).push(issue);
   }
   return [
-    { name: "All issues", rows: issueRows(ordered, plan) },
+    { name: "Problems", rows: issueRows(ordered, plan) },
     ...[...groups.entries()].slice(0, maxSheets).map(([key, group]) => {
       const points = firstRowPoints(plan);
       return {

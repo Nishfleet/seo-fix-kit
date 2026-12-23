@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { inflateRawSync } from "node:zlib";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { helpArticle } from "../shared/help-articles.js";
 import { issueSheets } from "../shared/issue-list.js";
 import { columnName, sheetNames, xlsxWorkbook } from "../shared/xlsx.js";
 
@@ -63,7 +65,7 @@ test("a workbook has one sheet per issue type and keeps text as text", () => {
   const sheets = issueSheets(issues, [{ title: "Missing title", scoreGain: 8 }]);
   assert.deepEqual(
     sheets.map((sheet) => sheet.name),
-    ["All issues", "Missing title", '=HYPERLINK("x") & <b>']
+    ["Problems", "Missing title", '=HYPERLINK("x") & <b>']
   );
   assert.equal(sheets[1].rows.length, 3);
   const files = unzip(xlsxWorkbook(sheets, new Date("2026-12-06T00:00:00Z")));
@@ -74,4 +76,20 @@ test("a workbook has one sheet per issue type and keeps text as text", () => {
   assert.match(third, /t="inlineStr"[^>]*><is><t xml:space="preserve">a &quot;quote&quot;<\/t>/);
   assert.doesNotMatch(third, /<f>/);
   assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="E2" s="5"><v>8<\/v><\/c>/);
+});
+
+test("both Excel downloads of a report's problems open on a tab with the same name, and the help names the real buttons", () => {
+  const [first] = issueSheets([{ severity: "critical", title: "Missing title", finalUrl: "https://a.example/" }]);
+  const view = readFileSync(new URL("../src/pages/report/ReportView.jsx", import.meta.url), "utf8");
+  const exporter = readFileSync(new URL("../src/components/TableExport.jsx", import.meta.url), "utf8");
+  assert.match(view, /label="problems"/, "the in-app list export is labelled problems");
+  assert.match(exporter, /String\(label \|\| "Sheet 1"\)\.replace\(\/\^\.\/, \(first\) => first\.toUpperCase\(\)\)/);
+  assert.equal(first.name, "Problems", "the report workbook uses the same tab name as Download this list (Excel)");
+  const body = helpArticle("excel-export").body.join("\n");
+  assert.doesNotMatch(body, /All issues/);
+  for (const name of ["Download report (Excel)", "Download report (PDF)", "Download this list (Excel)"]) {
+    assert.ok(body.includes(`**${name}**`), `${name} is named in the help`);
+    assert.ok(view.includes(name), `${name} is a real button`);
+  }
+  assert.match(body, /\*\*Problems\*\* sheet/);
 });

@@ -345,8 +345,9 @@ export function scorePageHtml(origin, { id, host, points }) {
       .score-big { align-items: baseline; display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 8px; }
       .score-big strong { color: ${tone.color}; font-size: clamp(56px, 12vw, 88px); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1; }
       .score-big span { color: var(--ink-muted); font-size: 20px; }
-      .score-change { background: color-mix(in srgb, #0f7a56 12%, transparent); border-radius: 999px; color: #0f7a56; font-size: 14px; font-weight: 600; padding: 4px 10px; }
-      .score-meta { color: var(--ink-soft); margin: 0 0 20px; }
+      .score-change { background: color-mix(in srgb, #0f7a56 12%, transparent); border-radius: 999px; color: #0f7a56; font-size: 14px; font-weight: 600; padding: 4px 10px; white-space: nowrap; }
+      .score-meta { color: var(--ink-soft); display: flex; flex-wrap: wrap; gap: 0 0.35em; margin: 0 0 20px; }
+      .score-meta span { white-space: nowrap; }
       .score-trend { color: ${tone.color}; display: block; height: 120px; width: 100%; }
       .score-trend-wrap { position: relative; }
       .score-trend-dot { background: ${tone.color}; border: 2px solid #fff; border-radius: 50%; height: 10px; position: absolute; width: 10px; }
@@ -368,9 +369,9 @@ export function scorePageHtml(origin, { id, host, points }) {
         }</p>
         <p class="score-meta">${
           latest
-            ? `Latest check ${escapeHtml(formatDate(latest.created_at))} · ${Number(latest.total_findings)} open ${
+            ? `<span>Latest check ${escapeHtml(formatDate(latest.created_at))} ·</span> <span>${Number(latest.total_findings)} open ${
                 Number(latest.total_findings) === 1 ? "problem" : "problems"
-              } · ${points.length} ${points.length === 1 ? "check" : "checks"} shown`
+              } ·</span> <span>${points.length} ${points.length === 1 ? "check" : "checks"} shown</span>`
             : "No checks yet."
         }</p>
         <div class="score-trend-wrap">${sparkline(points.map((point) => ({ score: Number(point.score) })))}</div>

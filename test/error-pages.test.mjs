@@ -235,7 +235,7 @@ test("a page path that is not there answers a JSON caller in JSON and a browser 
     const response = await get("/no-such-page", accept);
     assert.equal(response.status, 404, accept);
     assert.match(response.headers.get("content-type"), /^application\/json/, accept);
-    assert.deepEqual(await response.json(), { error: "Not found." }, accept);
+    assert.deepEqual(await response.json(), { error: "Not found.", code: "NOT_FOUND" }, accept);
   }
   for (const accept of [BROWSER_ACCEPT, "*/*", ""]) {
     const response = await get("/no-such-page", accept);
@@ -310,4 +310,25 @@ test("the light-only new look keeps error pages light when the system is dark", 
   } finally {
     await browser.close();
   }
+});
+
+test("only the 404, 500 and 503 pages get the new look's sticky footer", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { maintenanceHtml, notFoundHtml, serverErrorHtml } = await import("../worker/routes/pages.js");
+  for (const html of [notFoundHtml(ORIGIN), serverErrorHtml({ origin: ORIGIN }), maintenanceHtml({ origin: ORIGIN })]) {
+    assert.match(html, /<body class="error-page">/);
+  }
+  const pricing = await (
+    await app.fetch(
+      new Request(`${ORIGIN}/pricing`, { headers: { accept: BROWSER_ACCEPT } }),
+      { WAITLIST_DB: createTestD1() },
+      ctx()
+    )
+  ).text();
+  assert.doesNotMatch(pricing, /error-page/);
+  const css = readFileSync(new URL("../src/design/new-look-site.css", import.meta.url), "utf8");
+  const rules = [...css.matchAll(/([^{}]+)\{[^}]*min-height: 100dvh;[^}]*\}/g)].map(([, selector]) =>
+    selector.replace(/\/\*[\s\S]*?\*\//g, "").trim()
+  );
+  assert.deepEqual(rules, [':root[data-look="new"] body.error-page']);
 });

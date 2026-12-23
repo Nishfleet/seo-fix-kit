@@ -311,6 +311,7 @@ export function widgetPageHtml(origin, { id, brand }) {
       .error { color: #b42318; font-size: 14px; margin: 10px 0 0; }
       input + .error { margin: -8px 0 14px; }
       .result { display: grid; gap: 14px; }
+      .result h1:focus { border-radius: 4px; outline: 2px solid var(--score); outline-offset: 3px; }
       .score { align-items: baseline; display: flex; gap: 8px; }
       .score strong { color: var(--score); font-size: 56px; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1; }
       .score span { color: var(--soft); font-size: 18px; }
@@ -427,14 +428,15 @@ export function widgetPageHtml(origin, { id, brand }) {
           }
           const host = new URL(data.url).hostname;
           const items = data.problems.map((p) => "<li><span class='sev " + esc(p.severity) + "'>" + esc(p.severity) + "</span>" + esc(p.title) + "</li>").join("");
+          form.hidden = true;
+          result.hidden = false;
           result.innerHTML =
-            "<h1>" + esc(host) + "</h1>" +
+            "<h1 tabindex='-1'>" + esc(host) + "</h1>" +
             "<div class='score'><strong>" + esc(data.score) + "</strong><span>/100</span></div>" +
             "<p>" + esc(data.issues.critical) + " critical, " + esc(plural(data.issues.warnings, "warning", "warnings")) + ", " + esc(plural(data.issues.notices, "notice", "notices")) + ".</p>" +
             (items ? "<div><strong>Fix these first</strong><ol>" + items + "</ol></div>" : "<p>No problems found on this page.</p>") +
             "<p>" + esc(doneMessage) + "</p>";
-          form.hidden = true;
-          result.hidden = false;
+          result.querySelector("h1").focus();
         } catch (failure) {
           fail(failure instanceof TypeError ? "We couldn’t reach the checker. Check your connection and try again." : failure.message, failure.field);
           button.disabled = false;

@@ -218,7 +218,7 @@ function pullRequestBody({ report, groups, live, edited, templateSkipped, keptIn
       : ["This pull request changes only the files above. The Fix Kit is not added to your repository.", ""]),
     `- ${kitFile("FIXES.md")}: every problem with its pages, the fix and a done-when check.`,
     `- ${kitFile("code/")}: the tags and elements each page needs, ready to paste into its template.`,
-    `- ${kitFile("AI-PROMPT.md")}: hand it to Copilot, Cursor or Claude in this repo to apply the page fixes.`
+    `- ${kitFile("AI-PROMPT.txt")}: hand it to Copilot, Cursor or Claude in this repo to apply the page fixes.`
   );
   for (const kept of keptInKit) {
     lines.push(`- ${kitFile(kept.name)} was not placed at the site root because ${kept.reason}.`);

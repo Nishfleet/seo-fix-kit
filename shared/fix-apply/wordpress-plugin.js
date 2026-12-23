@@ -1636,7 +1636,7 @@ JS;
 		$area = isset($finding['area']) ? (string) $finding['area'] : '';
 		return sprintf(
 			/* translators: %s: area of the site, such as Structured data */
-			__('A problem in %s', 'seo-fix-kit-connector'),
+			__('%s problem', 'seo-fix-kit-connector'),
 			$area
 		);
 	}
