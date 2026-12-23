@@ -162,6 +162,7 @@ export function buildWhiteLabelReportHtml({
     timeZone: locale?.timeZone || "UTC"
   });
   const crawlDay = dayLabel(report.scannedAt || report.createdAt || "");
+  const pdfInHeading = Boolean(pdfUrl && topFindings.length && !served);
   const crawled = (html, source = "Site crawl") => withSource(html, source, crawlDay);
   const performance = report.performance || null;
   const resourceWaterfall = report.resourceWaterfall || report.pages?.[0]?.resourceWaterfall || null;
@@ -205,18 +206,17 @@ export function buildWhiteLabelReportHtml({
           ${metric(t("critical"), criticalCount)}
           ${metric(t("warnings"), warningCount)}
           ${metric(t("notices"), noticeCount)}
-          ${metric(t("filtered"), Number(report.summary?.guardedFalsePositives || 0))}
         </section>
         ${sourceNote("Site crawl", crawlDay)}
 
         ${extraSection}
 
-        <section class="section">
-          <div class="section-title">
+        <section class="section${topFindings.length ? " cl-lead" : ""}${pdfInHeading ? " cl-pdf-moved" : ""}">
+          <div class="section-title${topFindings.length ? " cl-old" : ""}">
             <p class="eyebrow cl-old">${escapeHtml(t("executiveSummary"))}</p>
             <h2>${escapeHtml(topFindings.length ? t("problemsToFix") : t("noProblems"))}</h2>
           </div>
-          <p>${escapeHtml(served ? t("unreachableLine", { host: host || report.url || "" }) : summaryCopy({ report, findings, pagesScanned, t }))}</p>
+          <p${served ? "" : ' class="cl-old"'}>${escapeHtml(served ? t("unreachableLine", { host: host || report.url || "" }) : summaryCopy({ report, findings, pagesScanned, t }))}</p>
           <div class="actions print-hidden">
             <button type="button" data-print>${escapeHtml(t("print"))}</button>
             ${reportUrl ? `<a class="cl-self-link" href="${escapeHtml(reportUrl)}">${escapeHtml(t("clientLink"))}</a>` : ""}
@@ -280,7 +280,7 @@ export function buildWhiteLabelReportHtml({
                     (fix) => `
     <li>
       <strong>${escapeHtml(fix.title || "Repair")}</strong>
-      <span>${escapeHtml(fix.estimatedEffort || "15-30 min")} | ${escapeHtml(fix.workType || "review")}</span>
+      ${repairEffortLine(fix)}
       <p>${escapeHtml(fix.fix || fix.detail || "Make the smallest template or content change that fixes this.")}</p>
     </li>
   `
@@ -291,9 +291,10 @@ export function buildWhiteLabelReportHtml({
         </section>
 
         <section class="section page-break">
-          <div class="section-title">
+          <div class="section-title${pdfInHeading ? " cl-head-row" : ""}">
             <p class="eyebrow cl-old">${escapeHtml(t("technicalFindings"))}</p>
             <h2>${escapeHtml(t("findingsTitle"))}</h2>
+            ${pdfInHeading ? `<p class="cl-head-actions nl-only print-hidden"><a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadPdf"))}</a></p>` : ""}
           </div>
           ${topFindings.length ? `<div class="finding-list">${topFindings.map((finding) => findingItem(finding, t)).join("")}</div>` : `<p class="muted">${escapeHtml(t("noFindings"))}</p>`}
         </section>
@@ -312,20 +313,23 @@ export function buildWhiteLabelReportHtml({
   });
 }
 
+function repairEffortLine(fix = {}) {
+  const effort = String(fix.estimatedEffort || "").replace(/(\d)\s*-\s*(\d)/g, "$1–$2");
+  const work = String(fix.workType || "");
+  const parts = [effort, work && work[0].toUpperCase() + work.slice(1)].filter(Boolean);
+  return parts.length ? `<span>${escapeHtml(parts.join(" · "))}</span>` : "";
+}
+
 function reportFooterHtml(brand, report, locale, t, scannedAt) {
   const tag = locale?.locale || t.language;
   const when = report.scannedAt || report.createdAt || "";
   const day =
     when && /^en\b/i.test(tag) ? formatClientDate(when, { locale: "en-GB", timeZone: "UTC", time: false }) : "";
-  const pair = (oldHtml, newHtml) =>
-    oldHtml === newHtml ? oldHtml : `<span class="cl-old">${oldHtml}</span><span class="nl-only">${newHtml}</span>`;
   const note =
     brand.footerText && brand.footerText !== DEFAULT_FOOTER_TEXT
       ? escapeHtml(brand.footerText)
-      : pair(escapeHtml(brand.footerText), escapeHtml(`${brand.agencyName} · ${t("reportLabel")}`));
-  const scanned = scannedAt
-    ? pair(escapeHtml(t("scanned", { date: scannedAt })), escapeHtml(t("scanned", { date: day || scannedAt })))
-    : "";
+      : escapeHtml(`${brand.agencyName} · ${t("reportLabel")}`);
+  const scanned = scannedAt ? escapeHtml(t("scanned", { date: day || scannedAt })) : "";
   return `<footer><span>${note}</span>${scanned ? `<span>${scanned}</span>` : ""}</footer>`;
 }
 
@@ -1490,17 +1494,47 @@ function severityLabel(severity, t) {
 function findingItem(finding, t = clientTranslator("en")) {
   const proof = finding.proof || finding.evidence || finding.snippet || "";
   const page = finding.page || finding.url || finding.pageUrl || finding.pageLabel || "";
-  const acceptanceCheck = finding.acceptanceCheck || finding.acceptance || defaultFindingAcceptanceCheck(finding);
+  const rawCheck = finding.acceptanceCheck || finding.acceptance || defaultFindingAcceptanceCheck(finding);
+  const acceptanceCheck = proof
+    ? rawCheck
+    : String(rawCheck).replace(/\b(link|image) listed here/, "broken $1 the audit found");
   return `
     <article class="finding">
-      <span class="badge">${escapeHtml(severityLabel(finding.severity, t))}</span>
+      <span class="badge${/^[a-z]+$/.test(finding.severity || "") ? ` badge-${finding.severity}` : ""}">${escapeHtml(severityLabel(finding.severity, t))}</span>
       <h3>${escapeHtml(finding.title || "SEO issue")}</h3>
-      <span class="finding-meta">${pagePath(page)}</span>
+      ${findingPagesMeta(finding, page, t)}
       ${proof ? `<p><strong>${escapeHtml(t("proof"))}</strong>${escapeHtml(proof)}</p>` : ""}
       ${finding.fix ? `<p><strong>${escapeHtml(t("fix"))}</strong>${escapeHtml(finding.fix)}</p>` : ""}
       ${acceptanceCheck ? `<p><strong>${escapeHtml(t("confirm"))}</strong>${escapeHtml(acceptanceCheck)}</p>` : ""}
     </article>
   `;
+}
+
+function findingPagesMeta(finding, page, t) {
+  const listed = [finding.pages, finding.affectedPages, finding.urls].find(
+    (list) => Array.isArray(list) && list.length
+  );
+  const urls = [
+    ...new Set((listed || [page]).map((item) => (typeof item === "string" ? item : item?.url || "")).filter(Boolean))
+  ];
+  if (!urls.length) return "";
+  const names =
+    urls
+      .slice(0, 3)
+      .map((url) => pageName(url, t))
+      .join(", ") + (urls.length > 3 ? ` +${urls.length - 3}` : "");
+  const label = t(urls.length > 1 ? "onPages" : "onPage", { pages: names });
+  return `<span class="finding-meta">${page ? `<span class="cl-old">${escapeHtml(page)}</span>` : ""}<span class="nl-only">${escapeHtml(label)}</span></span>`;
+}
+
+function pageName(url, t) {
+  try {
+    const parsed = new URL(url);
+    const path = `${parsed.pathname}${parsed.search}`;
+    return path === "/" ? t("homePage") : path;
+  } catch {
+    return url;
+  }
 }
 
 function defaultFindingAcceptanceCheck(finding = {}) {
@@ -1511,7 +1545,7 @@ function defaultFindingAcceptanceCheck(finding = {}) {
   if (title.includes("h1")) return "The page shows one H1 that names its main topic.";
   if (title.includes("internal links")) return "The loaded page has normal <a href> links to your important pages.";
   if (title.includes("broken") && title.includes("link"))
-    return "Every link listed here now loads, or you removed it on purpose.";
+    return "Every broken link the audit found now loads, or you removed it on purpose.";
   if (title.includes("canonical")) return "The page has one canonical tag with its preferred URL.";
   if (title.includes("sitemap")) return "/sitemap.xml loads and lists the pages you want in search.";
   if (title.includes("robots") || title.includes("noindex"))
@@ -1528,7 +1562,9 @@ function pagesTable(pages, t = clientTranslator("en")) {
     ["colTitle", (page) => page.rendered?.title || page.title || ""],
     ["H1", (page) => pageH1Text(page)]
   ].filter(([, read]) => pages.some((page) => read(page) !== ""));
-  const heads = columns.map(([key]) => `<th>${escapeHtml(key === "H1" ? key : t(key))}</th>`).join("");
+  const numeric = new Set(["colStatus", "colScore", "colProblems"]);
+  const cell = (tag, key, html) => `<${tag}${numeric.has(key) ? ' class="cl-num"' : ""}>${html}</${tag}>`;
+  const heads = columns.map(([key]) => cell("th", key, escapeHtml(key === "H1" ? key : t(key)))).join("");
   return `
     <table class="pages-table">
       <thead>
@@ -1540,7 +1576,7 @@ function pagesTable(pages, t = clientTranslator("en")) {
             (page) => `
           <tr>
             <td>${pagePath(page.url || "")}</td>
-            ${columns.map(([, read]) => `<td>${escapeHtml(read(page))}</td>`).join("")}
+            ${columns.map(([key, read]) => cell("td", key, escapeHtml(read(page)))).join("")}
           </tr>
         `
           )

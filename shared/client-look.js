@@ -49,6 +49,10 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .portal-fix-head strong { font-size: 14px; font-weight: 600; }
   ${N} .portal-fix-actions summary { border-radius: 6px; font-size: 14px; font-weight: 600; min-height: 36px; padding: 0 14px; }
   ${N} .badge { background: var(--soft); border: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 500; padding: 2px 8px; text-transform: capitalize; }
+  ${N} .badge-critical { background: color-mix(in srgb, #c23a2f 10%, #fff); border-color: color-mix(in srgb, #c23a2f 30%, #fff); color: color-mix(in srgb, #c23a2f 80%, #000); }
+  ${N} .badge-warning { background: color-mix(in srgb, #c27a12 10%, #fff); border-color: color-mix(in srgb, #c27a12 30%, #fff); color: color-mix(in srgb, #c27a12 65%, #000); }
+  ${N} .cl-lead { padding-bottom: 20px; }
+  ${N} .cl-lead p { margin-top: 0; }
   ${N} th { font-size: 12px; font-weight: 500; text-transform: none; }
   ${N} th, ${N} td { padding: 10px 12px 10px 0; }
   ${N} .price strong { color: var(--ink); font-size: 32px; font-weight: 600; }
@@ -157,6 +161,13 @@ export const CLIENT_LOOK_CSS = `<style>
     ${N} .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     ${N} .proposal-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     ${N} .metric { border-inline-start: 0; padding: 10px 0; }
+  }
+  ${N} .cl-pdf-moved { display: none; }
+  ${N} .cl-head-row { align-items: center; display: flex; flex-wrap: wrap; gap: 12px 16px; justify-content: space-between; }
+  ${N} .cl-head-actions { margin: 0; }
+  ${N} .cl-head-actions a { align-items: center; background: var(--brand); border-radius: 6px; color: #fff; display: inline-flex; font-size: 14px; font-weight: 600; min-height: 36px; padding: 0 12px; text-decoration: none; }
+  @media (max-width: 640px) {
+    ${N} .cl-head-row { display: grid; justify-content: start; }
   }
   ${N} .actions:has(.cl-book-by) { column-gap: 12px; }
   ${N} .cl-book-by { color: var(--muted); font-size: 14px; }
