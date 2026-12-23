@@ -315,18 +315,23 @@ test("in the new look Clients draws a trend from three audits, shows a dash for 
   const named = page.locator(".agency-nl-row", { hasText: "Harbor & Pine" });
   const domain = named.locator(".agency-nl-host");
   await expect(domain).toHaveText("harborpine.example");
-  await expect(domain).toBeVisible();
+  await expect(domain).toHaveAttribute("title", "harborpine.example");
+  const name = named.locator(".agency-nl-name");
+  await expect(name).toHaveAttribute("title", longName);
   const cell = await named.locator("td.agency-nl-client").boundingBox();
-  const domainBox = await domain.boundingBox();
-  expect(await domain.evaluate((host) => host.scrollWidth <= host.clientWidth), "the domain is shown whole").toBe(true);
-  expect(domainBox.width, "the domain is not squeezed away").toBeGreaterThan(40);
-  expect(domainBox.x + domainBox.width, "the domain shows inside its cell").toBeLessThanOrEqual(
-    cell.x + cell.width + 1
-  );
+  const nameBox = await name.boundingBox();
+  expect(nameBox.x + nameBox.width, "the name stays inside its cell").toBeLessThanOrEqual(cell.x + cell.width + 1);
   expect(
-    await named.locator(".agency-nl-name").evaluate((name) => name.scrollWidth > name.clientWidth),
-    "the long name is the part cut short"
+    await name.evaluate(
+      (node) => getComputedStyle(node).textOverflow === "ellipsis" && node.scrollWidth > node.clientWidth
+    ),
+    "a name too long for the cell is cut at its end"
   ).toBe(true);
+  if (!testInfo.project.name.includes("mobile"))
+    expect(
+      await domain.evaluate((node) => node.clientWidth < node.scrollWidth),
+      "the grey domain gives way before the name is cut"
+    ).toBe(true);
 
   if (testInfo.project.name.includes("mobile")) await page.setViewportSize({ width: 390, height: 844 });
   await row.locator(".agency-nl-open").click();

@@ -83,7 +83,7 @@ export function GoogleDataCard({ sites = [] }) {
       </div>
       {outcome && <StatusMessage tone={outcome[0]}>{outcome[1]}</StatusMessage>}
       {status.isPending && <SkeletonRows rows={1} label="Loading your Google connection" />}
-      {status.isError && <LoadError message={status.error.message} onRetry={() => status.refetch()} />}
+      {status.isError && <LoadError error={status.error} onRetry={() => status.refetch()} />}
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
       {connection && (
         <>
@@ -285,9 +285,7 @@ function GoogleSiteRow({ host, link, onSaved }) {
         </p>
       )}
       {editing && properties.isPending && <SkeletonRows rows={1} label="Loading your Google properties" />}
-      {editing && properties.isError && (
-        <LoadError message={properties.error.message} onRetry={() => properties.refetch()} />
-      )}
+      {editing && properties.isError && <LoadError error={properties.error} onRetry={() => properties.refetch()} />}
       {editing && properties.isSuccess && (
         <form
           onSubmit={(event) => {

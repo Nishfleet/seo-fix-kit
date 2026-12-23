@@ -314,7 +314,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
                     return (
                       <div
                         aria-selected={index === active}
-                        className="command-nl-option"
+                        className="command-nl-option nl-host-line"
                         id={optionId(index)}
                         key={item.id}
                         onClick={() => choose(item)}
@@ -323,8 +323,10 @@ export default function CommandMenu({ mode, onClose, onMode }) {
                         role="option"
                         tabIndex={-1}
                       >
-                        <span className="command-nl-label">{item.label}</span>
-                        {!GROUP_SAYS_IT.has(item.hint) && <small>{item.hint}</small>}
+                        <span className="command-nl-label nl-host-cell" title={item.label}>
+                          {item.label}
+                        </span>
+                        {!GROUP_SAYS_IT.has(item.hint) && <small className="nl-host-meta">{item.hint}</small>}
                       </div>
                     );
                   })}

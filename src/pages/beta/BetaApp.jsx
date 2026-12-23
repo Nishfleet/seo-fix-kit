@@ -13,6 +13,7 @@ import { apiFetch, apiRequest, isAbortError, SIGNED_OUT_EVENT } from "../../api.
 import { storageGet, storageRemove, storageSet } from "../../storage.js";
 import { AppShell, PageHeader } from "../../components/AppShell.jsx";
 import { LoadingAuditState, ErrorAuditState } from "../../components/AuditStates.jsx";
+import { loadErrorText } from "../../lib/load-error.js";
 import { reportIdFromPath, readOrCreateFunnelKey } from "../../lib/browser.js";
 import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
 import { BETA_SESSION_KEY, BETA_EMAIL_KEY, CHECK_URL_KEY, FUNNEL_KEY } from "../../lib/constants.js";
@@ -311,9 +312,7 @@ export function BetaApp() {
   });
   const accountData = accountQuery.data || null;
   const accountStatus = accountQuery.isError ? "error" : accountQuery.isLoading ? "loading" : "success";
-  const accountMessage = accountQuery.isError
-    ? accountQuery.error?.message || "Your dashboard didn’t load. Try again."
-    : "";
+  const accountMessage = accountQuery.isError ? loadErrorText(accountQuery.error) : "";
   const retryAccount = () => accountQuery.refetch();
   const refreshAccount = () =>
     Promise.all([
@@ -880,7 +879,7 @@ export function BetaApp() {
           </nav>
         )}
         <section className="audit-stage">
-          {reportQuery.isPending && <LoadingAuditState page message="Loading report…" />}
+          {reportQuery.isPending && <LoadingAuditState page message="Loading report…" shape="report" />}
           {reportQuery.isError && newLookOn() && (
             <Suspense fallback={null}>
               <ProblemPage
@@ -920,12 +919,12 @@ export function BetaApp() {
             </ErrorAuditState>
           )}
           {report?.teaser && (
-            <Suspense fallback={<LoadingAuditState page message="Loading report…" />}>
+            <Suspense fallback={<LoadingAuditState page message="Loading report…" shape="report" />}>
               <TeaserReport report={report} />
             </Suspense>
           )}
           {report && !report.teaser && (
-            <Suspense fallback={<LoadingAuditState page message="Loading report…" />}>
+            <Suspense fallback={<LoadingAuditState page message="Loading report…" shape="report" />}>
               <ReportView
                 onRerun={(morePages) => rerunReport(report, morePages)}
                 onSchedule={() => createSchedule(report.url)}
@@ -1024,9 +1023,7 @@ export function BetaApp() {
           developerData={developerData}
           developerMessage={developerMessage}
           developerStatus={developerStatus}
-          loadError={
-            developerQuery.isError ? developerQuery.error?.message || "Your API keys didn’t load. Try again." : ""
-          }
+          loadError={developerQuery.isError ? loadErrorText(developerQuery.error) : ""}
           loading={developerQuery.isLoading}
           onApiTokenCapSave={saveApiTokenCap}
           onApiTokenCreate={createApiToken}
