@@ -56,7 +56,7 @@ export function buildPaymentNotificationEmail({
     emailEyebrow(t(recipientType === "admin" ? "New payment" : "Payment received")),
     emailHeading(intro),
     emailDetails([
-      [t("Site"), fixRequest.target_url],
+      [t("Site"), target],
       [t("Amount"), amount],
       [t("Payment ID"), payment?.paymentId || ""]
     ]),
@@ -173,7 +173,7 @@ export function buildStatusNotificationEmail({
     emailEyebrow(t(delivered ? "Delivered" : "In progress")),
     emailHeading(intro),
     emailDetails([
-      [t("Site"), fixRequest.target_url],
+      [t("Site"), target],
       [t("Original report"), emailLink(reportUrl, openReport), { html: true }],
       deliveryUrl ? [t("Delivery"), emailLink(deliveryUrl, openDelivery), { html: true }] : null,
       finalReportUrl ? [t("Final rerun"), emailLink(finalReportUrl, openRerun), { html: true }] : null,
@@ -252,5 +252,9 @@ function formatMoneyMinorUnits(currency, amount) {
     "XPF"
   ]);
   const divisor = zeroDecimalCurrencies.has(code) ? 1 : 100;
-  return `${code} ${(value / divisor).toFixed(divisor === 1 ? 0 : 2)}`;
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency: code }).format(value / divisor);
+  } catch {
+    return `${code} ${(value / divisor).toFixed(divisor === 1 ? 0 : 2)}`;
+  }
 }
