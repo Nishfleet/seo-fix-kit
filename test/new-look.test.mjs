@@ -58,3 +58,23 @@ test("one date format: day and short month, the year only when it differs", asyn
   assert.equal(shortDate("2025-12-22T08:00:00Z", now), "22 Dec 2025");
   assert.equal(shortDate("nonsense", now), "");
 });
+
+test("a date with a time reads 22 Dec, 10:06 in the chosen time zone", async () => {
+  const { shortDateTime } = await import("../src/lib/look-date.js");
+  const now = new Date("2026-12-22T12:00:00Z");
+  assert.equal(shortDateTime("2026-12-22T10:06:00Z", { timeZone: "UTC", now }), "22 Dec, 10:06");
+  assert.equal(shortDateTime("2026-12-22T23:30:00Z", { timeZone: "Asia/Tokyo", now }), "23 Dec, 08:30");
+  assert.equal(shortDateTime("2025-03-04T09:05:00Z", { timeZone: "UTC", now }), "4 Mar 2025, 09:05");
+  assert.equal(shortDateTime("nonsense", { now }), "");
+});
+
+test("a phone tab row knows which ends still hide tabs and how far to centre the selected one", async () => {
+  const { centreOffset, stripEdges } = await import("../src/lib/use-tab-strips.js");
+  assert.equal(stripEdges({ scrollLeft: 0, scrollWidth: 300, clientWidth: 300 }), "");
+  assert.equal(stripEdges({ scrollLeft: 0, scrollWidth: 600, clientWidth: 300 }), "end");
+  assert.equal(stripEdges({ scrollLeft: 120, scrollWidth: 600, clientWidth: 300 }), "start end");
+  assert.equal(stripEdges({ scrollLeft: 300, scrollWidth: 600, clientWidth: 300 }), "start");
+  assert.equal(stripEdges({ scrollLeft: -300, scrollWidth: 600, clientWidth: 300, rtl: true }), "start");
+  assert.equal(centreOffset({ left: 0, width: 300 }, { left: 400, width: 100 }), 300);
+  assert.equal(centreOffset({ left: 0, width: 300 }, { left: 100, width: 100 }), 0);
+});

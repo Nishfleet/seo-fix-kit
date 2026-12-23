@@ -662,13 +662,15 @@
   background: var(--surface-well);
 }
 
-/* Tinted panel holding white cards. No borders, no shadows. */
+/* A panel groups cards without a frame of its own: each card is one white card with a 1px hairline, radius 8, on
+   the white page. Never a tinted shell holding an inner card. */
 :root[data-look="new"] .nl-panel {
-  background: var(--surface-well);
-  border-radius: 12px;
+  background: none;
+  border: 0;
+  border-radius: 0;
   display: grid;
-  gap: 8px;
-  padding: 8px;
+  gap: 16px;
+  padding: 0;
 }
 
 :root[data-look="new"] .nl-panel:has(> .nl-panel-head) {
@@ -679,7 +681,7 @@
   align-items: center;
   display: flex;
   gap: 8px;
-  padding: 8px 16px 4px;
+  padding: 0;
 }
 
 :root[data-look="new"] .nl-panel-title {
@@ -704,6 +706,10 @@
   gap: 12px;
   min-width: 0;
   padding: 24px;
+}
+
+:root[data-look="new"] :is(.nl-panel, .nl-side, .nl-cols-main) > .nl-card {
+  border: 1px solid var(--line-1);
 }
 
 :root[data-look="new"] .nl-card-fill {
@@ -750,18 +756,15 @@
 :root[data-look="new"] .nl-cols-main {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px;
   min-width: 0;
 }
 
 :root[data-look="new"] .nl-side {
-  background: var(--surface-well);
-  border-radius: 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 16px;
   min-width: 0;
-  padding: 8px;
 }
 
 :root[data-look="new"] .nl-side > :last-child,
@@ -1225,14 +1228,15 @@
   padding-inline-start: 8px;
 }
 
-/* Empty, loading and no-match states keep the card's size. */
+/* Empty, loading and no-match states keep the card's size. An empty state is plain text with no frame: the title,
+   one line and the action sit on one line, centred, wrapping only when the column is narrow. */
 :root[data-look="new"] .nl-empty {
   align-content: center;
-  border: 1px dashed var(--line-strong);
-  border-radius: 8px;
-  display: grid;
-  gap: 4px;
-  justify-items: center;
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  justify-content: center;
   padding: 24px;
   text-align: center;
 }
@@ -1255,12 +1259,11 @@
   color: var(--ink-2);
   font-size: 14px;
   margin: 0;
-  max-width: 60ch;
   text-wrap: balance;
 }
 
 :root[data-look="new"] .nl-empty-action {
-  margin-top: 8px;
+  align-self: center;
 }
 
 /* Radios and checkboxes take the accent, not the browser's blue. */
@@ -1567,7 +1570,6 @@
 
   :root[data-look="new"] .nl-panel-head {
     flex-wrap: wrap;
-    padding: 8px 8px 4px;
   }
 
   :root[data-look="new"] .nl-panel-actions {
@@ -1701,27 +1703,63 @@
   }
 }
 
-@media (max-width: 720px) {
-  :root[data-look="new"] .app-shell .settings-tabs {
-    mask-image: linear-gradient(to right, black calc(100% - 40px), transparent);
-    padding-right: 40px;
-    scroll-padding-inline: 16px 56px;
+/* Phones: a tab row that doesn't fit scrolls sideways with its selected tab in view (src/lib/use-tab-strips.js), and
+   fades at each end that still hides tabs. No fade when every tab fits. */
+@media (max-width: 860px) {
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) {
+    -webkit-mask-image: none;
+    mask-image: none;
+    overflow-x: auto;
+    padding-inline-end: 0;
+    scroll-snap-type: none;
+    scrollbar-width: none;
+  }
+
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) :is(button, a) {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="end"] {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+  }
+
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="start"] {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px);
+    mask-image: linear-gradient(90deg, transparent, #000 32px);
+  }
+
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="start end"] {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  }
+
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="end"]:dir(rtl) {
+    -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(270deg, #000 calc(100% - 32px), transparent);
+  }
+
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="start"]:dir(rtl) {
+    -webkit-mask-image: linear-gradient(270deg, transparent, #000 32px);
+    mask-image: linear-gradient(270deg, transparent, #000 32px);
   }
 }
 
-/* Settings and Developers: an empty list is one plain grey line, the current session says so on its own line, and on a phone the page title gets room under the top bar. */
-:root[data-look="new"] .settings-panel .app-empty-state {
+/* An empty list is one plain grey line with no frame or icon, in Settings and Developers and everywhere else. The
+   current session says so on its own line, and on a phone the page title gets room under the top bar. */
+:root[data-look="new"] .app-shell .app-empty-state {
   background: none;
   border: 0;
   border-radius: 0;
   padding: 4px 0;
 }
 
-:root[data-look="new"] .settings-panel .app-empty-state .app-empty-icon {
+:root[data-look="new"] .app-shell .app-empty-state .app-empty-icon {
   display: none;
 }
 
-:root[data-look="new"] .settings-panel .app-empty-state .app-empty {
+:root[data-look="new"] .app-shell .app-empty-state .app-empty {
   color: var(--ink-3);
   font-size: 14px;
   margin: 0;
@@ -2077,4 +2115,13 @@
    the hyphen ("fernway - supply.example"), so the name column keeps normal figures. Number columns stay tabular. */
 :root[data-look="new"] .app-shell :where(td, th):first-child {
   font-variant-numeric: normal;
+}
+
+/* Code blocks keep each line whole and scroll sideways on a narrow screen, so a trailing "\" never wraps onto a
+   line of its own. */
+:root[data-look="new"] .app-shell .code-block pre {
+  overflow-wrap: normal;
+  overflow-x: auto;
+  white-space: pre;
+  word-break: normal;
 }
