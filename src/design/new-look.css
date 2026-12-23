@@ -279,7 +279,7 @@
   padding: 8px;
   position: absolute;
   top: calc(100% + 4px);
-  z-index: 60;
+  z-index: var(--nl-z-menu);
 }
 
 :root[data-look="new"]:not([data-theme="light"]) .nl-account-menu {
@@ -379,7 +379,7 @@
 }
 
 :root[data-look="new"] .app-sidebar {
-  z-index: 30;
+  z-index: var(--nl-z-sidebar);
 }
 
 /* The sidebar is sticky and one screen tall, so on desktop the main column draws the same hairline on the same
@@ -420,7 +420,7 @@
   padding: 0 40px;
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: var(--nl-z-topbar);
 }
 
 :root[data-look="new"] .nl-topbar-inner {
@@ -1229,20 +1229,21 @@
 }
 
 /* Empty, loading and no-match states keep the card's size. An empty state is plain text with no frame: the title,
-   one line and the action sit on one line, centred, wrapping only when the column is narrow. */
+   one line and the action sit on one line, starting at the left edge and the top like every other empty line in the
+   app (Prospects, the site with no audit), wrapping only when the column is narrow. */
 :root[data-look="new"] .nl-empty {
-  align-content: center;
+  align-content: flex-start;
   align-items: baseline;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 8px;
-  justify-content: center;
-  padding: 24px;
-  text-align: center;
+  justify-content: flex-start;
+  padding: 16px 0;
+  text-align: start;
 }
 
-/* Inside a card the card is already the box: the empty state is plain text centred in it, not a third dashed box
-   inside the well and the card. */
+/* Inside a card the card is already the box: the empty state is plain text in it, not a third dashed box inside
+   the well and the card. */
 :root[data-look="new"] .nl-card .nl-empty {
   background: none;
   border: 0;
@@ -1590,7 +1591,7 @@
   }
 
   :root[data-look="new"] .app-main {
-    padding: 0 16px calc(96px + env(safe-area-inset-bottom));
+    padding: 0 16px calc(128px + env(safe-area-inset-bottom));
   }
 
   :root[data-look="new"] .nl-topbar {
@@ -2124,4 +2125,99 @@
   overflow-x: auto;
   white-space: pre;
   word-break: normal;
+}
+
+/* Layers and the scrim, in one place. Page menus (z 20 to 40 in the page styles) and the phone More sheet sit above
+   the Chat launcher and the phone tab bar; modal dialogs (search, drawers, confirmations) sit above everything in
+   the browser's top layer. Every overlay dims the page with the same scrim, darker in dark mode, never lighter. */
+:root[data-look="new"] {
+  --nl-z-chat: 10;
+  --nl-z-tabbar: 15;
+  --nl-z-topbar: 20;
+  --nl-z-sidebar: 30;
+  --nl-z-menu: 60;
+  --nl-z-sheet: 70;
+  --nl-scrim: rgb(15 27 45 / 32%);
+}
+
+:root[data-look="new"]:not([data-theme="light"]) {
+  --nl-scrim: rgb(2 6 12 / 64%);
+}
+
+:root[data-look="new"] .app-shell dialog[open]:modal::backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--nl-scrim);
+}
+
+:root[data-look="new"] .app-tabbar {
+  z-index: var(--nl-z-tabbar);
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .app-more {
+    background: var(--nl-scrim);
+    z-index: var(--nl-z-sheet);
+  }
+}
+
+/* The Chat launcher in the signed-in app: a small round button under every menu and scrim. On desktop it sits in
+   the 40px gutter right of the page frame, so it never covers a cell or a chevron; on phones it sits above the tab
+   bar, and the page ends with enough room that the last row scrolls clear of it. Help in the top bar and Chat in
+   the More sheet open the same panel. */
+:root[data-look="new"] body:has(.app-shell) #sfk-chat {
+  bottom: 16px;
+  inset-inline-end: 4px;
+  z-index: var(--nl-z-chat);
+}
+
+:root[data-look="new"] body:has(.app-shell) #sfk-chat:has(.sfk-chat-panel:not([hidden])) {
+  z-index: var(--nl-z-menu);
+}
+
+:root[data-look="new"] body:has(.app-shell) #sfk-chat .sfk-chat-toggle {
+  font-size: 0;
+  gap: 0;
+  height: 32px;
+  justify-content: center;
+  min-height: 0;
+  padding: 0;
+  width: 32px;
+}
+
+:root[data-look="new"]:not([data-theme="light"]) body:has(.app-shell) #sfk-chat .sfk-chat-toggle {
+  background: #141e2d;
+  border-color: #2a3749;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 40%);
+  color: #e8edf4;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] body:has(.app-shell) #sfk-chat {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    inset-inline-end: 12px;
+  }
+
+  :root[data-look="new"] body:has(.app-shell) #sfk-chat .sfk-chat-toggle {
+    height: 40px;
+    width: 40px;
+  }
+}
+
+/* Breadcrumbs: every crumb link is grey, the current page is ink (it is the page title in the new look), and a crumb
+   underlines on hover. */
+:root[data-look="new"] .app-shell :is(.app-breadcrumb, .site-crumbs) {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+:root[data-look="new"] .app-shell :is(.app-breadcrumb, .site-crumbs) a {
+  color: var(--ink-3);
+  text-decoration: none;
+}
+
+:root[data-look="new"] .app-shell :is(.app-breadcrumb, .site-crumbs) a:hover {
+  color: var(--ink-3);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

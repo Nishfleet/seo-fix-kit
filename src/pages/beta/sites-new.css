@@ -7,10 +7,6 @@
   margin-top: 32px;
 }
 
-:root[data-look="new"] .app-site .site-crumbs a {
-  color: var(--accent);
-}
-
 :root[data-look="new"] .app-site .site-crumbs {
   margin-bottom: -4px;
 }

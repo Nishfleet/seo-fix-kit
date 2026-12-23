@@ -42,6 +42,8 @@ function keyLabel(key) {
   return key;
 }
 
+const GROUP_SAYS_IT = new Set(["Go to", "Action"]);
+
 const REPORT_TABS = [
   ["problems", "Problems"],
   ["repair", "Repair board"],
@@ -268,7 +270,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
                         tabIndex={-1}
                       >
                         <span className="command-nl-label">{item.label}</span>
-                        <small>{item.hint}</small>
+                        {!GROUP_SAYS_IT.has(item.hint) && <small>{item.hint}</small>}
                       </div>
                     );
                   })}
