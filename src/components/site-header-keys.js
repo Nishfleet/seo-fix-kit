@@ -46,15 +46,15 @@ export function wireHeader({ nav, button, state, setOpen, setGroup }) {
     const trigger = /** @type {HTMLElement} */ (box.querySelector("button"));
     const id = trigger.getAttribute("aria-controls").replace("site-nav-", "");
     const close = () => setGroup((value) => (value === id ? null : value));
-    let openedAt = -Infinity;
+    let hovered = false;
     let timer = 0;
     let enter = 0;
     listen(box, "pointerenter", (event) => {
       if (event.pointerType !== "mouse" || !hoverable()) return;
       clearTimeout(timer);
       if (state.current.group === id) return;
-      openedAt = event.timeStamp + (state.current.group ? 160 : 0);
       const open = () => {
+        hovered = true;
         state.current = { ...state.current, group: id };
         setGroup(() => id);
       };
@@ -64,6 +64,7 @@ export function wireHeader({ nav, button, state, setOpen, setGroup }) {
     listen(box, "pointerleave", (event) => {
       if (event.pointerType !== "mouse" || !hoverable()) return;
       clearTimeout(enter);
+      hovered = false;
       timer = window.setTimeout(() => {
         if (!box.contains(document.activeElement) || document.activeElement === trigger) close();
       }, 180);
@@ -75,7 +76,8 @@ export function wireHeader({ nav, button, state, setOpen, setGroup }) {
       trigger,
       "click",
       (event) => {
-        if (state.current.group === id && hoverable() && event.timeStamp - openedAt < 600) event.stopPropagation();
+        if (state.current.group === id && hoverable() && hovered) event.stopPropagation();
+        hovered = false;
       },
       true
     );

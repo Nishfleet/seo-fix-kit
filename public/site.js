@@ -58,9 +58,11 @@
   for (const group of groups) {
     const trigger = group.querySelector("button");
     let leaveTimer;
-    let openedAt = 0;
+    let hovered = false;
     trigger.addEventListener("click", (event) => {
-      if (hoverable.matches && Date.now() - openedAt < 600 && trigger.getAttribute("aria-expanded") === "true") return;
+      const pinned = hovered;
+      hovered = false;
+      if (hoverable.matches && pinned && trigger.getAttribute("aria-expanded") === "true") return;
       const open = trigger.getAttribute("aria-expanded") !== "true";
       closeGroups(group);
       setGroup(group, open);
@@ -72,7 +74,7 @@
       if (group.hasAttribute("data-open")) return;
       const open = () => {
         closeGroups(group);
-        openedAt = Date.now();
+        hovered = true;
         setGroup(group, true);
       };
       if (groups.some((other) => other !== group && other.hasAttribute("data-open"))) enterTimer = setTimeout(open, 160);
@@ -81,6 +83,7 @@
     group.addEventListener("pointerleave", (event) => {
       if (event.pointerType !== "mouse" || !hoverable.matches) return;
       clearTimeout(enterTimer);
+      hovered = false;
       leaveTimer = setTimeout(() => {
         if (!group.contains(document.activeElement) || document.activeElement === trigger) setGroup(group, false);
       }, 180);

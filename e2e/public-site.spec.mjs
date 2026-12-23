@@ -1720,4 +1720,27 @@ test.describe("new public look", () => {
     await page.goto("/issues/core-web-vitals?look=new");
     await expect(page.locator("main h2", { hasText: "What a report shows for" })).toHaveCount(1);
   });
+
+  test("a click on a hover-opened menu keeps it open however long the pointer rested first", async ({
+    page,
+    isMobile
+  }) => {
+    test.skip(isMobile, "desktop menus");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    for (const path of ["/pricing?look=new", "/?look=new"]) {
+      await page.goto(path);
+      await page.waitForFunction(() => document.querySelector("#site-nav .site-nav-trigger"));
+      if (path === "/?look=new") await page.waitForFunction(() => document.querySelector("#site-nav[data-keys]"));
+      const trigger = page.locator(".site-nav-trigger").first();
+      await page.mouse.move(640, 700);
+      await trigger.hover();
+      await expect(trigger, path).toHaveAttribute("aria-expanded", "true");
+      const box = await trigger.boundingBox();
+      await page.waitForTimeout(900);
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    }
+  });
 });
