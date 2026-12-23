@@ -56,7 +56,7 @@ export async function checkCanonical({ base, fetcher, pages }) {
     const html = await response.text();
     if (response.status !== 200) fail(`${path} answered HTTP ${response.status}`);
     const canonical = html.match(/<link[^>]+rel="canonical"[^>]+href="([^"]+)"/i)?.[1] || "";
-    if (!canonical.startsWith(CANONICAL_ORIGIN)) fail(`${path} canonical is ${canonical || "missing"}`);
+    if (URL.parse(canonical)?.origin !== CANONICAL_ORIGIN) fail(`${path} canonical is ${canonical || "missing"}`);
   }
   return `canonicals point at ${CANONICAL_ORIGIN}`;
 }
