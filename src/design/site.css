@@ -160,7 +160,7 @@
   z-index: 60;
 }
 
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 961px) and (max-width: 1100px) {
   .site-nav-menu {
     grid-template-columns: 264px;
   }
@@ -253,7 +253,8 @@
   transform: rotate(90deg);
 }
 
-@media (max-width: 760px) {
+/* The phone menu takes over at 960px, where the full nav stops fitting on one row. Keep public/site.js and site-header-keys.js in step. */
+@media (max-width: 960px) {
   .site-header-inner {
     flex-wrap: wrap;
     padding-bottom: var(--space-8);
@@ -288,6 +289,14 @@
 
   .js .site-menu-button {
     display: inline-flex;
+  }
+
+  /* With the menu open the header matches the sheet below it, so no page shows through either. */
+  .site-header:has(.site-menu-button[aria-expanded="true"]) {
+    -webkit-backdrop-filter: none;
+    animation: none;
+    backdrop-filter: none;
+    background: var(--sheet-bg);
   }
 
   .js .site-header-inner {
