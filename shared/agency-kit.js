@@ -325,7 +325,7 @@ export function portalLoginHtml({
       <p class="cl-again"><a href="${escapeHtml(action)}">${escapeHtml(t("useDifferentEmail"))}</a></p>`
             : `<form class="portal-form" method="post" action="${escapeHtml(action)}">
         <label for="portal-email">${escapeHtml(t("workEmail"))}</label>
-        <input id="portal-email" name="email" type="email" autocomplete="email" dir="ltr" required${error ? ' aria-invalid="true" aria-describedby="portal-email-error"' : ""} />
+        <input id="portal-email" name="email" type="email" autocomplete="email" dir="ltr"${email ? ` value="${escapeHtml(email)}"` : ""} required${error ? ' aria-invalid="true" aria-describedby="portal-email-error"' : ""} />
         <button type="submit">${escapeHtml(t("emailLink"))}</button>
         ${error ? `<p class="error" id="portal-email-error" role="alert">${escapeHtml(error)}</p>` : ""}
       </form>`

@@ -108,7 +108,7 @@ export default function SharedBrief({ pathname }) {
   }
 
   return (
-    <main className="beta-shell shared-brief">
+    <main className={`beta-shell shared-brief${state.status === "error" ? " shared-brief-gone" : ""}`}>
       <header className="shared-brief-head">
         <a className="app-brand" href="/">
           SEO Fix Kit
@@ -117,7 +117,7 @@ export default function SharedBrief({ pathname }) {
       </header>
       {state.status === "error" ? (
         <section className="app-card shared-brief-error">
-          <h1>Brief unavailable</h1>
+          <h1>This brief isn’t available</h1>
           <StatusMessage tone="error">
             {state.error || "This link isn’t right. Ask the sender for a new one."}
           </StatusMessage>

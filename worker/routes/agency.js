@@ -1434,12 +1434,15 @@ export async function clientPortal(request, env, _params, origin, ctx) {
   const [action, value] = rest;
   if (request.method === "POST" && action === "login") {
     const form = await request.formData().catch(() => null);
-    const userEmail = normalizeEmail(String(form?.get("email") || ""));
+    const typed = String(form?.get("email") || "")
+      .trim()
+      .slice(0, 254);
+    const userEmail = normalizeEmail(typed);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail)) {
-      return htmlResponse(login({ error: clientText(workspaceLocale.language, "enterEmail") }), 400);
+      return htmlResponse(login({ error: clientText(workspaceLocale.language, "enterEmail"), email: typed }), 400);
     }
     const quota = await portalLoginQuota(request, env, userEmail);
-    if (!quota.ok) return htmlResponse(login({ error: quota.error }), 429);
+    if (!quota.ok) return htmlResponse(login({ error: quota.error, email: typed }), 429);
     const userHosts = await portalHosts(env, owner, userEmail);
     if (userHosts.length && env.EMAIL) {
       const token = randomToken();

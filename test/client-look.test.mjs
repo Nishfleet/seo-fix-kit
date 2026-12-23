@@ -77,6 +77,83 @@ test("the new-look report top shows score, change, sections and the first fixes,
     /<span class="cl-label" aria-hidden="true">Score trend<\/span><svg class="cl-spark"[^>]*aria-label="Score over the last 2 reports: 66, 71"/
   );
   assert.equal(shortClientDate("2026-11-08T00:00:00Z"), "8 Nov");
+  const undated = clientReportTopHtml({
+    t,
+    report: { score: 71, reportDelta: { summary: { scoreDelta: 5 }, previous: {} } }
+  });
+  assert.match(undated, /<span class="cl-change">\+5<\/span>/);
+  assert.doesNotMatch(undated, /since/);
+});
+
+test("printed critical and warning badges differ in colour, and missing titles and H1s say so", () => {
+  const html = buildWhiteLabelReportHtml({
+    branding,
+    report: {
+      url: "https://a.example/",
+      score: 60,
+      findings: [
+        { severity: "critical", title: "No title" },
+        { severity: "warning", title: "No alt text" }
+      ],
+      pageSummaries: [
+        { url: "https://a.example/", title: "Home", h1: "Welcome", score: 80 },
+        { url: "https://a.example/about", title: "", h1: "", score: 40 }
+      ]
+    }
+  });
+  const css = html.slice(0, html.indexOf("</style>"));
+  const rule = (name) => css.match(new RegExp(`\\n\\s*\\.${name} \\{([^}]*)\\}`))?.[1] || "";
+  assert.match(rule("badge-critical"), /#c23a2f/);
+  assert.match(rule("badge-warning"), /#c27a12/);
+  assert.match(html, /class="badge badge-critical"/);
+  assert.match(html, /class="badge badge-warning"/);
+  assert.match(rule("cell-missing"), /color: #c23a2f/);
+  const row = html.slice(html.indexOf("/about"));
+  assert.equal(row.slice(0, row.indexOf("</tr>")).match(/<span class="cell-missing">Missing<\/span>/g)?.length, 2);
+  assert.match(row.slice(0, row.indexOf("</tr>")), />40</);
+  const es = buildWhiteLabelReportHtml({
+    branding,
+    locale: { language: "es" },
+    report: { url: "https://a.example/", pageSummaries: [{ url: "https://a.example/", title: "Inicio", h1: "" }] }
+  });
+  assert.doesNotMatch(es, /cell-missing">/, "a column no page has stays hidden");
+  const de = buildWhiteLabelReportHtml({
+    branding,
+    locale: { language: "de" },
+    report: {
+      url: "https://a.example/",
+      pageSummaries: [
+        { url: "https://a.example/", title: "Start", h1: "Hallo" },
+        { url: "https://a.example/b", title: "B" }
+      ]
+    }
+  });
+  assert.match(de, /<span class="cell-missing">Fehlt<\/span>/);
+});
+
+test("the portal sign-in keeps the typed email after an error", () => {
+  const html = portalLoginHtml({ branding, action: "/portal/x/login", error: "Enter an email.", email: 'a@b"<i>' });
+  assert.match(
+    html,
+    /id="portal-email" name="email" type="email" autocomplete="email" dir="ltr" value="a@b&quot;&lt;i&gt;"/
+  );
+  assert.doesNotMatch(portalLoginHtml({ branding, action: "/portal/x/login" }), /value=/);
+});
+
+test("a dead shared brief link matches the report and proposal unavailable pages", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const jsx = await readFile(new URL("../src/pages/brief/SharedBrief.jsx", import.meta.url), "utf8");
+  const css = await readFile(new URL("../src/app.css", import.meta.url), "utf8");
+  assert.match(jsx, /<h1>This brief isn’t available<\/h1>/);
+  assert.doesNotMatch(jsx, /Brief unavailable/);
+  assert.match(jsx, /state\.status === "error" \? " shared-brief-gone"/);
+  const gone = css.match(/\n\.shared-brief-gone \{([^}]*)\}/)?.[1] || "";
+  assert.match(gone, /background: #fff;/);
+  const card = css.match(/\n\.shared-brief-gone \.shared-brief-error \{([^}]*)\}/)?.[1] || "";
+  assert.match(card, /background: #fff;/);
+  assert.match(card, /max-width: 400px;/);
+  assert.match(css, /\.shared-brief-gone \.shared-brief-error h1 \{[^}]*font-size: 22px;/);
+  assert.match(css, /\.shared-brief-gone \.shared-brief-error \.form-message\.error \{[^}]*font-size: 15px;/);
 });
 
 test("a proposal shows today's score and the score after the work together", () => {
@@ -502,7 +579,8 @@ test("shared report links carry an agency-branded preview card, and locked ones 
   assert.match(head, /<meta property="og:type" content="website" \/>/);
   assert.match(head, /<meta property="og:site_name" content="Northlight Digital" \/>/);
   assert.match(head, /<meta property="og:title" content="SEO audit report for acme\.example" \/>/);
-  assert.match(head, /<meta property="og:description" content="Score 71\/100 · checked Dec 20, 2026" \/>/);
+  assert.match(head, /<meta property="og:description" content="Score 71\/100 · checked 20 Dec 2026" \/>/);
+  assert.match(open, /Site crawl · 20 Dec 2026/, "the preview date reads like the page's own date");
   assert.match(head, /<meta property="og:url" content="https:\/\/reports\.northlight\.example\/r\/s1" \/>/);
   assert.match(head, /<meta property="og:image" content="https:\/\/cdn\.northlight\.example\/logo\.png" \/>/);
   assert.match(head, /<meta name="twitter:card" content="summary" \/>/);

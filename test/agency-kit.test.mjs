@@ -361,6 +361,9 @@ test("client portal: magic link, session, only the client's own reports, archive
     );
   assert.match(await (await portal("GET", base)).text(), /Email me a sign-in link/);
   await portal("POST", `${base}/login`, { form: { email: "stranger@example.com" } });
+  const typo = await portal("POST", `${base}/login`, { form: { email: 'boss@client"<x>' } });
+  assert.equal(typo.status, 400);
+  assert.match(await typo.text(), /value="boss@client&quot;&lt;x&gt;"/);
   const before = sent.length;
   await portal("POST", `${base}/login`, { form: { email: "boss@client.example" } });
   assert.equal(sent.length, before + 1);
@@ -785,6 +788,41 @@ test("a client link paused by a lapsed plan names the agency, and the agency see
   list = await call("GET", "/api/reports/client-report-0001/shares");
   assert.equal(list.status, 402);
   assert.equal((await list.json()).code, "PLAN_REQUIRED");
+});
+
+test("an expired or unknown client link keeps the agency's branding and hides the client's site and score", async () => {
+  const { db, env, call } = world();
+  await call("POST", "/api/branding", { agencyName: "Northlight Digital" });
+  const share = await (await call("POST", "/api/reports/client-report-0001/share", { clientName: "Client Co" })).json();
+  db.sqlite.prepare("UPDATE report_share_links SET expires_at = ?").run(new Date(Date.now() - 1000).toISOString());
+  const expired = await call("GET", `/r/${share.share.id}`);
+  assert.equal(expired.status, 404);
+  const html = await expired.text();
+  assert.match(html, /<meta property="og:site_name" content="Northlight Digital" \/>/);
+  assert.doesNotMatch(html, /SEO Fix Kit/);
+  assert.doesNotMatch(html, /client\.example|Client Co|>62</);
+
+  db.insert("report_domains", {
+    id: "dom-1",
+    owner_email: OWNER,
+    domain: "reports.northlight.example",
+    verification_token: "t",
+    status: "verified",
+    created_at: now(),
+    updated_at: now(),
+    verified_at: now()
+  });
+  for (const path of ["/r/00000000-0000-4000-8000-000000000000", "/r/not-a-link"]) {
+    const unknown = await app.fetch(new Request(`https://reports.northlight.example${path}`), env, ctx);
+    assert.equal(unknown.status, 404);
+    const page = await unknown.text();
+    assert.match(page, /og:site_name" content="Northlight Digital"/, path);
+    assert.doesNotMatch(page, /SEO Fix Kit/, path);
+  }
+  const stranger = await (
+    await app.fetch(new Request(`${ORIGIN}/r/00000000-0000-4000-8000-000000000000`), env, ctx)
+  ).text();
+  assert.match(stranger, /og:site_name" content="SEO Fix Kit"/);
 });
 
 test("a proposal carries a dated next step: the client page shows it, and the agency is reminded in the app once it passes unanswered", async () => {

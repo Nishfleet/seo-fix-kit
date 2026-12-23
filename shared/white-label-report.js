@@ -13,7 +13,7 @@ import { publicUrlStatus } from "./url-safety.js";
 import { cleanText, signed } from "./text.js";
 import { bareHost } from "./url.js";
 import { CLIENT_LOOK_CSS, CLIENT_LOOK_SCRIPT } from "./client-look.js";
-import { clientReportTopHtml } from "./client-look-blocks.js";
+import { clientReportTopHtml, shortClientDate } from "./client-look-blocks.js";
 import { rankTrend } from "./rank-trend.js";
 import { reportReviewThemes } from "./review-themes.js";
 
@@ -196,7 +196,10 @@ export function buildWhiteLabelReportHtml({
     description:
       served || !checkedOn
         ? t("ogShared", { agency: cleanBrand.agencyName })
-        : t("ogReportDescription", { score: Number(report.score || 0), date: checkedOn }),
+        : t("ogReportDescription", {
+            score: Number(report.score || 0),
+            date: shortClientDate(report.scannedAt || report.createdAt, t.language, { year: true })
+          }),
     url: reportUrl
   });
   return fullHtml({
@@ -545,6 +548,9 @@ function fullHtml({ title, branding, body, language = "en", social = "" }) {
         padding: 5px 9px;
         text-transform: uppercase;
       }
+      .badge-critical { background: color-mix(in srgb, #c23a2f 10%, #fff); color: color-mix(in srgb, #c23a2f 80%, #000); }
+      .badge-warning { background: color-mix(in srgb, #c27a12 10%, #fff); color: color-mix(in srgb, #c27a12 65%, #000); }
+      .cell-missing { color: #c23a2f; }
       table { border-collapse: collapse; width: 100%; }
       th, td { border-bottom: 1px solid var(--line); font-size: 14px; padding: 12px 10px; text-align: start; vertical-align: top; }
       th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
@@ -1622,6 +1628,10 @@ function pagesTable(pages, t = clientTranslator("en")) {
     return count === "" ? -1 : count;
   };
   const sorted = [...pages].sort((a, b) => problems(b) - problems(a));
+  const cellHtml = (key, value) =>
+    value === "" && (key === "colTitle" || key === "H1")
+      ? `<span class="cell-missing">${escapeHtml(t("cellMissing"))}</span>`
+      : escapeHtml(value);
   const heads = columns.map(([key]) => cell("th", key, escapeHtml(key === "H1" ? key : t(key)))).join("");
   return `
     <table class="pages-table">
@@ -1634,7 +1644,7 @@ function pagesTable(pages, t = clientTranslator("en")) {
             (page) => `
           <tr>
             <td>${pagePath(page.url || "")}</td>
-            ${columns.map(([key, read]) => cell("td", key, escapeHtml(read(page)))).join("")}
+            ${columns.map(([key, read]) => cell("td", key, cellHtml(key, read(page)))).join("")}
           </tr>
         `
           )
