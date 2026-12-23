@@ -640,9 +640,11 @@
     padding-block: 12px;
   }
 
+  /* A phone has no Worst problem column, so the problem under the path wraps instead of being cut short. */
   :root[data-look="new"] .nl-home-loser-sub {
     margin-top: 2px;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 }
 

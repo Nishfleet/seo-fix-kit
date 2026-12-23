@@ -568,7 +568,8 @@ const server = http.createServer(async (request, response) => {
         busy,
         busyDrop,
         findings,
-        servedError
+        servedError,
+        home
       } = JSON.parse((await readBody(request)).toString());
       const id = seedId("acme-widgets-example");
       const rehost = (value) =>
@@ -584,7 +585,11 @@ const server = http.createServer(async (request, response) => {
       const fixturePlan = rehost(FIXTURE_PLAN);
       const report = {
         ...fixtureReport,
-        summary: { ...fixtureReport.summary, scoring: scoreBreakdown(REPORT_FIXTURE.findings) },
+        summary: {
+          ...fixtureReport.summary,
+          scoring: scoreBreakdown(REPORT_FIXTURE.findings),
+          ...(home ? { home } : {})
+        },
         repairPlan: searchPerformance ? rankRepairPlanBySearchValue(fixturePlan, searchPerformance) : fixturePlan,
         ...(searchPerformance ? { searchPerformance } : {}),
         ...(keywordVolumes ? { keywordVolumes } : {}),
