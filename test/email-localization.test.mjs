@@ -87,12 +87,38 @@ const BUILDS = {
         t
       }),
     (t) => buildPaymentFailed({ appOrigin: ORIGIN, offerKey: PRO, stillActive: true, t }),
-    (t) => buildPaymentFailed({ appOrigin: ORIGIN, offerKey: AGENCY, followUpDay: 3, t }),
-    (t) => buildPaymentFailed({ appOrigin: ORIGIN, offerKey: PRO, followUpDay: 7, t }),
+    (t) =>
+      buildPaymentFailed({
+        appOrigin: ORIGIN,
+        offerKey: AGENCY,
+        followUpDay: 3,
+        amountMinor: 24900,
+        currency: "USD",
+        failedAt: "2026-12-05T09:30:00Z",
+        t
+      }),
+    (t) =>
+      buildPaymentFailed({
+        appOrigin: ORIGIN,
+        offerKey: PRO,
+        followUpDay: 7,
+        amountMinor: 2900,
+        currency: "EUR",
+        failedAt: "2026-12-05T09:30:00Z",
+        t
+      }),
     (t) => buildPaymentFailed({ appOrigin: ORIGIN, offerKey: PRO, shopify: true, t })
   ],
   buildRecovered: [
-    (t) => buildRecovered({ appOrigin: ORIGIN, offerKey: PRO, t }),
+    (t) =>
+      buildRecovered({
+        appOrigin: ORIGIN,
+        offerKey: PRO,
+        amountMinor: 2900,
+        currency: "EUR",
+        paidAt: "2026-12-05T09:30:00Z",
+        t
+      }),
     (t) => buildRecovered({ appOrigin: ORIGIN, offerKey: PRO, resumed: true, t })
   ],
   buildPaused: [
@@ -935,6 +961,26 @@ test("emails agree with themselves: counts, dates, plurals, labels and links", a
   assert.doesNotMatch(cancelled.text, /Pick a reason below/);
   assert.match(cancelled.text, /Tell us with the button below/);
   assert.doesNotMatch((await en(BUILDS.buildTrialEnding[0])).text, /Keep going and nothing changes/);
+  const paused = await en(OWNER_BUILDS.buildAutopilotEmail[3]);
+  assert.equal(paused.subject, "Autopilot is paused on acme.dev");
+  assert.match(paused.html, />Autopilot is paused on acme\.dev<\/p><p[^>]*>More than half of last run/, "reason first");
+  assert.match(paused.html, /href="https:\/\/seofixkit\.com\/beta\/reports\/r1"[^>]*>Turn Autopilot back on</);
+  assert.match(paused.text, /^Autopilot is paused on acme\.dev\n\nMore than half/);
+  assert.doesNotMatch(paused.subject, /kept 1 of 4/);
+  assert.match((await en(BUILDS.buildRecovered[0])).text, /^Amount: €29\.00\nPaid on: 5 Dec 2026$/m);
+  assert.doesNotMatch((await en(BUILDS.buildRecovered[1])).text, /Paid on/);
+  for (const reminder of [BUILDS.buildPaymentFailed[2], BUILDS.buildPaymentFailed[3]])
+    assert.match((await en(reminder)).text, /^Amount: [$€][\d.,]+\nFailed on: 5 Dec 2026$/m);
+  assert.doesNotMatch(twice.html, />Fixed<\/div>|>New<\/div>/, "zero rows hide beside critical changes");
+  const moved = await en(audit({ reportDelta: delta({ scoreDelta: 6, fixed: 2 }) }));
+  assert.match(moved.html, />82 <span[^>]*>out of 100 \(\+6\)<\/span>/);
+  assert.match(moved.html, />Fixed<\/div>/);
+  assert.doesNotMatch(moved.html, />New<\/div>/);
+  const movedNew = await en(audit({ reportDelta: delta({ scoreDelta: 6, fixed: 2 }), look: "new" }));
+  assert.match(movedNew.html, />82 <span[^>]*>out of 100 \(\+6\)<\/span>/);
+  const flat = await en(audit({ reportDelta: delta() }));
+  assert.match(flat.html, />Fixed<\/div>/, "with no change at all the zero rows stay");
+  assert.match(flat.html, />82 <span[^>]*>out of 100<\/span>/);
   const oneRecord = await en(OWNER_BUILDS.buildDeletionEmail[1]);
   assert.match(oneRecord.text, /We kept your payment record, which/);
   assert.match(

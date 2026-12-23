@@ -84,6 +84,51 @@ test("a failed renewal and a cancellation each get one email, and the digest cou
   );
 });
 
+test("payment reminders and the recovered email show the amount and date from the stored webhook", async () => {
+  const { sendLifecycleEmails } = await import("../worker/lib/lifecycle-emails.js");
+  const db = createTestD1();
+  const sent = [];
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "hello@seofixkit.com",
+    EMAIL: { send: async (message) => sent.push(message) }
+  };
+  const event = (id, owner, kind, eventType, daysAgo, amount) => {
+    db.insert("offer_entitlement_events", {
+      id,
+      entitlement_id: `ent-${id}`,
+      owner_email: owner,
+      offer_key: "proof_monitoring",
+      event: kind,
+      from_status: kind === "subscription_active" ? "on_hold" : "active",
+      to_status: kind === "subscription_active" ? "active" : "on_hold",
+      detail_json: JSON.stringify({ eventType, webhookId: `wh-${id}` }),
+      created_at: iso(daysAgo)
+    });
+    db.insert("dodo_webhook_events", {
+      webhook_id: `wh-${id}`,
+      event_type: eventType,
+      status: "processed",
+      payload_json: JSON.stringify({ data: { recurring_pre_tax_amount: amount, currency: "USD" } }),
+      first_received_at: iso(daysAgo),
+      last_received_at: iso(daysAgo),
+      created_at: iso(daysAgo),
+      updated_at: iso(daysAgo)
+    });
+  };
+  event("d1", "late@acme.dev", "subscription_inactive", "subscription.on_hold", 3.5, 9900);
+  event("r0", "back@acme.dev", "subscription_inactive", "subscription.on_hold", 1, 4900);
+  event("r1", "back@acme.dev", "subscription_active", "subscription.active", 0, 4900);
+
+  await sendLifecycleEmails(env);
+  const reminder = sent.find((m) => m.to === "late@acme.dev");
+  assert.equal(reminder.subject, "Your Pro payment still needs a new card");
+  assert.match(reminder.text, /^Amount: \$99\.00\nFailed on: \d{1,2} [A-Z][a-z]{2} \d{4}$/m);
+  const recovered = sent.find((m) => m.to === "back@acme.dev" && /back on/.test(m.subject));
+  assert.match(recovered.text, /^Amount: \$49\.00\nPaid on: \d{1,2} [A-Z][a-z]{2} \d{4}$/m);
+  assert.match(recovered.html, />Paid on<\/td>/);
+});
+
 test("a delivered Fix Pack earns one Pro email, a lapsed subscriber one win-back, and an unused plan one nudge a month", async () => {
   const { sendLifecycleEmails } = await import("../worker/lib/lifecycle-emails.js");
   const db = createTestD1();

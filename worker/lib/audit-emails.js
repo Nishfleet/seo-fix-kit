@@ -406,12 +406,18 @@ function buildAuditEmail({
   const kicker = t(scheduled ? "Scheduled check" : "Audit finished");
   const kickerLine = scheduled ? t(`Scheduled check: ${host}`) : t(`Audit finished: ${host}`);
   const scoreLine = delta && scoreDelta ? t(`Score: ${score} (${change} since last check)`) : t(`Score: ${score}`);
+  const changeRows = criticalCount || fixedCount || newCount;
   const stats = delta
     ? [
-        [t("Score"), `${score}`, scoreDelta > 0 ? GOOD : scoreDelta < 0 ? BAD : INK, scoreDelta ? change : ""],
+        [
+          t("Score"),
+          `${score}`,
+          scoreDelta > 0 ? GOOD : scoreDelta < 0 ? BAD : INK,
+          scoreDelta ? `${t("out of 100")} (${change})` : t("out of 100")
+        ],
         criticalCount ? [t("Critical changes"), String(criticalCount), BAD, ""] : null,
-        [t("Fixed"), String(fixedCount), fixedCount ? GOOD : INK, ""],
-        [t("New"), String(newCount), newCount ? BAD : INK, ""],
+        fixedCount || !changeRows ? [t("Fixed"), String(fixedCount), fixedCount ? GOOD : INK, ""] : null,
+        newCount || !changeRows ? [t("New"), String(newCount), newCount ? BAD : INK, ""] : null,
         criticalCount ? null : [t("Still open"), String(stillOpen), INK, ""]
       ].filter((stat) => stat !== null)
     : [
