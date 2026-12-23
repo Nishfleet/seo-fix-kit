@@ -49,8 +49,7 @@ export async function bingGet(method, params, apiKey) {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const message = cleanText(payload?.Message || payload?.message || "", 200);
-    const invalidKey =
-      response.status === 401 || response.status === 403 || /api ?key|not authori[sz]ed|unauthori[sz]ed/i.test(message);
+    const invalidKey = response.status === 401 || response.status === 403 || /\bInvalidApiKey\b/.test(message);
     throw new BingApiError(
       invalidKey
         ? "Bing Webmaster Tools rejected the saved API key. Paste a new one on the Sites page."

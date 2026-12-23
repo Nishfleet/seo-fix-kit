@@ -240,3 +240,24 @@ test("Google sitemap submit needs the opt-in permission, which is only offered w
     400
   );
 });
+
+test("Bing calls a key invalid only when Bing says so, not when a throttle message mentions the key", async (t) => {
+  const { BingApiError, bingGet } = await import("../worker/lib/bing-webmaster.js");
+  const answers = [
+    [400, { ErrorCode: 4, Message: "ThrottleUser: this API key has made too many calls" }, false],
+    [400, { ErrorCode: 3, Message: "ERROR!!! InvalidApiKey" }, true],
+    [401, { Message: "Unauthorized" }, true],
+    [403, {}, true],
+    [500, { Message: "Internal error for api key lookup" }, false]
+  ];
+  const realFetch = globalThis.fetch;
+  t.after(() => (globalThis.fetch = realFetch));
+  for (const [status, body, invalid] of answers) {
+    globalThis.fetch = async () => Response.json(body, { status });
+    await assert.rejects(
+      bingGet("GetUserSites", {}, "k".repeat(32)),
+      (error) => error instanceof BingApiError && error.invalidKey === invalid,
+      `${status} ${JSON.stringify(body)}`
+    );
+  }
+});
