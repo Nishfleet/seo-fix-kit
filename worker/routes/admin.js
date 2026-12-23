@@ -505,10 +505,10 @@ async function updateFixRequestAdmin(request, env) {
     ? JSON.stringify(finalReportStatus.beforeAfterSummary)
     : existing.before_after_summary_json || "";
 
-  await env.WAITLIST_DB.prepare(
+  const saved = await env.WAITLIST_DB.prepare(
     `UPDATE fix_requests SET status = ?, assigned_to = ?, admin_note = ?, customer_note = ?, delivery_url = ?,
       final_report_id = ?, due_at = ?, next_update_at = ?, status_reason = ?, in_progress_at = ?, delivered_at = ?,
-      before_after_summary_json = ?, updated_at = ? WHERE id = ?`
+      before_after_summary_json = ?, updated_at = ? WHERE id = ? AND status IS ? AND updated_at IS ?`
   )
     .bind(
       requestedStatus,
@@ -524,9 +524,17 @@ async function updateFixRequestAdmin(request, env) {
       deliveredAt,
       beforeAfterSummaryJson,
       now,
-      id
+      id,
+      existing.status,
+      existing.updated_at
     )
     .run();
+  if (!saved?.meta?.changes) {
+    return jsonNoStore(
+      { error: "This order changed while you were editing it. Reload it and try again.", code: "FIX_REQUEST_CHANGED" },
+      409
+    );
+  }
   await syncRepairProposalDeliveryState(env, {
     fixRequestId: id,
     status: requestedStatus,
