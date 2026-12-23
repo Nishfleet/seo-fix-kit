@@ -29,6 +29,14 @@
           document.documentElement.dataset.theme = "light";
         }
       } catch (error) {}
+      try {
+        var look = new URLSearchParams(location.search).get("look");
+        if (
+          location.pathname === "/" &&
+          (look === "new" || (look !== "old" && localStorage.getItem("seofixkit-look") === "new"))
+        )
+          document.documentElement.setAttribute("data-boot", "new");
+      } catch (error) {}
     </script>
     <meta property="og:title" content="SEO Fix Kit: Google and AI search audit that checks its work" />
     <meta

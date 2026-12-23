@@ -27,7 +27,7 @@ export function SiteHeader({ navEnd = null }) {
   }, []);
 
   useEffect(() => {
-    if (open) navRef.current?.querySelector("a[href], button")?.focus();
+    if (open) navRef.current?.querySelector("a[href], button")?.focus({ preventScroll: true });
   }, [open]);
 
   return (

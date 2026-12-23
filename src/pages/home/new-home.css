@@ -521,7 +521,7 @@
   vertical-align: 0.15em;
 }
 
-.nh .home-proof-copy p {
+.nh .home-proof-copy p:not(.home-label) {
   color: var(--ink-2);
   font-size: 17px;
   line-height: 1.6;
@@ -1178,6 +1178,7 @@
 .nh .home-also {
   color: var(--ink-2);
   font-size: 15px;
+  line-height: 1.6;
   margin: 12px 0 16px;
   max-width: 44ch;
 }
@@ -1442,4 +1443,12 @@
   align-items: center;
   display: inline-flex;
   min-height: 40px;
+}
+
+.nh .crawl-demo-score {
+  white-space: nowrap;
+}
+
+.nh [id] {
+  scroll-margin-top: 88px;
 }

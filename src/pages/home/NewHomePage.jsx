@@ -115,6 +115,8 @@ export function NewHomePage() {
       input.focus();
     };
     document.addEventListener("invalid", invalid, true);
+    const anchor = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (anchor) requestAnimationFrame(() => anchor.scrollIntoView());
     return () => {
       document.removeEventListener("invalid", invalid, true);
       delete root.dataset.theme;

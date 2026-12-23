@@ -3233,3 +3233,31 @@
     min-height: 40px;
   }
 }
+
+/* Round 11. */
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) main .split-verdict {
+    white-space: normal;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .stack-table tr:has(> :nth-child(2):last-child) > td {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 480px) {
+  :root[data-look="new"] body:has(.site-header) .demo-focal-ruled {
+    display: block;
+    margin-left: 0;
+  }
+}
+
+/* Round 12. */
+:root[data-look="new"] body:has(.site-header) main .code-copy {
+  background: #ffffff;
+  box-shadow: 0 0 0 4px #f5f7fa;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.api-op, section.band[id^="tag-"]) > p {
+  max-width: 68ch;
+}
