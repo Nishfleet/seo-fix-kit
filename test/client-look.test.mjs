@@ -87,8 +87,12 @@ test("a proposal shows today's score and the score after the work together", () 
     html,
     /<span class="nl-only cl-move" aria-hidden="true"><b>71<\/b><i>→<\/i><b class="cl-after">88<\/b><\/span>/
   );
-  assert.match(html, /<span class="nl-only"> ·&nbsp;a\.example<\/span>/);
-  assert.doesNotMatch(proposalHtml({ branding, proposal: { title: "Plan", items: [] } }), / · <\/span>/);
+  assert.match(
+    html,
+    /<p class="client-line client-host nl-only">a\.example<\/p>/,
+    "the host sits on its own line, so no separator dangles"
+  );
+  assert.doesNotMatch(proposalHtml({ branding, proposal: { title: "Plan", items: [] } }), /class="[^"]*client-host/);
 });
 
 test("portal home says why older audits have no listed report", async () => {

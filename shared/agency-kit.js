@@ -244,7 +244,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       <div>
         <p class="eyebrow cl-old">${e("proposalEyebrow")}</p>
         <h1>${escapeHtml(proposal.title)}</h1>
-        <p class="client-line">${e("proposalFor", { client, agency: brand.agencyName })}${proposal.host ? `<span class="nl-only"> ·&nbsp;${escapeHtml(proposal.host)}</span>` : ""}</p>
+        <p class="client-line">${e("proposalFor", { client, agency: brand.agencyName })}</p>${proposal.host ? `<p class="client-line client-host nl-only">${escapeHtml(proposal.host)}</p>` : ""}
         ${proposal.note ? `<p>${escapeHtml(proposal.note)}</p>` : ""}
       </div>
       <aside class="score-card"><span>${e("scoreAfter")}</span><strong>${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</strong><small>/100</small><span class="nl-only cl-move" aria-hidden="true"><b>${escapeHtml(String(proposal.score ?? 0))}</b><i>→</i><b class="cl-after">${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</b></span></aside>

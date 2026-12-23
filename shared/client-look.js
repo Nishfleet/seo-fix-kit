@@ -19,6 +19,8 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .cover h1 { font-size: 32px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; margin: 0 0 8px; }
   ${N} .cover p { font-size: 15px; line-height: 1.55; }
   ${N} .client-line { color: var(--muted) !important; font-weight: 500; margin-bottom: 8px !important; }
+  ${N} .client-line:has(+ .client-host) { margin-bottom: 0 !important; }
+  ${N} .client-host { font-size: 14px; font-weight: 400; }
   ${N} .eyebrow { color: var(--muted) !important; font-size: 13px !important; font-weight: 500; letter-spacing: 0; margin: 0 0 6px !important; text-transform: none; }
   ${N} .score-card { align-items: flex-end; background: none; border: 0; border-inline-start: 1px solid var(--line); border-radius: 0; color: var(--ink); justify-content: flex-start; min-height: 0; padding: 0 0 0 24px; text-align: end; }
   ${N} .score-card span, ${N} .score-card small { color: var(--muted); font-size: 13px; font-weight: 500; }
@@ -153,6 +155,7 @@ export const CLIENT_LOOK_CSS = `<style>
     ${N} .cover h1 { font-size: 26px; }
     ${N} .score-card { align-items: flex-start; border-inline-start: 0; border-top: 1px solid var(--line); padding: 16px 0 0; text-align: start; }
     ${N} .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    ${N} .proposal-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     ${N} .metric { border-inline-start: 0; padding: 10px 0; }
   }
 </style>`;
