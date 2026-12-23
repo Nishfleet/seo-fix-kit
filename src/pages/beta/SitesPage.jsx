@@ -105,7 +105,7 @@ function AddSite({ isFounder, onSiteClaim, onSiteHostChange, siteHost, siteMessa
           Add a site <HelpLink article="verify-site" label="Verify your site" />
         </h2>
       </div>
-      <div className="sites-add-choice" role="radiogroup" aria-label="How many sites">
+      <div className="sites-add-choice nl-seg" role="radiogroup" aria-label="How many sites">
         {[
           ["one", "One site"],
           ["many", "Add many sites at once"]
