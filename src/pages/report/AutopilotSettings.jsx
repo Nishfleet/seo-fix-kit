@@ -9,7 +9,8 @@ const RUN_LABELS = {
   failed: "Didn’t run",
   rate_limited: "CMS busy, trying again next run",
   left_changed: "Couldn’t finish, some pages changed",
-  waiting: "Waiting for the next audit"
+  waiting: "Waiting for the next audit",
+  publish_held: "Held back: your site has unpublished changes"
 };
 
 const when = (value) =>
@@ -96,6 +97,8 @@ export default function AutopilotSettings({ reportId, connectionId }) {
               {run.detail?.leftChanged?.length > 0 && (
                 <>, {run.detail.leftChanged.length} still changed in your CMS (use Try undo again on that change)</>
               )}
+              {run.status === "publish_held" && run.detail?.error && <>. {run.detail.error}</>}
+              {run.detail?.publishHeld && <>. {run.detail.publishHeld}</>}
             </li>
           ))}
         </ul>

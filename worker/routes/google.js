@@ -2,13 +2,7 @@ import { adsAccountReady } from "../lib/google-ads.js";
 import { paidDataCovers } from "../lib/spend-budget.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { stringifySetCookie } from "cookie";
-import {
-  DOMAIN_PATTERN,
-  hostKey,
-  pickAnalyticsProperty,
-  pickSearchConsoleSite,
-  platformProperty
-} from "../../shared/search-data.js";
+import { DOMAIN_PATTERN, hostKey, pickSearchConsoleSite, platformProperty } from "../../shared/search-data.js";
 import { pacificDate } from "../../shared/search-pulse.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import {
@@ -20,6 +14,7 @@ import {
   authorizationUrl,
   disconnectGoogle,
   exchangeCode,
+  findAnalyticsProperty,
   googleConfigured,
   grantedScopes,
   listAnalyticsProperties,
@@ -28,6 +23,7 @@ import {
   openSecret,
   querySearchAnalytics,
   pkcePair,
+  readAnalyticsProperty,
   randomState,
   saveGoogleConnection,
   saveSiteLink,
@@ -226,6 +222,7 @@ export async function getGoogleProperties(request, env) {
     );
     const sites = listed.filter((site) => !platformProperty(site.siteUrl));
     const host = hostKey(new URL(request.url).searchParams.get("host") || "");
+    const matched = host ? await findAnalyticsProperty(result.accessToken, properties, host) : null;
     return jsonNoStore({
       sites,
       platforms: platformList(listed),
@@ -239,7 +236,7 @@ export async function getGoogleProperties(request, env) {
         ? {
             host,
             gscSiteUrl: pickSearchConsoleSite(sites, host),
-            ga4PropertyId: pickAnalyticsProperty(properties, host)?.property || ""
+            ga4PropertyId: matched?.property || ""
           }
         : null
     });
@@ -308,14 +305,17 @@ export async function saveGoogleSiteLink(request, env) {
   }
   const result = await connectedAccess(request, env);
   if (result.response) return result.response;
-  let lists;
-  try {
-    lists = await propertiesFor(result.accessToken, grantedScopes(result.connection.scopes));
-  } catch {
+  const scopes = grantedScopes(result.connection.scopes);
+  const { gscSiteUrl, ga4PropertyId } = parsed.data;
+  const lookups = await Promise.all([
+    gscSiteUrl && scopes.searchConsole ? listSearchConsoleSites(result.accessToken) : [],
+    ga4PropertyId && scopes.analytics ? readAnalyticsProperty(result.accessToken, ga4PropertyId) : null
+  ]).catch(() => null);
+  if (!lookups) {
     return jsonNoStore({ error: "Google did not list your properties. Try again.", code: "GOOGLE_UNAVAILABLE" }, 502);
   }
-  const { gscSiteUrl, ga4PropertyId } = parsed.data;
-  const chosenSite = gscSiteUrl ? lists.sites.find((site) => site.siteUrl === gscSiteUrl) : null;
+  const [sites, property] = lookups;
+  const chosenSite = gscSiteUrl ? sites.find((site) => site.siteUrl === gscSiteUrl) : null;
   if (gscSiteUrl && !chosenSite) {
     return jsonNoStore(
       { error: "That Search Console property is not in your Google account.", field: "gscSiteUrl" },
@@ -331,7 +331,6 @@ export async function saveGoogleSiteLink(request, env) {
       400
     );
   }
-  const property = lists.properties.find((item) => item.property === ga4PropertyId);
   if (ga4PropertyId && !property) {
     return jsonNoStore({ error: "That GA4 property is not in your Google account.", field: "ga4PropertyId" }, 400);
   }

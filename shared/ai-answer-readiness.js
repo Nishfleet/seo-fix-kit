@@ -1,3 +1,4 @@
+import { cloudflareInsightsNotice } from "./cloudflare-insights.js";
 import { hasNoindex } from "./robots-directives.js";
 import { addAgentReadinessRepairs, agentReadinessCheck, agentReadinessPenalty } from "./agent-readiness.js";
 import { addAgentJobRepairs, agentJobsCheck, agentJobsPenalty } from "./agent-jobs.js";
@@ -778,6 +779,11 @@ function aiReadinessRepairOpportunities(checks, trafficIndex) {
 
   addAeoRepairs(checks, add);
   addAgentReadinessRepairs(checks.agentReadiness, add);
+  const insights = cloudflareInsightsNotice({
+    onCloudflare: checks.agentReadiness?.cloudflare,
+    homeUrl: checks.agentReadiness?.homeUrl
+  });
+  if (insights) add({ ...insights, severity: "notice", confidence: "verified" });
   addAgentToolQualityRepairs(checks.agentToolQuality, add);
   addAgentJobRepairs(checks.agentJobs, add);
 

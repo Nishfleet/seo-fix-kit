@@ -33,7 +33,7 @@ export function checksIndexHtml(origin) {
     origin,
     path: "/checks",
     title: `All ${summary.total} checks in an SEO Fix Kit audit`,
-    description: `The full, counted list of the ${summary.total} checks SEO Fix Kit runs: ${summary.critical} critical, ${summary.warning} warnings and ${summary.notice} notices across ${summary.areas.length} areas, from titles and canonicals to accessibility, AI crawlers and stores.`,
+    description: `All ${summary.total} checks SEO Fix Kit runs, counted by severity: ${summary.critical} critical, ${summary.warning} warnings and ${summary.notice} notices. They cover ${summary.areas.length} areas, from titles to AI crawlers.`,
     eyebrow: "Check catalogue",
     heading: `${summary.total} checks, counted and listed`,
     lead: "Every problem an audit can report, grouped by area with its severity. The list is generated from the audit code, so the count is the real count. Checks with an explanation link to the issue library.",

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { aiPausedResponse, installAiFetchGuard, isAiBudgetError } from "./lib/ai-spend-guard.js";
 import { coverageResponse } from "./lib/answer-coverage.js";
 import { useShopifyEgress } from "./lib/shopify-egress.js";
+import { EMAIL_EVENTS_QUEUE, handleEmailEvents } from "./lib/email-guard.js";
 import { isOwnPrivatePath } from "../shared/user-pages.js";
 import { isEmailConfigured } from "../shared/fulfillment.js";
 import { VERSION } from "../shared/audit-basics.js";
@@ -30,8 +31,9 @@ import { listedPlanPrice, loadPublicPlans } from "./lib/plan-pricing.js";
 import { ownRobotsTxt } from "../shared/ai-access-policy.js";
 import { OFFER_KEYS } from "../shared/offers.js";
 import { approvedQuotes } from "./lib/customer-quotes.js";
-import { LOCALES, LOCALIZED_PATHS, localizedPath } from "../shared/localized-pages.js";
+import { LOCALES, LOCALIZED_PATHS, localizedPath, parseLocalizedPath } from "../shared/localized-pages.js";
 import {
+  isLocalizedPageReady,
   localizedPageResponse,
   localizedSitemap,
   refreshLocalizedPages,
@@ -55,7 +57,7 @@ import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { registerSelfFetch } from "./lib/self-fetch.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import * as status from "./routes/status.js";
-import { recordOpsReport } from "./lib/reliability.js";
+import { getCronHealth, recordOpsReport } from "./lib/reliability.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import { pingIndexingApi } from "./lib/verticals.js";
@@ -78,7 +80,9 @@ import { withDodoProducts } from "./lib/dodo-products.js";
 import { SOCIAL_LEADS_ENABLED } from "../shared/feature-switches.js";
 import {
   isPageRequest,
+  jsonErrorResponse,
   maintenanceOn,
+  malformedUrlResponse,
   maintenanceResponse,
   openDuringMaintenance,
   requestReference,
@@ -279,6 +283,8 @@ const requestFixPack = lazy(load_billing, "requestFixPack");
 const requestAgencyCheckout = lazy(load_billing, "requestAgencyCheckout");
 const requestMonitoringCheckout = lazy(load_billing, "requestMonitoringCheckout");
 const requestRepairSprintCheckout = lazy(load_billing, "requestRepairSprintCheckout");
+const load_answer_model_compare = () => import("./routes/answer-model-compare.js");
+const compareModelsAdmin = lazy(load_answer_model_compare, "compareModelsAdmin");
 const load_admin = () => import("./routes/admin.js");
 const admin = {
   createAdminBetaSession: lazy(load_admin, "createAdminBetaSession"),
@@ -301,6 +307,11 @@ const packaging = {
   listDiscountRequests: lazy(load_packaging, "listDiscountRequests"),
   approveDiscountRequest: lazy(load_packaging, "approveDiscountRequest"),
   declineDiscountRequest: lazy(load_packaging, "declineDiscountRequest")
+};
+const load_email_health = () => import("./routes/email-health.js");
+const emailHealthRoutes = {
+  getEmailHealth: lazy(load_email_health, "getEmailHealth"),
+  changeEmailSuppression: lazy(load_email_health, "changeEmailSuppression")
 };
 const load_shopify_refunds = () => import("./routes/shopify-refunds.js");
 const shopifyRefunds = {
@@ -1188,7 +1199,9 @@ for (const path of LOCALIZED_PATHS) {
 }
 
 for (const lang of LOCALES) {
-  app.get(`/${lang}`, (c) => c.redirect(`/${lang}/`, 301));
+  app.get(`/${lang}`, async (c) =>
+    (await isLocalizedPageReady(c.env, lang, "/")) ? c.redirect(`/${lang}/`, 301) : c.notFound()
+  );
   for (const path of LOCALIZED_PATHS) {
     app.get(localizedPath(lang, path), async (c) => {
       const origin = originOf(c);
@@ -1292,6 +1305,7 @@ app.get("/api/edge-check", (c) => {
 });
 app.get("/api/status", route(status.getStatusJson));
 app.all("/api/deep-health", route(getDeepHealth));
+app.get("/api/health/cron", route(getCronHealth));
 app.post("/api/ops/report", route(recordOpsReport));
 app.post("/api/ops/test-alert", route(admin.sendTestOpsAlert));
 
@@ -1978,6 +1992,10 @@ app.get("/admin/funnel", route(admin.getFunnelSummary));
 app.get("/admin/metrics/revenue", route(getRevenueMetrics));
 app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
 app.post("/admin/invites", route(admin.createInvite));
+app.post(
+  "/admin/ai-visibility/compare-models",
+  route((request, env) => compareModelsAdmin(request, env))
+);
 app.post("/admin/reviewer-access", route(grantReviewerAccess));
 app.delete("/admin/reviewer-access", route(revokeReviewerAccess));
 app.patch("/admin/fix-requests/:id", route(admin.updateFixRequestAdmin));
@@ -2023,6 +2041,8 @@ app.get("/api/sso/:provider/start", paramRoute(sso.startSso));
 app.get("/api/sso/:provider/callback", paramRoute(sso.finishSso));
 app.get("/admin/discount-requests", route(packaging.listDiscountRequests));
 app.get("/admin/shopify-purchases", route(shopifyRefunds.listShopifyPurchases));
+app.get("/admin/email-health", route(emailHealthRoutes.getEmailHealth));
+app.post("/admin/email-suppressions", route(emailHealthRoutes.changeEmailSuppression));
 app.post("/admin/shopify-refunds", route(shopifyRefunds.recordShopifyRefund));
 app.post("/admin/discount-requests/:id/approve", paramRoute(packaging.approveDiscountRequest));
 app.post("/admin/discount-requests/:id/decline", paramRoute(packaging.declineDiscountRequest));
@@ -2526,11 +2546,11 @@ app.get("/", async (c) => {
 app.notFound(async (c) => {
   const { pathname } = new URL(c.req.url);
   if (API_PREFIXES.some((prefix) => pathname.startsWith(prefix)))
-    return json({ error: "Not found.", code: "NOT_FOUND" }, 404);
+    return jsonErrorResponse(c.req.raw, { error: "Not found.", code: "NOT_FOUND" }, 404);
   const asset = await c.env.ASSETS.fetch(c.req.raw);
   if (asset.status === 404 && slashlessTarget(c.req.raw)) return c.redirect(slashlessTarget(c.req.raw), 301);
   if (asset.status === 404 && wantsJsonNotFound(c.req.raw))
-    return json({ error: "Not found.", code: "NOT_FOUND" }, 404);
+    return jsonErrorResponse(c.req.raw, { error: "Not found.", code: "NOT_FOUND" }, 404);
   return withAssetHeaders(asset, pathname);
 });
 
@@ -2538,7 +2558,7 @@ function slashlessTarget(request) {
   if (!["GET", "HEAD"].includes(request.method)) return "";
   const { pathname, search } = new URL(request.url);
   const trimmed = pathname.replace(/\/+$/, "");
-  if (!trimmed || trimmed === pathname || trimmed.startsWith("//")) return "";
+  if (!trimmed || trimmed === pathname || trimmed.startsWith("//") || parseLocalizedPath(pathname)) return "";
   return `${trimmed}${search}`;
 }
 
@@ -2546,9 +2566,9 @@ const isAppErrorCode = (code) =>
   typeof code === "string" && /^[A-Z][A-Z0-9_]+$/.test(code) && !/^(SQLITE|ERR_|E[A-Z]+$)/.test(code);
 
 app.onError(async (error, c) => {
-  if (error instanceof URIError) return json({ error: "This URL is malformed. Check the address and try again." }, 400);
+  if (error instanceof URIError) return malformedUrlResponse(c.req.raw);
   if (isAppErrorCode(error?.code) && [409, 503].includes(error?.httpStatus) && error?.message) {
-    return json({ error: error.message, code: error.code }, error.httpStatus);
+    return jsonErrorResponse(c.req.raw, { error: error.message, code: error.code }, error.httpStatus);
   }
   const { pathname } = new URL(c.req.url);
   const reference = requestReference(c.req.raw);
@@ -2557,18 +2577,17 @@ app.onError(async (error, c) => {
 
   if (isPageRequest(c.req.raw)) return serverErrorPage(c.req.raw, reference);
   const appError = isAppErrorCode(error?.code) && error?.message;
-  const response = jsonNoStore(
+  return jsonErrorResponse(
+    c.req.raw,
     {
       error: appError
         ? error.message
         : `The server hit an error. Try again in a minute. If it keeps happening, email support@seofixkit.com and quote reference ${reference}.`,
-      code: appError ? error.code : "INTERNAL_ERROR",
-      reference
+      code: appError ? error.code : "INTERNAL_ERROR"
     },
-    500
+    500,
+    reference
   );
-  response.headers.set("x-request-id", reference);
-  return response;
 });
 
 function recordServerError(c, path, error) {
@@ -2621,6 +2640,7 @@ export default {
   async queue(batch, rawEnv) {
     useShopifyEgress(rawEnv);
     const env = withRetryingDb(rawEnv);
+    if (batch.queue === EMAIL_EVENTS_QUEUE) return handleEmailEvents(env, batch);
     for (const message of batch.messages) {
       const body = message.body || {};
       try {

@@ -62,6 +62,26 @@ test("every sitemap page has Open Graph and Twitter tags and valid structured da
   }
 });
 
+test("every sitemap page shares a description of whole sentences that fits a link preview", () => {
+  const unescape = (text) =>
+    text
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&");
+  for (const [path, { html }] of [...pages, ["/", { html: homepage }]]) {
+    for (const [attribute, name] of [
+      ["property", "og:description"],
+      ["name", "description"]
+    ]) {
+      const description = unescape(meta(html, attribute, name) ?? "");
+      assert.ok(description.length <= 165, `${path} ${name} is ${description.length} characters`);
+      assert.match(description, /[.!?]["”’)]?$/, `${path} ${name} ends mid-sentence: ${description}`);
+    }
+  }
+});
+
 test("every internal link on a sitemap page resolves", async () => {
   const targets = new Map();
   for (const [path, { html }] of pages) {

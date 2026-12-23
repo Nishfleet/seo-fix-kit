@@ -41,6 +41,8 @@ const TOOLS_STYLE = `
       .tool-status::before { background: currentColor; border-radius: 50%; content: ""; height: 7px; width: 7px; }
       .tool-status.has-errors { color: var(--error); }
       .tool-status.is-waiting { color: var(--ink-muted); }
+      .tool-status.is-failed { color: var(--ink); }
+      .tool-status.is-failed::before { background: var(--ink-muted); }
       .tool-field-error { color: var(--error); font-size: 13px; line-height: 1.45; margin: 0; }
       .tool-code { border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 16px; overflow: hidden; }
       .tool-code-bar { align-items: center; background: var(--surface-sunken); border-bottom: 1px solid var(--line); display: flex; gap: 8px; justify-content: space-between; padding: 6px 6px 6px 14px; }
@@ -54,6 +56,8 @@ const TOOLS_STYLE = `
       .note-error .note-tag { background: var(--error-surface); color: var(--error); }
       .note-warn .note-tag { background: var(--warning-surface); color: var(--warning); }
       .note-info .note-tag { background: var(--info-surface); color: var(--info); }
+      .note-fail .note-tag { background: var(--surface-sunken); color: var(--ink); }
+      .note-fail [data-tool-retry] { margin-top: 8px; }
       .tool-ok { color: var(--ink-soft); font-size: 14px; margin: 0; }
       .tool-ok span { color: var(--accent-strong); font-weight: 700; }
       .tool-preview { margin: 0 0 16px; }
