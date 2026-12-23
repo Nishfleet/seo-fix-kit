@@ -53,6 +53,7 @@ import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { ReportOverview } from "./ReportOverview.jsx";
+import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { FixedProblems } from "./FixedProblems.jsx";
 import { groupByProblem as groupFixedByProblem } from "../../../shared/report-delta.js";
 import { CrawlMap } from "../beta/CrawlMap.jsx";
@@ -1406,7 +1407,7 @@ function ReportTabs({ tabs, children, selectRef, aside }) {
     if (fromHash === "fix-pack") return "problems";
     return keys.includes(fromHash) ? fromHash : keys[0];
   });
-  const listRef = useRef(null);
+  const listRef = useSelectedTabVisible(active);
 
   function select(key, focus = false) {
     setActive(key);

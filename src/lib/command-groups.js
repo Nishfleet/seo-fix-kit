@@ -22,6 +22,25 @@ export function itemKind(item) {
   return "help";
 }
 
+const CAP = 5;
+
+function latestOnly(items) {
+  const labels = new Set();
+  const paths = new Set();
+  return items.filter((item) => {
+    const kind = itemKind(item);
+    if (kind === "report-list") {
+      if (labels.has(item.label)) return false;
+      labels.add(item.label);
+    }
+    if ((kind === "report-list" || kind === "site") && item.path) {
+      if (paths.has(item.path)) return false;
+      paths.add(item.path);
+    }
+    return true;
+  });
+}
+
 const DOMAIN = /^(?:https?:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?:\/\S*)?$/i;
 
 export function auditTarget(query) {
@@ -29,12 +48,23 @@ export function auditTarget(query) {
   return DOMAIN.test(text) ? text.replace(/^https?:\/\//i, "").replace(/\/$/, "") : "";
 }
 
+function seeAll(items) {
+  const clients = items.filter((item) => itemKind(item) === "client").length;
+  if (clients <= CAP) return [];
+  return [
+    {
+      item: { id: "client-all", label: `See all ${clients} clients`, hint: "Go to", path: "/beta/agency" },
+      kind: "client"
+    }
+  ];
+}
+
 export function groupJumpResults(items, query, recent = []) {
   const typed = String(query || "").trim();
   const known = new Map(items.map((item) => [item.id, item]));
   let picked;
   if (typed) {
-    picked = filterJumpItems(items, typed, 14).map((item) => ({ item, kind: itemKind(item) }));
+    picked = latestOnly(filterJumpItems(items, typed, 14)).map((item) => ({ item, kind: itemKind(item) }));
     const target = auditTarget(typed);
     if (target)
       picked.push({
@@ -68,9 +98,10 @@ export function groupJumpResults(items, query, recent = []) {
       ...items.filter((item) => itemKind(item) === "report").map((item) => ({ item, kind: "report" })),
       ...recentItems.map((item) => ({ item, kind: "recent" })),
       ...firstOf("action", 1),
-      ...firstOf("client", 3),
+      ...firstOf("client", CAP),
+      ...seeAll(items),
       ...firstOf("report-list", 3),
-      ...firstOf("page", 5)
+      ...firstOf("page", CAP)
     ];
   }
   return GROUPS.map(([kind, title]) => ({
