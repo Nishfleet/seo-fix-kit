@@ -899,6 +899,10 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
   await page.goto("/beta/sites");
   await page.getByText("Connected accounts").click();
   await card.getByRole("button", { name: "Disconnect and revoke access" }).click();
+  const confirm = card.getByRole("button", { name: /Disconnect: .*stored search history is kept/ });
+  await expect(confirm).toBeVisible();
+  await expect(card.getByText("Connected", { exact: true })).toBeVisible();
+  await confirm.click();
   await expect(card.getByRole("button", { name: "Connect Google" })).toBeVisible();
 });
 
