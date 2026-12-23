@@ -13,6 +13,20 @@ function toSqliteValue(value) {
   return value;
 }
 
+// upstream: https://developers.cloudflare.com/d1/platform/limits/ - D1 (checked on local workerd) refuses a compound SELECT with more than 5 terms ("too many terms in compound SELECT"), which plain SQLite allows.
+const D1_MAX_COMPOUND_TERMS = 5;
+
+function assertCompoundLimit(sql) {
+  const depth = [0];
+  for (const token of sql.match(/\(|\)|\b(?:UNION|INTERSECT|EXCEPT)\b/gi) || []) {
+    if (token === "(") depth.push(0);
+    else if (token === ")") depth.length > 1 && depth.pop();
+    else if (++depth[depth.length - 1] >= D1_MAX_COMPOUND_TERMS) {
+      throw new Error("D1_ERROR: too many terms in compound SELECT: SQLITE_ERROR");
+    }
+  }
+}
+
 class TestD1Statement {
   constructor(db, sql, values = []) {
     this.db = db;
@@ -25,6 +39,7 @@ class TestD1Statement {
   }
 
   execute() {
+    assertCompoundLimit(this.sql);
     this.db.beforeStatement?.(this.sql, this.values);
     const statement = this.db.sqlite.prepare(this.sql);
     if (statement.columns().length) {
