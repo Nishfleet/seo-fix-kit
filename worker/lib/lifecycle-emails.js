@@ -47,6 +47,7 @@ import { teamDueMessage } from "./team-emails.js";
 import { canSeeHost, dueState, utcDay, zonedDay } from "../../shared/team-access.js";
 import { workspaceSettingsFor } from "./workspace-settings.js";
 import { bulkEmailRoom } from "./email-guard.js";
+import { MONEY_KEPT_SQL } from "./paid-features.js";
 
 const HOUR = 3_600_000;
 const REMIND_AFTER_HOURS = 2;
@@ -1250,7 +1251,7 @@ const ACTIVE_PLAN_SQL = (alias) =>
 async function dueProUpsells(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     "SELECT f.owner_email, MAX(f.target_host) AS target_host FROM fix_requests f " +
-      "WHERE f.is_test = 0 AND f.delivered_at IS NOT NULL AND f.delivered_at >= ? AND f.refunded_at IS NULL " +
+      `WHERE f.is_test = 0 AND f.delivered_at IS NOT NULL AND f.delivered_at >= ? AND ${MONEY_KEPT_SQL} ` +
       `AND NOT ${ACTIVE_PLAN_SQL("f")} ` +
       "AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = f.owner_email AND l.kind = 'pro-upsell') " +
       "GROUP BY f.owner_email ORDER BY MIN(f.delivered_at) LIMIT 25"
