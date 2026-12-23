@@ -10,16 +10,6 @@ async function seedReports(request, ownerEmail, count = 3) {
   }
 }
 
-async function chatButton(page) {
-  const toggle = page.locator("#sfk-chat .sfk-chat-toggle");
-  await expect(toggle).toBeVisible();
-  return toggle;
-}
-
-function overlaps(a, b) {
-  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-}
-
 /** Mean luminance (0 to 255) of a page region, read from a screenshot drawn on a canvas in the page. */
 async function luminance(page, clip) {
   const shot = await page.screenshot({ clip, animations: "disabled" });
@@ -40,45 +30,35 @@ async function luminance(page, clip) {
   }, shot.toString("base64"));
 }
 
-test("in the new look the Chat button never covers the last report row", async ({ page, request }, testInfo) => {
+test("in the new look Chat has no floating button over the page, and Help opens it", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "chat-clear");
   await signIn(page, request, email, { look: "new" });
   await seedReports(request, email, 14);
   await page.goto("/beta/reports");
-  const rows = page.locator(".rl-table tbody tr");
-  await expect(rows).toHaveCount(14);
-  const toggle = await chatButton(page);
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  expect(await page.evaluate(() => window.scrollY), "the list is long enough to scroll").toBeGreaterThan(0);
-  const last = await rows.last().boundingBox();
-  const chat = await toggle.boundingBox();
-  expect(overlaps(last, chat), "the last row is clear of the Chat button").toBe(false);
-  if (!testInfo.project.name.includes("mobile")) {
-    const table = await page.locator(".rl-table").boundingBox();
-    expect(chat.x, "on a computer the Chat button sits right of the table").toBeGreaterThanOrEqual(
-      table.x + table.width
-    );
-  } else {
-    const tabs = await page.getByRole("navigation", { name: "App tabs" }).boundingBox();
-    expect(chat.y + chat.height, "the Chat button sits above the tab bar").toBeLessThanOrEqual(tabs.y);
-  }
+  await expect(page.locator(".rl-table tbody tr")).toHaveCount(14);
+  await page.waitForFunction(() => document.querySelector("#sfk-chat"));
+  await expect(page.locator("#sfk-chat .sfk-chat-toggle")).toBeHidden();
+  if (testInfo.project.name.includes("mobile")) return;
+  await page.getByRole("button", { name: "Help" }).first().click();
+  await expect(page.locator("#sfk-chat .sfk-chat-panel")).toBeVisible();
 });
 
-test("in the new look search covers the Chat button and the tab bar with its scrim", async ({
-  page,
-  request
-}, testInfo) => {
+test("in the new look search covers the tab bar with its scrim", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "scrim-hit");
   await signIn(page, request, email, { look: "new" });
   await seedReports(request, email, 1);
   await page.goto("/beta/reports");
-  const toggle = await chatButton(page);
-  const chat = await toggle.boundingBox();
+  await expect(page.locator(".rl-table tbody tr")).toHaveCount(1);
+  await page.waitForFunction(() => document.querySelector("#sfk-chat"));
+  const viewport = page.viewportSize();
   await page.keyboard.press("ControlOrMeta+k");
   await expect(page.getByRole("combobox", { name: COMBOBOX })).toBeFocused();
-  const points = [{ x: chat.x + chat.width / 2, y: chat.y + chat.height / 2 }];
+  const points = [{ x: viewport.width - 24, y: viewport.height - 24 }];
   const tabs = page.getByRole("navigation", { name: "App tabs" });
-  if (await tabs.isVisible()) {
+  if (testInfo.project.name.includes("mobile")) {
     const bar = await tabs.boundingBox();
     points.push({ x: bar.x + 24, y: bar.y + bar.height / 2 });
   }
@@ -86,7 +66,7 @@ test("in the new look search covers the Chat button and the tab bar with its scr
     (spots) => spots.map(({ x, y }) => document.elementFromPoint(x, y)?.matches("dialog.command-menu") || false),
     points
   );
-  expect(hits, "the scrim, not the Chat button or the tab bar, takes the tap").toEqual(points.map(() => true));
+  expect(hits, "the scrim, not the tab bar or the page, takes the tap").toEqual(points.map(() => true));
 });
 
 test("in the new look the search scrim darkens the page in dark mode", async ({ page, request }, testInfo) => {

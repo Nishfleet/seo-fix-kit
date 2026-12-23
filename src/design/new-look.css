@@ -1591,7 +1591,7 @@
   }
 
   :root[data-look="new"] .app-main {
-    padding: 0 16px calc(128px + env(safe-area-inset-bottom));
+    padding: 0 16px calc(96px + env(safe-area-inset-bottom));
   }
 
   :root[data-look="new"] .nl-topbar {
@@ -2161,47 +2161,14 @@
   }
 }
 
-/* The Chat launcher in the signed-in app: a small round button under every menu and scrim. On desktop it sits in
-   the 40px gutter right of the page frame, so it never covers a cell or a chevron; on phones it sits above the tab
-   bar, and the page ends with enough room that the last row scrolls clear of it. Help in the top bar and Chat in
-   the More sheet open the same panel. */
-:root[data-look="new"] body:has(.app-shell) #sfk-chat {
-  bottom: 16px;
-  inset-inline-end: 4px;
-  z-index: var(--nl-z-chat);
-}
-
-:root[data-look="new"] body:has(.app-shell) #sfk-chat:has(.sfk-chat-panel:not([hidden])) {
-  z-index: var(--nl-z-menu);
-}
-
+/* Chat in the signed-in app opens from Help in the top bar (and Chat in the More sheet on phones), so there is no
+   floating button to cover a cell, a chevron or a row. The open panel sits with the menus, under every dialog scrim. */
 :root[data-look="new"] body:has(.app-shell) #sfk-chat .sfk-chat-toggle {
-  font-size: 0;
-  gap: 0;
-  height: 32px;
-  justify-content: center;
-  min-height: 0;
-  padding: 0;
-  width: 32px;
+  display: none !important;
 }
 
-:root[data-look="new"]:not([data-theme="light"]) body:has(.app-shell) #sfk-chat .sfk-chat-toggle {
-  background: #141e2d;
-  border-color: #2a3749;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 40%);
-  color: #e8edf4;
-}
-
-@media (max-width: 860px) {
-  :root[data-look="new"] body:has(.app-shell) #sfk-chat {
-    bottom: calc(68px + env(safe-area-inset-bottom));
-    inset-inline-end: 12px;
-  }
-
-  :root[data-look="new"] body:has(.app-shell) #sfk-chat .sfk-chat-toggle {
-    height: 40px;
-    width: 40px;
-  }
+:root[data-look="new"] body:has(.app-shell) #sfk-chat {
+  z-index: var(--nl-z-menu);
 }
 
 /* Breadcrumbs: every crumb link is grey, the current page is ink (it is the page title in the new look), and a crumb
