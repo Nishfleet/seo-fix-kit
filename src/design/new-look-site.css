@@ -3261,3 +3261,25 @@
 :root[data-look="new"] body:has(.site-header) main :is(.api-op, section.band[id^="tag-"]) > p {
   max-width: 68ch;
 }
+
+/* Round 13. */
+@media (max-width: 760px) {
+  :root[data-look="new"].js .site-nav[data-open] {
+    flex-wrap: nowrap;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .demo-tablist {
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .event-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-form + .check-example,
+:root[data-look="new"] body:has(.site-header) main .check-form ~ .check-example {
+  margin-top: 28px;
+}
