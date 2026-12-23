@@ -73,7 +73,9 @@ test("a Fix Pack owner downloads files that open cleanly: zip, CSV, Excel and br
   download = page.waitForEvent("download");
   await thisList.getByRole("button", { name: "Download CSV" }).click();
   const csv = text(await saved(await download, testInfo));
-  expect(csv.startsWith("\uFEFFSeverity,Category,Problem,Page,Evidence,Fix,Points if fixed (whole problem),Guidance\r\n")).toBe(true);
+  expect(
+    csv.startsWith("\uFEFFSeverity,Category,Problem,Page,Evidence,Fix,Points if fixed (whole problem),Guidance\r\n")
+  ).toBe(true);
   expect(csv).toMatch(/\r\nCritical,/);
   download = page.waitForEvent("download");
   await thisList.getByRole("button", { name: "Download Excel" }).click();
