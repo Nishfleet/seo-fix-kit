@@ -189,7 +189,13 @@ test("WordPress: locked until paid, then connect, preview, apply, verify by live
 
   const stored = db.rows("SELECT * FROM fix_connections");
   assert.equal(stored.length, 1);
-  assert.doesNotMatch(stored[0].credentials_sealed, /abcd|editor/);
+  assert.doesNotMatch(stored[0].credentials_sealed, /abcd|editor|mint/);
+  assert.deepEqual(
+    wp.appPasswords.map((item) => item.uuid),
+    ["minted-1"],
+    "the password from the callback is replaced and revoked"
+  );
+  const connectionAuth = wp.header(wp.passwordOf("minted-1"));
   const listed = await (await call("/api/fix-connections")).json();
   assert.equal(listed.connections.length, 1);
   assert.doesNotMatch(JSON.stringify(listed), /abcd efgh|credentials/);
@@ -301,11 +307,13 @@ test("WordPress: locked until paid, then connect, preview, apply, verify by live
   assert.equal(wp.appPasswords.length, 0);
   assert.equal(db.rows("SELECT * FROM fix_connections").length, 0);
   assert.ok(
-    wp.calls.filter((item) => item.url.includes("/wp-json/seofixkit")).every((item) => item.authorization === wp.auth)
+    wp.calls
+      .filter((item) => item.url.includes("/wp-json/seofixkit"))
+      .every((item) => item.authorization === connectionAuth)
   );
 });
 
-function seedKey(db, email) {
+function seedKey(db, email, scopes = ["cms:write"]) {
   const secret = `sfk_live_${randomBytes(24).toString("hex")}`;
   db.insert("api_tokens", {
     id: crypto.randomUUID(),
@@ -313,7 +321,7 @@ function seedKey(db, email) {
     token_hash: createHash("sha256").update(secret).digest("hex"),
     token_prefix: secret.slice(0, 12),
     label: "agent",
-    scopes_json: "[]",
+    scopes_json: JSON.stringify(scopes),
     status: "active",
     created_at: iso(0),
     updated_at: iso(0)

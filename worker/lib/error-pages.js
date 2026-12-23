@@ -104,7 +104,14 @@ const DEFAULT_RETRY_AFTER = 600;
 export const MAINTENANCE_MESSAGE =
   "SEO Fix Kit is down for planned maintenance. Try again in a few minutes, or see https://seofixkit.com/status.";
 
-const MAINTENANCE_OPEN_PATHS = new Set(["/status", "/status/feed.xml", "/api/status", "/api/health", "/robots.txt"]);
+const MAINTENANCE_OPEN_PATHS = new Set([
+  "/status",
+  "/status/feed.xml",
+  "/api/status",
+  "/api/health",
+  "/api/health/cron",
+  "/robots.txt"
+]);
 const STATIC_FILE = /^\/(?:(?:assets|fonts|brand|tour)\/.+|[\w.-]+\.(?:css|js|svg|png|ico|webmanifest|woff2))$/;
 
 /** @param {{ MAINTENANCE_MODE?: string } | undefined} env */

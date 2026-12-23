@@ -542,12 +542,12 @@ export function BetaApp() {
     }
   }
 
-  async function createApiToken(expiresInDays = null, readOnly = false) {
+  async function createApiToken(expiresInDays = null, readOnly = false, cmsWrite = false) {
     setDeveloperStatus("loading");
     setDeveloperMessage("Creating API key…");
     setApiTokenSecret("");
     try {
-      const payload = await postDeveloperToken(expiresInDays, readOnly);
+      const payload = await postDeveloperToken(expiresInDays, readOnly, cmsWrite);
       setApiTokenSecret(payload.tokenSecret || "");
       setDeveloperStatus("success");
       setDeveloperMessage(payload.message || "API key created.");

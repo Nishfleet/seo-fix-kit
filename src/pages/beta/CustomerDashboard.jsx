@@ -634,6 +634,7 @@ export function DeveloperApiPanel({
   const tokens = developerData?.tokens || [];
   const [keyExpiry, setKeyExpiry] = useState("365");
   const [keyAccess, setKeyAccess] = useState("read_write");
+  const [keyCmsWrite, setKeyCmsWrite] = useState(false);
   const now = new Date().toISOString();
   const expired = (token) => Boolean(token.expiresAt) && token.expiresAt <= now;
   const liveKeys = tokens.filter((token) => !expired(token)).length;
@@ -730,7 +731,11 @@ export function DeveloperApiPanel({
                 className="settings-form developer-key-form"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  onApiTokenCreate(keyExpiry ? Number(keyExpiry) : null, keyAccess === "read_only");
+                  onApiTokenCreate(
+                    keyExpiry ? Number(keyExpiry) : null,
+                    keyAccess === "read_only",
+                    keyAccess === "read_write" && keyCmsWrite
+                  );
                   setCreating(false);
                 }}
               >
@@ -745,6 +750,19 @@ export function DeveloperApiPanel({
                   <option value="read_write">Read and write</option>
                   <option value="read_only">Read only (can never apply fixes or change anything)</option>
                 </select>
+                {keyAccess === "read_write" && (
+                  <label htmlFor="api-key-cms-write">
+                    <input
+                      checked={keyCmsWrite}
+                      disabled={busy || loading}
+                      id="api-key-cms-write"
+                      onChange={(event) => setKeyCmsWrite(event.target.checked)}
+                      type="checkbox"
+                    />{" "}
+                    Can change connected sites (cms:write): apply and undo fixes and redirects in your CMS. Leave it off
+                    for keys you paste into WordPress, Google Docs or anywhere shared.
+                  </label>
+                )}
                 <label htmlFor="api-key-expiry">Expires</label>
                 <select
                   disabled={busy || loading}
@@ -794,7 +812,14 @@ export function DeveloperApiPanel({
                   <div className="app-table-row app-table-row-keys" role="row" key={token.id}>
                     <span role="cell" className="app-table-primary">
                       {token.label || "API key"}
-                      <small className="app-table-muted"> {token.readOnly ? "Read only" : "Read and write"}</small>
+                      <small className="app-table-muted">
+                        {" "}
+                        {token.readOnly
+                          ? "Read only"
+                          : token.cmsWrite
+                            ? "Read and write, changes connected sites"
+                            : "Read and write"}
+                      </small>
                       {token.expiresAt && (
                         <small className="app-table-muted">
                           {" "}

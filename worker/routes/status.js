@@ -36,19 +36,22 @@ async function databaseCheck(env, now = Date.now()) {
       env.WAITLIST_DB.prepare(
         `SELECT (SELECT MAX(completed_at) FROM audit_jobs WHERE status = 'completed') AS last,
         (SELECT COUNT(*) FROM audit_jobs WHERE status = 'failed' AND updated_at >= ?) AS failed,
-        (SELECT COUNT(*) FROM audit_jobs WHERE status = 'completed' AND completed_at >= ?) AS completed`
+        (SELECT COUNT(*) FROM audit_jobs WHERE status = 'completed' AND completed_at >= ?) AS completed,
+        (SELECT COUNT(*) FROM access_events WHERE step = 'access_link_sent' AND created_at >= ?) AS links_sent,
+        (SELECT COUNT(*) FROM access_events WHERE step = 'access_link_failed' AND created_at >= ?) AS links_failed`
       )
-        .bind(...Array(2).fill(new Date(now - 60 * 60_000).toISOString()))
+        .bind(...Array(4).fill(new Date(now - 60 * 60_000).toISOString()))
         .first()
     );
     const failed = Number(row?.failed || 0);
     return {
       ok: true,
       lastAuditAt: row?.last || null,
-      auditsFailing: failed >= 3 && failed > Number(row?.completed || 0)
+      auditsFailing: failed >= 3 && failed > Number(row?.completed || 0),
+      signInEmailsFailing: Number(row?.links_failed || 0) > 0 && Number(row?.links_sent || 0) === 0
     };
   } catch {
-    return { ok: false, lastAuditAt: null, auditsFailing: false };
+    return { ok: false, lastAuditAt: null, auditsFailing: false, signInEmailsFailing: false };
   }
 }
 
@@ -233,8 +236,10 @@ export async function serviceStatus(env = {}) {
     {
       key: "sign-in",
       name: "Sign-in emails",
-      ok: bindings.emailNotifications,
-      detail: "Sending the email that signs you in."
+      ok: bindings.emailNotifications && !database.signInEmailsFailing,
+      detail: database.signInEmailsFailing
+        ? "Sign-in emails failed to send in the last hour. Sign in with Google while we look into it."
+        : "Sending the email that signs you in."
     },
     {
       key: "payments",

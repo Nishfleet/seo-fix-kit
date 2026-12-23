@@ -28,8 +28,11 @@ import {
 import {
   WORDPRESS_APP_ID,
   restRootFromLinkHeader,
+  deleteWordPressAppPassword,
+  replaceWordPressAppPassword,
   revokeWordPressAppPassword,
   wordpressCurrentUser,
+  wordpressPasswordInUse,
   wordpressSiteInfo
 } from "../../shared/fix-apply/wordpress.js";
 import {
@@ -382,7 +385,7 @@ export async function revertAllFixes(request, env, params) {
   if (owned.response) return owned.response;
   const adapter = adapterFor(owned.connection.provider, env);
   if (!adapter) return jsonNoStore({ error: "Unknown CMS." }, 400);
-  const totals = { applications: 0, restored: 0, changedSince: 0, failed: 0 };
+  const totals = { applications: 0, restored: 0, changedSince: 0, failed: 0, publishHeld: "" };
   for (const row of await appliedForConnection(env, owned.access.ownerEmail, owned.connection.id)) {
     let result;
     try {
@@ -399,12 +402,14 @@ export async function revertAllFixes(request, env, params) {
     totals.restored += result.restored.length + result.alreadyRestored.length;
     totals.changedSince += result.changedSince.length;
     totals.failed += result.failed.length;
+    totals.publishHeld ||= result.publishHeld || "";
     await finishApplication(env, row.id, result.ok ? "rolled_back" : "partially_rolled_back", {
       error: result.error || result.failed[0]?.error || "",
       result: {
         restored: result.restored.length,
         changedSince: result.changedSince.length,
-        failed: result.failed.length
+        failed: result.failed.length,
+        ...(result.publishHeld && { publishHeld: result.publishHeld })
       },
       rolledBackAt: new Date().toISOString()
     });
@@ -568,32 +573,73 @@ export async function finishWordPressConnection(request, env) {
   if (!userLogin || !appPassword || comparableHost(siteUrl) !== state.h) {
     return redirectTo(reportPath(state.r, { cms_error: "WordPress did not send back a usable login." }));
   }
-  const connection = { id: "pending", meta: { restRoot: state.root }, credentials: { userLogin, appPassword } };
+  const received = { id: "pending", meta: { restRoot: state.root }, credentials: { userLogin, appPassword } };
   let user;
   let info;
   try {
-    user = await wordpressCurrentUser(customerSiteRequest, connection);
+    user = await wordpressCurrentUser(customerSiteRequest, received);
     info = await wordpressSiteInfo(customerSiteRequest, state.root);
   } catch {
     return redirectTo(reportPath(state.r, { cms_error: "WordPress rejected the new app password." }));
   }
   const caps = user?.capabilities || {};
   if (!caps.edit_pages && !caps.edit_others_posts) {
+    await discardWordPressPassword(received);
     return redirectTo(
       reportPath(state.r, {
         cms_error: "Connect a WordPress Editor or Administrator. That user cannot edit every page on the site."
       })
     );
   }
-  await saveConnection(env, {
-    ownerEmail: state.o,
-    provider: "wordpress",
-    siteHost: state.h,
-    accountLabel: `${info.name || state.h} (${userLogin})`,
-    meta: { restRoot: state.root, pluginInstalled: info.pluginInstalled },
-    credentials: { userLogin, appPassword }
-  });
+  let replaced = null;
+  try {
+    replaced = await replaceWordPressAppPassword(customerSiteRequest, received);
+    await deleteWordPressAppPassword(
+      customerSiteRequest,
+      { ...received, credentials: replaced.credentials },
+      replaced.previousUuid
+    );
+    await saveConnection(env, {
+      ownerEmail: state.o,
+      provider: "wordpress",
+      siteHost: state.h,
+      accountLabel: `${info.name || state.h} (${userLogin})`,
+      meta: {
+        restRoot: state.root,
+        pluginInstalled: info.pluginInstalled,
+        passwordReplacedAt: new Date().toISOString()
+      },
+      credentials: replaced.credentials
+    });
+  } catch {
+    if (replaced)
+      await deleteWordPressAppPassword(customerSiteRequest, received, replaced.credentials.uuid).catch(() => {});
+    const left = !(await discardWordPressPassword(received));
+    return redirectTo(
+      reportPath(state.r, {
+        cms_error: `WordPress would not let us set up the connection's own app password, so nothing was saved.${
+          left
+            ? " Remove the “SEO Fix Kit” app password under Users → Profile in WordPress, then connect again."
+            : " Connect again, and if it fails twice, check that a security plugin is not blocking app passwords."
+        }`
+      })
+    );
+  }
   return redirectTo(reportPath(state.r, { cms: "wordpress" }));
+}
+
+/** @param {{ meta: { restRoot: string }, credentials: { userLogin: string, appPassword: string } }} connection */
+async function discardWordPressPassword(connection) {
+  try {
+    await deleteWordPressAppPassword(
+      customerSiteRequest,
+      connection,
+      await wordpressPasswordInUse(customerSiteRequest, connection)
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function startShopifyConnection(request, env) {
@@ -933,6 +979,7 @@ export async function applyCmsFixes(request, env, params) {
       {
         error: result.error,
         code: result.code,
+        ...(result.publishHeld && { publishHeld: true }),
         conflicts: result.conflicts,
         unsupported: result.unsupported,
         ...(result.unknownKeys && { unknownKeys: result.unknownKeys }),
@@ -1081,7 +1128,8 @@ export async function rollbackCmsFix(request, env, params) {
       restored: result.restored.length,
       alreadyRestored: result.alreadyRestored.length,
       changedSince: result.changedSince.map(({ pageUrl, key, current }) => ({ pageUrl, key, current })),
-      failed: result.failed.map(({ pageUrl, key, error }) => ({ pageUrl, key, error }))
+      failed: result.failed.map(({ pageUrl, key, error }) => ({ pageUrl, key, error })),
+      ...(result.publishHeld && { publishHeld: result.publishHeld })
     },
     rolledBackAt: new Date().toISOString()
   });
@@ -1090,6 +1138,7 @@ export async function rollbackCmsFix(request, env, params) {
   return jsonNoStore({
     ok: result.ok,
     ...(result.rateLimited && { rateLimited: true, error: result.error }),
+    ...(result.publishHeld && { publishHeld: result.publishHeld }),
     application: publicApplication(await loadApplication(env, context, row.id))
   });
 }

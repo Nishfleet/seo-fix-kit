@@ -16,7 +16,12 @@ import { createWebflowAdapter } from "../../shared/fix-apply/webflow.js";
 import { rateLimitedRequest } from "../../shared/fix-apply/rate-limit.js";
 import { createWixAdapter } from "../../shared/fix-apply/wix.js";
 import { WORDPRESS_PLUGIN_VERSION } from "../../shared/fix-apply/wordpress-plugin.js";
-import { connectorOlderThan, createWordPressAdapter } from "../../shared/fix-apply/wordpress.js";
+import {
+  connectorOlderThan,
+  createWordPressAdapter,
+  deleteWordPressAppPassword,
+  replaceWordPressAppPassword
+} from "../../shared/fix-apply/wordpress.js";
 import { fetchPublicUrl, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { openJson, sealJson, secretBoxConfigured } from "./secret-box.js";
 import { SHOPIFY_HOST, shopifyEgressFetch } from "./shopify-egress.js";
@@ -301,18 +306,76 @@ async function freshOAuthCredentials(env, row, credentials, now = Date.now()) {
   );
 }
 
-async function storeCredentials(env, row, next, now) {
+/** @param {any} env @param {{ id: string, credentials_sealed: string, owner_email: string, provider: string }} row @param {object} next @param {number} now @param {Record<string, string>} [metaSet] @returns {Promise<string | null>} */
+async function swapCredentials(env, row, next, now, metaSet = {}) {
   const sealed = await sealJson(env, next, aad(row));
+  const entries = Object.entries(metaSet);
+  const metaSql = entries.length
+    ? `, meta_json = json_set(COALESCE(meta_json, '{}'), ${entries.map(() => "?, ?").join(", ")})`
+    : "";
   const swapped = await env.WAITLIST_DB.prepare(
-    `UPDATE fix_connections SET credentials_sealed = ?, updated_at = ? WHERE id = ? AND credentials_sealed = ?`
+    `UPDATE fix_connections SET credentials_sealed = ?, updated_at = ?${metaSql} WHERE id = ? AND credentials_sealed = ?`
   )
-    .bind(sealed, new Date(now).toISOString(), row.id, row.credentials_sealed)
+    .bind(
+      sealed,
+      new Date(now).toISOString(),
+      ...entries.flatMap(([key, value]) => [`$.${key}`, value]),
+      row.id,
+      row.credentials_sealed
+    )
     .run();
-  if (Number(swapped?.meta?.changes || 0) === 1) return next;
+  return Number(swapped?.meta?.changes || 0) === 1 ? sealed : null;
+}
+
+/** @param {any} env @param {{ id: string, owner_email: string, provider: string }} row @param {object} fallback */
+async function latestCredentials(env, row, fallback) {
   const latest = await env.WAITLIST_DB.prepare(`SELECT credentials_sealed FROM fix_connections WHERE id = ? LIMIT 1`)
     .bind(row.id)
     .first();
-  return latest ? openJson(env, latest.credentials_sealed, aad(row)) : next;
+  return latest ? openJson(env, latest.credentials_sealed, aad(row)) : fallback;
+}
+
+async function storeCredentials(env, row, next, now) {
+  if (await swapCredentials(env, row, next, now)) return next;
+  return latestCredentials(env, row, next);
+}
+
+export const WORDPRESS_PASSWORD_RETRY_MS = 24 * 60 * 60_000;
+
+/** @param {any} env @param {{ id: string, owner_email: string, provider: string, meta_json: string, credentials_sealed: string }} row @param {{ userLogin: string, appPassword: string, uuid?: string, revokeUuid?: string }} credentials @param {number} now */
+async function freshWordPressCredentials(env, row, credentials, now) {
+  if (credentials.uuid && !credentials.revokeUuid) return credentials;
+  const meta = parseJson(row.meta_json, {});
+  if (now - Date.parse(meta.passwordReplaceTriedAt || "") < WORDPRESS_PASSWORD_RETRY_MS) return credentials;
+  const site = { meta, credentials };
+  let current = row;
+  let next = credentials;
+  try {
+    if (!next.uuid) {
+      const replaced = await replaceWordPressAppPassword(customerSiteRequest, site, new Date(now));
+      next = { ...replaced.credentials, revokeUuid: replaced.previousUuid };
+      const sealed = await swapCredentials(env, row, next, now, { passwordReplacedAt: new Date(now).toISOString() });
+      if (!sealed) {
+        await deleteWordPressAppPassword(
+          customerSiteRequest,
+          { meta, credentials: replaced.credentials },
+          replaced.credentials.uuid
+        ).catch(() => {});
+        return latestCredentials(env, row, credentials);
+      }
+      current = { ...row, credentials_sealed: sealed };
+    }
+    await deleteWordPressAppPassword(customerSiteRequest, { meta, credentials: next }, String(next.revokeUuid));
+    const done = { userLogin: next.userLogin, appPassword: next.appPassword, uuid: next.uuid };
+    return (await swapCredentials(env, current, done, now)) ? done : latestCredentials(env, current, next);
+  } catch {
+    await env.WAITLIST_DB.prepare(
+      `UPDATE fix_connections SET meta_json = json_set(COALESCE(meta_json, '{}'), '$.passwordReplaceTriedAt', ?) WHERE id = ?`
+    )
+      .bind(new Date(now).toISOString(), row.id)
+      .run();
+    return latestCredentials(env, current, next);
+  }
 }
 
 export async function loadConnection(env, ownerEmail, connectionId, now = Date.now()) {
@@ -326,7 +389,9 @@ export async function loadConnection(env, ownerEmail, connectionId, now = Date.n
       ? await freshShopifyCredentials(env, row, opened, now)
       : OAUTH_TOKEN_URLS[row.provider]
         ? await freshOAuthCredentials(env, row, opened, now)
-        : opened;
+        : row.provider === "wordpress"
+          ? await freshWordPressCredentials(env, row, opened, now)
+          : opened;
   return {
     id: row.id,
     provider: row.provider,
