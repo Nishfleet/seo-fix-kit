@@ -660,3 +660,76 @@
     margin-top: 4px;
   }
 }
+
+/* Round 4b. "Pages worth the most points" says what its figure means next to Fix next's, and shows it the same way
+   (+12, points the score gains). */
+:root[data-look="new"] .nl-home-losers-note {
+  margin: -8px 0 12px;
+  max-width: 720px;
+}
+
+:root[data-look="new"] .nl-table td.nl-home-gain-cell {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Round 4b. The "How did you hear about us?" question and the passkey nudge at the foot of Home read as small
+   dismissible notes: one hairline card each on white, quiet text, Save only once something is picked, and the
+   dismiss (Skip, ×) at the far right. */
+:root[data-look="new"] .app-shell .nl-home > :is(.heard-about, .passkey-line) {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  border-radius: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  margin: 24px 0 0;
+  padding: 10px 12px 10px 16px;
+}
+
+:root[data-look="new"] .app-shell .nl-home > .heard-about + .passkey-line {
+  margin-top: 8px;
+}
+
+:root[data-look="new"] .app-shell .nl-home > .heard-about label {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] .app-shell .nl-home > .heard-about .app-button-secondary:disabled {
+  display: none;
+}
+
+:root[data-look="new"] .app-shell .nl-home > .heard-about .text-button {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin-inline-start: auto;
+}
+
+:root[data-look="new"] .app-shell .nl-home > .heard-about .text-button:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+:root[data-look="new"] .app-shell .nl-home > .passkey-line p {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+:root[data-look="new"] .app-shell .nl-home > .heard-about-thanks {
+  margin: 24px 0 0;
+}
+
+/* Round 5. The headline never leaves one word ("Dec.") alone on its last line. While cached
+   figures refetch, a quiet "Updating…" sits beside the header action. */
+:root[data-look="new"] .nl-home-title {
+  text-wrap: pretty;
+}
+
+:root[data-look="new"] .nl-home-head-actions {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 12px;
+}
+
+:root[data-look="new"] .nl-refreshing:empty {
+  display: none;
+}

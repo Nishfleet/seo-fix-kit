@@ -11,6 +11,7 @@ import { queryKeys } from "../../lib/queries.js";
 import { fetchReportsPage } from "../../lib/requests.js";
 import { auditJobDetail, statusLabel } from "../../lib/labels.js";
 import { fillAuditUrl } from "../../lib/audit-prefill.js";
+import { SortHead } from "../../components/look/SortHead.jsx";
 import "./reports-new.css";
 
 const ACTIVE = new Set(["queued", "running"]);
@@ -50,20 +51,6 @@ const SORTS = {
   change: (item) => (item.scoreChange == null ? -999 : Number(item.scoreChange)),
   date: (item) => Date.parse(item.createdAt || item.savedAt || item.generatedAt || "") || 0
 };
-
-function SortHead({ label, field, sort, onSort, className }) {
-  const on = sort.key === field;
-  return (
-    <th aria-sort={on ? (sort.dir === "asc" ? "ascending" : "descending") : "none"} className={className} scope="col">
-      <button className="rl-sort" onClick={() => onSort(field)} type="button">
-        {label}
-        <span aria-hidden="true" className={on ? "rl-sort-mark rl-sort-on" : "rl-sort-mark"}>
-          {on && sort.dir === "asc" ? "↑" : "↓"}
-        </span>
-      </button>
-    </th>
-  );
-}
 
 function ReportTable({ reports, jobs, navigate, sort, onSort }) {
   const scope = useRef(/** @type {HTMLDivElement | null} */ (null));
@@ -241,12 +228,12 @@ function FixPackTable({ requests }) {
       <EmptyState
         action={
           <a className="rl-text-link" href="/docs/fix-files">
-            How Fix Packs work
+            How fix packs work
           </a>
         }
         minHeight={200}
         text="Buy one from the To fix tab of any report. We fix the problems and send the files back."
-        title="No Fix Packs yet"
+        title="No fix packs yet"
       />
     );
   }
@@ -267,7 +254,7 @@ function FixPackTable({ requests }) {
             <tr key={request.id}>
               <td className="rl-site">
                 <Link className="rl-link" to={request.reportPath || "/beta/billing"}>
-                  <span className="rl-host">{request.targetHost || request.targetUrl || "Fix Pack"}</span>
+                  <span className="rl-host">{request.targetHost || request.targetUrl || "Fix pack"}</span>
                 </Link>
               </td>
               <td>{request.statusLabel || statusLabel(request.status)}</td>
@@ -351,7 +338,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   const tabs = [
     { id: "all", label: "All", count: total },
     ...(running.length ? [{ id: "running", label: "Running", count: running.length }] : []),
-    { id: "fixpacks", label: "Fix Packs", count: fixRequests.length }
+    { id: "fixpacks", label: "Fix packs", count: fixRequests.length }
   ];
   const current = tabs.some((item) => item.id === tab) ? tab : "all";
   const runButton = (

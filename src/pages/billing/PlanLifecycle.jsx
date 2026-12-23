@@ -97,15 +97,17 @@ function HelpOffer({ topic }) {
     return (
       <div className="plan-offer" aria-live="polite">
         <p>
-          <strong>We can do the work for you.</strong> Tell support which fixes are stuck and we’ll help you apply them.
-          A Fix Pack includes a repair pass where we make the fixes for one report.
+          <strong>We can do the work for you.</strong> Tell support which fixes are stuck and we’ll help you apply them.{" "}
+          {newLookOn()
+            ? "A fix pack includes a repair pass where we make the fixes for one report."
+            : "A Fix Pack includes a repair pass where we make the fixes for one report."}
         </p>
         <ul className="plan-offer-links">
           <li>
             <a href="/support">Ask support for help</a>
           </li>
           <li>
-            <a href="/pricing">How Fix Packs work</a>
+            <a href="/pricing">{newLookOn() ? "How fix packs work" : "How Fix Packs work"}</a>
           </li>
         </ul>
       </div>

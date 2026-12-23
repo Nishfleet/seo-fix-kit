@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Fragment, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
 import { SortHead } from "../../components/look/SortHead.jsx";
@@ -6,11 +7,12 @@ import { LoadError } from "../../components/AppStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
-import { SiteRows } from "../../components/look/SiteRows.jsx";
+import { hostParts } from "../../lib/new-look.js";
 import { fixNextList, openFindings, problemGroups } from "../../../shared/fix-order.js";
 import { lastCheckChange, toFixOf } from "../../lib/home-summary.js";
 import { shortDate } from "../../lib/look-date.js";
 import { sitePath } from "../../lib/site-paths.js";
+import { queryKeys } from "../../lib/queries.js";
 import "./home-new.css";
 import "./reports-new.css";
 import "./sites-new.css";
@@ -18,6 +20,7 @@ import "./sites-new.css";
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0");
 const PAGE_SIZE = 25;
 const count = (value) => Number(value || 0).toLocaleString("en-GB");
+const TREND_CHECKS = 3;
 
 /** @param {{ label: string, placeholder: string, value: string, onChange: (value: string) => void }} props */
 function ListSearch({ label, placeholder, value, onChange }) {
@@ -95,12 +98,6 @@ function hostList(hosts) {
 
 const plural = (value, word) => `${Number(value || 0).toLocaleString("en-GB")} ${word}${value === 1 ? "" : "s"}`;
 
-function banded(entries) {
-  return (
-    entries.length > 0 && entries.every((entry) => Number(entry.progress?.pagesNow) > 0 && entry.progress?.pageStates)
-  );
-}
-
 /** @returns {string} a site row's short status line: verification, the weekly check (paused past the plan's limit) or why there is none */
 function shortStatus(entry, monitoringLocked, pausedHosts) {
   if (entry.site && entry.site.status !== "verified") return "Not verified yet";
@@ -131,6 +128,7 @@ export function SitesListNew({
   weeklyOver = []
 }) {
   const statusFor = (entry) => shortStatus(entry, monitoringLocked, weeklyOver);
+  const refreshing = useQuery({ queryKey: queryKeys.account, enabled: false }).isFetching && loaded;
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState(
@@ -153,11 +151,11 @@ export function SitesListNew({
   };
   const scored = entries.filter((entry) => entry.progress);
   const problems = scored.reduce((sum, entry) => sum + toFixOf(entry.progress), 0);
-  const weekly = entries.filter((entry) => entry.schedule).length;
-  const showBands = banded(entries);
+  const checked = entries.filter((entry) => !entry.schedule || !weeklyOver.includes(entry.schedule.targetHost));
+  const weekly = checked.filter((entry) => entry.schedule).length;
   const nextDays = [
     ...new Set(
-      entries
+      checked
         .map((entry) => entry.schedule?.nextRunAt || entry.progress?.nextCheckAt)
         .filter(Boolean)
         .map((value) => shortDate(value))
@@ -174,7 +172,8 @@ export function SitesListNew({
               ? [
                   plural(entries.length, "site"),
                   `${count(problems)} to fix`,
-                  sharedNext ? `next check ${sharedNext}` : weekly ? `${weekly} checked weekly` : ""
+                  sharedNext ? `next check ${sharedNext}` : weekly ? `${weekly} checked weekly` : "",
+                  refreshing ? "updating…" : ""
                 ]
                   .filter(Boolean)
                   .join(" · ")
@@ -214,25 +213,6 @@ export function SitesListNew({
             </Card>
           </Panel>
         )
-      ) : showBands ? (
-        <Panel>
-          <Card className="nl-home-focal">
-            <SiteRows
-              detailFor={(site) => {
-                const parts = [
-                  Number(site.pagesNow) ? plural(Number(site.pagesNow), "page") : "",
-                  site.latestAt ? `checked ${shortDate(site.latestAt)}` : "",
-                  site.nextCheckAt && shortDate(site.nextCheckAt) !== sharedNext
-                    ? `next ${shortDate(site.nextCheckAt)}`
-                    : ""
-                ];
-                return parts.filter(Boolean).join(" · ");
-              }}
-              hrefFor={sitePath}
-              sites={entries.map((entry) => entry.progress)}
-            />
-          </Card>
-        </Panel>
       ) : (
         <>
           {entries.length > PAGE_SIZE && (
@@ -286,7 +266,12 @@ export function SitesListNew({
                       <tr key={entry.host}>
                         <td className="nl-sites-name">
                           <Link className="nl-home-site" title={entry.host} to={sitePath(entry.host)}>
-                            {entry.host}
+                            {hostParts(entry.host).map((part, index) => (
+                              <Fragment key={index}>
+                                {index > 0 && <wbr />}
+                                {part}
+                              </Fragment>
+                            ))}
                           </Link>
                           <span className="nl-caption nl-sites-sub">
                             {statusFor(entry)}
@@ -299,8 +284,10 @@ export function SitesListNew({
                           {change == null ? "–" : signed(change)}
                         </td>
                         <td className="nl-wide-only">
-                          {progress && (
-                            <TrendLine values={(progress.points || []).map((point) => Number(point.score))} />
+                          {(progress?.points || []).length >= TREND_CHECKS ? (
+                            <TrendLine values={progress.points.map((point) => Number(point.score))} />
+                          ) : (
+                            <span className="nl-zero">–</span>
                           )}
                         </td>
                         <td className="nl-num">{progress ? toFixOf(progress).toLocaleString("en-GB") : "–"}</td>
@@ -437,7 +424,7 @@ const changeCell = (value) => {
   if (value == null || !Number.isFinite(Number(value))) return { text: "–", className: "nl-num nl-zero" };
   const change = Number(value);
   if (change < 0) return { text: signed(change), className: "nl-num nl-bad" };
-  return { text: signed(change), className: change === 0 ? "nl-num nl-zero" : "nl-num" };
+  return { text: signed(change), className: "nl-num" };
 };
 
 function reportPath(item) {
@@ -534,17 +521,50 @@ export function SiteReportsNew({ reports }) {
   );
 }
 
+const PAGE_SORTS = {
+  path: (item) => String(item.path || item.url),
+  score: (item) => (Number.isFinite(Number(item.score)) && item.score !== null ? Number(item.score) : -1),
+  problems: (item) => item.problems,
+  words: (item) => Number(item.wordCount) || 0
+};
+
+/** @param {any[]} rows
+ * @param {{ key: keyof typeof PAGE_SORTS, dir: "asc" | "desc" }} sort
+ * @returns {any[]} pages in the order the sorted column says; critical problems, then the address, break ties. */
+function pageOrder(rows, sort) {
+  const value = PAGE_SORTS[sort.key];
+  const flip = sort.dir === "desc" ? -1 : 1;
+  const compare = (a, b) => {
+    const left = value(a);
+    const right = value(b);
+    return typeof left === "string" ? left.localeCompare(String(right)) : Number(left) - Number(right);
+  };
+  return [...rows].sort(
+    (a, b) =>
+      flip * compare(a, b) || (b.critical || 0) - (a.critical || 0) || String(a.url).localeCompare(String(b.url))
+  );
+}
+
 /** @param {{ pages: any[], latestPath: string }} props */
 export function SitePagesNew({ pages, latestPath }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
-  const words = query.trim().toLowerCase();
-  const rows = pages
-    .map((item) => ({ ...item, problems: (item.critical || 0) + (item.warnings || 0) + (item.notices || 0) }))
-    .sort(
-      (a, b) =>
-        (b.critical || 0) - (a.critical || 0) || b.problems - a.problems || String(a.url).localeCompare(String(b.url))
+  const [sort, setSort] = useState(
+    /** @type {{ key: keyof typeof PAGE_SORTS, dir: "asc" | "desc" }} */ ({ key: "problems", dir: "desc" })
+  );
+  const onSort = (key) => {
+    setPage(0);
+    setSort((current) =>
+      current.key === key
+        ? { key, dir: current.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: key === "path" || key === "score" ? "asc" : "desc" }
     );
+  };
+  const words = query.trim().toLowerCase();
+  const rows = pageOrder(
+    pages.map((item) => ({ ...item, problems: (item.critical || 0) + (item.warnings || 0) + (item.notices || 0) })),
+    sort
+  );
   const found = rows.filter(
     (item) => !words || `${item.path || item.url} ${item.h1 || ""}`.toLowerCase().includes(words)
   );
@@ -577,19 +597,13 @@ export function SitePagesNew({ pages, latestPath }) {
             </colgroup>
             <thead>
               <tr>
-                <th scope="col">Page</th>
-                <th className="nl-num" scope="col">
-                  Score
-                </th>
-                <th className="nl-num" scope="col">
-                  Problems
-                </th>
+                <SortHead field="path" label="Page" onSort={onSort} sort={sort} />
+                <SortHead className="nl-num" field="score" label="Score" onSort={onSort} sort={sort} />
+                <SortHead className="nl-num" field="problems" label="Problems" onSort={onSort} sort={sort} />
                 <th className="nl-wide-only" scope="col">
                   H1
                 </th>
-                <th className="nl-num nl-wide-only" scope="col">
-                  Words
-                </th>
+                <SortHead className="nl-num nl-wide-only" field="words" label="Words" onSort={onSort} sort={sort} />
               </tr>
             </thead>
             <tbody>

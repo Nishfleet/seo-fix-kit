@@ -352,7 +352,7 @@
   }
 }
 
-/* Sites list: a fixed table layout, so a long host is cut with an ellipsis (its full name in the tooltip) and the
+/* Sites list: a fixed table layout, so a long host wraps inside its column (see Round 4b below) and the
    figures and Weekly check keep their columns. The status line sits under the name only on phones, where the Trend
    and Weekly check columns are hidden. */
 :root[data-look="new"] .nl-sites-table,
@@ -508,7 +508,7 @@
   }
 
   :root[data-look="new"] .nl-sites-table .nl-sites-col-num {
-    width: 64px;
+    width: 52px;
   }
 
   :root[data-look="new"] :is(.nl-sites-table, .nl-site-reports, .nl-site-pages) :is(th, td).nl-num {
@@ -583,4 +583,18 @@
   min-height: 32px;
   padding: 0 12px;
   width: fit-content;
+}
+
+/* Round 4b. A long host wraps at its dots (and anywhere inside a very long label) instead of being cut short, so the
+   whole name shows and nothing overflows; the full host stays in the link's tooltip. The trend shows "–" until there
+   are three checks. */
+:root[data-look="new"] .nl-sites-table .nl-sites-name > a {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+:root[data-look="new"] .nl-sites-table td .nl-zero {
+  color: var(--ink-3);
 }

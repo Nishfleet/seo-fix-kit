@@ -7,6 +7,7 @@ import { Badge, PanelLoadError } from "../../components/AppStates.jsx";
 import { DataAllowanceBar } from "../../components/DataAllowanceMeter.jsx";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { spendLinesShown } from "../../../shared/pricing-flags.js";
+import { newLookOn } from "../../lib/new-look.js";
 
 const extrasKey = ["billing-extras"];
 
@@ -28,6 +29,13 @@ const sendNonprofitRequest = (body) =>
     body,
     fallbackError: "Your request wasn’t sent. Try again."
   });
+
+const dollars = (value) =>
+  `$${Number(value || 0).toLocaleString("en-US", { minimumFractionDigits: Number(value) % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+
+/** @returns {boolean} true when the new look should say nothing has been spent instead of drawing an empty meter */
+const nothingSpent = (allowance) =>
+  newLookOn() && !(Number(allowance.spentUsd) > 0) && !allowance.pausedUntil && allowance.level !== "full";
 
 function SpendLines({ lines: allLines, spentUsd }) {
   const lines = spendLinesShown(allLines, spentUsd);
@@ -167,7 +175,13 @@ export default function BillingExtras({ checkoutReturn = "" }) {
               </SettingsHint>
             </div>
           </div>
-          <DataAllowanceBar allowance={allowance} />
+          {nothingSpent(allowance) ? (
+            <p className="app-card-text billing-no-spend">
+              {`No paid data used yet this month. Your limit is ${dollars(allowance.totalUsd)}, and it resets on the 1st.`}
+            </p>
+          ) : (
+            <DataAllowanceBar allowance={allowance} />
+          )}
           <SpendLines lines={allowance.byFeature} spentUsd={allowance.spentUsd} />
           <AddonButtons addons={credits} shopifyBilled={extras.shopifyBilled} />
         </section>
