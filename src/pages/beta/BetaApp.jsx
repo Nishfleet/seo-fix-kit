@@ -1135,7 +1135,7 @@ export function BetaApp() {
             value={targetUrl}
           />
           <button disabled={auditStatus === "loading" || auditStatus === "done"} type="submit">
-            {auditStatus === "loading" ? "Running…" : "Run audit"}
+            {auditStatus === "loading" ? "Running…" : newLook ? "Run an audit" : "Run audit"}
           </button>
         </div>
         {newLook && auditBasics}

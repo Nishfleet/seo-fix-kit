@@ -1648,13 +1648,15 @@ async function portalDecision(request, env, ctx, { owner, hosts, reportId, brand
   const form = await request.formData().catch(() => null);
   const expected = await portalCsrf(request);
   if (!expected || !constantTimeEqual(String(form?.get("csrf") || ""), expected)) {
+    const locale = await clientLocaleFor(env, owner, hosts[0]?.host || "");
     return htmlResponse(
       portalMessageHtml({
         branding,
         origin,
-        title: "Request refused",
-        message: "Reload the report and try again.",
-        action: { href: base, label: clientText("en", "backToReports") }
+        locale,
+        title: clientText(locale.language, "pageExpired"),
+        message: clientText(locale.language, "reloadReport"),
+        action: { href: base, label: clientText(locale.language, "backToReports") }
       }),
       403
     );
@@ -1764,7 +1766,8 @@ async function portalReport(request, env, { owner, hosts, reportId, branding, or
     fixes,
     csrf,
     action: `${base}/reports/${encodeURIComponent(row.id)}/fixes`,
-    notice: new URL(request.url).searchParams.get("done") || ""
+    notice: new URL(request.url).searchParams.get("done") || "",
+    t: clientTranslator(locale.language)
   });
   const html = buildWhiteLabelReportHtml({
     report,

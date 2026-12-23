@@ -40,7 +40,7 @@ export function FixedProblems({ problems }) {
                 </th>
                 <td className="rnl-row-sev">
                   <i aria-hidden="true" />
-                  {SEVERITY_LABELS[problem.severity] || "—"}
+                  {SEVERITY_LABELS[problem.severity] || "–"}
                 </td>
                 <td className="nl-num">{pagesWord(problem.pages)}</td>
               </tr>

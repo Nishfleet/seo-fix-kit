@@ -10,10 +10,11 @@ import {
 } from "../../../shared/ai-prompt-tags.js";
 import { rangeText } from "../../../shared/rate-range.js";
 import "./ai-prompt-segments.css";
+import "./ai-visibility-feel.css";
 
 const BRANDINGS = ["all", "nonbranded", "branded"];
 const INTENTS = ["all", ...PROMPT_INTENTS];
-const pct = (value) => (value === null || value === undefined ? "—" : `${value}%`);
+const pct = (value) => (value === null || value === undefined ? "–" : `${value}%`);
 
 const Stat = ({ label, value, range = null }) => (
   <div>
@@ -89,7 +90,7 @@ export function SegmentedMetrics({ summary, brandShare }) {
           value={whole ? `${brandShare ?? 0}%` : pct(cell?.share)}
         />
         {whole ? (
-          <Stat label="Average rank when named" value={summary.averagePosition ? `#${summary.averagePosition}` : "—"} />
+          <Stat label="Average rank when named" value={summary.averagePosition ? `#${summary.averagePosition}` : "–"} />
         ) : (
           <Stat label="Questions in this view" value={cell?.prompts ?? 0} />
         )}
@@ -109,7 +110,7 @@ export function PromptTags({ tag }) {
   if (!tag) return null;
   return (
     <span className="aiv-prompt-tags">
-      <Badge tone={tag.branded ? "neutral" : "good"}>{tag.branded ? "Branded" : "Non-branded"}</Badge>
+      <Badge tone="neutral">{tag.branded ? "Branded" : "Non-branded"}</Badge>
       <Badge>{INTENT_LABELS[tag.intent] || tag.intent}</Badge>
     </span>
   );

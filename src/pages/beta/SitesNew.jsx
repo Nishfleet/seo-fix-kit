@@ -1,16 +1,83 @@
+import { useState } from "react";
 import { Link } from "../../lib/router.jsx";
-import { Card, Columns, EmptyState, Figure, LoadingState, Panel } from "../../components/look/Look.jsx";
+import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
+import { LoadError } from "../../components/AppStates.jsx";
+import { Icon } from "../../components/Icon.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { SiteRows } from "../../components/look/SiteRows.jsx";
-import { groupByProblem } from "../../../shared/fix-patterns.js";
+import { fixNextList, openFindings, problemGroups } from "../../../shared/fix-order.js";
 import { lastCheckChange, toFixOf } from "../../lib/home-summary.js";
 import { shortDate } from "../../lib/look-date.js";
 import { sitePath } from "../../lib/site-paths.js";
 import "./home-new.css";
+import "./reports-new.css";
 import "./sites-new.css";
 
-const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "±0");
+const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0");
+const PAGE_SIZE = 25;
+const count = (value) => Number(value || 0).toLocaleString("en-GB");
+
+/** @param {{ label: string, placeholder: string, value: string, onChange: (value: string) => void }} props */
+function ListSearch({ label, placeholder, value, onChange }) {
+  return (
+    <label className="rl-search nl-list-search">
+      <Icon name="search" size={16} />
+      <span className="nl-visually-hidden">{label}</span>
+      <input onChange={(event) => onChange(event.target.value)} placeholder={placeholder} type="search" value={value} />
+    </label>
+  );
+}
+
+const firstOnPage = (page, total) => Math.min(page, Math.max(0, Math.ceil(total / PAGE_SIZE) - 1)) * PAGE_SIZE;
+
+/** @param {{ first: number, shown: number, total: number, noun: string, onPage: (page: number) => void, more?: boolean }} props */
+function ListPager({ first, shown, total, noun, onPage, more = false }) {
+  if (total <= PAGE_SIZE && !more) return null;
+  return (
+    <footer className="rl-foot nl-list-foot">
+      <span aria-live="polite" className="rl-range">
+        {`${count(first + 1)} – ${count(first + shown)} of ${count(total)} ${noun}`}
+      </span>
+      <span className="nl-list-pager">
+        <button
+          className="app-button-secondary"
+          disabled={first === 0}
+          onClick={() => onPage(first / PAGE_SIZE - 1)}
+          type="button"
+        >
+          Previous
+        </button>
+        <button
+          className="app-button-secondary"
+          disabled={first + PAGE_SIZE >= total && !more}
+          onClick={() => onPage(first / PAGE_SIZE + 1)}
+          type="button"
+        >
+          Next
+        </button>
+      </span>
+    </footer>
+  );
+}
+
+/** @param {any[]} entries
+ * @returns {any[]} the order Home lists sites in: the biggest drop since the last check first, then the lowest score;
+ * sites with no audit yet follow, and sites still to verify come last. */
+function siteOrder(entries) {
+  const rank = (entry) => (entry.site && entry.site.status !== "verified" ? 2 : entry.progress ? 0 : 1);
+  const drops = entries
+    .filter((entry) => rank(entry) === 0)
+    .map((entry) => ({ entry, change: lastCheckChange(entry.progress) ?? 0 }));
+  const worst = drops.filter((item) => item.change < 0).sort((a, b) => a.change - b.change)[0]?.entry;
+  return [...entries].sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      Number(b === worst) - Number(a === worst) ||
+      Number(a.progress?.scoreNow ?? 0) - Number(b.progress?.scoreNow ?? 0) ||
+      String(a.host).localeCompare(String(b.host))
+  );
+}
 const plural = (value, word) => `${Number(value || 0).toLocaleString("en-GB")} ${word}${value === 1 ? "" : "s"}`;
 
 function banded(entries) {
@@ -37,6 +104,15 @@ export function SitesListNew({
   accounts,
   weeklyUsed
 }) {
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const words = query.trim().toLowerCase();
+  const found = siteOrder(entries).filter((entry) => !words || String(entry.host).toLowerCase().includes(words));
+  const first = firstOnPage(page, found.length);
+  const onQuery = (value) => {
+    setQuery(value);
+    setPage(0);
+  };
   const scored = entries.filter((entry) => entry.progress);
   const problems = scored.reduce((sum, entry) => sum + toFixOf(entry.progress), 0);
   const weekly = entries.filter((entry) => entry.schedule).length;
@@ -57,9 +133,13 @@ export function SitesListNew({
           <h1 className="nl-title">Sites</h1>
           <p className="nl-lede">
             {loaded && entries.length
-              ? `${plural(entries.length, "site")} · ${plural(problems, "problem")} to fix · ${weekly} checked weekly${
-                  sharedNext ? `, next ${sharedNext}` : ""
-                }${weeklyUsed ? ` (${weeklyUsed})` : ""}`
+              ? [
+                  plural(entries.length, "site"),
+                  `${count(problems)} to fix`,
+                  sharedNext ? `next check ${sharedNext}` : weekly ? `${weekly} checked weekly` : ""
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
               : "Each site you own, its score and its weekly check."}
           </p>
         </div>
@@ -109,54 +189,101 @@ export function SitesListNew({
         </Panel>
       ) : (
         <>
-          <div className="nl-table-wrap">
-            <table className="nl-table">
-              <thead>
-                <tr>
-                  <th scope="col">Site</th>
-                  <th style={{ width: 120 }} className="nl-num" scope="col">
-                    Score
-                  </th>
-                  <th style={{ width: 120 }} className="nl-num" scope="col">
-                    Change
-                  </th>
-                  <th style={{ width: 120 }} className="nl-wide-only" scope="col">
-                    Trend
-                  </th>
-                  <th style={{ width: 120 }} className="nl-num" scope="col">
-                    To fix
-                  </th>
-                  <th style={{ width: 160 }} className="nl-wide-only" scope="col">
-                    Weekly check
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries.map((entry) => {
-                  const progress = entry.progress;
-                  const change = progress ? lastCheckChange(progress) : null;
-                  return (
-                    <tr key={entry.host}>
-                      <td>
-                        <Link className="nl-home-site" to={sitePath(entry.host)}>
-                          {entry.host}
-                        </Link>
-                      </td>
-                      <td className="nl-num">{progress ? progress.scoreNow : "–"}</td>
-                      <td className={`nl-num${change != null && change < 0 ? " nl-bad" : ""}`}>
-                        {progress ? (change == null ? "First check" : signed(change)) : ""}
-                      </td>
-                      <td className="nl-wide-only">
-                        {progress && <TrendLine values={(progress.points || []).map((point) => Number(point.score))} />}
-                      </td>
-                      <td className="nl-num">{progress ? toFixOf(progress).toLocaleString("en-GB") : ""}</td>
-                      <td className="nl-wide-only nl-caption">{statusFor(entry)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          {entries.length > PAGE_SIZE && (
+            <ListSearch label="Search sites" onChange={onQuery} placeholder="Search by domain" value={query} />
+          )}
+          {words && !found.length ? (
+            <NoMatches
+              actions={
+                <button className="rl-text-link" onClick={() => onQuery("")} type="button">
+                  Clear search
+                </button>
+              }
+              title={`No sites match “${query.trim()}”.`}
+            />
+          ) : (
+            <div className="nl-table-wrap">
+              <table className="nl-table nl-sites-table">
+                <colgroup>
+                  <col />
+                  <col className="nl-sites-col-num" />
+                  <col className="nl-sites-col-num" />
+                  <col className="nl-sites-col-trend nl-wide-only" />
+                  <col className="nl-sites-col-num" />
+                  <col className="nl-sites-col-check nl-wide-only" />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">Site</th>
+                    <th className="nl-num" scope="col">
+                      Score
+                    </th>
+                    <th className="nl-num" scope="col">
+                      Change
+                    </th>
+                    <th className="nl-wide-only" scope="col">
+                      Trend
+                    </th>
+                    <th className="nl-num" scope="col">
+                      To fix
+                    </th>
+                    <th className="nl-wide-only" scope="col">
+                      Weekly check
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {found.slice(first, first + PAGE_SIZE).map((entry) => {
+                    const progress = entry.progress;
+                    const change = progress ? lastCheckChange(progress) : null;
+                    const unverified = entry.site && entry.site.status !== "verified";
+                    const verify = unverified ? (
+                      <Link className="nl-sites-verify" to={sitePath(entry.host)}>
+                        Verify
+                      </Link>
+                    ) : null;
+                    return (
+                      <tr key={entry.host}>
+                        <td className="nl-sites-name">
+                          <Link className="nl-home-site" title={entry.host} to={sitePath(entry.host)}>
+                            {entry.host}
+                          </Link>
+                          <span className="nl-caption nl-sites-sub">
+                            {statusFor(entry)}
+                            {verify && " · "}
+                            {verify}
+                          </span>
+                        </td>
+                        <td className="nl-num">{progress ? progress.scoreNow : "–"}</td>
+                        <td className={`nl-num${change != null && change < 0 ? " nl-bad" : ""}`}>
+                          {change == null ? "–" : signed(change)}
+                        </td>
+                        <td className="nl-wide-only">
+                          {progress && (
+                            <TrendLine values={(progress.points || []).map((point) => Number(point.score))} />
+                          )}
+                        </td>
+                        <td className="nl-num">{progress ? toFixOf(progress).toLocaleString("en-GB") : "–"}</td>
+                        <td className="nl-wide-only nl-caption">
+                          {statusFor(entry)}
+                          {verify && " · "}
+                          {verify}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {weeklyUsed && <p className="nl-caption nl-sites-used">{weeklyUsed}</p>}
+          <ListPager
+            first={first}
+            noun="sites"
+            onPage={setPage}
+            shown={Math.min(PAGE_SIZE, found.length - first)}
+            total={found.length}
+          />
         </>
       )}
       {accounts}
@@ -164,22 +291,26 @@ export function SitesListNew({
   );
 }
 
-/** @param {{ progress: any, latestPath: string, crawlMap: import("react").ReactNode, loadingPages: boolean, notes: import("react").ReactNode, fixes?: any[] }} props
+/** @param {{ onRunAudit?: () => void }} props */
+export function SiteNoAuditNew({ onRunAudit }) {
+  return (
+    <div className="nl-site-noaudit">
+      <p className="nl-site-noaudit-title">No audit yet</p>
+      <p className="nl-caption">Run an audit to see this site’s score, what to fix first and every page.</p>
+      {onRunAudit && (
+        <button className="app-button" onClick={onRunAudit} type="button">
+          Run an audit
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** @param {{ progress: any, latestPath: string, report?: any, crawlMap: import("react").ReactNode, loadingPages: boolean,
+ *   notes: import("react").ReactNode, onRunAudit?: () => void }} props
  */
-export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, notes, fixes = [] }) {
-  if (!progress) {
-    return (
-      <Panel>
-        <Card>
-          <EmptyState
-            minHeight={200}
-            text="Run an audit of this site to see its score and every page here."
-            title="No audit yet"
-          />
-        </Card>
-      </Panel>
-    );
-  }
+export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadingPages, notes, onRunAudit }) {
+  if (!progress) return <SiteNoAuditNew onRunAudit={onRunAudit} />;
   const points = (progress.points || []).map((point) => ({
     label: shortDate(point.createdAt),
     value: Number(point.score)
@@ -187,14 +318,13 @@ export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, 
   const pages = Number(progress.pagesNow) || 0;
   const change = lastCheckChange(progress);
   const previousAt = progress.points?.at(-2)?.createdAt;
-  const top = groupByProblem(fixes)
-    .map((group) => {
-      const best = [...group.items].sort((a, b) => (Number(b.scoreGain) || 0) - (Number(a.scoreGain) || 0))[0];
-      return { ...best, title: group.key, priority: Math.min(...group.items.map((item) => item.priority || 99)) };
-    })
-    .sort((a, b) => (Number(b.scoreGain) || 0) - (Number(a.scoreGain) || 0) || a.priority - b.priority)
-    .slice(0, 3);
-  const footer = [`Checked ${shortDate(progress.points?.at(-1)?.createdAt)}`].join(", ");
+  const toFix = report ? problemGroups(openFindings(report)).length : toFixOf(progress);
+  const top = (report ? fixNextList(report, 3) : progress.fixNext || []).slice(0, 3);
+  const fixHref = (fix) =>
+    latestPath && fix.issueId
+      ? `${latestPath}?problem=${encodeURIComponent(fix.issueId)}`
+      : latestPath || "/beta/reports";
+  const checkedAt = progress.points?.at(-1)?.createdAt;
   return (
     <div className="nl-site-overview">
       <Columns
@@ -211,8 +341,8 @@ export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, 
                   }
                   value={progress.scoreNow}
                 />
-                <Figure label="To fix" value={toFixOf(progress).toLocaleString("en-GB")} />
-                {pages > 0 && <Figure label="Pages" value={pages.toLocaleString("en-GB")} />}
+                <Figure label="To fix" value={<span data-testid="site-to-fix">{count(toFix)}</span>} />
+                {pages > 0 && <Figure label="Pages" value={count(pages)} />}
               </div>
               {points.length > 1 ? (
                 <ScoreChart height={180} label="Score at each check" points={points} scale />
@@ -225,18 +355,17 @@ export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, 
         side={
           <Card fill title="Fix next">
             {top.length ? (
-              <ol className="nl-home-fixes">
+              <ol className="nl-home-fixes nl-site-fixes">
                 {top.map((fix, index) => (
                   <li key={`${fix.title}-${index}`}>
-                    <Link className="nl-home-fix" to={latestPath || "/beta/reports"}>
+                    <Link className="nl-home-fix" title={fix.title} to={fixHref(fix)}>
                       <span className={`nl-home-sev nl-home-sev-${fix.severity || "notice"}`} aria-hidden="true" />
                       <span>
                         <strong>{fix.title}</strong>
-                        {fix.estimatedEffort && <span className="nl-caption">{fix.estimatedEffort}</span>}
                       </span>
-                      {Number(fix.scoreGain) > 0 && (
+                      {Number(fix.points) > 0 && (
                         <span className="nl-home-gain">
-                          +{fix.scoreGain}
+                          +{fix.points}
                           <span className="nl-visually-hidden"> points</span>
                         </span>
                       )}
@@ -249,14 +378,211 @@ export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, 
             )}
             {notes}
             <p className="nl-caption nl-home-next">
-              {latestPath ? <Link to={latestPath}>Open the report</Link> : null}
+              {latestPath ? (
+                <Link to={latestPath}>
+                  {toFix > top.length ? `See all ${count(toFix)} in the report` : "Open the report"}
+                </Link>
+              ) : null}
               {latestPath ? " · " : ""}
-              {footer}
+              {`Checked ${shortDate(checkedAt)}`}
             </p>
           </Card>
         }
       />
       {loadingPages ? <LoadingState label="Loading every page" rows={4} /> : crawlMap}
     </div>
+  );
+}
+
+const changeCell = (value) => {
+  if (value == null || !Number.isFinite(Number(value))) return { text: "–", className: "nl-num nl-zero" };
+  const change = Number(value);
+  if (change < 0) return { text: signed(change), className: "nl-num nl-bad" };
+  return { text: signed(change), className: change === 0 ? "nl-num nl-zero" : "nl-num" };
+};
+
+function reportPath(item) {
+  try {
+    const path = new URL(item.url).pathname;
+    return path === "/" ? "" : path;
+  } catch {
+    return "";
+  }
+}
+
+/** @param {{ reports: import("@tanstack/react-query").UseInfiniteQueryResult<any, any> }} props */
+export function SiteReportsNew({ reports }) {
+  const [page, setPage] = useState(0);
+  if (reports.isPending) return <LoadingState label="Loading this site’s reports" rows={4} />;
+  if (reports.isError) {
+    return <LoadError message="This site’s reports didn’t load." onRetry={() => reports.refetch()} />;
+  }
+  const items = reports.data.pages.flatMap((part) => part.reports || []);
+  const total = Number(reports.data.pages[0]?.total ?? items.length);
+  if (!items.length) {
+    return <p className="nl-caption nl-site-none">No reports for this site yet.</p>;
+  }
+  const first = page * PAGE_SIZE;
+  const shown = items.slice(first, first + PAGE_SIZE);
+  const onPage = (next) => {
+    setPage(next);
+    if ((next + 1) * PAGE_SIZE > items.length && reports.hasNextPage) reports.fetchNextPage();
+  };
+  if (!shown.length) return <LoadingState label="Loading older reports" rows={4} />;
+  return (
+    <>
+      <div className="nl-table-wrap">
+        <table className="nl-table nl-site-reports" aria-label="Reports for this site">
+          <colgroup>
+            <col />
+            <col className="nl-sites-col-num" />
+            <col className="nl-sites-col-num" />
+            <col className="nl-sites-col-num" />
+            <col className="nl-sites-col-num nl-wide-only" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th className="nl-num" scope="col">
+                Score
+              </th>
+              <th className="nl-num" scope="col">
+                Change
+              </th>
+              <th className="nl-num" scope="col">
+                To fix
+              </th>
+              <th className="nl-num nl-wide-only" scope="col">
+                Pages
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((item) => {
+              const change = changeCell(item.notScored ? null : item.scoreChange);
+              const path = reportPath(item);
+              return (
+                <tr key={item.id}>
+                  <td className="nl-sites-name">
+                    <Link className="nl-home-site" to={item.reportPath}>
+                      {shortDate(item.createdAt)}
+                    </Link>
+                    {path && (
+                      <span className="nl-caption nl-site-report-path" title={path}>
+                        {path}
+                      </span>
+                    )}
+                  </td>
+                  <td className="nl-num">{item.notScored || item.score == null ? "–" : item.score}</td>
+                  <td className={change.className}>{change.text}</td>
+                  <td className="nl-num">{item.notScored ? "–" : count(item.toFix ?? item.totalFindings)}</td>
+                  <td className="nl-num nl-wide-only">{item.pagesScanned ? count(item.pagesScanned) : "–"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <ListPager
+        first={first}
+        more={Boolean(reports.hasNextPage)}
+        noun="reports"
+        onPage={onPage}
+        shown={shown.length}
+        total={Math.max(total, items.length)}
+      />
+    </>
+  );
+}
+
+/** @param {{ pages: any[], latestPath: string }} props */
+export function SitePagesNew({ pages, latestPath }) {
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const words = query.trim().toLowerCase();
+  const rows = pages
+    .map((item) => ({ ...item, problems: (item.critical || 0) + (item.warnings || 0) + (item.notices || 0) }))
+    .sort(
+      (a, b) =>
+        (b.critical || 0) - (a.critical || 0) || b.problems - a.problems || String(a.url).localeCompare(String(b.url))
+    );
+  const found = rows.filter(
+    (item) => !words || `${item.path || item.url} ${item.h1 || ""}`.toLowerCase().includes(words)
+  );
+  const first = firstOnPage(page, found.length);
+  const onQuery = (value) => {
+    setQuery(value);
+    setPage(0);
+  };
+  return (
+    <>
+      <ListSearch label="Search pages" onChange={onQuery} placeholder="Search by path or H1" value={query} />
+      {words && !found.length ? (
+        <NoMatches
+          actions={
+            <button className="rl-text-link" onClick={() => onQuery("")} type="button">
+              Clear search
+            </button>
+          }
+          title={`No pages match “${query.trim()}”.`}
+        />
+      ) : (
+        <div className="nl-table-wrap">
+          <table className="nl-table nl-site-pages" aria-label="Pages in the latest audit">
+            <colgroup>
+              <col />
+              <col className="nl-sites-col-num" />
+              <col className="nl-sites-col-num" />
+              <col className="nl-site-col-h1 nl-wide-only" />
+              <col className="nl-sites-col-num nl-wide-only" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">Page</th>
+                <th className="nl-num" scope="col">
+                  Score
+                </th>
+                <th className="nl-num" scope="col">
+                  Problems
+                </th>
+                <th className="nl-wide-only" scope="col">
+                  H1
+                </th>
+                <th className="nl-num nl-wide-only" scope="col">
+                  Words
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {found.slice(first, first + PAGE_SIZE).map((item) => (
+                <tr key={item.url}>
+                  <td className="nl-sites-name">
+                    <span className="nl-site-page-path" title={item.path || item.url}>
+                      {item.path || item.url}
+                    </span>
+                  </td>
+                  <td className="nl-num">{Number.isFinite(Number(item.score)) ? item.score : "–"}</td>
+                  <td className="nl-num">{count(item.problems)}</td>
+                  <td className="nl-wide-only nl-sites-name">
+                    <span title={item.h1 || ""}>{item.h1 || "–"}</span>
+                  </td>
+                  <td className="nl-num nl-wide-only">{item.wordCount ? count(item.wordCount) : "–"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <ListPager
+        first={first}
+        noun="pages"
+        onPage={setPage}
+        shown={Math.min(PAGE_SIZE, found.length - first)}
+        total={found.length}
+      />
+      <p className="nl-caption nl-site-pages-foot">
+        <Link to={`${latestPath}#pages`}>Open every page in the report</Link>
+      </p>
+    </>
   );
 }

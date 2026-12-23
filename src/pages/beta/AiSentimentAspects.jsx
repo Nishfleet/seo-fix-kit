@@ -64,10 +64,10 @@ function Drivers({ drivers, brand }) {
               <Badge tone={rateTone(row.negativeRate)}>{row.negativeRate}% negative</Badge> {row.negative} of{" "}
               {row.mentions}
             </td>
-            <td>{row.rival ? `${row.rival}, ${row.rivalNegativeRate}% negative` : "—"}</td>
+            <td>{row.rival ? `${row.rival}, ${row.rivalNegativeRate}% negative` : "–"}</td>
             <td>{row.engines.map(engineName).join(", ")}</td>
             <td className="aiv-quotes">
-              {row.examples.length ? row.examples.map((note) => `“${note}”`).join(" ") : "—"}
+              {row.examples.length ? row.examples.map((note) => `“${note}”`).join(" ") : "–"}
             </td>
           </tr>
         ))}
@@ -97,7 +97,7 @@ function AspectGrid({ aspects }) {
             <th scope="row">{row.label}</th>
             {aspects.brands.map((name) => {
               const cell = row.byBrand[name];
-              return <td key={name}>{cell ? `${cell.negative} of ${cell.mentions} negative` : "—"}</td>;
+              return <td key={name}>{cell ? `${cell.negative} of ${cell.mentions} negative` : "–"}</td>;
             })}
           </tr>
         ))}

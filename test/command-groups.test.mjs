@@ -69,3 +69,30 @@ test("before typing, a site shown under Clients is not repeated under Reports", 
     ]
   );
 });
+
+test("before typing, every client up to five is listed, then a See all row", () => {
+  const clients = (count) =>
+    Array.from({ length: count }, (_, index) => ({ id: `client-c${index}.example`, label: `c${index}.example` }));
+  const listed = (items) => groupJumpResults(items, "").find((group) => group.title === "Clients").items;
+  assert.equal(listed(clients(4)).length, 4);
+  const many = listed(clients(7));
+  assert.deepEqual(
+    many.map((item) => item.label),
+    ["c0.example", "c1.example", "c2.example", "c3.example", "c4.example", "See all 7 clients"]
+  );
+  assert.equal(many.at(-1).path, "/beta/agency");
+});
+
+test("typed words list one report per site, the latest, and no site row that opens the same report", () => {
+  const items = [
+    { id: "report-3", label: "orbit.example", hint: "Report · 22 Dec", path: "/beta/reports/3" },
+    { id: "report-2", label: "orbit.example", hint: "Report · 15 Dec", path: "/beta/reports/2" },
+    { id: "report-1", label: "orbit.example", hint: "Report · 8 Dec", path: "/beta/reports/1" },
+    { id: "site-orbit", label: "orbit.example", hint: "Site · latest report", path: "/beta/reports/3" }
+  ];
+  const groups = groupJumpResults(items, "orbit");
+  assert.deepEqual(
+    groups.map((group) => [group.title, group.items.map((item) => item.id)]),
+    [["Reports", ["report-3"]]]
+  );
+});

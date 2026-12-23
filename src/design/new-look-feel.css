@@ -92,23 +92,30 @@
   display: none;
 }
 
-:root[data-look="new"] .app-shell :is(main, dialog) summary:not([class])::before {
+:root[data-look="new"] .app-shell :is(main, dialog) summary:not([class])::after {
+  background: none;
+  border: 0;
   border-block-end: 1.5px solid currentColor;
   border-inline-end: 1.5px solid currentColor;
+  border-radius: 0;
   content: "";
   flex: none;
   height: 6px;
+  inset: auto;
+  margin: 0 2px;
   opacity: 0.7;
+  order: -1;
+  position: static;
   transform: rotate(-45deg);
   transition: transform 120ms ease-out;
   width: 6px;
 }
 
-:root[data-look="new"] .app-shell :is(main, dialog) details[open] > summary:not([class])::before {
+:root[data-look="new"] .app-shell :is(main, dialog) details[open] > summary:not([class])::after {
   transform: rotate(45deg);
 }
 
-:root[dir="rtl"][data-look="new"] .app-shell :is(main, dialog) details:not([open]) > summary:not([class])::before {
+:root[dir="rtl"][data-look="new"] .app-shell :is(main, dialog) details:not([open]) > summary:not([class])::after {
   transform: rotate(135deg);
 }
 
@@ -394,4 +401,28 @@
   .toast {
     animation: none;
   }
+}
+
+:root[data-look="new"] .app-shell .finding-more dl {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+
+:root[data-look="new"] .app-shell .finding-more dl > div {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 112px minmax(0, 1fr);
+}
+
+:root[data-look="new"] .app-shell .finding-more dt {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+:root[data-look="new"] .app-shell .finding-more dd {
+  color: var(--ink);
+  font-size: 13px;
+  margin: 0;
+  overflow-wrap: anywhere;
 }

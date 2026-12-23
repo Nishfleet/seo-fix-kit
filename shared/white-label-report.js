@@ -619,6 +619,9 @@ function fullHtml({ title, branding, body, language = "en", social = "" }) {
         .section-title { break-inside: avoid; }
         .section { break-inside: avoid; }
         .section:has(table, .finding-list) { break-inside: auto; }
+        .section.cl-delta { break-inside: auto; }
+        .cl-delta > p:has(+ .cl-history) { break-after: avoid; }
+        .cl-history { break-inside: avoid; }
         tr, .finding { break-inside: avoid; }
         .pages-table tbody tr:nth-last-child(-n + 2) { break-before: avoid; }
         .meta-grid.cl-history { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -806,20 +809,24 @@ function reportDeltaSection(delta = {}) {
   }
   const fixedIssues = (delta.fixedIssues || []).slice(0, 5);
   const newIssues = (delta.newIssues || []).slice(0, 5);
+  const tiles = [
+    ["Score change", summary.scoreDelta, signed],
+    ["Issue change", summary.issuesDelta, signed],
+    ["Fixed", summary.fixedIssuesCount],
+    ["New", summary.newIssuesCount],
+    ["Still open", summary.persistentIssuesCount]
+  ]
+    .filter(([, value]) => typeof value === "number")
+    .map(([label, value, format]) => metric(label, format ? format(value) : value))
+    .join("");
   return `
-    <section class="section">
+    <section class="section cl-delta">
       <div class="section-title">
         <p class="eyebrow">Audit history</p>
         <h2>${summary.scoreDelta > 0 ? `Score improved by ${escapeHtml(String(summary.scoreDelta))} points` : summary.scoreDelta < 0 ? `Score dropped by ${escapeHtml(String(Math.abs(summary.scoreDelta)))} points` : "Score unchanged since the last audit"}</h2>
       </div>
       <p>Compared with the last saved audit of this site.</p>
-      <div class="meta-grid cl-history">
-        ${metric("Score change", signed(summary.scoreDelta || 0))}
-        ${metric("Issue change", signed(summary.issuesDelta || 0))}
-        ${metric("Fixed", summary.fixedIssuesCount || 0)}
-        ${metric("New", summary.newIssuesCount || 0)}
-        ${metric("Still open", summary.persistentIssuesCount || 0)}
-      </div>
+      ${tiles ? `<div class="meta-grid cl-history">${tiles}</div>` : ""}
       ${fixedIssues.length ? `<h3>Fixed since last audit</h3><ul class="url-list">${fixedIssues.map((issue) => `<li>${escapeHtml(issue.title || "Issue")}${issue.pageLabel ? ` - ${escapeHtml(issue.pageLabel)}` : ""}</li>`).join("")}</ul>` : ""}
       ${newIssues.length ? `<h3>New since last audit</h3><ul class="url-list">${newIssues.map((issue) => `<li>${escapeHtml(issue.title || "Issue")}${issue.pageLabel ? ` - ${escapeHtml(issue.pageLabel)}` : ""}</li>`).join("")}</ul>` : ""}
     </section>
