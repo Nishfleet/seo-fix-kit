@@ -33,6 +33,7 @@ import { eraseSubjectData, exportSubjectData } from "../lib/subject-data.js";
 import { adminAccessStatus, adminDeniedJson, createBetaSession, isFounderEmail, logAdminAction } from "../lib/auth.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { supportSignInMessage } from "../lib/account-emails.js";
+import { fixPackPriceCheck } from "../lib/plan-pricing.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
 import { countRows } from "../lib/db.js";
 import { latencyOverBudget, speedDigestLines } from "../lib/performance.js";
@@ -857,6 +858,26 @@ async function sendTestOpsAlert(request, env) {
   );
 }
 
+async function fixPackPriceAlerts(env, { now = new Date(), fetchImpl, cache } = {}) {
+  const check = await fixPackPriceCheck(env, { now, fetchImpl, ...(cache === undefined ? {} : { cache }) });
+  const alerts = [];
+  if (check.status === "mismatch") {
+    alerts.push({
+      key: "fix-pack-price",
+      line: `Dodo charges ${check.listed.price} for a Fix Pack, but the site advertises ${check.scheduled.price} today. Change the Dodo price or SEOFIXKIT_LAUNCH_DATE so they agree.`
+    });
+  }
+  if (check.offer && check.endsInDays !== null && check.endsInDays <= EARLY_BIRD_REMINDER_DAYS) {
+    alerts.push({
+      key: "early-bird-ending",
+      line: `The ${check.offer.price} early-bird Fix Pack price ends after ${check.offer.endsLabel}. On ${check.offer.endsAt.slice(0, 10)} (UTC), change the Fix Pack price in Dodo to ${check.offer.regularPrice}.`
+    });
+  }
+  return alerts;
+}
+
+const EARLY_BIRD_REMINDER_DAYS = 3;
+
 async function sendUrgentOpsAlerts(env) {
   const adminEmail = adminNotificationEmail(env);
   const emailReady = Boolean(adminEmail && isEmailConfigured(env));
@@ -924,6 +945,7 @@ async function sendUrgentOpsAlerts(env) {
       line: `${supportWaiting} support message(s) have waited more than 24 hours for a first reply. Open the support inbox in admin.`
     });
   }
+  conditions.push(...(await fixPackPriceAlerts(env)));
   const slowApi = await latencyOverBudget(env);
   if (slowApi) conditions.push({ key: "latency-budget", line: slowApi });
   conditions.push(
@@ -1090,6 +1112,7 @@ async function eraseSubjectAdmin(request, env) {
 
 export {
   eraseSubjectAdmin,
+  fixPackPriceAlerts,
   exportSubjectAdmin,
   createAdminBetaSession,
   deleteAccountAdmin,
