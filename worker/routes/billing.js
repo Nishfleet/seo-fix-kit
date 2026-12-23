@@ -3144,9 +3144,13 @@ async function processAddonWebhook(env, eventType, payment, webhookId) {
   });
 }
 
+const PAUSED_PLAN_STATUSES = new Set(["on_hold", "failed", "paused"]);
+const ENDED_SUBSCRIPTION_EVENTS = ["subscription.cancelled", "subscription.canceled", "subscription.expired"];
 const PLAN_REVOKE_EVENTS = new Set(["refund.succeeded", "dispute.accepted", "dispute.lost"]);
 const PLAN_RESTORE_EVENTS = new Set(["dispute.won"]);
 const ENDED_PLAN_STATUSES = ["cancelled", "canceled", "expired", "inactive"];
+const REVERSIBLE_PLAN_STATUSES = [...ENDED_PLAN_STATUSES, ...PAUSED_PLAN_STATUSES];
+const FINAL_PLAN_STATUSES = ["refunded", "disputed", "plan_changed", ...ENDED_PLAN_STATUSES];
 
 async function subscriptionIdForPayment(env, payment) {
   if (payment.subscriptionId) return payment.subscriptionId;
@@ -3179,10 +3183,10 @@ async function processSubscriptionPaymentReversal(env, eventType, payment) {
   let changed = 0;
   for (const plan of plans) {
     let result = null;
-    if (revoke && (!plan.revoked_at || ENDED_PLAN_STATUSES.includes(plan.status))) {
+    if (revoke && (!plan.revoked_at || REVERSIBLE_PLAN_STATUSES.includes(plan.status))) {
       result = await env.WAITLIST_DB.prepare(
         `UPDATE offer_entitlements SET status = ?, revoked_at = COALESCE(revoked_at, ?), updated_at = ?
-          WHERE id = ? AND (revoked_at IS NULL OR status IN (${ENDED_PLAN_STATUSES.map((s) => `'${s}'`).join(", ")}))`
+          WHERE id = ? AND (revoked_at IS NULL OR status IN (${REVERSIBLE_PLAN_STATUSES.map((s) => `'${s}'`).join(", ")}))`
       )
         .bind(toStatus, now, now, plan.id)
         .run();
@@ -3975,6 +3979,7 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
       await endSupersededProPlans(env, identity.ownerEmail, subscription.subscriptionId, now);
     }
     await startMonitoringAfterPurchase(env, identity.ownerEmail, now);
+    await replayPendingPlanReversals(env, subscription.subscriptionId);
   }
 
   return {
@@ -3986,6 +3991,28 @@ async function processDodoSubscriptionWebhook(env, eventType, subscription, webh
     entitlementId: result.entitlementId || "",
     entitlementStatus: result.toStatus || nextStatus
   };
+}
+
+async function replayPendingPlanReversals(env, subscriptionId) {
+  if (!subscriptionId) return;
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT webhook_id, event_type, payload_json
+     FROM dodo_webhook_events
+     WHERE status = 'error'
+       AND (event_type LIKE 'refund.%' OR event_type LIKE 'dispute.%')
+       AND json_extract(payload_json, '$.data.subscription_id') = ?
+     ORDER BY first_received_at, webhook_id`
+  )
+    .bind(subscriptionId)
+    .all();
+  for (const row of results) {
+    const event = parseJson(row.payload_json, null);
+    if (!event?.data) continue;
+    const result = await processDodoPaymentWebhook(env, row.event_type, extractDodoPayment(event.data), row.webhook_id);
+    if (result.status === "processed" || result.status === "ignored") {
+      await markDodoWebhookProcessed(env, row.webhook_id, result.status, "", result.fixRequestId || "");
+    }
+  }
 }
 
 async function changedSubscriptionPlan(env, subscription = {}) {
@@ -4034,7 +4061,8 @@ async function endSupersededProPlans(env, ownerEmail, agencySubscriptionId, now)
   if (!ownerEmail) return;
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT id, owner_email, offer_key, status, subscription_id FROM offer_entitlements
-     WHERE provider = 'dodo' AND owner_email = ? AND offer_key = ? AND revoked_at IS NULL
+     WHERE provider = 'dodo' AND owner_email = ? AND offer_key = ?
+       AND (revoked_at IS NULL OR status IN (${[...PAUSED_PLAN_STATUSES].map((s) => `'${s}'`).join(", ")}))
        AND COALESCE(subscription_id, '') != '' AND subscription_id != ?`
   )
     .bind(ownerEmail, OFFER_KEYS.MONITORING, agencySubscriptionId || "")
@@ -4054,9 +4082,10 @@ async function endSupersededProPlans(env, ownerEmail, agencySubscriptionId, now)
       continue;
     }
     await env.WAITLIST_DB.prepare(
-      `UPDATE offer_entitlements SET status = 'plan_changed', revoked_at = ?, updated_at = ? WHERE id = ? AND revoked_at IS NULL`
+      `UPDATE offer_entitlements SET status = 'plan_changed', revoked_at = COALESCE(revoked_at, ?), updated_at = ?
+        WHERE id = ? AND status = ?`
     )
-      .bind(now, now, row.id)
+      .bind(now, now, row.id, row.status)
       .run();
     await logOfferEntitlementEvent(env, {
       offerKey: row.offer_key,
@@ -4139,6 +4168,30 @@ function monitoringSubscriptionNextStatus(eventType, subscriptionStatus = "") {
   return "unchanged";
 }
 
+function isOlderPeriod(subscription, plan) {
+  const incoming = Date.parse(subscription.currentPeriodEnd || "");
+  const stored = Date.parse(plan.current_period_end || "");
+  return Number.isFinite(incoming) && Number.isFinite(stored) && incoming < stored;
+}
+
+function newestPeriod(plan, subscription) {
+  if (isOlderPeriod(subscription, plan)) return [plan.current_period_start || "", plan.current_period_end || ""];
+  return [subscription.currentPeriodStart || "", subscription.currentPeriodEnd || ""];
+}
+
+async function subscriptionEndedEarlier(env, subscriptionId) {
+  if (!subscriptionId) return false;
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT 1 AS ended FROM dodo_webhook_events
+     WHERE payment_id = ? AND status = 'processed'
+       AND event_type IN (${ENDED_SUBSCRIPTION_EVENTS.map(() => "?").join(", ")})
+     LIMIT 1`
+  )
+    .bind(subscriptionId, ...ENDED_SUBSCRIPTION_EVENTS)
+    .first();
+  return Boolean(row);
+}
+
 async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = MONITORING_PLAN, billing = null) {
   const { source, provider, productId } = billing || {
     source: "dodo_subscription",
@@ -4181,8 +4234,7 @@ async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = 
         productId,
         subscription.subscriptionId || existing.subscription_id || "",
         JSON.stringify(limits),
-        subscription.currentPeriodStart || "",
-        subscription.currentPeriodEnd || "",
+        ...newestPeriod(existing, subscription),
         now,
         existing.id
       )
@@ -4190,6 +4242,28 @@ async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = 
     return { entitlementId: existing.id, fromStatus: existing.status || "", toStatus: "active" };
   }
 
+  if (await subscriptionEndedEarlier(env, subscription.subscriptionId)) {
+    return {
+      entitlementId: "",
+      fromStatus: "",
+      toStatus: "cancelled",
+      ignored: true,
+      reason: "subscription_previously_ended"
+    };
+  }
+  if (plan.offerKey === OFFER_KEYS.MONITORING) {
+    const agency = await findPlanEntitlement(env, ownerEmail, "", { offerKey: OFFER_KEYS.AGENCY_WORKSPACE });
+    if (agency?.id && agency.status === "active" && agency.subscription_id !== subscription.subscriptionId) {
+      return {
+        entitlementId: "",
+        fromStatus: "",
+        toStatus: "inactive",
+        ignored: true,
+        reason: "active_entitlement_exists",
+        activeSubscriptionId: agency.subscription_id
+      };
+    }
+  }
   const active = await findPlanEntitlement(env, ownerEmail, "", { offerKey: plan.offerKey });
   if (active?.id) {
     if (active.subscription_id && active.subscription_id !== subscription.subscriptionId) {
@@ -4222,8 +4296,7 @@ async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = 
         productId,
         subscription.subscriptionId,
         JSON.stringify(limits),
-        subscription.currentPeriodStart || "",
-        subscription.currentPeriodEnd || "",
+        ...newestPeriod(active, subscription),
         now,
         active.id
       )
@@ -4265,9 +4338,18 @@ async function revokePlanEntitlement(env, subscription, ownerEmail, nextStatus, 
   if (!existing?.id) {
     return { entitlementId: "", fromStatus: "", toStatus: nextStatus || "inactive" };
   }
+  if (PAUSED_PLAN_STATUSES.has(nextStatus) && existing.status === "active" && isOlderPeriod(subscription, existing)) {
+    return {
+      entitlementId: existing.id,
+      fromStatus: existing.status,
+      toStatus: existing.status,
+      ignored: true,
+      reason: "subscription_event_older_than_plan"
+    };
+  }
   await env.WAITLIST_DB.prepare(
     `UPDATE offer_entitlements
-     SET status = CASE WHEN status IN ('refunded', 'disputed') THEN status ELSE ? END,
+     SET status = CASE WHEN status IN (${FINAL_PLAN_STATUSES.map((s) => `'${s}'`).join(", ")}) THEN status ELSE ? END,
          revoked_at = COALESCE(revoked_at, ?),
          current_period_end = COALESCE(NULLIF(?, ''), current_period_end),
          updated_at = ?
