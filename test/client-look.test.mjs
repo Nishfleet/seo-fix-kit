@@ -576,6 +576,18 @@ test("printed reports let long sections break between rows and show page paths",
     branding
   });
   assert.match(history, /<div class="meta-grid cl-history">/);
+  const tiles = history.slice(history.indexOf('class="meta-grid cl-history"')).split("</div>")[0];
+  assert.match(tiles, /Score change/);
+  assert.doesNotMatch(tiles, /Fixed|New|Still open|Issue change/, "missing counts are left out, not drawn as 0");
+  const noTiles = buildWhiteLabelReportHtml({
+    report: { ...report, reportDelta: { status: "ready", summary: {} } },
+    branding
+  });
+  assert.doesNotMatch(noTiles, /class="meta-grid cl-history"/, "no numbers, no tile row");
+  assert.match(print, /\.section\.cl-delta \{ break-inside: auto; \}/);
+  assert.match(print, /\.cl-delta > p:has\(\+ \.cl-history\) \{ break-after: avoid; \}/);
+  assert.match(print, /\.cl-history \{ break-inside: avoid; \}/, "audit history heading and tiles stay together");
+  assert.match(history, /<section class="section cl-delta">/);
   const phone = history.slice(history.indexOf("@media screen and (max-width: 780px)"));
   assert.match(phone, /\.meta-grid\.cl-history \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}/);
   assert.match(phone, /\.cl-history \.metric \{ grid-column: span 2; \}/);

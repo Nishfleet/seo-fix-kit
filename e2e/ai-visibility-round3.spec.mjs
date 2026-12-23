@@ -137,3 +137,23 @@ test("AI visibility round 3: pills are neutral and the intent filter wraps", asy
   const changes = await openView(page, "Did a change move AI answers?");
   await expect(changes.getByRole("heading", { name: "Did a change move AI answers?", level: 3 })).toBeHidden();
 });
+
+test("AI visibility round 3: a drawer opened from a link focuses itself and dates read as a day", async ({
+  page,
+  request
+}, testInfo) => {
+  await trackedSite(page, request, testInfo, "aiv-r3-link");
+  await page.goto("/beta/ai-visibility?look=new&view=changes");
+  const dialog = page.getByRole("dialog", { name: "Did a change move AI answers?" });
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((element) => document.activeElement === element)).toBe(true);
+  await dialog.getByLabel("Or judge a day").fill("2026-12-22");
+  await expect(dialog.getByText("22 Dec", { exact: true })).toBeVisible();
+  await page.goto("/beta/ai-visibility?look=new&view=followups");
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByText(/No suggested questions yet|after “/)
+      .first()
+  ).toBeVisible();
+});

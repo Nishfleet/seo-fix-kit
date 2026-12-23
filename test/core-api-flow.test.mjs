@@ -1986,3 +1986,20 @@ test("Looker review topic rows: one per run and topic, shares from 0 to 1, scope
   );
   assert.equal((await call(world, "/v1/looker/review-themes?from=1/11/2026", { bearer })).status, 400);
 });
+
+test("the reports list narrows to one site, with or without www., when asked for a host", async () => {
+  const world = createWorld();
+  const session = signIn(world, OWNER);
+  seedReport(world, { id: "site-a-home", ownerEmail: OWNER, url: "https://shop.example.com/" });
+  seedReport(world, { id: "site-a-www", ownerEmail: OWNER, url: "https://www.shop.example.com/pricing" });
+  seedReport(world, { id: "site-b-home", ownerEmail: OWNER, url: "https://other.example.com/" });
+  const ids = async (path) => {
+    const response = await call(world, path, { session });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    return { ids: body.reports.map((item) => item.id).sort(), total: body.total };
+  };
+  assert.deepEqual(await ids("/api/reports"), { ids: ["site-a-home", "site-a-www", "site-b-home"], total: 3 });
+  assert.deepEqual(await ids("/api/reports?host=shop.example.com"), { ids: ["site-a-home", "site-a-www"], total: 2 });
+  assert.deepEqual(await ids("/api/reports?host=www.other.example.com"), { ids: ["site-b-home"], total: 1 });
+});

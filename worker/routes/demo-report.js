@@ -189,7 +189,7 @@ function problemsPanel(data) {
               ${audit.guards
                 .map(
                   (guard) =>
-                    `<tr><th scope="row">${escapeHtml(guard.key.charAt(0).toUpperCase() + guard.key.slice(1))}</th><td>${guard.count}</td><td><code>${escapeHtml(guard.example.path)}</code> ${escapeHtml(guard.example.evidence)}</td></tr>`
+                    `<tr><th scope="row">${escapeHtml(guard.key.charAt(0).toUpperCase() + guard.key.slice(1))}</th><td>${guard.count}</td><td>${guard.example.path === "/" ? "Home page" : `<code>${escapeHtml(guard.example.path)}</code>`}: ${escapeHtml(guard.example.evidence)}</td></tr>`
                 )
                 .join("\n              ")}
             </tbody>

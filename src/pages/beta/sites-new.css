@@ -354,3 +354,178 @@
     min-height: 40px;
   }
 }
+
+/* Sites list: a fixed table layout, so a long host is cut with an ellipsis (its full name in the tooltip) and the
+   figures and Weekly check keep their columns. The status line sits under the name only on phones, where the Trend
+   and Weekly check columns are hidden. */
+:root[data-look="new"] .nl-sites-table,
+:root[data-look="new"] .nl-site-reports,
+:root[data-look="new"] .nl-site-pages {
+  table-layout: fixed;
+}
+
+:root[data-look="new"] .nl-sites-col-num {
+  width: 96px;
+}
+
+:root[data-look="new"] .nl-sites-col-trend {
+  width: 112px;
+}
+
+:root[data-look="new"] .nl-sites-col-check {
+  width: 200px;
+}
+
+:root[data-look="new"] .nl-site-col-h1 {
+  width: 32%;
+}
+
+:root[data-look="new"] .nl-sites-name {
+  max-width: 0;
+  overflow: hidden;
+}
+
+:root[data-look="new"] .nl-sites-name > :is(a, span) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .nl-sites-table td:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .nl-sites-sub {
+  display: none !important;
+}
+
+:root[data-look="new"] .nl-sites-verify {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .nl-sites-verify:hover {
+  text-decoration: underline;
+}
+
+:root[data-look="new"] .nl-sites .nl-trend polyline {
+  stroke: var(--ink-3);
+}
+
+:root[data-look="new"] .nl-list-search {
+  margin-bottom: 12px;
+  max-width: 320px;
+}
+
+:root[data-look="new"] .nl-list-pager {
+  display: flex;
+  gap: 8px;
+}
+
+:root[data-look="new"] .nl-list-pager .app-button-secondary {
+  min-height: 28px;
+}
+
+:root[data-look="new"] .nl-page .nl-list-foot {
+  padding-inline: 0;
+}
+
+:root[data-look="new"] .nl-table td.nl-zero {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .nl-sites-used {
+  margin: 12px 0 0;
+}
+
+:root[data-look="new"] .nl-site-report-path {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .nl-site-pages-foot {
+  margin: 8px 0 0;
+}
+
+:root[data-look="new"] .nl-site-pages-foot a {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* Site page with no audit: one title, one line and the action inline, with no frame around it. */
+:root[data-look="new"] .nl-site-noaudit {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 8px 0 24px;
+}
+
+:root[data-look="new"] .nl-site-noaudit-title {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-site-noaudit .nl-caption {
+  margin: 0 0 12px;
+}
+
+:root[data-look="new"] .nl-site-none {
+  padding: 16px 0;
+}
+
+:root[data-look="new"] .nl-site-unverified-note {
+  margin: -8px 0 16px;
+}
+
+/* Fix next: one line per fix, cut with an ellipsis like Home's "Since the last check". */
+:root[data-look="new"] .nl-site-fixes a {
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+}
+
+:root[data-look="new"] .nl-site-fixes strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .nl-sites-sub {
+    display: block !important;
+  }
+
+  :root[data-look="new"] .nl-sites-table td,
+  :root[data-look="new"] .nl-site-reports td {
+    height: auto;
+    padding-block: 10px;
+  }
+
+  :root[data-look="new"] .nl-sites-col-num {
+    width: 76px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-num {
+    width: 64px;
+  }
+
+  :root[data-look="new"] :is(.nl-sites-table, .nl-site-reports, .nl-site-pages) :is(th, td).nl-num {
+    padding-inline: 8px 0;
+  }
+
+  :root[data-look="new"] .nl-list-search {
+    max-width: none;
+  }
+}
+
+@media (max-width: 640px) {
+  :root[data-look="new"] .app-site .site-connection-row .site-source-state {
+    align-self: center;
+    grid-row: 1 / span 2;
+  }
+}

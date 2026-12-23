@@ -734,7 +734,7 @@ function NewQuestions({ summary, engines, onOpen, open }) {
                   <CountDot cell={row.providers[key]} engine={PROVIDER_LABELS[key] || key} key={key} />
                 ))}
                 <td className="aiv-instead" data-label="Named instead">
-                  {row.instead || "—"}
+                  {row.instead || "–"}
                 </td>
               </tr>
             ))}
@@ -860,13 +860,13 @@ function Drawer({ title, onClose, children }) {
     const dialog = ref.current;
     if (!dialog) return undefined;
     if (!dialog.open) dialog.showModal();
-    dialog.querySelector("[data-autofocus]")?.focus();
+    (dialog.querySelector("[data-autofocus]") || dialog).focus();
     const outside = (event) => event.target === dialog && dialog.close();
     dialog.addEventListener("click", outside);
     return () => dialog.removeEventListener("click", outside);
   }, []);
   return (
-    <dialog aria-labelledby={titleId} className="aiv-drawer" onClose={onClose} ref={ref}>
+    <dialog aria-labelledby={titleId} className="aiv-drawer" onClose={onClose} ref={ref} tabIndex={-1}>
       <div className="aiv-drawer-head">
         <h2 id={titleId}>{title}</h2>
         <button aria-label="Close" className="aiv-icon-button" onClick={() => ref.current?.close()} type="button">

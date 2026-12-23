@@ -90,22 +90,18 @@
   table-layout: fixed;
 }
 
-:root[data-look="new"] .rl-table .rl-site-col {
-  width: 44%;
+:root[data-look="new"] .rl-table thead .nl-num {
+  width: 96px;
 }
 
-:root[data-look="new"] .rl-table .rl-score {
-  width: 88px;
+:root[data-look="new"] .rl-table .rl-site-col {
+  width: 44%;
 }
 
 :root[data-look="new"] .rl-table .rl-not-scored {
   color: var(--ink-2);
   font-size: 13px;
   white-space: nowrap;
-}
-
-:root[data-look="new"] .rl-table .rl-change {
-  width: 112px;
 }
 
 :root[data-look="new"] .rl-table thead th {
@@ -115,9 +111,9 @@
 }
 
 :root[data-look="new"] .rl-table .rl-date {
-  padding-inline-start: 48px;
+  padding-inline-start: 32px;
   white-space: nowrap;
-  width: 148px;
+  width: 132px;
 }
 
 :root[data-look="new"] .rl-site {
@@ -142,7 +138,30 @@
 }
 
 :root[data-look="new"] .rl-host {
-  font-weight: 600;
+  font-weight: 400;
+}
+
+:root[data-look="new"] .rl-sub {
+  color: var(--ink-3);
+  display: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look="new"] .rl-pages {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+:root[data-look="new"] .rl-pager {
+  display: flex;
+  gap: 8px;
+}
+
+:root[data-look="new"] .rl-pager .app-button-secondary {
+  min-height: 28px;
 }
 
 :root[data-look="new"] .rl-path {
@@ -272,7 +291,7 @@
     white-space: normal;
   }
 
-  :root[data-look="new"] .rl-job-sub {
+  :root[data-look="new"] :is(.rl-job-sub, .rl-sub) {
     display: block;
   }
 

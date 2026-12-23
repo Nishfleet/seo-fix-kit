@@ -10,8 +10,10 @@ import {
   proposalHtml,
   proposalItems,
   prospectNeed,
-  templateSummary
+  templateSummary,
+  portalFixesHtml
 } from "../shared/agency-kit.js";
+import { clientTranslator } from "../shared/client-locale.js";
 import { buildClientReportEmail, summaryReviewMessage } from "../worker/lib/client-reports.js";
 import { publishedClientSummary } from "../worker/lib/client-summary.js";
 import {
@@ -1026,4 +1028,22 @@ test("a proposal carries a dated next step: the client page shows it, and the ag
   assert.equal(shownNextStepOn({ nextStepOn: "", createdAt: created }), "");
   assert.equal(shownNextStepOn({ nextStepOn: "2026-12-20", createdAt: created }), "2026-12-20");
   assert.equal(shownNextStepOn({ next_step_on: "2027-01-08", created_at: created }), "2027-01-08");
+});
+
+test("portal fixes show a translated severity badge and translated labels, and the eyebrow drops in the new look", () => {
+  const fixes = [{ id: "a1", title: "Add a title", severity: "critical", page: "/services", change: "Write one." }];
+  const english = portalFixesHtml({ fixes, action: "/x", csrf: "c" });
+  assert.match(english, /<span class="badge badge-critical">critical<\/span> \/services/);
+  assert.doesNotMatch(english, /critical · /);
+  assert.match(english, /<p class="eyebrow cl-old">Your approval<\/p><h2>Fixes waiting for you<\/h2>/);
+  const german = portalFixesHtml({ fixes, action: "/x", csrf: "c", notice: "approved", t: clientTranslator("de") });
+  assert.match(german, /<span class="badge badge-critical">kritisch<\/span>/);
+  assert.match(german, /<p class="eyebrow cl-old">Ihre Freigabe<\/p><h2>Korrekturen, die auf Sie warten<\/h2>/);
+  assert.match(german, />Freigeben<\/button>/);
+  assert.match(german, /<summary>Ablehnen<\/summary>/);
+  assert.match(german, />Notiz für Ihre Agentur \(optional\)<\/label>/);
+  assert.match(german, />Korrektur ablehnen<\/button>/);
+  assert.match(german, /Ihre Agentur weiß jetzt, dass Sie die Korrektur freigegeben haben\./);
+  assert.doesNotMatch(german, /Approve|Reject|Your approval|Note for your agency/);
+  assert.equal(portalFixesHtml({ fixes: [], action: "/x", csrf: "c", notice: "bogus" }), "");
 });

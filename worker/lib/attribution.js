@@ -1,3 +1,4 @@
+import { MONEY_KEPT_SQL } from "./paid-features.js";
 import { PRICE_TIERS, planProductIds, regionalEnvName } from "../../shared/regional-pricing.js";
 import { buildTimeline, monthlyMinor, mrrAt } from "../../shared/revenue-metrics.js";
 import { OFFER_KEYS, PLAN_LIST_PRICES } from "../../shared/offers.js";
@@ -25,7 +26,7 @@ export async function salesBySource(env, sinceIso) {
     db
       .prepare(
         "SELECT owner_email, payment_amount, payment_currency FROM fix_requests " +
-          "WHERE is_test = 0 AND payment_amount > 0 AND paid_at >= ? AND refunded_at IS NULL"
+          `WHERE is_test = 0 AND payment_amount > 0 AND paid_at >= ? AND ${MONEY_KEPT_SQL}`
       )
       .bind(sinceIso)
       .all(),

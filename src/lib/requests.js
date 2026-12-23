@@ -87,8 +87,10 @@ function startupSignal() {
   return typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(STARTUP_TIMEOUT_MS) : undefined;
 }
 
-export async function fetchReportsPage(cursor) {
-  const query = cursor ? `?cursor=${enc(cursor)}` : "";
+/** @param {string} [cursor] @param {string} [host] only this site's reports */
+export async function fetchReportsPage(cursor, host = "") {
+  const params = [cursor ? `cursor=${enc(cursor)}` : "", host ? `host=${enc(host)}` : ""].filter(Boolean);
+  const query = params.length ? `?${params.join("&")}` : "";
   return apiFetch(`/api/reports${query}`, { fallbackError: "Your reports didn’t load. Try again." });
 }
 

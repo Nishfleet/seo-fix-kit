@@ -131,7 +131,8 @@ a{text-decoration:none}
 .sfk-card{background:#0f1412!important;border-color:#232b27!important}
 .sfk-card,.sfk-card p,.sfk-card td,.sfk-card div,.sfk-card li,.sfk-card strong,.sfk-ink,.sfk-brand{color:#f2f1ea!important}
 .sfk-card .sfk-muted,.sfk-muted,.sfk-muted a{color:#9ea6a1!important}
-.sfk-card .sfk-accent,.sfk-accent,.sfk-link{color:#98f0cc!important}
+.sfk-card .sfk-accent,.sfk-accent,.sfk-link,.sfk-muted a.sfk-link{color:#98f0cc!important}
+.sfk-muted a.sfk-ink{color:#f2f1ea!important}
 .sfk-card .sfk-bad,.sfk-bad{color:#ff9b8f!important}
 .sfk-card .sfk-rule,.sfk-rule,.sfk-stat{border-color:#232b27!important}
 .sfk-tint,.sfk-stats{background:#151b18!important;border-color:#232b27!important}
@@ -333,7 +334,7 @@ export function emailButton(href, label, t, { look = "", accent = "" } = {}) {
     "</td>",
     "</tr>",
     "</table>",
-    pasteLine(url, t)
+    pasteLine(url, t, [url], [], brand)
   ].join("");
 }
 
@@ -341,11 +342,12 @@ const pasteLine = (
   /** @type {string} */ url,
   /** @type {((text: string) => string) | undefined} */ t,
   links = [url],
-  /** @type {string[]} */ labels = []
+  /** @type {string[]} */ labels = [],
+  brand = ""
 ) =>
   `<p class="sfk-muted" style="color:${MUTED};font-size:12px;line-height:18px;margin:12px 0 24px;word-break:normal;overflow-wrap:anywhere">${escapeHtml(emailPasteLinkLine(t))} ${links
     .map((href, index) => {
-      const link = `<a href="${href}" class="sfk-muted" style="color:${MUTED};text-decoration:none">${href.replace(/(\w)\//g, "$1/<wbr>")}</a>`;
+      const link = `<a href="${href}" class="${brand ? "sfk-ink" : "sfk-link"}" style="color:${brand || ACCENT};text-decoration:underline">${href.replace(/(\w)\//g, "$1/<wbr>")}</a>`;
       return labels[index]
         ? `<span style="display:block;margin:8px 0 0">${escapeHtml(labels[index])}:<br />${link}</span>`
         : link;

@@ -61,6 +61,6 @@ test("the first audit takes a bare domain without the browser's URL warning", as
   });
   await page.goto("/beta?look=new#new-audit");
   await page.locator("#audit-url").fill("fernway.example");
-  await page.getByRole("button", { name: "Run audit" }).click();
+  await page.getByRole("button", { name: "Run an audit" }).click();
   await expect.poll(() => posted).toBe("fernway.example");
 });

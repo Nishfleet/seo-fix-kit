@@ -39,6 +39,8 @@ const TOOLS_STYLE = `
       .tool-status { align-items: center; color: var(--success); display: inline-flex; font-size: 13px; font-weight: 600; gap: 6px; margin: 0 0 14px; }
       .tool-status::before { background: currentColor; border-radius: 50%; content: ""; height: 7px; width: 7px; }
       .tool-status.has-errors { color: var(--error); }
+      .tool-status.is-waiting { color: var(--ink-muted); }
+      .tool-field-error { color: var(--error); font-size: 13px; line-height: 1.45; margin: 0; }
       .tool-code { border: 1px solid var(--line); border-radius: var(--radius); margin: 0 0 16px; overflow: hidden; }
       .tool-code-bar { align-items: center; background: var(--surface-sunken); border-bottom: 1px solid var(--line); display: flex; gap: 8px; justify-content: space-between; padding: 6px 6px 6px 14px; }
       .tool-code-bar > span:first-child { color: var(--ink-muted); font-family: var(--font-mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

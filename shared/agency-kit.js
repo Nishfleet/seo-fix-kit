@@ -422,31 +422,29 @@ const FIXES_CSS = `<style>
   #fixes .notice { background: var(--soft); border-radius: 10px; margin: 0 0 12px; padding: 14px 16px; }
 </style>`;
 
-const DECISION_NOTICES = {
-  approved: "Thanks. Your agency has been told you approved the fix.",
-  rejected: "Thanks. Your agency has been told you rejected the fix.",
-  stale: "That fix was already decided or is no longer waiting for you.",
-  invalid: "Your session expired. Reload the page and try again.",
-  limit: "Too many decisions in a short time. Try again in an hour."
-};
+const DECISION_NOTICES = ["approved", "rejected", "stale", "invalid", "limit"];
 
-export function portalFixesHtml({ fixes = [], action, csrf, notice = "" }) {
-  const message = DECISION_NOTICES[notice] || "";
+export function portalFixesHtml({ fixes = [], action, csrf, notice = "", t = clientTranslator("en") }) {
+  const message = DECISION_NOTICES.includes(notice) ? t(`fixNotice_${notice}`) : "";
+  const severity = (value) => {
+    const label = t(`sev_${value}`);
+    return `<span class="badge badge-${escapeHtml(value)}">${escapeHtml(label === `sev_${value}` ? value : label)}</span>`;
+  };
   if (!fixes.length && !message) return "";
   const hidden = (id) =>
     `<input type="hidden" name="csrf" value="${escapeHtml(csrf)}" /><input type="hidden" name="action_id" value="${escapeHtml(id)}" />`;
   const items = fixes
     .map(
       (fix) => `<li class="portal-fix">
-        <div class="portal-fix-head"><strong>${escapeHtml(fix.title)}</strong><span>${escapeHtml([fix.severity, fix.page].filter(Boolean).join(" · "))}</span></div>
+        <div class="portal-fix-head"><strong>${escapeHtml(fix.title)}</strong><span>${/^[a-z]+$/.test(fix.severity || "") ? `${severity(fix.severity)} ` : ""}${escapeHtml(fix.page || "")}</span></div>
         ${fix.change ? `<p>${escapeHtml(fix.change)}</p>` : ""}
         <div class="portal-fix-actions">
-          <form method="post" action="${escapeHtml(action)}">${hidden(fix.id)}<input type="hidden" name="decision" value="approve" /><button type="submit">Approve</button></form>
-          <details><summary>Reject</summary>
+          <form method="post" action="${escapeHtml(action)}">${hidden(fix.id)}<input type="hidden" name="decision" value="approve" /><button type="submit">${escapeHtml(t("fixApprove"))}</button></form>
+          <details><summary>${escapeHtml(t("fixReject"))}</summary>
             <form class="portal-reject" method="post" action="${escapeHtml(action)}">${hidden(fix.id)}<input type="hidden" name="decision" value="reject" />
-              <label for="note-${escapeHtml(fix.id)}">Note for your agency (optional)</label>
+              <label for="note-${escapeHtml(fix.id)}">${escapeHtml(t("fixNote"))}</label>
               <textarea id="note-${escapeHtml(fix.id)}" name="note" maxlength="300"></textarea>
-              <button type="submit">Reject fix</button>
+              <button type="submit">${escapeHtml(t("fixRejectSubmit"))}</button>
             </form>
           </details>
         </div>
@@ -454,7 +452,7 @@ export function portalFixesHtml({ fixes = [], action, csrf, notice = "" }) {
     )
     .join("");
   return `${FIXES_CSS}<section class="section print-hidden" id="fixes">
-      <div class="section-title"><p class="eyebrow">Your approval</p><h2>${fixes.length ? "Fixes waiting for you" : "Fixes"}</h2></div>
+      <div class="section-title"><p class="eyebrow cl-old">${escapeHtml(t("fixApproval"))}</p><h2>${escapeHtml(t(fixes.length ? "fixesWaiting" : "fixesTitle"))}</h2></div>
       ${message ? `<p class="notice" role="status">${escapeHtml(message)}</p>` : ""}
       ${fixes.length ? `<ol class="portal-fixes">${items}</ol>` : ""}
     </section>`;

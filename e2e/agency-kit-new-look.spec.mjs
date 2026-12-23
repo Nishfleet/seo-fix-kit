@@ -139,7 +139,8 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
 
 test("in the new look the Share tab leads with a client link and opens each setting in a side panel", async ({
   page,
-  request
+  request,
+  isMobile
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "share-tab-look");
   await page.goto("/beta");
@@ -159,7 +160,31 @@ test("in the new look the Share tab leads with a client link and opens each sett
   await page.goto(`/beta/reports/${id}?look=new#share`);
   const share = page.locator(".share-nl");
   const send = share.locator("section", { has: page.getByRole("heading", { name: "Send this report to a client" }) });
-  await expect(send.getByLabel("Password")).toBeHidden();
+  await expect(send.getByRole("button", { name: "Create link" })).toBeVisible();
+  const look = await page.evaluate(() => {
+    const create = [...document.querySelectorAll(".share-nl button")].find((b) => b.textContent === "Create link");
+    const green = getComputedStyle(create).backgroundColor;
+    const primaries = [...document.querySelectorAll("main :is(button, a)")].filter(
+      (element) => element.getBoundingClientRect().height > 0 && getComputedStyle(element).backgroundColor === green
+    );
+    const summary = document.querySelector(".share-nl-options > summary");
+    const tabs = document.querySelector(".report-tabs").getBoundingClientRect();
+    const tab = document.querySelector("#report-tab-share").getBoundingClientRect();
+    return {
+      primaries: primaries.map((element) => element.textContent.trim()),
+      marks: [getComputedStyle(summary, "::before").content, getComputedStyle(summary, "::after").content].filter(
+        (content) => content !== "none"
+      ).length,
+      width: document.querySelector(".share-nl").getBoundingClientRect().width / tabs.width,
+      tabInView: tab.left >= tabs.left && tab.right <= tabs.right - 32
+    };
+  });
+  expect(look.primaries).toEqual(["Create link"]);
+  expect(look.marks).toBe(1);
+  expect(look.width).toBeGreaterThan(0.95);
+  expect(look.tabInView).toBe(true);
+  if (isMobile) await expect(page.getByRole("complementary", { name: "Where the problems are" })).toBeHidden();
+  await expect(send.getByLabel("Password", { exact: true })).toBeHidden();
   await send.getByText("Options").click();
   await send.getByLabel("Expires after (days)").fill("30");
   await send.getByLabel("Client name").fill("Bright Smile Family Dental");

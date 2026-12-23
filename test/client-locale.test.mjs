@@ -452,3 +452,32 @@ test("workspace language, time zone and date format save from account settings",
   assert.equal((await call("POST", "/api/account/regional", { timeZone: "Nowhere/Land" })).status, 400);
   assert.equal((await call("POST", "/api/account/regional", { language: "xx" })).status, 400);
 });
+
+test("portal fix labels and the expired-form page are translated in every client language", () => {
+  const keys = [
+    "fixApproval",
+    "fixesWaiting",
+    "fixesTitle",
+    "fixApprove",
+    "fixReject",
+    "fixNote",
+    "fixRejectSubmit",
+    "fixNotice_approved",
+    "fixNotice_rejected",
+    "fixNotice_stale",
+    "fixNotice_invalid",
+    "fixNotice_limit",
+    "pageExpired",
+    "reloadReport"
+  ];
+  assert.equal(clientText("en", "pageExpired"), "This page expired");
+  assert.equal(clientText("en", "reloadReport"), "Reload the report and try again.");
+  for (const language of Object.keys(CLIENT_LANGUAGES)) {
+    const translated = clientText(language, "backToReports") !== clientText("en", "backToReports");
+    for (const key of keys) {
+      const line = clientText(language, key);
+      assert.ok(line && line !== key, `${language} ${key}`);
+      if (translated && key !== "fixesTitle") assert.notEqual(line, clientText("en", key), `${language} ${key}`);
+    }
+  }
+});
