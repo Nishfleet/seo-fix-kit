@@ -337,7 +337,7 @@
 
 /* Phones: the chat pill would sit over the page's text and buttons; support stays one tap away in the footer. */
 @media (max-width: 720px) {
-  :root[data-look="new"] body:has(.site-header) #sfk-chat .sfk-chat-toggle {
+  :root[data-look="new"] body:has(.site-header):not([data-chat-phone]) #sfk-chat .sfk-chat-toggle {
     display: none;
   }
 }
@@ -3367,5 +3367,25 @@
 @media (hover: none) {
   :root[data-look="new"] body:has(.site-header) main .code-wrap pre {
     padding-top: 52px;
+  }
+}
+
+/* Round 16. */
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main .help-cards.related-list > li > a {
+    margin-block: -8px -6px;
+    padding-block: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  :root[data-look="new"] body:has(.site-header) .demo-focal-steps li {
+    display: block;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-focal-steps li::before {
+    display: inline-block;
+    margin-right: 6px;
+    vertical-align: 1px;
   }
 }

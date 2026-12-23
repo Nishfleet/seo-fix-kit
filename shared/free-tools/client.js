@@ -136,6 +136,12 @@ function wireTool(root, tool) {
     }
     const button = form.querySelector("[data-tool-run]");
     const values = readValues(form, tool);
+    const address = String(values.url || "").trim();
+    if (!address.includes(".") || /\s/.test(address)) {
+      showFieldError("Enter a valid public website URL.");
+      form.querySelector("input")?.focus();
+      return "Enter a valid public website URL.";
+    }
     const label = button.innerHTML;
     button.disabled = true;
     button.textContent = live.textContent = "Checking…";
@@ -146,11 +152,12 @@ function wireTool(root, tool) {
         body: JSON.stringify({ url: values.url, tool: tool.slug })
       });
       liveData = await response.json().catch(() => ({ error: "Something went wrong. Try again." }));
+      if (response.status > 499) liveData.server = 1;
     } catch {
-      liveData = { error: "We could not reach SEO Fix Kit. Check your connection and try again." };
+      liveData = { error: "We could not reach SEO Fix Kit. Check your connection and try again.", server: 1 };
     }
     liveFor = values.url;
-    showFieldError(liveData?.error || "");
+    showFieldError(liveData?.server ? "" : liveData?.error || "");
     button.disabled = false;
     button.innerHTML = label;
     if (document.activeElement === document.body) button.focus();

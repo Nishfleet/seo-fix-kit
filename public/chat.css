@@ -98,8 +98,14 @@
   font-weight: 600;
   cursor: pointer;
 }
-#sfk-chat .sfk-chat-send:disabled {
+#sfk-chat .sfk-chat-send:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.6;
+}
+#sfk-chat .sfk-chat-status.is-error {
+  color: #b42318;
+}
+:root:not([data-theme="light"]) body:not(:has(.site-header)) #sfk-chat .sfk-chat-status.is-error {
+  color: #ff8a80;
 }
 #sfk-chat .sfk-chat-status:empty {
   display: none;

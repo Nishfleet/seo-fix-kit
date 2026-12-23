@@ -7,7 +7,9 @@ import { StartupFallback, StartupGuard } from "./components/StartupGuard.jsx";
 import { loadBetaApp, loadedBetaApp } from "./lib/workspace-loader.js";
 
 const NewHomePage = lazy(() =>
-  import("./pages/home/NewHomePage.jsx").then((module) => ({ default: module.NewHomePage }))
+  import("./pages/home/NewHomePage.jsx").then((module) => ({
+    default: document.documentElement.dataset.boot === "old" ? WaitlistPage : module.NewHomePage
+  }))
 );
 const SharedBrief = lazy(() => import("./pages/brief/SharedBrief.jsx"));
 const BetaApp = lazy(() => {

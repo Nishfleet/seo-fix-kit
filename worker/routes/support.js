@@ -9,7 +9,7 @@ import { SUPPORT_EMAIL, sendWorkerEmail } from "../lib/email.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { checkQuotaSet, randomToken, requestNetworkHash } from "../lib/security.js";
 import { cleanText, hourWindow, normalizeEmail, randomHex } from "../lib/text.js";
-import { body, email, number, parseJsonBody, text, z } from "../lib/validation.js";
+import { body, number, optionalEmail, parseJsonBody, text, z } from "../lib/validation.js";
 import { publicProductPageHtml } from "./pages.js";
 import { referralsOn } from "../lib/referrals.js";
 
@@ -17,7 +17,7 @@ const MESSAGES_PER_HOUR = 5;
 const MIN_SUBMIT_MS = 1500;
 
 const SupportMessageBody = body({
-  email: email("Enter your email so we can reply."),
+  email: optionalEmail(),
   message: text(4000),
   pagePath: text(300),
   company: text(200),
@@ -67,7 +67,8 @@ export async function postSupportMessage(request, env) {
   if (input.company || (input.timeToSubmitMs > 0 && input.timeToSubmitMs < MIN_SUBMIT_MS)) {
     return jsonNoStore({ ok: true });
   }
-  const from = normalizeEmail(input.email);
+  const access = await betaAccessStatus(request, env).catch(() => ({ ok: false }));
+  const from = normalizeEmail(input.email) || (access.ok ? normalizeEmail(access.userEmail || access.ownerEmail) : "");
   const message = cleanText(input.message, 4000);
   if (!from) return jsonNoStore({ error: "Enter your email so we can reply." }, 400);
   if (message.length < 2) return jsonNoStore({ error: "Write a message first." }, 400);
@@ -82,7 +83,6 @@ export async function postSupportMessage(request, env) {
     }
   ]);
   if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
-  const access = await betaAccessStatus(request, env).catch(() => ({ ok: false }));
   const ownerEmail = access.ok ? access.ownerEmail : null;
   const pagePath = cleanText(input.pagePath || "", 300);
   const now = new Date().toISOString();

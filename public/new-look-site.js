@@ -718,9 +718,19 @@
       chips.append(chip);
     });
     const tools = make("div", { className: "list-tools" });
-    tools.append(filterBox("Find a tool you use", items, (item) => item.textContent), chips);
+    const box = filterBox("Find a tool you use", items, (item) => item.textContent);
+    tools.append(box, chips);
     sections[0].before(tools);
     pick(null);
+    const search = box.querySelector("input");
+    search.addEventListener("input", () => pick(null), true);
+    for (const chip of [...chips.children].slice(1)) {
+      chip.addEventListener("click", () => {
+        const shown = items.filter((item) => !item.hidden && !item.closest(".is-off")).length;
+        box.querySelector(".list-filter-empty").hidden = shown > 0;
+        box.querySelector("[role='status']").textContent = `${chip.textContent}: ${shown} ${shown === 1 ? "integration" : "integrations"}`;
+      });
+    }
   };
 
   const comparePage = () => {
@@ -869,7 +879,9 @@
         error.removeAttribute("role");
         error.textContent = "";
         const land = () => {
-          const top = checkForm.getBoundingClientRect().top + window.scrollY - 96;
+          const box = checkForm.getBoundingClientRect();
+          if (box.top >= 72 && box.bottom + 80 <= window.innerHeight) return;
+          const top = box.top + window.scrollY - 96;
           if (Math.abs(checkForm.getBoundingClientRect().top - 96) > 4) window.scrollTo({ top: Math.max(0, top), behavior: "instant" });
         };
         input.focus({ preventScroll: true });
@@ -1470,6 +1482,7 @@
     roundFive();
     roundSix();
     roundEight();
+    if (/^\/(support|roadmap|docs)(\/|$)/.test(location.pathname)) document.body.dataset.chatPhone = "";
     requestAnimationFrame(() => {
       for (const node of document.querySelectorAll("main.hero-light > :is(section, .band, .grid, .panel)")) {
         if (node.getBoundingClientRect().top < innerHeight) node.setAttribute("data-seen", "");
