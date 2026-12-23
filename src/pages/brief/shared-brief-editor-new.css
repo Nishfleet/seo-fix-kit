@@ -1,0 +1,302 @@
+/* Shared brief, the brief itself (new look): the same white page as the unavailable state. A 28px title, plain
+   text in ink, hairline sections instead of a tinted card holding boxes, full-width fields, and score figures in
+   ink. Nothing on the page is a green button. */
+
+/* Dark: the page follows the app's dark tokens instead of a white column on the dark body. */
+:root[data-look="new"]:not([data-theme="light"]) .beta-shell.shared-brief {
+  color-scheme: dark;
+
+  --ink: #e8edf4;
+  --ink-soft: #b0bccb;
+  --ink-muted: #8a9bb0;
+  --line: #2a3749;
+  --bg: #0b131e;
+  --surface-well: #0f1825;
+  --accent: #4fd69c;
+}
+
+:root[data-look="new"] .shared-brief .content-editor {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--ink);
+  display: grid;
+  gap: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .shared-brief-head .beta-eyebrow,
+:root[data-look="new"] .shared-brief .content-editor .section-heading .beta-eyebrow {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  margin: 0;
+  text-transform: none;
+}
+
+:root[data-look="new"] .shared-brief .content-editor .section-heading {
+  display: grid;
+  gap: 8px;
+  margin: 24px 0 0;
+  padding: 0 0 24px;
+}
+
+:root[data-look="new"] .shared-brief .content-editor .section-heading h1 {
+  color: var(--ink);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  margin: 0;
+}
+
+:root[data-look="new"] .shared-brief .content-editor .section-heading p:not(.beta-eyebrow) {
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 0;
+  max-width: 72ch;
+}
+
+:root[data-look="new"] .shared-brief :is(.content-brief-plan, .content-brief-notes) {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 14px;
+  margin: 0;
+  padding: 16px 0 20px;
+}
+
+:root[data-look="new"] .shared-brief .content-brief-plan summary {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+:root[data-look="new"] .shared-brief .content-brief-plan dl {
+  display: grid;
+  gap: 8px 24px;
+  grid-template-columns: 160px minmax(0, 1fr);
+  margin: 16px 0 0;
+}
+
+:root[data-look="new"] .shared-brief .content-brief-plan dt {
+  color: var(--ink-muted);
+}
+
+:root[data-look="new"] .shared-brief .content-brief-plan dd {
+  color: var(--ink);
+  margin: 0;
+}
+
+:root[data-look="new"] .shared-brief .content-editor h4 {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 20px 0 8px;
+}
+
+:root[data-look="new"] .shared-brief .content-brief-notes h4 {
+  font-size: 16px;
+  margin-top: 0;
+}
+
+:root[data-look="new"] .shared-brief :is(.content-brief-outline, .content-score-actions) {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+:root[data-look="new"] .shared-brief :is(.content-brief-outline, .content-editor-facts, .content-editor-score) small {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-grid {
+  border-top: 1px solid var(--line);
+  gap: 48px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  margin: 0;
+  padding-top: 24px;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-draft {
+  gap: 16px;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-draft label {
+  color: var(--ink);
+  display: grid;
+  font-size: 14px;
+  font-weight: 500;
+  gap: 6px;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-draft :is(input, textarea) {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-sizing: border-box;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+  padding: 0 12px;
+  width: 100%;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-draft input {
+  height: 32px;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-draft textarea {
+  line-height: 1.6;
+  min-height: 480px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-draft :is(input, textarea):read-only {
+  background: var(--surface-well, #f5f7fa);
+}
+
+:root[data-look="new"] .shared-brief .content-editor-draft > small,
+:root[data-look="new"] .shared-brief .content-editor-draft .text-button,
+:root[data-look="new"] .shared-brief .draft-versions summary {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-score {
+  color: var(--ink);
+  font-size: 14px;
+  top: 24px;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-score .performance-grid {
+  border: 0;
+  border-radius: 0;
+  gap: 16px 24px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:root[data-look="new"] .shared-brief .content-editor-score .performance-grid div {
+  background: none;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+  padding: 0;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-score .performance-grid strong {
+  color: var(--ink);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-score .performance-grid span {
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 400;
+  margin: 0;
+  text-transform: none;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-score progress {
+  appearance: none;
+  background: var(--line);
+  block-size: 4px;
+  border: 0;
+  border-radius: 2px;
+  display: block;
+  margin: 16px 0 4px;
+  overflow: hidden;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-score progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+:root[data-look="new"] .shared-brief .content-editor-score progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+:root[data-look="new"] .shared-brief .content-editor-score progress::-moz-progress-bar {
+  background: var(--accent);
+}
+
+:root[data-look="new"] .shared-brief .content-editor-score h4 {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 16px;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-score .field-note {
+  color: var(--ink-soft);
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] .shared-brief :is(.content-editor-spots, .content-editor-facts, .content-editor-terms) {
+  display: grid;
+  gap: 6px;
+  max-height: none;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-terms {
+  max-height: 360px;
+  overflow: auto;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-score progress + h4 {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-facts li {
+  border-left: 0;
+  padding-left: 0;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-terms li {
+  align-items: baseline;
+  padding: 0;
+}
+
+:root[data-look="new"] .shared-brief .content-editor-terms li[data-status="covered"] span {
+  color: var(--ink);
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .shared-brief .content-editor-grid {
+    gap: 24px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .shared-brief .content-editor-score {
+    position: static;
+  }
+
+  :root[data-look="new"] .shared-brief .content-editor .section-heading h1 {
+    font-size: 24px;
+  }
+
+  :root[data-look="new"] .shared-brief .content-brief-plan dl {
+    gap: 2px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .shared-brief .content-brief-plan dd + dt {
+    margin-top: 8px;
+  }
+
+  :root[data-look="new"] .shared-brief .content-editor-draft textarea {
+    min-height: 320px;
+  }
+}
