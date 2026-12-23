@@ -6,7 +6,7 @@ import {
   peerBenchmark,
   peerFields
 } from "../../shared/peer-benchmark.js";
-import { reportIssueFingerprints } from "../../shared/report-delta.js";
+import { currentFingerprints, reportIssueFingerprints } from "../../shared/report-delta.js";
 import { isServedErrorReport } from "../../shared/served-error.js";
 import { aiTrafficForReport } from "./ai-traffic.js";
 import { aiVisibilityForReport } from "./ai-visibility-report.js";
@@ -19,7 +19,13 @@ const HISTORY_PER_HOST = 12;
 const BACKFILL_PER_CALL = 10;
 
 async function backfillIssueKeys(env, rows) {
-  const missing = rows.filter((row) => row.issue_keys_json === null).slice(0, BACKFILL_PER_CALL);
+  const missing = rows
+    .filter(
+      (row) =>
+        row.issue_keys_json === null ||
+        (row.issue_keys_json !== "null" && !currentFingerprints(parseJson(row.issue_keys_json, null)))
+    )
+    .slice(0, BACKFILL_PER_CALL);
   for (const row of missing) {
     const report = await env.WAITLIST_DB.prepare(`SELECT id, report_json FROM audit_reports WHERE id = ? LIMIT 1`)
       .bind(row.report_id)
@@ -27,6 +33,7 @@ async function backfillIssueKeys(env, rows) {
       .catch(() => null);
     const parsed = report ? parseJson(await reportJsonForRow(env, report).catch(() => ""), null) : null;
     const keys = parsed ? reportIssueFingerprints(parsed) : null;
+    if (!keys && row.issue_keys_json !== null) continue;
     row.issue_keys_json = JSON.stringify(keys);
     await env.WAITLIST_DB.prepare(`UPDATE score_history SET issue_keys_json = ? WHERE report_id = ?`)
       .bind(row.issue_keys_json, row.report_id)
@@ -37,7 +44,7 @@ async function backfillIssueKeys(env, rows) {
 
 function historyOf(rows) {
   return rows
-    .map((row) => ({ at: row.created_at, keys: parseJson(row.issue_keys_json, null) }))
+    .map((row) => ({ at: row.created_at, keys: currentFingerprints(parseJson(row.issue_keys_json, null)) }))
     .filter((row) => Array.isArray(row.keys));
 }
 
