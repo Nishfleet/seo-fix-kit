@@ -158,6 +158,7 @@ function wireTool(root, tool) {
         body: JSON.stringify({ url: values.url, tool: tool.slug })
       });
       liveData = await response.json().catch(() => ({ error: "Something went wrong. Try again." }));
+      if (!response.ok && !liveData?.error) liveData = { error: "The check didn’t run. Try again." };
       if (response.status > 499) liveData.server = 1;
     } catch {
       liveData = { error: "We could not reach SEO Fix Kit. Check your connection and try again.", server: 1 };

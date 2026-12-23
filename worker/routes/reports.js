@@ -43,7 +43,6 @@ import { agencyWorkspaceAccessForOwner, teamSeatLimitForOwner } from "../lib/off
 import { teammatesAllowed, workspaceSeats } from "../lib/team-seats.js";
 import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess, planRequiredResponse } from "../lib/plan-access.js";
 import { teaseReport } from "../../shared/report-teaser.js";
-import { earlyBirdOffer } from "../../shared/early-bird.js";
 import {
   deleteReportRowsWithBlobs,
   ownerReportRow,
@@ -60,6 +59,7 @@ import { deleteIgnoreRule, ignoreRulesFor, saveIgnoreRule } from "../lib/ignored
 import { contentPolicyFor, saveContentPolicy } from "../lib/content-policy.js";
 import { contentPolicyText, parseContentPolicy } from "../../shared/content-policy.js";
 import { fixRequestOpenSql } from "../lib/paid-features.js";
+import { advertisedEarlyBird } from "../lib/plan-pricing.js";
 
 const TEAMMATES_PLAN_MESSAGE =
   "Teammates come with a paid plan. Choose Pro or Agency Workspace under Billing to invite them.";
@@ -915,7 +915,7 @@ async function getSavedReport(request, env) {
   }
 
   const fullAccess = await hasFullReportAccess(env, access, id);
-  report.earlyBird = earlyBirdOffer(env.SEOFIXKIT_LAUNCH_DATE);
+  report.earlyBird = await advertisedEarlyBird(env);
   if (!fullAccess && (wantsBrief || wantsRemediationBrief || wantsWorkbook)) return planRequiredResponse();
 
   if (wantsWorkbook) {

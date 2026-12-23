@@ -341,14 +341,18 @@ export function createSeedRoutes({ env, sentEmails, githubPulls, deliverWebhook 
       kind: "seed",
       scope: "owner",
       handle: ({ body, scope }) => {
-        const { reportId = "acme-widgets-example-paid", withPayment = false } = body;
+        const {
+          reportId = "acme-widgets-example-paid",
+          withPayment = false,
+          siteUrl = "https://acme-widgets.example/"
+        } = body;
         const now = new Date().toISOString();
         db.insert("fix_requests", {
           id: seedId("fr-paid"),
           report_id: reportId,
           owner_email: scope,
-          target_url: "https://acme-widgets.example/",
-          target_host: "acme-widgets.example",
+          target_url: siteUrl,
+          target_host: new URL(siteUrl).hostname,
           status: "paid",
           ...(withPayment ? { payment_id: seedId("pay_e2e"), payment_amount: 9900, payment_currency: "USD" } : {}),
           paid_at: now,

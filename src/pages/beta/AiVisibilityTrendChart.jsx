@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
 import { trendSeries } from "../../../shared/ai-visibility-trend.js";
 import { notesBetween, siteKey, sparkPosition } from "../../../shared/chart-notes.js";
 import { apiErrorMessage, apiRequest } from "../../api.js";
@@ -29,6 +30,9 @@ const shortDate = (value) =>
   new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" }).format(
     new Date(`${value}T12:00:00Z`)
   );
+
+const modelChangeText = (shifts) =>
+  `Model change: ${shifts.map((shift) => `${PROVIDER_LABELS[shift.provider] || shift.provider} ${shift.from} to ${shift.to}`).join(", ")}`;
 
 function linePath(values, x, y) {
   let path = "";
@@ -143,6 +147,17 @@ export default function AiVisibilityTrendChart({ trend, site }) {
                   {shortDate(days[index])}
                 </text>
               ))}
+              {trend.map((point, index) =>
+                point.shifts?.length ? (
+                  <g className="aiv-trend-model" key={`model-${point.at}`}>
+                    <title>{modelChangeText(point.shifts)}</title>
+                    <line x1={x(index)} x2={x(index)} y1={PAD.top} y2={PAD.top + plotH} />
+                    <text textAnchor="middle" x={x(index)} y={PAD.top - 2}>
+                      Model
+                    </text>
+                  </g>
+                ) : null
+              )}
               {hover >= 0 && (
                 <line className="aiv-trend-cross" x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + plotH} />
               )}
@@ -177,6 +192,7 @@ export default function AiVisibilityTrendChart({ trend, site }) {
                 style={{ left: `${((x(hover) / WIDTH) * 100).toFixed(2)}%` }}
               >
                 <small>{shortDate(days[hover])}</small>
+                {trend[hover].shifts?.length > 0 && <em>{modelChangeText(trend[hover].shifts)}</em>}
                 {series.map((row, index) => (
                   <span key={row.key} style={{ "--swatch": `var(--series-${index + 1})` }}>
                     {row.label} <b>{row.values[hover] == null ? "–" : `${row.values[hover]}%`}</b>
@@ -205,6 +221,7 @@ export default function AiVisibilityTrendChart({ trend, site }) {
                     {row.label}
                   </th>
                 ))}
+                <th scope="col">Note</th>
               </tr>
             </thead>
             <tbody>
@@ -214,6 +231,7 @@ export default function AiVisibilityTrendChart({ trend, site }) {
                   {series.map((row) => (
                     <td key={row.key}>{row.values[index] == null ? "–" : `${row.values[index]}%`}</td>
                   ))}
+                  <td>{point.shifts?.length ? modelChangeText(point.shifts) : ""}</td>
                 </tr>
               ))}
             </tbody>

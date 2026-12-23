@@ -5,7 +5,10 @@ import { TableExportMenu } from "./TableExportMenu.jsx";
 import { newLookOn } from "../../lib/new-look.js";
 
 const redirects = (page) => Number(page.status) >= 300 && Number(page.status) < 400;
-const scored = (page) => !(newLookOn() && redirects(page));
+/** @param {{ status?: number | string }} page
+ * @param {boolean} [newLook]
+ */
+const scored = (page, newLook = newLookOn()) => !(newLook && redirects(page));
 
 function inlinksLabel(page) {
   if (page.inlinks == null) return "–";
@@ -77,8 +80,8 @@ const ORDER_NOTE = {
 
 const NUMERIC = new Set(["score", "problems", "words", "linkScore", "inlinks", "links", "broken", "load"]);
 
-function sortPages(pages, sort, problemsOf) {
-  const scoreOf = (page) => (scored(page) && Number.isFinite(Number(page.score)) ? Number(page.score) : null);
+function sortPages(pages, sort, problemsOf, newLook) {
+  const scoreOf = (page) => (scored(page, newLook) && Number.isFinite(Number(page.score)) ? Number(page.score) : null);
   const sign = sort.dir === "asc" ? 1 : -1;
   const byScore = (a, b) => {
     const left = scoreOf(a);
@@ -146,7 +149,7 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
   const paged = newLookOn() && pages.length > PAGE_SIZE;
   const first = paged ? Math.min(start, Math.floor((pages.length - 1) / PAGE_SIZE) * PAGE_SIZE) : 0;
   const sortable = newLookOn();
-  const sorted = sortable ? sortPages(pages, sort, problemsOf) : pages;
+  const sorted = sortable ? sortPages(pages, sort, problemsOf, sortable) : pages;
   const sortBy = (key) => {
     setSort((current) =>
       current.key === key ? { key, dir: current.dir === "asc" ? "desc" : "asc" } : { key, dir: FIRST_DIR[key] }
