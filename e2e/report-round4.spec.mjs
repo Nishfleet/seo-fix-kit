@@ -178,3 +178,14 @@ test("a problem row's meta doesn't repeat a path the title already shows and nev
   await expect(path).toHaveCSS("white-space", "nowrap");
   await expect(path).toHaveCSS("text-overflow", "ellipsis");
 });
+
+test("the side cards end level with the score card on a wide screen", async ({ page, request, isMobile }, testInfo) => {
+  test.skip(isMobile, "the side cards stack under the score card on a phone");
+  await busyReport(page, request, testInfo, "r4-heights");
+  const bottoms = await page.evaluate(() =>
+    [".report-layout > .nl-cols > .nl-cols-main", ".report-layout > .nl-cols > .nl-side"].map((selector) =>
+      Math.round(document.querySelector(selector).getBoundingClientRect().bottom)
+    )
+  );
+  expect(Math.abs(bottoms[0] - bottoms[1])).toBeLessThan(2);
+});

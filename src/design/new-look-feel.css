@@ -150,6 +150,10 @@
   align-items: start;
 }
 
+:root[data-look="new"] .app-shell .nl-cols:has(> .nl-cols-main > .rnl-focal) > .nl-side {
+  align-self: stretch;
+}
+
 :root[data-look="new"] .app-shell .nl-panel.rnl-focal {
   border: 0;
 }
