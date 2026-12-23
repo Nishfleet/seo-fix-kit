@@ -1,15 +1,7 @@
 import { useState } from "react";
 import { Link } from "../../lib/router.jsx";
-import {
-  Card,
-  Columns,
-  EmptyState,
-  Figure,
-  LoadingState,
-  NoMatches,
-  Panel,
-  SortHead
-} from "../../components/look/Look.jsx";
+import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
+import { SortHead } from "../../components/look/SortHead.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
