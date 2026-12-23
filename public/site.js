@@ -97,7 +97,7 @@
   function setOpen(open) {
     button.setAttribute("aria-expanded", String(open));
     nav.toggleAttribute("data-open", open);
-    if (open) focusables()[0]?.focus();
+    if (open) focusables()[0]?.focus({ preventScroll: true });
   }
 
   document.addEventListener("keydown", (event) => {
@@ -106,7 +106,7 @@
     const index = items.indexOf(document.activeElement);
     if (index === -1) return;
     event.preventDefault();
-    items[event.shiftKey ? (index === 0 ? items.length - 1 : index - 1) : (index + 1) % items.length].focus();
+    items[event.shiftKey ? (index === 0 ? items.length - 1 : index - 1) : (index + 1) % items.length].focus({ preventScroll: true });
   });
 
   document.addEventListener("keydown", (event) => {
@@ -116,10 +116,10 @@
       groups.find((group) => group.hasAttribute("data-open"));
     if (openGroup) {
       setGroup(openGroup, false);
-      openGroup.querySelector("button").focus();
+      openGroup.querySelector("button").focus({ preventScroll: true });
     } else if (nav && button.getAttribute("aria-expanded") === "true") {
       setOpen(false);
-      button.focus();
+      button.focus({ preventScroll: true });
     }
   });
 

@@ -21,7 +21,7 @@ export function wireHeader({ nav, button, state, setOpen, setGroup }) {
       const index = items.indexOf(/** @type {HTMLElement} */ (document.activeElement));
       if (index === -1) return;
       event.preventDefault();
-      items[event.shiftKey ? (index || items.length) - 1 : (index + 1) % items.length].focus();
+      items[event.shiftKey ? (index || items.length) - 1 : (index + 1) % items.length].focus({ preventScroll: true });
       return;
     }
     if (event.key !== "Escape") return;
@@ -29,10 +29,10 @@ export function wireHeader({ nav, button, state, setOpen, setGroup }) {
       const trigger = /** @type {HTMLElement | null} */ (nav.querySelector(`[aria-controls="site-nav-${group}"]`));
       const inside = trigger?.parentElement.contains(document.activeElement);
       setGroup(() => null);
-      if (inside) trigger.focus();
+      if (inside) trigger.focus({ preventScroll: true });
     } else if (open) {
       setOpen(false);
-      button.focus();
+      button.focus({ preventScroll: true });
     }
   });
   listen(document, "click", (event) => {

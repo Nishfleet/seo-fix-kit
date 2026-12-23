@@ -96,7 +96,6 @@ function wireTool(root, tool) {
     lastHtml = html;
     output.innerHTML = html;
     if (edited) loadImages(output);
-    if (tool.live && liveData?.error) showFieldError(liveData.error);
     const errors = result.notes.filter((note) => note.level === "error").length;
     if (edited) live.textContent = errors ? `Updated. ${errors} thing${errors === 1 ? "" : "s"} to fix.` : "Updated.";
   }
@@ -154,6 +153,7 @@ function wireTool(root, tool) {
     showFieldError(liveData?.error || "");
     button.disabled = false;
     button.innerHTML = label;
+    if (document.activeElement === document.body) button.focus();
     edited = true;
     lastHtml = "";
     update();

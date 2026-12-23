@@ -1443,3 +1443,7 @@
   display: inline-flex;
   min-height: 40px;
 }
+
+.nh .crawl-demo-score {
+  white-space: nowrap;
+}

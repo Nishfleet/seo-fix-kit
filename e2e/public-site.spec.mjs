@@ -1578,4 +1578,88 @@ test.describe("new public look", () => {
       await expect(box).not.toContainText("another public URL");
     });
   });
+
+  test("opening and closing the phone menu keeps the reader's place", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/pricing?look=new");
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    const box = await page.locator("[data-site-menu], .site-menu-button").first().boundingBox();
+    const tap = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await tap();
+    await expect(page.locator("#site-nav")).toHaveAttribute("data-open", /.*/);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await tap();
+    expect(await page.evaluate(() => window.scrollY)).toBe(1500);
+    await tap();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => window.scrollY)).toBe(1500);
+  });
+
+  test("the home preview never shows today's page while the new one loads", async ({ page }) => {
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route(/NewHomePage-[^/]*\.js$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto("/?look=new", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("html")).toHaveAttribute("data-boot", "new");
+    const hidden = await page
+      .locator("#root > .landing")
+      .evaluateAll((nodes) => nodes.every((node) => getComputedStyle(node).visibility === "hidden"));
+    expect(hidden).toBe(true);
+    release();
+    await expect(page.locator(".nh")).toBeVisible();
+  });
+
+  test("verdict lines wrap instead of running off a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/rendered-vs-static-seo-audit?look=new");
+    const over = await page
+      .locator("main .split-verdict")
+      .evaluateAll(
+        (lines) =>
+          lines.filter((line) => line.scrollWidth > line.clientWidth + 1 || line.getBoundingClientRect().right > 321)
+            .length
+      );
+    expect(over).toBe(0);
+  });
+
+  test("the score card's Rerun proof link opens and scrolls to that tab", async ({ page }) => {
+    await page.goto("/demo?look=new");
+    await page.locator(".demo-focal-head a", { hasText: "Rerun proof" }).click();
+    await expect(page.locator("#rerun")).toBeVisible();
+    await expect(page.locator("[data-tab='rerun']")).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+  });
+
+  test("a one-value phone table row uses the full width", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/ai-answer-readiness?look=new");
+    const cramped = await page
+      .locator(".stack-table tbody tr")
+      .evaluateAll(
+        (rows) =>
+          rows.filter(
+            (row) =>
+              row.cells.length === 2 &&
+              row.cells[1].getBoundingClientRect().width < row.getBoundingClientRect().width * 0.8
+          ).length
+      );
+    expect(cramped).toBe(0);
+  });
+
+  test("focus returns to Check after a live tool finishes", async ({ page }) => {
+    await page.route("**/api/tools/live", (route) =>
+      route.fulfill({
+        json: { url: "https://shop.example/", finalUrl: "https://shop.example/", status: 200, chain: [], headers: {} }
+      })
+    );
+    await page.goto("/tools/redirect-checker?look=new");
+    await page.locator("[data-tool-run]").click();
+    await expect(page.locator(".tool-status")).not.toHaveText("Ready to check");
+    await expect(page.locator("[data-tool-run]")).toBeFocused();
+  });
 });

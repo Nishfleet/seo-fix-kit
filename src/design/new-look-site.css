@@ -3233,3 +3233,21 @@
     min-height: 40px;
   }
 }
+
+/* Round 11. */
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) main .split-verdict {
+    white-space: normal;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .stack-table tr:has(> :nth-child(2):last-child) > td {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 480px) {
+  :root[data-look="new"] body:has(.site-header) .demo-focal-ruled {
+    display: block;
+    margin-left: 0;
+  }
+}

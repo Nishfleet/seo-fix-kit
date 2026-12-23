@@ -391,6 +391,7 @@ export const DEMO_REPORT_STYLE = `
       .demo-table tfoot th, .demo-table tfoot td { border-bottom: 0; color: var(--ink); font-weight: 700; }
       .demo-breakdown td:last-child { white-space: nowrap; }
       .demo-missing { color: var(--error); font-style: italic; }
+      [data-tabbed] { scroll-margin-top: calc(var(--header-height) + 72px); }
       .demo-tabs { background: var(--bg); border-bottom: 1px solid var(--line); margin: 48px 0 0; position: sticky; top: var(--header-height); z-index: 2; }
       .demo-tablist { display: flex; gap: 4px; overflow-x: auto; }
       .demo-tabs a { border-bottom: 2px solid transparent; color: var(--ink-soft); flex: none; font-size: 15px; padding: 14px 12px; text-decoration: none; }
@@ -499,6 +500,10 @@ export const DEMO_REPORT_SCRIPT = `(() => {
       select(index, false);
       if (target.tagName === "DETAILS") target.open = true;
       if (target !== panels[index]) target.scrollIntoView();
+      else {
+        panels[index].scrollIntoView({ block: "start" });
+        links[index].focus({ preventScroll: true });
+      }
       return true;
     };
     if (!fromHash()) select(0, false);
