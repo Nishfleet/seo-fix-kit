@@ -1647,3 +1647,12 @@
     margin-top: 0;
   }
 }
+
+:root[data-look="new"] .agency-nl-pager {
+  display: flex;
+  gap: 8px;
+}
+
+:root[data-look="new"] .agency-nl-pager .app-button-secondary {
+  min-height: 28px;
+}
