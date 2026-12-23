@@ -71,9 +71,99 @@
   grid-template-columns: 240px minmax(0, 1fr);
 }
 
-:root[data-look="new"] .app-shell :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  box-shadow: var(--focus-ring);
-  outline: none;
+:root[data-look="new"] .app-shell :where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+
+:root[data-look="new"] .app-shell :where(input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 0 !important;
+}
+
+:root[data-look="new"] .app-shell :where(.app-nav a, .app-tabbar a, .app-tabbar button):focus-visible {
+  outline-offset: -2px !important;
+}
+
+:root[data-look="new"] .app-shell :where([role="tab"]):focus-visible {
+  outline: none !important;
+  position: relative;
+}
+
+:root[data-look="new"] .app-shell :where([role="tab"]):focus-visible::after {
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--accent);
+  content: "";
+  inset: 4px -6px;
+  pointer-events: none;
+  position: absolute;
+}
+
+:root[data-look="new"] .app-shell :where([role="tab"]:first-child):focus-visible::after {
+  inset-inline-start: 0;
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell :is(.text-button, .inline-link, .action-link):hover:not(:disabled) {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  :root[data-look="new"] .app-shell :is(.nl-seg, .segmented) button:not([aria-checked="true"], .active):hover {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+
+  :root[data-look="new"] .app-shell .rnl-pill-summary:hover {
+    border-color: var(--ink-3);
+    color: var(--ink);
+  }
+
+  :root[data-look="new"] .app-shell main summary:not([class]):hover {
+    color: var(--ink);
+  }
+}
+
+:root[data-look="new"] .app-shell main summary {
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="new"] :is(*, *::before, *::after) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"]
+    .app-shell
+    :is(
+      .text-button,
+      .action-link,
+      .inline-link,
+      .app-breadcrumb a,
+      .site-crumbs a,
+      .nl-card-action a,
+      .rl-sort,
+      .rl-link,
+      .agency-nl-sort,
+      .agency-nl-open,
+      .nl-home-site,
+      .payment-receipt,
+      .passkey-line-dismiss
+    ) {
+    margin-block: -5px !important;
+    padding-block: 5px !important;
+  }
+
+  :root[data-look="new"] .app-shell :is(.rnl-band-row) {
+    margin-block: -4px !important;
+    padding-block: 4px !important;
+  }
 }
 
 /* Sidebar: white, one hairline, rows 32 high, the active item is accent text with no box. */
@@ -1500,19 +1590,6 @@
   justify-content: flex-end;
 }
 
-/* Sign-in in the new look: the same navy ink and green button as the app (same values as the token block above). */
-:root[data-look="new"] .signin-shell.signin-plain,
-:root[data-look="new"][data-theme="light"] .signin-shell.signin-plain {
-  --ink: #1a2b42;
-  --ink-soft: #45566d;
-  --ink-muted: #627189;
-  --line-strong: #c9d3df;
-  --line-hover: #b5c1cf;
-  --btn-primary-bg: #00704a;
-  --btn-primary-bg-hover: #005c3d;
-  --focus-ring: 0 0 0 3px rgba(0, 122, 80, 0.28), 0 0 0 1px #007a50;
-}
-
 @media (max-width: 720px) {
   :root[data-look="new"] .settings-panel .app-table-row-payments {
     grid-template-columns: 64px minmax(0, 1fr) 80px;
@@ -1746,4 +1823,16 @@
 :root[data-look="new"] .app-shell .heard-about .text-button,
 :root[data-look="new"] .app-shell .heard-about-thanks {
   font-size: 14px;
+}
+
+/* Sites, add a site: "One site" or "Add many sites at once" is the shared segmented control. */
+:root[data-look="new"] .sites-add-choice {
+  margin-bottom: 14px;
+  width: fit-content;
+}
+
+/* Tables: the first column holds names (sites, pages, clients), not figures. Tabular figures in Inter also widen
+   the hyphen ("fernway - supply.example"), so the name column keeps normal figures. Number columns stay tabular. */
+:root[data-look="new"] .app-shell :where(td, th):first-child {
+  font-variant-numeric: normal;
 }

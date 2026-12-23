@@ -21,6 +21,34 @@ Check these first, in this order:
 | Google connect fails for everyone | OAuth client or verification | Google Cloud console, OAuth consent screen status; `GOOGLE_OAUTH_*` secrets. |
 | "API p95 over budget" alert email | Slow D1 queries, a slow upstream, or a slow deploy | Every API response has a `Server-Timing` header (`total`, `db`). Hourly p95 per route: `npx cf d1 query 887316c4-ca9d-4068-a7fa-1f530b479437 --sql "SELECT hour, route, count, total_ms / count AS avg_ms FROM api_latency ORDER BY hour DESC, count DESC LIMIT 40"`. Budgets live in `LATENCY_BUDGETS` (`worker/lib/performance.js`). |
 
+### Error and maintenance pages
+
+A person who loads a page (a `GET` or `HEAD` whose `Accept` prefers HTML) when
+the Worker hits an unhandled error sees a 500 page in the site's look with Try
+again, the homepage, `/status` and a reference to quote to support. The
+reference is the Cloudflare ray id (`x-request-id` on the response); find it in
+Workers Logs, where the `Unhandled error on ... (ref ...)` line carries it.
+APIs and machine routes (`/api/`, `/v1/`, `/admin/`, `/mcp`, `/oauth/token`,
+`/oauth/register`, `/.well-known/`, `/ask`, `/a2a`, `/agent-desk/`, webhooks
+and any path ending in a file extension) keep the JSON error. The list lives
+in `worker/lib/error-pages.js`.
+
+**Maintenance mode.** Off by default. Turn it on with
+`npx cf workers secrets update MAINTENANCE_MODE --worker seo-fix-kit --text true`
+and off by setting it to `false` (read on every request, no deploy).
+Optional `MAINTENANCE_RETRY_AFTER` sets the `Retry-After` seconds (30 to
+86400, default 600); the page turns it into "about N minutes" and reloads
+itself after that long. While it is on:
+
+- pages answer `503` with the maintenance page;
+- APIs, MCP and webhooks answer `503` JSON `{"error": "...", "code": "MAINTENANCE"}`
+  with `Retry-After`. Dodo and Shopify retry webhooks that fail, so nothing is
+  lost if maintenance is shorter than their retry window;
+- `/status`, `/status/feed.xml`, `/api/status`, `/api/health`, `/robots.txt`
+  and static files (`/assets/`, `/fonts/`, `/tokens.css`, `/rum.js` and so on)
+  stay up. Cron jobs and queue consumers keep running; pause them separately
+  if the maintenance needs them stopped.
+
 After any outage longer than 15 minutes: check the `/status` history shows
 it, email affected paying customers, and write three lines here under "Past
 incidents": what broke, why, and what stops it happening again.
@@ -330,7 +358,7 @@ and otherwise once a year.
 | Developer webhooks | `SEOFIXKIT_API_WEBHOOK_SECRET` | Setting a new value; customers re-verify signatures. |
 | Push alerts | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Do not rotate casually: every subscribed device stops receiving push until the person turns it on again. `npm run push:keys` makes a new pair. |
 | Large crawls | `SEOFIXKIT_LARGE_CRAWL_WORKER_TOKEN`, `SEOFIXKIT_LARGE_CRAWL_ENABLED`, `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED` | Setting a new value on the Worker and the crawl workers together. |
-| Switches (not secret) | `SEOFIXKIT_LAUNCH_DATE`, `SEOFIXKIT_LAUNCH_EMAIL`, `SEOFIXKIT_REFERRALS`, `SEOFIXKIT_TEASER_REPORTS`, `SEOFIXKIT_PAGESPEED_DISABLED`, `SEOFIXKIT_EMAIL_FROM`, `SEOFIXKIT_REPLY_TO`, `SEOFIXKIT_APP_ORIGIN`, `SEOFIXKIT_APP_HOSTS`, `SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET`, `SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS` (see `docs/white-label-email.md`), `INTERNAL_EMAIL_DOMAINS` | n/a |
+| Switches (not secret) | `MAINTENANCE_MODE`, `MAINTENANCE_RETRY_AFTER` (see "Error and maintenance pages"), `SEOFIXKIT_LAUNCH_DATE`, `SEOFIXKIT_LAUNCH_EMAIL`, `SEOFIXKIT_REFERRALS`, `SEOFIXKIT_TEASER_REPORTS`, `SEOFIXKIT_PAGESPEED_DISABLED`, `SEOFIXKIT_EMAIL_FROM`, `SEOFIXKIT_REPLY_TO`, `SEOFIXKIT_APP_ORIGIN`, `SEOFIXKIT_APP_HOSTS`, `SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET`, `SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS` (see `docs/white-label-email.md`), `INTERNAL_EMAIL_DOMAINS` | n/a |
 | Backups (GitHub Actions secrets) | `D1_REST_API_TOKEN`, `AGE_RECIPIENT` | Cloudflare API tokens page; age key pair. |
 | Reliability | `SYNTHETIC_CHECK_TOKEN` (Worker secret and GitHub Actions secret, same value), `ALERT_NTFY_URL`, `SLACK_ALERT_WEBHOOK_URL`, `AI_SPEND_DAILY_USD`, `AI_TRANSLATION_DAILY_USD`. GitHub Actions only: secrets `SYNTHETIC_CANARY_EMAIL`, `SMOKE_MCP_TOKEN`, `DODO_SYNTHETIC_TEST_API_KEY`, variable `DODO_SYNTHETIC_TEST_PRODUCT_ID` | Setting a new value in both places. |
 

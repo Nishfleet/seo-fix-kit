@@ -23,7 +23,7 @@ import { briefMarket, indexBrief, readContentBrief, scoreBriefDraft } from "./co
 import { BRIEF_OVERRIDE_FIELDS, pickOverrides } from "../../shared/brief-overrides.js";
 
 const SHARE_GONE = "This brief link was not found or was turned off. Ask the sender for a new link.";
-const SHARE_LAPSED = "This brief is not available right now. Ask the sender to check their SEO Fix Kit plan.";
+const SHARE_LAPSED = "This brief is not available right now. Ask the sender for a new link.";
 
 const pathParts = (request) => {
   const match = new URL(request.url).pathname.match(

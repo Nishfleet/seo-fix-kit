@@ -39,8 +39,19 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !ASSET_PATH.test(url.pathname)) return;
-  event.respondWith(cachedAsset(event).catch(() => fetch(request)));
+  event.respondWith(cachedAsset(event).catch(() => networkAsset(request)));
 });
+
+// When a file can't be fetched (the page moved on and cancelled it, or the network is down) the worker answers
+// 503 instead of failing, which the page treats as the same failed load; a failed respondWith makes Firefox
+// report a service worker error on top.
+async function networkAsset(request) {
+  try {
+    return await fetch(request);
+  } catch {
+    return new Response(null, { status: 503, statusText: "Service Unavailable" });
+  }
+}
 
 self.addEventListener("push", (event) => {
   let message = {};

@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
@@ -620,6 +620,14 @@ export function DeveloperApiPanel({
   const tab = developerTabFromPath(useLocation().pathname);
   const newLook = useNewLook();
   const [creating, setCreating] = useState(false);
+  const createButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const keyAccessField = useRef(/** @type {HTMLSelectElement | null} */ (null));
+  const wasCreating = useRef(false);
+  useEffect(() => {
+    if (creating) keyAccessField.current?.focus();
+    else if (wasCreating.current) createButton.current?.focus();
+    wasCreating.current = creating;
+  }, [creating]);
   const tokens = developerData?.tokens || [];
   const [keyExpiry, setKeyExpiry] = useState("365");
   const [keyAccess, setKeyAccess] = useState("read_write");
@@ -707,6 +715,7 @@ export function DeveloperApiPanel({
                   className="app-button"
                   disabled={busy || loading || liveKeys >= API_KEY_LIMIT}
                   onClick={() => setCreating(true)}
+                  ref={createButton}
                   type="button"
                 >
                   Create API key
@@ -727,6 +736,7 @@ export function DeveloperApiPanel({
                   disabled={busy || loading}
                   id="api-key-access"
                   onChange={(event) => setKeyAccess(event.target.value)}
+                  ref={keyAccessField}
                   value={keyAccess}
                 >
                   <option value="read_write">Read and write</option>

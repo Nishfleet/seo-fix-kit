@@ -96,7 +96,7 @@ export function teamDueMessage({ overdue = [], today = [], tomorrow = [], appOri
   const groups = [
     [
       `${t("Overdue")} (${late})`,
-      overdue.map((item) => `${fixLine(item)} · ${labelled(t, "Due", dueLabel(item.dueOn, t))}`),
+      overdue.map((item) => `${fixLine(item)} · ${t(`due ${dueLabel(item.dueOn, t)}`)}`),
       "bad",
       "!"
     ],
@@ -108,7 +108,7 @@ export function teamDueMessage({ overdue = [], today = [], tomorrow = [], appOri
   const why = t("You get this once a day when a fix assigned to you is overdue or due soon.");
   const stop = t("Stop these emails");
   const html = [
-    emailEyebrow(t("My fixes"), late ? "bad" : "accent"),
+    emailEyebrow(t("My fixes")),
     emailHeading(subject),
     emailText(lead),
     ...groups.map(

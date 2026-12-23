@@ -14,6 +14,8 @@ import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import { rankTrend, trendWithin } from "../../../shared/rank-trend.js";
 import RankTrendChart from "./RankTrendChart.jsx";
 import { formatDay } from "../../lib/format.js";
+import { newLookOn } from "../../lib/new-look.js";
+import { shortDate } from "../../lib/look-date.js";
 
 export function RankSpark({ history, keyword }) {
   if (!history || history.length < 2) return null;
@@ -112,7 +114,7 @@ export default function RankTrackingPanel({ tracking, reportId = "" }) {
         <p>
           Top 10 for {summary.top10} of {summary.tracked} keywords, top 3 for {summary.top3}.
           {summary.averageDifficulty !== null && <> Average difficulty {summary.averageDifficulty}/100.</>} Checked{" "}
-          {formatDay(tracking.checkedAt)}; weekly with monitoring.
+          {newLookOn() ? shortDate(tracking.checkedAt) : formatDay(tracking.checkedAt)}; weekly with monitoring.
           {tracking.mobileSummary && (
             <>
               {" "}

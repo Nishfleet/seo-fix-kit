@@ -66,7 +66,7 @@ function pageHtml({ origin, path, withCanonical = true, title, description, h1 =
     '<link rel="apple-touch-icon" href="/apple-icon.svg" />',
     '<link rel="icon" href="/apple-icon.svg" />',
     '<link rel="describedby" href="/llms.txt" type="text/plain" />',
-    '<script defer src="https://static.cloudflareinsights.com/beacon.min.js"></script>',
+    '<script defer src="/matomo.js"></script>',
     `<script type="application/ld+json">${faqSchemaJson()}</script>`,
     "</head>",
     "<body>",
@@ -364,6 +364,10 @@ async function startFixtureSite(site) {
         { "content-type": "application/xml" },
         `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${locs}</urlset>`
       );
+      return;
+    }
+    if (path === "/matomo.js") {
+      send(200, { "content-type": "text/javascript" }, "window._paq = window._paq || [];");
       return;
     }
     if (path === "/llms.txt") {

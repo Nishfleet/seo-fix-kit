@@ -1,11 +1,21 @@
-export function LoadingAuditState({ message }) {
+import { useNewLook } from "../lib/new-look.js";
+import { SkeletonRows } from "./AppStates.jsx";
+
+export function LoadingAuditState({ message, page = false }) {
+  const newLook = useNewLook();
+  if (page && newLook)
+    return (
+      <div className="app-page" aria-busy="true">
+        <SkeletonRows label={String(message || "Loading").replace(/…$/, "")} rows={4} />
+      </div>
+    );
   return (
     <div className="loading-state">
       <div className="scan-orbit" aria-hidden="true" />
       <div>
-        <p className="beta-eyebrow">Running audit</p>
+        {!page && <p className="beta-eyebrow">Running audit</p>}
         <h2>{message || "Loading your pages in a browser…"}</h2>
-        <p>Small sites finish quickly. Large or JavaScript-heavy sites take longer.</p>
+        {!page && <p>Small sites finish quickly. Large or JavaScript-heavy sites take longer.</p>}
       </div>
     </div>
   );

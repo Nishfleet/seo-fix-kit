@@ -203,7 +203,6 @@ export const THIN_PATHS = [
   "/issues/hreflang",
   "/issues/javascript-content",
   "/issues/llms-txt",
-  "/issues/local-seo",
   "/issues/long-title",
   "/issues/missing-canonical",
   "/issues/missing-h1",
