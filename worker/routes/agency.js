@@ -1493,7 +1493,7 @@ export async function clientPortal(request, env, _params, origin, ctx) {
       ? await env.WAITLIST_DB.prepare(`SELECT email FROM client_portal_tokens WHERE token_hash = ?`).bind(hash).first()
       : null;
     if (!row) {
-      return htmlResponse(login({ error: clientText(workspaceLocale.language, "linkExpired") }), 401);
+      return htmlResponse(login({ notice: clientText(workspaceLocale.language, "linkExpired") }), 401);
     }
     const session = randomToken();
     await env.WAITLIST_DB.batch([

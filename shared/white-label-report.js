@@ -324,7 +324,7 @@ export function buildWhiteLabelReportHtml({
             : ""
         }
 
-        <section class="section page-break">
+        <section class="section">
           <div class="section-title">
             <p class="eyebrow cl-old">${escapeHtml(t("technicalFindings"))}</p>
             <h2>${escapeHtml(t("findingsTitle"))}</h2>
@@ -605,7 +605,7 @@ function fullHtml({ title, branding, body, language = "en", social = "" }) {
         :root { background: #fff; }
         .shell { margin: 0; max-width: none; min-height: 0; padding: 0; }
         .print-hidden { display: none !important; }
-        .page-break { break-before: page; }
+        .section-title, h2, h3 { break-after: avoid; }
         .section { break-inside: avoid; }
         .section:has(table, .finding-list) { break-inside: auto; }
         tr, .finding { break-inside: avoid; }

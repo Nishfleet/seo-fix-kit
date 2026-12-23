@@ -549,6 +549,8 @@ test("printed reports let long sections break between rows and show page paths",
   const print = html.slice(html.indexOf("@media print"));
   assert.match(print, /\.section:has\(table, \.finding-list\) \{ break-inside: auto; \}/);
   assert.match(print, /tr, \.finding \{ break-inside: avoid; \}/);
+  assert.doesNotMatch(html, /page-break|break-before: page/, "no section is forced onto a new page");
+  assert.match(print, /\.section-title, h2, h3 \{ break-after: avoid; \}/, "headings stay with their first row");
   assert.match(print, /\.pages-table td \.cl-old \{ display: none; \}/);
   assert.match(print, /\.pages-table td \.nl-only \{ display: inline; \}/);
   assert.match(print, /\.pages-table \.cl-num \{ text-align: end;/);
@@ -571,6 +573,18 @@ test("client form errors sit under the field, are announced and mark the field i
   const login = portalLoginHtml({ branding, action: "/portal/x/login", error: "Enter your email." });
   assert.match(login, /<input id="portal-email"[^>]* aria-invalid="true" aria-describedby="portal-email-error" \/>/);
   assert.match(login, /<p class="error" id="portal-email-error" role="alert">Enter your email\.<\/p>/);
+  const expired = portalLoginHtml({
+    branding,
+    action: "/portal/x/login",
+    notice: "That link expired. Enter your email to get a new one."
+  });
+  assert.match(
+    expired,
+    /<p class="notice" role="status">That link expired\. Enter your email to get a new one\.<\/p>\s*<label for="portal-email">/,
+    "an expired link is a neutral notice above the field"
+  );
+  assert.match(expired, /<input id="portal-email" [^>]*required \/>/, "the email field is not marked as an error");
+  assert.doesNotMatch(expired, /<p class="error"/);
   assert.match(CLIENT_LOOK_CSS, /:is\(\.portal-form, \.password-form\) button \{ margin-top: 4px; order: 1; \}/);
   assert.match(CLIENT_LOOK_CSS, /\.error \{ color: #b3261e !important; font-size: 13px; font-weight: 500;/);
   assert.match(CLIENT_LOOK_CSS, /input\[aria-invalid="true"\] \{ border-color: #b3261e; \}/);

@@ -812,6 +812,13 @@ test("an expired or unknown client link keeps the agency's branding and hides th
   assert.match(html, /<meta property="og:site_name" content="Northlight Digital" \/>/);
   assert.doesNotMatch(html, /SEO Fix Kit/);
   assert.doesNotMatch(html, /client\.example|Client Co|>62</);
+  assert.match(html, /Ask Northlight Digital for a new link\./, "a dead link names the agency under its logo");
+  assert.doesNotMatch(html, /Ask the sender/);
+  db.sqlite.prepare("UPDATE report_share_links SET expires_at = NULL, status = 'active'").run();
+  db.sqlite.prepare("UPDATE audit_reports SET expires_at = ?").run(new Date(Date.now() - 1000).toISOString());
+  const deleted = await call("GET", `/r/${share.share.id}`);
+  assert.equal(deleted.status, 404);
+  assert.match(await deleted.text(), /This report no longer exists\. Ask Northlight Digital for a new link\./);
 
   db.insert("report_domains", {
     id: "dom-1",
@@ -829,11 +836,13 @@ test("an expired or unknown client link keeps the agency's branding and hides th
     const page = await unknown.text();
     assert.match(page, /og:site_name" content="Northlight Digital"/, path);
     assert.doesNotMatch(page, /SEO Fix Kit/, path);
+    assert.match(page, /Ask Northlight Digital for a new link\./, path);
   }
   const stranger = await (
     await app.fetch(new Request(`${ORIGIN}/r/00000000-0000-4000-8000-000000000000`), env, ctx)
   ).text();
   assert.match(stranger, /og:site_name" content="SEO Fix Kit"/);
+  assert.match(stranger, /Ask the sender for a new link\./, "an unbranded dead link keeps the sender");
 });
 
 test("a proposal carries a dated next step: the client page shows it, and the agency is reminded in the app once it passes unanswered", async () => {

@@ -314,7 +314,8 @@ export function portalLoginHtml({
   minutes = 15,
   locale = null,
   confirm = "",
-  email = ""
+  email = "",
+  notice = ""
 }) {
   const brand = normalizeBrandingInput(branding);
   const t = clientTranslator(locale?.language);
@@ -336,6 +337,7 @@ export function portalLoginHtml({
             ? `<p class="notice">${escapeHtml(email ? t("linkSentTo", { email, minutes }) : t("linkSent", { minutes }))}</p>
       <p class="cl-again"><a href="${escapeHtml(action)}">${escapeHtml(t("useDifferentEmail"))}</a></p>`
             : `<form class="portal-form" method="post" action="${escapeHtml(action)}">
+        ${notice ? `<p class="notice" role="status">${escapeHtml(notice)}</p>` : ""}
         <label for="portal-email">${escapeHtml(t("workEmail"))}</label>
         <input id="portal-email" name="email" type="email" autocomplete="email" dir="ltr"${email ? ` value="${escapeHtml(email)}"` : ""} required${error ? ' aria-invalid="true" aria-describedby="portal-email-error"' : ""} />
         <button type="submit">${escapeHtml(t("emailLink"))}</button>
