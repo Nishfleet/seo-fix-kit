@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { LoadError } from "../../components/AppStates.jsx";
 import { Card, Columns, Figure, LoadingState, Panel, SectionHead, Segmented } from "../../components/look/Look.jsx";
@@ -6,6 +7,7 @@ import { SiteRows } from "../../components/look/SiteRows.jsx";
 import { CrawlBandRows } from "../../components/look/CrawlBand.jsx";
 import { bandFromCounts, pagesPerSquare } from "../../lib/crawl-band.js";
 import { shortDate } from "../../lib/look-date.js";
+import { queryKeys } from "../../lib/queries.js";
 import {
   checkCount,
   fallingSites,
@@ -176,7 +178,7 @@ function SinceLastCheck({ progress, lastCheck }) {
 }
 
 const EXAMPLE = [
-  { host: "fernway-supply.example", pages: 1248, critical: 72, warning: 160, fixed: 41, score: 71, toFix: 34 }
+  { host: "sample-store.example", pages: 1248, critical: 72, warning: 160, fixed: 41, score: 71, toFix: 34 }
 ];
 
 function ExampleMap() {
@@ -260,6 +262,7 @@ function Glance({ glance }) {
 }
 
 const NO_RANK = 99;
+const MONTH_MS = 28 * 86_400_000;
 
 /** @param {Array<{ item: any, count: number, hosts: string[], rank?: number }>} fixes */
 function byProblem(fixes) {
@@ -316,6 +319,10 @@ export function HomeNew({
   const weeks = Number(range);
   const [now] = useState(() => Date.now());
   const checks = checkCount(progress);
+  const longerThanMonth = progress.some((site) =>
+    (site.points || []).some((point) => now - Date.parse(point.createdAt) > MONTH_MS)
+  );
+  const refreshing = useQuery({ queryKey: queryKeys.account, enabled: false }).isFetching && loaded;
   const series = useMemo(() => scoreSeries(progress, { weeks, now }), [progress, weeks, now]);
   const before = useMemo(() => weeklyAverage(progress, { weeks, now, offsetWeeks: weeks }), [progress, weeks, now]);
   const changes = useMemo(() => sinceLastCheck(progress), [progress]);
@@ -385,11 +392,16 @@ export function HomeNew({
             <p className="nl-lede">Start with one audit. Fix what it finds, then rerun to confirm.</p>
           )}
         </div>
-        {loaded && hasReports && !showAudit && (
-          <button className="app-button" onClick={onOpenAudit} type="button">
-            Run an audit
-          </button>
-        )}
+        <div className="nl-home-head-actions">
+          <span aria-live="polite" className="nl-caption nl-refreshing">
+            {refreshing ? "Updating…" : ""}
+          </span>
+          {loaded && hasReports && !showAudit && (
+            <button className="app-button" onClick={onOpenAudit} type="button">
+              Run an audit
+            </button>
+          )}
+        </div>
       </header>
 
       {!loaded && status === "loading" && (
@@ -462,7 +474,7 @@ export function HomeNew({
                           />
                         )}
                       </div>
-                      {points.length > 1 && (
+                      {points.length > 1 && longerThanMonth && (
                         <Segmented label="Range" onChange={setRange} options={RANGES} value={range} />
                       )}
                     </div>
@@ -537,7 +549,10 @@ export function HomeNew({
 
           {losers.length > 0 && (
             <>
-              <SectionHead title="Pages losing the most points" />
+              <SectionHead title="Pages worth the most points" />
+              <p className="nl-caption nl-home-losers-note">
+                {`Points the score gains once every problem on that page is fixed. Fix next counts one problem on every page that has it.`}
+              </p>
               <div className="nl-table-wrap">
                 <table className="nl-table">
                   <thead>
@@ -545,14 +560,14 @@ export function HomeNew({
                       <th scope="col">Page</th>
                       {losers.some((page) => page.problem) && (
                         <th className="nl-wide-only" scope="col" style={{ width: "34%" }}>
-                          Biggest problem
+                          Worst problem
                         </th>
                       )}
                       <th className="nl-wide-only" scope="col" style={{ width: 220 }}>
                         Site
                       </th>
                       <th className="nl-num" scope="col" style={{ width: 120 }}>
-                        Points lost
+                        Points back
                       </th>
                     </tr>
                   </thead>
@@ -569,7 +584,10 @@ export function HomeNew({
                           <td className="nl-wide-only">{page.problem || "—"}</td>
                         )}
                         <td className="nl-wide-only">{page.host}</td>
-                        <td className="nl-num">{page.points}</td>
+                        <td className="nl-num nl-home-gain-cell">
+                          +{page.points}
+                          <span className="nl-visually-hidden"> points</span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

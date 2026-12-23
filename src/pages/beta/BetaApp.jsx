@@ -72,8 +72,8 @@ import { StartupFallback } from "../../components/StartupGuard.jsx";
 newLookOn();
 
 const loadReportView = () => import("../report/ReportView.jsx");
-const AuditRunNew = lazyRetry(() => import("./AuditRunNew.jsx"));
 const loadAuditRun = () => import("./AuditRunNew.jsx");
+const AuditRunNew = lazyRetry(loadAuditRun);
 
 function AuditMore({ newLook, children }) {
   if (newLook)

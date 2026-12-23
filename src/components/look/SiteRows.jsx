@@ -12,14 +12,12 @@ function hasPageCounts(site) {
   return Number(site.pagesNow) > 0 && site.pageStates != null;
 }
 
-/** @param {any[]} sites */
+/** @param {any[]} sites
+ * @returns {any[]} lowest score first, then by name: the same order as the Sites list */
 function worstFirst(sites) {
-  const drops = sites.map((site) => ({ site, change: lastCheckChange(site) ?? 0 }));
-  const worst = drops.filter((entry) => entry.change < 0).sort((a, b) => a.change - b.change)[0];
-  const rest = sites
-    .filter((site) => site !== worst?.site)
-    .sort((a, b) => Number(a.scoreNow) - Number(b.scoreNow) || String(a.host).localeCompare(String(b.host)));
-  return worst ? [worst.site, ...rest] : rest;
+  return [...sites].sort(
+    (a, b) => Number(a.scoreNow) - Number(b.scoreNow) || String(a.host).localeCompare(String(b.host))
+  );
 }
 
 /** @param {{ sites: any[], hrefFor?: (host: string) => string, changeLabel?: string, detailFor?: (site: any) => string }} props */

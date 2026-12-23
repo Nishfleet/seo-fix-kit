@@ -66,7 +66,7 @@ test("new look Home, first run: one Run an audit label, the real sample host, an
   await page.goto("/beta?look=new");
   await expect(page.getByRole("button", { name: "Run an audit", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Run audit", exact: true })).toHaveCount(0);
-  await expect(page.locator(".nl-home-example")).toContainText("fernway-supply.example");
+  await expect(page.locator(".nl-home-example")).toContainText("sample-store.example");
 
   const marks = page.locator(".home-steps .home-step-mark");
   await expect(marks).toHaveCount(4);
