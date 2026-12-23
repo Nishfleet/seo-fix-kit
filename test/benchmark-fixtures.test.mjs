@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import http from "node:http";
 import { after, before, describe, test } from "node:test";
-import { auditUrl } from "../server/audit/engine.js";
+import { localAuditEngine } from "../server/audit/engine.js";
 
 const LISTENER_HOST = "127.0.0.1";
+const FROZEN_AT = Date.now();
+const fixtureEngine = localAuditEngine({ clock: { now: () => FROZEN_AT } });
+
 const AUDIT_OPTIONS = {
   maxPages: 1,
   pageSpeed: false,
@@ -513,7 +516,7 @@ function assertNonFaultsQuiet(report, fixture) {
 
 async function auditFixture(fixture) {
   const site = running[fixture.site];
-  return auditUrl(`${site.origin}${fixture.path}`, AUDIT_OPTIONS);
+  return fixtureEngine.auditUrl(`${site.origin}${fixture.path}`, AUDIT_OPTIONS);
 }
 
 const FIXTURES = [
@@ -811,4 +814,13 @@ describe("benchmark fixtures", { concurrency: true }, () => {
       }
     });
   }
+});
+
+test("a render that takes longer than the limit is reported as a slow rendered load, by the audit's own clock", async () => {
+  let now = FROZEN_AT;
+  const slowEngine = localAuditEngine({ clock: { now: () => (now += 5_000) } });
+  const report = await slowEngine.auditUrl(`${running["clean-site"].origin}/clean`, AUDIT_OPTIONS);
+  const slow = reportIssues(report).find((finding) => /^Slow rendered load/.test(finding.title));
+  assert.ok(slow, "the slow render was reported");
+  assert.match(slow.evidence || JSON.stringify(slow), /Rendered audit reached network almost-idle in \d+ms/);
 });
