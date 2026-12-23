@@ -12,6 +12,7 @@ import {
   fixNextFrom,
   homeTitle,
   nextCheckLine,
+  periodPhrase,
   scoreSeries,
   sinceLastCheck,
   toFixOf,
@@ -37,7 +38,6 @@ const pathOf = (url) => {
   }
 };
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0");
-const PERIOD = { 4: "over 4 weeks", 12: "over 12 weeks", 52: "over the year" };
 
 const changeTitle = (entry) => (typeof entry === "string" ? entry : entry?.title || entry?.label || "");
 const changeHref = (site) => site.reportPath || `/beta/sites/${encodeURIComponent(site.host)}`;
@@ -76,9 +76,9 @@ function groupedChanges(progress) {
 /** @param {{ progress: any[], lastCheck: string }} props */
 function SinceLastCheck({ progress, lastCheck }) {
   const known = progress.some((site) => site.changes);
-  if (known) {
-    const { broke, fixed, items } = groupedChanges(progress);
-    if (!broke && !fixed) return <p className="nl-caption">{`Nothing changed at the last check on ${lastCheck}.`}</p>;
+  const grouped = known ? groupedChanges(progress) : null;
+  if (grouped && (grouped.broke || grouped.fixed)) {
+    const { broke, fixed, items } = grouped;
     const newOnes = items.filter((item) => item.kind === "new");
     const fixedOnes = items.filter((item) => item.kind === "fixed");
     const firstNew = newOnes.slice(0, fixedOnes.length ? 2 : 3);
@@ -123,10 +123,13 @@ function SinceLastCheck({ progress, lastCheck }) {
       </>
     );
   }
-  const changes = sinceLastCheck(progress).filter((change) => change.score !== 0 || change.problems !== 0);
+  const changes = sinceLastCheck(progress).filter((change) => change.score !== 0 || (!known && change.problems !== 0));
   if (!changes.length) return <p className="nl-caption">{`Nothing changed at the last check on ${lastCheck}.`}</p>;
-  const fixedTotal = changes.reduce((sum, change) => sum + Math.max(0, -change.problems), 0);
-  const newTotal = changes.reduce((sum, change) => sum + Math.max(0, change.problems), 0);
+  const fixedTotal = known ? 0 : changes.reduce((sum, change) => sum + Math.max(0, -change.problems), 0);
+  const newTotal = known ? 0 : changes.reduce((sum, change) => sum + Math.max(0, change.problems), 0);
+  const fell = changes.filter((change) => change.score < 0).length;
+  const rose = changes.filter((change) => change.score > 0).length;
+  const shown = changes.slice(0, 4);
   return (
     <>
       <p className="nl-home-tally">
@@ -135,10 +138,13 @@ function SinceLastCheck({ progress, lastCheck }) {
           newTotal ? `${newTotal.toLocaleString("en-GB")} new` : ""
         ]
           .filter(Boolean)
-          .join(", ") || "Scores moved, problems held"}
+          .join(", ") ||
+          [fell ? `${count(fell, "site")} fell` : "", rose ? `${count(rose, "site")} rose` : ""]
+            .filter(Boolean)
+            .join(", ")}
       </p>
       <ul className="nl-home-changes">
-        {changes.slice(0, 4).map((change) => {
+        {shown.map((change) => {
           const site = progress.find((entry) => entry.host === change.host);
           return (
             <li key={change.host}>
@@ -157,6 +163,13 @@ function SinceLastCheck({ progress, lastCheck }) {
             </li>
           );
         })}
+        {changes.length > shown.length && (
+          <li>
+            <a className="nl-home-more" href="/beta/sites">
+              {`${(changes.length - shown.length).toLocaleString("en-GB")} more`}
+            </a>
+          </li>
+        )}
       </ul>
     </>
   );
@@ -331,11 +344,7 @@ export function HomeNew({
       .sort()
       .at(-1)
   );
-  const latestAt = progress
-    .map((site) => site.latestAt)
-    .sort()
-    .at(-1);
-  const recent = Boolean(latestAt) && now - new Date(latestAt).getTime() < 7 * 86400000;
+  const period = periodPhrase(series, weeks, shortDate);
   const title =
     loaded && hasReports
       ? homeTitle({
@@ -343,8 +352,7 @@ export function HomeNew({
           before: first,
           checks,
           sites: progress.length,
-          period: PERIOD[weeks] || `over ${weeks} weeks`,
-          recent,
+          period,
           problems,
           falling: fallingSites(progress),
           reasonFor: (host) => {
@@ -436,14 +444,14 @@ export function HomeNew({
                           bad={first != null && latest != null && latest < first}
                           change={first != null && latest != null ? signed(Math.round(latest - first)) : ""}
                           label={several ? "Average score" : "Score"}
-                          note={first != null ? PERIOD[weeks] : ""}
+                          note={first != null ? period : ""}
                           value={latest == null ? "—" : Math.round(latest)}
                         />
                         <Figure
                           bad={problemsChange > 0}
                           change={changesKnown || changes.length ? signed(problemsChange) : ""}
                           label="To fix"
-                          note={changesKnown || changes.length ? "since last check" : "problems"}
+                          note={changesKnown || changes.length ? "since the last check" : "problems"}
                           value={problems.toLocaleString("en-GB")}
                         />
                         {pagesKnown && (
@@ -475,7 +483,7 @@ export function HomeNew({
                           : "One check so far. Rerun the audit after a fix and the trend starts here."}
                       </p>
                     )}
-                    <SiteRows changeLabel={recent ? "This week" : "Last check"} sites={progress} />
+                    <SiteRows sites={progress} />
                   </Card>
                 </Panel>
                 <Glance glance={accountData?.glance} />

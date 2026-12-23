@@ -91,11 +91,26 @@ function auditedOnly(accountData, host) {
   return progress ? { host: progress.host, progress } : undefined;
 }
 
-function statusLine(entry, monitoringLocked, formatDay = formatShortDate, short = false) {
+/** @param {any} accountData
+ * @returns {{ paused: any[] }} the weekly checks past the plan's limit. The worker runs
+ * the oldest schedules up to the limit and skips the rest (scheduleWithinPlan), so the newest ones are the paused ones.
+ */
+function weeklyLimit(accountData) {
+  const schedules = accountData?.schedules || [];
+  const limit = Number(accountData?.monitoring?.limit ?? 5);
+  const key = (schedule) => `${schedule.createdAt || ""} ${schedule.id}`;
+  const ordered = [...schedules].sort((a, b) => key(a).localeCompare(key(b)));
+  const exempt = accountData?.owner?.accessMode === "founder-override";
+  return { paused: exempt || !limit ? [] : ordered.slice(limit) };
+}
+
+function statusLine(entry, monitoringLocked, formatDay = formatShortDate, paused = null) {
   if (entry.site && entry.site.status !== "verified") return "Not verified yet";
   if (entry.schedule) {
     const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;
-    if (short) return next ? `Weekly, next ${formatDay(next)}` : "Weekly";
+    if (paused?.has(entry.schedule)) return "Weekly check paused: over your plan’s limit";
+    if (paused && !entry.progress && !entry.schedule.lastRunAt)
+      return next ? `No audit yet · first weekly check on ${formatDay(next)}` : "No audit yet";
     return next ? `Checked weekly · next on ${formatDay(next)}` : "Checked weekly";
   }
   return monitoringLocked ? "Weekly checks come with Pro" : "Weekly checks are off";
@@ -176,6 +191,7 @@ function SitesList(props) {
   const unmonitored = sites.filter((site) => site.status === "verified" && !scheduleFor(schedules, site.host));
   const accountsOpen = loaded && /[?&](google|bing|microsoft|openai)=/.test(location.search);
   const newLook = useNewLook();
+  const weekly = weeklyLimit(accountData);
   if (newLook) {
     return (
       <Suspense fallback={null}>
@@ -231,10 +247,11 @@ function SitesList(props) {
             </>
           }
           status={status}
-          statusFor={(entry) => statusLine(entry, monitoringLocked, shortDate, true)}
+          monitoringLocked={monitoringLocked}
           weeklyUsed={
             loaded && !monitoringLocked ? `${schedules.length} of ${monitoring.limit ?? 5} weekly checks used` : ""
           }
+          weeklyOver={loaded && !monitoringLocked ? weekly.paused.map((schedule) => schedule.targetHost) : []}
         />
       </Suspense>
     );
@@ -750,7 +767,16 @@ function SitePage({ host, ...props }) {
       </nav>
       <PageHeader
         title={entry?.host || host}
-        description={entry ? statusLine(entry, monitoringLocked, newLook ? shortDate : formatShortDate) : ""}
+        description={
+          entry
+            ? statusLine(
+                entry,
+                monitoringLocked,
+                newLook ? shortDate : formatShortDate,
+                newLook ? new Set(weeklyLimit(accountData).paused) : null
+              )
+            : ""
+        }
         actions={
           entry ? (
             unverified ? (
@@ -813,7 +839,9 @@ function SitePage({ host, ...props }) {
                 type="button"
               >
                 {label}
-                {key === "reports" && counts.reports > 0 && <span className="report-tab-count">{counts.reports}</span>}
+                {key === "reports" && (counts.reports > 0 || (newLook && (noAudit || reportTotal != null))) && (
+                  <span className="report-tab-count">{counts.reports}</span>
+                )}
               </button>
             ))}
           </div>

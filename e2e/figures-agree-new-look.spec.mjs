@@ -35,7 +35,7 @@ test("Home, Sites, the site page and the report agree on two checks in one week"
 
   await page.goto("/beta?look=new");
   const title = page.getByRole("heading", { level: 1 });
-  await expect(title).toContainText("figures.example fell 2 points this week.");
+  await expect(title).toContainText("figures.example fell 2 points since the last check.");
   await expect(title).not.toContainText("first check");
   await expect(page.getByText("One check so far", { exact: false })).toHaveCount(0);
   const fixNext = page.locator(".nl-home-fixes li strong");

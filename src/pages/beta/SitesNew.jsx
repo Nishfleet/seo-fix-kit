@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
+import { SortHead } from "../../components/look/SortHead.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
@@ -61,23 +62,37 @@ function ListPager({ first, shown, total, noun, onPage, more = false }) {
   );
 }
 
+const SITE_SORTS = {
+  host: (entry) => String(entry.host),
+  score: (entry) => Number(entry.progress?.scoreNow ?? 0),
+  change: (entry) => (entry.progress ? (lastCheckChange(entry.progress) ?? 0) : 0),
+  toFix: (entry) => (entry.progress ? toFixOf(entry.progress) : 0)
+};
+
 /** @param {any[]} entries
- * @returns {any[]} the order Home lists sites in: the biggest drop since the last check first, then the lowest score;
- * sites with no audit yet follow, and sites still to verify come last. */
-function siteOrder(entries) {
+ * @param {{ key: keyof typeof SITE_SORTS, dir: "asc" | "desc" }} sort
+ * @returns {any[]} audited sites in the order the sorted column says, then sites with no audit yet, then sites still
+ * to verify. Name breaks ties. */
+function siteOrder(entries, sort) {
   const rank = (entry) => (entry.site && entry.site.status !== "verified" ? 2 : entry.progress ? 0 : 1);
-  const drops = entries
-    .filter((entry) => rank(entry) === 0)
-    .map((entry) => ({ entry, change: lastCheckChange(entry.progress) ?? 0 }));
-  const worst = drops.filter((item) => item.change < 0).sort((a, b) => a.change - b.change)[0]?.entry;
+  const value = SITE_SORTS[sort.key];
+  const flip = sort.dir === "desc" ? -1 : 1;
+  const compare = (a, b) => {
+    const left = value(a);
+    const right = value(b);
+    return typeof left === "string" ? left.localeCompare(String(right)) : Number(left) - Number(right);
+  };
   return [...entries].sort(
-    (a, b) =>
-      rank(a) - rank(b) ||
-      Number(b === worst) - Number(a === worst) ||
-      Number(a.progress?.scoreNow ?? 0) - Number(b.progress?.scoreNow ?? 0) ||
-      String(a.host).localeCompare(String(b.host))
+    (a, b) => rank(a) - rank(b) || flip * compare(a, b) || String(a.host).localeCompare(String(b.host))
   );
 }
+
+/** @param {string[]} hosts */
+function hostList(hosts) {
+  if (hosts.length <= 3) return hosts.length > 1 ? `${hosts.slice(0, -1).join(", ")} and ${hosts.at(-1)}` : hosts[0];
+  return `${hosts.slice(0, 2).join(", ")} and ${hosts.length - 2} more`;
+}
+
 const plural = (value, word) => `${Number(value || 0).toLocaleString("en-GB")} ${word}${value === 1 ? "" : "s"}`;
 
 function banded(entries) {
@@ -86,10 +101,20 @@ function banded(entries) {
   );
 }
 
+/** @returns {string} a site row's short status line: verification, the weekly check (paused past the plan's limit) or why there is none */
+function shortStatus(entry, monitoringLocked, pausedHosts) {
+  if (entry.site && entry.site.status !== "verified") return "Not verified yet";
+  if (!entry.schedule) return monitoringLocked ? "Weekly checks come with Pro" : "Weekly checks are off";
+  if (pausedHosts.includes(entry.schedule.targetHost)) return "Paused, over plan limit";
+  const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;
+  if (!entry.progress && !entry.schedule.lastRunAt) return next ? `First check ${shortDate(next)}` : "First check soon";
+  return next ? `Weekly, next ${shortDate(next)}` : "Weekly";
+}
+
 /** @param {{
- *   entries: any[], loaded: boolean, status: string, error: import("react").ReactNode, statusFor: (entry: any) => string,
+ *   entries: any[], loaded: boolean, status: string, error: import("react").ReactNode, monitoringLocked: boolean,
  *   addButton: import("react").ReactNode, addPanel: import("react").ReactNode, notices: import("react").ReactNode,
- *   accounts: import("react").ReactNode, weeklyUsed: string
+ *   accounts: import("react").ReactNode, weeklyUsed: string, weeklyOver?: string[]
  * }} props
  */
 export function SitesListNew({
@@ -97,17 +122,30 @@ export function SitesListNew({
   loaded,
   status,
   error,
-  statusFor,
+  monitoringLocked,
   addButton,
   addPanel,
   notices,
   accounts,
-  weeklyUsed
+  weeklyUsed,
+  weeklyOver = []
 }) {
+  const statusFor = (entry) => shortStatus(entry, monitoringLocked, weeklyOver);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
+  const [sort, setSort] = useState(
+    /** @type {{ key: keyof typeof SITE_SORTS, dir: "asc" | "desc" }} */ ({ key: "score", dir: "asc" })
+  );
+  const onSort = (key) => {
+    setPage(0);
+    setSort((current) =>
+      current.key === key
+        ? { key, dir: current.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: key === "host" || key === "score" || key === "change" ? "asc" : "desc" }
+    );
+  };
   const words = query.trim().toLowerCase();
-  const found = siteOrder(entries).filter((entry) => !words || String(entry.host).toLowerCase().includes(words));
+  const found = siteOrder(entries, sort).filter((entry) => !words || String(entry.host).toLowerCase().includes(words));
   const first = firstOnPage(page, found.length);
   const onQuery = (value) => {
     setQuery(value);
@@ -148,6 +186,14 @@ export function SitesListNew({
       {error}
       {addPanel}
       {notices}
+      {weeklyOver.length > 0 && (
+        <div className="nl-sites-over" role="status">
+          <p className="nl-sites-over-title">{weeklyUsed}</p>
+          <p>
+            {`${weeklyOver.length === 1 ? "The site added last isn’t" : `The ${weeklyOver.length} sites added last aren’t`} checked each week: ${hostList(weeklyOver)}. Upgrade your plan or turn off weekly checks on ${weeklyOver.length === 1 ? "another site" : `${weeklyOver.length} other sites`} to check ${weeklyOver.length === 1 ? "it" : "them"} again.`}
+          </p>
+        </div>
+      )}
       {!loaded ? (
         status === "error" ? null : (
           <Panel label="Loading your sites">
@@ -214,19 +260,13 @@ export function SitesListNew({
                 </colgroup>
                 <thead>
                   <tr>
-                    <th scope="col">Site</th>
-                    <th className="nl-num" scope="col">
-                      Score
-                    </th>
-                    <th className="nl-num" scope="col">
-                      Change
-                    </th>
+                    <SortHead field="host" label="Site" onSort={onSort} sort={sort} />
+                    <SortHead className="nl-num" field="score" label="Score" onSort={onSort} sort={sort} />
+                    <SortHead className="nl-num" field="change" label="Change" onSort={onSort} sort={sort} />
                     <th className="nl-wide-only" scope="col">
                       Trend
                     </th>
-                    <th className="nl-num" scope="col">
-                      To fix
-                    </th>
+                    <SortHead className="nl-num" field="toFix" label="To fix" onSort={onSort} sort={sort} />
                     <th className="nl-wide-only" scope="col">
                       Weekly check
                     </th>
@@ -264,7 +304,9 @@ export function SitesListNew({
                           )}
                         </td>
                         <td className="nl-num">{progress ? toFixOf(progress).toLocaleString("en-GB") : "–"}</td>
-                        <td className="nl-wide-only nl-caption">
+                        <td
+                          className={`nl-wide-only nl-caption${weeklyOver.includes(entry.schedule?.targetHost) ? " nl-sites-paused" : ""}`}
+                        >
                           {statusFor(entry)}
                           {verify && " · "}
                           {verify}
@@ -276,7 +318,7 @@ export function SitesListNew({
               </table>
             </div>
           )}
-          {weeklyUsed && <p className="nl-caption nl-sites-used">{weeklyUsed}</p>}
+          {weeklyUsed && !weeklyOver.length && <p className="nl-caption nl-sites-used">{weeklyUsed}</p>}
           <ListPager
             first={first}
             noun="sites"
@@ -317,7 +359,6 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
   }));
   const pages = Number(progress.pagesNow) || 0;
   const change = lastCheckChange(progress);
-  const previousAt = progress.points?.at(-2)?.createdAt;
   const toFix = report ? problemGroups(openFindings(report)).length : toFixOf(progress);
   const top = (report ? fixNextList(report, 3) : progress.fixNext || []).slice(0, 3);
   const fixHref = (fix) =>
@@ -336,9 +377,7 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
                   bad={change != null && change < 0}
                   change={change == null ? "" : signed(change)}
                   label="Score"
-                  note={
-                    change == null ? "first check" : previousAt ? `since ${shortDate(previousAt)}` : "since last check"
-                  }
+                  note={change == null ? "first check" : "since the last check"}
                   value={progress.scoreNow}
                 />
                 <Figure label="To fix" value={<span data-testid="site-to-fix">{count(toFix)}</span>} />

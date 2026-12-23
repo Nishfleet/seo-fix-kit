@@ -79,7 +79,11 @@ test("new look Home, first run: one Run an audit label, the real sample host, an
   expect(new Set(looks).size).toBe(1);
 });
 
-test("new look Home, first check: both columns end on one line", async ({ page, request, isMobile }, testInfo) => {
+test("new look Home, first check: neither column stretches into an empty block", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "home-first");
   await signIn(page, request, email);
   await request.post("/__e2e/site", { data: { ownerEmail: email, host: "firstshop.example" } });
@@ -89,10 +93,12 @@ test("new look Home, first check: both columns end on one line", async ({ page, 
   await page.goto("/beta?look=new");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Your first check is done.");
   if (isMobile) return;
-  const bottoms = await page.evaluate(() =>
-    [".nl-home .nl-home-focal", ".nl-home .nl-side > :last-child"].map((selector) =>
-      Math.round(document.querySelector(selector).getBoundingClientRect().bottom)
-    )
+  const gaps = await page.evaluate(() =>
+    [".nl-home .nl-home-focal", ".nl-home .nl-side > :last-child"].map((selector) => {
+      const card = document.querySelector(selector);
+      const last = card.lastElementChild;
+      return Math.round(card.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom);
+    })
   );
-  expect(Math.abs(bottoms[0] - bottoms[1])).toBeLessThanOrEqual(12);
+  for (const gap of gaps) expect(gap).toBeLessThanOrEqual(32);
 });
