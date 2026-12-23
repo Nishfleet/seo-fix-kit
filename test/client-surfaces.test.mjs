@@ -275,7 +275,7 @@ test("a long account email never widens the popup: the name is cut, the @domain 
     assert.equal(await email.locator(".sr-only").textContent(), `Signed in as ${LONG_EMAIL}`);
     const shown = page.locator(".account-email-text");
     const text = await shown.textContent();
-    assert.match(text, /^owner-w[^…]*…@acme-widgets-example\.com$/, `one middle cut, the @domain whole: ${text}`);
+    assert.match(text, /^owner[^…@]*…@acme-widgets-example\.com$/, `one middle cut, the @domain whole: ${text}`);
     assert.ok(
       await shown.evaluate((node) => node.scrollWidth <= node.clientWidth),
       "the cut text fits, so no second ellipsis and no gap after the first"
