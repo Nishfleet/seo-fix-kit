@@ -980,6 +980,7 @@ export async function showProposal(request, env, params, origin, ctx) {
       portalMessageHtml({
         branding,
         origin,
+        label: clientText("en", "proposalEyebrow"),
         title: "This proposal isn’t available",
         message: "This proposal link was not found or was withdrawn. Ask the sender for a new link."
       }),

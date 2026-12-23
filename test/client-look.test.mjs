@@ -205,7 +205,7 @@ test("dead, locked and missing client pages use headings without a closing full 
   assert.match(locked, /<h1>Acme is password protected<\/h1>/);
 });
 
-test("a proposal in the new look fills its stats row, capitalises severity and says the booking step once", () => {
+test("a proposal in the new look shows the price once, capitalises severity and says the booking step once", () => {
   const items = [
     { title: "Titles", severity: "critical", area: "Content" },
     { title: "Alt text", severity: "warning", area: "Content" }
@@ -213,7 +213,8 @@ test("a proposal in the new look fills its stats row, capitalises severity and s
   const base = { title: "Plan", host: "a.example", items, priceCents: 120000, currency: "USD" };
   const booked = { ...base, score: 71, projectedScore: 88, bookingUrl: "https://cal.example/x" };
   const html = proposalHtml({ branding, proposal: booked });
-  assert.match(html, /<div class="nl-only metric"><strong>\$1,200<\/strong><span>Price<\/span><\/div>/);
+  assert.doesNotMatch(html, /<span>Price<\/span><\/div>/, "the price shows once, in the Price block");
+  assert.equal(html.match(/\$1,200/g).length, 1);
   assert.doesNotMatch(html, /Score gain/, "the stats row doesn't repeat the score hero");
   assert.match(html, /<span class="cl-sev">critical<\/span>/);
   assert.match(html, /\.cl-sev \{ text-transform: capitalize; \}/);
@@ -226,7 +227,7 @@ test("a proposal in the new look fills its stats row, capitalises severity and s
   assert.match(custom, /class="notice next-step"/);
   assert.doesNotMatch(custom, /class="nl-only next-step-line"/);
   const flat = proposalHtml({ branding, proposal: { ...base, score: 80, projectedScore: 80 } });
-  assert.match(flat, /<div class="nl-only metric"><strong>\$1,200<\/strong><span>Price<\/span><\/div>/);
+  assert.equal(flat.match(/\$1,200/g).length, 1);
   assert.match(flat, /class="notice next-step"/);
 });
 
@@ -370,7 +371,7 @@ test("client report findings name their pages, colour severities, fold the lead-
   }
 });
 
-test("new-look report: home page label, PDF beside the findings heading, no list-less confirm copy", () => {
+test("new-look report: home page label, PDF in the cover beside the summary, no list-less confirm copy", () => {
   const report = {
     url: "https://acme.example/",
     score: 70,
@@ -389,8 +390,137 @@ test("new-look report: home page label, PDF beside the findings heading, no list
   assert.match(html, /<p class="cl-old">The audit reviewed/, "the summary sentence stays in the old look");
   assert.match(
     html,
-    /<div class="section-title cl-head-row">[\s\S]*?<p class="cl-head-actions nl-only print-hidden"><a href="\/r\/s1\.pdf">Download PDF<\/a>/
+    /<section class="cover">\s*<div>[\s\S]*?<p class="cl-head-actions nl-only print-hidden"><a href="\/r\/s1\.pdf">Download PDF<\/a><\/p>\s*<\/div>\s*<aside class="score-card">/,
+    "the PDF button sits in the cover, not mid-page above the findings"
   );
+  assert.equal(html.match(/class="cl-head-actions/g).length, 1);
   assert.match(CLIENT_LOOK_CSS, /\.cl-pdf-moved \{ display: none; \}/);
   assert.doesNotMatch(html, /Source: site crawl/);
+});
+
+test("the pages table sorts by problems, keeps numbers on one line and drops text columns on phones", () => {
+  const page = (path, critical, warnings) => ({
+    url: `https://a.example${path}`,
+    status: 200,
+    score: 60,
+    critical,
+    warnings,
+    notices: 0,
+    title: "A long page title",
+    h1: "Heading"
+  });
+  const report = {
+    url: "https://a.example/",
+    score: 70,
+    pageSummaries: [page("/one", 0, 1), page("/two", 2, 1), page("/three", 1, 0)]
+  };
+  const html = buildWhiteLabelReportHtml({ report, branding });
+  const rows = [...html.matchAll(/<span class="nl-only">(\/\w+)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(rows, ["/two", "/one", "/three"]);
+  assert.match(
+    html,
+    /<th class="cl-num cl-phone-hide">Status<\/th><th class="cl-num">Score<\/th><th class="cl-num cl-problems">Problems<\/th><th class="cl-phone-hide">Title<\/th><th class="cl-phone-hide">H1<\/th>/
+  );
+  assert.match(CLIENT_LOOK_CSS, /\.pages-table \.cl-num \{ white-space: nowrap; width: auto; \}/);
+  assert.match(CLIENT_LOOK_CSS, /\.pages-table \.cl-problems \{ padding-inline-end: 16px; \}/);
+  const phone = CLIENT_LOOK_CSS.slice(CLIENT_LOOK_CSS.indexOf("@media (max-width: 640px)"));
+  assert.match(phone, /\.pages-table \.cl-phone-hide \{ display: none; \}/);
+});
+
+test("printed reports let long sections break between rows and show page paths", () => {
+  const report = { url: "https://a.example/", score: 70, pageSummaries: [{ url: "https://a.example/x", critical: 1 }] };
+  const html = buildWhiteLabelReportHtml({ report, branding });
+  const print = html.slice(html.indexOf("@media print"));
+  assert.match(print, /\.section:has\(table, \.finding-list\) \{ break-inside: auto; \}/);
+  assert.match(print, /tr, \.finding \{ break-inside: avoid; \}/);
+  assert.match(print, /\.pages-table td \.cl-old \{ display: none; \}/);
+  assert.match(print, /\.pages-table td \.nl-only \{ display: inline; \}/);
+  assert.match(print, /\.pages-table \.cl-num \{ text-align: end;/);
+});
+
+test("client form errors sit under the field, are announced and mark the field invalid", () => {
+  const locked = buildWhiteLabelReportHtml({
+    branding,
+    locked: true,
+    share: { id: "s1", passwordHint: "Phone" },
+    error: "That password didn't work."
+  });
+  assert.match(
+    locked,
+    /<input id="report-password"[^>]* aria-invalid="true" aria-describedby="report-password-hint report-password-error" \/>/
+  );
+  assert.match(locked, /<p class="error" id="report-password-error" role="alert">/);
+  const plain = buildWhiteLabelReportHtml({ branding, locked: true, share: { id: "s1" } });
+  assert.doesNotMatch(plain, /<input id="report-password"[^>]*aria-/);
+  const login = portalLoginHtml({ branding, action: "/portal/x/login", error: "Enter your email." });
+  assert.match(login, /<input id="portal-email"[^>]* aria-invalid="true" aria-describedby="portal-email-error" \/>/);
+  assert.match(login, /<p class="error" id="portal-email-error" role="alert">Enter your email\.<\/p>/);
+  assert.match(CLIENT_LOOK_CSS, /:is\(\.portal-form, \.password-form\) button \{ margin-top: 4px; order: 1; \}/);
+  assert.match(CLIENT_LOOK_CSS, /\.error \{ color: #b3261e !important; font-size: 13px; font-weight: 500;/);
+  assert.match(CLIENT_LOOK_CSS, /input\[aria-invalid="true"\] \{ border-color: #b3261e; \}/);
+});
+
+test("portal pages call themselves the client portal, not a report", async () => {
+  const { portalHomeHtml, portalMessageHtml } = await import("../shared/agency-kit.js");
+  const plain = { agencyName: "Northlight" };
+  const pages = [
+    portalLoginHtml({ branding: plain, action: "/portal/x/login" }),
+    portalHomeHtml({ branding: plain, base: "/portal/x", email: "a@b.example", clients: [] }),
+    portalMessageHtml({ branding: plain, title: "Portal not found", message: "Ask." })
+  ];
+  for (const html of pages) assert.match(html, /<span class="nl-only">Client portal<\/span>/);
+  const de = portalLoginHtml({ branding: plain, action: "/p", locale: { language: "de" } });
+  assert.match(de, /<span class="nl-only">Kundenportal<\/span>/);
+  const gone = portalMessageHtml({ branding: plain, title: "Gone", message: "Ask.", label: "Proposal" });
+  assert.match(gone, /<span class="nl-only">Proposal<\/span>/);
+});
+
+test("phones get a full-width Book a call button and domains that don't split at the dot", () => {
+  const phone = CLIENT_LOOK_CSS.slice(CLIENT_LOOK_CSS.indexOf("@media (max-width: 640px)"));
+  assert.match(phone, /\.actions \.cta \{ justify-content: center; width: 100%; \}/);
+  const html = buildWhiteLabelReportHtml({
+    branding,
+    report: { url: "https://brightsmilefamilydental.example/", score: 70 }
+  });
+  assert.match(html, /<h1 class="long-title" data-domain style="--cl-len: 31">/);
+  assert.match(phone, /\.cover h1\[data-domain\] \{[^}]*white-space: nowrap; \}/);
+  assert.match(CLIENT_LOOK_CSS, /\.client-host \{[^}]*white-space: nowrap; \}/);
+});
+
+test("shared report links carry an agency-branded preview card, and locked ones say nothing about the site", () => {
+  const brand = { ...branding, logoUrl: "https://cdn.northlight.example/logo.png" };
+  const report = { url: "https://acme.example/", score: 71, scannedAt: "2026-12-20T10:00:00.000Z" };
+  const share = { id: "s1", clientName: "Acme Dental" };
+  const open = buildWhiteLabelReportHtml({
+    report,
+    branding: brand,
+    share,
+    origin: "https://reports.northlight.example"
+  });
+  const head = open.slice(0, open.indexOf("</head>"));
+  assert.match(head, /<meta name="robots" content="noindex, nofollow" \/>/);
+  assert.match(head, /<meta property="og:type" content="website" \/>/);
+  assert.match(head, /<meta property="og:site_name" content="Northlight Digital" \/>/);
+  assert.match(head, /<meta property="og:title" content="SEO audit report for acme\.example" \/>/);
+  assert.match(head, /<meta property="og:description" content="Score 71\/100 · checked Dec 20, 2026" \/>/);
+  assert.match(head, /<meta property="og:url" content="https:\/\/reports\.northlight\.example\/r\/s1" \/>/);
+  assert.match(head, /<meta property="og:image" content="https:\/\/cdn\.northlight\.example\/logo\.png" \/>/);
+  assert.match(head, /<meta name="twitter:card" content="summary" \/>/);
+  const noLogo = buildWhiteLabelReportHtml({ report, branding: { ...branding, logoUrl: "/logo.png" }, share });
+  assert.doesNotMatch(noLogo, /og:image|og:url/, "relative logos and unknown origins are left out");
+  const de = buildWhiteLabelReportHtml({ report, branding, share, locale: { language: "de" } });
+  assert.match(de, /<meta property="og:title" content="SEO-Auditbericht für acme\.example" \/>/);
+  for (const locked of [
+    buildWhiteLabelReportHtml({ report, branding: brand, share, locked: true }),
+    buildWhiteLabelReportHtml({ report, branding: brand, share, locked: true, gone: true, error: "Gone." })
+  ]) {
+    const meta = locked
+      .slice(0, locked.indexOf("</head>"))
+      .match(/<meta (property="og|name="twitter)[^>]*>/g)
+      .join("\n");
+    assert.match(meta, /og:title" content="SEO audit report"/);
+    assert.match(meta, /og:description" content="A report shared by Northlight Digital\."/);
+    assert.doesNotMatch(meta, /acme|Acme|71/);
+    assert.match(meta, /twitter:card/);
+  }
 });

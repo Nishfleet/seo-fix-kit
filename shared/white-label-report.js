@@ -103,12 +103,19 @@ export function buildWhiteLabelReportHtml({
   const shareId = cleanText(share.id || "", 160);
   const reportUrl = shareId ? `${origin || ""}/r/${encodeURIComponent(shareId)}` : "";
   const pdfUrl = shareId ? `${origin || ""}/r/${encodeURIComponent(shareId)}.pdf` : "";
+  const lockedSocial = socialMeta({
+    branding: cleanBrand,
+    title: t("reportLabel"),
+    description: t("ogShared", { agency: cleanBrand.agencyName }),
+    url: reportUrl
+  });
 
   if (locked && gone) {
     return fullHtml({
       title: t("goneEyebrow"),
       branding: cleanBrand,
       language: t.language,
+      social: lockedSocial,
       body: `
         <main class="shell locked-shell">
           ${brandHeader(cleanBrand, t)}
@@ -122,10 +129,14 @@ export function buildWhiteLabelReportHtml({
   }
 
   if (locked) {
+    const describedBy = [share.passwordHint && "report-password-hint", error && "report-password-error"]
+      .filter(Boolean)
+      .join(" ");
     return fullHtml({
       title,
       branding: cleanBrand,
       language: t.language,
+      social: lockedSocial,
       body: `
         <main class="shell locked-shell">
           ${brandHeader(cleanBrand, t)}
@@ -136,11 +147,11 @@ export function buildWhiteLabelReportHtml({
             <form class="password-form" action="/r/${escapeHtml(encodeURIComponent(shareId))}/unlock" method="post">
               <label for="report-password">${escapeHtml(t("password"))}</label>
               <div>
-                <input id="report-password" name="password" type="password" autocomplete="current-password" required />
+                <input id="report-password" name="password" type="password" autocomplete="current-password" required${error ? ' aria-invalid="true"' : ""}${describedBy ? ` aria-describedby="${describedBy}"` : ""} />
                 <button type="submit">${escapeHtml(t("openReport"))}</button>
               </div>
-              ${share.passwordHint ? `<p class="hint">${escapeHtml(t("hint", { hint: share.passwordHint }))}</p>` : ""}
-              ${error ? `<p class="error">${escapeHtml(error)}</p>` : ""}
+              ${share.passwordHint ? `<p class="hint" id="report-password-hint">${escapeHtml(t("hint", { hint: share.passwordHint }))}</p>` : ""}
+              ${error ? `<p class="error" id="report-password-error" role="alert">${escapeHtml(error)}</p>` : ""}
             </form>
           </section>
         </main>
@@ -174,20 +185,36 @@ export function buildWhiteLabelReportHtml({
     ? report.growthOpportunities || report.growth_opportunities || null
     : null;
 
+  const checkedOn = formatClientDate(report.scannedAt || report.createdAt || "", {
+    locale: locale?.locale || t.language,
+    timeZone: locale?.timeZone || "UTC",
+    time: false
+  });
+  const social = socialMeta({
+    branding: cleanBrand,
+    title: host ? t("ogReportTitle", { host }) : t("reportLabel"),
+    description:
+      served || !checkedOn
+        ? t("ogShared", { agency: cleanBrand.agencyName })
+        : t("ogReportDescription", { score: Number(report.score || 0), date: checkedOn }),
+    url: reportUrl
+  });
   return fullHtml({
     title,
     branding: cleanBrand,
     language: t.language,
+    social,
     body: `
       <main class="shell">
         ${brandHeader(cleanBrand, t)}
         <section class="cover">
           <div>
             <p class="eyebrow">${escapeHtml(t("reportEyebrow"))}</p>
-            <h1${String(host || report.url || "").length > 14 ? ' class="long-title"' : ""}>${breakable(host || report.url || t("websiteAudit"))}</h1>
+            <h1${String(host || report.url || "").length > 14 ? ' class="long-title"' : ""}${host && host.length <= 32 ? ` data-domain style="--cl-len: ${host.length}"` : ""}>${breakable(host || report.url || t("websiteAudit"))}</h1>
             ${clientName ? `<p class="client-line">${escapeHtml(t("preparedFor", { name: clientName }))}</p>` : ""}
             ${report.auditTemplate?.label ? `<p class="client-line">${escapeHtml(t("scope", { label: report.auditTemplate.label }))}</p>` : ""}
             <p>${escapeHtml(t("intro"))}</p>
+            ${pdfInHeading ? `<p class="cl-head-actions nl-only print-hidden"><a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadPdf"))}</a></p>` : ""}
           </div>
           <aside class="score-card">
             <span>${escapeHtml(t("seoScore"))}</span>
@@ -291,10 +318,9 @@ export function buildWhiteLabelReportHtml({
         </section>
 
         <section class="section page-break">
-          <div class="section-title${pdfInHeading ? " cl-head-row" : ""}">
+          <div class="section-title">
             <p class="eyebrow cl-old">${escapeHtml(t("technicalFindings"))}</p>
             <h2>${escapeHtml(t("findingsTitle"))}</h2>
-            ${pdfInHeading ? `<p class="cl-head-actions nl-only print-hidden"><a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadPdf"))}</a></p>` : ""}
           </div>
           ${topFindings.length ? `<div class="finding-list">${topFindings.map((finding) => findingItem(finding, t)).join("")}</div>` : `<p class="muted">${escapeHtml(t("noFindings"))}</p>`}
         </section>
@@ -333,7 +359,22 @@ function reportFooterHtml(brand, report, locale, t, scannedAt) {
   return `<footer><span>${note}</span>${scanned ? `<span>${scanned}</span>` : ""}</footer>`;
 }
 
-function fullHtml({ title, branding, body, language = "en" }) {
+function socialMeta({ branding, title, description, url = "" }) {
+  const tag = (property, content) => `<meta property="${property}" content="${escapeHtml(content)}" />`;
+  return [
+    tag("og:type", "website"),
+    tag("og:site_name", branding.agencyName),
+    tag("og:title", title),
+    tag("og:description", description),
+    /^https?:\/\//i.test(url) ? tag("og:url", url) : "",
+    /^https:\/\//i.test(branding.logoUrl || "") ? tag("og:image", branding.logoUrl) : "",
+    `<meta name="twitter:card" content="summary" />`
+  ]
+    .filter(Boolean)
+    .join("\n    ");
+}
+
+function fullHtml({ title, branding, body, language = "en", social = "" }) {
   const brand = normalizeBrandingInput(branding);
   return `<!doctype html>
 <html ${htmlLangAttributes(language)}>
@@ -341,6 +382,7 @@ function fullHtml({ title, branding, body, language = "en" }) {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
+    ${social}
     <title>${escapeHtml(title)}</title>
     <style>
       :root {
@@ -555,6 +597,11 @@ function fullHtml({ title, branding, body, language = "en" }) {
         .print-hidden { display: none !important; }
         .page-break { break-before: page; }
         .section { break-inside: avoid; }
+        .section:has(table, .finding-list) { break-inside: auto; }
+        tr, .finding { break-inside: avoid; }
+        .pages-table td .cl-old { display: none; }
+        .pages-table td .nl-only { display: inline; }
+        .pages-table .cl-num { text-align: end; white-space: nowrap; }
         a { color: inherit; }
       }
     </style>
@@ -1562,8 +1609,19 @@ function pagesTable(pages, t = clientTranslator("en")) {
     ["colTitle", (page) => page.rendered?.title || page.title || ""],
     ["H1", (page) => pageH1Text(page)]
   ].filter(([, read]) => pages.some((page) => read(page) !== ""));
-  const numeric = new Set(["colStatus", "colScore", "colProblems"]);
-  const cell = (tag, key, html) => `<${tag}${numeric.has(key) ? ' class="cl-num"' : ""}>${html}</${tag}>`;
+  const classes = {
+    colStatus: "cl-num cl-phone-hide",
+    colScore: "cl-num",
+    colProblems: "cl-num cl-problems",
+    colTitle: "cl-phone-hide",
+    H1: "cl-phone-hide"
+  };
+  const cell = (tag, key, html) => `<${tag} class="${classes[key]}">${html}</${tag}>`;
+  const problems = (page) => {
+    const count = pageProblemCount(page);
+    return count === "" ? -1 : count;
+  };
+  const sorted = [...pages].sort((a, b) => problems(b) - problems(a));
   const heads = columns.map(([key]) => cell("th", key, escapeHtml(key === "H1" ? key : t(key)))).join("");
   return `
     <table class="pages-table">
@@ -1571,7 +1629,7 @@ function pagesTable(pages, t = clientTranslator("en")) {
         <tr><th>${escapeHtml(t("colPage"))}</th>${heads}</tr>
       </thead>
       <tbody>
-        ${pages
+        ${sorted
           .map(
             (page) => `
           <tr>

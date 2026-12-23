@@ -264,7 +264,6 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       ${metric(t("scoreToday"), `${proposal.score ?? 0}/100`)}
       ${metric(t("fixesInScope"), items.length)}
       ${metric(t("critical"), items.filter((item) => item.severity === "critical").length)}
-      ${metric(t("price"), formatMoney(proposal.priceCents, proposal.currency)).replace('class="metric', 'class="nl-only metric')}
       ${metric(t("site"), proposal.host)}
     </section>
     <section class="section">
@@ -312,6 +311,7 @@ export function portalLoginHtml({
     branding: brand,
     origin,
     t,
+    label: t("clientPortal"),
     body: `
     <section class="section${sent && !confirm ? " cl-message" : ""}">
       <div class="section-title"><p class="eyebrow">${escapeHtml(t("clientPortal"))}</p><h2>${escapeHtml(t(sent && !confirm ? "checkEmail" : "signInTitle"))}</h2></div>
@@ -325,9 +325,9 @@ export function portalLoginHtml({
       <p class="cl-again"><a href="${escapeHtml(action)}">${escapeHtml(t("useDifferentEmail"))}</a></p>`
             : `<form class="portal-form" method="post" action="${escapeHtml(action)}">
         <label for="portal-email">${escapeHtml(t("workEmail"))}</label>
-        <input id="portal-email" name="email" type="email" autocomplete="email" dir="ltr" required />
+        <input id="portal-email" name="email" type="email" autocomplete="email" dir="ltr" required${error ? ' aria-invalid="true" aria-describedby="portal-email-error"' : ""} />
         <button type="submit">${escapeHtml(t("emailLink"))}</button>
-        ${error ? `<p class="error">${escapeHtml(error)}</p>` : ""}
+        ${error ? `<p class="error" id="portal-email-error" role="alert">${escapeHtml(error)}</p>` : ""}
       </form>`
       }
     </section>`
@@ -376,6 +376,7 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
     branding: brand,
     origin,
     t,
+    label: t("clientPortal"),
     body: `
     <section class="cover"><div><p class="eyebrow">${escapeHtml(t("clientPortal"))}</p><h1>${escapeHtml(t("yourReports"))}</h1><p class="client-line">${escapeHtml(t("signedInAs", { email }))}</p></div></section>
     ${sections.join("") || `<section class="section"><p class="muted">${escapeHtml(t("nothingShared"))}</p></section>`}
@@ -440,13 +441,14 @@ export function portalFixesHtml({ fixes = [], action, csrf, notice = "" }) {
     </section>`;
 }
 
-export function portalMessageHtml({ branding = {}, origin = "", title, message, locale = null }) {
+export function portalMessageHtml({ branding = {}, origin = "", title, message, locale = null, label = "" }) {
   const t = clientTranslator(locale?.language);
   return page({
     title,
     branding,
     origin,
     t,
+    label: label || t("clientPortal"),
     body: `<section class="section cl-message"><div class="section-title"><h2>${escapeHtml(title)}</h2></div><p>${escapeHtml(message)}</p></section>`
   });
 }

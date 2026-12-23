@@ -116,7 +116,7 @@ export default function SharedBrief({ pathname }) {
         {data && <span className="beta-eyebrow">{editable ? "Shared to write" : "Shared to view"}</span>}
       </header>
       {state.status === "error" ? (
-        <section className="app-card">
+        <section className="app-card shared-brief-error">
           <h1>Brief unavailable</h1>
           <StatusMessage tone="error">
             {state.error || "This link isn’t right. Ask the sender for a new one."}

@@ -6879,10 +6879,26 @@
 }
 
 .shared-brief {
+  align-content: start;
   display: grid;
   gap: 20px;
-  margin: 0 auto;
-  max-width: 1200px;
+  padding-inline: max(clamp(18px, 4vw, 54px), calc((100% - 1200px) / 2));
+}
+
+.shared-brief-error {
+  justify-self: center;
+  margin-top: 48px;
+  max-width: 480px;
+  width: 100%;
+}
+
+.shared-brief-error h1 {
+  margin: 0;
+}
+
+.shared-brief-error .form-message.error {
+  color: var(--ink-muted);
+  margin: 0;
 }
 
 .shared-brief-head {

@@ -1,4 +1,7 @@
 export const PAGE_EN = {
+  ogReportTitle: "SEO audit report for {host}",
+  ogReportDescription: "Score {score}/100 · checked {date}",
+  ogShared: "A report shared by {agency}.",
   proposalEyebrow: "Proposal",
   proposalTitle: "{title} for {client}",
   proposalFor: "Prepared for {client} by {agency}",
@@ -63,6 +66,9 @@ export const PAGE_EN = {
 
 export const PAGE_STRINGS = {
   es: {
+    ogReportTitle: "Informe de auditoría SEO de {host}",
+    ogReportDescription: "Puntuación {score}/100 · revisado el {date}",
+    ogShared: "Un informe compartido por {agency}.",
     proposalEyebrow: "Propuesta",
     proposalTitle: "{title} para {client}",
     proposalFor: "Preparada para {client} por {agency}",
@@ -125,6 +131,9 @@ export const PAGE_STRINGS = {
     formGone: "Este enlace de formulario no existe o se ha desactivado. Pide uno nuevo a quien te lo envió."
   },
   de: {
+    ogReportTitle: "SEO-Auditbericht für {host}",
+    ogReportDescription: "Score {score}/100 · geprüft am {date}",
+    ogShared: "Ein Bericht von {agency}.",
     proposalEyebrow: "Angebot",
     proposalTitle: "{title} für {client}",
     proposalFor: "Erstellt für {client} von {agency}",
@@ -188,6 +197,9 @@ export const PAGE_STRINGS = {
     formGone: "Dieser Formularlink wurde nicht gefunden oder deaktiviert. Bitten Sie den Absender um einen neuen Link."
   },
   fr: {
+    ogReportTitle: "Rapport d’audit SEO pour {host}",
+    ogReportDescription: "Score {score}/100 · vérifié le {date}",
+    ogShared: "Un rapport partagé par {agency}.",
     proposalEyebrow: "Proposition",
     proposalTitle: "{title} pour {client}",
     proposalFor: "Préparée pour {client} par {agency}",
@@ -251,6 +263,9 @@ export const PAGE_STRINGS = {
     formGone: "Ce lien de formulaire est introuvable ou a été désactivé. Demandez un nouveau lien à l’expéditeur."
   },
   pt: {
+    ogReportTitle: "Relatório de auditoria SEO de {host}",
+    ogReportDescription: "Pontuação {score}/100 · verificado em {date}",
+    ogShared: "Um relatório compartilhado por {agency}.",
     proposalEyebrow: "Proposta",
     proposalTitle: "{title} para {client}",
     proposalFor: "Preparada para {client} por {agency}",
@@ -313,6 +328,9 @@ export const PAGE_STRINGS = {
     formGone: "Este link de formulário não foi encontrado ou foi desativado. Peça um novo link a quem o enviou."
   },
   it: {
+    ogReportTitle: "Report di audit SEO per {host}",
+    ogReportDescription: "Punteggio {score}/100 · controllato il {date}",
+    ogShared: "Un report condiviso da {agency}.",
     proposalEyebrow: "Proposta",
     proposalTitle: "{title} per {client}",
     proposalFor: "Preparata per {client} da {agency}",
@@ -375,6 +393,9 @@ export const PAGE_STRINGS = {
     formGone: "Questo link al modulo non esiste o è stato disattivato. Chiedi un nuovo link al mittente."
   },
   nl: {
+    ogReportTitle: "SEO-auditrapport voor {host}",
+    ogReportDescription: "Score {score}/100 · gecontroleerd op {date}",
+    ogShared: "Een rapport gedeeld door {agency}.",
     proposalEyebrow: "Voorstel",
     proposalTitle: "{title} voor {client}",
     proposalFor: "Opgesteld voor {client} door {agency}",
@@ -437,6 +458,9 @@ export const PAGE_STRINGS = {
     formGone: "Deze formulierlink is niet gevonden of uitgeschakeld. Vraag de afzender om een nieuwe link."
   },
   ja: {
+    ogReportTitle: "{host} の SEO 監査レポート",
+    ogReportDescription: "スコア {score}/100 · {date} に確認",
+    ogShared: "{agency} が共有したレポートです。",
     proposalEyebrow: "ご提案",
     proposalTitle: "{client} 様向け {title}",
     proposalFor: "{agency} が {client} 様のために作成",
@@ -499,6 +523,9 @@ export const PAGE_STRINGS = {
     formGone: "このフォームのリンクは見つからないか、無効になっています。送信者に新しいリンクをご依頼ください。"
   },
   hi: {
+    ogReportTitle: "{host} के लिए SEO ऑडिट रिपोर्ट",
+    ogReportDescription: "स्कोर {score}/100 · {date} को जाँचा गया",
+    ogShared: "{agency} द्वारा साझा की गई रिपोर्ट।",
     proposalEyebrow: "प्रस्ताव",
     proposalTitle: "{client} के लिए {title}",
     proposalFor: "{agency} द्वारा {client} के लिए तैयार",
@@ -561,6 +588,9 @@ export const PAGE_STRINGS = {
     formGone: "यह फ़ॉर्म लिंक नहीं मिला या बंद कर दिया गया। भेजने वाले से नया लिंक माँगें।"
   },
   pl: {
+    ogReportTitle: "Raport z audytu SEO dla {host}",
+    ogReportDescription: "Wynik {score}/100 · sprawdzono {date}",
+    ogShared: "Raport udostępniony przez {agency}.",
     proposalEyebrow: "Oferta",
     proposalTitle: "{title} dla {client}",
     proposalFor: "Przygotowana dla {client} przez {agency}",
@@ -623,6 +653,9 @@ export const PAGE_STRINGS = {
     formGone: "Ten link do formularza nie istnieje lub został wyłączony. Poproś nadawcę o nowy link."
   },
   sv: {
+    ogReportTitle: "SEO-granskningsrapport för {host}",
+    ogReportDescription: "Poäng {score}/100 · kontrollerad {date}",
+    ogShared: "En rapport delad av {agency}.",
     proposalEyebrow: "Förslag",
     proposalTitle: "{title} för {client}",
     proposalFor: "Framtaget för {client} av {agency}",
@@ -686,6 +719,9 @@ export const PAGE_STRINGS = {
     formGone: "Länken till formuläret hittades inte eller har stängts av. Be avsändaren om en ny länk."
   },
   tr: {
+    ogReportTitle: "{host} için SEO denetim raporu",
+    ogReportDescription: "Puan {score}/100 · {date} tarihinde kontrol edildi",
+    ogShared: "{agency} tarafından paylaşılan bir rapor.",
     proposalEyebrow: "Teklif",
     proposalTitle: "{client} için {title}",
     proposalFor: "{agency} tarafından {client} için hazırlandı",
@@ -748,6 +784,9 @@ export const PAGE_STRINGS = {
     formGone: "Bu form bağlantısı bulunamadı veya kapatıldı. Gönderenden yeni bir bağlantı isteyin."
   },
   id: {
+    ogReportTitle: "Laporan audit SEO untuk {host}",
+    ogReportDescription: "Skor {score}/100 · diperiksa {date}",
+    ogShared: "Laporan yang dibagikan oleh {agency}.",
     proposalEyebrow: "Proposal",
     proposalTitle: "{title} untuk {client}",
     proposalFor: "Disiapkan untuk {client} oleh {agency}",
@@ -810,6 +849,9 @@ export const PAGE_STRINGS = {
     formGone: "Tautan formulir ini tidak ditemukan atau sudah dinonaktifkan. Minta tautan baru kepada pengirim."
   },
   ko: {
+    ogReportTitle: "{host} SEO 감사 보고서",
+    ogReportDescription: "점수 {score}/100 · {date} 확인",
+    ogShared: "{agency}에서 공유한 보고서입니다.",
     proposalEyebrow: "제안서",
     proposalTitle: "{client} 맞춤 {title}",
     proposalFor: "{client} 대상 · {agency} 작성",
@@ -872,6 +914,9 @@ export const PAGE_STRINGS = {
     formGone: "이 양식 링크를 찾을 수 없거나 비활성화되었습니다. 보낸 사람에게 새 링크를 요청하세요."
   },
   zh: {
+    ogReportTitle: "{host} 的 SEO 审核报告",
+    ogReportDescription: "得分 {score}/100 · {date} 检查",
+    ogShared: "{agency} 分享的报告。",
     proposalEyebrow: "方案",
     proposalTitle: "为 {client} 准备的 {title}",
     proposalFor: "{agency} 为 {client} 准备",
@@ -934,6 +979,9 @@ export const PAGE_STRINGS = {
     formGone: "此表单链接不存在或已关闭。请向发送者索取新链接。"
   },
   ar: {
+    ogReportTitle: "تقرير تدقيق SEO لـ {host}",
+    ogReportDescription: "النتيجة {score}/100 · فُحص في {date}",
+    ogShared: "تقرير شاركته {agency}.",
     proposalEyebrow: "عرض",
     proposalTitle: "{title} لـ {client}",
     proposalFor: "أعدّته {agency} لـ {client}",
