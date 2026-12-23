@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { setAppearance, storedAppearance, subscribeAppearance } from "../../lib/appearance.js";
+import { useNewLook } from "../../lib/new-look.js";
 
 const OPTIONS = [
   ["system", "System"],
@@ -10,6 +11,7 @@ const OPTIONS = [
 
 export default function AppearanceCard() {
   const appearance = useSyncExternalStore(subscribeAppearance, storedAppearance, () => "light");
+  const newLook = useNewLook();
   return (
     <section className="app-card" aria-labelledby="appearance-title">
       <div className="app-card-head">
@@ -20,7 +22,11 @@ export default function AppearanceCard() {
               Saved on this browser. Printed reports always use light.
             </SettingsHint>
           </div>
-          <p className="app-card-subtle">Light, dark, or follow your device.</p>
+          <p className="app-card-subtle">
+            {newLook
+              ? "Light, dark, or follow your device. A choice applies at once, with nothing to save."
+              : "Light, dark, or follow your device."}
+          </p>
         </div>
       </div>
       <div className="segmented appearance-toggle" role="radiogroup" aria-label="Appearance">

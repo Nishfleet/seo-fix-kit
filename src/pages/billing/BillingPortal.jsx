@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useRef, useState } from "react";
-import { useNewLook } from "../../lib/new-look.js";
+import { newLookOn, useNewLook, wholePrice } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
@@ -24,7 +24,7 @@ import { deleteOwnAccount, fetchBillingSummary, fetchPublicPlans, requestEmailCh
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { SettingsHint } from "./SettingsHint.jsx";
-import { PaymentHistory } from "./PaymentHistory.jsx";
+import { PaymentHistory, wholeDollars } from "./PaymentHistory.jsx";
 import { CANCEL_CLICKS, trialReminderDay } from "../../../shared/trial-timeline.js";
 
 const HeardAbout = lazy(() => import("../../components/HeardAbout.jsx"));
@@ -285,6 +285,7 @@ function PrivacyTab({ ownerEmail, onDeleted }) {
 }
 
 function ReferralCard({ referral }) {
+  const newLook = useNewLook();
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
@@ -301,7 +302,11 @@ function ReferralCard({ referral }) {
           {`Give ${referral.percent}%, get ${referral.percent}%`} <HelpLink article="referrals" label="Referrals" />
         </h2>
       </div>
-      <p className="app-card-text">{`Share your link. Anyone who signs up with it gets ${referral.percent}% off their first Fix Pack. When they pay, your next Fix Pack or first month of Pro is ${referral.percent}% off too, applied at checkout with no code to enter.`}</p>
+      <p className="app-card-text">
+        {newLook
+          ? `Share your link. Anyone who signs up with it gets ${referral.percent}% off their first fix pack. When they pay, your next fix pack or first month of Pro is ${referral.percent}% off too, applied at checkout with no code to enter.`
+          : `Share your link. Anyone who signs up with it gets ${referral.percent}% off their first Fix Pack. When they pay, your next Fix Pack or first month of Pro is ${referral.percent}% off too, applied at checkout with no code to enter.`}
+      </p>
       <div className="referral-link">
         <code>{referral.url}</code>
         <button className="app-button-secondary" onClick={copy} type="button">
@@ -358,10 +363,12 @@ function UpgradeConfirm({ upgrade, busy, onConfirm, onCancel }) {
 
 function yearlyLine(annual) {
   if (!annual?.price) return "the yearly price is shown at checkout";
-  return `${annual.price} a year${annual.perMonth ? `, ${annual.perMonth} a month` : ""}${annual.savePct ? `, ${annual.savePct}% less than monthly` : ""}`;
+  const line = `${annual.price} a year${annual.perMonth ? `, ${annual.perMonth} a month` : ""}${annual.savePct ? `, ${annual.savePct}% less than monthly` : ""}`;
+  return newLookOn() ? wholeDollars(line) : line;
 }
 
-function TrialTimeline({ days, price = "", cadence = "", shopify = false }) {
+function TrialTimeline({ days, price: rawPrice = "", cadence = "", shopify = false }) {
+  const price = newLookOn() ? wholeDollars(rawPrice) : rawPrice;
   const yearly = /year/i.test(cadence || "");
   return (
     <>
@@ -534,7 +541,9 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
   const trialEndsAt = monitoring.trial?.endsAt || "";
   const planText = agencyActive ? (
     <>
-      Agency Workspace is on. Every report is unlocked, with client links and white-label reports.
+      {newLook
+        ? "Every report is unlocked, with client links and white-label reports."
+        : "Agency Workspace is on. Every report is unlocked, with client links and white-label reports."}
       {trialEndsAt && <> {`Your free trial ends ${formatDay(trialEndsAt)}. Cancel before then and you pay nothing.`}</>}
     </>
   ) : monitoringActive ? (
@@ -549,7 +558,13 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
       )}
     </>
   ) : billing?.teaser ? (
-    "You can run audits and see what they find. Get Pro to unlock every report, or buy a Fix Pack for one report."
+    newLook ? (
+      "You can run audits and see what they find. Get Pro to unlock every report, or buy a fix pack for one report."
+    ) : (
+      "You can run audits and see what they find. Get Pro to unlock every report, or buy a Fix Pack for one report."
+    )
+  ) : newLook ? (
+    "Audits and weekly checks for verified sites are free during the beta. You pay only if you buy a fix pack."
   ) : (
     "Audits and weekly checks for verified sites are free during the beta. You pay only if you buy a Fix Pack."
   );
@@ -659,7 +674,8 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
               <section className="app-card" aria-labelledby="agency-title">
                 <div className="app-card-head">
                   <h2 id="agency-title">
-                    Agency Workspace <HelpLink article="agency-white-label" label="Agency white label" />
+                    {newLook && agencyActive ? "What your plan includes" : "Agency Workspace"}{" "}
+                    <HelpLink article="agency-white-label" label="Agency white label" />
                   </h2>
                   {agencyActive && !newLook && <Badge tone="good">Active</Badge>}
                 </div>
@@ -713,7 +729,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
               <div className="app-card-head">
                 <h2 id="requests-title">{newLook ? "Fix packs" : "Fix Packs"}</h2>
                 {!requests.length && !pricingUnavailable && (
-                  <strong className="billing-price">{newLook ? priceLabel.replace(/\.00\b/, "") : priceLabel}</strong>
+                  <strong className="billing-price">{newLook ? wholePrice(priceLabel) : priceLabel}</strong>
                 )}
               </div>
               {requests.length ? (
