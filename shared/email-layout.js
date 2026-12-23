@@ -116,6 +116,7 @@ a{text-decoration:none}
 .sfk-stat{padding:0 8px!important}
 .sfk-stat-value{font-size:22px!important;line-height:30px!important}
 .sfk-stat-note{display:block!important}
+.sfk-dl{width:112px!important}
 }
 @media (prefers-color-scheme:dark){
 .sfk-page{background:#070908!important}
@@ -245,7 +246,7 @@ export function emailDetails(rows, { look = "" } = {}) {
       const content = emailKeepDates(options?.html ? value : escapeHtml(value));
       return (
         "<tr>" +
-        `<td class="sfk-muted sfk-rule" style="${border}color:${MUTED};font-size:14px;line-height:22px;padding:10px 16px 10px 0;vertical-align:top;white-space:nowrap;width:1%">${escapeHtml(label)}</td>` +
+        `<td class="sfk-muted sfk-rule sfk-dl" width="140" style="${border}color:${MUTED};font-size:14px;line-height:22px;padding:10px 16px 10px 0;vertical-align:top;width:140px">${escapeHtml(label)}</td>` +
         `<td class="sfk-rule" style="${border}color:${INK};font-size:14px;line-height:22px;padding:10px 0;vertical-align:top;word-break:break-word">${content}</td>` +
         "</tr>"
       );
@@ -255,19 +256,22 @@ export function emailDetails(rows, { look = "" } = {}) {
 }
 
 /** @param {string} html already-escaped markup
+ * @param {{ look?: string, tone?: "accent" | "neutral" }} [options]
  */
-export function emailCallout(html, { look = "" } = {}) {
+export function emailCallout(html, { look = "", tone = "accent" } = {}) {
   if (isNewLook(look))
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0"><tr><td class="sfk-well sfk-ink" bgcolor="${NL.well}" style="background:${NL.well};border-radius:8px;color:${NL.ink};font-size:14px;line-height:22px;padding:14px 16px">${emailKeepDates(html)}</td></tr></table>`;
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 0"><tr><td class="sfk-tint" style="background:${EMAIL_COLORS.accentTint};border-radius:10px;color:${INK};font-size:14px;line-height:22px;padding:14px 16px">${emailKeepDates(html)}</td></tr></table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 0"><tr><td class="sfk-tint" style="background:${tone === "neutral" ? EMAIL_COLORS.tint : EMAIL_COLORS.accentTint};border-radius:10px;color:${INK};font-size:14px;line-height:22px;padding:14px 16px">${emailKeepDates(html)}</td></tr></table>`;
 }
 
 /** @param {string} href
  * @param {string} label
  */
-export function emailLink(href, label, { look = "", accent = "" } = {}) {
+export function emailLink(href, label, { look = "", accent = "", quiet = false } = {}) {
   if (isNewLook(look))
     return `<a class="sfk-link" href="${escapeHtml(href)}" style="color:${emailLookColors(accent).link};font-weight:600;text-decoration:none">${escapeHtml(label)}</a>`;
+  if (quiet)
+    return `<a class="sfk-muted" href="${escapeHtml(href)}" style="color:${MUTED};text-decoration:underline">${escapeHtml(label)}</a>`;
   return `<a class="sfk-link" href="${escapeHtml(href)}" style="color:${ACCENT};font-weight:600;text-decoration:none">${escapeHtml(label)}</a>`;
 }
 
@@ -327,11 +331,13 @@ const pasteLine = (
   /** @type {string[]} */ labels = []
 ) =>
   `<p class="sfk-muted" style="color:${MUTED};font-size:12px;line-height:18px;margin:12px 0 24px;word-break:normal;overflow-wrap:anywhere">${escapeHtml(emailPasteLinkLine(t))} ${links
-    .map(
-      (href, index) =>
-        `${labels[index] ? `${escapeHtml(labels[index])}: ` : ""}<a href="${href}" class="sfk-muted" style="color:${MUTED};text-decoration:none">${href.replace(/(\w)\//g, "$1/<wbr>")}</a>`
-    )
-    .join("<br />")}</p>`;
+    .map((href, index) => {
+      const link = `<a href="${href}" class="sfk-muted" style="color:${MUTED};text-decoration:none">${href.replace(/(\w)\//g, "$1/<wbr>")}</a>`;
+      return labels[index]
+        ? `<span style="display:block;margin:8px 0 0">${escapeHtml(labels[index])}:<br />${link}</span>`
+        : link;
+    })
+    .join("")}</p>`;
 
 /** @param {Array<{ href: string, label: string }>} buttons
  * @param {(text: string) => string} [t]

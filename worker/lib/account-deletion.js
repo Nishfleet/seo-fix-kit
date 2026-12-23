@@ -601,10 +601,10 @@ function buildDeletionEmail({ paymentRecordsKept, storedFilesFailed, t = same })
     ? ""
     : paymentRecordsKept === 1
       ? t(
-          "We kept the 1 payment record we must keep for accounting and tax (amounts, dates and payment IDs), with your email, site and notes removed. Dodo Payments, our merchant of record, keeps its own receipts under its privacy policy."
+          "We kept your payment record, which we must keep for accounting and tax (amounts, dates and payment IDs), with your email, site and notes removed. Dodo Payments, our merchant of record, keeps its own receipts under its privacy policy."
         )
       : t(
-          `We kept the ${paymentRecordsKept} payment records we must keep for accounting and tax (amounts, dates and payment IDs), with your email, site and notes removed. Dodo Payments, our merchant of record, keeps its own receipts under its privacy policy.`
+          `We kept your ${paymentRecordsKept} payment records, which we must keep for accounting and tax (amounts, dates and payment IDs), with your email, site and notes removed. Dodo Payments, our merchant of record, keeps its own receipts under its privacy policy.`
         );
   const files = !storedFilesFailed
     ? ""
@@ -623,9 +623,15 @@ function buildDeletionEmail({ paymentRecordsKept, storedFilesFailed, t = same })
     emailHeading(t("Your account was deleted")),
     emailText(deleted),
     files
-      ? emailText(escapeHtml(files).replace(SUPPORT_EMAIL, emailLink(`mailto:${SUPPORT_EMAIL}`, SUPPORT_EMAIL)), {
-          html: true
-        })
+      ? emailText(
+          escapeHtml(files).replace(
+            SUPPORT_EMAIL,
+            emailLink(`mailto:${SUPPORT_EMAIL}`, SUPPORT_EMAIL, { quiet: true })
+          ),
+          {
+            html: true
+          }
+        )
       : "",
     kept ? emailText(kept, { size: 14, tone: "muted" }) : "",
     emailFootnote(why)

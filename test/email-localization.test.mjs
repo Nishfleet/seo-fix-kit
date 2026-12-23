@@ -77,7 +77,15 @@ const BUILDS = {
       })
   ],
   buildPaymentFailed: [
-    (t) => buildPaymentFailed({ appOrigin: ORIGIN, offerKey: PRO, t }),
+    (t) =>
+      buildPaymentFailed({
+        appOrigin: ORIGIN,
+        offerKey: PRO,
+        amountMinor: 2900,
+        currency: "EUR",
+        failedAt: "2026-12-05T09:30:00Z",
+        t
+      }),
     (t) => buildPaymentFailed({ appOrigin: ORIGIN, offerKey: PRO, stillActive: true, t }),
     (t) => buildPaymentFailed({ appOrigin: ORIGIN, offerKey: AGENCY, followUpDay: 3, t }),
     (t) => buildPaymentFailed({ appOrigin: ORIGIN, offerKey: PRO, followUpDay: 7, t }),
@@ -312,7 +320,7 @@ const ACCOUNT_BUILDS = {
     buildPaymentNotificationEmail({
       appOrigin: ORIGIN,
       fixRequest: FIX_REQUEST,
-      payment: {},
+      payment: { amount: 34900, currency: "usd", paymentId: "pay_2" },
       offerKey: OFFER_KEYS.REPAIR_SPRINT,
       recipientType: "owner",
       t
@@ -438,7 +446,9 @@ function assertLayoutTranslated(message, prefix, label) {
   if (message.html.includes('class="sfk-btn-a"')) {
     assert.ok(
       message.html.includes(`${prefix} Or paste this link into your browser: <a`) ||
-        message.html.includes(`${prefix} Or paste this link into your browser: ${prefix}`),
+        message.html.includes(
+          `${prefix} Or paste this link into your browser: <span style="display:block;margin:8px 0 0">${prefix}`
+        ),
       `${label} button line`
     );
   }
@@ -799,14 +809,14 @@ test("receipts, to-do lists and due dates read the way a person writes them", ()
     overdue: [{ title: "Fix it", host: "acme.dev", dueOn: "2026-12-01" }],
     dueSoon: []
   });
-  assert.match(due.text, /Due: 1 Dec 2026/);
+  assert.match(due.text, / · due 1 Dec 2026/);
 });
 
 test("emails agree with themselves: counts, dates, plurals, labels and links", async () => {
   const en = async (build) => localizeEmail(build, null, "en");
   const twice = await en(audit({ reportDelta: delta({ critical: [CHANGE, CHANGE], criticalCount: 2 }) }));
   assert.equal(twice.text.match(/now says noindex \(/g)?.length, 1, "identical change lines are listed once");
-  assert.match(twice.html, />Critical<\/div><div[^>]*>2</);
+  assert.match(twice.html, />Critical changes<\/div><div[^>]*>2</);
   assert.doesNotMatch(twice.html, />Still open</);
   const perfect = await en(audit({ score: 100, reportDelta: delta({ scoreDelta: 5, fixed: 2 }) }));
   assert.doesNotMatch(perfect.text, /Every check passes/, "not while problems are still open");
@@ -854,8 +864,9 @@ test("emails agree with themselves: counts, dates, plurals, labels and links", a
   const csat = await en(BUILDS.buildSupportCsat[0]);
   assert.equal(csat.html.match(/class="sfk-btn-a"/g)?.length, 1, "yes is the main button");
   assert.equal(csat.html.match(/class="sfk-btn2-a"/g)?.length, 1, "no sits beside it as a secondary button");
-  assert.match(csat.html, /Or paste this link into your browser: Yes, it’s solved: <a[^>]*answer=yes/);
-  assert.match(csat.html, /No, not yet: <a[^>]*answer=no/, "each fallback link says which answer it gives");
+  assert.match(csat.html, /Or paste this link into your browser: <span[^>]*>Yes, it’s solved:<br \/><a[^>]*answer=yes/);
+  assert.match(csat.html, /<span[^>]*>No, not yet:<br \/><a[^>]*answer=no/, "each fallback link sits on its own line");
+  assert.match(csat.html, /letter-spacing:0\.06em[^>]*>Support</, "the eyebrow doesn't repeat the brand");
   const autopilot = await en(OWNER_BUILDS.buildAutopilotEmail[2]);
   assert.match(autopilot.html, /letter-spacing:0\.06em[^>]*>Autopilot</);
   assert.match(autopilot.text, /Put back to the old value:\n- meta description on \/c/);
@@ -864,5 +875,70 @@ test("emails agree with themselves: counts, dates, plurals, labels and links", a
     (await en(ACCOUNT_BUILDS["Fix Pack delivered"])).html,
     />Your Fix Pack is done</,
     "one-sentence headings have no full stop"
+  );
+
+  assert.match(
+    (await en(ACCOUNT_BUILDS["emailChangeNoticeMessage asked"])).text,
+    /sign out your other sessions in Billing → Sign-in and security\./
+  );
+  const served = await en(servedErrorAudit());
+  assert.match(
+    served.html,
+    />That domain is parked, so acme\.dev wasn’t scored</,
+    "heading says what the subject says"
+  );
+  assert.match(served.html, /font-size:16px;line-height:26px[^>]*>Nothing on the site was graded/);
+  assert.match(parked.text, /^Next step: Open the site/m);
+  const overdue = await en(audit({ reportDelta: delta({ critical: [CHANGE] }), overdueCount: 3 }));
+  assert.match(overdue.html, /background:#f5f4ef[^>]*>3 assigned fixes are overdue/, "overdue is not a success tint");
+  assert.equal(perfect.subject, "acme.dev scored 100");
+  assert.match(perfect.text, /^acme\.dev scored 100\. Here’s what’s still open\.$/m);
+  assert.doesNotMatch(perfect.text, /perfect/);
+  const allClear = await en(
+    audit({
+      score: 100,
+      findings: [],
+      reportDelta: {
+        ...delta({ scoreDelta: 5, fixed: 2 }),
+        summary: { scoreDelta: 5, fixedIssuesCount: 2, newIssuesCount: 0, persistentIssuesCount: 0 }
+      }
+    })
+  );
+  assert.equal(allClear.subject, "acme.dev scored a perfect 100");
+  assert.match(autopilot.html, /font-size:16px;line-height:26px;margin:0 0 14px">1 change didn/);
+  const weeklyThree = await en(BUILDS.buildWeeklyTasks[0]);
+  assert.equal(weeklyThree.subject, "This week's three fixes for acme.dev");
+  assert.equal(weekly.subject, "This week's fix for your site");
+  assert.doesNotMatch(weeklyThree.text, /counts as an audit email/);
+  assert.match(weeklyThree.text, /^Turn off audit emails to stop these: u$/m);
+  const team = await en(BUILDS.teamDueMessage[0]);
+  assert.match(team.text, /^- Fix it · due 1 Dec 2026$/m);
+  assert.doesNotMatch(team.html, /class="sfk-bad" style="color:#b42318;font-size:12px;font-weight:650;letter-spacing/);
+  const allowance = await en(BUILDS.buildDataAllowanceAlert[0]);
+  assert.ok(allowance.text.split("\n")[2].split(" ").length < 25, "the allowance line is short");
+  assert.match(receipt.html, /class="sfk-muted sfk-rule sfk-dl" width="140"/, "labels share one column width");
+  const sprint = await en(ACCOUNT_BUILDS["Repair Sprint payment"]);
+  assert.match(sprint.text, /^Amount: \$349\.00$/m);
+  const failed = await en(BUILDS.buildPaymentFailed[0]);
+  assert.match(failed.text, /^Amount: €29\.00\nFailed on: 5 Dec 2026$/m);
+  assert.match(failed.html, />Failed on<\/td>/);
+  assert.equal(renewal.text.match(/once a year/g)?.length, 1, "the once-a-year line is said once");
+  const agencyCheckout = await en(BUILDS.buildCheckoutReminder[3]);
+  assert.match(agencyCheckout.text, /You didn't finish your Agency Workspace checkout\./);
+  assert.doesNotMatch(agencyCheckout.text, /\ba Agency/);
+  assert.match(receipt.text, /^Next: we start your repair pass and email you when work begins/m);
+  const endedPaused = await en(BUILDS.buildCancelScheduled[2]);
+  assert.equal(endedPaused.subject, "Your Agency Workspace plan has ended");
+  assert.doesNotMatch(endedPaused.text, /cancellation is confirmed|to confirm you cancelled/);
+  assert.match(endedPaused.text, /confirm your paused plan ended/);
+  const cancelled = await en(BUILDS.buildCancelled[0]);
+  assert.doesNotMatch(cancelled.text, /Pick a reason below/);
+  assert.match(cancelled.text, /Tell us with the button below/);
+  assert.doesNotMatch((await en(BUILDS.buildTrialEnding[0])).text, /Keep going and nothing changes/);
+  const oneRecord = await en(OWNER_BUILDS.buildDeletionEmail[1]);
+  assert.match(oneRecord.text, /We kept your payment record, which/);
+  assert.match(
+    deleted.html,
+    /<a class="sfk-muted" href="mailto:support@seofixkit\.com" style="color:#666b68;text-decoration:underline">/
   );
 });

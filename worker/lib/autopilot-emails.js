@@ -62,7 +62,7 @@ export function buildAutopilotEmail(
   const html = [
     emailEyebrow(t("Autopilot")),
     emailHeading(subject),
-    emailText(summary, { size: 14 }),
+    emailText(summary),
     lines.length ? emailSubheading(keptHeading) + emailList(lines, { mark: "✓" }) : "",
     undone.length ? emailSubheading(undoneHeading) + emailList(undone, { mark: "↺", tone: "bad" }) : "",
     pausedNote
@@ -104,7 +104,7 @@ function unfinishedEmail({ site, applied, leftChanged, detail, reportUrl }, { un
   const html = [
     emailEyebrow(t("Autopilot"), "bad"),
     emailHeading(subject),
-    emailText(summary, { size: 14 }),
+    emailText(summary),
     reason ? emailText(reason, { size: 14, tone: "muted" }) : "",
     emailButton(reportUrl, cta, t),
     emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: stop })

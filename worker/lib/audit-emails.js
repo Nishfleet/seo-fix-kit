@@ -276,13 +276,13 @@ function buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, se
   const scheduled = Boolean(job.schedule_id);
   const reportUrl = `${appOrigin}${report.reportPath || `/beta/reports/${report.id || ""}`}`;
   const subject = t(`${served.title}, so ${host} wasn’t scored`);
-  const headline = t(`We got an error page instead of ${host}, so this check wasn’t scored.`);
+  const headline = subject;
   const nothingChanged = t(
     "Nothing on the site was graded, so no problems were marked fixed or new. Your earlier reports are unchanged."
   );
   const nextStep = served.nextStep
     ? t(`Next step: ${served.nextStep}`)
-    : t("Next step: open the site in a browser to see what visitors get, fix it, then run the audit again.");
+    : t("Next step: Open the site in a browser to see what visitors get, fix it, then run the audit again.");
   const kicker = t(scheduled ? "Scheduled check" : "Audit finished");
   const kickerLine = scheduled ? t(`Scheduled check: ${host}`) : t(`Audit finished: ${host}`);
   const why = scheduled
@@ -292,7 +292,7 @@ function buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, se
   const html = [
     emailEyebrow(kicker, "accent", { look }),
     emailHeading(headline, { look }),
-    emailText(nothingChanged, { size: 14, tone: "muted", look }),
+    emailText(nothingChanged, { look }),
     nextStep ? emailCallout(escapeHtml(nextStep), { look }) : "",
     emailButton(reportUrl, copy.open, t, { look }),
     emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: copy.stop, look })
@@ -367,12 +367,18 @@ function buildAuditEmail({
       t
     ));
   } else if (milestone) {
-    subject = milestone === 100 ? t(`${host} scored a perfect 100`) : t(`${host} crossed 90: score ${score}`);
+    const allClear = !openCount && !stillOpen;
+    subject =
+      milestone === 100
+        ? allClear
+          ? t(`${host} scored a perfect 100`)
+          : t(`${host} scored 100`)
+        : t(`${host} crossed 90: score ${score}`);
     headline =
       milestone === 100
-        ? openCount || stillOpen
-          ? t(`A perfect 100 on ${host}.`)
-          : t(`A perfect 100 on ${host}. Every check passes.`)
+        ? allClear
+          ? t(`A perfect 100 on ${host}. Every check passes.`)
+          : t(`${host} scored 100. Here’s what’s still open.`)
         : t(`${host} crossed 90. That puts it in top shape.`);
   } else if (delta && fixedCount > 0) {
     subject =
@@ -403,7 +409,7 @@ function buildAuditEmail({
   const stats = delta
     ? [
         [t("Score"), `${score}`, scoreDelta > 0 ? GOOD : scoreDelta < 0 ? BAD : INK, scoreDelta ? change : ""],
-        criticalCount ? [t("Critical"), String(criticalCount), BAD, ""] : null,
+        criticalCount ? [t("Critical changes"), String(criticalCount), BAD, ""] : null,
         [t("Fixed"), String(fixedCount), fixedCount ? GOOD : INK, ""],
         [t("New"), String(newCount), newCount ? BAD : INK, ""],
         criticalCount ? null : [t("Still open"), String(stillOpen), INK, ""]
@@ -481,7 +487,7 @@ function buildAuditEmail({
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 4px"><tr><td class="sfk-stats" bgcolor="${TINT}" style="background:${TINT};border-radius:12px;padding:16px 4px">`,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${statCells}</tr></table>`,
     "</td></tr></table>",
-    overdueNote ? emailCallout(escapeHtml(overdueNote)) : "",
+    overdueNote ? emailCallout(escapeHtml(overdueNote), { tone: "neutral" }) : "",
     ...lists.map(([title, items, tone, mark]) =>
       items.length ? emailSubheading(title) + emailList(items, { mark, tone }) : ""
     ),

@@ -125,7 +125,7 @@ test("the audit email says the site couldn't be reached, with the next step and 
       locked: false
     });
     assert.equal(email.subject, "That domain is parked, so shop.example wasn’t scored");
-    assert.match(email.text, /We got an error page instead of shop\.example, so this check wasn’t scored\./);
+    assert.match(email.text, /\n\nThat domain is parked, so shop\.example wasn’t scored\n/);
     assert.ok(email.text.includes(`Next step: ${served.servedError.nextStep}`));
     for (const body of [email.text, email.html, email.subject, email.preheader]) {
       assert.doesNotMatch(body, /\bscore\b[^d]|\/100|problems? fixed|new problems?|milestone|passed 90/i);

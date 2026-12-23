@@ -145,7 +145,7 @@ test("weekly tasks pick the three biggest owner-fixable gains from the latest re
     ["Page blocked by noindex", "Missing meta description", "Missing H1"]
   );
   const email = buildWeeklyTasks({ appOrigin: ORIGIN, host: "acme.dev", reportId: "r1", tasks, unsubscribeUrl: "u" });
-  assert.equal(email.subject, "This week's three tasks for acme.dev");
+  assert.equal(email.subject, "This week's three fixes for acme.dev");
   assert.match(email.text, /1\. Page blocked by noindex\. Remove noindex\. About \+9 points\./);
   assert.equal(isoWeekKey(MONDAY), "2026-W50");
 });
@@ -196,16 +196,20 @@ test("paying owners get one weekly tasks email per week, and the audit email swi
   });
 
   await sendLifecycleEmails(env, { now: new Date("2026-12-08T09:00:00Z"), appOrigin: ORIGIN });
-  assert.equal(sent.filter((message) => /tasks? for/.test(message.subject)).length, 0, "only sent on Mondays");
+  assert.equal(
+    sent.filter((message) => /week's (three )?fix(es)? for/.test(message.subject)).length,
+    0,
+    "only sent on Mondays"
+  );
   await sendLifecycleEmails(env, { now: MONDAY, appOrigin: ORIGIN });
   await sendLifecycleEmails(env, { now: MONDAY, appOrigin: ORIGIN });
-  const weekly = sent.filter((message) => /tasks? for/.test(message.subject));
+  const weekly = sent.filter((message) => /week's (three )?fix(es)? for/.test(message.subject));
   assert.deepEqual(
     weekly.map((message) => message.to),
     ["pro@acme.dev"]
   );
   assert.match(weekly[0].text, /Missing H1/);
-  assert.match(weekly[0].text, /Stop these emails/);
+  assert.match(weekly[0].text, /Turn off audit emails to stop these/);
 });
 
 const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });

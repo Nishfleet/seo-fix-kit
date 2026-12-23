@@ -111,7 +111,7 @@ export function emailChangeNoticeMessage({ oldEmail, newEmail, done, at = "", t 
         `Your SEO Fix Kit account now signs in with ${newEmail} instead of ${oldEmail}. Reports, sites, plans and connections moved with it. If you didn't do this, reply to this email straight away.`
       )
     : t(
-        `Someone signed in to your SEO Fix Kit account asked to change its sign-in email to ${newEmail}. Nothing changes until that address confirms. If this wasn't you, reply to this email and sign out your other sessions under Billing, Security.`
+        `Someone signed in to your SEO Fix Kit account asked to change its sign-in email to ${newEmail}. Nothing changes until that address confirms. If this wasn't you, reply to this email, then sign out your other sessions in Billing → Sign-in and security.`
       );
   const when = changeTime(at, t);
   const whenLine = when ? t(done ? `Changed: ${when}` : `Asked: ${when}`) : "";

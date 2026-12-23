@@ -96,7 +96,7 @@ function paymentNotificationOffer(offerKey) {
     name: "Fix Pack",
     adminIntro: "Fix Pack payment received.",
     ownerIntro: "We received your Fix Pack payment.",
-    next: "Next: apply the fixes in your report. We re-check your site every 3 days and email you the before-and-after once they land.",
+    next: "Next: we start your repair pass and email you when work begins, then again with the before-and-after when it's delivered.",
     scope: FIX_PACK_SCOPE
   };
 }
