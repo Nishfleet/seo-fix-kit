@@ -141,12 +141,12 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .proposal-meta .metric:first-child, ${N} .proposal-meta .metric:last-child { display: none; }
   ${N} .proposal-meta .metric:nth-child(2) { border-inline-start: 0; padding-inline-start: 0; }
   ${N} .proposal-meta { grid-template-columns: repeat(auto-fill, minmax(140px, 180px)); }
-  ${N} .score-card > :not(.cl-move) { display: none; }
+  ${N} .score-card > :not(.cl-move, .cl-move-label) { display: none; }
   ${N} .score-card .cl-move { align-items: baseline; display: flex; gap: 10px; }
   ${N} .cl-move b { color: var(--muted); font-size: 32px; font-weight: 600; }
   ${N} .cl-move i { color: var(--accent); font-size: 22px; font-style: normal; }
   ${N} .cl-move .cl-after { color: var(--brand); font-size: 48px; }
-  ${N} .score-card:has(.cl-move)::before { color: var(--muted); content: "Score now and after the work"; font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+  ${N} .score-card .cl-move-label { color: var(--muted); font-size: 13px; font-weight: 500; margin-bottom: 6px; }
   ${N} .shell:has(.portal-form, .password-form, .cl-message) { align-items: center; display: flex; flex-direction: column; }
   ${N} .shell:has(.portal-form, .password-form, .cl-message) > .brand-header { border: 0; justify-content: center; margin-top: 48px; padding-bottom: 20px; width: 100%; }
   ${N} .shell:has(.portal-form, .password-form, .cl-message) > section { border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 1px 3px rgb(26 43 66 / 6%); max-width: 400px; padding: 28px; width: 100%; }
@@ -181,7 +181,7 @@ export const CLIENT_LOOK_CSS = `<style>
   }
   ${N} .cl-pdf-moved { display: none; }
   ${N} .cl-head-actions { margin: 16px 0 0; }
-  ${N} .cl-head-actions a { align-items: center; background: var(--brand); border-radius: 6px; color: #fff; display: inline-flex; font-size: 14px; font-weight: 600; min-height: 36px; padding: 0 12px; text-decoration: none; }
+  ${N} .cl-head-actions :is(a, button) { align-items: center; background: var(--brand); border: 0; border-radius: 6px; cursor: pointer; color: #fff; display: inline-flex; font-size: 14px; font-weight: 600; min-height: 36px; padding: 0 12px; text-decoration: none; }
   ${N} .actions:has(.cl-book-by) { column-gap: 12px; }
   ${N} .cl-book-by { color: var(--muted); font-size: 14px; }
 </style>`;
