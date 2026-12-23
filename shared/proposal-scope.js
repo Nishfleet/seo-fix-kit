@@ -12,8 +12,14 @@ export function proposalPlan(report = {}, limit = 30) {
       fix: item.fix,
       area: item.area,
       scoreGain: item.scoreGain,
-      pages: item.pages
+      pages: item.pages,
+      first: item.first
     }));
+}
+
+export function proposalDefaultPicks(plan = []) {
+  const first = plan.filter((item) => item.first && item.scoreGain > 0);
+  return (first.length ? first : plan.slice(0, 5)).map((item) => item.title);
 }
 
 export function proposalScore(report = {}, items = []) {

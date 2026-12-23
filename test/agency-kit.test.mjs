@@ -877,6 +877,16 @@ test("the client proposal page and the report's To fix list show the same fixes,
   const first = await proposalPage(firstKeys);
   assert.equal(first.titles.length, firstKeys.length);
   assert.equal(first.after, reportAfter);
+
+  const { proposalDefaultPicks, proposalPlan } = await import("../shared/proposal-scope.js");
+  const plan = proposalPlan(report);
+  const picks = proposalDefaultPicks(plan);
+  const withGain = firstKeys.filter((key) => gainOf(key) > 0);
+  assert.deepEqual(
+    plan.filter((item) => picks.includes(item.title)).map((item) => item.key),
+    withGain,
+    "the proposal starts with the fixes the report's score path counts"
+  );
 });
 
 test("a client link paused by a lapsed plan names the agency, and the agency sees why", async () => {
