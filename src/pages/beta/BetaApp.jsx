@@ -309,7 +309,9 @@ export function BetaApp() {
     },
     enabled: isAuthed && Boolean(reportId),
     refetchInterval: (query) =>
-      query.state.data?.teaser &&
+      query.state.data &&
+      (query.state.data.teaser ||
+        !["paid", "in_progress", "delivered"].includes(query.state.data.fixRequest?.status)) &&
       new URLSearchParams(window.location.search).get("checkout") === "return" &&
       query.state.dataUpdateCount < 40
         ? 3000
