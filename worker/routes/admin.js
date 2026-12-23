@@ -890,7 +890,12 @@ async function sendUrgentOpsAlerts(env) {
     ),
     countRows(env, "audit_jobs", "status = 'queued' AND created_at < ?", [isoSecondsFromNow(-30 * 60)]),
     countRows(env, "server_errors", "created_at >= ?", [isoSecondsFromNow(-60 * 60)]),
-    countRows(env, "lifecycle_emails", "status = 'failed' AND updated_at >= ?", [isoSecondsFromNow(-24 * 60 * 60)])
+    countRows(
+      env,
+      "lifecycle_emails",
+      "status = 'failed' AND updated_at >= ? AND COALESCE(last_error, '') NOT LIKE 'E_RECIPIENT_SUPPRESSED%'",
+      [isoSecondsFromNow(-24 * 60 * 60)]
+    )
   ]);
 
   const conditions = [];

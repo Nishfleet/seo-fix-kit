@@ -89,10 +89,10 @@ test("a trial-ending notice whose send hits the daily limit is retried on a late
 });
 
 test("a permanent provider refusal marks the email failed, is not retried and raises an ops alert", async () => {
-  const { db, env, sent } = world({ fail: () => providerError("E_RECIPIENT_SUPPRESSED") });
+  const { db, env, sent } = world({ fail: () => providerError("E_SENDER_NOT_VERIFIED") });
   trialEnding(db);
 
-  await assert.rejects(sendLifecycleEmails(env, { now: NOW }), /failed, E_RECIPIENT_SUPPRESSED/);
+  await assert.rejects(sendLifecycleEmails(env, { now: NOW }), /failed, E_SENDER_NOT_VERIFIED/);
   assert.equal(row(db, trialKind).status, "failed");
   await sendLifecycleEmails(env, { now: at(24 * HOUR - 60_000) });
   assert.equal(row(db, trialKind).attempts, 1, "a failed email is never claimed again");
@@ -334,4 +334,24 @@ test("quota refusals wait for a following run: never retried now, but retryable"
     assert.equal(sendFailureIsRetryable(providerError(code)), true, code);
   }
   assert.equal(sendFailureIsRetryable(providerError("E_RECIPIENT_SUPPRESSED")), false);
+});
+
+test("a suppressed address or a bulk email held for the reserved quota is recorded but doesn't fail the task", async () => {
+  const { deliveryReport } = await import("../worker/lib/email-claims.js");
+  const report = deliveryReport("lifecycle");
+  report.record("a", { status: "failed", error: "E_RECIPIENT_SUPPRESSED: suppressed", code: "E_RECIPIENT_SUPPRESSED" });
+  report.record("b", { status: "retry", error: "E_BULK_QUOTA_RESERVED: held", code: "E_BULK_QUOTA_RESERVED" });
+  assert.doesNotThrow(() => report.throwIfFailed());
+  report.record("c", { status: "failed", error: "E_SENDER_NOT_VERIFIED", code: "E_SENDER_NOT_VERIFIED" });
+  assert.throws(() => report.throwIfFailed(), /1 failed/);
+});
+
+test("an email refused because the address is suppressed doesn't raise the failed-email alert", async () => {
+  const { db, env, sent } = world({ fail: () => providerError("E_RECIPIENT_SUPPRESSED") });
+  trialEnding(db);
+  await sendLifecycleEmails(env, { now: NOW });
+  assert.equal(row(db, trialKind).status, "failed");
+  db.sqlite.prepare("UPDATE lifecycle_emails SET updated_at = ?").run(new Date().toISOString());
+  await sendUrgentOpsAlerts(env);
+  assert.ok(!sent.some((message) => /customer email\(s\).*failed for good/.test(message.subject)));
 });

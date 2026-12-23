@@ -1,4 +1,4 @@
-import { emailErrorCode, sendFailureIsRetryable } from "./email-guard.js";
+import { BULK_QUOTA_RESERVED, RECIPIENT_SUPPRESSED, emailErrorCode, sendFailureIsRetryable } from "./email-guard.js";
 
 const CLAIM_LEASE_MS = 10 * 60_000;
 const MAX_SEND_ATTEMPTS = 5;
@@ -152,11 +152,14 @@ async function recordEmailFailure(db, claim, error, store = LIFECYCLE_EMAIL_STOR
 
 /** @typedef {"sent" | "skipped" | "retry" | "failed" | "held"} DeliveryStatus */
 
+/** @description Outcomes we chose ourselves, a suppressed address or bulk email held for the reserved quota, so they are recorded on the email but don't fail the task or page anyone. */
+const EXPECTED_HOLDS = new Set([RECIPIENT_SUPPRESSED, BULK_QUOTA_RESERVED]);
+
 /** @description Claim, send, then confirm. `send` returns `{ skipped: reason }` when the owner's preferences or address rule the email out, and anything else once the provider has accepted it; a throw is a failed send. Only an accepted send is marked sent. A retryable failure releases the claim with a backoff and a capped attempt count; a permanent one, or the last attempt, marks it failed.
  * @param {any} db
  * @param {{ now: Date, send: () => Promise<{ skipped?: string } | void> } & Record<string, any>} email the store's key fields (ownerEmail and kind for lifecycle emails), the time, and the send
  * @param {EmailClaimStore} [store]
- * @returns {Promise<{ status: DeliveryStatus, error?: string }>}
+ * @returns {Promise<{ status: DeliveryStatus, error?: string, code?: string }>}
  */
 async function deliverOnce(db, { send, ...email }, store = LIFECYCLE_EMAIL_STORE) {
   const claimId = await claimEmail(db, email, store);
@@ -169,7 +172,7 @@ async function deliverOnce(db, { send, ...email }, store = LIFECYCLE_EMAIL_STORE
   } catch (error) {
     const status = await recordEmailFailure(db, claim, error, store);
     console.error(`Email ${kind} failed (${status === "retry" ? "will retry" : "gave up"})`, errorText(error));
-    return { status, error: errorText(error) };
+    return { status, error: errorText(error), code: emailErrorCode(error) };
   }
   if (outcome && typeof outcome === "object" && outcome.skipped) {
     await settleEmail(db, claim, "skipped", outcome.skipped, store);
@@ -191,10 +194,11 @@ function deliveryReport(task) {
     sent,
     failures,
     /** @param {string} label
-     * @param {{ status: DeliveryStatus, error?: string }} result
+     * @param {{ status: DeliveryStatus, error?: string, code?: string }} result
      */
     record(label, result) {
       if (result.status === "sent") sent.push(label);
+      if (EXPECTED_HOLDS.has(result.code || "")) return;
       if (result.status === "retry" || result.status === "failed")
         failures.push(`${label}: ${result.status === "retry" ? "will retry" : "failed"}, ${result.error || ""}`);
     },
