@@ -119,6 +119,7 @@ const EN = {
   loginNote: "The link works for {minutes} minutes. If you didn't ask for it, ignore this email.",
   scoreChange: ({ delta }) => (delta ? ` (${delta > 0 ? "up" : "down"} ${Math.abs(delta)})` : ""),
   reportSubject: "{host} SEO report: score {score}{change}",
+  reportHeading: "Your SEO report for {host}",
   unreachableSubject: "We couldn’t reach {host}: {title}",
   unreachableLine:
     "The latest check of {host} got an error page instead of the site, so it wasn’t scored and no problems were marked fixed or new.",
@@ -271,6 +272,7 @@ const STRINGS = {
     loginCta: "Inicia sesión en tus informes SEO",
     loginNote: "El enlace funciona durante {minutes} minutos. Si no lo pediste, ignora este correo.",
     reportSubject: "Informe SEO de {host}: puntuación {score}{change}",
+    reportHeading: "Tu informe SEO de {host}",
     unreachableSubject: "No pudimos acceder a {host}: {title}",
     unreachableLine:
       "La última revisión de {host} recibió una página de error en lugar del sitio, así que no tiene puntuación y ningún problema se marcó como corregido ni nuevo.",
@@ -415,6 +417,7 @@ const STRINGS = {
     loginCta: "Bei Ihren SEO-Berichten anmelden",
     loginNote: "Der Link gilt {minutes} Minuten. Wenn Sie ihn nicht angefordert haben, ignorieren Sie diese E-Mail.",
     reportSubject: "SEO-Bericht für {host}: Score {score}{change}",
+    reportHeading: "Ihr SEO-Bericht für {host}",
     unreachableSubject: "Wir konnten {host} nicht erreichen: {title}",
     unreachableLine:
       "Die letzte Prüfung von {host} hat statt der Website eine Fehlerseite erhalten. Deshalb gibt es keinen Score, und kein Problem wurde als behoben oder neu markiert.",
@@ -559,6 +562,7 @@ const STRINGS = {
     loginCta: "Accéder à vos rapports SEO",
     loginNote: "Le lien est valable {minutes} minutes. Si vous ne l’avez pas demandé, ignorez cet e-mail.",
     reportSubject: "Rapport SEO de {host} : score {score}{change}",
+    reportHeading: "Votre rapport SEO pour {host}",
     unreachableSubject: "Nous n’avons pas pu accéder à {host} : {title}",
     unreachableLine:
       "La dernière vérification de {host} a reçu une page d’erreur au lieu du site : elle n’est donc pas notée, et aucun problème n’a été marqué comme corrigé ou nouveau.",
@@ -703,6 +707,7 @@ const STRINGS = {
     loginCta: "Entrar nos seus relatórios SEO",
     loginNote: "O link vale por {minutes} minutos. Se você não pediu, ignore este e-mail.",
     reportSubject: "Relatório SEO de {host}: pontuação {score}{change}",
+    reportHeading: "Seu relatório SEO de {host}",
     unreachableSubject: "Não conseguimos acessar {host}: {title}",
     unreachableLine:
       "A última verificação de {host} recebeu uma página de erro em vez do site, então não recebeu pontuação e nenhum problema foi marcado como corrigido ou novo.",
@@ -847,6 +852,7 @@ const STRINGS = {
     loginCta: "Accedi ai tuoi report SEO",
     loginNote: "Il link vale {minutes} minuti. Se non l’hai richiesto, ignora questa email.",
     reportSubject: "Report SEO di {host}: punteggio {score}{change}",
+    reportHeading: "Il tuo report SEO per {host}",
     unreachableSubject: "Non siamo riusciti a raggiungere {host}: {title}",
     unreachableLine:
       "L’ultimo controllo di {host} ha ricevuto una pagina di errore invece del sito, quindi non ha un punteggio e nessun problema è stato segnato come risolto o nuovo.",
@@ -990,6 +996,7 @@ const STRINGS = {
     loginCta: "Inloggen bij je SEO-rapporten",
     loginNote: "De link werkt {minutes} minuten. Heb je er niet om gevraagd? Negeer dan deze e-mail.",
     reportSubject: "SEO-rapport voor {host}: score {score}{change}",
+    reportHeading: "Je SEO-rapport voor {host}",
     unreachableSubject: "We konden {host} niet bereiken: {title}",
     unreachableLine:
       "De laatste controle van {host} kreeg een foutpagina in plaats van de site, dus er is geen score en geen enkel probleem is als opgelost of nieuw gemarkeerd.",
@@ -1132,6 +1139,7 @@ const STRINGS = {
     loginCta: "SEOレポートにサインイン",
     loginNote: "リンクの有効期限は{minutes}分です。心当たりがない場合は、このメールを無視してください。",
     reportSubject: "{host}のSEOレポート：スコア {score}{change}",
+    reportHeading: "{host}のSEOレポート",
     unreachableSubject: "{host} にアクセスできませんでした：{title}",
     unreachableLine:
       "{host} の最新のチェックではサイトの代わりにエラーページが返されたため、スコアは付いていません。修正済みや新規としてマークされた問題もありません。",
@@ -1272,6 +1280,7 @@ const STRINGS = {
     loginCta: "अपनी SEO रिपोर्ट में साइन इन करें",
     loginNote: "लिंक {minutes} मिनट तक काम करता है। अगर आपने इसे नहीं माँगा, तो इस ईमेल को अनदेखा करें।",
     reportSubject: "{host} SEO रिपोर्ट: स्कोर {score}{change}",
+    reportHeading: "{host} के लिए आपकी SEO रिपोर्ट",
     unreachableSubject: "हम {host} तक नहीं पहुँच सके: {title}",
     unreachableLine:
       "{host} की पिछली जाँच में साइट की जगह एक त्रुटि पेज मिला, इसलिए इसे स्कोर नहीं किया गया और किसी समस्या को ठीक या नया नहीं माना गया।",
@@ -1414,6 +1423,7 @@ const STRINGS = {
     loginCta: "Zaloguj się do raportów SEO",
     loginNote: "Link działa przez {minutes} minut. Jeśli to nie Ty o niego prosisz, zignoruj tę wiadomość.",
     reportSubject: "Raport SEO dla {host}: wynik {score}{change}",
+    reportHeading: "Twój raport SEO dla {host}",
     unreachableSubject: "Nie udało się połączyć z {host}: {title}",
     unreachableLine:
       "Ostatnie sprawdzenie {host} zwróciło stronę błędu zamiast witryny, więc nie ma wyniku i żaden problem nie został oznaczony jako naprawiony ani nowy.",
@@ -1558,6 +1568,7 @@ const STRINGS = {
     loginCta: "Logga in till dina SEO-rapporter",
     loginNote: "Länken fungerar i {minutes} minuter. Om du inte bad om den kan du ignorera det här mejlet.",
     reportSubject: "SEO-rapport för {host}: poäng {score}{change}",
+    reportHeading: "Din SEO-rapport för {host}",
     unreachableSubject: "Vi kunde inte nå {host}: {title}",
     unreachableLine:
       "Den senaste kontrollen av {host} fick en felsida i stället för webbplatsen, så den har ingen poäng och inga problem markerades som åtgärdade eller nya.",
@@ -1702,6 +1713,7 @@ const STRINGS = {
     loginCta: "SEO raporlarınıza giriş yapın",
     loginNote: "Bağlantı {minutes} dakika geçerlidir. Siz istemediyseniz bu e-postayı yok sayın.",
     reportSubject: "{host} SEO raporu: puan {score}{change}",
+    reportHeading: "{host} için SEO raporunuz",
     unreachableSubject: "{host} adresine ulaşamadık: {title}",
     unreachableLine:
       "{host} için son kontrolde site yerine bir hata sayfası geldi; bu yüzden puan verilmedi ve hiçbir sorun düzeltildi ya da yeni olarak işaretlenmedi.",
@@ -1845,6 +1857,7 @@ const STRINGS = {
     loginCta: "Masuk ke laporan SEO Anda",
     loginNote: "Tautan berlaku {minutes} menit. Jika Anda tidak memintanya, abaikan email ini.",
     reportSubject: "Laporan SEO {host}: skor {score}{change}",
+    reportHeading: "Laporan SEO Anda untuk {host}",
     unreachableSubject: "Kami tidak dapat menjangkau {host}: {title}",
     unreachableLine:
       "Pemeriksaan terakhir {host} mendapatkan halaman error, bukan situsnya, jadi tidak diberi skor dan tidak ada masalah yang ditandai sebagai diperbaiki atau baru.",
@@ -1986,6 +1999,7 @@ const STRINGS = {
     loginCta: "SEO 보고서에 로그인",
     loginNote: "링크는 {minutes}분 동안 유효합니다. 요청하지 않았다면 이 이메일을 무시하세요.",
     reportSubject: "{host} SEO 보고서: 점수 {score}{change}",
+    reportHeading: "{host}의 SEO 보고서",
     unreachableSubject: "{host}에 접속할 수 없었습니다: {title}",
     unreachableLine:
       "{host}의 최근 점검에서 사이트 대신 오류 페이지가 반환되어 점수를 매기지 않았으며, 해결되었거나 새로 생긴 문제로 표시된 항목도 없습니다.",
@@ -2125,6 +2139,7 @@ const STRINGS = {
     loginCta: "登录查看 SEO 报告",
     loginNote: "链接 {minutes} 分钟内有效。如果不是您本人申请，请忽略此邮件。",
     reportSubject: "{host} SEO 报告：得分 {score}{change}",
+    reportHeading: "{host} 的 SEO 报告",
     unreachableSubject: "我们无法访问 {host}：{title}",
     unreachableLine:
       "最近一次对 {host} 的检查收到的是错误页面而不是网站本身，因此没有评分，也没有问题被标记为已修复或新问题。",
@@ -2265,6 +2280,7 @@ const STRINGS = {
     loginCta: "سجّل الدخول إلى تقارير SEO",
     loginNote: "يعمل الرابط لمدة {minutes} دقيقة. إذا لم تطلبه، فتجاهل هذه الرسالة.",
     reportSubject: "تقرير SEO لموقع {host}: الدرجة {score}{change}",
+    reportHeading: "تقرير SEO الخاص بموقع {host}",
     unreachableSubject: "تعذّر علينا الوصول إلى {host}: {title}",
     unreachableLine:
       "حصل آخر فحص لـ {host} على صفحة خطأ بدلًا من الموقع، لذلك لم يُمنح درجة ولم تُعلَّم أي مشكلة على أنها مُصلحة أو جديدة.",

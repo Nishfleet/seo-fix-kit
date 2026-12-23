@@ -57,7 +57,9 @@ export function buildAutopilotEmail(
           `${leftChanged} changes didn't show on the live page and couldn't be undone, so they're still in your CMS. Open the report and use Try undo again.`
         );
   const reason = paused ? t(paused) : "";
-  const why = t(`You get this because Autopilot is on for ${site}. Any change can be undone from the report.`);
+  const why = paused
+    ? t(`You get this because Autopilot paused itself on ${site}. Any change can be undone from the report.`)
+    : t(`You get this because Autopilot is on for ${site}. Any change can be undone from the report.`);
   const cta = paused ? t("Turn Autopilot back on") : t("See every change");
   const stop = t("Stop audit emails");
   const html = [

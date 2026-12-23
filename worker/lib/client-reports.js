@@ -1,6 +1,7 @@
 import {
   EMAIL_NEW_COLORS,
   emailButton,
+  emailDetails,
   emailEyebrow,
   emailFootnote,
   emailHeading,
@@ -161,7 +162,11 @@ export function buildClientReportEmail({
   ].filter(Boolean);
   const sentBy = t("sentBy", { agency });
   const summaryParts = summaryEmailParts(summary);
+  const heading = served ? subject : t("reportHeading", { host });
+  const scoreRow = served ? [] : [[t("seoScore"), `${score}/100${change}`]];
   const html = [
+    emailHeading(heading),
+    emailDetails(scoreRow),
     ...lines.map((line) => `<p style="margin:0 0 14px">${emailKeepDomains(escapeHtml(line))}</p>`),
     summaryParts.html,
     emailButton(shareUrl, t("openTheReport"), clientLayoutText(t), { accent: branding.brandColor || "" }),
@@ -182,6 +187,8 @@ export function buildClientReportEmail({
     html:
       look === "new"
         ? newLookClientHtml({
+            heading,
+            scoreRow,
             lines,
             summary,
             shareUrl,
@@ -199,7 +206,7 @@ export function buildClientReportEmail({
   };
 }
 
-function newLookClientHtml({ lines, summary, shareUrl, pdfUrl, unsubscribeUrl, sentBy, t, accent }) {
+function newLookClientHtml({ heading, scoreRow, lines, summary, shareUrl, pdfUrl, unsubscribeUrl, sentBy, t, accent }) {
   const NL = EMAIL_NEW_COLORS;
   const ui = { look: "new", accent };
   const groups = summary?.headline
@@ -228,6 +235,8 @@ function newLookClientHtml({ lines, summary, shareUrl, pdfUrl, unsubscribeUrl, s
       ].join("")
     : "";
   return [
+    emailHeading(heading, ui),
+    emailDetails(scoreRow, ui),
     ...lines.map((line) => emailText(line, ui)),
     summaryHtml,
     emailButton(shareUrl, t("openTheReport"), clientLayoutText(t), ui),

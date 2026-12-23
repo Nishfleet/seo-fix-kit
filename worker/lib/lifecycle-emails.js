@@ -72,6 +72,7 @@ function render({
   listMark = "✓",
   numbered = false,
   details = [],
+  detailsFirst = false,
   stopLabel = "Stop these emails"
 }) {
   const copy = {
@@ -86,8 +87,9 @@ function render({
   const html = [
     emailEyebrow(t(eyebrow)),
     emailHeading(copy.headline),
+    detailsFirst ? emailDetails(copy.details) : "",
     ...copy.paragraphs.map((text) => emailText(text)),
-    emailDetails(copy.details),
+    detailsFirst ? "" : emailDetails(copy.details),
     copy.bullets.length ? emailList(copy.bullets, { mark: listMark, numbered }) : "",
     emailButton(cta.href, copy.label, t),
     emailFootnote(copy.why, { unsubscribeUrl, unsubscribeLabel: copy.stop })
@@ -95,8 +97,11 @@ function render({
   const text = [
     copy.headline,
     "",
+    ...(detailsFirst && copy.details.length ? [...copy.details.map(([label, value]) => `${label}: ${value}`), ""] : []),
     ...copy.paragraphs,
-    ...(copy.details.length ? ["", ...copy.details.map(([label, value]) => `${label}: ${value}`)] : []),
+    ...(!detailsFirst && copy.details.length
+      ? ["", ...copy.details.map(([label, value]) => `${label}: ${value}`)]
+      : []),
     ...copy.bullets.map(([title, detail], index) => `- ${numbered ? `${index + 1}. ` : ""}${title} ${detail}`),
     "",
     `${copy.label}: ${cta.href}`,
@@ -267,6 +272,7 @@ function buildPaymentFailed({
       ["Amount", priceLabel({ amountMinor, currency }, t)],
       ["Failed on", dateLabel(failedAt, t)]
     ].filter(([, value]) => value),
+    detailsFirst: true,
     cta: shopify
       ? { href: `${appOrigin}/beta/billing`, label: "Open billing" }
       : { href: `${appOrigin}/beta/billing`, label: "Update payment details" },

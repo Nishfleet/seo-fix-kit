@@ -27,7 +27,7 @@ import { cleanCommentBody, portalDiscussionHtml, withPortalDiscussion } from "..
 import { distinctFixes } from "../../shared/fix-patterns.js";
 import { proposalScore } from "../../shared/proposal-scope.js";
 import { PROPOSAL_ANSWERS, cleanNextStepOn, followUpDue } from "../../shared/proposal-follow-up.js";
-import { emailButton, emailText } from "../../shared/email-layout.js";
+import { emailButton, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { REPORT_LANGUAGES } from "../../shared/report-language.js";
 import { buildWhiteLabelReportHtml } from "../../shared/white-label-report.js";
@@ -562,7 +562,7 @@ export async function addPortalUser(request, env, params) {
         preheader: t("invitePreheader", { host }),
         tag: "client-portal-invite",
         text: `${bodyLine}\n\n${t("inviteSignIn")} ${portalUrl}`,
-        html: `${emailText(bodyHtml, { html: true })}${emailButton(portalUrl, t("inviteCta"), clientLayoutText(t))}${emailText(t("inviteSignIn"), { size: 14, tone: "muted" })}`
+        html: `${emailText(bodyHtml, { html: true })}${emailButton(portalUrl, t("inviteCta"), clientLayoutText(t), { accent: branding.brandColor || "" })}${emailText(t("inviteSignIn"), { size: 14, tone: "muted" })}`
       }).then(
         () => true,
         () => false
@@ -1459,16 +1459,17 @@ export async function clientPortal(request, env, _params, origin, ctx) {
       const { language } = await clientLocaleFor(env, owner, userHosts[0].host);
       const t = (key, vars) => clientText(language, key, vars);
       const note = t("loginNote", { minutes: LOGIN_MINUTES });
+      const subject = t("loginSubject", { agency: sender.brandName || branding.agencyName });
       await sendWorkerEmailWithRetry(env, {
         sender,
         brand: clientEmailBrand(branding, sender),
         to: userEmail,
         language,
-        subject: t("loginSubject", { agency: sender.brandName || branding.agencyName }),
+        subject,
         preheader: t("loginPreheader", { minutes: LOGIN_MINUTES }),
         tag: "client-portal-login",
         text: `${t("loginCta")}: ${link}\n\n${note}`,
-        html: `${emailButton(link, t("loginCta"), clientLayoutText(t))}${emailText(note, { size: 14, tone: "muted" })}`
+        html: `${emailHeading(subject)}${emailText(note)}${emailButton(link, t("loginCta"), clientLayoutText(t), { accent: branding.brandColor || "" })}`
       }).catch((error) => console.error("Client portal sign-in email failed", owner, error?.message || error));
     }
     return htmlResponse(login({ sent: true, email: userEmail }));

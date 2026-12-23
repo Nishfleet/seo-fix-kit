@@ -980,7 +980,28 @@ test("emails agree with themselves: counts, dates, plurals, labels and links", a
   assert.match(movedNew.html, />82 <span[^>]*>out of 100 \(\+6\)<\/span>/);
   const flat = await en(audit({ reportDelta: delta() }));
   assert.match(flat.html, />Fixed<\/div>/, "with no change at all the zero rows stay");
-  assert.match(flat.html, />82 <span[^>]*>out of 100<\/span>/);
+  assert.match(
+    flat.html,
+    />82<\/div><div class="sfk-muted"[^>]*><span style="white-space:nowrap">out of 100<\/span><\/div>/
+  );
+  const four = await en(audit({ reportDelta: delta({ scoreDelta: 6, fixed: 2, added: 1 }) }));
+  assert.match(
+    four.html,
+    />82<\/div><div class="sfk-muted"[^>]*><span style="white-space:nowrap">out of 100<\/span> <span style="white-space:nowrap">\(\+6\)<\/span><\/div>/,
+    "with four stats the score note sits on its own line and never breaks inside a phrase"
+  );
+  assert.doesNotMatch(four.html, /out of 100 \(\+6\)/);
+  assert.match(paused.text, /^You get this because Autopilot paused itself on acme\.dev\./m);
+  assert.doesNotMatch(paused.text, /Autopilot is on for/);
+  assert.match(autopilot.text, /You get this because Autopilot is on for acme\.dev\./);
+  for (const build of [BUILDS.buildPaymentFailed[0], BUILDS.buildPaymentFailed[2], BUILDS.buildPaymentFailed[3]]) {
+    const { html } = await en(build);
+    assert.match(
+      html,
+      /payment[^<]*<\/p><table[^>]*>.*?>Failed on<\/td>.*?<\/table><p class="sfk-ink"/,
+      "the amount and date sit right under the heading, as on receipts"
+    );
+  }
   const oneRecord = await en(OWNER_BUILDS.buildDeletionEmail[1]);
   assert.match(oneRecord.text, /We kept your payment record, which/);
   assert.match(
