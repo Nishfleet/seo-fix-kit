@@ -3,7 +3,8 @@
    file changes nothing. Values and rules: /mnt/project-files/ui-polish/redesign/new-look-guide.md. */
 
 :root[data-look="new"] .app-shell,
-:root[data-look="new"] .app-more {
+:root[data-look="new"] .app-more,
+:root[data-look="new"] .coach-layer {
   color-scheme: light;
 
   --ink: #1a2b42;
@@ -1627,7 +1628,8 @@
 }
 
 :root[data-look="new"]:not([data-theme="light"]) .app-shell,
-:root[data-look="new"]:not([data-theme="light"]) .app-more {
+:root[data-look="new"]:not([data-theme="light"]) .app-more,
+:root[data-look="new"]:not([data-theme="light"]) .coach-layer {
   color-scheme: dark;
 
   --ink: #e8edf4;
