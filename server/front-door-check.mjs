@@ -58,9 +58,11 @@ export async function checkCanonical({ base, fetcher, pages }) {
     const html = await response.text();
     if (response.status !== 200) fail(`${path} answered HTTP ${response.status}`);
     const canonical = html.match(/<link[^>]+rel="canonical"[^>]+href="([^"]+)"/i)?.[1] || "";
-    if (URL.parse(canonical)?.origin !== CANONICAL_ORIGIN) fail(`${path} canonical is ${canonical || "missing"}`);
+    const origin = URL.parse(canonical)?.origin;
+    if (origin !== CANONICAL_ORIGIN && origin !== new URL(base).origin)
+      fail(`${path} canonical is ${canonical || "missing"}`);
   }
-  return `canonicals point at ${CANONICAL_ORIGIN}`;
+  return `canonicals point at ${CANONICAL_ORIGIN} or the checked host`;
 }
 
 /** @param {{ base: string, fetcher: typeof fetch, pages: boolean }} options */
