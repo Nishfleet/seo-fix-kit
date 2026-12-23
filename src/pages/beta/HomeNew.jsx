@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { LoadError } from "../../components/AppStates.jsx";
+import { SidePanel } from "../../components/SidePanel.jsx";
 import { Card, Columns, Figure, LoadingState, Panel, SectionHead, Segmented } from "../../components/look/Look.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { SiteRows } from "../../components/look/SiteRows.jsx";
@@ -396,7 +397,7 @@ export function HomeNew({
           <span aria-live="polite" className="nl-caption nl-refreshing">
             {refreshing ? "Updating…" : ""}
           </span>
-          {loaded && hasReports && !showAudit && (
+          {loaded && hasReports && (
             <button className="app-button" onClick={onOpenAudit} type="button">
               Run an audit
             </button>
@@ -421,18 +422,15 @@ export function HomeNew({
       {status === "error" && <LoadError message={message} onRetry={onRetry} />}
       {notice}
 
-      {loaded && showAudit && (
-        <Panel
-          actions={
-            hasReports ? (
-              <button className="app-button-secondary" onClick={onCloseAudit} type="button">
-                Close
-              </button>
-            ) : null
-          }
-          className="nl-home-audit"
-          title={hasReports && !["loading", "done"].includes(auditRun?.status || "") ? "New audit" : undefined}
-        >
+      {loaded && showAudit && hasReports && (
+        <SidePanel className="nl-audit-sheet" onClose={onCloseAudit} title="New audit">
+          <div id="new-audit" ref={auditRef}>
+            {auditPanel}
+          </div>
+        </SidePanel>
+      )}
+      {loaded && showAudit && !hasReports && (
+        <Panel className="nl-home-audit">
           <Card>
             <div id="new-audit" ref={auditRef}>
               {auditPanel}
