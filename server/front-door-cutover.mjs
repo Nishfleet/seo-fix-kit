@@ -5,6 +5,9 @@
  *                                           proxied CNAMEs, then wait up to 10 minutes for Pages to answer;
  *                                           if it doesn't, or any step fails, the Worker domains come back.
  * node server/front-door-cutover.mjs worker  put the Worker domains back and take Pages off them.
+ * node server/front-door-cutover.mjs trial   put the spare name edge.seofixkit.com on Pages (CNAME and Pages
+ *                                           domain) and check it, so the speed can be measured first.
+ * node server/front-door-cutover.mjs trial-off  take the spare name off again.
  *
  * Needs CLOUDFLARE_API_TOKEN (Workers Scripts, Cloudflare Pages and DNS edit) and CLOUDFLARE_ACCOUNT_ID.
  * Only the A, AAAA and CNAME records of the two names are touched; mail records are never read for change.
@@ -14,6 +17,7 @@ import { pathToFileURL } from "node:url";
 import { runFrontDoorChecks } from "./front-door-check.mjs";
 
 export const HOSTS = ["seofixkit.com", "www.seofixkit.com"];
+export const TRIAL_HOST = "edge.seofixkit.com";
 export const WORKER = "seo-fix-kit";
 export const PAGES_PROJECT = "seo-fix-kit-edge";
 export const PAGES_TARGET = `${PAGES_PROJECT}.pages.dev`;
@@ -140,10 +144,15 @@ export async function toPages(api, zoneId, { fetcher = fetch, waitMs = WAIT_MS, 
     await api.addCname(zoneId, host);
     log(`Added proxied CNAME ${host} -> ${PAGES_TARGET}`);
   }
+  return waitForPages(api, HOSTS, { fetcher, waitMs, pollMs });
+}
+
+/** @description Polls until Pages calls every name active and answers for it, or the wait runs out. */
+export async function waitForPages(api, hosts, { fetcher = fetch, waitMs = WAIT_MS, pollMs = POLL_MS } = {}) {
   const deadline = Date.now() + waitMs;
   const live = new Set();
   while (Date.now() < deadline) {
-    for (const host of HOSTS) {
+    for (const host of hosts) {
       if (live.has(host)) continue;
       const domain = await api.pagesDomain(host).catch(() => null);
       if (domain?.status !== "active" && domain?.status !== "initializing")
@@ -153,15 +162,48 @@ export async function toPages(api, zoneId, { fetcher = fetch, waitMs = WAIT_MS, 
         log(`${host} is answered by Pages`);
       } else log(`${host}: Pages says ${domain?.status || "unknown"}`);
     }
-    if (live.size === HOSTS.length) return true;
+    if (live.size === hosts.length) return true;
     await sleep(pollMs);
   }
   return false;
 }
 
+/** @description Puts the spare name on the Pages front door, for measuring before the live names move. */
+export async function addTrial(api, zoneId, { fetcher = fetch, waitMs = WAIT_MS, pollMs = POLL_MS } = {}) {
+  const routing = (await api.records(zoneId, TRIAL_HOST)).filter((record) => ROUTING_TYPES.has(record.type));
+  const ours = routing.some((record) => record.type === "CNAME" && record.content === PAGES_TARGET);
+  if (!ours && routing.length)
+    throw new Error(`${TRIAL_HOST} already has ${routing.map((r) => r.type).join(", ")} records`);
+  const pagesNames = new Set((await api.pagesDomains()).map((d) => d.name));
+  if (!pagesNames.has(TRIAL_HOST)) {
+    await api.addPagesDomain(TRIAL_HOST);
+    log(`Added ${TRIAL_HOST} to the Pages project`);
+  }
+  if (!ours) {
+    await api.addCname(zoneId, TRIAL_HOST);
+    log(`Added proxied CNAME ${TRIAL_HOST} -> ${PAGES_TARGET}`);
+  }
+  return waitForPages(api, [TRIAL_HOST], { fetcher, waitMs, pollMs });
+}
+
+/** @description Takes the spare name off Pages and removes only the CNAME this script added. */
+export async function dropTrial(api, zoneId) {
+  for (const record of await api.records(zoneId, TRIAL_HOST)) {
+    if (record.type !== "CNAME" || record.content !== PAGES_TARGET) continue;
+    await api.dropRecord(zoneId, record.id);
+    log(`Removed CNAME ${TRIAL_HOST} -> ${PAGES_TARGET}`);
+  }
+  const pagesNames = new Set((await api.pagesDomains()).map((d) => d.name));
+  if (pagesNames.has(TRIAL_HOST)) {
+    await api.dropPagesDomain(TRIAL_HOST);
+    log(`Took ${TRIAL_HOST} off the Pages project`);
+  }
+}
+
 async function main() {
   const direction = process.argv[2];
-  if (direction !== "pages" && direction !== "worker") throw new Error("Usage: front-door-cutover.mjs pages|worker");
+  if (!["pages", "worker", "trial", "trial-off"].includes(direction))
+    throw new Error("Usage: front-door-cutover.mjs pages|worker|trial|trial-off");
   const token = process.env.CLOUDFLARE_API_TOKEN || "";
   const account = process.env.CLOUDFLARE_ACCOUNT_ID || "";
   if (!token || !account) throw new Error("CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are needed");
@@ -169,6 +211,19 @@ async function main() {
   const zone = await api.zone(HOSTS[0]);
   if (!zone?.id) throw new Error(`No zone found for ${HOSTS[0]}`);
   await snapshot(api, zone.id);
+
+  if (direction === "trial") {
+    if (!(await addTrial(api, zone.id))) throw new Error(`Pages did not answer for ${TRIAL_HOST} within 10 minutes`);
+    if ((await runFrontDoorChecks(`https://${TRIAL_HOST}`, { pages: true })) > 0)
+      throw new Error(`${TRIAL_HOST} failed its checks`);
+    log(`${TRIAL_HOST} runs through the Pages front door; seofixkit.com and www are unchanged.`);
+    return;
+  }
+  if (direction === "trial-off") {
+    await dropTrial(api, zone.id);
+    log(`${TRIAL_HOST} is off the Pages front door.`);
+    return;
+  }
 
   if (direction === "worker") {
     await toWorker(api, zone.id);
