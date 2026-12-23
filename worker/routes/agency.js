@@ -982,7 +982,8 @@ export async function showProposal(request, env, params, origin, ctx) {
         origin,
         label: clientText("en", "proposalEyebrow"),
         title: "This proposal isn’t available",
-        message: "This proposal link was not found or was withdrawn. Ask the sender for a new link."
+        message: "This proposal link was not found or was withdrawn. Ask the sender for a new link.",
+        social: { title: clientText("en", "proposalEyebrow"), description: clientText("en", "proposalNotFound") }
       }),
       404
     );

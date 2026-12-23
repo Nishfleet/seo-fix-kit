@@ -272,6 +272,12 @@ test("a proposal page shows scope and price, and tells the agency once on the cl
   assert.ok(html.includes("Missing structured data"));
   assert.ok(html.includes("Book a call"));
   assert.ok(html.includes(">75<"), "the score after is the report score plus the listed gains");
+  const og = html.slice(0, html.indexOf("</head>"));
+  assert.match(og, /<meta property="og:type" content="website" \/>/);
+  assert.match(og, /<meta property="og:site_name" content="[^"]+" \/>/);
+  assert.match(og, /<meta property="og:title" content="SEO repair plan for Client Co" \/>/);
+  assert.match(og, /<meta property="og:description" content="SEO score \d+ → 75 · \$1,200" \/>/);
+  assert.match(og, /<meta name="twitter:card" content="summary" \/>/);
   assert.equal(opened(), 0);
   assert.equal(db.rows(`SELECT first_viewed_at FROM agency_proposals`)[0].first_viewed_at, null);
   await call("GET", `/p/${proposal.id}?preview=1`, null, { cookie: "" });
@@ -292,7 +298,12 @@ test("a proposal page shows scope and price, and tells the agency once on the cl
     400
   );
   await call("DELETE", `/api/agency/proposals/${proposal.id}`);
-  assert.equal((await call("GET", `/p/${proposal.id}`)).status, 404);
+  const withdrawn = await call("GET", `/p/${proposal.id}`);
+  assert.equal(withdrawn.status, 404);
+  const goneHead = (await withdrawn.text()).split("</head>")[0];
+  assert.match(goneHead, /<meta property="og:title" content="Proposal" \/>/);
+  assert.match(goneHead, /<meta property="og:description" content="This proposal isn’t available" \/>/);
+  assert.doesNotMatch(goneHead, /Client Co|1,200|SEO repair plan/);
 });
 
 test("a proposal sent before problems were grouped shows each problem once and the score its lines add up to", async () => {

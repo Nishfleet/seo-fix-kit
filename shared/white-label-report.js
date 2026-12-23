@@ -20,7 +20,7 @@ import { reportReviewThemes } from "./review-themes.js";
 const DEFAULT_BRAND_COLOR = "#163f5f";
 const DEFAULT_ACCENT_COLOR = "#0f9f6e";
 
-export { brandHeader, fullHtml, metric, withAbsoluteLogo };
+export { brandHeader, fullHtml, metric, socialMeta, withAbsoluteLogo };
 
 export { dayLabel, implementationLine, peerBenchmarkSection, rangeLabel, sourceNote };
 
@@ -298,7 +298,9 @@ export function buildWhiteLabelReportHtml({
 
         ${crawled(growthOpportunitiesSection(growthOpportunities), "Audit data")}
 
-        <section class="section cl-old">
+        ${
+          repairPlan.length || !topFindings.length
+            ? `<section class="section cl-old">
           <div class="section-title">
             <p class="eyebrow cl-old">${escapeHtml(t("actionPlan"))}</p>
             <h2>${escapeHtml(t("fixInOrder"))}</h2>
@@ -318,7 +320,9 @@ export function buildWhiteLabelReportHtml({
                   .join("")}</ol>`
               : `<p class="muted">${escapeHtml(t("nothingToFix"))}</p>`
           }
-        </section>
+        </section>`
+            : ""
+        }
 
         <section class="section page-break">
           <div class="section-title">

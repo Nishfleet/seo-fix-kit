@@ -110,9 +110,21 @@ export default function SharedBrief({ pathname }) {
   return (
     <main className={`beta-shell shared-brief${state.status === "error" ? " shared-brief-gone" : ""}`}>
       <header className="shared-brief-head">
-        <a className="app-brand" href="/">
-          SEO Fix Kit
-        </a>
+        {state.status === "error" ? (
+          <a className="shared-brief-lockup" href="/">
+            <span className="shared-brief-tile" aria-hidden="true">
+              SF
+            </span>
+            <span>
+              <strong>SEO Fix Kit</strong>
+              <span>Shared brief</span>
+            </span>
+          </a>
+        ) : (
+          <a className="app-brand" href="/">
+            SEO Fix Kit
+          </a>
+        )}
         {data && <span className="beta-eyebrow">{editable ? "Shared to write" : "Shared to view"}</span>}
       </header>
       {state.status === "error" ? (

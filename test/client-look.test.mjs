@@ -154,6 +154,40 @@ test("a dead shared brief link matches the report and proposal unavailable pages
   assert.match(card, /max-width: 400px;/);
   assert.match(css, /\.shared-brief-gone \.shared-brief-error h1 \{[^}]*font-size: 22px;/);
   assert.match(css, /\.shared-brief-gone \.shared-brief-error \.form-message\.error \{[^}]*font-size: 15px;/);
+  assert.match(
+    jsx,
+    /<span className="shared-brief-tile" aria-hidden="true">\s*SF\s*<\/span>\s*<span>\s*<strong>SEO Fix Kit<\/strong>\s*<span>Shared brief<\/span>/,
+    "the dead brief page carries the tile, name and subtitle like the dead report page"
+  );
+  assert.match(
+    css,
+    /@media \(max-width: 560px\) \{\s*\.shared-brief-gone \.shared-brief-head \{\s*justify-content: flex-start;/
+  );
+});
+
+test("the report leaves out an empty fix list when it has findings, and says nothing to fix only when there are none", () => {
+  const findings = [{ title: "Missing title", severity: "critical", fix: "Add one." }];
+  const withFindings = buildWhiteLabelReportHtml({
+    branding,
+    report: { url: "https://a.example/", score: 70, findings }
+  });
+  assert.doesNotMatch(withFindings, new RegExp(clientText("en", "nothingToFix")));
+  assert.doesNotMatch(withFindings, new RegExp(`<h2>${clientText("en", "fixInOrder")}</h2>`));
+  const clean = buildWhiteLabelReportHtml({
+    branding,
+    report: { url: "https://a.example/", score: 100, findings: [] }
+  });
+  assert.match(clean, new RegExp(clientText("en", "nothingToFix")));
+  const planned = buildWhiteLabelReportHtml({
+    branding,
+    report: {
+      url: "https://a.example/",
+      score: 70,
+      findings,
+      repairPlan: [{ title: "Missing title", fix: "Add one." }]
+    }
+  });
+  assert.match(planned, new RegExp(`<h2>${clientText("en", "fixInOrder")}</h2>`));
 });
 
 test("a proposal shows today's score and the score after the work together", () => {
@@ -291,7 +325,7 @@ test("a proposal in the new look shows the price once, capitalises severity and 
   const booked = { ...base, score: 71, projectedScore: 88, bookingUrl: "https://cal.example/x" };
   const html = proposalHtml({ branding, proposal: booked });
   assert.doesNotMatch(html, /<span>Price<\/span><\/div>/, "the price shows once, in the Price block");
-  assert.equal(html.match(/\$1,200/g).length, 1);
+  assert.equal(html.slice(html.indexOf("</head>")).match(/\$1,200/g).length, 1);
   assert.doesNotMatch(html, /Score gain/, "the stats row doesn't repeat the score hero");
   assert.match(html, /<span class="cl-sev">critical<\/span>/);
   assert.match(html, /\.cl-sev \{ text-transform: capitalize; \}/);
@@ -304,7 +338,12 @@ test("a proposal in the new look shows the price once, capitalises severity and 
   assert.match(custom, /class="notice next-step"/);
   assert.doesNotMatch(custom, /class="nl-only next-step-line"/);
   const flat = proposalHtml({ branding, proposal: { ...base, score: 80, projectedScore: 80 } });
-  assert.equal(flat.match(/\$1,200/g).length, 1);
+  assert.equal(flat.slice(flat.indexOf("</head>")).match(/\$1,200/g).length, 1);
+  assert.match(
+    flat,
+    /<meta property="og:description" content="SEO score 80 · \$1,200" \/>/,
+    "no arrow when the score stays"
+  );
   assert.match(flat, /class="notice next-step"/);
 });
 

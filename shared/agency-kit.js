@@ -11,6 +11,7 @@ import {
   implementationLine,
   metric,
   normalizeBrandingInput,
+  socialMeta,
   sourceNote,
   withAbsoluteLogo
 } from "./white-label-report.js";
@@ -196,12 +197,13 @@ const PAGE_CSS = `<style>
   .intake-form .trap { left: -9999px; position: absolute; }
 </style>`;
 
-function page({ title, branding, origin, body, t = clientTranslator("en"), label = "" }) {
+function page({ title, branding, origin, body, t = clientTranslator("en"), label = "", social = null }) {
   const brand = withAbsoluteLogo(normalizeBrandingInput(branding), origin);
   return fullHtml({
     title,
     branding: brand,
     language: t.language,
+    social: social ? socialMeta({ branding: brand, ...social }) : "",
     body: `${PAGE_CSS}<main class="shell">${brandHeader(brand, t, label)}${body}</main>`
   });
 }
@@ -244,12 +246,22 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
     !proposal.answer && !String(proposal.nextStep || "").trim() && bookDay
       ? formatClientDate(bookDay, { locale: /^en\b/i.test(bookTag) ? "en-GB" : bookTag, timeZone: "UTC", time: false })
       : "";
+  const scoreTo = proposal.projectedScore ?? proposal.score;
+  const ogScore =
+    proposal.score == null
+      ? ""
+      : `${t("seoScore")} ${proposal.score}${scoreTo != null && scoreTo !== proposal.score ? ` → ${scoreTo}` : ""}`;
+  const ogPrice = Number(proposal.priceCents) > 0 ? formatMoney(proposal.priceCents, proposal.currency) : "";
   return page({
     title: t("proposalTitle", { title: proposal.title, client }),
     branding: brand,
     origin,
     t,
     label: t("proposalEyebrow"),
+    social: {
+      title: client && !namedInTitle ? t("proposalTitle", { title: proposal.title, client }) : proposal.title,
+      description: [ogScore, ogPrice].filter(Boolean).join(" · ") || t("proposalBy", { agency: brand.agencyName })
+    },
     body: `
     <section class="cover">
       <div>
@@ -441,7 +453,15 @@ export function portalFixesHtml({ fixes = [], action, csrf, notice = "" }) {
     </section>`;
 }
 
-export function portalMessageHtml({ branding = {}, origin = "", title, message, locale = null, label = "" }) {
+export function portalMessageHtml({
+  branding = {},
+  origin = "",
+  title,
+  message,
+  locale = null,
+  label = "",
+  social = null
+}) {
   const t = clientTranslator(locale?.language);
   return page({
     title,
@@ -449,6 +469,7 @@ export function portalMessageHtml({ branding = {}, origin = "", title, message, 
     origin,
     t,
     label: label || t("clientPortal"),
+    social,
     body: `<section class="section cl-message"><div class="section-title"><h2>${escapeHtml(title)}</h2></div><p>${escapeHtml(message)}</p></section>`
   });
 }
