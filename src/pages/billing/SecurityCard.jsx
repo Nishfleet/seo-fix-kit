@@ -29,7 +29,8 @@ const METHODS = {
   "email-link": "Email link",
   "invite-code": "Invite code",
   shopify: "Shopify",
-  founder: "Support"
+  founder: "Support",
+  support: "Support"
 };
 
 const regionNames =

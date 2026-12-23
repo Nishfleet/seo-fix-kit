@@ -395,7 +395,7 @@ and otherwise once a year.
 
 | Area | Names | Rotate by |
 | --- | --- | --- |
-| Admin and sessions | `ADMIN_EXPORT_TOKEN`, `SEOFIXKIT_COOKIE_SECRET`, `BETA_ACCESS_PASSWORD`, `INTERNAL_EMAIL_TOKEN` | Setting a new value. Rotating the cookie secret signs everyone out. |
+| Admin and sessions | `ADMIN_EXPORT_TOKEN`, `SEOFIXKIT_COOKIE_SECRET`, `BETA_ACCESS_PASSWORD`, `INTERNAL_EMAIL_TOKEN` | Setting a new value. Rotating the cookie secret signs everyone out. `BETA_ACCESS_PASSWORD` signs in founder emails only. |
 | Encryption at rest | `FIX_APPLY_ENCRYPTION_KEY`, `GOOGLE_TOKEN_KEY` | Do not rotate casually: stored CMS and Google tokens become unreadable and customers must reconnect. |
 | Payments | `DODO_SEOFIXKIT_API_KEY`, `DODO_SEOFIXKIT_WEBHOOK_SECRET`, `DODO_SEOFIXKIT_WEBHOOK_KEY`, `DODO_SEOFIXKIT_BRAND_ID`, `DODO_SEOFIXKIT_BUSINESS_ID`, `DODO_SEOFIXKIT_PRODUCT_*_ID`, `DODO_SEOFIXKIT_ENVIRONMENT` | Dodo dashboard, Developer: new key, update secret, delete old key. |
 | GitHub fix PRs | `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_PRIVATE_KEY` | GitHub App settings: new private key or client secret, update, revoke old. |
