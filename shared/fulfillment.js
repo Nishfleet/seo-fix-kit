@@ -140,7 +140,7 @@ function salesLines(sales, subscriptions, revenue) {
     `Sign-ins: ${sales.signIns}, audits finished: ${sales.auditsCompleted}`,
     `Fix Pack checkouts: ${sales.fixPackCheckouts} started, ${sales.fixPacksPaid} paid`,
     `Plan checkouts: ${sales.planCheckouts} started, ${sales.plansStarted} plans started`,
-    `Fix Packs delivered and kept, all time: ${sales.fixPacksKept}`,
+    `Fix Packs delivered and kept: ${sales.fixPacksKept7d} in the last 7 days, ${sales.fixPacksKeptAllTime} all time`,
     ...revenueLines(revenue)
   ];
 }

@@ -307,11 +307,11 @@ test("the admin endpoint and the digest show real MRR, yearly at a twelfth, plus
     snapshot: {
       openPaid: 0,
       overdue: 0,
-      sales: { fixPacksKept: 0 },
+      sales: { fixPacksKept7d: 0, fixPacksKeptAllTime: 3 },
       revenue
     }
   });
-  assert.match(email.text, /Fix Packs delivered and kept, all time: 0\nMRR \$83 from 1 accounts/);
+  assert.match(email.text, /Fix Packs delivered and kept: 0 in the last 7 days, 3 all time\nMRR \$83 from 1 accounts/);
   assert.match(email.text, /Fix Packs, 30 days: 1 refunded \(100%\), 0 disputed \(0%\) of 1 paid/);
 });
 

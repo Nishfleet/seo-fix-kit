@@ -119,10 +119,14 @@ const FixRequestAdminBody = body(
 const FUNNEL_MAX_DAYS = 90;
 const FUNNEL_DEFAULT_DAYS = 7;
 
+/** @param {string | null} raw
+ * @returns {number | null}
+ */
 function funnelWindowDays(raw) {
-  const days = Math.floor(Number(raw));
-  if (raw == null || raw === "" || Number.isNaN(days)) return FUNNEL_DEFAULT_DAYS;
-  return Math.min(Math.max(days, 1), FUNNEL_MAX_DAYS);
+  if (raw == null || raw.trim() === "") return FUNNEL_DEFAULT_DAYS;
+  if (!/^\d+$/.test(raw.trim())) return null;
+  const days = Number(raw.trim());
+  return days >= 1 && days <= FUNNEL_MAX_DAYS ? days : null;
 }
 
 async function exportLeadsCsv(request, env) {
@@ -341,6 +345,12 @@ async function getFunnelSummary(request, env) {
 
   const url = new URL(request.url);
   const windowDays = funnelWindowDays(url.searchParams.get("windowDays"));
+  if (windowDays === null) {
+    return jsonNoStore(
+      { error: `windowDays must be a whole number from 1 to ${FUNNEL_MAX_DAYS}.`, field: "windowDays" },
+      400
+    );
+  }
   const summary = await summarizeAccessEvents(env, { windowMs: windowDays * 24 * 60 * 60 * 1000 });
 
   return jsonNoStore({
@@ -441,9 +451,13 @@ async function updateFixRequestAdmin(request, env) {
   const customerNote = keep(body.customerNote, existing.customer_note);
   const finalReportId = keep(body.finalReportId, existing.final_report_id);
   const statusReason = keep(body.statusReason, existing.status_reason);
+  const sentDeliveryUrl = typeof body.deliveryUrl === "string" ? body.deliveryUrl.trim() : "";
+  if (sentDeliveryUrl && !/^https:\/\//i.test(cleanUrlText(sentDeliveryUrl, 600))) {
+    return jsonNoStore({ error: "Use a full https:// link for the delivery link.", field: "deliveryUrl" }, 400);
+  }
   let deliveryUrl = cleanUrlText(keep(body.deliveryUrl, existing.delivery_url), 600);
-  const dueAt = cleanIsoDateText(keep(body.dueAt, existing.due_at));
-  const nextUpdateAt = cleanIsoDateText(keep(body.nextUpdateAt, existing.next_update_at));
+  const dueAt = cleanIsoDateText(keep(body.dueAt, existing.due_at)) || null;
+  const nextUpdateAt = cleanIsoDateText(keep(body.nextUpdateAt, existing.next_update_at)) || null;
   for (const [field, value, cleaned] of [
     ["dueAt", body.dueAt, dueAt],
     ["nextUpdateAt", body.nextUpdateAt, nextUpdateAt]
@@ -485,8 +499,8 @@ async function updateFixRequestAdmin(request, env) {
     );
   }
   const inProgressAt =
-    requestedStatus === "in_progress" && !existing.in_progress_at ? now : existing.in_progress_at || "";
-  const deliveredAt = requestedStatus === "delivered" && !existing.delivered_at ? now : existing.delivered_at || "";
+    requestedStatus === "in_progress" && !existing.in_progress_at ? now : existing.in_progress_at || null;
+  const deliveredAt = requestedStatus === "delivered" && !existing.delivered_at ? now : existing.delivered_at || null;
   const beforeAfterSummaryJson = finalReportStatus.beforeAfterSummary
     ? JSON.stringify(finalReportStatus.beforeAfterSummary)
     : existing.before_after_summary_json || "";
@@ -714,26 +728,32 @@ async function buildOpsSnapshot(env, options = {}) {
     (query) => query()
   );
   const weekAgo = isoSecondsFromNow(-7 * 24 * 60 * 60);
-  const [signIns, auditsCompleted, fixPackCheckouts, fixPacksPaid, planCheckouts, plansStarted, fixPacksKept] =
-    await runBounded(
-      [
-        () => countRows(env, "access_events", "step = 'session_created' AND created_at >= ?", [weekAgo]),
-        () => countRows(env, "audit_jobs", "status = 'completed' AND completed_at >= ?", [weekAgo]),
-        () => countRows(env, "fix_requests", "is_test = 0 AND checkout_created_at >= ?", [weekAgo]),
-        () => countRows(env, "fix_requests", "is_test = 0 AND payment_amount > 0 AND paid_at >= ?", [weekAgo]),
-        () => countRows(env, "plan_checkout_sessions", "checkout_created_at >= ?", [weekAgo]),
-        () => countRows(env, "offer_entitlements", "source LIKE 'dodo%' AND created_at >= ?", [weekAgo]),
-        () =>
-          countRows(
-            env,
-            "fix_requests",
-            `delivered_at IS NOT NULL AND is_test = 0 AND payment_amount > 0 AND refunded_at IS NULL AND (dispute_event IS
-              NULL OR dispute_event IN ('dispute.won', 'dispute.cancelled', 'dispute.expired'))`
-          )
-      ],
-      DIGEST_QUERY_CONCURRENCY,
-      (query) => query()
-    );
+  const testAnd = fixWhere ? `${fixWhere} AND ` : "";
+  const keptWhere = `delivered_at IS NOT NULL AND ${testAnd}payment_amount > 0 AND refunded_at IS NULL AND
+    (dispute_event IS NULL OR dispute_event IN ('dispute.won', 'dispute.cancelled', 'dispute.expired'))`;
+  const [
+    signIns,
+    auditsCompleted,
+    fixPackCheckouts,
+    fixPacksPaid,
+    planCheckouts,
+    plansStarted,
+    fixPacksKept7d,
+    fixPacksKeptAllTime
+  ] = await runBounded(
+    [
+      () => countRows(env, "access_events", "step = 'session_created' AND created_at >= ?", [weekAgo]),
+      () => countRows(env, "audit_jobs", "status = 'completed' AND completed_at >= ?", [weekAgo]),
+      () => countRows(env, "fix_requests", `${testAnd}checkout_created_at >= ?`, [weekAgo]),
+      () => countRows(env, "fix_requests", `${testAnd}payment_amount > 0 AND paid_at >= ?`, [weekAgo]),
+      () => countRows(env, "plan_checkout_sessions", "checkout_created_at >= ?", [weekAgo]),
+      () => countRows(env, "offer_entitlements", "source LIKE 'dodo%' AND created_at >= ?", [weekAgo]),
+      () => countRows(env, "fix_requests", `${keptWhere} AND delivered_at >= ?`, [weekAgo]),
+      () => countRows(env, "fix_requests", keptWhere)
+    ],
+    DIGEST_QUERY_CONCURRENCY,
+    (query) => query()
+  );
   return {
     openPaid,
     inProgress,
@@ -747,7 +767,16 @@ async function buildOpsSnapshot(env, options = {}) {
     queuedJobs,
     failedJobs24h,
     overdueSchedules,
-    sales: { signIns, auditsCompleted, fixPackCheckouts, fixPacksPaid, planCheckouts, plansStarted, fixPacksKept },
+    sales: {
+      signIns,
+      auditsCompleted,
+      fixPackCheckouts,
+      fixPacksPaid,
+      planCheckouts,
+      plansStarted,
+      fixPacksKept7d,
+      fixPacksKeptAllTime
+    },
     sources: await salesBySource(env, weekAgo),
     subscriptions: await subscriptionSummary(env, weekAgo),
     health: await accountHealth(env),
