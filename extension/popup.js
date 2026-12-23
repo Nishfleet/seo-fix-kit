@@ -8,6 +8,7 @@ import {
   assigneeNamer,
   clicksLine,
   clip,
+  fitEmail,
   shortDate
 } from "./account.js";
 
@@ -66,7 +67,7 @@ function row(check) {
   const label = el(
     "span",
     "sr-only",
-    check.status === "bad" ? "Error: " : check.status === "warn" ? "Warning: " : "Passed: "
+    { bad: "Error: ", warn: "Warning: ", notice: "Notice: " }[check.status] || "Passed: "
   );
   const body = el("div", "check-body");
   const text = el("span", "check-label", check.label);
@@ -161,9 +162,12 @@ function renderError(error) {
   accountBody.replaceChildren(box);
 }
 
+// The audit's three tiers keep three looks: a notice is information, never an amber warning.
+const FINDING_STATUS = { critical: "bad", warning: "warn" };
+
 function findingRow(finding, nameOf) {
   return row({
-    status: finding.severity === "critical" ? "bad" : "warn",
+    status: FINDING_STATUS[finding.severity] || "notice",
     label: finding.title,
     detail: finding.assignee ? assigneeLine(finding.assignee, nameOf) : ""
   });
@@ -310,30 +314,32 @@ function renderPage(token, data) {
   }
   const signedIn = el("p", "account-who");
   const email = String(data.account?.email || "");
-  const at = email.lastIndexOf("@");
   const who = el("span", "account-email", email ? "" : "Signed in");
+  let shown = null;
   if (email) {
     who.title = email;
-    who.append(el("span", "sr-only", "Signed in as "));
-    if (at > 0)
-      who.append(
-        el("span", "account-email-local", email.slice(0, at)),
-        el("span", "account-email-domain", email.slice(at))
-      );
-    else who.append(el("span", "account-email-local", email));
+    shown = el("span", "account-email-text", email);
+    shown.setAttribute("aria-hidden", "true");
+    who.append(el("span", "sr-only", `Signed in as ${email}`), shown);
   }
   signedIn.append(who);
   signedIn.append(disconnectButton());
   parts.push(signedIn);
   accountBody.replaceChildren(...parts);
+  // A long email is cut in the middle to the width it has, so the name and the @domain both stay readable.
+  if (shown)
+    shown.textContent = fitEmail(email, (text) => {
+      shown.textContent = text;
+      return shown.scrollWidth <= shown.clientWidth;
+    });
 }
 
 async function loadAccount() {
   account.hidden = false;
   const { token } = await chrome.storage.local.get("token");
   if (!token) return renderPitch();
-  // Signed in: what the account knows about this page comes first, right under the summary.
-  summary.after(account);
+  // Signed in: what the account knows about this page comes first, and the live check's summary stays on its list.
+  summary.before(account);
   accountTitle.textContent = "Your account";
   const skeleton = el("div", "account-loading");
   skeleton.setAttribute("aria-label", "Loading your account");

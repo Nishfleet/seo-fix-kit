@@ -9,7 +9,7 @@ import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
 import { GRID_SIZE, GRID_SPACING_KM } from "../../../shared/local-rank-grid.js";
-import { apiFetch, isAbortError, SIGNED_OUT_EVENT } from "../../api.js";
+import { apiFetch, apiRequest, isAbortError, SIGNED_OUT_EVENT } from "../../api.js";
 import { storageGet, storageRemove, storageSet } from "../../storage.js";
 import { AppShell, PageHeader } from "../../components/AppShell.jsx";
 import { LoadingAuditState, ErrorAuditState } from "../../components/AuditStates.jsx";
@@ -62,9 +62,9 @@ import { StartupFallback } from "../../components/StartupGuard.jsx";
 newLookOn();
 
 const loadReportView = () => import("../report/ReportView.jsx");
-const AuditRunNew = lazyRetry(() => import("./AuditRunNew.jsx"));
-const AuditForm = lazyRetry(() => import("./AuditForm.jsx"));
 const loadAuditRun = () => import("./AuditRunNew.jsx");
+const AuditRunNew = lazyRetry(loadAuditRun);
+const AuditForm = lazyRetry(() => import("./AuditForm.jsx"));
 
 function checkedSiteName(value) {
   try {
@@ -115,6 +115,11 @@ let pendingSignOut = Promise.resolve();
 const SESSION_QUERY_ROOTS = new Set(["session", "access-token"]);
 const HOME_PATHS = new Set(["/beta", "/beta/", "/beta/connect-ai", "/beta/leads"]);
 
+async function fetchPendingConnect() {
+  const { response, payload } = await apiRequest("/oauth/authorize/pending");
+  return response.ok && payload?.pending ? String(payload.app || "") : "";
+}
+
 export function BetaApp() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -127,14 +132,15 @@ export function BetaApp() {
   useEffect(() => {
     if (!SOCIAL_LEADS_ENABLED && location.pathname === "/beta/leads") navigate("/beta", { replace: true });
   }, [location.pathname, navigate]);
-  const connectingApp =
-    location.pathname === "/beta/connect-ai"
-      ? (inviteParams.get("app") || "")
-          .replace(/[\p{C}\s]+/gu, " ")
-          .trim()
-          .slice(0, 60)
-          .trim()
-      : null;
+  const onConnect = location.pathname === "/beta/connect-ai";
+  const pendingConnect = useQuery({
+    queryKey: queryKeys.pendingConnect,
+    queryFn: fetchPendingConnect,
+    enabled: onConnect,
+    retry: false,
+    staleTime: Infinity
+  });
+  const connectingApp = onConnect ? pendingConnect.data || "" : null;
   const accessToken = inviteParams.get("access") || "";
   const hasInviteParam = inviteParams.has("invite");
   const queryClient = useQueryClient();

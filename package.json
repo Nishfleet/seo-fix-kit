@@ -18,7 +18,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.src.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --import ./test/cloudflare-workers-hooks.mjs --test --test-reporter=spec \"**/*.test.{js,mjs}\"",
+    "test": "node --import ./test/cloudflare-workers-hooks.mjs --test --test-concurrency=8 --test-reporter=spec \"**/*.test.{js,mjs}\"",
     "test:budget": "node --test test/build-budget.mjs",
     "bench:accuracy": "node --import ./test/cloudflare-workers-hooks.mjs test/support/bench-accuracy.mjs",
     "bench:fixes": "node --import ./test/cloudflare-workers-hooks.mjs test/fix-eval/run.mjs",

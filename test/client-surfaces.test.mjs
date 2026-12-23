@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { chromium } from "playwright";
-import { accountErrorMessage, clip, shortDate } from "../extension/account.js";
+import { accountErrorMessage, clip, fitEmail, shortDate, shortEmail } from "../extension/account.js";
 import { pageChecks } from "../extension/checks.js";
 import { WORDPRESS_PLUGIN_PHP } from "../shared/fix-apply/wordpress-plugin.js";
 import { app } from "../worker/index.js";
@@ -71,6 +71,32 @@ test("the extension's page checks count in whole sentences: one link is, two lin
   assert.ok(more.includes("2 of 2 images have no alt text"));
   assert.ok(more.includes("2 structured data blocks aren't valid JSON"));
   assert.ok(pageChecks({ ...facts, images: 1 }).some((c) => c.label === "The only image has no alt text"));
+});
+
+test("a long email is cut once in the middle, keeps its @domain, and gives the domain a cut only when it must", () => {
+  const email = "dana.okonkwo-hargreaves-whitfield-lee@northwind-digital-agency.co";
+  assert.equal(shortEmail(email, 16), "dana.okonkwo-har…@northwind-digital-agency.co");
+  assert.equal(shortEmail(email, 12, 16), "dana.okonkwo…@northwind-dig….co");
+  assert.equal(shortEmail("short@acme.example", 12), "short@acme.example");
+  assert.equal(shortEmail("no-at-sign-at-all-here", 8), "no-at-si…");
+  assert.equal(
+    fitEmail(email, () => true),
+    email
+  );
+  assert.equal(
+    fitEmail(email, (text) => text.length <= 40),
+    "dana.okonkw…@northwind-digital-agency.co"
+  );
+  assert.equal(
+    fitEmail(email, (text) => text.length <= 30),
+    "dana.o…@northwind-digital….co"
+  );
+  for (const max of [12, 20, 28, 36, 44, 52, 60]) {
+    const fitted = fitEmail(email, (text) => text.length <= max);
+    assert.ok(fitted.length <= max, `${max}: ${fitted}`);
+    assert.doesNotMatch(fitted, /…\s|\s…/, "no gap beside the ellipsis");
+    assert.ok(fitted.includes("@"), `the @ stays: ${fitted}`);
+  }
 });
 
 const POPUP_FILES = ["popup.html", "popup.css", "popup.js", "account.js", "checks.js", "collect.js"];
@@ -226,10 +252,10 @@ test("a long account email never widens the popup: the name is cut, the @domain 
             severity: "critical",
             assignee: { email: "dana@acme.example", name: "" }
           },
-          ...Array.from({ length: 7 }, (_, i) => ({
+          ...Array.from({ length: 6 }, (_, i) => ({
             id: `w${i}`,
             title: `Warning ${i + 1}`,
-            severity: "warning",
+            severity: i === 0 ? "notice" : "warning",
             assignee: null
           }))
         ],
@@ -246,16 +272,31 @@ test("a long account email never widens the popup: the name is cut, the @domain 
     assert.equal(layout.docWider, false);
     const email = page.locator(".account-email");
     assert.equal(await email.getAttribute("title"), LONG_EMAIL);
-    assert.equal(await email.textContent(), `Signed in as ${LONG_EMAIL}`);
-    const local = page.locator(".account-email-local");
-    assert.ok(await local.evaluate((node) => node.scrollWidth > node.clientWidth), "the name is cut with an ellipsis");
-    assert.equal(await local.evaluate((node) => getComputedStyle(node).textOverflow), "ellipsis");
-    const domain = page.locator(".account-email-domain");
-    assert.equal(await domain.textContent(), "@acme-widgets-example.com");
+    assert.equal(await email.locator(".sr-only").textContent(), `Signed in as ${LONG_EMAIL}`);
+    const shown = page.locator(".account-email-text");
+    const text = await shown.textContent();
+    assert.match(text, /^owner[^…@]*…@acme-widgets-example\.com$/, `one middle cut, the @domain whole: ${text}`);
     assert.ok(
-      await domain.evaluate((node) => node.scrollWidth <= node.clientWidth),
-      "the @domain is shown whole, so the person can tell which account it is"
+      await shown.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      "the cut text fits, so no second ellipsis and no gap after the first"
     );
+    const findingIcons = await page
+      .locator("#account .check")
+      .evaluateAll((rows) => rows.map((row) => [row.className, getComputedStyle(row).getPropertyValue("--glyph")]));
+    const notice = findingIcons.find(([name]) => name.includes("notice"));
+    const warn = findingIcons.find(([name]) => name.includes("warn"));
+    assert.ok(notice && warn, `a notice and a warning both show: ${findingIcons.map(([n]) => n)}`);
+    assert.match(notice[1], /M8 0a8 8 0 1 1 0 16/, "a notice gets the round info icon");
+    assert.notEqual(notice[1], warn[1], "a notice never wears the warning triangle");
+    assert.match(await page.locator("#account .check.notice .sr-only").textContent(), /^Notice: /);
+    const gap = await page.evaluate(() => {
+      const summary = document.querySelector(".summary").getBoundingClientRect();
+      const checks = document.getElementById("checks").getBoundingClientRect();
+      const account = document.getElementById("account").getBoundingClientRect();
+      return { gap: checks.top - summary.bottom, accountFirst: account.bottom <= summary.top };
+    });
+    assert.ok(gap.gap >= 0 && gap.gap < 40, `the live-check summary sits right above its list: ${gap.gap}px`);
+    assert.ok(gap.accountFirst, "the account still comes first");
     assert.ok(await page.getByRole("button", { name: "Disconnect" }).isVisible());
 
     assert.match(
@@ -481,24 +522,89 @@ async function openSidebar(browser, answers) {
   return page;
 }
 
-test("the Docs sidebar shows a failed first load with a way to try again, without Apps Script's prefix", async () => {
+test("the Docs sidebar shows a failed first load in plain words with a way to try again", async () => {
   const browser = await chromium.launch();
   try {
     const page = await openSidebar(browser, {
       sidebarState: [
-        { fail: "Exception: Service Documents failed while accessing document." },
+        { fail: "Exception: Service Documents failed while accessing document with id 1AbC." },
         { ok: { connected: true, title: "Trail shoes", site: "acme.example" } }
       ]
     });
-    const alert = page.getByRole("alert").filter({ hasText: "Service Documents" });
+    const alert = page.getByRole("alert").filter({ hasText: "Google Docs" });
     await alert.waitFor();
-    assert.equal(await alert.textContent(), "Service Documents failed while accessing document.");
+    assert.equal(
+      await alert.textContent(),
+      "Google Docs couldn't read this document just now. Reload it, then try again."
+    );
     assert.ok(await alert.isVisible(), "the error is on screen, not in a hidden section");
     await page.getByRole("button", { name: "Try again" }).click();
     await page.getByRole("button", { name: "Check draft" }).waitFor();
     assert.ok(await page.getByRole("button", { name: "Check draft" }).isVisible());
     assert.equal(await page.locator("#loadFailed").isVisible(), false);
     assert.equal(await page.locator("#loading").isVisible(), false);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the Docs sidebar turns Apps Script's own errors into plain words and keeps the add-on's own messages", async () => {
+  const browser = await chromium.launch();
+  try {
+    const cases = [
+      [
+        "Exception: Service invoked too many times for one day: urlfetch.",
+        "Google's daily limit for this add-on is used up. Try again tomorrow."
+      ],
+      [
+        "Exception: Bandwidth quota exceeded: https://seofixkit.com/api/v1/drafts/check.",
+        "Google's daily limit for this add-on is used up. Try again tomorrow."
+      ],
+      [
+        "Exception: Service invoked too many times in a short time: urlfetch. Try Utilities.sleep(1000) between calls.",
+        "Google is slowing this add-on down for a moment. Wait a minute, then try again."
+      ],
+      [
+        "Authorization is required to perform that action.",
+        "Google needs your OK again. Close this sidebar, reopen the add-on and allow it when Google asks."
+      ],
+      [
+        "Exception: Address unavailable: https://seofixkit.com/api/v1/drafts/check",
+        "Can't reach SEO Fix Kit. Try again in a minute."
+      ],
+      [
+        "Exception: DNS error: https://seofixkit.com/api/v1/drafts/check",
+        "Can't reach SEO Fix Kit. Try again in a minute."
+      ],
+      [
+        "We're sorry, a server error occurred. Please wait a bit and try again.",
+        "Google Docs had a hiccup. Try again in a minute."
+      ],
+      ["TypeError: Cannot read properties of undefined (reading 'score')", "Something went wrong. Try again."],
+      ['ReferenceError: draftHtml is not defined (line 120, file "Code")', "Something went wrong. Try again."],
+      ["Exception: ", "Something went wrong. Try again."],
+      ["Error: Add your SEO Fix Kit API key first.", "Add your SEO Fix Kit API key first."],
+      [
+        "Error: The audit timed out before finishing. Run it again.",
+        "The audit timed out before finishing. Run it again."
+      ]
+    ];
+    const page = await openSidebar(browser, {
+      sidebarState: [{ ok: { connected: true, title: "Trail shoes", site: "acme.example" } }],
+      checkDraft: cases.map(([raw]) => ({ fail: raw }))
+    });
+    const logged = [];
+    page.on("console", (message) => message.type() === "error" && logged.push(message.text()));
+    await page.getByRole("button", { name: "Check draft" }).waitFor();
+    for (const [raw, shown] of cases) {
+      await page.getByRole("button", { name: "Check draft" }).click();
+      await page.waitForFunction((text) => document.getElementById("error").textContent === text, shown);
+      assert.doesNotMatch(await page.locator("#error").textContent(), /urlfetch|Exception|TypeError|line \d/, raw);
+    }
+    assert.ok(
+      logged.filter((line) => line.startsWith("SEO Fix Kit add-on error")).length >= 10,
+      `the raw errors are logged: ${logged.length}`
+    );
   } finally {
     await browser.close();
   }
@@ -760,6 +866,24 @@ function get_transient($key) { return json_decode(getenv('SFK_DATA'), true); }
   assert.match(full, /Average position<\/div><div class="seofixkit-figure-value">8\.2</);
   assert.doesNotMatch(full, /No Search Console data yet/);
   assert.match(full, /Open in SEO Fix Kit/);
+  assert.match(
+    full,
+    /Click rate<\/div><div class="seofixkit-figure-value">3\.0%<\/div><span class="seofixkit-change">No change</
+  );
+
+  const rate = (ctr, before) =>
+    render({
+      current: { clicks: 100, impressions: 4000, ctr, position: 8 },
+      previous: { clicks: 100, impressions: 4000, ctr: before, position: 8 },
+      queries: [],
+      pages: [],
+      reportUrl
+    }).match(/Click rate<\/div><div class="seofixkit-figure-value">([^<]+)<\/div>(<span[^>]*>[^<]*<\/span>)?/);
+  const up = rate(0.025, 0.0217);
+  assert.equal(up[1], "2.5%");
+  assert.equal(up[2], '<span class="seofixkit-change">+0.3 pts</span>', "a click rate moves in points, never +16%");
+  assert.equal(rate(0.02, 0.031)[2], '<span class="seofixkit-change worse">-1.1 pts</span>');
+  assert.equal(rate(0.012, 0)[2], '<span class="seofixkit-change">+1.2 pts</span>', "from 0% is still a change");
 });
 
 test("every plain page fits a 320px phone, even with a long store owner email or app name", async () => {

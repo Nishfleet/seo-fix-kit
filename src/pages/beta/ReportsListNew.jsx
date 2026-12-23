@@ -12,6 +12,7 @@ import { fetchReportsPage } from "../../lib/requests.js";
 import { auditJobDetail, statusLabel } from "../../lib/labels.js";
 import { reportsKeptFor } from "../../lib/reports-kept.js";
 import { fillAuditUrl } from "../../lib/audit-prefill.js";
+import { SortHead } from "../../components/look/SortHead.jsx";
 import "./reports-new.css";
 
 const ACTIVE = new Set(["queued", "running"]);
@@ -51,20 +52,6 @@ const SORTS = {
   change: (item) => (item.scoreChange == null ? -999 : Number(item.scoreChange)),
   date: (item) => Date.parse(item.createdAt || item.savedAt || item.generatedAt || "") || 0
 };
-
-function SortHead({ label, field, sort, onSort, className }) {
-  const on = sort.key === field;
-  return (
-    <th aria-sort={on ? (sort.dir === "asc" ? "ascending" : "descending") : "none"} className={className} scope="col">
-      <button className="rl-sort" onClick={() => onSort(field)} type="button">
-        {label}
-        <span aria-hidden="true" className={on ? "rl-sort-mark rl-sort-on" : "rl-sort-mark"}>
-          {on && sort.dir === "asc" ? "↑" : "↓"}
-        </span>
-      </button>
-    </th>
-  );
-}
 
 function ReportTable({ reports, jobs, navigate, sort, onSort }) {
   const scope = useRef(/** @type {HTMLDivElement | null} */ (null));
@@ -242,12 +229,12 @@ function FixPackTable({ requests }) {
       <EmptyState
         action={
           <a className="rl-text-link" href="/docs/fix-files">
-            How Fix packs work
+            How fix packs work
           </a>
         }
         minHeight={200}
         text="Buy one from the To fix tab of any report. We fix the problems and send the files back."
-        title="No Fix packs yet"
+        title="No fix packs yet"
       />
     );
   }
@@ -268,7 +255,7 @@ function FixPackTable({ requests }) {
             <tr key={request.id}>
               <td className="rl-site">
                 <Link className="rl-link" to={request.reportPath || "/beta/billing"}>
-                  <span className="rl-host">{request.targetHost || request.targetUrl || "Fix Pack"}</span>
+                  <span className="rl-host">{request.targetHost || request.targetUrl || "Fix pack"}</span>
                 </Link>
               </td>
               <td>{request.statusLabel || statusLabel(request.status)}</td>

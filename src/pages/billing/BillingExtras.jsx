@@ -4,9 +4,10 @@ import { useState } from "react";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, PanelLoadError } from "../../components/AppStates.jsx";
-import { DataAllowanceBar } from "../../components/DataAllowanceMeter.jsx";
+import { DataAllowanceBar, dollars } from "../../components/DataAllowanceMeter.jsx";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { spendLinesShown } from "../../../shared/pricing-flags.js";
+import { newLookOn } from "../../lib/new-look.js";
 
 const extrasKey = ["billing-extras"];
 
@@ -29,6 +30,10 @@ const sendNonprofitRequest = (body) =>
     fallbackError: "Your request wasn’t sent. Try again."
   });
 
+/** @returns {boolean} true when the new look should say nothing has been spent instead of drawing an empty meter */
+const nothingSpent = (allowance) =>
+  newLookOn() && !(Number(allowance.spentUsd) > 0) && !allowance.pausedUntil && allowance.level !== "full";
+
 function SpendLines({ lines: allLines, spentUsd }) {
   const lines = spendLinesShown(allLines, spentUsd);
   if (!lines.length) return null;
@@ -37,7 +42,7 @@ function SpendLines({ lines: allLines, spentUsd }) {
       {lines.map((line) => (
         <li key={line.feature}>
           <span>{line.feature}</span>
-          <span>${line.usd.toFixed(2)}</span>
+          <span>{newLookOn() ? dollars(line.usd) : `$${line.usd.toFixed(2)}`}</span>
         </li>
       ))}
     </ul>
@@ -167,7 +172,13 @@ export default function BillingExtras({ checkoutReturn = "" }) {
               </SettingsHint>
             </div>
           </div>
-          <DataAllowanceBar allowance={allowance} />
+          {nothingSpent(allowance) ? (
+            <p className="app-card-text billing-no-spend">
+              {`No paid data used yet this month. Your limit is ${dollars(allowance.totalUsd)}, and it resets on the 1st.`}
+            </p>
+          ) : (
+            <DataAllowanceBar allowance={allowance} />
+          )}
           <SpendLines lines={allowance.byFeature} spentUsd={allowance.spentUsd} />
           <AddonButtons addons={credits} shopifyBilled={extras.shopifyBilled} />
         </section>

@@ -1447,9 +1447,20 @@
     }[location.pathname.replace(/\/$/, "")];
     if (page) page();
     if (/^\/vs\/[^/]+\/?$/.test(location.pathname)) vsDetailPage();
+    if (/^\/integrations\/[^/]+\/?$/.test(location.pathname)) {
+      const more = [...document.querySelectorAll("main .growth-section")]
+        .find((section) => /^More /.test(section.querySelector("h2")?.textContent || ""))
+        ?.querySelector(".growth-grid");
+      if (more?.querySelector("a.card")) rowsFromCards(more, true);
+    }
     roundFive();
     roundSix();
     roundEight();
+    requestAnimationFrame(() => {
+      for (const node of document.querySelectorAll("main.hero-light > :is(section, .band, .grid, .panel)")) {
+        if (node.getBoundingClientRect().top < innerHeight) node.setAttribute("data-seen", "");
+      }
+    });
   };
 
   const start = () => {

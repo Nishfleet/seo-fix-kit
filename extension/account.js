@@ -121,3 +121,56 @@ export function assigneeLine(assignee, nameOf = assigneeNamer([assignee])) {
   const name = nameOf(assignee);
   return name ? `Assigned to ${name}` : "Assigned";
 }
+
+const trimCut = (text) => text.replace(/[\s.\-_+]+$/, "");
+
+/**
+ * A long email cut in the middle with one ellipsis and no gap after it, so it still reads as one address:
+ * "dana.okonkwo-har…@northwind-digital-agency.co". The domain is only cut once the name is down to `localChars`,
+ * and then it keeps its last label: "@northwind-dig….co".
+ * @param {string} email
+ * @param {number} localChars characters of the name to keep
+ * @param {number} [domainChars] characters of the domain (after the @) to keep
+ */
+export function shortEmail(email, localChars, domainChars = Infinity) {
+  const value = String(email || "");
+  const at = value.lastIndexOf("@");
+  if (at <= 0) return value.length > localChars ? `${trimCut(value.slice(0, Math.max(1, localChars)))}…` : value;
+  const local = value.slice(0, at);
+  const domain = value.slice(at + 1);
+  const name = local.length > localChars ? `${trimCut(local.slice(0, Math.max(1, localChars)))}…` : local;
+  if (domain.length <= domainChars) return `${name}@${domain}`;
+  const dot = domain.lastIndexOf(".");
+  const tail = dot > 0 ? domain.slice(dot) : "";
+  const head = trimCut(domain.slice(0, Math.max(1, domainChars - tail.length)));
+  return `${name}@${head}…${tail}`;
+}
+
+/**
+ * The longest `shortEmail` that fits, given a test for whether a candidate fits. The name gives way first, down to
+ * `minLocal` characters, so the @domain that tells accounts apart stays whole; only then the domain, then the name.
+ * @param {string} email
+ * @param {(text: string) => boolean} fits
+ * @param {number} [minLocal]
+ */
+export function fitEmail(email, fits, minLocal = 6) {
+  const value = String(email || "");
+  if (fits(value)) return value;
+  const at = value.lastIndexOf("@");
+  const local = at > 0 ? value.slice(0, at).length : value.length;
+  const domain = at > 0 ? value.slice(at + 1).length : 0;
+  for (let keep = local - 1; keep >= Math.min(minLocal, local); keep--) {
+    const text = shortEmail(value, keep);
+    if (fits(text)) return text;
+  }
+  const name = Math.min(minLocal, local);
+  for (let keep = domain - 1; keep >= 6; keep--) {
+    const text = shortEmail(value, name, keep);
+    if (fits(text)) return text;
+  }
+  for (let keep = name - 1; keep >= 1; keep--) {
+    const text = shortEmail(value, keep, 6);
+    if (fits(text)) return text;
+  }
+  return shortEmail(value, 1, 6);
+}
