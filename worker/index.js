@@ -288,6 +288,11 @@ const shopifyRefunds = {
   listShopifyPurchases: lazy(load_shopify_refunds, "listShopifyPurchases"),
   recordShopifyRefund: lazy(load_shopify_refunds, "recordShopifyRefund")
 };
+const load_heard_about = () => import("./routes/heard-about.js");
+const heardAbout = {
+  getHeardAbout: lazy(load_heard_about, "getHeardAbout"),
+  saveHeardAbout: lazy(load_heard_about, "saveHeardAbout")
+};
 const load_account = () => import("./routes/account.js");
 const account = {
   getAccountSummary: lazy(load_account, "getAccountSummary"),
@@ -1357,6 +1362,8 @@ app.post("/api/account/email", route(emailChange.startEmailChange));
 app.get("/account/email-change", route(emailChange.showEmailChange));
 app.post("/account/email-change", route(emailChange.finishEmailChange));
 app.get("/api/account/export", route(account.exportOwnAccount));
+app.get("/api/account/heard-about", route(heardAbout.getHeardAbout));
+app.post("/api/account/heard-about", route(heardAbout.saveHeardAbout));
 app.get("/api/account/audit-log", route(account.getAuditLog));
 app.get("/api/account/regional", route(account.getRegionalSettings));
 app.post("/api/account/regional", route(account.saveRegionalSettings));

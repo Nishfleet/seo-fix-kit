@@ -1,0 +1,52 @@
+.heard-about {
+  align-items: center;
+  border-top: 1px solid var(--line);
+  color: var(--ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 8px;
+  margin: 0;
+  padding-top: 14px;
+}
+
+.heard-about label {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.heard-about select,
+.heard-about input {
+  font: inherit;
+  max-width: 100%;
+  min-height: 36px;
+}
+
+.heard-about select {
+  flex: 0 1 340px;
+  width: auto;
+}
+
+.heard-about input {
+  flex: 1 1 160px;
+}
+
+.heard-about .app-button-secondary {
+  min-height: 36px;
+}
+
+.heard-about .text-button {
+  color: var(--ink-muted);
+  font-size: 13px;
+  padding: 0;
+}
+
+.heard-about > .status-message {
+  flex-basis: 100%;
+}
+
+.heard-about-thanks {
+  color: var(--ink-muted);
+  font-size: 13px;
+  margin: 0;
+}

@@ -28,6 +28,7 @@ import { SettingsHint } from "./SettingsHint.jsx";
 import { PaymentHistory } from "./PaymentHistory.jsx";
 import { CANCEL_CLICKS, trialReminderDay } from "../../../shared/trial-timeline.js";
 
+const HeardAbout = lazy(() => import("../../components/HeardAbout.jsx"));
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
 const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
 const RegionalSettingsCard = lazy(() => import("./RegionalSettingsCard.jsx"));
@@ -617,6 +618,11 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                   )}
                   {billing.manageBilling && <ManageBillingButton />}
                 </>
+              )}
+              {!monitoringActive && !agencyActive && (
+                <Suspense fallback={null}>
+                  <HeardAbout on="checkout" />
+                </Suspense>
               )}
               {monitoring.checkoutReady && !monitoringActive && !agencyActive && (
                 <div>
