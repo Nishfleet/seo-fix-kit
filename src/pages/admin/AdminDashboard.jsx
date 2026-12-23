@@ -5,6 +5,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { copyText } from "../../lib/browser.js";
 import { postAdminInvite } from "../../lib/requests.js";
 import { FixPackQueue } from "./FixPackQueue.jsx";
+import { ScheduledJobs } from "./ScheduledJobs.jsx";
 
 const SupportOps = lazy(() => import("./SupportOps.jsx").then((module) => ({ default: module.SupportOps })));
 const RevenueProductPanel = lazy(() =>
@@ -94,6 +95,7 @@ export function AdminDashboard({
 
       {opsLoaded && (
         <>
+          <ScheduledJobs summary={adminData?.scheduledJobs} />
           <Suspense fallback={null}>
             <SupportOps />
           </Suspense>

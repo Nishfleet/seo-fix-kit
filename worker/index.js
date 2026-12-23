@@ -54,7 +54,7 @@ import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { registerSelfFetch } from "./lib/self-fetch.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import * as status from "./routes/status.js";
-import { recordOpsReport } from "./lib/reliability.js";
+import { getCronHealth, recordOpsReport } from "./lib/reliability.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import { pingIndexingApi } from "./lib/verticals.js";
@@ -77,7 +77,9 @@ import { withDodoProducts } from "./lib/dodo-products.js";
 import { SOCIAL_LEADS_ENABLED } from "../shared/feature-switches.js";
 import {
   isPageRequest,
+  jsonErrorResponse,
   maintenanceOn,
+  malformedUrlResponse,
   maintenanceResponse,
   openDuringMaintenance,
   requestReference,
@@ -1289,6 +1291,7 @@ app.get("/api/edge-check", (c) => {
 });
 app.get("/api/status", route(status.getStatusJson));
 app.all("/api/deep-health", route(getDeepHealth));
+app.get("/api/health/cron", route(getCronHealth));
 app.post("/api/ops/report", route(recordOpsReport));
 app.post("/api/ops/test-alert", route(admin.sendTestOpsAlert));
 
@@ -2523,11 +2526,11 @@ app.get("/", async (c) => {
 app.notFound(async (c) => {
   const { pathname } = new URL(c.req.url);
   if (API_PREFIXES.some((prefix) => pathname.startsWith(prefix)))
-    return json({ error: "Not found.", code: "NOT_FOUND" }, 404);
+    return jsonErrorResponse(c.req.raw, { error: "Not found.", code: "NOT_FOUND" }, 404);
   const asset = await c.env.ASSETS.fetch(c.req.raw);
   if (asset.status === 404 && slashlessTarget(c.req.raw)) return c.redirect(slashlessTarget(c.req.raw), 301);
   if (asset.status === 404 && wantsJsonNotFound(c.req.raw))
-    return json({ error: "Not found.", code: "NOT_FOUND" }, 404);
+    return jsonErrorResponse(c.req.raw, { error: "Not found.", code: "NOT_FOUND" }, 404);
   return withAssetHeaders(asset, pathname);
 });
 
@@ -2543,9 +2546,9 @@ const isAppErrorCode = (code) =>
   typeof code === "string" && /^[A-Z][A-Z0-9_]+$/.test(code) && !/^(SQLITE|ERR_|E[A-Z]+$)/.test(code);
 
 app.onError(async (error, c) => {
-  if (error instanceof URIError) return json({ error: "This URL is malformed. Check the address and try again." }, 400);
+  if (error instanceof URIError) return malformedUrlResponse(c.req.raw);
   if (isAppErrorCode(error?.code) && [409, 503].includes(error?.httpStatus) && error?.message) {
-    return json({ error: error.message, code: error.code }, error.httpStatus);
+    return jsonErrorResponse(c.req.raw, { error: error.message, code: error.code }, error.httpStatus);
   }
   const { pathname } = new URL(c.req.url);
   const reference = requestReference(c.req.raw);
@@ -2554,18 +2557,17 @@ app.onError(async (error, c) => {
 
   if (isPageRequest(c.req.raw)) return serverErrorPage(c.req.raw, reference);
   const appError = isAppErrorCode(error?.code) && error?.message;
-  const response = jsonNoStore(
+  return jsonErrorResponse(
+    c.req.raw,
     {
       error: appError
         ? error.message
         : `The server hit an error. Try again in a minute. If it keeps happening, email support@seofixkit.com and quote reference ${reference}.`,
-      code: appError ? error.code : "INTERNAL_ERROR",
-      reference
+      code: appError ? error.code : "INTERNAL_ERROR"
     },
-    500
+    500,
+    reference
   );
-  response.headers.set("x-request-id", reference);
-  return response;
 });
 
 function recordServerError(c, path, error) {

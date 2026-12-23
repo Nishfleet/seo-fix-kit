@@ -673,7 +673,7 @@ export const HELP_ARTICLES = [
     category: "growth",
     title: "Track your brand in AI answers",
     summary:
-      "See each week whether the AI assistants we track (ChatGPT, Claude, Perplexity and Gemini, each once it is switched on; the status page lists which are on now) mention and cite your site, and who they pick instead.",
+      "See each week whether ChatGPT, Claude, Perplexity and Gemini mention and cite your site, and who they pick instead. The status page shows which are switched on.",
     keywords: [
       "ai",
       "chatgpt",
@@ -723,7 +723,7 @@ export const HELP_ARTICLES = [
     category: "growth",
     title: "Import Google AI Mode and Bing AI reports",
     summary:
-      "Keep Search Console's generative AI report (AI Overviews and AI Mode) and Bing's AI Performance report past their own limits, and see AI's share of your search traffic.",
+      "Keep Google's AI Overviews and AI Mode report and Bing's AI Performance report past their own limits. See AI's share of your search traffic.",
     keywords: [
       "ai mode report",
       "ai overviews",
@@ -1772,6 +1772,8 @@ export const HELP_ARTICLES = [
       "When you create a key, choose when it expires: 30 days, 90 days, 1 year or never. The expiry date shows next to the key, and we email you a week before it stops working. An expired key gets a 401 with code `API_KEY_EXPIRED`. Create a new key and swap it in.",
       { heading: "Read-only keys" },
       "Choose **Read only** before you click **Create API key** to make a key that can read everything and run lookups (fix previews, keyword and backlink research, page and draft checks, Search Console queries) but can never change anything. Applying or rolling back fixes, starting audits, changing sites, posting and sending all get a 403 with code `READ_ONLY_KEY`, over the REST API and MCP alike. Use one for scheduled agents and dashboards, so a prompt injection in a page an agent reads can't publish anything.",
+      { heading: "Keys that change your connected sites" },
+      'A key can read your connected CMS (fix previews, applied changes, redirects) with the `cms:read` scope, which every key from Alerts & API has. Applying fixes, undoing them and setting redirects through the API or MCP also need `cms:write`. Tick **Can change connected sites** when you create the key to add it (`"cms_write": true` in the API). A key without it gets a 403 with code `API_KEY_SCOPE`. Leave it off for keys you paste into the WordPress plugin, a Google Doc or anywhere shared. AI assistants you connect by signing in get both scopes, because you approve each one, unless you tick **Read-only (can\'t change connected sites)** on the approval screen.',
       { heading: "Brand and country filters" },
       'Search Console queries can split branded from non-branded searches with the filter `{"dimension":"brandedClassification","expression":"NON_BRANDED"}`. Google accepts only `equals` here and won’t combine it with a query filter. To match several countries or devices in one call, use `filterLists`, for example `[{"dimension":"device","expressions":["MOBILE","TABLET"]}]`.',
       "Without a paid plan, results are a teaser with `teaser: true` and an `upgrade_url`."

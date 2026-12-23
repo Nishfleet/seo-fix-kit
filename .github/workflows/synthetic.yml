@@ -1,13 +1,17 @@
 name: Synthetic checks
 
 # Runs the key user journeys against production every 15 minutes
-# (server/smoke-production.mjs synthetic): the free page check on the site's own
-# fixture page, an hourly sign-in link to a canary inbox, MCP, and a Dodo
-# test-mode checkout when its secrets exist, and live-lag (merged work on main
-# that hasn't gone live within 15 minutes). Results go to the Worker
-# (POST /api/ops/report), which alerts after two failures in a row
-# (docs/operations.md, Synthetic checks). Each optional step is skipped while
-# its secret is unset.
+# (server/smoke-production.mjs synthetic): cron freshness (every cron lane
+# started and finished recently, from GET /api/health/cron), the free page
+# check on the site's own fixture page, an hourly sign-in link to a canary
+# inbox, MCP, and a Dodo test-mode checkout when its secrets exist, and
+# live-lag (merged work on main that hasn't gone live within 15 minutes).
+# Results go to the Worker (POST /api/ops/report), which alerts after two
+# failures in a row (docs/operations.md, Synthetic checks). The job then fails,
+# so GitHub emails the owner, when a check fails again on a second try or the
+# Worker refuses the results: that path works even when the Worker's own cron,
+# which sends its alerts, has stopped. Each optional step is skipped while its
+# secret is unset.
 on:
   schedule:
     - cron: "*/15 * * * *"

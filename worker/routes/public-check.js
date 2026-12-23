@@ -356,7 +356,7 @@ export function checkJsonLd(origin, { teaser = false } = {}) {
       {
         "@type": "WebPage",
         "@id": `${url}#webpage`,
-        name: "Free SEO Page Check - SEO Fix Kit",
+        name: "Free SEO page check - SEO Fix Kit",
         description: checkDescription(teaser),
         url,
         isPartOf: { "@type": "WebSite", name: "SEO Fix Kit", url: origin },
@@ -377,7 +377,7 @@ export function checkJsonLd(origin, { teaser = false } = {}) {
   return `<script type="application/ld+json">${jsonLd}</script>`;
 }
 
-const CHECK_TITLE = "Free SEO Page Check - SEO Fix Kit";
+const CHECK_TITLE = "Free SEO page check - SEO Fix Kit";
 
 export function checkHtml(origin, { teaser = false } = {}) {
   const image = escapeHtml(ogCardUrl(origin, "/check", CHECK_TITLE, socialDescription(teaser)));
@@ -386,17 +386,17 @@ export function checkHtml(origin, { teaser = false } = {}) {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Free SEO Page Check - SEO Fix Kit</title>
+    <title>Free SEO page check - SEO Fix Kit</title>
     <meta name="description" content="${checkDescription(teaser)}" />
     <link rel="canonical" href="${origin}/check" />${publicAssetHead(origin)}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="SEO Fix Kit" />
-    <meta property="og:title" content="Free SEO Page Check - SEO Fix Kit" />
+    <meta property="og:title" content="Free SEO page check - SEO Fix Kit" />
     <meta property="og:description" content="${socialDescription(teaser)}" />
     <meta property="og:url" content="${origin}/check" />
     <meta property="og:image" content="${image}" />${socialImageMeta(CHECK_TITLE)}
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Free SEO Page Check - SEO Fix Kit" />
+    <meta name="twitter:title" content="Free SEO page check - SEO Fix Kit" />
     <meta name="twitter:description" content="${socialDescription(teaser)}" />
     <meta name="twitter:image" content="${image}" />
     ${checkJsonLd(origin, { teaser })}
@@ -432,7 +432,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       .error-box .error-retry { margin-top: 12px; min-height: 44px; padding: 0 18px; }
       .result-card { background: var(--card-bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-md); overflow: hidden; }
       .result-head { align-items: flex-start; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; padding: 22px 24px; }
-      .result-head h2 { font-size: clamp(22px, 3vw, 28px); margin: 0; overflow-wrap: anywhere; }
+      .result-head h2 { font-size: clamp(22px, 3vw, 28px); margin: 0; overflow-wrap: break-word; }
       .result-meta { color: var(--ink-muted); font-size: 14px; margin: 4px 0 0; overflow-wrap: anywhere; }
       .result-tally { display: flex; flex-wrap: wrap; gap: 8px; }
       .tally { border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; padding: 6px 12px; white-space: nowrap; }
@@ -449,7 +449,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       .crawler-note { color: var(--ink-muted); font-size: 14px; margin: 10px 0 0; }
       .crawler-summary { color: var(--ink); font-size: 15px; font-weight: 600; margin: 0 0 10px; }
       .result-head h2:focus { outline: none; }
-      .result-head h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+      .result-head h2:not([tabindex="-1"]):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
       .compare-form { display: grid; gap: 8px; }
       .compare-form label { color: var(--ink); font-size: 14px; font-weight: 600; }
       .compare-form .row { display: flex; gap: 10px; }
@@ -494,6 +494,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       .empty-note { background: var(--success-surface); border: 1px solid var(--line-accent); border-radius: var(--radius-lg); color: var(--success); font-size: 15px; margin: 0; padding: 14px 16px; }
       .result-next { align-items: center; background: var(--surface-sunken); border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 12px 16px; justify-content: space-between; padding: 16px 24px; }
       .result-next p { color: var(--ink); font-size: 16px; font-weight: 600; margin: 0; }
+      .result-next > * { min-width: 0; overflow-wrap: anywhere; }
       .result-foot { align-items: center; background: var(--accent-surface); border-top: 1px solid var(--line-accent); display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; padding: 20px 24px; }
       .result-foot p { margin: 0; }
       .result-foot strong { color: var(--ink); display: block; font-size: 17px; }
@@ -507,7 +508,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
       .box-min { min-width: 0; }
       .result-head { align-items: center; }
-      .result-title { flex: 1; }
+      .result-title { flex: 1 1 240px; min-width: 0; }
       .score { align-items: baseline; border: 1px solid var(--line); border-radius: 14px; display: inline-flex; flex: none; gap: 2px; padding: 10px 14px; }
       .score strong { font-size: 34px; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1; }
       .score span { color: var(--ink-muted); font-size: 14px; font-weight: 600; }

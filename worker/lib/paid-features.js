@@ -1,3 +1,4 @@
+import { FIX_REQUEST_PAID_LIKE } from "../../shared/billing-states.js";
 import { json } from "./http.js";
 
 export const PAID_FEATURE_MESSAGE =
@@ -97,7 +98,7 @@ export function wwwPair(host) {
   return [bare, `www.${bare}`];
 }
 
-export const FIX_KIT_UNLOCKED_STATUSES = ["paid", "in_progress", "delivered"];
+export const FIX_KIT_UNLOCKED_STATUSES = FIX_REQUEST_PAID_LIKE;
 
 export const DISPUTE_KEPT_EVENTS = ["dispute.won", "dispute.cancelled", "dispute.expired"];
 

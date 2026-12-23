@@ -53,7 +53,9 @@ test("with maintenance on, pages show a 503 page, the API answers JSON and the s
   const api = await request.get("/api/reports", { headers: { ...MAINTENANCE, accept: "application/json" } });
   expect(api.status()).toBe(503);
   expect(api.headers()["retry-after"]).toBe("600");
-  expect(await api.json()).toMatchObject({ code: "MAINTENANCE" });
+  const reference = api.headers()["x-request-id"];
+  expect(reference).toMatch(/^[0-9a-f]{12}$/);
+  expect(await api.json()).toMatchObject({ code: "MAINTENANCE", reference });
 
   await page.getByRole("link", { name: "System status" }).first().click();
   await expect(page).toHaveURL(/\/status$/);
@@ -64,7 +66,9 @@ test("a missing page answers a JSON caller in JSON and a browser with the 404 pa
   const api = await request.get("/no-such-page", { headers: { accept: "application/json" } });
   expect(api.status()).toBe(404);
   expect(api.headers()["content-type"]).toContain("application/json");
-  expect(await api.json()).toEqual({ error: "Not found.", code: "NOT_FOUND" });
+  const reference = api.headers()["x-request-id"];
+  expect(reference).toMatch(/^[0-9a-f]{12}$/);
+  expect(await api.json()).toEqual({ error: "Not found.", code: "NOT_FOUND", reference });
 
   const response = await page.goto("/no-such-page");
   expect(response.status()).toBe(404);

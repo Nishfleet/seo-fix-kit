@@ -3,6 +3,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import test from "node:test";
 import fc from "fast-check";
 import { app } from "../worker/index.js";
+import { canReach, PLAN_STATUSES } from "../shared/billing-states.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -17,18 +18,7 @@ const ENV = {
   DODO_SEOFIXKIT_PRODUCT_AGENCY_ID: "pdt_agency",
   DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "pdt_fix"
 };
-const PLAN_STATUSES = new Set([
-  "active",
-  "on_hold",
-  "failed",
-  "paused",
-  "cancelled",
-  "expired",
-  "inactive",
-  "plan_changed",
-  "refunded",
-  "disputed"
-]);
+
 const PLANS = {
   pro: {
     subscriptionId: "sub_pro",
@@ -137,7 +127,7 @@ const ENDS = {
 };
 
 const plans = (db) =>
-  db.rows("SELECT offer_key, subscription_id, status, revoked_at FROM offer_entitlements ORDER BY offer_key, id");
+  db.rows("SELECT id, offer_key, subscription_id, status, revoked_at FROM offer_entitlements ORDER BY offer_key, id");
 const settled = (db, webhookId) =>
   ["processed", "ignored"].includes(
     db.rows("SELECT status FROM dodo_webhook_events WHERE webhook_id = ?", webhookId)[0]?.status
@@ -154,6 +144,7 @@ test("plan webhooks in any order, sent any number of times, never leave two live
           const db = createTestD1();
           const env = { ...ENV, WAITLIST_DB: db };
           const seen = new Set();
+          const statuses = new Map();
           for (const name of sequence) {
             const before = settled(db, `wh_${name}`) ? plans(db) : null;
             const result = await send(env, webhook(EVENTS[name], `wh_${name}`));
@@ -161,7 +152,12 @@ test("plan webhooks in any order, sent any number of times, never leave two live
             if (before) assert.deepEqual(plans(db), before, `a repeated ${name} changed nothing`);
             seen.add(name);
             const rows = plans(db);
-            for (const row of rows) assert.ok(PLAN_STATUSES.has(row.status), `unknown plan status ${row.status}`);
+            for (const row of rows) {
+              assert.ok(PLAN_STATUSES.includes(row.status), `unknown plan status ${row.status}`);
+              const was = statuses.get(row.id) || "";
+              assert.ok(canReach("plans", was, row.status), `${name} moved a plan ${was || "(new)"} to ${row.status}`);
+              statuses.set(row.id, row.status);
+            }
             assert.ok(live(db).length <= 1, `after ${sequence.join(", ")}: ${JSON.stringify(rows)}`);
             for (const [planName, ends] of Object.entries(ENDS)) {
               if (!ends.some((end) => seen.has(end))) continue;

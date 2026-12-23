@@ -302,7 +302,7 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged }) {
           </span>
         </label>
       )}
-      {error?.code === "WEBFLOW_UNPUBLISHED_CHANGES" && (
+      {String(error?.code || "").endsWith("_UNPUBLISHED_CHANGES") && (
         <label className="cms-row-check">
           <input checked={publishAll} onChange={(event) => setPublishAll(event.target.checked)} type="checkbox" />
           <span>Yes, publish every unpublished change on the site too</span>
@@ -379,6 +379,11 @@ function Application({ reportId, application, onChange }) {
         </p>
       )}
       {application.error && <p className="cms-note">{application.error}</p>}
+      {application.result?.publishHeld && (
+        <p className="cms-note" role="status">
+          {application.result.publishHeld}
+        </p>
+      )}
       {error && (
         <p className="cms-note cms-error" role="alert">
           {error}
