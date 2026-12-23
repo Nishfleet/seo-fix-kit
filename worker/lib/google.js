@@ -1224,24 +1224,70 @@ export async function accessTokenFor(env, connection) {
   });
 }
 
+const PENDING_REVOKE_CONTEXT = "google-pending-revoke";
+const PENDING_REVOKE_MAX_ATTEMPTS = 6;
+const PENDING_REVOKE_BATCH = 20;
+
+function revokeAtGoogle(refreshToken) {
+  return googleFetch(REVOKE_URL, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ token: refreshToken }).toString()
+  }).then(
+    (response) => response.ok || response.status === 400,
+    () => false
+  );
+}
+
 export async function disconnectGoogle(env, ownerEmail) {
   const connection = await loadGoogleConnection(env, ownerEmail);
   const refreshToken = connection && (await openSecret(env, connection.refresh_token_enc, tokenContext(ownerEmail)));
-  const revokedAtGoogle = refreshToken
-    ? await googleFetch(REVOKE_URL, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ token: refreshToken }).toString()
-      }).then(
-        (response) => response.ok || response.status === 400,
-        () => false
-      )
-    : false;
+  const revokedAtGoogle = refreshToken ? await revokeAtGoogle(refreshToken) : false;
+  const now = new Date();
+  const pending =
+    refreshToken && !revokedAtGoogle
+      ? [
+          env.WAITLIST_DB.prepare(
+            `INSERT INTO google_pending_revokes (id, token_enc, attempts, next_attempt_at, created_at)
+              VALUES (?, ?, 0, ?, ?)`
+          ).bind(
+            crypto.randomUUID(),
+            await sealSecret(env, refreshToken, PENDING_REVOKE_CONTEXT),
+            new Date(now.getTime() + 60 * 60 * 1000).toISOString(),
+            now.toISOString()
+          )
+        ]
+      : [];
   await env.WAITLIST_DB.batch([
+    ...pending,
     env.WAITLIST_DB.prepare(`DELETE FROM google_site_links WHERE owner_email = ?`).bind(ownerEmail),
     env.WAITLIST_DB.prepare(`DELETE FROM google_connections WHERE owner_email = ?`).bind(ownerEmail)
   ]);
-  return { revokedAtGoogle };
+  return { revokedAtGoogle, revokeRetrying: pending.length > 0 };
+}
+
+export async function retryPendingGoogleRevokes(env, now = new Date()) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, token_enc, attempts FROM google_pending_revokes WHERE next_attempt_at <= ? ORDER BY next_attempt_at
+      LIMIT ${PENDING_REVOKE_BATCH}`
+  )
+    .bind(now.toISOString())
+    .all();
+  let revoked = 0;
+  for (const row of results) {
+    const refreshToken = await openSecret(env, row.token_enc, PENDING_REVOKE_CONTEXT);
+    const done = refreshToken ? await revokeAtGoogle(refreshToken) : false;
+    const attempts = Number(row.attempts || 0) + 1;
+    if (done) revoked += 1;
+    if (done || !refreshToken || attempts >= PENDING_REVOKE_MAX_ATTEMPTS) {
+      await env.WAITLIST_DB.prepare(`DELETE FROM google_pending_revokes WHERE id = ?`).bind(row.id).run();
+      continue;
+    }
+    await env.WAITLIST_DB.prepare(`UPDATE google_pending_revokes SET attempts = ?, next_attempt_at = ? WHERE id = ?`)
+      .bind(attempts, new Date(now.getTime() + 2 ** attempts * 60 * 60 * 1000).toISOString(), row.id)
+      .run();
+  }
+  return { checked: results.length, revoked };
 }
 
 export async function siteLinksFor(env, ownerEmail) {

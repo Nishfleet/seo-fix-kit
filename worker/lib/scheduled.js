@@ -8,6 +8,7 @@ import { sendFeedbackAsks } from "../routes/feedback.js";
 import { withD1Retry } from "./d1-retry.js";
 import { ensureDodoProducts, withDodoProducts } from "./dodo-products.js";
 import { cleanupExpiredRows } from "./db.js";
+import { retryPendingGoogleRevokes } from "./google.js";
 import {
   failStaleRunningAuditJobs,
   rerunFixPackAudits,
@@ -139,6 +140,7 @@ function scheduledLanes(env, extra = {}) {
     ],
     data: [
       ["cleanupExpiredRows", cleanupExpiredRows],
+      ["retryPendingGoogleRevokes", (scheduledEnv) => retryPendingGoogleRevokes(scheduledEnv)],
       ["ensureOwnBrandTracking", (scheduledEnv) => ensureOwnBrandTracking(scheduledEnv)],
       ["recordSerpTurbulence", (scheduledEnv) => recordSerpTurbulence(scheduledEnv)],
       ["queueDailyRankChecks", (scheduledEnv) => queueDailyRankChecks(scheduledEnv)],
