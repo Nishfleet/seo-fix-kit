@@ -1128,7 +1128,10 @@
 }
 
 :root[data-look="new"] .rnl-history.nl-card {
+  background: none;
+  box-shadow: none;
   margin-bottom: 8px;
+  padding-inline: 0;
 }
 
 :root[data-look="new"] .report-layout .nl-card > .nl-caption {
