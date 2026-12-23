@@ -745,6 +745,30 @@
     for (const section of sections.slice(1)) if (covered(section)) section.hidden = true;
   };
 
+  const vsDetailPage = () => {
+    const table = document.querySelector("main .band table.view-compare");
+    if (!table || document.querySelector(".vs-strengths")) return;
+    const ours = "SEO Fix Kit";
+    const groups = new Map();
+    for (const row of table.tBodies[0]?.rows || []) {
+      const tool = row.cells[1]?.textContent.trim();
+      const strength = row.cells[0]?.textContent.trim();
+      if (!tool || !strength) return;
+      if (!groups.has(tool)) groups.set(tool, []);
+      groups.get(tool).push(strength);
+    }
+    if (groups.size !== 2) return;
+    const grid = make("div", { className: "vs-strengths" });
+    for (const [tool, items] of [...groups].sort(([a], [b]) => (a === ours) - (b === ours))) {
+      const box = make("div", { className: tool === ours ? "vs-ours" : "" });
+      const list = make("ul");
+      items.forEach((item) => list.append(make("li", {}, item)));
+      box.append(make("h3", {}, `${tool} is stronger at`), list);
+      grid.append(box);
+    }
+    table.closest(".table-scroll").replaceWith(grid);
+  };
+
   const changelogPage = () => {
     for (const week of document.querySelectorAll("main .changelog-week")) {
       if (week.querySelector(".week-top")) continue;
@@ -966,6 +990,7 @@
       "/demo": demoPage
     }[location.pathname.replace(/\/$/, "")];
     if (page) page();
+    if (/^\/vs\/[^/]+\/?$/.test(location.pathname)) vsDetailPage();
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run, { once: true });

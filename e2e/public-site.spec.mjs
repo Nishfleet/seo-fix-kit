@@ -462,6 +462,37 @@ test.describe("new public look", () => {
     });
   }
 
+  for (const path of ["/methodology", "/methodology?look=new"]) {
+    test(`a tall section of ${path} is fully shown once its top is in view`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      const section = page.locator("main > section", {
+        has: page.getByRole("heading", { name: "What it checks today" })
+      });
+      await section.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - window.innerHeight + 240));
+      await expect.poll(() => section.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0.99);
+    });
+  }
+
+  test("the home preview is centred on a wide screen", async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.goto("/?look=new");
+    const box = await page.locator(".home-hero-grid").boundingBox();
+    expect(Math.abs(box.x - (1600 - box.x - box.width))).toBeLessThan(4);
+  });
+
+  test("a comparison preview lists each tool's strengths side by side", async ({ page }) => {
+    await page.goto("/vs/screaming-frog?look=new");
+    const lists = page.locator(".vs-strengths > div");
+    await expect(lists).toHaveCount(2);
+    await expect(lists.first().getByRole("heading")).toHaveText("Screaming Frog SEO Spider is stronger at");
+    await expect(lists.last().getByRole("heading")).toHaveText("SEO Fix Kit is stronger at");
+    await expect(lists.last().getByRole("listitem")).toHaveCount(5);
+    await page.goto("/vs/screaming-frog?look=old");
+    await expect(page.locator("table.view-compare tbody tr")).toHaveCount(8);
+  });
+
   test("the sample report opens on its score path in the preview and keeps the score maths folded", async ({
     page
   }) => {
