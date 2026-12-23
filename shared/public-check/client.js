@@ -522,8 +522,9 @@ function loadingCard(url) {
 
 export function revealResult(container, win = window) {
   const still = win.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  container.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "start" });
-  const target = container.querySelector("h2") || container.querySelector(".error-box");
+  const heading = container.querySelector("h2");
+  container.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: heading ? "start" : "nearest" });
+  const target = heading || container.querySelector(".error-box");
   target?.focus?.({ preventScroll: true });
 }
 

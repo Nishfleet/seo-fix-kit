@@ -38,8 +38,21 @@
         if (
           location.pathname === "/" &&
           (look === "new" || (look !== "old" && localStorage.getItem("seofixkit-look") === "new"))
-        )
-          document.documentElement.setAttribute("data-boot", "new");
+        ) {
+          var boot = document.documentElement;
+          boot.setAttribute("data-boot", "new");
+          var unboot = function () {
+            if (!document.querySelector(".nh")) boot.removeAttribute("data-boot");
+          };
+          addEventListener(
+            "error",
+            function (event) {
+              if (event.target && event.target.tagName === "SCRIPT") unboot();
+            },
+            true
+          );
+          setTimeout(unboot, 6000);
+        }
       } catch (error) {}
     </script>
     <meta property="og:title" content="SEO Fix Kit: Google and AI search audit that checks its work" />

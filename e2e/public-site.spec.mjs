@@ -1907,4 +1907,130 @@ test.describe("new public look", () => {
     await expect(name).toBeVisible();
     expect(await name.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   });
+
+  test.describe("round 15", () => {
+    test.use({ allowFailedRequests: true });
+
+    test("the home page shows the server-rendered page if its script can't load", async ({ page }) => {
+      await page.route(/\/assets\/.*\.js$/, (route) => route.abort());
+      await page.goto("/?look=new");
+      await expect(page.locator("html")).not.toHaveAttribute("data-boot", "new");
+      await expect(page.locator("#root > .landing h1")).toBeVisible();
+    });
+
+    test("a check that fails on our side doesn't scroll the address away", async ({ page, isMobile }) => {
+      test.skip(isMobile, "desktop viewport");
+      await page.route("**/api/public-check", (route) => route.fulfill({ status: 503, json: { error: "Down" } }));
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto("/check?look=new");
+      await page.locator("#url-input").fill("https://example.com/");
+      await page.locator("#url-input").press("Enter");
+      await expect(page.locator(".error-box")).toBeVisible();
+      await page.waitForTimeout(800);
+      const top = await page.locator("#url-input").evaluate((node) => node.getBoundingClientRect().top);
+      expect(top).toBeGreaterThan(0);
+    });
+
+    test("Start free keeps keyboard focus while it sends", async ({ page }) => {
+      let release;
+      const held = new Promise((resolve) => (release = resolve));
+      await page.route("**/api/access/request", async (route) => {
+        await held;
+        await route.fulfill({ status: 500, json: { error: "The sign-in link didn’t send." } });
+      });
+      await page.goto("/?look=new");
+      await page.waitForFunction(() => document.querySelector(".nh"));
+      const form = page.locator("#get-started");
+      await form.locator("#email").fill("someone@example.com");
+      const button = form.getByRole("button", { name: /Start free|Sending/ });
+      await button.focus();
+      await page.keyboard.press("Enter");
+      await expect(button).toHaveText("Sending…");
+      await expect(button).toBeFocused();
+      release();
+      await expect(button).toHaveText("Start free");
+      await expect(button).toBeFocused();
+    });
+  });
+
+  test("the home score card fits a 320px screen", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/?look=new");
+    await page.waitForFunction(() => document.querySelector(".nh .crawl-demo-card"));
+    const card = await page.locator(".crawl-demo-card").evaluate((node) => [node.scrollWidth, node.clientWidth]);
+    expect(card[0]).toBeLessThanOrEqual(card[1]);
+  });
+
+  test("home sections reveal over the same 160px as the other pages", async ({ page }) => {
+    await page.goto("/?look=new");
+    await page.waitForFunction(() => document.querySelector(".nh .reveal"));
+    const range = await page
+      .locator(".nh .reveal")
+      .first()
+      .evaluate((node) => getComputedStyle(node).animationRangeEnd);
+    expect(range).toMatch(/160px/);
+  });
+
+  test("API code on touch screens starts below its copy button", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "touch screens");
+    await page.goto("/docs/api?look=new");
+    const wrap = page.locator(".code-wrap").first();
+    const [pre, copy] = await wrap.evaluate((node) => {
+      const code = node.querySelector("pre");
+      return [
+        code.getBoundingClientRect().top + parseFloat(getComputedStyle(code).paddingTop),
+        node.querySelector(".code-copy").getBoundingClientRect().bottom
+      ];
+    });
+    expect(pre).toBeGreaterThanOrEqual(copy);
+  });
+
+  test("the API category strip marks the section a deep link opens", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/docs/api?look=new");
+    const hash = await page.locator(".side-nav a[href^='#']").nth(2).getAttribute("href");
+    await page.goto(`/docs/api?look=new${hash}`);
+    await expect(page.locator(".side-nav a[aria-current='true']")).toHaveAttribute("href", hash);
+  });
+
+  test("a copy that fails says so, out loud too", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: () => Promise.reject(new Error("denied")) }
+      });
+    });
+    await page.goto("/docs/api?look=new");
+    const copy = page.locator(".code-copy").first();
+    await copy.evaluate((node) => node.click());
+    await expect(copy).toHaveText("Couldn't copy");
+    await expect(page.locator("#copy-status")).toContainText("Couldn't copy");
+  });
+
+  test("tool and integration filters announce how many match", async ({ page }) => {
+    for (const path of ["/tools?look=new", "/integrations?look=new"]) {
+      await page.goto(path);
+      const box = page.locator(".list-filter");
+      await box.locator("input").fill("zzzz-nothing");
+      await expect(box.locator("[role='status']"), path).toHaveText("Nothing matches");
+      await box.locator("input").fill("a");
+      await expect(box.locator("[role='status']"), path).toHaveText(/^\d+ match(es)?$/);
+    }
+  });
+
+  test("the status page doesn't point at a history it isn't showing", async ({ page }) => {
+    await page.goto("/status?look=new");
+    const hasHistory = await page
+      .locator("main")
+      .getByText(/Since |Last \d+ days/)
+      .count();
+    if (!hasHistory) await expect(page.locator("main")).not.toContainText("The history above");
+  });
+
+  test("score gains on the sample report stay beside their labels", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/demo?look=new");
+    const gains = page.locator(".demo-focal li[class^='demo-step-'] > strong");
+    await expect(gains.first()).toBeVisible();
+    expect(await gains.first().evaluate((node) => getComputedStyle(node).whiteSpace)).toBe("nowrap");
+  });
 });
