@@ -217,7 +217,10 @@ function nextStepHtml(proposal, booking, t, locale) {
   const by = (value) => escapeHtml(t("nextStepBy", { date: value }));
   const dateLine =
     newDate === date ? by(date) : `<span class="cl-old">${by(date)}</span><span class="nl-only">${by(newDate)}</span>`;
-  return `<div class="notice next-step" role="note"><p class="eyebrow">${escapeHtml(t("nextStep"))}</p><p class="next-step-text"><strong>${escapeHtml(step)}</strong></p>${date ? `<p>${dateLine}</p>` : ""}</div>`;
+  const box = (extra) =>
+    `<div class="notice next-step${extra}" role="note"><p class="eyebrow">${escapeHtml(t("nextStep"))}</p><p class="next-step-text"><strong>${escapeHtml(step)}</strong></p>${date ? `<p>${dateLine}</p>` : ""}</div>`;
+  if (!booking || String(proposal.nextStep || "").trim()) return box("");
+  return `${box(" cl-old")}${date ? `<p class="nl-only next-step-line">${escapeHtml(t("bookCallBy", { date: newDate }))}</p>` : ""}`;
 }
 
 export function proposalHtml({ proposal, branding = {}, origin = "", locale = null }) {
@@ -229,6 +232,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
   const booking = /^https:\/\//i.test(proposal.bookingUrl || "") ? proposal.bookingUrl : "";
   const billing = proposal.billing === "month" ? "billing_month" : "billing_once";
   const severity = (value) => (["critical", "warning", "notice"].includes(value) ? t(`sev_${value}`) : value);
+  const gain = Number(proposal.projectedScore) - Number(proposal.score);
   return page({
     title: t("proposalTitle", { title: proposal.title, client }),
     branding: brand,
@@ -240,7 +244,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       <div>
         <p class="eyebrow cl-old">${e("proposalEyebrow")}</p>
         <h1>${escapeHtml(proposal.title)}</h1>
-        <p class="client-line">${e("proposalFor", { client, agency: brand.agencyName })}<span class="nl-only"> · ${escapeHtml(proposal.host || "")}</span></p>
+        <p class="client-line">${e("proposalFor", { client, agency: brand.agencyName })}${proposal.host ? `<span class="nl-only"> ·&nbsp;${escapeHtml(proposal.host)}</span>` : ""}</p>
         ${proposal.note ? `<p>${escapeHtml(proposal.note)}</p>` : ""}
       </div>
       <aside class="score-card"><span>${e("scoreAfter")}</span><strong>${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</strong><small>/100</small><span class="nl-only cl-move" aria-hidden="true"><b>${escapeHtml(String(proposal.score ?? 0))}</b><i>→</i><b class="cl-after">${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</b></span></aside>
@@ -249,6 +253,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       ${metric(t("scoreToday"), `${proposal.score ?? 0}/100`)}
       ${metric(t("fixesInScope"), items.length)}
       ${metric(t("critical"), items.filter((item) => item.severity === "critical").length)}
+      ${(gain > 0 ? metric(t("scoreGain"), `+${gain}`) : metric(t("price"), formatMoney(proposal.priceCents, proposal.currency))).replace('class="metric', 'class="nl-only metric')}
       ${metric(t("site"), proposal.host)}
     </section>
     <section class="section">
@@ -256,7 +261,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       <ol class="scope">${items
         .map(
           (item) =>
-            `<li><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.area)} · ${escapeHtml(severity(item.severity))}${item.scoreGain ? ` · ${e("points", { points: item.scoreGain })}` : ""}</span>${item.fix ? `<p>${escapeHtml(item.fix)}</p>` : ""}</li>`
+            `<li><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.area)} · <span class="cl-sev">${escapeHtml(severity(item.severity))}</span>${item.scoreGain ? ` · ${e("points", { points: item.scoreGain })}` : ""}</span>${item.fix ? `<p>${escapeHtml(item.fix)}</p>` : ""}</li>`
         )
         .join("")}</ol>
     </section>
@@ -286,7 +291,8 @@ export function portalLoginHtml({
   error = "",
   minutes = 15,
   locale = null,
-  confirm = ""
+  confirm = "",
+  email = ""
 }) {
   const brand = normalizeBrandingInput(branding);
   const t = clientTranslator(locale?.language);
@@ -296,15 +302,16 @@ export function portalLoginHtml({
     origin,
     t,
     body: `
-    <section class="section">
-      <div class="section-title"><p class="eyebrow">${escapeHtml(t("clientPortal"))}</p><h2>${escapeHtml(t("signInTitle"))}</h2></div>
+    <section class="section${sent && !confirm ? " cl-message" : ""}">
+      <div class="section-title"><p class="eyebrow">${escapeHtml(t("clientPortal"))}</p><h2>${escapeHtml(t(sent && !confirm ? "checkEmail" : "signInTitle"))}</h2></div>
       ${
         confirm
           ? `<form class="portal-form" method="post" action="${escapeHtml(confirm)}">
         <button type="submit">${escapeHtml(t("loginCta"))}</button>
       </form>`
           : sent
-            ? `<p class="notice">${escapeHtml(t("linkSent", { minutes }))}</p>`
+            ? `<p class="notice">${escapeHtml(email ? t("linkSentTo", { email, minutes }) : t("linkSent", { minutes }))}</p>
+      <p class="cl-again"><a href="${escapeHtml(action)}">${escapeHtml(t("useDifferentEmail"))}</a></p>`
             : `<form class="portal-form" method="post" action="${escapeHtml(action)}">
         <label for="portal-email">${escapeHtml(t("workEmail"))}</label>
         <input id="portal-email" name="email" type="email" autocomplete="email" dir="ltr" required />

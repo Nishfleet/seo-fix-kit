@@ -69,9 +69,12 @@ test("the new-look report top shows score, change, sections and the first fixes,
       ]
     }
   });
-  assert.match(site, /<td>20 Dec<\/td>/);
-  assert.match(site, /\+5 since 6 Dec/);
-  assert.match(site, /<svg class="cl-spark"/);
+  assert.match(site, /<td>20 Dec 2026<\/td>/);
+  assert.match(site, /\+5 since 6 Dec</);
+  assert.match(
+    site,
+    /<span class="cl-label" aria-hidden="true">Score over the last 2 reports<\/span><svg class="cl-spark"/
+  );
   assert.equal(shortClientDate("2026-11-08T00:00:00Z"), "8 Nov");
 });
 
@@ -84,7 +87,8 @@ test("a proposal shows today's score and the score after the work together", () 
     html,
     /<span class="nl-only cl-move" aria-hidden="true"><b>71<\/b><i>→<\/i><b class="cl-after">88<\/b><\/span>/
   );
-  assert.match(html, /<span class="nl-only"> · a\.example<\/span>/);
+  assert.match(html, /<span class="nl-only"> ·&nbsp;a\.example<\/span>/);
+  assert.doesNotMatch(proposalHtml({ branding, proposal: { title: "Plan", items: [] } }), / · <\/span>/);
 });
 
 test("portal home says why older audits have no listed report", async () => {
@@ -103,10 +107,14 @@ test("portal home says why older audits have no listed report", async () => {
     locale: "en",
     t: (key) => key
   });
-  assert.match(
-    html,
-    /1 older audit counts toward the progress below, but its report has expired, so 4 reports are listed here\./
-  );
+  assert.match(html, /Progress includes 1 older audit whose report has expired\./);
+  const many = clientPortalSiteHtml({
+    client: { implementation: { audits: 4 }, reports: [{ id: "a", score: 88, createdAt: "2026-12-20T00:00:00Z" }] },
+    base: "/portal/x",
+    locale: "en",
+    t: (key) => key
+  });
+  assert.match(many, /Progress includes 3 older audits whose reports have expired\./);
 });
 
 test("a dead or lapsed report link shows a message, not a password form", () => {
@@ -116,7 +124,7 @@ test("a dead or lapsed report link shows a message, not a password form", () => 
     share: { id: "x" },
     error: "This report link was not found or has expired. Ask the sender for a new link."
   });
-  assert.match(html, /This link isn’t available\./);
+  assert.match(html, /<h1>This link isn’t available<\/h1>/);
   assert.match(html, /cl-message/);
   assert.doesNotMatch(html, /<form class="password-form"/);
 });
@@ -163,4 +171,82 @@ test("a proposal in the new look says Proposal in the header, drops repeated eye
     proposal: { title: "Plan", host: "a.example", items: [], priceCents: 100 }
   });
   assert.match(custom, /<footer>Northlight Digital, Leeds<\/footer>/);
+});
+
+test("dead, locked and missing client pages use headings without a closing full stop in every language", async () => {
+  const { clientText } = await import("../shared/client-locale.js");
+  for (const language of [
+    "en",
+    "es",
+    "de",
+    "fr",
+    "pt",
+    "it",
+    "nl",
+    "ja",
+    "hi",
+    "pl",
+    "sv",
+    "tr",
+    "id",
+    "ko",
+    "zh",
+    "ar"
+  ]) {
+    for (const key of ["goneTitle", "lockedTitle", "proposalNotFound", "formNotFound", "reportUnavailable"])
+      assert.doesNotMatch(clientText(language, key, { name: "X" }), /[.。।]$/, `${language} ${key}`);
+  }
+  const locked = buildWhiteLabelReportHtml({ branding, locked: true, share: { id: "s1", clientName: "Acme" } });
+  assert.match(locked, /<h1>Acme is password protected<\/h1>/);
+});
+
+test("a proposal in the new look fills its stats row, capitalises severity and says the booking step once", () => {
+  const items = [
+    { title: "Titles", severity: "critical", area: "Content" },
+    { title: "Alt text", severity: "warning", area: "Content" }
+  ];
+  const base = { title: "Plan", host: "a.example", items, priceCents: 120000, currency: "USD" };
+  const booked = { ...base, score: 71, projectedScore: 88, bookingUrl: "https://cal.example/x" };
+  const html = proposalHtml({ branding, proposal: booked });
+  assert.match(html, /<div class="nl-only metric"><strong>\+17<\/strong><span>Score gain<\/span><\/div>/);
+  assert.match(html, /<span class="cl-sev">critical<\/span>/);
+  assert.match(html, /\.cl-sev \{ text-transform: capitalize; \}/);
+  assert.match(html, /class="notice next-step cl-old"/);
+  assert.doesNotMatch(html, /class="nl-only next-step-line"/);
+  const dated = proposalHtml({ branding, proposal: { ...booked, nextStepOn: "2027-01-08" } });
+  assert.match(dated, /<p class="nl-only next-step-line">Book a call by 8 Jan 2027<\/p>/);
+  const custom = proposalHtml({ branding, proposal: { ...booked, nextStep: "Send the logins" } });
+  assert.match(custom, /class="notice next-step"/);
+  assert.doesNotMatch(custom, /class="nl-only next-step-line"/);
+  const flat = proposalHtml({ branding, proposal: { ...base, score: 80, projectedScore: 80 } });
+  assert.match(flat, /<div class="nl-only metric"><strong>\$1,200<\/strong><span>Price<\/span><\/div>/);
+  assert.match(flat, /class="notice next-step"/);
+});
+
+test("the portal login-sent page says check your email, names the address and links back to the form", async () => {
+  const sent = portalLoginHtml({
+    branding,
+    action: "/portal/x/login",
+    sent: true,
+    email: "maria@a.example",
+    minutes: 15
+  });
+  assert.match(sent, /<section class="section cl-message">/);
+  assert.match(sent, /<h2>Check your email<\/h2>/);
+  assert.doesNotMatch(sent, /Sign in to see your reports/);
+  assert.match(sent, /If maria@a\.example has access, a sign-in link is on its way\. It works for 15 minutes\./);
+  assert.match(sent, /<a href="\/portal\/x\/login">Use a different email<\/a>/);
+  const login = portalLoginHtml({ branding, action: "/portal/x/login" });
+  assert.match(login, /<h2>Sign in to see your reports<\/h2>/);
+  assert.doesNotMatch(login, /class="section cl-message"/);
+  const { clientText } = await import("../shared/client-locale.js");
+  for (const language of ["es", "de", "fr", "pt"]) {
+    for (const key of ["checkEmail", "linkSentTo", "useDifferentEmail", "bookCallBy", "scoreGain"])
+      assert.notEqual(clientText(language, key), clientText("en", key), `${language} ${key}`);
+  }
+});
+
+test("the portal report table ends its link column at the same edge as the proposal list", async () => {
+  const { CLIENT_LOOK_CSS } = await import("../shared/client-look.js");
+  assert.match(CLIENT_LOOK_CSS, /\.cl-table :is\(th, td\):last-child \{ padding-inline-end: 0; \}/);
 });

@@ -1471,7 +1471,7 @@ export async function clientPortal(request, env, _params, origin, ctx) {
         html: `${emailButton(link, t("loginCta"), clientLayoutText(t))}${emailText(note, { size: 14, tone: "muted" })}`
       }).catch((error) => console.error("Client portal sign-in email failed", owner, error?.message || error));
     }
-    return htmlResponse(login({ sent: true }));
+    return htmlResponse(login({ sent: true, email: userEmail }));
   }
   if (action === "verify" && value && request.method !== "POST") {
     return htmlResponse(login({ confirm: `${base}/verify/${encodeURIComponent(value)}` }));
