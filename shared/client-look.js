@@ -46,7 +46,7 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .portal-list li { padding: 12px 0; }
   ${N} .portal-fix-head strong { font-size: 14px; font-weight: 600; }
   ${N} .portal-fix-actions summary { border-radius: 6px; font-size: 14px; font-weight: 600; min-height: 36px; padding: 0 14px; }
-  ${N} .badge { background: var(--soft); border: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 500; padding: 2px 8px; text-transform: none; }
+  ${N} .badge { background: var(--soft); border: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 500; padding: 2px 8px; text-transform: capitalize; }
   ${N} th { font-size: 12px; font-weight: 500; text-transform: none; }
   ${N} th, ${N} td { padding: 10px 12px 10px 0; }
   ${N} .price strong { color: var(--ink); font-size: 32px; font-weight: 600; }
@@ -66,6 +66,7 @@ export const CLIENT_LOOK_CSS = `<style>
   .nl-only { display: none; }
   ${N} .nl-only { display: revert; }
   ${N} .brand-lockup .nl-only { display: block; }
+  ${N} .pages-table td:first-child { overflow-wrap: anywhere; }
   ${N} .eyebrow { color: var(--muted) !important; font-weight: 600; }
   ${N} .cover:has(+ .cl-top) .score-card, ${N} .shell > .meta-grid:not(.proposal-meta), ${N} .shell > .meta-grid:not(.proposal-meta) + .source-note, ${N} .cl-old, ${N} .cl-old + .source-note { display: none; }
   ${N} .cover:has(+ .cl-top) { grid-template-columns: 1fr; padding-bottom: 20px; }
