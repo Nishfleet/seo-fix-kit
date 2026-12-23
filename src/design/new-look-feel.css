@@ -416,8 +416,3 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-
-:root[data-look="new"] .app-shell .nl-empty {
-  background: var(--surface-well);
-  border: 0;
-}
