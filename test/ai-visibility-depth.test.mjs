@@ -28,6 +28,7 @@ import {
 import { aiVisibilityRecommendations, summarizeRun } from "../shared/ai-visibility.js";
 import { matchTopic, topicComparison } from "../shared/ai-visibility-topics.js";
 import { askEngine } from "../worker/lib/ai-answer-engines.js";
+import { typicalAnswerCostUsd } from "../shared/ai-pricing.js";
 import { runAiVisibility } from "../worker/lib/ai-visibility.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -911,7 +912,7 @@ test("agents explore AI answers over the API: estimate first, answers on confirm
   assert.equal(estimate.confirmRequired, true);
   assert.deepEqual(
     [estimate.estimate.answers, estimate.estimate.costUsd, estimate.estimate.leftToday],
-    [1, 0.02, EXPLORE_DAILY_ANSWERS.proof_monitoring]
+    [1, typicalAnswerCostUsd("openai", "gpt-5-mini"), EXPLORE_DAILY_ANSWERS.proof_monitoring]
   );
   assert.equal(db.rows(`SELECT * FROM ai_visibility_explores`).length, 0, "no call and no charge before confirm");
   const realFetch = globalThis.fetch;
@@ -2137,4 +2138,29 @@ test("branded objection and use-case prompts", () => {
   );
   assert.equal(ideas[0].page.url, "https://nova.test/help/charging-heat");
   assert.deepEqual(brandedPromptIdeas({ brandNames: [], objections: ["Slow"] }), []);
+});
+
+test("a model change is marked on the trend even across a check the engine missed, and the move since says so", () => {
+  const point = (at, models, mentionRate) => ({
+    at,
+    models,
+    mentionRate,
+    answers: 10,
+    byEngine: { anthropic: { mentionRate, citationRate: 0, answers: 10 } }
+  });
+  const trend = modelShifts([
+    point("1", { anthropic: ["claude-opus-5-5"] }, 40),
+    point("2", {}, 40),
+    point("3", { anthropic: ["claude-sonnet-5-6"] }, 70)
+  ]);
+  assert.deepEqual(
+    trend.map((row) => row.modelChanged),
+    [false, false, true]
+  );
+  const shift = { provider: "anthropic", from: "claude-opus-5-5", to: "claude-sonnet-5-6" };
+  assert.deepEqual(trend[2].shifts, [shift]);
+  assert.deepEqual(trendMove(trend, "mentionRate", "anthropic").modelChanged, [shift]);
+  assert.deepEqual(trendMove(trend, "mentionRate").modelChanged, [shift]);
+  assert.equal(trendMove(trend, "mentionRate", "gemini"), null);
+  assert.equal(trendMove(trend.slice(0, 2), "mentionRate").modelChanged, undefined);
 });

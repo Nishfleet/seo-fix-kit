@@ -10,7 +10,10 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
         '<!-- wp:paragraph --><p>We make steel widgets for <a href="/">every</a> workshop.</p><!-- /wp:paragraph -->'
     }
   };
-  const appPasswords = [];
+  const RECEIVED = { uuid: "received-1", app_id: "2f6c3c9e-5b1a-4f0e-9a51-5e0f1c7a9d42", name: "SEO Fix Kit" };
+  const appPasswords = [RECEIVED];
+  const secrets = new Map([["received-1", "abcd efgh ijkl"]]);
+  let minted = 0;
   const site = {
     notFound: { "/old-about-us": { hits: 4, last: "2026-12-05T00:00:00Z", referrer: "https://news.example/a" } },
     redirects: {},
@@ -18,6 +21,9 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
   };
   const calls = [];
   const auth = `Basic ${btoa("editor:abcd efgh ijkl")}`;
+  const header = (password) => `Basic ${btoa(`editor:${password}`)}`;
+  const signedInAs = (authorization) =>
+    appPasswords.find((item) => secrets.has(item.uuid) && header(secrets.get(item.uuid)) === authorization);
   function postFor(url) {
     const clean = String(url).replace(/\/$/, "");
     return Object.entries(posts).find(([, post]) => post.url.replace(/\/$/, "") === clean);
@@ -36,7 +42,8 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
     const parsed = new URL(url);
     const method = init.method || "GET";
     calls.push({ method, url: parsed.href, authorization: init.headers?.authorization || "" });
-    const authed = init.headers?.authorization === auth;
+    const session = signedInAs(init.headers?.authorization);
+    const authed = Boolean(session);
     if (parsed.pathname === "/" && method === "HEAD") {
       return new Response(null, { headers: { link: `<${SITE}/wp-json/>; rel="https://api.w.org/"` } });
     }
@@ -60,12 +67,25 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
     if (parsed.pathname === "/wp-json/wp/v2/users/me/application-passwords" && method === "GET") {
       return Response.json(appPasswords);
     }
+    if (parsed.pathname === "/wp-json/wp/v2/users/me/application-passwords/introspect" && method === "GET") {
+      return Response.json(session);
+    }
+    if (parsed.pathname === "/wp-json/wp/v2/users/me/application-passwords" && method === "POST") {
+      const body = JSON.parse(init.body);
+      if (appPasswords.some((item) => item.name === body.name))
+        return Response.json({ code: "application_password_duplicate_name" }, { status: 409 });
+      minted += 1;
+      const item = { uuid: `minted-${minted}`, app_id: body.app_id || "", name: body.name };
+      appPasswords.push(item);
+      secrets.set(item.uuid, `mint ${minted} wxyz`);
+      return Response.json({ ...item, password: secrets.get(item.uuid) }, { status: 201 });
+    }
     if (parsed.pathname.startsWith("/wp-json/wp/v2/users/me/application-passwords/") && method === "DELETE") {
       const uuid = parsed.pathname.split("/").pop();
-      appPasswords.splice(
-        appPasswords.findIndex((item) => item.uuid === uuid),
-        1
-      );
+      const at = appPasswords.findIndex((item) => item.uuid === uuid);
+      if (at === -1) return Response.json({ code: "application_password_not_found" }, { status: 404 });
+      appPasswords.splice(at, 1);
+      secrets.delete(uuid);
       return Response.json({ deleted: true });
     }
     if (parsed.pathname === "/wp-json/seofixkit/v1/resolve") {
@@ -166,5 +186,17 @@ export function fakeWordPress(SITE = "https://acme-widgets.example") {
       return new Response(renderPage(page[1]), { headers: { "content-type": "text/html" } });
     return new Response("not found", { status: 404 });
   }
-  return { posts, calls, appPasswords, handle, auth, site };
+  return {
+    posts,
+    calls,
+    appPasswords,
+    handle,
+    auth,
+    site,
+    header,
+    passwordOf: (uuid) => secrets.get(uuid) || "",
+    get liveAuth() {
+      return appPasswords.filter((item) => secrets.has(item.uuid)).map((item) => header(secrets.get(item.uuid)));
+    }
+  };
 }

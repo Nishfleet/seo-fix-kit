@@ -8,8 +8,6 @@ import { fitTitle, publicProductPageHtml } from "./pages.js";
 
 const esc = escapeHtml;
 
-const metaDescription = (text) => (text.length > 158 ? `${text.slice(0, 155).replace(/\s+\S*$/, "")}…` : text);
-
 const GROWTH_STYLE = `
       .growth-grid { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .growth-card { color: inherit; display: grid; gap: 6px; align-content: start; text-decoration: none; }
@@ -147,7 +145,7 @@ export function integrationHtml(origin, slug, env = {}) {
     origin,
     path: `/integrations/${item.slug}`,
     title: `${item.name} integration`,
-    description: metaDescription(`${item.summary} How it works and how to set it up.`),
+    description: `${item.summary} How it works and how to set it up.`,
     eyebrow: item.status === "soon" ? `${category.label} · ${item.soonLabel || "Coming soon"}` : category.label,
     heading: `SEO Fix Kit + ${item.name}`,
     lead: `The ${item.name} integration ${item.status === "soon" ? "will let" : "lets"} you ${lowerFirst(item.summary)}`,
@@ -254,7 +252,7 @@ export function glossaryTermHtml(origin, slug) {
       `${entry.term} explained`,
       entry.term
     ),
-    description: metaDescription(`${entry.definition} ${entry.why}`),
+    description: `${entry.definition} ${entry.why}`,
     eyebrow: "SEO glossary",
     heading: entry.term,
     lead: entry.lead,
@@ -347,7 +345,7 @@ export function templateHtml(origin, slug) {
     origin,
     path: `/templates/${item.slug}`,
     title: fitTitle(`${item.title} (free download)`, item.title),
-    description: metaDescription(`${item.summary} Free ${item.format} download, no sign-up.`),
+    description: `${item.summary} Free ${item.format} download, no sign-up.`,
     eyebrow: `Free template · ${item.format}`,
     heading: item.title,
     lead: item.summary,

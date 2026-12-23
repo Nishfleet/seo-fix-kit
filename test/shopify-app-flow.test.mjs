@@ -884,3 +884,143 @@ test("a Shopify plan cancelled in the app can't be refunded in full on top of Sh
   assert.equal(used.plan.prorated, true);
   assert.equal(db.rows("SELECT status FROM offer_entitlements")[0].status, "cancelled");
 });
+
+async function shopifyFixPackCheckout(t) {
+  const world = billingWorld(t);
+  const installed = await world.install();
+  const session = installed.headers.get("set-cookie").match(/__Host-sfk_session=[^;]+/)[0];
+  const now = new Date().toISOString();
+  const report = JSON.parse(readFileSync(new URL("../e2e/fixtures/report.json", import.meta.url), "utf8"));
+  world.db.insert("audit_reports", {
+    id: "acme-report-shop",
+    url: report.url,
+    origin: report.origin,
+    score: report.score,
+    summary_json: "{}",
+    report_json: JSON.stringify(report),
+    created_at: now,
+    updated_at: now,
+    owner_email: "owner@acme.example",
+    owner_session_hash: "s",
+    target_host: "acme-widgets.example",
+    expires_at: new Date(Date.now() + 29 * DAY).toISOString()
+  });
+  const post = (path, body) =>
+    app.fetch(
+      new Request(`${ORIGIN}${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: session },
+        body: JSON.stringify(body)
+      }),
+      world.env,
+      ctx
+    );
+  const checkout = await (await post("/api/beta/fix-request", { reportId: "acme-report-shop" })).json();
+  assert.equal(checkout.mode, "checkout", JSON.stringify(checkout));
+  const [chargeId, charge] = [...world.charges].at(-1);
+  const { createHmac } = await import("node:crypto");
+  const purchaseUpdate = async (id, status, shop = SHOP) => {
+    const body = JSON.stringify({ app_purchase_one_time: { admin_graphql_api_id: id, name: "x", status } });
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/api/webhooks/shopify`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-shopify-topic": "app_purchases_one_time/update",
+          "x-shopify-shop-domain": shop,
+          "x-shopify-hmac-sha256": createHmac("sha256", SECRET).update(body).digest("base64")
+        },
+        body
+      }),
+      world.env,
+      ctx
+    );
+    assert.equal(response.status, 200);
+  };
+  const order = () => world.db.rows("SELECT status, paid_at, payment_id, payment_amount FROM fix_requests")[0];
+  const paidEvents = () => world.db.rows("SELECT * FROM fix_request_events WHERE event = 'payment_succeeded'").length;
+  return { ...world, post, session, chargeId, charge, purchaseUpdate, order, paidEvents };
+}
+
+test("a Fix Pack the merchant approves without coming back unlocks from Shopify's purchase update, once", async (t) => {
+  const { db, get, chargeId, charge, purchaseUpdate, order, paidEvents } = await shopifyFixPackCheckout(t);
+
+  await purchaseUpdate(chargeId, "ACTIVE");
+  assert.equal(order().paid_at, null, "the update's own status is not trusted until Shopify confirms the charge");
+
+  charge.status = "ACTIVE";
+  await purchaseUpdate(chargeId, "ACTIVE", "other-store.myshopify.com");
+  assert.equal(order().paid_at, null, "an update from another store changes nothing");
+
+  await purchaseUpdate(chargeId, "ACTIVE");
+  await purchaseUpdate(chargeId, "ACTIVE");
+  const back = new URL(charge.returnUrl);
+  const returned = await get(`${back.pathname}${back.search}`);
+  assert.match(await returned.text(), /checkout=return/, "coming back late still lands on the paid report");
+
+  assert.deepEqual(
+    { ...order(), paid_at: Boolean(order().paid_at) },
+    {
+      status: "paid",
+      paid_at: true,
+      payment_id: chargeId,
+      payment_amount: 9900
+    }
+  );
+  assert.equal(db.rows("SELECT * FROM fix_request_payments").length, 1);
+  assert.equal(paidEvents(), 1, "the update, its repeat and the late return unlock the order once");
+});
+
+test("unpaid Shopify Fix Packs are checked on a schedule, so a lost update still unlocks the order", async (t) => {
+  const { env, chargeId, charge, order, paidEvents } = await shopifyFixPackCheckout(t);
+  const { settleUnpaidShopifyCharges } = await import("../worker/routes/billing.js");
+
+  assert.deepEqual(await settleUnpaidShopifyCharges(env), { checked: 1, paid: 0, held: 0 });
+  assert.equal(order().status, "checkout_created", "a charge the merchant hasn't approved stays unpaid");
+
+  charge.status = "ACTIVE";
+  assert.deepEqual(await settleUnpaidShopifyCharges(env), { checked: 1, paid: 1, held: 0 });
+  assert.equal(order().payment_id, chargeId);
+  assert.deepEqual(await settleUnpaidShopifyCharges(env), { checked: 0, paid: 0, held: 0 });
+  assert.equal(
+    (await settleUnpaidShopifyCharges(env, new Date(Date.now() + 4 * DAY))).checked,
+    0,
+    "charges older than three days are left to the admin"
+  );
+  assert.equal(paidEvents(), 1);
+});
+
+test("a Shopify add-on the merchant approves without coming back is still granted, once", async (t) => {
+  const { env, db, post, charges } = await shopifyAgencyPlan(t, OWNER);
+  env.DODO_SEOFIXKIT_PRODUCT_DATA_CREDITS_10_ID = "pdt_credits10";
+  await post("/api/billing/addon-checkout", { addon: "data_credits_10" });
+  const [chargeId, charge] = [...charges].at(-1);
+  charge.status = "ACTIVE";
+  const { createHmac } = await import("node:crypto");
+  const body = JSON.stringify({ app_purchase_one_time: { admin_graphql_api_id: chargeId, status: "ACTIVE" } });
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/api/webhooks/shopify`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-shopify-topic": "app_purchases_one_time/update",
+          "x-shopify-shop-domain": SHOP,
+          "x-shopify-hmac-sha256": createHmac("sha256", SECRET).update(body).digest("base64")
+        },
+        body
+      }),
+      env,
+      ctx
+    );
+    assert.equal(response.status, 200);
+  }
+  assert.deepEqual(db.rows("SELECT payment_id, addon_key, amount, currency FROM addon_purchases"), [
+    { payment_id: chargeId, addon_key: "data_credits_10", amount: 1000, currency: "USD" }
+  ]);
+});
+
+test("the Shopify app listens for one-time purchase updates", () => {
+  const toml = readFileSync(new URL("../integrations/shopify/shopify.app.toml", import.meta.url), "utf8");
+  assert.match(toml, /topics = \[[^\]]*"app_purchases_one_time\/update"/);
+});

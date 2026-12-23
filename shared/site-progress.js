@@ -116,12 +116,16 @@ const countOrNull = (value) =>
   Number.isFinite(Number(value)) && value !== null && value !== "" ? Number(value) : null;
 
 /** @returns {object} a site's progress with what Home shows beside it, read from its latest report's stored summary.
- * Fields the summary doesn't hold (reports saved before they were stored) are null, never zero. */
+ * Fields the summary doesn't hold (reports saved before they were stored) are null, never zero. `toFixBefore` is the
+ * problem count at the check before, stored with the latest report's digest (or its backfill), so Home's
+ * "To fix" change counts problems, like the figure beside it, and never page instances. */
 export function homeSiteFields(site, summary = {}, now = Date.now()) {
   const home = summary.home || {};
+  const twoChecks = (site.points?.length || 0) > 1;
   return {
     ...site,
     toFix: countOrNull(home.toFix),
+    toFixBefore: twoChecks ? countOrNull(home.toFixBefore) : null,
     fixNext: Array.isArray(home.fixNext) ? home.fixNext : null,
     scorePrev: site.points?.length > 1 ? site.points.at(-2).score : null,
     pagesNow: countOrNull(summary.pagesScanned),

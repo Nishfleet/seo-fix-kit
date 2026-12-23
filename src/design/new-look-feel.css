@@ -280,6 +280,15 @@
     display: none;
   }
 
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs),
+  :root[data-look="new"] .app-shell .report-layout .report-tabs-row {
+    border-bottom: 1px solid CanvasText;
+  }
+
+  :root[data-look="new"] .app-shell .report-layout .report-tabs-row > .report-tabs {
+    border-bottom: 0;
+  }
+
   :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) :is(button, a) {
     border-bottom-color: transparent;
   }

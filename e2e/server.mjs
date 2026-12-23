@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, createHmac, generateKeyPairSync, randomBytes } from "node:crypto";
 import { CRAWLER_RANGE_SOURCES } from "../shared/log-file-analysis.js";
 import fs from "node:fs";
@@ -5,23 +6,14 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import worker from "../worker/index.js";
-import { runAiVisibility } from "../worker/lib/ai-visibility.js";
 import { createTestD1 } from "../test/support/d1.mjs";
 import { fakeWordPress } from "../test/support/fake-wordpress.mjs";
-import { projectedScore, withScoreGains } from "../shared/audit-engine.js";
-import { scoreBreakdown } from "../shared/fix-patterns.js";
-import { rankRepairPlanBySearchValue } from "../shared/search-data.js";
-import { buildBusyReport } from "./fixtures/busy-report.mjs";
-import { buildHomeDigest } from "../shared/home-digest.js";
-import { applyIgnoredIssues } from "../shared/ignored-issues.js";
+import { createSeedRoutes, dispatchSeedRoute } from "./seed-routes.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, ".cloudflare/output/v1/workers/default/assets");
 const PORT = Number(process.env.E2E_PORT || 4321);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
-// Rows the hooks below seed get random ids, like the Worker's own. Playwright reuses a running server, so a
-// second run sends the same owner emails, and ids derived from them collided on the primary key.
-const seedId = (prefix) => `${prefix}-${randomBytes(6).toString("hex")}`;
 
 const CONTENT_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -69,19 +61,23 @@ const ASSETS = {
   }
 };
 
-const REPORT_FIXTURE = JSON.parse(fs.readFileSync(path.join(ROOT, "e2e/fixtures/report.json"), "utf8"));
-const FIXTURE_PLAN = withScoreGains(REPORT_FIXTURE.repairPlan, REPORT_FIXTURE.findings);
-
 const DODO_API = "https://test.dodopayments.com";
 const DODO_WEBHOOK_SECRET = `whsec_${randomBytes(24).toString("base64")}`;
 let dodoSessions = 0;
 const realFetch = globalThis.fetch;
 const wordpress = fakeWordPress();
+const wordpressSites = new Map();
+function ownWordPress(url) {
+  const origin = new URL(url).origin;
+  if (!wordpressSites.has(origin)) wordpressSites.set(origin, fakeWordPress(origin));
+  return wordpressSites.get(origin);
+}
 globalThis.fetch = async (input, options = {}) => {
   const url = String(input instanceof Request ? input.url : input);
   if (url.startsWith("https://cloudflare-dns.com/"))
     return Response.json({ Answer: [{ type: 1, data: "93.184.215.14" }] });
   if (url.startsWith("https://acme-widgets.example/")) return wordpress.handle(url, options);
+  if (/^https:\/\/[a-z0-9-]+\.wp\.example\//.test(url)) return ownWordPress(url).handle(url, options);
   if (/^https:\/\/rival-(one|two)\.example\/$/.test(url)) return rivalPage(url);
   if (url === `${DODO_API}/checkouts/preview`) {
     return Response.json({ display_price: "$99.00", currency: "USD", total_amount: 9900 });
@@ -194,6 +190,9 @@ function fakeGoogle(url, options) {
       ]
     });
   }
+  if (url === "https://analyticsadmin.googleapis.com/v1beta/properties/4242") {
+    return Response.json({ name: "properties/4242", displayName: "Acme Widgets" });
+  }
   if (url === "https://analyticsadmin.googleapis.com/v1beta/properties/4242/dataStreams") {
     return Response.json({ dataStreams: [{ webStreamData: { defaultUri: "https://acme-widgets.example" } }] });
   }
@@ -201,7 +200,9 @@ function fakeGoogle(url, options) {
 }
 
 const githubPulls = [];
-const githubTrees = [];
+const githubTrees = new Map();
+const workerCall = new AsyncLocalStorage();
+let workerCalls = 0;
 const githubSite = {
   "index.html":
     "<!doctype html>\n<html>\n  <head>\n    <title>Acme Widgets</title>\n  </head>\n  <body><h1>Acme Widgets</h1></body>\n</html>\n"
@@ -214,6 +215,12 @@ function fakeGitHub(url, options) {
   const repo = { id: 4242, full_name: "acme/widgets-site", default_branch: "main", permissions: { push: true } };
   const replies = {
     "POST github.com/login/oauth/access_token": { access_token: "e2e-user-token" },
+    "GET api.github.com/user": { id: 4343, login: "acme-dev" },
+    "GET api.github.com/repos/acme/widgets-site/collaborators/acme-dev/permission": {
+      permission: "write",
+      role_name: "write",
+      user: { id: 4343, login: "acme-dev" }
+    },
     "GET api.github.com/user/installations": { installations: [{ id: 77, account: { login: "acme" } }] },
     "GET api.github.com/user/installations/77/repositories": { repositories: [repo] },
     "POST api.github.com/app/installations/77/access_tokens": { token: "e2e-repo-token" },
@@ -226,7 +233,7 @@ function fakeGitHub(url, options) {
         ...Object.keys(githubSite).map((path) => ({ path, type: "blob" }))
       ]
     },
-    "POST api.github.com/repos/acme/widgets-site/git/trees": { sha: "new-tree" },
+    "POST api.github.com/repos/acme/widgets-site/git/trees": { sha: `tree-${workerCall.getStore()}` },
     "POST api.github.com/repos/acme/widgets-site/git/commits": { sha: "new-commit" },
     "POST api.github.com/repos/acme/widgets-site/git/refs": { ref: body.ref }
   };
@@ -236,9 +243,9 @@ function fakeGitHub(url, options) {
     const bytes = Buffer.from(githubSite[decodeURIComponent(contents[1])]);
     return Response.json({ type: "file", encoding: "base64", size: bytes.length, content: bytes.toString("base64") });
   }
-  if (route === "POST api.github.com/repos/acme/widgets-site/git/trees") githubTrees.push(body);
+  if (route === "POST api.github.com/repos/acme/widgets-site/git/trees") githubTrees.set(workerCall.getStore(), body);
   if (route === "POST api.github.com/repos/acme/widgets-site/pulls") {
-    githubPulls.push(body);
+    githubPulls.push({ ...body, tree: githubTrees.get(workerCall.getStore())?.tree || [] });
     return Response.json({
       number: githubPulls.length,
       html_url: `https://github.com/acme/widgets-site/pull/${githubPulls.length}`
@@ -263,40 +270,6 @@ function signedDodoWebhook(payload, webhookId) {
       "webhook-signature": signature
     },
     body
-  });
-}
-
-async function fakeAnswerEngine(url, init) {
-  const body = JSON.parse(init.body);
-  if (url.startsWith("https://api.openai.com/")) {
-    const named = /alternatives|vs/i.test(body.input);
-    const text = named
-      ? "Acme Widgets is a solid pick, and Globex is the usual alternative."
-      : "Most buyers shortlist Globex and Initech for this.";
-    return Response.json({
-      output: [
-        {
-          type: "message",
-          content: [
-            {
-              type: "output_text",
-              text,
-              annotations: [
-                { type: "url_citation", url: "https://www.g2.com/categories/widgets", title: "G2" },
-                ...(named ? [{ type: "url_citation", url: "https://acme-widgets.example/pricing", title: "Acme" }] : [])
-              ]
-            }
-          ]
-        }
-      ]
-    });
-  }
-  return Response.json({
-    choices: [{ message: { content: "Globex leads here; Acme Widgets is a cheaper option." } }],
-    search_results: [
-      { url: "https://www.g2.com/products/globex", title: "G2" },
-      { url: "https://www.reddit.com/r/widgets/", title: "Reddit" }
-    ]
   });
 }
 
@@ -354,6 +327,14 @@ const env = {
   }
 };
 
+const seedRoutes = createSeedRoutes({
+  env,
+  sentEmails,
+  githubPulls,
+  deliverWebhook: (payload, webhookId) =>
+    worker.fetch(signedDodoWebhook(payload, webhookId), env, { waitUntil() {}, passThroughOnException() {} })
+});
+
 function clientIp(request) {
   const client = request.headers["x-e2e-client"];
   if (!client) return "198.51.100.1";
@@ -367,321 +348,17 @@ async function readBody(request) {
   return chunks.length ? Buffer.concat(chunks) : undefined;
 }
 
-/** @description Every row of every table in the test database, keyed by table, so e2e/drive.mjs can show what a call wrote. Tables are read with their rowid where they have one. */
-function dumpDatabase(sqlite) {
-  const tables = sqlite
-    .prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'"
-    )
-    .all()
-    .map((row) => String(row.name));
-  const dump = {};
-  for (const table of tables) {
-    const quoted = `"${table.replace(/"/g, '""')}"`;
-    try {
-      dump[table] = sqlite.prepare(`SELECT rowid AS __rowid, * FROM ${quoted}`).all();
-    } catch {
-      dump[table] = sqlite.prepare(`SELECT * FROM ${quoted}`).all();
-    }
-  }
-  return dump;
-}
-
 const server = http.createServer(async (request, response) => {
   try {
     const url = new URL(
       request.url,
       request.headers.host === `localhost:${PORT}` ? `http://localhost:${PORT}` : ORIGIN
     );
-    if (url.pathname === "/__e2e/emails") {
-      const to = url.searchParams.get("to");
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify(sentEmails.filter((email) => !to || email.to === to)));
-      return;
-    }
-
-    if (url.pathname === "/__e2e/db/dump") {
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify(dumpDatabase(env.WAITLIST_DB.sqlite)));
-      return;
-    }
-
-    if (url.pathname === "/__e2e/github/pulls") {
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify(githubPulls));
-      return;
-    }
-
-    if (url.pathname === "/__e2e/github/trees") {
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify(githubTrees));
-      return;
-    }
-
-    if (url.pathname === "/__e2e/dodo/pay" && request.method === "POST") {
-      const { ownerEmail } = JSON.parse((await readBody(request)).toString());
-      const [fixRequest] = env.WAITLIST_DB.rows(
-        "SELECT * FROM fix_requests WHERE owner_email = ? ORDER BY created_at DESC LIMIT 1",
-        ownerEmail
-      );
-      const [item] = env.WAITLIST_DB.rows(
-        "SELECT * FROM repair_queue_items WHERE report_id = ? ORDER BY created_at LIMIT 1",
-        fixRequest.report_id
-      );
-      const payload = {
-        type: "payment.succeeded",
-        data: {
-          payment_id: `pay_${fixRequest.id}`,
-          checkout_session_id: fixRequest.checkout_session_id,
-          status: "succeeded",
-          total_amount: 9900,
-          currency: "USD",
-          brand_id: "brand-e2e",
-          customer: { email: ownerEmail },
-          product_cart: [{ product_id: "pdt_fix_pack", quantity: 1 }],
-          metadata: {
-            product_key: "seofixkit_fix_pack",
-            fix_request_id: fixRequest.id,
-            report_id: fixRequest.report_id,
-            repair_issue_id: item?.issue_id || "",
-            repair_queue_item_id: item?.id || "",
-            repair_title: item?.title || ""
-          }
-        }
-      };
-      const result = await worker.fetch(signedDodoWebhook(payload, `wh_${fixRequest.id}`), env, {
-        waitUntil() {},
-        passThroughOnException() {}
-      });
-      response.writeHead(result.status, { "content-type": "application/json" });
+    if (url.pathname.startsWith("/__e2e/")) {
+      const body = request.method === "POST" ? await readBody(request) : undefined;
+      const result = await dispatchSeedRoute(seedRoutes, new Request(url, { method: request.method, body }));
+      response.writeHead(result.status, { "content-type": result.headers.get("content-type") || "application/json" });
       response.end(await result.text());
-      return;
-    }
-
-    if (url.pathname === "/__e2e/proposal-due" && request.method === "POST") {
-      const {
-        ownerEmail,
-        nextStepOn = "2001-01-01",
-        createdDaysAgo = 0
-      } = JSON.parse((await readBody(request)).toString());
-      env.WAITLIST_DB.sqlite
-        .prepare("UPDATE agency_proposals SET next_step_on = ? WHERE owner_email = ?")
-        .run(nextStepOn, ownerEmail);
-      if (createdDaysAgo) {
-        env.WAITLIST_DB.sqlite
-          .prepare("UPDATE agency_proposals SET created_at = ? WHERE owner_email = ?")
-          .run(new Date(Date.now() - createdDaysAgo * 86_400_000).toISOString(), ownerEmail);
-      }
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ ok: true }));
-      return;
-    }
-    if (url.pathname === "/__e2e/site" && request.method === "POST") {
-      const { ownerEmail, host = "acme-widgets.example" } = JSON.parse((await readBody(request)).toString());
-      const now = new Date().toISOString();
-      env.WAITLIST_DB.insert("site_claims", {
-        id: seedId("site"),
-        owner_email: ownerEmail,
-        host,
-        verification_token: seedId("sfk-token"),
-        status: "verified",
-        verification_method: "meta",
-        created_at: now,
-        updated_at: now,
-        verified_at: now
-      });
-      env.WAITLIST_DB.insert("audit_schedules", {
-        id: seedId("schedule"),
-        owner_email: ownerEmail,
-        owner_session_hash: "e2e",
-        access_mode: "owner",
-        target_url: `https://${host}/`,
-        target_host: host,
-        max_pages: 100,
-        interval_days: 7,
-        status: "active",
-        next_run_at: new Date(Date.now() + 7 * 86_400_000).toISOString(),
-        created_at: now,
-        updated_at: now
-      });
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ ok: true }));
-      return;
-    }
-
-    if (url.pathname === "/__e2e/paid-fix-pack" && request.method === "POST") {
-      const {
-        ownerEmail,
-        reportId = "acme-widgets-example-paid",
-        withPayment = false
-      } = JSON.parse((await readBody(request)).toString());
-      const now = new Date().toISOString();
-      env.WAITLIST_DB.insert("fix_requests", {
-        id: seedId("fr-paid"),
-        report_id: reportId,
-        owner_email: ownerEmail,
-        target_url: "https://acme-widgets.example/",
-        target_host: "acme-widgets.example",
-        status: "paid",
-        ...(withPayment ? { payment_id: seedId("pay_e2e"), payment_amount: 9900, payment_currency: "USD" } : {}),
-        paid_at: now,
-        created_at: now,
-        updated_at: now
-      });
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ ok: true }));
-      return;
-    }
-
-    if (
-      (url.pathname === "/__e2e/ai-visibility/subscribe" || url.pathname === "/__e2e/plan") &&
-      request.method === "POST"
-    ) {
-      const {
-        ownerEmail,
-        offerKey = "proof_monitoring",
-        subscription = false
-      } = JSON.parse((await readBody(request)).toString());
-      const now = new Date().toISOString();
-      env.WAITLIST_DB.insert("offer_entitlements", {
-        id: seedId("ent"),
-        owner_email: ownerEmail,
-        offer_key: offerKey,
-        status: "active",
-        source: "dodo_subscription",
-        ...(subscription
-          ? {
-              provider: "dodo",
-              subscription_id: seedId(subscription === "cancelled" ? "sub_e2e_cancel" : "sub_e2e"),
-              product_id: "pdt_monitoring",
-              current_period_end: new Date(Date.now() + 30 * 86_400_000).toISOString()
-            }
-          : {}),
-        created_at: now,
-        updated_at: now
-      });
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ ok: true }));
-      return;
-    }
-
-    if (url.pathname === "/__e2e/ai-visibility/tick" && request.method === "POST") {
-      const result = await runAiVisibility(env, {
-        fetcher: fakeAnswerEngine,
-        pageFetcher: async () => new Response("", { status: 404 })
-      });
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify(result));
-      return;
-    }
-
-    if (url.pathname === "/__e2e/reports" && request.method === "POST") {
-      const {
-        ownerEmail,
-        score,
-        daysAgo = 0,
-        reportDelta,
-        searchPerformance,
-        aiAnswerReadiness,
-        pages,
-        keywordVolumes,
-        linkProfile,
-        rankTracking,
-        serpInsights,
-        serpSnapshots,
-        keywordVolumeMonths,
-        pageSummaries,
-        segmentBaseline,
-        reportUrl,
-        busy,
-        busyDrop,
-        findings,
-        repairPlan,
-        servedError,
-        home,
-        ignore,
-        digest
-      } = JSON.parse((await readBody(request)).toString());
-      const id = seedId("acme-widgets-example");
-      const rehost = (value) =>
-        reportUrl
-          ? JSON.parse(
-              JSON.stringify(value).replace(
-                /https:\/\/(acme-widgets|fernway-supply)\.example/g,
-                new URL(reportUrl).origin
-              )
-            )
-          : value;
-      const fixtureReport = rehost(REPORT_FIXTURE);
-      const fixturePlan = rehost(FIXTURE_PLAN);
-      const assembled = {
-        ...fixtureReport,
-        summary: {
-          ...fixtureReport.summary,
-          scoring: scoreBreakdown(REPORT_FIXTURE.findings),
-          ...(home ? { home } : {})
-        },
-        repairPlan: searchPerformance ? rankRepairPlanBySearchValue(fixturePlan, searchPerformance) : fixturePlan,
-        ...(searchPerformance ? { searchPerformance } : {}),
-        ...(keywordVolumes ? { keywordVolumes } : {}),
-        ...(linkProfile ? { linkProfile } : {}),
-        ...(rankTracking ? { rankTracking } : {}),
-        ...(serpInsights ? { serpInsights } : {}),
-        projectedScore: projectedScore(fixturePlan, REPORT_FIXTURE.findings),
-        ...(busy ? rehost(buildBusyReport({ drop: busyDrop || {} })) : {}),
-        id,
-        reportPath: `/beta/reports/${id}`,
-        ...(score === undefined ? {} : { score }),
-        ...(reportDelta ? { reportDelta } : {}),
-        ...(aiAnswerReadiness ? { aiAnswerReadiness } : {}),
-        ...(pages ? { pages } : {}),
-        ...(pageSummaries ? { pageSummaries } : {}),
-        ...(segmentBaseline ? { segmentBaseline } : {}),
-        ...(reportUrl ? { url: reportUrl, origin: new URL(reportUrl).origin } : {}),
-        ...(findings ? { findings, repairPlan: findings.length ? fixturePlan : [] } : {}),
-        ...(repairPlan ? { repairPlan } : {}),
-        ...(servedError ? { servedError } : {})
-      };
-      const report = ignore ? applyIgnoredIssues(assembled, ignore) : assembled;
-      if (digest) report.summary = { ...report.summary, home: buildHomeDigest(report) };
-      const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
-      if (busy) report.scannedAt = now;
-      env.WAITLIST_DB.insert("audit_reports", {
-        id,
-        url: report.url,
-        origin: report.origin,
-        score: report.score,
-        summary_json: JSON.stringify(report.summary),
-        report_json: JSON.stringify(report),
-        created_at: now,
-        updated_at: now,
-        owner_email: ownerEmail,
-        owner_session_hash: "e2e",
-        target_host: new URL(report.url).hostname,
-        expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
-        ...(servedError ? { served_error: servedError.code || "error" } : {})
-      });
-      for (const row of serpSnapshots || []) {
-        env.WAITLIST_DB.insert("serp_snapshots", { owner_email: ownerEmail, ...row });
-      }
-      for (const row of keywordVolumeMonths || []) {
-        env.WAITLIST_DB.sqlite
-          .prepare(
-            "INSERT OR REPLACE INTO keyword_volume_months (provider, market, keyword, month, volume, updated_at) VALUES (?, ?, ?, ?, ?, ?)"
-          )
-          .run(row.provider, row.market, row.keyword, row.month, row.volume, now);
-      }
-      env.WAITLIST_DB.insert("score_history", {
-        owner_email: ownerEmail,
-        report_id: id,
-        url: report.url,
-        target_host: new URL(report.url).hostname,
-        score: report.score,
-        total_findings: report.summary?.totalFindings || 0,
-        created_at: now
-      });
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ id }));
       return;
     }
 
@@ -699,7 +376,9 @@ const server = http.createServer(async (request, response) => {
     const pageRequest = url.pathname === "/beta" || url.pathname.startsWith("/beta/");
     const dbDelay = pageRequest && request.headers["x-e2e-slow-db"] === "true" ? SLOW_DB_MS : 0;
     if (dbDelay > 0) requestEnv = { ...requestEnv, WAITLIST_DB: slowDatabase(requestEnv.WAITLIST_DB, dbDelay) };
-    const result = await worker.fetch(new Request(url, { method: request.method, headers, body }), requestEnv, ctx);
+    const result = await workerCall.run((workerCalls += 1), () =>
+      worker.fetch(new Request(url, { method: request.method, headers, body }), requestEnv, ctx)
+    );
 
     const outHeaders = {};
     result.headers.forEach((value, key) => {

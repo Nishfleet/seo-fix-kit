@@ -3,6 +3,7 @@ import { AI_VISIBILITY_LIMITS, PROVIDER_LABELS, PROVIDER_UNIT_COST_USD } from ".
 import { parseDataForSeoAiMode } from "../../shared/ai-overviews.js";
 import { AI_MODE_ENGINE } from "../../shared/ai-visibility-local.js";
 import { vendorCallBilled } from "../../shared/spend-budget.js";
+import { typicalAnswerCostUsd } from "../../shared/ai-pricing.js";
 import { braveFollowUps, dataForSeoFollowUps, perplexityFollowUps } from "../../shared/ai-follow-ups.js";
 import { allowancePausedMessage, meteredAiFetch, monthlyAllowance, recordSpend } from "./spend-budget.js";
 import { safeFetch } from "../../shared/url-safety.js";
@@ -13,6 +14,7 @@ const keyBeat = (env, ok, error = "") =>
   recordHeartbeats(env, [{ name: GEMINI_KEY_HEARTBEAT, ok, error }]).catch(() => {});
 
 const TIMEOUT_MS = 60_000;
+const COLLECT_TIMEOUT_MS = 10_000;
 const SYSTEM_HINT =
   "Answer the question the way you would for a buyer researching options. Name specific companies or products where relevant and cite your sources.";
 
@@ -290,7 +292,7 @@ export async function postAnswerTask(env, key, prompt, fetcher = safeFetch, cont
 export async function collectAnswerTask(env, key, id, fetcher = safeFetch) {
   const response = await fetcher(
     `${SCRAPER_API}/${SCRAPED_ENGINES[key]}/llm_scraper/task_get/advanced/${encodeURIComponent(id)}`,
-    { headers: { authorization: scraperAuth(env) }, signal: AbortSignal.timeout(TIMEOUT_MS) }
+    { headers: { authorization: scraperAuth(env) }, signal: AbortSignal.timeout(COLLECT_TIMEOUT_MS) }
   ).catch(() => null);
   const payload = response?.ok ? await response.json().catch(() => null) : null;
   const code = Number(payload?.tasks?.[0]?.status_code);
@@ -410,6 +412,32 @@ function locatedTool(tool, context) {
   return country ? { ...tool, user_location: { type: "approximate", country } } : tool;
 }
 
+const anthropicFallbacks = (model) => /^claude-(opus-5|fable-5|sonnet-5-[56])/.test(String(model || ""));
+
+/** @param {string} model
+ * @param {string} prompt
+ * @param {Record<string, any>} [context]
+ * @returns {Record<string, any>} the Messages API body an AI visibility answer sends to Claude: effort and the dynamic
+ * web search tool on every model from the 4.6 generation on, the basic search tool and no effort on Haiku 4.
+ */
+export function anthropicAnswerBody(model, prompt, context = {}) {
+  const legacy = /^claude-haiku-4/.test(String(model || ""));
+  return {
+    model,
+    max_tokens: 4096,
+    system: context.system || SYSTEM_HINT,
+    ...(legacy ? {} : { output_config: { effort: "low" } }),
+    ...(anthropicFallbacks(model) ? { fallbacks: "default" } : {}),
+    tools: [
+      locatedTool(
+        { type: legacy ? "web_search_20250305" : "web_search_20260209", name: "web_search", max_uses: 3 },
+        context
+      )
+    ],
+    messages: [{ role: "user", content: prompt }]
+  };
+}
+
 const ENGINES = {
   openai: {
     keys: ["AI_VISIBILITY_OPENAI_API_KEY"],
@@ -439,33 +467,15 @@ const ENGINES = {
     modelVar: "AI_VISIBILITY_ANTHROPIC_MODEL",
     defaultModel: "claude-opus-5-5",
     async ask(env, model, prompt, fetcher, context = {}) {
-      const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
       const payload = await postJson(
         fetcher,
         "https://api.anthropic.com/v1/messages",
         {
           "x-api-key": env.AI_VISIBILITY_ANTHROPIC_API_KEY,
           "anthropic-version": "2023-06-01",
-          ...(fallbacks ? { "anthropic-beta": "server-side-fallback-2026-07-01" } : {})
+          ...(anthropicFallbacks(model) ? { "anthropic-beta": "server-side-fallback-2026-07-01" } : {})
         },
-        {
-          model,
-          max_tokens: 4096,
-          system: context.system || SYSTEM_HINT,
-          ...(/^claude-haiku-4/.test(model) ? {} : { output_config: { effort: "low" } }),
-          ...(fallbacks ? { fallbacks: "default" } : {}),
-          tools: [
-            locatedTool(
-              {
-                type: /^claude-haiku/.test(model) ? "web_search_20250305" : "web_search_20260209",
-                name: "web_search",
-                max_uses: 3
-              },
-              context
-            )
-          ],
-          messages: [{ role: "user", content: prompt }]
-        }
+        anthropicAnswerBody(model, prompt, context)
       );
       if (payload.stop_reason === "refusal") throw new EngineError("The model declined to answer.");
       return parseAnthropic(payload);
@@ -709,8 +719,55 @@ export function engineStatus(env) {
   }));
 }
 
-export function answerUnitCosts(env, { queued = false } = {}) {
+const MEASURED_DAYS = 14;
+const MEASURED_MIN_ANSWERS = 5;
+
+const sameModel = (served, configured) =>
+  Boolean(served && configured) && (served.startsWith(configured) || configured.startsWith(served));
+
+/** @param {any} env
+ * @param {number} [now]
+ * @returns {Promise<Record<string, Array<{ model: string, answers: number, usd: number }>>>} the average real cost
+ *   of the AI visibility answers each engine gave in the last two weeks, by served model, from the AI call log */
+export async function recentAnswerCosts(env, now = Date.now()) {
+  if (!env?.WAITLIST_DB) return {};
+  const since = new Date(now - MEASURED_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT provider, model, COUNT(*) AS answers, AVG(usd) AS usd FROM ai_call_log WHERE feature = 'ai-visibility' AND
+      outcome = 'ok' AND day >= ? GROUP BY provider, model`
+  )
+    .bind(since)
+    .all()
+    .catch(() => null);
+  const out = {};
+  for (const row of rows?.results || [])
+    (out[row.provider] ||= []).push({
+      model: String(row.model || ""),
+      answers: Number(row.answers) || 0,
+      usd: Number(row.usd) || 0
+    });
+  return out;
+}
+
+function directAnswerCost(engine, measured) {
+  const seen = (measured[engine.key] || []).filter((row) => sameModel(row.model, engine.model));
+  const answers = seen.reduce((sum, row) => sum + row.answers, 0);
+  if (answers >= MEASURED_MIN_ANSWERS)
+    return Number((seen.reduce((sum, row) => sum + row.usd * row.answers, 0) / answers).toFixed(4));
+  return typicalAnswerCostUsd(engine.key, engine.model);
+}
+
+/** @param {any} env
+ * @param {{ queued?: boolean, measured?: Record<string, Array<{ model: string, answers: number, usd: number }>> }}
+ *   [options] queued: scheduled answers that go through the answer scraper's queue. measured: recentAnswerCosts, so
+ *   an engine asked through its API is quoted at what its answers really cost lately, and at the configured model's
+ *   list price for a typical answer until enough have been measured. */
+export function answerUnitCosts(env, { queued = false, measured = {} } = {}) {
   const costs = { ...PROVIDER_UNIT_COST_USD };
+  for (const engine of engineStatus(env)) {
+    const usd = directAnswerCost(engine, measured);
+    if (usd !== null) costs[engine.key] = usd;
+  }
   for (const key of Object.keys(SCRAPED_ENGINES)) {
     if (!scrapedEngine(env, key)) continue;
     if (queued) costs[key] = QUEUED_ANSWER_COST_USD;

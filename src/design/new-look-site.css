@@ -114,7 +114,7 @@
   padding: 0 12px;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   :root[data-look="new"] .site-header-inner {
     gap: 12px;
   }
@@ -2329,7 +2329,7 @@
 }
 
 /* Phone menu: a full-height sheet that holds the page still and ends on the main action. */
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   :root[data-look="new"]:has(.site-nav[data-open]) {
     overflow: hidden;
   }
@@ -2354,7 +2354,7 @@
   display: none;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   :root[data-look="new"].js .site-nav .nav-cta {
     display: flex;
   }
@@ -2722,7 +2722,7 @@
   align-items: start;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) {
   :root[data-look="new"] body:has(.site-header) .site-foot nav {
     gap: 0;
   }
@@ -2797,7 +2797,8 @@
   padding: 14px 16px;
 }
 
-@media (max-width: 760px) {
+/* Tap targets: on any touch screen, and on narrow windows. The header's phone menu starts at 960px, where the full nav stops fitting on one row. */
+@media (max-width: 960px), (pointer: coarse) {
   :root[data-look="new"] .site-header :is(.header-cta, .site-menu-button) {
     min-height: 40px;
   }
@@ -2816,7 +2817,9 @@
     align-items: center;
     min-height: 40px;
   }
+}
 
+@media (max-width: 760px) {
   :root[data-look="new"] body:has(.site-header) .site-foot {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3108,7 +3111,7 @@
   outline: 0;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   :root[data-look="new"] .site-header .brand {
     align-items: center;
     display: inline-flex;
@@ -3300,13 +3303,15 @@
 }
 
 /* Round 13. */
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   :root[data-look="new"].js .site-nav[data-open] {
     flex-wrap: nowrap;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+}
 
+@media (max-width: 760px) {
   :root[data-look="new"] body:has(.site-header) main .demo-tablist {
     mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
   }
@@ -3365,7 +3370,7 @@
   align-items: stretch;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) {
   :root[data-look="new"] body:has(.site-header) main :is(.growth-crumbs, .hero-crumb, .help-crumb, .issue-crumb) a {
     padding-block: 12px;
   }
@@ -3427,12 +3432,6 @@
   }
 }
 
-/* With the phone menu open, the header is solid, so the blur doesn't lay a grey haze over the menu. */
-:root[data-look="new"] body:has(.site-header) .site-header:has(.site-menu-button[aria-expanded="true"]) {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
 @media (max-width: 600px) {
   :root[data-look="new"] body:has(.site-header) main .group-chips {
     mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
@@ -3443,4 +3442,12 @@
 /* A FAQ that ends its band would draw a rule right above the next band's own rule: keep one. */
 :root[data-look="new"] body:has(.site-header) main .band:has(+ .band) > .faq:last-child > details:last-child {
   border-bottom: 0;
+}
+
+/* Touch screens wide enough for the full nav (a tablet held sideways) still get 40px targets. */
+@media (pointer: coarse) {
+  :root[data-look="new"] .site-nav > a,
+  :root[data-look="new"] .site-nav-trigger {
+    min-height: 40px;
+  }
 }
