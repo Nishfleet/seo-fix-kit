@@ -328,6 +328,67 @@ test("client count lines read as sentences with the right plural in every langua
   assert.doesNotMatch(text, /behoben: \d|sortiert: \d/);
 });
 
+test("score block counts, pages checked and the printed summary read count first in every language", () => {
+  const labelCount = /[\p{L}’)][ \u00a0]?[:：]\s*\d/u;
+  for (const language of Object.keys(CLIENT_LANGUAGES)) {
+    for (const n of [1, 2, 5]) {
+      const lines = [
+        ...["countCritical", "countWarnings", "countNotices"].map((key) => clientText(language, key, { count: n })),
+        clientText(language, "pagesCheckedLine", { pages: n }),
+        clientText(language, "pagesCheckedOf", { pages: n, max: 50 }),
+        clientText(language, "summaryClean", { pages: n }),
+        clientText(language, "summaryIssues", { pages: n, critical: n, warnings: n })
+      ];
+      for (const line of lines) {
+        assert.ok(line.includes(String(n)) || language === "ar", `${language} ${n}: ${line}`);
+        assert.doesNotMatch(line, labelCount, `${language} ${n}: ${line}`);
+      }
+    }
+  }
+  assert.equal(
+    ["countCritical", "countWarnings", "countNotices"]
+      .map((key, i) => clientText("de", key, { count: [2, 4, 1][i] }))
+      .join(" · "),
+    "2 kritisch · 4 Warnungen · 1 Hinweis"
+  );
+  assert.equal(clientText("de", "pagesCheckedOf", { pages: 8, max: 50 }), "8 von maximal 50 Seiten geprüft");
+  assert.equal(clientText("pl", "countWarnings", { count: 5 }), "5 ostrzeżeń");
+  assert.equal(clientText("pl", "pagesCheckedLine", { pages: 2 }), "Sprawdzono 2 strony");
+  assert.equal(clientText("en", "countWarnings", { count: 5 }), "5 warnings");
+  assert.equal(clientText("de", "pagesCheckedLine", { pages: 1200 }), "1.200 Seiten geprüft");
+  for (const [language, sentence] of [
+    ["de", "Das Audit hat 8 Seiten geprüft und 2 kritische Probleme sowie 1 Warnung gefunden."],
+    ["es", "La auditoría revisó 8 páginas y encontró 2 problemas críticos y 1 advertencia."],
+    ["fr", "L’audit a analysé 8 pages et a trouvé 2 problèmes critiques et 1 avertissement."]
+  ]) {
+    const html = buildWhiteLabelReportHtml({
+      report: { ...REPORT, summary: { critical: 2, warnings: 1, notices: 0, pagesScanned: 8 } },
+      branding: { agencyName: "Northlight" },
+      locale: { language, locale: language, timeZone: "UTC" },
+      pagesScanned: 8
+    });
+    assert.ok(visibleText(html).includes(sentence), `${language} printed summary`);
+  }
+  const french = buildClientReportEmail({
+    report: { ...REPORT, id: "rep-1" },
+    branding: { agencyName: "Bright Agency" },
+    shareUrl: "https://reports.bright.example/r/s1",
+    pdfUrl: "https://reports.bright.example/r/s1.pdf",
+    unsubscribeUrl: "https://seofixkit.com/email/client-unsubscribe/t",
+    language: "fr"
+  });
+  assert.match(french.text, /Ouvrir le rapport : https:\/\/reports\.bright\.example\/r\/s1\n/);
+  assert.match(french.text, /PDF : https:/);
+  assert.doesNotMatch(french.text, /\S: https?:/);
+  const english = buildClientReportEmail({
+    report: { ...REPORT, id: "rep-1" },
+    branding: { agencyName: "Bright Agency" },
+    shareUrl: "https://reports.bright.example/r/s1",
+    language: "en"
+  });
+  assert.match(english.text, /Open the report: https:\/\/reports\.bright\.example\/r\/s1\n/);
+});
+
 test("a client language and time zone saved in the agency page drive the report", async () => {
   const { call, portal } = portalWorld();
   const response = await call("PATCH", "/api/agency/clients/client.example", {
@@ -663,8 +724,8 @@ test("a German portal report has no English left in the score block, audit histo
   ]) {
     assert.ok(!text.includes(english), `German portal report still says "${english}"`);
   }
-  assert.match(text, /Kritisch: 2 · Warnungen: 3/);
-  assert.match(text, /Geprüfte Seiten: 8 von bis zu 50 für dieses Audit/);
+  assert.match(text, /2 kritisch · 3 Warnungen/);
+  assert.match(text, /8 von maximal 50 Seiten geprüft/);
   assert.match(text, /\+5 seit 13\. Dez\./);
   assert.match(text, /Quelle: Website-Crawl · 20\. Dez\. 2026/);
   assert.match(text, /Audit-Verlauf Score um 5 gestiegen/);

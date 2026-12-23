@@ -238,9 +238,6 @@ const STRINGS = {
     executiveSummary: "Resumen ejecutivo",
     problemsToFix: "Problemas que corregir",
     noProblems: "No se encontraron problemas prioritarios",
-    summaryClean: "Páginas revisadas: {pages}. No hay problemas técnicos de SEO prioritarios.",
-    summaryIssues:
-      "Páginas revisadas: {pages}. Problemas críticos: {critical}. Advertencias: {warnings}. La lista empieza por los problemas más importantes.",
     print: "Imprimir o guardar PDF",
     clientLink: "Enlace para el cliente",
     downloadPdf: "Descargar PDF",
@@ -415,9 +412,6 @@ const STRINGS = {
     executiveSummary: "Zusammenfassung",
     problemsToFix: "Zu behebende Probleme",
     noProblems: "Keine vorrangigen Probleme gefunden",
-    summaryClean: "Geprüfte Seiten: {pages}. Keine vorrangigen technischen SEO-Probleme.",
-    summaryIssues:
-      "Geprüfte Seiten: {pages}. Kritische Probleme: {critical}. Warnungen: {warnings}. Die Liste beginnt mit den größten Problemen.",
     print: "Drucken oder als PDF speichern",
     clientLink: "Kundenlink",
     downloadPdf: "PDF herunterladen",
@@ -592,9 +586,6 @@ const STRINGS = {
     executiveSummary: "Synthèse",
     problemsToFix: "Problèmes à corriger",
     noProblems: "Aucun problème prioritaire trouvé",
-    summaryClean: "Pages analysées : {pages}. Aucun problème SEO technique prioritaire.",
-    summaryIssues:
-      "Pages analysées : {pages}. Problèmes critiques : {critical}. Avertissements : {warnings}. La liste commence par les problèmes les plus importants.",
     print: "Imprimer ou enregistrer en PDF",
     clientLink: "Lien client",
     downloadPdf: "Télécharger le PDF",
@@ -769,9 +760,6 @@ const STRINGS = {
     executiveSummary: "Resumo executivo",
     problemsToFix: "Problemas a corrigir",
     noProblems: "Nenhum problema prioritário encontrado",
-    summaryClean: "Páginas analisadas: {pages}. Nenhum problema técnico de SEO prioritário.",
-    summaryIssues:
-      "Páginas analisadas: {pages}. Problemas críticos: {critical}. Alertas: {warnings}. A lista começa pelos maiores problemas.",
     print: "Imprimir ou salvar PDF",
     clientLink: "Link do cliente",
     downloadPdf: "Baixar PDF",
@@ -946,9 +934,6 @@ const STRINGS = {
     executiveSummary: "Sintesi",
     problemsToFix: "Problemi da correggere",
     noProblems: "Nessun problema prioritario trovato",
-    summaryClean: "Pagine esaminate: {pages}. Nessun problema SEO tecnico prioritario.",
-    summaryIssues:
-      "Pagine esaminate: {pages}. Problemi critici: {critical}. Avvisi: {warnings}. L’elenco parte dai problemi più importanti.",
     print: "Stampa o salva PDF",
     clientLink: "Link per il cliente",
     downloadPdf: "Scarica PDF",
@@ -1122,9 +1107,6 @@ const STRINGS = {
     executiveSummary: "Samenvatting",
     problemsToFix: "Op te lossen problemen",
     noProblems: "Geen prioritaire problemen gevonden",
-    summaryClean: "Gecontroleerde pagina’s: {pages}. Geen prioritaire technische SEO-problemen.",
-    summaryIssues:
-      "Gecontroleerde pagina’s: {pages}. Kritieke problemen: {critical}. Waarschuwingen: {warnings}. De lijst begint met de grootste problemen.",
     print: "Afdrukken of als PDF opslaan",
     clientLink: "Klantlink",
     downloadPdf: "PDF downloaden",
@@ -1291,9 +1273,6 @@ const STRINGS = {
     executiveSummary: "概要",
     problemsToFix: "修正すべき問題",
     noProblems: "優先度の高い問題は見つかりませんでした",
-    summaryClean: "確認したページ：{pages}。優先度の高い技術的SEOの問題はありません。",
-    summaryIssues:
-      "確認したページ：{pages}。重大な問題：{critical}。警告：{warnings}。大きな問題から順に並べています。",
     print: "印刷またはPDFで保存",
     clientLink: "クライアント用リンク",
     downloadPdf: "PDFをダウンロード",
@@ -1456,8 +1435,6 @@ const STRINGS = {
     executiveSummary: "मुख्य सारांश",
     problemsToFix: "ठीक करने वाली समस्याएँ",
     noProblems: "कोई प्राथमिक समस्या नहीं मिली",
-    summaryClean: "जाँचे गए पेज: {pages}। कोई प्राथमिक तकनीकी SEO समस्या नहीं है।",
-    summaryIssues: "जाँचे गए पेज: {pages}। गंभीर समस्याएँ: {critical}। चेतावनियाँ: {warnings}। सूची सबसे बड़ी समस्याओं से शुरू होती है।",
     print: "प्रिंट करें या PDF सहेजें",
     clientLink: "क्लाइंट लिंक",
     downloadPdf: "PDF डाउनलोड करें",
@@ -1637,9 +1614,6 @@ const STRINGS = {
     executiveSummary: "Podsumowanie",
     problemsToFix: "Problemy do naprawy",
     noProblems: "Nie znaleziono problemów o wysokim priorytecie",
-    summaryClean: "Sprawdzone strony: {pages}. Brak priorytetowych technicznych problemów SEO.",
-    summaryIssues:
-      "Sprawdzone strony: {pages}. Problemy krytyczne: {critical}. Ostrzeżenia: {warnings}. Lista zaczyna się od największych problemów.",
     print: "Drukuj lub zapisz PDF",
     clientLink: "Link dla klienta",
     downloadPdf: "Pobierz PDF",
@@ -1814,9 +1788,6 @@ const STRINGS = {
     executiveSummary: "Sammanfattning",
     problemsToFix: "Problem att åtgärda",
     noProblems: "Inga prioriterade problem hittades",
-    summaryClean: "Granskade sidor: {pages}. Inga prioriterade tekniska SEO-problem.",
-    summaryIssues:
-      "Granskade sidor: {pages}. Kritiska problem: {critical}. Varningar: {warnings}. Listan börjar med de största problemen.",
     print: "Skriv ut eller spara som PDF",
     clientLink: "Kundlänk",
     downloadPdf: "Ladda ned PDF",
@@ -1985,9 +1956,6 @@ const STRINGS = {
     executiveSummary: "Yönetici özeti",
     problemsToFix: "Düzeltilecek sorunlar",
     noProblems: "Öncelikli sorun bulunamadı",
-    summaryClean: "İncelenen sayfa: {pages}. Öncelikli teknik SEO sorunu yok.",
-    summaryIssues:
-      "İncelenen sayfa: {pages}. Kritik sorun: {critical}. Uyarı: {warnings}. Liste en büyük sorunlarla başlar.",
     print: "Yazdır veya PDF olarak kaydet",
     clientLink: "Müşteri bağlantısı",
     downloadPdf: "PDF indir",
@@ -2149,9 +2117,6 @@ const STRINGS = {
     executiveSummary: "Ringkasan eksekutif",
     problemsToFix: "Masalah yang perlu diperbaiki",
     noProblems: "Tidak ada masalah prioritas",
-    summaryClean: "Halaman yang diperiksa: {pages}. Tidak ada masalah SEO teknis prioritas.",
-    summaryIssues:
-      "Halaman yang diperiksa: {pages}. Masalah kritis: {critical}. Peringatan: {warnings}. Daftar dimulai dari masalah terbesar.",
     print: "Cetak atau simpan PDF",
     clientLink: "Tautan klien",
     downloadPdf: "Unduh PDF",
@@ -2312,8 +2277,6 @@ const STRINGS = {
     executiveSummary: "요약",
     problemsToFix: "해결할 문제",
     noProblems: "우선순위가 높은 문제가 없습니다",
-    summaryClean: "검토한 페이지: {pages}. 우선순위가 높은 기술 SEO 문제가 없습니다.",
-    summaryIssues: "검토한 페이지: {pages}. 심각한 문제: {critical}. 경고: {warnings}. 가장 큰 문제부터 정리했습니다.",
     print: "인쇄 또는 PDF 저장",
     clientLink: "고객용 링크",
     downloadPdf: "PDF 다운로드",
@@ -2472,8 +2435,6 @@ const STRINGS = {
     executiveSummary: "执行摘要",
     problemsToFix: "待修复的问题",
     noProblems: "未发现优先问题",
-    summaryClean: "已检查页面：{pages}。没有优先的技术 SEO 问题。",
-    summaryIssues: "已检查页面：{pages}。严重问题：{critical}。警告：{warnings}。列表从最大的问题开始。",
     print: "打印或保存为 PDF",
     clientLink: "客户链接",
     downloadPdf: "下载 PDF",
@@ -2656,9 +2617,6 @@ const STRINGS = {
     executiveSummary: "الملخص التنفيذي",
     problemsToFix: "مشكلات يجب إصلاحها",
     noProblems: "لم نجد مشكلات ذات أولوية",
-    summaryClean: "الصفحات التي رُوجعت: {pages}. لا توجد مشكلات SEO تقنية ذات أولوية.",
-    summaryIssues:
-      "الصفحات التي رُوجعت: {pages}. المشكلات الحرجة: {critical}. التحذيرات: {warnings}. تبدأ القائمة بأكبر المشكلات.",
     print: "طباعة أو حفظ PDF",
     clientLink: "رابط العميل",
     downloadPdf: "تنزيل PDF",
@@ -2829,7 +2787,6 @@ const LOOK_EN = {
 };
 
 const LOOK_KEYS = [
-  "pagesCheckedOf",
   "sinceDate",
   "sourceLine",
   "source_crawl",
@@ -2864,7 +2821,6 @@ const LOOK_KEYS = [
 
 const LOOK_ROWS = {
   es: [
-    "Páginas revisadas: {pages} de un máximo de {max} para esta auditoría",
     "{change} desde el {date}",
     "Fuente: {source}",
     "Rastreo del sitio",
@@ -2897,7 +2853,6 @@ const LOOK_ROWS = {
     "Este es el último informe SEO de {host}, de los últimos {days} días."
   ],
   de: [
-    "Geprüfte Seiten: {pages} von bis zu {max} für dieses Audit",
     "{change} seit {date}",
     "Quelle: {source}",
     "Website-Crawl",
@@ -2930,7 +2885,6 @@ const LOOK_ROWS = {
     "Hier ist der aktuelle SEO-Bericht für {host} über die letzten {days} Tage."
   ],
   fr: [
-    "Pages vérifiées : {pages} sur {max} au maximum pour cet audit",
     "{change} depuis le {date}",
     "Source : {source}",
     "Exploration du site",
@@ -2963,7 +2917,6 @@ const LOOK_ROWS = {
     "Voici le dernier rapport SEO de {host}, sur les {days} derniers jours."
   ],
   pt: [
-    "Páginas verificadas: {pages} de até {max} permitidas nesta auditoria",
     "{change} desde {date}",
     "Fonte: {source}",
     "Rastreamento do site",
@@ -2996,7 +2949,6 @@ const LOOK_ROWS = {
     "Aqui está o relatório SEO mais recente de {host}, dos últimos {days} dias."
   ],
   it: [
-    "Pagine controllate: {pages} su un massimo di {max} per questo audit",
     "{change} dal {date}",
     "Fonte: {source}",
     "Scansione del sito",
@@ -3029,7 +2981,6 @@ const LOOK_ROWS = {
     "Ecco l’ultimo report SEO di {host}, relativo agli ultimi {days} giorni."
   ],
   nl: [
-    "Gecontroleerde pagina’s: {pages} van maximaal {max} voor deze audit",
     "{change} sinds {date}",
     "Bron: {source}",
     "Crawl van de site",
@@ -3062,7 +3013,6 @@ const LOOK_ROWS = {
     "Hier is het nieuwste SEO-rapport voor {host}, over de afgelopen {days} dagen."
   ],
   ja: [
-    "確認したページ：{pages}（この監査の上限は {max}）",
     "{date} から {change}",
     "出典：{source}",
     "サイトのクロール",
@@ -3095,7 +3045,6 @@ const LOOK_ROWS = {
     "{host}の最新SEOレポートです（過去{days}日間）。"
   ],
   hi: [
-    "जाँचे गए पेज: {pages}, इस ऑडिट में अधिकतम {max}",
     "{date} से {change}",
     "स्रोत: {source}",
     "साइट क्रॉल",
@@ -3128,7 +3077,6 @@ const LOOK_ROWS = {
     "यह {host} की पिछले {days} दिनों की ताज़ा SEO रिपोर्ट है।"
   ],
   pl: [
-    "Sprawdzone strony: {pages} z maksymalnie {max} w tym audycie",
     "{change} od {date}",
     "Źródło: {source}",
     "Skanowanie witryny",
@@ -3161,7 +3109,6 @@ const LOOK_ROWS = {
     "Oto najnowszy raport SEO dla {host} z ostatnich {days} dni."
   ],
   sv: [
-    "Kontrollerade sidor: {pages} av högst {max} för den här granskningen",
     "{change} sedan {date}",
     "Källa: {source}",
     "Genomsökning av webbplatsen",
@@ -3194,7 +3141,6 @@ const LOOK_ROWS = {
     "Här är den senaste SEO-rapporten för {host}, för de senaste {days} dagarna."
   ],
   tr: [
-    "Kontrol edilen sayfalar: {pages} (bu denetimde en fazla {max})",
     "{date} tarihinden beri {change}",
     "Kaynak: {source}",
     "Site taraması",
@@ -3227,7 +3173,6 @@ const LOOK_ROWS = {
     "{host} için son {days} günü kapsayan en güncel SEO raporu hazır."
   ],
   id: [
-    "Halaman yang diperiksa: {pages} dari maksimal {max} untuk audit ini",
     "{change} sejak {date}",
     "Sumber: {source}",
     "Crawl situs",
@@ -3260,7 +3205,6 @@ const LOOK_ROWS = {
     "Berikut laporan SEO terbaru untuk {host}, mencakup {days} hari terakhir."
   ],
   ko: [
-    "점검한 페이지: {pages} (이 감사의 최대 {max})",
     "{date} 이후 {change}",
     "출처: {source}",
     "사이트 크롤링",
@@ -3293,7 +3237,6 @@ const LOOK_ROWS = {
     "{host}의 최근 {days}일 SEO 보고서입니다."
   ],
   zh: [
-    "已检查页面：{pages}（本次审核上限 {max}）",
     "自 {date} 起 {change}",
     "来源：{source}",
     "网站抓取",
@@ -3326,7 +3269,6 @@ const LOOK_ROWS = {
     "这是 {host} 最近 {days} 天的 SEO 报告。"
   ],
   ar: [
-    "الصفحات التي فُحصت: {pages} من حد أقصى {max} لهذا التدقيق",
     "{change} منذ {date}",
     "المصدر: {source}",
     "زحف الموقع",
@@ -4141,24 +4083,281 @@ const CLIENT_PAGE_ROWS = {
   ]
 };
 
+const localNumbers = (lang, vars) =>
+  Object.fromEntries(
+    Object.entries(vars).map(([key, value]) => [
+      key,
+      typeof value === "number" ? value.toLocaleString(lang, { numberingSystem: "latn" }) : value
+    ])
+  );
+const localLine = (lang, template, forms) => (vars) =>
+  fill(
+    template.replace(/\{(\w+)\}/g, (match, key) => (forms[key] ? pluralForm(lang, vars[key], forms[key]) : match)),
+    localNumbers(lang, vars)
+  );
+const SCORE_VARS = {
+  countCritical: "count",
+  countWarnings: "count",
+  countNotices: "count",
+  pagesCheckedLine: "pages",
+  pagesCheckedOf: "pages"
+};
+const scoreLines = (lang, row) => ({
+  ...Object.fromEntries(
+    Object.entries(SCORE_VARS).map(([key, name]) => [key, localLine(lang, `{${name}}`, { [name]: row[key] })])
+  ),
+  summaryClean: localLine(lang, row.summaryClean, row),
+  summaryIssues: localLine(lang, row.summaryIssues, row)
+});
+
+const SCORE_ROWS = {
+  es: {
+    countCritical: { one: "{count} crítico", other: "{count} críticos" },
+    countWarnings: { one: "{count} advertencia", other: "{count} advertencias" },
+    countNotices: { one: "{count} aviso", other: "{count} avisos" },
+    pagesCheckedLine: { one: "{pages} página revisada", other: "{pages} páginas revisadas" },
+    pagesCheckedOf: { other: "{pages} de un máximo de {max} páginas revisadas" },
+    pages: { one: "{pages} página", other: "{pages} páginas" },
+    critical: { one: "{critical} problema crítico", other: "{critical} problemas críticos" },
+    warnings: { one: "{warnings} advertencia", other: "{warnings} advertencias" },
+    summaryClean: "La auditoría revisó {pages} y no encontró problemas técnicos de SEO prioritarios.",
+    summaryIssues:
+      "La auditoría revisó {pages} y encontró {critical} y {warnings}. La lista empieza por los problemas más importantes."
+  },
+  de: {
+    countCritical: { other: "{count} kritisch" },
+    countWarnings: { one: "{count} Warnung", other: "{count} Warnungen" },
+    countNotices: { one: "{count} Hinweis", other: "{count} Hinweise" },
+    pagesCheckedLine: { one: "{pages} Seite geprüft", other: "{pages} Seiten geprüft" },
+    pagesCheckedOf: { other: "{pages} von maximal {max} Seiten geprüft" },
+    pages: { one: "{pages} Seite", other: "{pages} Seiten" },
+    critical: { one: "{critical} kritisches Problem", other: "{critical} kritische Probleme" },
+    warnings: { one: "{warnings} Warnung", other: "{warnings} Warnungen" },
+    summaryClean: "Das Audit hat {pages} geprüft und keine vorrangigen technischen SEO-Probleme gefunden.",
+    summaryIssues:
+      "Das Audit hat {pages} geprüft und {critical} sowie {warnings} gefunden. Die Liste beginnt mit den größten Problemen."
+  },
+  fr: {
+    countCritical: { one: "{count} critique", other: "{count} critiques" },
+    countWarnings: { one: "{count} avertissement", other: "{count} avertissements" },
+    countNotices: { one: "{count} remarque", other: "{count} remarques" },
+    pagesCheckedLine: { one: "{pages} page vérifiée", other: "{pages} pages vérifiées" },
+    pagesCheckedOf: {
+      one: "{pages} page vérifiée sur {max} au maximum",
+      other: "{pages} pages vérifiées sur {max} au maximum"
+    },
+    pages: { one: "{pages} page", other: "{pages} pages" },
+    critical: { one: "{critical} problème critique", other: "{critical} problèmes critiques" },
+    warnings: { one: "{warnings} avertissement", other: "{warnings} avertissements" },
+    summaryClean: "L’audit a analysé {pages} et n’a trouvé aucun problème SEO technique prioritaire.",
+    summaryIssues:
+      "L’audit a analysé {pages} et a trouvé {critical} et {warnings}. La liste commence par les problèmes les plus importants."
+  },
+  pt: {
+    countCritical: { one: "{count} crítico", other: "{count} críticos" },
+    countWarnings: { one: "{count} alerta", other: "{count} alertas" },
+    countNotices: { one: "{count} aviso", other: "{count} avisos" },
+    pagesCheckedLine: { one: "{pages} página verificada", other: "{pages} páginas verificadas" },
+    pagesCheckedOf: { other: "{pages} de até {max} páginas verificadas" },
+    pages: { one: "{pages} página", other: "{pages} páginas" },
+    critical: { one: "{critical} problema crítico", other: "{critical} problemas críticos" },
+    warnings: { one: "{warnings} alerta", other: "{warnings} alertas" },
+    summaryClean: "A auditoria analisou {pages} e não encontrou problemas técnicos de SEO prioritários.",
+    summaryIssues:
+      "A auditoria analisou {pages} e encontrou {critical} e {warnings}. A lista começa pelos maiores problemas."
+  },
+  it: {
+    countCritical: { one: "{count} critico", other: "{count} critici" },
+    countWarnings: { one: "{count} avviso", other: "{count} avvisi" },
+    countNotices: { one: "{count} nota", other: "{count} note" },
+    pagesCheckedLine: { one: "{pages} pagina controllata", other: "{pages} pagine controllate" },
+    pagesCheckedOf: {
+      one: "{pages} pagina controllata su un massimo di {max}",
+      other: "{pages} pagine controllate su un massimo di {max}"
+    },
+    pages: { one: "{pages} pagina", other: "{pages} pagine" },
+    critical: { one: "{critical} problema critico", other: "{critical} problemi critici" },
+    warnings: { one: "{warnings} avviso", other: "{warnings} avvisi" },
+    summaryClean: "L’audit ha esaminato {pages} e non ha trovato problemi SEO tecnici prioritari.",
+    summaryIssues:
+      "L’audit ha esaminato {pages} e ha trovato {critical} e {warnings}. L’elenco parte dai problemi più importanti."
+  },
+  nl: {
+    countCritical: { other: "{count} kritiek" },
+    countWarnings: { one: "{count} waarschuwing", other: "{count} waarschuwingen" },
+    countNotices: { one: "{count} melding", other: "{count} meldingen" },
+    pagesCheckedLine: { one: "{pages} pagina gecontroleerd", other: "{pages} pagina’s gecontroleerd" },
+    pagesCheckedOf: { other: "{pages} van maximaal {max} pagina’s gecontroleerd" },
+    pages: { one: "{pages} pagina", other: "{pages} pagina’s" },
+    critical: { one: "{critical} kritiek probleem", other: "{critical} kritieke problemen" },
+    warnings: { one: "{warnings} waarschuwing", other: "{warnings} waarschuwingen" },
+    summaryClean: "De audit heeft {pages} gecontroleerd en geen prioritaire technische SEO-problemen gevonden.",
+    summaryIssues:
+      "De audit heeft {pages} gecontroleerd en {critical} en {warnings} gevonden. De lijst begint met de grootste problemen."
+  },
+  ja: {
+    countCritical: { other: "重大 {count} 件" },
+    countWarnings: { other: "警告 {count} 件" },
+    countNotices: { other: "注意 {count} 件" },
+    pagesCheckedLine: { other: "{pages} ページを確認" },
+    pagesCheckedOf: { other: "{pages} ページを確認（上限 {max}）" },
+    summaryClean: "{pages} ページを監査し、優先度の高い技術的SEOの問題は見つかりませんでした。",
+    summaryIssues:
+      "{pages} ページを監査し、重大な問題 {critical} 件と警告 {warnings} 件が見つかりました。大きな問題から順に並べています。"
+  },
+  hi: {
+    countCritical: { other: "{count} गंभीर" },
+    countWarnings: { one: "{count} चेतावनी", other: "{count} चेतावनियाँ" },
+    countNotices: { one: "{count} सूचना", other: "{count} सूचनाएँ" },
+    pagesCheckedLine: { one: "{pages} पेज जाँचा गया", other: "{pages} पेज जाँचे गए" },
+    pagesCheckedOf: { one: "अधिकतम {max} में से {pages} पेज जाँचा गया", other: "अधिकतम {max} में से {pages} पेज जाँचे गए" },
+    critical: { one: "{critical} गंभीर समस्या", other: "{critical} गंभीर समस्याएँ" },
+    warnings: { one: "{warnings} चेतावनी", other: "{warnings} चेतावनियाँ" },
+    summaryClean: "ऑडिट में {pages} पेज की जाँच हुई और कोई प्राथमिक तकनीकी SEO समस्या नहीं मिली।",
+    summaryIssues: "ऑडिट में {pages} पेज की जाँच हुई और {critical} तथा {warnings} मिलीं। सूची सबसे बड़ी समस्याओं से शुरू होती है।"
+  },
+  pl: {
+    countCritical: { one: "{count} krytyczny", few: "{count} krytyczne", other: "{count} krytycznych" },
+    countWarnings: {
+      one: "{count} ostrzeżenie",
+      few: "{count} ostrzeżenia",
+      many: "{count} ostrzeżeń",
+      other: "{count} ostrzeżenia"
+    },
+    countNotices: { one: "{count} uwaga", few: "{count} uwagi", many: "{count} uwag", other: "{count} uwagi" },
+    pagesCheckedLine: {
+      one: "Sprawdzono {pages} stronę",
+      few: "Sprawdzono {pages} strony",
+      many: "Sprawdzono {pages} stron",
+      other: "Sprawdzono {pages} strony"
+    },
+    pagesCheckedOf: { other: "Sprawdzono {pages} z maks. {max} stron" },
+    pages: { one: "{pages} stronę", few: "{pages} strony", many: "{pages} stron", other: "{pages} strony" },
+    critical: {
+      one: "{critical} problem krytyczny",
+      few: "{critical} problemy krytyczne",
+      many: "{critical} problemów krytycznych",
+      other: "{critical} problemu krytycznego"
+    },
+    warnings: {
+      one: "{warnings} ostrzeżenie",
+      few: "{warnings} ostrzeżenia",
+      many: "{warnings} ostrzeżeń",
+      other: "{warnings} ostrzeżenia"
+    },
+    summaryClean: "Audyt objął {pages} i nie wykazał priorytetowych technicznych problemów SEO.",
+    summaryIssues:
+      "Audyt objął {pages} i wykazał {critical} oraz {warnings}. Lista zaczyna się od największych problemów."
+  },
+  sv: {
+    countCritical: { one: "{count} kritiskt", other: "{count} kritiska" },
+    countWarnings: { one: "{count} varning", other: "{count} varningar" },
+    countNotices: { one: "{count} notering", other: "{count} noteringar" },
+    pagesCheckedLine: { one: "{pages} sida kontrollerad", other: "{pages} sidor kontrollerade" },
+    pagesCheckedOf: { other: "{pages} av högst {max} sidor kontrollerade" },
+    pages: { one: "{pages} sida", other: "{pages} sidor" },
+    critical: { one: "{critical} kritiskt problem", other: "{critical} kritiska problem" },
+    warnings: { one: "{warnings} varning", other: "{warnings} varningar" },
+    summaryClean: "Granskningen omfattade {pages} och hittade inga prioriterade tekniska SEO-problem.",
+    summaryIssues:
+      "Granskningen omfattade {pages} och hittade {critical} och {warnings}. Listan börjar med de största problemen."
+  },
+  tr: {
+    countCritical: { other: "{count} kritik" },
+    countWarnings: { other: "{count} uyarı" },
+    countNotices: { other: "{count} not" },
+    pagesCheckedLine: { other: "{pages} sayfa kontrol edildi" },
+    pagesCheckedOf: { other: "En fazla {max} sayfadan {pages} sayfa kontrol edildi" },
+    summaryClean: "Denetim {pages} sayfayı inceledi ve öncelikli teknik SEO sorunu bulmadı.",
+    summaryIssues:
+      "Denetim {pages} sayfayı inceledi; {critical} kritik sorun ve {warnings} uyarı buldu. Liste en büyük sorunlarla başlar."
+  },
+  id: {
+    countCritical: { other: "{count} kritis" },
+    countWarnings: { other: "{count} peringatan" },
+    countNotices: { other: "{count} catatan" },
+    pagesCheckedLine: { other: "{pages} halaman diperiksa" },
+    pagesCheckedOf: { other: "{pages} dari maksimal {max} halaman diperiksa" },
+    summaryClean: "Audit memeriksa {pages} halaman dan tidak menemukan masalah SEO teknis prioritas.",
+    summaryIssues:
+      "Audit memeriksa {pages} halaman dan menemukan {critical} masalah kritis serta {warnings} peringatan. Daftar dimulai dari masalah terbesar."
+  },
+  ko: {
+    countCritical: { other: "심각 {count}건" },
+    countWarnings: { other: "경고 {count}건" },
+    countNotices: { other: "알림 {count}건" },
+    pagesCheckedLine: { other: "{pages}개 페이지 점검" },
+    pagesCheckedOf: { other: "최대 {max}개 중 {pages}개 페이지 점검" },
+    summaryClean: "감사에서 {pages}개 페이지를 검토했으며 우선순위가 높은 기술 SEO 문제는 없습니다.",
+    summaryIssues:
+      "감사에서 {pages}개 페이지를 검토해 심각한 문제 {critical}건과 경고 {warnings}건을 찾았습니다. 가장 큰 문제부터 정리했습니다."
+  },
+  zh: {
+    countCritical: { other: "严重 {count} 个" },
+    countWarnings: { other: "警告 {count} 个" },
+    countNotices: { other: "提示 {count} 个" },
+    pagesCheckedLine: { other: "已检查 {pages} 个页面" },
+    pagesCheckedOf: { other: "已检查 {pages} 个页面（上限 {max}）" },
+    summaryClean: "本次审核检查了 {pages} 个页面，没有发现优先的技术 SEO 问题。",
+    summaryIssues:
+      "本次审核检查了 {pages} 个页面，发现 {critical} 个严重问题和 {warnings} 个警告。列表从最大的问题开始。"
+  },
+  ar: {
+    countCritical: {
+      one: "مشكلة حرجة واحدة",
+      two: "مشكلتان حرجتان",
+      few: "{count} مشكلات حرجة",
+      other: "{count} مشكلة حرجة"
+    },
+    countWarnings: {
+      one: "تحذير واحد",
+      two: "تحذيران",
+      few: "{count} تحذيرات",
+      many: "{count} تحذيرًا",
+      other: "{count} تحذير"
+    },
+    countNotices: { one: "ملاحظة واحدة", two: "ملاحظتان", few: "{count} ملاحظات", other: "{count} ملاحظة" },
+    pagesCheckedLine: {
+      one: "فُحصت صفحة واحدة",
+      two: "فُحصت صفحتان",
+      few: "فُحصت {pages} صفحات",
+      other: "فُحصت {pages} صفحة"
+    },
+    pagesCheckedOf: { other: "فُحصت {pages} من أصل {max} صفحة كحد أقصى" },
+    pages: { one: "صفحة واحدة", two: "صفحتين", few: "{pages} صفحات", other: "{pages} صفحة" },
+    critical: {
+      one: "مشكلة حرجة واحدة",
+      two: "مشكلتين حرجتين",
+      few: "{critical} مشكلات حرجة",
+      other: "{critical} مشكلة حرجة"
+    },
+    warnings: {
+      one: "تحذيرًا واحدًا",
+      two: "تحذيرين",
+      few: "{warnings} تحذيرات",
+      many: "{warnings} تحذيرًا",
+      other: "{warnings} تحذير"
+    },
+    summaryClean: "راجع التدقيق {pages} ولم يجد مشكلات SEO تقنية ذات أولوية.",
+    summaryIssues: "راجع التدقيق {pages} ووجد {critical} و{warnings}. تبدأ القائمة بأكبر المشكلات."
+  }
+};
+
 const COLON = { fr: " : ", ja: "：", zh: "：" };
 
 Object.assign(EN, PAGE_EN, LOOK_EN, COMMENT_EN, CLIENT_PAGE_EN);
 for (const [code, table] of Object.entries(PAGE_STRINGS)) Object.assign(STRINGS[code], table);
 for (const [code, row] of Object.entries(CLIENT_PAGE_ROWS))
   Object.assign(STRINGS[code], Object.fromEntries(CLIENT_PAGE_KEYS.map((key, index) => [key, row[index]])));
-for (const [code, row] of Object.entries(LOOK_ROWS)) {
-  const colon = COLON[code] || ": ";
+for (const [code, row] of Object.entries(LOOK_ROWS))
   Object.assign(
     STRINGS[code],
     Object.fromEntries(LOOK_KEYS.map((key, index) => [key, row[index]])),
-    Object.fromEntries(
-      ["countCritical", "countWarnings", "countNotices", "pagesCheckedLine"].map((key) => [
-        key,
-        `{label}${colon}{${key === "pagesCheckedLine" ? "pages" : "count"}}`
-      ])
-    )
+    scoreLines(code, SCORE_ROWS[code])
   );
+
+export function clientColon(code) {
+  return COLON[clientLanguage(code)] || ": ";
 }
 
 export function clientLanguage(...codes) {

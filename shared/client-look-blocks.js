@@ -85,19 +85,19 @@ export function clientReportTopHtml({
   timeZone = "UTC"
 }) {
   const counts = [
-    [Number(report.summary?.critical || 0), "countCritical", "critical"],
-    [Number(report.summary?.warnings || 0), "countWarnings", "warnings"],
-    [Number(report.summary?.notices || 0), "countNotices", "notices"]
+    [Number(report.summary?.critical || 0), "countCritical"],
+    [Number(report.summary?.warnings || 0), "countWarnings"],
+    [Number(report.summary?.notices || 0), "countNotices"]
   ]
     .filter(([count]) => count > 0)
-    .map(([count, key, label]) => t(key, { count, label: t(label) }));
+    .map(([count, key]) => t(key, { count }));
   const delta = report.reportDelta?.summary?.scoreDelta;
   const before = report.reportDelta?.previous?.scannedAt;
   const change = changeText(delta);
   const pagesLine =
     maxPages > pagesScanned
       ? t("pagesCheckedOf", { pages: pagesScanned, max: maxPages })
-      : t("pagesCheckedLine", { pages: pagesScanned, label: t("pagesChecked") });
+      : t("pagesCheckedLine", { pages: pagesScanned });
   return `<section class="cl-top nl-only" aria-label="${escapeHtml(t("seoScore"))}">
     <div class="cl-score">
       <span class="cl-label">${escapeHtml(t("seoScore"))}</span>

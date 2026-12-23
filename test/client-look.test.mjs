@@ -838,7 +838,7 @@ test("German score counts and the section legend keep each count and each colour
   });
   assert.match(
     top,
-    /<span class="cl-counts"><span class="cl-count">Kritisch: 2 ·<\/span> <span class="cl-count">Warnungen: 4 ·<\/span> <span class="cl-count">Hinweise: 1<\/span><\/span>/
+    /<span class="cl-counts"><span class="cl-count">2 kritisch ·<\/span> <span class="cl-count">4 Warnungen ·<\/span> <span class="cl-count">1 Hinweis<\/span><\/span>/
   );
   assert.match(top, /<span class="cl-key-item"><i class="cl-sq cl-clean"><\/i>Keine Probleme<\/span>/);
   assert.equal(top.match(/class="cl-key-item"/g)?.length, 4);
