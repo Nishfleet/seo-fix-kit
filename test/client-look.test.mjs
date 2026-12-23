@@ -221,14 +221,14 @@ test("portal home says why older audits have no listed report", async () => {
     },
     base: "/portal/x",
     locale: "en",
-    t: (key) => key
+    t: clientTranslator("en")
   });
   assert.match(html, /Progress includes 1 older audit whose report has expired\./);
   const many = clientPortalSiteHtml({
     client: { implementation: { audits: 4 }, reports: [{ id: "a", score: 88, createdAt: "2026-12-20T00:00:00Z" }] },
     base: "/portal/x",
     locale: "en",
-    t: (key) => key
+    t: clientTranslator("en")
   });
   assert.match(many, /Progress includes 3 older audits whose reports have expired\./);
 });

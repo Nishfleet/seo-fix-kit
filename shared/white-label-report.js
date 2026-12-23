@@ -259,7 +259,7 @@ export function buildWhiteLabelReportHtml({
 
         ${clientSummarySection(clientSummary, t)}
 
-        ${progressSection(implementation, peerBenchmark, report)}
+        ${progressSection(implementation, peerBenchmark, report, t)}
 
         ${searchPerformanceSection(report.searchPerformance)}
 
@@ -314,9 +314,9 @@ export function buildWhiteLabelReportHtml({
                   .map(
                     (fix) => `
     <li>
-      <strong>${escapeHtml(fix.title || "Repair")}</strong>
+      <strong>${escapeHtml(fix.title || t("repairFallback"))}</strong>
       ${repairEffortLine(fix)}
-      <p>${escapeHtml(fix.fix || fix.detail || "Make the smallest template or content change that fixes this.")}</p>
+      <p>${escapeHtml(fix.fix || fix.detail || t("repairFixFallback"))}</p>
     </li>
   `
                   )
@@ -1478,7 +1478,7 @@ export function aiTrafficBody(traffic, t = clientTranslator("en"), { tables = tr
             )
           : ""
       }
-      ${referrals ? sourceNote("Google Analytics 4", rangeLabel(referrals.range?.startDate, referrals.range?.endDate)) : ""}
+      ${referrals ? sourceNote("Google Analytics 4", rangeLabel(referrals.range?.startDate, referrals.range?.endDate, t), t) : ""}
       ${
         tables && crawls
           ? `<h3>${escapeHtml(t("aiCrawlsTitle", { days: crawlers.windowDays }))}</h3>${table(
@@ -1487,7 +1487,7 @@ export function aiTrafficBody(traffic, t = clientTranslator("en"), { tables = tr
             )}`
           : ""
       }
-      ${crawls ? sourceNote(t("aiCrawlerSource"), rangeLabel(...crawlWindow(crawlers.windowDays))) : ""}
+      ${crawls ? sourceNote(t("aiCrawlerSource"), rangeLabel(...crawlWindow(crawlers.windowDays), t), t) : ""}
       ${
         sources.length
           ? sourceNote(
@@ -1499,8 +1499,10 @@ export function aiTrafficBody(traffic, t = clientTranslator("en"), { tables = tr
                 sources
                   .map((row) => row.to)
                   .sort()
-                  .at(-1)
-              )
+                  .at(-1),
+                t
+              ),
+              t
             )
           : ""
       }
@@ -1560,7 +1562,7 @@ function growthOpportunitiesSection(growth = {}) {
 }
 
 function severityLabel(severity, t) {
-  if (!severity) return "issue";
+  if (!severity) return t("sev_issue");
   const label = t(`sev_${severity}`);
   return label === `sev_${severity}` ? severity : label;
 }
@@ -1568,14 +1570,14 @@ function severityLabel(severity, t) {
 function findingItem(finding, t = clientTranslator("en")) {
   const proof = finding.proof || finding.evidence || finding.snippet || "";
   const page = finding.page || finding.url || finding.pageUrl || finding.pageLabel || "";
-  const rawCheck = finding.acceptanceCheck || finding.acceptance || defaultFindingAcceptanceCheck(finding);
+  const rawCheck = finding.acceptanceCheck || finding.acceptance || t(defaultFindingAcceptanceCheck(finding));
   const acceptanceCheck = proof
     ? rawCheck
     : String(rawCheck).replace(/\b(link|image) listed here/, "broken $1 the audit found");
   return `
     <article class="finding">
       <span class="badge${/^[a-z]+$/.test(finding.severity || "") ? ` badge-${finding.severity}` : ""}">${escapeHtml(severityLabel(finding.severity, t))}</span>
-      <h3>${escapeHtml(finding.title || "SEO issue")}</h3>
+      <h3>${escapeHtml(finding.title || t("findingFallback"))}</h3>
       ${findingPagesMeta(finding, page, t)}
       ${proof ? `<p><strong>${escapeHtml(t("proof"))}</strong>${escapeHtml(proof)}</p>` : ""}
       ${finding.fix ? `<p><strong>${escapeHtml(t("fix"))}</strong>${escapeHtml(finding.fix)}</p>` : ""}
@@ -1613,18 +1615,15 @@ function pageName(url, t) {
 
 function defaultFindingAcceptanceCheck(finding = {}) {
   const title = String(finding.title || "").toLowerCase();
-  if (title.includes("title"))
-    return "The page has its own title that names its topic and isn't cut off in search results.";
-  if (title.includes("description")) return "The page has one meta description of about 70 to 165 characters.";
-  if (title.includes("h1")) return "The page shows one H1 that names its main topic.";
-  if (title.includes("internal links")) return "The loaded page has normal <a href> links to your important pages.";
-  if (title.includes("broken") && title.includes("link"))
-    return "Every broken link the audit found now loads, or you removed it on purpose.";
-  if (title.includes("canonical")) return "The page has one canonical tag with its preferred URL.";
-  if (title.includes("sitemap")) return "/sitemap.xml loads and lists the pages you want in search.";
-  if (title.includes("robots") || title.includes("noindex"))
-    return "The robots tag lets search engines index the pages you want in search, and only those.";
-  return "Rerun the audit. This problem no longer appears.";
+  if (title.includes("title")) return "acc_title";
+  if (title.includes("description")) return "acc_description";
+  if (title.includes("h1")) return "acc_h1";
+  if (title.includes("internal links")) return "acc_links";
+  if (title.includes("broken") && title.includes("link")) return "acc_broken";
+  if (title.includes("canonical")) return "acc_canonical";
+  if (title.includes("sitemap")) return "acc_sitemap";
+  if (title.includes("robots") || title.includes("noindex")) return "acc_robots";
+  return "acc_rerun";
 }
 
 function pagesTable(pages, t = clientTranslator("en")) {
@@ -1755,9 +1754,16 @@ function dayLabel(value) {
   return date ? date.toLocaleDateString("en-GB", DAY_FORMAT) : "";
 }
 
-function rangeLabel(start, end) {
+function rangeLabel(start, end, t = null) {
   const from = validDate(start);
   const to = validDate(end);
+  if (t && t.language !== "en") {
+    const format = new Intl.DateTimeFormat(t.language, DAY_FORMAT);
+    if (!from || !to) return from || to ? format.format(from || to) : "";
+    return from.toISOString().slice(0, 10) === to.toISOString().slice(0, 10)
+      ? format.format(to)
+      : format.formatRange(from, to);
+  }
   if (!from || !to) return dayLabel(start || end);
   if (from.toISOString().slice(0, 10) === to.toISOString().slice(0, 10)) return dayLabel(to);
   const sameYear = from.getUTCFullYear() === to.getUTCFullYear();
@@ -1793,30 +1799,37 @@ function performanceWithSource(performance, crawlDay) {
   );
 }
 
-function implementationLine(implementation) {
+function implementationLine(implementation, t = clientTranslator("en")) {
   if (!implementation || implementation.rate === null || implementation.rate === undefined) return "";
-  return `<p class="impl-line"><strong>${escapeHtml(String(implementation.rate))}%</strong> of recommended fixes shipped</p>
-      ${sourceNote("Saved audits", `${implementation.audits} audits, ${rangeLabel(implementation.from, implementation.to)}`)}`;
+  const rate = `<strong>${escapeHtml(String(implementation.rate))}%</strong>`;
+  const range = rangeLabel(implementation.from, implementation.to, t);
+  return `<p class="impl-line">${escapeHtml(t("implLine", { rate: "\u0001" })).replace("\u0001", rate)}</p>
+      ${sourceNote(t("source_audits"), t("implSource", { audits: implementation.audits, range }), t)}`;
 }
 
-function peerBenchmarkSection(peer, score) {
+function peerBenchmarkSection(peer, score, t = clientTranslator("en")) {
   if (!peer || peer.scorePercentile === null || peer.scorePercentile === undefined) return "";
-  const label = escapeHtml(peer.label || "sites");
+  const label = peer.label || "sites";
+  const issues =
+    peer.issuesPercentile === null || peer.issuesPercentile === undefined
+      ? ""
+      : ` ${t("peerIssues", { pct: peer.issuesPercentile })}`;
+  const day = rangeLabel(peer.day, peer.day, t) || t("today");
   return `
-      <h3>Better than ${escapeHtml(String(peer.scorePercentile))}% of similar ${label}</h3>
-      <p>Score ${escapeHtml(String(Number(score) || 0))} against a median of ${escapeHtml(String(peer.medianScore ?? "n/a"))} across ${escapeHtml(String(peer.sites))} ${label}.${peer.issuesPercentile === null || peer.issuesPercentile === undefined ? "" : ` Fewer issues than ${escapeHtml(String(peer.issuesPercentile))}% of them.`}</p>
-      ${sourceNote("Anonymised SEO Fix Kit audits", `last ${peer.windowDays || 90} days, as of ${dayLabel(peer.day) || "today"}`)}`;
+      <h3>${escapeHtml(t("peerTitle", { pct: peer.scorePercentile, label }))}</h3>
+      <p>${escapeHtml(t("peerLine", { score: Number(score) || 0, median: peer.medianScore ?? "n/a", sites: peer.sites, label }))}${escapeHtml(issues)}</p>
+      ${sourceNote(t("peerSource"), t("peerWhen", { days: peer.windowDays || 90, day }), t)}`;
 }
 
-function progressSection(implementation, peer, report = {}) {
-  const impl = implementationLine(implementation);
-  const bench = peerBenchmarkSection(peer, report.score);
+function progressSection(implementation, peer, report = {}, t = clientTranslator("en")) {
+  const impl = implementationLine(implementation, t);
+  const bench = peerBenchmarkSection(peer, report.score, t);
   if (!impl && !bench) return "";
   return `
     <section class="section">
       <div class="section-title">
-        <p class="eyebrow">Progress</p>
-        <h2>How the site is moving</h2>
+        <p class="eyebrow">${escapeHtml(t("progressEyebrow"))}</p>
+        <h2>${escapeHtml(t("progressTitle"))}</h2>
       </div>
       ${impl}
       ${bench}

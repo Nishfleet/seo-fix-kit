@@ -12,6 +12,7 @@ import {
   localSendTime
 } from "../shared/client-locale.js";
 import { buildWhiteLabelReportHtml } from "../shared/white-label-report.js";
+import { intakeHtml, portalHomeHtml, proposalHtml } from "../shared/agency-kit.js";
 import { portalDiscussionHtml, withPortalDiscussion } from "../shared/comments.js";
 import { shortClientDate } from "../shared/client-look-blocks.js";
 import { escapeHtml } from "../shared/html.js";
@@ -494,6 +495,11 @@ test("a German portal report has no English left in the score block, audit histo
     ...REPORT,
     scannedAt: "2026-12-20T10:00:00Z",
     summary: { critical: 2, warnings: 3, notices: 0, pagesScanned: 8, maxPages: 50 },
+    pageSummaries: [
+      { url: "https://client.example/blog/a", critical: 1 },
+      { url: "https://client.example/blog/b" },
+      { url: "https://client.example/team", warnings: 1 }
+    ],
     reportDelta: {
       status: "ready",
       summary: { scoreDelta: 5, fixedIssuesCount: 1, persistentIssuesCount: 2 },
@@ -503,7 +509,17 @@ test("a German portal report has no English left in the score block, audit histo
   const page = buildWhiteLabelReportHtml({
     report,
     locale: { language: "de", locale: "de", timeZone: "Europe/Berlin" },
-    share: { clientName: "Client Co" }
+    share: { clientName: "Client Co" },
+    implementation: { rate: 64, audits: 5, from: "2026-08-01", to: "2026-11-20" },
+    peerBenchmark: {
+      label: "online stores",
+      sites: 143,
+      scorePercentile: 58,
+      issuesPercentile: 61,
+      medianScore: 60,
+      windowDays: 90,
+      day: "2026-12-05"
+    }
   });
   const discussion = (comments) =>
     portalDiscussionHtml({
@@ -547,7 +563,24 @@ test("a German portal report has no English left in the score block, audit histo
     "You ",
     "Dec 2026",
     "2026-12-21",
-    "20.12.2026"
+    "20.12.2026",
+    "Pages by section",
+    "Fix these first",
+    "losing points",
+    "Notices only",
+    "No problems",
+    " points",
+    "The page has its own title",
+    "Rerun the audit",
+    "SEO issue",
+    "Progress",
+    "How the site is moving",
+    "recommended fixes shipped",
+    "Better than",
+    "online stores",
+    "Anonymised",
+    "as of",
+    "Prepared for your team"
   ]) {
     assert.ok(!text.includes(english), `German portal report still says "${english}"`);
   }
@@ -560,6 +593,11 @@ test("a German portal report has no English left in the score block, audit histo
   assert.match(text, /Sie · 21\. Dez\. 2026 Geht das\?/);
   assert.match(text, /An Northlight senden/);
   assert.match(text, /Geprüft am 20\. Dez\. 2026/, "the footer uses the same short date as the score block");
+  assert.match(text, /Seiten nach Bereich/);
+  assert.match(text, /Zuerst beheben Missing title \+8 Punkte/);
+  assert.match(text, /So prüfen Sie es Die Seite hat einen eigenen Titel/);
+  assert.match(text, /Fortschritt Wie sich die Website entwickelt 64% der empfohlenen Korrekturen umgesetzt/);
+  assert.match(text, /Besser als 58 % vergleichbarer Websites/);
   const empty = discussion([]);
   assert.match(empty, /Noch keine Kommentare\. Fragen Sie Northlight zu jedem Problem in diesem Bericht\./);
   const englishEmpty = portalDiscussionHtml({
@@ -607,4 +645,63 @@ test("score block, audit history and discussion strings exist in every client la
         );
     }
   }
+});
+
+test("a German proposal, portal home and intake form leave no English in their own copy", () => {
+  const locale = { language: "de", locale: "de", timeZone: "Europe/Berlin" };
+  const visible = (html) =>
+    html
+      .replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ");
+  const proposal = visible(
+    proposalHtml({
+      locale,
+      branding: { agencyName: "Northlight" },
+      proposal: { title: "Plan", host: "client.example", score: 71, projectedScore: 88, items: [], priceCents: 120000 }
+    })
+  );
+  const home = visible(
+    portalHomeHtml({
+      locale,
+      base: "/portal/x",
+      email: "a@client.example",
+      clients: [
+        {
+          host: "client.example",
+          name: "Client",
+          implementation: { rate: 50, audits: 6, from: "2026-11-01", to: "2026-11-20" },
+          reports: [
+            { id: "r2", score: 70, createdAt: "2026-12-20T00:00:00Z", date: "2026-12-20" },
+            { id: "r1", score: 66, createdAt: "2026-12-06T00:00:00Z", date: "2026-12-06" }
+          ],
+          proposals: []
+        }
+      ]
+    })
+  );
+  const intake = visible(intakeHtml({ locale, branding: { agencyName: "Northlight" }, action: "/i/x" }));
+  for (const [name, text] of Object.entries({ proposal, home, intake })) {
+    for (const english of [
+      "Prepared for your team",
+      "Score now and after the work",
+      "Latest score",
+      "Score trend",
+      " since ",
+      "older audit",
+      "Date",
+      "Source:",
+      "Site crawl",
+      "latest ",
+      "recommended fixes shipped",
+      "audits,"
+    ]) {
+      assert.ok(!text.includes(english), `German ${name} still says "${english}"`);
+    }
+  }
+  assert.match(proposal, /Für Ihr Team erstellt\./);
+  assert.match(home, /Aktueller Score/);
+  assert.match(home, /Quelle: Website-Crawl · zuletzt 2026-12-20/);
+  assert.match(home, /Der Fortschritt enthält ältere Audits, deren Berichte abgelaufen sind: 4\./);
+  assert.match(intake, /Für Ihr Team erstellt\./);
 });

@@ -302,7 +302,7 @@ function proposalFooterHtml(brand, t) {
   const named = escapeHtml(t("proposalFooter", { agency: brand.agencyName }));
   if (brand.footerText && brand.footerText !== DEFAULT_FOOTER_TEXT)
     return `<footer>${escapeHtml(brand.footerText)}</footer>`;
-  return `<footer><span class="cl-old">${escapeHtml(brand.footerText || named)}</span><span class="nl-only">${named}</span></footer>`;
+  return `<footer><span class="cl-old">${escapeHtml(brand.footerText ? t("footerDefault") : named)}</span><span class="nl-only">${named}</span></footer>`;
 }
 
 export function portalLoginHtml({
@@ -361,7 +361,7 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
     <section class="section">
       <div class="section-title"><p class="eyebrow">${escapeHtml(client.host)}</p><h2>${escapeHtml(client.name || client.host)}</h2></div>
       ${clientPortalSiteHtml({ client, base, locale: locale?.locale || t.language, t })}
-      ${implementationLine(client.implementation)}
+      ${implementationLine(client.implementation, t)}
       ${aiTraffic(client.aiTraffic)}
       ${
         client.reports.length
@@ -370,7 +370,7 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
                 (report) =>
                   `<li><span><strong>${escapeHtml(report.createdAt ? formatClientDate(report.createdAt, dateOptions) : report.date || "")}</strong> · ${escapeHtml(report.notScored ? t("notScored") : t("scoreOf", { score: report.score ?? "–" }))}</span><a href="${escapeHtml(`${base}/reports/${encodeURIComponent(report.id)}`)}">${escapeHtml(t("openReport"))}</a></li>`
               )
-              .join("")}</ul>${sourceNote("Site crawl", `latest ${client.reports[0].date}`)}`
+              .join("")}</ul>${sourceNote(t("source_crawl"), t("latestDate", { date: client.reports[0].date }), t)}`
           : `<p class="muted">${escapeHtml(t("noReports"))}</p>`
       }
       ${
@@ -746,7 +746,7 @@ export function intakeHtml({
       </form>`
       }
     </section>
-    <footer>${escapeHtml(brand.footerText || agency)}</footer>`
+    <footer>${escapeHtml(brand.footerText === DEFAULT_FOOTER_TEXT ? t("footerDefault") : brand.footerText || agency)}</footer>`
   });
 }
 
