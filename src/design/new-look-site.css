@@ -2862,7 +2862,7 @@
     main
     [aria-label="False alarms ruled out"]
     .demo-table
-    :is(tbody, tr, th, td) {
+    :is(caption, tbody, tr, th, td) {
     display: block;
   }
 
@@ -3157,4 +3157,72 @@
     display: inline-flex;
     min-height: 40px;
   }
+}
+
+/* Round 9. */
+:root[data-look="new"] body:has(.site-header) main .result {
+  scroll-margin-top: 88px;
+}
+
+:root[data-look="new"] body:has(.site-header) main [aria-label="False alarms ruled out"] .demo-table thead th {
+  white-space: nowrap;
+}
+
+:root[data-look="new"] body:has(.site-header) main [aria-label="False alarms ruled out"] .demo-table tbody th {
+  min-width: 12em;
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) main .api-params,
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(tbody, tr, th, td) {
+    display: block;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-params thead {
+    display: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-params tr {
+    border-bottom: 1px solid var(--line-2);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 10px 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td) {
+    border: 0;
+    flex: 0 1 auto;
+    overflow-wrap: break-word;
+    padding: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-params td:last-child {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .code-wrap pre {
+  padding-right: 72px;
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] body:has(.site-header) main .btn-sm {
+    min-height: 40px;
+  }
+
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    :is(.demo-focal-head, .demo-bands, .demo-issue-body, .demo-table th)
+    a {
+    align-items: center;
+    display: inline-flex;
+    min-height: 40px;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .tool-notes + * {
+  margin-top: 14px;
 }

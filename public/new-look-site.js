@@ -860,8 +860,9 @@
       const result = document.querySelector("main .result");
       const moveError = () => {
         const error = result.querySelector(".error-box");
-        if (!error || !result.classList.contains("show") || !error.textContent.trim()) return;
-        show(error.textContent.trim());
+        if (!error || !result.classList.contains("show") || !error.textContent.trim() || error.querySelector(".error-retry")) return;
+        const part = (name) => error.querySelector(name)?.textContent.trim() || "";
+        show([part(".error-message"), part(".error-next")].filter(Boolean).join(" ") || error.textContent.trim());
         result.classList.remove("show");
         error.removeAttribute("role");
         error.textContent = "";

@@ -55,7 +55,7 @@ export function renderFields(tool, values) {
       return `<div class="tool-field${wide}" data-field="${esc(field.name)}"${hidden}>
           <label for="${id}">${esc(field.label)}</label>
           ${fieldControl(field, values[field.name] ?? "", id)}
-          ${help}${tool.live ? `<p class="tool-field-error" id="${id}-error" hidden></p>` : ""}
+          ${help}${tool.live ? `<p class="tool-field-error" id="${id}-error" role="alert" hidden></p>` : ""}
         </div>`;
     })
     .join("\n        ");
