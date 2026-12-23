@@ -23,8 +23,7 @@ export function applyAppearance(appearance = storedAppearance()) {
   const root = document.documentElement;
   if (resolvedTheme(appearance) === "light") root.dataset.theme = "light";
   else delete root.dataset.theme;
-  const color =
-    getComputedStyle(root).getPropertyValue("--bg").trim() || (root.dataset.theme === "light" ? "#fbfaf7" : "#070908");
+  const color = getComputedStyle(root).getPropertyValue("--bg").trim() || "#070908";
   document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute("content", color));
 }
 

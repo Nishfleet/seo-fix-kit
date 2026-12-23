@@ -18,7 +18,7 @@ import {
   MAPS_COST_USD,
   gridCostUsd
 } from "../../../shared/local-rank-grid.js";
-import { apiFetch, isAbortError, SIGNED_OUT_EVENT } from "../../api.js";
+import { apiFetch, apiRequest, isAbortError, SIGNED_OUT_EVENT } from "../../api.js";
 import { storageGet, storageRemove, storageSet } from "../../storage.js";
 import { AppShell, PageHeader } from "../../components/AppShell.jsx";
 import { LoadingAuditState, ErrorAuditState } from "../../components/AuditStates.jsx";
@@ -30,7 +30,6 @@ import { registerAppWorker } from "../../lib/push.js";
 import { queryKeys } from "../../lib/queries.js";
 import { formatCount, safeHostnameLabel, webhookSiteChoices } from "../../lib/format.js";
 import {
-  fetchPendingConnect,
   fetchSession,
   postAccessRequest,
   verifyAccessToken,
@@ -148,6 +147,11 @@ let pendingSignOut = Promise.resolve();
 /** @type {Set<unknown>} */
 const SESSION_QUERY_ROOTS = new Set(["session", "access-token"]);
 const HOME_PATHS = new Set(["/beta", "/beta/", "/beta/connect-ai", "/beta/leads"]);
+
+async function fetchPendingConnect() {
+  const { response, payload } = await apiRequest("/oauth/authorize/pending");
+  return response.ok && payload?.pending ? String(payload.app || "") : "";
+}
 
 export function BetaApp() {
   const location = useLocation();
