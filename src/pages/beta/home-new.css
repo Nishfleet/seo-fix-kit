@@ -375,8 +375,124 @@
   }
 }
 
+:root[data-look="new"] .nl-home-rowhead {
+  align-items: end;
+}
+
+:root[data-look="new"] .nl-home-focal .nl-home-rowmeta:not(.nl-home-rowmeta-two) {
+  grid-template-columns: 0.7fr 1.15fr 1.15fr;
+}
+
 :root[data-look="new"] .nl-home-rowhead span {
   white-space: nowrap;
+}
+
+/* Column labels over the figures wrap onto two lines when a translation is longer than the column
+   (German "Zu beheben", "Diese Woche"), so they never spill past the card. */
+:root[data-look="new"] .nl-home-rowhead .nl-home-rowmeta > span {
+  hyphens: auto;
+  line-height: 1.25;
+  min-width: 0;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
+/* Action items under the title (team invite, passkey required, proposal follow-up): one quiet strip each,
+   a hairline on top, the title and one line on the left, plain text actions on the right. */
+:root[data-look="new"] .nl-home-actions {
+  display: grid;
+  margin-bottom: 16px;
+}
+
+:root[data-look="new"] .nl-home-actions:empty {
+  display: none;
+}
+
+:root[data-look="new"] .app-shell .nl-home-actions > .app-card,
+:root[data-look="new"] .app-shell .nl-home-actions > .passkey-line {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line-2);
+  box-shadow: none;
+  margin: 0;
+  padding: 12px 0;
+}
+
+:root[data-look="new"] .app-shell .nl-home-actions > :last-child {
+  border-bottom: 1px solid var(--line-2);
+}
+
+:root[data-look="new"] .app-shell .nl-home-actions > .app-card .app-card-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  justify-content: space-between;
+  margin: 0;
+}
+
+:root[data-look="new"] .app-shell .nl-home-actions > .app-card .app-card-head > div:first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .app-shell .nl-home-actions > .app-card h2 {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.4;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+:root[data-look="new"] .app-shell .nl-home-actions > .app-card .app-card-subtle {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 2px 0 0;
+  max-width: 720px;
+}
+
+:root[data-look="new"] .app-shell .nl-home-actions > .app-card .app-card-actions {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 16px;
+  margin: 0;
+}
+
+:root[data-look="new"] .app-shell .nl-home-actions > .app-card :is(.app-button, .app-button-secondary, .text-button) {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 32px;
+  padding: 0;
+}
+
+:root[data-look="new"] .app-shell .nl-home-actions > .app-card .text-button {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"]
+  .app-shell
+  .nl-home-actions
+  > .app-card
+  :is(.app-button, .app-button-secondary, .text-button):hover:not(:disabled) {
+  background: none;
+}
+
+:root[data-look="new"] .app-shell .nl-home-actions > .app-card .form-message {
+  margin: 8px 0 0;
+}
+
+:root[data-look="new"] .app-shell .nl-home-actions > .passkey-line p {
+  color: var(--ink-2);
+  font-size: 13px;
 }
 
 :root[data-look="new"] .nl-home .nl-cols {

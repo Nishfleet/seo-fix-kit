@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation } from "../../lib/router-hooks.js";
@@ -9,6 +10,7 @@ import { groupByProblem } from "../../../shared/fix-patterns.js";
 import "./home.css";
 import { Sparkline } from "../../components/Sparkline.jsx";
 import { newLookOn, useNewLook } from "../../lib/new-look.js";
+import { fetchWorkspaces } from "../../lib/requests.js";
 
 const loadHomeNew = () => import("./HomeNew.jsx").then((module) => ({ default: module.HomeNew }));
 if (newLookOn()) loadHomeNew();
@@ -20,6 +22,12 @@ const ProposalFollowUps = lazy(() => import("./ProposalFollowUps.jsx"));
 const PasskeyRequiredCard = lazy(() => import("./PasskeyRequiredCard.jsx"));
 const TeamInviteCard = lazy(() => import("./TeamInviteCard.jsx"));
 const HOME_SITES = 4;
+
+function NudgeUnlessGated() {
+  const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: fetchWorkspaces });
+  if (!workspaces.isSuccess || workspaces.data?.workspaces?.some((item) => item.needsPasskey)) return null;
+  return <PasskeyNudge />;
+}
 
 function ScoreChange({ value, since }) {
   if (!value) return <span className="progress-change">No change</span>;
@@ -298,21 +306,21 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
               {loaded && (
                 <Suspense fallback={null}>
                   <HeardAbout on="signup" />
-                  <TeamInviteCard />
-                  <PasskeyRequiredCard>
-                    <PasskeyNudge />
-                  </PasskeyRequiredCard>
+                  <NudgeUnlessGated />
                 </Suspense>
               )}
             </>
           }
           message={message}
           notice={
-            loaded &&
-            accountData?.agencyWorkspace?.status === "active" && (
-              <Suspense fallback={null}>
-                <ProposalFollowUps />
-              </Suspense>
+            loaded && (
+              <div className="nl-home-actions">
+                <Suspense fallback={null}>
+                  <TeamInviteCard />
+                  <PasskeyRequiredCard />
+                  {accountData?.agencyWorkspace?.status === "active" && <ProposalFollowUps />}
+                </Suspense>
+              </div>
             )
           }
           onCloseAudit={() => {
