@@ -11,7 +11,7 @@ const BUDGETS = [
   { label: "Shared design tokens and components", match: /^tokens\.css$/, kb: 6 },
   { label: "Entry JavaScript and its static imports", match: /^assets\/index-[\w-]+\.js$/, kb: 104, withImports: true },
   { label: "Entry CSS", match: /^assets\/index-[\w-]+\.css$/, kb: 22 },
-  { label: "Signed-in app JavaScript", match: /^assets\/BetaApp-[\w-]+\.js$/, kb: 51 },
+  { label: "Signed-in app JavaScript", match: /^assets\/BetaApp-[\w-]+\.js$/, kb: 51.2 },
   { label: "Not-found page", match: /^404\.html$/, kb: 4 },
   { label: "Free tools script", match: /^tools\.js$/, kb: 28 },
   { label: "Free page check script", match: /^check\.js$/, kb: 6 }

@@ -18,11 +18,7 @@ const waiting = (what) =>
 
 const failed = (data) =>
   result({
-    notes: [
-      data.botWall
-        ? { ...warn(data.wallText), href: data.wallHref }
-        : info("See the note under the address, then press Check again.")
-    ],
+    notes: [data.botWall ? { ...warn(data.wallText), href: data.wallHref } : info("See the note under the address.")],
     checked: false
   });
 

@@ -431,10 +431,19 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (url.pathname === "/__e2e/proposal-due" && request.method === "POST") {
-      const { ownerEmail } = JSON.parse((await readBody(request)).toString());
+      const {
+        ownerEmail,
+        nextStepOn = "2001-01-01",
+        createdDaysAgo = 0
+      } = JSON.parse((await readBody(request)).toString());
       env.WAITLIST_DB.sqlite
-        .prepare("UPDATE agency_proposals SET next_step_on = '2001-01-01' WHERE owner_email = ?")
-        .run(ownerEmail);
+        .prepare("UPDATE agency_proposals SET next_step_on = ? WHERE owner_email = ?")
+        .run(nextStepOn, ownerEmail);
+      if (createdDaysAgo) {
+        env.WAITLIST_DB.sqlite
+          .prepare("UPDATE agency_proposals SET created_at = ? WHERE owner_email = ?")
+          .run(new Date(Date.now() - createdDaysAgo * 86_400_000).toISOString(), ownerEmail);
+      }
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ ok: true }));
       return;
@@ -562,17 +571,28 @@ const server = http.createServer(async (request, response) => {
         servedError
       } = JSON.parse((await readBody(request)).toString());
       const id = seedId("acme-widgets-example");
+      const rehost = (value) =>
+        reportUrl
+          ? JSON.parse(
+              JSON.stringify(value).replace(
+                /https:\/\/(acme-widgets|fernway-supply)\.example/g,
+                new URL(reportUrl).origin
+              )
+            )
+          : value;
+      const fixtureReport = rehost(REPORT_FIXTURE);
+      const fixturePlan = rehost(FIXTURE_PLAN);
       const report = {
-        ...REPORT_FIXTURE,
-        summary: { ...REPORT_FIXTURE.summary, scoring: scoreBreakdown(REPORT_FIXTURE.findings) },
-        repairPlan: searchPerformance ? rankRepairPlanBySearchValue(FIXTURE_PLAN, searchPerformance) : FIXTURE_PLAN,
+        ...fixtureReport,
+        summary: { ...fixtureReport.summary, scoring: scoreBreakdown(REPORT_FIXTURE.findings) },
+        repairPlan: searchPerformance ? rankRepairPlanBySearchValue(fixturePlan, searchPerformance) : fixturePlan,
         ...(searchPerformance ? { searchPerformance } : {}),
         ...(keywordVolumes ? { keywordVolumes } : {}),
         ...(linkProfile ? { linkProfile } : {}),
         ...(rankTracking ? { rankTracking } : {}),
         ...(serpInsights ? { serpInsights } : {}),
-        projectedScore: projectedScore(FIXTURE_PLAN, REPORT_FIXTURE.findings),
-        ...(busy ? buildBusyReport({ drop: busyDrop || {} }) : {}),
+        projectedScore: projectedScore(fixturePlan, REPORT_FIXTURE.findings),
+        ...(busy ? rehost(buildBusyReport({ drop: busyDrop || {} })) : {}),
         id,
         reportPath: `/beta/reports/${id}`,
         ...(score === undefined ? {} : { score }),
@@ -582,7 +602,7 @@ const server = http.createServer(async (request, response) => {
         ...(pageSummaries ? { pageSummaries } : {}),
         ...(segmentBaseline ? { segmentBaseline } : {}),
         ...(reportUrl ? { url: reportUrl, origin: new URL(reportUrl).origin } : {}),
-        ...(findings ? { findings, repairPlan: findings.length ? FIXTURE_PLAN : [] } : {}),
+        ...(findings ? { findings, repairPlan: findings.length ? fixturePlan : [] } : {}),
         ...(servedError ? { servedError } : {})
       };
       const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();

@@ -385,12 +385,13 @@ export const DEMO_REPORT_STYLE = `
       .demo-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       .demo-table { border-collapse: collapse; min-width: 520px; width: 100%; }
       .demo-table caption { color: var(--ink-muted); font-size: 14px; padding-bottom: 10px; text-align: left; }
-      .demo-table th, .demo-table td { border-bottom: 1px solid var(--line); color: var(--ink-soft); font-size: 14px; overflow-wrap: anywhere; padding: 10px 12px; text-align: left; vertical-align: top; }
+      .demo-table th, .demo-table td { border-bottom: 1px solid var(--line); color: var(--ink-soft); font-size: 14px; overflow-wrap: break-word; padding: 10px 12px; text-align: left; vertical-align: top; }
       .demo-table thead th { color: var(--ink); font-size: 13px; }
       .demo-table tbody th, .demo-table tfoot th { color: var(--ink); font-weight: 600; }
       .demo-table tfoot th, .demo-table tfoot td { border-bottom: 0; color: var(--ink); font-weight: 700; }
       .demo-breakdown td:last-child { white-space: nowrap; }
       .demo-missing { color: var(--error); font-style: italic; }
+      [data-tabbed] { scroll-margin-top: calc(var(--header-height) + 72px); }
       .demo-tabs { background: var(--bg); border-bottom: 1px solid var(--line); margin: 48px 0 0; position: sticky; top: var(--header-height); z-index: 2; }
       .demo-tablist { display: flex; gap: 4px; overflow-x: auto; }
       .demo-tabs a { border-bottom: 2px solid transparent; color: var(--ink-soft); flex: none; font-size: 15px; padding: 14px 12px; text-decoration: none; }
@@ -499,6 +500,10 @@ export const DEMO_REPORT_SCRIPT = `(() => {
       select(index, false);
       if (target.tagName === "DETAILS") target.open = true;
       if (target !== panels[index]) target.scrollIntoView();
+      else {
+        panels[index].scrollIntoView({ block: "start" });
+        links[index].focus({ preventScroll: true });
+      }
       return true;
     };
     if (!fromHash()) select(0, false);

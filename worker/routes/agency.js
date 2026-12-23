@@ -805,7 +805,7 @@ function proposalView(row, origin) {
     title: row.title,
     price: formatMoney(row.price_cents, row.currency),
     billing: PROPOSAL_BILLING[row.billing] || PROPOSAL_BILLING.once,
-    items: sentProposalScope(parseJson(row.items_json, [])).items.length,
+    items: sentProposalScope(parseJson(row.items_json, []), null, null, row.host).items.length,
     url: `${origin}/p/${row.id}`,
     firstViewedAt: row.first_viewed_at || "",
     viewCount: row.view_count || 0,
@@ -1017,7 +1017,7 @@ export async function showProposal(request, env, params, origin, ctx) {
     clientLocaleFor(env, row.owner_email, row.host)
   ]);
   if (!(await workspaceViewer(request, env, row.owner_email))) await countProposalOpen(env, row, ctx);
-  const scope = sentProposalScope(parseJson(row.items_json, []), row.score, row.projected_score);
+  const scope = sentProposalScope(parseJson(row.items_json, []), row.score, row.projected_score, row.host);
   return htmlResponse(
     proposalHtml({
       branding,

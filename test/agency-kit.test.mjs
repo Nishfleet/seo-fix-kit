@@ -790,6 +790,100 @@ test("a proposal counts one problem on several pages once, and its score is the 
   assert.equal(proposalScore({ ...report, score: 90 }, items), 100);
 });
 
+test("a proposal and the repair queue keep only fixes on the report's own site", async () => {
+  const { proposalPlan, proposalScore } = await import("../shared/proposal-scope.js");
+  const { deriveRepairQueueItems } = await import("../shared/repair-queue.js");
+  const { sentProposalScope } = await import("../shared/agency-kit.js");
+  const report = {
+    url: "https://orbitbikes.example/",
+    score: 53,
+    repairPlan: [
+      {
+        severity: "warning",
+        title: "Missing H1 on /bikes",
+        pageUrl: "https://www.orbitbikes.example/bikes",
+        scoreGain: 13
+      },
+      {
+        severity: "warning",
+        title: "Missing title on /shop",
+        pageUrl: "https://shop.orbitbikes.example/",
+        scoreGain: 4
+      },
+      {
+        severity: "warning",
+        title: "Hero image is lazy-loaded on /guides/oak-shelf-1",
+        pageUrl: "https://fernway-supply.example/guides/oak-shelf-1",
+        scoreGain: 20
+      },
+      { severity: "notice", title: "Refresh the buying guide", scoreGain: 0 }
+    ],
+    findings: [
+      { id: "f1", severity: "warning", title: "Missing H1 on /bikes", pageUrl: "https://www.orbitbikes.example/bikes" },
+      { id: "f3", severity: "warning", title: "Missing title on /shop", pageUrl: "https://shop.orbitbikes.example/" },
+      {
+        id: "f2",
+        severity: "warning",
+        title: "Hero image is lazy-loaded on /guides/oak-shelf-1",
+        pageUrl: "https://fernway-supply.example/guides/oak-shelf-1"
+      }
+    ]
+  };
+  assert.deepEqual(
+    proposalPlan(report).map((item) => item.title),
+    ["Missing H1 on /bikes", "Missing title on /shop"]
+  );
+  const items = proposalItems(report, []);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].pageUrl, "https://www.orbitbikes.example/bikes");
+  assert.equal(proposalScore(report, proposalItems(report, ["Hero image is lazy-loaded on /guides/oak-shelf-1"])), 53);
+  assert.equal(proposalScore(report, items), 53 + 13 + 4);
+
+  const stored = [
+    ...items,
+    {
+      title: "Blog posts noindex on /blog/oak-shelf-1",
+      severity: "warning",
+      scoreGain: 9,
+      pageUrl: "https://fernway-supply.example/blog/oak-shelf-1"
+    }
+  ];
+  const scope = sentProposalScope(stored, 53, 98, "orbitbikes.example");
+  assert.deepEqual(
+    scope.items.map((item) => item.title),
+    ["Missing H1 on /bikes", "Missing title on /shop"]
+  );
+  assert.equal(scope.projectedScore, 70);
+  assert.equal(sentProposalScope(stored, null, null, "orbitbikes.example").items.length, 2);
+  const html = proposalHtml({
+    proposal: {
+      title: "Plan",
+      host: "orbitbikes.example",
+      items: scope.items,
+      score: 53,
+      projectedScore: scope.projectedScore
+    }
+  });
+  assert.doesNotMatch(html, /oak-shelf|Blog posts|Hero image/);
+
+  const queue = deriveRepairQueueItems(report, [
+    { id: "q1", issue_id: "old", title: "Blog posts noindex", page_url: "https://fernway-supply.example/blog/x" }
+  ]);
+  assert.ok(queue.length > 0);
+  assert.ok(
+    queue.every((item) => !item.pageUrl || item.pageUrl.includes("orbitbikes.example")),
+    JSON.stringify(queue)
+  );
+  assert.ok(!queue.some((item) => /Hero image|noindex/.test(item.title)));
+});
+
+test("the client panel says its implementation figure counts page problems found, not fixes sent", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../src/pages/beta/AgencyPage.jsx", import.meta.url), "utf8");
+  assert.match(source, /plural\(implementation\.recommended, "page problem"\)\} found since/);
+  assert.doesNotMatch(source, /fixes you sent/);
+});
+
 test("the client proposal page and the report's To fix list show the same fixes, score and areas", async () => {
   const { withScoreGains } = await import("../shared/audit-engine.js");
   const { scoreFindings, countToFix } = await import("../shared/fix-patterns.js");
@@ -962,6 +1056,7 @@ test("an expired or unknown client link keeps the agency's branding and hides th
 test("a proposal carries a dated next step: the client page shows it, and the agency is reminded in the app once it passes unanswered", async () => {
   const { db, call, sent } = world();
   const { followUpDue, defaultNextStepOn, cleanNextStepOn } = await import("../shared/proposal-follow-up.js");
+  const { shownNextStepOn } = await import("../shared/proposal-shown-day.js");
   const today = new Date().toISOString().slice(0, 10);
 
   const plain = await (
@@ -1029,6 +1124,17 @@ test("a proposal carries a dated next step: the client page shows it, and the ag
   assert.equal(followUpDue({ next_step_on: today, answer: "" }), false);
   assert.equal(followUpDue({ next_step_on: "2001-01-01", answer: "no" }), false);
   assert.equal(followUpDue({ next_step_on: "" }), false);
+
+  const created = "2026-12-20T10:00:00.000Z";
+  assert.equal(
+    shownNextStepOn({ nextStepOn: "2001-01-01", createdAt: created }),
+    "",
+    "a date before the proposal is not shown"
+  );
+  assert.equal(shownNextStepOn({ nextStepOn: "2026-13-45", createdAt: created }), "");
+  assert.equal(shownNextStepOn({ nextStepOn: "", createdAt: created }), "");
+  assert.equal(shownNextStepOn({ nextStepOn: "2026-12-20", createdAt: created }), "2026-12-20");
+  assert.equal(shownNextStepOn({ next_step_on: "2027-01-08", created_at: created }), "2027-01-08");
 });
 
 test("portal fixes show a translated severity badge and translated labels, and the eyebrow drops in the new look", () => {

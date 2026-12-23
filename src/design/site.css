@@ -797,3 +797,8 @@
     transform: none;
   }
 }
+
+/* The home preview hides today's prerendered page until the new one mounts. */
+:root[data-boot="new"] #root > .landing {
+  visibility: hidden;
+}

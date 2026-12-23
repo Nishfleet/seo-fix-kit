@@ -21,7 +21,7 @@ export function wireHeader({ nav, button, state, setOpen, setGroup }) {
       const index = items.indexOf(/** @type {HTMLElement} */ (document.activeElement));
       if (index === -1) return;
       event.preventDefault();
-      items[event.shiftKey ? (index || items.length) - 1 : (index + 1) % items.length].focus();
+      items[event.shiftKey ? (index || items.length) - 1 : (index + 1) % items.length].focus({ preventScroll: true });
       return;
     }
     if (event.key !== "Escape") return;
@@ -29,10 +29,10 @@ export function wireHeader({ nav, button, state, setOpen, setGroup }) {
       const trigger = /** @type {HTMLElement | null} */ (nav.querySelector(`[aria-controls="site-nav-${group}"]`));
       const inside = trigger?.parentElement.contains(document.activeElement);
       setGroup(() => null);
-      if (inside) trigger.focus();
+      if (inside) trigger.focus({ preventScroll: true });
     } else if (open) {
       setOpen(false);
-      button.focus();
+      button.focus({ preventScroll: true });
     }
   });
   listen(document, "click", (event) => {
@@ -48,16 +48,22 @@ export function wireHeader({ nav, button, state, setOpen, setGroup }) {
     const close = () => setGroup((value) => (value === id ? null : value));
     let openedAt = -Infinity;
     let timer = 0;
+    let enter = 0;
     listen(box, "pointerenter", (event) => {
       if (event.pointerType !== "mouse" || !hoverable()) return;
       clearTimeout(timer);
       if (state.current.group === id) return;
-      openedAt = event.timeStamp;
-      state.current = { ...state.current, group: id };
-      setGroup(() => id);
+      openedAt = event.timeStamp + (state.current.group ? 160 : 0);
+      const open = () => {
+        state.current = { ...state.current, group: id };
+        setGroup(() => id);
+      };
+      if (state.current.group) enter = window.setTimeout(open, 160);
+      else open();
     });
     listen(box, "pointerleave", (event) => {
       if (event.pointerType !== "mouse" || !hoverable()) return;
+      clearTimeout(enter);
       timer = window.setTimeout(() => {
         if (!box.contains(document.activeElement) || document.activeElement === trigger) close();
       }, 180);
