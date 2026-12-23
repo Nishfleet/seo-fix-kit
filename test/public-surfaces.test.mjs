@@ -198,7 +198,7 @@ test("a brand colour change reaches the embedded widget on its next load, and an
   assert.doesNotMatch(scriptSrc, /unsafe-inline|nonce-/);
   assert.match(policy, /object-src 'none'/);
   const reloaded = await load();
-  const script = /<script>([\s\S]*?)<\/script>/.exec(await reloaded.text())[1];
+  const script = /<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/i.exec(await reloaded.text())[1];
   assert.ok(
     scriptSrc.includes(`'sha256-${createHash("sha256").update(script).digest("base64")}'`),
     "the hash is the page's own script"

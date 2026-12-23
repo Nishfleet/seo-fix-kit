@@ -479,7 +479,7 @@ export function widgetNoticeHtml({ title, body }) {
  * @returns {Promise<string>} a script-src source list with the SHA-256 of every inline script in the page
  */
 async function inlineScriptHashes(html) {
-  const sources = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((match) => match[1]);
+  const sources = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map((match) => match[1]);
   const hashes = await Promise.all(
     sources.map(async (source) => {
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source)));
