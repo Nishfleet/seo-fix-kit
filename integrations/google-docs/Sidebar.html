@@ -1,15 +1,23 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
+    <meta charset="utf-8" />
     <base target="_top" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
     <style>
+      /* The app's look (src/design/app-ledger.css): white, hairlines, one black main button, green for links and good news. */
       :root {
-        --ink: #0d1411;
-        --muted: #5b6862;
-        --line: #e3e9e6;
-        --accent: #0f7a56;
-        --good: #0f7a56;
+        --ink: #0d1311;
+        --ink-soft: #38433e;
+        --muted: #5f6a65;
+        --line: #e5e8e6;
+        --line-strong: #d3d8d5;
+        --well: #f8f9f8;
+        --accent: #0b6b4b;
+        --good: #0b6b4b;
         --bad: #b42318;
+        --focus: 0 0 0 2px #fff, 0 0 0 4px #0b6b4b;
       }
       * {
         box-sizing: border-box;
@@ -23,85 +31,188 @@
           -apple-system,
           sans-serif;
         color: var(--ink);
+        -webkit-font-smoothing: antialiased;
       }
       h1 {
-        margin: 0 0 4px;
+        margin: 0 0 2px;
         font-size: 15px;
         font-weight: 600;
+        letter-spacing: -0.012em;
       }
       p {
         margin: 0 0 12px;
         color: var(--muted);
       }
-      label {
+      label,
+      .label {
         display: block;
-        margin: 12px 0 4px;
+        margin: 14px 0 4px;
         font-weight: 500;
+        color: var(--ink);
       }
       input,
       select,
       textarea {
         width: 100%;
-        padding: 8px 10px;
-        border: 1px solid var(--line);
+        height: 34px;
+        padding: 6px 10px;
+        border: 1px solid var(--line-strong);
         border-radius: 8px;
+        background: #fff;
+        color: var(--ink);
         font: inherit;
       }
-      input:focus,
-      select:focus,
-      textarea:focus {
-        outline: 2px solid var(--accent);
-        outline-offset: 1px;
+      textarea {
+        height: auto;
+        resize: vertical;
+      }
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible,
+      button:focus-visible,
+      summary:focus-visible {
+        outline: none;
+        box-shadow: var(--focus);
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 16px;
       }
       button {
-        margin-top: 14px;
-        padding: 8px 14px;
+        height: 34px;
+        padding: 0 14px;
         border: 0;
-        border-radius: 999px;
-        background: var(--accent);
-        color: #fff;
+        border-radius: 8px;
+        background: #fff;
+        box-shadow: inset 0 0 0 1px var(--line-strong);
+        color: var(--ink);
         font: inherit;
         font-weight: 600;
         cursor: pointer;
       }
+      button:hover:not(:disabled) {
+        background: var(--well);
+      }
+      button.primary {
+        background: var(--ink);
+        box-shadow: none;
+        color: #fff;
+      }
+      button.primary:hover:not(:disabled) {
+        background: #2a3430;
+      }
       button.quiet {
+        height: auto;
+        padding: 2px 0;
         background: none;
+        box-shadow: none;
         color: var(--muted);
-        padding: 4px 0;
+        font-weight: 500;
+      }
+      button.quiet:hover:not(:disabled) {
+        background: none;
+        color: var(--ink);
       }
       button:disabled {
         opacity: 0.6;
         cursor: default;
       }
-      .score {
-        margin: 16px 0 8px;
-        font-size: 32px;
-        font-weight: 700;
+      details {
+        margin-top: 16px;
+        border-top: 1px solid var(--line);
+        padding-top: 12px;
       }
-      ul {
+      summary {
+        cursor: pointer;
+        font-weight: 500;
+        border-radius: 4px;
+      }
+      .status {
+        margin: 10px 0 0;
+        min-height: 0;
+      }
+      .status:empty {
+        display: none;
+      }
+      .error {
+        color: var(--bad);
+      }
+      #result:not(:empty),
+      #savedResult:not(:empty) {
+        margin-top: 16px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+      }
+      .score {
+        margin: 0 0 2px;
+        font-size: 32px;
+        font-weight: 600;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+      }
+      .score span {
+        font-size: 13px;
+        font-weight: 400;
+        color: var(--muted);
+        letter-spacing: 0;
+      }
+      ul,
+      ol {
         margin: 0 0 12px;
         padding-left: 18px;
       }
       li {
         margin-bottom: 6px;
       }
+      ul.checks {
+        list-style: none;
+        padding: 0;
+      }
+      ul.checks li {
+        position: relative;
+        padding-left: 20px;
+      }
+      ul.checks li::before {
+        position: absolute;
+        left: 0;
+        font-weight: 600;
+      }
+      ul.checks li.ok::before {
+        content: "✓";
+        color: var(--good);
+      }
+      ul.checks li.no::before {
+        content: "✗";
+        color: var(--bad);
+      }
+      ul.terms {
+        list-style: none;
+        padding: 0;
+      }
+      ul.terms li {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 0;
+        padding: 6px 0;
+        border-top: 1px solid var(--line);
+      }
+      ul.terms li span {
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
       .terms li.covered {
         color: var(--muted);
       }
-      .ok {
-        color: var(--good);
-      }
-      .no {
-        color: var(--bad);
-      }
-      .error {
-        color: var(--bad);
-      }
       .brief-notes {
         margin: 8px 0 12px;
-        padding: 10px 12px;
+        padding: 8px 12px;
         border-left: 3px solid var(--accent);
-        background: #f4f8f6;
+        background: var(--well);
         color: var(--ink);
         white-space: pre-wrap;
       }
@@ -111,6 +222,19 @@
         font-size: 11px;
         font-weight: 600;
       }
+      .foot {
+        margin-top: 20px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
       [hidden] {
         display: none;
       }
@@ -119,21 +243,26 @@
   <body>
     <h1>SEO Fix Kit</h1>
     <section id="connect" hidden>
-      <p>Paste an API key from your SEO Fix Kit account (Settings, Developer API). It stays in your Google account.</p>
+      <p>Connect with an API key from Developers in your SEO Fix Kit account. It stays in your Google account.</p>
       <label for="key">API key</label>
       <input id="key" autocomplete="off" placeholder="sfk_live_…" type="password" />
-      <button id="save" type="button">Connect</button>
-      <label for="shareLink">Writing for someone? Paste the writer link they sent you</label>
-      <input id="shareLink" autocomplete="off" placeholder="https://seofixkit.com/beta/brief/…" />
-      <button id="openShare" type="button">Open the brief</button>
+      <div class="actions"><button class="primary" id="save" type="button">Connect</button></div>
+      <details>
+        <summary>Writing for someone else?</summary>
+        <label for="shareLink">Paste the writer link they sent you</label>
+        <input id="shareLink" autocomplete="off" placeholder="https://seofixkit.com/beta/brief/…" />
+        <div class="actions"><button id="openShare" type="button">Open the brief</button></div>
+      </details>
     </section>
     <section id="saved" hidden>
       <p id="savedTitle"></p>
       <div class="brief-notes" id="savedNotes" hidden></div>
       <p id="savedTarget"></p>
       <ul id="savedAdded"></ul>
-      <button id="scoreSaved" type="button">Score this document</button>
-      <button class="quiet" id="closeSaved" type="button">Stop using this brief</button>
+      <div class="actions">
+        <button class="primary" id="scoreSaved" type="button">Score this document</button>
+        <button class="quiet" id="closeSaved" type="button">Stop using this brief</button>
+      </div>
       <div id="savedResult" aria-live="polite"></div>
     </section>
     <section id="check" hidden>
@@ -148,25 +277,49 @@
       <select id="country">
         <option value="">The site's search country</option>
       </select>
-      <label for="competitors">Pages that rank today (optional, up to 5)</label>
-      <textarea id="competitors" rows="3" placeholder="https://…"></textarea>
-      <label for="savedRef">Or use a saved brief (brief ID or writer link)</label>
-      <input id="savedRef" autocomplete="off" placeholder="Copy it from the brief in SEO Fix Kit" />
-      <button id="openSaved" type="button">Use this brief</button>
-      <button id="run" type="button">Check draft</button>
-      <button id="brief" type="button">Score against the top results</button>
-      <button class="quiet" id="rescore" type="button" hidden>Rescore after edits</button>
+      <details>
+        <summary>More options</summary>
+        <label for="competitors">Pages that rank today (optional, up to 5)</label>
+        <textarea id="competitors" rows="3" placeholder="https://…"></textarea>
+        <label for="savedRef">Or use a saved brief (brief ID or writer link)</label>
+        <input id="savedRef" autocomplete="off" placeholder="Copy it from the brief in SEO Fix Kit" />
+        <div class="actions"><button id="openSaved" type="button">Use this brief</button></div>
+      </details>
+      <div class="actions">
+        <button class="primary" id="run" type="button">Check draft</button>
+        <button id="brief" type="button">Score against the top results</button>
+        <button class="quiet" id="rescore" type="button" hidden>Rescore after edits</button>
+      </div>
+      <p class="status" id="busy" role="status"></p>
+      <p class="status error" id="error" role="alert"></p>
       <div id="result" aria-live="polite"></div>
-      <button class="quiet" id="forget" type="button">Disconnect</button>
+      <div class="foot"><button class="quiet" id="forget" type="button">Disconnect</button></div>
     </section>
-    <p class="error" id="error" role="alert"></p>
     <script>
       const $ = (id) => document.getElementById(id);
       const text = (value) =>
         String(value).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      // Errors show under the button that was pressed, not at the bottom of the sidebar.
+      let lastButton = null;
+      document.addEventListener("click", (event) => {
+        if (event.target.closest("button")) lastButton = event.target.closest("button");
+      });
       const fail = (error) => {
+        const place = lastButton?.closest(".actions") || $("busy");
+        place.after($("error"));
         $("error").textContent = error.message || String(error);
+        $("busy").textContent = "";
         for (const button of document.querySelectorAll("button")) button.disabled = false;
+        $("save").textContent = "Connect";
+        $("scoreSaved").textContent = "Score this document";
+      };
+      const busy = (button, message) => {
+        button.disabled = true;
+        $("error").textContent = "";
+        $("busy").textContent = message;
+      };
+      const done = () => {
+        $("busy").textContent = "";
       };
       const show = (state) => {
         $("error").textContent = "";
@@ -181,7 +334,8 @@
       for (const code of "US,GB,CA,AU,NZ,IE,IN,SG,DE,AT,CH,FR,BE,ES,MX,IT,NL,BR,PT,SE,DK,NO,FI".split(",")) {
         $("country").add(new Option(regionName.of(code), code));
       }
-      const mark = (ok, label) => `<li class="${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${text(label)}</li>`;
+      const mark = (ok, label) =>
+        `<li class="${ok ? "ok" : "no"}"><span class="sr">${ok ? "Done: " : "To do: "}</span>${text(label)}</li>`;
       const render = (data) => {
         const checks = data.checks;
         const rows = [
@@ -209,12 +363,13 @@
             rows.push(mark(false, `Same alt text on several images: ${images.duplicates.join(", ")}`));
           if (images.keywordInAlt !== null) rows.push(mark(images.keywordInAlt, "Search term in an image's alt text"));
         }
-        let html = `<ul>${rows.join("")}</ul>`;
+        let html = `<ul class="checks">${rows.join("")}</ul>`;
         if (data.score) {
-          html = `<div class="score">${data.score.score}</div><p>${text(data.score.grade)} against ${data.score.benchmark.competitors.length} competing pages</p>${html}`;
+          html = `<div class="score">${data.score.score} <span>out of 100</span></div><p>${text(data.score.grade)} against ${data.score.benchmark.competitors.length} competing pages</p>${html}`;
           if (data.score.actions?.length)
-            html += `<label>What to do next</label><ul>${data.score.actions.map((a) => `<li>${text(a)}</li>`).join("")}</ul>`;
+            html += `<p class="label">What to do next</p><ul>${data.score.actions.map((a) => `<li>${text(a)}</li>`).join("")}</ul>`;
         }
+        done();
         $("result").innerHTML = html;
         $("run").disabled = false;
       };
@@ -232,23 +387,27 @@
           (summary.mode === "edit" ? " Your draft saves back to the brief each time you score it." : "");
         $("savedNotes").hidden = !summary.notes;
         $("savedNotes").textContent = summary.notes || "";
-        $("savedTarget").textContent = summary.targetWords ? `Aim for about ${summary.targetWords} words.` : "";
+        $("savedTarget").textContent = summary.targetWords
+          ? `Aim for about ${Number(summary.targetWords).toLocaleString()} words.`
+          : "";
         $("savedAdded").innerHTML = summary.added
-          .map((heading) => `<li>${text(heading)}<span class="tag">From the brief</span></li>`)
+          .map((heading) => `<li>${text(heading)}<span class="tag">from the brief</span></li>`)
           .join("");
         $("savedResult").innerHTML = "";
       };
       const openBrief = (value) =>
         google.script.run.withSuccessHandler(showBrief).withFailureHandler(fail).openSavedBrief(value);
       const renderScore = (score, target = "result") => {
+        done();
+        $("scoreSaved").textContent = "Score this document";
         for (const button of document.querySelectorAll("button")) button.disabled = false;
         if (!score || score.status !== "ready") return;
         const actions = (score.actions || []).slice(0, 5).map((a) => `<li>${text(a)}</li>`);
         const terms = (score.terms || [])
           .slice(0, 30)
-          .map((t) => `<li class="${text(t.status)}">${text(t.term)} (${t.yours}/${t.typical})</li>`);
+          .map((t) => `<li class="${text(t.status)}">${text(t.term)}<span>${t.yours} of ${t.typical}</span></li>`);
         $(target).innerHTML =
-          `<div class="score">${score.score}</div><p>${score.page.wordCount} words, typical ${score.benchmark.wordCount}. ${score.missingCount} terms missing.</p>` +
+          `<div class="score">${score.score} <span>out of 100</span></div><p>${score.page.wordCount.toLocaleString()} words; the top results average ${score.benchmark.wordCount.toLocaleString()}. ${score.missingCount} ${score.missingCount === 1 ? "term" : "terms"} missing.</p>` +
           (score.factCoverage
             ? `<p>${score.factCoverage.covered} of ${score.factCoverage.total} key facts covered.</p>`
             : "") +
@@ -258,12 +417,13 @@
                 .map((w) => `${text(w.phrase)} (try ${text(w.instead)})`)
                 .join(", ")}</p>`
             : "") +
-          (actions.length ? `<label>What to do next</label><ol>${actions.join("")}</ol>` : "") +
-          (terms.length ? `<label>Terms the top results use</label><ul class="terms">${terms.join("")}</ul>` : "");
+          (actions.length ? `<p class="label">What to do next</p><ol>${actions.join("")}</ol>` : "") +
+          (terms.length
+            ? `<p class="label">Terms the top results use</p><p>How often you use each one, and how often they do.</p><ul class="terms">${terms.join("")}</ul>`
+            : "");
       };
       $("brief").onclick = () => {
-        $("brief").disabled = true;
-        $("error").textContent = "";
+        busy($("brief"), "Scoring against the top results. This can take up to a minute.");
         google.script.run
           .withSuccessHandler((data) => {
             briefId = data.brief.id;
@@ -280,7 +440,7 @@
       };
       $("rescore").onclick = () => {
         if (!briefId) return;
-        $("rescore").disabled = true;
+        busy($("rescore"), "Rescoring…");
         google.script.run
           .withSuccessHandler(renderScore)
           .withFailureHandler(fail)
@@ -296,6 +456,7 @@
       };
       $("scoreSaved").onclick = () => {
         $("scoreSaved").disabled = true;
+        $("scoreSaved").textContent = "Scoring…";
         $("error").textContent = "";
         google.script.run
           .withSuccessHandler((score) => renderScore(score, "savedResult"))
@@ -309,9 +470,12 @@
       };
       $("save").onclick = () => {
         $("save").disabled = true;
+        $("save").textContent = "Connecting…";
+        $("error").textContent = "";
         google.script.run
           .withSuccessHandler((state) => {
             $("save").disabled = false;
+            $("save").textContent = "Connect";
             show(state);
           })
           .withFailureHandler(fail)
@@ -319,8 +483,7 @@
       };
       $("forget").onclick = () => google.script.run.withSuccessHandler(show).withFailureHandler(fail).forgetApiKey();
       $("run").onclick = () => {
-        $("run").disabled = true;
-        $("error").textContent = "";
+        busy($("run"), "Checking the draft…");
         google.script.run
           .withSuccessHandler(render)
           .withFailureHandler(fail)

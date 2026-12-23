@@ -163,11 +163,29 @@ export function pageChecks(facts) {
   else add("good", "One H1", facts.h1[0]);
   if (!facts.lang) add("warn", "No lang attribute on <html>");
   if (!facts.viewport) add("bad", "No viewport meta tag, the page won't fit phones");
-  if (facts.schemaErrors) add("bad", `${facts.schemaErrors} structured data block(s) aren't valid JSON`);
+  if (facts.schemaErrors)
+    add(
+      "bad",
+      facts.schemaErrors === 1
+        ? "1 structured data block isn't valid JSON"
+        : `${facts.schemaErrors} structured data blocks aren't valid JSON`
+    );
   if (facts.schemaTypes.length) add("good", "Structured data", facts.schemaTypes.join(", "));
   else add("warn", "No structured data");
-  if (facts.imagesWithoutAlt) add("warn", `${facts.imagesWithoutAlt} of ${facts.images} images have no alt text`);
-  if (facts.nofollowInternal) add("warn", `${facts.nofollowInternal} internal links are nofollow`);
+  if (facts.imagesWithoutAlt)
+    add(
+      "warn",
+      facts.images === 1
+        ? "The only image has no alt text"
+        : `${facts.imagesWithoutAlt} of ${facts.images} images ${facts.imagesWithoutAlt === 1 ? "has" : "have"} no alt text`
+    );
+  if (facts.nofollowInternal)
+    add(
+      "warn",
+      facts.nofollowInternal === 1
+        ? "1 internal link is nofollow"
+        : `${facts.nofollowInternal} internal links are nofollow`
+    );
   if (!facts.ogTitle || !facts.ogImage) add("warn", "Missing og:title or og:image, so shared links look plain");
   if (facts.words < 200) add("warn", `Only ${facts.words} word${facts.words === 1 ? "" : "s"} of content`);
   if (facts.hreflang.length && !facts.hreflang.some((link) => sameUrl(link.href, facts.url)))

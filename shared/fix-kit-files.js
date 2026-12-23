@@ -160,10 +160,19 @@ function brokenLinks(report = {}) {
   return rows;
 }
 
+export const isHtmlSnippet = (snippet = "") => String(snippet).trim().startsWith("<");
+
+export function snippetLanguage(snippet = "") {
+  const text = String(snippet).trim();
+  if (text.startsWith("<")) return "html";
+  if (/^[{["]/.test(text)) return "json";
+  return "text";
+}
+
 function headSnippetFiles(report = {}) {
   const byPage = new Map();
   for (const finding of report.findings || []) {
-    if (!finding.snippet || !Object.hasOwn(SEVERITY_ORDER, finding.severity)) continue;
+    if (!isHtmlSnippet(finding.snippet) || !Object.hasOwn(SEVERITY_ORDER, finding.severity)) continue;
     const page = finding.pageUrl || report.url || "";
     const list = byPage.get(page) || [];
     if (!list.some((entry) => entry.snippet === finding.snippet)) list.push(finding);
@@ -263,11 +272,29 @@ function fixesMarkdown(report, groups) {
     if (group.acceptance) lines.push(`- Done when: ${group.acceptance}`);
     const verify = verifyCommand(topic, group.pages[0] || report.url);
     if (verify) lines.push(`- Check: \`${verify}\``);
-    if (group.snippet) lines.push("", "```html", group.snippet.trim(), "```");
+    if (group.snippet) lines.push("", `\`\`\`${snippetLanguage(group.snippet)}`, group.snippet.trim(), "```");
     lines.push("");
   });
   return lines.join("\n");
 }
+
+export function fixKitDate(value) {
+  const date = new Date(value || "");
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
+    date
+  );
+}
+
+const FALLBACK_DESCRIPTIONS = [
+  [
+    /^citations\.csv$/,
+    "Directories and listing sites to add your business to, with your details filled in, most important first."
+  ],
+  [/\.csv$/, "A spreadsheet that goes with the matching problem in FIXES.md."],
+  [/\.tsv$/, "A product feed that goes with the matching problem in FIXES.md."],
+  [/./, "A file that goes with the matching problem in FIXES.md."]
+];
 
 function readme(report, files, groups) {
   const platform = reportPlatform(report);
@@ -294,13 +321,15 @@ function readme(report, files, groups) {
   const lines = [
     `# SEO Fix Kit files for ${report.url || report.origin}`,
     "",
-    `Made from your audit on ${String(report.scannedAt || "").slice(0, 10) || "the report date"}${platform ? ` (site built with ${platform})` : ""}. ${groups.length} problems to fix.`,
+    `Made from your audit on ${fixKitDate(report.scannedAt) || "the report date"}${platform ? ` (site built with ${platform})` : ""}. ${groups.length} problems to fix.`,
     "",
     "## What's inside",
     ""
   ];
   for (const file of files) {
-    if (describe[file.path]) lines.push(`- **${file.path}**: ${describe[file.path]}`);
+    if (file.path.startsWith("code/") || file.path === GROWTH_PLAYBOOK_PATH) continue;
+    const text = describe[file.path] || FALLBACK_DESCRIPTIONS.find(([pattern]) => pattern.test(file.path))[1];
+    lines.push(`- **${file.path}**: ${text}`);
   }
   const codeFiles = files.filter((file) => file.path.startsWith("code/"));
   if (codeFiles.length) {
@@ -426,5 +455,17 @@ function reportHostname(report) {
 }
 
 export function fixKitFilename(report = {}) {
-  return `seo-fix-kit-${slug(reportHostname(report), "site", 60)}.zip`;
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(String(report.scannedAt || ""))?.[0];
+  return `seo-fix-kit-${slug(reportHostname(report).replace(/^www\./, ""), "site", 60)}${day ? `-${day}` : ""}.zip`;
+}
+
+export function fixKitZipFiles(report = {}) {
+  const folder = fixKitFilename(report).replace(/\.zip$/, "");
+  return buildFixKitFiles(report).map((file) => ({
+    path: `${folder}/${file.path}`,
+    content:
+      file.path.endsWith(".csv") && typeof file.content === "string" && !file.content.startsWith("\uFEFF")
+        ? `\uFEFF${file.content.replace(/\r?\n/g, "\r\n")}`
+        : file.content
+  }));
 }

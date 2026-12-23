@@ -128,7 +128,10 @@ async function connectExtension({ env, session }) {
   assert.equal(target.searchParams.get("scope"), "extension");
   const consent = await call(env, `${target.pathname}${target.search}`, { cookie: session });
   const page = await consent.text();
-  assert.match(page, /Connect SEO Fix Kit for Chrome to SEO Fix Kit\?/);
+  assert.match(page, /<h1>Connect the Chrome extension\?<\/h1>/);
+  assert.match(page, /calls itself "SEO Fix Kit for Chrome"/);
+  assert.doesNotMatch(page, /returns to <strong>/, "the extension's chromiumapp.org address means nothing to a person");
+  assert.match(page, /class="button secondary"[^>]*>Cancel<\/a><button type="submit">Allow<\/button>/);
   assert.match(page, /28-day clicks for the page you're viewing/);
   const approved = await call(env, "/oauth/authorize", {
     method: "POST",

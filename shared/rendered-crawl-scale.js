@@ -137,7 +137,9 @@ export function renderedCrawlScaleBriefLines(plan = {}) {
   if (plan.repairOpportunities?.length) {
     lines.push("### Scale readiness actions", "");
     for (const item of plan.repairOpportunities.slice(0, 8)) {
-      lines.push(`${item.priority}. [${item.severity}] ${item.title}`);
+      lines.push(
+        `${item.priority}. [${String(item.severity).replace(/^./, (first) => first.toUpperCase())}] ${item.title}`
+      );
       lines.push(`   Proof: ${item.proof}`);
       lines.push(`   Fix: ${item.fix}`);
       lines.push(`   Acceptance check: ${item.acceptance}`);

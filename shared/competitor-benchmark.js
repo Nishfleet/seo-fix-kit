@@ -67,7 +67,9 @@ export function competitorBenchmarkBriefLines(benchmark = {}) {
   if (benchmark.repairOpportunities?.length) {
     lines.push("### Competitor gap repairs", "");
     for (const item of benchmark.repairOpportunities.slice(0, MAX_COMPETITOR_REPAIRS)) {
-      lines.push(`${item.priority}. [${item.severity}] ${item.title}`);
+      lines.push(
+        `${item.priority}. [${String(item.severity).replace(/^./, (first) => first.toUpperCase())}] ${item.title}`
+      );
       lines.push(`   Proof: ${item.proof}`);
       lines.push(`   Fix: ${item.fix}`);
       lines.push(`   Acceptance check: ${item.acceptance}`);
