@@ -431,10 +431,19 @@ const server = http.createServer(async (request, response) => {
     }
 
     if (url.pathname === "/__e2e/proposal-due" && request.method === "POST") {
-      const { ownerEmail } = JSON.parse((await readBody(request)).toString());
+      const {
+        ownerEmail,
+        nextStepOn = "2001-01-01",
+        createdDaysAgo = 0
+      } = JSON.parse((await readBody(request)).toString());
       env.WAITLIST_DB.sqlite
-        .prepare("UPDATE agency_proposals SET next_step_on = '2001-01-01' WHERE owner_email = ?")
-        .run(ownerEmail);
+        .prepare("UPDATE agency_proposals SET next_step_on = ? WHERE owner_email = ?")
+        .run(nextStepOn, ownerEmail);
+      if (createdDaysAgo) {
+        env.WAITLIST_DB.sqlite
+          .prepare("UPDATE agency_proposals SET created_at = ? WHERE owner_email = ?")
+          .run(new Date(Date.now() - createdDaysAgo * 86_400_000).toISOString(), ownerEmail);
+      }
       response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ ok: true }));
       return;

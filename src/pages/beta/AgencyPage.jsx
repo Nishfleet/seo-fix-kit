@@ -11,7 +11,8 @@ import { TimeZoneSelect } from "../../components/TimeZoneSelect.jsx";
 import { prospectRows } from "../../../shared/agency-prospects.js";
 import { LEAD_CATEGORIES, leadRows } from "../../../shared/agency-leads.js";
 import { formatDate, formatDay, formatShortDate } from "../../lib/format.js";
-import { pollAuditJob } from "../../lib/requests.js";
+import { disableAuditWidget, enableAuditWidget, pollAuditJob } from "../../lib/requests.js";
+import { queryKeys } from "../../lib/queries.js";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { UI_LANGUAGES } from "../../../shared/ui-language.js";
 import "./reports-new.css";
@@ -20,7 +21,9 @@ import { scoreClass } from "../../lib/score-tone.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
-import { EmptyState as EmptyStateNew, LoadingState, NoMatches } from "../../components/look/Look.jsx";
+import { LoadingState, NoMatches } from "../../components/look/Look.jsx";
+import { shownNextStepOn } from "../../../shared/proposal-follow-up.js";
+import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { useRestoreFocus } from "../../lib/use-restore-focus.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 
@@ -100,6 +103,22 @@ export default function AgencyPage() {
     setClientSort((current) =>
       current?.key === key ? { key, dir: current.dir === "desc" ? "asc" : "desc" } : { key, dir: "desc" }
     );
+  const tabsRef = useSelectedTabVisible(data ? tab : "");
+  const [tabEdges, setTabEdges] = useState("");
+  useEffect(() => {
+    const strip = tabsRef.current;
+    if (!look || !strip) return undefined;
+    const update = () => setTabEdges(moreEdges(strip));
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [look, tabsRef, tab, data]);
+  const addButton = data?.clients.length > 0 && (
+    <button className="app-button" onClick={() => setAdding(true)} type="button">
+      {!look && <Icon name="plus" size={14} />}
+      Add a client
+    </button>
+  );
   const showClients = () => {
     setTab("clients");
     setShowArchived(true);
@@ -116,22 +135,14 @@ export default function AgencyPage() {
         actions={
           data && (
             <>
+              {look && addButton}
               <PageMenu
                 archivedCount={archived.length}
                 data={data}
                 onArchived={showClients}
                 onSettings={() => setTab("settings")}
               />
-              {data.clients.length > 0 && (
-                <button
-                  className={look && tab !== "clients" ? "app-button-secondary" : "app-button"}
-                  onClick={() => setAdding(true)}
-                  type="button"
-                >
-                  <Icon name="plus" size={14} />
-                  Add a client
-                </button>
-              )}
+              {!look && addButton}
             </>
           )
         }
@@ -152,7 +163,14 @@ export default function AgencyPage() {
               ‹ Clients
             </button>
           ) : (
-            <div className="report-tabs agency-tabs" role="tablist" aria-label="Agency tools">
+            <div
+              aria-label="Agency tools"
+              className="report-tabs agency-tabs"
+              data-more={look ? tabEdges : undefined}
+              onScroll={look ? (event) => setTabEdges(moreEdges(event.currentTarget)) : undefined}
+              ref={tabsRef}
+              role="tablist"
+            >
               {TABS.map(([key, label]) => (
                 <button aria-selected={tab === key} key={key} onClick={() => setTab(key)} role="tab" type="button">
                   {label}
@@ -211,6 +229,12 @@ export default function AgencyPage() {
       )}
     </div>
   );
+}
+
+function moreEdges(strip) {
+  const left = Math.abs(strip.scrollLeft);
+  const rest = strip.scrollWidth - strip.clientWidth;
+  return [rest > 1 && left > 1 ? "start" : "", rest > 1 && left < rest - 1 ? "end" : ""].filter(Boolean).join(" ");
 }
 
 const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
@@ -579,7 +603,7 @@ function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = n
             </th>
             <SortHead className="nl-num agency-nl-score" field="score" label="Score" onSort={onSort} sort={sort} />
             <th className="agency-nl-trend" scope="col">
-              12 weeks
+              Trend
             </th>
             <SortHead className="nl-num agency-nl-change" field="change" label="Change" onSort={onSort} sort={sort} />
             <SortHead className="agency-nl-date" field="date" label="Last audit" onSort={onSort} sort={sort} />
@@ -608,19 +632,19 @@ function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = n
                   {client.archived && <span className="agency-nl-flag agency-nl-flag-plain">Archived</span>}
                 </td>
                 <td className="nl-num agency-nl-score">
-                  {client.lastNotScored ? <span className="agency-nl-muted">—</span> : (client.lastScore ?? "—")}
+                  {client.lastNotScored ? <span className="agency-nl-muted">–</span> : (client.lastScore ?? "–")}
                 </td>
                 <td className="agency-nl-trend">
                   {history.length >= 2 ? (
                     <TrendLine label={`Score over 12 weeks: ${history.join(", ")}`} values={history} />
                   ) : (
-                    <span className="agency-nl-muted">—</span>
+                    <span className="agency-nl-muted">–</span>
                   )}
                 </td>
                 <td className={`nl-num agency-nl-change${change < 0 ? " nl-bad" : ""}`}>
-                  {change === null ? "—" : signed(change)}
+                  {change === null ? "–" : signed(change)}
                 </td>
-                <td className="agency-nl-date">{shortDate(client.lastAuditAt) || "—"}</td>
+                <td className="agency-nl-date">{shortDate(client.lastAuditAt) || "–"}</td>
                 <td className="agency-nl-portal">
                   {client.portalUsers.length ? plural(client.portalUsers.length, "login") : "Not invited"}
                 </td>
@@ -748,7 +772,7 @@ function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevio
             <p className="agency-panel-line">{`The report from ${shortDate(client.awaitingApproval.since || client.lastAuditAt)} waits for your approval before it emails out.`}</p>
           )}
           {typeof implementation?.rate === "number" && (
-            <p className="agency-panel-line">{`${implementation.shipped} of ${implementation.recommended} fixes you sent were made since ${shortDate(implementation.from)}.`}</p>
+            <p className="agency-panel-line">{`${implementation.shipped} of ${plural(implementation.recommended, "page problem")} found since ${shortDate(implementation.from)} ${implementation.shipped === 1 ? "is" : "are"} fixed.`}</p>
           )}
         </>
       ) : (
@@ -1262,7 +1286,7 @@ function ProspectsNew() {
     setPage(0);
   };
   const checkButton = (
-    <button className="app-button" onClick={() => setChecking(true)} type="button">
+    <button className="app-button-secondary" onClick={() => setChecking(true)} type="button">
       Check a list
     </button>
   );
@@ -1370,12 +1394,12 @@ function ProspectsNew() {
           />
         </>
       ) : (
-        <EmptyStateNew
-          action={checkButton}
-          minHeight={240}
-          text="Paste their sites or find local businesses. Each homepage gets a quick check, then the list is ranked by how much each one needs help."
-          title="Find clients who need you most"
-        />
+        <p className="agency-nl-empty">
+          No prospects yet. Paste their sites and each homepage gets a quick check, ranked by need.{" "}
+          <button className="agency-nl-text-link" onClick={() => setChecking(true)} type="button">
+            Check a list
+          </button>
+        </p>
       )}
       {checking && (
         <Dialog className="agency-panel agency-nl-panel" label="Check a list" onClose={() => setChecking(false)}>
@@ -1455,6 +1479,25 @@ function nextStepLine(row) {
   return row.followUpDue
     ? `Follow up: no answer by ${shortDate(row.nextStepOn)}`
     : `Next step by ${shortDate(row.nextStepOn)}`;
+}
+
+function ProposalStep({ row, fallback = "" }) {
+  const day = shownNextStepOn(row);
+  const text =
+    row.answer === "yes"
+      ? "Client said yes"
+      : row.answer === "no"
+        ? "Client said no"
+        : day
+          ? `${row.followUpDue ? "No answer by" : "Next step by"} ${shortDate(day)}`
+          : "";
+  if (!row.followUpDue && !text && !fallback) return null;
+  return (
+    <span className="agency-nl-due">
+      {row.followUpDue && <span className="agency-nl-pill-due">Follow up</span>}
+      {text || (row.followUpDue ? "" : fallback)}
+    </span>
+  );
 }
 
 function proposalSent(row) {
@@ -1589,16 +1632,12 @@ function ProposalsNew() {
   if (proposals.isError) return <LoadError message={proposals.error.message} onRetry={() => proposals.refetch()} />;
   if (!rows.length) {
     return (
-      <EmptyStateNew
-        action={
-          <a className="agency-nl-text-link" href="/beta/reports">
-            Open a report
-          </a>
-        }
-        minHeight={240}
-        text="Open a report and use Make a proposal. Its fixes become a priced plan with a booking link."
-        title="No proposals yet"
-      />
+      <p className="agency-nl-empty">
+        No proposals yet. Use Make a proposal on a report to price its fixes.{" "}
+        <a className="agency-nl-text-link" href="/beta/reports">
+          Open a report
+        </a>
+      </p>
     );
   }
   return (
@@ -1631,12 +1670,10 @@ function ProposalsNew() {
                 <a className="agency-nl-link" href={`${row.url}?preview=1`} rel="noreferrer" target="_blank">
                   {row.title}
                 </a>
-                <span className="agency-nl-host">{plural(row.items, "fix", "fixes")}</span>
+                <span className="agency-nl-host">{`${plural(row.items, "fix", "fixes")} priced`}</span>
                 <span className="agency-nl-phone-sub">
                   {`${row.clientName || row.host} · ${row.price} ${row.billing}`}
-                  <span className={row.followUpDue ? "agency-nl-due agency-follow-up" : "agency-nl-due"}>
-                    {nextStepLine(row) || proposalSent(row)}
-                  </span>
+                  <ProposalStep fallback={proposalSent(row)} row={row} />
                 </span>
               </td>
               <td className="agency-nl-cell-cut">{row.clientName || row.host}</td>
@@ -1645,11 +1682,7 @@ function ProposalsNew() {
               </td>
               <td className="agency-nl-date">
                 {proposalSent(row)}
-                {nextStepLine(row) && (
-                  <span className={row.followUpDue ? "agency-nl-due agency-follow-up" : "agency-nl-due"}>
-                    {nextStepLine(row)}
-                  </span>
-                )}
+                <ProposalStep row={row} />
               </td>
               <td className="agency-nl-actions">
                 <span className="agency-nl-rowactions">
@@ -1751,6 +1784,13 @@ function WidgetNew() {
         areas: data.areas
       }))
   });
+  const power = useMutation({
+    mutationFn: (/** @type {boolean} */ on) => (on ? enableAuditWidget() : disableAuditWidget()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: KEYS.widget });
+      queryClient.invalidateQueries({ queryKey: queryKeys.auditWidget });
+    }
+  });
   if (widget.isPending) return <LoadingState label="Loading the lead widget" rows={4} />;
   if (widget.isError) return <LoadError message={widget.error.message} onRetry={() => widget.refetch()} />;
   const chosen = new Set(widget.data.areas);
@@ -1764,16 +1804,27 @@ function WidgetNew() {
     <div className="agency-nl-rows">
       <div className="agency-nl-setting">
         <div>
-          <h3>Widget</h3>
+          <h3 id="agency-widget-title">Widget</h3>
           <p>An audit box on your site that turns visitors into leads.</p>
         </div>
         <div className="agency-nl-setting-control">
-          <span className={widget.data.active ? "agency-nl-state agency-nl-state-on" : "agency-nl-state"}>
-            {widget.data.active ? "On" : "Off"}
-          </span>
-          <a className="agency-nl-text-link" href="/beta/developers/widget">
-            {widget.data.active ? "Embed code and style" : "Turn it on"}
-          </a>
+          <button
+            aria-checked={widget.data.active}
+            aria-labelledby="agency-widget-title"
+            className={`app-switch${widget.data.active ? " on" : ""}`}
+            disabled={power.isPending}
+            onClick={() => power.mutate(!widget.data.active)}
+            role="switch"
+            type="button"
+          >
+            <span aria-hidden="true" />
+          </button>
+          {widget.data.active && (
+            <a className="agency-nl-text-link" href="/beta/developers/widget">
+              Embed code and style
+            </a>
+          )}
+          {power.error && <StatusMessage tone="error">{power.error.message}</StatusMessage>}
         </div>
       </div>
       <div className="agency-nl-setting">

@@ -795,7 +795,8 @@ test("a client link paused by a lapsed plan names the agency, and the agency see
 
 test("a proposal carries a dated next step: the client page shows it, and the agency is reminded in the app once it passes unanswered", async () => {
   const { db, call, sent } = world();
-  const { followUpDue, defaultNextStepOn, cleanNextStepOn } = await import("../shared/proposal-follow-up.js");
+  const { followUpDue, defaultNextStepOn, cleanNextStepOn, shownNextStepOn } =
+    await import("../shared/proposal-follow-up.js");
   const today = new Date().toISOString().slice(0, 10);
 
   const plain = await (
@@ -863,4 +864,15 @@ test("a proposal carries a dated next step: the client page shows it, and the ag
   assert.equal(followUpDue({ next_step_on: today, answer: "" }), false);
   assert.equal(followUpDue({ next_step_on: "2001-01-01", answer: "no" }), false);
   assert.equal(followUpDue({ next_step_on: "" }), false);
+
+  const created = "2026-12-20T10:00:00.000Z";
+  assert.equal(
+    shownNextStepOn({ nextStepOn: "2001-01-01", createdAt: created }),
+    "",
+    "a date before the proposal is not shown"
+  );
+  assert.equal(shownNextStepOn({ nextStepOn: "2026-13-45", createdAt: created }), "");
+  assert.equal(shownNextStepOn({ nextStepOn: "", createdAt: created }), "");
+  assert.equal(shownNextStepOn({ nextStepOn: "2026-12-20", createdAt: created }), "2026-12-20");
+  assert.equal(shownNextStepOn({ next_step_on: "2027-01-08", created_at: created }), "2027-01-08");
 });
