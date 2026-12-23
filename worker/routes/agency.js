@@ -167,16 +167,18 @@ async function prospectReportIds(env, owner) {
 const HISTORY_WEEKS = 12;
 const WEEK_MS = 7 * 86_400_000;
 
+const HISTORY_POINTS = 24;
+
 function addWeeklyScore(client, row, nowMs) {
   if (row.served_error || row.score == null) return;
-  const week = Math.floor((nowMs - Date.parse(row.created_at)) / WEEK_MS);
-  if (!(week >= 0 && week < HISTORY_WEEKS) || client.weeks.has(week)) return;
-  client.weeks.set(week, { at: row.created_at, score: Number(row.score) });
+  const age = nowMs - Date.parse(row.created_at);
+  if (!(age >= 0 && age < HISTORY_WEEKS * WEEK_MS) || client.weeks.length >= HISTORY_POINTS) return;
+  client.weeks.push({ at: row.created_at, score: Number(row.score) });
 }
 
-function weeklyHistory(weeks) {
-  if (weeks.size < 3) return [];
-  return [...weeks.entries()].sort(([a], [b]) => b - a).map(([, point]) => point);
+function weeklyHistory(points) {
+  if (points.length < 2) return [];
+  return [...points].reverse();
 }
 
 export async function listAgencyClients(request, env) {
@@ -241,7 +243,7 @@ export async function listAgencyClients(request, env) {
       lastScore: row.served_error ? null : row.score,
       lastNotScored: Boolean(row.served_error),
       previousScore: null,
-      weeks: new Map(),
+      weeks: [],
       lastReportId: row.id,
       lastAuditAt: row.created_at,
       reports: 0,
