@@ -1173,6 +1173,12 @@ export async function loadGoogleConnection(env, ownerEmail) {
 export async function saveGoogleConnection(env, ownerEmail, { refreshToken, scope, googleEmail }) {
   const now = new Date().toISOString();
   const sealed = await sealSecret(env, refreshToken, tokenContext(ownerEmail));
+  const previous = await loadGoogleConnection(env, ownerEmail);
+  if (previous?.google_email && googleEmail && previous.google_email.toLowerCase() !== googleEmail.toLowerCase()) {
+    await env.WAITLIST_DB.prepare(`DELETE FROM google_site_links WHERE owner_email = ? AND auto = 1`)
+      .bind(ownerEmail)
+      .run();
+  }
   await env.WAITLIST_DB.prepare(
     `INSERT INTO google_connections (owner_email, google_email, scopes, refresh_token_enc, status, last_error,
       created_at, updated_at) VALUES (?, ?, ?, ?, 'active', NULL, ?, ?) ON CONFLICT(owner_email) DO UPDATE SET
