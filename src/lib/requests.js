@@ -425,6 +425,13 @@ export async function loadAdmin(token, setAdminData, setAdminStatus, setAdminMes
 export const fetchAdminRevenueMetrics = async () =>
   apiFetch("/admin/metrics/revenue", { fallbackError: "Revenue metrics didn’t load. Try again." });
 
+export const postAdminModelCompare = async (body) =>
+  apiFetch("/admin/ai-visibility/compare-models", {
+    method: "POST",
+    body,
+    fallbackError: "The model comparison didn’t run. Try again."
+  });
+
 const adminAuthHeaders = (token) => (token ? { authorization: `Bearer ${token}` } : {});
 
 export const postAdminInvite = async (token, body) =>
