@@ -1,4 +1,5 @@
 import { siteMarket } from "../lib/site-market.js";
+import { checkpointJson } from "../../shared/crawl-checkpoint.js";
 import axeSource from "axe-core/axe.min.js?raw";
 import {
   activeRecipients,
@@ -1356,7 +1357,7 @@ async function processAuditJob(env, jobId, context = {}) {
     if (report?.checkpoint) {
       await env.REPORTS.put(
         auditCheckpointKey(jobId),
-        JSON.stringify({ inputs, crawl: report.checkpoint, ...(rawHtmlOnly ? { rawHtmlOnly: true } : {}) })
+        checkpointJson({ inputs, crawl: report.checkpoint, ...(rawHtmlOnly ? { rawHtmlOnly: true } : {}) })
       );
       await env.WAITLIST_DB.prepare(
         `UPDATE audit_jobs SET status = 'queued', started_at = NULL, updated_at = ? WHERE id = ? AND status = 'running'`

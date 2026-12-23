@@ -199,6 +199,7 @@ import { agentHeadLinks, serviceDescUrl, webmcpPageTools } from "./agent-tool-qu
 import { agentFormFacts, agentSchemaSignals } from "./agent-jobs.js";
 import { orgSchemaFacts } from "./agent-desk.js";
 import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } from "./technical-rules.js";
+import { createLinkPool, decodeCheckpoint, encodeCheckpoint, sharePageFacts } from "./crawl-checkpoint.js";
 import {
   ampProbeTargets,
   docsProbeHosts,
@@ -387,7 +388,8 @@ export function createAuditEngine({
           : null,
       () => null
     );
-    const resume = options.crawlResume || null;
+    const linkPool = createLinkPool();
+    const resume = decodeCheckpoint(options.crawlResume || null, linkPool);
     const stopAt = Number(options.crawlStopAt || 0);
     const startConsentProbe = () =>
       skipSiteProbes || options.consentProbe === false
@@ -448,6 +450,7 @@ export function createAuditEngine({
         options.onFindings({ ...found });
       },
       resume,
+      linkPool,
       stopAt,
       checkUrl,
       crawlPolicy,
@@ -529,7 +532,7 @@ export function createAuditEngine({
       if (crawl.checkpoint) {
         const competitors = await competitorsPending;
         await browserReleased;
-        return { checkpoint: { ...crawl.checkpoint, competitors, startedAt, siteOrigin: origin } };
+        return { checkpoint: encodeCheckpoint({ ...crawl.checkpoint, competitors, startedAt, siteOrigin: origin }) };
       }
       ({ pages, validated } = crawl);
       failedPages = crawl.failed || null;
@@ -1142,6 +1145,7 @@ export function createAuditEngine({
     onProgress = null,
     {
       resume = null,
+      linkPool = createLinkPool(),
       stopAt = 0,
       checkUrl,
       crawlPolicy,
@@ -1210,7 +1214,7 @@ export function createAuditEngine({
             : (target) => robotsKnown() && target.startsWith(crawlOrigin) && !allowedByRobots(target),
         onLinks: (links, finalUrl) => {
           if (!linkLists.length) startOrigin = safeOrigin(finalUrl) || origin;
-          linkLists.push(links);
+          linkLists.push(links.map(linkPool.share));
           loadAhead();
         }
       });
@@ -1219,7 +1223,7 @@ export function createAuditEngine({
       if (validateEarly && !speculative.has(key)) validateWhenLoaded(pending);
       pending
         .then((page) => {
-          if (page?.isHtml) linkLists.push(page.rendered.internalLinks || []);
+          if (page?.isHtml) linkLists.push((page.rendered.internalLinks || []).map(linkPool.share));
         })
         .catch(() => {})
         .finally(() => {
@@ -1332,7 +1336,7 @@ export function createAuditEngine({
           visited.add(finalKey);
           queued.add(finalKey);
         }
-        pages.push(page);
+        pages.push(sharePageFacts(page, linkPool));
         try {
           onProgress?.(pages.length, maxPages);
           onPage?.(page, pages);
