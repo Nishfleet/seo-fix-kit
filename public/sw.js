@@ -39,8 +39,19 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !ASSET_PATH.test(url.pathname)) return;
-  event.respondWith(cachedAsset(event).catch(() => fetch(request)));
+  event.respondWith(cachedAsset(event).catch(() => networkAsset(request)));
 });
+
+// A page that moves on cancels its pending file loads. Without this worker the browser drops those quietly;
+// a rejected respondWith makes Firefox log it as a failed load, so a cancelled load gets an empty answer.
+async function networkAsset(request) {
+  try {
+    return await fetch(request);
+  } catch (error) {
+    if (request.signal?.aborted || error?.name === "AbortError") return new Response(null, { status: 499 });
+    throw error;
+  }
+}
 
 self.addEventListener("push", (event) => {
   let message = {};
