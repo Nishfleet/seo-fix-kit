@@ -20,7 +20,7 @@ const ICON = `<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><rect wid
 const STYLE = `@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin-wght-normal.woff2) format("woff2")}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:32px 16px;background:#f8f9f8;color:#0d1311;font:15px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01","ss03"}
-main{width:100%;max-width:440px;background:#fff;border:1px solid #e5e8e6;border-radius:12px;padding:32px}
+main{width:100%;max-width:440px;background:#fff;border:1px solid #e5e8e6;border-radius:12px;padding:32px;overflow-wrap:anywhere}
 .brand{display:flex;align-items:center;gap:10px;margin:0 0 28px;font-size:15px;font-weight:600;letter-spacing:-.012em}
 .mark{width:24px;height:24px;flex:none}
 h1{font-size:22px;line-height:1.25;letter-spacing:-.022em;margin:0 0 10px;font-weight:600}

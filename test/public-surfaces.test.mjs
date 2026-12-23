@@ -323,7 +323,7 @@ test("the consent page lets a person switch account, which signs them out and co
     ctx
   );
   assert.equal(switched.status, 303);
-  assert.equal(switched.headers.get("location"), "/beta/connect-ai");
+  assert.equal(switched.headers.get("location"), "/beta/connect-ai?app=Claude");
   const cookies = switched.headers.getSetCookie().join("\n");
   assert.match(cookies, /sfk_mcp_oauth=[^;]*client_id/);
   assert.match(cookies, /Max-Age=0/);
@@ -353,12 +353,148 @@ test("a light brand colour never makes the widget unreadable: button text and sc
     );
     assert.ok(colorContrast(colors.score, "#ffffff") >= 3, `${color}: the big score reads on white`);
   }
-  assert.deepEqual(widgetBrandColors("#ffd400"), { brand: "#ffd400", buttonText: "#0b1712", score: "#0b1712" });
-  assert.deepEqual(widgetBrandColors("#0f7a56"), { brand: "#0f7a56", buttonText: "#ffffff", score: "#0f7a56" });
+  assert.deepEqual(widgetBrandColors("#ffd400"), {
+    brand: "#ffd400",
+    buttonText: "#0b1712",
+    score: "#0b1712",
+    edge: "#87918c"
+  });
+  assert.deepEqual(widgetBrandColors("#0f7a56"), {
+    brand: "#0f7a56",
+    buttonText: "#ffffff",
+    score: "#0f7a56",
+    edge: "transparent"
+  });
   const html = widgetPageHtml(ORIGIN, { id: WIDGET, brand: { name: "", color: "#ffd400" } });
-  assert.match(html, /--brand: #ffd400; --on-brand: #0b1712; --score: #0b1712;/);
+  assert.match(html, /--brand: #ffd400; --on-brand: #0b1712; --score: #0b1712; --edge: #87918c;/);
   assert.match(html, /button \{ background: var\(--brand\);[^}]*color: var\(--on-brand\);/);
   assert.match(html, /\.score strong \{ color: var\(--score\);/);
+});
+
+test("a white or near-white brand still gives the widget a button with a visible edge on the white card", async () => {
+  for (const color of ["#ffffff", "#fafafa", "#f5f5f5", "#eeeeee", "#e0e0e0", "#7fffd4"]) {
+    const colors = widgetBrandColors(color);
+    assert.ok(colorContrast(color, "#ffffff") < 1.5, color);
+    assert.notEqual(colors.edge, "transparent", `${color} gets an edge`);
+    assert.ok(colorContrast(colors.edge, "#ffffff") >= 3, `${color}: the edge reads on white`);
+    assert.equal(colors.buttonText, "#0b1712", `${color}: the label stays ink`);
+  }
+  for (const color of ["#0f7a56", "#163f5f", "#e11d48", "#cccccc"]) {
+    assert.equal(widgetBrandColors(color).edge, "transparent", `${color} needs no edge`);
+  }
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 320, height: 700 } });
+    await page.route("https://widget.test/**", (route) => route.abort());
+    await page.route("https://widget.test/embed", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: widgetPageHtml("https://widget.test", { id: WIDGET, brand: { name: "", color: "#ffffff" } })
+      })
+    );
+    await page.goto("https://widget.test/embed");
+    const button = await page.getByRole("button", { name: "Check my site" }).evaluate((node) => {
+      const style = getComputedStyle(node);
+      return { background: style.backgroundColor, color: style.color, shadow: style.boxShadow };
+    });
+    assert.deepEqual(button, {
+      background: "rgb(255, 255, 255)",
+      color: "rgb(11, 23, 18)",
+      shadow: "rgb(135, 145, 140) 0px 0px 0px 1px inset"
+    });
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the widget's wrong field keeps its red border while it has focus, with a focus ring", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 700 } });
+    await page.route("https://widget.test/**", (route) => route.abort());
+    await page.route("https://widget.test/embed", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: widgetPageHtml("https://widget.test", { id: WIDGET, brand: { name: "", color: "#0f7a56" } })
+      })
+    );
+    await page.goto("https://widget.test/embed");
+    const look = (id) =>
+      page.locator(`#${id}`).evaluate((node) => {
+        const style = getComputedStyle(node);
+        return {
+          focused: document.activeElement === node,
+          border: style.borderTopColor,
+          outline: style.outlineStyle,
+          outlineWidth: style.outlineWidth
+        };
+      });
+    await page.getByRole("button", { name: "Check my site" }).click();
+    assert.deepEqual(await look("url"), {
+      focused: true,
+      border: "rgb(180, 35, 24)",
+      outline: "solid",
+      outlineWidth: "2px"
+    });
+    await page.fill("#url", "visitor.example");
+    await page.fill("#email", "not-an-email");
+    await page.getByRole("button", { name: "Check my site" }).click();
+    assert.deepEqual(await look("email"), {
+      focused: true,
+      border: "rgb(180, 35, 24)",
+      outline: "solid",
+      outlineWidth: "2px"
+    });
+    await page.locator("#url").focus();
+    const url = await look("url");
+    assert.equal(url.border, "rgb(15, 122, 86)", "a valid field still takes the brand border on focus");
+    assert.equal(url.outline, "solid");
+  } finally {
+    await browser.close();
+  }
+});
+
+test("signing in partway through an app or extension connect names what is being connected", async () => {
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const register = async (name, uri) => {
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/oauth/register`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ client_name: name, redirect_uris: [uri] })
+      }),
+      env,
+      ctx
+    );
+    return (await response.json()).client_id;
+  };
+  const handoff = async (clientId, uri, extra = {}) => {
+    const query = new URLSearchParams({
+      response_type: "code",
+      client_id: clientId,
+      redirect_uri: uri,
+      state: "st",
+      code_challenge: "a".repeat(43),
+      code_challenge_method: "S256",
+      ...extra,
+      hop: "1"
+    });
+    const response = await app.fetch(new Request(`${ORIGIN}/oauth/authorize?${query}`), env, ctx);
+    assert.equal(response.status, 303);
+    return response.headers.get("location");
+  };
+  const claude = "https://claude.ai/api/mcp/auth_callback";
+  assert.equal(await handoff(await register("Claude", claude), claude), "/beta/connect-ai?app=Claude");
+  const extension = "https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/connected";
+  assert.equal(
+    await handoff(await register("SEO Fix Kit", extension), extension, { scope: "extension" }),
+    "/beta/connect-ai?app=the+Chrome+extension"
+  );
+  const odd = await handoff(await register(`Cursor   ${"x".repeat(80)}`, claude), claude);
+  const appName = new URL(odd, ORIGIN).searchParams.get("app");
+  assert.ok(appName.startsWith("Cursor x") && appName.length <= 60, appName);
 });
 
 test("the widget checks the website first, marks the field that is wrong and moves focus to it", async () => {
