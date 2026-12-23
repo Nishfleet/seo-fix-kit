@@ -1,10 +1,12 @@
+import { GENERATIVE_AI_SCOPE } from "../../shared/ai-search-pages.js";
 import { siteKey } from "../../shared/chart-notes.js";
+
+export { GENERATIVE_AI_SCOPE };
 import { GENERATIVE_AI_FIRST_DAY } from "../../shared/search-data.js";
 import { pacificDate } from "../../shared/search-pulse.js";
 import { querySearchAnalytics } from "./google.js";
 import { saveAiSearchImport } from "../routes/ai-search-performance.js";
 
-export const GENERATIVE_AI_SCOPE = "GENERATIVE_AI";
 const DAY_MS = 86_400_000;
 const REFRESH_DAYS = 7;
 const SETTLED_LAG_DAYS = 3;
