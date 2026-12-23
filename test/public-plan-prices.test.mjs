@@ -52,11 +52,7 @@ test("the fallback list prices are the prices the pricing page shows for the liv
     assert.equal(OFFER_CATALOG.find((offer) => offer.key === key).priceRange, labels[key]);
   }
   const plan = readFileSync(new URL("../docs/launch-plan.md", import.meta.url), "utf8");
-  assert.match(
-    plan,
-    /Pro \$99\/mo, Agency Workspace \$249\/mo/,
-    "the owner's launch plan names the same prices"
-  );
+  assert.match(plan, /Pro \$99\/mo, Agency Workspace \$249\/mo/, "the owner's launch plan names the same prices");
 });
 
 test("revenue estimates fall back to the same list prices", () => {
