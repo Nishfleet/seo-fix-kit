@@ -137,10 +137,25 @@ function candidatesFrom(source, get) {
   return { hosts, reports };
 }
 
+const WORKSPACE_CONNECTION_WRITES = [
+  /^\/api\/(google|github|bing-webmaster|microsoft-ads|openai-ads|callrail)$/,
+  /^\/api\/(google|github|microsoft-ads|gohighlevel)\/connect$/,
+  /^\/api\/review-sources\/(facebook|trustpilot)(\/connect)?$/
+];
+
+const WORKSPACE_CONNECTION_ERROR =
+  "Connections are shared by every site in this workspace, so only the owner or an admin for every site can change them.";
+
 async function siteScopeBlock(request, env, allowedHosts) {
   if (!allowedHosts?.length) return null;
   const url = new URL(request.url);
   const path = getPath(request);
+  if (
+    !["GET", "HEAD", "OPTIONS"].includes(request.method.toUpperCase()) &&
+    WORKSPACE_CONNECTION_WRITES.some((pattern) => pattern.test(path))
+  ) {
+    return { ok: false, status: 403, code: "TEAM_WORKSPACE_CONNECTION", error: WORKSPACE_CONNECTION_ERROR };
+  }
   const hosts = [];
   for (const [pattern, sql] of PATH_LOOKUPS) {
     const match = path.match(pattern);
