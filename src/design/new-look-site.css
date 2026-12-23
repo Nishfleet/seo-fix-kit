@@ -2854,7 +2854,12 @@
   }
 
   :root[data-look="new"] body:has(.site-header) main [aria-label="False alarms ruled out"] .demo-table,
-  :root[data-look="new"] body:has(.site-header) main [aria-label="False alarms ruled out"] .demo-table :is(tbody, tr, th, td) {
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    [aria-label="False alarms ruled out"]
+    .demo-table
+    :is(tbody, tr, th, td) {
     display: block;
   }
 
@@ -2882,7 +2887,12 @@
     white-space: nowrap;
   }
 
-  :root[data-look="new"] body:has(.site-header) main [aria-label="False alarms ruled out"] .demo-table td:nth-child(2)::after {
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    [aria-label="False alarms ruled out"]
+    .demo-table
+    td:nth-child(2)::after {
     content: " pages";
   }
 
