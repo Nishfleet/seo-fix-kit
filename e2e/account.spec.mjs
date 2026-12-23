@@ -1624,3 +1624,51 @@ test("the busy report in the new look keeps the list in view and counts history 
     .click();
   await expect(checks.getByRole("heading", { name: /^Fixed|^New/ }).first()).toBeVisible();
 });
+
+test("a new account answers how it heard about us once, on Home, and Billing stops asking", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "heard-about");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+
+  const question = page.getByRole("form", { name: "How did you hear about us?" });
+  await expect(question).toBeVisible();
+  await expect(question.getByRole("button", { name: "Save" })).toBeDisabled();
+  await question.getByLabel("How did you hear about us?").selectOption({ label: "Other" });
+  await question.getByLabel("Where did you hear about us?").fill("A newsletter");
+  await question.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Thanks, that helps us.")).toBeVisible();
+
+  const saved = await page.evaluate(async () => (await fetch("/api/account/heard-about")).json());
+  expect(saved.answer).toEqual({ source: "other", other: "A newsletter", on: "signup" });
+
+  await page.goto("/beta/billing");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("form", { name: "How did you hear about us?" })).toHaveCount(0);
+});
+
+test("Billing asks the same optional question before checkout, and Skip ends it", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "heard-about-billing");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await page.goto("/beta/billing");
+  const question = page.getByRole("form", { name: "How did you hear about us?" });
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: "Skip" }).click();
+  await expect(question).toHaveCount(0);
+  const saved = await page.evaluate(async () => (await fetch("/api/account/heard-about")).json());
+  expect(saved).toMatchObject({ ask: false, answer: { source: "skipped", on: "checkout" } });
+});

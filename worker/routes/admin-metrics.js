@@ -2,6 +2,7 @@ import { channelFor, revenueTimeline } from "../lib/attribution.js";
 import { adminAccessStatus, adminDeniedJson, logAdminAction } from "../lib/auth.js";
 import { FUNNEL_WEEKS, funnelCohorts, loadFunnelRows } from "../lib/funnel-metrics.js";
 import { jsonNoStore } from "../lib/http.js";
+import { heardAboutByPlan } from "../../shared/heard-about.js";
 import { cancelCategoryBreakdown } from "../../shared/cancel-reasons.js";
 import { experimentReport } from "../lib/paywall-experiments.js";
 import {
@@ -185,6 +186,13 @@ async function ltvByChannel(env, timeline, now) {
   }).slice(0, MAX_CHANNELS);
 }
 
+async function heardAboutAnswers(env) {
+  const list = await rows(
+    env.WAITLIST_DB.prepare(`SELECT lower(owner_email) AS owner, source, other_text AS other FROM heard_about`)
+  );
+  return list.map((row) => ({ owner: row.owner, source: row.source, other: row.other || "" }));
+}
+
 export async function revenueDigest(env, now = Date.now()) {
   const { timeline } = await revenueTimeline(env);
   const movements = mrrMovements(timeline, { now, months: 2 });
@@ -198,7 +206,7 @@ export async function revenueDigest(env, now = Date.now()) {
 
 export async function revenueAndProductMetrics(env, now = Date.now()) {
   const { timeline, priced, estimated } = await revenueTimeline(env);
-  const [cohortData, uses, cancels, rates, channels, funnelRows, experiments, categories] = await Promise.all([
+  const [cohortData, uses, cancels, rates, channels, funnelRows, experiments, categories, heard] = await Promise.all([
     cohortInputs(env, now),
     featureUses(env, now),
     cancellations(env, now),
@@ -206,7 +214,8 @@ export async function revenueAndProductMetrics(env, now = Date.now()) {
     ltvByChannel(env, timeline, now),
     loadFunnelRows(env, iso(weekStarts(now, FUNNEL_WEEKS)[0])),
     experimentReport(env, { now }),
-    cancelCategories(env, now)
+    cancelCategories(env, now),
+    heardAboutAnswers(env)
   ]);
   return {
     generatedAt: iso(now),
@@ -219,6 +228,7 @@ export async function revenueAndProductMetrics(env, now = Date.now()) {
     experiments,
     saveOutcomes: saveOutcomes(cancels, timeline),
     cancelCategories: categories,
+    heardAbout: heardAboutByPlan({ answers: heard, timeline, now }),
     rates
   };
 }

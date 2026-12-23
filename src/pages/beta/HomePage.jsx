@@ -15,6 +15,7 @@ if (newLookOn()) loadHomeNew();
 const HomeNew = lazy(loadHomeNew);
 
 const PasskeyNudge = lazy(() => import("./PasskeyNudge.jsx"));
+const HeardAbout = lazy(() => import("../../components/HeardAbout.jsx"));
 const PasskeyRequiredCard = lazy(() => import("./PasskeyRequiredCard.jsx"));
 const TeamInviteCard = lazy(() => import("./TeamInviteCard.jsx"));
 const HOME_SITES = 4;
@@ -295,6 +296,7 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
               {loaded && !setupDone && <SetupSteps onAudit={openAudit} steps={steps} />}
               {loaded && (
                 <Suspense fallback={null}>
+                  <HeardAbout on="signup" />
                   <TeamInviteCard />
                   <PasskeyRequiredCard>
                     <PasskeyNudge />
@@ -364,6 +366,7 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
       {loaded && !setupDone && <SetupSteps onAudit={openAudit} steps={steps} />}
       {loaded && (
         <Suspense fallback={null}>
+          <HeardAbout on="signup" />
           <TeamInviteCard />
           <PasskeyRequiredCard>
             <PasskeyNudge />

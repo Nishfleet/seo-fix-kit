@@ -352,6 +352,40 @@ function ChannelSection({ channels }) {
   );
 }
 
+const PLAN_NAMES = { free: "Free", proof_monitoring: "Pro", agency_workspace: "Agency" };
+
+function HeardAboutSection({ heard }) {
+  if (!heard) return null;
+  return (
+    <Section
+      eyebrow="How did you hear about us?"
+      title="What new accounts say brought them"
+      note="One optional question after sign-up and before checkout. Plan is each account's plan today; paying means it pays now."
+    >
+      <Table
+        caption="Self-reported source by plan"
+        head={["Answer", "Accounts", "Share", ...heard.plans.map((plan) => PLAN_NAMES[plan] || plan), "Paying", "Said"]}
+      >
+        {heard.rows.map((row) => (
+          <tr key={row.key}>
+            <th scope="row">{row.label}</th>
+            <td>{row.total}</td>
+            <td>{pct(row.sharePct)}</td>
+            {heard.plans.map((plan) => (
+              <td key={plan}>{row.plans[plan] || 0}</td>
+            ))}
+            <td>{row.paying}</td>
+            <td>{row.others.join(", ") || "–"}</td>
+          </tr>
+        ))}
+      </Table>
+      <p className="quiet-note">
+        {heard.answered} answered, {heard.skipped} skipped.
+      </p>
+    </Section>
+  );
+}
+
 function OutcomeRows({ rows }) {
   return rows.map((row) => (
     <tr key={row.key}>
@@ -468,6 +502,7 @@ export function RevenueProductPanel() {
       <CohortSection cohorts={data.cohorts} />
       <AdoptionSection adoption={data.adoption} />
       <ChannelSection channels={data.channels} />
+      <HeardAboutSection heard={data.heardAbout} />
       <SaveSection outcomes={data.saveOutcomes} />
       <CancelCategorySection categories={data.cancelCategories} />
     </section>
