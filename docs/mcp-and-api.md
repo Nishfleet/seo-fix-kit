@@ -353,6 +353,15 @@ their write inputs removed (`READ_ONLY_KEY_VARIANTS`); `do_not_contact` keeps on
 input is refused as an unknown argument. `GET /v1/usage` returns `key.access` (`read_only` or `read_write`), and every OpenAPI operation carries
 `x-read-only-key`.
 
+Connected-site access is its own pair of enforced scopes (`shared/cms-scopes.js`). `cms:read` covers every
+`/v1/audits/{id}/cms-fixes` and `/redirects` read, preview and verify; `cms:write` covers apply, rollback and setting a
+redirect, plus any future `/v1` route under `fix-connections` or `autopilot`. `apiAccessStatus` refuses a key without
+the scope with `403 API_KEY_SCOPE` before it spends a unit, and the MCP server leaves the matching tools out of the
+list (`CMS_READ_TOOLS`, `CMS_WRITE_TOOLS`). Keys from the Developers page get `cms:read`; `cms:write` only when **Can
+change connected sites** is ticked (`"cms_write": true`, refused with `"access": "read_only"`). MCP OAuth tokens get
+both, since the owner approves each client on the consent screen. Signed-in browser sessions don't use scopes and keep
+their team-role checks. Every OpenAPI operation on these paths carries `x-required-scope`.
+
 `GET /v1/usage` (MCP `get_usage`) also returns the plan's paid data allowance: `data_allowance.total_usd`,
 `spent_usd`, `left_usd`, `percent` and `by_feature`, which lists what used it this month (AI answers, rank checks and
 AI Overviews, keyword and traffic research, competitor ads, AI drafts and so on), largest first, with dollars and

@@ -8,6 +8,7 @@ import { hourWindow, randomHex } from "../lib/text.js";
 import { plainPageHtml } from "../lib/plain-page.js";
 import { betaLogout } from "./access.js";
 import { insertApiToken } from "./developer-api.js";
+import { CMS_WRITE_SCOPE } from "../../shared/cms-scopes.js";
 
 export const OAUTH_SCOPE = "seofixkit";
 export const MCP_OAUTH_SCOPE = "mcp:oauth";
@@ -392,7 +393,7 @@ export async function authorizePage(request, env) {
   const signedInAs = `<p class="who">Signed in as <strong>${escapeHtml(access.ownerEmail)}</strong>. <button class="link" type="submit" form="switch-account">Not you? Use another account</button></p>`;
   const abilities = extension
     ? "<li>show the open problems, assignee and 28-day clicks for the page you're viewing</li><li>approve AI fixes and re-check that page</li>"
-    : "<li>check pages and run audits of your verified sites</li><li>read your sites, reports, problems, fixes and big crawls, and your connected Search Console and Bing data</li><li>make the same changes you can make in your account, such as fixes, site settings and posts</li>";
+    : "<li>check pages and run audits of your verified sites</li><li>read your sites, reports, problems, fixes and big crawls, and your connected Search Console and Bing data</li><li>make the same changes you can make in your account, such as fixes, site settings and posts</li><li>change titles, descriptions and redirects on the sites you connected, each of which you can undo</li>";
   const response = htmlPage(
     extension ? "Connect the Chrome extension" : "Connect your AI assistant",
     `${
@@ -526,7 +527,7 @@ export async function exchangeToken(request, env) {
   const viaSso = Number(row.via_sso) === 1;
   const { tokenSecret } = extension
     ? await insertApiToken(env, row.owner_email, label, [EXTENSION_SCOPE], { only: true, viaSso })
-    : await insertApiToken(env, row.owner_email, label, [MCP_OAUTH_SCOPE], { viaSso });
+    : await insertApiToken(env, row.owner_email, label, [MCP_OAUTH_SCOPE, CMS_WRITE_SCOPE], { viaSso });
   await env.WAITLIST_DB.prepare(
     `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ? WHERE id IN (SELECT id FROM api_tokens
       WHERE owner_email = ? AND status = 'active' AND scopes_json LIKE '%"${tokenScope}"%' ORDER BY created_at
