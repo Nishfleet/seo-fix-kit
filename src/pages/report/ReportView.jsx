@@ -49,6 +49,7 @@ import { ScoreRing, ServedErrorNotice } from "./ScoreRing.jsx";
 import { ReportMenu } from "./ReportMenu.jsx";
 import "./report-ledger.css";
 import "./report-new-look.css";
+import "./report-round4.css";
 import { TeamRepairBoard } from "./TeamRepairBoard.jsx";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
@@ -73,6 +74,12 @@ function reportHost(url) {
     return "";
   }
 }
+
+const LIST_EXPORT_NAMES = {
+  csv: "Download this list (CSV)",
+  excel: "Download this list (Excel)",
+  sheets: "Copy this list for Sheets"
+};
 
 const FirstReportTour = lazy(() => import("./FirstReportTour.jsx"));
 
@@ -775,7 +782,7 @@ export function ReportView({
           )}
         </div>
         <div className="report-header-actions">
-          <ReportMenu>
+          <ReportMenu panelClassName={newLook ? "report-menu-panel rr4-menu" : "report-menu-panel"} sheet={newLook}>
             {(filesReady || filesNeedFixPack) && onRerun && rerunButton("report-menu-item", true)}
             {topThree.length > 0 && (
               <CopyButton
@@ -784,7 +791,11 @@ export function ReportView({
                 value={reportFixPrompt(report)}
               />
             )}
+            <a className="report-menu-item" href={report.url} target="_blank" rel="noreferrer">
+              Visit the site
+            </a>
             <hr />
+            {newLook && <p className="report-menu-label">Views</p>}
             <button
               className="report-menu-item"
               data-menu-close
@@ -812,15 +823,13 @@ export function ReportView({
               Share and white-label
             </button>
             <hr />
-            <a className="report-menu-item" href={report.url} target="_blank" rel="noreferrer">
-              Visit the site
-            </a>
+            {newLook && <p className="report-menu-label">Whole report</p>}
             <CopyButton className="report-menu-item" label="Copy link" value={shareUrl} />
             <DownloadLink className="report-menu-item" href={`/api/reports/${report.id}/client.pdf`}>
-              Download PDF
+              Download report (PDF)
             </DownloadLink>
             <DownloadLink className="report-menu-item" href={`/api/reports/${report.id}/issues.xlsx`}>
-              Download Excel
+              Download report (Excel)
             </DownloadLink>
             <a
               className="report-menu-item"
@@ -845,6 +854,7 @@ export function ReportView({
                   ext: "csv"
                 })}
                 label="problems"
+                names={LIST_EXPORT_NAMES}
                 rows={issueRows(shownIssues, report.repairPlan || [])}
                 title="This list"
               />
