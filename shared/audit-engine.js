@@ -6713,7 +6713,7 @@ function summarize(findings, pages, maxPages) {
 export function withScoreGains(plan = [], findings = [], score = scoreFindings(findings)) {
   const groups = new Map();
   for (const finding of findings) {
-    if (!finding || finding.severity === "good") continue;
+    if (!finding || finding.severity === "good" || finding.advisory) continue;
     const key = scoreFindingKey(finding);
     const group = groups.get(key) || { count: 0, penalty: 0, critical: 0, warning: 0, notice: 0 };
     group.count += 1;
