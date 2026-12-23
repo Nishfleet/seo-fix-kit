@@ -25,7 +25,7 @@ test("a robots rule with many wildcards is decided in linear time by the free ro
 test("a robots rule with many wildcards is decided in linear time when the Fix Kit rewrites robots.txt", () => {
   const body = `User-agent: *\nDisallow: ${MANY_WILDCARDS}\n`;
   const missed = elapsed(() => rewriteRobots(body, { unblock: ["GPTBot"], path: NEAR_MISS }));
-  assert.match(missed.value, new RegExp(`User-agent: GPTBot\\nDisallow: ${MANY_WILDCARDS.replace(/\*/g, "\\*")}`));
+  assert.ok(missed.value.includes(`User-agent: GPTBot\nDisallow: ${MANY_WILDCARDS}`), missed.value);
   assert.ok(missed.ms < 50, `took ${missed.ms.toFixed(1)} ms`);
   const hit = elapsed(() => rewriteRobots(body, { unblock: ["GPTBot"], path: `${NEAR_MISS}b` }));
   assert.match(hit.value, /User-agent: GPTBot\nAllow: \/\n/);
