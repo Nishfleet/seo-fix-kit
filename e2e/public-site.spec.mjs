@@ -1765,4 +1765,16 @@ test.describe("new public look", () => {
     );
     expect(gap).toBeGreaterThanOrEqual(20);
   });
+
+  test("the chat launcher is dark on dark app screens and white on public pages", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the sign-in screen hides the launcher on phones");
+    await page.addInitScript(() => localStorage.setItem("seofixkit-appearance", "dark"));
+    await page.goto("/beta?look=new");
+    const toggle = page.locator("#sfk-chat .sfk-chat-toggle");
+    await expect(toggle).toBeVisible();
+    expect(await toggle.evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe("rgb(255, 255, 255)");
+    await page.goto("/pricing?look=new");
+    await expect(toggle).toBeVisible();
+    expect(await toggle.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(255, 255, 255)");
+  });
 });
