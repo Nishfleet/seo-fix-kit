@@ -101,8 +101,18 @@ function banded(entries) {
   );
 }
 
+/** @returns {string} a site row's short status line: verification, the weekly check (paused past the plan's limit) or why there is none */
+function shortStatus(entry, monitoringLocked, pausedHosts) {
+  if (entry.site && entry.site.status !== "verified") return "Not verified yet";
+  if (!entry.schedule) return monitoringLocked ? "Weekly checks come with Pro" : "Weekly checks are off";
+  if (pausedHosts.includes(entry.schedule.targetHost)) return "Paused, over plan limit";
+  const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;
+  if (!entry.progress && !entry.schedule.lastRunAt) return next ? `First check ${shortDate(next)}` : "First check soon";
+  return next ? `Weekly, next ${shortDate(next)}` : "Weekly";
+}
+
 /** @param {{
- *   entries: any[], loaded: boolean, status: string, error: import("react").ReactNode, statusFor: (entry: any) => string,
+ *   entries: any[], loaded: boolean, status: string, error: import("react").ReactNode, monitoringLocked: boolean,
  *   addButton: import("react").ReactNode, addPanel: import("react").ReactNode, notices: import("react").ReactNode,
  *   accounts: import("react").ReactNode, weeklyUsed: string, weeklyOver?: string[]
  * }} props
@@ -112,7 +122,7 @@ export function SitesListNew({
   loaded,
   status,
   error,
-  statusFor,
+  monitoringLocked,
   addButton,
   addPanel,
   notices,
@@ -120,6 +130,7 @@ export function SitesListNew({
   weeklyUsed,
   weeklyOver = []
 }) {
+  const statusFor = (entry) => shortStatus(entry, monitoringLocked, weeklyOver);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState(

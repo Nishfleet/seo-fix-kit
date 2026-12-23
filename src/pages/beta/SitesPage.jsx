@@ -92,35 +92,25 @@ function auditedOnly(accountData, host) {
 }
 
 /** @param {any} accountData
- * @returns {{ limit: number, used: number, paused: any[] }} the weekly checks past the plan's limit. The worker runs
+ * @returns {{ paused: any[] }} the weekly checks past the plan's limit. The worker runs
  * the oldest schedules up to the limit and skips the rest (scheduleWithinPlan), so the newest ones are the paused ones.
  */
 function weeklyLimit(accountData) {
   const schedules = accountData?.schedules || [];
-  const monitoring = accountData?.monitoring || {};
-  const limit = Number(monitoring.limit ?? 5);
+  const limit = Number(accountData?.monitoring?.limit ?? 5);
+  const key = (schedule) => `${schedule.createdAt || ""} ${schedule.id}`;
+  const ordered = [...schedules].sort((a, b) => key(a).localeCompare(key(b)));
   const exempt = accountData?.owner?.accessMode === "founder-override";
-  const ordered = [...schedules].sort(
-    (a, b) =>
-      String(a.createdAt || "").localeCompare(String(b.createdAt || "")) || String(a.id).localeCompare(String(b.id))
-  );
-  return { limit, used: schedules.length, paused: exempt || !limit ? [] : ordered.slice(limit) };
+  return { paused: exempt || !limit ? [] : ordered.slice(limit) };
 }
 
-function statusLine(entry, monitoringLocked, formatDay = formatShortDate, short = false, paused = null) {
+function statusLine(entry, monitoringLocked, formatDay = formatShortDate, paused = null) {
   if (entry.site && entry.site.status !== "verified") return "Not verified yet";
-  if (entry.schedule && paused) {
-    if (paused.has(entry.schedule))
-      return short ? "Paused, over plan limit" : "Weekly check paused: over your plan’s limit";
-    const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;
-    if (!entry.progress && !entry.schedule.lastRunAt) {
-      if (short) return next ? `First check ${formatDay(next)}` : "First check soon";
-      return next ? `No audit yet · first weekly check on ${formatDay(next)}` : "No audit yet";
-    }
-  }
   if (entry.schedule) {
     const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;
-    if (short) return next ? `Weekly, next ${formatDay(next)}` : "Weekly";
+    if (paused?.has(entry.schedule)) return "Weekly check paused: over your plan’s limit";
+    if (paused && !entry.progress && !entry.schedule.lastRunAt)
+      return next ? `No audit yet · first weekly check on ${formatDay(next)}` : "No audit yet";
     return next ? `Checked weekly · next on ${formatDay(next)}` : "Checked weekly";
   }
   return monitoringLocked ? "Weekly checks come with Pro" : "Weekly checks are off";
@@ -202,7 +192,6 @@ function SitesList(props) {
   const accountsOpen = loaded && /[?&](google|bing|microsoft|openai)=/.test(location.search);
   const newLook = useNewLook();
   const weekly = weeklyLimit(accountData);
-  const pausedSet = new Set(weekly.paused);
   if (newLook) {
     return (
       <Suspense fallback={null}>
@@ -258,7 +247,7 @@ function SitesList(props) {
             </>
           }
           status={status}
-          statusFor={(entry) => statusLine(entry, monitoringLocked, shortDate, true, pausedSet)}
+          monitoringLocked={monitoringLocked}
           weeklyUsed={
             loaded && !monitoringLocked ? `${schedules.length} of ${monitoring.limit ?? 5} weekly checks used` : ""
           }
@@ -784,7 +773,6 @@ function SitePage({ host, ...props }) {
                 entry,
                 monitoringLocked,
                 newLook ? shortDate : formatShortDate,
-                false,
                 newLook ? new Set(weeklyLimit(accountData).paused) : null
               )
             : ""
