@@ -35,7 +35,7 @@ test("Home, Sites, the site page and the report agree on two checks in one week"
 
   await page.goto("/beta?look=new");
   const title = page.getByRole("heading", { level: 1 });
-  await expect(title).toContainText("figures.example fell 2 points since the last check.");
+  await expect(title).toContainText("figures.example fell at the last check.");
   await expect(title).not.toContainText("first check");
   await expect(page.getByText("One check so far", { exact: false })).toHaveCount(0);
   const fixNext = page.locator(".nl-home-fixes li strong");
@@ -65,4 +65,39 @@ test("Home, Sites, the site page and the report agree on two checks in one week"
   await expect(listed).toHaveCount(PROBLEMS.length);
   for (const [index, problem] of PROBLEMS.entries()) await expect(listed.nth(index)).toContainText(problem);
   if (!isMobile) await expect(page.getByRole("tab", { name: /To fix\s*3/ })).toBeVisible();
+});
+
+test("a problem on one page shows the same points on Home's pages, Fix next and the report", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "one-page-points");
+  await signIn(page, request, email, { look: "new" });
+  const origin = "https://onepage.example";
+  const canonical = "Canonical tag points to the staging site";
+  await request.post("/__e2e/site", { data: { ownerEmail: email, host: "onepage.example" } });
+  const seeded = await (
+    await request.post("/__e2e/reports", {
+      data: {
+        ownerEmail: email,
+        daysAgo: 0,
+        reportUrl: `${origin}/`,
+        busy: true,
+        digest: true,
+        ignore: [{ pattern: canonical, pageUrl: `${origin}/collections/ash-shelf-2`, note: "" }]
+      }
+    })
+  ).json();
+
+  await page.goto("/beta");
+  const fix = page.locator(".nl-home-fix", { hasText: canonical });
+  const points = (await fix.locator(".nl-home-gain").innerText()).replace(/\s*points.*/s, "").trim();
+  expect(points).toMatch(/^\+\d+$/);
+  const row = page.getByRole("row").filter({ hasText: "/collections/oak-shelf-1" });
+  await expect(row.locator(".nl-home-gain-cell")).toHaveText(new RegExp(`^\\${points}\\s*points$`));
+  await expect(page.getByRole("row").filter({ hasText: "/collections/ash-shelf-2" })).toHaveCount(0);
+
+  await page.goto(`/beta/reports/${seeded.id}`);
+  const reportRow = page.getByRole("button", { name: new RegExp(`^\\d+ ${canonical} `) });
+  await expect(reportRow).toHaveAccessibleName(new RegExp(` \\${points}( |$)`));
 });

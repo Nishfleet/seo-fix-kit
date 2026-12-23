@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
 import { SortHead } from "../../components/look/SortHead.jsx";
@@ -90,8 +90,10 @@ function siteOrder(entries, sort) {
   );
 }
 
-/** @param {string[]} hosts */
-function hostList(hosts) {
+/** @param {string[]} unsorted
+ * @returns {string} the hosts in name order (client2 before client10), so the list reads the same on every load */
+function hostList(unsorted) {
+  const hosts = [...unsorted].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
   if (hosts.length <= 3) return hosts.length > 1 ? `${hosts.slice(0, -1).join(", ")} and ${hosts.at(-1)}` : hosts[0];
   return `${hosts.slice(0, 2).join(", ")} and ${hosts.length - 2} more`;
 }
@@ -370,10 +372,14 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
                 <Figure label="To fix" value={<span data-testid="site-to-fix">{count(toFix)}</span>} />
                 {pages > 0 && <Figure label="Pages" value={count(pages)} />}
               </div>
-              {points.length > 1 ? (
+              {points.length >= TREND_CHECKS ? (
                 <ScoreChart height={180} label="Score at each check" points={points} scale />
               ) : (
-                <EmptyState minHeight={180} text="The trend starts with the second check." title="One check so far" />
+                <EmptyState
+                  minHeight={180}
+                  text="The trend starts with the third check."
+                  title={points.length > 1 ? "Two checks so far" : "One check so far"}
+                />
               )}
             </Card>
           </Panel>
@@ -389,10 +395,14 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
                       <span>
                         <strong>{fix.title}</strong>
                       </span>
-                      {Number(fix.points) > 0 && (
+                      {Number(fix.points) > 0 ? (
                         <span className="nl-home-gain">
                           +{fix.points}
                           <span className="nl-visually-hidden"> points</span>
+                        </span>
+                      ) : (
+                        <span className="nl-home-gain nl-zero">
+                          –<span className="nl-visually-hidden"> points not known yet</span>
                         </span>
                       )}
                     </Link>
@@ -436,14 +446,55 @@ function reportPath(item) {
   }
 }
 
+const REPORT_SORTS = {
+  date: (item) => Date.parse(item.createdAt) || 0,
+  score: (item) => (item.notScored || item.score == null ? null : Number(item.score)),
+  change: (item) => (item.notScored || !Number.isFinite(Number(item.scoreChange)) ? null : Number(item.scoreChange)),
+  toFix: (item) => (item.notScored ? null : Number(item.toFix ?? item.totalFindings) || 0),
+  pages: (item) => (item.pagesScanned ? Number(item.pagesScanned) : null)
+};
+
+/** @param {any[]} items
+ * @param {{ key: keyof typeof REPORT_SORTS, dir: "asc" | "desc" }} sort
+ * @returns {any[]} reports in the order the sorted column says, with blank cells last and the newest first on ties */
+function reportOrder(items, sort) {
+  const value = REPORT_SORTS[sort.key];
+  const flip = sort.dir === "desc" ? -1 : 1;
+  return [...items].sort((a, b) => {
+    const left = value(a);
+    const right = value(b);
+    if (left === null || right === null) return (left === null ? 1 : 0) - (right === null ? 1 : 0);
+    return flip * (left - right) || REPORT_SORTS.date(b) - REPORT_SORTS.date(a);
+  });
+}
+
 /** @param {{ reports: import("@tanstack/react-query").UseInfiniteQueryResult<any, any> }} props */
 export function SiteReportsNew({ reports }) {
   const [page, setPage] = useState(0);
+  const [sort, setSort] = useState(
+    /** @type {{ key: keyof typeof REPORT_SORTS, dir: "asc" | "desc" }} */ ({ key: "date", dir: "desc" })
+  );
+  const needAll = sort.key !== "date" || sort.dir !== "desc";
+  const { hasNextPage, isFetchingNextPage, isError, fetchNextPage } = reports;
+  useEffect(() => {
+    if (needAll && hasNextPage && !isFetchingNextPage && !isError) fetchNextPage();
+  }, [needAll, hasNextPage, isFetchingNextPage, isError, fetchNextPage]);
+  const onSort = (key) => {
+    setPage(0);
+    setSort((current) =>
+      current.key === key
+        ? { key, dir: current.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: key === "score" ? "asc" : "desc" }
+    );
+  };
   if (reports.isPending) return <LoadingState label="Loading this site’s reports" rows={4} />;
   if (reports.isError) {
     return <LoadError message="This site’s reports didn’t load." onRetry={() => reports.refetch()} />;
   }
-  const items = reports.data.pages.flatMap((part) => part.reports || []);
+  const items = reportOrder(
+    reports.data.pages.flatMap((part) => part.reports || []),
+    sort
+  );
   const total = Number(reports.data.pages[0]?.total ?? items.length);
   if (!items.length) {
     return <p className="nl-caption nl-site-none">No reports for this site yet.</p>;
@@ -468,19 +519,11 @@ export function SiteReportsNew({ reports }) {
           </colgroup>
           <thead>
             <tr>
-              <th scope="col">Date</th>
-              <th className="nl-num" scope="col">
-                Score
-              </th>
-              <th className="nl-num" scope="col">
-                Change
-              </th>
-              <th className="nl-num" scope="col">
-                To fix
-              </th>
-              <th className="nl-num nl-wide-only" scope="col">
-                Pages
-              </th>
+              <SortHead field="date" label="Date" onSort={onSort} sort={sort} />
+              <SortHead className="nl-num" field="score" label="Score" onSort={onSort} sort={sort} />
+              <SortHead className="nl-num" field="change" label="Change" onSort={onSort} sort={sort} />
+              <SortHead className="nl-num" field="toFix" label="To fix" onSort={onSort} sort={sort} />
+              <SortHead className="nl-num nl-wide-only" field="pages" label="Pages" onSort={onSort} sort={sort} />
             </tr>
           </thead>
           <tbody>
@@ -523,20 +566,22 @@ export function SiteReportsNew({ reports }) {
 
 const PAGE_SORTS = {
   path: (item) => String(item.path || item.url),
-  score: (item) => (Number.isFinite(Number(item.score)) && item.score !== null ? Number(item.score) : -1),
+  score: (item) => (Number.isFinite(Number(item.score)) && item.score !== null ? Number(item.score) : null),
   problems: (item) => item.problems,
   words: (item) => Number(item.wordCount) || 0
 };
 
 /** @param {any[]} rows
  * @param {{ key: keyof typeof PAGE_SORTS, dir: "asc" | "desc" }} sort
- * @returns {any[]} pages in the order the sorted column says; critical problems, then the address, break ties. */
+ * @returns {any[]} pages in the order the sorted column says, with unscored pages last as on the report's Pages tab;
+ * critical problems, then the address, break ties. */
 function pageOrder(rows, sort) {
   const value = PAGE_SORTS[sort.key];
   const flip = sort.dir === "desc" ? -1 : 1;
   const compare = (a, b) => {
     const left = value(a);
     const right = value(b);
+    if (left === null || right === null) return flip * ((left === null ? 1 : 0) - (right === null ? 1 : 0));
     return typeof left === "string" ? left.localeCompare(String(right)) : Number(left) - Number(right);
   };
   return [...rows].sort(
@@ -550,7 +595,7 @@ export function SitePagesNew({ pages, latestPath }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState(
-    /** @type {{ key: keyof typeof PAGE_SORTS, dir: "asc" | "desc" }} */ ({ key: "problems", dir: "desc" })
+    /** @type {{ key: keyof typeof PAGE_SORTS, dir: "asc" | "desc" }} */ ({ key: "score", dir: "asc" })
   );
   const onSort = (key) => {
     setPage(0);

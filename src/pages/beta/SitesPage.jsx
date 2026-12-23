@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useState } from "react";
+import { Fragment, lazy, Suspense, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -17,7 +17,7 @@ import { scoreClass } from "../../lib/score-tone.js";
 import { SiteConnections } from "./SiteConnections.jsx";
 import { pagesOf } from "../../lib/crawl-map.js";
 import { sitePath } from "../../lib/site-paths.js";
-import { useNewLook } from "../../lib/new-look.js";
+import { hostParts, useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 
 import { Sparkline } from "../../components/Sparkline.jsx";
@@ -101,7 +101,7 @@ function weeklyLimit(accountData) {
   const schedules = accountData?.schedules || [];
   const limit = Number(accountData?.monitoring?.limit ?? 5);
   const key = (schedule) => `${schedule.createdAt || ""} ${schedule.id}`;
-  const ordered = [...schedules].sort((a, b) => key(a).localeCompare(key(b)));
+  const ordered = [...schedules].sort((a, b) => (key(a) < key(b) ? -1 : 1));
   const exempt = accountData?.owner?.accessMode === "founder-override";
   return { paused: exempt || !limit ? [] : ordered.slice(limit) };
 }
@@ -768,7 +768,20 @@ function SitePage({ host, ...props }) {
         <span aria-current="page">{entry?.host || host}</span>
       </nav>
       <PageHeader
-        title={entry?.host || host}
+        title={
+          newLook ? (
+            <span className="nl-site-host">
+              {hostParts(entry?.host || host).map((part, index) => (
+                <Fragment key={index}>
+                  {index > 0 && <wbr />}
+                  <span>{part}</span>
+                </Fragment>
+              ))}
+            </span>
+          ) : (
+            entry?.host || host
+          )
+        }
         description={
           entry
             ? statusLine(

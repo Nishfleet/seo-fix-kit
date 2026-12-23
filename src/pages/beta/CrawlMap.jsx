@@ -3,6 +3,7 @@ import { useNewLook } from "../../lib/new-look.js";
 import { TONES, countBy, crawlMapSections, sectionSummary, squareText } from "../../lib/crawl-map.js";
 import { MAP_STATES } from "../../lib/map-states.js";
 
+const TONE_RANK = { critical: 0, warning: 1, notice: 2, fixed: 3, clean: 4 };
 const HINT = "Point at, tap or tab to a square to see its page.";
 const SQUARE = 12;
 
@@ -59,7 +60,9 @@ const pageCount = (count) => `${count.toLocaleString("en-US")} ${count === 1 ? "
 export function CrawlMap({ pages, previous, onSection, selected = null }) {
   const [active, setActive] = useState(null);
   const newLook = useNewLook();
-  const sections = crawlMapSections(pages, previous);
+  const sections = crawlMapSections(pages, previous).map((section) =>
+    newLook ? { ...section, pages: [...section.pages].sort((a, b) => TONE_RANK[a.tone] - TONE_RANK[b.tone]) } : section
+  );
   if (!sections.length) return null;
   const counts = countBy(sections);
   const tones = (newLook ? MAP_STATES.map((state) => [state.key, state.label]) : TONES).filter(

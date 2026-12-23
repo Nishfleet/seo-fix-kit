@@ -822,16 +822,14 @@
   color: var(--bad);
 }
 
-/* Trend line */
-:root[data-look="new"] .nl-trend polyline {
-  stroke: var(--accent-line);
+/* Trend line: grey on every screen, rising or falling. Red marks a fall only on a change figure, never on a line,
+   and no line is ever green. */
+:root[data-look="new"] .nl-trend polyline,
+:root[data-look="new"] .nl-trend-bad polyline {
+  stroke: var(--ink-3);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.5;
-}
-
-:root[data-look="new"] .nl-trend-bad polyline {
-  stroke: var(--bad);
 }
 
 /* Chart: no gridlines, first and last labels only, a 2px line, the comparison dashed in grey. */

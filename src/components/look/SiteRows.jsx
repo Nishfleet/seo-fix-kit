@@ -5,10 +5,19 @@ import { SITE_SQUARES, bandFromCounts, sitePagesPerSquare } from "../../lib/craw
 
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0");
 const changeClass = (value) => (value == null ? "nl-zero" : value < 0 ? "nl-bad" : value === 0 ? "nl-zero" : "");
+const TREND_CHECKS = 3;
+const BAND_MIN_PAGES = 10;
 const count = (value, word) => `${value.toLocaleString("en-GB")} ${word}${value === 1 ? "" : "s"}`;
 
 function hasPageCounts(site) {
   return Number(site.pagesNow) > 0 && site.pageStates != null;
+}
+
+/** @param {any[]} sites
+ * @returns {boolean} whether the page squares say more than the To fix column: at least one site has enough pages
+ * to draw a band, the same floor the report uses for its section bands */
+function bandsInform(sites) {
+  return sites.some((site) => hasPageCounts(site) && Number(site.pagesNow) >= BAND_MIN_PAGES);
 }
 
 /** @param {any[]} sites
@@ -17,6 +26,17 @@ function worstFirst(sites) {
   return [...sites].sort(
     (a, b) => Number(a.scoreNow) - Number(b.scoreNow) || String(a.host).localeCompare(String(b.host))
   );
+}
+
+/** @param {{ points: Array<{ score: number | string }>, others: boolean }} props */
+function SiteTrend({ points, others }) {
+  if (points.length < TREND_CHECKS)
+    return (
+      <span aria-hidden="true" className="nl-zero nl-home-notrend">
+        {others ? "–" : ""}
+      </span>
+    );
+  return <TrendLine values={points.map((point) => Number(point.score))} />;
 }
 
 /** @param {{ sites: any[], hrefFor?: (host: string) => string, changeLabel?: string, detailFor?: (site: any) => string }} props */
@@ -28,11 +48,12 @@ export function SiteRows({
 }) {
   const changeLabel = wanted || "Change";
   const sites = worstFirst(unsorted);
-  const banded = sites.some(hasPageCounts);
+  const banded = bandsInform(sites);
+  const trends = sites.some((site) => (site.points || []).length >= TREND_CHECKS);
   const scales = [...new Set(sites.filter(hasPageCounts).map((site) => sitePagesPerSquare(Number(site.pagesNow))))];
   const per = scales.length ? Math.max(...scales) : 1;
   const keyNote =
-    scales.length > 1 ? `Up to ${per} pages a square, so each site fits one row of ${SITE_SQUARES}` : undefined;
+    scales.length > 1 ? `Up to ${per} pages a square, so each site fits in ${SITE_SQUARES} squares` : undefined;
   const rows = sites.map((site) => {
     const change = lastCheckChange(site);
     const toFix = toFixOf(site);
@@ -45,9 +66,9 @@ export function SiteRows({
       pages,
       losing: Number(site.pageStates?.critical) || 0,
       name: `${site.host}: score ${site.scoreNow}${change == null ? "" : `, ${signed(change)} since the last check`}, ${count(toFix, "problem")} to fix${pages ? `, ${count(pages, "page")}` : ""}`,
-      ...(hasPageCounts(site)
+      ...(banded && hasPageCounts(site)
         ? { cells: bandFromCounts({ pages, ...site.pageStates }, sitePagesPerSquare(pages)) }
-        : { visual: <TrendLine values={(site.points || []).map((point) => Number(point.score))} /> }),
+        : { visual: <SiteTrend others={trends} points={site.points || []} /> }),
       meta: (
         <span className="nl-home-rowmeta">
           <span className="nl-home-score">
@@ -56,7 +77,7 @@ export function SiteRows({
           </span>
           <span className={changeClass(change)}>
             <small className="nl-home-rowlabel">{changeLabel} </small>
-            {change == null ? "New" : signed(change)}
+            {change == null ? "–" : signed(change)}
           </span>
           <span>
             <small className="nl-home-rowlabel">To fix </small>
@@ -71,7 +92,7 @@ export function SiteRows({
       head={
         <p aria-hidden="true" className="nl-home-rowhead">
           <span>Site</span>
-          <span>{banded ? "Every page" : "Score by week"}</span>
+          <span>{banded ? "Every page" : trends ? "Score by week" : ""}</span>
           <span className="nl-home-rowmeta">
             <span>Score</span>
             <span>{changeLabel}</span>

@@ -12,6 +12,8 @@ import { projectedScore, withScoreGains } from "../shared/audit-engine.js";
 import { scoreBreakdown } from "../shared/fix-patterns.js";
 import { rankRepairPlanBySearchValue } from "../shared/search-data.js";
 import { buildBusyReport } from "./fixtures/busy-report.mjs";
+import { buildHomeDigest } from "../shared/home-digest.js";
+import { applyIgnoredIssues } from "../shared/ignored-issues.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, ".cloudflare/output/v1/workers/default/assets");
@@ -569,7 +571,9 @@ const server = http.createServer(async (request, response) => {
         busyDrop,
         findings,
         servedError,
-        home
+        home,
+        ignore,
+        digest
       } = JSON.parse((await readBody(request)).toString());
       const id = seedId("acme-widgets-example");
       const rehost = (value) =>
@@ -583,7 +587,7 @@ const server = http.createServer(async (request, response) => {
           : value;
       const fixtureReport = rehost(REPORT_FIXTURE);
       const fixturePlan = rehost(FIXTURE_PLAN);
-      const report = {
+      const assembled = {
         ...fixtureReport,
         summary: {
           ...fixtureReport.summary,
@@ -610,6 +614,8 @@ const server = http.createServer(async (request, response) => {
         ...(findings ? { findings, repairPlan: findings.length ? fixturePlan : [] } : {}),
         ...(servedError ? { servedError } : {})
       };
+      const report = ignore ? applyIgnoredIssues(assembled, ignore) : assembled;
+      if (digest) report.summary = { ...report.summary, home: buildHomeDigest(report) };
       const now = new Date(Date.now() - daysAgo * 86_400_000).toISOString();
       if (busy) report.scannedAt = now;
       env.WAITLIST_DB.insert("audit_reports", {

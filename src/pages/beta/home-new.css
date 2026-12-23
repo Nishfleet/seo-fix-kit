@@ -736,3 +736,37 @@
 :root[data-look="new"] .nl-refreshing:empty {
   display: none;
 }
+
+/* Round 6: an unknown gain is a quiet dash, a site with fewer than three checks draws no line, and the survey's
+   select uses the same solid caret as Settings and the audit sheet. */
+:root[data-look="new"] .nl-home-gain.nl-zero {
+  font-weight: 400;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .nl-home-notrend {
+    display: none;
+  }
+}
+
+:root[data-look="new"] .nl-home .heard-about select {
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--ink-3) 50%) calc(100% - 18px) 50% / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--ink-3) 50%, transparent 50%) calc(100% - 13px) 50% / 5px 5px no-repeat,
+    var(--surface-card);
+  padding-inline: 12px 36px;
+  text-overflow: ellipsis;
+}
+
+/* Round 6. The title is one line where the words allow, as on Stripe: the lead clause semibold, the rest regular in
+   the secondary ink on the same line. */
+:root[data-look="new"] .nl-home .nl-home-title {
+  font-weight: 600;
+  max-width: none;
+}
+
+:root[data-look="new"] .nl-home .nl-home-title .nl-title-rest {
+  color: var(--ink-2);
+  font-weight: 400;
+}
