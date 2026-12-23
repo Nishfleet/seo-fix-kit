@@ -31,6 +31,7 @@ import { emailButton, emailFootnote, emailHeading, emailText } from "../../share
 import { escapeHtml } from "../../shared/html.js";
 import { REPORT_LANGUAGES } from "../../shared/report-language.js";
 import { buildWhiteLabelReportHtml } from "../../shared/white-label-report.js";
+import { shortClientDate } from "../../shared/client-look-blocks.js";
 import { resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { implementationByHost, reportInsights } from "../lib/agency-insights.js";
 import { aiTrafficForReport } from "../lib/ai-traffic.js";
@@ -1756,6 +1757,7 @@ async function portalReport(request, env, { owner, hosts, reportId, branding, or
   const report = parseJson(await reportJsonForRow(env, row), {});
   const client = hosts.find((item) => item.host === row.target_host);
   const locale = await clientLocaleFor(env, owner, row.target_host);
+  const t = clientTranslator(locale.language);
   const [fixes, csrf, clientSummary, rawComments] = await Promise.all([
     pendingClientFixes(env, owner, row.target_host),
     portalCsrf(request),
@@ -1767,7 +1769,7 @@ async function portalReport(request, env, { owner, hosts, reportId, branding, or
     csrf,
     action: `${base}/reports/${encodeURIComponent(row.id)}/fixes`,
     notice: new URL(request.url).searchParams.get("done") || "",
-    t: clientTranslator(locale.language)
+    t
   });
   const html = buildWhiteLabelReportHtml({
     report,
@@ -1788,7 +1790,10 @@ async function portalReport(request, env, { owner, hosts, reportId, branding, or
         action: `${base}/reports/${encodeURIComponent(row.id)}/comments`,
         csrf,
         agencyName: branding.agencyName || "your agency",
-        escape: escapeHtml
+        escape: escapeHtml,
+        t,
+        formatDate: (value) =>
+          shortClientDate(value, t.language, { year: true, timeZone: cleanTimeZone(locale.timeZone) || "UTC" })
       })
     )
   );

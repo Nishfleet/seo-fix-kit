@@ -496,7 +496,7 @@
 }
 
 :root[data-look="new"] .nl-home .nl-cols {
-  align-items: start;
+  align-items: stretch;
 }
 
 @media (max-width: 600px) {
@@ -585,4 +585,83 @@
 
 :root[data-look="new"] .nl-home:not(:has(.nl-home-panel)) .nl-home-audit {
   margin-bottom: 0;
+}
+
+/* Round 3. Both columns end on one line: the focal card grows to the side column's height, the cards under it
+   keep their own height. */
+:root[data-look="new"] .nl-home .nl-cols-main > .nl-home-panel:first-child {
+  flex: 1 0 auto;
+}
+
+:root[data-look="new"] .nl-home .nl-cols-main > .nl-home-panel:not(:first-child) {
+  flex: none;
+}
+
+/* One rule for long change and fix titles: wrap to two lines, then cut. */
+:root[data-look="new"] .nl-home-fixes strong,
+:root[data-look="new"] .nl-home-changes .nl-home-change-title {
+  -webkit-box-orient: vertical;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* Every site row in the page grid is the same height, so the names, squares and figures line up. */
+@media (min-width: 861px) {
+  :root[data-look="new"] .nl-home-focal .nl-band-list {
+    grid-auto-rows: 1fr;
+  }
+
+  :root[data-look="new"] .nl-home-focal .nl-band-list > li {
+    display: grid;
+  }
+
+  :root[data-look="new"] .nl-home-focal .nl-band-row {
+    min-height: 64px;
+  }
+}
+
+/* Tabular figures only in number cells, so hyphens in text ("lazy-loaded") keep their normal width. */
+:root[data-look="new"] .app-shell .nl-home .nl-table td:not(.nl-num) {
+  font-variant-numeric: normal;
+}
+
+/* Setup checklist: one circle size, and only done or not done. A 40px gap above it as its own section. */
+:root[data-look="new"] .nl-home .home-setup {
+  margin-top: 40px;
+}
+
+:root[data-look="new"] .nl-home .home-steps li.current .home-step-mark {
+  border-color: var(--line-strong);
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .nl-home .nl-table td {
+    height: auto;
+    padding-block: 12px;
+  }
+
+  :root[data-look="new"] .nl-home-loser-sub {
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+}
+
+/* Phone title: 24px for the lead, the grey second sentence on its own line at body size. */
+@media (max-width: 600px) {
+  :root[data-look="new"] .nl-home .nl-home-title {
+    font-size: 24px;
+    line-height: 1.25;
+  }
+
+  :root[data-look="new"] .nl-home .nl-home-title .nl-title-rest {
+    display: block;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.4;
+    margin-top: 4px;
+  }
 }

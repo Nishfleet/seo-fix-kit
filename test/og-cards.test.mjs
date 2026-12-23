@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import {
+  cardDescription,
   listedInSitemap,
   ogCardHtml,
   ogCardKey,
@@ -122,4 +123,46 @@ test("cards are only drawn for pages the sitemap lists", async () => {
   assert.equal(await listedInSitemap(env, ORIGIN, "/pricing"), true);
   assert.equal(await listedInSitemap(env, ORIGIN, "/pricing-but-not-really"), false);
   assert.equal(await listedInSitemap(env, ORIGIN, "/score/abc"), false);
+});
+
+test("card descriptions end on a whole sentence or word, and get a third line under a one-line title", () => {
+  const long =
+    "Find every broken link on your site in one pass. Each result names the page, the link text and the status code, so you can fix it in order of traffic.";
+  assert.equal(cardDescription(long, 96), "Find every broken link on your site in one pass.");
+  const run = "Order your fixes by traffic and see which pages lose the most clicks every week across the whole site";
+  const cut = cardDescription(run, 60);
+  assert.ok(cut.endsWith("…"), cut);
+  assert.ok(run.startsWith(cut.slice(0, -1)), "cut at a whole word");
+  assert.ok(cut.length <= 60);
+  assert.equal(cardDescription("Short.", 96), "Short.");
+
+  const short = ogCardHtml({ title: "Pricing", description: long, path: "/pricing" });
+  assert.match(short, /-webkit-line-clamp: 3; color: #4c5a53;/);
+  const shown = short.match(/<p>([^<]*)<\/p>/)?.[1] || "";
+  assert.ok(shown.length > 96 && shown.length <= 144 && shown.endsWith("…"), shown);
+  assert.ok(long.startsWith(`${shown.slice(0, -1)} `), "the third line ends on a whole word");
+  const wide = ogCardHtml({
+    title: "How to find and fix every broken internal link on a large site",
+    description: long,
+    path: "/blog/x"
+  });
+  assert.match(wide, /-webkit-line-clamp: 2; color: #4c5a53;/);
+  assert.match(wide, /<p>Find every broken link on your site in one pass\.<\/p>/);
+});
+
+test("every sitemap section has a card label, including the free check, templates and audit landing pages", () => {
+  assert.equal(ogCardSection("/check"), "Free tool");
+  assert.equal(ogCardSection("/templates/technical-seo-checklist"), "Template");
+  assert.equal(ogCardSection("/templates"), "Template");
+  for (const path of ["/shopify-seo-audit", "/wordpress-seo-audit", "/rendered-vs-static-seo-audit"]) {
+    assert.equal(ogCardSection(path), "SEO audit", path);
+  }
+  assert.equal(ogCardSection("/seo-audit-ish"), "");
+});
+
+test("the technical SEO checklist template title has one set of brackets", async () => {
+  const head = sharedHead(await (await call("/templates/technical-seo-checklist")).text());
+  assert.ok(head);
+  assert.doesNotMatch(head.title, /\).*\(|\(tracker\)/);
+  assert.match(head.title, /^Technical SEO checklist tracker/);
 });

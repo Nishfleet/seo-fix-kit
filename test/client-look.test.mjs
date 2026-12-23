@@ -3,7 +3,7 @@ import test from "node:test";
 import { portalLoginHtml, proposalHtml } from "../shared/agency-kit.js";
 import { buildWhiteLabelReportHtml } from "../shared/white-label-report.js";
 import { CLIENT_LOOK_CSS, CLIENT_LOOK_SCRIPT } from "../shared/client-look.js";
-import { clientText } from "../shared/client-locale.js";
+import { clientText, clientTranslator } from "../shared/client-locale.js";
 
 const branding = { agencyName: "Northlight Digital", brandColor: "#5b3cc4", accentColor: "#d9488f" };
 
@@ -28,7 +28,7 @@ test("client pages carry the new look only behind the browser's own preview, nev
 test("the new-look report top shows score, change, sections and the first fixes, hidden until the look is on", async () => {
   const { clientReportTopHtml, clientPortalSiteHtml, shortClientDate } =
     await import("../shared/client-look-blocks.js");
-  const t = (key) => ({ seoScore: "SEO score", notScored: "Not scored", openReport: "Open report" })[key] || key;
+  const t = clientTranslator("en");
   const top = clientReportTopHtml({
     t,
     pagesScanned: 38,
@@ -221,14 +221,14 @@ test("portal home says why older audits have no listed report", async () => {
     },
     base: "/portal/x",
     locale: "en",
-    t: (key) => key
+    t: clientTranslator("en")
   });
   assert.match(html, /Progress includes 1 older audit whose report has expired\./);
   const many = clientPortalSiteHtml({
     client: { implementation: { audits: 4 }, reports: [{ id: "a", score: 88, createdAt: "2026-12-20T00:00:00Z" }] },
     base: "/portal/x",
     locale: "en",
-    t: (key) => key
+    t: clientTranslator("en")
   });
   assert.match(many, /Progress includes 3 older audits whose reports have expired\./);
 });
@@ -480,7 +480,7 @@ test("client report findings name their pages, colour severities, fold the lead-
   assert.match(CLIENT_LOOK_CSS, /\.badge-warning \{[^}]*#c27a12/);
   assert.match(
     html,
-    /<section class="section cl-lead">\s*<div class="section-title cl-old">/,
+    /<section class="section cl-lead cl-pdf-moved">\s*<div class="section-title cl-old">/,
     "the new look drops the doubled heading"
   );
   assert.match(html, /<th class="cl-num">Score<\/th>/);
@@ -575,10 +575,16 @@ test("printed reports let long sections break between rows and show page paths",
     report: { ...report, reportDelta: { status: "ready", summary: { scoreDelta: 5 } } },
     branding
   });
-  assert.match(history, /<div class="meta-grid cl-history">/);
-  const tiles = history.slice(history.indexOf('class="meta-grid cl-history"')).split("</div>")[0];
+  assert.match(history, /<h2>Score improved by 5 points<\/h2>/);
+  assert.doesNotMatch(history, /class="meta-grid cl-history"/, "a lone score-change tile repeats the heading");
+  const withFixed = buildWhiteLabelReportHtml({
+    report: { ...report, reportDelta: { status: "ready", summary: { scoreDelta: 5, fixedIssuesCount: 2 } } },
+    branding
+  });
+  const tiles = withFixed.slice(withFixed.indexOf('class="meta-grid cl-history"')).split("</section>")[0];
   assert.match(tiles, /Score change/);
-  assert.doesNotMatch(tiles, /Fixed|New|Still open|Issue change/, "missing counts are left out, not drawn as 0");
+  assert.match(tiles, /Fixed/);
+  assert.doesNotMatch(tiles, /New|Still open|Issue change/, "missing counts are left out, not drawn as 0");
   const noTiles = buildWhiteLabelReportHtml({
     report: { ...report, reportDelta: { status: "ready", summary: {} } },
     branding
@@ -712,4 +718,49 @@ test("shared report links carry an agency-branded preview card, and locked ones 
   assert.match(locked, /og:description" content="A report shared by Northlight Digital\."/);
   assert.match(gone, /og:description" content="This report isn’t available"/, "a dead link's card says it is dead");
   assert.doesNotMatch(gone, /A report shared by/);
+});
+
+test("a German proposal labels the score move in markup and prices in German", () => {
+  const html = proposalHtml({
+    branding,
+    locale: { language: "de", locale: "de", timeZone: "Europe/Berlin" },
+    proposal: { title: "Plan", host: "a.example", score: 71, projectedScore: 88, items: [], priceCents: 120000 }
+  });
+  assert.doesNotMatch(CLIENT_LOOK_CSS, /content: "Score now/, "no English label hidden in the stylesheet");
+  assert.match(html, /<span class="nl-only cl-move-label" aria-hidden="true">Wert jetzt und nach der Arbeit<\/span>/);
+  assert.match(html, /<strong>1\.200\s\$<\/strong>/u);
+  assert.doesNotMatch(html, /\$1,200/);
+  const english = proposalHtml({
+    branding,
+    proposal: { title: "Plan", host: "a.example", score: 71, projectedScore: 88, items: [], priceCents: 120000 }
+  });
+  assert.match(english, />Score now and after the work</);
+  assert.match(english, /<strong>\$1,200<\/strong>/);
+});
+
+test("the dead shared brief page puts the logo on the text's left edge in the new look", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const css = await readFile(new URL("../src/pages/brief/brief-new.css", import.meta.url), "utf8");
+  const head = css.match(/:root\[data-look="new"\] \.shared-brief-gone \.shared-brief-head \{([^}]*)\}/)?.[1] || "";
+  assert.match(head, /justify-content: flex-start;/);
+  assert.match(head, /margin-top: 0;/);
+});
+
+test("a portal report without a share link prints from the cover, not from a lone button between rules", () => {
+  const report = {
+    url: "https://acme.example/",
+    score: 70,
+    summary: { critical: 1, pagesScanned: 3 },
+    findings: [{ title: "Broken links", severity: "critical", fix: "Fix them.", pageUrl: "https://acme.example/" }]
+  };
+  const portal = buildWhiteLabelReportHtml({ report, branding });
+  assert.match(
+    portal,
+    /<p class="cl-head-actions nl-only print-hidden"><button type="button" data-print>Print or save PDF<\/button><\/p>/
+  );
+  assert.match(portal, /<section class="section cl-lead cl-pdf-moved">/);
+  assert.match(portal, /querySelectorAll\("\[data-print\]"\)\.forEach/, "both print buttons work");
+  assert.match(CLIENT_LOOK_CSS, /\.cl-head-actions :is\(a, button\) \{/);
+  const shared = buildWhiteLabelReportHtml({ report, branding, share: { id: "s1" } });
+  assert.match(shared, /<p class="cl-head-actions nl-only print-hidden"><a href="\/r\/s1\.pdf">Download PDF<\/a><\/p>/);
 });

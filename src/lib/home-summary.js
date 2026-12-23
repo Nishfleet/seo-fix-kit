@@ -26,12 +26,23 @@ function averageAt(sites, at) {
   return Math.round((scores.reduce((sum, score) => sum + score, 0) / scores.length) * 10) / 10;
 }
 
+/** @param {Array<{ points?: Array<{ createdAt: string }> }>} sites
+ * @returns {number} the time of the newest check on any site, or NaN when there is none.
+ */
+export function lastCheckTime(sites) {
+  const times = sites.flatMap((site) => (site.points || []).map((point) => time(point.createdAt)));
+  const known = times.filter(Number.isFinite);
+  return known.length ? Math.max(...known) : NaN;
+}
+
 /** @param {Array<{ points?: Array<{ score: number, createdAt: string }> }>} sites
  * @param {{ weeks: number, now?: number, offsetWeeks?: number }} options
- * @returns {Array<{ at: number, value: number }>}
+ * @returns {Array<{ at: number, value: number }>} one point a week, the last one on the newest check (never past
+ * it), so the chart ends on the same day as every report and the site chart.
  */
 export function weeklyAverage(sites, { weeks, now = Date.now(), offsetWeeks = 0 }) {
-  const end = now - offsetWeeks * 7 * DAY;
+  const last = lastCheckTime(sites);
+  const end = (Number.isFinite(last) && last < now ? last : now) - offsetWeeks * 7 * DAY;
   const out = [];
   for (let index = weeks; index >= 0; index -= 1) {
     const at = end - index * 7 * DAY;

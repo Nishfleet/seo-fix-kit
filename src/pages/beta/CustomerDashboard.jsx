@@ -1,6 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import "../billing/settings.css";
@@ -542,9 +541,8 @@ function developerTabFromPath(pathname = "") {
 
 function DeveloperTabs({ tab }) {
   const navigate = useNavigate();
-  const tabsRef = useSelectedTabVisible(tab);
   return (
-    <div className="report-tabs settings-tabs" ref={tabsRef} role="tablist" aria-label="Developers">
+    <div className="report-tabs settings-tabs" role="tablist" aria-label="Developers">
       {DEVELOPER_TABS.map(([key, label]) => (
         <button
           aria-controls="developers-panel"
@@ -840,9 +838,16 @@ export function DeveloperApiPanel({
             ) : (
               <EmptyState icon="lock">No API keys yet. Create one to run audits from your own code.</EmptyState>
             )}
+            {newLook && !loading && !tokens.length && (
+              <p className="app-card-text">
+                <Link className="inline-link" to="/beta/developers/docs">
+                  Quick start: your first API call
+                </Link>
+              </p>
+            )}
           </section>
         )}
-        {tab === "keys" && !loading && !tokens.length && <QuickStart code={quickStart} />}
+        {tab === "keys" && !loading && !tokens.length && !newLook && <QuickStart code={quickStart} />}
 
         {tab === "webhooks" && (
           <section className="app-card" aria-labelledby="webhooks-title">

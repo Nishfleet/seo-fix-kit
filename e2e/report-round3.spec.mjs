@@ -174,3 +174,31 @@ test("the migration picker shows the app's short date", async ({ page, request }
   const option = await picker.locator("option").first().innerText();
   expect(option).toMatch(/, \d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)( \d{4})?$/);
 });
+
+test("the score note reads the same on every screen and Insights lays each tool out beside its description", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = await signIn(page, request, testInfo, "r3-header");
+  const id = await seed(request, { ownerEmail: email, busy: true, reportUrl: "https://orbitbikes.example/" });
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await expect(page.getByText(/The site score counts every problem on every page/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Why the site score/ })).toHaveCount(0);
+  const key = page.locator(".rnl-band-key");
+  const title = page.locator(".rnl-bands .nl-card-title");
+  const keyLeft = await key.evaluate((element) => element.getBoundingClientRect().left);
+  const titleLeft = await title.evaluate((element) => element.getBoundingClientRect().left);
+  if (isMobile) expect(Math.abs(keyLeft - titleLeft)).toBeLessThan(2);
+  await reportMenu(page, "Insights");
+  const panel = page.locator("#report-panel-insights");
+  const heading = panel.getByRole("heading", { name: "Your own content rules" });
+  await expect(heading).toBeVisible();
+  const rules = panel.getByRole("textbox", { name: "Rules", exact: true });
+  const [headingBox, rulesBox] = [await heading.boundingBox(), await rules.boundingBox()];
+  if (isMobile) expect(rulesBox.y).toBeGreaterThan(headingBox.y);
+  else expect(rulesBox.x).toBeGreaterThan(headingBox.x + headingBox.width);
+  const keyword = await panel.getByLabel("Keyword", { exact: true }).boundingBox();
+  const subreddit = await panel.getByLabel("Your subreddit (optional)").boundingBox();
+  expect(Math.abs(keyword.width - subreddit.width)).toBeLessThan(2);
+});

@@ -1,4 +1,4 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 test("in the new look the report list shows each change, moves with J and K, and ends with a range", async ({
   page,
@@ -6,12 +6,7 @@ test("in the new look the report list shows each change, moves with J and K, and
   isMobile
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "reports-look");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
 
   for (const [score, daysAgo] of [
     [77, 9],
@@ -68,12 +63,7 @@ test("in the new look the report list shows each change, moves with J and K, and
 
 test("in the new look sorting orders every report, not only the first page", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "reports-sort-all");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
 
   for (let index = 0; index < 26; index += 1) {
     await request.post("/__e2e/reports", {
@@ -112,12 +102,7 @@ test("in the new look an audit that hit an error page reads Not scored and the n
   isMobile
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "reports-error-page");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
 
   const seed = (data) =>
     request.post("/__e2e/reports", { data: { ownerEmail: email, reportUrl: "https://fernway.example/", ...data } });
@@ -145,12 +130,7 @@ test("on a phone the new look's small text controls still give a finger 24px to 
 }, testInfo) => {
   test.skip(!isMobile, "tap targets are a phone path");
   const email = uniqueEmail(testInfo, "reports-targets");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, busy: true } })).json();
 
   const tooSmall = () =>
@@ -175,12 +155,7 @@ test("in the new look a printed report keeps its problem list and section chart 
 }, testInfo) => {
   test.skip(isMobile, "printing is checked once, on desktop");
   const email = uniqueEmail(testInfo, "report-print");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, busy: true } })).json();
 
   await page.goto(`/beta/reports/${id}?look=new`);
@@ -201,12 +176,7 @@ test("in the new look the report search is 32px on a desktop and 40px with 16px 
   isMobile
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "reports-search-size");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   await request.post("/__e2e/reports", { data: { ownerEmail: email } });
   await page.goto("/beta/reports?look=new");
   const search = page.getByRole("searchbox", { name: "Search reports" });

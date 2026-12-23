@@ -237,6 +237,11 @@ final class SEOFixKit_Connector {
 		return current_user_can('edit_posts') || current_user_can('edit_pages');
 	}
 
+	private static function unreachable_message($error) {
+		error_log('SEO Fix Kit: ' . $error->get_error_message()); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+		return __('SEO Fix Kit didn\'t answer. Try again in a minute.', 'seo-fix-kit-connector');
+	}
+
 	private static function service($path, $body = null) {
 		$key = self::api_key();
 		if ('' === $key) {
@@ -247,7 +252,7 @@ final class SEOFixKit_Connector {
 			? wp_remote_get(self::SERVICE . $path, array('timeout' => 30, 'headers' => $headers))
 			: wp_remote_post(self::SERVICE . $path, array('timeout' => 90, 'headers' => $headers, 'body' => wp_json_encode($body)));
 		if (is_wp_error($response)) {
-			return new WP_Error('seofixkit_unreachable', $response->get_error_message(), array('status' => 502));
+			return new WP_Error('seofixkit_unreachable', self::unreachable_message($response), array('status' => 502));
 		}
 		$data = json_decode(wp_remote_retrieve_body($response), true);
 		$code = (int) wp_remote_retrieve_response_code($response);
@@ -1584,7 +1589,7 @@ JS;
 			'body' => wp_json_encode(array('url' => home_url('/'))),
 		));
 		if (is_wp_error($response)) {
-			$result = array('error' => $response->get_error_message());
+			$result = array('error' => self::unreachable_message($response));
 		} else {
 			$body = json_decode(wp_remote_retrieve_body($response), true);
 			$result = is_array($body) ? $body : array('error' => __('SEO Fix Kit sent an answer this plugin could not read.', 'seo-fix-kit-connector'));

@@ -52,7 +52,7 @@ export default function ActivityCard() {
                   {event.label}
                 </span>
                 <span role="cell" className="app-table-muted">
-                  {event.target || "—"}
+                  {event.target || "–"}
                 </span>
                 <span role="cell" className="app-table-muted">
                   {formatDate(event.at)}

@@ -1,4 +1,4 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 const LANGUAGES = {
   he: { Home: "בית", Reports: "דוחות", "Sign out": "התנתקות" },
@@ -6,20 +6,15 @@ const LANGUAGES = {
   ur: { Home: "ہوم", Reports: "رپورٹیں", "Sign out": "سائن آؤٹ" }
 };
 
-async function signIn(page, request, testInfo) {
+async function signInOwner(page, request, testInfo) {
   const email = uniqueEmail(testInfo, "rtl");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   return email;
 }
 
 for (const [language, dictionary] of Object.entries(LANGUAGES)) {
   test(`the app turns right to left in ${language}`, async ({ page, request }, testInfo) => {
-    await signIn(page, request, testInfo);
+    await signInOwner(page, request, testInfo);
     await page.route(`**/i18n/${language}.json`, (route) => route.fulfill({ json: {} }));
     await page.route(`**/api/ui-translations/${language}`, (route) =>
       route.fulfill({ json: { language, dictionary } })

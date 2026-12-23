@@ -2,7 +2,15 @@ import { WIDGET_HEIGHT_MESSAGE, widgetEmbedCode } from "../../shared/audit-widge
 import { teaserReportsOn } from "../lib/plan-access.js";
 import { teaserArea } from "../../shared/report-teaser.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
-import { emailButton, emailEyebrow, emailHeading, emailLink, emailList, emailText } from "../../shared/email-layout.js";
+import {
+  colorContrast,
+  emailButton,
+  emailEyebrow,
+  emailHeading,
+  emailLink,
+  emailList,
+  emailText
+} from "../../shared/email-layout.js";
 import { cleanWidgetAreas, pickWidgetProblems } from "../../shared/agency-kit.js";
 import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { parseJson } from "../lib/text.js";
@@ -21,9 +29,21 @@ import { friendlyCheckError, publicCheckQuotaChecks, validatePublicCheckUrl } fr
 const WIDGET_ID = /^[a-f0-9]{20}$/;
 const LEADS_SHOWN = 50;
 const DEFAULT_COLOR = "#0f7a56";
+const WIDGET_INK = "#0b1712";
+
+/** @param {string} color */
+export function widgetBrandColors(color) {
+  const brand = /^#[0-9a-f]{6}$/i.test(color || "") ? color : DEFAULT_COLOR;
+  const onWhite = colorContrast(brand, "#ffffff");
+  return {
+    brand,
+    buttonText: onWhite >= 4.5 || onWhite >= colorContrast(brand, WIDGET_INK) ? "#ffffff" : WIDGET_INK,
+    score: onWhite >= 3 ? brand : WIDGET_INK
+  };
+}
 
 const WidgetCheckBody = body({
-  url: text(2048),
+  url: text(2048).pipe(z.string().min(1, { error: "Enter your website address." })),
   email: email(),
   company: z.unknown().optional().transform(Boolean),
   timeToSubmitMs: number().transform((ms) => Math.round(ms || 0))
@@ -184,10 +204,13 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
     return jsonNoStore({ error: "Please try again." }, 400);
   }
   const validated = validatePublicCheckUrl(input.url);
-  if (!validated.ok) return jsonNoStore({ error: validated.error }, 400);
+  if (!validated.ok) return jsonNoStore({ error: validated.error, field: "url" }, 400);
   const hostname = new URL(validated.url).hostname;
   if (await isPrivateHost(hostname)) {
-    return jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400);
+    return jsonNoStore(
+      { error: "This URL points at a private or internal address and cannot be checked.", field: "url" },
+      400
+    );
   }
   const quota = await checkQuotaSet(
     env,
@@ -255,6 +278,7 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
 
 export function widgetPageHtml(origin, { id, brand }) {
   const owner = brand.name ? escapeHtml(brand.name) : "";
+  const colors = widgetBrandColors(brand.color);
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -264,7 +288,7 @@ export function widgetPageHtml(origin, { id, brand }) {
     <title>Free SEO check</title>
     <style>
       @font-face { font-family: "Inter Widget"; src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
-      :root { --brand: ${brand.color}; --ink: #0b1712; --soft: #4b5a53; --line: #dfe5e1; --bg: #fff; color-scheme: light; }
+      :root { --brand: ${colors.brand}; --on-brand: ${colors.buttonText}; --score: ${colors.score}; --ink: ${WIDGET_INK}; --soft: #4b5a53; --line: #dfe5e1; --bg: #fff; color-scheme: light; }
       * { box-sizing: border-box; }
       html, body { background: transparent; }
       body { color: var(--ink); font: 15px/1.5 "Inter Widget", Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; margin: 0; }
@@ -274,14 +298,15 @@ export function widgetPageHtml(origin, { id, brand }) {
       p { color: var(--soft); margin: 0 0 16px; }
       label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; }
       input { border: 1px solid var(--line); border-radius: 10px; font: inherit; margin: 0 0 14px; min-height: 44px; padding: 0 12px; width: 100%; }
-      input:focus { border-color: var(--brand); outline: 2px solid color-mix(in srgb, var(--brand) 25%, transparent); }
-      button { background: var(--brand); border: 0; border-radius: 10px; color: #fff; cursor: pointer; font-family: inherit; font-size: 15px; font-weight: 600; min-height: 46px; padding: 0 18px; width: 100%; }
+      input[aria-invalid="true"] { border-color: #b42318; }
+      input:focus { border-color: var(--score); outline: 2px solid color-mix(in srgb, var(--brand) 25%, transparent); }
+      button { background: var(--brand); border: 0; border-radius: 10px; color: var(--on-brand); cursor: pointer; font-family: inherit; font-size: 15px; font-weight: 600; min-height: 46px; padding: 0 18px; width: 100%; }
       button[disabled] { opacity: .7; cursor: progress; }
       .trap { left: -9999px; position: absolute; }
       .error { color: #b42318; font-size: 14px; margin: 10px 0 0; }
       .result { display: grid; gap: 14px; }
       .score { align-items: baseline; display: flex; gap: 8px; }
-      .score strong { color: var(--brand); font-size: 56px; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1; }
+      .score strong { color: var(--score); font-size: 56px; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1; }
       .score span { color: var(--soft); font-size: 18px; }
       ol { margin: 0; padding-left: 20px; }
       li { margin: 0 0 6px; }
@@ -326,11 +351,32 @@ export function widgetPageHtml(origin, { id, brand }) {
       };
       if ("ResizeObserver" in window) new ResizeObserver(sendHeight).observe(document.documentElement);
       addEventListener("load", sendHeight);
+      const EMAIL = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+      const clearInvalid = () => {
+        for (const input of [form.url, form.email]) {
+          input.removeAttribute("aria-invalid");
+          input.removeAttribute("aria-describedby");
+        }
+      };
+      const fail = (message, field) => {
+        clearInvalid();
+        error.textContent = message;
+        error.hidden = false;
+        const input = field === "url" || field === "email" ? form[field] : null;
+        if (input) {
+          input.setAttribute("aria-invalid", "true");
+          input.setAttribute("aria-describedby", "error");
+          input.focus();
+        }
+      };
       const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const button = form.querySelector("button");
         error.hidden = true;
+        if (!form.url.value.trim()) return fail("Enter your website address.", "url");
+        if (!EMAIL.test(form.email.value.trim())) return fail("Enter a valid email address.", "email");
+        clearInvalid();
         button.disabled = true;
         button.textContent = "Checking your site…";
         try {
@@ -346,11 +392,14 @@ export function widgetPageHtml(origin, { id, brand }) {
           });
           const data = await response.json().catch(() => ({}));
           if (!response.ok || !data.ok) {
-            throw new Error(
-              data.error ||
-                (response.status === 429
-                  ? "Too many checks from here right now. Try again in a few minutes."
-                  : "The check didn’t finish. Try again in a minute.")
+            throw Object.assign(
+              new Error(
+                data.error ||
+                  (response.status === 429
+                    ? "Too many checks from here right now. Try again in a few minutes."
+                    : "The check didn’t finish. Try again in a minute.")
+              ),
+              { field: data.field || "" }
             );
           }
           const host = new URL(data.url).hostname;
@@ -364,8 +413,7 @@ export function widgetPageHtml(origin, { id, brand }) {
           form.hidden = true;
           result.hidden = false;
         } catch (failure) {
-          error.textContent = failure instanceof TypeError ? "We couldn’t reach the checker. Check your connection and try again." : failure.message;
-          error.hidden = false;
+          fail(failure instanceof TypeError ? "We couldn’t reach the checker. Check your connection and try again." : failure.message, failure.field);
           button.disabled = false;
           button.textContent = "Check my site";
         }

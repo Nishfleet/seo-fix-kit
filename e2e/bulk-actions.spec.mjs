@@ -1,12 +1,7 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
-async function signIn(page, request, testInfo, email = uniqueEmail(testInfo, "bulk")) {
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+async function signInOwner(page, request, testInfo, email = uniqueEmail(testInfo, "bulk")) {
+  await signIn(page, request, email);
   return email;
 }
 
@@ -15,13 +10,13 @@ test("select repair board items, then assign, date and set status for all of the
   page,
   request
 }, testInfo) => {
-  const email = await signIn(page, request, testInfo);
+  const email = await signInOwner(page, request, testInfo);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   const mate = `mate-${Date.now()}@example.com`;
   expect((await page.request.post("/api/team/members", { data: { email: mate, name: "Mia Mate" } })).ok()).toBe(true);
   const mateContext = await browser.newContext();
   const matePage = await mateContext.newPage();
-  await signIn(matePage, request, testInfo, mate);
+  await signInOwner(matePage, request, testInfo, mate);
   await matePage.getByRole("button", { name: "Join" }).click();
   await expect(matePage.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await mateContext.close();

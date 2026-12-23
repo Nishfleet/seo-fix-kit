@@ -1,13 +1,8 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
-async function signIn(page, request, testInfo, tag) {
+async function signInOwner(page, request, testInfo, tag) {
   const email = uniqueEmail(testInfo, tag);
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   return email;
 }
 
@@ -26,7 +21,7 @@ test("a session that ended while the page was open goes back to sign-in on the n
   request,
   context
 }, testInfo) => {
-  await signIn(page, request, testInfo, "net-expired");
+  await signInOwner(page, request, testInfo, "net-expired");
   const form = await openRegional(page);
   await context.clearCookies();
   await form.getByRole("button", { name: "Save" }).click();
@@ -35,7 +30,7 @@ test("a session that ended while the page was open goes back to sign-in on the n
 });
 
 test("pressing Save twice in a row sends one request", async ({ page, request }, testInfo) => {
-  await signIn(page, request, testInfo, "net-double");
+  await signInOwner(page, request, testInfo, "net-double");
   const form = await openRegional(page);
   let posts = 0;
   page.on("request", (sent) => {
@@ -57,7 +52,7 @@ test("going offline says so, keeps the app on screen and loads the page once bac
   test.skip(isMobile, "the side navigation is checked on desktop");
   const context = await browser.newContext();
   const page = await context.newPage();
-  await signIn(page, request, testInfo, "net-offline");
+  await signInOwner(page, request, testInfo, "net-offline");
   await page.goto("/beta?look=new");
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await context.setOffline(true);
@@ -77,7 +72,7 @@ test("a remove that needs a second click puts focus on it, and Escape backs out"
   page,
   request
 }, testInfo) => {
-  await signIn(page, request, testInfo, "net-confirm");
+  await signInOwner(page, request, testInfo, "net-confirm");
   await page.goto("/beta/developers?look=new");
   await page.getByRole("button", { name: "Create API key" }).click();
   await page.getByRole("button", { name: "Create API key" }).click();

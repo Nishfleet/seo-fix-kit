@@ -134,6 +134,12 @@ sign-out, pricing, the free check and the 404 page. CI runs it after
 `npm run check`; on failure the trace and screenshots are kept as the
 `playwright-report` artifact.
 
+A spec that needs a signed-in owner uses `signIn` from `e2e/fixtures.mjs` (or
+`finishSignIn` after typing the email itself): it waits for the session, not
+for a heading, because "Signing you in…" shows one before the cookie is set.
+Run a new or changed spec 20 times before queueing it:
+`npx playwright test e2e/<name>.spec.mjs --repeat-each 20`.
+
 `npm run test:budget` (the last step of `npm run check`) fails when a built
 file exceeds its gzip budget in `test/build-budget.mjs`: the prerendered
 homepage, `/tokens.css`, the entry JS and CSS, the signed-in app bundle and

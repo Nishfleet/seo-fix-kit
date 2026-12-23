@@ -100,7 +100,7 @@ test("only HTML goes into the page code files; headers and robots lines stay in 
   for (const file of code) assert.doesNotMatch(file.content, /^Link: /m, file.path);
   const fixesMd = files.find((file) => file.path.endsWith("/FIXES.md")).content;
   assert.match(fixesMd, /```text\nLink: <\/sitemap\.xml>/);
-  assert.match(fixesMd, /```html\n<h1>Café<\/h1>/);
+  assert.match(fixesMd, /```html\n<h1>Café menu<\/h1>/);
   assert.equal(snippetLanguage('{ "@type": "Person" }'), "json");
   assert.equal(snippetLanguage("User-agent: *\nAllow: /"), "text");
 });
@@ -375,13 +375,270 @@ test("the widget embed sizes itself to its content and fails with a sentence, no
 
 test("the repair brief names severities in words and labels non-HTML code as text", async () => {
   const { auditDemoSite } = await import("../server/demo-report.js");
-  const brief = (await auditDemoSite("before")).repairBrief;
+  const { buildRepairBrief } = await import("../shared/audit-engine.js");
+  const demo = await auditDemoSite("before");
+  const brief = demo.repairBrief;
   assert.match(brief, /^Checked: 3 Nov 2026$/m);
   assert.match(brief, /^1\. \[Critical\] /m);
   assert.doesNotMatch(brief, /\[(critical|warning|notice)\]/);
-  assert.doesNotMatch(brief, /```html\nLink: /);
-  assert.match(brief, /```text\nLink: /);
+  const linkBrief = buildRepairBrief({
+    ...demo,
+    repairPlan: demo.repairPlan.filter((item) => /^Link: /.test(item.snippet || ""))
+  });
+  assert.doesNotMatch(linkBrief, /```html\nLink: /);
+  assert.match(linkBrief, /```text\nLink: /);
   assert.doesNotMatch(brief, /False positives avoided: 0\b/);
   assert.match(brief, /^ {3}Done when: /m);
   assert.doesNotMatch(brief, /Acceptance check/);
+});
+
+test("the fix kit never ships a whole robots.txt unless the audit proved the site has none", () => {
+  const base = {
+    url: "https://shop.example/",
+    origin: "https://shop.example",
+    sitemapUrl: "https://shop.example/sitemap.xml",
+    repairPlan: []
+  };
+  const unknown = buildFixKitFiles(base);
+  assert.equal(
+    unknown.find((file) => file.path === "robots.txt"),
+    undefined,
+    "no allow-all file when access is unknown"
+  );
+  const additions = unknown.find((file) => file.path === "robots-additions.txt")?.content || "";
+  assert.match(additions, /^Sitemap: https:\/\/shop\.example\/sitemap\.xml$/m);
+  assert.doesNotMatch(additions, /User-agent|Disallow|Allow/);
+  const readme = unknown.find((file) => file.path === "README.md").content;
+  assert.doesNotMatch(readme, /complete robots\.txt/i);
+  assert.doesNotMatch(readme, /\(robots, /);
+  assert.match(readme, /\*\*robots-additions\.txt\*\*: The audit could not read your robots\.txt/);
+  assert.match(readme, /Add the lines in robots-additions\.txt to your robots\.txt/);
+
+  const missing = buildFixKitFiles({ ...base, findings: [{ severity: "warning", title: "Robots.txt not found" }] });
+  assert.match(
+    missing.find((file) => file.path === "robots.txt").content,
+    /Sitemap: https:\/\/shop\.example\/sitemap\.xml/
+  );
+  const missingReadme = missing.find((file) => file.path === "README.md").content;
+  assert.match(missingReadme, /\*\*robots\.txt\*\*: Your site has no robots\.txt/);
+  assert.match(missingReadme, /Upload the site-root files \(robots\.txt, llms\.txt\) if the list says you need them\./);
+
+  const known = buildFixKitFiles({ ...base, crawlerAccess: { sitemaps: ["https://shop.example/sitemap.xml"] } });
+  assert.ok(!known.some((file) => /^robots/.test(file.path)), "nothing to change, nothing shipped");
+  assert.doesNotMatch(known.find((file) => file.path === "README.md").content, /robots/);
+});
+
+test("FIXES.md shows what was found, counts the pages it leaves out and says which page code and checks are for", () => {
+  const pages = Array.from({ length: 13 }, (_, index) => `https://shop.example/p${index + 1}`);
+  const report = {
+    url: "https://shop.example/",
+    origin: "https://shop.example",
+    findings: pages.map((pageUrl, index) => ({
+      severity: "warning",
+      title: `Missing meta description on /p${index + 1}`,
+      pageUrl,
+      snippet: `<meta name="description" content="Page ${index + 1} sells hand-thrown mugs and bowls, glazed and fired in our small studio in Leeds." />`
+    })),
+    repairPlan: [
+      ...pages.map((pageUrl, index) => ({
+        severity: "warning",
+        title: `Missing meta description on /p${index + 1}`,
+        pageUrl,
+        proof: "No meta description found in the rendered page.",
+        fix: "Add one.",
+        snippet: `<meta name="description" content="Page ${index + 1} sells hand-thrown mugs and bowls, glazed and fired in our small studio in Leeds." />`
+      })),
+      ...["a", "b", "c", "d"].map((name) => ({
+        severity: "warning",
+        title: `Broken images on /${name}`,
+        pageUrl: `https://shop.example/${name}`,
+        proof: `shop.example/images/${name}.jpg returned 404.`,
+        fix: "Upload the missing files again."
+      }))
+    ]
+  };
+  const fixes = kitFile(report, "FIXES.md");
+  assert.match(fixes, /, and 3 more \(all in fixes\.csv\)$/m);
+  assert.doesNotMatch(fixes, /, …/);
+  assert.match(fixes, /^- Found: No meta description found in the rendered page\.$/m);
+  assert.match(fixes, /^- Found:\n {2}- https:\/\/shop\.example\/a: shop\.example\/images\/a\.jpg returned 404\.$/m);
+  assert.match(fixes, /^ {2}- and 1 more in the report$/m);
+  assert.match(
+    fixes,
+    /^- Code for https:\/\/shop\.example\/p1 only\. Each other page has its own version in code\/p2\.html, code\/p3\.html, code\/p4\.html and 9 more files in code\/\.$/m
+  );
+  assert.match(
+    fixes,
+    /^- Check \(first page only; run it again with each other page's address\): `curl -sL 'https:\/\/shop\.example\/p1'/m
+  );
+
+  const single = kitFile({ ...report, repairPlan: report.repairPlan.slice(0, 1) }, "FIXES.md");
+  assert.match(single, /^- Check: `curl/m);
+  assert.doesNotMatch(single, /Code for /);
+});
+
+test("the fix kit and brief rebuild stale snippets from stored page facts and drop ones that fail their own check", async () => {
+  const { repairBriefForDownload, withFreshSnippets } = await import("../shared/fresh-snippets.js");
+  const plan = [
+    {
+      severity: "critical",
+      title: "Missing H1 on /pricing",
+      pageUrl: "https://acme.example/pricing",
+      proof: "No rendered H1 found.",
+      fix: "Add one H1.",
+      acceptance: "One H1.",
+      snippet: "<h1>127.0.0.1 page</h1>"
+    },
+    {
+      severity: "critical",
+      title: "Missing meta description on /about",
+      pageUrl: "https://acme.example/about",
+      proof: "No meta description found in the rendered page.",
+      fix: "Add one.",
+      acceptance: "The rendered page has one useful meta description, roughly 70-165 characters.",
+      snippet: '<meta name="description" content="About Acme Small team, big widgets. Home Pricing" />'
+    },
+    {
+      severity: "warning",
+      title: "Missing meta description on /team",
+      pageUrl: "https://acme.example/team",
+      proof: "No meta description found in the rendered page.",
+      fix: "Add one.",
+      acceptance: "70-165 characters.",
+      snippet: '<meta name="description" content="Old text" />'
+    }
+  ];
+  const report = {
+    url: "https://acme.example/",
+    origin: "https://acme.example",
+    score: 40,
+    summary: { pagesScanned: 3, critical: 2, warnings: 1, notices: 0 },
+    pageSummaries: [{ url: "https://acme.example/pricing", status: 200, title: "Pricing | Acme" }],
+    pages: [
+      {
+        url: "https://acme.example/team",
+        rendered: {
+          title: "Team",
+          leadText:
+            "Meet the twelve people who design, machine and hand-finish every Acme widget in our Sheffield workshop."
+        }
+      }
+    ],
+    findings: plan.map((item) => ({ ...item, evidence: item.proof })),
+    repairPlan: plan,
+    repairBrief: "# stored brief, cut mid-sentence using a "
+  };
+  const fresh = withFreshSnippets(report);
+  assert.equal(fresh.repairPlan[0].snippet, "<h1>Pricing</h1>");
+  assert.equal(fresh.repairPlan[1].snippet, null, "a 48-character description fails 70-165 and is dropped");
+  assert.match(fresh.repairPlan[2].snippet, /content="Meet the twelve people/);
+  assert.equal(report.repairPlan[0].snippet, "<h1>127.0.0.1 page</h1>", "the stored report is not changed");
+
+  const files = buildFixKitFiles(report);
+  const fixes = files.find((file) => file.path === "FIXES.md").content;
+  assert.doesNotMatch(fixes, /127\.0\.0\.1|About Acme Small team/);
+  assert.ok(!files.some((file) => file.path === "code/about.html"));
+
+  const brief = repairBriefForDownload(report);
+  assert.match(brief, /^# SEO Fix Kit repair brief\n/);
+  assert.match(brief, /<h1>Pricing<\/h1>/);
+  assert.doesNotMatch(brief, /127\.0\.0\.1|About Acme Small team|stored brief/);
+  assert.equal(repairBriefForDownload({ ...report, storageNote: "trimmed" }), report.repairBrief);
+  assert.equal(repairBriefForDownload({ repairBrief: "# old" }), "# old");
+  assert.match(
+    repairBriefForDownload({ ...report, reportDelta: { status: "first_run" } }),
+    /## Audit history delta[\s\S]*Re-run SEO Fix Kit/
+  );
+});
+
+test("the repair brief stays a brief: top 30 fixes, a capped appendix of false positives and proof cut at a word", async () => {
+  const { buildRepairBrief } = await import("../shared/audit-engine.js");
+  const { clipAtWord } = await import("../shared/text.js");
+  const plan = Array.from({ length: 40 }, (_, index) => ({
+    priority: index + 1,
+    severity: "notice",
+    title: `Problem ${index + 1}`,
+    proof: "Seen.",
+    fix: "Fix it.",
+    acceptance: "Gone."
+  }));
+  const guarded = Array.from({ length: 25 }, (_, index) => ({
+    severity: "good",
+    title: `Guard ${index + 1}`,
+    evidence: `Rendered text ${"word ".repeat(60)}end`
+  }));
+  const brief = buildRepairBrief({
+    url: "https://a.example/",
+    score: 50,
+    summary: { pagesScanned: 1, critical: 0, warnings: 0, notices: 40, guardedFalsePositives: 25 },
+    pages: [],
+    findings: guarded,
+    repairPlan: plan
+  });
+  assert.doesNotMatch(brief, /False positives avoided/);
+  assert.match(brief, /The top 30 of 40 fixes, most important first\. The other 10 are in fixes\.csv/);
+  assert.match(brief, /^30\. \[Notice\] Problem 30$/m);
+  assert.doesNotMatch(brief, /^31\. /m);
+  assert.ok(brief.indexOf("## Appendix: do not fix these") > brief.indexOf("## Fix order"));
+  assert.equal((brief.match(/^- Guard \d+: /gm) || []).length, 20);
+  assert.match(brief, /^- and 5 more in the report$/m);
+  assert.match(brief, /^- Guard 1: Rendered text (word )+word…$/m);
+  assert.equal(
+    clipAtWord("Each connection syncs every hour unless you turn on a feature", 52),
+    "Each connection syncs every hour unless you turn on…"
+  );
+  assert.equal(clipAtWord("Short text.", 52), "Short text.");
+});
+
+test("Points sit once per problem, so the column never adds up past what fixing everything could give", () => {
+  const issues = [
+    { severity: "critical", title: "Missing H1 on /a", pageUrl: "https://a.example/a" },
+    { severity: "critical", title: "Missing H1 on /b", pageUrl: "https://a.example/b" },
+    { severity: "notice", title: "Title changed by JavaScript on /a", pageUrl: "https://a.example/a" },
+    { severity: "warning", title: "Unplanned problem on /a", pageUrl: "https://a.example/a" }
+  ];
+  const plan = [
+    { title: "Missing H1 on /a", scoreGain: 12 },
+    { title: "Missing H1 on /b", scoreGain: 12 },
+    { title: "Title changed by JavaScript on /a" }
+  ];
+  const rows = issueRows(issues, plan);
+  assert.equal(rows[0][6], "Points if fixed (whole problem)");
+  assert.deepEqual(
+    rows.slice(1).map((row) => row[6]),
+    [12, "", 0, ""]
+  );
+  const [, h1Sheet] = issueSheets(issues, plan);
+  assert.equal(h1Sheet.rows[0][4], "Points if fixed (whole problem)");
+  assert.deepEqual(
+    h1Sheet.rows.slice(1).map((row) => row[4]),
+    [12, ""]
+  );
+});
+
+test("the Excel file has a title, a created date, a shaded header and wrapped links", async () => {
+  const files = await unzipText(
+    xlsxWorkbook(
+      [
+        {
+          name: "All issues",
+          rows: [
+            ["Severity", "Guidance"],
+            ["Critical", `https://developers.google.com/${"x".repeat(90)}`]
+          ]
+        }
+      ],
+      new Date("2026-12-06T10:00:00Z"),
+      { title: "shop.example problems" }
+    )
+  );
+  const core = files.get("docProps/core.xml");
+  assert.match(core, /<dc:title>shop\.example problems<\/dc:title>/);
+  assert.match(core, /<dcterms:created xsi:type="dcterms:W3CDTF">2026-12-06T10:00:00Z<\/dcterms:created>/);
+  assert.match(files.get("_rels/.rels"), /Target="docProps\/core\.xml"/);
+  assert.match(files.get("[Content_Types].xml"), /PartName="\/docProps\/core\.xml"/);
+  const styles = files.get("xl/styles.xml");
+  assert.match(styles, /<xf numFmtId="0" fontId="1" fillId="2"[^>]*applyFill="1"\/>/);
+  assert.match(styles, /<xf numFmtId="0" fontId="2"[^>]*><alignment vertical="top" wrapText="1"\/><\/xf>/);
+  assert.match(files.get("xl/worksheets/sheet1.xml"), /<col min="2" max="2" width="60" customWidth="1"\/>/);
 });

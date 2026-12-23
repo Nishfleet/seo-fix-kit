@@ -1,15 +1,10 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 test.skip(({ isMobile }) => isMobile, "keyboard shortcuts are for desktop");
 
-async function signIn(page, request, testInfo) {
+async function signInOwner(page, request, testInfo) {
   const email = uniqueEmail(testInfo, "keys");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   return email;
 }
 
@@ -17,7 +12,7 @@ test("Cmd+K jumps to a report, ? shows the shortcuts, and j, k and g move around
   page,
   request
 }, testInfo) => {
-  const email = await signIn(page, request, testInfo);
+  const email = await signInOwner(page, request, testInfo);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await page.goto("/beta");
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();

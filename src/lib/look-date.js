@@ -9,3 +9,30 @@ export function shortDate(value, now = new Date()) {
   const day = `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
   return date.getUTCFullYear() === now.getUTCFullYear() ? day : `${day} ${date.getUTCFullYear()}`;
 }
+
+/** @param {string | number | Date} value
+ * @param {{ timeZone?: string, now?: Date }} [options]
+ */
+export function shortDateTime(value, { timeZone, now = new Date() } = {}) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  let parts;
+  try {
+    parts = new Intl.DateTimeFormat("en-GB", {
+      day: "numeric",
+      hour: "2-digit",
+      hourCycle: "h23",
+      minute: "2-digit",
+      month: "numeric",
+      timeZone,
+      year: "numeric"
+    }).formatToParts(date);
+  } catch {
+    return shortDateTime(date, { now });
+  }
+  const part = (type) => parts.find((item) => item.type === type)?.value || "";
+  const year = Number(part("year"));
+  const day = `${Number(part("day"))} ${MONTHS[Number(part("month")) - 1]}`;
+  const thisYear = Number(new Intl.DateTimeFormat("en-GB", { timeZone, year: "numeric" }).format(now));
+  return `${year === thisYear ? day : `${day} ${year}`}, ${part("hour")}:${part("minute")}`;
+}

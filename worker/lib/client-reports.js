@@ -166,8 +166,8 @@ export function buildClientReportEmail({
   const summaryParts = summaryEmailParts(summary);
   const heading = served ? subject : t("reportHeading", { host });
   const scoreRow = served ? [] : [[t("seoScore"), `${score}/100${change}`]];
-  const period = Number(intervalDays) === 7 ? "" : t("reportPeriod", { days });
-  const htmlLines = served ? lines : lines.flatMap((line) => (line === scoreLine ? (period ? [period] : []) : [line]));
+  const intro = Number(intervalDays) === 7 ? t("reportIntro", { host }) : t("reportIntroDays", { host, days });
+  const htmlLines = served ? lines : lines.map((line) => (line === scoreLine ? intro : line));
   const html = [
     emailHeading(heading),
     emailDetails(scoreRow),

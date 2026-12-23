@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, goToSection, signInLinkFor, test as base, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, finishSignIn, goToSection, test as base, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
 const test = base.extend({
   page: async ({ page }, use) => {
@@ -36,7 +36,7 @@ test("the signed-in app has no serious WCAG 2.2 AA problems", async ({ page, req
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page.getByText(/check your (email|inbox)/i)).toBeVisible();
-  await page.goto(await signInLinkFor(request, email));
+  await finishSignIn(page, request, email);
   for (const section of APP_SECTIONS) {
     await goToSection(page, section, isMobile);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

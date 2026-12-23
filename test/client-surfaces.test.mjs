@@ -165,7 +165,7 @@ test("the popup has one main button, puts the signed-in account first and recove
     assert.match(await alert.textContent(), /Can't reach SEO Fix Kit/);
     assert.doesNotMatch(await page.locator("body").textContent(), /Failed to fetch/);
     await page.getByRole("button", { name: "Try again" }).click();
-    await page.getByText("1 open problem in the 20 Dec audit").waitFor();
+    await page.getByText("1 open problem in your 20 Dec full audit").waitFor();
 
     const order = await page.evaluate(() =>
       [...document.querySelectorAll("#view > *")]
@@ -209,7 +209,7 @@ async function overflowing(page) {
   });
 }
 
-test("a long account email never widens the popup: it ends in an ellipsis and Disconnect stays in view", async () => {
+test("a long account email never widens the popup: the name is cut, the @domain stays and Disconnect stays in view", async () => {
   assert.ok(LONG_EMAIL.length >= 60);
   const browser = await chromium.launch();
   try {
@@ -245,12 +245,25 @@ test("a long account email never widens the popup: it ends in an ellipsis and Di
     assert.equal(layout.docWider, false);
     const email = page.locator(".account-email");
     assert.equal(await email.getAttribute("title"), LONG_EMAIL);
-    assert.ok(await email.evaluate((node) => node.scrollWidth > node.clientWidth), "the email is cut with an ellipsis");
-    assert.equal(await email.evaluate((node) => getComputedStyle(node).textOverflow), "ellipsis");
+    assert.equal(await email.textContent(), `Signed in as ${LONG_EMAIL}`);
+    const local = page.locator(".account-email-local");
+    assert.ok(await local.evaluate((node) => node.scrollWidth > node.clientWidth), "the name is cut with an ellipsis");
+    assert.equal(await local.evaluate((node) => getComputedStyle(node).textOverflow), "ellipsis");
+    const domain = page.locator(".account-email-domain");
+    assert.equal(await domain.textContent(), "@acme-widgets-example.com");
+    assert.ok(
+      await domain.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      "the @domain is shown whole, so the person can tell which account it is"
+    );
     assert.ok(await page.getByRole("button", { name: "Disconnect" }).isVisible());
 
-    assert.match(await page.locator("#summary-detail").textContent(), /^Live check/);
-    assert.equal(await page.locator(".account-stat").textContent(), "9 open problems in the 20 Dec audit");
+    assert.match(
+      await page.locator("#status").textContent(),
+      /^Live check: (this page looks good|\d+ things? to fix right now)$/
+    );
+    assert.match(await page.locator("#summary-detail").textContent(), /^This tab, just now/);
+    assert.equal(await page.locator(".account-stat").textContent(), "9 open problems in your 20 Dec full audit");
+    assert.match(await page.locator(".account-note").textContent(), /more checks than the live check/);
     assert.equal(await page.locator(".account-more").textContent(), "3 more in the report");
     const body = await page.locator("#account").textContent();
     assert.match(body, /Assigned to Dana/);
@@ -275,7 +288,7 @@ test("the locked popup names its audit once and still fits a long email", async 
     await page.getByRole("button", { name: "Disconnect" }).waitFor();
     assert.deepEqual((await overflowing(page)).out, []);
     const text = await page.locator("#account").textContent();
-    assert.match(text, /4 problems in the 20 Dec audit/);
+    assert.match(text, /4 problems in your 20 Dec audit/);
     assert.equal(text.match(/audit/gi).length, 2, `"audit" in the heading and the count only: ${text}`);
   } finally {
     await browser.close();
@@ -351,6 +364,9 @@ test("the popup, signed out, offers to connect as a plain button under one main 
     await page.getByRole("button", { name: "Connect account" }).waitFor();
     assert.equal(await page.locator(".button.primary").count(), 1);
     assert.match(await page.locator("#main-label").textContent(), /Run a full audit/);
+    await page.locator("#summary-detail:not(:empty)").waitFor();
+    assert.doesNotMatch(await page.locator("#status").textContent(), /^Live check:/, "no audit count to tell apart");
+    assert.match(await page.locator("#summary-detail").textContent(), /^Live check/);
     assert.ok(
       await page
         .getByRole("button", { name: "Connect account" })
@@ -571,6 +587,67 @@ test("pages opened from Shopify and app sign-in carry the brand, one main button
   assert.match(page, /The Shopify app isn&#39;t available right now\./);
   assert.match(page, /mailto:support@seofixkit\.com/);
   assert.doesNotMatch(page, /on this server/);
+});
+
+test("a long button label on a Shopify or sign-in page stays on one line at full width and grows instead of spilling", async () => {
+  const body = `<h1>Shopify install didn't finish</h1><p>The install link expired.</p><div class="row"><a class="button secondary" href="mailto:support@seofixkit.com">Contact support</a><a class="button primary" href="https://admin.shopify.com/">Back to Shopify admin</a></div>`;
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.route("https://plain.test/**", (route) =>
+      route.request().url().endsWith(".woff2")
+        ? route.fulfill({
+            contentType: "font/woff2",
+            body: readFileSync(new URL("../public/fonts/inter-latin-wght-normal.woff2", import.meta.url))
+          })
+        : route.fulfill({
+            contentType: "text/html",
+            body: plainPageHtml({ title: "Shopify install didn't finish", body })
+          })
+    );
+    await page.goto("https://plain.test/");
+    await page.evaluate(() => document.fonts.ready);
+    const buttons = () =>
+      page.$$eval(".row .button", (nodes) =>
+        nodes.map((node) => {
+          const box = node.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const text = [...range.getClientRects()];
+          return {
+            text: node.textContent,
+            height: box.height,
+            lines: new Set(text.map((rect) => Math.round(rect.top))).size,
+            fits: text.every((rect) => rect.top >= box.top - 0.5 && rect.bottom <= box.bottom + 0.5)
+          };
+        })
+      );
+    for (const button of await buttons()) {
+      assert.equal(button.height, 40, `${button.text} is 40px at 1280`);
+      assert.equal(button.lines, 1, `${button.text} is one line at 1280`);
+      assert.ok(button.fits, `${button.text} fits inside its button`);
+    }
+    await page.setViewportSize({ width: 320, height: 800 });
+    for (const button of await buttons()) {
+      assert.ok(button.height >= 40, `${button.text} keeps its height on a phone`);
+      assert.ok(button.fits, `${button.text} fits on a phone`);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the WordPress plugin shows a plain message when SEO Fix Kit can't be reached and logs the raw error", () => {
+  assert.doesNotMatch(
+    WORDPRESS_PLUGIN_PHP,
+    /array\('error' => \$response->get_error_message\(\)\)|'seofixkit_unreachable', \$response->get_error_message\(\)/,
+    "transport text like cURL error 28 never reaches the admin screen"
+  );
+  const helper =
+    WORDPRESS_PLUGIN_PHP.match(/private static function unreachable_message\(\$error\) \{([\s\S]*?)\n\t\}/)?.[1] || "";
+  assert.match(helper, /error_log\('SEO Fix Kit: ' \. \$error->get_error_message\(\)\);/);
+  assert.match(helper, /__\('SEO Fix Kit didn\\'t answer\. Try again in a minute\.', 'seo-fix-kit-connector'\)/);
+  assert.equal((WORDPRESS_PLUGIN_PHP.match(/self::unreachable_message\(\$response\)/g) || []).length, 2);
 });
 
 test("a broken extension sign-in link sends the person back to the extension, not to an MCP client", async () => {

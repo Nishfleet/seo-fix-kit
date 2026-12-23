@@ -2,7 +2,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useRef, useState } from "react";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
-import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { SETTINGS_TABS, settingsTabFromPath, settingsTabPath } from "./settings-tabs.js";
@@ -403,11 +402,10 @@ function YearlyToggle({ checked, onChange, annual }) {
 
 function SettingsTabs({ tab }) {
   const navigate = useNavigate();
-  const tabsRef = useSelectedTabVisible(tab);
   const newLook = useNewLook();
   const tabs = newLook ? SETTINGS_TABS.filter(([key]) => key !== "appearance") : SETTINGS_TABS;
   return (
-    <div className="report-tabs settings-tabs" ref={tabsRef} role="tablist" aria-label="Settings">
+    <div className="report-tabs settings-tabs" role="tablist" aria-label="Settings">
       {tabs.map(([key, label]) => (
         <button
           aria-controls="settings-panel"

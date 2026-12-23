@@ -591,6 +591,11 @@
   margin: 10px 0 0;
 }
 
+:root[data-look="new"] .rnl-band-key {
+  gap: 4px 12px;
+  padding: 0;
+}
+
 :root[data-look="new"] .rnl-bands {
   border-top: 1px solid var(--line-2);
   display: grid;
@@ -1294,37 +1299,7 @@
   text-decoration: underline;
 }
 
-:root[data-look="new"] .rnl-why-toggle {
-  display: none;
-}
-
 @media (max-width: 720px) {
-  :root[data-look="new"] .rnl-why-toggle {
-    align-items: center;
-    align-self: center;
-    background: none;
-    border: 1px solid var(--line-1);
-    border-radius: 50%;
-    color: var(--ink-2);
-    cursor: pointer;
-    display: inline-flex;
-    font-size: 13px;
-    font-weight: 600;
-    height: 24px;
-    justify-content: center;
-    padding: 0;
-    width: 24px;
-  }
-
-  :root[data-look="new"] .rnl-why-toggle[aria-expanded="true"] {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-
-  :root[data-look="new"] .rnl-why[data-open="false"] {
-    display: none;
-  }
-
   :root[data-look="new"] .report-layout > .nl-cols {
     display: contents;
   }
@@ -2078,4 +2053,66 @@
 
 :root[data-look="new"] .report-layout .table-export-menu .report-menu > summary.table-export-summary {
   width: auto;
+}
+
+@media (min-width: 1101px) {
+  :root[data-look="new"] #report-panel-insights > section:has(> .section-heading) {
+    align-items: start;
+    border-block-start: 1px solid var(--line-2);
+    column-gap: 48px;
+    display: grid;
+    grid-auto-flow: dense;
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+    margin: 0;
+    padding-block: 32px;
+    row-gap: 0;
+  }
+
+  :root[data-look="new"] #report-panel-insights > section:first-child {
+    border-block-start: 0;
+    padding-block-start: 8px;
+  }
+
+  :root[data-look="new"] #report-panel-insights > section > .section-heading {
+    border: 0;
+    grid-column: 1;
+    grid-row: 1 / span 40;
+    margin: 0;
+    padding: 0;
+  }
+
+  :root[data-look="new"] #report-panel-insights > section > :not(.section-heading) {
+    grid-column: 2;
+    margin-block: 0 16px;
+    min-width: 0;
+  }
+
+  :root[data-look="new"] #report-panel-insights > section > :not(.section-heading):last-child {
+    margin-block-end: 0;
+  }
+
+  :root[data-look="new"] #report-panel-insights > section > .section-heading h2 {
+    font-size: 16px;
+  }
+}
+
+:root[data-look="new"] #report-panel-insights :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  max-width: none;
+}
+
+:root[data-look="new"] #report-panel-insights form.link-engine-actions:has(> label) {
+  align-items: end;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+:root[data-look="new"] #report-panel-insights form.link-engine-actions > label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+:root[data-look="new"] #report-panel-insights form.link-engine-actions > button {
+  justify-self: start;
 }

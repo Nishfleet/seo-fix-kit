@@ -1,5 +1,5 @@
 import { AUDIT_TEMPLATES, PROPOSAL_CURRENCIES } from "./agency-constants.js";
-import { clientTranslator, formatClientDate } from "./client-locale.js";
+import { cleanLocale, clientTranslator, formatClientDate } from "./client-locale.js";
 import { escapeHtml } from "./html.js";
 import { issuePatternKey } from "./fix-patterns.js";
 import { TEASER_AREAS, teaserArea } from "./report-teaser.js";
@@ -162,10 +162,10 @@ export function sentProposalScope(items = [], score = null, projected = null, ho
   };
 }
 
-export function formatMoney(cents, currency = "USD") {
+export function formatMoney(cents, currency = "USD", locale = "en") {
   const amount = Math.max(0, Number(cents) || 0) / 100;
   try {
-    return new Intl.NumberFormat("en", {
+    return new Intl.NumberFormat(cleanLocale(locale) || "en", {
       style: "currency",
       currency,
       maximumFractionDigits: amount % 1 ? 2 : 0
@@ -256,7 +256,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
     proposal.score == null
       ? ""
       : `${t("seoScore")} ${proposal.score}${scoreTo != null && scoreTo !== proposal.score ? ` → ${scoreTo}` : ""}`;
-  const ogPrice = Number(proposal.priceCents) > 0 ? formatMoney(proposal.priceCents, proposal.currency) : "";
+  const ogPrice = Number(proposal.priceCents) > 0 ? formatMoney(proposal.priceCents, proposal.currency, bookTag) : "";
   return page({
     title: t("proposalTitle", { title: proposal.title, client }),
     branding: brand,
@@ -275,7 +275,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
         <p class="client-line">${namedInTitle ? `<span class="cl-old">${forLine}</span><span class="nl-only">${e("proposalBy", { agency: brand.agencyName })}</span>` : forLine}</p>${proposal.host ? `<p class="client-line client-host nl-only">${escapeHtml(proposal.host)}</p>` : ""}
         ${proposal.note ? `<p>${escapeHtml(proposal.note)}</p>` : ""}
       </div>
-      <aside class="score-card"><span>${e("scoreAfter")}</span><strong>${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</strong><small>/100</small><span class="nl-only cl-move" aria-hidden="true"><b>${escapeHtml(String(proposal.score ?? 0))}</b><i>→</i><b class="cl-after">${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</b></span></aside>
+      <aside class="score-card"><span>${e("scoreAfter")}</span><strong>${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</strong><small>/100</small><span class="nl-only cl-move-label" aria-hidden="true">${e("scoreNowAfter")}</span><span class="nl-only cl-move" aria-hidden="true"><b>${escapeHtml(String(proposal.score ?? 0))}</b><i>→</i><b class="cl-after">${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</b></span></aside>
     </section>
     <section class="meta-grid proposal-meta" aria-label="${e("proposalSummary")}">
       ${metric(t("scoreToday"), `${proposal.score ?? 0}/100`)}
@@ -294,7 +294,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
     </section>
     <section class="section">
       <div class="section-title"><p class="eyebrow cl-old">${e("investment")}</p><h2>${e("price")}</h2></div>
-      <p class="price"><strong>${escapeHtml(formatMoney(proposal.priceCents, proposal.currency))}</strong><span>${e(billing)}</span></p>
+      <p class="price"><strong>${escapeHtml(formatMoney(proposal.priceCents, proposal.currency, bookTag))}</strong><span>${e(billing)}</span></p>
       <p>${e("proposalProof")}</p>
       ${nextStepHtml(proposal, booking, t, locale, now)}
       ${booking ? `<p class="actions"><a class="cta" href="${escapeHtml(booking)}" rel="noopener" target="_blank">${e("bookCall")}</a>${bookBy ? `<span class="nl-only cl-book-by">${e("bookCallBy", { date: bookBy })}</span>` : ""}</p>` : `<p class="muted">${e("replyToGoAhead")}</p>`}
@@ -307,7 +307,7 @@ function proposalFooterHtml(brand, t) {
   const named = escapeHtml(t("proposalFooter", { agency: brand.agencyName }));
   if (brand.footerText && brand.footerText !== DEFAULT_FOOTER_TEXT)
     return `<footer>${escapeHtml(brand.footerText)}</footer>`;
-  return `<footer><span class="cl-old">${escapeHtml(brand.footerText || named)}</span><span class="nl-only">${named}</span></footer>`;
+  return `<footer><span class="cl-old">${escapeHtml(brand.footerText ? t("footerDefault") : named)}</span><span class="nl-only">${named}</span></footer>`;
 }
 
 export function portalLoginHtml({
@@ -366,7 +366,7 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
     <section class="section">
       <div class="section-title"><p class="eyebrow">${escapeHtml(client.host)}</p><h2>${escapeHtml(client.name || client.host)}</h2></div>
       ${clientPortalSiteHtml({ client, base, locale: locale?.locale || t.language, t })}
-      ${implementationLine(client.implementation)}
+      ${implementationLine(client.implementation, t)}
       ${aiTraffic(client.aiTraffic)}
       ${
         client.reports.length
@@ -375,7 +375,7 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
                 (report) =>
                   `<li><span><strong>${escapeHtml(report.createdAt ? formatClientDate(report.createdAt, dateOptions) : report.date || "")}</strong> · ${escapeHtml(report.notScored ? t("notScored") : t("scoreOf", { score: report.score ?? "–" }))}</span><a href="${escapeHtml(`${base}/reports/${encodeURIComponent(report.id)}`)}">${escapeHtml(t("openReport"))}</a></li>`
               )
-              .join("")}</ul>${sourceNote("Site crawl", `latest ${client.reports[0].date}`)}`
+              .join("")}</ul>${sourceNote(t("source_crawl"), t("latestDate", { date: client.reports[0].date }), t)}`
           : `<p class="muted">${escapeHtml(t("noReports"))}</p>`
       }
       ${
@@ -751,7 +751,7 @@ export function intakeHtml({
       </form>`
       }
     </section>
-    <footer>${escapeHtml(brand.footerText || agency)}</footer>`
+    <footer>${escapeHtml(brand.footerText === DEFAULT_FOOTER_TEXT ? t("footerDefault") : brand.footerText || agency)}</footer>`
   });
 }
 

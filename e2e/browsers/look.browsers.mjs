@@ -1,4 +1,4 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "../fixtures.mjs";
+import { expect, finishSignIn, test, typeLikeAPerson, uniqueEmail } from "../fixtures.mjs";
 
 const HOSTS = [
   ["orbitbikes.example", [61, 60, 59, 58, 53]],
@@ -11,8 +11,7 @@ async function signIn(page, request, email) {
   await page.getByLabel("Email").fill(email);
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await finishSignIn(page, request, email);
 }
 
 async function look(page, testInfo, name) {

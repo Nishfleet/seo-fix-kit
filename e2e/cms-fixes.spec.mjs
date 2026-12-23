@@ -1,4 +1,4 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 test("an owner with a Fix Pack connects WordPress, previews, applies and undoes a fix", async ({
   page,
@@ -6,12 +6,7 @@ test("an owner with a Fix Pack connects WordPress, previews, applies and undoes 
   isMobile
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "cms");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id } });
 

@@ -150,7 +150,7 @@ export function helpIndexHtml(origin, query = "", installs = {}) {
     body: `
       <form class="help-search" role="search" action="${origin}/docs" method="get" toolname="search_help_center" tooldescription="Search the SEO Fix Kit help center articles. Use it when someone asks how to do something in SEO Fix Kit, such as verifying a site or getting a refund. Returns matching help articles. Example: verify">
         <label for="help-q">Search the help center</label>
-        <input id="help-q" name="q" type="search" value="${escapeHtml(q)}" placeholder="Try “verify”, “refund” or “webhook”" autocomplete="off" toolparamdescription="Words to search for, like verify, refund or webhook" />
+        <input id="help-q" name="q" type="search" value="${escapeHtml(q)}" placeholder="Search help" autocomplete="off" toolparamdescription="Words to search for, like verify, refund or webhook" />
         <p class="help-count" id="help-count" aria-live="polite">${q ? (shown.length ? `${shown.length} ${shown.length === 1 ? "article" : "articles"}` : "No articles match. Try fewer words, or email support@seofixkit.com.") : ""}</p>
       </form>
       ${categories}

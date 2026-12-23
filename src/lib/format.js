@@ -1,3 +1,6 @@
+import { shortDate, shortDateTime } from "./look-date.js";
+import { newLookOn } from "./new-look.js";
+
 export function metricDisplay(metric) {
   return metric?.display || "unknown";
 }
@@ -58,6 +61,7 @@ export function beforeAfterText(summary) {
 
 export function formatDate(value) {
   if (!value) return "";
+  if (newLookOn()) return shortDateTime(value);
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
@@ -144,6 +148,11 @@ export function formatShortDate(value) {
 
 export function formatDay(value) {
   if (!value) return "";
+  if (newLookOn()) {
+    if (DAY_ONLY.test(String(value))) return shortDate(value);
+    const local = new Date(value);
+    return shortDate(new Date(Date.UTC(local.getFullYear(), local.getMonth(), local.getDate())));
+  }
   const timeZone = DAY_ONLY.test(String(value)) ? "UTC" : undefined;
   return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric", timeZone }).format(
     new Date(value)

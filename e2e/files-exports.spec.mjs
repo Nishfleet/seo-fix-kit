@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { readZipEntries } from "../shared/zip-read.js";
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 const text = (bytes) => new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
 
@@ -20,12 +20,7 @@ test("a Fix Pack owner downloads files that open cleanly: zip, CSV, Excel and br
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "files");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id } });
 
@@ -73,7 +68,9 @@ test("a Fix Pack owner downloads files that open cleanly: zip, CSV, Excel and br
   download = page.waitForEvent("download");
   await thisList.getByRole("button", { name: "Download CSV" }).click();
   const csv = text(await saved(await download, testInfo));
-  expect(csv.startsWith("\uFEFFSeverity,Category,Problem,Page,Evidence,Fix,Points,Guidance\r\n")).toBe(true);
+  expect(
+    csv.startsWith("\uFEFFSeverity,Category,Problem,Page,Evidence,Fix,Points if fixed (whole problem),Guidance\r\n")
+  ).toBe(true);
   expect(csv).toMatch(/\r\nCritical,/);
   download = page.waitForEvent("download");
   await thisList.getByRole("button", { name: "Download Excel" }).click();

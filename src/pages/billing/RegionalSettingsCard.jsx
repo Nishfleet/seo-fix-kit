@@ -8,12 +8,15 @@ import { UI_LANGUAGES } from "../../../shared/ui-language.js";
 import { DATE_LOCALES, browserLocale, browserTimeZone, localeName, sampleDate } from "../../lib/regional.js";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { currentUiLanguage } from "../../lib/ui-language.js";
+import { useNewLook } from "../../lib/new-look.js";
+import { shortDateTime } from "../../lib/look-date.js";
 
 const KEY = ["regional-settings"];
 
 function RegionalForm({ settings }) {
   const queryClient = useQueryClient();
   const detectedLocale = browserLocale();
+  const newLook = useNewLook();
   const [appLanguage] = useState(currentUiLanguage);
   const [draft, setDraft] = useState(() => ({
     timeZone: settings.timeZone || browserTimeZone(),
@@ -61,7 +64,7 @@ function RegionalForm({ settings }) {
           <TimeZoneSelect id="regional-zone" onChange={update("timeZone")} value={draft.timeZone} />
         </div>
         <div className="regional-field">
-          <label htmlFor="regional-locale">Date format</label>
+          <label htmlFor="regional-locale">{newLook ? "Date format in emails" : "Date format"}</label>
           <select id="regional-locale" onChange={(event) => update("locale")(event.target.value)} value={draft.locale}>
             {locales.map((tag) => (
               <option key={tag} lang={tag} value={tag}>
@@ -91,7 +94,9 @@ function RegionalForm({ settings }) {
       </div>
       <p className="regional-preview" aria-live="polite">
         <span>Dates look like</span>
-        <strong translate="no">{sampleDate(draft.locale, draft.timeZone)}</strong>
+        <strong translate="no">
+          {newLook ? shortDateTime(new Date(), { timeZone: draft.timeZone }) : sampleDate(draft.locale, draft.timeZone)}
+        </strong>
       </p>
       <div className="regional-actions">
         <button className="app-button" disabled={!dirty || save.isPending} type="submit">

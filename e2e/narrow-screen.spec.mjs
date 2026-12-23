@@ -1,6 +1,6 @@
 import { ROOT_PUBLIC_PATHS } from "../shared/audit-engine.js";
 import { APP_SECTIONS } from "../src/lib/app-sections.js";
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 const NARROW = { width: 320, height: 640 };
 
@@ -63,12 +63,7 @@ for (const path of ROOT_PUBLIC_PATHS) {
 
 test("every signed-in section and a report fit a 320px screen", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "narrow");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
 
   await page.route("**/api/pricing-preview", (route) =>
     route.fulfill({ json: { pricing: { displayPrice: "$49", currency: "USD" } } })
@@ -90,12 +85,7 @@ test("on a phone the Chat pill stays off the page and opens from the More menu",
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "chat");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   await expect(page.locator("#sfk-chat")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Questions? Chat with us" })).toBeHidden();
 

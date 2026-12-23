@@ -1,8 +1,9 @@
 import { escapeHtml } from "../../shared/html.js";
+import { clipAtWord } from "../../shared/text.js";
 import { secureHeaders } from "../lib/http.js";
 import { selfRequest } from "../lib/self-fetch.js";
 
-const OG_CARD_DESIGN = "1";
+const OG_CARD_DESIGN = "2";
 const MAX_PATH = 200;
 const FALLBACK_IMAGE = "/og-image.png";
 
@@ -15,6 +16,7 @@ const SECTIONS = /** @type {Record<string, string>} */ ({
   alternatives: "Alternatives",
   blog: "Blog",
   changelog: "Changelog",
+  check: "Free tool",
   checks: "Checks",
   demo: "Sample report",
   docs: "Docs",
@@ -35,6 +37,7 @@ const SECTIONS = /** @type {Record<string, string>} */ ({
   "seo-myths": "SEO myths",
   status: "Status",
   support: "Support",
+  templates: "Template",
   terms: "Legal",
   tools: "Free tool",
   vs: "Comparison"
@@ -91,7 +94,32 @@ export function ogCardKey(path) {
 
 /** @param {string} path */
 export function ogCardSection(path) {
-  return SECTIONS[path.split("/")[1] || ""] || "";
+  const first = path.split("/")[1] || "";
+  return SECTIONS[first] || (/^[a-z0-9-]+-seo-audit$/.test(first) ? "SEO audit" : "");
+}
+
+const CARD_TEXT_WIDTH = 736;
+const DESCRIPTION_LINE_CHARS = 48;
+
+/** @param {string} title @param {number} size @returns {number} */
+function titleLines(title, size) {
+  return Math.ceil(title.length / Math.floor(CARD_TEXT_WIDTH / (size * 0.55)));
+}
+
+/** @param {string} text @param {number} maxChars @returns {string} the text cut to whole sentences within maxChars, or at a whole word with "…" */
+export function cardDescription(text, maxChars) {
+  const clean = String(text || "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (clean.length <= maxChars) return clean;
+  const sentences = clean.match(/[^.!?]+[.!?]+(?=\s|$)/g) || [];
+  let fitted = "";
+  for (const sentence of sentences) {
+    const next = `${fitted} ${sentence.trim()}`.trim();
+    if (next.length > maxChars) break;
+    fitted = next;
+  }
+  return fitted.length >= maxChars * 0.5 ? fitted : clipAtWord(clean, maxChars - 1);
 }
 
 /** @param {string} html
@@ -141,6 +169,8 @@ function crawlMap(seed) {
  */
 export function ogCardHtml({ title, description = "", path, origin = "https://seofixkit.com" }) {
   const size = title.length > 70 ? 54 : title.length > 44 ? 62 : 72;
+  const lines = titleLines(title, size) <= 1 ? 3 : 2;
+  const text = cardDescription(description, lines * DESCRIPTION_LINE_CHARS);
   const host = new URL(origin).host.replace(/^www\./, "");
   return `<!doctype html>
 <html lang="en">
@@ -155,7 +185,7 @@ export function ogCardHtml({ title, description = "", path, origin = "https://se
       .brand { align-items: center; display: flex; font-size: 26px; font-weight: 700; gap: 14px; letter-spacing: -0.01em; }
       .section { color: #0f7a56; font-size: 24px; font-weight: 650; letter-spacing: 0; margin: auto 0 18px; }
       h1 { -webkit-box-orient: vertical; -webkit-line-clamp: 3; display: -webkit-box; font-size: ${size}px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.06; margin: 0; overflow: hidden; text-wrap: balance; }
-      p { -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: #4c5a53; display: -webkit-box; font-size: 26px; line-height: 1.38; margin: 22px 0 0; overflow: hidden; }
+      p { -webkit-box-orient: vertical; -webkit-line-clamp: ${lines}; color: #4c5a53; display: -webkit-box; font-size: 26px; line-height: 1.38; margin: 22px 0 0; overflow: hidden; }
       .url { color: #5b6b63; font-size: 22px; font-weight: 500; margin-top: 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .url b { color: #0b0f0d; font-weight: 600; }
       .side { align-self: end; }
@@ -172,7 +202,7 @@ export function ogCardHtml({ title, description = "", path, origin = "https://se
       <div class="brand">${MARK}<span>SEO Fix Kit</span></div>
       <div class="section">${escapeHtml(ogCardSection(path))}</div>
       <h1>${escapeHtml(title)}</h1>
-      ${description ? `<p>${escapeHtml(description)}</p>` : ""}
+      ${text ? `<p>${escapeHtml(text)}</p>` : ""}
       <div class="url"><b>${escapeHtml(host)}</b>${escapeHtml(path)}</div>
     </div>
     <div class="side">${crawlMap(path)}</div>

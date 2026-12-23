@@ -1,4 +1,4 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 test("in the new look a client row stays marked while its panel is open, with a 12-week line", async ({
   page,
@@ -6,12 +6,7 @@ test("in the new look a client row stays marked while its panel is open, with a 
   isMobile
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "clients-look");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
 
   const seed = (host, score, daysAgo) =>
@@ -59,12 +54,7 @@ test("in the new look Prospects keeps one main button and checks a list from a s
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "prospects-look");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
   await request.post("/__e2e/reports", {
     data: { ownerEmail: email, score: 70, daysAgo: 1, reportUrl: "https://client.example/" }
