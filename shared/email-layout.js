@@ -83,12 +83,20 @@ export function emailLookColors(accent = "") {
 
 const isNewLook = (look = "") => look === "new";
 
+const oldLookBrand = (accent = "", against = "") =>
+  isHex(accent) && contrast(accent, against) >= 4.5 ? accent.toLowerCase() : "";
+
 const DOMAIN = /[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?![a-z0-9-])/gi;
 
 export const emailBreakDomains = (html = "") =>
   String(html).replace(DOMAIN, (domain) => domain.replace(/\./g, ".<wbr>"));
 
-export const emailPlain = (text = "") => emailBreakDomains(escapeHtml(text));
+const BARE_DOMAIN = /(?<![\w./@-])[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?![\w/@-])/gi;
+
+export const emailKeepDomains = (html = "") =>
+  String(html).replace(BARE_DOMAIN, (domain) => `<span style="white-space:nowrap">${domain}</span>`);
+
+export const emailPlain = (text = "") => emailKeepDomains(escapeHtml(text));
 
 export const emailKeepDates = (html = "") =>
   String(html)
@@ -110,7 +118,7 @@ a{text-decoration:none}
 .sfk-outer{padding:24px 12px!important}
 .sfk-card{padding:28px 22px!important}
 .sfk-btn-table{width:100%!important}
-.sfk-btn-a{display:block!important;text-align:center!important}
+.sfk-btn-a,.sfk-btnb-a{display:block!important;text-align:center!important}
 .sfk-pair,.sfk-pair tbody,.sfk-pair tr,.sfk-pair td{display:block!important;width:100%!important;box-sizing:border-box}
 .sfk-pair-cell{padding:0 0 10px!important}
 .sfk-stat{padding:0 8px!important}
@@ -270,6 +278,9 @@ export function emailCallout(html, { look = "", tone = "accent" } = {}) {
 export function emailLink(href, label, { look = "", accent = "", quiet = false } = {}) {
   if (isNewLook(look))
     return `<a class="sfk-link" href="${escapeHtml(href)}" style="color:${emailLookColors(accent).link};font-weight:600;text-decoration:none">${escapeHtml(label)}</a>`;
+  const brand = oldLookBrand(accent, CARD);
+  if (brand && !quiet)
+    return `<a class="sfk-ink" href="${escapeHtml(href)}" style="color:${brand};font-weight:600;text-decoration:underline">${escapeHtml(label)}</a>`;
   if (quiet)
     return `<a class="sfk-muted" href="${escapeHtml(href)}" style="color:${MUTED};text-decoration:underline">${escapeHtml(label)}</a>`;
   return `<a class="sfk-link" href="${escapeHtml(href)}" style="color:${ACCENT};font-weight:600;text-decoration:none">${escapeHtml(label)}</a>`;
@@ -312,11 +323,13 @@ export function emailButton(href, label, t, { look = "", accent = "" } = {}) {
       `<p class="sfk-ink3" style="color:${NL.ink3};font-size:12px;line-height:18px;margin:14px 0 24px;${NL_WRAP}">${escapeHtml(emailPasteLinkLine(t))} <a href="${url}" class="sfk-ink3" style="color:${NL.ink3};text-decoration:underline">${emailBreakDomains(url).replace(/(\w)\//g, "$1/<wbr>")}</a></p>`
     ].join("");
   }
+  const brand = oldLookBrand(accent, "#ffffff");
+  const fill = brand || ACCENT;
   return [
     '<table role="presentation" class="sfk-btn-table" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0">',
     "<tr>",
-    `<td class="sfk-btn" align="center" bgcolor="${ACCENT}" style="background:${ACCENT};border-radius:10px;mso-padding-alt:14px 26px">`,
-    `<a class="sfk-btn-a" href="${url}" style="background:${ACCENT};border-radius:10px;color:#ffffff;display:inline-block;font-family:${EMAIL_FONT};font-size:16px;font-weight:600;letter-spacing:-0.01em;line-height:20px;mso-padding-alt:0;padding:14px 26px;text-decoration:none">${escapeHtml(label)}</a>`,
+    `<td class="${brand ? "sfk-btnb" : "sfk-btn"}" align="center" bgcolor="${fill}" style="background:${fill};border-radius:10px;mso-padding-alt:14px 26px">`,
+    `<a class="${brand ? "sfk-btnb-a" : "sfk-btn-a"}" href="${url}" style="background:${fill};border-radius:10px;color:#ffffff;display:inline-block;font-family:${EMAIL_FONT};font-size:16px;font-weight:600;letter-spacing:-0.01em;line-height:20px;mso-padding-alt:0;padding:14px 26px;text-decoration:none">${escapeHtml(label)}</a>`,
     "</td>",
     "</tr>",
     "</table>",

@@ -4,6 +4,7 @@ import {
   emailEyebrow,
   emailFootnote,
   emailHeading,
+  emailKeepDomains,
   emailLink,
   emailPlain,
   emailText
@@ -161,11 +162,11 @@ export function buildClientReportEmail({
   const sentBy = t("sentBy", { agency });
   const summaryParts = summaryEmailParts(summary);
   const html = [
-    ...lines.map((line) => `<p style="margin:0 0 14px">${escapeHtml(line)}</p>`),
+    ...lines.map((line) => `<p style="margin:0 0 14px">${emailKeepDomains(escapeHtml(line))}</p>`),
     summaryParts.html,
-    emailButton(shareUrl, t("openTheReport"), clientLayoutText(t)),
-    `<p style="margin:0 0 14px"><a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadThePdf"))}</a></p>`,
-    `<p style="color:#6b6f6c;font-size:12px;margin:24px 0 0">${escapeHtml(sentBy)} <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c">${escapeHtml(t("stopReports"))}</a>.</p>`
+    emailButton(shareUrl, t("openTheReport"), clientLayoutText(t), { accent: branding.brandColor || "" }),
+    emailText(emailLink(pdfUrl, t("downloadThePdf"), { accent: branding.brandColor || "" }), { html: true }),
+    emailFootnote(sentBy, { unsubscribeUrl, unsubscribeLabel: t("stopReports") })
   ].join("");
   const text = [
     ...lines,

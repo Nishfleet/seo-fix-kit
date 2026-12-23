@@ -286,7 +286,15 @@ function buildPaymentFailed({
   };
 }
 
-function buildRecovered({ appOrigin, offerKey, resumed = false, t = same }) {
+function buildRecovered({
+  appOrigin,
+  offerKey,
+  resumed = false,
+  amountMinor = 0,
+  currency = "",
+  paidAt = "",
+  t = same
+}) {
   const name = PLAN_NAMES[offerKey] || "plan";
   const subject = resumed ? `${name} is back on` : `Payment received: ${name} is back on`;
   const body = render({
@@ -298,6 +306,12 @@ function buildRecovered({ appOrigin, offerKey, resumed = false, t = same }) {
         ? `Your ${name} plan has resumed. Every report is unlocked again and weekly checks pick up from here.`
         : `Thanks for updating your card. The payment went through and your ${name} plan is fully on again.`
     ],
+    details: resumed
+      ? []
+      : [
+          ["Amount", priceLabel({ amountMinor, currency }, t)],
+          ["Paid on", dateLabel(paidAt, t)]
+        ].filter(([, value]) => value),
     cta: { href: `${appOrigin}/beta`, label: "Open my dashboard" },
     why: "You get this once, to confirm your plan is on again."
   });
@@ -1041,10 +1055,11 @@ async function dueDunningFollowUps(env, now) {
     const { issue } = lifecycleStateFromEvents(events);
     const day = issue ? dunningFollowUpDay(issue.since, now) : 0;
     const charge = [...events].reverse().find((row) => lifecycleEventKind(row)) || {};
+    const priced = [...events].reverse().find((row) => lifecycleEventKind(row) && row.amount_minor) || charge;
     if (day)
       due.push({
-        amount_minor: charge.amount_minor,
-        currency: charge.currency,
+        amount_minor: priced.amount_minor,
+        currency: priced.currency,
         created_at: charge.created_at,
         owner_email: ownerEmail,
         offer_key: issue.offerKey,
@@ -1059,7 +1074,7 @@ async function dueDunningFollowUps(env, now) {
 
 async function dueRecoveries(env, now) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, offer_key, from_status FROM offer_entitlement_events
+    `SELECT id, owner_email, offer_key, from_status, created_at, ${CHARGE_COLUMNS} FROM offer_entitlement_events
       WHERE event = 'subscription_active' AND from_status IN ('on_hold', 'failed', 'paused')
         AND offer_key IN (?, ?) AND created_at >= ?
         AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = offer_entitlement_events.owner_email
@@ -1451,7 +1466,15 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         kind: `recovered:${row.id}`,
         marketing: false,
         build: (_unsubscribeUrl, t) =>
-          buildRecovered({ appOrigin, offerKey: row.offer_key, resumed: row.from_status === "paused", t })
+          buildRecovered({
+            appOrigin,
+            offerKey: row.offer_key,
+            resumed: row.from_status === "paused",
+            amountMinor: Number(row.amount_minor) || 0,
+            currency: row.currency || "",
+            paidAt: row.created_at || "",
+            t
+          })
       })),
     async () =>
       (await duePauseEndings(env, now)).map((row) => ({
