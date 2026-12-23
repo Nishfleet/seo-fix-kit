@@ -16,7 +16,7 @@ export function aiPromptsHtml(origin) {
     path: "/ai-prompts",
     title: "Prompts for Claude and ChatGPT",
     description:
-      "Example prompts for using SEO Fix Kit from Claude, ChatGPT and other AI assistants: audit a site, find quick wins, Search Console opportunities and competitor comparisons.",
+      "Ready-to-use prompts for SEO Fix Kit in Claude, ChatGPT and other AI assistants. Audit a site, find quick wins, use Search Console and size up competitors.",
     eyebrow: "Prompt library",
     heading: "What to ask SEO Fix Kit from Claude or ChatGPT.",
     lead: `Connect SEO Fix Kit to your assistant with the MCP server at ${origin}/mcp, sign in, then ask in plain words. These prompts work as written; swap in your own site.`,

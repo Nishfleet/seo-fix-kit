@@ -344,7 +344,7 @@ export function scorePageHtml(origin, { id, host, points }) {
       .score-card { border: 1px solid var(--line); border-radius: 16px; padding: clamp(20px, 4vw, 32px); background: var(--surface, #fff); }
       .score-big { align-items: baseline; display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 8px; }
       .score-big strong { color: ${tone.color}; font-size: clamp(56px, 12vw, 88px); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1; }
-      .score-big span { color: var(--ink-muted); font-size: 20px; }
+      .score-out { color: var(--ink-muted); font-size: 20px; }
       .score-change { background: color-mix(in srgb, #0f7a56 12%, transparent); border-radius: 999px; color: #0f7a56; font-size: 14px; font-weight: 600; padding: 4px 10px; white-space: nowrap; }
       .score-meta { color: var(--ink-soft); display: flex; flex-wrap: wrap; gap: 0 0.35em; margin: 0 0 20px; }
       .score-meta span { white-space: nowrap; }
@@ -362,7 +362,7 @@ export function scorePageHtml(origin, { id, host, points }) {
       <p class="score-eyebrow">Checked by SEO Fix Kit</p>
       <h1>${escapeHtml(host)}</h1>
       <section class="score-card" aria-label="Latest score">
-        <p class="score-big"><strong>${latest ? score : "–"}</strong><span>/100</span>${
+        <p class="score-big"><strong>${latest ? score : "–"}</strong><span class="score-out">/100</span>${
           change > 0
             ? `<span class="score-change">+${change} since ${escapeHtml(formatDate(first.created_at))}</span>`
             : ""

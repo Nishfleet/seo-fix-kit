@@ -86,6 +86,7 @@ test("each public page shares its own card, named after its title", async () => 
 test("the free check shares its own card, not the generic site image", async () => {
   for (const env of [{}, { SEOFIXKIT_TEASER_REPORTS: "true" }]) {
     const html = await (await call("/check", env)).text();
+    assert.match(html, /<title>Free SEO page check - SEO Fix Kit<\/title>/, "sentence case, like the other free tools");
     const image = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
     assert.match(image, /^https:\/\/seofixkit\.com\/og\/card\.png\?path=%2Fcheck&amp;v=[a-z0-9]+$/);
     assert.equal(html.match(/<meta name="twitter:image" content="([^"]+)"/)?.[1], image);
