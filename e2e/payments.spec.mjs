@@ -76,14 +76,12 @@ test("a Fix Pack owner connects GitHub and gets the fixes as a pull request", as
   const section = page.getByRole("region", { name: "Fix files" });
   await section.screenshot({ path: testInfo.outputPath("github-pull-request.png") });
 
-  const pull = (await (await request.get("/__e2e/github/pulls")).json()).at(-1);
+  const [pull] = await (await request.get(`/__e2e/github/pulls?report=${encodeURIComponent(id)}`)).json();
   expect(pull.base).toBe("main");
   expect(pull.head).toMatch(/^seo-fix-kit\/acme-widgets-example-/);
   expect(pull.body).toContain("Fix checklist");
   expect(pull.body).toContain("- `index.html`: sets the meta description");
-  const home = (await (await request.get("/__e2e/github/trees")).json())
-    .at(-1)
-    .tree.find((entry) => entry.path === "index.html");
+  const home = pull.tree.find((entry) => entry.path === "index.html");
   expect(home.content).toContain('<meta name="description" content="Acme Widgets builds hand-finished widgets');
   expect(home.content).toContain("<title>Acme Widgets</title>");
 });

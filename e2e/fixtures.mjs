@@ -5,11 +5,14 @@ export const test = base.extend({
   showTour: [false, { option: true }],
   allowFailedRequests: [false, { option: true }],
   extraHTTPHeaders: async ({ extraHTTPHeaders }, use, testInfo) => {
-    await use({ ...extraHTTPHeaders, "x-e2e-client": `${testInfo.project.name}:${testInfo.testId}` });
+    await use({ ...extraHTTPHeaders, "x-e2e-client": clientId(testInfo) });
   },
   context: async ({ context }, use, testInfo) => {
-    await context.setExtraHTTPHeaders({ "x-e2e-client": `${testInfo.project.name}:${testInfo.testId}` });
+    await context.setExtraHTTPHeaders({ "x-e2e-client": clientId(testInfo) });
     await use(context);
+  },
+  request: async ({ request }, use) => {
+    await use(failFastSeeds(request));
   },
   page: async ({ page, showTour, allowFailedRequests }, use) => {
     await page.clock.install();
@@ -31,6 +34,32 @@ export const test = base.extend({
 });
 
 export { expect };
+
+/** @param {import("@playwright/test").TestInfo} testInfo one client per run of a test, so repeats and retries running
+ *   side by side get their own rate-limit bucket on the test server */
+function clientId(testInfo) {
+  return `${testInfo.project.name}:${testInfo.testId}:${testInfo.repeatEachIndex}:${testInfo.retry}`;
+}
+
+/** @param {import("@playwright/test").APIRequestContext} request
+ * @returns {import("@playwright/test").APIRequestContext} the same context, except that a call to a /__e2e/* seed
+ *   route that fails throws with the route's answer, so a missing owner fails at the call that left it out */
+function failFastSeeds(request) {
+  return new Proxy(request, {
+    get(target, key) {
+      const value = Reflect.get(target, key, target);
+      if (!["get", "post"].includes(String(key))) return typeof value === "function" ? value.bind(target) : value;
+      return async (url, options) => {
+        const response = await value.call(target, url, options);
+        if (String(url).startsWith("/__e2e/") && !response.ok())
+          throw new Error(
+            `${String(key).toUpperCase()} ${url} answered ${response.status()}: ${await response.text()}`
+          );
+        return response;
+      };
+    }
+  });
+}
 
 // The counter restarts in every worker and every run, and a local run reuses the server (and its database) left by
 // the last one, so the random part keeps one run's owners, reports and sign-in emails apart from another's.

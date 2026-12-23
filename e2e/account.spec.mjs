@@ -1216,7 +1216,8 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await page.getByRole("button", { name: "Start tracking" }).click();
   await expect(page.getByText(/First check starts within 15 minutes\./)).toBeVisible();
 
-  for (let tick = 0; tick < 4; tick += 1) await request.post("/__e2e/ai-visibility/tick");
+  for (let tick = 0; tick < 4; tick += 1)
+    await request.post("/__e2e/ai-visibility/tick", { data: { ownerEmail: email } });
   await page.reload();
   const results = page.getByRole("region", { name: "AI visibility for acme-widgets.example" });
   await expect(results.getByText(/AI assistants mention you in/)).toBeVisible();
