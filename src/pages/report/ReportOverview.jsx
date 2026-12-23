@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Card, Columns, Panel } from "../../components/look/Look.jsx";
 import { formatCount } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
@@ -131,7 +130,6 @@ export function ReportOverview({
   const target = hasScore ? Math.min(100, score + gain) : null;
   const largest = Math.max(1, ...areas.map((area) => area.count));
   const median = medianScore(pages);
-  const [whyOpen, setWhyOpen] = useState(false);
   const why = hasScore && median !== null && median - score >= 15;
   const breakdown = severityCounts
     .map((count, index) => (count > 0 ? `${formatCount(count)} ${SEVERITY_WORDS[index][count === 1 ? 0 : 1]}` : ""))
@@ -177,18 +175,6 @@ export function ReportOverview({
                 </>
               ) : (
                 <span className="rnl-out-of">/100</span>
-              )}
-              {why && (
-                <button
-                  aria-controls="rnl-why"
-                  aria-expanded={whyOpen}
-                  aria-label="Why the site score is below most page scores"
-                  className="rnl-why-toggle"
-                  onClick={() => setWhyOpen((value) => !value)}
-                  type="button"
-                >
-                  ?
-                </button>
               )}
             </p>
             <p className="rnl-hero-facts">
@@ -236,11 +222,7 @@ export function ReportOverview({
               )
             )}
             {why && (
-              <p
-                className="nl-caption rnl-why"
-                data-open={whyOpen}
-                id="rnl-why"
-              >{`The site score counts every problem on every page, so it sits below most page scores (the middle page scores ${median}).`}</p>
+              <p className="nl-caption rnl-why">{`The site score counts every problem on every page, so it sits below most page scores (the middle page scores ${median}).`}</p>
             )}
             {pages.length >= BAND_MIN_PAGES && (
               <SectionBands onAll={() => onTab("pages")} onSection={onSection} pages={pages} section={section} />
