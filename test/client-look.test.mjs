@@ -228,7 +228,7 @@ test("client report findings name their pages, colour severities, fold the lead-
     },
     branding: { agencyName: "Northlight" }
   });
-  assert.match(html, /<span class="nl-only">Page: acme\.example<\/span>/, "the home page reads as the host name");
+  assert.match(html, /<span class="nl-only">Page: Home page<\/span>/, "the home page reads as Home page");
   assert.match(html, /<span class="nl-only">Pages: \/a, \/b, \/c \+1<\/span>/, "several pages are listed compactly");
   assert.match(html, /<span class="badge badge-critical">/);
   assert.match(html, /<span class="badge badge-warning">/);
@@ -251,4 +251,29 @@ test("client report findings name their pages, colour severities, fold the lead-
       language
     );
   }
+});
+
+test("new-look report: home page label, PDF beside the findings heading, no list-less confirm copy", () => {
+  const report = {
+    url: "https://acme.example/",
+    score: 70,
+    summary: { critical: 1, warnings: 0, pagesScanned: 3 },
+    findings: [{ title: "Broken links", severity: "critical", fix: "Fix them.", pageUrl: "https://acme.example/" }]
+  };
+  const html = buildWhiteLabelReportHtml({ report, branding: { agencyName: "Northlight" }, share: { id: "s1" } });
+  assert.notEqual(clientText("de", "homePage"), clientText("en", "homePage"));
+  assert.doesNotMatch(html, /listed here/, "confirm copy does not point at a list the page doesn't show");
+  assert.match(html, /Every broken link the audit found now loads/);
+  assert.match(
+    html,
+    /<section class="section cl-lead cl-pdf-moved">/,
+    "the lead with the summary sentence is hidden in the new look"
+  );
+  assert.match(html, /<p class="cl-old">The audit reviewed/, "the summary sentence stays in the old look");
+  assert.match(
+    html,
+    /<div class="section-title cl-head-row">[\s\S]*?<p class="cl-head-actions nl-only print-hidden"><a href="\/r\/s1\.pdf">Download PDF<\/a>/
+  );
+  assert.match(CLIENT_LOOK_CSS, /\.cl-pdf-moved \{ display: none; \}/);
+  assert.doesNotMatch(html, /Source: site crawl/);
 });

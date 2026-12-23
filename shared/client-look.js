@@ -154,4 +154,11 @@ export const CLIENT_LOOK_CSS = `<style>
     ${N} .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     ${N} .metric { border-inline-start: 0; padding: 10px 0; }
   }
+  ${N} .cl-pdf-moved { display: none; }
+  ${N} .cl-head-row { align-items: center; display: flex; flex-wrap: wrap; gap: 12px 16px; justify-content: space-between; }
+  ${N} .cl-head-actions { margin: 0; }
+  ${N} .cl-head-actions a { align-items: center; background: var(--brand); border-radius: 6px; color: #fff; display: inline-flex; font-size: 14px; font-weight: 600; min-height: 36px; padding: 0 12px; text-decoration: none; }
+  @media (max-width: 640px) {
+    ${N} .cl-head-row { display: grid; justify-content: start; }
+  }
 </style>`;
