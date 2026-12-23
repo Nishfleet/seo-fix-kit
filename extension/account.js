@@ -79,7 +79,45 @@ export function clicksLine(clicks) {
   return "";
 }
 
-export function assigneeLine(assignee) {
+function assigneeKey(assignee) {
+  return String(assignee?.email || "")
+    .trim()
+    .toLowerCase();
+}
+
+function localPart(assignee) {
+  return String(assignee?.email || "").split("@")[0];
+}
+
+/**
+ * One display name per person across the page: a name sent by the API wins, in its own case; a person with only an
+ * email shows its local part, unless that matches a known name case-insensitively, so "dana" and "Dana" become one.
+ * @param {Array<{ email?: string, name?: string } | null | undefined>} assignees
+ * @returns {(assignee: { email?: string, name?: string } | null | undefined) => string}
+ */
+export function assigneeNamer(assignees) {
+  const byEmail = new Map();
+  const byName = new Map();
+  for (const assignee of assignees) {
+    const name = String(assignee?.name || "").trim();
+    if (!name) continue;
+    const key = assigneeKey(assignee);
+    if (key && !byEmail.has(key)) byEmail.set(key, name);
+    if (!byName.has(name.toLowerCase())) byName.set(name.toLowerCase(), name);
+  }
+  return (assignee) => {
+    const own = String(assignee?.name || "").trim();
+    const known = own || byEmail.get(assigneeKey(assignee)) || localPart(assignee);
+    return byName.get(known.toLowerCase()) || known;
+  };
+}
+
+/**
+ * @param {{ email?: string, name?: string } | null | undefined} assignee
+ * @param {(assignee: { email?: string, name?: string }) => string} [nameOf]
+ */
+export function assigneeLine(assignee, nameOf = assigneeNamer([assignee])) {
   if (!assignee) return "Nobody assigned";
-  return `Assigned to ${assignee.name || assignee.email.split("@")[0]}`;
+  const name = nameOf(assignee);
+  return name ? `Assigned to ${name}` : "Assigned";
 }

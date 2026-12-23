@@ -50,7 +50,7 @@ export function TableExport({ filename, rows, label = "table", title = "", class
       </div>
     );
   const count = rows.length - 1;
-  const file = tableFilename(filename);
+  const file = /\.csv$/i.test(String(filename || "")) ? filename : tableFilename(filename);
   return (
     <div className={`table-export${className ? ` ${className}` : ""}`} role="group" aria-label={`Export ${label}`}>
       {title && <span className="table-export-title">{title}</span>}

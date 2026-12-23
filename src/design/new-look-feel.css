@@ -243,3 +243,145 @@
 [dir="rtl"] .offline-notice:not([hidden]) {
   transform: translateX(50%);
 }
+
+:root[data-look="new"] .app-shell .rnl-band-row {
+  min-height: 24px;
+}
+
+@media (forced-colors: active) {
+  :root[data-look="new"] .app-shell :where([role="tab"]):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: -2px !important;
+  }
+
+  :root[data-look="new"] .app-shell :where([role="tab"]):focus-visible::after {
+    display: none;
+  }
+
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) :is(button, a) {
+    border-bottom-color: transparent;
+  }
+
+  :root[data-look="new"]
+    .app-shell
+    :is(.report-tabs, .nl-tabs)
+    :is(button[aria-selected="true"], a[aria-current="page"]) {
+    border-bottom: 3px solid Highlight;
+  }
+
+  :root[data-look="new"] .nl-seg button[aria-checked="true"],
+  :root[data-look="new"] .app-shell :is(.segmented, .nl-seg) :is([aria-pressed="true"], .active) {
+    border: 2px solid Highlight;
+  }
+
+  :root[data-look="new"] :is(.nl-band, .rnl-bar, .rnl-area-bar, .coach-spot) {
+    forced-color-adjust: none;
+  }
+
+  :root[data-look="new"] .app-shell :where(a, button, summary, [tabindex], input, select, textarea):focus-visible {
+    outline-color: Highlight !important;
+  }
+}
+
+:root[data-look="new"] .app-shell .payment-receipt {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  margin-inline-start: 8px;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .app-shell .payment-receipt:hover {
+  text-decoration: underline;
+}
+
+.toaster {
+  bottom: 24px;
+  display: grid;
+  gap: 8px;
+  inset-inline-start: 24px;
+  max-width: min(420px, calc(100vw - 32px));
+  pointer-events: none;
+  position: fixed;
+  z-index: 90;
+}
+
+.toaster:empty {
+  display: none;
+}
+
+.toast {
+  align-items: center;
+  animation: toast-in 160ms ease-out;
+  background: #1a2332;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.24);
+  color: #fff;
+  display: flex;
+  font-size: 14px;
+  gap: 12px;
+  line-height: 1.4;
+  padding: 10px 8px 10px 16px;
+  pointer-events: auto;
+}
+
+.toast-error {
+  background: #8a1c1c;
+}
+
+.toast-text {
+  flex: 1;
+}
+
+.toast :is(.toast-action, .toast-close) {
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  min-height: 28px;
+  padding: 0 8px;
+}
+
+.toast .toast-action {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.toast .toast-close {
+  font-size: 18px;
+  opacity: 0.7;
+}
+
+.toast :is(.toast-action, .toast-close):hover {
+  background: rgba(255, 255, 255, 0.12);
+  opacity: 1;
+}
+
+.toast :is(.toast-action, .toast-close):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (max-width: 560px) {
+  .toaster {
+    bottom: 16px;
+    inset-inline: 16px;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}

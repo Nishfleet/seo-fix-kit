@@ -769,6 +769,25 @@
   border-color: var(--ink-3);
 }
 
+:root[data-look="new"] .aiv-nl .aiv-dot:is([data-state="none"], [data-state="error"]) {
+  border-color: var(--ink-3);
+  border-style: dashed;
+  opacity: 1;
+}
+
+:root[data-look="new"] .aiv-nl .aiv-head-actions .aiv-icon-button {
+  border-color: var(--line-1);
+  border-radius: 6px;
+  height: 32px;
+  width: 32px;
+}
+
+:root[data-look="new"] .aiv-nl .aiv-head-actions .aiv-icon-button svg {
+  height: 20px;
+  stroke-width: 3;
+  width: 20px;
+}
+
 :root[data-look="new"] .aiv-nl-count {
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
@@ -832,6 +851,368 @@
   font-weight: 700;
 }
 
+/* New look: drawer resting layout. One rhythm (24 padding, 16/700 section titles, hairline between sections),
+   compact white export buttons, grey category badges and left-aligned "show more" links. */
+:root[data-look="new"] .aiv-drawer-head {
+  border-bottom-color: var(--line-1);
+  padding: 16px 24px;
+}
+
+:root[data-look="new"] .aiv-drawer-head .aiv-icon-button {
+  border-color: var(--line-1);
+  border-radius: 6px;
+  color: var(--ink-2);
+  height: 32px;
+  width: 32px;
+}
+
+:root[data-look="new"] .aiv-drawer-body {
+  align-content: start;
+  gap: 16px;
+  padding: 24px 24px 40px;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .aiv-drawer-head {
+    padding: 12px 16px;
+  }
+
+  :root[data-look="new"] .aiv-drawer-body {
+    padding: 16px 16px 32px;
+  }
+}
+
+:root[data-look="new"] .aiv-drawer-body :is(h3, h4) {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0;
+}
+
+:root[data-look="new"]
+  .aiv-drawer-body
+  > :is(.aiv-local, .aiv-depth-block, .aiv-recs, .aiv-depth, .aiv-daily, .aiv-verdicts, .aiv-detail) {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body > * + :is(.aiv-local, .aiv-depth-block, .aiv-depth, .aiv-daily, .aiv-verdicts),
+:root[data-look="new"] .aiv-drawer-body > :not(h3, .table-export, .aiv-table-wrap, p) + h3 {
+  border-top: 1px solid var(--line-1);
+  margin-top: 8px;
+  padding-top: 24px;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-verdict-pick input {
+  flex: 0 1 200px;
+  min-height: 32px;
+  padding-block: 4px;
+  width: auto;
+}
+
+:root[data-look="new"] .aiv-drawer-body :is(.app-card-subtle, .quiet-note, .aiv-depth p, .aiv-recs p) {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body .table-export {
+  gap: 8px;
+  margin: 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body .table-export-button {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+:root[data-look="new"] .aiv-drawer-body > .text-button,
+:root[data-look="new"] .aiv-drawer-body .aiv-depth-block > .text-button {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  justify-self: start;
+  padding: 0;
+  text-align: start;
+}
+
+:root[data-look="new"] .aiv-drawer-body .app-badge {
+  border-radius: 4px;
+  font-weight: 500;
+  padding: 3px 6px;
+}
+
+:root[data-look="new"] .aiv-drawer-body .app-badge:is(.info, .neutral),
+:root[data-look="new"] .aiv-drawer-body .aiv-prompt-tags .app-badge {
+  background: var(--surface-well);
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] .aiv-drawer-body :is(table, .log-bots) {
+  font-size: 14px;
+}
+
+:root[data-look="new"] .aiv-drawer-body :is(table th, table td, .log-bots th, .log-bots td) {
+  border-bottom: 1px solid var(--line-2);
+  border-top: 0;
+  color: var(--ink);
+  padding: 12px 12px 12px 0;
+  vertical-align: top;
+}
+
+:root[data-look="new"] .aiv-drawer-body :is(table thead th, .log-bots thead th) {
+  border-bottom-color: var(--line-1);
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  padding-bottom: 8px;
+  padding-top: 0;
+  vertical-align: bottom;
+}
+
+:root[data-look="new"] .aiv-drawer-body :is(table, .log-bots) caption {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  padding-bottom: 8px;
+}
+
+:root[data-look="new"] .aiv-drawer-body table.app-table {
+  border-collapse: collapse;
+  display: table;
+  width: 100%;
+}
+
+:root[data-look="new"] .aiv-drawer-body .severity-filter {
+  background: var(--surface-well);
+  border: 0;
+  border-radius: 8px;
+  gap: 2px;
+  padding: 2px;
+}
+
+:root[data-look="new"] .aiv-drawer-body .severity-filter button {
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 28px;
+  padding: 0 10px;
+}
+
+:root[data-look="new"] .aiv-drawer-body .severity-filter button[aria-pressed="true"] {
+  background: var(--surface-card);
+  box-shadow: 0 0 0 1px var(--line-1);
+  color: var(--ink);
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-table-wrap {
+  margin: 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-grid th[scope="row"] {
+  min-width: 140px;
+  overflow-wrap: anywhere;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-metrics {
+  background: var(--surface-well);
+  border: 0;
+  border-radius: 8px;
+  gap: 8px;
+  padding: 8px;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-metrics > div {
+  background: var(--surface-card);
+  border-radius: 6px;
+  padding: 12px 16px;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-metrics strong {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 400;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-metrics span {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-sov {
+  margin: 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-sov li {
+  color: var(--ink);
+  font-size: 14px;
+  grid-template-columns: minmax(96px, 160px) minmax(0, 1fr) minmax(0, auto);
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-sov li > span:last-child {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-bar {
+  background: var(--line-2);
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-bar span {
+  background: var(--ink-3);
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-sov li[data-brand] .aiv-bar span {
+  background: var(--accent-line);
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-recs ol {
+  gap: 16px;
+  margin: 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-recs li::marker {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-recs strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-insights {
+  gap: 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-insights li + li {
+  border-top: 1px solid var(--line-2);
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-insights button {
+  border-radius: 6px;
+  gap: 4px;
+  padding: 14px 12px;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-insights strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-insights span {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-tag-list {
+  gap: 0;
+  list-style: none;
+  padding: 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-tag-list > li {
+  border-bottom: 1px solid var(--line-2);
+  color: var(--ink);
+  font-size: 14px;
+  padding: 10px 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-answer {
+  border-bottom: 1px solid var(--line-2);
+  padding: 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-answer + .aiv-answer {
+  margin-top: -12px;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-answer summary {
+  color: var(--ink);
+  font-size: 14px;
+  padding: 12px 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-answer[open] {
+  padding-bottom: 12px;
+}
+
+:root[data-look="new"] .aiv-drawer-body p .text-button {
+  color: var(--accent);
+  font-size: inherit;
+  font-weight: 500;
+  padding: 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-answer summary::marker {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-engine-list li {
+  border-bottom-color: var(--line-2);
+  padding: 12px 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-answers-title {
+  margin-top: 8px;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-answer-text strong {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-answer-text p {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-gpt-totals div {
+  background: var(--surface-well);
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-gpt-totals dt {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-gpt-totals dd {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 400;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-gpt-row {
+  border-top-color: var(--line-2);
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-gpt-searches li {
+  background: var(--surface-well);
+  border: 0;
+  border-radius: 4px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+:root[data-look="new"] .aiv-drawer-body label {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
 @media (max-width: 720px) {
   :root[data-look="new"] .aiv-nl-named li {
     grid-template-columns: minmax(0, 1fr) 80px 40px;
@@ -877,6 +1258,8 @@
   :root[data-look="new"] .aiv-nl-table .aiv-dot-col,
   :root[data-look="new"] .aiv-nl-table .aiv-instead {
     font-size: 13px;
+    min-width: 0;
+    text-align: start;
     width: auto;
   }
 

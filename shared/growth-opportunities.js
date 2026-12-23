@@ -67,7 +67,7 @@ export function growthOpportunitiesBriefLines(growth = {}) {
     );
     if (item.draftBrief?.sections?.length) lines.push(`   Sections: ${item.draftBrief.sections.join(" | ")}`);
     lines.push(`   Guardrail: ${item.guardrail || "Keep it a draft until someone reviews and approves it."}`);
-    lines.push(`   Acceptance check: ${item.acceptance}`);
+    lines.push(`   Done when: ${item.acceptance}`);
   }
   lines.push("");
   return lines;

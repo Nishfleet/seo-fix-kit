@@ -27,7 +27,7 @@ import { cleanCommentBody, portalDiscussionHtml, withPortalDiscussion } from "..
 import { distinctFixes } from "../../shared/fix-patterns.js";
 import { proposalScore } from "../../shared/proposal-scope.js";
 import { PROPOSAL_ANSWERS, cleanNextStepOn, followUpDue } from "../../shared/proposal-follow-up.js";
-import { emailButton, emailText } from "../../shared/email-layout.js";
+import { emailButton, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { REPORT_LANGUAGES } from "../../shared/report-language.js";
 import { buildWhiteLabelReportHtml } from "../../shared/white-label-report.js";
@@ -167,16 +167,18 @@ async function prospectReportIds(env, owner) {
 const HISTORY_WEEKS = 12;
 const WEEK_MS = 7 * 86_400_000;
 
+const HISTORY_POINTS = 24;
+
 function addWeeklyScore(client, row, nowMs) {
   if (row.served_error || row.score == null) return;
-  const week = Math.floor((nowMs - Date.parse(row.created_at)) / WEEK_MS);
-  if (!(week >= 0 && week < HISTORY_WEEKS) || client.weeks.has(week)) return;
-  client.weeks.set(week, { at: row.created_at, score: Number(row.score) });
+  const age = nowMs - Date.parse(row.created_at);
+  if (!(age >= 0 && age < HISTORY_WEEKS * WEEK_MS) || client.weeks.length >= HISTORY_POINTS) return;
+  client.weeks.push({ at: row.created_at, score: Number(row.score) });
 }
 
-function weeklyHistory(weeks) {
-  if (weeks.size < 3) return [];
-  return [...weeks.entries()].sort(([a], [b]) => b - a).map(([, point]) => point);
+function weeklyHistory(points) {
+  if (points.length < 2) return [];
+  return [...points].reverse();
 }
 
 export async function listAgencyClients(request, env) {
@@ -241,7 +243,7 @@ export async function listAgencyClients(request, env) {
       lastScore: row.served_error ? null : row.score,
       lastNotScored: Boolean(row.served_error),
       previousScore: null,
-      weeks: new Map(),
+      weeks: [],
       lastReportId: row.id,
       lastAuditAt: row.created_at,
       reports: 0,
@@ -553,6 +555,10 @@ export async function addPortalUser(request, env, params) {
       const bodyHtml = escapeHtml(t("inviteBody", { agency: "{agency}", host: "{host}" }))
         .replace("{agency}", escapeHtml(agency))
         .replace("{host}", `<strong>${escapeHtml(host)}</strong>`);
+      const signInHtml = escapeHtml(t("inviteSignIn", { email: "{email}" })).replace(
+        "{email}",
+        () => `<strong>${escapeHtml(userEmail)}</strong>`
+      );
       invited = await sendWorkerEmailWithRetry(env, {
         sender,
         brand: clientEmailBrand(branding, sender),
@@ -561,8 +567,8 @@ export async function addPortalUser(request, env, params) {
         subject: t("inviteSubject", { agency }),
         preheader: t("invitePreheader", { host }),
         tag: "client-portal-invite",
-        text: `${bodyLine}\n\n${t("inviteSignIn")} ${portalUrl}`,
-        html: `${emailText(bodyHtml, { html: true })}${emailButton(portalUrl, t("inviteCta"), clientLayoutText(t))}${emailText(t("inviteSignIn"), { size: 14, tone: "muted" })}`
+        text: `${bodyLine}\n\n${t("inviteSignIn", { email: userEmail })}\n${portalUrl}`,
+        html: `${emailHeading(t("inviteSubject", { agency }))}${emailText(bodyHtml, { html: true })}${emailButton(portalUrl, t("inviteCta"), clientLayoutText(t), { accent: branding.brandColor || "" })}${emailText(signInHtml, { html: true, size: 14, tone: "muted" })}`
       }).then(
         () => true,
         () => false
@@ -980,8 +986,10 @@ export async function showProposal(request, env, params, origin, ctx) {
       portalMessageHtml({
         branding,
         origin,
+        label: clientText("en", "proposalEyebrow"),
         title: "This proposal isn’t available",
-        message: "This proposal link was not found or was withdrawn. Ask the sender for a new link."
+        message: "This proposal link was not found or was withdrawn. Ask the sender for a new link.",
+        social: { title: clientText("en", "proposalEyebrow"), description: clientText("en", "proposalNotFound") }
       }),
       404
     );
@@ -1433,12 +1441,15 @@ export async function clientPortal(request, env, _params, origin, ctx) {
   const [action, value] = rest;
   if (request.method === "POST" && action === "login") {
     const form = await request.formData().catch(() => null);
-    const userEmail = normalizeEmail(String(form?.get("email") || ""));
+    const typed = String(form?.get("email") || "")
+      .trim()
+      .slice(0, 254);
+    const userEmail = normalizeEmail(typed);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail)) {
-      return htmlResponse(login({ error: clientText(workspaceLocale.language, "enterEmail") }), 400);
+      return htmlResponse(login({ error: clientText(workspaceLocale.language, "enterEmail"), email: typed }), 400);
     }
     const quota = await portalLoginQuota(request, env, userEmail);
-    if (!quota.ok) return htmlResponse(login({ error: quota.error }), 429);
+    if (!quota.ok) return htmlResponse(login({ error: quota.error, email: typed }), 429);
     const userHosts = await portalHosts(env, owner, userEmail);
     if (userHosts.length && env.EMAIL) {
       const token = randomToken();
@@ -1459,16 +1470,17 @@ export async function clientPortal(request, env, _params, origin, ctx) {
       const { language } = await clientLocaleFor(env, owner, userHosts[0].host);
       const t = (key, vars) => clientText(language, key, vars);
       const note = t("loginNote", { minutes: LOGIN_MINUTES });
+      const subject = t("loginSubject", { agency: sender.brandName || branding.agencyName });
       await sendWorkerEmailWithRetry(env, {
         sender,
         brand: clientEmailBrand(branding, sender),
         to: userEmail,
         language,
-        subject: t("loginSubject", { agency: sender.brandName || branding.agencyName }),
+        subject,
         preheader: t("loginPreheader", { minutes: LOGIN_MINUTES }),
         tag: "client-portal-login",
         text: `${t("loginCta")}: ${link}\n\n${note}`,
-        html: `${emailButton(link, t("loginCta"), clientLayoutText(t))}${emailText(note, { size: 14, tone: "muted" })}`
+        html: `${emailHeading(subject)}${emailButton(link, t("loginCta"), clientLayoutText(t), { accent: branding.brandColor || "" })}${emailFootnote(note)}`
       }).catch((error) => console.error("Client portal sign-in email failed", owner, error?.message || error));
     }
     return htmlResponse(login({ sent: true, email: userEmail }));
@@ -1488,7 +1500,7 @@ export async function clientPortal(request, env, _params, origin, ctx) {
       ? await env.WAITLIST_DB.prepare(`SELECT email FROM client_portal_tokens WHERE token_hash = ?`).bind(hash).first()
       : null;
     if (!row) {
-      return htmlResponse(login({ error: clientText(workspaceLocale.language, "linkExpired") }), 401);
+      return htmlResponse(login({ notice: clientText(workspaceLocale.language, "linkExpired") }), 401);
     }
     const session = randomToken();
     await env.WAITLIST_DB.batch([
@@ -1637,7 +1649,13 @@ async function portalDecision(request, env, ctx, { owner, hosts, reportId, brand
   const expected = await portalCsrf(request);
   if (!expected || !constantTimeEqual(String(form?.get("csrf") || ""), expected)) {
     return htmlResponse(
-      portalMessageHtml({ branding, origin, title: "Request refused", message: "Reload the report and try again." }),
+      portalMessageHtml({
+        branding,
+        origin,
+        title: "Request refused",
+        message: "Reload the report and try again.",
+        action: { href: base, label: clientText("en", "backToReports") }
+      }),
       403
     );
   }
@@ -1655,7 +1673,13 @@ async function portalDecision(request, env, ctx, { owner, hosts, reportId, brand
     .first();
   if (!row || !hosts.some((item) => item.host === row.target_host)) {
     return htmlResponse(
-      portalMessageHtml({ branding, origin, title: "Fix not available", message: "Ask your agency for an update." }),
+      portalMessageHtml({
+        branding,
+        origin,
+        title: "Fix not available",
+        message: "Ask your agency for an update.",
+        action: { href: base, label: clientText("en", "backToReports") }
+      }),
       404
     );
   }
@@ -1721,7 +1745,8 @@ async function portalReport(request, env, { owner, hosts, reportId, branding, or
         origin,
         locale,
         title: clientText(locale.language, "reportUnavailable"),
-        message: clientText(locale.language, "askUpdate")
+        message: clientText(locale.language, "askUpdate"),
+        action: { href: base, label: clientText(locale.language, "backToReports") }
       }),
       404
     );

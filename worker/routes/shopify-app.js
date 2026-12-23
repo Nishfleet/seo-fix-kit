@@ -42,7 +42,7 @@ function page(title, body, { status = 200, cookies = [], refresh = "" } = {}) {
 const failure = (message, status = 400) =>
   page(
     "Shopify install didn't finish",
-    `<p>${escapeHtml(message)}</p><p class="small">Open SEO Fix Kit again from Apps in your Shopify admin to try again. Still stuck? Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>`,
+    `<p>${escapeHtml(message)}</p><p class="small">Open SEO Fix Kit again from Apps in your Shopify admin to try again.</p><div class="row"><a class="button secondary" href="mailto:support@seofixkit.com?subject=Shopify%20install">Contact support</a><a class="button primary" href="https://admin.shopify.com/" target="_top">Back to Shopify admin</a></div>`,
     {
       status,
       cookies: [clearState]

@@ -229,7 +229,7 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
   await page.locator(".report-header").getByLabel("More actions").click();
   const download = page.waitForEvent("download");
   await page.getByRole("group", { name: "Export problems" }).getByRole("button", { name: "Download CSV" }).click();
-  expect((await download).suggestedFilename()).toMatch(/problems\.csv$/);
+  expect((await download).suggestedFilename()).toMatch(/^acme-widgets\.example-problems-\d{4}-\d{2}-\d{2}\.csv$/);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(rows).toHaveCount(5);
@@ -1319,7 +1319,15 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   const next = page.getByRole("dialog", { name: "What to do next" });
   await expect(next.getByText(/Get covered on g2\.com/)).toBeVisible();
   await expect(next.getByRole("heading", { name: "How answers talk about you" })).toBeVisible();
+  await expect(next.getByRole("heading", { name: "What to do next" })).toHaveCount(1);
   await next.getByRole("button", { name: "Close" }).click();
+
+  await more.click();
+  await page.getByRole("button", { name: /^Insights/ }).click();
+  await insights.getByRole("button", { name: /^Questions AI suggests next/ }).click();
+  const followUps = page.getByRole("dialog", { name: "Questions AI suggests next" });
+  await expect(followUps.getByRole("region", { name: "Questions AI suggests next" })).toBeVisible();
+  await followUps.getByRole("button", { name: "Close" }).click();
 
   await page.getByRole("button", { name: "Add questions" }).click();
   const settings = page.getByRole("dialog", { name: "Questions and settings" });
@@ -1603,7 +1611,7 @@ test("the busy report in the new look keeps the list in view and counts history 
   const focal = page.getByRole("region", { name: "Score and what to fix first" });
   await expect(focal.getByText(/^8 open problems/)).toBeVisible();
   if (!isMobile) await expect(page.locator("li.rnl-row").first()).toBeInViewport();
-  const collections = focal.getByRole("button", { name: /^Show only \/collections: 96 pages/ });
+  const collections = focal.getByRole("button", { name: /^\/collections 96 pages/ });
   await collections.click();
   await expect(collections).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("tab", { name: /^To fix \d+$/ })).not.toHaveText(/To fix\s*8$/);

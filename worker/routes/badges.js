@@ -1,7 +1,7 @@
 import { escapeHtml } from "../../shared/html.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
-import { publicAssetHead, siteFooter, siteHeader } from "./pages.js";
+import { notFoundHtml, publicAssetHead, siteFooter, siteHeader } from "./pages.js";
 
 const BADGE_ID = /^[a-f0-9]{20}$/;
 const HISTORY_LIMIT = 12;
@@ -52,12 +52,27 @@ export function scoreTone(score) {
   return { color: "#c2410c", label: "needs work" };
 }
 
-export function badgeSvg(score) {
-  const value = typeof score === "number" ? `${score}/100` : "pending";
-  const tone = scoreTone(score);
-  const left = 92;
-  const right = 58;
-  const width = left + right;
+const BADGE_MARK = `<g transform="translate(5 5) scale(.21875)"><rect width="64" height="64" rx="14" fill="#0f7a56"/><g fill="#fff">${[
+  [10, 10, 0.22],
+  [26, 10, 0.22],
+  [42, 10, 1],
+  [10, 26, 1],
+  [26, 26, 0.22],
+  [42, 26, 1],
+  [10, 42, 0.22],
+  [26, 42, 1],
+  [42, 42, 0.22]
+]
+  .map(([x, y, o]) => `<rect x="${x}" y="${y}" width="12" height="12" rx="3.5"${o < 1 ? ` fill-opacity="${o}"` : ""}/>`)
+  .join("")}</g></g>`;
+
+/** @param {number | null} score @param {{ note?: string }} [options] */
+export function badgeSvg(score, { note = "" } = {}) {
+  const value = note || (typeof score === "number" ? `${score}/100` : "pending");
+  const tone = note ? { color: "#5b6b63" } : scoreTone(score);
+  const width = 150;
+  const left = note ? 24 : 92;
+  const right = width - left;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="24" viewBox="0 0 ${width} 24" role="img" aria-label="SEO Fix Kit score: ${value}">
   <title>SEO Fix Kit score: ${value}</title>
   <clipPath id="r"><rect width="${width}" height="24" rx="5"/></clipPath>
@@ -65,14 +80,14 @@ export function badgeSvg(score) {
     <rect width="${left}" height="24" fill="#0b1712"/>
     <rect x="${left}" width="${right}" height="24" fill="${tone.color}"/>
   </g>
-  <g fill="#98f0cc">
-    <rect x="8" y="7" width="2.6" height="2.6" rx=".5"/><rect x="11.7" y="7" width="2.6" height="2.6" rx=".5" opacity=".35"/><rect x="15.4" y="7" width="2.6" height="2.6" rx=".5"/>
-    <rect x="8" y="10.7" width="2.6" height="2.6" rx=".5" opacity=".35"/><rect x="11.7" y="10.7" width="2.6" height="2.6" rx=".5"/><rect x="15.4" y="10.7" width="2.6" height="2.6" rx=".5" opacity=".35"/>
-    <rect x="8" y="14.4" width="2.6" height="2.6" rx=".5"/><rect x="11.7" y="14.4" width="2.6" height="2.6" rx=".5" opacity=".35"/><rect x="15.4" y="14.4" width="2.6" height="2.6" rx=".5"/>
-  </g>
+  ${BADGE_MARK}
   <g fill="#fff" font-family="Inter,-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" font-weight="600">
-    <text x="24" y="16">SEO Fix Kit</text>
-    <text x="${left + right / 2}" y="16" text-anchor="middle">${value}</text>
+    ${
+      note
+        ? ""
+        : `<text x="24" y="16">SEO Fix Kit</text>
+    `
+    }<text x="${left + right / 2}" y="16" text-anchor="middle">${value}</text>
   </g>
 </svg>`;
 }
@@ -138,11 +153,28 @@ export async function revokeScoreBadge(request, env, params) {
 export async function serveBadgeSvg(request, env, params) {
   const badge = await activeBadge(env, String(params.file || "").replace(/\.svg$/, ""));
   const [latest] = badge ? await scoreHistory(env, badge, 1).then((rows) => rows.slice(-1)) : [];
-  return new Response(badge ? badgeSvg(latest ? Number(latest.score) : null) : badgeSvg(null), {
-    status: badge ? 200 : 404,
+  return new Response(
+    badge ? badgeSvg(latest ? Number(latest.score) : null) : badgeSvg(null, { note: "no longer shared" }),
+    {
+      status: badge ? 200 : 404,
+      headers: secureHeaders({
+        "content-type": "image/svg+xml; charset=utf-8",
+        "cache-control": "public, max-age=3600, stale-while-revalidate=86400",
+        "access-control-allow-origin": "*"
+      })
+    }
+  );
+}
+
+/** @param {Request} request @param {any} env */
+export async function maintenanceBadgeSvg(request, env) {
+  const file = new URL(request.url).pathname.slice("/badge/".length);
+  const served = await serveBadgeSvg(request, env, { file }).catch(() => null);
+  if (served) return served;
+  return new Response(badgeSvg(null, { note: "SEO score" }), {
     headers: secureHeaders({
       "content-type": "image/svg+xml; charset=utf-8",
-      "cache-control": "public, max-age=3600, stale-while-revalidate=86400",
+      "cache-control": "public, max-age=60",
       "access-control-allow-origin": "*"
     })
   });
@@ -208,6 +240,7 @@ const MARK_SVG = `<svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="t
 export function scoreCardHtml({ host, points, origin = "https://seofixkit.com" }) {
   const { latest, first, score, change } = scoreSummary(points);
   const tone = scoreTone(score);
+  const trendColor = change < 0 ? "#5b6b63" : "#0f7a56";
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -218,17 +251,18 @@ export function scoreCardHtml({ host, points, origin = "https://seofixkit.com" }
       html, body { margin: 0; width: 1200px; height: 630px; }
       body { background: #f6f4ee; color: #0b0f0d; display: flex; flex-direction: column; font-family: "Inter Card", Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; justify-content: space-between; padding: 64px 72px; }
       .top { align-items: center; display: flex; gap: 18px; font-size: 30px; font-weight: 700; }
-      .host { font-size: ${host.length > 26 ? 46 : 64}px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .host { font-size: ${host.length > 34 ? 36 : host.length > 26 ? 46 : 64}px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .row { align-items: flex-end; display: flex; gap: 40px; }
       .score { color: #0b0f0d; font-size: 220px; font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: -0.05em; line-height: 0.8; }
       .out { color: #5b6b63; font-size: 48px; font-weight: 600; margin-left: -24px; }
+      .empty { color: #5b6b63; font-size: 72px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
       .change { background: #dcefe5; border-radius: 999px; color: #0f7a56; font-size: 36px; font-weight: 700; padding: 10px 26px; white-space: nowrap; }
       .foot { color: #5b6b63; display: flex; font-size: 28px; justify-content: space-between; }
       .tone { align-items: center; color: #5b6b63; display: inline-flex; font-size: 28px; font-weight: 600; gap: 12px; margin-bottom: 18px; }
       .tone::before { background: ${tone.color}; border-radius: 50%; content: ""; height: 16px; width: 16px; }
-      .trend { align-self: flex-end; color: #0f7a56; height: 176px; margin-left: auto; min-width: 0; position: relative; width: 360px; }
+      .trend { align-self: flex-end; color: ${trendColor}; height: 176px; margin-left: auto; min-width: 0; position: relative; width: 360px; }
       .trend svg { display: block; height: 100%; width: 100%; }
-      .score-trend-dot { background: #0f7a56; border: 3px solid #f6f4ee; border-radius: 50%; height: 12px; position: absolute; width: 12px; box-sizing: content-box; transform: translate(-3px, -3px); }
+      .score-trend-dot { background: ${trendColor}; border: 3px solid #f6f4ee; border-radius: 50%; height: 12px; position: absolute; width: 12px; box-sizing: content-box; transform: translate(-3px, -3px); }
     </style>
   </head>
   <body>
@@ -236,13 +270,17 @@ export function scoreCardHtml({ host, points, origin = "https://seofixkit.com" }
     <div>
       <p class="host">${escapeHtml(host)}</p>
       <div class="row">
-        <span class="score">${latest ? score : "–"}</span><span class="out">/100</span>
+        ${latest ? `<span class="score">${score}</span><span class="out">/100</span>` : `<span class="empty">No score yet</span>`}
         ${change > 0 ? `<span class="change">+${change} points</span>` : latest ? `<span class="tone">${tone.label === "ok" ? "Room to improve" : tone.label === "good" ? "Good" : "Needs work"}</span>` : ""}
         <div class="trend">${sparkline(points.map((point) => ({ score: Number(point.score) })))}</div>
       </div>
     </div>
     <div class="foot"><span>${
-      change > 0 && first ? `SEO score since ${escapeHtml(formatDate(first.created_at))}` : "Latest SEO score"
+      change > 0 && first
+        ? `SEO score since ${escapeHtml(formatDate(first.created_at))}`
+        : latest
+          ? "Latest SEO score"
+          : "The first score appears after the next check"
     }</span><span>seofixkit.com</span></div>
   </body>
 </html>`;
@@ -347,7 +385,7 @@ async function renderScoreCard(env, html) {
   }
 }
 
-const SCORE_CARD_DESIGN = "2";
+const SCORE_CARD_DESIGN = "3";
 
 export function scoreCardVersion(points = []) {
   let hash = 2166136261;
@@ -360,9 +398,9 @@ export function scoreCardVersion(points = []) {
 const scoreCardKey = (id) => `score-cards/${id}.png`;
 
 export async function serveScoreCard(request, env, params, origin) {
+  const fallback = () => Response.redirect(`${origin}/og-image.png`, 302);
   const badge = await activeBadge(env, params.id);
-  if (!badge)
-    return new Response("Not found", { status: 404, headers: secureHeaders({ "content-type": "text/plain" }) });
+  if (!badge) return fallback();
   const points = await scoreHistory(env, badge);
   const version = scoreCardVersion(points);
   const key = scoreCardKey(badge.id);
@@ -370,7 +408,6 @@ export async function serveScoreCard(request, env, params, origin) {
     "content-type": "image/png",
     "cache-control": "public, max-age=3600, stale-while-revalidate=86400"
   });
-  const fallback = () => Response.redirect(`${origin}/og-image.png`, 302);
   const cached = await env.REPORTS?.get(key).catch(() => null);
   if (cached?.customMetadata?.version === version) return new Response(cached.body, { headers });
   if (!env.BROWSER) return fallback();
@@ -388,7 +425,14 @@ export async function serveScoreCard(request, env, params, origin) {
 export async function showScorePage(request, env, params, origin) {
   const badge = await activeBadge(env, params.id);
   if (!badge) {
-    return new Response("Not found", { status: 404, headers: secureHeaders({ "content-type": "text/plain" }) });
+    return new Response(notFoundHtml(origin), {
+      status: 404,
+      headers: secureHeaders({
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow"
+      })
+    });
   }
   const points = await scoreHistory(env, badge);
   return new Response(scorePageHtml(origin, { id: badge.id, host: badge.target_host, points }), {

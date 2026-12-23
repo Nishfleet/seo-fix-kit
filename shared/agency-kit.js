@@ -11,6 +11,7 @@ import {
   implementationLine,
   metric,
   normalizeBrandingInput,
+  socialMeta,
   sourceNote,
   withAbsoluteLogo
 } from "./white-label-report.js";
@@ -196,12 +197,13 @@ const PAGE_CSS = `<style>
   .intake-form .trap { left: -9999px; position: absolute; }
 </style>`;
 
-function page({ title, branding, origin, body, t = clientTranslator("en"), label = "" }) {
+function page({ title, branding, origin, body, t = clientTranslator("en"), label = "", social = null }) {
   const brand = withAbsoluteLogo(normalizeBrandingInput(branding), origin);
   return fullHtml({
     title,
     branding: brand,
     language: t.language,
+    social: social ? socialMeta({ branding: brand, ...social }) : "",
     body: `${PAGE_CSS}<main class="shell">${brandHeader(brand, t, label)}${body}</main>`
   });
 }
@@ -244,12 +246,22 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
     !proposal.answer && !String(proposal.nextStep || "").trim() && bookDay
       ? formatClientDate(bookDay, { locale: /^en\b/i.test(bookTag) ? "en-GB" : bookTag, timeZone: "UTC", time: false })
       : "";
+  const scoreTo = proposal.projectedScore ?? proposal.score;
+  const ogScore =
+    proposal.score == null
+      ? ""
+      : `${t("seoScore")} ${proposal.score}${scoreTo != null && scoreTo !== proposal.score ? ` → ${scoreTo}` : ""}`;
+  const ogPrice = Number(proposal.priceCents) > 0 ? formatMoney(proposal.priceCents, proposal.currency) : "";
   return page({
     title: t("proposalTitle", { title: proposal.title, client }),
     branding: brand,
     origin,
     t,
     label: t("proposalEyebrow"),
+    social: {
+      title: client && !namedInTitle ? t("proposalTitle", { title: proposal.title, client }) : proposal.title,
+      description: [ogScore, ogPrice].filter(Boolean).join(" · ") || t("proposalBy", { agency: brand.agencyName })
+    },
     body: `
     <section class="cover">
       <div>
@@ -264,7 +276,6 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       ${metric(t("scoreToday"), `${proposal.score ?? 0}/100`)}
       ${metric(t("fixesInScope"), items.length)}
       ${metric(t("critical"), items.filter((item) => item.severity === "critical").length)}
-      ${metric(t("price"), formatMoney(proposal.priceCents, proposal.currency)).replace('class="metric', 'class="nl-only metric')}
       ${metric(t("site"), proposal.host)}
     </section>
     <section class="section">
@@ -303,7 +314,8 @@ export function portalLoginHtml({
   minutes = 15,
   locale = null,
   confirm = "",
-  email = ""
+  email = "",
+  notice = ""
 }) {
   const brand = normalizeBrandingInput(branding);
   const t = clientTranslator(locale?.language);
@@ -312,6 +324,7 @@ export function portalLoginHtml({
     branding: brand,
     origin,
     t,
+    label: t("clientPortal"),
     body: `
     <section class="section${sent && !confirm ? " cl-message" : ""}">
       <div class="section-title"><p class="eyebrow">${escapeHtml(t("clientPortal"))}</p><h2>${escapeHtml(t(sent && !confirm ? "checkEmail" : "signInTitle"))}</h2></div>
@@ -324,10 +337,11 @@ export function portalLoginHtml({
             ? `<p class="notice">${escapeHtml(email ? t("linkSentTo", { email, minutes }) : t("linkSent", { minutes }))}</p>
       <p class="cl-again"><a href="${escapeHtml(action)}">${escapeHtml(t("useDifferentEmail"))}</a></p>`
             : `<form class="portal-form" method="post" action="${escapeHtml(action)}">
+        ${notice ? `<p class="notice" role="status">${escapeHtml(notice)}</p>` : ""}
         <label for="portal-email">${escapeHtml(t("workEmail"))}</label>
-        <input id="portal-email" name="email" type="email" autocomplete="email" dir="ltr" required />
+        <input id="portal-email" name="email" type="email" autocomplete="email" dir="ltr"${email ? ` value="${escapeHtml(email)}"` : ""} required${error ? ' aria-invalid="true" aria-describedby="portal-email-error"' : ""} />
         <button type="submit">${escapeHtml(t("emailLink"))}</button>
-        ${error ? `<p class="error">${escapeHtml(error)}</p>` : ""}
+        ${error ? `<p class="error" id="portal-email-error" role="alert">${escapeHtml(error)}</p>` : ""}
       </form>`
       }
     </section>`
@@ -376,6 +390,7 @@ export function portalHomeHtml({ branding = {}, origin = "", base, email, client
     branding: brand,
     origin,
     t,
+    label: t("clientPortal"),
     body: `
     <section class="cover"><div><p class="eyebrow">${escapeHtml(t("clientPortal"))}</p><h1>${escapeHtml(t("yourReports"))}</h1><p class="client-line">${escapeHtml(t("signedInAs", { email }))}</p></div></section>
     ${sections.join("") || `<section class="section"><p class="muted">${escapeHtml(t("nothingShared"))}</p></section>`}
@@ -440,14 +455,28 @@ export function portalFixesHtml({ fixes = [], action, csrf, notice = "" }) {
     </section>`;
 }
 
-export function portalMessageHtml({ branding = {}, origin = "", title, message, locale = null }) {
+export function portalMessageHtml({
+  branding = {},
+  origin = "",
+  title,
+  message,
+  locale = null,
+  label = "",
+  social = null,
+  action = null
+}) {
   const t = clientTranslator(locale?.language);
+  const link = action?.href
+    ? `<p class="cl-again"><a href="${escapeHtml(action.href)}">${escapeHtml(action.label || t("backToReports"))}</a></p>`
+    : "";
   return page({
     title,
     branding,
     origin,
     t,
-    body: `<section class="section cl-message"><div class="section-title"><h2>${escapeHtml(title)}</h2></div><p>${escapeHtml(message)}</p></section>`
+    label: label || t("clientPortal"),
+    social,
+    body: `<section class="section cl-message"><div class="section-title"><h2>${escapeHtml(title)}</h2></div><p>${escapeHtml(message)}</p>${link}</section>`
   });
 }
 

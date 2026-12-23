@@ -20,7 +20,7 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .cover p { font-size: 15px; line-height: 1.55; }
   ${N} .client-line { color: var(--muted) !important; font-weight: 500; margin-bottom: 8px !important; }
   ${N} .client-line:has(+ .client-host) { margin-bottom: 0 !important; }
-  ${N} .client-host { font-size: 14px; font-weight: 400; }
+  ${N} .client-host { font-size: 14px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   ${N} .eyebrow { color: var(--muted) !important; font-size: 13px !important; font-weight: 500; letter-spacing: 0; margin: 0 0 6px !important; text-transform: none; }
   ${N} .score-card { align-items: flex-end; background: none; border: 0; border-inline-start: 1px solid var(--line); border-radius: 0; color: var(--ink); justify-content: flex-start; min-height: 0; padding: 0 0 0 24px; text-align: end; }
   ${N} .score-card span, ${N} .score-card small { color: var(--muted); font-size: 13px; font-weight: 500; }
@@ -28,6 +28,11 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .meta-grid { border-top: 1px solid var(--line); gap: 0; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin: 0; }
   ${N} .metric { background: none; border: 0; border-inline-start: 1px solid var(--line); border-radius: 0; padding: 14px 16px; }
   ${N} .metric:first-child { border-inline-start: 0; padding-inline-start: 0; }
+  ${N} .meta-grid.cl-history { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  @media screen and (max-width: 780px) {
+    ${N} .meta-grid.cl-history { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    ${N} .cl-history .metric:nth-child(4) { border-inline-start: 0; padding-inline-start: 0; }
+  }
   ${N} .metric strong { font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
   ${N} .metric span { font-size: 13px; font-weight: 500; margin-top: 2px; }
   ${N} .section { padding: 28px 0; }
@@ -73,6 +78,8 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .nl-only { display: revert; }
   ${N} .brand-lockup .nl-only { display: block; }
   ${N} .pages-table td:first-child { overflow-wrap: anywhere; }
+  ${N} .pages-table .cl-num { white-space: nowrap; width: auto; }
+  ${N} .pages-table .cl-problems { padding-inline-end: 16px; }
   ${N} .eyebrow { color: var(--muted) !important; font-weight: 600; }
   ${N} .cover:has(+ .cl-top) .score-card, ${N} .shell > .meta-grid:not(.proposal-meta), ${N} .shell > .meta-grid:not(.proposal-meta) + .source-note, ${N} .cl-old, ${N} .cl-old + .source-note { display: none; }
   ${N} .cover:has(+ .cl-top) { grid-template-columns: 1fr; padding-bottom: 20px; }
@@ -133,6 +140,7 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .cl-signout button { min-height: 32px; }
   ${N} .proposal-meta .metric:first-child, ${N} .proposal-meta .metric:last-child { display: none; }
   ${N} .proposal-meta .metric:nth-child(2) { border-inline-start: 0; padding-inline-start: 0; }
+  ${N} .proposal-meta { grid-template-columns: repeat(auto-fill, minmax(140px, 180px)); }
   ${N} .score-card > :not(.cl-move) { display: none; }
   ${N} .score-card .cl-move { align-items: baseline; display: flex; gap: 10px; }
   ${N} .cl-move b { color: var(--muted); font-size: 32px; font-weight: 600; }
@@ -146,7 +154,13 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .shell:has(.portal-form, .password-form, .cl-message) .cover h1 { font-size: 22px; }
   ${N} .shell:has(.portal-form, .password-form, .cl-message) :is(.portal-form, .password-form) { max-width: none; }
   ${N} .shell:has(.portal-form, .password-form, .cl-message) :is(.portal-form button, .password-form button) { justify-self: stretch; width: 100%; }
-  ${N} .password-form div { display: grid; gap: 10px; }
+  ${N} .password-form { display: grid; gap: 8px; }
+  ${N} .password-form label { margin-bottom: 0; }
+  ${N} .password-form div { display: contents; }
+  ${N} .password-form .hint { margin: 0; }
+  ${N} :is(.portal-form, .password-form) button { margin-top: 4px; order: 1; }
+  ${N} :is(.portal-form, .password-form) .error { color: #b3261e !important; font-size: 13px; font-weight: 500; margin: 0; }
+  ${N} :is(.portal-form, .password-form) input[aria-invalid="true"] { border-color: #b3261e; }
   ${N} .portal-form input, ${N} .password-form input { width: 100%; }
   @media (max-width: 640px) {
     ${N} .cl-top { grid-template-columns: 1fr; gap: 20px; }
@@ -159,16 +173,15 @@ export const CLIENT_LOOK_CSS = `<style>
     ${N} .cover h1 { font-size: 26px; }
     ${N} .score-card { align-items: flex-start; border-inline-start: 0; border-top: 1px solid var(--line); padding: 16px 0 0; text-align: start; }
     ${N} .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    ${N} .proposal-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    ${N} .proposal-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    ${N} .actions .cta { justify-content: center; width: 100%; }
     ${N} .metric { border-inline-start: 0; padding: 10px 0; }
+    ${N} .pages-table .cl-phone-hide { display: none; }
+    ${N} .cover h1[data-domain] { font-size: clamp(18px, calc((100vw - 40px) / (var(--cl-len) * 0.58)), 26px); white-space: nowrap; }
   }
   ${N} .cl-pdf-moved { display: none; }
-  ${N} .cl-head-row { align-items: center; display: flex; flex-wrap: wrap; gap: 12px 16px; justify-content: space-between; }
-  ${N} .cl-head-actions { margin: 0; }
+  ${N} .cl-head-actions { margin: 16px 0 0; }
   ${N} .cl-head-actions a { align-items: center; background: var(--brand); border-radius: 6px; color: #fff; display: inline-flex; font-size: 14px; font-weight: 600; min-height: 36px; padding: 0 12px; text-decoration: none; }
-  @media (max-width: 640px) {
-    ${N} .cl-head-row { display: grid; justify-content: start; }
-  }
   ${N} .actions:has(.cl-book-by) { column-gap: 12px; }
   ${N} .cl-book-by { color: var(--muted); font-size: 14px; }
 </style>`;

@@ -174,6 +174,15 @@ test("share links open with no login, honour view-only, and die when revoked or 
   assert.equal((await getSharedBrief(shareRequest("nope"), env)).status, 404);
 });
 
+test("a brief whose report lost its plan says sharing is paused, without repeating the heading", async () => {
+  const env = { REPORTS: memoryR2(), WAITLIST_DB: createTestD1(), SEOFIXKIT_TEASER_REPORTS: "true" };
+  const brief = await madeBrief(env);
+  const { share } = await shareBrief(env, OWNER, brief.id, "view", { reportId: "r1" });
+  const lapsed = await getSharedBrief(shareRequest(share.token), env);
+  assert.equal(lapsed.status, 402);
+  assert.equal((await lapsed.json()).error, "Sharing for this brief is paused. Ask the sender for a new link.");
+});
+
 test("a full list drops old idle briefs, never shared ones, and dropped briefs still open by id or link", async () => {
   const env = { REPORTS: memoryR2() };
   const brief = await madeBrief(env);

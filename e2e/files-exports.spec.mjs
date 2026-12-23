@@ -38,7 +38,7 @@ test("a Fix Pack owner downloads files that open cleanly: zip, CSV, Excel and br
     .first()
     .click();
   const zipName = (await download).suggestedFilename();
-  expect(zipName).toBe("seo-fix-kit-acme-widgets-example-2026-10-12.zip");
+  expect(zipName).toBe("acme-widgets.example-fix-kit-2026-10-12.zip");
   const entries = await readZipEntries(await saved(await download, testInfo));
   const folder = zipName.replace(/\.zip$/, "");
   const names = [...entries.keys()];
