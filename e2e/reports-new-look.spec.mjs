@@ -31,7 +31,14 @@ test("in the new look the report list shows each change, moves with J and K, and
     await expect(newest).toContainText("−6");
     await expect(page.getByRole("columnheader", { name: "To fix" })).toBeVisible();
     await expect(newest.getByRole("cell").nth(4)).toHaveText("5");
+    const gaps = await page
+      .locator("thead th.nl-num")
+      .evaluateAll((cells) => cells.map((cell) => Math.round(cell.getBoundingClientRect().width)));
+    expect(new Set(gaps).size).toBe(1);
+  } else {
+    await expect(newest.locator(".rl-sub")).toHaveText("−6 · 5 to fix");
   }
+  await expect(newest.locator(".rl-host")).toHaveCSS("font-weight", "400");
   await expect(page.getByText("1 – 2 of 2 reports")).toBeVisible();
   const listed = await (await page.request.get("/api/reports")).json();
   expect(listed.reports.map((report) => report.toFix)).toEqual([5, 5]);
@@ -81,10 +88,22 @@ test("in the new look sorting orders every report, not only the first page", asy
 
   await page.goto("/beta/reports?look=new");
   await expect(page.getByText("1 – 25 of 26 reports")).toBeVisible();
+  const previous = page.getByRole("button", { name: "Previous" });
+  const next = page.getByRole("button", { name: "Next" });
+  await expect(previous).toBeDisabled();
+  await next.click();
+  await expect(page.getByText("26 – 26 of 26 reports")).toBeVisible();
+  await expect(page.locator("tbody .rl-row")).toHaveCount(1);
+  await expect(page.locator("tbody .rl-row")).toContainText("site-25.example");
+  await expect(next).toBeDisabled();
+  await previous.click();
+  await expect(page.getByText("1 – 25 of 26 reports")).toBeVisible();
+  await expect(page.locator("tbody .rl-row")).toHaveCount(25);
+
   await page.getByRole("button", { name: "Score" }).click();
   await page.getByRole("button", { name: "Score" }).click();
   await expect(page.getByRole("row").nth(1)).toContainText("site-25.example");
-  await expect(page.getByText("1 – 26 of 26 reports")).toBeVisible();
+  await expect(page.getByText("1 – 25 of 26 reports")).toBeVisible();
 });
 
 test("in the new look an audit that hit an error page reads Not scored and the next change skips it", async ({
@@ -111,8 +130,8 @@ test("in the new look an audit that hit an error page reads Not scored and the n
   await expect(blocked).toHaveCount(1);
   await expect(blocked).toContainText("fernway.example");
   if (!isMobile) {
-    await expect(blocked.getByRole("cell").nth(2)).toHaveText("—");
-    await expect(blocked.getByRole("cell").nth(4)).toHaveText("—");
+    await expect(blocked.getByRole("cell").nth(2)).toHaveText("–");
+    await expect(blocked.getByRole("cell").nth(4)).toHaveText("–");
     await expect(page.getByRole("row").filter({ hasText: "80" })).toContainText("+8");
   }
   await page.getByRole("button", { name: "Score" }).click();
