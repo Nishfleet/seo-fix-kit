@@ -1405,9 +1405,25 @@
 .nh .access-sent button.inline-link {
   background: none;
   border: 0;
-  color: inherit;
+  color: var(--accent);
   cursor: pointer;
   font: inherit;
+  font-weight: var(--weight-medium);
   padding: 0;
+  text-decoration: none;
+}
+
+.nh .access-sent button.inline-link:hover {
   text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.nh .access-sent-title:focus {
+  outline: none;
+}
+
+.nh .landing-form .field-error {
+  color: var(--bad, #b42318);
+  font-size: 14px;
+  margin: 8px 0 0;
 }

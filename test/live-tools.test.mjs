@@ -26,7 +26,10 @@ test("every live tool is in the catalog, renders a waiting state server-side and
     const tool = FREE_TOOLS.find((item) => item.slug === slug);
     assert.ok(tool?.live, slug);
     assert.match(renderOutput(tool.generate({ url: "https://example.com" })), /press Check/);
-    assert.match(renderOutput(tool.generate({}, undefined, { error: "Nope" })), /Nope/);
+    const failed = renderOutput(tool.generate({}, undefined, { error: "Nope" }));
+    assert.match(failed, /Ready to check/);
+    assert.match(failed, /note under the address/);
+    assert.doesNotMatch(failed, /to fix/);
   }
 });
 
