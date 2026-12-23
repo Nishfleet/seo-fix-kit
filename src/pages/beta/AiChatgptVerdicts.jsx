@@ -5,7 +5,7 @@ import "./ai-chatgpt-verdicts.css";
 const VERDICTS = {
   found_not_cited: { tone: "warn", label: "Finds you, doesn't cite" },
   not_found: { tone: "bad", label: "Searches, doesn't find you" },
-  no_search: { tone: "info", label: "Doesn't search" },
+  no_search: { tone: "neutral", label: "Doesn't search" },
   unknown: { tone: "neutral", label: "Unknown" },
   cites: { tone: "good", label: "Cites you" }
 };

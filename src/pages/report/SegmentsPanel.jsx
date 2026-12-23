@@ -1,7 +1,7 @@
 import "./segments.css";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { SEGMENT_LIMIT, autoSegments, summarizeSegments } from "../../../shared/page-segments.js";
+import { SEGMENT_LIMIT, autoSegments, inSectionOrder, summarizeSegments } from "../../../shared/page-segments.js";
 import { apiRequest } from "../../api.js";
 import { formatCount } from "../../lib/format.js";
 import { TableExportMenu } from "./TableExportMenu.jsx";
@@ -138,7 +138,8 @@ export default function SegmentsPanel({ report, pages }) {
   const [error, setError] = useState("");
   const saved = query.data?.custom ? query.data.segments : null;
   const segments = saved || autoSegments(pages);
-  const rows = summarizeSegments(pages, segments, report.segmentBaseline || report.segment_baseline || null);
+  const summary = summarizeSegments(pages, segments, report.segmentBaseline || report.segment_baseline || null);
+  const rows = saved ? summary : inSectionOrder(summary);
   const canEdit = Boolean(query.data);
   if (!rows.length || (rows.length === 1 && !saved && !canEdit)) return null;
 

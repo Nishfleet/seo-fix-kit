@@ -645,6 +645,9 @@ export function DeveloperApiPanel({
     `  -d '{"url": "https://example.com/"}'`
   ].join("\n");
 
+  const secretShown = (tab === "keys" && apiTokenSecret) || (tab === "webhooks" && webhookSecret);
+  const secretSaysIt = Boolean(newLook && secretShown && developerStatus === "success" && developerMessage);
+
   if (loadError && !developerData && (tab === "keys" || tab === "webhooks"))
     return (
       <>
@@ -657,7 +660,7 @@ export function DeveloperApiPanel({
     <>
       <DeveloperTabs tab={tab} />
       {loadError && <LoadError message={loadError} onRetry={onRetry} />}
-      <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>
+      {!secretSaysIt && <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>}
       <div
         className="settings-panel"
         id="developers-panel"
@@ -762,7 +765,14 @@ export function DeveloperApiPanel({
               </form>
             )}
             {apiTokenSecret && (
-              <SecretBox title="Copy this key now. You won’t be able to see it again." value={apiTokenSecret} />
+              <SecretBox
+                title={
+                  secretSaysIt
+                    ? `${developerMessage} Copy this key now. You won’t be able to see it again.`
+                    : "Copy this key now. You won’t be able to see it again."
+                }
+                value={apiTokenSecret}
+              />
             )}
             {loading ? (
               <SkeletonRows rows={2} label="Loading API keys" />
@@ -909,7 +919,11 @@ export function DeveloperApiPanel({
             </form>
             {webhookSecret && (
               <SecretBox
-                title="Signing secret. Copy it now. You won’t be able to see it again."
+                title={
+                  secretSaysIt
+                    ? `${developerMessage} Copy the signing secret now. You won’t be able to see it again.`
+                    : "Signing secret. Copy it now. You won’t be able to see it again."
+                }
                 value={webhookSecret}
               />
             )}

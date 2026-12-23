@@ -113,22 +113,34 @@ export default function SharedBrief({ pathname }) {
   }
 
   return (
-    <main className="beta-shell shared-brief">
+    <main className={`beta-shell shared-brief${state.status === "error" ? " shared-brief-gone" : ""}`}>
       <header className="shared-brief-head">
-        <a className="app-brand" href="/">
-          SEO Fix Kit
-        </a>
+        {state.status === "error" ? (
+          <a className="shared-brief-lockup" href="/">
+            <span className="shared-brief-tile" aria-hidden="true">
+              SF
+            </span>
+            <span>
+              <strong>SEO Fix Kit</strong>
+              <span>Shared brief</span>
+            </span>
+          </a>
+        ) : (
+          <a className="app-brand" href="/">
+            SEO Fix Kit
+          </a>
+        )}
         {data && <span className="beta-eyebrow">{editable ? "Shared to write" : "Shared to view"}</span>}
       </header>
       {state.status === "error" && newLook ? (
         <section className="shared-brief-unavailable">
-          <h1>Brief unavailable</h1>
+          <h1>This brief isn’t available</h1>
           <p role="status">{state.error || "This link isn’t right. Ask the sender for a new one."}</p>
           <a href="/">Go to SEO Fix Kit</a>
         </section>
       ) : state.status === "error" ? (
-        <section className="app-card">
-          <h1>Brief unavailable</h1>
+        <section className="app-card shared-brief-error">
+          <h1>This brief isn’t available</h1>
           <StatusMessage tone="error">
             {state.error || "This link isn’t right. Ask the sender for a new one."}
           </StatusMessage>

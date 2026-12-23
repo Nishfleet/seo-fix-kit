@@ -986,8 +986,10 @@ export async function showProposal(request, env, params, origin, ctx) {
       portalMessageHtml({
         branding,
         origin,
+        label: clientText("en", "proposalEyebrow"),
         title: "This proposal isn’t available",
-        message: "This proposal link was not found or was withdrawn. Ask the sender for a new link."
+        message: "This proposal link was not found or was withdrawn. Ask the sender for a new link.",
+        social: { title: clientText("en", "proposalEyebrow"), description: clientText("en", "proposalNotFound") }
       }),
       404
     );
@@ -1439,12 +1441,15 @@ export async function clientPortal(request, env, _params, origin, ctx) {
   const [action, value] = rest;
   if (request.method === "POST" && action === "login") {
     const form = await request.formData().catch(() => null);
-    const userEmail = normalizeEmail(String(form?.get("email") || ""));
+    const typed = String(form?.get("email") || "")
+      .trim()
+      .slice(0, 254);
+    const userEmail = normalizeEmail(typed);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail)) {
-      return htmlResponse(login({ error: clientText(workspaceLocale.language, "enterEmail") }), 400);
+      return htmlResponse(login({ error: clientText(workspaceLocale.language, "enterEmail"), email: typed }), 400);
     }
     const quota = await portalLoginQuota(request, env, userEmail);
-    if (!quota.ok) return htmlResponse(login({ error: quota.error }), 429);
+    if (!quota.ok) return htmlResponse(login({ error: quota.error, email: typed }), 429);
     const userHosts = await portalHosts(env, owner, userEmail);
     if (userHosts.length && env.EMAIL) {
       const token = randomToken();
@@ -1495,7 +1500,7 @@ export async function clientPortal(request, env, _params, origin, ctx) {
       ? await env.WAITLIST_DB.prepare(`SELECT email FROM client_portal_tokens WHERE token_hash = ?`).bind(hash).first()
       : null;
     if (!row) {
-      return htmlResponse(login({ error: clientText(workspaceLocale.language, "linkExpired") }), 401);
+      return htmlResponse(login({ notice: clientText(workspaceLocale.language, "linkExpired") }), 401);
     }
     const session = randomToken();
     await env.WAITLIST_DB.batch([
@@ -1644,7 +1649,13 @@ async function portalDecision(request, env, ctx, { owner, hosts, reportId, brand
   const expected = await portalCsrf(request);
   if (!expected || !constantTimeEqual(String(form?.get("csrf") || ""), expected)) {
     return htmlResponse(
-      portalMessageHtml({ branding, origin, title: "Request refused", message: "Reload the report and try again." }),
+      portalMessageHtml({
+        branding,
+        origin,
+        title: "Request refused",
+        message: "Reload the report and try again.",
+        action: { href: base, label: clientText("en", "backToReports") }
+      }),
       403
     );
   }
@@ -1662,7 +1673,13 @@ async function portalDecision(request, env, ctx, { owner, hosts, reportId, brand
     .first();
   if (!row || !hosts.some((item) => item.host === row.target_host)) {
     return htmlResponse(
-      portalMessageHtml({ branding, origin, title: "Fix not available", message: "Ask your agency for an update." }),
+      portalMessageHtml({
+        branding,
+        origin,
+        title: "Fix not available",
+        message: "Ask your agency for an update.",
+        action: { href: base, label: clientText("en", "backToReports") }
+      }),
       404
     );
   }
@@ -1728,7 +1745,8 @@ async function portalReport(request, env, { owner, hosts, reportId, branding, or
         origin,
         locale,
         title: clientText(locale.language, "reportUnavailable"),
-        message: clientText(locale.language, "askUpdate")
+        message: clientText(locale.language, "askUpdate"),
+        action: { href: base, label: clientText(locale.language, "backToReports") }
       }),
       404
     );

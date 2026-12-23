@@ -80,4 +80,9 @@ test("the app adds the beacon only on our own host and only when Cloudflare has 
   assert.deepEqual(sources("localhost", false), ["/chat.js", "/rum.js"]);
   assert.deepEqual(sources("seofixkit.com", true), ["/chat.js", "/rum.js"]);
   assert.equal(sources("seofixkit.com", false).length, 3);
+  assert.deepEqual(
+    extraScripts("seofixkit.com", true, "/beta/brief/abc").map(({ src }) => src),
+    ["/rum.js"],
+    "the client-facing shared brief page has no support chat"
+  );
 });

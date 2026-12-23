@@ -5,6 +5,8 @@ import { redirectExport } from "../../../shared/redirect-export.js";
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { Metric } from "../../components/Metric.jsx";
 import { formatCount, formatDate } from "../../lib/format.js";
+import { shortDate } from "../../lib/look-date.js";
+import { useNewLook } from "../../lib/new-look.js";
 import { fetchReportsPage } from "../../lib/requests.js";
 import StatusMessage from "../../StatusMessage.jsx";
 
@@ -295,6 +297,7 @@ export default function MigrationPanel({ reportId, siteUrl }) {
   const [compareId, setCompareId] = useState("");
   const [extraUrls, setExtraUrls] = useState("");
   const [state, setState] = useState({ status: "idle", error: "", result: null });
+  const newLook = useNewLook();
   if (reports.isSuccess && !choices.length) return null;
 
   async function submit(event) {
@@ -332,7 +335,7 @@ export default function MigrationPanel({ reportId, siteUrl }) {
           <select onChange={(event) => setCompareId(event.target.value)} value={compareId || choices[0]?.id || ""}>
             {choices.map((item) => (
               <option key={item.id} value={item.id}>
-                {`${hostOf(item.url)}, ${formatDate(item.createdAt)}`}
+                {`${hostOf(item.url)}, ${newLook ? shortDate(item.createdAt) : formatDate(item.createdAt)}`}
               </option>
             ))}
           </select>

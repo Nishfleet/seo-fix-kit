@@ -139,3 +139,76 @@
   gap: 12px;
   margin-top: 8px;
 }
+
+.aiv-cited-list {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.aiv-cited-list > li {
+  border-bottom: 1px solid var(--line-2, var(--line));
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 0;
+}
+
+.aiv-cited-list > li:first-child {
+  border-top: 1px solid var(--line-2, var(--line));
+}
+
+.aiv-cited-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.aiv-cited-site {
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aiv-cited-facts {
+  display: grid;
+  font-size: 13px;
+  gap: 2px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  margin: 0;
+  min-width: 0;
+}
+
+.aiv-cited-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  min-width: 0;
+}
+
+.aiv-cited-facts > div:first-child,
+.aiv-cited-facts .aiv-cited-basis {
+  grid-column: 1 / -1;
+}
+
+.aiv-cited-facts dt {
+  color: var(--ink-3, var(--ink-muted));
+}
+
+.aiv-cited-facts dt::after {
+  content: ":";
+}
+
+.aiv-cited-facts dd {
+  color: var(--ink-2, var(--ink));
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

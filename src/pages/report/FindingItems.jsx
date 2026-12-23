@@ -98,7 +98,11 @@ const FindingDetails = ({ finding, plan, compact, report, affected = [] }) => (
     )}
     {report && (
       <div className="finding-actions">
-        <CopyButton className="app-button" label="Copy AI fix prompt" value={findingFixPrompt(finding, report, plan)} />
+        <CopyButton
+          className={newLookOn() ? "app-button-secondary" : "app-button"}
+          label="Copy AI fix prompt"
+          value={findingFixPrompt(finding, report, plan)}
+        />
         <small>Paste into ChatGPT, Claude, Cursor or Lovable.</small>
       </div>
     )}
