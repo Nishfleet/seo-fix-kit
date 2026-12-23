@@ -545,12 +545,12 @@ function readme(report, files, groups) {
       files.filter((file) => file.path.startsWith("code/"))
     ),
     "fixes.csv": "The same list for a spreadsheet, Trello, Jira, Asana or Linear import.",
-    "AI-PROMPT.md": "Paste into ChatGPT, Claude or Cursor and it works through the fixes in order.",
+    "AI-PROMPT.txt": "Paste into ChatGPT, Claude or Cursor and it works through the fixes in order.",
     "robots.txt.diff": "What changes in your current robots.txt, line by line. Your other rules stay as they are.",
     "robots-additions.txt": "Lines to add to your robots.txt so search and AI answer crawlers can read the site.",
     "sitemap.xml": "Every indexable page the audit found. Upload it to your site root if you have no sitemap.",
     "llms.txt":
-      "A starter llms.txt for AI tools. Check the name and the > summary line (replace it if it starts with TODO), then upload it to your site root.",
+      "A starter llms.txt for AI tools. Check the site name and the summary line that starts with >, and replace that line if it says TODO. Then upload it to your site root.",
     "broken-links.csv": "Every broken link, the page it sits on, and the error. Fix the link or add a redirect.",
     "internal-links.csv":
       "Pages that already mention a weaker page without linking to it, with the words to turn into the link.",
@@ -593,9 +593,13 @@ function readme(report, files, groups) {
   const steps = [
     "Start at the top of FIXES.md. Critical problems first.",
     codeFiles.length ? "Paste the code from code/ into each page, or hand the folder to your developer." : "",
-    rootFiles.length
-      ? `Upload the site-root ${rootFiles.length === 1 ? "file" : "files"} (${rootFiles.join(", ")}) if the list says you need ${rootFiles.length === 1 ? "it" : "them"}.`
+    rootFiles.includes("robots.txt")
+      ? files.some((file) => file.path === "robots.txt.diff")
+        ? "Upload robots.txt to your site root in place of the old one. robots.txt.diff shows what changed."
+        : "Upload robots.txt to your site root. Your site has none yet."
       : "",
+    rootFiles.includes("sitemap.xml") ? "Upload sitemap.xml to your site root if your site has no sitemap yet." : "",
+    rootFiles.includes("llms.txt") ? "Upload llms.txt to your site root once its summary line is filled in." : "",
     files.some((file) => file.path === "robots-additions.txt")
       ? "Add the lines in robots-additions.txt to your robots.txt. Keep everything else in it."
       : "",
@@ -635,7 +639,7 @@ export function buildFixKitFiles(stored = {}) {
     ])
   });
   const prompt = reportFixPrompt(report, { limit: 15 });
-  if (prompt) files.push({ path: "AI-PROMPT.md", content: `${prompt}\n` });
+  if (prompt) files.push({ path: "AI-PROMPT.txt", content: `${prompt}\n` });
   const robots = robotsFile(report);
   if (robots) files.push(...[robots].flat());
   const pages = indexablePages(report);

@@ -1629,8 +1629,9 @@ export const HELP_ARTICLES = [
       "Export a report's problems as an Excel workbook, or any table as Excel, CSV or a paste for Google Sheets.",
     keywords: ["excel", "xlsx", "export", "spreadsheet", "csv", "google sheets", "download"],
     body: [
-      "In a report, click **Download Excel** next to **Download PDF**. The workbook has an **All issues** sheet with each problem's severity, category, page, evidence, fix and points, plus one sheet per type of problem.",
-      "Every table in the app also has **Download CSV**, **Download Excel** and **Copy for Sheets** above it: problems, crawled pages, AI visibility, clients and more. Each Excel file holds that table on one sheet.",
+      "In a report, open the **More actions** menu (the three dots at the top) and click **Download report (Excel)**, just under **Download report (PDF)**. The workbook has a **Problems** sheet with each problem's severity, category, page, evidence, fix and points, plus one sheet per type of problem.",
+      "To download only the problems you are looking at, click **Download this list (Excel)** or **Download this list (CSV)** in the same menu. That workbook holds the list on one sheet, also named **Problems**.",
+      "Every other table in the app has **Download CSV**, **Download Excel** and **Copy for Sheets**: crawled pages, AI visibility, clients and more. In the new look they sit under **Export** above the table. Each Excel file holds that table on one sheet.",
       "Excel files hold up to 100000 rows. Very long cells are shortened to fit Excel's limit.",
       "Downloads come with the same access as the report itself: a Fix Pack for that report, Pro or Agency Workspace."
     ],

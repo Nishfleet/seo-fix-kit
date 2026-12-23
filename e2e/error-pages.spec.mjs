@@ -64,7 +64,7 @@ test("a missing page answers a JSON caller in JSON and a browser with the 404 pa
   const api = await request.get("/no-such-page", { headers: { accept: "application/json" } });
   expect(api.status()).toBe(404);
   expect(api.headers()["content-type"]).toContain("application/json");
-  expect(await api.json()).toEqual({ error: "Not found." });
+  expect(await api.json()).toEqual({ error: "Not found.", code: "NOT_FOUND" });
 
   const response = await page.goto("/no-such-page");
   expect(response.status()).toBe(404);
@@ -84,6 +84,40 @@ test("the light-only new look keeps the 404 and maintenance pages light in dark 
     await page.setExtraHTTPHeaders(MAINTENANCE);
     await page.goto("/pricing");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  } finally {
+    await context.close();
+  }
+});
+
+test("the new-look 404, 500 and 503 fill a short laptop screen down to the footer", async ({ browser }, testInfo) => {
+  const context = await browser.newContext({
+    baseURL: testInfo.project.use.baseURL,
+    viewport: { width: 1280, height: 800 }
+  });
+  try {
+    await context.addInitScript(() => localStorage.setItem("seofixkit-look", "new"));
+    const page = await context.newPage();
+    const footerReach = () =>
+      page.evaluate(() => ({
+        footerBottom: Math.round(document.querySelector(".site-foot").getBoundingClientRect().bottom + window.scrollY),
+        pageHeight: Math.max(window.innerHeight, document.documentElement.scrollHeight)
+      }));
+    for (const [path, headers] of [
+      ["/pricing", MAINTENANCE],
+      ["/no-such-page", {}],
+      ["/e2e-server-error", {}]
+    ]) {
+      await page.setExtraHTTPHeaders(headers);
+      await page.goto(path);
+      await expect(page.locator("html")).toHaveAttribute("data-look", "new");
+      await expect(page.locator("body")).toHaveCSS("display", "flex");
+      const { footerBottom, pageHeight } = await footerReach();
+      expect(footerBottom, path).toBe(pageHeight);
+    }
+    await page.setExtraHTTPHeaders({});
+    await page.goto("/pricing");
+    await expect(page.locator("html")).toHaveAttribute("data-look", "new");
+    await expect(page.locator("body")).not.toHaveCSS("display", "flex");
   } finally {
     await context.close();
   }

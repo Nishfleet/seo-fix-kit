@@ -21,7 +21,7 @@ function fixKitItems(manifest = {}) {
   if (rootFiles.length) items.push(`Site files made for you: ${rootFiles.join(", ")}`);
   if (manifest.brokenLinks)
     items.push(`${plural(manifest.brokenLinks, "broken link", "broken links")} listed with the page each one is on`);
-  if (files.includes("AI-PROMPT.md"))
+  if (files.includes("AI-PROMPT.txt"))
     items.push("An AI prompt that works through every fix in ChatGPT, Claude or Cursor");
   items.push("A spreadsheet of the fixes for Jira, Trello, Asana or Linear");
   return items;

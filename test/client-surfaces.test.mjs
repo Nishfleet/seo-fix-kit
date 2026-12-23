@@ -701,6 +701,14 @@ test("the WordPress check page counts in whole words and says when the list is c
   assert.doesNotMatch(script, /' images have no alt text\.'|' alt texts run past/);
 });
 
+test("the WordPress plugin words a teaser row like the widget: Structured data problem", () => {
+  const label =
+    WORDPRESS_PLUGIN_PHP.match(/private static function finding_label\(\$finding\) \{([\s\S]*?)\n\t\}/)?.[1] || "";
+  assert.match(label, /__\('%s problem', 'seo-fix-kit-connector'\)/, "the area leads, so it keeps its capital");
+  assert.match(label, /translators: %s: area of the site/);
+  assert.doesNotMatch(WORDPRESS_PLUGIN_PHP, /A problem in %s/);
+});
+
 test("pages opened from Shopify and app sign-in carry the brand, one main button and a way out", async () => {
   const html = plainPageHtml({ title: "Done", body: "<h1>Done</h1>" });
   assert.match(html, /<svg class="mark"/);

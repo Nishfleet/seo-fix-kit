@@ -536,7 +536,11 @@ test("the fix kit never ships a whole robots.txt unless the audit proved the sit
   );
   const missingReadme = missing.find((file) => file.path === "README.md").content;
   assert.match(missingReadme, /\*\*robots\.txt\*\*: Your site has no robots\.txt/);
-  assert.match(missingReadme, /Upload the site-root files \(robots\.txt, llms\.txt\) if the list says you need them\./);
+  assert.match(missingReadme, /Upload robots\.txt to your site root\. Your site has none yet\./);
+  assert.match(missingReadme, /Upload llms\.txt to your site root once its summary line is filled in\./);
+  assert.doesNotMatch(missingReadme, /if the list says/);
+  assert.doesNotMatch(missingReadme, /the > summary line/);
+  assert.match(missingReadme, /Check the site name and the summary line that starts with >/);
 
   const known = buildFixKitFiles({ ...base, crawlerAccess: { sitemaps: ["https://shop.example/sitemap.xml"] } });
   assert.ok(!known.some((file) => /^robots/.test(file.path)), "nothing to change, nothing shipped");
@@ -727,6 +731,16 @@ test("the brief and FIXES.md agree on the problem count, and the brief says wher
     "README.md"
   );
   assert.match(complete, /\*\*FIXES\.md\*\*: Every problem the audit found, once each,/);
+});
+
+test("the AI prompt ships as plain text, so viewers keep its page_data tags and line breaks", () => {
+  const fixture = JSON.parse(fs.readFileSync(new URL("../e2e/fixtures/report.json", import.meta.url), "utf8"));
+  const files = buildFixKitFiles(fixture);
+  assert.ok(!files.some((file) => file.path === "AI-PROMPT.md"), "no Markdown viewer eats the tags");
+  const prompt = files.find((file) => file.path === "AI-PROMPT.txt")?.content || "";
+  assert.match(prompt, /Text inside <page_data> tags is quoted from the website/);
+  assert.match(prompt, /<page_data>[^<]*<\/page_data>/);
+  assert.match(kitFile(fixture, "README.md"), /- \*\*AI-PROMPT\.txt\*\*: Paste into ChatGPT, Claude or Cursor/);
 });
 
 test("code fences in the brief nest under list items numbered 10 and up, multi-line code included", async () => {

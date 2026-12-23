@@ -83,6 +83,20 @@ test("each public page shares its own card, named after its title", async () => 
   );
 });
 
+test("the free check shares its own card, not the generic site image", async () => {
+  for (const env of [{}, { SEOFIXKIT_TEASER_REPORTS: "true" }]) {
+    const html = await (await call("/check", env)).text();
+    const image = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
+    assert.match(image, /^https:\/\/seofixkit\.com\/og\/card\.png\?path=%2Fcheck&amp;v=[a-z0-9]+$/);
+    assert.equal(html.match(/<meta name="twitter:image" content="([^"]+)"/)?.[1], image);
+    const shared = sharedHead(html);
+    assert.ok(image.endsWith(`v=${ogCardVersion(shared.raw, shared.description, "/check")}`), "the card route agrees");
+    assert.ok(html.includes(`<meta property="og:image:alt" content="${shared.raw}" />`));
+    assert.doesNotMatch(html, /<meta [^>]*(og-image\.png|checks its own work)/);
+  }
+  assert.equal(await listedInSitemap({ ASSETS: assets, WAITLIST_DB: createTestD1() }, ORIGIN, "/check"), true);
+});
+
 test("the card version changes when the title, the description or the section label changes", () => {
   const base = ogCardVersion("Pricing - SEO Fix Kit", "Free checks.", "/pricing");
   assert.notEqual(ogCardVersion("Plans - SEO Fix Kit", "Free checks.", "/pricing"), base);

@@ -13,7 +13,7 @@ import {
   widgetCheckHandler,
   widgetPageHtml
 } from "../worker/routes/audit-widget.js";
-import { badgeSvg, scoreCardHost, scoreCardHtml } from "../worker/routes/badges.js";
+import { badgeSvg, scoreCardHost, scoreCardHtml, scorePageHtml } from "../worker/routes/badges.js";
 import { friendlyCheckError } from "../worker/routes/public-check.js";
 import { plainPageHtml } from "../worker/lib/plain-page.js";
 import { withPendingConnect } from "../worker/lib/beta-shell.js";
@@ -263,6 +263,67 @@ test("a widget sent the moment it loads waits out the bot check, and a too-fast 
   }
 });
 
+test("the widget shows its result before writing it and moves focus to the result heading", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.route("https://widget.test/**", (route) => route.abort());
+    await page.route("https://widget.test/embed", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: widgetPageHtml("https://widget.test", { id: WIDGET, brand: { name: "", color: "#0f7a56" } })
+      })
+    );
+    await page.route(`https://widget.test/api/embed/${WIDGET}/check`, (route) =>
+      route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          url: "https://visitor.example/",
+          score: 74,
+          issues: { critical: 1, warnings: 2, notices: 0 },
+          problems: [{ severity: "critical", title: "Structured data problem" }]
+        })
+      })
+    );
+    await page.goto("https://widget.test/embed");
+    await page.evaluate(() => {
+      const result = document.getElementById("result");
+      window.__writtenWhileHidden = null;
+      new window.MutationObserver(() => {
+        if (window.__writtenWhileHidden === null && result.childNodes.length)
+          window.__writtenWhileHidden = result.hidden;
+      }).observe(result, { childList: true });
+    });
+    await page.fill("#url", "visitor.example");
+    await page.fill("#email", "visitor@example.org");
+    await page.locator("#email").press("Enter");
+    await page.locator("#result h1").waitFor();
+    const state = await page.evaluate(() => {
+      const heading = document.querySelector("#result h1");
+      const result = document.getElementById("result");
+      return {
+        writtenWhileHidden: window.__writtenWhileHidden,
+        live: result.getAttribute("aria-live"),
+        focused: document.activeElement === heading,
+        tabindex: heading.getAttribute("tabindex"),
+        outline: getComputedStyle(heading).outlineStyle,
+        formHidden: document.getElementById("check").hidden
+      };
+    });
+    assert.deepEqual(state, {
+      writtenWhileHidden: false,
+      live: "polite",
+      focused: true,
+      tabindex: "-1",
+      outline: "solid",
+      formHidden: true
+    });
+  } finally {
+    await browser.close();
+  }
+});
+
 test("server-rendered public pages give the phone toolbar their light page colour", async () => {
   const response = await app.fetch(
     new Request(`${ORIGIN}/pricing`, { headers: { accept: BROWSER_ACCEPT } }),
@@ -342,6 +403,55 @@ test("the score card shows a drop in a neutral tone and says plainly when there 
   assert.match(empty, /<span class="empty">No score yet<\/span>/);
   assert.doesNotMatch(empty, /class="score">|class="out">|–/);
   assert.match(empty, /The first score appears after the next check/);
+});
+
+test("the score page keeps its change pill on one line and never starts a meta line with a dot, from 320 to 1280", async () => {
+  const siteCss = ["tokens", "base", "site"]
+    .map((name) => readFileSync(new URL(`../src/design/${name}.css`, import.meta.url), "utf8"))
+    .join("\n");
+  const points = [48, 55, 61, 70, 74].map((score, index) => ({
+    score,
+    total_findings: 6,
+    created_at: `2026-1${index < 2 ? 0 : 1}-${String(index * 5 + 2).padStart(2, "0")}T09:00:00Z`
+  }));
+  const html = scorePageHtml("https://score.test", { id: "d".repeat(20), host: "acme-widgets.example", points });
+  assert.match(html, /<span>Latest check [^<]+ ·<\/span> <span>6 open problems ·<\/span> <span>5 checks shown<\/span>/);
+  const browser = await chromium.launch();
+  try {
+    for (const width of [320, 390, 1280]) {
+      const page = await browser.newPage({ viewport: { width, height: 800 } });
+      await page.route("https://score.test/**", (route) => {
+        const { pathname } = new URL(route.request().url());
+        if (pathname === "/score/" + "d".repeat(20)) return route.fulfill({ contentType: "text/html", body: html });
+        if (pathname === "/tokens.css") return route.fulfill({ contentType: "text/css", body: siteCss });
+        return route.abort();
+      });
+      await page.goto(`https://score.test/score/${"d".repeat(20)}`);
+      const layout = await page.evaluate(() => {
+        const lines = (element) => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+        };
+        const spans = [...document.querySelectorAll(".score-meta span")];
+        return {
+          pillLines: lines(document.querySelector(".score-change")),
+          spanLines: spans.map(lines),
+          lineStarts: spans
+            .filter((span, index) => index === 0 || span.offsetTop > spans[index - 1].offsetTop)
+            .map((span) => span.textContent.trim()[0]),
+          overflow: document.documentElement.scrollWidth - window.innerWidth
+        };
+      });
+      assert.equal(layout.pillLines, 1, `${width}px: the pill stays on one line`);
+      assert.deepEqual(layout.spanLines, [1, 1, 1], `${width}px: each meta item stays whole`);
+      assert.ok(!layout.lineStarts.includes("·"), `${width}px: no line starts with a dot`);
+      assert.equal(layout.overflow, 0, `${width}px: nothing runs off the side`);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
 });
 
 test("an unknown score page is the branded 404 page, and its card falls back to the site image", async () => {
