@@ -80,6 +80,11 @@ export const PAGE_EN = {
   "area_Page structure": "Page structure",
   area_Links: "Links",
   "area_Structured data": "Structured data",
+  area_Content: "Content",
+  area_Images: "Images",
+  "area_Privacy & consent": "Privacy & consent",
+  "area_AI search": "AI search",
+  "area_Mobile & accessibility": "Mobile & accessibility",
   area_Other: "Other"
 };
 
@@ -166,6 +171,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "Estructura de la página",
     area_Links: "Enlaces",
     "area_Structured data": "Datos estructurados",
+    area_Content: "Contenido",
+    area_Images: "Imágenes",
+    "area_Privacy & consent": "Privacidad y consentimiento",
+    "area_AI search": "Búsqueda con IA",
+    "area_Mobile & accessibility": "Móvil y accesibilidad",
     area_Other: "Otros"
   },
   de: {
@@ -251,6 +261,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "Seitenstruktur",
     area_Links: "Links",
     "area_Structured data": "Strukturierte Daten",
+    area_Content: "Inhalt",
+    area_Images: "Bilder",
+    "area_Privacy & consent": "Datenschutz & Einwilligung",
+    "area_AI search": "KI-Suche",
+    "area_Mobile & accessibility": "Mobil & Barrierefreiheit",
     area_Other: "Sonstiges"
   },
   fr: {
@@ -336,6 +351,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "Structure de la page",
     area_Links: "Liens",
     "area_Structured data": "Données structurées",
+    area_Content: "Contenu",
+    area_Images: "Images",
+    "area_Privacy & consent": "Confidentialité et consentement",
+    "area_AI search": "Recherche IA",
+    "area_Mobile & accessibility": "Mobile et accessibilité",
     area_Other: "Autre"
   },
   pt: {
@@ -420,6 +440,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "Estrutura da página",
     area_Links: "Links",
     "area_Structured data": "Dados estruturados",
+    area_Content: "Conteúdo",
+    area_Images: "Imagens",
+    "area_Privacy & consent": "Privacidade e consentimento",
+    "area_AI search": "Pesquisa com IA",
+    "area_Mobile & accessibility": "Mobile e acessibilidade",
     area_Other: "Outros"
   },
   it: {
@@ -504,6 +529,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "Struttura della pagina",
     area_Links: "Link",
     "area_Structured data": "Dati strutturati",
+    area_Content: "Contenuti",
+    area_Images: "Immagini",
+    "area_Privacy & consent": "Privacy e consenso",
+    "area_AI search": "Ricerca IA",
+    "area_Mobile & accessibility": "Mobile e accessibilità",
     area_Other: "Altro"
   },
   nl: {
@@ -588,6 +618,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "Paginastructuur",
     area_Links: "Links",
     "area_Structured data": "Gestructureerde gegevens",
+    area_Content: "Inhoud",
+    area_Images: "Afbeeldingen",
+    "area_Privacy & consent": "Privacy en toestemming",
+    "area_AI search": "AI-zoeken",
+    "area_Mobile & accessibility": "Mobiel en toegankelijkheid",
     area_Other: "Overig"
   },
   ja: {
@@ -672,6 +707,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "ページ構造",
     area_Links: "リンク",
     "area_Structured data": "構造化データ",
+    area_Content: "コンテンツ",
+    area_Images: "画像",
+    "area_Privacy & consent": "プライバシーと同意",
+    "area_AI search": "AI検索",
+    "area_Mobile & accessibility": "モバイルとアクセシビリティ",
     area_Other: "その他"
   },
   hi: {
@@ -756,6 +796,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "पेज की संरचना",
     area_Links: "लिंक",
     "area_Structured data": "स्ट्रक्चर्ड डेटा",
+    area_Content: "सामग्री",
+    area_Images: "इमेज",
+    "area_Privacy & consent": "गोपनीयता और सहमति",
+    "area_AI search": "AI सर्च",
+    "area_Mobile & accessibility": "मोबाइल और सुलभता",
     area_Other: "अन्य"
   },
   pl: {
@@ -840,6 +885,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "Struktura strony",
     area_Links: "Linki",
     "area_Structured data": "Dane strukturalne",
+    area_Content: "Treść",
+    area_Images: "Obrazy",
+    "area_Privacy & consent": "Prywatność i zgody",
+    "area_AI search": "Wyszukiwanie AI",
+    "area_Mobile & accessibility": "Mobile i dostępność",
     area_Other: "Inne"
   },
   sv: {
@@ -925,6 +975,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "Sidstruktur",
     area_Links: "Länkar",
     "area_Structured data": "Strukturerad data",
+    area_Content: "Innehåll",
+    area_Images: "Bilder",
+    "area_Privacy & consent": "Integritet och samtycke",
+    "area_AI search": "AI-sök",
+    "area_Mobile & accessibility": "Mobil och tillgänglighet",
     area_Other: "Övrigt"
   },
   tr: {
@@ -1009,6 +1064,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "Sayfa yapısı",
     area_Links: "Bağlantılar",
     "area_Structured data": "Yapılandırılmış veri",
+    area_Content: "İçerik",
+    area_Images: "Görseller",
+    "area_Privacy & consent": "Gizlilik ve onay",
+    "area_AI search": "Yapay zekâ araması",
+    "area_Mobile & accessibility": "Mobil ve erişilebilirlik",
     area_Other: "Diğer"
   },
   id: {
@@ -1093,6 +1153,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "Struktur halaman",
     area_Links: "Tautan",
     "area_Structured data": "Data terstruktur",
+    area_Content: "Konten",
+    area_Images: "Gambar",
+    "area_Privacy & consent": "Privasi & persetujuan",
+    "area_AI search": "Penelusuran AI",
+    "area_Mobile & accessibility": "Seluler & aksesibilitas",
     area_Other: "Lainnya"
   },
   ko: {
@@ -1177,6 +1242,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "페이지 구조",
     area_Links: "링크",
     "area_Structured data": "구조화된 데이터",
+    area_Content: "콘텐츠",
+    area_Images: "이미지",
+    "area_Privacy & consent": "개인정보 및 동의",
+    "area_AI search": "AI 검색",
+    "area_Mobile & accessibility": "모바일 및 접근성",
     area_Other: "기타"
   },
   zh: {
@@ -1261,6 +1331,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "页面结构",
     area_Links: "链接",
     "area_Structured data": "结构化数据",
+    area_Content: "内容",
+    area_Images: "图片",
+    "area_Privacy & consent": "隐私与同意",
+    "area_AI search": "AI 搜索",
+    "area_Mobile & accessibility": "移动端与无障碍",
     area_Other: "其他"
   },
   ar: {
@@ -1345,6 +1420,11 @@ export const PAGE_STRINGS = {
     "area_Page structure": "بنية الصفحة",
     area_Links: "الروابط",
     "area_Structured data": "البيانات المنظمة",
+    area_Content: "المحتوى",
+    area_Images: "الصور",
+    "area_Privacy & consent": "الخصوصية والموافقة",
+    "area_AI search": "البحث بالذكاء الاصطناعي",
+    "area_Mobile & accessibility": "الجوال وسهولة الوصول",
     area_Other: "أخرى"
   }
 };

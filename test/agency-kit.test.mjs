@@ -1048,3 +1048,16 @@ test("portal fixes show a translated severity badge and translated labels, and t
   assert.doesNotMatch(german, /Approve|Reject|Your approval|Note for your agency/);
   assert.equal(portalFixesHtml({ fixes: [], action: "/x", csrf: "c", notice: "bogus" }), "");
 });
+
+test("every area a proposal can show has a name in each client language", async () => {
+  const { ISSUE_CATEGORIES } = await import("../shared/issue-list.js");
+  const { CLIENT_LANGUAGES, clientText, hasClientStrings } = await import("../shared/client-locale.js");
+  for (const language of Object.keys(CLIENT_LANGUAGES).filter((code) => hasClientStrings(code))) {
+    for (const { label } of ISSUE_CATEGORIES) {
+      const name = clientText(language, `area_${label}`);
+      assert.ok(name && !name.startsWith("area_"), `${language}: ${label}`);
+    }
+  }
+  assert.equal(clientText("de", "area_Images"), "Bilder");
+  assert.equal(clientText("fr", "area_Content"), "Contenu");
+});
