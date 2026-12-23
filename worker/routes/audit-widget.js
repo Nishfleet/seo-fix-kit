@@ -118,6 +118,23 @@ export async function revokeAuditWidget(request, env) {
 
 export function buildWidgetLeadEmail({ origin, lead, problems }) {
   const host = new URL(lead.url).hostname;
+  if (lead.checkFailed) {
+    return {
+      subject: `New lead: ${lead.email} (${host})`,
+      preheader: `${lead.email} tried to check ${host} with your audit widget.`,
+      text: `${lead.email} tried to check ${lead.url} with your audit widget, but the check didn't finish, so there's no score yet.\n\nReply to them at ${lead.email}. All your leads: ${origin}/beta/developers/widget`,
+      html: [
+        emailEyebrow("New lead"),
+        emailHeading(`${lead.email} checked ${host}`),
+        emailText(
+          `<strong style="font-weight:600">${escapeHtml(lead.email)}</strong> tried to check ${emailLink(lead.url, host)} with your audit widget. The check didn't finish, so there's no score yet. Run it yourself and follow up.`,
+          { html: true }
+        ),
+        emailText(`Reply to them at ${emailLink(`mailto:${lead.email}`, lead.email)}.`, { html: true, size: 14 }),
+        emailButton(`${origin}/beta/developers/widget`, "See all your leads")
+      ].join("")
+    };
+  }
   const list = problems.map((item) => `- ${item.title}`).join("\n");
   return {
     subject: `New lead: ${host} scored ${lead.score}/100`,
@@ -178,10 +195,22 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
   );
   if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
 
+  const createdAt = new Date().toISOString();
+  const saved = await env.WAITLIST_DB.prepare(
+    `INSERT INTO widget_leads (widget_id, owner_email, email, url, score, problems, created_at) VALUES (?, ?, ?, ?, NULL,
+      0, ?)`
+  )
+    .bind(widget.id, widget.owner_email, input.email, validated.url, createdAt)
+    .run();
+  const leadId = saved.meta?.last_row_id;
   let report;
   try {
     report = await audit(validated.url, env, { maxPages: 1, appOrigin: origin });
   } catch (error) {
+    const lead = { email: input.email, url: validated.url, score: null, problems: 0, checkFailed: true };
+    const sending = notifyOwner(env, origin, widget, lead, []).catch(() => {});
+    if (ctx?.waitUntil) ctx.waitUntil(sending);
+    else await sending;
     if (error?.code === "BROWSER_BUSY") {
       return jsonNoStore({ error: "All check browsers are busy right now. Wait a minute and try again." }, 503);
     }
@@ -194,11 +223,8 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
     score: Number(report.score) || 0,
     problems: (summary.critical || 0) + (summary.warnings || 0) + (summary.notices || 0)
   };
-  await env.WAITLIST_DB.prepare(
-    `INSERT INTO widget_leads (widget_id, owner_email, email, url, score, problems, created_at) VALUES (?, ?, ?, ?, ?,
-      ?, ?)`
-  )
-    .bind(widget.id, widget.owner_email, lead.email, lead.url, lead.score, lead.problems, new Date().toISOString())
+  await env.WAITLIST_DB.prepare(`UPDATE widget_leads SET url = ?, score = ?, problems = ? WHERE id = ?`)
+    .bind(lead.url, lead.score, lead.problems, leadId)
     .run();
   const areas = cleanWidgetAreas(parseJson(widget.areas_json, []));
   const problems = areas.length
@@ -211,7 +237,7 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
   const sending = Promise.all([
     notifyOwner(env, origin, widget, lead, problems).catch(() => {}),
     deliverApiWebhooks(env, widget.owner_email, "lead.created", {
-      lead: { ...lead, created_at: new Date().toISOString(), top_problems: problems.map((item) => item.title) }
+      lead: { ...lead, created_at: createdAt, top_problems: problems.map((item) => item.title) }
     }).catch(() => {}),
     pushGhlLead(env, widget.owner_email, lead, problems, origin).catch(() => {})
   ]);
@@ -242,7 +268,8 @@ export function widgetPageHtml(origin, { id, brand }) {
       * { box-sizing: border-box; }
       html, body { background: transparent; }
       body { color: var(--ink); font: 15px/1.5 "Inter Widget", Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; margin: 0; }
-      main { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; margin: 0 auto; max-width: 640px; padding: clamp(18px, 4vw, 28px); }
+      main { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; margin: 0 auto; max-width: 640px; padding: 28px; }
+      @media (max-width: 479px) { main { padding: 18px; } }
       h1 { font-size: 22px; line-height: 1.25; margin: 0 0 6px; }
       p { color: var(--soft); margin: 0 0 16px; }
       label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; }
@@ -348,24 +375,76 @@ export function widgetPageHtml(origin, { id, brand }) {
 </html>`;
 }
 
-export async function showWidgetPage(request, env, params, origin) {
-  const widget = await activeWidget(env, params.id);
-  if (!widget) {
-    return new Response("This widget is turned off.", {
-      status: 404,
-      headers: secureHeaders({ "content-type": "text/plain; charset=utf-8" })
-    });
-  }
-  const brand = await ownerBranding(env, widget.owner_email);
+/** @param {{ title: string, body: string }} copy */
+export function widgetNoticeHtml({ title, body }) {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>${escapeHtml(title)}</title>
+    <style>
+      :root { color-scheme: light; }
+      * { box-sizing: border-box; }
+      html, body { background: transparent; margin: 0; }
+      body { color: #0b1712; font: 15px/1.5 Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+      main { background: #fff; border: 1px solid #dfe5e1; border-radius: 16px; display: flex; flex-direction: column; justify-content: center; margin: 0 auto; max-width: 640px; min-height: 200px; padding: 28px; }
+      @media (max-width: 479px) { main { padding: 18px; } }
+      h1 { font-size: 18px; line-height: 1.3; margin: 0 0 6px; }
+      p { color: #4b5a53; margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(body)}</p></main>
+    <script nonce="__SFK_NONCE__">
+      if (window.parent !== window) window.parent.postMessage({ type: ${JSON.stringify(WIDGET_HEIGHT_MESSAGE)}, height: Math.ceil(document.documentElement.getBoundingClientRect().height) }, "*");
+    </script>
+  </body>
+</html>`;
+}
+
+/** @param {Record<string, string>} extra */
+function frameableHeaders(extra) {
   const headers = secureHeaders({
     "content-type": "text/html; charset=utf-8",
-    "cache-control": "public, max-age=300",
-    "x-robots-tag": "noindex, nofollow"
+    "x-robots-tag": "noindex, nofollow",
+    ...extra
   });
   headers.delete("x-frame-options");
   headers.set(
     "content-security-policy",
     "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors *"
   );
+  return headers;
+}
+
+/** @param {number} retryAfterSeconds */
+export function widgetMaintenanceResponse(retryAfterSeconds) {
+  return new Response(
+    widgetNoticeHtml({
+      title: "Back shortly",
+      body: "The free SEO check is paused for a few minutes. Try again soon."
+    }),
+    {
+      status: 503,
+      headers: frameableHeaders({ "cache-control": "no-store", "retry-after": String(retryAfterSeconds) })
+    }
+  );
+}
+
+export async function showWidgetPage(request, env, params, origin) {
+  const widget = await activeWidget(env, params.id);
+  if (!widget) {
+    return new Response(
+      widgetNoticeHtml({
+        title: "This check isn’t available right now",
+        body: "The free SEO check on this page is turned off."
+      }),
+      { status: 404, headers: frameableHeaders({ "cache-control": "no-store" }) }
+    );
+  }
+  const brand = await ownerBranding(env, widget.owner_email);
+  const headers = frameableHeaders({ "cache-control": "public, max-age=300" });
   return new Response(widgetPageHtml(origin, { id: widget.id, brand }), { headers });
 }

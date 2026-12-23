@@ -14,6 +14,7 @@ import { fillAuditUrl } from "../../lib/audit-prefill.js";
 import "./reports-new.css";
 
 const ACTIVE = new Set(["queued", "running"]);
+const PAGE_SIZE = 25;
 
 function siteParts(item) {
   try {
@@ -27,7 +28,7 @@ function siteParts(item) {
 const count = (value) => Number(value || 0).toLocaleString("en-US");
 
 function changeText(value) {
-  if (value == null || !Number.isFinite(Number(value))) return "—";
+  if (value == null || !Number.isFinite(Number(value))) return "–";
   const change = Number(value);
   if (change > 0) return `+${change}`;
   return change < 0 ? `−${Math.abs(change)}` : "0";
@@ -131,10 +132,6 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
       </tr>
     ];
   });
-  const sorted = [...reports].sort((a, b) => {
-    const value = SORTS[sort.key];
-    return (sort.dir === "desc" ? value(b) - value(a) : value(a) - value(b)) || 0;
-  });
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div className="rl-scroll" onKeyDown={(event) => moveFocus(event, scope)} ref={scope}>
@@ -157,7 +154,7 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
         </thead>
         <tbody>
           {!jobsLast && jobRows}
-          {sorted.map((item) => {
+          {reports.map((item) => {
             const { host, path } = siteParts(item);
             const change = Number(item.scoreChange);
             return (
@@ -167,13 +164,17 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
                     <span className="rl-host">{host}</span>
                     {path && <span className="rl-path">{path}</span>}
                   </Link>
+                  <span className="rl-sub">
+                    <span className={change < 0 ? "nl-bad" : undefined}>{changeText(item.scoreChange)}</span>
+                    {` · ${item.notScored ? "–" : count(item.toFix ?? item.totalFindings)} to fix`}
+                  </span>
                 </td>
                 <td className="nl-num rl-score">
-                  {item.notScored ? <span className="rl-not-scored">Not scored</span> : (item.score ?? "—")}
+                  {item.notScored ? <span className="rl-not-scored">Not scored</span> : (item.score ?? "–")}
                 </td>
                 <td className={`nl-num rl-wide${change < 0 ? " nl-bad" : ""}`}>{changeText(item.scoreChange)}</td>
                 <td className="nl-num rl-wide">{count(item.pagesScanned)}</td>
-                <td className="nl-num rl-wide">{item.notScored ? "—" : count(item.toFix ?? item.totalFindings)}</td>
+                <td className="nl-num rl-wide">{item.notScored ? "–" : count(item.toFix ?? item.totalFindings)}</td>
                 <td className="rl-date">
                   {shortDate(item.createdAt || item.savedAt || item.generatedAt)}
                   <span aria-hidden="true" className="rl-chevron">
@@ -284,15 +285,27 @@ function matches(item, words) {
   return `${host}${path}`.toLowerCase().includes(words);
 }
 
+function keptFor(reports) {
+  const newest = reports.reduce((best, item) => (!best || item.createdAt > best.createdAt ? item : best), null);
+  if (!newest?.expiresAt) return "";
+  const days = Math.round((Date.parse(newest.expiresAt) - Date.parse(newest.createdAt)) / 86_400_000);
+  if (!Number.isFinite(days) || days <= 0) return "";
+  if (days > 300) return "New reports are kept for 12 months.";
+  return `New reports are kept for ${days >= 25 && days <= 40 ? 30 : days} days.`;
+}
+
 export default function ReportsListNew({ accountData, status, message, onRetry, myFixes }) {
   const navigate = useNavigate();
   const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState({ key: "date", dir: "desc" });
-  const onSort = (key) =>
+  const [page, setPage] = useState(0);
+  const onSort = (key) => {
+    setPage(0);
     setSort((current) =>
       current.key === key ? { key, dir: current.dir === "desc" ? "asc" : "desc" } : { key, dir: "desc" }
     );
+  };
   const reportPages = useInfiniteQuery({
     queryKey: queryKeys.reports,
     queryFn: ({ pageParam }) => fetchReportsPage(pageParam),
@@ -308,7 +321,19 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
   const running = jobs.filter((job) => ACTIVE.has(job.status));
   const fixRequests = accountData?.fixRequests || [];
   const words = query.trim().toLowerCase();
-  const shown = reports.filter((item) => matches(item, words));
+  const shown = reports
+    .filter((item) => matches(item, words))
+    .sort((a, b) => {
+      const value = SORTS[sort.key];
+      return (sort.dir === "desc" ? value(b) - value(a) : value(a) - value(b)) || 0;
+    });
+  const listed = words ? shown.length : total;
+  const first = Math.min(page, Math.max(0, Math.ceil(listed / PAGE_SIZE) - 1)) * PAGE_SIZE;
+  const pageRows = shown.slice(first, first + PAGE_SIZE);
+  const goNext = () => {
+    if (reports.length < first + 2 * PAGE_SIZE && reportPages.hasNextPage) reportPages.fetchNextPage();
+    setPage(first / PAGE_SIZE + 1);
+  };
   const shownJobs = (tab === "running" ? running : jobs).filter(
     (job) =>
       !words ||
@@ -377,7 +402,10 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                     <Icon name="search" size={16} />
                     <span className="nl-visually-hidden">Search reports</span>
                     <input
-                      onChange={(event) => setQuery(event.target.value)}
+                      onChange={(event) => {
+                        setQuery(event.target.value);
+                        setPage(0);
+                      }}
                       placeholder="Search by site or page"
                       type="search"
                       value={query}
@@ -395,7 +423,14 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                 ) : words && !shown.length && !shownJobs.length ? (
                   <NoMatches
                     actions={
-                      <button className="rl-text-link" onClick={() => setQuery("")} type="button">
+                      <button
+                        className="rl-text-link"
+                        onClick={() => {
+                          setQuery("");
+                          setPage(0);
+                        }}
+                        type="button"
+                      >
                         Clear search
                       </button>
                     }
@@ -403,36 +438,47 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                   />
                 ) : (
                   <ReportTable
-                    jobs={shownJobs}
+                    jobs={first === 0 ? shownJobs : []}
                     navigate={navigate}
                     onSort={onSort}
-                    reports={current === "running" ? [] : shown}
+                    reports={current === "running" ? [] : pageRows}
                     sort={sort}
                   />
                 )}
                 {loaded && current === "all" && (
                   <footer className="rl-foot">
-                    <span>
-                      Reports are kept for 30 days.
-                      {reportPages.hasNextPage && (
-                        <>
-                          {" "}
-                          <button
-                            className="rl-text-link"
-                            disabled={reportPages.isFetchingNextPage}
-                            onClick={() => reportPages.fetchNextPage()}
-                            type="button"
-                          >
-                            {reportPages.isFetchingNextPage ? "Loading…" : "Show older"}
-                          </button>
-                        </>
-                      )}
-                    </span>
+                    <span>{keptFor(reports)}</span>
                     {Boolean(reports.length) && (
-                      <span className="rl-range">
-                        {words
-                          ? `${count(shown.length)} of ${count(total)} reports`
-                          : `1 – ${count(reports.length)} of ${count(total)} reports`}
+                      <span className="rl-pages">
+                        <span aria-live="polite" className="rl-range">
+                          {!pageRows.length
+                            ? reportPages.isFetchingNextPage
+                              ? "Loading…"
+                              : `0 of ${count(total)} reports`
+                            : words && listed <= PAGE_SIZE
+                              ? `${count(shown.length)} of ${count(total)} reports`
+                              : `${count(first + 1)} – ${count(first + pageRows.length)} of ${count(listed)} ${words ? "matching reports" : "reports"}`}
+                        </span>
+                        {listed > PAGE_SIZE && (
+                          <span className="rl-pager">
+                            <button
+                              className="app-button-secondary"
+                              disabled={first === 0}
+                              onClick={() => setPage(first / PAGE_SIZE - 1)}
+                              type="button"
+                            >
+                              Previous
+                            </button>
+                            <button
+                              className="app-button-secondary"
+                              disabled={first + PAGE_SIZE >= listed || reportPages.isFetchingNextPage}
+                              onClick={goNext}
+                              type="button"
+                            >
+                              Next
+                            </button>
+                          </span>
+                        )}
                       </span>
                     )}
                   </footer>

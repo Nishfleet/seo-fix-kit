@@ -4,6 +4,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { createTeamMember, loadTeam, revokeTeamMember } from "../../lib/requests.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
+import { toast } from "../../lib/toast.js";
 
 const TEAM_KEY = ["settings-team"];
 const ROLES = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
@@ -14,6 +15,7 @@ function AddTeammate({ onDone }) {
   const add = useMutation({
     mutationFn: () => createTeamMember({ ...draft, hosts: [] }),
     onSuccess: () => {
+      toast(`Added ${draft.email.trim()} as ${(ROLES[draft.role] || draft.role).toLowerCase()}`);
       setDraft({ email: "", name: "", role: "editor" });
       setOpen(false);
       onDone();
@@ -81,7 +83,13 @@ export default function TeamSettings() {
   const queryClient = useQueryClient();
   const team = useQuery({ queryKey: TEAM_KEY, queryFn: loadTeam });
   const refresh = () => queryClient.invalidateQueries({ queryKey: TEAM_KEY });
-  const remove = useMutation({ mutationFn: revokeTeamMember, onSuccess: refresh });
+  const remove = useMutation({
+    mutationFn: revokeTeamMember,
+    onSuccess: () => {
+      toast("Teammate removed");
+      refresh();
+    }
+  });
   const members = team.data?.members || [];
   return (
     <section className="app-card" aria-labelledby="settings-team-title">

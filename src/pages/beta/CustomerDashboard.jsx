@@ -17,6 +17,7 @@ import { AuditWidgetCard } from "./AuditWidgetCard.jsx";
 import { statusLabel, auditJobDetail } from "../../lib/labels.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
+import { sentenceCase } from "../../lib/sentence-case.js";
 import { shortDate } from "../../lib/look-date.js";
 import { SettingsHint } from "../billing/SettingsHint.jsx";
 import { IntegrationsList } from "./IntegrationsList.jsx";
@@ -248,14 +249,20 @@ const SecretBox = ({ title, value }) => (
 
 const API_KEY_LIMIT = 5;
 
-function webhookEventsSummary(webhook) {
+function webhookEventLabel(event, newLook) {
+  const label = WEBHOOK_EVENT_DETAILS[event]?.[0] || event;
+  return newLook ? sentenceCase(label) : label;
+}
+
+function webhookEventsSummary(webhook, newLook) {
   if (webhook.eventsMode === "default") return "Default chat alerts, new ones included";
   if (webhook.eventsMode === "all") return "Every event, new ones included";
   const events = webhook.events || [];
-  return events.length === 1 ? WEBHOOK_EVENT_DETAILS[events[0]]?.[0] || events[0] : `${events.length} chosen events`;
+  return events.length === 1 ? webhookEventLabel(events[0], newLook) : `${events.length} chosen events`;
 }
 
 function WebhookEventsEditor({ busy, onCancel, onSave, webhook }) {
+  const newLook = useNewLook();
   const chat = webhook.kind && webhook.kind !== "webhook";
   const [mode, setMode] = useState(webhook.eventsMode || "chosen");
   const [picked, setPicked] = useState(webhook.events || []);
@@ -298,7 +305,7 @@ function WebhookEventsEditor({ busy, onCancel, onSave, webhook }) {
                 }
                 type="checkbox"
               />
-              {WEBHOOK_EVENT_DETAILS[event]?.[0] || event}
+              {webhookEventLabel(event, newLook)}
             </label>
           ))}
         </fieldset>
@@ -645,6 +652,9 @@ export function DeveloperApiPanel({
     `  -d '{"url": "https://example.com/"}'`
   ].join("\n");
 
+  const secretShown = (tab === "keys" && apiTokenSecret) || (tab === "webhooks" && webhookSecret);
+  const secretSaysIt = Boolean(newLook && secretShown && developerStatus === "success" && developerMessage);
+
   if (loadError && !developerData && (tab === "keys" || tab === "webhooks"))
     return (
       <>
@@ -657,7 +667,7 @@ export function DeveloperApiPanel({
     <>
       <DeveloperTabs tab={tab} />
       {loadError && <LoadError message={loadError} onRetry={onRetry} />}
-      <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>
+      {!secretSaysIt && <StatusMessage tone={developerStatus}>{developerMessage}</StatusMessage>}
       <div
         className="settings-panel"
         id="developers-panel"
@@ -762,7 +772,14 @@ export function DeveloperApiPanel({
               </form>
             )}
             {apiTokenSecret && (
-              <SecretBox title="Copy this key now. You won’t be able to see it again." value={apiTokenSecret} />
+              <SecretBox
+                title={
+                  secretSaysIt
+                    ? `${developerMessage} Copy this key now. You won’t be able to see it again.`
+                    : "Copy this key now. You won’t be able to see it again."
+                }
+                value={apiTokenSecret}
+              />
             )}
             {loading ? (
               <SkeletonRows rows={2} label="Loading API keys" />
@@ -909,7 +926,11 @@ export function DeveloperApiPanel({
             </form>
             {webhookSecret && (
               <SecretBox
-                title="Signing secret. Copy it now. You won’t be able to see it again."
+                title={
+                  secretSaysIt
+                    ? `${developerMessage} Copy the signing secret now. You won’t be able to see it again.`
+                    : "Signing secret. Copy it now. You won’t be able to see it again."
+                }
                 value={webhookSecret}
               />
             )}
@@ -926,7 +947,7 @@ export function DeveloperApiPanel({
                       </span>
                     </span>
                     <span role="cell" className="app-table-muted">
-                      {webhookEventsSummary(webhook)}
+                      {webhookEventsSummary(webhook, newLook)}
                       {webhook.lastDeliveryStatus ? <>{` · last delivery: ${webhook.lastDeliveryStatus}`}</> : ""}
                     </span>
                     <span role="cell" className="app-table-action">

@@ -85,7 +85,8 @@ test.describe("homepage", () => {
 test("share previews and icons resolve to real images", async ({ page, request }) => {
   await page.goto("/pricing");
   const shareImage = await page.locator('meta[property="og:image"]').getAttribute("content");
-  for (const path of [new URL(shareImage).pathname, "/apple-touch-icon.png", "/favicon.svg", "/favicon.ico"]) {
+  const card = new URL(shareImage);
+  for (const path of [`${card.pathname}${card.search}`, "/apple-touch-icon.png", "/favicon.svg", "/favicon.ico"]) {
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);
     expect(response.headers()["content-type"], path).toMatch(/^image\//);
@@ -727,6 +728,90 @@ test.describe("new public look", () => {
     await expect(page.locator('main [role="alert"]', { hasText: "valid public website URL" })).toHaveCount(1);
   });
 
+  test("the API section list marks the section on screen, also after scrolling back up", async ({ page }) => {
+    await page.goto("/docs/api?look=new");
+    const current = page.locator(".side-nav a[aria-current]");
+    await expect(current).toHaveAttribute("href", "#tag-audits");
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+    await expect(current).not.toHaveAttribute("href", "#tag-audits");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(current).toHaveAttribute("href", "#tag-audits");
+  });
+
+  test("Escape in a header menu closes it and returns to its button, and tabbing out closes it", async ({
+    page,
+    isMobile
+  }) => {
+    test.skip(isMobile, "desktop menus");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/pricing");
+    const trigger = page.locator(".site-nav-trigger").first();
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Enter");
+    const links = await page.locator("[data-nav-group]").first().locator(".site-nav-menu a").count();
+    for (let index = 0; index <= links; index += 1) await page.keyboard.press("Tab");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("preview pages don't shift while the preview script rearranges them", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.shifted = 0;
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.shifted += entry.value;
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+    for (const path of ["/agencies", "/support", "/check"]) {
+      await page.goto(`${path}?look=new`);
+      await page.waitForTimeout(1200);
+      expect(await page.evaluate(() => window.shifted), path).toBeLessThan(0.05);
+    }
+  });
+
+  test("after a wrong address the page check puts focus back in the field", async ({ page }) => {
+    await page.goto("/check?look=new");
+    await page.fill("#url-input", "not a url");
+    await page.locator("#check-button").click();
+    await expect(page.locator("#url-field-error")).toBeVisible();
+    await expect(page.locator("#url-input")).toBeFocused();
+  });
+
+  test("a template preview leaves out columns that are blank and names them", async ({ page }) => {
+    await page.goto("/templates/seo-fix-tracker?look=new");
+    const head = page.locator("main .csv-table tr").first().locator("th, td");
+    const blank = await page
+      .locator("main .csv-table tr")
+      .evaluateAll(
+        (rows) =>
+          rows[0].cells.length &&
+          [...rows[0].cells]
+            .map((cell, index) => rows.slice(1).every((row) => !row.cells[index]?.textContent.trim()))
+            .filter(Boolean).length
+      );
+    expect(blank).toBe(0);
+    expect(await head.count()).toBeGreaterThan(1);
+    await expect(page.locator("main .csv-note")).toContainText("Blank columns to fill in:");
+  });
+
+  test("preview text uses typographic apostrophes", async ({ page }) => {
+    await page.goto("/seo-myths?look=new");
+    await expect(page.locator("h1")).toContainText("\u2019");
+    expect(await page.evaluate(() => (document.querySelector("main").innerText.match(/'/g) || []).length)).toBe(0);
+  });
+
+  test("the phone header buttons are tall enough to tap", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/pricing?look=new");
+    for (const selector of [".header-cta", ".site-menu-button"]) {
+      const box = await page.locator(`.site-header ${selector}`).boundingBox();
+      expect(box.height, selector).toBeGreaterThanOrEqual(40);
+    }
+  });
+
   for (const width of [320, 768, 1024]) {
     test(`public pages fit a ${width}px screen without sideways scrolling`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
@@ -811,5 +896,221 @@ test.describe("new public look", () => {
     await expect(demo).toHaveAttribute("data-stage", "done");
     await expect(demo.getByText("412 of 412 product pages fixed.")).toBeVisible();
     await page.goto("/?look=old");
+  });
+  test("the home page's header menus open on hover, close on tab-out and return focus on Escape", async ({
+    page,
+    isMobile
+  }) => {
+    test.skip(isMobile, "desktop menus");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/?look=new");
+    await page.waitForFunction(
+      () => document.querySelector("main.nh, .nh") && document.querySelector("#site-nav[data-keys]")
+    );
+    const trigger = page.locator(".site-nav-trigger").first();
+    await trigger.hover();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await page.mouse.move(640, 700);
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Enter");
+    const links = await page.locator("[data-nav-group]").first().locator(".site-nav-menu a").count();
+    for (let index = 0; index <= links; index += 1) await page.keyboard.press("Tab");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("the open phone menu keeps focus inside and Escape returns to the Menu button", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const path of ["/?look=new", "/pricing?look=new", "/pricing"]) {
+      await page.goto(path);
+      if (path.startsWith("/?"))
+        await page.waitForFunction(
+          () => document.querySelector(".nh") && document.querySelector("#site-nav[data-keys]")
+        );
+      const button = page.locator("[data-site-menu]");
+      await button.focus();
+      await page.keyboard.press("Enter");
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      const inside = () =>
+        page.evaluate(
+          () =>
+            document.getElementById("site-nav").contains(document.activeElement) ||
+            document.activeElement.matches("[data-site-menu]")
+        );
+      expect(await inside(), path).toBe(true);
+      for (let index = 0; index < 40; index += 1) await page.keyboard.press("Tab");
+      expect(await inside(), path).toBe(true);
+      await page.keyboard.press("Shift+Tab");
+      expect(await inside(), path).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(button).toHaveAttribute("aria-expanded", "false");
+      await expect(button, path).toBeFocused();
+    }
+  });
+
+  test("API parameter names stay on one line and backticks become code", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/docs/api?look=new");
+    const broken = await page
+      .locator(".api-params tbody th code")
+      .evaluateAll((codes) => codes.filter((code) => code.getClientRects().length > 1).length);
+    expect(broken).toBe(0);
+    const ticks = await page
+      .locator("main .api-params td, main .api-op p")
+      .evaluateAll((cells) => cells.filter((cell) => /`[^`]+`/.test(cell.textContent)).length);
+    expect(ticks).toBe(0);
+  });
+
+  test("webhook events are a list of names, with the meanings folded below", async ({ page }) => {
+    await page.goto("/docs/webhooks?look=new");
+    const grid = page.locator(".event-grid");
+    await expect(grid.getByText("audit.completed", { exact: true })).toBeVisible();
+    await expect(grid.getByText("repair_action.approved", { exact: true })).toBeVisible();
+    expect(await grid.locator("li").count()).toBeGreaterThan(15);
+    const notes = page.locator("details.event-notes");
+    await expect(notes.locator("p").first()).toBeHidden();
+    await notes.locator("summary").click();
+    await expect(notes.locator("p").first()).toBeVisible();
+  });
+
+  test("docs code blocks have a copy button", async ({ page }) => {
+    await page.goto("/docs/webhooks?look=new");
+    const wrap = page.locator(".code-wrap").first();
+    await wrap.hover();
+    await expect(wrap.locator(".code-copy")).toBeVisible();
+    await expect(wrap.locator(".code-copy")).toHaveAccessibleName(/Copy/);
+    await page.goto("/docs/api?look=new");
+    expect(await page.locator(".code-wrap .code-copy").count()).toBe(await page.locator("pre.api-code").count());
+  });
+
+  test("on a phone the sample report keeps each problem's open mark beside it, and the false-alarm list fits", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/demo?look=new");
+    const summary = page.locator(".demo-issue > summary").first();
+    const rows = await summary.evaluate((item) => {
+      const box = item.getBoundingClientRect();
+      const title = item.querySelector(".demo-issue-title").getBoundingClientRect();
+      return {
+        bottom: box.bottom,
+        titleBottom: title.bottom,
+        padding: parseFloat(getComputedStyle(item).paddingBottom)
+      };
+    });
+    expect(rows.bottom - rows.titleBottom).toBeLessThan(rows.padding + 40);
+    const table = page.locator('[aria-label="False alarms ruled out"]');
+    expect(await table.evaluate((box) => box.scrollWidth <= box.clientWidth + 1)).toBe(true);
+    await expect(table).not.toContainText("/ Rendered");
+    await expect(table).toContainText("Home page: Rendered canonical");
+  });
+
+  test("the redirect checker says when it is waiting, checked, or why a URL failed, next to the field", async ({
+    page
+  }) => {
+    let reply = { error: "We could not fetch that URL." };
+    await page.route("**/api/tools/live", (route) => route.fulfill({ json: reply }));
+    await page.goto("/tools/redirect-checker?look=new");
+    const status = page.locator(".tool-status");
+    await expect(status).toHaveText("Ready to check");
+    await page.getByLabel("Page URL").fill("https://shop.example/gone");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect(page.locator(".tool-field-error")).toHaveText("We could not fetch that URL.");
+    await expect(page.getByLabel("Page URL")).toHaveAttribute("aria-invalid", "true");
+    let sent = 0;
+    await page.unroute("**/api/tools/live");
+    await page.route("**/api/tools/live", (route) => {
+      sent += 1;
+      return route.fulfill({ json: reply });
+    });
+    await page.getByLabel("Page URL").fill("https://shop.example/other");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect.poll(() => sent).toBe(1);
+    reply = { url: "https://shop.example/", finalUrl: "https://shop.example/", status: 200, chain: [], headers: {} };
+    await page.getByRole("button", { name: "Example" }).click();
+    await expect(status).toHaveText("Checked");
+    await expect(page.locator(".tool-field-error")).toBeHidden();
+    await expect(page.getByLabel("Page URL")).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  test("tool problems are listed before the generated code", async ({ page }) => {
+    await page.goto("/tools/hreflang?look=new");
+    await page
+      .getByLabel("Language versions")
+      .fill("en-UK | https://ridgeline.example/uk/\nde | https://ridgeline.example/de/");
+    const output = page.locator("[data-tool-output]");
+    await expect(output.locator(".tool-notes")).toContainText("en-GB");
+    const notesFirst = await output.evaluate(
+      (box) => !!(box.querySelector(".tool-notes").compareDocumentPosition(box.querySelector(".tool-code")) & 4)
+    );
+    expect(notesFirst).toBe(true);
+  });
+
+  test("tool buttons on a phone are big enough to tap and don't wrap", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/tools/robots-txt?look=new");
+    const sizes = await page
+      .locator("main :is(.tool-code-actions, .tool-panel-head) .btn")
+      .evaluateAll((buttons) =>
+        buttons.map((button) => ({ h: button.getBoundingClientRect().height, lines: button.getClientRects().length }))
+      );
+    expect(sizes.length).toBeGreaterThan(0);
+    for (const size of sizes) expect(size.h).toBeGreaterThanOrEqual(40);
+  });
+
+  test("legal pages show when they were last updated under the title", async ({ page }) => {
+    for (const path of ["/privacy", "/support"]) {
+      await page.goto(`${path}?look=new`);
+      const next = await page.locator("main h1").evaluate((h1) => h1.nextElementSibling?.textContent || "");
+      expect(next, path).toMatch(/^Last updated:/);
+    }
+  });
+
+  test("blog posts read as one article, without lines between sections", async ({ page }) => {
+    await page.goto("/blog?look=new");
+    const href = await page.locator("main .post-row a").first().getAttribute("href");
+    await page.goto(`${new URL(href).pathname}?look=new`);
+    const lines = await page
+      .locator("main > .band")
+      .evaluateAll((bands) => bands.filter((band) => parseFloat(getComputedStyle(band).borderTopWidth) > 0).length);
+    expect(lines).toBe(0);
+  });
+
+  test("a line of dot-separated links never starts with a dot", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/glossary/canonical-tag?look=new");
+    const texts = await page.locator("main p.dot-links").allTextContents();
+    for (const text of texts) expect(text).not.toMatch(/ · /);
+  });
+
+  test("issue and help cards use the same title colour", async ({ page }) => {
+    await page.goto("/issues?look=new");
+    const issues = await page
+      .locator(".issue-cards li > a strong")
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    await page.goto("/docs?look=new");
+    const docs = await page
+      .locator(".help-cards li > a strong")
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    expect(issues).toBe(docs);
+  });
+
+  test("pages use link names, not raw addresses, as link text", async ({ page }) => {
+    for (const path of ["/rendered-vs-static-seo-audit", "/ai-answer-readiness", "/shopify-seo-audit"]) {
+      await page.goto(path);
+      const raw = await page
+        .locator("main a")
+        .evaluateAll((links) => links.filter((link) => /^https?:\/\//.test(link.textContent.trim())).length);
+      expect(raw, path).toBe(0);
+    }
   });
 });

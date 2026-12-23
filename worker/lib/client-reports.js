@@ -1,6 +1,7 @@
 import {
   EMAIL_NEW_COLORS,
   emailButton,
+  emailDetails,
   emailEyebrow,
   emailFootnote,
   emailHeading,
@@ -120,13 +121,15 @@ export function buildClientReportEmail({
   const localProfile =
     localDepth?.performance && !localDepth.performance.metricsMissing ? localDepth.performance : null;
   const reviewHeadline = reviewThemesHeadline(reportReviewThemes(reviewThemes));
+  const days = Math.max(1, Math.round(Number(intervalDays) || 7));
+  const scoreLine = served
+    ? t("unreachableLine", { host })
+    : Number(intervalDays) === 7
+      ? t("reportLine", { host, score, change })
+      : t("reportLineDays", { host, score, change, days });
   const lines = [
     t("greeting", { name: clientName }),
-    served
-      ? t("unreachableLine", { host })
-      : Number(intervalDays) === 7
-        ? t("reportLine", { host, score, change })
-        : t("reportLineDays", { host, score, change, days: Math.max(1, Math.round(Number(intervalDays) || 7)) }),
+    scoreLine,
     served && served.nextStep ? t("unreachableNext", { step: served.nextStep }) : "",
     delta && fixed ? t("fixedLine", { count: fixed }) : "",
     served ? "" : t("openLine", { count: open }),
@@ -161,15 +164,21 @@ export function buildClientReportEmail({
   ].filter(Boolean);
   const sentBy = t("sentBy", { agency });
   const summaryParts = summaryEmailParts(summary);
+  const heading = served ? subject : t("reportHeading", { host });
+  const scoreRow = served ? [] : [[t("seoScore"), `${score}/100${change}`]];
+  const period = Number(intervalDays) === 7 ? "" : t("reportPeriod", { days });
+  const htmlLines = served ? lines : lines.flatMap((line) => (line === scoreLine ? (period ? [period] : []) : [line]));
   const html = [
-    ...lines.map((line) => `<p style="margin:0 0 14px">${emailKeepDomains(escapeHtml(line))}</p>`),
+    emailHeading(heading),
+    emailDetails(scoreRow),
+    ...htmlLines.map((line) => `<p style="margin:0 0 14px">${emailKeepDomains(escapeHtml(line))}</p>`),
     summaryParts.html,
     emailButton(shareUrl, t("openTheReport"), clientLayoutText(t), { accent: branding.brandColor || "" }),
     emailText(emailLink(pdfUrl, t("downloadThePdf"), { accent: branding.brandColor || "" }), { html: true }),
     emailFootnote(sentBy, { unsubscribeUrl, unsubscribeLabel: t("stopReports") })
   ].join("");
   const text = [
-    ...lines,
+    lines.join("\n\n"),
     ...summaryParts.text,
     "",
     `${t("openTheReport")}: ${shareUrl}`,
@@ -182,7 +191,9 @@ export function buildClientReportEmail({
     html:
       look === "new"
         ? newLookClientHtml({
-            lines,
+            heading,
+            scoreRow,
+            lines: htmlLines,
             summary,
             shareUrl,
             pdfUrl,
@@ -193,13 +204,13 @@ export function buildClientReportEmail({
           })
         : html,
     text,
-    preheader: lines[1],
+    preheader: scoreLine,
     tag: "client-report",
     language: t.language
   };
 }
 
-function newLookClientHtml({ lines, summary, shareUrl, pdfUrl, unsubscribeUrl, sentBy, t, accent }) {
+function newLookClientHtml({ heading, scoreRow, lines, summary, shareUrl, pdfUrl, unsubscribeUrl, sentBy, t, accent }) {
   const NL = EMAIL_NEW_COLORS;
   const ui = { look: "new", accent };
   const groups = summary?.headline
@@ -228,6 +239,8 @@ function newLookClientHtml({ lines, summary, shareUrl, pdfUrl, unsubscribeUrl, s
       ].join("")
     : "";
   return [
+    emailHeading(heading, ui),
+    emailDetails(scoreRow, ui),
     ...lines.map((line) => emailText(line, ui)),
     summaryHtml,
     emailButton(shareUrl, t("openTheReport"), clientLayoutText(t), ui),

@@ -162,6 +162,61 @@ test("an Arabic client gets an RTL portal, report and invite email", async () =>
   assert.ok(!login.html.includes(emailPasteLinkLine()), "no English button line in the sign-in email");
 });
 
+test("an expired portal sign-in link tells the client to enter their email for a new one, in every language", () => {
+  assert.equal(clientText("en", "linkExpired"), "That link expired. Enter your email to get a new one.");
+  const english = clientText("en", "linkExpired");
+  for (const language of Object.keys(CLIENT_LANGUAGES)) {
+    const line = clientText(language, "linkExpired");
+    assert.ok(line && !/Ask for a new one/.test(line), language);
+    const translated = clientText(language, "inviteCta") !== clientText("en", "inviteCta");
+    if (translated) assert.notEqual(line, english, language);
+  }
+});
+
+test("portal invite and sign-in emails use the agency colour, and sign-in opens with a heading", async () => {
+  const { db, env, call, sent } = portalWorld();
+  db.insert("report_branding", {
+    owner_email: OWNER,
+    agency_name: "Northlight Digital",
+    brand_color: "#5b3cc4",
+    accent_color: "#d9488f",
+    created_at: now(),
+    updated_at: now()
+  });
+  await call("POST", "/api/agency/clients/client.example/portal-users", { email: "cfo@client.example" });
+  const invite = sent.find((message) => message.to === "cfo@client.example");
+  assert.match(invite.html, /class="sfk-btnb" align="center" bgcolor="#5b3cc4"/);
+  await app.fetch(
+    new Request(`${ORIGIN}/portal/${PORTAL_ID}/login`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ email: "cfo@client.example" })
+    }),
+    env,
+    ctx
+  );
+  const login = sent.filter((message) => message.to === "cfo@client.example").at(-1);
+  assert.notEqual(login, invite);
+  assert.match(login.html, /class="sfk-btnb" align="center" bgcolor="#5b3cc4"/);
+  assert.match(
+    login.html,
+    /letter-spacing:-0\.02em;line-height:30px;margin:0 0 14px">Sign in to Northlight Digital<\/p><table/
+  );
+  assert.match(
+    login.html,
+    /Sign in to Northlight Digital<\/p>.*class="sfk-btnb".*<p class="sfk-muted sfk-rule"[^>]*>The link works for 15 minutes\. If you didn&#39;t ask for it, ignore this email\./s,
+    "the ignore-this line is a footnote under the button"
+  );
+  assert.equal(login.html.match(/The link works for/g)?.length, 1);
+  assert.match(
+    invite.html,
+    /line-height:30px;margin:0 0 14px">Northlight Digital shared your SEO reports<\/p><p class="sfk-ink"/,
+    "the invite opens with a heading"
+  );
+  assert.match(invite.html, />Sign in with <strong>cfo@client\.example<\/strong>\.<\/p>/);
+  assert.match(invite.text, /^Sign in with cfo@client\.example\.$/m);
+});
+
 test("every client report email puts the button's paste-link line in the client's language", () => {
   const report = {
     id: "rep-1",
@@ -396,4 +451,33 @@ test("workspace language, time zone and date format save from account settings",
   );
   assert.equal((await call("POST", "/api/account/regional", { timeZone: "Nowhere/Land" })).status, 400);
   assert.equal((await call("POST", "/api/account/regional", { language: "xx" })).status, 400);
+});
+
+test("portal fix labels and the expired-form page are translated in every client language", () => {
+  const keys = [
+    "fixApproval",
+    "fixesWaiting",
+    "fixesTitle",
+    "fixApprove",
+    "fixReject",
+    "fixNote",
+    "fixRejectSubmit",
+    "fixNotice_approved",
+    "fixNotice_rejected",
+    "fixNotice_stale",
+    "fixNotice_invalid",
+    "fixNotice_limit",
+    "pageExpired",
+    "reloadReport"
+  ];
+  assert.equal(clientText("en", "pageExpired"), "This page expired");
+  assert.equal(clientText("en", "reloadReport"), "Reload the report and try again.");
+  for (const language of Object.keys(CLIENT_LANGUAGES)) {
+    const translated = clientText(language, "backToReports") !== clientText("en", "backToReports");
+    for (const key of keys) {
+      const line = clientText(language, key);
+      assert.ok(line && line !== key, `${language} ${key}`);
+      if (translated && key !== "fixesTitle") assert.notEqual(line, clientText("en", key), `${language} ${key}`);
+    }
+  }
 });

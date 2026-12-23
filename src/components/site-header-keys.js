@@ -1,0 +1,72 @@
+const HOVER = "(hover: hover) and (pointer: fine) and (min-width: 761px)";
+
+/** @param {HTMLElement} root */
+export const focusablesIn = (root) =>
+  /** @type {HTMLElement[]} */ ([...root.querySelectorAll("a[href], button:not([disabled])")]).filter(
+    (element) => element.offsetParent !== null
+  );
+
+/** @param {{ nav: HTMLElement, button: HTMLElement, state: { current: { open: boolean, group: string | null } }, setOpen: (open: boolean) => void, setGroup: (update: (value: string | null) => string | null) => void }} header */
+export function wireHeader({ nav, button, state, setOpen, setGroup }) {
+  const hoverable = () => window.matchMedia(HOVER).matches;
+  const cleanups = [];
+  const listen = (target, type, handler, options) => {
+    target.addEventListener(type, handler, options);
+    cleanups.push(() => target.removeEventListener(type, handler, options));
+  };
+  listen(document, "keydown", (event) => {
+    const { open, group } = state.current;
+    if (event.key === "Tab" && open) {
+      const items = [...focusablesIn(nav), button];
+      const index = items.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+      if (index === -1) return;
+      event.preventDefault();
+      items[event.shiftKey ? (index || items.length) - 1 : (index + 1) % items.length].focus();
+      return;
+    }
+    if (event.key !== "Escape") return;
+    if (group) {
+      const trigger = /** @type {HTMLElement | null} */ (nav.querySelector(`[aria-controls="site-nav-${group}"]`));
+      const inside = trigger?.parentElement.contains(document.activeElement);
+      setGroup(() => null);
+      if (inside) trigger.focus();
+    } else if (open) {
+      setOpen(false);
+      button.focus();
+    }
+  });
+  for (const box of nav.querySelectorAll("[data-nav-group]")) {
+    const trigger = /** @type {HTMLElement} */ (box.querySelector("button"));
+    const id = trigger.getAttribute("aria-controls").replace("site-nav-", "");
+    const close = () => setGroup((value) => (value === id ? null : value));
+    let openedAt = -Infinity;
+    let timer = 0;
+    listen(box, "pointerenter", (event) => {
+      if (event.pointerType !== "mouse" || !hoverable()) return;
+      clearTimeout(timer);
+      if (state.current.group === id) return;
+      openedAt = event.timeStamp;
+      state.current = { ...state.current, group: id };
+      setGroup(() => id);
+    });
+    listen(box, "pointerleave", (event) => {
+      if (event.pointerType !== "mouse" || !hoverable()) return;
+      timer = window.setTimeout(() => {
+        if (!box.contains(document.activeElement) || document.activeElement === trigger) close();
+      }, 180);
+    });
+    listen(box, "focusout", (event) => {
+      if (!box.contains(/** @type {Node | null} */ (event.relatedTarget))) close();
+    });
+    listen(
+      trigger,
+      "click",
+      (event) => {
+        if (state.current.group === id && hoverable() && event.timeStamp - openedAt < 600) event.stopPropagation();
+      },
+      true
+    );
+  }
+  nav.toggleAttribute("data-keys", true);
+  return () => cleanups.forEach((cleanup) => cleanup());
+}

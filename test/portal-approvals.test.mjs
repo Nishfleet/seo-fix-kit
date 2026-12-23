@@ -274,6 +274,11 @@ test("a missing or wrong CSRF token is refused", async () => {
     form: { action_id: "act-title", decision: "approve", csrf: "0".repeat(64) }
   });
   assert.equal(wrong.status, 403);
+  const expired = await wrong.text();
+  assert.match(expired, /<h2>This page expired<\/h2>/);
+  assert.match(expired, /Reload the report and try again\./);
+  assert.match(expired, /class="cl-again"><a href="[^"]+">Back to your reports<\/a>/);
+  assert.doesNotMatch(expired, /Request refused/);
   assert.equal(action(db, "act-title").approval_state, "drafted");
   assert.equal(sent.length, before);
 });

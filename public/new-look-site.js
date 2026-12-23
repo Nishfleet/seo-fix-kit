@@ -849,6 +849,7 @@
           result.classList.remove("show");
           error.removeAttribute("role");
           error.textContent = "";
+          input.focus();
         }).observe(result, { attributes: true, childList: true, subtree: true });
     }
     const csv = document.querySelector("main pre.growth-preview");
@@ -1101,26 +1102,34 @@
     layout.append(aside, body);
     const links = [...aside.querySelectorAll("a[href^='#']")];
     if (current) current.setAttribute("aria-current", "page");
-    if (!links.length || !("IntersectionObserver" in window)) return main;
-    const byId = new Map(links.map((link) => [link.hash.slice(1), link]));
-    const seen = new Set();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) entry.isIntersecting ? seen.add(entry.target.id) : seen.delete(entry.target.id);
-        const first = [...byId.keys()].find((id) => seen.has(id));
-        if (!first) return;
-        for (const link of links) link.removeAttribute("aria-current");
-        const active = byId.get(first);
-        active.setAttribute("aria-current", "true");
-        const bar = aside.querySelector("ul");
-        if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: active.offsetLeft - 16 });
+    if (!links.length) return main;
+    const targets = links.map((link) => [link, document.getElementById(link.hash.slice(1))]).filter(([, target]) => target);
+    let active;
+    const mark = () => {
+      const line = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 80) + 8;
+      let next = targets[0];
+      for (const pair of targets) if (pair[1].getBoundingClientRect().top <= line) next = pair;
+      if (next[0] === active) return;
+      active?.removeAttribute("aria-current");
+      active = next[0];
+      active.setAttribute("aria-current", "true");
+      const bar = aside.querySelector("ul");
+      if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = active.parentElement.offsetLeft - bar.offsetLeft - 16;
+    };
+    let queued = false;
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => {
+          queued = false;
+          mark();
+        });
       },
-      { rootMargin: "-20% 0px -70% 0px" }
+      { passive: true }
     );
-    for (const id of byId.keys()) {
-      const target = document.getElementById(id);
-      if (target) observer.observe(target);
-    }
+    mark();
     return main;
   };
 
@@ -1154,6 +1163,9 @@
       nodes.push(next);
       next = next.nextElementSibling;
     }
+    const aside = make("nav", { className: "side-nav side-help", ariaLabel: "Help center" });
+    aside.append(make("a", { className: "side-title side-home", href: "/docs" }, "Help center"));
+    sideLayout(aside, nodes);
     let html;
     try {
       html = await (await fetch("/docs", { credentials: "same-origin" })).text();
@@ -1161,19 +1173,14 @@
       return;
     }
     const index = new DOMParser().parseFromString(html, "text/html");
-    const groups = [...index.querySelectorAll("main section.help-category")];
-    if (!groups.length) return;
-    const aside = make("nav", { className: "side-nav side-help", ariaLabel: "Help center" });
-    aside.append(make("a", { className: "side-title side-home", href: "/docs" }, "Help center"));
-    let current;
-    for (const group of groups) {
+    for (const group of index.querySelectorAll("main section.help-category")) {
       const details = make("details");
       const summary = make("summary", {}, group.querySelector("h2")?.textContent.trim() || "");
       const list = make("ul");
       for (const card of group.querySelectorAll(".help-cards > li > a")) {
         const link = make("a", { href: new URL(card.getAttribute("href"), location.origin).pathname }, card.textContent.trim());
         if (link.getAttribute("href") === location.pathname) {
-          current = link;
+          link.setAttribute("aria-current", "page");
           details.open = true;
         }
         const item = make("li");
@@ -1183,49 +1190,7 @@
       details.append(summary, list);
       aside.append(details);
     }
-    sideLayout(aside, nodes, current);
   };
-
-  const hoverMenus = () => {
-    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
-    for (const group of document.querySelectorAll(".site-header [data-nav-group]")) {
-      if (group.dataset.hover) continue;
-      group.dataset.hover = "1";
-      const trigger = group.querySelector("button");
-      let timer;
-      let openedAt = 0;
-      const set = (open) => {
-        trigger.setAttribute("aria-expanded", String(open));
-        group.toggleAttribute("data-open", open);
-      };
-      group.addEventListener("pointerenter", () => {
-        if (window.innerWidth < 761) return;
-        clearTimeout(timer);
-        for (const other of document.querySelectorAll(".site-header [data-nav-group][data-open]")) {
-          if (other !== group) {
-            other.removeAttribute("data-open");
-            other.querySelector("button").setAttribute("aria-expanded", "false");
-          }
-        }
-        if (!group.hasAttribute("data-open")) {
-          openedAt = Date.now();
-          set(true);
-        }
-      });
-      group.addEventListener("pointerleave", () => {
-        if (window.innerWidth < 761) return;
-        timer = setTimeout(() => set(false), 180);
-      });
-      group.addEventListener(
-        "click",
-        (event) => {
-          if (event.target.closest("button") === trigger && Date.now() - openedAt < 600) event.stopPropagation();
-        },
-        true
-      );
-    }
-  };
-
   const roundFour = () => {
     const path = location.pathname;
     const heroEyebrow = document.querySelector("main > section.hero > .eyebrow");
@@ -1281,6 +1246,102 @@
     }
   };
 
+  const roundFive = () => {
+    const main = document.querySelector("main");
+    if (!main) return;
+    const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) =>
+        node.parentElement.closest("code, pre, kbd, samp, script, style, textarea, input, [translate='no']")
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT
+    });
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.nodeValue.includes("'")) node.nodeValue = node.nodeValue.replace(/(\w)'(\w)/g, "$1\u2019$2").replace(/(\s|^)'(\w)/g, "$1\u2018$2").replace(/(\w[.,!?]?)'(\s|$|[.,;:!?)])/g, "$1\u2019$2");
+    }
+    const csvTable = main.querySelector(".csv-table");
+    if (csvTable && !csvTable.dataset.trimmed) {
+      csvTable.dataset.trimmed = "1";
+      const rows = [...csvTable.rows];
+      const head = rows[0];
+      const blank = [...head.cells].map((cell, index) => rows.slice(1).every((row) => !row.cells[index]?.textContent.trim()));
+      const names = [...head.cells].filter((cell, index) => blank[index]).map((cell) => cell.textContent.trim());
+      if (names.length && names.length < head.cells.length) {
+        for (const row of rows) [...row.cells].forEach((cell, index) => blank[index] && cell.remove());
+        const note = main.querySelector(".csv-note") || make("p", { className: "csv-note" });
+        if (!note.isConnected) csvTable.closest(".csv-wrap")?.after(note);
+        note.textContent = `${note.textContent ? `${note.textContent} ` : ""}Blank columns to fill in: ${names.join(", ")}.`;
+      }
+    }
+  };
+
+  const copyButton = (getText, label) => {
+    const button = make("button", { type: "button", className: "code-copy" }, "Copy");
+    button.setAttribute("aria-label", label);
+    button.addEventListener("click", async () => {
+      await navigator.clipboard?.writeText(getText()).catch(() => {});
+      button.textContent = "Copied";
+      setTimeout(() => (button.textContent = "Copy"), 1600);
+    });
+    return button;
+  };
+
+  const eventGrid = () => {
+    const heading = [...document.querySelectorAll("main h2")].find((h2) => h2.textContent.trim() === "Events");
+    if (!heading || heading.nextElementSibling?.classList.contains("event-grid")) return;
+    const paras = [];
+    for (let node = heading.nextElementSibling; node && node.tagName === "P"; node = node.nextElementSibling) paras.push(node);
+    const names = [];
+    let prefix = "";
+    for (const code of paras.flatMap((para) => [...para.querySelectorAll("code")])) {
+      const text = code.textContent.trim();
+      if (/^[a-z_]+\.[a-z_.]+$/.test(text)) {
+        prefix = text.split(".")[0];
+        names.push(text);
+      } else if (/^\.[a-z_]+$/.test(text) && prefix) names.push(`${prefix}${text}`);
+    }
+    const unique = [...new Set(names)];
+    if (unique.length < 8) return;
+    const grid = make("ul", { className: "event-grid" });
+    grid.setAttribute("aria-label", `${unique.length} event names`);
+    for (const name of unique) {
+      const item = make("li");
+      item.append(make("code", {}, name));
+      grid.append(item);
+    }
+    heading.after(grid);
+    const details = make("details", { className: "fold event-notes" });
+    details.append(make("summary", {}, "What each event means"));
+    grid.after(details);
+    details.append(...paras);
+  };
+
+  const roundSix = () => {
+    const path = location.pathname.replace(/\/$/, "");
+    for (const pre of document.querySelectorAll("main pre:is(.help-code, .api-code)")) {
+      if (pre.parentElement.classList.contains("code-wrap")) continue;
+      const wrap = make("div", { className: "code-wrap" });
+      pre.before(wrap);
+      wrap.append(pre, copyButton(() => pre.textContent, `Copy ${pre.getAttribute("aria-label") || "code"}`));
+    }
+    if (path === "/docs/webhooks") eventGrid();
+    for (const para of document.querySelectorAll("main p.dot-links")) {
+      const walker = document.createTreeWalker(para, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode())
+        if (node.parentElement === para && / · /.test(node.data)) node.data = node.data.replace(/ · /g, "\u00a0· ");
+    }
+    if (/^\/blog\/[^/]+$/.test(path) && path !== "/blog/feed.xml") document.querySelector("main")?.classList.add("nl-article");
+    if (["/support", "/privacy", "/terms", "/dpa", "/security", "/accessibility"].includes(path)) {
+      const main = document.querySelector("main");
+      main?.classList.add("nl-prose");
+      const updated = [...document.querySelectorAll("main p")].find((para) => /^Last updated:/.test(para.textContent.trim()));
+      const title = document.querySelector("main h1");
+      if (updated && title && !updated.classList.contains("byline")) {
+        updated.classList.add("byline");
+        title.after(updated);
+      }
+    }
+  };
+
   const run = () => {
     if (document.documentElement.dataset.look !== "new") return;
     const table = document.querySelector("table.compare");
@@ -1301,7 +1362,6 @@
     methodologyGroups();
     linkRows();
     roundThree();
-    hoverMenus();
     roundFour();
     if (location.pathname === "/docs/api") apiPage();
     if (/^\/docs\/[^/]+$/.test(location.pathname)) helpArticle();
@@ -1326,8 +1386,18 @@
     }[location.pathname.replace(/\/$/, "")];
     if (page) page();
     if (/^\/vs\/[^/]+\/?$/.test(location.pathname)) vsDetailPage();
+    roundFive();
+    roundSix();
   };
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run, { once: true });
-  else run();
+  const start = () => {
+    try {
+      run();
+    } finally {
+      document.documentElement.classList.add("nl-ready");
+    }
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
+  else start();
 })();

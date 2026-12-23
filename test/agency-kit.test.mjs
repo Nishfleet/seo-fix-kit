@@ -10,8 +10,10 @@ import {
   proposalHtml,
   proposalItems,
   prospectNeed,
-  templateSummary
+  templateSummary,
+  portalFixesHtml
 } from "../shared/agency-kit.js";
+import { clientTranslator } from "../shared/client-locale.js";
 import { buildClientReportEmail, summaryReviewMessage } from "../worker/lib/client-reports.js";
 import { publishedClientSummary } from "../worker/lib/client-summary.js";
 import {
@@ -272,6 +274,12 @@ test("a proposal page shows scope and price, and tells the agency once on the cl
   assert.ok(html.includes("Missing structured data"));
   assert.ok(html.includes("Book a call"));
   assert.ok(html.includes(">75<"), "the score after is the report score plus the listed gains");
+  const og = html.slice(0, html.indexOf("</head>"));
+  assert.match(og, /<meta property="og:type" content="website" \/>/);
+  assert.match(og, /<meta property="og:site_name" content="[^"]+" \/>/);
+  assert.match(og, /<meta property="og:title" content="SEO repair plan for Client Co" \/>/);
+  assert.match(og, /<meta property="og:description" content="SEO score \d+ → 75 · \$1,200" \/>/);
+  assert.match(og, /<meta name="twitter:card" content="summary" \/>/);
   assert.equal(opened(), 0);
   assert.equal(db.rows(`SELECT first_viewed_at FROM agency_proposals`)[0].first_viewed_at, null);
   await call("GET", `/p/${proposal.id}?preview=1`, null, { cookie: "" });
@@ -292,7 +300,12 @@ test("a proposal page shows scope and price, and tells the agency once on the cl
     400
   );
   await call("DELETE", `/api/agency/proposals/${proposal.id}`);
-  assert.equal((await call("GET", `/p/${proposal.id}`)).status, 404);
+  const withdrawn = await call("GET", `/p/${proposal.id}`);
+  assert.equal(withdrawn.status, 404);
+  const goneHead = (await withdrawn.text()).split("</head>")[0];
+  assert.match(goneHead, /<meta property="og:title" content="Proposal" \/>/);
+  assert.match(goneHead, /<meta property="og:description" content="This proposal isn’t available" \/>/);
+  assert.doesNotMatch(goneHead, /Client Co|1,200|SEO repair plan/);
 });
 
 test("a proposal sent before problems were grouped shows each problem once and the score its lines add up to", async () => {
@@ -361,6 +374,9 @@ test("client portal: magic link, session, only the client's own reports, archive
     );
   assert.match(await (await portal("GET", base)).text(), /Email me a sign-in link/);
   await portal("POST", `${base}/login`, { form: { email: "stranger@example.com" } });
+  const typo = await portal("POST", `${base}/login`, { form: { email: 'boss@client"<x>' } });
+  assert.equal(typo.status, 400);
+  assert.match(await typo.text(), /value="boss@client&quot;&lt;x&gt;"/);
   const before = sent.length;
   await portal("POST", `${base}/login`, { form: { email: "boss@client.example" } });
   assert.equal(sent.length, before + 1);
@@ -689,7 +705,7 @@ test("review mode holds the client email until the agency approves and sends it,
   assert.deepEqual(await releaseHeldClientReports(env), { checked: 0, sent: 0 });
 });
 
-test("agency clients carry a 12-week score line from stored audits, and none with fewer than three weeks", async () => {
+test("agency clients carry a 12-week score line from every scored audit, like Sites, and none from a single audit", async () => {
   const { db, call } = world();
   const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
   const seed = (id, host, score, days, extra = {}) =>
@@ -716,14 +732,20 @@ test("agency clients carry a 12-week score line from stored audits, and none wit
   seed("trend-6", "trend.example", 10, 200);
   seed("thin-1", "thin.example", 70, 2);
   seed("thin-2", "thin.example", 65, 10);
+  seed("one-1", "one.example", 80, 2);
   const listed = await (await call("GET", "/api/agency/clients")).json();
   const trend = listed.clients.find((client) => client.host === "trend.example");
   assert.deepEqual(
     trend.scoreHistory.map((point) => point.score),
-    [50, 55, 60]
+    [50, 55, 58, 60]
   );
-  assert.equal(trend.scoreChange, 2);
-  assert.deepEqual(listed.clients.find((client) => client.host === "thin.example").scoreHistory, []);
+  assert.equal(trend.scoreChange, 2, "Change is since the previous audit, the same figure as Home's this week");
+  assert.deepEqual(
+    listed.clients.find((client) => client.host === "thin.example").scoreHistory.map((point) => point.score),
+    [65, 70],
+    "two audits draw a line, as Sites does"
+  );
+  assert.deepEqual(listed.clients.find((client) => client.host === "one.example").scoreHistory, []);
 });
 
 test("report domains say they're off until the server can route them", async () => {
@@ -785,6 +807,50 @@ test("a client link paused by a lapsed plan names the agency, and the agency see
   list = await call("GET", "/api/reports/client-report-0001/shares");
   assert.equal(list.status, 402);
   assert.equal((await list.json()).code, "PLAN_REQUIRED");
+});
+
+test("an expired or unknown client link keeps the agency's branding and hides the client's site and score", async () => {
+  const { db, env, call } = world();
+  await call("POST", "/api/branding", { agencyName: "Northlight Digital" });
+  const share = await (await call("POST", "/api/reports/client-report-0001/share", { clientName: "Client Co" })).json();
+  db.sqlite.prepare("UPDATE report_share_links SET expires_at = ?").run(new Date(Date.now() - 1000).toISOString());
+  const expired = await call("GET", `/r/${share.share.id}`);
+  assert.equal(expired.status, 404);
+  const html = await expired.text();
+  assert.match(html, /<meta property="og:site_name" content="Northlight Digital" \/>/);
+  assert.doesNotMatch(html, /SEO Fix Kit/);
+  assert.doesNotMatch(html, /client\.example|Client Co|>62</);
+  assert.match(html, /Ask Northlight Digital for a new link\./, "a dead link names the agency under its logo");
+  assert.doesNotMatch(html, /Ask the sender/);
+  db.sqlite.prepare("UPDATE report_share_links SET expires_at = NULL, status = 'active'").run();
+  db.sqlite.prepare("UPDATE audit_reports SET expires_at = ?").run(new Date(Date.now() - 1000).toISOString());
+  const deleted = await call("GET", `/r/${share.share.id}`);
+  assert.equal(deleted.status, 404);
+  assert.match(await deleted.text(), /This report no longer exists\. Ask Northlight Digital for a new link\./);
+
+  db.insert("report_domains", {
+    id: "dom-1",
+    owner_email: OWNER,
+    domain: "reports.northlight.example",
+    verification_token: "t",
+    status: "verified",
+    created_at: now(),
+    updated_at: now(),
+    verified_at: now()
+  });
+  for (const path of ["/r/00000000-0000-4000-8000-000000000000", "/r/not-a-link"]) {
+    const unknown = await app.fetch(new Request(`https://reports.northlight.example${path}`), env, ctx);
+    assert.equal(unknown.status, 404);
+    const page = await unknown.text();
+    assert.match(page, /og:site_name" content="Northlight Digital"/, path);
+    assert.doesNotMatch(page, /SEO Fix Kit/, path);
+    assert.match(page, /Ask Northlight Digital for a new link\./, path);
+  }
+  const stranger = await (
+    await app.fetch(new Request(`${ORIGIN}/r/00000000-0000-4000-8000-000000000000`), env, ctx)
+  ).text();
+  assert.match(stranger, /og:site_name" content="SEO Fix Kit"/);
+  assert.match(stranger, /Ask the sender for a new link\./, "an unbranded dead link keeps the sender");
 });
 
 test("a proposal carries a dated next step: the client page shows it, and the agency is reminded in the app once it passes unanswered", async () => {
@@ -857,4 +923,22 @@ test("a proposal carries a dated next step: the client page shows it, and the ag
   assert.equal(followUpDue({ next_step_on: today, answer: "" }), false);
   assert.equal(followUpDue({ next_step_on: "2001-01-01", answer: "no" }), false);
   assert.equal(followUpDue({ next_step_on: "" }), false);
+});
+
+test("portal fixes show a translated severity badge and translated labels, and the eyebrow drops in the new look", () => {
+  const fixes = [{ id: "a1", title: "Add a title", severity: "critical", page: "/services", change: "Write one." }];
+  const english = portalFixesHtml({ fixes, action: "/x", csrf: "c" });
+  assert.match(english, /<span class="badge badge-critical">critical<\/span> \/services/);
+  assert.doesNotMatch(english, /critical · /);
+  assert.match(english, /<p class="eyebrow cl-old">Your approval<\/p><h2>Fixes waiting for you<\/h2>/);
+  const german = portalFixesHtml({ fixes, action: "/x", csrf: "c", notice: "approved", t: clientTranslator("de") });
+  assert.match(german, /<span class="badge badge-critical">kritisch<\/span>/);
+  assert.match(german, /<p class="eyebrow cl-old">Ihre Freigabe<\/p><h2>Korrekturen, die auf Sie warten<\/h2>/);
+  assert.match(german, />Freigeben<\/button>/);
+  assert.match(german, /<summary>Ablehnen<\/summary>/);
+  assert.match(german, />Notiz für Ihre Agentur \(optional\)<\/label>/);
+  assert.match(german, />Korrektur ablehnen<\/button>/);
+  assert.match(german, /Ihre Agentur weiß jetzt, dass Sie die Korrektur freigegeben haben\./);
+  assert.doesNotMatch(german, /Approve|Reject|Your approval|Note for your agency/);
+  assert.equal(portalFixesHtml({ fixes: [], action: "/x", csrf: "c", notice: "bogus" }), "");
 });

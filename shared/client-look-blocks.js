@@ -93,7 +93,7 @@ export function clientReportTopHtml({ report = {}, served = false, pagesScanned 
           ? `<strong class="cl-score-value">${escapeHtml(t("notScored"))}</strong>`
           : `<strong class="cl-score-value">${escapeHtml(String(Number(report.score || 0)))}<small>/100</small></strong>`
       }
-      ${change ? `<span class="cl-change${Number(delta) < 0 ? " cl-down" : ""}">${escapeHtml(change)} since ${escapeHtml(shortClientDate(before))}</span>` : ""}
+      ${change ? `<span class="cl-change${Number(delta) < 0 ? " cl-down" : ""}">${escapeHtml(before ? `${change} since ${shortClientDate(before)}` : change)}</span>` : ""}
       ${counts.length ? `<span class="cl-counts">${escapeHtml(counts.join(" · "))}</span>` : ""}
       <span class="cl-pages">${escapeHtml(pagesLine)}</span>
       ${crawlDay ? `<span class="cl-source">Source: Site crawl · ${escapeHtml(crawlDay)}</span>` : ""}

@@ -89,9 +89,7 @@ test("a stranger buys a Fix Pack from the free check without retyping the page",
   await expect(page.getByText("Payment confirmed").first()).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download fix files (.zip)" }).click();
-  expect((await download).suggestedFilename()).toMatch(
-    /^seo-fix-kit-acme-widgets-example(?:-\d{4}-\d{2}-\d{2})?\.zip$/
-  );
+  expect((await download).suggestedFilename()).toMatch(/^acme-widgets\.example-fix-kit(?:-\d{4}-\d{2}-\d{2})?\.zip$/);
   mark("paid and downloaded");
 
   console.log(`stranger path steps: ${JSON.stringify(steps)}`);

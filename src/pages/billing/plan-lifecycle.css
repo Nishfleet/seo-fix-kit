@@ -116,3 +116,26 @@
   min-height: 36px;
   padding: 0 14px;
 }
+
+/* New look: the cancel button is the screen's one red button, 32 high, with text that reads on it. */
+:root[data-look="new"] .plan-cancel-actions .danger-button {
+  background: var(--bad);
+  border: 0;
+  border-radius: 6px;
+  color: var(--surface-card);
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+/* New look: the reasons are a plain radio list, not seven boxes. */
+:root[data-look="new"] .plan-cancel-reason {
+  border: 0;
+  border-radius: 6px;
+  gap: 10px;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+
+:root[data-look="new"] .plan-cancel-reason:has(input:checked) {
+  background: var(--surface-well);
+}

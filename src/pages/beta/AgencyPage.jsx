@@ -14,12 +14,13 @@ import { formatDate, formatDay, formatShortDate } from "../../lib/format.js";
 import { pollAuditJob } from "../../lib/requests.js";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { UI_LANGUAGES } from "../../../shared/ui-language.js";
+import "./reports-new.css";
 import "./agency.css";
 import { scoreClass } from "../../lib/score-tone.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
-import { EmptyState as EmptyStateNew, LoadingState } from "../../components/look/Look.jsx";
+import { EmptyState as EmptyStateNew, LoadingState, NoMatches } from "../../components/look/Look.jsx";
 import { useRestoreFocus } from "../../lib/use-restore-focus.js";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 
@@ -39,6 +40,7 @@ const TABS = [
   ["proposals", "Proposals"],
   ["widget", "Lead widget"]
 ];
+const PAGE_SIZE = 25;
 const ACCESS_STATUS = [
   ["", "Not asked"],
   ["requested", "Requested"],
@@ -72,6 +74,8 @@ export default function AgencyPage() {
   const [adding, setAdding] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [clientSort, setClientSort] = useState(/** @type {{ key: string, dir: string } | null} */ (null));
+  const [clientQuery, setClientQuery] = useState("");
+  const [clientPage, setClientPage] = useState(0);
   const data = clients.data?.unlocked ? clients.data : null;
   const active = data ? sortByAttention(data.clients.filter((client) => !client.archived)) : [];
   const archived = data ? data.clients.filter((client) => client.archived) : [];
@@ -79,9 +83,18 @@ export default function AgencyPage() {
   const average = scored.length
     ? Math.round(scored.reduce((sum, client) => sum + client.lastScore, 0) / scored.length)
     : null;
-  const shown = look && clientSort ? sortClients(active, clientSort) : active;
+  const words = look ? clientQuery.trim().toLowerCase() : "";
+  const found = (client) =>
+    !words ||
+    [client.name, client.host].some((text) =>
+      String(text || "")
+        .toLowerCase()
+        .includes(words)
+    );
+  const shown = (look && clientSort ? sortClients(active, clientSort) : active).filter(found);
+  const archivedShown = archived.filter(found);
   const openClient = data?.clients.find((client) => client.host === openHost) || null;
-  const order = [...shown, ...(showArchived ? archived : [])].map((client) => client.host);
+  const order = [...shown, ...(showArchived ? archivedShown : [])].map((client) => client.host);
   const openIndex = order.indexOf(openHost);
   const onSort = (key) =>
     setClientSort((current) =>
@@ -156,9 +169,18 @@ export default function AgencyPage() {
           {tab === "clients" && (
             <ClientsTab
               active={shown}
+              activeTotal={active.length}
               onSort={onSort}
               sort={clientSort}
-              archived={archived}
+              archived={archivedShown}
+              archivedTotal={archived.length}
+              onPage={setClientPage}
+              onQuery={(value) => {
+                setClientQuery(value);
+                setClientPage(0);
+              }}
+              page={clientPage}
+              query={clientQuery}
               look={look}
               onAdd={() => setAdding(true)}
               onOpen={setOpenHost}
@@ -321,10 +343,58 @@ function Attention({ awaiting, newIntake, onOpen, onAdd }) {
   );
 }
 
+function ListSearch({ label, placeholder, value, onChange }) {
+  return (
+    <label className="rl-search">
+      <Icon name="search" size={16} />
+      <span className="nl-visually-hidden">{label}</span>
+      <input onChange={(event) => onChange(event.target.value)} placeholder={placeholder} type="search" value={value} />
+    </label>
+  );
+}
+
+const firstOnPage = (page, total) => Math.min(page, Math.max(0, Math.ceil(total / PAGE_SIZE) - 1)) * PAGE_SIZE;
+
+function ListPager({ first, shown, total, noun, onPage }) {
+  if (total <= PAGE_SIZE) return null;
+  const count = (value) => value.toLocaleString("en-US");
+  return (
+    <footer className="rl-foot">
+      <span aria-live="polite" className="rl-range">
+        {`${count(first + 1)} – ${count(first + shown)} of ${count(total)} ${noun}`}
+      </span>
+      <span className="agency-nl-pager">
+        <button
+          className="app-button-secondary"
+          disabled={first === 0}
+          onClick={() => onPage(first / PAGE_SIZE - 1)}
+          type="button"
+        >
+          Previous
+        </button>
+        <button
+          className="app-button-secondary"
+          disabled={first + PAGE_SIZE >= total}
+          onClick={() => onPage(first / PAGE_SIZE + 1)}
+          type="button"
+        >
+          Next
+        </button>
+      </span>
+    </footer>
+  );
+}
+
 function ClientsTab({
   active,
+  activeTotal,
   archived,
+  archivedTotal,
   look,
+  query,
+  onQuery,
+  page,
+  onPage,
   onOpen,
   openHost,
   onAdd,
@@ -340,7 +410,7 @@ function ClientsTab({
     ) : (
       <ClientList clients={props.clients} label={props.label} onOpen={props.onOpen} />
     );
-  if (!active.length && !archived.length) {
+  if (!activeTotal && !archivedTotal) {
     return (
       <div className="agency-empty">
         <h2>No clients yet</h2>
@@ -361,18 +431,40 @@ function ClientsTab({
       </div>
     );
   }
+  const first = look ? firstOnPage(page, active.length) : 0;
   return (
     <>
-      {active.length > 0 ? (
+      {look && activeTotal > 0 && (
+        <ListSearch label="Search clients" onChange={onQuery} placeholder="Search by name or domain" value={query} />
+      )}
+      {look && query.trim() && !active.length && !archived.length ? (
+        <NoMatches
+          actions={
+            <button className="rl-text-link" onClick={() => onQuery("")} type="button">
+              Clear search
+            </button>
+          }
+          title={`No clients match “${query.trim()}”.`}
+        />
+      ) : active.length > 0 ? (
         list({
-          clients: active,
+          clients: look ? active.slice(first, first + PAGE_SIZE) : active,
           label: sort ? "Clients" : "Clients, needing attention first",
           onOpen,
           onSort,
           sort
         })
       ) : (
-        <p className="agency-note">Every client is archived.</p>
+        !activeTotal && <p className="agency-note">Every client is archived.</p>
+      )}
+      {look && (
+        <ListPager
+          first={first}
+          noun="clients"
+          onPage={onPage}
+          shown={Math.min(PAGE_SIZE, active.length - first)}
+          total={active.length}
+        />
       )}
       {archived.length > 0 && (
         <div className="agency-list-foot">
@@ -465,9 +557,20 @@ function SortHead({ label, field, sort, onSort, className }) {
   );
 }
 
+function moveFocus(event) {
+  const step = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[event.key];
+  if (!step || event.metaKey || event.ctrlKey || event.altKey) return;
+  const links = [...event.currentTarget.querySelectorAll("tbody [data-row-link]")];
+  const index = links.indexOf(/** @type {Element} */ (document.activeElement));
+  if (index < 0) return;
+  event.preventDefault();
+  /** @type {HTMLElement} */ (links[Math.min(links.length - 1, Math.max(0, index + step))]).focus();
+}
+
 function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = null }) {
   return (
-    <div className="agency-nl-scroll">
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+    <div className="agency-nl-scroll" onKeyDown={moveFocus}>
       <table aria-label={label} className="nl-table agency-nl-table">
         <thead>
           <tr>
@@ -497,7 +600,7 @@ function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = n
                 onClick={() => onOpen(client.host)}
               >
                 <td className="agency-nl-client">
-                  <button className="agency-nl-open" onClick={() => onOpen(client.host)} type="button">
+                  <button className="agency-nl-open" data-row-link="" onClick={() => onOpen(client.host)} type="button">
                     <span className="agency-nl-name">{client.name || client.host}</span>
                     {client.name && <span className="agency-nl-host">{client.host}</span>}
                   </button>
@@ -508,7 +611,7 @@ function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = n
                   {client.lastNotScored ? <span className="agency-nl-muted">—</span> : (client.lastScore ?? "—")}
                 </td>
                 <td className="agency-nl-trend">
-                  {history.length >= 3 ? (
+                  {history.length >= 2 ? (
                     <TrendLine label={`Score over 12 weeks: ${history.join(", ")}`} values={history} />
                   ) : (
                     <span className="agency-nl-muted">—</span>
@@ -805,7 +908,7 @@ function PanelScore({ client }) {
         </span>
         {client.lastNotScored && <span className="agency-nl-caption">The last audit reached an error page.</span>}
       </div>
-      {history.length >= 3 && (
+      {history.length >= 2 && (
         <figure className="agency-nl-history">
           <TrendLine
             height={64}
@@ -1143,6 +1246,21 @@ function ProspectsNew() {
   });
   const rows = prospects.data?.prospects || [];
   const done = rows.filter((row) => row.status === "done").length;
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(0);
+  const words = query.trim().toLowerCase();
+  const found = rows.filter(
+    (row) =>
+      !words ||
+      String(row.host || "")
+        .toLowerCase()
+        .includes(words)
+  );
+  const first = firstOnPage(page, found.length);
+  const onQuery = (value) => {
+    setQuery(value);
+    setPage(0);
+  };
   const checkButton = (
     <button className="app-button" onClick={() => setChecking(true)} type="button">
       Check a list
@@ -1175,7 +1293,18 @@ function ProspectsNew() {
           {start.data?.overLimit > 0 && (
             <StatusMessage tone="info">{`${start.data.overLimit} sites over the limit of 100 were left out.`}</StatusMessage>
           )}
-          <div className="agency-nl-scroll">
+          <ListSearch label="Search prospects" onChange={onQuery} placeholder="Search by site" value={query} />
+          {words && !found.length && (
+            <NoMatches
+              actions={
+                <button className="rl-text-link" onClick={() => onQuery("")} type="button">
+                  Clear search
+                </button>
+              }
+              title={`No prospects match “${query.trim()}”.`}
+            />
+          )}
+          <div className="agency-nl-scroll" hidden={!found.length}>
             <table aria-label="Prospects ranked by need" className="nl-table agency-nl-table agency-nl-prospects">
               <thead>
                 <tr>
@@ -1197,7 +1326,7 @@ function ProspectsNew() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
+                {found.slice(first, first + PAGE_SIZE).map((row) => (
                   <tr key={row.id}>
                     <td className="agency-nl-client">
                       {row.reportId ? (
@@ -1232,6 +1361,13 @@ function ProspectsNew() {
               </tbody>
             </table>
           </div>
+          <ListPager
+            first={first}
+            noun="prospects"
+            onPage={setPage}
+            shown={Math.min(PAGE_SIZE, found.length - first)}
+            total={found.length}
+          />
         </>
       ) : (
         <EmptyStateNew

@@ -38,8 +38,8 @@
 
 :root[data-look="new"] .audit-form :is(input, select, textarea):focus-visible {
   border-color: var(--accent);
-  box-shadow: var(--focus-ring);
-  outline: none;
+  box-shadow: var(--nl-focus);
+  outline: none !important;
 }
 
 :root[data-look="new"] .audit-row button {
@@ -154,21 +154,6 @@
 
 :root[data-look="new"] .audit-more > summary::-webkit-details-marker {
   display: none;
-}
-
-:root[data-look="new"] .audit-more > summary::after {
-  border-bottom: 1.5px solid currentColor;
-  border-right: 1.5px solid currentColor;
-  content: "";
-  height: 6px;
-  margin-top: -3px;
-  transform: rotate(45deg);
-  width: 6px;
-}
-
-:root[data-look="new"] .audit-more[open] > summary::after {
-  margin-top: 3px;
-  transform: rotate(-135deg);
 }
 
 :root[data-look="new"] .audit-more > summary:focus-visible {

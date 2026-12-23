@@ -109,6 +109,17 @@ export function openDuringMaintenance(pathname) {
 export async function maintenanceResponse(request, env) {
   const retryAfterSeconds = maintenanceRetryAfter(env);
   const retryAfter = String(retryAfterSeconds);
+  const { pathname } = new URL(request.url);
+  if (request.method === "GET" || request.method === "HEAD") {
+    if (/^\/badge\/[a-f0-9]+\.svg$/.test(pathname)) {
+      const { maintenanceBadgeSvg } = await import("../routes/badges.js");
+      return maintenanceBadgeSvg(request, env);
+    }
+    if (pathname.startsWith("/embed/")) {
+      const { widgetMaintenanceResponse } = await import("../routes/audit-widget.js");
+      return widgetMaintenanceResponse(retryAfterSeconds);
+    }
+  }
   if (isPageRequest(request)) {
     return htmlResponse(maintenanceHtml({ retryHref: retryHref(request), retryAfterSeconds }), 503, {
       "retry-after": retryAfter

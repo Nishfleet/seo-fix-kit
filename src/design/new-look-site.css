@@ -1510,6 +1510,7 @@
 }
 
 :root[data-look="new"] body:has(.site-header) main .changelog-week details.fold:last-of-type {
+  border-bottom: 0;
   margin-bottom: 0;
 }
 
@@ -2718,4 +2719,277 @@
   :root[data-look="new"] .site-header .brand {
     gap: 8px;
   }
+}
+
+/* The preview script rearranges server pages once the HTML is parsed. Until it has, everything under the hero
+   waits unseen, so nothing visible moves (no layout shift). If the script never runs, it all shows after 1.2s. */
+@keyframes nl-show {
+  to {
+    visibility: visible;
+  }
+}
+
+:root[data-look="new"]:not(.nl-ready) body:has(.site-header):not(:has(.nh)) main > :not(.hero) {
+  animation: nl-show 0s 1.2s forwards;
+  visibility: hidden;
+}
+
+/* Round 5. */
+:root[data-look="new"] body:has(.site-header) main .api-responses {
+  display: grid;
+  gap: 4px;
+}
+
+:root[data-look="new"] body:has(.site-header) main ol.growth-steps:has(> li:only-child) {
+  list-style: none;
+  padding-left: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main ol.growth-steps:has(> li:only-child) > li {
+  background: var(--surface-well);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] .site-header :is(.header-cta, .site-menu-button) {
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.growth-crumbs, .hero-crumb, .help-crumb, .issue-crumb) a {
+    display: inline-block;
+    margin-block: -11px;
+    padding-block: 11px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.prompt-copy, .group-chips button, .roadmap-more) {
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help) li a {
+    align-items: center;
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .site-foot {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :root[data-look="new"] body:has(.site-header) .site-foot-brand {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main .growth-terms li > a {
+    display: inline-block;
+    margin-block: -10px -8px;
+    padding-block: 10px 8px;
+  }
+}
+
+/* Round 6. */
+:root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):first-child {
+  white-space: nowrap;
+  width: 1%;
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):first-child code {
+  overflow-wrap: normal;
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-params {
+  table-layout: auto;
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):nth-child(2) {
+  width: 22%;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.tool-code-actions, .tool-panel-head) .btn {
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main :is(.tool-code-actions, .tool-panel-head, .tool-field) .btn,
+  :root[data-look="new"] body:has(.site-header) main .demo-chip {
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main a.link-arrow {
+    display: inline-block;
+    padding-block: 10px;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .demo-table thead th {
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main .demo-issue > summary {
+    align-items: start;
+    display: grid;
+    gap: 4px 12px;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .demo-issue > summary > * {
+    grid-column: 1;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .demo-issue > summary .demo-sev {
+    justify-self: start;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .demo-issue > summary::after {
+    align-self: center;
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    margin: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .demo-issue-meta {
+    white-space: normal;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main [aria-label="False alarms ruled out"] .demo-table,
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    [aria-label="False alarms ruled out"]
+    .demo-table
+    :is(tbody, tr, th, td) {
+    display: block;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main [aria-label="False alarms ruled out"] .demo-table thead {
+    display: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main [aria-label="False alarms ruled out"] .demo-table tr {
+    border-bottom: 1px solid var(--line-2);
+    display: grid;
+    gap: 2px 12px;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    padding: 12px 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main [aria-label="False alarms ruled out"] .demo-table :is(th, td) {
+    border: 0;
+    padding: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main [aria-label="False alarms ruled out"] .demo-table td:nth-child(2) {
+    color: var(--ink-3);
+    min-width: 5em;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    [aria-label="False alarms ruled out"]
+    .demo-table
+    td:nth-child(2)::after {
+    content: " pages";
+  }
+
+  :root[data-look="new"] body:has(.site-header) main [aria-label="False alarms ruled out"] .demo-table td:last-child {
+    color: var(--ink-2);
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main.nl-prose :is(p, li),
+:root[data-look="new"] body:has(.site-header) main .growth-section > p {
+  max-width: 70ch;
+}
+
+:root[data-look="new"] body:has(.site-header) main.nl-prose h1 + .byline {
+  color: var(--ink-3);
+  font-size: 14px;
+  margin: -8px 0 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main.nl-article > .band {
+  border-top: 0;
+  padding-block: 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main.nl-article > .hero + .band {
+  padding-top: 40px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .code-wrap {
+  position: relative;
+}
+
+:root[data-look="new"] body:has(.site-header) main .code-copy {
+  background: var(--surface, #fff);
+  border: 1px solid #dbe2eb;
+  border-radius: 6px;
+  color: var(--ink-2);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  min-height: 28px;
+  opacity: 0;
+  padding: 2px 10px;
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  transition: opacity 0.15s;
+}
+
+:root[data-look="new"] body:has(.site-header) main .code-wrap:is(:hover, :focus-within) .code-copy {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  :root[data-look="new"] body:has(.site-header) main .code-copy {
+    min-height: 40px;
+    opacity: 1;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .event-grid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .event-grid li {
+  border: 1px solid #dbe2eb;
+  border-radius: 8px;
+  margin: 0;
+  min-width: 0;
+  padding: 8px 12px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .event-grid code {
+  background: none;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main details.event-notes {
+  margin-bottom: 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.issue-cards, .help-cards) li > a,
+:root[data-look="new"] body:has(.site-header) main :is(.issue-cards, .help-cards) li > a strong {
+  color: var(--ink);
+  font-weight: var(--weight-semibold, 600);
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.issue-cards, .help-cards) li > a:hover strong {
+  color: var(--accent, #007a50);
 }

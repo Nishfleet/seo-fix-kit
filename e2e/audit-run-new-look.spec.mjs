@@ -34,7 +34,7 @@ test("in the new look an audit shows its pages filling in, then a failure with T
 
   await page.goto("/beta?look=new#new-audit");
   await page.locator("#audit-url").fill("https://fernway.example/");
-  await page.getByRole("button", { name: "Run audit" }).click();
+  await page.getByRole("button", { name: "Run an audit" }).click();
   const progress = page.getByRole("progressbar", { name: "Pages checked on fernway.example" });
   await expect(progress).toHaveAttribute("aria-valuenow", "7");
   await expect(progress).toHaveAttribute("aria-valuemax", "20");
@@ -58,7 +58,7 @@ test("in the new look the audit form's Run audit button reads clearly in dark mo
   await page.addInitScript(() => localStorage.setItem("seofixkit-appearance", "dark"));
   await signIn(page, request, email);
   await page.goto("/beta?look=new#new-audit");
-  const run = page.getByRole("button", { name: "Run audit" });
+  const run = page.getByRole("button", { name: "Run an audit" });
   await expect(run).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).include(".audit-row").withRules(["color-contrast"]).analyze();
   expect(violations.map((violation) => violation.id)).toEqual([]);
@@ -72,7 +72,7 @@ test("in the new look the audit form is 32px on a desktop and 40px with 16px tex
   const email = uniqueEmail(testInfo, "audit-form-size");
   await signIn(page, request, email);
   await page.goto("/beta?look=new#new-audit");
-  const run = page.getByRole("button", { name: "Run audit" });
+  const run = page.getByRole("button", { name: "Run an audit" });
   await expect(run).toBeVisible();
   const sizes = await page.evaluate(() =>
     [...document.querySelectorAll(".audit-row :is(input, button)")]
@@ -87,4 +87,19 @@ test("in the new look the audit form is 32px on a desktop and 40px with 16px tex
     expect(size.height).toBe(isMobile ? 40 : 32);
     if (size.font) expect(size.font).toBe(isMobile ? "16px" : "14px");
   }
+  await expect(page.getByRole("button", { name: "Run an audit", exact: true })).toBeVisible();
+  await page.locator("#audit-url").focus();
+  const ring = await page.locator("#audit-url").evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { outline: style.outlineStyle, shadow: style.boxShadow };
+  });
+  expect(ring.outline).toBe("none");
+  expect(ring.shadow).toMatch(/ 3px$/);
+  const marks = await page
+    .locator(".audit-more > summary")
+    .evaluate((element) => [
+      getComputedStyle(element, "::before").content,
+      getComputedStyle(element, "::after").content
+    ]);
+  expect(marks.filter((content) => content !== "none")).toHaveLength(1);
 });

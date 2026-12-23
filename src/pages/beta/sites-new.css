@@ -18,3 +18,514 @@
 :root[data-look="new"] .nl-site-overview .nl-home-fixes {
   margin-bottom: 12px;
 }
+
+/* Add a site: the "One site / Many" switch is the shared segmented control, the form is a plain section with a
+   field about 450 wide, and with no sites yet it is the whole empty state (no second box under it). */
+:root[data-look="new"] .nl-sites .sites-add {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line-1);
+  border-radius: 0;
+  box-shadow: none;
+  display: grid;
+  gap: 12px;
+  padding: 0 0 24px;
+}
+
+:root[data-look="new"] .nl-sites .sites-add .app-card-head h2 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+:root[data-look="new"] .nl-sites .sites-add-choice {
+  background: var(--surface-well);
+  border-radius: 8px;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  width: fit-content;
+}
+
+:root[data-look="new"] .nl-sites .sites-add-choice button {
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink-2);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  height: 28px;
+  padding: 0 10px;
+}
+
+:root[data-look="new"] .nl-sites .sites-add-choice button[aria-checked="true"] {
+  background: var(--surface-card);
+  box-shadow: 0 0 0 1px var(--line-1);
+  color: var(--ink);
+}
+
+:root[data-look="new"] .nl-sites .sites-add .site-claim-form {
+  display: grid;
+  gap: 6px;
+  max-width: 560px;
+}
+
+:root[data-look="new"] .nl-sites .sites-add .site-claim-form .app-card-text {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] .nl-sites .sites-add .audit-row {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 450px) auto;
+}
+
+:root[data-look="new"] .nl-sites .sites-add .audit-row > input {
+  border-radius: 6px;
+  font-size: 14px;
+  height: 32px;
+  min-height: 32px;
+  padding-block: 0;
+}
+
+:root[data-look="new"] .nl-sites .sites-add .audit-row > button {
+  border-radius: 6px;
+  box-shadow: none;
+  font-size: 14px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+}
+
+/* Connected accounts: a section title with one line under it, then each account as a row split by a line, not a
+   stack of bordered boxes. Its buttons are white, so the page keeps one green button (Add a site). */
+:root[data-look="new"] .nl-sites .sites-accounts {
+  border: 0;
+  display: grid;
+  gap: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .nl-sites .sites-accounts > summary {
+  align-items: center;
+  border-bottom: 1px solid var(--line-1);
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font-size: 18px;
+  font-weight: 700;
+  gap: 8px;
+  list-style: none;
+  padding-bottom: 12px;
+  width: auto;
+}
+
+:root[data-look="new"] .nl-sites .sites-accounts > summary::-webkit-details-marker {
+  display: none;
+}
+
+:root[data-look="new"] .nl-sites .sites-accounts > summary::before {
+  border-bottom: 1.5px solid var(--ink-3);
+  border-right: 1.5px solid var(--ink-3);
+  content: "";
+  height: 7px;
+  margin-inline: 2px 4px;
+  transform: rotate(-45deg);
+  width: 7px;
+}
+
+:root[data-look="new"] .nl-sites .sites-accounts[open] > summary::before {
+  transform: rotate(45deg) translate(-2px, -2px);
+}
+
+:root[data-look="new"] .nl-sites .sites-accounts > .app-card-subtle {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin: 12px 0 0;
+}
+
+:root[data-look="new"] .nl-sites .sites-accounts > .app-card {
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line-2);
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: 20px 0;
+}
+
+:root[data-look="new"] .nl-sites .sites-accounts > .app-card .app-card-head h2 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+:root[data-look="new"] .nl-sites .sites-accounts .app-card .app-button {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  color: var(--ink);
+}
+
+:root[data-look="new"] .nl-sites .sites-accounts .app-card .app-button:hover:not(:disabled) {
+  background: var(--surface-well);
+}
+
+:root[data-look="new"] .nl-sites .sites-accounts .app-card :is(input:not([type="checkbox"], [type="radio"]), select) {
+  border-radius: 6px;
+  font-size: 14px;
+  height: 32px;
+  max-width: 450px;
+  min-height: 32px;
+  padding-block: 0;
+}
+
+:root[data-look="new"] .nl-sites .sites-accounts .app-card p a:not([class*="button"]) {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .nl-sites .sites-add .audit-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .nl-sites .sites-add .audit-row > :is(input, button),
+  :root[data-look="new"] .nl-sites .sites-accounts .app-card :is(input:not([type="checkbox"], [type="radio"]), select) {
+    height: 40px;
+    max-width: none;
+    min-height: 40px;
+  }
+}
+
+/* Site page, Reports and Pages tabs: dates as "22 Dec", figures in ink and right-aligned. */
+:root[data-look="new"] .app-site :is(.site-reports-row, .site-pages-row) > .app-table-num {
+  color: var(--ink);
+  justify-self: end;
+  text-align: end;
+}
+
+:root[data-look="new"] .app-site :is(.site-reports-row, .site-pages-row) > [role="columnheader"]:not(:first-child) {
+  justify-self: end;
+}
+
+/* Site page, Settings tab: Stripe's settings rows, the title on the left and its controls about 320 in, one line
+   between sections. */
+:root[data-look="new"] .app-site .site-setting {
+  min-height: 72px;
+  padding: 24px 0 24px 320px;
+  position: relative;
+}
+
+:root[data-look="new"] .app-site .site-panel > .site-setting:first-child {
+  padding-top: 8px;
+}
+
+:root[data-look="new"] .app-site .site-setting > h2 {
+  font-size: 16px;
+  font-weight: 700;
+  inset-inline-start: 0;
+  position: absolute;
+  top: 24px;
+  width: 296px;
+}
+
+:root[data-look="new"] .app-site .site-panel > .site-setting:first-child > h2 {
+  top: 8px;
+}
+
+:root[data-look="new"] .app-site .site-setting > .site-source {
+  justify-self: stretch;
+}
+
+:root[data-look="new"] .app-site .site-setting > .site-source > summary {
+  padding-block: 10px;
+}
+
+:root[data-look="new"] .app-site .site-setting :is(a:not([class*="button"]), .text-button) {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .app-site .site-setting.site-remove > .text-button {
+  color: var(--bad);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .app-site .site-setting {
+    min-height: 0;
+    padding-inline-start: 0;
+  }
+
+  :root[data-look="new"] .app-site .site-setting > h2 {
+    position: static;
+    width: auto;
+  }
+}
+
+/* Site page, Connections tab: the open row stays marked while its side panel is open, a connected source reads as
+   a small green badge, and the panel's blurb sits clear of what follows it. */
+:root[data-look="new"] .app-site .site-connection-group h2 {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+:root[data-look="new"] .app-site .site-connection-row {
+  min-height: 44px;
+  padding: 10px 12px 10px 8px;
+}
+
+:root[data-look="new"] .app-site .site-connection-row[aria-current="true"] {
+  background: var(--row-open);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+:root[data-look="new"] .app-site .site-connection-row .site-source-state.on {
+  background: var(--accent-soft);
+  border-radius: 4px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+}
+
+:root[data-look="new"] .app-site .site-connection-panel .site-connection-blurb {
+  color: var(--ink-2);
+  margin-bottom: 20px;
+}
+
+:root[data-look="new"] .app-site .site-connection-panel .site-connection-blurb a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+:root[data-look="new"] .app-site .site-connection-panel .side-panel-body :is(h3, .settings-subhead) {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 24px 0 4px;
+}
+
+:root[data-look="new"] .app-site .site-connection-panel .side-panel-body :is(p, li, small) {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+:root[data-look="new"]
+  .app-site
+  .site-connection-panel
+  .side-panel-body
+  :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select) {
+  border-radius: 6px;
+  font-size: 14px;
+  height: 32px;
+  min-height: 32px;
+  padding-block: 0;
+}
+
+:root[data-look="new"] .app-site .site-connection-panel .side-panel-body label {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+:root[data-look="new"] .app-site .site-connection-panel .side-panel-body summary {
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"]
+    .app-site
+    .site-connection-panel
+    .side-panel-body
+    :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select) {
+    height: 40px;
+    min-height: 40px;
+  }
+}
+
+/* Sites list: a fixed table layout, so a long host is cut with an ellipsis (its full name in the tooltip) and the
+   figures and Weekly check keep their columns. The status line sits under the name only on phones, where the Trend
+   and Weekly check columns are hidden. */
+:root[data-look="new"] .nl-sites-table,
+:root[data-look="new"] .nl-site-reports,
+:root[data-look="new"] .nl-site-pages {
+  table-layout: fixed;
+}
+
+:root[data-look="new"] .nl-sites-col-num {
+  width: 96px;
+}
+
+:root[data-look="new"] .nl-sites-col-trend {
+  width: 112px;
+}
+
+:root[data-look="new"] .nl-sites-col-check {
+  width: 200px;
+}
+
+:root[data-look="new"] .nl-site-col-h1 {
+  width: 32%;
+}
+
+:root[data-look="new"] .nl-sites-name {
+  max-width: 0;
+  overflow: hidden;
+}
+
+:root[data-look="new"] .nl-sites-name > :is(a, span) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .nl-sites-table td:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .nl-sites-sub {
+  display: none !important;
+}
+
+:root[data-look="new"] .nl-sites-verify {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .nl-sites-verify:hover {
+  text-decoration: underline;
+}
+
+:root[data-look="new"] .nl-sites .nl-trend polyline {
+  stroke: var(--ink-3);
+}
+
+:root[data-look="new"] .nl-list-search {
+  margin-bottom: 12px;
+  max-width: 320px;
+}
+
+:root[data-look="new"] .nl-list-pager {
+  display: flex;
+  gap: 8px;
+}
+
+:root[data-look="new"] .nl-list-pager .app-button-secondary {
+  min-height: 28px;
+}
+
+:root[data-look="new"] .nl-page .nl-list-foot {
+  padding-inline: 0;
+}
+
+:root[data-look="new"] .nl-table td.nl-zero {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .nl-sites-used {
+  margin: 12px 0 0;
+}
+
+:root[data-look="new"] .nl-site-report-path {
+  color: var(--ink-3);
+}
+
+:root[data-look="new"] .nl-site-pages-foot {
+  margin: 8px 0 0;
+}
+
+:root[data-look="new"] .nl-site-pages-foot a {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* Site page with no audit: one title, one line and the action inline, with no frame around it. */
+:root[data-look="new"] .nl-site-noaudit {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 8px 0 24px;
+}
+
+:root[data-look="new"] .nl-site-noaudit-title {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-site-noaudit .nl-caption {
+  margin: 0 0 12px;
+}
+
+:root[data-look="new"] .nl-site-none {
+  padding: 16px 0;
+}
+
+:root[data-look="new"] .nl-site-unverified-note {
+  margin: -8px 0 16px;
+}
+
+/* Fix next: one line per fix, cut with an ellipsis like Home's "Since the last check". */
+:root[data-look="new"] .nl-site-fixes a {
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+}
+
+:root[data-look="new"] .nl-site-fixes strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .nl-sites-sub {
+    display: block !important;
+  }
+
+  :root[data-look="new"] .nl-sites-table td,
+  :root[data-look="new"] .nl-site-reports td {
+    height: auto;
+    padding-block: 10px;
+  }
+
+  :root[data-look="new"] .nl-sites-col-num {
+    width: 76px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-num {
+    width: 64px;
+  }
+
+  :root[data-look="new"] :is(.nl-sites-table, .nl-site-reports, .nl-site-pages) :is(th, td).nl-num {
+    padding-inline: 8px 0;
+  }
+
+  :root[data-look="new"] .nl-list-search {
+    max-width: none;
+  }
+}
+
+@media (max-width: 640px) {
+  :root[data-look="new"] .app-site .site-connection-row .site-source-state {
+    align-self: center;
+    grid-row: 1 / span 2;
+  }
+}

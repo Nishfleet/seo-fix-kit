@@ -77,6 +77,117 @@ test("the new-look report top shows score, change, sections and the first fixes,
     /<span class="cl-label" aria-hidden="true">Score trend<\/span><svg class="cl-spark"[^>]*aria-label="Score over the last 2 reports: 66, 71"/
   );
   assert.equal(shortClientDate("2026-11-08T00:00:00Z"), "8 Nov");
+  const undated = clientReportTopHtml({
+    t,
+    report: { score: 71, reportDelta: { summary: { scoreDelta: 5 }, previous: {} } }
+  });
+  assert.match(undated, /<span class="cl-change">\+5<\/span>/);
+  assert.doesNotMatch(undated, /since/);
+});
+
+test("printed critical and warning badges differ in colour, and missing titles and H1s say so", () => {
+  const html = buildWhiteLabelReportHtml({
+    branding,
+    report: {
+      url: "https://a.example/",
+      score: 60,
+      findings: [
+        { severity: "critical", title: "No title" },
+        { severity: "warning", title: "No alt text" }
+      ],
+      pageSummaries: [
+        { url: "https://a.example/", title: "Home", h1: "Welcome", score: 80 },
+        { url: "https://a.example/about", title: "", h1: "", score: 40 }
+      ]
+    }
+  });
+  const css = html.slice(0, html.indexOf("</style>"));
+  const rule = (name) => css.match(new RegExp(`\\n\\s*\\.${name} \\{([^}]*)\\}`))?.[1] || "";
+  assert.match(rule("badge-critical"), /#c23a2f/);
+  assert.match(rule("badge-warning"), /#c27a12/);
+  assert.match(html, /class="badge badge-critical"/);
+  assert.match(html, /class="badge badge-warning"/);
+  assert.match(rule("cell-missing"), /color: #c23a2f/);
+  const row = html.slice(html.indexOf("/about"));
+  assert.equal(row.slice(0, row.indexOf("</tr>")).match(/<span class="cell-missing">Missing<\/span>/g)?.length, 2);
+  assert.match(row.slice(0, row.indexOf("</tr>")), />40</);
+  const es = buildWhiteLabelReportHtml({
+    branding,
+    locale: { language: "es" },
+    report: { url: "https://a.example/", pageSummaries: [{ url: "https://a.example/", title: "Inicio", h1: "" }] }
+  });
+  assert.doesNotMatch(es, /cell-missing">/, "a column no page has stays hidden");
+  const de = buildWhiteLabelReportHtml({
+    branding,
+    locale: { language: "de" },
+    report: {
+      url: "https://a.example/",
+      pageSummaries: [
+        { url: "https://a.example/", title: "Start", h1: "Hallo" },
+        { url: "https://a.example/b", title: "B" }
+      ]
+    }
+  });
+  assert.match(de, /<span class="cell-missing">Fehlt<\/span>/);
+});
+
+test("the portal sign-in keeps the typed email after an error", () => {
+  const html = portalLoginHtml({ branding, action: "/portal/x/login", error: "Enter an email.", email: 'a@b"<i>' });
+  assert.match(
+    html,
+    /id="portal-email" name="email" type="email" autocomplete="email" dir="ltr" value="a@b&quot;&lt;i&gt;"/
+  );
+  assert.doesNotMatch(portalLoginHtml({ branding, action: "/portal/x/login" }), /value=/);
+});
+
+test("a dead shared brief link matches the report and proposal unavailable pages", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const jsx = await readFile(new URL("../src/pages/brief/SharedBrief.jsx", import.meta.url), "utf8");
+  const css = await readFile(new URL("../src/app.css", import.meta.url), "utf8");
+  assert.match(jsx, /<h1>This brief isn’t available<\/h1>/);
+  assert.doesNotMatch(jsx, /Brief unavailable/);
+  assert.match(jsx, /state\.status === "error" \? " shared-brief-gone"/);
+  const gone = css.match(/\n\.shared-brief-gone \{([^}]*)\}/)?.[1] || "";
+  assert.match(gone, /background: #fff;/);
+  const card = css.match(/\n\.shared-brief-gone \.shared-brief-error \{([^}]*)\}/)?.[1] || "";
+  assert.match(card, /background: #fff;/);
+  assert.match(card, /max-width: 400px;/);
+  assert.match(css, /\.shared-brief-gone \.shared-brief-error h1 \{[^}]*font-size: 22px;/);
+  assert.match(css, /\.shared-brief-gone \.shared-brief-error \.form-message\.error \{[^}]*font-size: 15px;/);
+  assert.match(
+    jsx,
+    /<span className="shared-brief-tile" aria-hidden="true">\s*SF\s*<\/span>\s*<span>\s*<strong>SEO Fix Kit<\/strong>\s*<span>Shared brief<\/span>/,
+    "the dead brief page carries the tile, name and subtitle like the dead report page"
+  );
+  assert.match(
+    css,
+    /@media \(max-width: 560px\) \{\s*\.shared-brief-gone \.shared-brief-head \{\s*justify-content: flex-start;/
+  );
+});
+
+test("the report leaves out an empty fix list when it has findings, and says nothing to fix only when there are none", () => {
+  const findings = [{ title: "Missing title", severity: "critical", fix: "Add one." }];
+  const withFindings = buildWhiteLabelReportHtml({
+    branding,
+    report: { url: "https://a.example/", score: 70, findings }
+  });
+  assert.doesNotMatch(withFindings, new RegExp(clientText("en", "nothingToFix")));
+  assert.doesNotMatch(withFindings, new RegExp(`<h2>${clientText("en", "fixInOrder")}</h2>`));
+  const clean = buildWhiteLabelReportHtml({
+    branding,
+    report: { url: "https://a.example/", score: 100, findings: [] }
+  });
+  assert.match(clean, new RegExp(clientText("en", "nothingToFix")));
+  const planned = buildWhiteLabelReportHtml({
+    branding,
+    report: {
+      url: "https://a.example/",
+      score: 70,
+      findings,
+      repairPlan: [{ title: "Missing title", fix: "Add one." }]
+    }
+  });
+  assert.match(planned, new RegExp(`<h2>${clientText("en", "fixInOrder")}</h2>`));
 });
 
 test("a proposal shows today's score and the score after the work together", () => {
@@ -205,7 +316,7 @@ test("dead, locked and missing client pages use headings without a closing full 
   assert.match(locked, /<h1>Acme is password protected<\/h1>/);
 });
 
-test("a proposal in the new look fills its stats row, capitalises severity and says the booking step once", () => {
+test("a proposal in the new look shows the price once, capitalises severity and says the booking step once", () => {
   const items = [
     { title: "Titles", severity: "critical", area: "Content" },
     { title: "Alt text", severity: "warning", area: "Content" }
@@ -213,7 +324,8 @@ test("a proposal in the new look fills its stats row, capitalises severity and s
   const base = { title: "Plan", host: "a.example", items, priceCents: 120000, currency: "USD" };
   const booked = { ...base, score: 71, projectedScore: 88, bookingUrl: "https://cal.example/x" };
   const html = proposalHtml({ branding, proposal: booked });
-  assert.match(html, /<div class="nl-only metric"><strong>\$1,200<\/strong><span>Price<\/span><\/div>/);
+  assert.doesNotMatch(html, /<span>Price<\/span><\/div>/, "the price shows once, in the Price block");
+  assert.equal(html.slice(html.indexOf("</head>")).match(/\$1,200/g).length, 1);
   assert.doesNotMatch(html, /Score gain/, "the stats row doesn't repeat the score hero");
   assert.match(html, /<span class="cl-sev">critical<\/span>/);
   assert.match(html, /\.cl-sev \{ text-transform: capitalize; \}/);
@@ -226,7 +338,12 @@ test("a proposal in the new look fills its stats row, capitalises severity and s
   assert.match(custom, /class="notice next-step"/);
   assert.doesNotMatch(custom, /class="nl-only next-step-line"/);
   const flat = proposalHtml({ branding, proposal: { ...base, score: 80, projectedScore: 80 } });
-  assert.match(flat, /<div class="nl-only metric"><strong>\$1,200<\/strong><span>Price<\/span><\/div>/);
+  assert.equal(flat.slice(flat.indexOf("</head>")).match(/\$1,200/g).length, 1);
+  assert.match(
+    flat,
+    /<meta property="og:description" content="SEO score 80 · \$1,200" \/>/,
+    "no arrow when the score stays"
+  );
   assert.match(flat, /class="notice next-step"/);
 });
 
@@ -370,7 +487,7 @@ test("client report findings name their pages, colour severities, fold the lead-
   }
 });
 
-test("new-look report: home page label, PDF beside the findings heading, no list-less confirm copy", () => {
+test("new-look report: home page label, PDF in the cover beside the summary, no list-less confirm copy", () => {
   const report = {
     url: "https://acme.example/",
     score: 70,
@@ -389,8 +506,200 @@ test("new-look report: home page label, PDF beside the findings heading, no list
   assert.match(html, /<p class="cl-old">The audit reviewed/, "the summary sentence stays in the old look");
   assert.match(
     html,
-    /<div class="section-title cl-head-row">[\s\S]*?<p class="cl-head-actions nl-only print-hidden"><a href="\/r\/s1\.pdf">Download PDF<\/a>/
+    /<section class="cover">\s*<div>[\s\S]*?<p class="cl-head-actions nl-only print-hidden"><a href="\/r\/s1\.pdf">Download PDF<\/a><\/p>\s*<\/div>\s*<aside class="score-card">/,
+    "the PDF button sits in the cover, not mid-page above the findings"
   );
+  assert.equal(html.match(/class="cl-head-actions/g).length, 1);
   assert.match(CLIENT_LOOK_CSS, /\.cl-pdf-moved \{ display: none; \}/);
   assert.doesNotMatch(html, /Source: site crawl/);
+});
+
+test("the pages table sorts by problems, keeps numbers on one line and drops text columns on phones", () => {
+  const page = (path, critical, warnings) => ({
+    url: `https://a.example${path}`,
+    status: 200,
+    score: 60,
+    critical,
+    warnings,
+    notices: 0,
+    title: "A long page title",
+    h1: "Heading"
+  });
+  const report = {
+    url: "https://a.example/",
+    score: 70,
+    pageSummaries: [page("/one", 0, 1), page("/two", 2, 1), page("/three", 1, 0)]
+  };
+  const html = buildWhiteLabelReportHtml({ report, branding });
+  const rows = [...html.matchAll(/<span class="nl-only">(\/\w+)<\/span>/g)].map((m) => m[1]);
+  assert.deepEqual(rows, ["/two", "/one", "/three"]);
+  assert.match(
+    html,
+    /<th class="cl-num cl-phone-hide">Status<\/th><th class="cl-num">Score<\/th><th class="cl-num cl-problems">Problems<\/th><th class="cl-phone-hide">Title<\/th><th class="cl-phone-hide">H1<\/th>/
+  );
+  assert.match(CLIENT_LOOK_CSS, /\.pages-table \.cl-num \{ white-space: nowrap; width: auto; \}/);
+  assert.match(CLIENT_LOOK_CSS, /\.pages-table \.cl-problems \{ padding-inline-end: 16px; \}/);
+  const phone = CLIENT_LOOK_CSS.slice(CLIENT_LOOK_CSS.indexOf("@media (max-width: 640px)"));
+  assert.match(phone, /\.pages-table \.cl-phone-hide \{ display: none; \}/);
+});
+
+test("printed reports let long sections break between rows and show page paths", () => {
+  const report = { url: "https://a.example/", score: 70, pageSummaries: [{ url: "https://a.example/x", critical: 1 }] };
+  const html = buildWhiteLabelReportHtml({ report, branding });
+  const print = html.slice(html.indexOf("@media print"));
+  assert.match(print, /\.section:has\(table, \.finding-list\) \{ break-inside: auto; \}/);
+  assert.match(print, /tr, \.finding \{ break-inside: avoid; \}/);
+  assert.doesNotMatch(html, /page-break|break-before: page/, "no section is forced onto a new page");
+  assert.match(print, /\.section-title, h2, h3 \{ break-after: avoid; \}/, "headings stay with their first row");
+  assert.match(print, /\.pages-table td \.cl-old \{ display: none; \}/);
+  assert.match(print, /\.pages-table td \.nl-only \{ display: inline; \}/);
+  assert.match(print, /\.pages-table \.cl-num \{ text-align: end;/);
+  assert.match(
+    print,
+    /\.pages-table tbody tr:nth-last-child\(-n \+ 2\) \{ break-before: avoid; \}/,
+    "the last rows stay with the table instead of sitting alone on a page"
+  );
+  assert.match(print, /\.section-title \{ break-inside: avoid; \}/, "an eyebrow never sits alone under its page");
+  assert.match(print, /\.meta-grid\.cl-history \{ grid-template-columns: repeat\(5, minmax\(0, 1fr\)\); \}/);
+  const history = buildWhiteLabelReportHtml({
+    report: { ...report, reportDelta: { status: "ready", summary: { scoreDelta: 5 } } },
+    branding
+  });
+  assert.match(history, /<div class="meta-grid cl-history">/);
+  const tiles = history.slice(history.indexOf('class="meta-grid cl-history"')).split("</div>")[0];
+  assert.match(tiles, /Score change/);
+  assert.doesNotMatch(tiles, /Fixed|New|Still open|Issue change/, "missing counts are left out, not drawn as 0");
+  const noTiles = buildWhiteLabelReportHtml({
+    report: { ...report, reportDelta: { status: "ready", summary: {} } },
+    branding
+  });
+  assert.doesNotMatch(noTiles, /class="meta-grid cl-history"/, "no numbers, no tile row");
+  assert.match(print, /\.section\.cl-delta \{ break-inside: auto; \}/);
+  assert.match(print, /\.cl-delta > p:has\(\+ \.cl-history\) \{ break-after: avoid; \}/);
+  assert.match(print, /\.cl-history \{ break-inside: avoid; \}/, "audit history heading and tiles stay together");
+  assert.match(history, /<section class="section cl-delta">/);
+  const phone = history.slice(history.indexOf("@media screen and (max-width: 780px)"));
+  assert.match(phone, /\.meta-grid\.cl-history \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}/);
+  assert.match(phone, /\.cl-history \.metric \{ grid-column: span 2; \}/);
+  assert.match(phone, /\.cl-history \.metric:nth-child\(n \+ 4\) \{ grid-column: span 3; \}/, "phones show 3 then 2");
+  assert.match(CLIENT_LOOK_CSS, /\.meta-grid\.cl-history \{ grid-template-columns: repeat\(5, minmax\(0, 1fr\)\); \}/);
+  const newPhone = CLIENT_LOOK_CSS.slice(CLIENT_LOOK_CSS.indexOf("@media screen and (max-width: 780px)"));
+  assert.match(newPhone, /\.meta-grid\.cl-history \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}/);
+});
+
+test("client form errors sit under the field, are announced and mark the field invalid", () => {
+  const locked = buildWhiteLabelReportHtml({
+    branding,
+    locked: true,
+    share: { id: "s1", passwordHint: "Phone" },
+    error: "That password didn't work."
+  });
+  assert.match(
+    locked,
+    /<input id="report-password"[^>]* aria-invalid="true" aria-describedby="report-password-hint report-password-error" \/>/
+  );
+  assert.match(locked, /<p class="error" id="report-password-error" role="alert">/);
+  const plain = buildWhiteLabelReportHtml({ branding, locked: true, share: { id: "s1" } });
+  assert.doesNotMatch(plain, /<input id="report-password"[^>]*aria-/);
+  const login = portalLoginHtml({ branding, action: "/portal/x/login", error: "Enter your email." });
+  assert.match(login, /<input id="portal-email"[^>]* aria-invalid="true" aria-describedby="portal-email-error" \/>/);
+  assert.match(login, /<p class="error" id="portal-email-error" role="alert">Enter your email\.<\/p>/);
+  const expired = portalLoginHtml({
+    branding,
+    action: "/portal/x/login",
+    notice: "That link expired. Enter your email to get a new one."
+  });
+  assert.match(
+    expired,
+    /<p class="notice" role="status">That link expired\. Enter your email to get a new one\.<\/p>\s*<label for="portal-email">/,
+    "an expired link is a neutral notice above the field"
+  );
+  assert.match(expired, /<input id="portal-email" [^>]*required \/>/, "the email field is not marked as an error");
+  assert.doesNotMatch(expired, /<p class="error"/);
+  assert.match(CLIENT_LOOK_CSS, /:is\(\.portal-form, \.password-form\) button \{ margin-top: 4px; order: 1; \}/);
+  assert.match(CLIENT_LOOK_CSS, /\.error \{ color: #b3261e !important; font-size: 13px; font-weight: 500;/);
+  assert.match(CLIENT_LOOK_CSS, /input\[aria-invalid="true"\] \{ border-color: #b3261e; \}/);
+});
+
+test("portal pages call themselves the client portal, not a report", async () => {
+  const { portalHomeHtml, portalMessageHtml } = await import("../shared/agency-kit.js");
+  const plain = { agencyName: "Northlight" };
+  const pages = [
+    portalLoginHtml({ branding: plain, action: "/portal/x/login" }),
+    portalHomeHtml({ branding: plain, base: "/portal/x", email: "a@b.example", clients: [] }),
+    portalMessageHtml({ branding: plain, title: "Portal not found", message: "Ask." })
+  ];
+  for (const html of pages) assert.match(html, /<span class="nl-only">Client portal<\/span>/);
+  const de = portalLoginHtml({ branding: plain, action: "/p", locale: { language: "de" } });
+  assert.match(de, /<span class="nl-only">Kundenportal<\/span>/);
+  const gone = portalMessageHtml({ branding: plain, title: "Gone", message: "Ask.", label: "Proposal" });
+  assert.match(gone, /<span class="nl-only">Proposal<\/span>/);
+  assert.doesNotMatch(gone, /class="cl-again"/, "pages without a way back add no link");
+  const back = portalMessageHtml({ branding: plain, title: "Gone", message: "Ask.", action: { href: "/portal/x" } });
+  assert.match(back, /<p>Ask\.<\/p><p class="cl-again"><a href="\/portal\/x">Back to your reports<\/a><\/p>/);
+  const backDe = portalMessageHtml({
+    branding: plain,
+    title: "Gone",
+    message: "Ask.",
+    locale: { language: "de" },
+    action: { href: "/portal/x" }
+  });
+  assert.match(backDe, />Zurück zu Ihren Berichten<\/a>/);
+  assert.equal(clientText("en", "reportUnavailable"), "This report isn’t available");
+  assert.equal(clientText("de", "reportUnavailable"), clientText("de", "goneTitle"));
+});
+
+test("phones get a full-width Book a call button and domains that don't split at the dot", () => {
+  const phone = CLIENT_LOOK_CSS.slice(CLIENT_LOOK_CSS.indexOf("@media (max-width: 640px)"));
+  assert.match(phone, /\.actions \.cta \{ justify-content: center; width: 100%; \}/);
+  const html = buildWhiteLabelReportHtml({
+    branding,
+    report: { url: "https://brightsmilefamilydental.example/", score: 70 }
+  });
+  assert.match(html, /<h1 class="long-title" data-domain style="--cl-len: 31">/);
+  assert.match(phone, /\.cover h1\[data-domain\] \{[^}]*white-space: nowrap; \}/);
+  assert.match(CLIENT_LOOK_CSS, /\.client-host \{[^}]*white-space: nowrap; \}/);
+});
+
+test("shared report links carry an agency-branded preview card, and locked ones say nothing about the site", () => {
+  const brand = { ...branding, logoUrl: "https://cdn.northlight.example/logo.png" };
+  const report = { url: "https://acme.example/", score: 71, scannedAt: "2026-12-20T10:00:00.000Z" };
+  const share = { id: "s1", clientName: "Acme Dental" };
+  const open = buildWhiteLabelReportHtml({
+    report,
+    branding: brand,
+    share,
+    origin: "https://reports.northlight.example"
+  });
+  const head = open.slice(0, open.indexOf("</head>"));
+  assert.match(head, /<meta name="robots" content="noindex, nofollow" \/>/);
+  assert.match(head, /<meta property="og:type" content="website" \/>/);
+  assert.match(head, /<meta property="og:site_name" content="Northlight Digital" \/>/);
+  assert.match(head, /<meta property="og:title" content="SEO audit report for acme\.example" \/>/);
+  assert.match(head, /<meta property="og:description" content="Score 71\/100 · checked 20 Dec 2026" \/>/);
+  assert.match(open, /Site crawl · 20 Dec 2026/, "the preview date reads like the page's own date");
+  assert.match(head, /<meta property="og:url" content="https:\/\/reports\.northlight\.example\/r\/s1" \/>/);
+  assert.match(head, /<meta property="og:image" content="https:\/\/cdn\.northlight\.example\/logo\.png" \/>/);
+  assert.match(head, /<meta name="twitter:card" content="summary" \/>/);
+  const noLogo = buildWhiteLabelReportHtml({ report, branding: { ...branding, logoUrl: "/logo.png" }, share });
+  assert.doesNotMatch(noLogo, /og:image|og:url/, "relative logos and unknown origins are left out");
+  const de = buildWhiteLabelReportHtml({ report, branding, share, locale: { language: "de" } });
+  assert.match(de, /<meta property="og:title" content="SEO-Auditbericht für acme\.example" \/>/);
+  const metaOf = (html) =>
+    html
+      .slice(0, html.indexOf("</head>"))
+      .match(/<meta (property="og|name="twitter)[^>]*>/g)
+      .join("\n");
+  const locked = metaOf(buildWhiteLabelReportHtml({ report, branding: brand, share, locked: true }));
+  const gone = metaOf(
+    buildWhiteLabelReportHtml({ report, branding: brand, share, locked: true, gone: true, error: "Gone." })
+  );
+  for (const meta of [locked, gone]) {
+    assert.match(meta, /og:title" content="SEO audit report"/);
+    assert.doesNotMatch(meta, /acme|Acme|71/);
+    assert.match(meta, /twitter:card/);
+  }
+  assert.match(locked, /og:description" content="A report shared by Northlight Digital\."/);
+  assert.match(gone, /og:description" content="This report isn’t available"/, "a dead link's card says it is dead");
+  assert.doesNotMatch(gone, /A report shared by/);
 });

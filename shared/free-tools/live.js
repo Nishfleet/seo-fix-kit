@@ -4,7 +4,8 @@ import { agentDecision, parseRobots } from "./generators.js";
 const warn = (text) => ({ level: "warn", text });
 const error = (text) => ({ level: "error", text });
 const info = (text) => ({ level: "info", text });
-const result = ({ notes = [], preview = null, code = "", filename = "", language = "text" }) => ({
+const result = ({ notes = [], preview = null, code = "", filename = "", language = "text", checked = true }) => ({
+  checked,
   code,
   language,
   filename,
@@ -12,7 +13,8 @@ const result = ({ notes = [], preview = null, code = "", filename = "", language
   preview
 });
 
-const waiting = (what) => result({ notes: [info(`Enter a public URL and press Check to ${what}.`)], preview: null });
+const waiting = (what) =>
+  result({ notes: [info(`Enter a public URL and press Check to ${what}.`)], preview: null, checked: false });
 
 const failed = (data) =>
   result({

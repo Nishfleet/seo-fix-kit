@@ -1,0 +1,75 @@
+:root[data-look="new"] .aiv-page .aiv-nl-rate strong {
+  font-size: 28px;
+  line-height: 36px;
+}
+
+:root[data-look="new"] .aiv-page .aiv-dot[data-state="error"] {
+  background: transparent;
+  border: 1.5px dashed var(--ink-3);
+  opacity: 1;
+}
+
+:root[data-look="new"] .aiv-page .aiv-dot[data-state="none"] {
+  border-color: var(--ink-3);
+  opacity: 0.7;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-local:has(> .table-export-menu) {
+  align-items: center;
+  column-gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-local:has(> .table-export-menu) > * {
+  grid-column: 1 / -1;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-local:has(> .table-export-menu) > h3 {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-local > .table-export-menu {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-local > p {
+  margin: 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-verdicts > h3:first-child {
+  display: none;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-segment-controls .severity-filter {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+:root[data-look="new"]:not([data-theme="light"]) .app-shell :is(.aiv-drawer, .side-panel) {
+  --bg-raised: #1a2638;
+  --surface-card: #1a2638;
+  --surface-well: #141e2d;
+  --surface-field: #141e2d;
+  --line-2: #2a3749;
+  background: #1a2638;
+  border-inline-start: 1px solid #364559;
+  box-shadow: -24px 0 48px -12px rgba(0, 0, 0, 0.6);
+}
+
+:root[data-look="new"]:not([data-theme="light"]) :is(.aiv-drawer, .side-panel)::backdrop {
+  background: rgba(2, 6, 12, 0.64);
+}
+
+:root[data-look="new"] .aiv-drawer:focus,
+:root[data-look="new"] .aiv-drawer h2:focus {
+  outline: none;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .aiv-page .aiv-nl-table tbody tr > td.aiv-dot-col {
+    min-width: 0;
+    text-align: start;
+  }
+}

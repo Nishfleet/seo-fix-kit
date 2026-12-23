@@ -2,7 +2,7 @@
   const CF_BEACON = "https://static.cloudflareinsights.com/beacon.min.js";
   const CF_BEACON_TOKEN = "4692ceed980d464dbccab65e016a6b7e";
   const rumKey = document.currentScript?.dataset.rum || "";
-  // The maintenance page sets data-no-chat: the chat answers from the API, which is closed then.
+  // Error and maintenance pages set data-no-chat: the launcher would cover their card on a phone, and in maintenance its API is closed.
   const chat = !document.currentScript?.hasAttribute("data-no-chat");
   const afterLoad = (run) => {
     const idle = () => (window.requestIdleCallback ? requestIdleCallback(run, { timeout: 3000 }) : setTimeout(run, 1));
@@ -53,12 +53,34 @@
     for (const group of groups) if (group !== except) setGroup(group, false);
   }
 
+  const hoverable = window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 761px)");
+
   for (const group of groups) {
     const trigger = group.querySelector("button");
-    trigger.addEventListener("click", () => {
+    let leaveTimer;
+    let openedAt = 0;
+    trigger.addEventListener("click", (event) => {
+      if (hoverable.matches && Date.now() - openedAt < 600 && trigger.getAttribute("aria-expanded") === "true") return;
       const open = trigger.getAttribute("aria-expanded") !== "true";
       closeGroups(group);
       setGroup(group, open);
+    });
+    group.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "mouse" || !hoverable.matches) return;
+      clearTimeout(leaveTimer);
+      if (group.hasAttribute("data-open")) return;
+      closeGroups(group);
+      openedAt = Date.now();
+      setGroup(group, true);
+    });
+    group.addEventListener("pointerleave", (event) => {
+      if (event.pointerType !== "mouse" || !hoverable.matches) return;
+      leaveTimer = setTimeout(() => {
+        if (!group.contains(document.activeElement) || document.activeElement === trigger) setGroup(group, false);
+      }, 180);
+    });
+    group.addEventListener("focusout", (event) => {
+      if (!group.contains(event.relatedTarget)) setGroup(group, false);
     });
   }
 
@@ -69,14 +91,29 @@
   const button = document.querySelector("[data-site-menu]");
   const nav = button && document.getElementById(button.getAttribute("aria-controls"));
 
+  const focusables = () =>
+    [...nav.querySelectorAll("a[href], button:not([disabled])")].filter((element) => element.offsetParent !== null);
+
   function setOpen(open) {
     button.setAttribute("aria-expanded", String(open));
     nav.toggleAttribute("data-open", open);
+    if (open) focusables()[0]?.focus();
   }
 
   document.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab" || !nav || button.getAttribute("aria-expanded") !== "true") return;
+    const items = [...focusables(), button];
+    const index = items.indexOf(document.activeElement);
+    if (index === -1) return;
+    event.preventDefault();
+    items[event.shiftKey ? (index === 0 ? items.length - 1 : index - 1) : (index + 1) % items.length].focus();
+  });
+
+  document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    const openGroup = groups.find((group) => group.hasAttribute("data-open"));
+    const openGroup =
+      groups.find((group) => group.contains(document.activeElement) && group.hasAttribute("data-open")) ||
+      groups.find((group) => group.hasAttribute("data-open"));
     if (openGroup) {
       setGroup(openGroup, false);
       openGroup.querySelector("button").focus();

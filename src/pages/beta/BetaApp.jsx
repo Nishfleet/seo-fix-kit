@@ -4,6 +4,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { lazyRetry } from "../../lib/lazy-retry.js";
 import { guardRepeatSubmits } from "../../lib/submit-guard.js";
 import { OfflineNotice } from "../../components/OfflineNotice.jsx";
+import { Toaster } from "../../components/Toaster.jsx";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { AUDIT_TEMPLATES } from "../../../shared/agency-constants.js";
@@ -309,7 +310,9 @@ export function BetaApp() {
     },
     enabled: isAuthed && Boolean(reportId),
     refetchInterval: (query) =>
-      query.state.data?.teaser &&
+      query.state.data &&
+      (query.state.data.teaser ||
+        !["paid", "in_progress", "delivered"].includes(query.state.data.fixRequest?.status)) &&
       new URLSearchParams(window.location.search).get("checkout") === "return" &&
       query.state.dataUpdateCount < 40
         ? 3000
@@ -832,6 +835,7 @@ export function BetaApp() {
       showOps={accountData?.owner?.accessMode === "founder-override" || isAdminRoute}
     >
       <OfflineNotice />
+      <Toaster />
       {newLookOn() ? <ProblemBoundary resetKey={location.pathname}>{children}</ProblemBoundary> : children}
     </AppShell>
   );
@@ -890,7 +894,7 @@ export function BetaApp() {
           <span aria-hidden="true">/</span>
           <span>{report?.url ? safeHostnameLabel(report.url) : "Report"}</span>
         </nav>
-        <section className="audit-stage" aria-live="polite">
+        <section className="audit-stage">
           {reportQuery.isPending && <LoadingAuditState page message="Loading report…" />}
           {reportQuery.isError && newLookOn() && (
             <Suspense fallback={null}>
@@ -1083,7 +1087,10 @@ export function BetaApp() {
         <label htmlFor="crawl-depth">How many pages</label>
         <select id="crawl-depth" onChange={(event) => setMaxPages(event.target.value)} value={maxPages}>
           {CRAWL_DEPTH_TIERS.map((tier) => (
-            <option key={tier.id} value={tier.pages}>{`${tier.label} (${tier.pages} pages)`}</option>
+            <option
+              key={tier.id}
+              value={tier.pages}
+            >{`${tier.label} (${formatCount(tier.pages)} ${tier.pages === 1 ? "page" : "pages"})`}</option>
           ))}
         </select>
         <p className="field-note">{`Up to ${formatCount(SELF_SERVE_MAX_CRAWL_PAGES)} pages per audit.`}</p>
@@ -1114,16 +1121,19 @@ export function BetaApp() {
         <label htmlFor="audit-url">Page or site URL</label>
         <div className="audit-row">
           <input
+            autoCapitalize="none"
+            autoComplete="url"
             id="audit-url"
             inputMode="url"
             onChange={(event) => setTargetUrl(event.target.value)}
             placeholder="https://example.com"
             required
-            type="url"
+            spellCheck={false}
+            type="text"
             value={targetUrl}
           />
           <button disabled={auditStatus === "loading" || auditStatus === "done"} type="submit">
-            {auditStatus === "loading" ? "Running…" : "Run audit"}
+            {auditStatus === "loading" ? "Running…" : newLook ? "Run an audit" : "Run audit"}
           </button>
         </div>
         {newLook && auditBasics}
@@ -1140,7 +1150,10 @@ export function BetaApp() {
               >
                 <option value="0">Off</option>
                 {RENDERED_CRAWL_TARGETS.slice(1).map((tier) => (
-                  <option key={tier.id} value={tier.pages}>{`${tier.label} (${formatCount(tier.pages)} pages)`}</option>
+                  <option
+                    key={tier.id}
+                    value={tier.pages}
+                  >{`${tier.label} (${formatCount(tier.pages)} ${tier.pages === 1 ? "page" : "pages"})`}</option>
                 ))}
               </select>
               <p className="field-note">
@@ -1312,7 +1325,7 @@ export function BetaApp() {
           )}
         </Suspense>
       ) : (
-        <div className="audit-stage" aria-live="polite">
+        <div className="audit-stage" role="status">
           {auditStatus === "loading" && <LoadingAuditState message={auditMessage} />}
           {auditStatus === "error" && <ErrorAuditState message={auditMessage} />}
         </div>

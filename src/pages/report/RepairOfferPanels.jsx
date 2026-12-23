@@ -355,6 +355,7 @@ export function FixQuotePanel({ report, hasPriorityFixes, compact = false }) {
           {(message || pricing.status === "error") && (
             <small
               className={`checkout-message ${status === "error" || pricing.status === "error" ? "error" : status}`}
+              role={status === "error" || pricing.status === "error" ? "alert" : "status"}
             >
               {message || pricing.message}
             </small>

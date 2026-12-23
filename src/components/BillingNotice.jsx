@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiErrorMessage, apiRequest } from "../api.js";
 import { Link } from "../lib/router.jsx";
+import { shortDate } from "../lib/look-date.js";
+import { useNewLook } from "../lib/new-look.js";
 import "./billing-notice.css";
 
 const formatDate = (value) =>
@@ -26,6 +28,8 @@ async function openPortal() {
 export function BillingNotice() {
   const notice = useQuery({ queryKey: ["billing-lifecycle", "notice"], queryFn: fetchNotice, staleTime: 300_000 });
   const portal = useMutation({ mutationFn: openPortal });
+  const look = useNewLook();
+  const dateText = look ? shortDate : formatDate;
   const issue = notice.data?.issue;
   const paused = notice.data?.paused;
   if (issue) {
@@ -41,7 +45,12 @@ export function BillingNotice() {
               ? "Your plan is on hold. Update your card and it picks up where it left off."
               : "We’ll retry the card. Update it now to keep your plan on."}
         </p>
-        <button className="app-button" disabled={portal.isPending} onClick={() => portal.mutate()} type="button">
+        <button
+          className={look ? "app-button-secondary" : "app-button"}
+          disabled={portal.isPending}
+          onClick={() => portal.mutate()}
+          type="button"
+        >
           {portal.isPending
             ? "Opening…"
             : portal.isError
@@ -58,7 +67,7 @@ export function BillingNotice() {
       <div className="billing-notice" role="status">
         <p>
           <strong>
-            {paused.name} is paused{paused.resumeAt ? <> until {formatDate(paused.resumeAt)}</> : ""}.
+            {paused.name} is paused{paused.resumeAt ? <> until {dateText(paused.resumeAt)}</> : ""}.
           </strong>{" "}
           Reports you made on the plan stay readable.
         </p>

@@ -5,6 +5,7 @@ import { jsonNoStore } from "../lib/http.js";
 import { heardAboutByPlan } from "../../shared/heard-about.js";
 import { cancelCategoryBreakdown } from "../../shared/cancel-reasons.js";
 import { experimentReport } from "../lib/paywall-experiments.js";
+import { DISPUTE_KEPT_EVENTS, MONEY_KEPT_SQL } from "../lib/paid-features.js";
 import {
   cohortTable,
   featureAdoption,
@@ -45,10 +46,14 @@ export async function refundDisputeRates(env, now = Date.now()) {
       .bind(since)
       .first(),
     env.WAITLIST_DB.prepare(
-      `SELECT COUNT(DISTINCT CASE WHEN event_type = 'payment.succeeded' THEN payment_id END) AS paid,
-              COUNT(DISTINCT CASE WHEN event_type = 'refund.succeeded' THEN payment_id END) AS refunded,
-              COUNT(DISTINCT CASE WHEN event_type LIKE 'dispute.%' THEN payment_id END) AS disputed
-         FROM dodo_webhook_events WHERE first_received_at >= ? AND payment_id != ''`
+      `WITH paid AS (
+         SELECT DISTINCT payment_id FROM dodo_webhook_events
+          WHERE event_type = 'payment.succeeded' AND payment_id != '' AND first_received_at >= ?)
+       SELECT (SELECT COUNT(*) FROM paid) AS paid,
+              (SELECT COUNT(DISTINCT payment_id) FROM dodo_webhook_events
+                WHERE event_type = 'refund.succeeded' AND payment_id IN (SELECT payment_id FROM paid)) AS refunded,
+              (SELECT COUNT(DISTINCT payment_id) FROM dodo_webhook_events
+                WHERE event_type LIKE 'dispute.%' AND payment_id IN (SELECT payment_id FROM paid)) AS disputed`
     )
       .bind(since)
       .first(),
@@ -166,7 +171,8 @@ async function ltvByChannel(env, timeline, now) {
     rows(
       env.WAITLIST_DB.prepare(
         `SELECT lower(owner_email) AS owner, SUM(payment_amount) AS minor FROM fix_requests
-          WHERE is_test = 0 AND payment_amount > 0 AND refunded_at IS NULL AND upper(COALESCE(payment_currency, 'USD')) = 'USD'
+          WHERE is_test = 0 AND payment_amount > 0 AND delivered_at IS NOT NULL AND ${MONEY_KEPT_SQL}
+            AND upper(COALESCE(payment_currency, 'USD')) = 'USD'
           GROUP BY lower(owner_email)`
       )
     ),
@@ -181,6 +187,11 @@ async function ltvByChannel(env, timeline, now) {
               AND upper(COALESCE(json_extract(payload_json, '$.data.currency'), '')) = 'USD'
               AND payment_id NOT IN (
                 SELECT payment_id FROM dodo_webhook_events WHERE event_type = 'refund.succeeded' AND payment_id != '')
+              AND payment_id NOT IN (
+                SELECT payment_id FROM (
+                  SELECT payment_id, event_type, MAX(first_received_at) AS at FROM dodo_webhook_events
+                   WHERE event_type LIKE 'dispute.%' AND payment_id != '' GROUP BY payment_id)
+                 WHERE event_type NOT IN (${DISPUTE_KEPT_EVENTS.map((event) => `'${event}'`).join(", ")}))
             GROUP BY payment_id)
           WHERE owner IS NOT NULL AND owner != ''
           GROUP BY owner`

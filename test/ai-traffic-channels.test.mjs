@@ -244,6 +244,9 @@ test("the client report, its link and the portal show AI traffic: GA4 sessions, 
 
   const portalReport = await portal("/reports/client-report-0001");
   assert.match(portalReport, /42 visits from AI assistants/);
+  const missing = await portal("/reports/no-such-report");
+  assert.match(missing, /<h2>This report isn’t available<\/h2>/);
+  assert.match(missing, /<a href="[^"]*\/portal\/[^"]+">Back to your reports<\/a>/, "the dead end links home");
   const home = await portal("");
   assert.match(home, /<h3>AI traffic<\/h3>/);
   assert.match(home, /<strong>42<\/strong><span>AI assistant sessions<\/span>/);

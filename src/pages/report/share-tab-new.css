@@ -2,7 +2,6 @@
   color: var(--ink);
   display: grid;
   gap: 32px;
-  max-width: 720px;
   min-width: 0;
 }
 
@@ -77,15 +76,6 @@
 
 :root[data-look="new"] .share-nl-options > summary::-webkit-details-marker {
   display: none;
-}
-
-:root[data-look="new"] .share-nl-options > summary::after {
-  content: "▾";
-  font-size: 12px;
-}
-
-:root[data-look="new"] .share-nl-options[open] > summary::after {
-  content: "▴";
 }
 
 :root[data-look="new"] .share-nl-options > summary:hover {
@@ -302,4 +292,28 @@
 :root[data-look="new"] .share-nl-panel form.client-report-card > .client-report-card-head {
   order: 1;
   padding-top: 20px;
+}
+
+:root[data-look="new"]
+  .app-shell
+  .report-layout:has(#report-tab-share[aria-selected="true"])
+  .report-header-actions
+  .app-button {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  color: var(--ink);
+}
+
+:root[data-look="new"]
+  .app-shell
+  .report-layout:has(#report-tab-share[aria-selected="true"])
+  .report-header-actions
+  .app-button:hover:not(:disabled) {
+  background: var(--surface-well);
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .report-layout:has(#report-tab-share[aria-selected="true"]) > .nl-cols > .nl-side {
+    display: none;
+  }
 }

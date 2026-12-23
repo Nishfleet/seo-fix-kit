@@ -80,7 +80,7 @@ function connectionGroups({ host, reportId, siteList, sources, states }) {
           blurb: "Upload an access log to see what Googlebot and AI crawlers really request. The log is not stored.",
           title: "Server logs",
           detail: "What Googlebot and AI crawlers request",
-          state: { label: "Upload a log" },
+          state: { label: "Not connected" },
           panel: () => <LogAnalysisPanel reportId={reportId} />
         },
         {
@@ -213,7 +213,12 @@ export function SiteConnections({ entry, reportId }) {
           <ul>
             {group.rows.map((row) => (
               <li key={row.key}>
-                <button className="site-connection-row" onClick={() => setOpen(row.key)} type="button">
+                <button
+                  aria-current={open === row.key ? "true" : undefined}
+                  className="site-connection-row"
+                  onClick={() => setOpen(row.key)}
+                  type="button"
+                >
                   <strong>{row.title}</strong>
                   <span className="site-source-detail">{row.detail}</span>
                   {row.state && (

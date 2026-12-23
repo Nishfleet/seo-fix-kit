@@ -6,9 +6,15 @@ test("in the new look search opens with starting points and offers an audit of a
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "search-look");
   await signIn(page, request, email);
-  await request.post("/__e2e/reports", {
-    data: { ownerEmail: email, score: 64, daysAgo: 1, reportUrl: "https://fernway.example/" }
-  });
+  for (const [score, daysAgo] of [
+    [58, 15],
+    [60, 8],
+    [64, 1]
+  ]) {
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score, daysAgo, reportUrl: "https://fernway.example/" }
+    });
+  }
 
   await page.goto("/beta/reports?look=new");
   await expect(page.getByRole("heading", { level: 1, name: "Reports" })).toBeVisible();
@@ -18,6 +24,9 @@ test("in the new look search opens with starting points and offers an audit of a
   await expect(list.getByRole("group", { name: "Reports" })).toContainText("fernway.example");
 
   await page.getByRole("combobox", { name: "Jump to a client, site, report or page" }).fill("fernway");
+  const typedReports = list.getByRole("group", { name: "Reports" }).getByRole("option");
+  await expect(typedReports).toHaveCount(1);
+  await expect(typedReports).toContainText("score 64");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/beta\/reports\/[^/?]+/);
 
