@@ -3636,7 +3636,12 @@ async function recordFixRequestRefund(env, fixRequest, payment, webhookId, now) 
   return Boolean(result?.meta?.changes) && !recordedBeforeLedger;
 }
 
-function isPartialRefund(fixRequest = {}, payment = {}, total = 0) {
+function refundedSoFar(fixRequest = {}, payment = {}) {
+  const repeat = payment.refundId && fixRequest.refund_id === payment.refundId;
+  return (repeat ? 0 : Number(fixRequest.refund_amount || 0)) + Number(payment.amount || 0);
+}
+
+function isPartialRefund(fixRequest = {}, payment = {}, total = refundedSoFar(fixRequest, payment)) {
   const paid = Number(fixRequest.payment_amount || 0);
   const paidCurrency = normalizeCurrencyCode(fixRequest.payment_currency || "");
   const refundCurrency = normalizeCurrencyCode(payment.currency || "");
