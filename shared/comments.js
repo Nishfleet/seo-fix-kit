@@ -1,5 +1,18 @@
 export const MAX_COMMENT_LENGTH = 2000;
 
+export const COMMENT_EN = {
+  discussionEyebrow: "Discussion",
+  discussionTitle: "Questions and notes",
+  discussionEmpty: "No comments yet. Ask {agency} about any problem in this report.",
+  discussionProblem: "Problem",
+  discussionComment: "Comment",
+  discussionSend: "Send to {agency}",
+  discussionYou: "You"
+};
+
+const englishComment = (key, vars = {}) =>
+  String(COMMENT_EN[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ""));
+
 const MENTION = /(^|[\s(])@([^\s@<>()]+@[^\s@<>(),;:!?]+\.[A-Za-z]{2,})/gu;
 
 export function cleanCommentBody(value) {
@@ -51,8 +64,11 @@ export function portalDiscussionHtml({
   action = "",
   csrf = "",
   agencyName = "Your agency",
-  escape
+  escape,
+  t = englishComment,
+  formatDate = (value) => String(value).slice(0, 10)
 }) {
+  const agency = { agency: agencyName };
   const titles = new Map(issues.map((issue) => [issue.id, issue.title]));
   const byIssue = new Map();
   for (const comment of comments) {
@@ -66,8 +82,8 @@ export function portalDiscussionHtml({
           .map(
             (item) =>
               `<li class="${item.authorKind === "client" ? "from-client" : "from-team"}"><p class="portal-comment-meta"><strong>${escape(
-                item.authorKind === "client" ? "You" : agencyName
-              )}</strong> · <time datetime="${escape(item.createdAt)}">${escape(String(item.createdAt).slice(0, 10))}</time></p><p>${escape(item.body)}</p></li>`
+                item.authorKind === "client" ? t("discussionYou") : agencyName
+              )}</strong> · <time datetime="${escape(item.createdAt)}">${escape(formatDate(item.createdAt))}</time></p><p>${escape(item.body)}</p></li>`
           )
           .join("")}</ol></article>`
     )
@@ -93,17 +109,17 @@ export function portalDiscussionHtml({
             .portal-comment-form button { justify-self: start; }
           </style>
           <div class="section-title">
-            <p class="eyebrow">Discussion</p>
-            <h2>Questions and notes</h2>
+            <p class="eyebrow">${escape(t("discussionEyebrow"))}</p>
+            <h2>${escape(t("discussionTitle"))}</h2>
           </div>
-          ${threads || `<p class="muted">No comments yet. Ask ${escape(agencyName)} anything about a problem below.</p>`}
+          ${threads || `<p class="muted">${escape(t("discussionEmpty", agency))}</p>`}
           ${
             options
               ? `<form class="portal-comment-form" method="post" action="${escape(action)}">
             <input type="hidden" name="csrf" value="${escape(csrf)}" />
-            <label>Problem<select name="issueId" required>${options}</select></label>
-            <label>Comment<textarea name="body" maxlength="${MAX_COMMENT_LENGTH}" required></textarea></label>
-            <button type="submit">Send to ${escape(agencyName)}</button>
+            <label>${escape(t("discussionProblem"))}<select name="issueId" required>${options}</select></label>
+            <label>${escape(t("discussionComment"))}<textarea name="body" maxlength="${MAX_COMMENT_LENGTH}" required></textarea></label>
+            <button type="submit">${escape(t("discussionSend", agency))}</button>
           </form>`
               : ""
           }

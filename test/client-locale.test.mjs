@@ -5,12 +5,16 @@ import { app } from "../worker/index.js";
 import {
   CLIENT_LANGUAGES,
   clientText,
+  clientTranslator,
   formatClientDate,
   htmlLangAttributes,
   isLocalSendHour,
   localSendTime
 } from "../shared/client-locale.js";
 import { buildWhiteLabelReportHtml } from "../shared/white-label-report.js";
+import { portalDiscussionHtml, withPortalDiscussion } from "../shared/comments.js";
+import { shortClientDate } from "../shared/client-look-blocks.js";
+import { escapeHtml } from "../shared/html.js";
 import { emailPasteLinkLine } from "../shared/email-layout-text.js";
 import { buildClientReportEmail } from "../worker/lib/client-reports.js";
 import { buildWinBack, localizeEmail, sendLifecycleEmails } from "../worker/lib/lifecycle-emails.js";
@@ -253,7 +257,9 @@ test("a client language and time zone saved in the agency page drive the report"
   assert.equal(listed.clients[0].timeZone, "Asia/Kolkata");
   const report = await portal("/reports/client-report-0001");
   assert.match(report, /<html lang="de">/);
-  assert.match(report, /Geprüft am 05\.12\.2026, 08:00 GMT\+5:30/);
+  assert.match(report, /Geprüft am 5\. Dez\. 2026</, "the footer uses the page's one short date");
+  assert.match(report, /<h2>Fragen und Notizen<\/h2>/, "the portal route passes the client language to the discussion");
+  assert.match(report, />Quelle: Website-Crawl · 5\. Dez\. 2026</);
   assert.equal((await call("PATCH", "/api/agency/clients/client.example", { timeZone: "Mars/Base" })).status, 400);
 });
 
@@ -268,7 +274,7 @@ test("dates are formatted in the client locale and zone, with the zone named", (
     locale: { language: "fr", locale: "fr-FR", timeZone: "Europe/Paris" }
   });
   assert.match(html, /<html lang="fr">/);
-  assert.match(html, /Analysé le 5 déc\. 2026, 03:30 UTC\+1/);
+  assert.match(html, /Analysé le 5 déc\. 2026</);
 });
 
 test("scheduled emails go out at 08:00 in the owner's zone, not 08:00 UTC", async () => {
@@ -478,6 +484,127 @@ test("portal fix labels and the expired-form page are translated in every client
       const line = clientText(language, key);
       assert.ok(line && line !== key, `${language} ${key}`);
       if (translated && key !== "fixesTitle") assert.notEqual(line, clientText("en", key), `${language} ${key}`);
+    }
+  }
+});
+
+test("a German portal report has no English left in the score block, audit history or discussion", () => {
+  const t = clientTranslator("de");
+  const report = {
+    ...REPORT,
+    scannedAt: "2026-12-20T10:00:00Z",
+    summary: { critical: 2, warnings: 3, notices: 0, pagesScanned: 8, maxPages: 50 },
+    reportDelta: {
+      status: "ready",
+      summary: { scoreDelta: 5, fixedIssuesCount: 1, persistentIssuesCount: 2 },
+      previous: { scannedAt: "2026-12-13T10:00:00Z" }
+    }
+  };
+  const page = buildWhiteLabelReportHtml({
+    report,
+    locale: { language: "de", locale: "de", timeZone: "Europe/Berlin" },
+    share: { clientName: "Client Co" }
+  });
+  const discussion = (comments) =>
+    portalDiscussionHtml({
+      comments,
+      issues: [{ id: "f1", title: "Missing title" }],
+      action: "/portal/x/reports/r/comments",
+      csrf: "c",
+      agencyName: "Northlight",
+      escape: escapeHtml,
+      t,
+      formatDate: (value) => shortClientDate(value, t.language, { year: true })
+    });
+  const html = withPortalDiscussion(
+    page,
+    discussion([{ issueId: "f1", authorKind: "client", createdAt: "2026-12-21T10:00:00Z", body: "Geht das?" }])
+  );
+  const text = html
+    .replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ");
+  for (const english of [
+    "2 critical",
+    "3 warnings",
+    "pages checked",
+    "allowed for this audit",
+    "Source:",
+    "Site crawl",
+    "Saved audits",
+    "Audit history",
+    "Score improved",
+    "Compared with",
+    "Score change",
+    "Still open",
+    "Fixed",
+    " since ",
+    " vs ",
+    "Discussion",
+    "Questions and notes",
+    "Comment",
+    "Send to",
+    "You ",
+    "Dec 2026",
+    "2026-12-21",
+    "20.12.2026"
+  ]) {
+    assert.ok(!text.includes(english), `German portal report still says "${english}"`);
+  }
+  assert.match(text, /Kritisch: 2 · Warnungen: 3/);
+  assert.match(text, /Geprüfte Seiten: 8 von bis zu 50 für dieses Audit/);
+  assert.match(text, /\+5 seit 13\. Dez\./);
+  assert.match(text, /Quelle: Website-Crawl · 20\. Dez\. 2026/);
+  assert.match(text, /Audit-Verlauf Score um 5 gestiegen/);
+  assert.match(text, /Quelle: Gespeicherte Audits · 13\. Dez\. 2026 vs\. 20\. Dez\. 2026/);
+  assert.match(text, /Sie · 21\. Dez\. 2026 Geht das\?/);
+  assert.match(text, /An Northlight senden/);
+  assert.match(text, /Geprüft am 20\. Dez\. 2026/, "the footer uses the same short date as the score block");
+  const empty = discussion([]);
+  assert.match(empty, /Noch keine Kommentare\. Fragen Sie Northlight zu jedem Problem in diesem Bericht\./);
+  const englishEmpty = portalDiscussionHtml({
+    issues: [{ id: "f1", title: "x" }],
+    agencyName: "Northlight",
+    escape: escapeHtml
+  });
+  assert.match(englishEmpty, /No comments yet\. Ask Northlight about any problem in this report\./);
+  assert.doesNotMatch(englishEmpty, /below/, "the problems sit above the discussion");
+});
+
+test("score block, audit history and discussion strings exist in every client language with a table", () => {
+  const keys = [
+    "pagesCheckedOf",
+    "sinceDate",
+    "sourceLine",
+    "source_crawl",
+    "source_audits",
+    "historyEyebrow",
+    "historyUp",
+    "historyDown",
+    "historySame",
+    "historyCompared",
+    "tileScoreChange",
+    "tileStillOpen",
+    "scoreNowAfter",
+    "discussionEyebrow",
+    "discussionTitle",
+    "discussionEmpty",
+    "discussionSend",
+    "discussionYou",
+    "reportIntro",
+    "reportIntroDays"
+  ];
+  for (const language of Object.keys(CLIENT_LANGUAGES)) {
+    const translated = clientText(language, "backToReports") !== clientText("en", "backToReports");
+    for (const key of keys) {
+      const line = clientText(language, key, { host: "h", days: 14, points: 5, agency: "A" });
+      assert.ok(line && line !== key, `${language} ${key}`);
+      if (translated && key !== "discussionEyebrow")
+        assert.notEqual(
+          line,
+          clientText("en", key, { host: "h", days: 14, points: 5, agency: "A" }),
+          `${language} ${key}`
+        );
     }
   }
 });

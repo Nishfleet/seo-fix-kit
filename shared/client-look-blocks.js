@@ -8,7 +8,7 @@ const SQUARES = 48;
 
 const plural = (count, one, many = `${one}s`) => `${Number(count).toLocaleString("en")} ${count === 1 ? one : many}`;
 
-export function shortClientDate(value, locale = "en", { year = false } = {}) {
+export function shortClientDate(value, locale = "en", { year = false, timeZone = "UTC" } = {}) {
   const date = new Date(value || "");
   if (Number.isNaN(date.getTime())) return String(value || "");
   try {
@@ -17,7 +17,7 @@ export function shortClientDate(value, locale = "en", { year = false } = {}) {
       day: "numeric",
       month: "short",
       ...(year ? { year: "numeric" } : {}),
-      timeZone: "UTC"
+      timeZone: timeZone || "UTC"
     }).format(date);
   } catch {
     return date.toISOString().slice(0, 10);
@@ -70,21 +70,29 @@ function firstFixes(report) {
     .join("")}</ol></div>`;
 }
 
-export function clientReportTopHtml({ report = {}, served = false, pagesScanned = 0, maxPages = 0, crawlDay = "", t }) {
+export function clientReportTopHtml({
+  report = {},
+  served = false,
+  pagesScanned = 0,
+  maxPages = 0,
+  crawlDay = "",
+  t,
+  timeZone = "UTC"
+}) {
   const counts = [
-    [Number(report.summary?.critical || 0), "critical"],
-    [Number(report.summary?.warnings || 0), "warning"],
-    [Number(report.summary?.notices || 0), "notice"]
+    [Number(report.summary?.critical || 0), "countCritical", "critical"],
+    [Number(report.summary?.warnings || 0), "countWarnings", "warnings"],
+    [Number(report.summary?.notices || 0), "countNotices", "notices"]
   ]
     .filter(([count]) => count > 0)
-    .map(([count, word]) => plural(count, word, word === "critical" ? "critical" : `${word}s`));
+    .map(([count, key, label]) => t(key, { count, label: t(label) }));
   const delta = report.reportDelta?.summary?.scoreDelta;
   const before = report.reportDelta?.previous?.scannedAt;
   const change = changeText(delta);
   const pagesLine =
     maxPages > pagesScanned
-      ? `${plural(pagesScanned, "page")} checked, of up to ${maxPages.toLocaleString("en")} allowed for this audit`
-      : `${plural(pagesScanned, "page")} checked`;
+      ? t("pagesCheckedOf", { pages: pagesScanned, max: maxPages })
+      : t("pagesCheckedLine", { pages: pagesScanned, label: t("pagesChecked") });
   return `<section class="cl-top nl-only" aria-label="${escapeHtml(t("seoScore"))}">
     <div class="cl-score">
       <span class="cl-label">${escapeHtml(t("seoScore"))}</span>
@@ -93,10 +101,10 @@ export function clientReportTopHtml({ report = {}, served = false, pagesScanned 
           ? `<strong class="cl-score-value">${escapeHtml(t("notScored"))}</strong>`
           : `<strong class="cl-score-value">${escapeHtml(String(Number(report.score || 0)))}<small>/100</small></strong>`
       }
-      ${change ? `<span class="cl-change${Number(delta) < 0 ? " cl-down" : ""}">${escapeHtml(before ? `${change} since ${shortClientDate(before)}` : change)}</span>` : ""}
+      ${change ? `<span class="cl-change${Number(delta) < 0 ? " cl-down" : ""}">${escapeHtml(before ? t("sinceDate", { change, date: shortClientDate(before, t.language, { timeZone }) }) : change)}</span>` : ""}
       ${counts.length ? `<span class="cl-counts">${escapeHtml(counts.join(" · "))}</span>` : ""}
       <span class="cl-pages">${escapeHtml(pagesLine)}</span>
-      ${crawlDay ? `<span class="cl-source">Source: Site crawl · ${escapeHtml(crawlDay)}</span>` : ""}
+      ${crawlDay ? `<span class="cl-source">${escapeHtml(`${t("sourceLine", { source: t("source_crawl") })} · ${crawlDay}`)}</span>` : ""}
     </div>
     <div class="cl-top-main">${sectionRows(report)}${firstFixes(report)}</div>
   </section>`;

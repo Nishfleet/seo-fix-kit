@@ -1,4 +1,4 @@
-import { clientTranslator, formatClientDate, htmlLangAttributes } from "./client-locale.js";
+import { cleanTimeZone, clientTranslator, formatClientDate, htmlLangAttributes } from "./client-locale.js";
 import { escapeHtml } from "./html.js";
 import { reportServedError } from "./served-error.js";
 import { competitorBenchmarkSummaryCopy } from "./competitor-benchmark.js";
@@ -173,13 +173,11 @@ export function buildWhiteLabelReportHtml({
   const maxPages = Number(report.summary?.maxPages || pagesScanned || 0);
   const topFindings = findings.slice(0, 12);
   const repairPlan = (report.repairPlan || []).slice(0, 10);
-  const scannedAt = formatClientDate(report.scannedAt || report.createdAt || "", {
-    locale: locale?.locale || t.language,
-    timeZone: locale?.timeZone || "UTC"
-  });
-  const crawlDay = dayLabel(report.scannedAt || report.createdAt || "");
-  const pdfInHeading = Boolean(pdfUrl && topFindings.length && !served);
-  const crawled = (html, source = "Site crawl") => withSource(html, source, crawlDay);
+  const timeZone = cleanTimeZone(locale?.timeZone) || "UTC";
+  const shortDay = (value) => (validDate(value) ? shortClientDate(value, t.language, { year: true, timeZone }) : "");
+  const crawlDay = shortDay(report.scannedAt || report.createdAt || "");
+  const pdfInHeading = Boolean(topFindings.length && !served);
+  const crawled = (html, source = t("source_crawl")) => withSource(html, source, crawlDay, t);
   const performance = report.performance || null;
   const resourceWaterfall = report.resourceWaterfall || report.pages?.[0]?.resourceWaterfall || null;
   const crawlIntelligence = report.crawlIntelligence || report.crawl_intelligence || null;
@@ -222,7 +220,7 @@ export function buildWhiteLabelReportHtml({
             ${clientName ? `<p class="client-line">${escapeHtml(t("preparedFor", { name: clientName }))}</p>` : ""}
             ${report.auditTemplate?.label ? `<p class="client-line">${escapeHtml(t("scope", { label: report.auditTemplate.label }))}</p>` : ""}
             <p>${escapeHtml(t("intro"))}</p>
-            ${pdfInHeading ? `<p class="cl-head-actions nl-only print-hidden"><a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadPdf"))}</a></p>` : ""}
+            ${pdfInHeading ? `<p class="cl-head-actions nl-only print-hidden">${pdfUrl ? `<a href="${escapeHtml(pdfUrl)}">${escapeHtml(t("downloadPdf"))}</a>` : `<button type="button" data-print>${escapeHtml(t("print"))}</button>`}</p>` : ""}
           </div>
           <aside class="score-card">
             <span>${escapeHtml(t("seoScore"))}</span>
@@ -234,7 +232,7 @@ export function buildWhiteLabelReportHtml({
             }
           </aside>
         </section>
-        ${clientReportTopHtml({ report, served, pagesScanned, maxPages, crawlDay, t })}
+        ${clientReportTopHtml({ report, served, pagesScanned, maxPages, crawlDay, t, timeZone })}
 
         <section class="meta-grid" aria-label="${escapeHtml(t("auditSummary"))}">
           ${metric(t("pages"), `${pagesScanned}${maxPages ? `/${maxPages}` : ""}`)}
@@ -242,7 +240,7 @@ export function buildWhiteLabelReportHtml({
           ${metric(t("warnings"), warningCount)}
           ${metric(t("notices"), noticeCount)}
         </section>
-        ${sourceNote("Site crawl", crawlDay)}
+        ${sourceNote(t("source_crawl"), crawlDay, t)}
 
         ${extraSection}
 
@@ -277,7 +275,7 @@ export function buildWhiteLabelReportHtml({
 
         ${crawled(crawlIntelligenceSection(crawlIntelligence))}
 
-        ${withSource(reportDeltaSection(report.reportDelta), "Saved audits", deltaDates(report))}
+        ${withSource(reportDeltaSection(report.reportDelta, t), t("source_audits"), deltaDates(report, t, shortDay), t)}
 
         ${crawled(competitorBenchmarkSection(report.competitorBenchmark), "Crawl of competitor homepages")}
 
@@ -345,7 +343,7 @@ export function buildWhiteLabelReportHtml({
           ${pagesTable(report.pageSummaries?.length ? report.pageSummaries : report.pages || [], t)}
         </section>
 
-        ${reportFooterHtml(cleanBrand, report, locale, t, scannedAt)}
+        ${reportFooterHtml(cleanBrand, t, crawlDay)}
       </main>
     `
   });
@@ -358,16 +356,12 @@ function repairEffortLine(fix = {}) {
   return parts.length ? `<span>${escapeHtml(parts.join(" · "))}</span>` : "";
 }
 
-function reportFooterHtml(brand, report, locale, t, scannedAt) {
-  const tag = locale?.locale || t.language;
-  const when = report.scannedAt || report.createdAt || "";
-  const day =
-    when && /^en\b/i.test(tag) ? formatClientDate(when, { locale: "en-GB", timeZone: "UTC", time: false }) : "";
+function reportFooterHtml(brand, t, day) {
   const note =
     brand.footerText && brand.footerText !== DEFAULT_FOOTER_TEXT
       ? escapeHtml(brand.footerText)
       : escapeHtml(`${brand.agencyName} · ${t("reportLabel")}`);
-  const scanned = scannedAt ? escapeHtml(t("scanned", { date: day || scannedAt })) : "";
+  const scanned = day ? escapeHtml(t("scanned", { date: day })) : "";
   return `<footer><span>${note}</span>${scanned ? `<span>${scanned}</span>` : ""}</footer>`;
 }
 
@@ -637,7 +631,7 @@ function fullHtml({ title, branding, body, language = "en", social = "" }) {
   <body>
     ${body}
     <script nonce="__SFK_NONCE__">
-      document.querySelector("[data-print]")?.addEventListener("click", () => window.print());
+      document.querySelectorAll("[data-print]").forEach((button) => button.addEventListener("click", () => window.print()));
     </script>
   </body>
 </html>`;
@@ -793,42 +787,45 @@ function crawlIntelligenceSection(audit = {}) {
   `;
 }
 
-function reportDeltaSection(delta = {}) {
+function reportDeltaSection(delta = {}, t = clientTranslator("en")) {
   if (!["ready", "first_run"].includes(delta?.status)) return "";
   const summary = delta.summary || {};
   if (delta.status === "first_run") {
     return `
       <section class="section">
         <div class="section-title">
-          <p class="eyebrow">Audit history</p>
-          <h2>First audit saved for this site</h2>
+          <p class="eyebrow">${escapeHtml(t("historyEyebrow"))}</p>
+          <h2>${escapeHtml(t("historyFirstTitle"))}</h2>
         </div>
-        <p>Rerun the audit to see what got fixed, what's still open and what's new.</p>
+        <p>${escapeHtml(t("historyFirstLine"))}</p>
       </section>
     `;
   }
   const fixedIssues = (delta.fixedIssues || []).slice(0, 5);
   const newIssues = (delta.newIssues || []).slice(0, 5);
-  const tiles = [
-    ["Score change", summary.scoreDelta, signed],
-    ["Issue change", summary.issuesDelta, signed],
-    ["Fixed", summary.fixedIssuesCount],
-    ["New", summary.newIssuesCount],
-    ["Still open", summary.persistentIssuesCount]
-  ]
-    .filter(([, value]) => typeof value === "number")
-    .map(([label, value, format]) => metric(label, format ? format(value) : value))
+  const shown = [
+    ["tileScoreChange", summary.scoreDelta, signed],
+    ["tileIssueChange", summary.issuesDelta, signed],
+    ["tileFixed", summary.fixedIssuesCount],
+    ["tileNew", summary.newIssuesCount],
+    ["tileStillOpen", summary.persistentIssuesCount]
+  ].filter(([, value]) => typeof value === "number");
+  const tiles = (shown.length === 1 && shown[0][0] === "tileScoreChange" ? [] : shown)
+    .map(([label, value, format]) => metric(t(label), format ? format(value) : value))
     .join("");
+  const issueList = (issues) =>
+    `<ul class="url-list">${issues.map((issue) => `<li>${escapeHtml(issue.title || t("issueFallback"))}${issue.pageLabel ? ` - ${escapeHtml(issue.pageLabel)}` : ""}</li>`).join("")}</ul>`;
+  const points = { points: Math.abs(Number(summary.scoreDelta) || 0) };
   return `
     <section class="section cl-delta">
       <div class="section-title">
-        <p class="eyebrow">Audit history</p>
-        <h2>${summary.scoreDelta > 0 ? `Score improved by ${escapeHtml(String(summary.scoreDelta))} points` : summary.scoreDelta < 0 ? `Score dropped by ${escapeHtml(String(Math.abs(summary.scoreDelta)))} points` : "Score unchanged since the last audit"}</h2>
+        <p class="eyebrow">${escapeHtml(t("historyEyebrow"))}</p>
+        <h2>${escapeHtml(summary.scoreDelta > 0 ? t("historyUp", points) : summary.scoreDelta < 0 ? t("historyDown", points) : t("historySame"))}</h2>
       </div>
-      <p>Compared with the last saved audit of this site.</p>
+      <p>${escapeHtml(t("historyCompared"))}</p>
       ${tiles ? `<div class="meta-grid cl-history">${tiles}</div>` : ""}
-      ${fixedIssues.length ? `<h3>Fixed since last audit</h3><ul class="url-list">${fixedIssues.map((issue) => `<li>${escapeHtml(issue.title || "Issue")}${issue.pageLabel ? ` - ${escapeHtml(issue.pageLabel)}` : ""}</li>`).join("")}</ul>` : ""}
-      ${newIssues.length ? `<h3>New since last audit</h3><ul class="url-list">${newIssues.map((issue) => `<li>${escapeHtml(issue.title || "Issue")}${issue.pageLabel ? ` - ${escapeHtml(issue.pageLabel)}` : ""}</li>`).join("")}</ul>` : ""}
+      ${fixedIssues.length ? `<h3>${escapeHtml(t("historyFixedList"))}</h3>${issueList(fixedIssues)}` : ""}
+      ${newIssues.length ? `<h3>${escapeHtml(t("historyNewList"))}</h3>${issueList(newIssues)}` : ""}
     </section>
   `;
 }
@@ -1770,21 +1767,21 @@ function rangeLabel(start, end) {
   return sameYear ? `${head} \u2013 ${dayLabel(to)}` : `${dayLabel(from)} \u2013 ${dayLabel(to)}`;
 }
 
-function sourceNote(source, when = "") {
+function sourceNote(source, when = "", t = clientTranslator("en")) {
   if (!source) return "";
-  return `<p class="source-note">Source: ${escapeHtml(source)}${when ? ` \u00b7 ${escapeHtml(when)}` : ""}</p>`;
+  return `<p class="source-note">${escapeHtml(t("sourceLine", { source }))}${when ? ` \u00b7 ${escapeHtml(when)}` : ""}</p>`;
 }
 
-function withSource(html, source, when = "") {
+function withSource(html, source, when = "", t = clientTranslator("en")) {
   if (!html || !html.trim()) return html || "";
   const at = html.lastIndexOf("</section>");
-  return at === -1 ? html : `${html.slice(0, at)}${sourceNote(source, when)}\n${html.slice(at)}`;
+  return at === -1 ? html : `${html.slice(0, at)}${sourceNote(source, when, t)}\n${html.slice(at)}`;
 }
 
-function deltaDates(report = {}) {
+function deltaDates(report = {}, t = clientTranslator("en"), day = dayLabel) {
   const before = report.reportDelta?.previous?.scannedAt;
   const now = report.scannedAt || report.createdAt;
-  return before ? `${dayLabel(before)} vs ${dayLabel(now)}` : dayLabel(now);
+  return before ? t("datesCompared", { before: day(before), now: day(now) }) : day(now);
 }
 
 function performanceWithSource(performance, crawlDay) {

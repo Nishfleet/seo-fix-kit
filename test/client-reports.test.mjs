@@ -69,6 +69,19 @@ test("the client email is branded, names the change and never mentions SEO Fix K
   assert.doesNotMatch(message.html, /out of 100/, "the HTML states the score once, in the score row");
   for (const look of ["", "new"])
     assert.doesNotMatch(buildClientReportEmail({ report, branding, look }).html, /out of 100/, look);
+  for (const look of ["", "new"]) {
+    const english = buildClientReportEmail({ report, branding, clientName: "Sam", look });
+    assert.match(english.text, /Here is this week's SEO report for client\.example\./);
+    assert.match(
+      english.html,
+      />Here is this week(?:'|&#39;)s SEO report for <span[^>]*>client\.example<\/span>\.</,
+      `the HTML opens like the plain text (${look || "old"} look)`
+    );
+    const german = buildClientReportEmail({ report, branding, clientName: "Sam", language: "de", look });
+    assert.match(german.text, /Hier ist der wöchentliche SEO-Bericht für client\.example\./);
+    assert.match(german.html, /Hier ist der wöchentliche SEO-Bericht für <span[^>]*>client\.example<\/span>\./, look);
+    assert.doesNotMatch(german.html, /von 100|Here is/, look);
+  }
 });
 
 test("a client report says which data is missing while a connection is broken", () => {
@@ -112,7 +125,10 @@ test("a client report names the period of a 14-day schedule instead of saying th
   });
   assert.match(message.text, /covering the last 14 days/);
   assert.doesNotMatch(message.text, /this week/);
-  assert.match(message.html, />This report covers the last 14 days\.</);
+  assert.match(
+    message.html,
+    />Here is the latest SEO report for <span[^>]*>client.example<\/span>, covering the last 14 days\.</
+  );
 });
 
 async function setup({ agency }) {
