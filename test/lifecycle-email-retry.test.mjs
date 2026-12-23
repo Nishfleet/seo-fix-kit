@@ -1,0 +1,234 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { sendLifecycleEmails, claimAndSend } from "../worker/lib/lifecycle-emails.js";
+import { sendFirstAuditNudges } from "../worker/lib/activation-emails.js";
+import { sendFeedbackAsks } from "../worker/routes/feedback.js";
+import { sendUrgentOpsAlerts } from "../worker/routes/admin.js";
+import {
+  CLAIM_LEASE_MS,
+  MAX_SEND_ATTEMPTS,
+  emailErrorCode,
+  retryDelayMs,
+  sendFailureIsRetryable
+} from "../worker/lib/email-claims.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const HOUR = 3_600_000;
+const NOW = new Date("2026-12-21T12:00:00Z");
+const at = (ms) => new Date(NOW.getTime() + ms);
+const providerError = (code) => Object.assign(new Error(`${code}: provider refused`), { code });
+
+function world({ fail = () => null } = {}) {
+  const db = createTestD1();
+  const sent = [];
+  let calls = 0;
+  const env = {
+    WAITLIST_DB: db,
+    SEOFIXKIT_EMAIL_FROM: "hello@seofixkit.com",
+    SEOFIXKIT_ADMIN_EMAIL: "founder@acme.dev",
+    EMAIL: {
+      send: async (message) => {
+        calls += 1;
+        const error = message.to === "founder@acme.dev" ? null : fail(message, calls);
+        if (error) throw error;
+        sent.push(message);
+        return { messageId: `m-${calls}` };
+      }
+    }
+  };
+  return { db, env, sent, calls: () => calls };
+}
+
+function trialEnding(db, owner = "trial@acme.dev") {
+  db.insert("offer_entitlements", {
+    id: `ent-${owner}`,
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    status: "active",
+    source: "dodo_subscription",
+    provider: "dodo",
+    product_id: "pdt_pro",
+    subscription_id: "",
+    trial_ends_at: at(24 * HOUR).toISOString(),
+    created_at: at(-6 * 24 * HOUR).toISOString(),
+    updated_at: at(-6 * 24 * HOUR).toISOString()
+  });
+}
+
+const row = (db, kind) =>
+  db.rows("SELECT status, attempts, last_error, next_attempt_at FROM lifecycle_emails WHERE kind = ?", kind)[0];
+const trialKind = "trial-ending:ent-trial@acme.dev";
+const trialNotices = (sent) => sent.filter((message) => message.headers?.["X-SEOFIXKIT-Tag"] === "trial-ending");
+
+test("a trial-ending notice whose send hits the daily limit is retried on a later tick and marked sent once", async () => {
+  let refuse = true;
+  const { db, env, sent } = world({ fail: () => (refuse ? providerError("E_DAILY_LIMIT_EXCEEDED") : null) });
+  trialEnding(db);
+
+  await assert.rejects(sendLifecycleEmails(env, { now: NOW }), /Lifecycle emails: 1 failed.*trial-ending/);
+  assert.equal(trialNotices(sent).length, 0);
+  assert.equal(row(db, trialKind).status, "retry");
+  assert.equal(row(db, trialKind).attempts, 1);
+  assert.match(row(db, trialKind).last_error, /E_DAILY_LIMIT_EXCEEDED/);
+  assert.equal(row(db, trialKind).next_attempt_at, at(retryDelayMs(1)).toISOString());
+
+  refuse = false;
+  await sendLifecycleEmails(env, { now: at(60_000) });
+  assert.equal(trialNotices(sent).length, 0, "nothing is resent before the backoff ends");
+
+  await sendLifecycleEmails(env, { now: at(retryDelayMs(1)) });
+  await sendLifecycleEmails(env, { now: at(retryDelayMs(1) + HOUR) });
+  assert.deepEqual(
+    trialNotices(sent).map((message) => message.to),
+    ["trial@acme.dev"]
+  );
+  assert.equal(row(db, trialKind).status, "sent");
+  assert.equal(row(db, trialKind).attempts, 2);
+  assert.equal(row(db, trialKind).last_error, null);
+});
+
+test("a permanent provider refusal marks the email failed, is not retried and raises an ops alert", async () => {
+  const { db, env, sent } = world({ fail: () => providerError("E_RECIPIENT_SUPPRESSED") });
+  trialEnding(db);
+
+  await assert.rejects(sendLifecycleEmails(env, { now: NOW }), /failed, E_RECIPIENT_SUPPRESSED/);
+  assert.equal(row(db, trialKind).status, "failed");
+  await sendLifecycleEmails(env, { now: at(24 * HOUR - 60_000) });
+  assert.equal(row(db, trialKind).attempts, 1, "a failed email is never claimed again");
+
+  db.sqlite.prepare("UPDATE lifecycle_emails SET updated_at = ?").run(new Date().toISOString());
+  await sendUrgentOpsAlerts(env);
+  assert.ok(sent.some((message) => /1 customer email\(s\).*failed for good/.test(message.subject)));
+});
+
+test("retryable failures stop after the capped number of attempts", async () => {
+  const { db, env, calls } = world({ fail: () => providerError("E_RATE_LIMIT_EXCEEDED") });
+  const options = {
+    ownerEmail: "owner@acme.dev",
+    kind: "renewal-notice:capped:1",
+    appOrigin: "https://seofixkit.com",
+    marketing: false,
+    build: () => ({ subject: "Renews soon", html: "<p>Renews</p>", text: "Renews", tag: "renewal-notice" })
+  };
+  let now = NOW;
+  for (let tick = 1; tick <= MAX_SEND_ATTEMPTS + 2; tick += 1) {
+    await claimAndSend(env, { ...options, now });
+    now = new Date(now.getTime() + 13 * HOUR);
+  }
+  assert.equal(calls(), MAX_SEND_ATTEMPTS);
+  assert.equal(row(db, options.kind).status, "failed");
+  assert.equal(row(db, options.kind).attempts, MAX_SEND_ATTEMPTS);
+});
+
+test("overlapping runs send one email, and a claim in flight is only reclaimed after its lease expires", async () => {
+  const { db, env, calls } = world();
+  const options = {
+    ownerEmail: "owner@acme.dev",
+    kind: "renewal-notice:x:1",
+    now: NOW,
+    appOrigin: "https://seofixkit.com",
+    marketing: false,
+    build: () => ({ subject: "Renews soon", html: "<p>Renews</p>", text: "Renews", tag: "renewal-notice" })
+  };
+  const results = await Promise.all([claimAndSend(env, options), claimAndSend(env, options)]);
+  assert.deepEqual(results.map((result) => result.status).sort(), ["held", "sent"]);
+  assert.equal(calls(), 1);
+
+  db.insert("lifecycle_emails", {
+    owner_email: "owner@acme.dev",
+    kind: "renewal-notice:x:2",
+    sent_at: NOW.toISOString(),
+    status: "sending",
+    attempts: 1,
+    claim_id: "dead-worker",
+    lease_until: at(CLAIM_LEASE_MS).toISOString()
+  });
+  const stale = { ...options, kind: "renewal-notice:x:2" };
+  assert.equal((await claimAndSend(env, { ...stale, now: at(CLAIM_LEASE_MS - 1) })).status, "held");
+  assert.equal((await claimAndSend(env, { ...stale, now: at(CLAIM_LEASE_MS) })).status, "sent");
+  assert.equal(calls(), 2);
+  assert.equal(row(db, "renewal-notice:x:2").attempts, 2);
+});
+
+test("a marketing email to an owner who turned marketing off is recorded as skipped, not sent", async () => {
+  const { db, env, sent } = world();
+  db.insert("email_preferences", {
+    owner_email: "quiet@acme.dev",
+    audit_emails: "on",
+    marketing_emails: "off",
+    unsubscribe_token: "b".repeat(48),
+    created_at: NOW.toISOString(),
+    updated_at: NOW.toISOString()
+  });
+  const { status } = await claimAndSend(env, {
+    ownerEmail: "quiet@acme.dev",
+    kind: "pro-upsell",
+    now: NOW,
+    appOrigin: "https://seofixkit.com",
+    build: () => ({ subject: "Upsell", html: "", text: "", tag: "pro-upsell" })
+  });
+  assert.equal(status, "skipped");
+  assert.equal(sent.length, 0);
+  assert.deepEqual(
+    { ...row(db, "pro-upsell") },
+    { status: "skipped", attempts: 1, last_error: "unsubscribed", next_attempt_at: null }
+  );
+});
+
+test("a first-audit nudge and a feedback ask whose send fails are retried, and the task reports the failure", async () => {
+  let refuse = true;
+  const { db, env, sent } = world({ fail: () => (refuse ? new TypeError("fetch failed") : null) });
+  db.insert("beta_sessions", {
+    token_hash: "hash-1",
+    owner_email: "new@acme.dev",
+    created_at: at(-24 * HOUR).toISOString(),
+    last_seen_at: at(-24 * HOUR).toISOString(),
+    expires_at: at(24 * HOUR).toISOString()
+  });
+  for (const [id, score, hoursAgo] of [
+    ["r1", 50, 40],
+    ["r2", 70, 2]
+  ])
+    db.insert("audit_reports", {
+      id,
+      url: "https://gain.dev/",
+      origin: "https://gain.dev",
+      score,
+      summary_json: "{}",
+      report_json: "{}",
+      owner_email: "gain@acme.dev",
+      target_host: "gain.dev",
+      created_at: at(-hoursAgo * HOUR).toISOString(),
+      updated_at: at(-hoursAgo * HOUR).toISOString()
+    });
+
+  await assert.rejects(sendFirstAuditNudges(env, { now: NOW }), /First-audit nudges: 1 failed/);
+  await assert.rejects(sendFeedbackAsks(env, { now: NOW }), /Feedback asks: 1 failed/);
+  assert.equal(row(db, "first-audit-nudge").status, "retry");
+
+  refuse = false;
+  const later = at(retryDelayMs(1));
+  assert.deepEqual(await sendFirstAuditNudges(env, { now: later }), ["new@acme.dev"]);
+  assert.deepEqual(await sendFeedbackAsks(env, { now: later }), ["gain@acme.dev"]);
+  assert.equal(sent.length, 2);
+  assert.match(sent[0].headers["List-Unsubscribe"], /\/email\/unsubscribe\/[a-f0-9]{48}\/marketing>$/);
+  assert.equal(db.rows("SELECT token FROM customer_feedback").length, 1, "the retry reuses the feedback page");
+});
+
+test("provider errors are classed as retryable or permanent", () => {
+  assert.equal(emailErrorCode(new Error("send failed: E_DAILY_LIMIT_EXCEEDED")), "E_DAILY_LIMIT_EXCEEDED");
+  for (const retryable of [
+    providerError("E_RATE_LIMIT_EXCEEDED"),
+    providerError("E_INTERNAL_SERVER_ERROR"),
+    Object.assign(new Error("busy"), { status: 429 }),
+    Object.assign(new Error("down"), { status: 503 }),
+    new TypeError("fetch failed")
+  ])
+    assert.equal(sendFailureIsRetryable(retryable), true, String(retryable.message));
+  for (const permanent of [
+    providerError("E_RECIPIENT_SUPPRESSED"),
+    providerError("E_SENDER_NOT_VERIFIED"),
+    Object.assign(new Error("bad"), { status: 400 })
+  ])
+    assert.equal(sendFailureIsRetryable(permanent), false, String(permanent.message));
+});

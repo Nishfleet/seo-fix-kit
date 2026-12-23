@@ -185,6 +185,10 @@ function aiEngineLines(engines = []) {
   );
 }
 
+/** @param {{ failed24h?: number, retrying?: number }} counts lifecycle, activation and feedback emails */
+const customerEmailsLine = ({ failed24h = 0, retrying = 0 }) =>
+  `${failed24h} failed in 24h, ${retrying} waiting to retry`;
+
 export function buildOpsDigestEmail({ appOrigin, snapshot }) {
   const failingEngines = (snapshot.aiEngines || []).filter((engine) => engine.failing).length;
   const subject = `SEO Fix Kit ops digest: ${snapshot.openPaid} paid open, ${snapshot.overdue} overdue${
@@ -208,6 +212,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
     `Email errors: ${snapshot.emailErrors}`,
     `Audits: ${snapshot.runningJobs ?? 0} running, ${snapshot.queuedJobs ?? 0} queued, ${snapshot.failedJobs24h ?? 0} failed in 24h`,
     `Monitors overdue: ${snapshot.overdueSchedules ?? 0}`,
+    snapshot.customerEmails ? `Customer emails: ${customerEmailsLine(snapshot.customerEmails)}` : "",
     snapshot.support ? `Support: ${supportStatsLine(snapshot.support)}` : "",
     snapshot.oldestOpenCreatedAt ? `Oldest open request: ${snapshot.oldestOpenCreatedAt}` : "",
     ...(sales.length ? ["", "Sales, last 7 days:", ...sales] : []),
@@ -239,6 +244,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
         `${snapshot.runningJobs ?? 0} running, ${snapshot.queuedJobs ?? 0} queued, ${snapshot.failedJobs24h ?? 0} failed in 24h`
       ],
       ["Monitors overdue", String(snapshot.overdueSchedules ?? 0)],
+      ...(snapshot.customerEmails ? [["Customer emails", customerEmailsLine(snapshot.customerEmails)]] : []),
       ...(snapshot.support ? [["Support", supportStatsLine(snapshot.support)]] : []),
       ["Oldest open request", snapshot.oldestOpenCreatedAt || ""]
     ]),

@@ -9,6 +9,7 @@ import { emailPreferencesFor } from "../lib/audit-emails.js";
 import { adminAccessStatus, adminDeniedJson, logAdminAction } from "../lib/auth.js";
 import { forgetApprovedQuotes } from "../lib/customer-quotes.js";
 import { emailSender, sendWorkerEmail } from "../lib/email.js";
+import { deliverOnce, deliveryReport, releaseExpiredEmailClaims } from "../lib/email-claims.js";
 import { dictionaryFor, localizeEmail } from "../lib/email-language.js";
 import { buildFeedbackAsk, FEEDBACK_ASK_KIND } from "../lib/feedback-emails.js";
 import { jsonNoStore, secureHeaders } from "../lib/http.js";
@@ -32,7 +33,7 @@ async function dueFeedbackAsks(env, now) {
            AND a.score IS NOT NULL AND a.served_error IS NULL ORDER BY a.created_at DESC LIMIT 1) AS latest_score
        FROM audit_reports r
        WHERE r.created_at >= ? AND r.owner_email IS NOT NULL AND r.owner_email <> '' AND r.target_host IS NOT NULL
-         AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email = r.owner_email AND l.kind = ?)
+         AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email = r.owner_email AND l.kind = ?)
        GROUP BY r.owner_email, r.target_host
      ) g
      WHERE g.latest_score - g.first_score >= ?
@@ -50,55 +51,72 @@ async function dueFeedbackAsks(env, now) {
 }
 
 async function sendFeedbackAsks(env, { now = new Date(), appOrigin = "https://seofixkit.com" } = {}) {
-  const sent = [];
   const dictionaries = new Map();
-  if (!env.EMAIL || !emailSender(env)) return sent;
-  try {
-    for (const row of await dueFeedbackAsks(env, now)) {
-      const claim = await env.WAITLIST_DB.prepare(
-        `INSERT OR IGNORE INTO lifecycle_emails (owner_email, kind, sent_at) VALUES (?, ?, ?)`
-      )
-        .bind(row.owner_email, ASK_KIND, now.toISOString())
-        .run();
-      if (!claim.meta.changes) continue;
-      try {
-        const preferences = await emailPreferencesFor(env, row.owner_email);
-        if (!preferences?.auditEmails) continue;
-        const token = randomHex(24);
-        await env.WAITLIST_DB.prepare(
-          `INSERT INTO customer_feedback (token, owner_email, target_host, first_score, latest_score, asked_at)
-           VALUES (?, ?, ?, ?, ?, ?)`
-        )
-          .bind(token, row.owner_email, row.target_host, row.first_score, row.latest_score, now.toISOString())
-          .run();
-        const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-        const { language: chosen, locale } = await workspaceSettings(env, preferences.ownerEmail);
-        const language = chosen || "en";
-        const message = await localizeEmail(
-          (t) =>
-            buildFeedbackAsk({
-              appOrigin,
-              host: row.target_host,
-              firstScore: row.first_score,
-              latestScore: row.latest_score,
-              token,
-              unsubscribeUrl,
-              t
-            }),
-          await dictionaryFor(env, language, dictionaries),
-          language,
-          locale
-        );
-        await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
-        sent.push(preferences.ownerEmail);
-      } catch (error) {
-        console.error("Feedback ask failed", error);
-      }
+  if (!env.EMAIL || !emailSender(env)) return [];
+  const report = deliveryReport("Feedback asks");
+  await releaseExpiredEmailClaims(env.WAITLIST_DB, now);
+  for (const row of await dueFeedbackAsks(env, now)) {
+    try {
+      const result = await deliverOnce(env.WAITLIST_DB, {
+        ownerEmail: row.owner_email,
+        kind: ASK_KIND,
+        now,
+        send: async () => {
+          const preferences = await emailPreferencesFor(env, row.owner_email);
+          if (!preferences) return { skipped: "no-address" };
+          if (!preferences.marketingEmails) return { skipped: "unsubscribed" };
+          const token = await feedbackTokenFor(env, row, now);
+          const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}/marketing`;
+          const { language: chosen, locale } = await workspaceSettings(env, preferences.ownerEmail);
+          const language = chosen || "en";
+          const message = await localizeEmail(
+            (t) =>
+              buildFeedbackAsk({
+                appOrigin,
+                host: row.target_host,
+                firstScore: row.first_score,
+                latestScore: row.latest_score,
+                token,
+                unsubscribeUrl,
+                t
+              }),
+            await dictionaryFor(env, language, dictionaries),
+            language,
+            locale
+          );
+          await sendWorkerEmail(env, { to: preferences.ownerEmail, ...message, unsubscribeUrl });
+        }
+      });
+      report.record(row.owner_email, result);
+    } catch (error) {
+      report.jobFailed(row.owner_email, error);
     }
-  } catch (error) {
-    console.error("Feedback asks failed", error);
   }
-  return sent;
+  report.throwIfFailed();
+  return report.sent;
+}
+
+/** @description The feedback page token for this ask. A retried send reuses the token its first attempt stored, so the owner never holds a link to a page that was replaced.
+ * @param {any} env
+ * @param {{ owner_email: string, target_host: string, first_score: number, latest_score: number }} row
+ * @param {Date} now
+ */
+async function feedbackTokenFor(env, row, now) {
+  const existing = await env.WAITLIST_DB.prepare(
+    `SELECT token FROM customer_feedback WHERE owner_email = ? AND target_host = ? AND answered_at IS NULL
+      ORDER BY asked_at DESC LIMIT 1`
+  )
+    .bind(row.owner_email, row.target_host)
+    .first();
+  if (existing?.token) return existing.token;
+  const token = randomHex(24);
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO customer_feedback (token, owner_email, target_host, first_score, latest_score, asked_at)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  )
+    .bind(token, row.owner_email, row.target_host, row.first_score, row.latest_score, now.toISOString())
+    .run();
+  return token;
 }
 
 const page = (origin, { title, body, status = 200 }) =>
