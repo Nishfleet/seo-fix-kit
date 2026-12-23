@@ -188,3 +188,44 @@ test("in the new look a client's report link passes the contrast check and lists
   const { violations } = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
   expect(violations.flatMap((violation) => violation.nodes.map((node) => node.target.join(" ")))).toEqual([]);
 });
+
+test("in the new look Clients draws a trend from two audits and its header stacks like Sites on a phone", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "clients-trend-look");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  for (const [score, daysAgo] of [
+    [75, 9],
+    [73, 1]
+  ]) {
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score, daysAgo, reportUrl: "https://fernwaysupply.example/" }
+    });
+  }
+
+  await page.goto("/beta/agency?look=new");
+  const title = page.getByRole("heading", { level: 1, name: "Clients" });
+  await expect(title).toBeVisible();
+  const row = page.locator(".agency-nl-row", { hasText: "fernwaysupply.example" });
+  await expect(row).toBeVisible();
+  if (testInfo.project.name.includes("mobile")) {
+    const lede = page.locator(".app-page-header p").first();
+    const add = page.getByRole("button", { name: "Add a client" });
+    const [titleBox, ledeBox, addBox] = await Promise.all([title, lede, add].map((item) => item.boundingBox()));
+    expect(ledeBox.y, "the count line sits under the title").toBeGreaterThan(titleBox.y + titleBox.height - 1);
+    expect(addBox.y, "the buttons sit under the count line, as on Sites").toBeGreaterThan(
+      ledeBox.y + ledeBox.height - 1
+    );
+    expect(Math.abs(addBox.x - titleBox.x), "the main button lines up with the title").toBeLessThan(2);
+  } else {
+    await expect(row.getByRole("img", { name: /Score over 12 weeks: 75, 73/ })).toBeVisible();
+    await expect(row.locator(".agency-nl-change")).toHaveText("−2");
+  }
+});

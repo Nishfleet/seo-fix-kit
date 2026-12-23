@@ -1533,33 +1533,6 @@
     gap: 12px;
     grid-template-columns: minmax(0, 1fr);
   }
-
-  :root[data-look="new"] .agency-page .app-page-header {
-    align-items: center;
-    column-gap: 12px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  :root[data-look="new"] .agency-page .app-page-header > div:first-child {
-    display: contents;
-  }
-
-  :root[data-look="new"] .agency-page .app-page-header h1 {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  :root[data-look="new"] .agency-page .app-page-header > div:first-child p {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    margin-top: 4px;
-  }
-
-  :root[data-look="new"] .agency-page .app-page-actions {
-    grid-column: 2;
-    grid-row: 1;
-  }
 }
 
 .agency-tab-due {
@@ -1581,4 +1554,21 @@
 :root[data-look="new"] .agency-nl-due.agency-follow-up {
   color: var(--warning);
   font-weight: 500;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .agency-page .app-page-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  :root[data-look="new"] .app-page.agency-page > .app-page-header:first-child {
+    margin-top: 0;
+  }
+
+  :root[data-look="new"] .agency-page .app-page-actions {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+  }
 }
