@@ -4,9 +4,10 @@ import { useState } from "react";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, PanelLoadError } from "../../components/AppStates.jsx";
-import { DataAllowanceBar } from "../../components/DataAllowanceMeter.jsx";
+import { DataAllowanceBar, dollars } from "../../components/DataAllowanceMeter.jsx";
 import { SettingsHint } from "./SettingsHint.jsx";
 import { spendLinesShown } from "../../../shared/pricing-flags.js";
+import { newLookOn } from "../../lib/new-look.js";
 
 const extrasKey = ["billing-extras"];
 
@@ -37,7 +38,7 @@ function SpendLines({ lines: allLines, spentUsd }) {
       {lines.map((line) => (
         <li key={line.feature}>
           <span>{line.feature}</span>
-          <span>${line.usd.toFixed(2)}</span>
+          <span>{newLookOn() ? dollars(line.usd) : `$${line.usd.toFixed(2)}`}</span>
         </li>
       ))}
     </ul>

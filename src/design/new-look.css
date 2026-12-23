@@ -2188,3 +2188,89 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Cold load: until the session names the account, the sidebar keeps the account row's place with a quiet skeleton
+   (avatar and name bar) and hides the old foot (Help, Sign out), so the shell and the nav never move when it lands. */
+@media (min-width: 861px) {
+  :root[data-look="new"] .app-sidebar:not(:has(.nl-account)) .app-brand {
+    order: -1;
+  }
+
+  :root[data-look="new"] .app-sidebar:not(:has(.nl-account))::before {
+    animation: nl-pulse 1.4s ease-in-out infinite;
+    background:
+      radial-gradient(circle, var(--surface-strong) 12.5px, transparent 13px) 8px 5px / 26px 26px no-repeat,
+      linear-gradient(var(--surface-strong) 0 0) 42px 13px / 128px 10px no-repeat;
+    border-radius: 6px;
+    content: "";
+    display: block;
+    flex: none;
+    height: 36px;
+  }
+
+  :root[data-look="new"] .app-sidebar .app-account {
+    display: none;
+  }
+}
+
+/* Phones: an open Chat panel is a sheet like More and search. The same scrim covers the page and the tab bar and
+   takes every tap outside the panel, and the panel sits at the foot of the screen. */
+@media (max-width: 860px) {
+  :root[data-look="new"] body:has(.app-shell) #sfk-chat:has(.sfk-chat-panel:not([hidden])) {
+    background: var(--nl-scrim);
+    inset: 0;
+    z-index: var(--nl-z-sheet);
+  }
+
+  :root[data-look="new"] body:has(.app-shell) #sfk-chat .sfk-chat-panel {
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    inset-inline: 8px;
+    max-height: calc(100dvh - 16px);
+    width: auto;
+  }
+}
+
+/* Phone More sheet: the account email wraps instead of being cut, and Sign out (a button) never underlines like a
+   text link. */
+@media (max-width: 860px) {
+  :root[data-look="new"] .app-more-who .app-account-email {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  :root[data-look="new"] .app-more-nav :is(a, button),
+  :root[data-look="new"] .app-more-nav :is(a, button):hover {
+    text-decoration: none;
+  }
+}
+
+/* Phones: the site tab strip keeps tabs close enough that the next tab always peeks into the edge fade, so a cut
+   tab reads as "more this way" (the shared rule above centres the selected tab and fades each hidden end). */
+@media (max-width: 860px) {
+  :root[data-look="new"] .app-site .report-tabs {
+    gap: 16px;
+  }
+}
+
+/* Verification: each value sits in a monospace box with its Copy button right beside it. A long token fills every
+   line of the box edge to edge (no break after "sfk-"), so it reads as one value and is never hidden. */
+:root[data-look="new"] .app-site .verification-record dd:not(.verification-note) {
+  grid-template-columns: minmax(0, max-content) auto;
+  justify-content: start;
+}
+
+:root[data-look="new"] .app-site .verification-record code {
+  background: var(--surface-well);
+  border: 1px solid var(--line-1);
+  border-radius: 6px;
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.5;
+  padding: 6px 10px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+:root[data-look="new"] .app-site .verification-record .text-button {
+  white-space: nowrap;
+}

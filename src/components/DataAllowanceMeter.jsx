@@ -1,13 +1,21 @@
 import "./data-allowance.css";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../api.js";
+import { newLookOn } from "../lib/new-look.js";
 
 const dataAllowanceKey = ["data-allowance"];
 
 const fetchDataAllowance = async () =>
   (await apiFetch("/api/billing/data-allowance", { fallbackError: "Usage didn’t load." })).allowance;
 
-const usd = (value) => `$${Number(value || 0).toFixed(2)}`;
+/** @param {number | string | null | undefined} amount */
+export function dollars(amount) {
+  const cents = Math.round(Number(amount || 0) * 100);
+  const digits = cents % 100 ? 2 : 0;
+  return `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+}
+
+const usd = (value) => (newLookOn() ? dollars(value) : `$${Number(value || 0).toFixed(2)}`);
 
 const onDay = (iso) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", timeZone: "UTC" }) : "";
