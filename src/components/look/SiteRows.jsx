@@ -1,11 +1,10 @@
 import { CrawlBandRows } from "./CrawlBand.jsx";
 import { TrendLine } from "./TrendLine.jsx";
-import { lastCheckChange, toFixOf } from "../../lib/home-summary.js";
+import { lastCheckChange, toFixOf, TREND_CHECKS } from "../../lib/home-summary.js";
 import { SITE_SQUARES, bandFromCounts, sitePagesPerSquare } from "../../lib/crawl-band.js";
 
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0");
 const changeClass = (value) => (value == null ? "nl-zero" : value < 0 ? "nl-bad" : value === 0 ? "nl-zero" : "");
-const TREND_CHECKS = 3;
 const BAND_MIN_PAGES = 10;
 const count = (value, word) => `${value.toLocaleString("en-GB")} ${word}${value === 1 ? "" : "s"}`;
 

@@ -206,12 +206,27 @@ async function getAccountSummary(request, env, ctx = null) {
 
 async function siteProgressForHome(env, ctx, ownerEmail, sites) {
   const ids = [...new Set(sites.map((site) => reportIdFromPath(site.reportPath)).filter(Boolean))];
+  const previousIds = [
+    ...new Set(sites.map((site) => reportIdFromPath(site.points?.at(-2)?.reportPath)).filter(Boolean))
+  ].filter((id) => !ids.includes(id));
   const [withNotes, rows] = await Promise.all([
     withProgressNotes(env, ownerEmail, sites),
-    reportSummaries(env, ownerEmail, ids)
+    reportSummaries(env, ownerEmail, [...ids, ...previousIds])
   ]);
-  const summaries = await withToFix(env, ctx, ownerEmail, rows, { fixNext: true });
-  return withNotes.map((site) => homeSiteFields(site, summaries.get(reportIdFromPath(site.reportPath)) || {}));
+  const latestRows = rows.filter((row) => ids.includes(row.id));
+  const previousRows = rows.filter((row) => previousIds.includes(row.id));
+  const [summaries, previous] = await Promise.all([
+    withToFix(env, ctx, ownerEmail, latestRows, { fixNext: true }),
+    withToFix(env, ctx, ownerEmail, previousRows)
+  ]);
+  return withNotes.map((site) =>
+    homeSiteFields(
+      site,
+      summaries.get(reportIdFromPath(site.reportPath)) || {},
+      undefined,
+      previous.get(reportIdFromPath(site.points?.at(-2)?.reportPath)) || null
+    )
+  );
 }
 
 const TO_FIX_BACKFILL_LIMIT = 4;
@@ -221,7 +236,7 @@ async function withToFix(env, ctx, ownerEmail, rows, { fixNext = false } = {}) {
   const missing = [...summaries.keys()]
     .filter((id) => {
       const home = summaries.get(id).home;
-      return !Number.isFinite(Number(home?.toFix ?? NaN)) || (fixNext && !Array.isArray(home?.fixNext));
+      return !Number.isFinite(Number(home?.toFix ?? NaN)) || (fixNext && home?.fixNextComplete !== true);
     })
     .slice(0, TO_FIX_BACKFILL_LIMIT);
   if (missing.length) await backfillToFix(env, ctx, ownerEmail, missing, summaries);
@@ -265,7 +280,8 @@ async function backfillToFix(env, ctx, ownerEmail, ids, summaries) {
         home: {
           ...(summary.home || {}),
           toFix: Number.isFinite(saved) ? saved : countToFix(report),
-          fixNext: fixNextList(report)
+          fixNext: fixNextList(report, Infinity),
+          fixNextComplete: true
         }
       };
       summaries.set(row.id, next);
