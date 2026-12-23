@@ -52,6 +52,20 @@ const BulkBar = lazy(() => import("./BulkBar.jsx"));
 const IssueComments = lazy(() => import("./IssueComments.jsx"));
 const NEW_MEMBER = { email: "", name: "", role: "editor", all: true, hosts: [] };
 
+const fixes = (count) => `${formatCount(count)} ${count === 1 ? "page fix" : "page fixes"}`;
+
+function boardCountLine(shown, listed, held, inReport) {
+  const lead = shown < listed ? `Showing ${formatCount(shown)} of ${fixes(listed)}` : fixes(listed);
+  const from = held < inReport ? ` from the ${formatCount(inReport)} in this report` : "";
+  return `${lead}${from}.${shown < listed ? ` Export has all ${formatCount(listed)}.` : ""}`;
+}
+
+function titleWithoutPath(issue) {
+  const path = issue.pageLabel || safeUrlLabel(issue.pageUrl);
+  const title = String(issue.title || "");
+  return path && title.endsWith(` on ${path}`) ? title.slice(0, -` on ${path}`.length) : title;
+}
+
 async function fetchRepairBoard(reportId) {
   const [collaborationPayload, queuePayload, teamPayload] = await Promise.all([
     loadReportCollaboration(reportId),
@@ -447,15 +461,17 @@ export function TeamRepairBoard({ report }) {
       </div>
 
       <div className="team-board-summary">
-        <Metric
-          label={reportCounts.problems === 1 ? "Problem" : "Problems"}
-          value={formatCount(reportCounts.problems)}
-        />
+        {!newLook && (
+          <Metric
+            label={reportCounts.problems === 1 ? "Problem" : "Problems"}
+            value={formatCount(reportCounts.problems)}
+          />
+        )}
         <Metric label="Drafted" value={boardCounts.drafted} />
         <Metric label="Approved" value={boardCounts.approved} />
         <Metric label="Fixed" value={boardCounts.fixed} />
       </div>
-      {reportCounts.pageFixes > 0 && (
+      {!newLook && reportCounts.pageFixes > 0 && (
         <p className="quiet-note team-board-count">
           {`${formatCount(reportCounts.pageFixes)} ${reportCounts.pageFixes === 1 ? "page fix" : "page fixes"}: one row for each problem on each page.`}
           {boardCounts.total < reportCounts.pageFixes
@@ -593,6 +609,11 @@ export function TeamRepairBoard({ report }) {
 
         <div className="issue-board-column">
           {!newLook && exportControl}
+          {newLook && visibleIssues.length > 0 && (
+            <p className="team-board-count">
+              {boardCountLine(shownIssues.length, visibleIssues.length, boardCounts.total, reportCounts.pageFixes)}
+            </p>
+          )}
           <div className="issue-board-list">
             {shownIssues.length > 1 && (
               <label className="issue-board-select-all">
@@ -631,7 +652,7 @@ export function TeamRepairBoard({ report }) {
                   <summary className="issue-board-summary">
                     <span className={`status-pill ${issue.severity}`}>{issue.severity}</span>
                     <span className="issue-board-title">
-                      <h3>{issue.title}</h3>
+                      <h3>{newLook ? titleWithoutPath(issue) : issue.title}</h3>
                       <small>{issue.pageLabel || safeUrlLabel(issue.pageUrl)}</small>
                     </span>
                     <span className="issue-board-meta">
@@ -905,7 +926,7 @@ export function TeamRepairBoard({ report }) {
                 </details>
               </div>
             ))}
-            {visibleIssues.length > shownIssues.length && (
+            {!newLook && visibleIssues.length > shownIssues.length && (
               <p className="quiet-note issue-board-more">
                 {`Showing the first ${shownIssues.length} of ${visibleIssues.length}. Download CSV has them all.`}
               </p>

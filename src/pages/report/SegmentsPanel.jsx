@@ -6,6 +6,7 @@ import { apiRequest } from "../../api.js";
 import { formatCount } from "../../lib/format.js";
 import { TableExportMenu } from "./TableExportMenu.jsx";
 import { scoreClass } from "../../lib/score-tone.js";
+import { useNewLook } from "../../lib/new-look.js";
 
 const segmentsPath = (host) => `/api/sites/${encodeURIComponent(host)}/segments`;
 
@@ -136,6 +137,7 @@ export default function SegmentsPanel({ report, pages }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const newLook = useNewLook();
   const saved = query.data?.custom ? query.data.segments : null;
   const segments = saved || autoSegments(pages);
   const summary = summarizeSegments(pages, segments, report.segmentBaseline || report.segment_baseline || null);
@@ -156,7 +158,7 @@ export default function SegmentsPanel({ report, pages }) {
     setEditing(false);
   }
 
-  if (rows.length < 2 && !saved && !editing) {
+  if ((rows.length < 2 || newLook) && !saved && !editing) {
     return canEdit ? (
       <p className="segments-start">
         <button className="text-button" onClick={() => setEditing(true)} type="button">

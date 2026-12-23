@@ -30,6 +30,10 @@ const sendNonprofitRequest = (body) =>
     fallbackError: "Your request wasn’t sent. Try again."
   });
 
+/** @returns {boolean} true when the new look should say nothing has been spent instead of drawing an empty meter */
+const nothingSpent = (allowance) =>
+  newLookOn() && !(Number(allowance.spentUsd) > 0) && !allowance.pausedUntil && allowance.level !== "full";
+
 function SpendLines({ lines: allLines, spentUsd }) {
   const lines = spendLinesShown(allLines, spentUsd);
   if (!lines.length) return null;
@@ -168,7 +172,13 @@ export default function BillingExtras({ checkoutReturn = "" }) {
               </SettingsHint>
             </div>
           </div>
-          <DataAllowanceBar allowance={allowance} />
+          {nothingSpent(allowance) ? (
+            <p className="app-card-text billing-no-spend">
+              {`No paid data used yet this month. Your limit is ${dollars(allowance.totalUsd)}, and it resets on the 1st.`}
+            </p>
+          ) : (
+            <DataAllowanceBar allowance={allowance} />
+          )}
           <SpendLines lines={allowance.byFeature} spentUsd={allowance.spentUsd} />
           <AddonButtons addons={credits} shopifyBilled={extras.shopifyBilled} />
         </section>

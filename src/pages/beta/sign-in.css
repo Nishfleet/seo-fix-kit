@@ -338,6 +338,15 @@
   opacity: 0.45;
 }
 
+/* In dark a faded green slab read as a broken button: a disabled button there is a quiet field with muted text. */
+:root[data-look="new"]:not([data-theme="light"]) .signin-plain .signin-submit:disabled {
+  background: var(--surface-field);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--ink-3);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
 :root[data-look="new"] .signin-plain :is(.signin-secondary, .signin-sso-button) {
   background: var(--surface-field);
   border: 1px solid var(--line-strong);

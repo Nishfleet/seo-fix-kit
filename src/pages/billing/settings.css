@@ -543,3 +543,31 @@
     width: fit-content;
   }
 }
+
+/* Developers › Docs code: the same block as the report's problem drawer, a sentence-case label and a text Copy
+   button. */
+:root[data-look="new"] .settings-panel .code-block .code-block-bar {
+  padding: 4px 4px 4px 14px;
+}
+
+:root[data-look="new"] .settings-panel .code-block .code-block-bar > span {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root[data-look="new"] .settings-panel .code-block .code-block-bar > button {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 32px;
+}
+
+:root[data-look="new"] .settings-panel .code-block .code-block-bar > button:hover {
+  background: var(--surface-well);
+}

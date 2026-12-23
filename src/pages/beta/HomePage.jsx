@@ -208,6 +208,19 @@ function SetupSteps({ steps, onAudit }) {
   );
 }
 
+function focusAuditInput(ref, tries = 40) {
+  requestAnimationFrame(() => {
+    const input = document.getElementById("audit-url");
+    if (!input) {
+      if (tries > 0) window.setTimeout(() => focusAuditInput(ref, tries - 1), 50);
+      return;
+    }
+    const sheet = newLookOn();
+    if (!sheet) ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    input.focus({ preventScroll: !sheet });
+  });
+}
+
 export function Overview({ accountData, auditPanel, auditRun, message, status, onRetry }) {
   const location = useLocation();
   const newLook = useNewLook();
@@ -274,15 +287,7 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
   const setupDone = steps.every((step) => step.done);
   const showAudit = (loaded && !hasReports) || auditOpen || hashWantsAudit;
 
-  const focusAudit = () => {
-    requestAnimationFrame(() => {
-      (auditRef.current?.closest(".nl-home-audit") || auditRef.current)?.scrollIntoView({
-        behavior: "smooth",
-        block: "start"
-      });
-      document.getElementById("audit-url")?.focus({ preventScroll: true });
-    });
-  };
+  const focusAudit = () => focusAuditInput(auditRef);
   const openAudit = (event) => {
     event?.preventDefault();
     setAuditOpen(true);

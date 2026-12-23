@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { PAYWALL_EXPERIMENTS, activeExperiments, applyPaywallParams } from "../../shared/paywall-experiments.js";
 import { queryKeys } from "./queries.js";
-import { fetchPaywallVariants } from "./requests.js";
+import { fetchPaywallVariants } from "./public-requests.js";
 
 const NO_PLANS = [];
 

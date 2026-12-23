@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HOSTS, PAGES_TARGET, toPages, toWorker } from "../server/front-door-cutover.mjs";
+import {
+  addTrial,
+  dropTrial,
+  HOSTS,
+  PAGES_TARGET,
+  toPages,
+  toWorker,
+  TRIAL_HOST
+} from "../server/front-door-cutover.mjs";
 
 function fakeCloudflare({ pagesStatus = "active" } = {}) {
   const state = {
@@ -85,4 +93,27 @@ test("a leftover A record on a name stops the move instead of being deleted", as
   state.records.push({ id: "own", type: "A", name: HOSTS[1], content: "192.0.2.1" });
   await assert.rejects(toPages(api, "zone", { fetcher: throughPages, waitMs: 30, pollMs: 5 }), /still has A records/);
   assert.ok(state.records.some((r) => r.id === "own"));
+});
+
+test("the trial puts only the spare name on Pages and takes it off again, leaving the live names alone", async () => {
+  const { api, state } = fakeCloudflare();
+  const before = JSON.stringify({ worker: state.worker, records: state.records });
+  assert.equal(await addTrial(api, "zone", { fetcher: throughPages, waitMs: 1000, pollMs: 1 }), true);
+  assert.deepEqual(state.pages, [TRIAL_HOST]);
+  assert.deepEqual(
+    state.records.filter((r) => r.name === TRIAL_HOST).map((r) => [r.type, r.content]),
+    [["CNAME", PAGES_TARGET]]
+  );
+  assert.equal(await addTrial(api, "zone", { fetcher: throughPages, waitMs: 1000, pollMs: 1 }), true);
+  assert.equal(state.records.filter((r) => r.name === TRIAL_HOST).length, 1);
+  await dropTrial(api, "zone");
+  assert.deepEqual(state.pages, []);
+  assert.equal(JSON.stringify({ worker: state.worker, records: state.records }), before);
+});
+
+test("the trial refuses a spare name that already routes somewhere else", async () => {
+  const { api, state } = fakeCloudflare();
+  state.records.push({ id: "other", type: "A", name: TRIAL_HOST, content: "192.0.2.1" });
+  await assert.rejects(addTrial(api, "zone", { fetcher: throughPages, waitMs: 10, pollMs: 1 }), /already has A/);
+  assert.deepEqual(state.pages, []);
 });

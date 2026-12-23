@@ -68,12 +68,49 @@ function ForecastSection({ forecast }) {
   );
 }
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const DATE_HINT = "Write the date like 22 Dec 2026.";
+
+/** @param {string} text @returns {string | null} the day as YYYY-MM-DD, "" for no day, or null when it can't be read */
+function parseDay(text) {
+  const value = String(text || "").trim();
+  if (!value) return "";
+  const iso = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  const dayFirst = value.match(/^(\d{1,2})(?:st|nd|rd|th)?[\s./-]+([a-z]+\.?|\d{1,2})[\s.,/-]+(\d{4})$/i);
+  const parts = iso
+    ? [Number(iso[1]), Number(iso[2]), Number(iso[3])]
+    : dayFirst
+      ? [
+          Number(dayFirst[3]),
+          /^\d+$/.test(dayFirst[2])
+            ? Number(dayFirst[2])
+            : MONTHS.indexOf(dayFirst[2].toLowerCase().replace(".", "").slice(0, 3)) + 1,
+          Number(dayFirst[1])
+        ]
+      : null;
+  if (!parts) return null;
+  const [year, month, day] = parts;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (month < 1 || date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day)
+    return null;
+  return date.toISOString().slice(0, 10);
+}
+
+/** @param {string} iso */
+const dayLabel = (iso) => {
+  const [year, month, day] = iso.split("-").map(Number);
+  const name = MONTHS[month - 1];
+  return `${day} ${name[0].toUpperCase()}${name.slice(1)} ${year}`;
+};
+
 function GoalForm({ reportId, onSaved }) {
   const [metric, setMetric] = useState("clicks");
   const [target, setTarget] = useState("");
   const [by, setBy] = useState("");
+  const [badDate, setBadDate] = useState(false);
   const save = useMutation({
-    mutationFn: () => saveGoal(reportId, { metric, target: Number(target) || 0, by: by || null }),
+    mutationFn: (/** @type {string} */ day) =>
+      saveGoal(reportId, { metric, target: Number(target) || 0, by: day || null }),
     onSuccess: onSaved
   });
   return (
@@ -81,7 +118,10 @@ function GoalForm({ reportId, onSaved }) {
       className="cms-connect-option"
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate();
+        const day = parseDay(by);
+        setBadDate(day === null);
+        if (day === null) return;
+        save.mutate(day);
       }}
     >
       <label htmlFor="goal-metric">Goal</label>
@@ -103,7 +143,29 @@ function GoalForm({ reportId, onSaved }) {
         value={target}
       />
       <label htmlFor="goal-by">By (optional)</label>
-      <input id="goal-by" onChange={(event) => setBy(event.target.value)} type="date" value={by} />
+      <input
+        aria-describedby={badDate ? "goal-by-error" : undefined}
+        aria-invalid={badDate || undefined}
+        autoComplete="off"
+        id="goal-by"
+        onBlur={() => {
+          const day = parseDay(by);
+          if (day) setBy(dayLabel(day));
+          setBadDate(day === null);
+        }}
+        onChange={(event) => {
+          setBy(event.target.value);
+          if (badDate && parseDay(event.target.value) !== null) setBadDate(false);
+        }}
+        placeholder="22 Dec 2026"
+        type="text"
+        value={by}
+      />
+      {badDate && (
+        <p className="cms-note cms-error" id="goal-by-error" role="alert">
+          {DATE_HINT}
+        </p>
+      )}
       <button className="app-button" disabled={save.isPending} type="submit">
         Save goal
       </button>

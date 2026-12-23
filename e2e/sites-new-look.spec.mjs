@@ -28,7 +28,7 @@ async function signIn(page, request, testInfo, label) {
   return email;
 }
 
-test("Sites cuts a long host, keeps the figures on screen and pages 25 at a time", async ({
+test("Sites wraps a long host at its dots, keeps the figures on screen and pages 25 at a time", async ({
   page,
   request,
   isMobile
@@ -57,7 +57,11 @@ test("Sites cuts a long host, keeps the figures on screen and pages 25 at a time
   const long = rows.filter({ hasText: "northwestern" });
   const name = long.getByRole("link", { name: LONG });
   await expect(name).toHaveAttribute("title", LONG);
-  expect(await name.evaluate((link) => link.scrollWidth > link.clientWidth)).toBe(true);
+  expect(await name.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
+  const cell = await long.locator("td").first().boundingBox();
+  const link = await name.boundingBox();
+  expect(link && cell && link.x + link.width).toBeLessThanOrEqual((cell?.x || 0) + (cell?.width || 0));
+  expect(link?.height || 0).toBeGreaterThan(30);
   for (const index of [1, 2, 4]) {
     const box = await long.locator("td").nth(index).boundingBox();
     expect(box && box.x + box.width).toBeLessThanOrEqual(width);
@@ -81,7 +85,7 @@ test("Sites cuts a long host, keeps the figures on screen and pages 25 at a time
   await expect(rows.first()).toContainText("client-07.example");
 });
 
-test("the site page counts the report's problems and marks only a falling change red", async ({
+test("the site page counts the report's problems, marks only a falling change red and draws 0 in ink", async ({
   page,
   request,
   isMobile
@@ -128,9 +132,9 @@ test("the site page counts the report's problems and marks only a falling change
   const [zero, falling, rising, missing] = await Promise.all([0, 1, 2, 3].map(colour));
   expect(falling).not.toBe(score);
   expect(rising).toBe(score);
-  expect(zero).not.toBe(falling);
-  expect(zero).not.toBe(score);
-  expect(missing).toBe(zero);
+  expect(zero).toBe(score);
+  expect(missing).not.toBe(score);
+  expect(missing).not.toBe(falling);
   if (!isMobile) await expect(page.getByRole("tab", { name: /Reports\s*4/ })).toBeVisible();
 });
 

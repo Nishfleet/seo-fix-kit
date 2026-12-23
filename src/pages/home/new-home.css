@@ -1456,3 +1456,30 @@
 .nh .crawl-demo-delta {
   white-space: nowrap;
 }
+
+/* Round 15. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .nh .reveal {
+      animation-range: entry 0px entry 160px;
+    }
+  }
+}
+
+.nh .crawl-demo-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.nh .crawl-demo-head {
+  gap: 12px;
+}
+
+.nh .crawl-demo-head > div {
+  min-width: 0;
+}
+
+@media (max-width: 360px) {
+  .nh .crawl-demo-score strong {
+    font-size: 30px;
+  }
+}

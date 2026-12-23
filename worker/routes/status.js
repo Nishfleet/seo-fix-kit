@@ -520,7 +520,7 @@ export function statusHtml(origin, status, history = null, upstream = []) {
         <h2>About this page</h2>
         <p>Each part is checked live when you load this page: the services it depends on are connected and the database answers.${
           lastAudit ? ` The last site audit finished ${esc(lastAudit)}.` : ""
-        } The history above comes from the same check, run every 15 minutes.</p>
+        } ${history?.days?.some((day) => day.checks) ? "The history above comes from the same check, run every 15 minutes." : "The same check runs every 15 minutes, and its history appears here once there is some."}</p>
         <p>Something not working that shows as working here? Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>. Developers can read the same data as JSON at <a href="${origin}/api/status"><code>/api/status</code></a>.</p>
       </section>`,
     extraStyle: `

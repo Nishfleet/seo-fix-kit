@@ -13,9 +13,51 @@ const STATUS = {
   no_baseline: { tone: "neutral", label: "No baseline" }
 };
 
+const MONTHS = "january february march april may june july august september october november december".split(" ");
+
+const isoDay = (year, month, day) => {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return "";
+  return date.toISOString().slice(0, 10);
+};
+
+const monthOf = (word) => (word.length >= 3 ? MONTHS.findIndex((name) => name.startsWith(word)) + 1 : 0);
+
+/** @param {string} text
+ * @param {Date} [now]
+ */
+function parseDay(text, now = new Date()) {
+  const value = String(text || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[,.]+$/, "")
+    .replace(/,/g, " ");
+  const iso = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (iso) return isoDay(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  const numeric = value.match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}|\d{2}))?$/);
+  const named = value.match(/^(\d{1,2})(?:st|nd|rd|th)?\s*([a-z]+)\.?(?:\s+(\d{4}|\d{2}))?$/);
+  const first = value.match(/^([a-z]+)\.?\s*(\d{1,2})(?:st|nd|rd|th)?(?:\s+(\d{4}|\d{2}))?$/);
+  const parts = numeric || named || (first && [first[0], first[2], first[1], first[3]]);
+  if (!parts) return "";
+  const month = numeric ? Number(parts[2]) : monthOf(parts[2]);
+  if (!month) return "";
+  const day = Number(parts[1]);
+  if (parts[3]) return isoDay(parts[3].length === 2 ? 2000 + Number(parts[3]) : Number(parts[3]), month, day);
+  const year = now.getUTCFullYear();
+  const guess = isoDay(year, month, day);
+  return guess && guess > now.toISOString().slice(0, 10) ? isoDay(year - 1, month, day) : guess;
+}
+
+const exampleDay = (now = new Date()) => {
+  const date = new Date(now.getTime() - 86400000);
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()].slice(0, 1).toUpperCase()}${MONTHS[date.getUTCMonth()].slice(1, 3)} ${date.getUTCFullYear()}`;
+};
+
 export function AiFixVerdicts({ host }) {
-  const [day, setDay] = useState("");
+  const [text, setText] = useState("");
   const [picked, setPicked] = useState("");
+  const [wrong, setWrong] = useState(false);
+  const day = parseDay(text);
   const query = useQuery({
     queryKey: queryKeys.aiFixVerdicts(host, picked),
     queryFn: () => fetchAiFixVerdicts(host, picked)
@@ -31,20 +73,37 @@ export function AiFixVerdicts({ host }) {
         className="aiv-verdict-pick"
         onSubmit={(event) => {
           event.preventDefault();
-          setPicked(day);
+          setWrong(Boolean(text.trim()) && !day);
+          if (day || !text.trim()) setPicked(day);
         }}
       >
         <label htmlFor={`aiv-verdict-day-${host}`}>Or judge a day</label>
         <input
+          aria-describedby={wrong ? `aiv-verdict-help-${host}` : undefined}
+          aria-invalid={wrong || undefined}
+          autoComplete="off"
           id={`aiv-verdict-day-${host}`}
-          onChange={(event) => setDay(event.target.value)}
-          type="date"
-          value={day}
+          inputMode="text"
+          onChange={(event) => {
+            setText(event.target.value);
+            setWrong(false);
+          }}
+          placeholder={`e.g. ${exampleDay()}`}
+          spellCheck={false}
+          type="text"
+          value={text}
         />
-        {day && <span className="app-card-subtle aiv-verdict-day">{shortDate(day)}</span>}
+        {day && shortDate(day).toLowerCase() !== text.trim().toLowerCase() && (
+          <span className="app-card-subtle aiv-verdict-day">{shortDate(day)}</span>
+        )}
         <button className="app-button-secondary" type="submit">
-          {day ? "Check" : "Show recent changes"}
+          {text.trim() ? "Check" : "Show recent changes"}
         </button>
+        {wrong && (
+          <span className="app-card-subtle aiv-verdict-help" id={`aiv-verdict-help-${host}`} role="alert">
+            {`Write the day like ${exampleDay()}.`}
+          </span>
+        )}
       </form>
       {query.isPending && <SkeletonRows rows={2} label="Comparing answers" />}
       {query.isError && <LoadError message={query.error.message} onRetry={() => query.refetch()} />}

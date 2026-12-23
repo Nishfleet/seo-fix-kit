@@ -163,20 +163,20 @@ test("in the new look the Share tab leads with a client link and opens each sett
     );
     const summary = document.querySelector(".share-nl-options > summary");
     const tabs = document.querySelector(".report-tabs").getBoundingClientRect();
-    const tab = document.querySelector("#report-tab-share").getBoundingClientRect();
+    const view = document.querySelector("#report-view-share").getBoundingClientRect();
     return {
       primaries: primaries.map((element) => element.textContent.trim()),
       marks: [getComputedStyle(summary, "::before").content, getComputedStyle(summary, "::after").content].filter(
         (content) => content !== "none"
       ).length,
       width: document.querySelector(".share-nl").getBoundingClientRect().width / tabs.width,
-      tabInView: tab.left >= tabs.left && tab.right <= tabs.right - 32
+      viewInView: view.width > 0 && view.left >= tabs.left && view.right <= tabs.right
     };
   });
   expect(look.primaries).toEqual(["Create link"]);
   expect(look.marks).toBe(1);
   expect(look.width).toBeGreaterThan(0.95);
-  expect(look.tabInView).toBe(true);
+  expect(look.viewInView).toBe(true);
   if (isMobile) await expect(page.getByRole("complementary", { name: "Where the problems are" })).toBeHidden();
   await expect(send.getByLabel("Password", { exact: true })).toBeHidden();
   await send.getByText("Options").click();
@@ -229,7 +229,7 @@ test("in the new look a client's report link passes the contrast check and lists
   expect(violations.flatMap((violation) => violation.nodes.map((node) => node.target.join(" ")))).toEqual([]);
 });
 
-test("in the new look Clients draws a trend from two audits and its header stacks like Sites on a phone", async ({
+test("in the new look Clients draws a trend from three audits, shows a dash for two, and its header stacks like Sites on a phone", async ({
   page,
   request
 }, testInfo) => {
@@ -238,6 +238,7 @@ test("in the new look Clients draws a trend from two audits and its header stack
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
   for (const [score, daysAgo] of [
+    [77, 16],
     [75, 9],
     [73, 1]
   ]) {
@@ -283,7 +284,10 @@ test("in the new look Clients draws a trend from two audits and its header stack
     await expect(row.locator(".agency-nl-date")).toBeHidden();
   } else {
     await expect(page.getByRole("columnheader", { name: /Client · needing attention first/ })).toBeVisible();
-    await expect(row.getByRole("img", { name: /Score over 12 weeks: 75, 73/ })).toBeVisible();
+    await expect(row.getByRole("img", { name: /Score over 12 weeks: 77, 75, 73/ })).toBeVisible();
+    const steady = page.locator(".agency-nl-row", { hasText: "steadyco.example" });
+    await expect(steady.locator(".agency-nl-trend"), "two checks are not a trend yet").toHaveText("–");
+    await expect(steady.locator(".agency-nl-trend svg")).toHaveCount(0);
     await expect(row.locator(".agency-nl-change")).toHaveText("−2");
     await expect(
       page.locator(".agency-nl-row", { hasText: "steadyco.example" }).locator(".agency-nl-change")

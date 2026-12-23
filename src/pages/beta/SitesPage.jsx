@@ -38,18 +38,20 @@ const ClientReportRecipients = lazy(() =>
 const LargeCrawlCard = lazy(() =>
   import("./LargeCrawlCard.jsx").then((module) => ({ default: module.LargeCrawlCard }))
 );
-const SiteReportsNew = lazy(() => import("./SitesNew.jsx").then((module) => ({ default: module.SiteReportsNew })));
-const SitePagesNew = lazy(() => import("./SitesNew.jsx").then((module) => ({ default: module.SitePagesNew })));
-const SiteNoAuditNew = lazy(() => import("./SitesNew.jsx").then((module) => ({ default: module.SiteNoAuditNew })));
-const SitesListNew = lazy(() => import("./SitesNew.jsx").then((module) => ({ default: module.SitesListNew })));
-const SiteOverviewNew = lazy(() => import("./SitesNew.jsx").then((module) => ({ default: module.SiteOverviewNew })));
+const loadSitesNew = () => import("./SitesNew.jsx");
+const SiteReportsNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteReportsNew })));
+const SitePagesNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SitePagesNew })));
+const SiteNoAuditNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteNoAuditNew })));
+const SitesListNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SitesListNew })));
+const SiteOverviewNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteOverviewNew })));
 const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
 const MicrosoftAdsCard = lazy(() =>
   import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
 );
 const OpenaiAdsCard = lazy(() => import("./OpenaiAdsCard.jsx").then((module) => ({ default: module.OpenaiAdsCard })));
-const SparkNotes = lazy(() => import("./SparkNotes.jsx"));
-const SparkNotesList = lazy(() => import("./SparkNotes.jsx").then((module) => ({ default: module.SparkNotesList })));
+const loadSparkNotes = () => import("./SparkNotes.jsx");
+const SparkNotes = lazy(loadSparkNotes);
+const SparkNotesList = lazy(() => loadSparkNotes().then((module) => ({ default: module.SparkNotesList })));
 
 const TABS = [
   ["overview", "Overview"],

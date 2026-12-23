@@ -7,7 +7,7 @@ import { SiteFooter, SiteHeader } from "../components/SiteChrome.jsx";
 import { readOrCreateFunnelKey, sendAccessBeacon } from "../lib/browser.js";
 import { usePaywallPlans } from "../lib/paywall.js";
 import { queryKeys } from "../lib/queries.js";
-import { fetchPublicPlans, postAccessRequest } from "../lib/requests.js";
+import { fetchPublicPlans, postAccessRequest } from "../lib/public-requests.js";
 import "./landing.css";
 
 const PLATFORMS = ["Shopify", "WordPress", "Webflow", "Squarespace", "Wix", "Framer", "Next.js", "Ghost", "HubSpot"];
@@ -497,6 +497,7 @@ export function AccessForm({ Sent = null } = {}) {
 
   function requestAccess(event) {
     event.preventDefault();
+    if (status === "submitting") return;
     const typed = String(new FormData(event.currentTarget).get("email") || email);
     const done = sendAccess(typed);
     const native = event.nativeEvent;
@@ -559,7 +560,7 @@ export function AccessForm({ Sent = null } = {}) {
           type="email"
           value={email}
         />
-        <button className="btn btn-primary" disabled={status === "submitting"} type="submit">
+        <button aria-disabled={status === "submitting" || undefined} className="btn btn-primary" type="submit">
           {status === "submitting" ? "Sending…" : "Start free"}
         </button>
       </div>

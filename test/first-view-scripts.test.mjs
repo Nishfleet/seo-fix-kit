@@ -20,6 +20,13 @@ async function openPage(browser, { beaconInHtml = false, path = "/privacy" } = {
     );
   }
   const page = await browser.newPage();
+  await page.addInitScript(() => {
+    const add = window.addEventListener;
+    window.addEventListener = function (type, ...rest) {
+      if (type === "pagehide" && document.currentScript?.getAttribute("src") === "/rum.js") window.rumListening = true;
+      return add.call(this, type, ...rest);
+    };
+  });
   const seen = [];
   let loadedAt = 0;
   page.on("load", () => (loadedAt = seen.length));
@@ -43,6 +50,7 @@ async function openPage(browser, { beaconInHtml = false, path = "/privacy" } = {
   await page.goto(`${ORIGIN}${path}`, { waitUntil: "load" });
   await page.waitForSelector("#sfk-chat .sfk-chat-toggle", { timeout: 10000 });
   await page.waitForFunction(() => document.querySelector('script[src="/rum.js"]'));
+  await page.waitForFunction(() => window.rumListening === true);
   return { page, seen, loadedAt: () => loadedAt };
 }
 
