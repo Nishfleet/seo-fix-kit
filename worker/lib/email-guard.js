@@ -1,0 +1,281 @@
+import { normalizeEmail } from "./text.js";
+
+export const EMAIL_EVENTS_QUEUE = "seofixkit-email-events";
+export const RECIPIENT_SUPPRESSED = "E_RECIPIENT_SUPPRESSED";
+export const BULK_QUOTA_RESERVED = "E_BULK_QUOTA_RESERVED";
+export const DAILY_LIMIT_EXCEEDED = "E_DAILY_LIMIT_EXCEEDED";
+
+export const BULK_EMAIL_TAGS = new Set([
+  "launch-announcement",
+  "win-back",
+  "pro-upsell",
+  "inactive-nudge",
+  "roadmap-shipped",
+  "blog"
+]);
+
+export const ALWAYS_ATTEMPT_TAGS = new Set([
+  "access-link",
+  "support-sign-in",
+  "client-portal-login",
+  "team-invite",
+  "account-deleted",
+  "email-change",
+  "billing-alert",
+  "fix-pack-payment",
+  "repair-sprint-payment",
+  "fix-pack-delivery",
+  "fix-pack-status",
+  "plan-welcome",
+  "plan-paused",
+  "plan-cancelled",
+  "cancel-confirmed",
+  "trial-ending",
+  "renewal-notice",
+  "ops-alert",
+  "ops-digest"
+]);
+
+const DEFAULT_BULK_DAILY_CAP = 150;
+const RESERVED_SHARE = 0.4;
+const SEND_LOG_DAYS = 30;
+
+const baseTag = (tag) => String(tag || "").split(":")[0];
+
+export const isBulkTag = (tag) => BULK_EMAIL_TAGS.has(baseTag(tag));
+
+export async function recipientHash(email) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalizeEmail(email)));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export function emailErrorCode(error) {
+  const code = String(error?.code || "");
+  if (/^E_[A-Z_]+$/.test(code)) return code;
+  return String(error?.message || "").match(/\bE_[A-Z_]{3,}\b/)?.[0] || "";
+}
+
+function guardError(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
+function bulkDailyCap(env) {
+  const configured = Number(env.SEOFIXKIT_BULK_EMAIL_DAILY_CAP);
+  const cap = Number.isFinite(configured) && configured >= 0 ? Math.floor(configured) : DEFAULT_BULK_DAILY_CAP;
+  const limit = Number(env.SEOFIXKIT_EMAIL_DAILY_LIMIT);
+  if (!Number.isFinite(limit) || limit <= 0) return cap;
+  return Math.min(cap, Math.floor(limit * (1 - RESERVED_SHARE)));
+}
+
+const today = (now = new Date()) => now.toISOString().slice(0, 10);
+
+export async function bulkEmailRoom(env, now = new Date()) {
+  const db = env?.WAITLIST_DB;
+  if (!db?.prepare) return bulkDailyCap(env);
+  const day = today(now);
+  const row = await db
+    .prepare(
+      `SELECT SUM(CASE WHEN bulk = 1 AND status = 'sent' THEN 1 ELSE 0 END) AS bulk_sent,
+        SUM(CASE WHEN error = ? THEN 1 ELSE 0 END) AS limit_hits FROM email_sends WHERE day = ?`
+    )
+    .bind(DAILY_LIMIT_EXCEEDED, day)
+    .first()
+    .catch(() => null);
+  if (Number(row?.limit_hits || 0) > 0) return 0;
+  return Math.max(0, bulkDailyCap(env) - Number(row?.bulk_sent || 0));
+}
+
+async function suppressedHashes(db, hashes) {
+  if (!hashes.length) return new Set();
+  const { results = [] } = await db
+    .prepare(
+      `SELECT recipient_hash FROM email_suppressions WHERE recipient_hash IN (${hashes.map(() => "?").join(", ")})`
+    )
+    .bind(...hashes)
+    .all();
+  return new Set(results.map((row) => String(row.recipient_hash)));
+}
+
+export async function logEmailSend(env, { tag, hashes, status, error = "", messageId = "", now = new Date() }) {
+  const db = env?.WAITLIST_DB;
+  if (!db || !hashes.length) return;
+  const at = now.toISOString();
+  try {
+    await db
+      .prepare(
+        `INSERT INTO email_sends (day, tag, bulk, recipient_hash, status, error, message_id, created_at) VALUES
+          ${hashes.map(() => "(?, ?, ?, ?, ?, ?, ?, ?)").join(", ")}`
+      )
+      .bind(
+        ...hashes.flatMap((hash) => [
+          at.slice(0, 10),
+          String(tag || ""),
+          isBulkTag(tag) ? 1 : 0,
+          hash,
+          status,
+          error,
+          messageId,
+          at
+        ])
+      )
+      .run();
+  } catch (failure) {
+    console.error("Email send log failed", failure instanceof Error ? failure.message : failure);
+  }
+}
+
+export async function suppressRecipient(env, { email = "", hash = "", reason, source, now = new Date() }) {
+  const db = env?.WAITLIST_DB;
+  const key = hash || (email ? await recipientHash(email) : "");
+  if (!db?.prepare || !key) return false;
+  const result = await db
+    .prepare(
+      `INSERT OR IGNORE INTO email_suppressions (recipient_hash, reason, source, created_at) VALUES (?, ?, ?, ?)`
+    )
+    .bind(key, reason, source, now.toISOString())
+    .run();
+  return Number(result?.meta?.changes || 0) === 1;
+}
+
+export async function unsuppressRecipient(env, email) {
+  const result = await env.WAITLIST_DB.prepare(`DELETE FROM email_suppressions WHERE recipient_hash = ?`)
+    .bind(await recipientHash(email))
+    .run();
+  return Number(result?.meta?.changes || 0) === 1;
+}
+
+export async function screenRecipients(env, { to, tag, now = new Date() }) {
+  const list = (Array.isArray(to) ? to : [to]).map((item) => String(item || "")).filter(Boolean);
+  const entries = await Promise.all(list.map(async (address) => ({ address, hash: await recipientHash(address) })));
+  const db = env?.WAITLIST_DB;
+  if (!db?.prepare) return { to, hashes: entries.map((entry) => entry.hash) };
+  if (isBulkTag(tag) && (await bulkEmailRoom(env, now)) <= 0) {
+    await logEmailSend(env, {
+      tag,
+      hashes: entries.map((entry) => entry.hash),
+      status: "deferred",
+      error: BULK_QUOTA_RESERVED,
+      now
+    });
+    throw guardError(
+      BULK_QUOTA_RESERVED,
+      "Bulk email is paused for today to keep sending room for sign-in and receipts."
+    );
+  }
+  if (ALWAYS_ATTEMPT_TAGS.has(baseTag(tag))) return { to, hashes: entries.map((entry) => entry.hash) };
+  const suppressed = await suppressedHashes(
+    db,
+    entries.map((entry) => entry.hash)
+  ).catch(() => new Set());
+  const kept = entries.filter((entry) => !suppressed.has(entry.hash));
+  const dropped = entries.filter((entry) => suppressed.has(entry.hash));
+  if (dropped.length) {
+    await logEmailSend(env, {
+      tag,
+      hashes: dropped.map((entry) => entry.hash),
+      status: "suppressed",
+      error: RECIPIENT_SUPPRESSED,
+      now
+    });
+  }
+  if (!kept.length)
+    throw guardError(RECIPIENT_SUPPRESSED, "This address bounced or complained before, so it isn't mailed.");
+  return {
+    to: Array.isArray(to) ? kept.map((entry) => entry.address) : kept[0].address,
+    hashes: kept.map((entry) => entry.hash)
+  };
+}
+
+export async function recordSendFailure(env, { tag, hashes, error, now = new Date() }) {
+  const code = emailErrorCode(error);
+  await logEmailSend(env, { tag, hashes, status: "failed", error: code || "error", now });
+  if (code === RECIPIENT_SUPPRESSED && hashes.length === 1) {
+    await suppressRecipient(env, { hash: hashes[0], reason: "provider_suppressed", source: "send", now }).catch(
+      () => false
+    );
+  }
+}
+
+const eventKind = (type) =>
+  String(type || "")
+    .split(".")
+    .slice(-2)
+    .join(".");
+
+function eventRecipients(payload) {
+  const value = payload?.recipient ?? payload?.recipients ?? payload?.to ?? [];
+  return (Array.isArray(value) ? value : [value]).map((item) => String(item?.address || item || "")).filter(Boolean);
+}
+
+export async function handleEmailEvent(env, event, now = new Date()) {
+  const kind = eventKind(event?.type);
+  const payload = event?.payload && typeof event.payload === "object" ? event.payload : event || {};
+  const bounceType = String(payload?.bounce?.type || payload?.bounce_type || "").toLowerCase();
+  const hard = kind === "message.bounced" && bounceType !== "soft" && bounceType !== "transient";
+  const complained = kind === "message.complained";
+  const messageId = String(payload?.messageId || payload?.message_id || "");
+  const status = { "message.bounced": "bounced", "message.complained": "complained", "message.delivered": "delivered" }[
+    kind
+  ];
+  if (status && messageId) {
+    await env.WAITLIST_DB.prepare(`UPDATE email_sends SET status = ? WHERE message_id = ? AND status = 'sent'`)
+      .bind(status, messageId)
+      .run();
+  }
+  if (!hard && !complained) return { suppressed: 0 };
+  let suppressed = 0;
+  for (const recipient of eventRecipients(payload)) {
+    if (
+      await suppressRecipient(env, {
+        email: recipient,
+        reason: complained ? "complaint" : "hard_bounce",
+        source: "cloudflare_event",
+        now
+      })
+    )
+      suppressed += 1;
+  }
+  return { suppressed };
+}
+
+export async function handleEmailEvents(env, batch) {
+  for (const message of batch.messages) {
+    try {
+      await handleEmailEvent(env, message.body);
+      message.ack();
+    } catch (error) {
+      console.error("Email event failed", error?.message || error);
+      message.retry();
+    }
+  }
+}
+
+export async function emailHealth(env, now = new Date()) {
+  const day = today(now);
+  const since = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const [byStatus, suppressions, room] = await Promise.all([
+    env.WAITLIST_DB.prepare(
+      `SELECT status, bulk, COUNT(*) AS count FROM email_sends WHERE created_at >= ? GROUP BY status, bulk`
+    )
+      .bind(since)
+      .all(),
+    env.WAITLIST_DB.prepare(`SELECT reason, COUNT(*) AS count FROM email_suppressions GROUP BY reason`).all(),
+    bulkEmailRoom(env, now)
+  ]);
+  const last24h = {};
+  for (const row of byStatus.results || []) {
+    const key = `${Number(row.bulk) ? "bulk" : "other"}_${row.status}`;
+    last24h[key] = Number(row.count || 0);
+  }
+  const limitHit = await env.WAITLIST_DB.prepare(`SELECT 1 FROM email_sends WHERE day = ? AND error = ? LIMIT 1`)
+    .bind(day, DAILY_LIMIT_EXCEEDED)
+    .first();
+  return {
+    last24h,
+    suppressions: Object.fromEntries((suppressions.results || []).map((row) => [row.reason, Number(row.count || 0)])),
+    bulkRoomToday: room,
+    dailyLimitHitToday: Boolean(limitHit)
+  };
+}
+
+export const SEND_LOG_KEEP_DAYS = SEND_LOG_DAYS;
