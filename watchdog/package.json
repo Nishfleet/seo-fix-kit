@@ -1,0 +1,12 @@
+{
+  "name": "seo-fix-kit-watchdog",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.0",
+    "vite": "8.4.4"
+  }
+}

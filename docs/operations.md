@@ -171,6 +171,27 @@ app translation included), the cron not running for an hour, the weekly D1
 backup workflow failing or older than 8 days, and the daily R2 backup older
 than 36 hours.
 
+## Watchdog Worker
+
+`watchdog/` is a second Worker, `seo-fix-kit-watchdog`, that the CI
+`deploy-watchdog` job deploys on every merge. Every 5 minutes it fetches
+`/api/health` and `/api/health/synthetic` from outside the main Worker. The
+site counts as down when health doesn't answer 200 or the main Worker's own
+checks are more than 45 minutes old. After two failed checks in a row it
+alerts once, again every 6 hours while the site stays down, and once when it
+is back. Its state is kept in its own Durable Object, so a broken deploy, a
+crash loop or a D1 outage on the main Worker can't silence it. A whole
+Cloudflare outage is still left to `synthetic.yml` on GitHub.
+
+Alerts go by email to `WATCHDOG_EMAIL_TO` (support@seofixkit.com), with no
+secret needed, and by push when the Worker has the secret `WATCHDOG_NTFY_URL`
+(an ntfy topic URL, set in the dashboard on `seo-fix-kit-watchdog`). Each
+time its alert targets change, it sends one "Watchdog is on" message, which
+proves the new path. Every alert is also written to `ops_digest_runs` as
+`alert:watchdog-*`, so the admin page lists it. When nothing carried an
+alert, the page shows "Watchdog has no alert target that worked" with the
+reason, and an undelivered down alert is retried on the next run.
+
 ## Synthetic checks
 
 `.github/workflows/synthetic.yml` runs `node server/smoke-production.mjs

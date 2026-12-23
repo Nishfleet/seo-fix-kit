@@ -387,6 +387,49 @@ jobs:
         env:
           PREVIOUS: ${{ steps.live.outputs.version_id }}
 
+  # The watchdog Worker (watchdog/) checks seofixkit.com every 5 minutes from outside the main Worker, with its
+  # own alert path. Its own job, so a failed watchdog deploy turns the run red without holding up the site's.
+  deploy-watchdog:
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.check.result == 'success' }}
+    needs: [check]
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    concurrency:
+      group: deploy-watchdog
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The watchdog builds with the root project's tools; cf looks for them next to its own package.json.
+      # Same log handling as deploy: a secret added in the dashboard makes cf print values, so its output
+      # only reaches the public log through server/deploy-log.mjs.
+      - name: Deploy the watchdog Worker
+        working-directory: watchdog
+        run: |
+          ln -s ../node_modules node_modules
+          status=0
+          npx cf deploy --message "$GITHUB_SHA" > "$RUNNER_TEMP/watchdog.log" 2>&1 || status=$?
+          node ../server/deploy-log.mjs "$RUNNER_TEMP/watchdog.log"
+          if grep -q "Aborting the upload operation" "$RUNNER_TEMP/watchdog.log"; then
+            grep -q "set via the Cloudflare Dashboard" "$RUNNER_TEMP/watchdog.log" || exit 1
+            again=0
+            printf 'y\n%.0s' $(seq 20) | CI=false script -qefc "npx cf deploy --message $GITHUB_SHA" /dev/null > "$RUNNER_TEMP/watchdog-again.log" 2>&1 || again=$?
+            node ../server/deploy-log.mjs "$RUNNER_TEMP/watchdog-again.log"
+            if grep -q "Aborting the upload operation" "$RUNNER_TEMP/watchdog-again.log"; then exit 1; fi
+            exit "$again"
+          fi
+          exit "$status"
+
   deploy-ran:
     # A main run whose checks passed must have deployed. GitHub skips a job without an error
     # when anything it needs, even indirectly, was skipped (that stopped every deploy after
