@@ -173,6 +173,14 @@ running for an hour, the weekly D1
 backup workflow failing or older than 8 days, and the daily R2 backup older
 than 36 hours.
 
+A backup that is absent alerts like a late one (`worker/lib/reliability.js`):
+an empty `d1/` prefix in `BACKUP_BUCKET` is `backup-r2-missing`, a listing
+that fails is `backup-r2-unreadable`, and the listing pages through every key
+so the newest dump is always found. The weekly export alerts only once
+`gh:d1-export` has reported a heartbeat (the workflow is off until
+`AGE_RECIPIENT` is set); a heartbeat with no success yet is `backup-missing`.
+It keeps the 8-day limit, not 36 hours, because it runs weekly.
+
 ## Synthetic checks
 
 `.github/workflows/synthetic.yml` runs `node server/smoke-production.mjs
