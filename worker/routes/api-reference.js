@@ -1,8 +1,11 @@
 import { escapeHtml } from "../../shared/audit-engine.js";
 import { OPENAPI } from "../../shared/openapi.js";
 import { publicProductPageHtml } from "./pages.js";
+import { requestSnippet } from "../../shared/api-reference/snippets.js";
 
-const prose = (text = "") => escapeHtml(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+const text = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+const prose = (value = "") => text(value).replace(/`([^`]+)`/g, "<code>$1</code>");
 
 const METHODS = ["get", "post", "put", "patch", "delete"];
 
@@ -31,29 +34,106 @@ export function apiOperations() {
 
 const requestExample = (operation) => {
   const content = resolve(operation.requestBody)?.content?.["application/json"];
-  if (!content) return null;
+  if (!content) return undefined;
   if (content.example) return content.example;
   const schema = resolve(content.schema);
-  return schema?.example || null;
+  return schema?.example || undefined;
 };
 
-const curl = (operation, origin) => {
-  const path = operation.path.replace(/\{(\w+)\}/g, (_, name) => `<${name}>`);
+const successResponse = (operation) => {
+  const status = Object.keys(operation.responses || {}).find((code) => /^2/.test(code));
+  return status ? { status, response: resolve(operation.responses[status]) } : null;
+};
+
+const textResponse = (operation) => {
+  const content = successResponse(operation)?.response?.content;
+  return Boolean(
+    content && !content["application/json"] && Object.keys(content).some((type) => type.startsWith("text/"))
+  );
+};
+
+export const requestOf = (operation, origin) => {
   const body = requestExample(operation);
-  return [
-    `curl${operation.method === "get" ? "" : ` -X ${operation.method.toUpperCase()}`} "${origin}${path}" \\`,
-    `  -H "Authorization: Bearer $SEOFIXKIT_KEY"${body ? " \\" : ""}`,
-    ...(body ? [`  -H "content-type: application/json" \\`, `  -d '${JSON.stringify(body)}'`] : [])
-  ].join("\n");
+  return {
+    method: operation.method,
+    url: `${origin}${operation.path.replace(/\{(\w+)\}/g, (_, name) => `<${name}>`)}`,
+    text: textResponse(operation),
+    ...(body === undefined ? {} : { body })
+  };
 };
 
-const parameterRows = (operation) =>
-  operation.parameters
-    .map(
-      (parameter) => `
-              <tr><th scope="row"><code>${escapeHtml(parameter.name)}</code></th><td>${escapeHtml(typeOf(parameter.schema || {}))}, ${escapeHtml(parameter.in)}${parameter.required ? ", required" : ""}</td><td>${prose(parameter.description)}</td></tr>`
-    )
-    .join("");
+const PLACEHOLDER_DEPTH = 6;
+
+export function schemaExample(field, depth = 0, seen = new Set()) {
+  if (!field || depth > PLACEHOLDER_DEPTH) return undefined;
+  if (field.$ref) {
+    if (seen.has(field.$ref)) return undefined;
+    return schemaExample(resolve(field), depth, new Set([...seen, field.$ref]));
+  }
+  if ("example" in field) return field.example;
+  if (Array.isArray(field.examples) && field.examples.length) return field.examples[0];
+  if ("const" in field) return field.const;
+  if ("default" in field) return field.default;
+  if (field.enum?.length) return field.enum[0];
+  if (field.allOf) {
+    const required = field.allOf.filter((part) => resolve(part)?.required?.length);
+    const parts = (required.length ? required : field.allOf)
+      .map((part) => schemaExample(part, depth, seen))
+      .filter((part) => part !== undefined);
+    return parts.every((part) => part && typeof part === "object" && !Array.isArray(part))
+      ? Object.assign({}, ...parts)
+      : parts[0];
+  }
+  const options = field.oneOf || field.anyOf;
+  if (options)
+    return schemaExample(options.find((option) => resolve(option)?.type !== "null") || options[0], depth, seen);
+  const type = Array.isArray(field.type) ? field.type.find((name) => name !== "null") : field.type;
+  if (type === "array") {
+    const item = schemaExample(field.items, depth + 1, seen);
+    return item === undefined ? [] : [item];
+  }
+  if (type === "object" || field.properties) {
+    const entries = Object.entries(field.properties || {})
+      .map(([name, property]) => [name, schemaExample(property, depth + 1, seen)])
+      .filter(([, value]) => value !== undefined);
+    return Object.fromEntries(entries);
+  }
+  if (type === "string") return field.format || "string";
+  if (type === "integer" || type === "number") return 0;
+  if (type === "boolean") return true;
+  return undefined;
+}
+
+const INLINE_JSON = 56;
+
+export function exampleJson(value, depth = 0) {
+  const flat = JSON.stringify(value);
+  if (flat === undefined) return "null";
+  if (value === null || typeof value !== "object" || flat.length <= INLINE_JSON)
+    return flat.replace(/("(?:[^"\\]|\\.)*")|([:,])/g, (match, string, mark) => string || `${mark} `);
+  const pad = "  ".repeat(depth + 1);
+  const items = Array.isArray(value)
+    ? value.map((item) => `${pad}${exampleJson(item, depth + 1)}`)
+    : Object.entries(value).map(([key, item]) => `${pad}${JSON.stringify(key)}: ${exampleJson(item, depth + 1)}`);
+  const [open, close] = Array.isArray(value) ? ["[", "]"] : ["{", "}"];
+  return `${open}\n${items.join(",\n")}\n${"  ".repeat(depth)}${close}`;
+}
+
+export function responseExample(operation) {
+  const success = successResponse(operation);
+  const content = success?.response?.content?.["application/json"];
+  if (!content) return null;
+  const named = content.examples && Object.values(content.examples)[0];
+  const example =
+    content.example !== undefined
+      ? content.example
+      : named?.value !== undefined
+        ? named.value
+        : schemaExample(content.schema);
+  const empty =
+    example === undefined || example === null || (typeof example === "object" && Object.keys(example).length === 0);
+  return empty ? null : { status: success.status, example };
+}
 
 const typeOf = (field) => {
   const resolved = resolve(field) || {};
@@ -64,6 +144,16 @@ const typeOf = (field) => {
   return type || (resolved.enum ? "string" : "object");
 };
 
+const row = (name, type, where, required, description) =>
+  `<tr><th><code>${text(name)}</code></th><td>${text(type)}, ${where}${required ? ", required" : ""}</td><td>${prose(description)}</td></tr>`;
+
+const parameterRows = (operation) =>
+  operation.parameters
+    .map((parameter) =>
+      row(parameter.name, typeOf(parameter.schema || {}), text(parameter.in), parameter.required, parameter.description)
+    )
+    .join("");
+
 const bodyRows = (operation) => {
   const schema = resolve(resolve(operation.requestBody)?.content?.["application/json"]?.schema);
   if (!schema?.properties) return "";
@@ -71,32 +161,84 @@ const bodyRows = (operation) => {
   return Object.entries(schema.properties)
     .map(([name, property]) => {
       const field = resolve(property);
-      const type = typeOf(field);
-      return `
-              <tr><th scope="row"><code>${escapeHtml(name)}</code></th><td>${escapeHtml(type)}, body${required.has(name) ? ", required" : ""}</td><td>${prose(field.description || (field.enum ? field.enum.join(", ") : ""))}</td></tr>`;
+      return row(
+        name,
+        typeOf(field),
+        "body",
+        required.has(name),
+        field.description || (field.enum ? field.enum.join(", ") : "")
+      );
     })
     .join("");
 };
 
-const operationHtml = (operation, origin) => {
+const COMMON_ERROR_USES = 10;
+
+const errorKey = (status, response) =>
+  response?.$ref && /^[45]/.test(status) ? `${status}-${response.$ref.split("/").pop()}` : null;
+
+export function commonErrors(operations) {
+  const counts = new Map();
+  for (const operation of operations)
+    for (const [status, response] of Object.entries(operation.responses || {})) {
+      const key = errorKey(status, response);
+      if (key) counts.set(key, { status, response, uses: (counts.get(key)?.uses || 0) + 1 });
+    }
+  const common = [...counts]
+    .filter(([, entry]) => entry.uses >= COMMON_ERROR_USES)
+    .sort(([a], [b]) => a.localeCompare(b));
+  const shared = (status) => common.filter(([, entry]) => entry.status === status).length > 1;
+  return new Map(
+    common.map(([key, entry]) => [
+      key,
+      {
+        ...entry,
+        everywhere: entry.uses === operations.length,
+        anchor: shared(entry.status) ? `err-${key.toLowerCase()}` : `err-${entry.status}`
+      }
+    ])
+  );
+}
+
+const responsesHtml = (operation, common) => {
+  const shared = [];
+  const items = [];
+  for (const [status, response] of Object.entries(operation.responses || {})) {
+    const key = errorKey(status, response);
+    if (key && common.get(key)?.everywhere) continue;
+    if (key && common.has(key)) shared.push(`<a href="#${common.get(key).anchor}">${status}</a>`);
+    else items.push(`<li><code>${status}</code> ${prose(resolve(response)?.description)}</li>`);
+  }
+  if (shared.length) items.push(`<li>Common errors: ${shared.join(" ")}</li>`);
+  return `<ul class="api-responses">${items.join("")}</ul>`;
+};
+
+const codeBlock = (label, code, attributes = "") =>
+  `<div class="code-wrap"${attributes}><pre class="api-code" tabindex="0" aria-label="${escapeHtml(label)}"><code>${text(code)}</code></pre></div>`;
+
+const fold = (summary, content) => `<details class="api-fold" open><summary>${summary}</summary>${content}</details>`;
+
+const operationHtml = (operation, origin, common) => {
   const rows = parameterRows(operation) + bodyRows(operation);
-  const responses = Object.entries(operation.responses || {})
-    .map(([status, response]) => `<li><code>${status}</code> ${prose(resolve(response)?.description)}</li>`)
-    .join("");
+  const count = (rows.match(/<tr>/g) || []).length;
+  const request = requestOf(operation, origin);
+  const response = responseExample(operation);
   return `
-        <article class="api-op" id="${operation.operationId}">
-          <h3><span class="api-method api-${operation.method}">${operation.method.toUpperCase()}</span> <code>${escapeHtml(operation.path)}</code></h3>
-          <p><strong>${escapeHtml(operation.summary)}.</strong> ${prose(operation.description)}</p>${
-            rows
-              ? `
-          <div class="table-scroll"><table class="view-compare api-params"><thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Description</th></tr></thead><tbody>${rows}
-          </tbody></table></div>`
-              : ""
-          }
-          <pre class="api-code" tabindex="0" aria-label="${escapeHtml(`${operation.summary} request example`)}"><code>${escapeHtml(curl(operation, origin))}</code></pre>
-          <ul class="api-responses">${responses}</ul>
-          <p class="api-sdk"><code>seo.${operation.operationId}(…)</code> · <code>seo.${operation.operationId.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}(…)</code></p>
-        </article>`;
+<article class="api-op" id="${operation.operationId}"><h3><span class="api-method api-${operation.method}">${operation.method.toUpperCase()}</span> <code>${text(operation.path)}</code></h3><p><strong>${text(operation.summary)}.</strong> ${prose(operation.description)}</p>${
+    rows
+      ? fold(
+          `Parameters (${count})`,
+          `<table class="api-params"><thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead><tbody>${rows}</tbody></table>`
+        )
+      : ""
+  }${codeBlock(`${operation.summary} request example`, requestSnippet("curl", request), request.text ? ' data-request="text"' : " data-request")}${
+    response
+      ? fold(
+          `Response <code>${response.status}</code>`,
+          codeBlock(`${operation.summary} response example`, exampleJson(response.example))
+        )
+      : ""
+  }${responsesHtml(operation, common)}<p class="api-sdk"><code>seo.${operation.operationId}(…)</code> · <code>seo.${operation.operationId.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}(…)</code></p></article>`;
 };
 
 const STYLE = `
@@ -107,34 +249,63 @@ const STYLE = `
       .api-method { border-radius: 6px; color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .04em; padding: 3px 8px; }
       .api-get { background: #0f7a56; } .api-post { background: #2457c5; } .api-put, .api-patch { background: #8a5a00; } .api-delete { background: #b42318; }
       .api-code { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: 13px; line-height: 1.55; margin: 12px 0; overflow-x: auto; padding: 14px 16px; }
-      .api-params { min-width: 0; }
-      .api-params td, .api-params th { font-size: 14px; overflow-wrap: anywhere; }
+      .code-wrap { position: relative; }
+      .code-wrap > .api-code { padding-right: 76px; }
+      .code-copy { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; color: var(--ink-soft); cursor: pointer; font: inherit; font-size: 12px; min-height: 28px; padding: 2px 10px; position: absolute; right: 8px; top: 8px; }
+      .api-tabs { display: flex; gap: 4px; margin: 12px 0 -4px; }
+      .api-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--ink-soft); cursor: pointer; font: inherit; font-size: 14px; min-height: 36px; padding: 6px 10px; }
+      .api-tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--ink); font-weight: 600; }
+      .api-tabs button:focus-visible { outline-offset: -2px; }
+      .api-fold { margin: 12px 0; }
+      .api-fold > summary { color: var(--ink); cursor: pointer; font-size: 14px; font-weight: 600; min-height: 32px; padding: 4px 0; }
+      .api-fold[open] > summary { margin-bottom: 4px; }
+      .api-fold > .code-wrap > .api-code { margin: 0; }
+      .api-params { border-collapse: collapse; width: 100%; }
+      .api-params td, .api-params th { border-bottom: 1px solid var(--line); font-size: 14px; overflow-wrap: anywhere; padding: 12px; text-align: left; vertical-align: top; }
+      .api-params th { color: var(--ink); }
+      .api-params tbody th { font-weight: 600; }
       .api-params td:last-child { min-width: 40%; }
       .api-responses { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; padding: 0; }
       .api-responses li, .api-sdk { color: var(--ink-muted); font-size: 14px; }
-      .api-sdk { margin: 8px 0 0; }`;
+      .api-sdk { margin: 8px 0 0; }
+      .api-responses a { font-family: var(--font-mono, ui-monospace, monospace); }
+      .api-errors { display: grid; margin: 0 0 16px; }`;
 
 export function apiReferenceHtml(origin) {
   const operations = apiOperations();
+  const common = commonErrors(operations);
   const tags = OPENAPI.tags.filter((tag) => operations.some((operation) => operation.tags?.includes(tag.name)));
   const slug = (name) => `tag-${name.toLowerCase().replace(/\W+/g, "-")}`;
   return publicProductPageHtml({
     origin,
     path: "/docs/api",
     title: "API reference",
-    description: `Every SEO Fix Kit REST endpoint, with parameters, curl examples and responses for ${operations.length} operations. Includes the OpenAPI 3.1 spec and JavaScript and Python SDKs.`,
+    description: `Every SEO Fix Kit REST endpoint, with parameters, request examples in curl, JavaScript and Python, and example responses for ${operations.length} operations. Includes the OpenAPI 3.1 spec and JavaScript and Python SDKs.`,
     eyebrow: "Developers",
     heading: "API reference",
     lead: `${operations.length} endpoints, generated from the OpenAPI spec that also builds the SDKs, so this page and the clients never drift from the API.`,
     extraStyle: STYLE,
+    scripts: `\n    <script type="module" src="/api-reference.js"></script>`,
     body: `
       <section class="band">
         <h2>Start here</h2>
         <p>Base URL <code>${origin}</code>. Send an API key from <strong>Alerts &amp; API</strong> in the app as <code>Authorization: Bearer sfk_live_…</code>. Without a paid plan, report endpoints answer with <code>teaser: true</code>, <code>code: "PLAN_REQUIRED"</code> and an <code>upgrade_url</code>.</p>
         <p>Machine-readable spec: <a href="${origin}/openapi.json">openapi.json</a> (OpenAPI 3.1). Guides: <a href="${origin}/docs/api-keys">API keys</a>, <a href="${origin}/docs/webhooks">webhooks</a>, <a href="${origin}/docs/mcp">MCP</a>.</p>
-        <pre class="api-code" tabindex="0" aria-label="Install the SDK"><code>npm install @seofixkit/sdk      # JavaScript, no dependencies
-pip install seofixkit           # Python, standard library only</code></pre>
+        ${codeBlock(
+          "Install the SDK",
+          `npm install @seofixkit/sdk      # JavaScript, no dependencies
+pip install seofixkit           # Python, standard library only`
+        )}
         <p>Until the packages are published, download <a href="https://github.com/Nishfleet/seo-fix-kit/blob/main/integrations/sdk-js/index.js">index.js</a> or <a href="https://github.com/Nishfleet/seo-fix-kit/blob/main/integrations/sdk-python/seofixkit.py">seofixkit.py</a> straight from GitHub.</p>
+        <p>Each endpoint shows its request in curl, JavaScript and Python, and an example response. Where the spec has no sample response, the example shows the response's shape with placeholder values: <code>"string"</code>, <code>0</code> and <code>true</code>.</p>
+        <h3 id="errors">Common errors</h3>
+        <p>Errors answer with a JSON body that has <code>error</code>, and usually a <code>code</code>. Endpoints link here for these:</p>
+        <ul class="api-responses api-errors">${[...common]
+          .map(
+            ([, { status, response, anchor, everywhere }]) =>
+              `<li id="${anchor}"><code>${status}</code> ${prose(resolve(response).description)}${everywhere ? " Any endpoint can answer with this." : ""}</li>`
+          )
+          .join("")}</ul>
         <ul class="api-nav">${tags.map((tag) => `<li><a href="#${slug(tag.name)}">${escapeHtml(tag.name)}</a></li>`).join("")}</ul>
       </section>
       ${tags
@@ -146,7 +317,7 @@ pip install seofixkit           # Python, standard library only</code></pre>
         ${operations
           .filter((operation) => operation.tags?.[0] === tag.name)
           .sort((a, b) => /\/looker\//.test(a.path) - /\/looker\//.test(b.path))
-          .map((operation) => operationHtml(operation, origin))
+          .map((operation) => operationHtml(operation, origin, common))
           .join("")}
       </section>`
         )

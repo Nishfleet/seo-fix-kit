@@ -2432,7 +2432,7 @@
   display: none;
 }
 
-:root[data-look="new"] body:has(.site-header) :is(.demo-prompt, .demo-score-fold) > summary::after {
+:root[data-look="new"] body:has(.site-header) :is(.demo-prompt, .demo-score-fold, .api-fold) > summary::after {
   border-bottom: 1.5px solid currentColor;
   border-right: 1.5px solid currentColor;
   content: "";
@@ -2444,7 +2444,7 @@
   width: 6px;
 }
 
-:root[data-look="new"] body:has(.site-header) :is(.demo-prompt, .demo-score-fold)[open] > summary::after {
+:root[data-look="new"] body:has(.site-header) :is(.demo-prompt, .demo-score-fold, .api-fold)[open] > summary::after {
   transform: translateY(1px) rotate(-135deg);
 }
 
@@ -3526,4 +3526,26 @@
     margin-top: 1px;
     width: 22px;
   }
+}
+
+/* API reference: language tabs sit on the code card's top edge, and folds read as one hairline card. */
+:root[data-look="new"] body:has(.site-header) main .api-tabs {
+  margin: 16px 0 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-tabs button {
+  border-radius: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--ink, #0b1220);
+  color: var(--ink, #0b1220);
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-fold > summary {
+  font-size: 14px;
+  font-weight: 600;
 }

@@ -1444,6 +1444,7 @@ test.describe("new public look", () => {
   test("API parameter types keep whole words on a narrow phone", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto("/docs/api?look=new");
+    await page.locator("details.api-fold").evaluateAll((folds) => folds.forEach((fold) => (fold.open = true)));
     const broken = await page.locator(".api-params tbody td:nth-child(2)").evaluateAll((cells) =>
       cells.flatMap((cell) => {
         const text = cell.firstChild;
@@ -1546,6 +1547,7 @@ test.describe("new public look", () => {
   test("API parameter names and types never overlap on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/docs/api?look=new");
+    await page.locator("details.api-fold").evaluateAll((folds) => folds.forEach((fold) => (fold.open = true)));
     const overlaps = await page.locator(".api-params tbody tr").evaluateAll(
       (rows) =>
         rows.filter((row) => {
