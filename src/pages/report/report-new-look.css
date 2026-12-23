@@ -1500,3 +1500,524 @@
   border: 0;
   cursor: pointer;
 }
+
+/* Less-visited report surfaces: Pages, Repair board, Insights, checkout notes, menus */
+:root[data-look="new"] .report-layout .report-tab-panel .beta-eyebrow,
+:root[data-look="new"] .report-layout .fix-status-panel .beta-eyebrow,
+:root[data-look="new"] .report-layout .page-proof .beta-eyebrow {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  margin: 0;
+  text-transform: none;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel > section + section,
+:root[data-look="new"] .report-layout .report-tab-panel > section + .page-table-section {
+  margin-top: 48px;
+}
+
+:root[data-look="new"]
+  .report-layout
+  .report-tab-panel
+  :is(.keyword-rank-metrics, .performance-grid, .team-board-summary) {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  display: grid;
+  gap: 16px 32px;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  padding: 0;
+}
+
+:root[data-look="new"]
+  .report-layout
+  .report-tab-panel
+  :is(.keyword-rank-metrics, .performance-grid, .team-board-summary)
+  > * {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+  justify-content: flex-end;
+  min-height: 0;
+  padding: 0;
+}
+
+:root[data-look="new"]
+  .report-layout
+  .report-tab-panel
+  :is(.keyword-rank-metrics, .performance-grid, .team-board-summary)
+  span,
+:root[data-look="new"] .report-layout .report-tab-panel .rank-period-stat span {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+:root[data-look="new"]
+  .report-layout
+  .report-tab-panel
+  :is(.keyword-rank-metrics, .performance-grid, .team-board-summary)
+  strong,
+:root[data-look="new"] .report-layout .report-tab-panel .rank-period-stat strong {
+  color: var(--ink);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .rank-period-stat {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .rank-period-stat strong {
+  order: 1;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .rank-period-stat small {
+  order: 2;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .progress-change.good {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .keyword-rank-row,
+:root[data-look="new"] .report-layout .report-tab-panel .keyword-rank-row:is(.is-live, .is-lost) {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .keyword-rank-row > div > span {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .keyword-rank-row strong {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .keyword-rank-row :is(small, p) {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] .report-layout .rank-trend {
+  --series-1: var(--accent-line);
+}
+
+:root[data-look="new"] .report-layout .rank-trend .aiv-trend-grid line {
+  stroke: none;
+}
+
+/* One green button per screen: buttons inside Insights panels are white. */
+:root[data-look="new"] .app-shell #report-panel-insights .app-button {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  color: var(--ink);
+}
+
+:root[data-look="new"] .app-shell #report-panel-insights .app-button:hover:not(:disabled) {
+  background: var(--surface-well);
+}
+
+/* Pages tab */
+:root[data-look="new"] .report-layout .page-table-footer {
+  align-items: center;
+  border-top: 1px solid var(--line-2);
+  color: var(--ink-3);
+  display: flex;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 12px 8px 0;
+}
+
+:root[data-look="new"] .report-layout .page-table-pager {
+  display: flex;
+  gap: 8px;
+}
+
+:root[data-look="new"] .report-layout .page-table-pager .app-button-secondary {
+  min-height: 28px;
+}
+
+:root[data-look="new"] .report-layout .proof-grid {
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  margin-top: 16px;
+}
+
+:root[data-look="new"] .report-layout .rnl-proof-head {
+  margin-top: 48px;
+}
+
+:root[data-look="new"] .report-layout .proof-grid .page-proof .beta-eyebrow {
+  display: none;
+}
+
+:root[data-look="new"] .report-layout .page-table-row {
+  column-gap: 24px;
+}
+
+:root[data-look="new"] .report-layout .page-proof {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  border-radius: 8px;
+  box-shadow: none;
+  padding: 20px;
+}
+
+:root[data-look="new"] .report-layout .page-proof h3 {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+:root[data-look="new"] .report-layout .page-proof dl {
+  gap: 0;
+  margin-top: 12px;
+}
+
+:root[data-look="new"] .report-layout .page-proof dl div {
+  border-top: 1px solid var(--line-2);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 120px minmax(0, 1fr);
+  padding: 8px 0;
+}
+
+:root[data-look="new"] .report-layout .page-proof dt {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+:root[data-look="new"] .report-layout .page-proof dd {
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .report-layout .page-card-list {
+    gap: 0;
+  }
+
+  :root[data-look="new"] .report-layout .page-summary-card {
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--line-2);
+    border-radius: 0;
+    padding: 12px 0;
+  }
+
+  :root[data-look="new"] .report-layout .page-summary-card > div:first-child span {
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  :root[data-look="new"] .report-layout .page-summary-card > div:first-child strong {
+    color: var(--ink-2);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+  }
+
+  :root[data-look="new"] .report-layout .page-summary-card dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin: 4px 0 0;
+  }
+
+  :root[data-look="new"] .report-layout .page-summary-card dl div {
+    border: 0;
+    display: flex;
+    gap: 4px;
+    min-width: 0;
+    padding: 0;
+  }
+
+  :root[data-look="new"] .report-layout .page-summary-card :is(dt, dd) {
+    color: var(--ink-3);
+    font-size: 12px;
+    font-weight: 400;
+    margin: 0;
+    text-transform: none;
+  }
+
+  :root[data-look="new"] .report-layout .page-summary-card dd {
+    color: var(--ink-2);
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :root[data-look="new"] .report-layout .page-table-footer {
+    padding-inline: 0;
+  }
+}
+
+/* Repair board */
+:root[data-look="new"] .report-layout .issue-board-list {
+  gap: 0;
+}
+
+:root[data-look="new"] .report-layout .issue-board-row {
+  border-bottom: 1px solid var(--line-2);
+  padding: 4px 0;
+}
+
+:root[data-look="new"] .report-layout .issue-board-card,
+:root[data-look="new"] .report-layout .issue-board-row.selected .issue-board-card {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:root[data-look="new"] .report-layout .issue-board-summary > .status-pill {
+  align-items: center;
+  border: 0;
+  color: var(--ink);
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 400;
+  align-self: center;
+  gap: 8px;
+  min-width: 84px;
+  padding: 0;
+  text-transform: capitalize;
+}
+
+:root[data-look="new"] .report-layout .issue-board-summary > .status-pill::before {
+  background: var(--ink-3);
+  border-radius: 2px;
+  block-size: 8px;
+  content: "";
+  inline-size: 8px;
+}
+
+:root[data-look="new"] .report-layout .issue-board-summary > .status-pill.critical::before {
+  background: var(--bad);
+}
+
+:root[data-look="new"] .report-layout .issue-board-summary > .status-pill.warning::before {
+  background: var(--warn);
+}
+
+:root[data-look="new"] .report-layout .issue-board-meta .status-pill {
+  background: var(--surface-well);
+  border: 0;
+  border-radius: 4px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 6px;
+  text-transform: none;
+}
+
+:root[data-look="new"] .report-layout .issue-board-title h3 {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+:root[data-look="new"] .report-layout .team-member-card,
+:root[data-look="new"] .report-layout .remediation-next-actions {
+  background: var(--surface-well);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+:root[data-look="new"] .report-layout .remediation-proof-history > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+:root[data-look="new"] .report-layout .remediation-proof-history span {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+:root[data-look="new"] .report-layout .remediation-proof-history strong {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 400;
+}
+
+:root[data-look="new"] .report-layout .issue-board-more {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin: 12px 0 0;
+}
+
+/* Checkout return and cancel notes: a quiet strip, not a second hero. */
+:root[data-look="new"] .report-layout .fix-status-panel {
+  background: var(--surface-well);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  padding: 16px 20px;
+}
+
+:root[data-look="new"] .report-layout .fix-status-panel h2 {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.4;
+  margin: 2px 0 4px;
+}
+
+:root[data-look="new"] .report-layout .fix-status-panel p {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] .report-layout > .form-message {
+  background: var(--surface-well);
+  border: 0;
+  border-radius: 8px;
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0;
+  padding: 12px 20px;
+}
+
+/* Exports inside the report menu read as menu items, not boxed buttons. */
+:root[data-look="new"] .report-menu-panel .table-export {
+  display: grid;
+  gap: 1px;
+  padding: 8px 0 4px;
+}
+
+:root[data-look="new"] .report-menu-panel .table-export-title {
+  color: var(--ink-3);
+  font-size: 12px;
+  padding: 0 10px 4px;
+}
+
+:root[data-look="new"] .report-menu-panel .table-export-button {
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  justify-content: flex-start;
+  min-height: 36px;
+  padding: 0 10px;
+  text-align: start;
+  width: 100%;
+}
+
+:root[data-look="new"] .report-menu-panel .table-export-button:hover {
+  background: var(--surface-well);
+}
+
+/* Locked report: the stakes read as body copy. */
+:root[data-look="new"] .rnl-teaser-stakes,
+:root[data-look="new"] .rnl-teaser-stakes p {
+  line-height: 1.5;
+}
+
+/* Data tables inside report tabs follow the shared table: 12px headers, 44px rows, ink figures. */
+:root[data-look="new"] .report-layout .report-tab-panel .search-performance-table :is(th, td) {
+  border-bottom-color: var(--line-2);
+  height: 44px;
+  padding: 0 12px;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .search-performance-table :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .search-performance-table thead th {
+  border-bottom-color: var(--line-1);
+  color: var(--ink-3);
+  font-weight: 500;
+  height: 32px;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .search-performance-table tbody th {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .search-performance-table .score-tone {
+  color: var(--ink);
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .segment-name {
+  font-weight: 500;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .segment-worst {
+  color: var(--ink-2);
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .search-performance-table .is-live {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .severity-filter {
+  justify-self: start;
+  width: fit-content;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .report-layout .issue-board-summary {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  :root[data-look="new"] .report-layout .issue-board-summary .issue-board-title {
+    flex: 1 1 calc(100% - 40px);
+  }
+
+  :root[data-look="new"] .report-layout .issue-board-summary > .status-pill {
+    font-size: 13px;
+    min-width: 0;
+    order: 1;
+  }
+
+  :root[data-look="new"] .report-layout .issue-board-summary .issue-board-meta {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    order: 1;
+    width: auto;
+  }
+}

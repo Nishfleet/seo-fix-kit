@@ -421,7 +421,7 @@ export function TeamRepairBoard({ report }) {
       </div>
 
       <div className="team-board-summary">
-        <Metric label="Problems" value={boardCounts.total} />
+        <Metric label="Page fixes" value={boardCounts.total} />
         <Metric label="Drafted" value={boardCounts.drafted} />
         <Metric label="Approved" value={boardCounts.approved} />
         <Metric label="Fixed" value={boardCounts.fixed} />
@@ -883,6 +883,11 @@ export function TeamRepairBoard({ report }) {
                 </details>
               </div>
             ))}
+            {visibleIssues.length > shownIssues.length && (
+              <p className="quiet-note issue-board-more">
+                {`Showing the first ${shownIssues.length} of ${visibleIssues.length}. Download CSV has them all.`}
+              </p>
+            )}
             {selected.size > 0 && (
               <Suspense fallback={null}>
                 <BulkBar

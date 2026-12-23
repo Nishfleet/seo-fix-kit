@@ -1597,6 +1597,9 @@ test("the busy report in the new look keeps the list in view and counts history 
   await expect(collections).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("tab", { name: /^To fix \d+$/ })).not.toHaveText(/To fix\s*8$/);
   await collections.click();
+  await page.locator(".rnl-pill-summary").first().click();
+  await expect(page.getByRole("group", { name: "Severity" }).getByRole("button", { name: /^All\s*8$/ })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await page
     .getByRole("button", { name: /Canonical tag points to the staging site/ })
@@ -1612,6 +1615,10 @@ test("the busy report in the new look keeps the list in view and counts history 
     .allInnerTexts();
   const numbers = scores.map(Number).filter(Number.isFinite);
   expect(numbers.slice(0, 20)).toEqual([...numbers.slice(0, 20)].sort((a, b) => a - b));
+  const pagesPanel = page.getByRole("tabpanel", { name: /^Pages/ });
+  await expect(pagesPanel.getByText(/^1–50 of [\d,]+ pages$/)).toBeVisible();
+  await pagesPanel.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(pagesPanel.getByText(/^51–100 of [\d,]+ pages$/)).toBeVisible();
 
   await page.getByRole("tab", { name: /^History/ }).click();
   const checks = page.getByRole("table", { name: "Each check of this site, newest first" });
