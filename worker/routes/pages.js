@@ -2138,7 +2138,7 @@ const LOST_PAGE_STYLE = `      main { margin: 0 auto; max-width: 1120px; min-wid
       .result-fix { color: var(--ink-muted); font-size: 14px; }
       .result-fix strong { color: var(--ink); font-weight: 600; }
       @media (max-width: 860px) { .lost { grid-template-columns: 1fr; } .result { margin: 0; } }
-      @media (max-width: 520px) { .links { align-items: stretch; flex-direction: column; } .links .btn { width: 100%; } }
+      @media (max-width: 520px) { .links { align-items: stretch; flex-direction: column; } .links .btn { width: 100%; } .result-bar { gap: 6px; padding: 12px; } .result-bar span { white-space: nowrap; } .result-body { padding: 14px; } .result-row { padding: 10px 12px; } .result-row code { overflow-wrap: anywhere; white-space: normal; } }
 `;
 
 // upstream: https://developers.cloudflare.com/workers/static-assets/routing/ — Cloudflare serves dist/404.html for unknown paths when "not_found_handling" is "404-page".
