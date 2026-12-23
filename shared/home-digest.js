@@ -1,3 +1,4 @@
+import { fixNextList } from "./fix-order.js";
 import { countToFix, issuePatternKey, scoreFindingKey, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
 
 const LIST_LIMIT = 5;
@@ -145,6 +146,7 @@ export function buildHomeDigest(report, previous = null, delta = null) {
   const earlier = previous?.id ? previous : null;
   return {
     toFix: countToFix(report),
+    fixNext: fixNextList(report),
     gains: planGains(report),
     pageStates: pageStates(report, earlier),
     topLosers: topLosers(report),

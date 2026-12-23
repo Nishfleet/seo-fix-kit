@@ -1136,6 +1136,10 @@
   padding-inline-end: 0;
 }
 
+:root[data-look="new"] .nl-table td.nl-bad {
+  color: var(--bad);
+}
+
 :root[data-look="new"] .nl-table .nl-num {
   font-variant-numeric: tabular-nums;
   text-align: end;
