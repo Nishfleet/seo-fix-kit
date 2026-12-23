@@ -22,7 +22,9 @@ import { shortDate } from "../../lib/look-date.js";
 
 import { Sparkline } from "../../components/Sparkline.jsx";
 import Sentence from "../../components/Sentence.jsx";
+import { EmptyState as LookEmptyState } from "../../components/look/Look.jsx";
 import "./sites.css";
+import "./sites-new.css";
 
 const GoogleDataCard = lazy(() =>
   import("./GoogleDataCard.jsx").then((module) => ({ default: module.GoogleDataCard }))
@@ -375,9 +377,9 @@ function Verification({ site }) {
   );
 }
 
-function scheduleLine(monitor) {
-  if (monitor.lastRunAt || !monitor.nextRunAt) return auditScheduleDetail(monitor);
-  return `Next check ${formatDate(monitor.nextRunAt)}.`;
+function scheduleLine(monitor, formatDay = formatDate) {
+  if (monitor.lastRunAt || !monitor.nextRunAt) return auditScheduleDetail(monitor, formatDay);
+  return `Next check ${formatDay(monitor.nextRunAt)}.`;
 }
 
 function SourceRow({ title, detail, state = null, children }) {
@@ -489,6 +491,8 @@ function SiteOverview({ entry }) {
 }
 
 function SiteReports({ entry }) {
+  const newLook = useNewLook();
+  const day = newLook ? shortDate : formatDate;
   const points = [...(entry.progress?.points || [])].reverse();
   if (!points.length) return <EmptyState icon="file">No reports for this site yet.</EmptyState>;
   return (
@@ -504,13 +508,13 @@ function SiteReports({ entry }) {
             <span role="cell" className="app-table-primary">
               {point.reportPath ? (
                 <Link className="app-table-rowlink" to={point.reportPath}>
-                  {formatDate(point.createdAt)}
+                  {day(point.createdAt)}
                 </Link>
               ) : (
-                formatDate(point.createdAt)
+                day(point.createdAt)
               )}
             </span>
-            <span role="cell" className={scoreClass(point.score, "app-table-num")}>
+            <span role="cell" className={newLook ? "app-table-num" : scoreClass(point.score, "app-table-num")}>
               {point.score}
             </span>
             <span role="cell" className="app-table-num">
@@ -578,6 +582,7 @@ function SiteSettings({ entry, accountData, ...props }) {
   const { onScheduleCreate, onScheduleDelete, onSiteRemove, onSiteVerify, scheduleMessage, scheduleStatus } = props;
   const { siteMessage, siteStatus } = props;
   const navigate = useNavigate();
+  const newLook = useNewLook();
   const monitoring = accountData?.monitoring || {};
   const monitoringLocked = monitoring.status === "plan_required" || monitoring.limit === 0;
   const uptimeIncluded = Boolean(accountData?.uptimeAlerts?.included);
@@ -595,7 +600,9 @@ function SiteSettings({ entry, accountData, ...props }) {
           <>
             <p>
               {`Checked ${monitor.cadenceLabel?.toLowerCase() || "weekly"}.`}{" "}
-              {monitor.maxPages > 1 || site ? scheduleLine(monitor) : `Checks ${monitor.targetUrl} every week.`}
+              {monitor.maxPages > 1 || site
+                ? scheduleLine(monitor, newLook ? shortDate : formatDate)
+                : `Checks ${monitor.targetUrl} every week.`}
             </p>
             <p className="site-setting-note">{uptimeDetail(monitor, uptimeIncluded)}</p>
             <p className="site-setting-note">{keyPageDetail(monitor, accountData?.keyPageWatch)}</p>
@@ -742,6 +749,16 @@ function SitePage({ host, ...props }) {
         status === "error" ? null : (
           <SkeletonRows rows={3} label="Loading this site" />
         )
+      ) : !entry && newLook ? (
+        <LookEmptyState
+          action={
+            <Link className="app-button-secondary" to="/beta/sites">
+              See your sites
+            </Link>
+          }
+          text={`Add ${host} on the Sites page to see its score and pages here.`}
+          title="Not one of your sites"
+        />
       ) : !entry ? (
         <EmptyState icon="browser">
           <Sentence

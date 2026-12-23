@@ -38,3 +38,46 @@ test("Settings in the new look: appearance sits in General, and deleting the acc
   await expect(page.getByRole("heading", { name: "Integrations" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Set up" }).first()).toBeVisible();
 });
+
+test("Sites in the new look: the add form is the empty state, an unknown host gets one way back, and a site's tabs read cleanly", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "sites-new");
+  await page.addInitScript(() => localStorage.setItem("seofixkit-look", "new"));
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+
+  await page.goto("/beta/sites");
+  await expect(page.getByRole("heading", { name: "Add a site" })).toBeVisible();
+  await expect(page.getByText("No sites yet")).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "One site" })).toHaveCSS("height", "28px");
+
+  await page.goto("/beta/sites/nobody-owns.example");
+  await expect(page.getByText("Not one of your sites")).toBeVisible();
+  await expect(page.getByRole("link", { name: "See your sites" })).toBeVisible();
+
+  await request.post("/__e2e/site", { data: { ownerEmail: email, host: "orbitbikes.example" } });
+  for (const daysAgo of [8, 1])
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score: 60, daysAgo, reportUrl: "https://orbitbikes.example/" }
+    });
+  await page.goto("/beta/sites/orbitbikes.example");
+  await page.getByRole("tab", { name: /^Reports/ }).click();
+  const firstDate = page
+    .getByRole("table", { name: "Reports for this site" })
+    .getByRole("row")
+    .nth(1)
+    .getByRole("cell")
+    .first();
+  await expect(firstDate).toHaveText(/^\d{1,2} [A-Z][a-z]{2}( \d{4})?$/);
+
+  await page.getByRole("tab", { name: "Connections" }).click();
+  const row = page.getByRole("button", { name: /^CallRail/ });
+  await row.click();
+  await expect(row).toHaveAttribute("aria-current", "true");
+});

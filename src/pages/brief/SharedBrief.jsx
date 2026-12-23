@@ -6,6 +6,8 @@ import { BriefNotes, BriefPlan, LiveScore } from "../report/BriefScore.jsx";
 import { DraftConflict, DraftVersions } from "../report/DraftVersions.jsx";
 import "../../app.css";
 import { formatDay } from "../../lib/format.js";
+import { useNewLook } from "../../lib/new-look.js";
+import "./brief-new.css";
 
 const SAVE_DELAY_MS = 1500;
 
@@ -18,6 +20,7 @@ const tokenFromPath = (pathname) => pathname.match(/^\/beta\/brief\/([a-f0-9]{40
 export default function SharedBrief({ pathname }) {
   const token = tokenFromPath(pathname);
   const base = `/api/brief-shares/${token}`;
+  const newLook = useNewLook();
   const [state, setState] = useState({ status: token ? "loading" : "error", error: "", data: null });
   const [draft, setDraft] = useState({ title: "", body: "" });
   const [saved, setSaved] = useState("");
@@ -115,7 +118,13 @@ export default function SharedBrief({ pathname }) {
         </a>
         {data && <span className="beta-eyebrow">{editable ? "Shared to write" : "Shared to view"}</span>}
       </header>
-      {state.status === "error" ? (
+      {state.status === "error" && newLook ? (
+        <section className="shared-brief-unavailable">
+          <h1>Brief unavailable</h1>
+          <p role="status">{state.error || "This link isn’t right. Ask the sender for a new one."}</p>
+          <a href="/">Go to SEO Fix Kit</a>
+        </section>
+      ) : state.status === "error" ? (
         <section className="app-card">
           <h1>Brief unavailable</h1>
           <StatusMessage tone="error">

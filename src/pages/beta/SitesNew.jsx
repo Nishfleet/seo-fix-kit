@@ -77,15 +77,17 @@ export function SitesListNew({
           </Panel>
         )
       ) : !entries.length ? (
-        <Panel>
-          <Card>
-            <EmptyState
-              minHeight={200}
-              text="Add your first site above. Its first check runs straight away."
-              title="No sites yet"
-            />
-          </Card>
-        </Panel>
+        addPanel ? null : (
+          <Panel>
+            <Card>
+              <EmptyState
+                minHeight={200}
+                text="Add your first site above. Its first check runs straight away."
+                title="No sites yet"
+              />
+            </Card>
+          </Panel>
+        )
       ) : showBands ? (
         <Panel>
           <Card className="nl-home-focal">
