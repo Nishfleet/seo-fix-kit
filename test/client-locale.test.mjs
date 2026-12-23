@@ -537,7 +537,7 @@ test("a German portal report has no English left in the score block, audit histo
     discussion([{ issueId: "f1", authorKind: "client", createdAt: "2026-12-21T10:00:00Z", body: "Geht das?" }])
   );
   const text = html
-    .replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, "")
+    .replace(/<(style|script)\b[\s\S]*?<\/\1[^>]*>/gi, "")
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ");
   for (const english of [
@@ -651,7 +651,7 @@ test("a German proposal, portal home and intake form leave no English in their o
   const locale = { language: "de", locale: "de", timeZone: "Europe/Berlin" };
   const visible = (html) =>
     html
-      .replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, "")
+      .replace(/<(style|script)\b[\s\S]*?<\/\1[^>]*>/gi, "")
       .replace(/<[^>]+>/g, " ")
       .replace(/\s+/g, " ");
   const proposal = visible(
