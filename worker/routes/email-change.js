@@ -10,8 +10,8 @@ const EmailChangeBody = body({ newEmail: z.string().trim().min(3).max(254) });
 async function startEmailChange(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
-  if (access.accessMode === "founder-override") {
-    return jsonNoStore({ error: "Founder sessions can't change an account's email." }, 403);
+  if (access.accessMode === "founder-override" || access.accessMode === "support") {
+    return jsonNoStore({ error: "Founder and support sessions can't change an account's email." }, 403);
   }
   const parsed = await parseJsonBody(request, EmailChangeBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);

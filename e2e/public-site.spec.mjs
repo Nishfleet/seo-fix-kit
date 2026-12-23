@@ -600,9 +600,14 @@ test.describe("new public look", () => {
     await page.goto("/press?look=new");
     const cards = page.locator("main .brand-previews a");
     expect(await cards.count()).toBeGreaterThanOrEqual(5);
-    const loaded = await page
-      .locator("main .brand-previews img")
-      .evaluateAll((images) => images.every((image) => image.complete && image.naturalWidth > 0));
+    const loaded = await page.locator("main .brand-previews img").evaluateAll(async (images) => {
+      for (const image of images) {
+        image.loading = "eager";
+        image.scrollIntoView();
+      }
+      await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
+      return images.every((image) => image.complete && image.naturalWidth > 0);
+    });
     expect(loaded).toBe(true);
   });
 
