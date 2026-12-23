@@ -153,7 +153,7 @@ test("the status page ignores sign-in email failures older than an hour", async 
 test("the funnel beacon records the page steps the browser sends", async () => {
   const { env, db } = makeEnv();
   for (const step of ["beta_view", "beta_input"]) {
-    const response = await post(env, "/api/access/track", { step, funnelKey: "page1" }, { contentType: "text/plain" });
+    const response = await post(env, "/api/access/track", { step, funnelKey: "page1" });
     assert.equal(response.status, 204, step);
   }
   assert.deepEqual(
@@ -174,12 +174,7 @@ test("the funnel beacon refuses server-only steps and stores nothing", async () 
     "audit_started",
     "made_up"
   ]) {
-    const response = await post(
-      env,
-      "/api/access/track",
-      { step, funnelKey: "server1", email: "someone@example.com" },
-      { contentType: "text/plain" }
-    );
+    const response = await post(env, "/api/access/track", { step, funnelKey: "server1", email: "someone@example.com" });
     assert.equal(response.status, 400, step);
   }
   assert.equal(db.rows("SELECT id FROM access_events").length, 0);
