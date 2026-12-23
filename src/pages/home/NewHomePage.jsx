@@ -115,9 +115,20 @@ export function NewHomePage() {
       input.focus();
     };
     document.addEventListener("invalid", invalid, true);
-    const anchor = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (anchor) requestAnimationFrame(() => anchor.scrollIntoView());
+    const land = (event) => {
+      const anchor = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (!anchor) return;
+      const form = anchor.id === "get-started";
+      if (event && !form) return;
+      requestAnimationFrame(() => {
+        (form ? document.getElementById("final-title") || anchor : anchor).scrollIntoView();
+        if (form) document.getElementById("email")?.focus({ preventScroll: true });
+      });
+    };
+    land();
+    window.addEventListener("hashchange", land);
     return () => {
+      window.removeEventListener("hashchange", land);
       document.removeEventListener("invalid", invalid, true);
       delete root.dataset.theme;
     };

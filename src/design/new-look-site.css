@@ -3283,3 +3283,77 @@
 :root[data-look="new"] body:has(.site-header) main .check-form ~ .check-example {
   margin-top: 28px;
 }
+
+/* Round 14. */
+/* The sticky header sits inside the old scroll padding, so focusing a header item scrolled the page up. Offset anchor and focus targets in the content instead. */
+:root[data-look="new"]:has(body .site-header),
+:root[data-look="new"]:has(body .site-header):has(.side-nav:not(.side-help)) {
+  scroll-padding-top: 0;
+}
+
+:where(:root[data-look="new"] body:has(.site-header) main)
+  :where([id], a, button, input, select, textarea, summary, [tabindex]) {
+  scroll-margin-top: calc(var(--header-height) + 16px);
+}
+
+@media (max-width: 1000px) {
+  :where(:root[data-look="new"] body:has(.side-nav:not(.side-help)) main)
+    :where([id], a, button, input, select, textarea, summary, [tabindex]) {
+    scroll-margin-top: calc(var(--header-height) + 72px);
+  }
+}
+
+:root[data-look="new"]
+  body:has(.site-header)
+  main
+  :is(.check-list > li, .demo-issue-body, .demo-score-fold, .check-example-note, .split-note) {
+  max-width: 68ch;
+}
+
+/* Anything already on screen when the page loads shows at full strength, not mid-fade. */
+:root[data-look="new"] main.hero-light > [data-seen] {
+  animation: none;
+}
+
+/* A pass that still has things to check reads neutral, not green. */
+:root[data-look="new"] body:has(.site-header) main .tool-notes:has(.note-warn) ~ .verdict-ok {
+  background: var(--surface-well);
+  border-color: var(--line);
+}
+:root[data-look="new"] body:has(.site-header) main .tool-notes:has(.note-warn) ~ .verdict-ok .verdict-headline span {
+  display: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .vs-strengths:is(div, section, ul) {
+  align-items: stretch;
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main :is(.growth-crumbs, .hero-crumb, .help-crumb, .issue-crumb) a {
+    padding-block: 12px;
+  }
+
+  :root[data-look="new"] :is(.site-footer, .site-foot) a.brand {
+    align-items: center;
+    display: inline-flex;
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 400px) {
+  :root[data-look="new"] body:has(.site-header) main .tool-code-bar {
+    flex-wrap: wrap;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .tool-code-bar > span:first-child {
+    flex: 1 1 auto;
+    min-width: max-content;
+  }
+}
+
+:root[data-look="new"]
+  body:has(.site-header)
+  main
+  :is(section:not([class]) > p, .demo-guards p, ul:not([class]) > li, .week-top > li) {
+  max-width: 68ch;
+}

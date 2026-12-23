@@ -1777,4 +1777,134 @@ test.describe("new public look", () => {
     await expect(toggle).toBeVisible();
     expect(await toggle.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(255, 255, 255)");
   });
+
+  test("on a phone one tap switches the open menu group", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "touch menu");
+    for (const path of ["/pricing?look=new", "/?look=new"]) {
+      await page.goto(path);
+      await page.waitForFunction(() => document.querySelector("#site-nav .site-nav-trigger"));
+      if (path === "/?look=new") await page.waitForFunction(() => document.querySelector("#site-nav[data-keys]"));
+      await page.waitForLoadState("load");
+      const tap = async (locator) => {
+        const box = await locator.boundingBox();
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      };
+      await page.locator(".site-menu-button").click();
+      const triggers = page.locator(".site-nav-trigger");
+      await expect(triggers.nth(0)).toBeVisible();
+      await tap(triggers.nth(0));
+      await expect(triggers.nth(0), path).toHaveAttribute("aria-expanded", "true");
+      await tap(triggers.nth(1));
+      await expect(triggers.nth(1), path).toHaveAttribute("aria-expanded", "true");
+      await expect(triggers.nth(0), path).toHaveAttribute("aria-expanded", "false");
+    }
+  });
+
+  test("focusing the sticky header doesn't scroll the page", async ({ page }) => {
+    for (const path of ["/pricing?look=new", "/?look=new"]) {
+      await page.goto(path);
+      await page.waitForFunction(() => document.querySelector(".site-header a"));
+      await page.evaluate(() => window.scrollTo(0, 1200));
+      await page.evaluate(() => document.querySelector(".site-header a").focus());
+      expect(await page.evaluate(() => window.scrollY), path).toBeGreaterThan(1100);
+    }
+  });
+
+  test("a link to the home sign-up shows its heading and puts the cursor in the email field", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/?look=new#get-started");
+    await page.waitForFunction(() => document.querySelector(".nh") && document.querySelector("#site-nav[data-keys]"));
+    await expect(page.locator("#email")).toBeFocused();
+    const header = await page.locator(".site-header").boundingBox();
+    const title = await page.locator("#final-title").boundingBox();
+    expect(title.y).toBeGreaterThanOrEqual(header.y + header.height);
+  });
+
+  test("sections on screen at load are fully drawn, not mid-fade", async ({ page, isMobile }) => {
+    test.skip(isMobile, "desktop viewport");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/check?look=new");
+    await page.waitForFunction(() => document.querySelector("main [data-seen]"));
+    const faded = await page.evaluate(
+      () =>
+        [...document.querySelectorAll("main.hero-light > *")]
+          .filter((node) => node.getBoundingClientRect().top < window.innerHeight)
+          .filter((node) => Number(getComputedStyle(node).opacity) < 1).length
+    );
+    expect(faded).toBe(0);
+  });
+
+  test("running text keeps a readable line length on wide screens", async ({ page, isMobile }) => {
+    test.skip(isMobile, "desktop viewport");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    for (const [path, selector] of [
+      ["/shopify-seo-audit", "main .check-list > li"],
+      ["/proof", "main section:not([class]) > p"],
+      ["/demo", "main ul:not([class]) > li"],
+      ["/check", "main .check-example-note"]
+    ]) {
+      await page.goto(`${path}?look=new`);
+      const widths = await page
+        .locator(selector)
+        .evaluateAll((nodes) =>
+          nodes.map((node) => node.getBoundingClientRect().width / parseFloat(getComputedStyle(node).fontSize))
+        );
+      expect(widths.length, path).toBeGreaterThan(0);
+      expect(Math.max(...widths), path).toBeLessThan(48);
+    }
+  });
+
+  test("integration pages list other integrations the way the index does", async ({ page }) => {
+    await page.goto("/integrations/shopify?look=new");
+    const labels = page.locator("main .row-list em");
+    await expect(labels.first()).toBeVisible();
+    expect(new Set(await labels.allTextContents())).toEqual(new Set(["Coming soon"]));
+  });
+
+  test.describe("redirect checker", () => {
+    test("a pass that still has things to check isn't shown in green", async ({ page }) => {
+      await page.route("**/api/tools/live", (route) =>
+        route.fulfill({
+          json: {
+            url: "http://shop.example/old",
+            finalUrl: "https://shop.example/shoes",
+            status: 200,
+            chain: [{ status: 302, from: "http://shop.example/old", to: "https://shop.example/shoes" }],
+            headers: {}
+          }
+        })
+      );
+      await page.goto("/tools/redirect-checker?look=new");
+      await page.getByLabel("Page URL").fill("http://shop.example/old");
+      await page.locator("[data-tool-run]").click();
+      const verdict = page.locator(".tool-preview.verdict");
+      await expect(verdict).toContainText("1 redirect, then 200");
+      const [red, green, blue] = (await verdict.evaluate((node) => getComputedStyle(node).backgroundColor))
+        .match(/\d+/g)
+        .map(Number);
+      expect(green - Math.max(red, blue)).toBeLessThan(6);
+      await expect(verdict.locator(".verdict-headline span")).toBeHidden();
+    });
+  });
+
+  test("comparison cards match heights and phone targets reach 40px", async ({ page, isMobile }) => {
+    if (!isMobile) {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto("/vs/semrush-site-audit?look=new");
+      const heights = await page
+        .locator("main .vs-strengths > div")
+        .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+      expect(heights.length).toBe(2);
+      expect(Math.abs(heights[0] - heights[1])).toBeLessThan(1);
+      return;
+    }
+    await page.goto("/glossary/llms-txt?look=new");
+    expect((await page.locator("main .growth-crumbs a").first().boundingBox()).height).toBeGreaterThanOrEqual(40);
+    expect((await page.locator(".site-foot a.brand").boundingBox()).height).toBeGreaterThanOrEqual(40);
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/tools/meta-tags?look=new");
+    const name = page.locator(".tool-code-bar > span").first();
+    await expect(name).toBeVisible();
+    expect(await name.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  });
 });
