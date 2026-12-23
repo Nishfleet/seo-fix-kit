@@ -520,6 +520,108 @@ test.describe("new public look", () => {
     }
   });
 
+  test("the open phone menu is a full sheet with its own button and a still page", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/pricing?look=new");
+    await page.locator("[data-site-menu]").click();
+    await expect(page.locator("#site-nav .nav-cta")).toBeVisible();
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe("hidden");
+    await page.locator("[data-site-menu]").click();
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe("hidden");
+  });
+
+  test("folds show one drawn open-and-close mark, never the browser's own triangle", async ({ page }) => {
+    for (const path of ["/methodology", "/demo", "/checks"]) {
+      await page.goto(`${path}?look=new`);
+      const plain = await page
+        .locator("main summary")
+        .evaluateAll((items) => items.filter((item) => getComputedStyle(item).listStyleType !== "none").length);
+      expect(plain, path).toBe(0);
+    }
+  });
+
+  test("the open phone menu's button shows a cross", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/pricing?look=new");
+    const button = page.locator("[data-site-menu]");
+    await button.click();
+    const mark = await button.evaluate((element) => {
+      const after = getComputedStyle(element, "::after");
+      return after.webkitMaskImage || after.maskImage;
+    });
+    expect(mark).toContain("M4 4l8 8M12 4l-8 8");
+    await expect(button.locator("svg")).toBeHidden();
+  });
+
+  test("the page check explains a missing or wrong address next to the field", async ({ page }) => {
+    await page.goto("/check?look=new");
+    await page.locator("#check-button").click();
+    const error = page.locator("#url-field-error");
+    await expect(error).toHaveText(/Enter the address of a public page/);
+    await expect(page.locator("#url-input")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("#url-input")).toHaveAttribute("aria-describedby", "url-field-error");
+    await page.fill("#url-input", "not a url");
+    await page.locator("#check-button").click();
+    await expect(error).toHaveText(/valid public website URL/);
+    await expect(page.locator("main .result .error-box")).toBeHidden();
+  });
+
+  test("breadcrumbs and inline reference links stay text, not cards", async ({ page }) => {
+    await page.goto("/issues/core-web-vitals?look=new");
+    await expect(page.locator("main .next-links")).toHaveCount(0);
+    await expect(page.locator("main .issue-crumb").getByRole("link").first()).toBeVisible();
+  });
+
+  test("related help is a plain list, not a row of boxes", async ({ page }) => {
+    await page.goto("/docs/first-audit?look=new");
+    const list = page.locator("main .help-cards.related-list");
+    await expect(list).toHaveCount(1);
+    const border = await list
+      .locator("li")
+      .first()
+      .evaluate((li) => getComputedStyle(li).borderLeftStyle);
+    expect(border).not.toBe("solid");
+  });
+
+  test("a CSV template previews as a table with the quoted cells kept whole", async ({ page }) => {
+    await page.goto("/templates/technical-seo-checklist?look=new");
+    const table = page.locator("main .csv-table");
+    await expect(table).toBeVisible();
+    const widths = await table
+      .locator("tr")
+      .evaluateAll((rows) => [...new Set(rows.map((row) => row.children.length))]);
+    expect(widths).toHaveLength(1);
+    await expect(page.locator("main .csv-note")).toHaveText(/^First \d+ of \d+ rows/);
+    await expect(page.locator("main pre.growth-preview")).toBeHidden();
+  });
+
+  test("the press kit shows each logo file as a picture", async ({ page }) => {
+    await page.goto("/press?look=new");
+    const cards = page.locator("main .brand-previews a");
+    expect(await cards.count()).toBeGreaterThanOrEqual(5);
+    const loaded = await page
+      .locator("main .brand-previews img")
+      .evaluateAll((images) => images.every((image) => image.complete && image.naturalWidth > 0));
+    expect(loaded).toBe(true);
+  });
+
+  test("each AI prompt has a labelled copy button", async ({ page }) => {
+    await page.goto("/ai-prompts?look=new");
+    const buttons = page.locator("main .prompt-list button");
+    expect(await buttons.count()).toBeGreaterThan(0);
+    await expect(buttons.first()).toHaveAttribute("aria-label", /^Copy: /);
+  });
+
+  test("API reference code samples can be reached and scrolled from the keyboard", async ({ page }) => {
+    await page.goto("/docs/api?look=new");
+    const blocks = page.locator("pre.api-code");
+    expect(await blocks.count()).toBeGreaterThan(0);
+    const unnamed = await blocks.evaluateAll(
+      (pres) => pres.filter((pre) => pre.tabIndex !== 0 || !pre.getAttribute("aria-label")).length
+    );
+    expect(unnamed).toBe(0);
+  });
+
   for (const width of [320, 768, 1024]) {
     test(`public pages fit a ${width}px screen without sideways scrolling`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });

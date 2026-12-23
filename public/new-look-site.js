@@ -771,31 +771,138 @@
     table.closest(".table-scroll").replaceWith(grid);
   };
 
+  const linkOnly = (para) => {
+    if (para.tagName !== "P" || para.className || !para.querySelector("a")) return false;
+    const rest = [...para.childNodes]
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => node.textContent)
+      .join("")
+      .replace(/[·,.|]|\b(or|and|see|vs)\b|\s/gi, "");
+    return !rest && [...para.children].every((child) => child.tagName === "A");
+  };
+
   const linkRows = () => {
     const sections = document.querySelectorAll("main > section:not(.hero):not(.site-cta), main > .band:not(.site-cta)");
     for (const section of sections) {
-      for (const para of section.querySelectorAll(":scope > p")) {
-        const links = [...para.querySelectorAll("a")];
-        if (!links.length || para.closest(".next-links")) continue;
-        const rest = [...para.childNodes]
-          .filter((node) => node.nodeType === Node.TEXT_NODE)
-          .map((node) => node.textContent)
-          .join("")
-          .replace(/[·,.|]|\b(or|and|see|vs)\b|\s/gi, "");
-        if (rest) continue;
-        if (links.length < 2 && para.previousElementSibling?.tagName !== "H2") continue;
-        const row = make("ul", { className: "next-links" });
+      const body = [...section.children].filter((child) => child.tagName !== "H2");
+      if (!body.length || section.querySelector(".next-links") || !body.every(linkOnly)) continue;
+      const row = make("ul", { className: "next-links" });
+      for (const link of body.flatMap((para) => [...para.querySelectorAll("a")])) {
+        const label = link.textContent.trim();
+        link.textContent = label.charAt(0).toUpperCase() + label.slice(1);
+        if (!label.endsWith("→")) link.append(make("span", { className: "next-arrow", ariaHidden: "true" }, "→"));
+        const item = make("li");
+        item.append(link);
+        row.append(item);
+      }
+      body[0].replaceWith(row);
+      body.slice(1).forEach((para) => para.remove());
+    }
+  };
+
+  const roundThree = () => {
+    const path = location.pathname.replace(/\/$/, "");
+    const nav = document.querySelector(".site-header #site-nav");
+    const headerCta = document.querySelector(".site-header .header-cta");
+    if (nav && headerCta && !nav.querySelector(".nav-cta")) {
+      const cta = make("a", { href: headerCta.href, className: "nav-cta" }, headerCta.textContent.trim());
+      nav.append(cta);
+    }
+    if (/^\/docs\/[^/]+$/.test(path)) document.querySelectorAll("main .band > .help-cards").forEach((list) => list.classList.add("related-list"));
+    const checkForm = document.querySelector("main #check-form");
+    if (checkForm && !checkForm.dataset.inline) {
+      checkForm.dataset.inline = "1";
+      checkForm.noValidate = true;
+      const input = checkForm.querySelector("input");
+      const note = make("p", { className: "field-error", id: "url-field-error", role: "alert" });
+      note.hidden = true;
+      checkForm.querySelector(".row")?.after(note);
+      const clear = () => {
+        note.hidden = true;
+        input.removeAttribute("aria-invalid");
+        input.removeAttribute("aria-describedby");
+      };
+      const show = (message) => {
+        note.textContent = message;
+        note.hidden = false;
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", "url-field-error");
+      };
+      checkForm.addEventListener(
+        "submit",
+        (event) => {
+          if (input.value.trim()) return clear();
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          show("Enter the address of a public page, like example.com/about.");
+          input.focus();
+        },
+        true
+      );
+      input.addEventListener("input", clear);
+      const result = document.querySelector("main .result");
+      if (result)
+        new MutationObserver(() => {
+          const error = result.querySelector(".error-box");
+          if (!error || !result.classList.contains("show")) return;
+          show(error.textContent.trim());
+          result.classList.remove("show");
+        }).observe(result, { attributes: true, childList: true, subtree: true });
+    }
+    const csv = document.querySelector("main pre.growth-preview");
+    if (csv && !csv.nextElementSibling?.classList.contains("csv-wrap") && /,/.test(csv.textContent.split("\n")[0])) {
+      const rows = csv.textContent
+        .trim()
+        .split("\n")
+        .slice(0, 13)
+        .map((line) => [...line.matchAll(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)].map((match) => match[1].replace(/^"|"$/g, "").replace(/""/g, '"')));
+      if (rows.every((row) => row.length === rows[0].length)) {
+        const table = make("table", { className: "csv-table" });
+        const head = table.createTHead().insertRow();
+        rows[0].forEach((cell) => head.append(make("th", { scope: "col" }, cell)));
+        const body = table.createTBody();
+        rows.slice(1).forEach((row) => {
+          const tr = body.insertRow();
+          row.forEach((cell) => tr.append(make("td", {}, cell)));
+        });
+        const wrap = make("div", { className: "table-scroll csv-wrap" });
+        wrap.append(table);
+        csv.after(wrap);
+        const total = csv.textContent.trim().split("\n").length - 1;
+        if (total > rows.length - 1) wrap.after(make("p", { className: "csv-note" }, `First ${rows.length - 1} of ${total} rows. The download has all of them.`));
+        csv.hidden = true;
+      }
+    }
+    if (path === "/press" && !document.querySelector(".brand-previews")) {
+      const links = [...document.querySelectorAll('main a[href*="/brand/"], main a[href$="/og-image.png"]')];
+      if (links.length) {
+        const grid = make("ul", { className: "brand-previews" });
         for (const link of links) {
           const item = make("li");
-          if (!link.textContent.trim().endsWith("→")) link.append(make("span", { className: "next-arrow", ariaHidden: "true" }, "→"));
-          item.append(link);
-          row.append(item);
+          const card = make("a", { href: link.href, className: /dark/.test(link.href) ? "on-dark" : "" });
+          card.append(make("img", { src: link.href, alt: "", loading: "lazy" }), document.createTextNode(link.textContent.trim().replace(/^./, (c) => c.toUpperCase())));
+          item.append(card);
+          grid.append(item);
         }
-        const before = para.previousElementSibling;
-        if (before?.classList.contains("next-links")) {
-          before.append(...row.children);
-          para.remove();
-        } else para.replaceWith(row);
+        links[0].closest("p, ul, section")?.after(grid);
+      }
+    }
+    if (path === "/ai-prompts") {
+      for (const list of document.querySelectorAll("main .band > .check-list")) {
+        if (list.classList.contains("prompt-list")) continue;
+        list.classList.add("prompt-list");
+        for (const item of list.children) {
+          const text = item.textContent.trim();
+          const button = make("button", { type: "button", className: "prompt-copy" }, "Copy");
+          button.setAttribute("aria-label", `Copy: ${text}`);
+          button.addEventListener("click", async () => {
+            await navigator.clipboard?.writeText(text).catch(() => {});
+            button.textContent = "Copied";
+            setTimeout(() => (button.textContent = "Copy"), 1600);
+          });
+          const span = make("span", {}, text);
+          item.replaceChildren(span, button);
+        }
       }
     }
   };
@@ -1002,6 +1109,7 @@
     checkNote();
     methodologyGroups();
     linkRows();
+    roundThree();
     const page = {
       "/small-business-seo-audit": smallBusiness,
       "/rendered-vs-static-seo-audit": renderedVsStatic,

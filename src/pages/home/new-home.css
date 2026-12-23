@@ -1175,8 +1175,9 @@
 
 .nh .home-also {
   color: var(--ink-2);
-  font-size: 14px;
-  margin-top: 20px !important;
+  font-size: 15px;
+  margin: 12px 0 16px;
+  max-width: 44ch;
 }
 
 /* Phones and narrow windows */
