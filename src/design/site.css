@@ -465,6 +465,19 @@
   color: var(--ink);
 }
 
+.next-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.next-links a {
+  font-weight: 600;
+}
+
 .site-cta {
   background:
     radial-gradient(70% 120% at 100% 0%, rgba(152, 240, 204, 0.16), transparent 60%),

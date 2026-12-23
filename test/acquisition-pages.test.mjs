@@ -20,6 +20,24 @@ test("docs, changelog and every comparison page render and are in the sitemap", 
   assert.match(await (await get("/docs")).text(), /id="api"/);
 });
 
+test("comparison pages, the free check, pricing and agencies link on to plans and the case study", async () => {
+  const nextLinks = (html) =>
+    [
+      ...(html.match(/<ul class="next-links">([\s\S]*?)<\/ul>/)?.[1] || "").matchAll(
+        /href="https:\/\/seofixkit\.com([^"]+)"/g
+      )
+    ].map((match) => match[1]);
+  for (const path of [...COMPARISONS.map((item) => `/vs/${item.slug}`), "/check"]) {
+    assert.deepEqual(nextLinks(await (await get(path)).text()), ["/pricing", "/proof"], path);
+  }
+  for (const path of ["/pricing", "/agencies"]) {
+    assert.deepEqual(nextLinks(await (await get(path)).text()), ["/proof"], path);
+  }
+  for (const path of ["/vs", "/docs", "/proof"]) {
+    assert.deepEqual(nextLinks(await (await get(path)).text()), [], path);
+  }
+});
+
 test("every help article renders as HTML and Markdown, is searchable, and is in the sitemap and llms files", async () => {
   const { HELP_ARTICLES, HELP_CATEGORIES } = await import("../shared/help-articles.js");
   const { SUPPORT_ANSWERS } = await import("../shared/support-answers.js");

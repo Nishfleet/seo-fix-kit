@@ -20,6 +20,7 @@ import {
   faqList,
   publicAssetHead,
   siteCtaBand,
+  nextStepLinks,
   siteFooter,
   siteHeader,
   socialImageMeta
@@ -563,6 +564,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
         <p>Questions people frequently ask about the free page check, each with a short answer.</p>
         ${faqList(checkFaq(teaser))}
       </section>
+      ${nextStepLinks(origin, "/check")}
       ${siteCtaBand(origin, {
         title: "After the check",
         text: "Create a free account to audit up to 1,000 pages and keep each report for 30 days. After you fix something, rerun the audit to confirm it worked.",
