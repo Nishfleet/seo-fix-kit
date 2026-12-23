@@ -221,9 +221,24 @@ const serviceLd = (origin, description, offers = null) => ({
 const ldBlock = (value) =>
   `<script type="application/ld+json">${JSON.stringify(value).replace(/</g, "\\u003c")}</script>`;
 
-const NEW_LOOK_HEAD_SCRIPT = `try{var q=new URLSearchParams(location.search).get("look"),k="seofixkit-look";if(q==="new")localStorage.setItem(k,"new");if(q==="old")localStorage.removeItem(k);if(localStorage.getItem(k)==="new"){var d=document,h=d.head,m=d.createElement("meta");d.documentElement.dataset.look="new";d.write('<link rel="stylesheet" href="/new-look-site.css">');m.name="robots";m.content="noindex, nofollow";h.appendChild(m);var j=d.createElement("script");j.src="/new-look-site.js";h.appendChild(j)}}catch(e){}`;
+const NEW_LOOK_HEAD_SCRIPT = `try{var q=new URLSearchParams(location.search).get("look"),k="seofixkit-look";if(q==="new")localStorage.setItem(k,"new");if(q==="old")localStorage.removeItem(k);if(localStorage.getItem(k)==="new"){var d=document,h=d.head,m=d.createElement("meta");d.documentElement.dataset.look="new";d.querySelectorAll('meta[name="theme-color"]').forEach(function(t){t.content="#ffffff"});d.write('<link rel="stylesheet" href="/new-look-site.css">');m.name="robots";m.content="noindex, nofollow";h.appendChild(m);var j=d.createElement("script");j.src="/new-look-site.js";h.appendChild(j)}}catch(e){}`;
 
-const publicAssetHead = (origin, { rum = true, chat = true } = {}) => `
+const LIGHT_PAGE_COLOR = "#fbfaf7";
+const DARK_PAGE_COLOR = "#070908";
+
+/** @param {boolean} followsDark */
+const themeColorMeta = (followsDark) =>
+  followsDark
+    ? `
+    <meta name="theme-color" content="${LIGHT_PAGE_COLOR}" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="${DARK_PAGE_COLOR}" media="(prefers-color-scheme: dark)" />`
+    : `
+    <meta name="theme-color" content="${LIGHT_PAGE_COLOR}" />`;
+
+const publicAssetHead = (
+  origin,
+  { rum = true, chat = true, followsDark = false } = {}
+) => `${themeColorMeta(followsDark)}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="${origin}/apple-touch-icon.png" sizes="180x180" />
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
@@ -2165,7 +2180,7 @@ function notFoundHtml(origin = "") {
     <title>Page not found - SEO Fix Kit</title>
     <meta name="description" content="${description}" />
     <meta name="robots" content="noindex, nofollow" />
-    <link rel="canonical" href="https://seofixkit.com/" />${publicAssetHead("https://seofixkit.com", { chat: false })}${SYSTEM_THEME_SCRIPT}
+    <link rel="canonical" href="https://seofixkit.com/" />${publicAssetHead("https://seofixkit.com", { chat: false, followsDark: true })}${SYSTEM_THEME_SCRIPT}
     <style>
 ${LOST_PAGE_STYLE}    </style>
   </head>
@@ -2215,7 +2230,7 @@ const errorPageHead = (title, description) => `
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(title)} - SEO Fix Kit</title>
     <meta name="description" content="${escapeHtml(description)}" />
-    <meta name="robots" content="noindex, nofollow" />${publicAssetHead("https://seofixkit.com", { rum: false, chat: false })}${SYSTEM_THEME_SCRIPT}
+    <meta name="robots" content="noindex, nofollow" />${publicAssetHead("https://seofixkit.com", { rum: false, chat: false, followsDark: true })}${SYSTEM_THEME_SCRIPT}
     <style>
 ${LOST_PAGE_STYLE}${ERROR_PAGE_STYLE}    </style>`;
 

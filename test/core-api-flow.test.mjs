@@ -515,6 +515,30 @@ test("an MCP client signs in through the browser and gets a key that works, once
   assert.match(resumed.headers.get("location"), /^\/oauth\/authorize\?.*code_challenge=.*&hop=1$/);
 
   const session = signIn(world, OWNER);
+  world.env.ASSETS = {
+    fetch: async () =>
+      new Response('<!doctype html><html><head></head><body><div id="root"></div></body></html>', {
+        headers: { "content-type": "text/html; charset=utf-8" }
+      })
+  };
+  const firstPaint = async (cookie) => {
+    const page = await call(world, "/beta/connect-ai", { headers: { cookie } });
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    return html.match(/<html\b[^>]* data-connect="([^"]*)"/)?.[1];
+  };
+  assert.equal(
+    await firstPaint(`sfk_mcp_oauth=${pending}`),
+    "Claude Code",
+    "signed out, the shell already names the app"
+  );
+  assert.equal(
+    await firstPaint(`sfk_beta_session=${session}; sfk_mcp_oauth=${pending}`),
+    "Claude Code",
+    "and so does the streamed signed-in shell"
+  );
+  assert.equal(await firstPaint(`sfk_beta_session=${session}`), "");
+  delete world.env.ASSETS;
   const consent = await call(world, `/oauth/authorize?${query}`, { session });
   assert.equal(consent.status, 200);
   assert.match(await consent.text(), /Connect Claude Code to SEO Fix Kit\?/);

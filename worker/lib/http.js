@@ -106,7 +106,7 @@ export const SCRIPT_NONCE_PLACEHOLDER = 'nonce="__SFK_NONCE__"';
 async function withScriptNonce(response) {
   const policy = response.headers.get("content-security-policy") || "";
   if (!policy || response.status === 204 || response.status === 304) return response;
-  if (/'nonce-/.test(policy)) return response;
+  if (/'(nonce|sha256|sha384|sha512)-/.test(policy)) return response;
   if (!(response.headers.get("content-type") || "").includes("text/html")) return response;
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const nonce = btoa(String.fromCharCode(...bytes));

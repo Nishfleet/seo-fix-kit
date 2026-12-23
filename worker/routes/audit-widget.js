@@ -20,7 +20,7 @@ import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { hasAgencyExtras, paidFeatureLockedResponse } from "../lib/paid-features.js";
 import { sendWorkerEmail } from "../lib/email.js";
 import { pushGhlLead } from "../lib/gohighlevel.js";
-import { jsonNoStore, secureHeaders } from "../lib/http.js";
+import { SCRIPT_NONCE_PLACEHOLDER, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { checkQuotaSet, requestNetworkHash } from "../lib/security.js";
 import { body, email, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { auditUrl } from "./audits.js";
@@ -190,6 +190,8 @@ async function notifyOwner(env, origin, widget, lead, problems) {
   });
 }
 
+const WIDGET_MIN_SUBMIT_MS = 1200;
+
 export function widgetCheckHandler({ audit = auditUrl, isPrivateHost = resolvesToPrivateAddress } = {}) {
   return (request, env, params, origin, ctx) => checkForWidget(request, env, params, origin, ctx, audit, isPrivateHost);
 }
@@ -202,8 +204,8 @@ async function checkForWidget(request, env, params, origin, ctx, audit, isPrivat
   const parsed = await parseJsonBody(request, WidgetCheckBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const input = parsed.data;
-  if (input.company || (input.timeToSubmitMs > 0 && input.timeToSubmitMs < 1200)) {
-    return jsonNoStore({ error: "Please try again." }, 400);
+  if (input.company || (input.timeToSubmitMs > 0 && input.timeToSubmitMs < WIDGET_MIN_SUBMIT_MS)) {
+    return jsonNoStore({ error: "That was quick. Press Check my site again." }, 400);
   }
   const validated = validatePublicCheckUrl(input.url);
   if (!validated.ok) return jsonNoStore({ error: validated.error, field: "url" }, 400);
@@ -398,6 +400,8 @@ export function widgetPageHtml(origin, { id, brand }) {
         clearInvalid();
         button.disabled = true;
         button.textContent = "Checking your site…";
+        const early = ${WIDGET_MIN_SUBMIT_MS + 100} - (Date.now() - startedAt);
+        if (early > 0) await new Promise((done) => setTimeout(done, early));
         try {
           const response = await fetch("/api/embed/${id}/check", {
             method: "POST",
@@ -471,8 +475,24 @@ export function widgetNoticeHtml({ title, body }) {
 </html>`;
 }
 
-/** @param {Record<string, string>} extra */
-function frameableHeaders(extra) {
+/** @param {string} html a page with its nonce placeholders taken out, so a 304 can repeat the 200's policy exactly
+ * @returns {Promise<string>} a script-src source list with the SHA-256 of every inline script in the page
+ */
+async function inlineScriptHashes(html) {
+  const sources = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map((match) => match[1]);
+  const hashes = await Promise.all(
+    sources.map(async (source) => {
+      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source)));
+      return `'sha256-${btoa(String.fromCharCode(...digest))}'`;
+    })
+  );
+  return [...new Set(hashes)].join(" ");
+}
+
+/** @param {Record<string, string>} extra
+ * @param {string} [scriptSrc]
+ */
+function frameableHeaders(extra, scriptSrc = "") {
   const headers = secureHeaders({
     "content-type": "text/html; charset=utf-8",
     "x-robots-tag": "noindex, nofollow",
@@ -481,7 +501,9 @@ function frameableHeaders(extra) {
   headers.delete("x-frame-options");
   headers.set(
     "content-security-policy",
-    "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors *"
+    scriptSrc
+      ? `default-src 'self'; script-src ${scriptSrc}; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors *`
+      : "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors *"
   );
   return headers;
 }
@@ -512,12 +534,12 @@ export async function showWidgetPage(request, env, params, origin) {
     );
   }
   const brand = await ownerBranding(env, widget.owner_email);
-  const html = widgetPageHtml(origin, { id: widget.id, brand });
+  const html = widgetPageHtml(origin, { id: widget.id, brand }).replaceAll(` ${SCRIPT_NONCE_PLACEHOLDER}`, "");
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(html)));
   const etag = `W/"${[...digest.slice(0, 12)].map((byte) => byte.toString(16).padStart(2, "0")).join("")}"`;
   const cache = { "cache-control": "no-cache", etag };
   const seen = (request.headers.get("if-none-match") || "").split(",").map((tag) => tag.trim());
-  const headers = frameableHeaders(cache);
+  const headers = frameableHeaders(cache, await inlineScriptHashes(html));
   if (seen.includes(etag) || seen.includes(etag.slice(2))) return new Response(null, { status: 304, headers });
   return new Response(html, { headers });
 }

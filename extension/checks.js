@@ -148,6 +148,7 @@ export function pageChecks(facts) {
   else add("good", `Title, ${title.length} characters`, title);
   if (facts.titleCount > 1) add("warn", `${facts.titleCount} title tags, keep one`);
   if (facts.description === null) add("warn", "No meta description");
+  else if (!facts.description.trim()) add("warn", "Meta description is empty");
   else if (facts.description.length > 160)
     add("warn", `Meta description is ${facts.description.length} characters, aim for 70 to 160`, facts.description);
   else if (facts.description.length < 70)

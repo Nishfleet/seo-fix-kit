@@ -136,11 +136,12 @@ export function BetaApp() {
   const pendingConnect = useQuery({
     queryKey: queryKeys.pendingConnect,
     queryFn: fetchPendingConnect,
+    initialData: () => document.documentElement.dataset.connect,
     enabled: onConnect,
     retry: false,
     staleTime: Infinity
   });
-  const connectingApp = onConnect ? pendingConnect.data || "" : null;
+  const connectingApp = onConnect ? (pendingConnect.isError ? "" : pendingConnect.data) : null;
   const accessToken = inviteParams.get("access") || "";
   const hasInviteParam = inviteParams.has("invite");
   const queryClient = useQueryClient();

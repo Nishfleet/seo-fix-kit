@@ -48,6 +48,17 @@ test("the funnel refuses a window that is not a whole number from 1 to 90, and d
   }
   const missing = await call("GET", "/admin/funnel");
   assert.equal((await missing.json()).windowDays, 7);
+  const quiet = world();
+  quiet.db.seed("access_events", { step: "beta_submit", created_at: ago(0.5) });
+  const empty = await (await quiet.call("GET", "/admin/funnel?windowDays=7")).json();
+  assert.equal(empty.steps.beta_view, 0);
+  assert.equal(empty.steps.beta_submit, 1);
+  assert.ok(
+    Object.values(empty.conversionPct).every((value) => value === null),
+    "no page views means no conversion rate, not 0%"
+  );
+  const counted = await (await call("GET", "/admin/funnel?windowDays=90")).json();
+  assert.equal(counted.conversionPct.beta_view, 100);
   for (const query of ["abc", "-5", "0", "2.5", "91", "1e400", "99999999999999999999"]) {
     const response = await call("GET", `/admin/funnel?windowDays=${query}`);
     assert.equal(response.status, 400, query);

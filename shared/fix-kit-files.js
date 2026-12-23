@@ -6,6 +6,7 @@ import { fixTopic, frameworkGuide, verifyCommand, whereToFix } from "./fix-guida
 import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
 import { lineDiff, rewriteRobots } from "./robots-rewrite.js";
 import { clipAtWord, csv, plural, slug } from "./text.js";
+import { pathHeading } from "./snippet-builders.js";
 import { withFreshSnippets } from "./fresh-snippets.js";
 import { reportExportFilename } from "./table-csv.js";
 import { extractionCsvRows } from "./custom-extraction.js";
@@ -295,36 +296,60 @@ function robotsFile(report = {}) {
 
 const LLMS_SUMMARY_TODO = "TODO: one sentence on what the site offers and who it is for.";
 
+const TITLE_PARTS = /\s[|\-–—]\s/;
+
+/** @param {string} text */
+const squashName = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+/** @param {string} title
+ * @param {string} name
+ * @returns {string} the title without the site name, with any pipe as an en dash
+ */
+function titleWithoutBrand(title, name) {
+  const brand = squashName(name);
+  const parts = title.split(TITLE_PARTS).map((part) => part.trim());
+  const kept = brand ? parts.filter((part) => squashName(part) !== brand) : parts;
+  return kept
+    .join(" – ")
+    .replace(/\s*\|\s*/g, " – ")
+    .trim();
+}
+
+/** @param {string} url */
+function llmsPathOf(url) {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return url;
+  }
+}
+
 function llmsFile(report = {}) {
   if (report.llmsTxt?.ok) return null;
   const first = report.pages?.[0]?.rendered || {};
   const summaries = (report.pageSummaries || []).filter((page) => page.status >= 200 && page.status < 300);
   const home = summaries.find((page) => page.url === report.url) || summaries[0] || {};
-  const seen = new Map();
-  for (const page of summaries) {
-    const title = String(page.title || "").trim();
-    if (title) seen.set(title, (seen.get(title) || 0) + 1);
-  }
-  const pathOf = (url) => {
-    try {
-      return new URL(url).pathname;
-    } catch {
-      return url;
-    }
-  };
-  const links = summaries
-    .filter((page) => String(page.title || "").trim())
-    .slice(0, 25)
-    .map((page) => {
-      const title = page.title.trim().replace(/\|/g, "-");
-      return `${seen.get(page.title.trim()) > 1 ? `${title} (${pathOf(page.url)})` : title} | ${page.url}`;
-    })
-    .join("\n");
   const title = first.title || home.title || "";
   const name =
     String(first.openGraph?.siteName || "").trim() ||
-    title.split(/\s[|\-–—]\s/)[0].trim() ||
+    title.split(TITLE_PARTS)[0].trim() ||
     reportHostname(report).replace(/^www\./, "");
+  const listed = summaries.filter((page) => String(page.title || "").trim()).slice(0, 25);
+  const titled = listed.map((page) => titleWithoutBrand(String(page.title).trim(), name));
+  const seen = new Map();
+  for (const text of titled) if (text) seen.set(text, (seen.get(text) || 0) + 1);
+  const links = listed
+    .map((page, index) => {
+      const path = llmsPathOf(page.url);
+      const h1 = String(page.h1 || "")
+        .replace(/\s+/g, " ")
+        .replace(/\|/g, "–")
+        .trim();
+      const unique = titled[index] && seen.get(titled[index]) === 1 ? titled[index] : "";
+      const label = unique || (path === "/" ? "Home" : h1 || pathHeading(page.url) || titled[index] || path);
+      return `${label} | ${page.url}`;
+    })
+    .join("\n");
   const summary =
     first.description || first.openGraph?.description || home.description || home.metaDescription || LLMS_SUMMARY_TODO;
   return {

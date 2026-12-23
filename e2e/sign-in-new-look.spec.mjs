@@ -64,6 +64,40 @@ test("signing in partway through connecting an app names the registered app, nev
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to SEO Fix Kit" })).toBeVisible();
 });
 
+test("the connect sign-in heading paints the app's name first and never changes after", async ({ page, request }) => {
+  await page.addInitScript(() => {
+    window.__headings = [];
+    const record = () => {
+      const heading = document.querySelector("h1");
+      const text = heading && getComputedStyle(heading).visibility !== "hidden" ? heading.textContent : "";
+      if (text && window.__headings.at(-1) !== text) window.__headings.push(text);
+    };
+    new window.MutationObserver(record).observe(document, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true
+    });
+  });
+  const asked = [];
+  page.on("request", (sent) => new URL(sent.url()).pathname === "/oauth/authorize/pending" && asked.push(sent.url()));
+  await page.route("**/oauth/authorize/pending", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await route.continue();
+  });
+  await startConnect(page, request, "Claude");
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in to connect Claude" })).toBeVisible();
+  await page.waitForTimeout(900);
+  expect(await page.evaluate(() => window.__headings)).toEqual(["Sign in to connect Claude"]);
+  expect(asked, "the name came with the page, so nothing is fetched").toEqual([]);
+
+  await page.context().clearCookies();
+  await page.goto("/beta/connect-ai");
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in to finish connecting" })).toBeVisible();
+  await page.waitForTimeout(900);
+  expect(await page.evaluate(() => window.__headings)).toEqual(["Sign in to finish connecting"]);
+});
+
 test("in the new look the sign-in page reads clearly in dark mode", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("seofixkit-appearance", "dark"));
   await page.goto("/beta?look=new");

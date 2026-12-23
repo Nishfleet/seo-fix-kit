@@ -16,6 +16,7 @@ import {
 import { badgeSvg, scoreCardHost, scoreCardHtml } from "../worker/routes/badges.js";
 import { friendlyCheckError } from "../worker/routes/public-check.js";
 import { plainPageHtml } from "../worker/lib/plain-page.js";
+import { withPendingConnect } from "../worker/lib/beta-shell.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -190,6 +191,18 @@ test("a brand colour change reaches the embedded widget on its next load, and an
   assert.equal(await same.text(), "");
   assert.equal(same.headers.get("x-frame-options"), null, "a 304 never adds a header that blocks framing");
   assert.match(same.headers.get("content-security-policy"), /frame-ancestors \*/);
+  const policy = first.headers.get("content-security-policy");
+  assert.equal(same.headers.get("content-security-policy"), policy, "a 304 keeps the 200's policy, not a weaker one");
+  const scriptSrc = policy.split(";").find((part) => part.trim().startsWith("script-src"));
+  assert.match(scriptSrc, /'sha256-[A-Za-z0-9+/]+=*'/);
+  assert.doesNotMatch(scriptSrc, /unsafe-inline|nonce-/);
+  assert.match(policy, /object-src 'none'/);
+  const reloaded = await load();
+  const script = /<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/i.exec(await reloaded.text())[1];
+  assert.ok(
+    scriptSrc.includes(`'sha256-${createHash("sha256").update(script).digest("base64")}'`),
+    "the hash is the page's own script"
+  );
 
   db.insert("report_branding", {
     owner_email: OWNER,
@@ -203,6 +216,67 @@ test("a brand colour change reaches the embedded widget on its next load, and an
   assert.equal(changed.status, 200, "a new brand colour is a new version, not the cached one");
   assert.notEqual(changed.headers.get("etag"), etag);
   assert.match(await changed.text(), /--brand: #cc2244/);
+});
+
+test("a widget sent the moment it loads waits out the bot check, and a too-fast post gets a plain message", async () => {
+  const { env } = widgetWorld();
+  const fast = await widgetCheckHandler({
+    audit: async () => assert.fail("no audit"),
+    isPrivateHost: async () => false
+  })(
+    new Request(`${ORIGIN}/api/embed/${WIDGET}/check`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.8" },
+      body: JSON.stringify({ url: "visitor.example", email: "visitor@example.org", timeToSubmitMs: 400 })
+    }),
+    env,
+    { id: WIDGET },
+    ORIGIN,
+    ctx
+  );
+  assert.equal(fast.status, 400);
+  assert.deepEqual(await fast.json(), { error: "That was quick. Press Check my site again." });
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    let sent = null;
+    await page.route("https://widget.test/**", (route) => route.abort());
+    await page.route("https://widget.test/embed", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: widgetPageHtml("https://widget.test", { id: WIDGET, brand: { name: "", color: "#0f7a56" } })
+      })
+    );
+    await page.route(`https://widget.test/api/embed/${WIDGET}/check`, (route) => {
+      sent = JSON.parse(route.request().postData());
+      return route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+    });
+    await page.goto("https://widget.test/embed");
+    await page.fill("#url", "visitor.example");
+    await page.fill("#email", "visitor@example.org");
+    await page.locator("#email").press("Enter");
+    await page.waitForFunction(() => !document.getElementById("error").hidden);
+    assert.ok(sent.timeToSubmitMs >= 1200, `posted after the bot window: ${sent.timeToSubmitMs}ms`);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("server-rendered public pages give the phone toolbar their light page colour", async () => {
+  const response = await app.fetch(
+    new Request(`${ORIGIN}/pricing`, { headers: { accept: BROWSER_ACCEPT } }),
+    { WAITLIST_DB: createTestD1() },
+    ctx
+  );
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.deepEqual(
+    [...html.matchAll(/<meta name="theme-color"[^>]*>/g)].map(([tag]) => tag),
+    ['<meta name="theme-color" content="#fbfaf7" />'],
+    "these pages are light-only, so one light colour"
+  );
+  assert.match(html, /meta\[name="theme-color"\]'\)\.forEach\(function\(t\)\{t\.content="#ffffff"\}\)/);
 });
 
 test("the phone status bar starts in the page's own colour: light by default, dark only for a dark page", async () => {
@@ -530,9 +604,30 @@ test("the widget's wrong field keeps its red border while it has focus, with a f
   }
 });
 
+const decodeAttribute = (value) =>
+  value.replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[name]);
+const connectAttribute = (html) => {
+  const found = html.match(/<html\b[^>]* data-connect="([^"]*)"/);
+  return found ? decodeAttribute(found[1]) : null;
+};
+
 test("signing in partway through an app or extension connect names what is being connected", async () => {
   const db = createTestD1();
-  const env = { WAITLIST_DB: db };
+  const shellHtml =
+    '<!doctype html><html><head><title>SEO Fix Kit</title></head><body><div id="root"></div></body></html>';
+  const env = {
+    WAITLIST_DB: db,
+    ASSETS: {
+      fetch: async () => new Response(shellHtml, { headers: { "content-type": "text/html; charset=utf-8" } })
+    }
+  };
+  const served = async (cookie, path = "/beta/connect-ai") => {
+    const response = await app.fetch(new Request(`${ORIGIN}${path}`, { headers: cookie ? { cookie } : {} }), env, ctx);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("cache-control"), /no-store/, "the name is never cached for someone else");
+    const html = await response.text();
+    return { html, app: connectAttribute(html) };
+  };
   const register = async (name, uri) => {
     const response = await app.fetch(
       new Request(`${ORIGIN}/oauth/register`, {
@@ -566,7 +661,9 @@ test("signing in partway through an app or extension connect names what is being
       ctx
     );
     assert.equal(pending.headers.get("cache-control"), "no-store");
-    return (await pending.json()).app;
+    const { app: name } = await pending.json();
+    assert.equal((await served(cookie)).app, name, "the page's first paint already has the same name");
+    return name;
   };
   const claude = "https://claude.ai/api/mcp/auth_callback";
   assert.equal(await named(await register("Claude", claude), claude), "Claude");
@@ -597,6 +694,21 @@ test("signing in partway through an app or extension connect names what is being
   assert.deepEqual(await empty(), { pending: false, app: "" }, "no pending request, no name");
   assert.deepEqual(await empty("sfk_mcp_oauth=client_id%3Dmcp_nope"), { pending: false, app: "" });
   assert.deepEqual(await empty("sfk_mcp_oauth=<b>Totally Official</b>"), { pending: false, app: "" });
+
+  assert.equal(
+    await named(await register(`Acme "Agent" & Co's $& tool`, claude), claude),
+    `Acme "Agent" & Co's $& tool`
+  );
+  const hostile = `"><script>alert(1)</script><x a='$&`;
+  const injected = withPendingConnect(shellHtml, hostile);
+  assert.equal(injected.match(/<script/g), null, "a name can't close the attribute or open a script");
+  assert.equal(connectAttribute(injected), hostile, "and it reads back exactly");
+  assert.equal((await served()).app, "", "no pending connect: the page says so on first paint");
+  assert.equal((await served("sfk_mcp_oauth=client_id%3Dmcp_nope")).app, "");
+  const spoofed = await served("", "/beta/connect-ai?app=Evil%20Corp");
+  assert.equal(spoofed.app, "");
+  assert.doesNotMatch(spoofed.html, /Evil Corp/);
+  assert.equal((await served("", "/beta")).html, shellHtml, "other workspace pages are left alone");
 });
 
 test("the connect flow keeps one mark: the plain pages draw the favicon's green tile, and connect sign-in shows it", () => {

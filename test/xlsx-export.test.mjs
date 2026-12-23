@@ -28,8 +28,30 @@ test("column names and sheet names follow Excel's rules", () => {
     "Missing title home page",
     "missing title home page 2",
     "Sheet 3",
-    "x".repeat(31)
+    `${"x".repeat(30)}…`
   ]);
+});
+
+test("a long sheet name is cut at a word with an ellipsis, stays within 31 characters and stays unique", () => {
+  const names = sheetNames([
+    "Canonical tag points to the staging site",
+    "Hero image is lazy-loaded, so it paints late",
+    "Blog posts marked noindex by mistake on purpose",
+    "Blog posts marked noindex by mistake in the feed",
+    "Short name"
+  ]);
+  assert.deepEqual(names, [
+    "Canonical tag points to the…",
+    "Hero image is lazy-loaded, so…",
+    "Blog posts marked noindex by…",
+    "Blog posts marked noindex… 2",
+    "Short name"
+  ]);
+  for (const name of names) {
+    assert.ok(name.length <= 31, name);
+    assert.doesNotMatch(name, /[[\]:*?/\\]|^'|'$/, name);
+  }
+  assert.equal(new Set(names.map((name) => name.toLowerCase())).size, names.length);
 });
 
 test("a workbook has one sheet per issue type and keeps text as text", () => {

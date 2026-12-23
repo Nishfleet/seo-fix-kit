@@ -1,3 +1,4 @@
+import { escapeHtml } from "../../shared/html.js";
 import { nonceContentSecurityPolicy, SCRIPT_NONCE_PLACEHOLDER } from "./http.js";
 
 const SESSION_COOKIES = /(?:^|;\s*)(?:sfk_beta_session|__Host-sfk_session)=[^;]/;
@@ -27,6 +28,10 @@ export const scriptSafeJson = (text) =>
     .replace(/</g, "\\u003c")
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
+
+/** @param {string} html @param {string} app the registered app's name, read server-side from the pending sign-in cookie and set as `data-connect` on <html>, so the connect page's first paint already names it. @returns {string} */
+export const withPendingConnect = (html, app) =>
+  html.replace(/<html\b/, () => `<html data-connect="${escapeHtml(String(app || ""))}"`);
 
 export const STREAMED_PAGES = new WeakSet();
 

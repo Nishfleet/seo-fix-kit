@@ -336,6 +336,10 @@
         [
           /Service Documents failed|failed while accessing document|Document is missing|Document is inaccessible/i,
           "Google Docs couldn't read this document just now. Reload it, then try again."
+        ],
+        [
+          /Exceeded maximum execution time/i,
+          "This check took too long for Google Docs. Try a shorter document or run it again."
         ]
       ];
       const LOOKS_RAW =

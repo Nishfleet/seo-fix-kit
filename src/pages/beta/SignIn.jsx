@@ -14,7 +14,7 @@ const RESEND_WAIT_SECONDS = 30;
 
 export function SignIn({
   checkedSite = "",
-  connectingApp = null,
+  connectingApp,
   email,
   inviteCode,
   message,
@@ -214,7 +214,7 @@ export function SignIn({
           </div>
         ) : (
           <>
-            <h1 id="beta-title">
+            <h1 id="beta-title" style={connectingApp === undefined ? { visibility: "hidden" } : undefined}>
               {connectingApp !== null ? (
                 connectingApp ? (
                   `Sign in to connect ${connectingApp}`

@@ -29,8 +29,12 @@ test("a page that hits a server error shows a 500 page with a way back and a ref
 test("an API call that hits a server error still gets JSON", async ({ request }) => {
   const response = await request.get("/e2e-server-error", { headers: { accept: "application/json" } });
   expect(response.status()).toBe(500);
+  const reference = response.headers()["x-request-id"];
+  expect(reference).toMatch(/^[0-9a-f]{12}$/);
   expect(await response.json()).toEqual({
-    error: "The server hit an error. Try again in a minute. If it keeps happening, email support@seofixkit.com."
+    error: `The server hit an error. Try again in a minute. If it keeps happening, email support@seofixkit.com and quote reference ${reference}.`,
+    code: "INTERNAL_ERROR",
+    reference
   });
 });
 

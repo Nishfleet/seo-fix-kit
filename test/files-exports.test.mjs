@@ -229,12 +229,18 @@ test("llms.txt is named after the site and always has a summary line", () => {
         title: "Shop Co | Handmade mugs",
         description: "Handmade mugs, fired in Leeds."
       },
-      { url: "https://www.shop.example/a", status: 200, title: "Shop Co | Handmade mugs" }
+      { url: "https://www.shop.example/mugs", status: 200, title: "Shop Co | Handmade mugs" },
+      { url: "https://www.shop.example/b", status: 200, title: "Shop Co | Handmade mugs" },
+      { url: "https://www.shop.example/c", status: 200, title: "Shop Co | Gift cards" }
     ]
   };
   const llms = kitFile(report, "llms.txt");
   assert.match(llms, /^# Shop Co\n\n> Handmade mugs, fired in Leeds\.\n/);
-  assert.match(llms, /\[Shop Co - Handmade mugs \(\/a\)\]\(https:\/\/www\.shop\.example\/a\)/);
+  assert.match(llms, /^- \[Home\]\(https:\/\/www\.shop\.example\/\)$/m);
+  assert.match(llms, /^- \[Mugs\]\(https:\/\/www\.shop\.example\/mugs\)$/m, "a shared title gives way to the path");
+  assert.match(llms, /^- \[Handmade mugs\]\(https:\/\/www\.shop\.example\/b\)$/m, "with no usable path, the title");
+  assert.match(llms, /^- \[Gift cards\]\(https:\/\/www\.shop\.example\/c\)$/m, "a unique title loses only the brand");
+  assert.doesNotMatch(llms, /\[Shop Co/, "the brand is in the heading, not every link");
 
   const siteName = kitFile(
     {
@@ -248,6 +254,47 @@ test("llms.txt is named after the site and always has a summary line", () => {
   const bare = kitFile({ url: "https://www.bare.example/" }, "llms.txt");
   assert.match(bare, /^# bare\.example\n\n> TODO: /);
   assert.doesNotMatch(bare, /# https?:/);
+});
+
+test("llms.txt names pages that share a title by their H1 or path, and Home for the home page", () => {
+  const shared = "Acme Widgets - Durable widgets | small workshops";
+  const llms = kitFile(
+    {
+      url: "https://acme.example/",
+      pageSummaries: [
+        { url: "https://acme.example/", status: 200, title: shared, h1: "Widgets that last" },
+        { url: "https://acme.example/pricing", status: 200, title: shared },
+        { url: "https://acme.example/about", status: 200, title: shared, h1: "About the Acme workshop" },
+        { url: "https://acme.example/blog", status: 200, title: "Blog | Acme Widgets" },
+        { url: "https://acme.example/guides", status: 200, title: "Guides | Tips and tricks" }
+      ]
+    },
+    "llms.txt"
+  );
+  assert.match(llms, /^# Acme Widgets\n/);
+  const links = llms.split("\n").filter((line) => line.startsWith("- "));
+  assert.deepEqual(links, [
+    "- [Home](https://acme.example/)",
+    "- [Pricing](https://acme.example/pricing)",
+    "- [About the Acme workshop](https://acme.example/about)",
+    "- [Blog](https://acme.example/blog)",
+    "- [Guides – Tips and tricks](https://acme.example/guides)"
+  ]);
+});
+
+test("a brief fix with no done-when line leaves the line out", async () => {
+  const { buildRepairBrief } = await import("../shared/audit-engine.js");
+  const plan = [{ priority: 1, severity: "warning", title: "Problem", proof: "Seen.", fix: "Fix it." }];
+  const brief = buildRepairBrief({
+    url: "https://a.example/",
+    score: 50,
+    summary: { pagesScanned: 1, critical: 0, warnings: 1, notices: 0 },
+    pages: [],
+    findings: plan.map((item) => ({ ...item, evidence: item.proof })),
+    repairPlan: plan
+  });
+  assert.match(brief, /- Fix: Fix it\.\n/);
+  assert.doesNotMatch(brief, /Done when|undefined/);
 });
 
 test("problem exports read like a person wrote them: words for severity, numbers for points, worst first", () => {
@@ -280,7 +327,7 @@ test("Excel sheets have readable column widths, a filter on the header row and t
     ]),
     [10, 60]
   );
-  assert.deepEqual(sheetNames(["Title changed by JavaScript on the home page"]), ["Title changed by JavaScript on"]);
+  assert.deepEqual(sheetNames(["Title changed by JavaScript on the home page"]), ["Title changed by JavaScript…"]);
   const files = await unzipText(
     xlsxWorkbook([
       {
