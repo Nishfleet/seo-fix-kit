@@ -9,7 +9,7 @@ import { DATE_LOCALES, browserLocale, browserTimeZone, localeName, sampleDate } 
 import { SettingsHint } from "./SettingsHint.jsx";
 import { currentUiLanguage } from "../../lib/ui-language.js";
 import { useNewLook } from "../../lib/new-look.js";
-import { shortDateTime } from "../../lib/look-date.js";
+import Sentence from "../../components/Sentence.jsx";
 
 const KEY = ["regional-settings"];
 
@@ -72,6 +72,18 @@ function RegionalForm({ settings }) {
               </option>
             ))}
           </select>
+          {newLook && (
+            <Sentence
+              aria-live="polite"
+              className="app-card-subtle regional-email-sample"
+              text="Emails show dates like {0}."
+              values={[
+                <strong key="d" translate="no">
+                  {sampleDate(draft.locale, draft.timeZone)}
+                </strong>
+              ]}
+            />
+          )}
         </div>
         <div className="regional-field">
           <label htmlFor="regional-language">Email and report language</label>
@@ -92,12 +104,12 @@ function RegionalForm({ settings }) {
           <span className="app-card-subtle">Alerts and lead notifications are in English for now.</span>
         </div>
       </div>
-      <p className="regional-preview" aria-live="polite">
-        <span>Dates look like</span>
-        <strong translate="no">
-          {newLook ? shortDateTime(new Date(), { timeZone: draft.timeZone }) : sampleDate(draft.locale, draft.timeZone)}
-        </strong>
-      </p>
+      {!newLook && (
+        <p className="regional-preview" aria-live="polite">
+          <span>Dates look like</span>
+          <strong translate="no">{sampleDate(draft.locale, draft.timeZone)}</strong>
+        </p>
+      )}
       <div className="regional-actions">
         <button className="app-button" disabled={!dirty || save.isPending} type="submit">
           {save.isPending ? "Saving…" : "Save"}
