@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
@@ -11,7 +11,7 @@ import { HelpLink } from "../../components/HelpLink.jsx";
 import { formatDate, formatShortDate, hostKey, safeHostnameLabel } from "../../lib/format.js";
 import { auditScheduleDetail, expiryDetail, keyPageDetail, uptimeDetail } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
-import { fetchReport } from "../../lib/requests.js";
+import { fetchReport, fetchReportsPage } from "../../lib/requests.js";
 import { CrawlMap } from "./CrawlMap.jsx";
 import { scoreClass } from "../../lib/score-tone.js";
 import { SiteConnections } from "./SiteConnections.jsx";
@@ -38,6 +38,9 @@ const ClientReportRecipients = lazy(() =>
 const LargeCrawlCard = lazy(() =>
   import("./LargeCrawlCard.jsx").then((module) => ({ default: module.LargeCrawlCard }))
 );
+const SiteReportsNew = lazy(() => import("./SitesNew.jsx").then((module) => ({ default: module.SiteReportsNew })));
+const SitePagesNew = lazy(() => import("./SitesNew.jsx").then((module) => ({ default: module.SitePagesNew })));
+const SiteNoAuditNew = lazy(() => import("./SitesNew.jsx").then((module) => ({ default: module.SiteNoAuditNew })));
 const SitesListNew = lazy(() => import("./SitesNew.jsx").then((module) => ({ default: module.SitesListNew })));
 const SiteOverviewNew = lazy(() => import("./SitesNew.jsx").then((module) => ({ default: module.SiteOverviewNew })));
 const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
@@ -400,7 +403,17 @@ function useReport(path) {
   return useQuery({ queryKey: queryKeys.report(id), queryFn: () => fetchReport(id), enabled: Boolean(id) });
 }
 
-function SiteOverview({ entry }) {
+function useSiteReports(host, enabled) {
+  return useInfiniteQuery({
+    queryKey: [...queryKeys.reports, "site", host],
+    queryFn: ({ pageParam }) => fetchReportsPage(pageParam, host),
+    initialPageParam: "",
+    getNextPageParam: (lastPage) => lastPage.nextCursor || undefined,
+    enabled: Boolean(enabled && host)
+  });
+}
+
+function SiteOverview({ entry, onRunAudit }) {
   const progress = entry.progress;
   const points = progress?.points || [];
   const withReports = points.filter((point) => point.reportPath);
@@ -418,9 +431,10 @@ function SiteOverview({ entry }) {
           crawlMap={
             pagesNow.length ? <CrawlMap pages={pagesNow} previous={pagesBefore.length ? pagesBefore : null} /> : null
           }
-          fixes={latest.data?.repairPlan || []}
           latestPath={latestPath}
           loadingPages={latest.isLoading}
+          onRunAudit={onRunAudit}
+          report={latest.data}
           notes={
             progress?.notes?.length > 0 ? (
               <Suspense fallback={null}>
@@ -533,6 +547,7 @@ function SiteReports({ entry }) {
 function SitePages({ entry }) {
   const latestPath = entry.progress?.reportPath || "";
   const latest = useReport(latestPath);
+  const newLook = useNewLook();
   if (!latestPath) return <EmptyState icon="file">Run an audit to list this site’s pages.</EmptyState>;
   if (latest.isLoading) return <SkeletonRows rows={4} label="Loading pages" />;
   const pages = pagesOf(latest.data)
@@ -543,6 +558,13 @@ function SitePages({ entry }) {
       <EmptyState icon="file">
         The page list is in <Link to={`${latestPath}#pages`}>the latest report</Link>.
       </EmptyState>
+    );
+  }
+  if (newLook) {
+    return (
+      <Suspense fallback={null}>
+        <SitePagesNew latestPath={latestPath} pages={pages} />
+      </Suspense>
     );
   }
   const shown = pages.slice(0, 100);
@@ -696,14 +718,22 @@ function SitePage({ host, ...props }) {
   const monitoringLocked = accountData?.monitoring?.status === "plan_required" || accountData?.monitoring?.limit === 0;
   const unverified = entry?.site && entry.site.status !== "verified";
   const newLook = useNewLook();
-  const counts = { reports: entry?.progress?.points?.length || 0 };
+  const siteReports = useSiteReports(entry ? hostKey(entry.host) : "", newLook && Boolean(entry) && !unverified);
+  const tabs = newLook && unverified ? TABS.filter(([key]) => key === "overview" || key === "settings") : TABS;
+  const current = tabs.some(([key]) => key === tab) ? tab : "overview";
+  const reportTotal = siteReports.data?.pages[0]?.total;
+  const counts = {
+    reports: newLook && reportTotal != null ? Number(reportTotal) : entry?.progress?.points?.length || 0
+  };
+  const runAudit = entry ? () => onRunAudit(`https://${hostKey(entry.host)}/`) : undefined;
+  const noAudit = newLook && entry && !unverified && !entry.progress;
   const select = (key, focus = false) => {
     setTab(key);
     if (focus) document.getElementById(`site-tab-${key}`)?.focus();
   };
   const onKeyDown = (event) => {
-    const keys = TABS.map(([key]) => key);
-    const index = keys.indexOf(tab);
+    const keys = tabs.map(([key]) => key);
+    const index = keys.indexOf(current);
     if (event.key === "ArrowRight") select(keys[(index + 1) % keys.length], true);
     else if (event.key === "ArrowLeft") select(keys[(index - 1 + keys.length) % keys.length], true);
     else if (event.key === "Home") select(keys[0], true);
@@ -732,12 +762,8 @@ function SitePage({ host, ...props }) {
               >
                 Verify
               </button>
-            ) : (
-              <button
-                className="app-button"
-                onClick={() => onRunAudit(`https://${hostKey(entry.host)}/`)}
-                type="button"
-              >
+            ) : noAudit ? null : (
+              <button className="app-button" onClick={runAudit} type="button">
                 Run an audit
               </button>
             )
@@ -774,16 +800,16 @@ function SitePage({ host, ...props }) {
       ) : (
         <>
           <div className="report-tabs" role="tablist" aria-label="Site sections">
-            {TABS.map(([key, label]) => (
+            {tabs.map(([key, label]) => (
               <button
                 aria-controls={`site-panel-${key}`}
-                aria-selected={tab === key}
+                aria-selected={current === key}
                 id={`site-tab-${key}`}
                 key={key}
                 onClick={() => select(key)}
                 onKeyDown={onKeyDown}
                 role="tab"
-                tabIndex={tab === key ? 0 : -1}
+                tabIndex={current === key ? 0 : -1}
                 type="button"
               >
                 {label}
@@ -791,8 +817,18 @@ function SitePage({ host, ...props }) {
               </button>
             ))}
           </div>
-          <div aria-labelledby={`site-tab-${tab}`} className="site-panel" id={`site-panel-${tab}`} role="tabpanel">
-            {tab === "overview" &&
+          {newLook && unverified && (
+            <p className="nl-caption nl-site-unverified-note">
+              Reports, pages and connections open here once you verify the site.
+            </p>
+          )}
+          <div
+            aria-labelledby={`site-tab-${current}`}
+            className="site-panel"
+            id={`site-panel-${current}`}
+            role="tabpanel"
+          >
+            {current === "overview" &&
               (unverified ? (
                 <section className="site-setting" aria-labelledby="verify-first-title">
                   <h2 id="verify-first-title">Verify that you own it</h2>
@@ -801,14 +837,28 @@ function SitePage({ host, ...props }) {
                   <StatusMessage tone={props.siteStatus}>{props.siteMessage}</StatusMessage>
                 </section>
               ) : (
-                <SiteOverview entry={entry} />
+                <SiteOverview entry={entry} onRunAudit={runAudit} />
               ))}
-            {tab === "reports" && <SiteReports entry={entry} />}
-            {tab === "pages" && <SitePages entry={entry} />}
-            {tab === "connections" && (
+            {current === "reports" &&
+              (newLook ? (
+                <Suspense fallback={null}>
+                  <SiteReportsNew reports={siteReports} />
+                </Suspense>
+              ) : (
+                <SiteReports entry={entry} />
+              ))}
+            {current === "pages" &&
+              (noAudit ? (
+                <Suspense fallback={null}>
+                  <SiteNoAuditNew onRunAudit={runAudit} />
+                </Suspense>
+              ) : (
+                <SitePages entry={entry} />
+              ))}
+            {current === "connections" && (
               <SiteConnections entry={entry} reportId={reportIdOf(entry.progress?.reportPath)} />
             )}
-            {tab === "settings" && <SiteSettings accountData={accountData} entry={entry} {...props} />}
+            {current === "settings" && <SiteSettings accountData={accountData} entry={entry} {...props} />}
           </div>
         </>
       )}

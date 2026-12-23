@@ -86,7 +86,7 @@ export function useConnectionStates(reportId, enabled = true) {
   const trackerCount = t?.trackers?.length || 0;
   const channelCount = s ? Object.keys(s.connections || {}).length + (s.youtube?.channel ? 1 : 0) : 0;
   return {
-    visitors: v ? (v.connected ? ON() : OFF("Not set up")) : null,
+    visitors: v ? (v.connected ? ON() : OFF()) : null,
     clarity: !c
       ? null
       : !c.available
@@ -96,7 +96,7 @@ export function useConnectionStates(reportId, enabled = true) {
           : c.connected
             ? ON()
             : OFF(),
-    crawlers: h ? (h.connected ? ON() : OFF("Not set up")) : null,
+    crawlers: h ? (h.connected ? ON() : OFF()) : null,
     desk: !d ? null : d.enabled ? ON("On") : d.included === false ? PAID : OFF("Off"),
     deploy: !k ? null : k.included === false ? PAID : k.hook ? ON("On") : OFF("Off"),
     trackers: !t ? null : !t.available ? HIDDEN : trackerCount ? ON(plural(trackerCount, "connected")) : OFF(),
@@ -140,7 +140,7 @@ export function useSourceStates(host, enabled) {
           ? null
           : h.google?.api || h.google?.days > 0 || h.bing?.days > 0
             ? { label: "Imported", on: true }
-            : { label: "Nothing imported" },
+            : { label: "Not connected" },
     analytics: !a
       ? null
       : !a.available
