@@ -116,8 +116,8 @@ export function CrawlMap({ pages, previous, onSection, selected = null }) {
           HINT
         )}
       </p>
+      {newLook && <p className="crawl-map-scale">{perSquareLabel(PAGE_MAP_PER_SQUARE)}</p>}
       <ul className="crawl-map-legend" aria-label="Key">
-        {newLook && <li className="crawl-map-scale">{perSquareLabel(PAGE_MAP_PER_SQUARE)}</li>}
         {tones.map(([key, label]) => (
           <li key={key}>
             <span className={`crawl-map-square ${key}`} aria-hidden="true" />

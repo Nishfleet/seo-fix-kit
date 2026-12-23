@@ -2349,9 +2349,11 @@
   outline-offset: -2px;
 }
 
-/* The page map's key names its scale, like the report's "N pages a square". */
-:root[data-look="new"] .crawl-map-legend .crawl-map-scale {
+/* The page map names its scale in a caption just above its key (not a key entry), like the report's "N pages a square". */
+:root[data-look="new"] .crawl-map > .crawl-map-scale {
   color: var(--ink-3);
+  font-size: 13px;
+  margin: 0 0 -6px;
 }
 
 /* Loading shapes. The report draws its title, the score and areas cards, the tab row and table rows; Billing draws
