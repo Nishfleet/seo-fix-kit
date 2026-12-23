@@ -555,7 +555,7 @@ test("the daily digest reports last week's sales and the Fix Packs kept, leaving
   });
   assert.equal(sent.length, 1);
   assert.match(sent[0].text, /Fix Pack checkouts: 3 started, 2 paid/);
-  assert.match(sent[0].text, /Fix Packs delivered and kept, all time: 1/);
+  assert.match(sent[0].text, /Fix Packs delivered and kept: 1 in the last 7 days, 1 all time/);
 });
 
 test("Pro yearly: refused until its product is set, then checks out and activates on the yearly product", async () => {
