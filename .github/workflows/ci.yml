@@ -348,3 +348,23 @@ jobs:
             --versions "[{\"version_id\":\"$PREVIOUS\",\"percentage\":100}]"
         env:
           PREVIOUS: ${{ steps.live.outputs.version_id }}
+
+  deploy-ran:
+    # A main run whose checks passed must have deployed. GitHub skips a job without an error
+    # when anything it needs, even indirectly, was skipped (that stopped every deploy after
+    # PR 1532), so a green run that left deploy skipped fails here instead of passing quietly.
+    if: always() && github.event_name == 'push'
+    needs: [check, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Deploy ran after the checks passed
+        env:
+          CHECK: ${{ needs.check.result }}
+          DEPLOY: ${{ needs.deploy.result }}
+        run: |
+          echo "check: $CHECK; deploy: $DEPLOY"
+          if [ "$CHECK" = success ] && [ "$DEPLOY" = skipped ]; then
+            echo "::error::the checks passed but deploy was skipped, so main is not live"
+            exit 1
+          fi

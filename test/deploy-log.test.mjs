@@ -43,13 +43,3 @@ test("the CI deploy steps never send cf output straight to the log", async () =>
     assert.match(line, />\s*"\$RUNNER_TEMP\/[\w.-]+"\s*2>&1/, line);
   }
 });
-
-test("a skipped gate on main never skips the production deploy", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const workflow = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
-  const condition = workflow.split("\n  deploy:\n")[1]?.match(/^ {4}if: (.+)$/m)?.[1] || "";
-  // Without a status function GitHub adds success(), which is false when any earlier job was skipped.
-  assert.match(condition, /!cancelled\(\)/);
-  assert.match(condition, /needs\.check\.result == 'success'/);
-  assert.match(condition, /github\.event_name == 'push'/);
-});
