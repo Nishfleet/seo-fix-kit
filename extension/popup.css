@@ -389,6 +389,11 @@ details.group > summary:hover {
   --glyph: var(--icon-warning);
 }
 
+.check.notice {
+  --tone: var(--ink-muted);
+  --glyph: var(--icon-info);
+}
+
 .check.good {
   --tone: var(--success);
   --glyph: var(--icon-good);
@@ -687,25 +692,11 @@ details.group > summary:hover {
   white-space: nowrap;
 }
 
-.account-who > .account-email {
-  display: flex;
-}
-
-.account-email-local,
-.account-email-domain {
+.account-email-text {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.account-email-local {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-.account-email-domain {
-  flex: none;
-  max-width: calc(100% - 3ch);
 }
 
 .account-note {

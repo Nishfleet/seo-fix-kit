@@ -13,14 +13,51 @@ test("in the new look a signed-out report link asks to sign in to open that repo
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to open this report" })).toBeVisible();
 });
 
-test("signing in partway through connecting an app names the app, and says finish connecting without one", async ({
-  page
+async function startConnect(page, request, name, scope = "") {
+  const redirect = scope
+    ? "https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/connected"
+    : "http://localhost:40001/cb";
+  const registered = await request.post("/oauth/register", {
+    data: { client_name: name, redirect_uris: [redirect] }
+  });
+  const { client_id } = await registered.json();
+  const query = new URLSearchParams({
+    response_type: "code",
+    client_id,
+    redirect_uri: redirect,
+    state: "st",
+    code_challenge: "a".repeat(43),
+    code_challenge_method: "S256",
+    ...(scope ? { scope } : {})
+  });
+  await page.goto(`/oauth/authorize?${query}`);
+  await page.waitForURL((url) => url.pathname === "/beta/connect-ai");
+  expect(new URL(page.url()).search).toBe("");
+}
+
+test("signing in partway through connecting an app names the registered app, never one from the address", async ({
+  page,
+  request
 }) => {
-  await page.goto("/beta/connect-ai?app=Claude");
+  await startConnect(page, request, "Claude");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to connect Claude" })).toBeVisible();
   await expect(page.getByText("Then you choose whether to allow the connection.")).toBeVisible();
-  await page.goto("/beta/connect-ai?app=the+Chrome+extension");
+  await expect(page.locator(".signin-brand img"), "the same green tile as the consent page").toHaveAttribute(
+    "src",
+    "/favicon.svg"
+  );
+  await expect(page.locator(".signin-brand .signin-mark")).toHaveCount(0);
+  await startConnect(page, request, "SEO Fix Kit for Chrome", "extension");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to connect the Chrome extension" })).toBeVisible();
+  await startConnect(page, request, `Acme Research Assistant for ${"very ".repeat(10)}large teams`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Sign in to connect Acme Research Assistant for very very…"
+  );
+
+  await page.context().clearCookies();
+  await page.goto("/beta/connect-ai?app=%3Cb%3ETotally%20Official%20SEO%20Fix%20Kit%20Support%3C%2Fb%3E");
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in to finish connecting" })).toBeVisible();
+  await expect(page.getByText("Totally Official")).toHaveCount(0);
   await page.goto("/beta/connect-ai");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to finish connecting" })).toBeVisible();
   await page.goto("/beta?app=Claude");

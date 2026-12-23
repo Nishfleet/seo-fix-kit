@@ -32,6 +32,11 @@ export async function fetchSession() {
   return { ownerEmail: payload.ownerEmail || "", userEmail: payload.userEmail || payload.ownerEmail || "" };
 }
 
+export async function fetchPendingConnect() {
+  const { response, payload } = await apiRequest("/oauth/authorize/pending");
+  return response.ok && payload?.pending ? String(payload.app || "") : "";
+}
+
 export const saveEmailLanguage = (language, replace = false) =>
   send("POST", "/api/account/email-language", { language, replace }, "Couldn’t save the email language.").then(
     (payload) => payload.language

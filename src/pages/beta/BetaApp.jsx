@@ -30,6 +30,7 @@ import { registerAppWorker } from "../../lib/push.js";
 import { queryKeys } from "../../lib/queries.js";
 import { formatCount, safeHostnameLabel, webhookSiteChoices } from "../../lib/format.js";
 import {
+  fetchPendingConnect,
   fetchSession,
   postAccessRequest,
   verifyAccessToken,
@@ -160,14 +161,15 @@ export function BetaApp() {
   useEffect(() => {
     if (!SOCIAL_LEADS_ENABLED && location.pathname === "/beta/leads") navigate("/beta", { replace: true });
   }, [location.pathname, navigate]);
-  const connectingApp =
-    location.pathname === "/beta/connect-ai"
-      ? (inviteParams.get("app") || "")
-          .replace(/[\p{C}\s]+/gu, " ")
-          .trim()
-          .slice(0, 60)
-          .trim()
-      : null;
+  const onConnect = location.pathname === "/beta/connect-ai";
+  const pendingConnect = useQuery({
+    queryKey: queryKeys.pendingConnect,
+    queryFn: fetchPendingConnect,
+    enabled: onConnect,
+    retry: false,
+    staleTime: Infinity
+  });
+  const connectingApp = onConnect ? pendingConnect.data || "" : null;
   const accessToken = inviteParams.get("access") || "";
   const hasInviteParam = inviteParams.has("invite");
   const queryClient = useQueryClient();
