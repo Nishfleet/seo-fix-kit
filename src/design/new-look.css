@@ -103,6 +103,34 @@
   inset-inline-start: 0;
 }
 
+@media (pointer: coarse) {
+  :root[data-look="new"]
+    .app-shell
+    :is(
+      .text-button,
+      .action-link,
+      .inline-link,
+      .app-breadcrumb a,
+      .site-crumbs a,
+      .nl-card-action a,
+      .rl-sort,
+      .rl-link,
+      .agency-nl-sort,
+      .agency-nl-open,
+      .nl-home-site,
+      .payment-receipt,
+      .passkey-line-dismiss
+    ) {
+    margin-block: -5px !important;
+    padding-block: 5px !important;
+  }
+
+  :root[data-look="new"] .app-shell :is(.rnl-band-row) {
+    margin-block: -4px !important;
+    padding-block: 4px !important;
+  }
+}
+
 /* Sidebar: white, one hairline, rows 32 high, the active item is accent text with no box. */
 :root[data-look="new"] .app-sidebar {
   background: var(--sidebar-bg);
