@@ -278,3 +278,97 @@ a {
   color: var(--ink-2);
   margin: 0;
 }
+
+/* Startup screens in the new look (these show before the app's own styles load): the sign-in page's mark and
+   navy ink on white, or on the app's navy in dark mode, and one 32px green button. */
+:root[data-look="new"] :is(.app-loading, .app-startup-problem) {
+  --startup-bg: #ffffff;
+  --startup-ink: #1a2b42;
+  --startup-ink-2: #45566d;
+  --startup-mark: #00915e;
+  --startup-button: #00704a;
+  --startup-button-ink: #ffffff;
+
+  background: var(--startup-bg);
+  color: var(--startup-ink);
+}
+
+:root[data-look="new"]:not([data-theme="light"]) :is(.app-loading, .app-startup-problem) {
+  --startup-bg: #0b131e;
+  --startup-ink: #e8edf4;
+  --startup-ink-2: #b0bccb;
+  --startup-mark: #3cc68b;
+  --startup-button: #3cc68b;
+  --startup-button-ink: #06140d;
+}
+
+:root[data-look="new"] .app-loading .app-brand {
+  align-items: center;
+  color: var(--startup-ink);
+  display: inline-flex;
+  font-size: 15px;
+  font-weight: 600;
+  gap: 10px;
+  padding: 0;
+}
+
+:root[data-look="new"] .app-loading .app-brand::before {
+  content: none;
+}
+
+:root[data-look="new"] .app-startup-mark {
+  display: grid;
+  flex: none;
+  gap: 1.5px;
+  grid-template-columns: repeat(3, 5px);
+}
+
+:root[data-look="new"] .app-startup-mark i {
+  background: var(--startup-ink);
+  border-radius: 1px;
+  height: 5px;
+  width: 5px;
+}
+
+:root[data-look="new"] .app-startup-mark i:nth-child(5) {
+  background: var(--startup-mark);
+}
+
+:root[data-look="new"] .app-startup-card {
+  gap: 8px;
+  max-width: 360px;
+  padding: 24px 20px;
+  width: 100%;
+}
+
+:root[data-look="new"] .app-startup-card h1 {
+  color: var(--startup-ink);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  margin: 32px 0 0;
+}
+
+:root[data-look="new"] .app-startup-card p {
+  color: var(--startup-ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+:root[data-look="new"] .app-startup-card .app-button {
+  background: var(--startup-button);
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+  color: var(--startup-button-ink);
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 16px;
+  min-height: 32px;
+  padding: 0 14px;
+}
+
+:root:not([data-look="new"]) .app-startup-mark {
+  display: none;
+}
