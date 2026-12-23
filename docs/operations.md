@@ -317,8 +317,7 @@ Rendering sessions or launches would be left for paid audits. A cap or the
 spend ceiling answers 503 `CHECKS_PAUSED` and sends one email and push that day
 per reason (owner `*free-check-pause`). Paid API checks and the synthetic probe
 are not counted. Each visitor network can check one site 5 times a day; a site
-takes 20 checks an hour and 60 a day from everyone. A successful result is kept
-in the edge cache for 15 minutes and answers repeat checks of the same URL. A
+takes 20 checks an hour and 60 a day from everyone. A
 check that runs past 60 seconds closes its browser, answers 504 `TIMEOUT` and
 gives the visitor's checks back. The live tools (`/api/tools/live`) take 20
 checks an hour and 60 a day per target host.

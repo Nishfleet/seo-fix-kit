@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { browsersLeftForFree, freeCheckCapacity, freeCheckCaps } from "../worker/lib/free-check-capacity.js";
-import { RECENT_CHECK_SECONDS } from "../worker/lib/recent-checks.js";
 import { BROWSER_SPEND_OWNER, buildFreeChecksPausedEmail } from "../worker/lib/spend-budget.js";
 import {
   PUBLIC_CHECK_LIMITS,
@@ -10,19 +9,6 @@ import {
   runPageCheck
 } from "../worker/routes/public-check.js";
 import { createTestD1 } from "./support/d1.mjs";
-
-function memoryCache() {
-  const store = new Map();
-  return {
-    async match(key) {
-      const body = store.get(String(key));
-      return body === undefined ? undefined : new Response(body);
-    },
-    async put(key, response) {
-      store.set(String(key), await response.text());
-    }
-  };
-}
 
 const roomy = async () => ({ ok: true });
 
@@ -37,7 +23,7 @@ function report(url, scannedAt = new Date().toISOString()) {
   };
 }
 
-function checker(env, { capacity = roomy, store = memoryCache(), deadlineMs, onAudit } = {}) {
+function checker(env, { capacity = roomy, deadlineMs, onAudit } = {}) {
   const audits = [];
   const run = async (url, { from = "203.0.113.9", quotaChecks, teaser = false } = {}) => {
     const response = await runPageCheck(
@@ -51,7 +37,6 @@ function checker(env, { capacity = roomy, store = memoryCache(), deadlineMs, onA
         teaser,
         quotaChecks,
         capacity,
-        recent: { store },
         deadlineMs,
         audit: async (target, _env, options) => {
           audits.push({ target, options });
@@ -89,7 +74,7 @@ test("the overall free-check caps default to 200 an hour and 1,500 a day and rea
 test("free checks pause with a clear message once the overall daily cap is used, and ops hear once", async () => {
   const db = createTestD1();
   const env = { WAITLIST_DB: db, PUBLIC_CHECK_DAILY_CAP: "2" };
-  const { run, audits } = checker(env, { store: null });
+  const { run, audits } = checker(env);
   assert.equal((await run("https://93.184.216.1/", { from: "198.51.100.1" })).status, 200);
   assert.equal((await run("https://93.184.216.2/", { from: "198.51.100.2" })).status, 200);
   for (const from of ["198.51.100.3", "198.51.100.4"]) {
@@ -206,7 +191,7 @@ test("free checks give way when the browsers paid audits need are short", async 
 test("one network can check a site 5 times a day while other visitors can still check it", async () => {
   assert.deepEqual(PUBLIC_CHECK_LIMITS, { ipHour: 6, ipDay: 15, ipTargetDay: 5, targetHour: 20, targetDay: 60 });
   const db = createTestD1();
-  const { run } = checker({ WAITLIST_DB: db }, { store: null });
+  const { run } = checker({ WAITLIST_DB: db });
   const pages = [1, 2, 3, 4, 5, 6].map((n) => `https://93.184.216.20/page-${n}`);
   for (const page of pages.slice(0, 5)) assert.equal((await run(page)).status, 200, page);
   const sixth = await run(pages[5]);
@@ -226,45 +211,6 @@ test("a site's own ceiling is shared by every visitor and is higher than one vis
   assert.equal(byName["ip-target-day"].limit, 5);
   assert.match(byName["ip-target-day"].bucket, /^check:ip-target-day:2026-12-23:net:[0-9a-f]{32}$/);
   assert.equal(byName["target-day"].bucket.includes("net"), false);
-});
-
-test("a repeat check of the same page within 15 minutes is answered from the recent result", async () => {
-  assert.equal(RECENT_CHECK_SECONDS, 900);
-  const db = createTestD1();
-  const { run, audits } = checker({ WAITLIST_DB: db });
-  const first = await run("https://93.184.216.30/");
-  assert.equal(first.status, 200);
-  assert.equal(first.body.cached, undefined);
-  const again = await run("https://93.184.216.30/", { from: "198.51.100.40" });
-  assert.equal(again.status, 200);
-  assert.equal(again.body.cached, true);
-  assert.equal(again.body.scannedAt, first.body.scannedAt);
-  assert.equal(audits.length, 1, "the browser opened once");
-  assert.deepEqual(
-    counts(db, "check:ip-hour").map(([, count]) => count),
-    [1],
-    "the repeat used none of the second visitor's checks"
-  );
-
-  assert.equal((await run("https://93.184.216.30/", { teaser: true })).body.cached, undefined, "teaser kept apart");
-  assert.equal(
-    (await run("https://93.184.216.30/", { quotaChecks: async () => [] })).body.cached,
-    undefined,
-    "a check with its own limits always runs fresh"
-  );
-});
-
-test("a recent result older than 15 minutes is not served", async () => {
-  const old = new Date(Date.now() - (RECENT_CHECK_SECONDS + 5) * 1000).toISOString();
-  let runs = 0;
-  const { run, audits } = checker(
-    { WAITLIST_DB: createTestD1() },
-    { onAudit: (target) => report(target, (runs += 1) === 1 ? old : new Date().toISOString()) }
-  );
-  await run("https://93.184.216.31/");
-  const again = await run("https://93.184.216.31/");
-  assert.equal(again.body.cached, undefined);
-  assert.equal(audits.length, 2);
 });
 
 test("a check that runs past its deadline ends the render, answers a timeout and gives the checks back", async () => {

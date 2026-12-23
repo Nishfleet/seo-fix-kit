@@ -14,7 +14,6 @@ import { opsTokenValid } from "../lib/reliability.js";
 import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestNetworkHash } from "../lib/security.js";
 import { quotaRules } from "../lib/quota-rules.js";
 import { freeCheckCapacity, freeCheckCaps } from "../lib/free-check-capacity.js";
-import { RECENT_CHECK_SECONDS, recentCheck, rememberCheck } from "../lib/recent-checks.js";
 import { alertFreeChecksPausedOnce } from "../lib/spend-budget.js";
 import { runWithin } from "../../shared/deadline.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
@@ -55,8 +54,8 @@ const NEXT_STEP_COPY =
   "To fix what this check found, create a free account: verify your site to audit up to 1,000 pages, save reports, and work through a repair checklist with one rerun to confirm the fixes. No ranking promise is made.";
 const TEASER_NEXT_STEP_COPY =
   "Create a free account to audit up to 1,000 pages and save every report. Unlock a report to see each problem, its proof and the fix, then rerun to confirm it. No ranking promise is made.";
-const RETENTION_COPY = `No report is saved: the result is kept for up to ${RECENT_CHECK_SECONDS / 60} minutes, under a hash of the page address, so a repeat check of the same page is answered at once, and short-lived rate-limit counters are kept under pseudonymous keys (a keyed hash of your network and a hash of the checked site). Both expire automatically.`;
-const BOUNDARY_COPY = `This check measured one public page at scan time. It is not a full site audit. ${RETENTION_COPY} It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility.`;
+const BOUNDARY_COPY =
+  "This check measured one public page at scan time. It is not a full site audit, and no report or URL is stored: only short-lived rate-limit counters are kept, under pseudonymous keys (a keyed hash of your network and a hash of the checked site), and they expire automatically. It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility.";
 
 const INTERNAL_ERROR =
   /\b(?:Cannot read propert|is not a function|is not defined|is not iterable|Unexpected token|Maximum call stack|D1_|SQLITE_|TypeError|ReferenceError|SyntaxError|RangeError)|support@seofixkit\.com/;
@@ -331,14 +330,7 @@ function pausedResponse(reason, resetAt = "") {
 export async function runPageCheck(
   request,
   env,
-  {
-    teaser,
-    quotaChecks,
-    audit = engineAudit,
-    capacity = freeCheckCapacity,
-    recent = {},
-    deadlineMs = PUBLIC_CHECK_DEADLINE_MS
-  }
+  { teaser, quotaChecks, audit = engineAudit, capacity = freeCheckCapacity, deadlineMs = PUBLIC_CHECK_DEADLINE_MS }
 ) {
   const parsed = await parseJsonBody(request, PublicCheckBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -355,9 +347,6 @@ export async function runPageCheck(
     return jsonNoStore(failureBody(classifyCheckFailure("ERR_NAME_NOT_RESOLVED"), { checkedUrl: validated.url }), 422);
 
   const free = !quotaChecks;
-  const showTeaser = teaserFor(env, hostname, teaser);
-  const cached = free ? await recentCheck(validated.url, showTeaser, recent) : null;
-  if (cached) return jsonNoStore(cached);
 
   const checks = quotaChecks
     ? await quotaChecks(hostname)
@@ -401,9 +390,7 @@ export async function runPageCheck(
       await giveBack(checks.filter((check) => check.perSite));
       return jsonNoStore(errorPageResponse(report, served), 422);
     }
-    const payload = buildPublicCheckResponse(report, { teaser: showTeaser });
-    if (free) await rememberCheck(validated.url, showTeaser, payload, recent);
-    return jsonNoStore(payload);
+    return jsonNoStore(buildPublicCheckResponse(report, { teaser: teaserFor(env, hostname, teaser) }));
   } catch (error) {
     const failure = classifyCheckFailure(error);
     if (!failure.siteFault || failure.code === "DOMAIN_NOT_FOUND") await giveBack();
@@ -421,7 +408,7 @@ const checkFaq = (teaser) => [
   },
   {
     q: "Is anything about my check stored?",
-    a: RETENTION_COPY
+    a: "No report or URL from your check is stored. The only records are short-lived rate-limit counters under pseudonymous keys: a keyed hash of your network and a hash of the checked site, which expire automatically."
   },
   {
     q: "Is this a full site audit?",
@@ -654,7 +641,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       </section>
       <section class="band">
         <h2>What this check does not claim</h2>
-        <p>The check does not claim to be a full site audit: it covers one public page at one moment. ${RETENTION_COPY} It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility. It does not replace a private multi-page report.</p>
+        <p>The check does not claim to be a full site audit: it covers one public page at one moment. No report or URL is stored: only short-lived rate-limit counters are kept, under pseudonymous keys (a keyed hash of your network and a hash of the checked site), and they expire automatically. It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility. It does not replace a private multi-page report.</p>
       </section>
       <section class="band" aria-label="Frequently asked questions">
         <h2>Frequently asked questions</h2>

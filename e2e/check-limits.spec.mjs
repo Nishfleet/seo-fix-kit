@@ -2,7 +2,6 @@ import { expect, test } from "./fixtures.mjs";
 
 const RESULT = {
   ok: true,
-  cached: true,
   checkedUrl: "https://example.com/",
   finalUrl: "https://example.com/",
   engineVersion: "e2e",
@@ -22,7 +21,7 @@ test("a page check that gets no answer for 90 seconds stops with a retry button 
   await page.route("**/api/public-check", (route) => {
     calls += 1;
     if (calls === 1) return;
-    return route.fulfill({ json: { ...RESULT, cached: false, scannedAt: new Date().toISOString() } });
+    return route.fulfill({ json: { ...RESULT, scannedAt: new Date().toISOString() } });
   });
   await page.goto("/check");
   await page.getByLabel("Public page URL").fill("example.com");
@@ -35,15 +34,6 @@ test("a page check that gets no answer for 90 seconds stops with a retry button 
   await card.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "example.com" })).toBeVisible();
   expect(calls).toBe(2);
-});
-
-test("a result served from a recent check of the same page says how old it is", async ({ page }) => {
-  await page.goto("/check");
-  const scannedAt = await page.evaluate(() => new Date(Date.now() - 4 * 60_000).toISOString());
-  await page.route("**/api/public-check", (route) => route.fulfill({ json: { ...RESULT, scannedAt } }));
-  await page.getByLabel("Public page URL").fill("example.com");
-  await page.getByRole("button", { name: "Check this page" }).click();
-  await expect(page.getByText("Result from a check of this page 4 minutes ago.", { exact: false })).toBeVisible();
 });
 
 test.describe("paused checks", () => {

@@ -160,12 +160,6 @@ function crawlerBlock(crawlers) {
   return section;
 }
 
-export function recentNote(scannedAt, now = Date.now()) {
-  const minutes = Math.max(0, Math.round((now - Date.parse(scannedAt)) / 60_000));
-  const when = minutes < 1 ? "less than a minute ago" : `${plural(minutes, "minute")} ago`;
-  return `Result from a check of this page ${when}. Check again in a few minutes for a fresh one.`;
-}
-
 export function renderResult(payload) {
   const measured = payload.measured || {};
   const findings = payload.findings || [];
@@ -181,7 +175,6 @@ export function renderResult(payload) {
   const rendered =
     payload.finalUrl && payload.finalUrl !== payload.checkedUrl ? ` (rendered at ${payload.finalUrl})` : "";
   titleBox.appendChild(el("p", `Checked: ${payload.checkedUrl}${rendered}`, "result-meta"));
-  if (payload.cached) titleBox.appendChild(el("p", recentNote(payload.scannedAt), "result-meta result-recent"));
   head.appendChild(titleBox);
   const tally = el("div", "", "result-tally");
   const serious = findings.filter((finding) => finding.severity === "critical" || finding.severity === "warning");
