@@ -179,7 +179,7 @@ export default function AiVisibilityTrendChart({ trend, site }) {
                 <small>{shortDate(days[hover])}</small>
                 {series.map((row, index) => (
                   <span key={row.key} style={{ "--swatch": `var(--series-${index + 1})` }}>
-                    {row.label} <b>{row.values[hover] == null ? "—" : `${row.values[hover]}%`}</b>
+                    {row.label} <b>{row.values[hover] == null ? "–" : `${row.values[hover]}%`}</b>
                   </span>
                 ))}
               </div>
@@ -212,7 +212,7 @@ export default function AiVisibilityTrendChart({ trend, site }) {
                 <tr key={point.at}>
                   <th scope="row">{days[index]}</th>
                   {series.map((row) => (
-                    <td key={row.key}>{row.values[index] == null ? "—" : `${row.values[index]}%`}</td>
+                    <td key={row.key}>{row.values[index] == null ? "–" : `${row.values[index]}%`}</td>
                   ))}
                 </tr>
               ))}

@@ -1,4 +1,27 @@
+import { issuePatternKey } from "../../shared/fix-patterns.js";
 import { sortByDueOn } from "../../shared/team-access.js";
+
+const siteHost = (url) => {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
+
+export function sameSiteIssues(issues = [], reportUrl = "") {
+  const host = siteHost(reportUrl);
+  if (!host) return issues;
+  return issues.filter((issue) => {
+    const own = siteHost(issue.pageUrl || "");
+    return !own || own === host;
+  });
+}
+
+export function reportProblemCounts(findings = []) {
+  const open = (Array.isArray(findings) ? findings : []).filter((finding) => finding && finding.severity !== "good");
+  return { problems: new Set(open.map((finding) => issuePatternKey(finding.title))).size, pageFixes: open.length };
+}
 
 export function mergeRepairQueueWithCollaboration(queueItems = [], collaborationIssues = []) {
   const collaborationByIssue = new Map(collaborationIssues.map((issue) => [issue.issueId, issue]));

@@ -9,7 +9,7 @@ import {
 } from "../../repair-action-requests.js";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { Metric } from "../../components/Metric.jsx";
-import { formatDate, safeUrlLabel } from "../../lib/format.js";
+import { formatCount, formatDate, safeUrlLabel } from "../../lib/format.js";
 import {
   repairStatusLabel,
   repairApprovalLabel,
@@ -25,8 +25,11 @@ import {
   actionTypeForMode,
   boardIssues,
   dueText,
-  localDay
+  localDay,
+  reportProblemCounts,
+  sameSiteIssues
 } from "../../lib/repair-board.js";
+import { useNewLook } from "../../lib/new-look.js";
 import { queryKeys } from "../../lib/queries.js";
 import { useUrlFilters } from "../../lib/use-url-filters.js";
 import { SavedViews } from "./SavedViews.jsx";
@@ -137,7 +140,10 @@ export function TeamRepairBoard({ report }) {
   const sites = board.data?.sites || NO_ITEMS;
   const seatLimit = board.data?.seatLimit ?? null;
   const overLimit = team.filter((member) => member.overLimit).length;
-  const issues = board.data?.issues || NO_ITEMS;
+  const loadedIssues = board.data?.issues || NO_ITEMS;
+  const issues = useMemo(() => sameSiteIssues(loadedIssues, report.url), [loadedIssues, report.url]);
+  const reportCounts = useMemo(() => reportProblemCounts(report.findings), [report.findings]);
+  const newLook = useNewLook();
   const today = board.data?.today || localDay();
   const [draftMember, setDraftMember] = useState(NEW_MEMBER);
   const [boardFilters, setBoardFilters] = useUrlFilters("repair");
@@ -381,6 +387,25 @@ export function TeamRepairBoard({ report }) {
     );
   }
 
+  const exportControl = (
+    <TableExport
+      filename="repair-board"
+      label="repair board"
+      rows={[
+        ["Severity", "Problem", "Page", "Status", "Assignee", "Fix", "Evidence"],
+        ...visibleIssues.map((issue) => [
+          issue.severity,
+          issue.title,
+          issue.pageUrl || issue.pageLabel,
+          repairStatusLabel(issue.status),
+          issue.assigneeEmail,
+          issue.fix,
+          issue.proof
+        ])
+      ]}
+    />
+  );
+
   return (
     <section className="team-repair-panel">
       <div className="section-heading queue-heading">
@@ -417,15 +442,27 @@ export function TeamRepairBoard({ report }) {
             </select>
           </label>
           <SavedViews filters={boardFilters} onApply={setBoardFilters} scope="repair" />
+          {newLook && exportControl}
         </div>
       </div>
 
       <div className="team-board-summary">
-        <Metric label="Page fixes" value={boardCounts.total} />
+        <Metric
+          label={reportCounts.problems === 1 ? "Problem" : "Problems"}
+          value={formatCount(reportCounts.problems)}
+        />
         <Metric label="Drafted" value={boardCounts.drafted} />
         <Metric label="Approved" value={boardCounts.approved} />
         <Metric label="Fixed" value={boardCounts.fixed} />
       </div>
+      {reportCounts.pageFixes > 0 && (
+        <p className="quiet-note team-board-count">
+          {`${formatCount(reportCounts.pageFixes)} ${reportCounts.pageFixes === 1 ? "page fix" : "page fixes"}: one row for each problem on each page.`}
+          {boardCounts.total < reportCounts.pageFixes
+            ? ` The board holds ${formatCount(boardCounts.total)} of them.`
+            : ""}
+        </p>
+      )}
 
       <div className="team-collab-grid">
         <div className="team-member-card">
@@ -555,22 +592,7 @@ export function TeamRepairBoard({ report }) {
         </div>
 
         <div className="issue-board-column">
-          <TableExport
-            filename="repair-board"
-            label="repair board"
-            rows={[
-              ["Severity", "Problem", "Page", "Status", "Assignee", "Fix", "Evidence"],
-              ...visibleIssues.map((issue) => [
-                issue.severity,
-                issue.title,
-                issue.pageUrl || issue.pageLabel,
-                repairStatusLabel(issue.status),
-                issue.assigneeEmail,
-                issue.fix,
-                issue.proof
-              ])
-            ]}
-          />
+          {!newLook && exportControl}
           <div className="issue-board-list">
             {shownIssues.length > 1 && (
               <label className="issue-board-select-all">
