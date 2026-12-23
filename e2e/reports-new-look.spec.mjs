@@ -175,3 +175,26 @@ test("in the new look a printed report keeps its problem list and section chart 
   const mainHeight = await page.locator(".app-main").evaluate((element) => getComputedStyle(element).minHeight);
   expect(mainHeight).toBe("0px");
 });
+
+test("in the new look the report search is 32px on a desktop and 40px with 16px text on a phone", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "reports-search-size");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await request.post("/__e2e/reports", { data: { ownerEmail: email } });
+  await page.goto("/beta/reports?look=new");
+  const search = page.getByRole("searchbox", { name: "Search reports" });
+  await expect(search).toBeVisible();
+  const size = await search.evaluate((input) => ({
+    height: Math.round(input.closest(".rl-search").getBoundingClientRect().height),
+    font: getComputedStyle(input).fontSize
+  }));
+  expect(size).toEqual(isMobile ? { height: 40, font: "16px" } : { height: 32, font: "14px" });
+});
