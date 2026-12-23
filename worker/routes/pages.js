@@ -409,6 +409,25 @@ const PAGE_CTAS = [
   ]
 ];
 
+const PLANS_LINK = { href: "/pricing", label: "See plans and prices" };
+const PROOF_LINK = { href: "/proof", label: "See a real fix: 85 to 100 in two fixes" };
+const PAGE_NEXT_LINKS = [
+  [/^\/vs\/[^/]+$/, [PLANS_LINK, PROOF_LINK]],
+  [/^\/check$/, [PLANS_LINK, PROOF_LINK]],
+  [/^\/(pricing|agencies)$/, [PROOF_LINK]]
+];
+
+const nextStepLinks = (origin, path = "") => {
+  const links = PAGE_NEXT_LINKS.find(([pattern]) => pattern.test(path.replace(/\/$/, "")))?.[1];
+  if (!links) return "";
+  return `<section class="band next-step" aria-labelledby="next-step-title">
+        <h2 id="next-step-title">Before you decide</h2>
+        <ul class="next-links">${links
+          .map((link) => `<li><a href="${origin}${link.href}">${escapeHtml(link.label)}</a></li>`)
+          .join("")}</ul>
+      </section>`;
+};
+
 const pageCta = (path = "") => PAGE_CTAS.find(([pattern]) => pattern.test(path.replace(/\/$/, "")))?.[1];
 
 const faqList = (items) =>
@@ -1483,6 +1502,7 @@ ${extraLd.join("\n")}
       </section>
       ${body}
       ${faqSection}
+      ${nextStepLinks(origin, path)}
       ${siteCtaBand(origin, pageCta(path))}
     </main>
     ${siteFooter(origin)}${scripts}
@@ -2405,6 +2425,7 @@ export {
   publicProductPageHtml,
   renderedVsStaticAuditHtml,
   siteCtaBand,
+  nextStepLinks,
   siteFooter,
   siteHeader,
   shopifySeoAuditHtml,
