@@ -307,7 +307,21 @@ function authorizeParams(source) {
   return Object.fromEntries(AUTHORIZE_KEYS.map((key) => [key, String(source.get?.(key) ?? source[key] ?? "")]));
 }
 
-function signInHandoff(request, params, url) {
+/** @param {Record<string, string>} params
+ * @param {{ name?: string } | null | undefined} client
+ */
+function resumeLocation(params, client) {
+  const name = isExtension(params)
+    ? "the Chrome extension"
+    : String(client?.name || "")
+        .replace(/[\p{C}\s]+/gu, " ")
+        .trim()
+        .slice(0, 60)
+        .trim();
+  return name ? `${RESUME_PATH}?${new URLSearchParams({ app: name })}` : RESUME_PATH;
+}
+
+function signInHandoff(request, params, url, client) {
   const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value)).toString();
   if (!url.searchParams.has("hop")) {
     const next = `/oauth/authorize?${query}&hop=1`;
@@ -316,7 +330,7 @@ function signInHandoff(request, params, url) {
       `<h1>Opening SEO Fix Kit…</h1><p><a href="${escapeHtml(next)}">Continue</a></p><meta http-equiv="refresh" content="0;url=${escapeHtml(next)}">`
     );
   }
-  const headers = secureHeaders({ location: RESUME_PATH, "cache-control": "no-store" });
+  const headers = secureHeaders({ location: resumeLocation(params, client), "cache-control": "no-store" });
   headers.append(
     "set-cookie",
     stringifySetCookie({
@@ -343,7 +357,7 @@ export async function authorizePage(request, env) {
   if (checked.redirect) return checked.redirect;
   const access = await betaAccessStatus(request, env);
   if (access.code === "TEAM_ROLE") return errorPage(TEAMMATE_MESSAGE, 403, params);
-  if (!access.ok) return signInHandoff(request, params, url);
+  if (!access.ok) return signInHandoff(request, params, url, checked.client);
   const paid = await hasAnyPaidPlan(env, access.ownerEmail, access);
   const target = new URL(checked.redirectUri);
   const returnsTo =
@@ -406,7 +420,7 @@ export async function switchAuthorizeAccount(request, env) {
   if (checked.redirect) return checked.redirect;
   const signedOut = await betaLogout(request, env);
   const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value)).toString();
-  const headers = secureHeaders({ location: RESUME_PATH, "cache-control": "no-store" });
+  const headers = secureHeaders({ location: resumeLocation(params, checked.client), "cache-control": "no-store" });
   for (const cookie of signedOut.headers.getSetCookie()) headers.append("set-cookie", cookie);
   headers.append(
     "set-cookie",
@@ -439,7 +453,7 @@ export async function approveAuthorize(request, env) {
   if (checked.redirect) return checked.redirect;
   const access = await betaAccessStatus(request, env);
   if (access.code === "TEAM_ROLE") return errorPage(TEAMMATE_MESSAGE, 403, params);
-  if (!access.ok) return signInHandoff(request, params, url);
+  if (!access.ok) return signInHandoff(request, params, url, checked.client);
   const code = randomHex(32);
   await env.WAITLIST_DB.prepare(
     `INSERT INTO oauth_codes (code_hash, client_id, owner_email, redirect_uri, code_challenge, expires_at, scope,

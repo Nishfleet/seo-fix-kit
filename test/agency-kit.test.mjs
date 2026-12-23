@@ -303,8 +303,9 @@ test("a proposal page shows scope and price, and tells the agency once on the cl
   const withdrawn = await call("GET", `/p/${proposal.id}`);
   assert.equal(withdrawn.status, 404);
   const goneHead = (await withdrawn.text()).split("</head>")[0];
-  assert.match(goneHead, /<meta property="og:title" content="Proposal" \/>/);
-  assert.match(goneHead, /<meta property="og:description" content="This proposal isn’t available" \/>/);
+  assert.match(goneHead, /<html lang="es">/, "a withdrawn proposal stays in the client's language");
+  assert.match(goneHead, /<meta property="og:title" content="Propuesta" \/>/);
+  assert.match(goneHead, /<meta property="og:description" content="Esta propuesta no está disponible" \/>/);
   assert.doesNotMatch(goneHead, /Client Co|1,200|SEO repair plan/);
 });
 
@@ -763,6 +764,11 @@ test("a proposal counts one problem on several pages once, and its score is the 
   const { proposalPlan, proposalScore } = await import("../shared/proposal-scope.js");
   const report = {
     score: 48,
+    findings: [
+      { severity: "critical", title: "Missing meta description on home", pageUrl: "https://x/" },
+      { severity: "warning", title: "Missing H1 on /pricing", pageUrl: "https://x/pricing" },
+      { severity: "critical", title: "Missing meta description on /about", pageUrl: "https://x/about" }
+    ],
     repairPlan: [
       { severity: "critical", title: "Missing meta description on home", scoreGain: 16 },
       { severity: "warning", title: "Missing H1 on /pricing", scoreGain: 12 },
@@ -814,6 +820,7 @@ test("a proposal and the repair queue keep only fixes on the report's own site",
     ],
     findings: [
       { id: "f1", severity: "warning", title: "Missing H1 on /bikes", pageUrl: "https://www.orbitbikes.example/bikes" },
+      { id: "f3", severity: "warning", title: "Missing title on /shop", pageUrl: "https://shop.orbitbikes.example/" },
       {
         id: "f2",
         severity: "warning",
@@ -824,10 +831,10 @@ test("a proposal and the repair queue keep only fixes on the report's own site",
   };
   assert.deepEqual(
     proposalPlan(report).map((item) => item.title),
-    ["Missing H1 on /bikes", "Missing title on /shop", "Refresh the buying guide"]
+    ["Missing H1 on /bikes", "Missing title on /shop"]
   );
   const items = proposalItems(report, []);
-  assert.equal(items.length, 3);
+  assert.equal(items.length, 2);
   assert.equal(items[0].pageUrl, "https://www.orbitbikes.example/bikes");
   assert.equal(proposalScore(report, proposalItems(report, ["Hero image is lazy-loaded on /guides/oak-shelf-1"])), 53);
   assert.equal(proposalScore(report, items), 53 + 13 + 4);
@@ -844,10 +851,10 @@ test("a proposal and the repair queue keep only fixes on the report's own site",
   const scope = sentProposalScope(stored, 53, 98, "orbitbikes.example");
   assert.deepEqual(
     scope.items.map((item) => item.title),
-    ["Missing H1 on /bikes", "Missing title on /shop", "Refresh the buying guide"]
+    ["Missing H1 on /bikes", "Missing title on /shop"]
   );
   assert.equal(scope.projectedScore, 70);
-  assert.equal(sentProposalScope(stored, null, null, "orbitbikes.example").items.length, 3);
+  assert.equal(sentProposalScope(stored, null, null, "orbitbikes.example").items.length, 2);
   const html = proposalHtml({
     proposal: {
       title: "Plan",
@@ -875,6 +882,106 @@ test("the client panel says its implementation figure counts page problems found
   const source = readFileSync(new URL("../src/pages/beta/AgencyPage.jsx", import.meta.url), "utf8");
   assert.match(source, /plural\(implementation\.recommended, "page problem"\)\} found since/);
   assert.doesNotMatch(source, /fixes you sent/);
+});
+
+test("the client proposal page and the report's To fix list show the same fixes, score and areas", async () => {
+  const { withScoreGains } = await import("../shared/audit-engine.js");
+  const { scoreFindings, countToFix } = await import("../shared/fix-patterns.js");
+  const { fixFirst, openFindings, problemGroups } = await import("../shared/fix-order.js");
+  const { ISSUE_CATEGORIES, issueCategory } = await import("../shared/issue-list.js");
+  const page = (path) => `https://orbit.example${path}`;
+  const findings = [
+    {
+      severity: "critical",
+      title: "Canonical tag points to the staging site on /collections/ash-shelf-2",
+      pageUrl: page("/collections/ash-shelf-2")
+    },
+    { severity: "warning", title: "Product schema has no price", pageUrl: page("/products/a") },
+    { severity: "warning", title: "Product schema has no price", pageUrl: page("/products/b") },
+    { severity: "notice", title: "Two or more pages share a title", pageUrl: page("/blog/a") },
+    { severity: "notice", title: "Images have no width and height", pageUrl: page("/products/a") },
+    { severity: "notice", title: "Images have no width and height", pageUrl: page("/products/b") },
+    { severity: "notice", title: "Missing meta description", pageUrl: page("/guides/a") }
+  ];
+  const score = scoreFindings(findings);
+  const repairPlan = withScoreGains(
+    [
+      ...findings.map((finding) => ({ ...finding, fix: `Fix: ${finding.title}` })),
+      {
+        severity: "warning",
+        title: "Pages are losing search clicks and need a refresh",
+        pageUrl: page("/blog/old"),
+        source: "search-console-content-refresh",
+        scoreGain: 9
+      }
+    ],
+    findings,
+    score
+  );
+  const report = { url: page("/"), score, findings, repairPlan };
+  const { db, call } = world();
+  db.insert("audit_reports", {
+    id: "orbit-report-0001",
+    url: report.url,
+    origin: "https://orbit.example",
+    score,
+    summary_json: "{}",
+    report_json: JSON.stringify(report),
+    created_at: now(),
+    updated_at: now(),
+    owner_email: OWNER,
+    owner_session_hash: "s",
+    target_host: "orbit.example",
+    expires_at: later(30)
+  });
+  const issues = openFindings(report);
+  const groups = problemGroups(issues);
+  const label = (finding) => ISSUE_CATEGORIES.find((item) => item.key === issueCategory(finding)).label;
+  const gainOf = (key) =>
+    Number(repairPlan.find((item) => item.title === groups.find((group) => group.key === key).finding.title).scoreGain);
+  const firstKeys = fixFirst(report, issues).map((fix) => groups.find((group) => fix.title.startsWith(group.key)).key);
+  const reportAfter = score + firstKeys.reduce((sum, key) => sum + gainOf(key), 0);
+
+  const proposalPage = async (items) => {
+    const created = await call("POST", "/api/reports/orbit-report-0001/proposals", { items, price: 900 });
+    assert.equal(created.status, 201);
+    const { proposal } = await created.json();
+    const html = await (await call("GET", `/p/${proposal.id}`)).text();
+    const scope = html.slice(
+      html.indexOf('<ol class="scope">'),
+      html.indexOf("</ol>", html.indexOf('<ol class="scope">'))
+    );
+    return {
+      titles: [...scope.matchAll(/<li><strong>([^<]+)<\/strong>/g)].map((match) => match[1]),
+      areas: [...scope.matchAll(/<\/strong><span>([^<]+) · /g)].map((match) => match[1]),
+      after: Number(html.match(/<b class="cl-after">(\d+)<\/b>/)[1])
+    };
+  };
+
+  const all = await proposalPage([]);
+  assert.equal(all.titles.length, countToFix(report));
+  assert.ok(!all.titles.includes("Pages are losing search clicks and need a refresh"));
+  assert.deepEqual(
+    all.areas,
+    all.titles.map((title) => label(groups.find((group) => title.startsWith(group.key)).finding))
+  );
+  assert.equal(all.areas[all.titles.indexOf("Images have no width and height")], "Images");
+  assert.equal(all.areas[all.titles.indexOf("Missing meta description")], "Content");
+  assert.equal(all.after, Math.min(100, score + groups.reduce((sum, group) => sum + gainOf(group.key), 0)));
+
+  const first = await proposalPage(firstKeys);
+  assert.equal(first.titles.length, firstKeys.length);
+  assert.equal(first.after, reportAfter);
+
+  const { proposalDefaultPicks, proposalPlan } = await import("../shared/proposal-scope.js");
+  const plan = proposalPlan(report);
+  const picks = proposalDefaultPicks(plan);
+  const withGain = firstKeys.filter((key) => gainOf(key) > 0);
+  assert.deepEqual(
+    plan.filter((item) => picks.includes(item.title)).map((item) => item.key),
+    withGain,
+    "the proposal starts with the fixes the report's score path counts"
+  );
 });
 
 test("a client link paused by a lapsed plan names the agency, and the agency sees why", async () => {
@@ -1046,4 +1153,29 @@ test("portal fixes show a translated severity badge and translated labels, and t
   assert.match(german, /Ihre Agentur weiß jetzt, dass Sie die Korrektur freigegeben haben\./);
   assert.doesNotMatch(german, /Approve|Reject|Your approval|Note for your agency/);
   assert.equal(portalFixesHtml({ fixes: [], action: "/x", csrf: "c", notice: "bogus" }), "");
+});
+
+test("every area a proposal can show has a name in each client language", async () => {
+  const { ISSUE_CATEGORIES } = await import("../shared/issue-list.js");
+  const { CLIENT_LANGUAGES, clientText, hasClientStrings } = await import("../shared/client-locale.js");
+  for (const language of Object.keys(CLIENT_LANGUAGES).filter((code) => hasClientStrings(code))) {
+    for (const { label } of ISSUE_CATEGORIES) {
+      const name = clientText(language, `area_${label}`);
+      assert.ok(name && !name.startsWith("area_"), `${language}: ${label}`);
+    }
+  }
+  assert.equal(clientText("de", "area_Images"), "Bilder");
+  assert.equal(clientText("fr", "area_Content"), "Contenu");
+});
+
+test("portal fixes name the home page instead of a bare slash, and the reject button sits beside approve", () => {
+  const fixes = [{ id: "h1", title: "Add a title", severity: "high", page: "/" }];
+  const german = portalFixesHtml({ fixes, action: "/x", csrf: "c", t: clientTranslator("de") });
+  assert.match(german, /<span class="badge badge-high">[^<]+<\/span> Startseite<\/span>/);
+  assert.doesNotMatch(german, /<\/span> \/<\/span>/);
+  assert.match(portalFixesHtml({ fixes, action: "/x", csrf: "c" }), /<\/span> Home page<\/span>/);
+  assert.match(german, /\.portal-fix-actions details \{ flex: 0 1 auto; \}/);
+  assert.match(german, /\.portal-fix-actions details\[open\] \{ flex: 1 1 220px; \}/);
+  assert.doesNotMatch(german, /\.portal-fix-actions details\[open\] \{ flex-basis: 100%; \}/);
+  assert.doesNotMatch(german, /flex: 1 1 260px/);
 });

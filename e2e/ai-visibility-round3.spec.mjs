@@ -1,6 +1,12 @@
 import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
-async function trackedSite(page, request, testInfo, tag) {
+async function trackedSite(
+  page,
+  request,
+  testInfo,
+  tag,
+  { host = "acme-widgets.example", competitors = "globex.com, initech.io" } = {}
+) {
   const email = uniqueEmail(testInfo, tag);
   await page.goto("/beta");
   await page.getByLabel("Email").fill(email);
@@ -11,8 +17,8 @@ async function trackedSite(page, request, testInfo, tag) {
   await request.post("/__e2e/ai-visibility/subscribe", { data: { ownerEmail: email } });
   await request.post("/__e2e/reports", { data: { ownerEmail: email } });
   await page.goto("/beta/ai-visibility?look=new");
-  await page.getByLabel("Your site").fill("acme-widgets.example");
-  await page.getByLabel(/Competitors/).fill("globex.com, initech.io");
+  await page.getByLabel("Your site").fill(host);
+  await page.getByLabel(/Competitors/).fill(competitors);
   await page.getByRole("button", { name: "Start tracking" }).click();
   await expect(page.getByRole("button", { name: "Start tracking" })).toBeHidden();
   for (let tick = 0; tick < 4; tick += 1) await request.post("/__e2e/ai-visibility/tick");
@@ -156,4 +162,124 @@ test("AI visibility round 3: a drawer opened from a link focuses itself and date
       .getByText(/No suggested questions yet|after “/)
       .first()
   ).toBeVisible();
+});
+
+const unnamedSite = (page, request, testInfo, tag) =>
+  trackedSite(page, request, testInfo, tag, { host: "orbitbikes.example", competitors: "Velocity Cycles, Trailhaus" });
+
+test("AI visibility round 4: a share of no mentions reads as missing, not 0%", async ({ page, request }, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-r4-share");
+  const named = page.getByRole("list", { name: "Who gets named" });
+  await expect(named.locator(".aiv-nl-share")).toHaveText(["–", "–", "–"]);
+  const competitors = await openView(page, "Competitors");
+  const voice = competitors.getByRole("list", { name: "Share of voice" });
+  await expect(voice.locator("li").first()).toContainText("– · named 0, cited 0");
+  await expect(voice).not.toContainText("0%");
+  await expect(competitors).not.toContainText("—");
+  await page.keyboard.press("Escape");
+  const scores = await openView(page, "Scores and trend");
+  await expect(scores.locator(".aiv-metrics > div", { hasText: "Share of voice" }).locator("strong")).toHaveText("–");
+});
+
+test("AI visibility round 4: the missed tab counts what it says and Show all names the total", async ({
+  page,
+  request
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-r4-missed");
+  const tabs = page.getByRole("tablist", { name: "Filter questions" });
+  await expect(tabs.getByRole("tab", { name: /Missed by an engine/ })).toHaveCount(0);
+  const all = Number(await tabs.getByRole("tab", { name: /^All/ }).locator("span").textContent());
+  const missedTab = tabs.getByRole("tab", { name: /^Not named in every answer/ });
+  const missed = Number(await missedTab.locator("span").textContent());
+  const more = page.getByRole("button", { name: `Show all ${all}` });
+  if (all > 8) {
+    await expect(page.getByText(`Showing 8 of ${all}.`)).toBeVisible();
+    await more.click();
+  }
+  const table = page.getByRole("table", { name: "Each question, per engine" });
+  await expect(table.locator("tbody tr")).toHaveCount(all);
+  const counted = await table
+    .locator("tbody tr")
+    .evaluateAll(
+      (rows) =>
+        rows.filter((row) =>
+          [...row.querySelectorAll(".aiv-dot-col .aiv-sr")].some((cell) =>
+            /^Not named|^Named in \d+ of/.test(cell.textContent)
+          )
+        ).length
+    );
+  expect(missed).toBe(counted);
+});
+
+test("AI visibility round 4: drawers keep one card, link their links and fit the phone", async ({
+  page,
+  request
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-r4-drawers");
+  const scores = await openView(page, "Scores and trend");
+  expect(await scores.evaluate((element) => getComputedStyle(element).borderLeftWidth)).toBe("0px");
+  await page.goto("/beta/ai-visibility?look=new&view=scores");
+  await expect(scores).toBeVisible();
+  const edge = await scores.evaluate((element) => {
+    const css = getComputedStyle(element);
+    return { focused: document.activeElement === element, outline: css.outlineStyle, border: css.borderLeftWidth };
+  });
+  expect(edge).toEqual({ focused: true, outline: "none", border: "0px" });
+  const fills = await scores
+    .locator(".aiv-metrics, .aiv-metrics > div")
+    .evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backgroundColor));
+  expect(new Set(fills)).toEqual(new Set(["rgba(0, 0, 0, 0)"]));
+  const intent = scores.getByRole("group", { name: "Intent" });
+  const layout = await intent.evaluate((group) => {
+    const box = group.getBoundingClientRect();
+    const buttons = [...group.querySelectorAll("button")].map((button) => button.getBoundingClientRect());
+    return {
+      rows: new Set(buttons.map((button) => Math.round(button.top))).size,
+      cut: buttons.filter((button) => button.right > box.right + 1 || button.height > 40).length
+    };
+  });
+  expect(layout).toEqual({ rows: 1, cut: 0 });
+  await page.keyboard.press("Escape");
+  const sources = await openView(page, "Sources AI cites");
+  const totals = sources.locator(".aiv-gpt-totals div").first();
+  await expect(totals).toContainText("Doesn't search");
+  expect(await totals.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  await page.keyboard.press("Escape");
+  const next = await openView(page, "What to do next");
+  const open = next.locator(".aiv-recs li", { hasText: "Business Hub" }).getByRole("link", { name: "Open it" });
+  await expect(open).toBeVisible();
+  const colors = await open.evaluate((link) => ({
+    link: getComputedStyle(link).color,
+    text: getComputedStyle(link.parentElement).color
+  }));
+  expect(colors.link).not.toBe(colors.text);
+  const community = next.locator("li", { hasText: /cited \d+ times?/ });
+  for (const row of await community.all()) {
+    const label = (await row.locator("strong").textContent()).trim();
+    await expect(row.getByRole("link", { name: label, exact: true })).toHaveCount(0);
+  }
+});
+
+test("AI visibility round 4: a demand link opens a drawer and the side cards line up", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  await trackedSite(page, request, testInfo, "aiv-r4-demand");
+  const side = page.getByRole("complementary", { name: "Citations and next step" });
+  await expect(side.locator(".nl-card")).toHaveCount(1);
+  await expect(side.getByRole("heading", { name: "Cited as a source" })).toBeVisible();
+  await expect(side.getByRole("heading", { name: "Next step" })).toBeVisible();
+  if (!isMobile) {
+    const [main, card] = await Promise.all([
+      page.locator(".aiv-nl .nl-cols-main .nl-card").first().boundingBox(),
+      side.locator(".nl-card").boundingBox()
+    ]);
+    expect(Math.abs(main.y - card.y)).toBeLessThan(2);
+    expect(Math.abs(main.y + main.height - (card.y + card.height))).toBeLessThan(2);
+  }
+  await page.goto("/beta/ai-visibility?look=new&view=demand");
+  const demand = page.getByRole("dialog", { name: "AI search demand" });
+  await expect(demand).toBeVisible();
+  await expect(demand.getByRole("button", { name: /Show AI search volume|See the other insights/ })).toBeVisible();
 });

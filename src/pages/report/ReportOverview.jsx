@@ -3,7 +3,8 @@ import { formatCount } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
 import { CrawlBand } from "../../components/look/CrawlBand.jsx";
 import { pagesPerSquare } from "../../lib/crawl-band.js";
-import { TONES, crawlMapSections } from "../../lib/crawl-map.js";
+import { countBy, crawlMapSections } from "../../lib/crawl-map.js";
+import { legendStates } from "../../lib/map-states.js";
 
 const BAND_SQUARES = 48;
 const PHONE_SECTIONS = 3;
@@ -34,17 +35,17 @@ function SectionBands({ pages, section, onSection, onAll }) {
   });
   if (!sections.length) return null;
   const per = pagesPerSquare(Math.max(...sections.map((item) => item.pages.length)), BAND_SQUARES);
-  const present = new Set(sections.flatMap((item) => item.tones));
+  const counts = countBy(sections);
   return (
     <div className="rnl-bands">
       <div className="rnl-bands-head">
         <h3 className="nl-card-title">Pages by section</h3>
         <p className="nl-band-key rnl-band-key">
           <span>{per === 1 ? "1 page a square" : `${per} pages a square`}</span>
-          {TONES.filter(([tone]) => present.has(tone)).map(([tone, text]) => (
-            <span key={tone}>
-              <i aria-hidden="true" data-tone={tone} />
-              {text}
+          {legendStates(counts).map((state) => (
+            <span key={state.key}>
+              <i aria-hidden="true" data-tone={state.key} />
+              {state.label}
             </span>
           ))}
         </p>
@@ -63,7 +64,9 @@ function SectionBands({ pages, section, onSection, onAll }) {
                 onClick={() => onSection?.(pressed ? null : item.label)}
                 type="button"
               >
-                <span className="rnl-band-name">{item.label}</span>
+                <span className={item.label.startsWith("/") ? "rnl-band-name" : "rnl-band-name rr4-band-other"}>
+                  {item.label}
+                </span>
                 <CrawlBand cells={bandCells(item.tones, per)} />
                 <span className="rnl-band-meta">
                   {formatCount(count)} {count === 1 ? "page" : "pages"}

@@ -52,14 +52,80 @@ export function suggestTitle(facts = {}) {
   return "";
 }
 
-export function suggestHeading(facts = {}) {
-  const title = clean(facts.title);
-  const first = title.split(SEPARATOR)[0];
-  return first.length >= 3 ? first : title;
+const squash = (value) =>
+  clean(value)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+
+const titleParts = (title) => clean(title).split(SEPARATOR).map(clean).filter(Boolean);
+
+function pathOf(url) {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return "";
+  }
 }
 
-export function headingSnippet(facts = {}) {
-  return `<h1>${escapeHtml(suggestHeading(facts) || "[Name the topic of this page]")}</h1>`;
+/** @param {string} url @returns {string} a heading from the last path segment, such as "Pricing" for /pricing, or "" when the segment is an id or there is none */
+export function pathHeading(url) {
+  const segment = pathOf(url).split("/").filter(Boolean).pop() || "";
+  let text;
+  try {
+    text = decodeURIComponent(segment);
+  } catch {
+    text = segment;
+  }
+  text = clean(text.replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[-_+]+/g, " "));
+  if (text.length < 3 || /^[\d\s]+$/.test(text) || /^[0-9a-f]{8,}$/i.test(text.replace(/\s/g, ""))) return "";
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+/** @param {string} url @param {any} facts @param {any} context @returns {(part: string) => boolean} whether a title segment names the site rather than the page */
+function brandTest(url, facts, context) {
+  const names = new Set(
+    [facts.openGraph?.siteName, facts.siteName, context.brand].map(squash).filter((name) => name.length >= 2)
+  );
+  const title = clean(facts.title);
+  const home = clean(context.homeTitle);
+  if (home && home !== title) {
+    const shared = new Set(titleParts(home).map(squash));
+    for (const part of titleParts(title)) if (shared.has(squash(part))) names.add(squash(part));
+  }
+  let host;
+  try {
+    host = hostLabels(url).replace(/[^a-z0-9]/g, "");
+  } catch {
+    host = "";
+  }
+  return (part) => {
+    const key = squash(part);
+    if (!key) return true;
+    if (names.has(key)) return true;
+    if (host.length < 3) return false;
+    return key === host || key.includes(host) || (key.length >= 4 && host.startsWith(key));
+  };
+}
+
+/** @param {any} facts the page's facts: its title and, when known, its og:site_name @param {{ url?: string, brand?: string, homeTitle?: string, sharedTitle?: boolean }} [context] the page address, the site name, the home page title and whether another page has the same title @returns {string} the part of the title that names this page's topic, the path as a fallback, or "" when neither says what the page is for */
+export function suggestHeading(facts = {}, context = {}) {
+  const url = context.url || facts.url || "";
+  const isHome = pathOf(url) === "/";
+  if (context.sharedTitle && !isHome) return pathHeading(url);
+  const isBrand = brandTest(url, facts, context);
+  const topic = titleParts(facts.title).find((part) => part.length >= 3 && !isBrand(part));
+  if (topic) return topic;
+  return isHome ? "" : pathHeading(url);
+}
+
+/** @param {string} heading @param {any} facts @param {{ url?: string, brand?: string, homeTitle?: string }} [context] @returns {boolean} whether an H1 text only repeats the site name */
+export function isBrandHeading(heading, facts = {}, context = {}) {
+  return brandTest(context.url || facts.url || "", facts, context)(heading);
+}
+
+/** @param {any} facts @param {{ url?: string, brand?: string, homeTitle?: string, sharedTitle?: boolean }} [context] */
+export function headingSnippet(facts = {}, context = {}) {
+  return `<h1>${escapeHtml(suggestHeading(facts, context) || "[Name the topic of this page]")}</h1>`;
 }
 
 function fitDescription(text) {

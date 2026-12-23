@@ -228,7 +228,10 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
   await expect(page.getByText(/Showing \d+ of 6/)).toBeVisible();
   await page.locator(".report-header").getByLabel("More actions").click();
   const download = page.waitForEvent("download");
-  await page.getByRole("group", { name: "Export problems" }).getByRole("button", { name: "Download CSV" }).click();
+  await page
+    .getByRole("group", { name: "Export problems" })
+    .getByRole("button", { name: "Download this list (CSV)" })
+    .click();
   expect((await download).suggestedFilename()).toMatch(/^acme-widgets\.example-problems-\d{4}-\d{2}-\d{2}\.csv$/);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Clear filters" }).click();
@@ -1281,7 +1284,7 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await expect(page.getByRole("heading", { name: "Who gets named" })).toBeVisible();
   await expect(page.getByText(/didn't answer this week|answers? didn't come back/)).toBeVisible();
   const grid = page.getByRole("table", { name: "Each question, per engine" });
-  await page.getByRole("tab", { name: /Missed by an engine/ }).click();
+  await page.getByRole("tab", { name: /Not named in every answer/ }).click();
   await grid.getByRole("button").first().click();
   await expect(grid.locator('tr[aria-current="true"]')).toHaveCount(1);
   await page.keyboard.press("Escape");

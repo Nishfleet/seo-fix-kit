@@ -14,6 +14,7 @@ const RESEND_WAIT_SECONDS = 30;
 
 export function SignIn({
   checkedSite = "",
+  connectingApp = null,
   email,
   inviteCode,
   message,
@@ -210,7 +211,13 @@ export function SignIn({
         ) : (
           <>
             <h1 id="beta-title">
-              {returningToReport ? (
+              {connectingApp !== null ? (
+                connectingApp ? (
+                  `Sign in to connect ${connectingApp}`
+                ) : (
+                  "Sign in to finish connecting"
+                )
+              ) : returningToReport ? (
                 "Sign in to open this report"
               ) : checkedSite ? (
                 <>
@@ -221,11 +228,13 @@ export function SignIn({
               )}
             </h1>
             <p className="signin-lead">
-              {returningToReport
-                ? "We’ll email you a link that opens it."
-                : checkedSite
-                  ? "Enter your email. If you’re new, we’ll create a free account, with no password or card, and start the audit as soon as you’re in."
-                  : "Enter your email. If you’re new, we’ll create a free account."}
+              {connectingApp !== null
+                ? "Enter your email. If you’re new, we’ll create a free account. Then you choose whether to allow the connection."
+                : returningToReport
+                  ? "We’ll email you a link that opens it."
+                  : checkedSite
+                    ? "Enter your email. If you’re new, we’ll create a free account, with no password or card, and start the audit as soon as you’re in."
+                    : "Enter your email. If you’re new, we’ll create a free account."}
             </p>
             <form className="signin-form" onSubmit={submit}>
               <label htmlFor="beta-email">Email</label>

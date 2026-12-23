@@ -1320,10 +1320,10 @@
 }
 
 .nh .crawl-demo figcaption {
-  bottom: 14px;
+  display: flex;
   font-size: 12px;
-  position: absolute;
-  right: 18px;
+  justify-content: flex-end;
+  margin-top: 4px;
 }
 
 @media (max-width: 480px) {
@@ -1372,7 +1372,7 @@
 }
 
 .nh .crawl-demo-toggle {
-  margin: -12px -8px;
+  margin: 0 -8px;
   min-height: 40px;
   padding: 12px 8px;
 }
@@ -1405,9 +1405,41 @@
 .nh .access-sent button.inline-link {
   background: none;
   border: 0;
-  color: inherit;
+  color: var(--accent);
   cursor: pointer;
   font: inherit;
+  font-weight: var(--weight-medium);
   padding: 0;
+  text-decoration: none;
+}
+
+.nh .access-sent button.inline-link:hover {
   text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.nh .access-sent-title:focus {
+  outline: none;
+}
+
+.nh .landing-form .field-error {
+  color: var(--bad, #b42318);
+  font-size: 14px;
+  margin: 8px 0 0;
+}
+
+.nh .landing-form input[aria-invalid="true"],
+.nh .landing-form input[aria-invalid="true"]:focus {
+  border-color: var(--bad);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 15%, transparent);
+}
+
+.nh .access-sent-actions {
+  gap: 0 20px;
+}
+
+.nh .access-sent-actions .inline-link {
+  align-items: center;
+  display: inline-flex;
+  min-height: 40px;
 }

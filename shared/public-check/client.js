@@ -297,7 +297,10 @@ const OFFLINE = {
 };
 
 export function checkFailure(payload = {}, status = 0) {
-  const message = String(payload.error || "The check failed. Try another public URL.");
+  const message = String(
+    payload.error ||
+      (status >= 500 ? "Something went wrong while checking the page." : "The check failed. Try another public URL.")
+  );
   return {
     code: payload.code || (status >= 500 ? "CHECK_FAILED" : "INVALID"),
     title: payload.title || (status >= 500 ? "The check failed on our side" : "We couldn't check that page"),

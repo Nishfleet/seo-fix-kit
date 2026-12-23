@@ -194,6 +194,14 @@ test("a fix request PATCH changes only the fields it sends", async () => {
   assert.equal(badDate.status, 400);
   assert.equal((await badDate.json()).field, "dueAt");
   assert.equal(db.rows("SELECT due_at FROM fix_requests WHERE id = ?", id)[0].due_at, "2027-01-05T00:00:00.000Z");
+
+  const before = db.rows("SELECT * FROM fix_requests WHERE id = ?", id)[0];
+  for (const list of [[], [{ status: "delivered" }]]) {
+    const refused = await call("PATCH", `/admin/fix-requests/${id}`, { body: list });
+    assert.equal(refused.status, 400, JSON.stringify(list));
+    assert.equal((await refused.json()).error, "Request body must be a JSON object, not a list.");
+  }
+  assert.deepEqual(db.rows("SELECT * FROM fix_requests WHERE id = ?", id)[0], before, "a list body changes nothing");
 });
 
 const KEPT_METRIC_SQL = readFileSync(new URL("../AGENTS.md", import.meta.url), "utf8").match(/--sql "([^"]+)"/)[1];

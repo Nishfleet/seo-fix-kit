@@ -50,7 +50,14 @@ function sectionRows(report, t) {
         : t("bandPages", { pages: section.tones.length })
     )}</span></li>`;
   });
-  return `<div class="cl-bands"><h3>${escapeHtml(t("bandsTitle"))}</h3><ul>${rows.join("")}</ul><p class="cl-key"><i class="cl-sq cl-critical"></i>${escapeHtml(t("critical"))} <i class="cl-sq cl-warning"></i>${escapeHtml(t("keyWarning"))} <i class="cl-sq cl-notice"></i>${escapeHtml(t("keyNotices"))} <i class="cl-sq cl-clean"></i>${escapeHtml(t("keyClean"))}${per > 1 ? ` · ${escapeHtml(t("keySquare", { per }))}` : ""}</p></div>`;
+  return `<div class="cl-bands"><h3>${escapeHtml(t("bandsTitle"))}</h3><ul>${rows.join("")}</ul><p class="cl-key">${[
+    ["critical", "critical"],
+    ["warning", "keyWarning"],
+    ["notice", "keyNotices"],
+    ["clean", "keyClean"]
+  ]
+    .map(([kind, key]) => `<span class="cl-key-item"><i class="cl-sq cl-${kind}"></i>${escapeHtml(t(key))}</span>`)
+    .join(" ")}${per > 1 ? ` · ${escapeHtml(t("keySquare", { per }))}` : ""}</p></div>`;
 }
 
 function firstFixes(report, t) {
@@ -78,19 +85,19 @@ export function clientReportTopHtml({
   timeZone = "UTC"
 }) {
   const counts = [
-    [Number(report.summary?.critical || 0), "countCritical", "critical"],
-    [Number(report.summary?.warnings || 0), "countWarnings", "warnings"],
-    [Number(report.summary?.notices || 0), "countNotices", "notices"]
+    [Number(report.summary?.critical || 0), "countCritical"],
+    [Number(report.summary?.warnings || 0), "countWarnings"],
+    [Number(report.summary?.notices || 0), "countNotices"]
   ]
     .filter(([count]) => count > 0)
-    .map(([count, key, label]) => t(key, { count, label: t(label) }));
+    .map(([count, key]) => t(key, { count }));
   const delta = report.reportDelta?.summary?.scoreDelta;
   const before = report.reportDelta?.previous?.scannedAt;
   const change = changeText(delta);
   const pagesLine =
     maxPages > pagesScanned
       ? t("pagesCheckedOf", { pages: pagesScanned, max: maxPages })
-      : t("pagesCheckedLine", { pages: pagesScanned, label: t("pagesChecked") });
+      : t("pagesCheckedLine", { pages: pagesScanned });
   return `<section class="cl-top nl-only" aria-label="${escapeHtml(t("seoScore"))}">
     <div class="cl-score">
       <span class="cl-label">${escapeHtml(t("seoScore"))}</span>
@@ -100,7 +107,7 @@ export function clientReportTopHtml({
           : `<strong class="cl-score-value">${escapeHtml(String(Number(report.score || 0)))}<small>/100</small></strong>`
       }
       ${change ? `<span class="cl-change${Number(delta) < 0 ? " cl-down" : ""}">${escapeHtml(before ? t("sinceDate", { change, date: shortClientDate(before, t.language, { timeZone }) }) : change)}</span>` : ""}
-      ${counts.length ? `<span class="cl-counts">${escapeHtml(counts.join(" · "))}</span>` : ""}
+      ${counts.length ? `<span class="cl-counts">${counts.map((line, index) => `<span class="cl-count">${escapeHtml(index < counts.length - 1 ? `${line} ·` : line)}</span>`).join(" ")}</span>` : ""}
       <span class="cl-pages">${escapeHtml(pagesLine)}</span>
       ${crawlDay ? `<span class="cl-source">${escapeHtml(`${t("sourceLine", { source: t("source_crawl") })} · ${crawlDay}`)}</span>` : ""}
     </div>

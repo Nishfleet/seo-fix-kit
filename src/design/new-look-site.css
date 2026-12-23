@@ -2568,9 +2568,15 @@
     padding: 10px 0;
   }
 
-  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td) {
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td),
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):is(:first-child, :nth-child(2)) {
     border: 0;
     padding: 0;
+    width: auto;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):nth-child(2) {
+    overflow-wrap: normal;
   }
 
   :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):first-child code {
@@ -2862,7 +2868,7 @@
     main
     [aria-label="False alarms ruled out"]
     .demo-table
-    :is(tbody, tr, th, td) {
+    :is(caption, tbody, tr, th, td) {
     display: block;
   }
 
@@ -3067,6 +3073,161 @@
 
 @media (max-width: 760px) {
   :root[data-look="new"] .site-header .brand {
+    align-items: center;
+    display: inline-flex;
+    min-height: 40px;
+  }
+}
+
+/* Round 8. */
+:root[data-look="new"] body:has(.site-header) .case-figure {
+  flex-wrap: nowrap;
+  font-size: clamp(44px, 14vw, 72px);
+  white-space: nowrap;
+}
+
+@media (max-width: 400px) {
+  :root[data-look="new"] body:has(.site-header) .site-cta {
+    padding: 28px 18px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .site-cta-actions .btn {
+    padding-inline: 14px;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+@media (max-width: 480px) {
+  :root[data-look="new"] body:has(.site-header) main .hero-actions .btn {
+    width: 100%;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .roadmap-item {
+  position: relative;
+}
+
+:root[data-look="new"] body:has(.site-header) main .roadmap-item > a::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+:root[data-look="new"] body:has(.site-header) main .roadmap-item:has(> a:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .roadmap-item > a:focus-visible {
+  outline: 0;
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main .compare-block-links a {
+    align-items: center;
+    display: inline-flex;
+    min-height: 44px;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .tool-field-error {
+  color: var(--bad);
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+/* One radius scale: 8px for cards and code, 12px for panels and wells. */
+:root[data-look="new"] body:has(.site-header) main :is(.tool-card, .growth-card, .issue-example) {
+  border-radius: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.tool-panel, .status-board) {
+  border-radius: 12px;
+}
+
+:root[data-look="new"] body:has(.site-header) main pre:is(.help-code, .api-code) {
+  background: #f5f7fa;
+  border: 1px solid #dbe2eb;
+  border-radius: 8px;
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main p.dot-links a {
+    align-items: center;
+    display: inline-flex;
+    min-height: 40px;
+  }
+}
+
+/* Round 9. */
+:root[data-look="new"] body:has(.site-header) main .result {
+  scroll-margin-top: 88px;
+}
+
+:root[data-look="new"] body:has(.site-header) main [aria-label="False alarms ruled out"] .demo-table thead th {
+  white-space: nowrap;
+}
+
+:root[data-look="new"] body:has(.site-header) main [aria-label="False alarms ruled out"] .demo-table tbody th {
+  min-width: 12em;
+}
+
+:root[data-look="new"] body:has(.site-header) main .code-wrap pre {
+  padding-right: 72px;
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] body:has(.site-header) main .btn-sm {
+    min-height: 40px;
+  }
+
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    :is(.demo-focal-head, .demo-bands, .demo-issue-body, .demo-table th)
+    a {
+    align-items: center;
+    display: inline-flex;
+    min-height: 40px;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .tool-notes + * {
+  margin-top: 14px;
+}
+
+/* Round 10. */
+@media (max-width: 640px) {
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):is(:first-child, :nth-child(2)) {
+    width: auto;
+  }
+}
+
+@media (max-width: 360px) {
+  :root[data-look="new"] body:has(.site-header) main .btn-lg {
+    font-size: 15px;
+    padding-inline: 14px;
+  }
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] body:has(.site-header) main .support-mail {
+    padding-block: 10px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .hero-crumb a {
+    align-items: center;
+    display: inline-flex;
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] .site-footer .brand {
     align-items: center;
     display: inline-flex;
     min-height: 40px;

@@ -335,13 +335,7 @@ export function buildWhiteLabelReportHtml({
           ${topFindings.length ? `<div class="finding-list">${topFindings.map((finding) => findingItem(finding, t)).join("")}</div>` : `<p class="muted">${escapeHtml(t("noFindings"))}</p>`}
         </section>
 
-        <section class="section">
-          <div class="section-title">
-            <p class="eyebrow cl-old">${escapeHtml(t("coverage"))}</p>
-            <h2>${escapeHtml(t("pagesChecked"))}</h2>
-          </div>
-          ${pagesTable(report.pageSummaries?.length ? report.pageSummaries : report.pages || [], t)}
-        </section>
+        ${pagesSection(report.pageSummaries?.length ? report.pageSummaries : report.pages || [], t)}
 
         ${reportFooterHtml(cleanBrand, t, crawlDay)}
       </main>
@@ -617,7 +611,7 @@ function fullHtml({ title, branding, body, language = "en", social = "" }) {
         .cl-delta > p:has(+ .cl-history) { break-after: avoid; }
         .cl-history { break-inside: avoid; }
         tr, .finding { break-inside: avoid; }
-        .pages-table tbody tr:nth-last-child(-n + 2) { break-before: avoid; }
+        .pages-table tbody:is(.pages-lead, .pages-tail) { break-inside: avoid; }
         .meta-grid.cl-history { grid-template-columns: repeat(5, minmax(0, 1fr)); }
         .pages-table td .cl-old { display: none; }
         .pages-table td .nl-only { display: inline; }
@@ -1626,8 +1620,18 @@ function defaultFindingAcceptanceCheck(finding = {}) {
   return "acc_rerun";
 }
 
+function pagesSection(pages, t) {
+  if (!pages.length) return "";
+  return `<section class="section">
+          <div class="section-title">
+            <p class="eyebrow cl-old">${escapeHtml(t("coverage"))}</p>
+            <h2>${escapeHtml(t("pagesChecked"))}</h2>
+          </div>
+          ${pagesTable(pages, t)}
+        </section>`;
+}
+
 function pagesTable(pages, t = clientTranslator("en")) {
-  if (!pages.length) return `<p class="muted">${escapeHtml(t("noPages"))}</p>`;
   const columns = [
     ["colStatus", (page) => String(page.status ?? "")],
     ["colScore", (page) => String(page.score ?? "")],
@@ -1653,37 +1657,34 @@ function pagesTable(pages, t = clientTranslator("en")) {
       ? `<span class="cell-missing">${escapeHtml(t("cellMissing"))}</span>`
       : escapeHtml(value);
   const heads = columns.map(([key]) => cell("th", key, escapeHtml(key === "H1" ? key : t(key)))).join("");
+  const row = (page) => `
+          <tr>
+            <td>${pagePath(page.url || "", t)}</td>
+            ${columns.map(([key, read]) => cell("td", key, cellHtml(key, read(page)))).join("")}
+          </tr>`;
+  const split = sorted.length > 4;
+  const body = (rows, attrs) => (rows.length ? `<tbody${attrs}>${rows.map(row).join("")}</tbody>` : "");
   return `
     <table class="pages-table">
       <thead>
         <tr><th>${escapeHtml(t("colPage"))}</th>${heads}</tr>
       </thead>
-      <tbody>
-        ${sorted
-          .map(
-            (page) => `
-          <tr>
-            <td>${pagePath(page.url || "")}</td>
-            ${columns.map(([key, read]) => cell("td", key, cellHtml(key, read(page)))).join("")}
-          </tr>
-        `
-          )
-          .join("")}
-      </tbody>
+      ${body(split ? sorted.slice(0, 2) : [], ' class="pages-lead"')}${body(split ? sorted.slice(2, -2) : [], "")}${body(split ? sorted.slice(-2) : sorted, ' class="pages-tail"')}
     </table>
   `;
 }
 
-function pagePath(url) {
+function pagePath(url, t = clientTranslator("en")) {
   let parsed;
   try {
     parsed = new URL(url);
   } catch {
-    return escapeHtml(url);
+    return escapeHtml(url === "/" ? t("homePage") : url);
   }
   const path = `${parsed.pathname}${parsed.search}` || "/";
   if (path === url) return escapeHtml(url);
-  return `<span class="cl-old">${escapeHtml(url)}</span><span class="nl-only">${escapeHtml(path)}</span>`;
+  const shown = path === "/" ? t("homePage") : path;
+  return `<span class="cl-old">${escapeHtml(url)}</span><span class="nl-only">${escapeHtml(shown)}</span>`;
 }
 
 function pageProblemCount(page = {}) {

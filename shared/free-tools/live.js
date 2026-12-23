@@ -21,8 +21,9 @@ const failed = (data) =>
     notes: [
       data.botWall
         ? { ...warn(data.wallText), href: data.wallHref }
-        : error(data.error || "We could not fetch that URL.")
-    ]
+        : info("See the note under the address, then press Check again.")
+    ],
+    checked: false
   });
 
 const header = (data, name) => data.headers?.[name] ?? "";

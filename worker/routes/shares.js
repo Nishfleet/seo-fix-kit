@@ -27,34 +27,47 @@ import {
 } from "../lib/text.js";
 import { body, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { reportClientLocale } from "../lib/workspace-settings.js";
+import { clientText } from "../../shared/client-locale.js";
 import { reportIdFromSuffixPath } from "./reports.js";
 import { dnsRecordCheck } from "./access.js";
 import { hasFullReportAccess } from "../lib/plan-access.js";
 import { reportInsights } from "../lib/agency-insights.js";
 import { publishedClientSummary } from "../lib/client-summary.js";
 
-const senderName = (branding) => {
+const senderName = (branding, language) => {
   const name = branding?.agencyName;
-  return name && name !== defaultBranding().agencyName ? name : "the sender";
+  return name && name !== defaultBranding().agencyName ? name : clientText(language, "theSender");
 };
-const sharePaused = (branding) => `Sharing for this report is paused. Ask ${senderName(branding)} for a new link.`;
-const linkGoneText = (branding) =>
-  `This report link was not found or has expired. Ask ${senderName(branding)} for a new link.`;
-const reportGoneText = (branding) => `This report no longer exists. Ask ${senderName(branding)} for a new link.`;
+const shareMessage =
+  (key) =>
+  (branding, language = "en") =>
+    clientText(language, key, { agency: senderName(branding, language) });
+const sharePaused = shareMessage("sharePaused");
+const linkGoneText = shareMessage("linkGone");
+const reportGoneText = shareMessage("reportGone");
 
 const REPORT_SHARE_PASSWORD_MIN_LENGTH = 10;
 
 async function linkGone(request, env, id, domainCheck = null, error = "") {
   const check = domainCheck || (await clientReportHostAccess(env, request, null));
   let owner = check.domain?.owner_email || "";
-  if (!owner && check.ok && isSafeUuid(id)) {
-    const row = await env.WAITLIST_DB.prepare(`SELECT owner_email FROM report_share_links WHERE id = ? LIMIT 1`)
+  let reportId = "";
+  if (check.ok && isSafeUuid(id)) {
+    const row = await env.WAITLIST_DB.prepare(
+      `SELECT owner_email, report_id FROM report_share_links WHERE id = ? LIMIT 1`
+    )
       .bind(id)
       .first();
-    owner = row?.owner_email || "";
+    if (row?.owner_email && (!owner || owner === row.owner_email)) {
+      owner = row.owner_email;
+      reportId = row.report_id || "";
+    }
   }
-  const branding = owner ? await savedBrandingForOwner(env, owner) : defaultBranding();
-  return clientReportLockedResponse(request, branding, { id }, 404, error || linkGoneText(branding));
+  const [branding, locale] = owner
+    ? await Promise.all([savedBrandingForOwner(env, owner), reportClientLocale(env, owner, reportId)])
+    : [defaultBranding(), null];
+  const share = locale ? { id, locale } : { id };
+  return clientReportLockedResponse(request, branding, share, 404, error || linkGoneText(branding, locale?.language));
 }
 
 async function liveShareReportRow(env, share) {
@@ -299,10 +312,13 @@ async function getClientReportPdf(request, env) {
   const shareView = await localizedShare(env, share);
   const reportRow = await liveShareReportRow(env, share);
   if (!reportRow) {
-    return json({ error: reportGoneText(branding) }, 404);
+    return json({ error: reportGoneText(branding, shareView.locale.language) }, 404);
   }
   if (!(await hasFullReportAccess(env, { ownerEmail: share.owner_email }, share.report_id))) {
-    return json({ error: sharePaused(await savedBrandingForOwner(env, share.owner_email)) }, 403);
+    return json(
+      { error: sharePaused(await savedBrandingForOwner(env, share.owner_email), shareView.locale.language) },
+      403
+    );
   }
   if (share.password_hash && !(await clientReportUnlocked(request, env, share))) {
     return clientReportLockedResponse(request, branding, shareView, 401);
@@ -334,11 +350,17 @@ async function getClientReport(request, env) {
   const shareView = await localizedShare(env, share);
   const reportRow = await liveShareReportRow(env, share);
   if (!reportRow) {
-    return clientReportLockedResponse(request, branding, shareView, 404, reportGoneText(branding));
+    return clientReportLockedResponse(
+      request,
+      branding,
+      shareView,
+      404,
+      reportGoneText(branding, shareView.locale.language)
+    );
   }
   if (!(await hasFullReportAccess(env, { ownerEmail: share.owner_email }, share.report_id))) {
     const saved = await savedBrandingForOwner(env, share.owner_email);
-    return clientReportLockedResponse(request, saved, shareView, 403, sharePaused(saved));
+    return clientReportLockedResponse(request, saved, shareView, 403, sharePaused(saved, shareView.locale.language));
   }
   const report = parseJson(await reportJsonForRow(env, reportRow), {});
 
@@ -403,7 +425,14 @@ async function unlockClientReport(request, env) {
     .bind(share.report_id, share.owner_email)
     .first();
   const report = parseJson(reportRow ? await reportJsonForRow(env, reportRow) : "", {});
-  return clientReportLockedResponse(request, branding, shareView, 401, "Password did not match.", report);
+  return clientReportLockedResponse(
+    request,
+    branding,
+    shareView,
+    401,
+    clientText(shareView.locale.language, "passwordMismatch"),
+    report
+  );
 }
 
 async function reportBrandingForOwner(env, ownerEmail) {

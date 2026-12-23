@@ -24,6 +24,7 @@ import {
 } from "../../shared/search-opportunities.js";
 import { pickListing } from "../../shared/google-listing-rules.js";
 import { listingStatus } from "../../shared/gbp-status.js";
+import { aiSearchPages, GENERATIVE_AI_SCOPE, generativeAiRange } from "../../shared/ai-search-pages.js";
 import { siteLocations } from "../../shared/multi-location.js";
 import {
   keywordQuery,
@@ -317,6 +318,21 @@ function freshSearchAnalytics(accessToken, siteUrl, range, dimensions, dataState
     type: "web",
     rowLimit: SEARCH_CONSOLE_ROW_LIMIT,
     dataState
+  }).catch(() => null);
+}
+
+const AI_PAGE_ROWS = 1000;
+
+function generativeAiPageRows(accessToken, siteUrl, range) {
+  const covered = generativeAiRange(range);
+  if (!covered) return Promise.resolve(null);
+  return querySearchAnalytics(accessToken, siteUrl, {
+    ...covered,
+    dimensions: ["page"],
+    type: "web",
+    scope: GENERATIVE_AI_SCOPE,
+    rowLimit: AI_PAGE_ROWS,
+    dataState: "final"
   }).catch(() => null);
 }
 
@@ -1419,7 +1435,9 @@ export async function searchDataForAudit(env, job) {
       monthPagesBefore,
       longPages,
       yearAgoPages,
-      consentGap
+      consentGap,
+      aiPages,
+      aiPagesBefore
     ] = await Promise.all([
       gsc
         ? settle(searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["query", "page"]), "Search Console")
@@ -1451,7 +1469,9 @@ export async function searchDataForAudit(env, job) {
       gsc
         ? searchAnalytics(accessToken, link.gscSiteUrl, yearAgoRange(ranges.current), ["page"]).catch(() => null)
         : null,
-      ga4 && gsc ? analyticsConsentGap(accessToken, link.ga4PropertyId, ranges.current, host).catch(() => null) : null
+      ga4 && gsc ? analyticsConsentGap(accessToken, link.ga4PropertyId, ranges.current, host).catch(() => null) : null,
+      gsc ? generativeAiPageRows(accessToken, link.gscSiteUrl, ranges.current) : null,
+      gsc ? generativeAiPageRows(accessToken, link.gscSiteUrl, ranges.previous) : null
     ]);
     const searchPerformance = buildSearchPerformance({
       host,
@@ -1475,6 +1495,15 @@ export async function searchDataForAudit(env, job) {
       brandSplitFromSearchConsole(brandedCurrent, brandedPrevious) ||
       brandSplitFromQueries(queries, previousQueries, host);
     if (brandSplit) searchPerformance.brandSplit = brandSplit;
+    const aiSearch = aiPages
+      ? aiSearchPages({
+          current: aiPages,
+          previous: aiPagesBefore,
+          allPages: gscPages,
+          range: generativeAiRange(ranges.current)
+        })
+      : null;
+    if (aiSearch) searchPerformance.aiPages = aiSearch;
     const pulse = buildSearchPulse({
       hours: pulseHours,
       day: pulseDay,

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { chromium } from "playwright";
@@ -669,4 +670,136 @@ test("a broken extension sign-in link sends the person back to the extension, no
   const text = await response.text();
   assert.match(text, /Start again from the SEO Fix Kit extension in Chrome\./);
   assert.doesNotMatch(text, /MCP client/);
+});
+
+test("the popup's live check gives a missing description and a missing H1 the same severity as the full audit", () => {
+  const engine = read("shared/audit-engine.js");
+  const auditSeverity = (title) => engine.match(new RegExp(`issue\\(\\s*"(\\w+)",\\s*"${title}"`))?.[1];
+  const popupStatus = { critical: "bad", warning: "warn", notice: "warn" };
+  const facts = {
+    url: "https://acme.example/",
+    title: "Acme widgets for small workshops",
+    titleCount: 1,
+    description: null,
+    descriptionCount: 0,
+    robots: "",
+    xRobotsTag: "",
+    robotsTxt: null,
+    canonical: "https://acme.example/",
+    canonicalCount: 1,
+    lang: "en",
+    viewport: true,
+    h1: [],
+    h2Count: 2,
+    hreflang: [],
+    ogTitle: "a",
+    ogImage: "b",
+    schemaTypes: [],
+    schemaErrors: 0,
+    words: 400,
+    links: 4,
+    internalLinks: 4,
+    nofollowInternal: 0,
+    images: 0,
+    imagesWithoutAlt: 0
+  };
+  const checks = pageChecks(facts);
+  for (const [live, audit] of [
+    ["No meta description", "Missing meta description"],
+    ["No H1 heading", "Missing H1"]
+  ]) {
+    const severity = auditSeverity(audit);
+    assert.ok(severity, `the audit engine still has "${audit}"`);
+    assert.equal(checks.find((check) => check.label === live)?.status, popupStatus[severity], `${live} is ${severity}`);
+  }
+});
+
+test("the WordPress dashboard widget says there is no Search Console data yet instead of showing zeros", (t) => {
+  const php = spawnSync("php", ["-v"]);
+  if (php.status !== 0) return t.skip("php is not installed");
+  const stubs = `<?php
+define('ABSPATH', '/');
+define('HOUR_IN_SECONDS', 3600);
+function __($text) { return $text; }
+function esc_html__($text) { return htmlspecialchars($text); }
+function esc_html($text) { return htmlspecialchars((string) $text); }
+function esc_url($url) { return htmlspecialchars((string) $url); }
+function wp_kses($html) { return $html; }
+function number_format_i18n($number, $decimals = 0) { return number_format((float) $number, $decimals); }
+function _n($one, $many, $count) { return 1 === $count ? $one : $many; }
+function wp_parse_url($url, $part = -1) { return parse_url($url, $part); }
+function get_transient($key) { return json_decode(getenv('SFK_DATA'), true); }
+?>`;
+  const plugin = WORDPRESS_PLUGIN_PHP.replace(/\nSEOFixKit_Connector::boot\(\);\s*$/, "\n");
+  assert.notEqual(plugin, WORDPRESS_PLUGIN_PHP, "the test loads the plugin without booting it");
+  const render = (data) => {
+    const result = spawnSync("php", ["-d", "display_errors=stderr"], {
+      input: `${stubs}${plugin}\nSEOFixKit_Connector::dashboard_widget();`,
+      env: { ...process.env, SFK_DATA: JSON.stringify(data) },
+      encoding: "utf8"
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, "", "no PHP warnings");
+    return result.stdout;
+  };
+  const reportUrl = "https://seofixkit.com/beta";
+  for (const current of [{}, { clicks: 0, impressions: 0, ctr: 0, position: 0 }]) {
+    const empty = render({ current, previous: {}, queries: [], pages: [], reportUrl });
+    assert.match(empty, /<strong>No Search Console data yet<\/strong>/);
+    assert.match(empty, /Google can take a few days to report a new site\./);
+    assert.match(empty, /href="https:\/\/seofixkit\.com\/beta"[^>]*>Open in SEO Fix Kit/);
+    assert.doesNotMatch(empty, /Average position|seofixkit-figures|0\.0/);
+  }
+  const full = render({
+    current: { clicks: 120, impressions: 4000, ctr: 0.03, position: 8.2 },
+    previous: { clicks: 100, impressions: 4000, ctr: 0.03, position: 9.1 },
+    queries: [{ key: "steel widgets", clicks: 40 }],
+    pages: [],
+    reportUrl
+  });
+  assert.match(full, /Average position<\/div><div class="seofixkit-figure-value">8\.2</);
+  assert.doesNotMatch(full, /No Search Console data yet/);
+  assert.match(full, /Open in SEO Fix Kit/);
+});
+
+test("every plain page fits a 320px phone, even with a long store owner email or app name", async () => {
+  const longEmail = "marketing.operations.team.lead@very-long-company-name-example.co.uk";
+  const pages = {
+    "shopify-connected": plainPageHtml({
+      title: "Acme is connected",
+      body: `<h1>acme-widgets-international-store.myshopify.com is connected</h1><p><strong>${longEmail}</strong> already has an SEO Fix Kit account. Sign in with an email link and your store's audit starts straight away.</p><div class="row"><a class="button primary" href="/beta">Sign in to SEO Fix Kit</a></div>`
+    }),
+    "oauth-consent": plainPageHtml({
+      title: "Connect your AI assistant",
+      body: `<h1>Connect Some-Extremely-Long-Assistant-Client-Name-Without-Spaces to SEO Fix Kit?</h1><p class="who">Signed in as <strong>${longEmail}</strong>.</p><p>This app returns to <strong>a-very-long-callback-host-name.example-company.com</strong>.</p><div class="row"><a class="button secondary" href="/">Cancel</a><button type="submit">Allow</button></div>`
+    })
+  };
+  for (const [name, url] of [
+    ["oauth-missing", "https://seofixkit.com/oauth/authorize?response_type=code&redirect_uri=https://example.com/cb"],
+    ["shopify-503", "https://seofixkit.com/shopify?shop=acme.myshopify.com"]
+  ]) {
+    const { createTestD1 } = await import("./support/d1.mjs");
+    pages[name] = await (await app.fetch(new Request(url), { WAITLIST_DB: createTestD1() }, ctx)).text();
+  }
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 320, height: 800 } });
+    for (const [name, html] of Object.entries(pages)) {
+      await page.route("https://plain.test/**", (route) =>
+        route.request().url().endsWith(".woff2")
+          ? route.fulfill({
+              contentType: "font/woff2",
+              body: readFileSync(new URL("../public/fonts/inter-latin-wght-normal.woff2", import.meta.url))
+            })
+          : route.fulfill({ contentType: "text/html", body: html })
+      );
+      await page.goto("https://plain.test/");
+      await page.evaluate(() => document.fonts.ready);
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(width <= 320, `${name} is ${width}px wide at 320`);
+      await page.unroute("https://plain.test/**");
+    }
+  } finally {
+    await browser.close();
+  }
 });

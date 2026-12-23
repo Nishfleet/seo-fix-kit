@@ -483,11 +483,42 @@ const FALLBACK_DESCRIPTIONS = [
   [/./, "A file that goes with the matching problem in FIXES.md."]
 ];
 
+/** @param {any} report @param {any[]} groups @param {any[]} codeFiles @returns {string[]} the open problems the audit found that are neither in FIXES.md's list nor in code/ */
+function problemsNotInKit(report, groups, codeFiles) {
+  const covered = new Set([
+    ...groups.map((group) => group.key),
+    ...codeFiles.flatMap((file) => (file.fixes || []).map((title) => issuePatternKey(title)))
+  ]);
+  const left = (report.findings || [])
+    .filter((finding) => Object.hasOwn(SEVERITY_ORDER, finding?.severity))
+    .map((finding) => issuePatternKey(finding.title))
+    .filter((key) => !covered.has(key));
+  return [...new Set(left)];
+}
+
+/** @param {any} report @param {any[]} groups @param {any[]} codeFiles @returns {string} what FIXES.md holds, and where any problem it leaves out is */
+function fixesDescription(report, groups, codeFiles) {
+  const extras = extraCodeFixes(groups, codeFiles).length
+    ? ", then the smaller fixes that have ready code in code/"
+    : "";
+  const left = problemsNotInKit(report, groups, codeFiles);
+  const how = "with pages, points, the fix and a done-when check";
+  if (!left.length && !extras) return `Every problem the audit found, once each, most important first, ${how}.`;
+  const lead = `${plural(groups.length, "problem")} from the audit's fix order, once each, most important first, ${how}${extras}.`;
+  if (!left.length) return lead;
+  const named = `${left.slice(0, 5).join("; ")}${left.length > 5 ? `; and ${left.length - 5} more` : ""}`;
+  return `${lead} Not in this kit: ${plural(left.length, "other problem")} (${named}). ${left.length === 1 ? "It is" : "They are"} on the report's To fix list and in its Excel download.`;
+}
+
 function readme(report, files, groups) {
   const pagesFile = files.find((file) => file.path === "pages.csv");
   const platform = reportPlatform(report);
   const describe = {
-    "FIXES.md": "Every problem once, most important first, with pages, points, the fix and a done-when check.",
+    "FIXES.md": fixesDescription(
+      report,
+      groups,
+      files.filter((file) => file.path.startsWith("code/"))
+    ),
     "fixes.csv": "The same list for a spreadsheet, Trello, Jira, Asana or Linear import.",
     "AI-PROMPT.md": "Paste into ChatGPT, Claude or Cursor and it works through the fixes in order.",
     "robots.txt.diff": "What changes in your current robots.txt, line by line. Your other rules stay as they are.",

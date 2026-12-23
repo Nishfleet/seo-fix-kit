@@ -62,7 +62,13 @@ import { auditUrl } from "./audits.js";
 import { commentResponse, reportComments } from "./comments.js";
 import { clientCommentMessage, sendTeamEmail } from "../lib/team-emails.js";
 import { auditWhenBrowserFrees, friendlyCheckError } from "./public-check.js";
-import { cleanTimeZone, clientLayoutText, clientText, clientTranslator } from "../../shared/client-locale.js";
+import {
+  cleanTimeZone,
+  clientLayoutText,
+  clientText,
+  clientTranslator,
+  requestLanguage
+} from "../../shared/client-locale.js";
 import { isUiLanguage } from "../../shared/ui-language.js";
 import { clientLocaleFor, realignSchedules, workspaceSettings } from "../lib/workspace-settings.js";
 import { translatorConfigured } from "./report-translation.js";
@@ -982,24 +988,30 @@ async function countProposalOpen(env, row, ctx) {
 
 export async function showProposal(request, env, params, origin, ctx) {
   const id = String(params.id || "");
-  const gone = (branding = {}) =>
-    htmlResponse(
+  const gone = (locale = null) => {
+    const language = locale?.language || requestLanguage(request.headers.get("accept-language"));
+    return htmlResponse(
       portalMessageHtml({
-        branding,
+        branding: {},
         origin,
-        label: clientText("en", "proposalEyebrow"),
-        title: "This proposal isn’t available",
-        message: "This proposal link was not found or was withdrawn. Ask the sender for a new link.",
-        social: { title: clientText("en", "proposalEyebrow"), description: clientText("en", "proposalNotFound") }
+        locale: locale || { language },
+        label: clientText(language, "proposalEyebrow"),
+        title: clientText(language, "proposalNotFound"),
+        message: clientText(language, "proposalGone"),
+        social: {
+          title: clientText(language, "proposalEyebrow"),
+          description: clientText(language, "proposalNotFound")
+        }
       }),
       404
     );
+  };
   if (!PROPOSAL_ID.test(id)) return gone();
-  const row = await env.WAITLIST_DB.prepare(`SELECT * FROM agency_proposals WHERE id = ? AND revoked_at IS NULL`)
-    .bind(id)
-    .first();
-  const hostCheck = await clientReportHostAccess(env, request, row ? { owner_email: row.owner_email } : null);
-  if (!row || !hostCheck.ok || !(await hasAgencyWorkspace(env, row.owner_email))) return gone();
+  const found = await env.WAITLIST_DB.prepare(`SELECT * FROM agency_proposals WHERE id = ?`).bind(id).first();
+  const row = found && !found.revoked_at ? found : null;
+  const hostCheck = await clientReportHostAccess(env, request, found ? { owner_email: found.owner_email } : null);
+  if (!row || !hostCheck.ok || !(await hasAgencyWorkspace(env, row.owner_email)))
+    return gone(found && hostCheck.ok ? await clientLocaleFor(env, found.owner_email, found.host) : null);
   const [branding, locale] = await Promise.all([
     reportBrandingForOwner(env, row.owner_email),
     clientLocaleFor(env, row.owner_email, row.host)
@@ -1427,8 +1439,14 @@ async function portalLoginQuota(request, env, userEmail) {
 export async function clientPortal(request, env, _params, origin, ctx) {
   const context = await portalContext(request, env);
   if (!context || !(await hasAgencyWorkspace(env, context.owner))) {
+    const language = requestLanguage(request.headers.get("accept-language"));
     return htmlResponse(
-      portalMessageHtml({ origin, title: "Portal not found", message: "Ask your agency for your portal link." }),
+      portalMessageHtml({
+        origin,
+        locale: { language },
+        title: clientText(language, "portalNotFound"),
+        message: clientText(language, "askPortalLink")
+      }),
       404
     );
   }
@@ -1675,13 +1693,15 @@ async function portalDecision(request, env, ctx, { owner, hosts, reportId, brand
     .bind(actionId, owner, owner)
     .first();
   if (!row || !hosts.some((item) => item.host === row.target_host)) {
+    const locale = await clientLocaleFor(env, owner, hosts[0]?.host || "");
     return htmlResponse(
       portalMessageHtml({
         branding,
         origin,
-        title: "Fix not available",
-        message: "Ask your agency for an update.",
-        action: { href: base, label: clientText("en", "backToReports") }
+        locale,
+        title: clientText(locale.language, "fixUnavailable"),
+        message: clientText(locale.language, "askUpdate"),
+        action: { href: base, label: clientText(locale.language, "backToReports") }
       }),
       404
     );

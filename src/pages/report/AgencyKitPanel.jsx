@@ -6,7 +6,7 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { safeHostnameLabel } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
 import { PROPOSAL_CURRENCIES } from "../../../shared/agency-constants.js";
-import { proposalPlan, proposalScore } from "../../../shared/proposal-scope.js";
+import { proposalDefaultPicks, proposalPlan, proposalScore } from "../../../shared/proposal-scope.js";
 import { dayOf, defaultNextStepOn } from "../../../shared/proposal-follow-up.js";
 import { useNewLook } from "../../lib/new-look.js";
 import "../beta/agency.css";
@@ -327,7 +327,7 @@ export function SummaryCard({ reportId, nl = false }) {
 
 export function ProposalCard({ report, nl = false }) {
   const plan = proposalPlan(report);
-  const [picked, setPicked] = useState(() => new Set(plan.slice(0, 5).map((item) => item.title)));
+  const [picked, setPicked] = useState(() => new Set(proposalDefaultPicks(plan)));
   const [form, setForm] = useState({
     title: "SEO repair plan",
     clientName: safeHostnameLabel(report.url),

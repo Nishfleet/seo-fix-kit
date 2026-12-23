@@ -8,6 +8,15 @@ export const CLIENT_LANGUAGES = UI_LANGUAGES;
 export const SEND_HOUR = 8;
 
 const plural = (count, word) => `${count} ${word}${Number(count) === 1 ? "" : "s"}`;
+const fill = (template, vars) => template.replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ""));
+const pluralForm = (lang, count, forms) =>
+  forms[new Intl.PluralRules(lang).select(Number(String(count).replace(/,/g, "")))] ?? forms.other;
+const countLine = (lang, template, forms) => (vars) =>
+  fill(
+    template.replace(/\{(\w+)\}/g, (match, key) => (forms[key] ? pluralForm(lang, vars[key], forms[key]) : match)),
+    vars
+  );
+const counted = (lang, name, forms) => countLine(lang, `{${name}}`, { [name]: forms });
 
 const EN = {
   aiTrafficEyebrow: "AI traffic",
@@ -186,7 +195,10 @@ const NEUTRAL = {
 const STRINGS = {
   es: {
     aiTrafficEyebrow: "Tráfico de IA",
-    aiTrafficTitle: "Visitas desde asistentes de IA: {count}",
+    aiTrafficTitle: counted("es", "count", {
+      one: "{count} visita desde asistentes de IA",
+      other: "{count} visitas desde asistentes de IA"
+    }),
     aiTrafficTitleNoVisits: "Cómo llegan los motores de IA al sitio",
     aiSessions: "Sesiones desde asistentes de IA",
     aiKeyEvents: "Eventos clave",
@@ -202,7 +214,10 @@ const STRINGS = {
     aiColRatio: "Rastreos por visita",
     aiCrawlsTitle: "Visitas de rastreadores de IA, últimos {days} días",
     aiCrawlerSource: "Baliza de rastreadores de IA",
-    aiTrafficLine: "Visitas desde asistentes de IA: {sessions}. Eventos clave: {events}.",
+    aiTrafficLine: countLine("es", "Los asistentes de IA enviaron {sessions}, con {events}.", {
+      sessions: { one: "{sessions} visita", other: "{sessions} visitas" },
+      events: { one: "{events} evento clave", other: "{events} eventos clave" }
+    }),
     reportEyebrow: "Informe de auditoría SEO para clientes",
     reportLabel: "Informe de auditoría SEO",
     websiteAudit: "Auditoría del sitio web",
@@ -223,9 +238,6 @@ const STRINGS = {
     executiveSummary: "Resumen ejecutivo",
     problemsToFix: "Problemas que corregir",
     noProblems: "No se encontraron problemas prioritarios",
-    summaryClean: "Páginas revisadas: {pages}. No hay problemas técnicos de SEO prioritarios.",
-    summaryIssues:
-      "Páginas revisadas: {pages}. Problemas críticos: {critical}. Advertencias: {warnings}. La lista empieza por los problemas más importantes.",
     print: "Imprimir o guardar PDF",
     clientLink: "Enlace para el cliente",
     downloadPdf: "Descargar PDF",
@@ -320,8 +332,14 @@ const STRINGS = {
     notScored: "Sin puntuación",
     hello: "Hola",
     reportLine: "Este es el informe SEO semanal de {host}. El sitio obtiene {score} de 100{change}.",
-    fixedLine: "Corregidos desde el último informe: {count}.",
-    openLine: "Pendientes, por orden de prioridad en el informe: {count}.",
+    fixedLine: counted("es", "count", {
+      one: "{count} problema corregido desde el último informe.",
+      other: "{count} problemas corregidos desde el último informe."
+    }),
+    openLine: counted("es", "count", {
+      one: "{count} problema sigue abierto, por orden de prioridad en el informe.",
+      other: "{count} problemas siguen abiertos, por orden de prioridad en el informe."
+    }),
     aiLine: "Respuestas de IA: mencionado en el {mention}%, citado en el {citation}%, cuota de voz del {share}%.",
     mapsLine: "Google Maps: en el top 3 en el {share}% de los puntos revisados.",
     profileLine:
@@ -351,7 +369,10 @@ const STRINGS = {
   },
   de: {
     aiTrafficEyebrow: "KI-Traffic",
-    aiTrafficTitle: "Besuche über KI-Assistenten: {count}",
+    aiTrafficTitle: counted("de", "count", {
+      one: "{count} Besuch über KI-Assistenten",
+      other: "{count} Besuche über KI-Assistenten"
+    }),
     aiTrafficTitleNoVisits: "Wie KI-Dienste die Website erreichen",
     aiSessions: "Sitzungen über KI-Assistenten",
     aiKeyEvents: "Schlüsselereignisse",
@@ -367,7 +388,10 @@ const STRINGS = {
     aiColRatio: "Crawls pro Besuch",
     aiCrawlsTitle: "Besuche von KI-Crawlern, letzte {days} Tage",
     aiCrawlerSource: "KI-Crawler-Beacon",
-    aiTrafficLine: "Besuche über KI-Assistenten: {sessions}. Schlüsselereignisse: {events}.",
+    aiTrafficLine: countLine("de", "KI-Assistenten brachten {sessions} mit {events}.", {
+      sessions: { one: "{sessions} Besuch", other: "{sessions} Besuche" },
+      events: { one: "{events} Schlüsselereignis", other: "{events} Schlüsselereignissen" }
+    }),
     reportEyebrow: "SEO-Auditbericht für Kunden",
     reportLabel: "SEO-Auditbericht",
     websiteAudit: "Website-Audit",
@@ -388,9 +412,6 @@ const STRINGS = {
     executiveSummary: "Zusammenfassung",
     problemsToFix: "Zu behebende Probleme",
     noProblems: "Keine vorrangigen Probleme gefunden",
-    summaryClean: "Geprüfte Seiten: {pages}. Keine vorrangigen technischen SEO-Probleme.",
-    summaryIssues:
-      "Geprüfte Seiten: {pages}. Kritische Probleme: {critical}. Warnungen: {warnings}. Die Liste beginnt mit den größten Problemen.",
     print: "Drucken oder als PDF speichern",
     clientLink: "Kundenlink",
     downloadPdf: "PDF herunterladen",
@@ -485,8 +506,14 @@ const STRINGS = {
     notScored: "Nicht bewertet",
     hello: "Hallo",
     reportLine: "Hier ist der wöchentliche SEO-Bericht für {host}. Die Website erreicht {score} von 100{change}.",
-    fixedLine: "Seit dem letzten Bericht behoben: {count}.",
-    openLine: "Noch offen, im Bericht nach Priorität sortiert: {count}.",
+    fixedLine: counted("de", "count", {
+      one: "{count} Problem seit dem letzten Bericht behoben.",
+      other: "{count} Probleme seit dem letzten Bericht behoben."
+    }),
+    openLine: counted("de", "count", {
+      one: "{count} Problem ist noch offen, im Bericht nach Priorität sortiert.",
+      other: "{count} Probleme sind noch offen, im Bericht nach Priorität sortiert."
+    }),
     aiLine: "KI-Antworten: genannt in {mention} %, zitiert in {citation} %, Share of Voice {share} %.",
     mapsLine: "Google Maps: in den Top 3 an {share} % der geprüften Punkte.",
     profileLine:
@@ -516,7 +543,10 @@ const STRINGS = {
   },
   fr: {
     aiTrafficEyebrow: "Trafic IA",
-    aiTrafficTitle: "Visites depuis des assistants IA : {count}",
+    aiTrafficTitle: counted("fr", "count", {
+      one: "{count} visite depuis des assistants IA",
+      other: "{count} visites depuis des assistants IA"
+    }),
     aiTrafficTitleNoVisits: "Comment les moteurs d’IA arrivent sur le site",
     aiSessions: "Sessions depuis des assistants IA",
     aiKeyEvents: "Événements clés",
@@ -532,7 +562,10 @@ const STRINGS = {
     aiColRatio: "Explorations par visite",
     aiCrawlsTitle: "Visites des robots d’IA, {days} derniers jours",
     aiCrawlerSource: "Balise des robots d’IA",
-    aiTrafficLine: "Visites depuis des assistants IA : {sessions}. Événements clés : {events}.",
+    aiTrafficLine: countLine("fr", "Les assistants IA ont apporté {sessions}, avec {events}.", {
+      sessions: { one: "{sessions} visite", other: "{sessions} visites" },
+      events: { one: "{events} événement clé", other: "{events} événements clés" }
+    }),
     reportEyebrow: "Rapport d’audit SEO client",
     reportLabel: "Rapport d’audit SEO",
     websiteAudit: "Audit du site",
@@ -553,9 +586,6 @@ const STRINGS = {
     executiveSummary: "Synthèse",
     problemsToFix: "Problèmes à corriger",
     noProblems: "Aucun problème prioritaire trouvé",
-    summaryClean: "Pages analysées : {pages}. Aucun problème SEO technique prioritaire.",
-    summaryIssues:
-      "Pages analysées : {pages}. Problèmes critiques : {critical}. Avertissements : {warnings}. La liste commence par les problèmes les plus importants.",
     print: "Imprimer ou enregistrer en PDF",
     clientLink: "Lien client",
     downloadPdf: "Télécharger le PDF",
@@ -650,8 +680,14 @@ const STRINGS = {
     notScored: "Non noté",
     hello: "Bonjour",
     reportLine: "Voici le rapport SEO hebdomadaire de {host}. Le site obtient {score} sur 100{change}.",
-    fixedLine: "Corrigés depuis le dernier rapport : {count}.",
-    openLine: "Encore ouverts, par ordre de priorité dans le rapport : {count}.",
+    fixedLine: counted("fr", "count", {
+      one: "{count} problème corrigé depuis le dernier rapport.",
+      other: "{count} problèmes corrigés depuis le dernier rapport."
+    }),
+    openLine: counted("fr", "count", {
+      one: "{count} problème reste ouvert, par ordre de priorité dans le rapport.",
+      other: "{count} problèmes restent ouverts, par ordre de priorité dans le rapport."
+    }),
     aiLine: "Réponses des IA : nommé dans {mention} %, cité avec lien dans {citation} %, part de voix {share} %.",
     mapsLine: "Google Maps : dans le top 3 sur {share} % des points vérifiés.",
     profileLine:
@@ -681,7 +717,10 @@ const STRINGS = {
   },
   pt: {
     aiTrafficEyebrow: "Tráfego de IA",
-    aiTrafficTitle: "Visitas vindas de assistentes de IA: {count}",
+    aiTrafficTitle: counted("pt", "count", {
+      one: "{count} visita vinda de assistentes de IA",
+      other: "{count} visitas vindas de assistentes de IA"
+    }),
     aiTrafficTitleNoVisits: "Como os mecanismos de IA chegam ao site",
     aiSessions: "Sessões vindas de assistentes de IA",
     aiKeyEvents: "Eventos principais",
@@ -697,7 +736,10 @@ const STRINGS = {
     aiColRatio: "Rastreamentos por visita",
     aiCrawlsTitle: "Visitas de rastreadores de IA, últimos {days} dias",
     aiCrawlerSource: "Beacon de rastreadores de IA",
-    aiTrafficLine: "Visitas vindas de assistentes de IA: {sessions}. Eventos principais: {events}.",
+    aiTrafficLine: countLine("pt", "Os assistentes de IA trouxeram {sessions}, com {events}.", {
+      sessions: { one: "{sessions} visita", other: "{sessions} visitas" },
+      events: { one: "{events} evento principal", other: "{events} eventos principais" }
+    }),
     reportEyebrow: "Relatório de auditoria SEO para clientes",
     reportLabel: "Relatório de auditoria SEO",
     websiteAudit: "Auditoria do site",
@@ -718,9 +760,6 @@ const STRINGS = {
     executiveSummary: "Resumo executivo",
     problemsToFix: "Problemas a corrigir",
     noProblems: "Nenhum problema prioritário encontrado",
-    summaryClean: "Páginas analisadas: {pages}. Nenhum problema técnico de SEO prioritário.",
-    summaryIssues:
-      "Páginas analisadas: {pages}. Problemas críticos: {critical}. Alertas: {warnings}. A lista começa pelos maiores problemas.",
     print: "Imprimir ou salvar PDF",
     clientLink: "Link do cliente",
     downloadPdf: "Baixar PDF",
@@ -815,8 +854,14 @@ const STRINGS = {
     notScored: "Sem pontuação",
     hello: "Olá",
     reportLine: "Aqui está o relatório SEO semanal de {host}. O site tem {score} de 100{change}.",
-    fixedLine: "Corrigidos desde o último relatório: {count}.",
-    openLine: "Ainda em aberto, por prioridade no relatório: {count}.",
+    fixedLine: counted("pt", "count", {
+      one: "{count} problema corrigido desde o último relatório.",
+      other: "{count} problemas corrigidos desde o último relatório."
+    }),
+    openLine: counted("pt", "count", {
+      one: "{count} problema ainda em aberto, por prioridade no relatório.",
+      other: "{count} problemas ainda em aberto, por prioridade no relatório."
+    }),
     aiLine: "Respostas de IA: mencionado em {mention}%, citado em {citation}%, participação de voz de {share}%.",
     mapsLine: "Google Maps: no top 3 em {share}% dos pontos verificados.",
     profileLine:
@@ -846,7 +891,10 @@ const STRINGS = {
   },
   it: {
     aiTrafficEyebrow: "Traffico IA",
-    aiTrafficTitle: "Visite da assistenti IA: {count}",
+    aiTrafficTitle: counted("it", "count", {
+      one: "{count} visita da assistenti IA",
+      other: "{count} visite da assistenti IA"
+    }),
     aiTrafficTitleNoVisits: "Come i motori IA raggiungono il sito",
     aiSessions: "Sessioni da assistenti IA",
     aiKeyEvents: "Eventi chiave",
@@ -862,7 +910,10 @@ const STRINGS = {
     aiColRatio: "Scansioni per visita",
     aiCrawlsTitle: "Visite dei crawler IA, ultimi {days} giorni",
     aiCrawlerSource: "Beacon dei crawler IA",
-    aiTrafficLine: "Visite da assistenti IA: {sessions}. Eventi chiave: {events}.",
+    aiTrafficLine: countLine("it", "Gli assistenti IA hanno portato {sessions}, con {events}.", {
+      sessions: { one: "{sessions} visita", other: "{sessions} visite" },
+      events: { one: "{events} evento chiave", other: "{events} eventi chiave" }
+    }),
     reportEyebrow: "Report di audit SEO per il cliente",
     reportLabel: "Report di audit SEO",
     websiteAudit: "Audit del sito",
@@ -883,9 +934,6 @@ const STRINGS = {
     executiveSummary: "Sintesi",
     problemsToFix: "Problemi da correggere",
     noProblems: "Nessun problema prioritario trovato",
-    summaryClean: "Pagine esaminate: {pages}. Nessun problema SEO tecnico prioritario.",
-    summaryIssues:
-      "Pagine esaminate: {pages}. Problemi critici: {critical}. Avvisi: {warnings}. L’elenco parte dai problemi più importanti.",
     print: "Stampa o salva PDF",
     clientLink: "Link per il cliente",
     downloadPdf: "Scarica PDF",
@@ -980,8 +1028,14 @@ const STRINGS = {
     notScored: "Senza punteggio",
     hello: "Ciao",
     reportLine: "Ecco il report SEO settimanale di {host}. Il sito ottiene {score} su 100{change}.",
-    fixedLine: "Corretti dall’ultimo report: {count}.",
-    openLine: "Ancora aperti, in ordine di priorità nel report: {count}.",
+    fixedLine: counted("it", "count", {
+      one: "{count} problema risolto dall’ultimo report.",
+      other: "{count} problemi risolti dall’ultimo report."
+    }),
+    openLine: counted("it", "count", {
+      one: "{count} problema ancora aperto, in ordine di priorità nel report.",
+      other: "{count} problemi ancora aperti, in ordine di priorità nel report."
+    }),
     aiLine: "Risposte IA: nominato nel {mention}%, citato nel {citation}%, quota di voce del {share}%.",
     mapsLine: "Google Maps: nella top 3 nel {share}% dei punti controllati.",
     profileLine:
@@ -1011,7 +1065,10 @@ const STRINGS = {
   },
   nl: {
     aiTrafficEyebrow: "AI-verkeer",
-    aiTrafficTitle: "Bezoeken via AI-assistenten: {count}",
+    aiTrafficTitle: counted("nl", "count", {
+      one: "{count} bezoek via AI-assistenten",
+      other: "{count} bezoeken via AI-assistenten"
+    }),
     aiTrafficTitleNoVisits: "Hoe AI-diensten de site bereiken",
     aiSessions: "Sessies via AI-assistenten",
     aiKeyEvents: "Belangrijke gebeurtenissen",
@@ -1026,7 +1083,10 @@ const STRINGS = {
     aiColRatio: "Crawls per bezoek",
     aiCrawlsTitle: "Bezoeken van AI-crawlers, laatste {days} dagen",
     aiCrawlerSource: "AI-crawlerbaken",
-    aiTrafficLine: "Bezoeken via AI-assistenten: {sessions}. Belangrijke gebeurtenissen: {events}.",
+    aiTrafficLine: countLine("nl", "AI-assistenten brachten {sessions}, met {events}.", {
+      sessions: { one: "{sessions} bezoek", other: "{sessions} bezoeken" },
+      events: { one: "{events} belangrijke gebeurtenis", other: "{events} belangrijke gebeurtenissen" }
+    }),
     reportEyebrow: "SEO-auditrapport voor klanten",
     reportLabel: "SEO-auditrapport",
     websiteAudit: "Website-audit",
@@ -1047,9 +1107,6 @@ const STRINGS = {
     executiveSummary: "Samenvatting",
     problemsToFix: "Op te lossen problemen",
     noProblems: "Geen prioritaire problemen gevonden",
-    summaryClean: "Gecontroleerde pagina’s: {pages}. Geen prioritaire technische SEO-problemen.",
-    summaryIssues:
-      "Gecontroleerde pagina’s: {pages}. Kritieke problemen: {critical}. Waarschuwingen: {warnings}. De lijst begint met de grootste problemen.",
     print: "Afdrukken of als PDF opslaan",
     clientLink: "Klantlink",
     downloadPdf: "PDF downloaden",
@@ -1144,8 +1201,14 @@ const STRINGS = {
     notScored: "Geen score",
     hello: "Hallo",
     reportLine: "Hier is het wekelijkse SEO-rapport voor {host}. De site scoort {score} van de 100{change}.",
-    fixedLine: "Opgelost sinds het vorige rapport: {count}.",
-    openLine: "Nog open, op prioriteit in het rapport: {count}.",
+    fixedLine: counted("nl", "count", {
+      one: "{count} probleem opgelost sinds het vorige rapport.",
+      other: "{count} problemen opgelost sinds het vorige rapport."
+    }),
+    openLine: counted("nl", "count", {
+      one: "{count} probleem staat nog open, op prioriteit in het rapport.",
+      other: "{count} problemen staan nog open, op prioriteit in het rapport."
+    }),
     aiLine: "AI-antwoorden: genoemd in {mention}%, geciteerd in {citation}%, share of voice {share}%.",
     mapsLine: "Google Maps: in de top 3 op {share}% van de gecontroleerde punten.",
     profileLine:
@@ -1210,9 +1273,6 @@ const STRINGS = {
     executiveSummary: "概要",
     problemsToFix: "修正すべき問題",
     noProblems: "優先度の高い問題は見つかりませんでした",
-    summaryClean: "確認したページ：{pages}。優先度の高い技術的SEOの問題はありません。",
-    summaryIssues:
-      "確認したページ：{pages}。重大な問題：{critical}。警告：{warnings}。大きな問題から順に並べています。",
     print: "印刷またはPDFで保存",
     clientLink: "クライアント用リンク",
     downloadPdf: "PDFをダウンロード",
@@ -1307,8 +1367,8 @@ const STRINGS = {
     notScored: "スコアなし",
     hello: "こんにちは",
     reportLine: "{host}の今週のSEOレポートです。サイトのスコアは100点中{score}点です{change}。",
-    fixedLine: "前回のレポート以降に修正された問題：{count}",
-    openLine: "未対応の項目（レポート内で優先度順）：{count}",
+    fixedLine: "前回のレポート以降、{count}件の問題が修正されました。",
+    openLine: "未対応の問題が{count}件あります（レポート内で優先度順）。",
     aiLine: "AI回答：言及率 {mention}%、引用率 {citation}%、シェア・オブ・ボイス {share}%",
     mapsLine: "Googleマップ：確認した地点の {share}% で上位3位以内。",
     profileLine:
@@ -1337,7 +1397,7 @@ const STRINGS = {
   },
   hi: {
     aiTrafficEyebrow: "AI ट्रैफ़िक",
-    aiTrafficTitle: "AI असिस्टेंट से विज़िट: {count}",
+    aiTrafficTitle: "AI असिस्टेंट से {count} विज़िट",
     aiTrafficTitleNoVisits: "AI इंजन साइट तक कैसे पहुँचते हैं",
     aiSessions: "AI असिस्टेंट से सेशन",
     aiKeyEvents: "मुख्य इवेंट",
@@ -1352,7 +1412,10 @@ const STRINGS = {
     aiColRatio: "प्रति विज़िट क्रॉल",
     aiCrawlsTitle: "AI क्रॉलर विज़िट, पिछले {days} दिन",
     aiCrawlerSource: "AI क्रॉलर बीकन",
-    aiTrafficLine: "AI असिस्टेंट से विज़िट: {sessions}, मुख्य इवेंट: {events}।",
+    aiTrafficLine: countLine("hi", "AI असिस्टेंट से {sessions}, जिनमें {events}।", {
+      sessions: { one: "{sessions} विज़िट आई", other: "{sessions} विज़िट आईं" },
+      events: { one: "{events} मुख्य इवेंट हुआ", other: "{events} मुख्य इवेंट हुए" }
+    }),
     reportEyebrow: "क्लाइंट SEO ऑडिट रिपोर्ट",
     reportLabel: "SEO ऑडिट रिपोर्ट",
     websiteAudit: "वेबसाइट ऑडिट",
@@ -1372,8 +1435,6 @@ const STRINGS = {
     executiveSummary: "मुख्य सारांश",
     problemsToFix: "ठीक करने वाली समस्याएँ",
     noProblems: "कोई प्राथमिक समस्या नहीं मिली",
-    summaryClean: "जाँचे गए पेज: {pages}। कोई प्राथमिक तकनीकी SEO समस्या नहीं है।",
-    summaryIssues: "जाँचे गए पेज: {pages}। गंभीर समस्याएँ: {critical}। चेतावनियाँ: {warnings}। सूची सबसे बड़ी समस्याओं से शुरू होती है।",
     print: "प्रिंट करें या PDF सहेजें",
     clientLink: "क्लाइंट लिंक",
     downloadPdf: "PDF डाउनलोड करें",
@@ -1468,8 +1529,14 @@ const STRINGS = {
     notScored: "स्कोर नहीं किया गया",
     hello: "नमस्ते",
     reportLine: "यह {host} की इस हफ़्ते की SEO रिपोर्ट है। साइट का स्कोर 100 में से {score} है{change}।",
-    fixedLine: "पिछली रिपोर्ट के बाद ठीक हुई समस्याएँ: {count}।",
-    openLine: "अभी बाकी, रिपोर्ट में प्राथमिकता के क्रम में: {count}।",
+    fixedLine: counted("hi", "count", {
+      one: "पिछली रिपोर्ट के बाद {count} समस्या ठीक हुई।",
+      other: "पिछली रिपोर्ट के बाद {count} समस्याएँ ठीक हुईं।"
+    }),
+    openLine: counted("hi", "count", {
+      one: "{count} समस्या अभी बाकी है, रिपोर्ट में प्राथमिकता के क्रम में।",
+      other: "{count} समस्याएँ अभी बाकी हैं, रिपोर्ट में प्राथमिकता के क्रम में।"
+    }),
     aiLine: "AI उत्तर: {mention}% में नाम, {citation}% में लिंक, शेयर ऑफ़ वॉइस {share}%।",
     mapsLine: "Google Maps: जाँचे गए {share}% बिंदुओं पर टॉप 3 में।",
     profileLine: "बिज़नेस प्रोफ़ाइल, पिछले 28 दिन: {calls} कॉल, {clicks} वेबसाइट क्लिक और {directions} रास्ते के अनुरोध।",
@@ -1497,7 +1564,12 @@ const STRINGS = {
   },
   pl: {
     aiTrafficEyebrow: "Ruch z AI",
-    aiTrafficTitle: "Wizyty z asystentów AI: {count}",
+    aiTrafficTitle: counted("pl", "count", {
+      one: "{count} wizyta z asystentów AI",
+      few: "{count} wizyty z asystentów AI",
+      many: "{count} wizyt z asystentów AI",
+      other: "{count} wizyty z asystentów AI"
+    }),
     aiTrafficTitleNoVisits: "Jak usługi AI docierają do witryny",
     aiSessions: "Sesje z asystentów AI",
     aiKeyEvents: "Kluczowe zdarzenia",
@@ -1511,9 +1583,17 @@ const STRINGS = {
     aiColAssistant: "Asystent AI",
     aiColVisits: "Wizyty",
     aiColRatio: "Skanowania na wizytę",
-    aiCrawlsTitle: "Wizyty robotów AI, ostatnie dni: {days}",
+    aiCrawlsTitle: "Wizyty robotów AI z ostatnich {days} dni",
     aiCrawlerSource: "Beacon robotów AI",
-    aiTrafficLine: "Asystenci AI: wizyty {sessions}, kluczowe zdarzenia {events}.",
+    aiTrafficLine: countLine("pl", "Asystenci AI przysłali {sessions}, z {events}.", {
+      sessions: {
+        one: "{sessions} wizytę",
+        few: "{sessions} wizyty",
+        many: "{sessions} wizyt",
+        other: "{sessions} wizyty"
+      },
+      events: { one: "{events} kluczowym zdarzeniem", other: "{events} kluczowymi zdarzeniami" }
+    }),
     reportEyebrow: "Raport z audytu SEO dla klienta",
     reportLabel: "Raport z audytu SEO",
     websiteAudit: "Audyt witryny",
@@ -1534,9 +1614,6 @@ const STRINGS = {
     executiveSummary: "Podsumowanie",
     problemsToFix: "Problemy do naprawy",
     noProblems: "Nie znaleziono problemów o wysokim priorytecie",
-    summaryClean: "Sprawdzone strony: {pages}. Brak priorytetowych technicznych problemów SEO.",
-    summaryIssues:
-      "Sprawdzone strony: {pages}. Problemy krytyczne: {critical}. Ostrzeżenia: {warnings}. Lista zaczyna się od największych problemów.",
     print: "Drukuj lub zapisz PDF",
     clientLink: "Link dla klienta",
     downloadPdf: "Pobierz PDF",
@@ -1631,8 +1708,18 @@ const STRINGS = {
     notScored: "Bez oceny",
     hello: "Dzień dobry",
     reportLine: "Oto cotygodniowy raport SEO dla {host}. Witryna ma wynik {score} na 100{change}.",
-    fixedLine: "Naprawione od ostatniego raportu: {count}.",
-    openLine: "Nadal otwarte, według priorytetu w raporcie: {count}.",
+    fixedLine: counted("pl", "count", {
+      one: "{count} problem naprawiony od ostatniego raportu.",
+      few: "{count} problemy naprawione od ostatniego raportu.",
+      many: "{count} problemów naprawionych od ostatniego raportu.",
+      other: "{count} problemy naprawione od ostatniego raportu."
+    }),
+    openLine: counted("pl", "count", {
+      one: "{count} problem nadal otwarty, według priorytetu w raporcie.",
+      few: "{count} problemy nadal otwarte, według priorytetu w raporcie.",
+      many: "{count} problemów nadal otwartych, według priorytetu w raporcie.",
+      other: "{count} problemy nadal otwarte, według priorytetu w raporcie."
+    }),
     aiLine: "Odpowiedzi AI: wymieniono w {mention}%, cytowano w {citation}%, udział w głosie {share}%.",
     mapsLine: "Mapy Google: w top 3 w {share}% sprawdzonych punktów.",
     profileLine:
@@ -1662,7 +1749,7 @@ const STRINGS = {
   },
   sv: {
     aiTrafficEyebrow: "AI-trafik",
-    aiTrafficTitle: "Besök från AI-assistenter: {count}",
+    aiTrafficTitle: "{count} besök från AI-assistenter",
     aiTrafficTitleNoVisits: "Hur AI-tjänster når webbplatsen",
     aiSessions: "Sessioner från AI-assistenter",
     aiKeyEvents: "Nyckelhändelser",
@@ -1678,7 +1765,9 @@ const STRINGS = {
     aiColRatio: "Genomsökningar per besök",
     aiCrawlsTitle: "Besök av AI-sökrobotar, senaste {days} dagarna",
     aiCrawlerSource: "Beacon för AI-sökrobotar",
-    aiTrafficLine: "Besök från AI-assistenter: {sessions}. Nyckelhändelser: {events}.",
+    aiTrafficLine: countLine("sv", "AI-assistenter skickade {sessions} besök, med {events}.", {
+      events: { one: "{events} nyckelhändelse", other: "{events} nyckelhändelser" }
+    }),
     reportEyebrow: "SEO-granskningsrapport för kunder",
     reportLabel: "SEO-granskningsrapport",
     websiteAudit: "Webbplatsgranskning",
@@ -1699,9 +1788,6 @@ const STRINGS = {
     executiveSummary: "Sammanfattning",
     problemsToFix: "Problem att åtgärda",
     noProblems: "Inga prioriterade problem hittades",
-    summaryClean: "Granskade sidor: {pages}. Inga prioriterade tekniska SEO-problem.",
-    summaryIssues:
-      "Granskade sidor: {pages}. Kritiska problem: {critical}. Varningar: {warnings}. Listan börjar med de största problemen.",
     print: "Skriv ut eller spara som PDF",
     clientLink: "Kundlänk",
     downloadPdf: "Ladda ned PDF",
@@ -1796,8 +1882,14 @@ const STRINGS = {
     notScored: "Inte bedömd",
     hello: "Hej",
     reportLine: "Här är veckans SEO-rapport för {host}. Webbplatsen får {score} av 100{change}.",
-    fixedLine: "Åtgärdade sedan förra rapporten: {count}.",
-    openLine: "Fortfarande öppna, i prioritetsordning i rapporten: {count}.",
+    fixedLine: counted("sv", "count", {
+      one: "{count} problem åtgärdat sedan förra rapporten.",
+      other: "{count} problem åtgärdade sedan förra rapporten."
+    }),
+    openLine: counted("sv", "count", {
+      one: "{count} problem är fortfarande öppet, i prioritetsordning i rapporten.",
+      other: "{count} problem är fortfarande öppna, i prioritetsordning i rapporten."
+    }),
     aiLine: "AI-svar: nämnd i {mention} %, citerad i {citation} %, share of voice {share} %.",
     mapsLine: "Google Maps: topp 3 på {share} % av de kontrollerade punkterna.",
     profileLine:
@@ -1864,9 +1956,6 @@ const STRINGS = {
     executiveSummary: "Yönetici özeti",
     problemsToFix: "Düzeltilecek sorunlar",
     noProblems: "Öncelikli sorun bulunamadı",
-    summaryClean: "İncelenen sayfa: {pages}. Öncelikli teknik SEO sorunu yok.",
-    summaryIssues:
-      "İncelenen sayfa: {pages}. Kritik sorun: {critical}. Uyarı: {warnings}. Liste en büyük sorunlarla başlar.",
     print: "Yazdır veya PDF olarak kaydet",
     clientLink: "Müşteri bağlantısı",
     downloadPdf: "PDF indir",
@@ -1961,8 +2050,8 @@ const STRINGS = {
     notScored: "Puanlanmadı",
     hello: "Merhaba",
     reportLine: "{host} için bu haftanın SEO raporu hazır. Sitenin puanı 100 üzerinden {score}{change}.",
-    fixedLine: "Son rapordan bu yana düzeltilen: {count}.",
-    openLine: "Hâlâ açık, raporda öncelik sırasıyla: {count}.",
+    fixedLine: "Son rapordan bu yana {count} sorun düzeltildi.",
+    openLine: "{count} sorun hâlâ açık, raporda öncelik sırasıyla.",
     aiLine: "Yapay zekâ yanıtları: anılma %{mention}, kaynak gösterilme %{citation}, ses payı %{share}.",
     mapsLine: "Google Haritalar: kontrol edilen noktaların %{share} kadarında ilk 3'te.",
     profileLine:
@@ -2028,9 +2117,6 @@ const STRINGS = {
     executiveSummary: "Ringkasan eksekutif",
     problemsToFix: "Masalah yang perlu diperbaiki",
     noProblems: "Tidak ada masalah prioritas",
-    summaryClean: "Halaman yang diperiksa: {pages}. Tidak ada masalah SEO teknis prioritas.",
-    summaryIssues:
-      "Halaman yang diperiksa: {pages}. Masalah kritis: {critical}. Peringatan: {warnings}. Daftar dimulai dari masalah terbesar.",
     print: "Cetak atau simpan PDF",
     clientLink: "Tautan klien",
     downloadPdf: "Unduh PDF",
@@ -2125,8 +2211,8 @@ const STRINGS = {
     notScored: "Tidak dinilai",
     hello: "Halo",
     reportLine: "Berikut laporan SEO mingguan untuk {host}. Skor situs ini {score} dari 100{change}.",
-    fixedLine: "Diperbaiki sejak laporan terakhir: {count}.",
-    openLine: "Masih terbuka, urut prioritas di laporan: {count}.",
+    fixedLine: "{count} masalah diperbaiki sejak laporan terakhir.",
+    openLine: "{count} masalah masih terbuka, urut prioritas di laporan.",
     aiLine: "Jawaban AI: disebut di {mention}%, dikutip di {citation}%, share of voice {share}%.",
     mapsLine: "Google Maps: masuk 3 besar di {share}% titik yang dicek.",
     profileLine:
@@ -2191,8 +2277,6 @@ const STRINGS = {
     executiveSummary: "요약",
     problemsToFix: "해결할 문제",
     noProblems: "우선순위가 높은 문제가 없습니다",
-    summaryClean: "검토한 페이지: {pages}. 우선순위가 높은 기술 SEO 문제가 없습니다.",
-    summaryIssues: "검토한 페이지: {pages}. 심각한 문제: {critical}. 경고: {warnings}. 가장 큰 문제부터 정리했습니다.",
     print: "인쇄 또는 PDF 저장",
     clientLink: "고객용 링크",
     downloadPdf: "PDF 다운로드",
@@ -2287,8 +2371,8 @@ const STRINGS = {
     notScored: "점수 없음",
     hello: "안녕하세요",
     reportLine: "{host}의 이번 주 SEO 보고서입니다. 사이트 점수는 100점 만점에 {score}점입니다{change}.",
-    fixedLine: "지난 보고서 이후 해결된 문제: {count}",
-    openLine: "남은 항목(보고서에 우선순위순): {count}",
+    fixedLine: "지난 보고서 이후 문제 {count}개가 해결되었습니다.",
+    openLine: "아직 남은 문제는 {count}개이며, 보고서에 우선순위순으로 정리되어 있습니다.",
     aiLine: "AI 답변: 언급률 {mention}%, 인용률 {citation}%, 점유율 {share}%",
     mapsLine: "Google 지도: 확인한 지점의 {share}%에서 상위 3위 안.",
     profileLine: "비즈니스 프로필, 최근 28일: 전화 {calls}건, 웹사이트 클릭 {clicks}건, 길찾기 요청 {directions}건",
@@ -2351,8 +2435,6 @@ const STRINGS = {
     executiveSummary: "执行摘要",
     problemsToFix: "待修复的问题",
     noProblems: "未发现优先问题",
-    summaryClean: "已检查页面：{pages}。没有优先的技术 SEO 问题。",
-    summaryIssues: "已检查页面：{pages}。严重问题：{critical}。警告：{warnings}。列表从最大的问题开始。",
     print: "打印或保存为 PDF",
     clientLink: "客户链接",
     downloadPdf: "下载 PDF",
@@ -2447,8 +2529,8 @@ const STRINGS = {
     notScored: "未评分",
     hello: "您好",
     reportLine: "这是 {host} 本周的 SEO 报告。网站得分为 {score}/100{change}。",
-    fixedLine: "自上次报告以来已修复：{count}。",
-    openLine: "仍待处理（报告中按优先级排列）：{count}。",
+    fixedLine: "自上次报告以来已修复 {count} 个问题。",
+    openLine: "仍有 {count} 个问题待处理，报告中按优先级排列。",
     aiLine: "AI 回答：提及率 {mention}%，引用率 {citation}%，声量份额 {share}%。",
     mapsLine: "Google 地图：在 {share}% 的检查点位进入前 3 名。",
     profileLine: "商家资料，过去 28 天：{calls} 次来电、{clicks} 次网站点击、{directions} 次路线请求。",
@@ -2476,7 +2558,14 @@ const STRINGS = {
   },
   ar: {
     aiTrafficEyebrow: "زيارات الذكاء الاصطناعي",
-    aiTrafficTitle: "الزيارات من مساعدي الذكاء الاصطناعي: {count}",
+    aiTrafficTitle: counted("ar", "count", {
+      zero: "{count} زيارة من مساعدي الذكاء الاصطناعي",
+      one: "زيارة واحدة من مساعدي الذكاء الاصطناعي",
+      two: "زيارتان من مساعدي الذكاء الاصطناعي",
+      few: "{count} زيارات من مساعدي الذكاء الاصطناعي",
+      many: "{count} زيارة من مساعدي الذكاء الاصطناعي",
+      other: "{count} زيارة من مساعدي الذكاء الاصطناعي"
+    }),
     aiTrafficTitleNoVisits: "كيف تصل محركات الذكاء الاصطناعي إلى الموقع",
     aiSessions: "جلسات من مساعدي الذكاء الاصطناعي",
     aiKeyEvents: "الأحداث الرئيسية",
@@ -2491,7 +2580,24 @@ const STRINGS = {
     aiColRatio: "عمليات الزحف لكل زيارة",
     aiCrawlsTitle: "زيارات زواحف الذكاء الاصطناعي، آخر {days} يومًا",
     aiCrawlerSource: "منارة زواحف الذكاء الاصطناعي",
-    aiTrafficLine: "الزيارات من مساعدي الذكاء الاصطناعي: {sessions}، والأحداث الرئيسية: {events}.",
+    aiTrafficLine: countLine("ar", "أرسل مساعدو الذكاء الاصطناعي {sessions}، مع {events}.", {
+      sessions: {
+        zero: "{sessions} زيارة",
+        one: "زيارة واحدة",
+        two: "زيارتين",
+        few: "{sessions} زيارات",
+        many: "{sessions} زيارة",
+        other: "{sessions} زيارة"
+      },
+      events: {
+        zero: "{events} حدث رئيسي",
+        one: "حدث رئيسي واحد",
+        two: "حدثين رئيسيين",
+        few: "{events} أحداث رئيسية",
+        many: "{events} حدثًا رئيسيًا",
+        other: "{events} حدثًا رئيسيًا"
+      }
+    }),
     reportEyebrow: "تقرير تدقيق SEO للعميل",
     reportLabel: "تقرير تدقيق SEO",
     websiteAudit: "تدقيق الموقع",
@@ -2511,9 +2617,6 @@ const STRINGS = {
     executiveSummary: "الملخص التنفيذي",
     problemsToFix: "مشكلات يجب إصلاحها",
     noProblems: "لم نجد مشكلات ذات أولوية",
-    summaryClean: "الصفحات التي رُوجعت: {pages}. لا توجد مشكلات SEO تقنية ذات أولوية.",
-    summaryIssues:
-      "الصفحات التي رُوجعت: {pages}. المشكلات الحرجة: {critical}. التحذيرات: {warnings}. تبدأ القائمة بأكبر المشكلات.",
     print: "طباعة أو حفظ PDF",
     clientLink: "رابط العميل",
     downloadPdf: "تنزيل PDF",
@@ -2608,8 +2711,22 @@ const STRINGS = {
     notScored: "بلا درجة",
     hello: "مرحبًا",
     reportLine: "إليك تقرير SEO الأسبوعي لموقع {host}. درجة الموقع {score} من 100{change}.",
-    fixedLine: "ما أُصلح منذ التقرير السابق: {count}.",
-    openLine: "ما زال مفتوحًا، مرتبًا حسب الأولوية في التقرير: {count}.",
+    fixedLine: counted("ar", "count", {
+      zero: "لم تُصلح أي مشكلة منذ التقرير السابق.",
+      one: "أُصلحت مشكلة واحدة منذ التقرير السابق.",
+      two: "أُصلحت مشكلتان منذ التقرير السابق.",
+      few: "أُصلحت {count} مشكلات منذ التقرير السابق.",
+      many: "أُصلحت {count} مشكلة منذ التقرير السابق.",
+      other: "أُصلحت {count} مشكلة منذ التقرير السابق."
+    }),
+    openLine: counted("ar", "count", {
+      zero: "لا توجد مشكلات مفتوحة.",
+      one: "لا تزال مشكلة واحدة مفتوحة، وهي في التقرير حسب الأولوية.",
+      two: "لا تزال مشكلتان مفتوحتين، مرتبتين حسب الأولوية في التقرير.",
+      few: "لا تزال {count} مشكلات مفتوحة، مرتبة حسب الأولوية في التقرير.",
+      many: "لا تزال {count} مشكلة مفتوحة، مرتبة حسب الأولوية في التقرير.",
+      other: "لا تزال {count} مشكلة مفتوحة، مرتبة حسب الأولوية في التقرير."
+    }),
     aiLine: "إجابات الذكاء الاصطناعي: الذكر {mention}٪، الاستشهاد {citation}٪، حصة الظهور {share}٪.",
     mapsLine: "خرائط Google: ضمن أفضل 3 في {share}٪ من النقاط التي تم فحصها.",
     profileLine: "الملف التجاري، آخر 28 يومًا: {calls} مكالمة و{clicks} نقرة على الموقع و{directions} طلب اتجاهات.",
@@ -2670,7 +2787,6 @@ const LOOK_EN = {
 };
 
 const LOOK_KEYS = [
-  "pagesCheckedOf",
   "sinceDate",
   "sourceLine",
   "source_crawl",
@@ -2705,7 +2821,6 @@ const LOOK_KEYS = [
 
 const LOOK_ROWS = {
   es: [
-    "Páginas revisadas: {pages} de un máximo de {max} para esta auditoría",
     "{change} desde el {date}",
     "Fuente: {source}",
     "Rastreo del sitio",
@@ -2738,7 +2853,6 @@ const LOOK_ROWS = {
     "Este es el último informe SEO de {host}, de los últimos {days} días."
   ],
   de: [
-    "Geprüfte Seiten: {pages} von bis zu {max} für dieses Audit",
     "{change} seit {date}",
     "Quelle: {source}",
     "Website-Crawl",
@@ -2759,7 +2873,7 @@ const LOOK_ROWS = {
     "Seit dem letzten Audit behoben",
     "Neu seit dem letzten Audit",
     "Problem",
-    "Wert jetzt und nach der Arbeit",
+    "Score jetzt und nach der Arbeit",
     "Diskussion",
     "Fragen und Notizen",
     "Noch keine Kommentare. Fragen Sie {agency} zu jedem Problem in diesem Bericht.",
@@ -2771,7 +2885,6 @@ const LOOK_ROWS = {
     "Hier ist der aktuelle SEO-Bericht für {host} über die letzten {days} Tage."
   ],
   fr: [
-    "Pages vérifiées : {pages} sur {max} au maximum pour cet audit",
     "{change} depuis le {date}",
     "Source : {source}",
     "Exploration du site",
@@ -2804,7 +2917,6 @@ const LOOK_ROWS = {
     "Voici le dernier rapport SEO de {host}, sur les {days} derniers jours."
   ],
   pt: [
-    "Páginas verificadas: {pages} de até {max} permitidas nesta auditoria",
     "{change} desde {date}",
     "Fonte: {source}",
     "Rastreamento do site",
@@ -2837,7 +2949,6 @@ const LOOK_ROWS = {
     "Aqui está o relatório SEO mais recente de {host}, dos últimos {days} dias."
   ],
   it: [
-    "Pagine controllate: {pages} su un massimo di {max} per questo audit",
     "{change} dal {date}",
     "Fonte: {source}",
     "Scansione del sito",
@@ -2870,7 +2981,6 @@ const LOOK_ROWS = {
     "Ecco l’ultimo report SEO di {host}, relativo agli ultimi {days} giorni."
   ],
   nl: [
-    "Gecontroleerde pagina’s: {pages} van maximaal {max} voor deze audit",
     "{change} sinds {date}",
     "Bron: {source}",
     "Crawl van de site",
@@ -2903,7 +3013,6 @@ const LOOK_ROWS = {
     "Hier is het nieuwste SEO-rapport voor {host}, over de afgelopen {days} dagen."
   ],
   ja: [
-    "確認したページ：{pages}（この監査の上限は {max}）",
     "{date} から {change}",
     "出典：{source}",
     "サイトのクロール",
@@ -2936,7 +3045,6 @@ const LOOK_ROWS = {
     "{host}の最新SEOレポートです（過去{days}日間）。"
   ],
   hi: [
-    "जाँचे गए पेज: {pages}, इस ऑडिट में अधिकतम {max}",
     "{date} से {change}",
     "स्रोत: {source}",
     "साइट क्रॉल",
@@ -2969,7 +3077,6 @@ const LOOK_ROWS = {
     "यह {host} की पिछले {days} दिनों की ताज़ा SEO रिपोर्ट है।"
   ],
   pl: [
-    "Sprawdzone strony: {pages} z maksymalnie {max} w tym audycie",
     "{change} od {date}",
     "Źródło: {source}",
     "Skanowanie witryny",
@@ -3002,7 +3109,6 @@ const LOOK_ROWS = {
     "Oto najnowszy raport SEO dla {host} z ostatnich {days} dni."
   ],
   sv: [
-    "Kontrollerade sidor: {pages} av högst {max} för den här granskningen",
     "{change} sedan {date}",
     "Källa: {source}",
     "Genomsökning av webbplatsen",
@@ -3035,7 +3141,6 @@ const LOOK_ROWS = {
     "Här är den senaste SEO-rapporten för {host}, för de senaste {days} dagarna."
   ],
   tr: [
-    "Kontrol edilen sayfalar: {pages} (bu denetimde en fazla {max})",
     "{date} tarihinden beri {change}",
     "Kaynak: {source}",
     "Site taraması",
@@ -3068,7 +3173,6 @@ const LOOK_ROWS = {
     "{host} için son {days} günü kapsayan en güncel SEO raporu hazır."
   ],
   id: [
-    "Halaman yang diperiksa: {pages} dari maksimal {max} untuk audit ini",
     "{change} sejak {date}",
     "Sumber: {source}",
     "Crawl situs",
@@ -3101,7 +3205,6 @@ const LOOK_ROWS = {
     "Berikut laporan SEO terbaru untuk {host}, mencakup {days} hari terakhir."
   ],
   ko: [
-    "점검한 페이지: {pages} (이 감사의 최대 {max})",
     "{date} 이후 {change}",
     "출처: {source}",
     "사이트 크롤링",
@@ -3134,7 +3237,6 @@ const LOOK_ROWS = {
     "{host}의 최근 {days}일 SEO 보고서입니다."
   ],
   zh: [
-    "已检查页面：{pages}（本次审核上限 {max}）",
     "自 {date} 起 {change}",
     "来源：{source}",
     "网站抓取",
@@ -3167,7 +3269,6 @@ const LOOK_ROWS = {
     "这是 {host} 最近 {days} 天的 SEO 报告。"
   ],
   ar: [
-    "الصفحات التي فُحصت: {pages} من حد أقصى {max} لهذا التدقيق",
     "{change} منذ {date}",
     "المصدر: {source}",
     "زحف الموقع",
@@ -3294,7 +3395,7 @@ const CLIENT_PAGE_ROWS = {
     "Seiten nach Bereich",
     "Weitere Seiten",
     "{losing} von {pages} mit Punktverlust",
-    "Seiten: {pages}",
+    counted("de", "pages", { one: "{pages} Seite", other: "{pages} Seiten" }),
     "Warnung",
     "Nur Hinweise",
     "Keine Probleme",
@@ -3305,7 +3406,10 @@ const CLIENT_PAGE_ROWS = {
     "Aktueller Score",
     "Datum",
     "Bericht",
-    "Der Fortschritt enthält ältere Audits, deren Berichte abgelaufen sind: {count}.",
+    counted("de", "count", {
+      one: "Der Fortschritt enthält {count} älteres Audit, dessen Bericht abgelaufen ist.",
+      other: "Der Fortschritt enthält {count} ältere Audits, deren Berichte abgelaufen sind."
+    }),
     "Die Seite hat einen eigenen Titel, der ihr Thema nennt und in den Suchergebnissen nicht abgeschnitten wird.",
     "Die Seite hat genau eine Meta-Beschreibung mit etwa 70 bis 165 Zeichen.",
     "Die Seite zeigt genau eine H1, die ihr Hauptthema nennt.",
@@ -3321,7 +3425,7 @@ const CLIENT_PAGE_ROWS = {
     "Fortschritt",
     "Wie sich die Website entwickelt",
     "{rate} der empfohlenen Korrekturen umgesetzt",
-    "Audits: {audits}, {range}",
+    counted("de", "audits", { one: "{audits} Audit, {range}", other: "{audits} Audits, {range}" }),
     "Besser als {pct} % vergleichbarer Websites",
     "Score {score} bei einem Median von {median} über {sites} vergleichbare Websites.",
     "Weniger Probleme als {pct} % davon.",
@@ -3336,7 +3440,7 @@ const CLIENT_PAGE_ROWS = {
     "Páginas por sección",
     "Otras páginas",
     "{losing} de {pages} pierden puntos",
-    "Páginas: {pages}",
+    counted("es", "pages", { one: "{pages} página", other: "{pages} páginas" }),
     "Advertencia",
     "Solo avisos",
     "Sin problemas",
@@ -3347,7 +3451,10 @@ const CLIENT_PAGE_ROWS = {
     "Última puntuación",
     "Fecha",
     "Informe",
-    "El progreso incluye auditorías antiguas cuyos informes han caducado: {count}.",
+    counted("es", "count", {
+      one: "El progreso incluye {count} auditoría antigua cuyo informe ha caducado.",
+      other: "El progreso incluye {count} auditorías antiguas cuyos informes han caducado."
+    }),
     "La página tiene su propio título, que nombra su tema y no se corta en los resultados de búsqueda.",
     "La página tiene una sola meta descripción de unos 70 a 165 caracteres.",
     "La página muestra un solo H1 que nombra su tema principal.",
@@ -3363,7 +3470,7 @@ const CLIENT_PAGE_ROWS = {
     "Progreso",
     "Cómo evoluciona el sitio",
     "{rate} de las correcciones recomendadas aplicadas",
-    "Auditorías: {audits}, {range}",
+    counted("es", "audits", { one: "{audits} auditoría, {range}", other: "{audits} auditorías, {range}" }),
     "Mejor que el {pct} % de sitios similares",
     "Puntuación {score} frente a una mediana de {median} en {sites} sitios similares.",
     "Menos problemas que el {pct} % de ellos.",
@@ -3378,7 +3485,7 @@ const CLIENT_PAGE_ROWS = {
     "Pages par section",
     "Autres pages",
     "{losing} sur {pages} perdent des points",
-    "Pages : {pages}",
+    counted("fr", "pages", { one: "{pages} page", other: "{pages} pages" }),
     "Avertissement",
     "Remarques seulement",
     "Aucun problème",
@@ -3389,7 +3496,10 @@ const CLIENT_PAGE_ROWS = {
     "Dernier score",
     "Date",
     "Rapport",
-    "La progression inclut d’anciens audits dont les rapports ont expiré : {count}.",
+    counted("fr", "count", {
+      one: "La progression inclut {count} ancien audit dont le rapport a expiré.",
+      other: "La progression inclut {count} anciens audits dont les rapports ont expiré."
+    }),
     "La page a son propre titre, qui nomme son sujet et n’est pas tronqué dans les résultats de recherche.",
     "La page a une seule méta-description d’environ 70 à 165 caractères.",
     "La page affiche un seul H1 qui nomme son sujet principal.",
@@ -3405,7 +3515,7 @@ const CLIENT_PAGE_ROWS = {
     "Progression",
     "Comment le site évolue",
     "{rate} des corrections recommandées appliquées",
-    "Audits : {audits}, {range}",
+    counted("fr", "audits", { one: "{audits} audit, {range}", other: "{audits} audits, {range}" }),
     "Mieux que {pct} % des sites comparables",
     "Score {score} pour une médiane de {median} sur {sites} sites comparables.",
     "Moins de problèmes que {pct} % d’entre eux.",
@@ -3420,7 +3530,7 @@ const CLIENT_PAGE_ROWS = {
     "Páginas por seção",
     "Outras páginas",
     "{losing} de {pages} perdendo pontos",
-    "Páginas: {pages}",
+    counted("pt", "pages", { one: "{pages} página", other: "{pages} páginas" }),
     "Alerta",
     "Só avisos",
     "Sem problemas",
@@ -3431,7 +3541,10 @@ const CLIENT_PAGE_ROWS = {
     "Pontuação mais recente",
     "Data",
     "Relatório",
-    "O progresso inclui auditorias antigas cujos relatórios expiraram: {count}.",
+    counted("pt", "count", {
+      one: "O progresso inclui {count} auditoria antiga cujo relatório expirou.",
+      other: "O progresso inclui {count} auditorias antigas cujos relatórios expiraram."
+    }),
     "A página tem um título próprio, que diz o assunto e não é cortado nos resultados de busca.",
     "A página tem uma única meta description de cerca de 70 a 165 caracteres.",
     "A página mostra um único H1 que diz o assunto principal.",
@@ -3447,7 +3560,7 @@ const CLIENT_PAGE_ROWS = {
     "Progresso",
     "Como o site está evoluindo",
     "{rate} das correções recomendadas aplicadas",
-    "Auditorias: {audits}, {range}",
+    counted("pt", "audits", { one: "{audits} auditoria, {range}", other: "{audits} auditorias, {range}" }),
     "Melhor que {pct}% dos sites semelhantes",
     "Pontuação {score} contra uma mediana de {median} em {sites} sites semelhantes.",
     "Menos problemas que {pct}% deles.",
@@ -3462,7 +3575,7 @@ const CLIENT_PAGE_ROWS = {
     "Pagine per sezione",
     "Altre pagine",
     "{losing} su {pages} perdono punti",
-    "Pagine: {pages}",
+    counted("it", "pages", { one: "{pages} pagina", other: "{pages} pagine" }),
     "Avviso",
     "Solo note",
     "Nessun problema",
@@ -3473,7 +3586,10 @@ const CLIENT_PAGE_ROWS = {
     "Ultimo punteggio",
     "Data",
     "Report",
-    "I progressi includono audit precedenti i cui report sono scaduti: {count}.",
+    counted("it", "count", {
+      one: "I progressi includono {count} audit precedente il cui report è scaduto.",
+      other: "I progressi includono {count} audit precedenti i cui report sono scaduti."
+    }),
     "La pagina ha un titolo proprio che ne indica l’argomento e non viene troncato nei risultati di ricerca.",
     "La pagina ha una sola meta description di circa 70-165 caratteri.",
     "La pagina mostra un solo H1 che ne indica l’argomento principale.",
@@ -3489,7 +3605,7 @@ const CLIENT_PAGE_ROWS = {
     "Progressi",
     "Come sta andando il sito",
     "{rate} delle correzioni consigliate applicate",
-    "Audit: {audits}, {range}",
+    "{audits} audit, {range}",
     "Meglio del {pct}% dei siti simili",
     "Punteggio {score} contro una mediana di {median} su {sites} siti simili.",
     "Meno problemi del {pct}% di essi.",
@@ -3504,7 +3620,7 @@ const CLIENT_PAGE_ROWS = {
     "Pagina’s per onderdeel",
     "Overige pagina’s",
     "{losing} van {pages} verliezen punten",
-    "Pagina’s: {pages}",
+    counted("nl", "pages", { one: "{pages} pagina", other: "{pages} pagina’s" }),
     "Waarschuwing",
     "Alleen meldingen",
     "Geen problemen",
@@ -3515,7 +3631,10 @@ const CLIENT_PAGE_ROWS = {
     "Laatste score",
     "Datum",
     "Rapport",
-    "De voortgang telt oudere audits mee waarvan het rapport is verlopen: {count}.",
+    counted("nl", "count", {
+      one: "De voortgang telt {count} oudere audit mee waarvan het rapport is verlopen.",
+      other: "De voortgang telt {count} oudere audits mee waarvan de rapporten zijn verlopen."
+    }),
     "De pagina heeft een eigen titel die het onderwerp noemt en niet wordt afgekapt in zoekresultaten.",
     "De pagina heeft één metabeschrijving van ongeveer 70 tot 165 tekens.",
     "De pagina toont één H1 die het hoofdonderwerp noemt.",
@@ -3531,7 +3650,7 @@ const CLIENT_PAGE_ROWS = {
     "Voortgang",
     "Hoe de site zich ontwikkelt",
     "{rate} van de aanbevolen oplossingen doorgevoerd",
-    "Audits: {audits}, {range}",
+    counted("nl", "audits", { one: "{audits} audit, {range}", other: "{audits} audits, {range}" }),
     "Beter dan {pct}% van vergelijkbare sites",
     "Score {score} tegenover een mediaan van {median} over {sites} vergelijkbare sites.",
     "Minder problemen dan {pct}% daarvan.",
@@ -3557,7 +3676,7 @@ const CLIENT_PAGE_ROWS = {
     "最新スコア",
     "日付",
     "レポート",
-    "進捗には、レポートの期限が切れた過去の監査も含まれます：{count}件。",
+    "進捗には、レポートの期限が切れた過去の監査{count}件も含まれます。",
     "ページに固有のタイトルがあり、内容を表し、検索結果で途切れていません。",
     "ページに約70〜165文字のメタディスクリプションが1つあります。",
     "ページに主題を示すH1が1つあります。",
@@ -3588,7 +3707,7 @@ const CLIENT_PAGE_ROWS = {
     "सेक्शन के हिसाब से पेज",
     "अन्य पेज",
     "{pages} में से {losing} पेज अंक खो रहे हैं",
-    "पेज: {pages}",
+    "{pages} पेज",
     "चेतावनी",
     "सिर्फ़ सूचनाएँ",
     "कोई समस्या नहीं",
@@ -3599,7 +3718,10 @@ const CLIENT_PAGE_ROWS = {
     "ताज़ा स्कोर",
     "तारीख",
     "रिपोर्ट",
-    "प्रगति में वे पुराने ऑडिट भी शामिल हैं जिनकी रिपोर्ट की अवधि खत्म हो गई है: {count}।",
+    counted("hi", "count", {
+      one: "प्रगति में {count} पुराना ऑडिट भी शामिल है जिसकी रिपोर्ट की अवधि खत्म हो गई है।",
+      other: "प्रगति में {count} पुराने ऑडिट भी शामिल हैं जिनकी रिपोर्ट की अवधि खत्म हो गई है।"
+    }),
     "पेज का अपना टाइटल है जो उसका विषय बताता है और सर्च नतीजों में कटता नहीं।",
     "पेज पर लगभग 70 से 165 अक्षरों का एक ही मेटा डिस्क्रिप्शन है।",
     "पेज पर एक ही H1 है जो उसका मुख्य विषय बताता है।",
@@ -3615,7 +3737,7 @@ const CLIENT_PAGE_ROWS = {
     "प्रगति",
     "साइट कैसे आगे बढ़ रही है",
     "सुझाए गए सुधारों में से {rate} लागू हुए",
-    "ऑडिट: {audits}, {range}",
+    "{audits} ऑडिट, {range}",
     "मिलती-जुलती {pct}% साइटों से बेहतर",
     "स्कोर {score}, जबकि {sites} मिलती-जुलती साइटों का मीडियन {median} है।",
     "इनमें से {pct}% से कम समस्याएँ।",
@@ -3630,7 +3752,12 @@ const CLIENT_PAGE_ROWS = {
     "Strony według sekcji",
     "Pozostałe strony",
     "{losing} z {pages} traci punkty",
-    "Strony: {pages}",
+    counted("pl", "pages", {
+      one: "{pages} strona",
+      few: "{pages} strony",
+      many: "{pages} stron",
+      other: "{pages} strony"
+    }),
     "Ostrzeżenie",
     "Tylko uwagi",
     "Bez problemów",
@@ -3641,7 +3768,12 @@ const CLIENT_PAGE_ROWS = {
     "Ostatni wynik",
     "Data",
     "Raport",
-    "Postęp obejmuje starsze audyty, których raporty wygasły: {count}.",
+    counted("pl", "count", {
+      one: "Postęp obejmuje {count} starszy audyt, którego raport wygasł.",
+      few: "Postęp obejmuje {count} starsze audyty, których raporty wygasły.",
+      many: "Postęp obejmuje {count} starszych audytów, których raporty wygasły.",
+      other: "Postęp obejmuje {count} starsze audyty, których raporty wygasły."
+    }),
     "Strona ma własny tytuł, który nazywa jej temat i nie jest ucinany w wynikach wyszukiwania.",
     "Strona ma jeden opis meta o długości około 70–165 znaków.",
     "Strona ma jeden nagłówek H1, który nazywa jej główny temat.",
@@ -3657,7 +3789,12 @@ const CLIENT_PAGE_ROWS = {
     "Postęp",
     "Jak zmienia się witryna",
     "Wdrożono {rate} zalecanych poprawek",
-    "Audyty: {audits}, {range}",
+    counted("pl", "audits", {
+      one: "{audits} audyt, {range}",
+      few: "{audits} audyty, {range}",
+      many: "{audits} audytów, {range}",
+      other: "{audits} audyty, {range}"
+    }),
     "Lepiej niż {pct}% podobnych witryn",
     "Wynik {score} przy medianie {median} dla podobnych witryn ({sites}).",
     "Mniej problemów niż {pct}% z nich.",
@@ -3672,7 +3809,7 @@ const CLIENT_PAGE_ROWS = {
     "Sidor per avsnitt",
     "Övriga sidor",
     "{losing} av {pages} tappar poäng",
-    "Sidor: {pages}",
+    counted("sv", "pages", { one: "{pages} sida", other: "{pages} sidor" }),
     "Varning",
     "Bara noteringar",
     "Inga problem",
@@ -3683,7 +3820,10 @@ const CLIENT_PAGE_ROWS = {
     "Senaste poäng",
     "Datum",
     "Rapport",
-    "Framstegen inkluderar äldre granskningar vars rapporter har gått ut: {count}.",
+    counted("sv", "count", {
+      one: "Framstegen inkluderar {count} äldre granskning vars rapport har gått ut.",
+      other: "Framstegen inkluderar {count} äldre granskningar vars rapporter har gått ut."
+    }),
     "Sidan har en egen titel som namnger ämnet och inte kortas av i sökresultaten.",
     "Sidan har en metabeskrivning på cirka 70 till 165 tecken.",
     "Sidan visar en H1 som namnger huvudämnet.",
@@ -3699,7 +3839,7 @@ const CLIENT_PAGE_ROWS = {
     "Framsteg",
     "Hur webbplatsen utvecklas",
     "{rate} av de rekommenderade åtgärderna genomförda",
-    "Granskningar: {audits}, {range}",
+    counted("sv", "audits", { one: "{audits} granskning, {range}", other: "{audits} granskningar, {range}" }),
     "Bättre än {pct} % av liknande webbplatser",
     "Poäng {score} mot en median på {median} bland {sites} liknande webbplatser.",
     "Färre problem än {pct} % av dem.",
@@ -3714,7 +3854,7 @@ const CLIENT_PAGE_ROWS = {
     "Bölümlere göre sayfalar",
     "Diğer sayfalar",
     "{pages} sayfadan {losing} tanesi puan kaybediyor",
-    "Sayfa: {pages}",
+    "{pages} sayfa",
     "Uyarı",
     "Yalnızca notlar",
     "Sorun yok",
@@ -3725,7 +3865,7 @@ const CLIENT_PAGE_ROWS = {
     "Son puan",
     "Tarih",
     "Rapor",
-    "İlerlemeye, raporlarının süresi dolmuş eski denetimler de dahil: {count}.",
+    "İlerlemeye, raporlarının süresi dolmuş {count} eski denetim de dahil.",
     "Sayfanın konusunu belirten ve arama sonuçlarında kesilmeyen kendine ait bir başlığı var.",
     "Sayfada yaklaşık 70 ile 165 karakter arasında tek bir meta açıklama var.",
     "Sayfada ana konusunu belirten tek bir H1 var.",
@@ -3741,7 +3881,7 @@ const CLIENT_PAGE_ROWS = {
     "İlerleme",
     "Site nasıl ilerliyor",
     "Önerilen düzeltmelerin {rate} kadarı uygulandı",
-    "Denetim: {audits}, {range}",
+    "{audits} denetim, {range}",
     "Benzer sitelerin %{pct} kadarından daha iyi",
     "Puan {score}; {sites} benzer sitenin medyanı {median}.",
     "Bunların %{pct} kadarından daha az sorun.",
@@ -3756,7 +3896,7 @@ const CLIENT_PAGE_ROWS = {
     "Halaman per bagian",
     "Halaman lain",
     "{losing} dari {pages} halaman kehilangan poin",
-    "Halaman: {pages}",
+    "{pages} halaman",
     "Peringatan",
     "Hanya catatan",
     "Tidak ada masalah",
@@ -3767,7 +3907,7 @@ const CLIENT_PAGE_ROWS = {
     "Skor terbaru",
     "Tanggal",
     "Laporan",
-    "Kemajuan mencakup audit lama yang laporannya sudah kedaluwarsa: {count}.",
+    "Kemajuan mencakup {count} audit lama yang laporannya sudah kedaluwarsa.",
     "Halaman punya judul sendiri yang menyebut topiknya dan tidak terpotong di hasil penelusuran.",
     "Halaman punya satu meta description sekitar 70 sampai 165 karakter.",
     "Halaman menampilkan satu H1 yang menyebut topik utamanya.",
@@ -3783,7 +3923,7 @@ const CLIENT_PAGE_ROWS = {
     "Kemajuan",
     "Perkembangan situs",
     "{rate} perbaikan yang disarankan sudah diterapkan",
-    "Audit: {audits}, {range}",
+    "{audits} audit, {range}",
     "Lebih baik dari {pct}% situs serupa",
     "Skor {score} dibanding median {median} dari {sites} situs serupa.",
     "Lebih sedikit masalah dari {pct}% di antaranya.",
@@ -3809,7 +3949,7 @@ const CLIENT_PAGE_ROWS = {
     "최신 점수",
     "날짜",
     "보고서",
-    "진행 상황에는 보고서가 만료된 이전 감사도 포함됩니다: {count}개.",
+    "진행 상황에는 보고서가 만료된 이전 감사 {count}개도 포함됩니다.",
     "페이지에 주제를 나타내고 검색 결과에서 잘리지 않는 고유한 제목이 있습니다.",
     "페이지에 약 70~165자의 메타 설명이 하나 있습니다.",
     "페이지에 주요 주제를 나타내는 H1이 하나 있습니다.",
@@ -3851,7 +3991,7 @@ const CLIENT_PAGE_ROWS = {
     "最新得分",
     "日期",
     "报告",
-    "进度包含报告已过期的早期审核：{count} 次。",
+    "进度还包含 {count} 次报告已过期的早期审核。",
     "页面有自己的标题，点明主题，并且在搜索结果中不会被截断。",
     "页面只有一个约 70 到 165 个字符的元描述。",
     "页面只有一个点明主题的 H1。",
@@ -3882,7 +4022,14 @@ const CLIENT_PAGE_ROWS = {
     "الصفحات حسب القسم",
     "صفحات أخرى",
     "{losing} من {pages} تفقد نقاطًا",
-    "الصفحات: {pages}",
+    counted("ar", "pages", {
+      zero: "{pages} صفحة",
+      one: "صفحة واحدة",
+      two: "صفحتان",
+      few: "{pages} صفحات",
+      many: "{pages} صفحة",
+      other: "{pages} صفحة"
+    }),
     "تحذير",
     "ملاحظات فقط",
     "لا مشكلات",
@@ -3893,7 +4040,14 @@ const CLIENT_PAGE_ROWS = {
     "أحدث درجة",
     "التاريخ",
     "التقرير",
-    "يشمل التقدم عمليات تدقيق أقدم انتهت صلاحية تقاريرها: {count}.",
+    counted("ar", "count", {
+      zero: "يشمل التقدم {count} عملية تدقيق أقدم انتهت صلاحية تقاريرها.",
+      one: "يشمل التقدم عملية تدقيق أقدم واحدة انتهت صلاحية تقريرها.",
+      two: "يشمل التقدم عمليتي تدقيق أقدم انتهت صلاحية تقريريهما.",
+      few: "يشمل التقدم {count} عمليات تدقيق أقدم انتهت صلاحية تقاريرها.",
+      many: "يشمل التقدم {count} عملية تدقيق أقدم انتهت صلاحية تقاريرها.",
+      other: "يشمل التقدم {count} عملية تدقيق أقدم انتهت صلاحية تقاريرها."
+    }),
     "للصفحة عنوان خاص بها يذكر موضوعها ولا يُقتطع في نتائج البحث.",
     "للصفحة وصف ميتا واحد بطول 70 إلى 165 حرفًا تقريبًا.",
     "تعرض الصفحة عنوان H1 واحدًا يذكر موضوعها الرئيسي.",
@@ -3909,7 +4063,14 @@ const CLIENT_PAGE_ROWS = {
     "التقدم",
     "كيف يتطور الموقع",
     "تم تنفيذ {rate} من الإصلاحات الموصى بها",
-    "عمليات التدقيق: {audits}، {range}",
+    counted("ar", "audits", {
+      zero: "{audits} عملية تدقيق، {range}",
+      one: "عملية تدقيق واحدة، {range}",
+      two: "عمليتا تدقيق، {range}",
+      few: "{audits} عمليات تدقيق، {range}",
+      many: "{audits} عملية تدقيق، {range}",
+      other: "{audits} عملية تدقيق، {range}"
+    }),
     "أفضل من {pct}% من المواقع المشابهة",
     "الدرجة {score} مقابل وسيط {median} عبر {sites} موقعًا مشابهًا.",
     "مشكلات أقل من {pct}% منها.",
@@ -3922,24 +4083,281 @@ const CLIENT_PAGE_ROWS = {
   ]
 };
 
+const localNumbers = (lang, vars) =>
+  Object.fromEntries(
+    Object.entries(vars).map(([key, value]) => [
+      key,
+      typeof value === "number" ? value.toLocaleString(lang, { numberingSystem: "latn" }) : value
+    ])
+  );
+const localLine = (lang, template, forms) => (vars) =>
+  fill(
+    template.replace(/\{(\w+)\}/g, (match, key) => (forms[key] ? pluralForm(lang, vars[key], forms[key]) : match)),
+    localNumbers(lang, vars)
+  );
+const SCORE_VARS = {
+  countCritical: "count",
+  countWarnings: "count",
+  countNotices: "count",
+  pagesCheckedLine: "pages",
+  pagesCheckedOf: "pages"
+};
+const scoreLines = (lang, row) => ({
+  ...Object.fromEntries(
+    Object.entries(SCORE_VARS).map(([key, name]) => [key, localLine(lang, `{${name}}`, { [name]: row[key] })])
+  ),
+  summaryClean: localLine(lang, row.summaryClean, row),
+  summaryIssues: localLine(lang, row.summaryIssues, row)
+});
+
+const SCORE_ROWS = {
+  es: {
+    countCritical: { one: "{count} crítico", other: "{count} críticos" },
+    countWarnings: { one: "{count} advertencia", other: "{count} advertencias" },
+    countNotices: { one: "{count} aviso", other: "{count} avisos" },
+    pagesCheckedLine: { one: "{pages} página revisada", other: "{pages} páginas revisadas" },
+    pagesCheckedOf: { other: "{pages} de un máximo de {max} páginas revisadas" },
+    pages: { one: "{pages} página", other: "{pages} páginas" },
+    critical: { one: "{critical} problema crítico", other: "{critical} problemas críticos" },
+    warnings: { one: "{warnings} advertencia", other: "{warnings} advertencias" },
+    summaryClean: "La auditoría revisó {pages} y no encontró problemas técnicos de SEO prioritarios.",
+    summaryIssues:
+      "La auditoría revisó {pages} y encontró {critical} y {warnings}. La lista empieza por los problemas más importantes."
+  },
+  de: {
+    countCritical: { other: "{count} kritisch" },
+    countWarnings: { one: "{count} Warnung", other: "{count} Warnungen" },
+    countNotices: { one: "{count} Hinweis", other: "{count} Hinweise" },
+    pagesCheckedLine: { one: "{pages} Seite geprüft", other: "{pages} Seiten geprüft" },
+    pagesCheckedOf: { other: "{pages} von maximal {max} Seiten geprüft" },
+    pages: { one: "{pages} Seite", other: "{pages} Seiten" },
+    critical: { one: "{critical} kritisches Problem", other: "{critical} kritische Probleme" },
+    warnings: { one: "{warnings} Warnung", other: "{warnings} Warnungen" },
+    summaryClean: "Das Audit hat {pages} geprüft und keine vorrangigen technischen SEO-Probleme gefunden.",
+    summaryIssues:
+      "Das Audit hat {pages} geprüft und {critical} sowie {warnings} gefunden. Die Liste beginnt mit den größten Problemen."
+  },
+  fr: {
+    countCritical: { one: "{count} critique", other: "{count} critiques" },
+    countWarnings: { one: "{count} avertissement", other: "{count} avertissements" },
+    countNotices: { one: "{count} remarque", other: "{count} remarques" },
+    pagesCheckedLine: { one: "{pages} page vérifiée", other: "{pages} pages vérifiées" },
+    pagesCheckedOf: {
+      one: "{pages} page vérifiée sur {max} au maximum",
+      other: "{pages} pages vérifiées sur {max} au maximum"
+    },
+    pages: { one: "{pages} page", other: "{pages} pages" },
+    critical: { one: "{critical} problème critique", other: "{critical} problèmes critiques" },
+    warnings: { one: "{warnings} avertissement", other: "{warnings} avertissements" },
+    summaryClean: "L’audit a analysé {pages} et n’a trouvé aucun problème SEO technique prioritaire.",
+    summaryIssues:
+      "L’audit a analysé {pages} et a trouvé {critical} et {warnings}. La liste commence par les problèmes les plus importants."
+  },
+  pt: {
+    countCritical: { one: "{count} crítico", other: "{count} críticos" },
+    countWarnings: { one: "{count} alerta", other: "{count} alertas" },
+    countNotices: { one: "{count} aviso", other: "{count} avisos" },
+    pagesCheckedLine: { one: "{pages} página verificada", other: "{pages} páginas verificadas" },
+    pagesCheckedOf: { other: "{pages} de até {max} páginas verificadas" },
+    pages: { one: "{pages} página", other: "{pages} páginas" },
+    critical: { one: "{critical} problema crítico", other: "{critical} problemas críticos" },
+    warnings: { one: "{warnings} alerta", other: "{warnings} alertas" },
+    summaryClean: "A auditoria analisou {pages} e não encontrou problemas técnicos de SEO prioritários.",
+    summaryIssues:
+      "A auditoria analisou {pages} e encontrou {critical} e {warnings}. A lista começa pelos maiores problemas."
+  },
+  it: {
+    countCritical: { one: "{count} critico", other: "{count} critici" },
+    countWarnings: { one: "{count} avviso", other: "{count} avvisi" },
+    countNotices: { one: "{count} nota", other: "{count} note" },
+    pagesCheckedLine: { one: "{pages} pagina controllata", other: "{pages} pagine controllate" },
+    pagesCheckedOf: {
+      one: "{pages} pagina controllata su un massimo di {max}",
+      other: "{pages} pagine controllate su un massimo di {max}"
+    },
+    pages: { one: "{pages} pagina", other: "{pages} pagine" },
+    critical: { one: "{critical} problema critico", other: "{critical} problemi critici" },
+    warnings: { one: "{warnings} avviso", other: "{warnings} avvisi" },
+    summaryClean: "L’audit ha esaminato {pages} e non ha trovato problemi SEO tecnici prioritari.",
+    summaryIssues:
+      "L’audit ha esaminato {pages} e ha trovato {critical} e {warnings}. L’elenco parte dai problemi più importanti."
+  },
+  nl: {
+    countCritical: { other: "{count} kritiek" },
+    countWarnings: { one: "{count} waarschuwing", other: "{count} waarschuwingen" },
+    countNotices: { one: "{count} melding", other: "{count} meldingen" },
+    pagesCheckedLine: { one: "{pages} pagina gecontroleerd", other: "{pages} pagina’s gecontroleerd" },
+    pagesCheckedOf: { other: "{pages} van maximaal {max} pagina’s gecontroleerd" },
+    pages: { one: "{pages} pagina", other: "{pages} pagina’s" },
+    critical: { one: "{critical} kritiek probleem", other: "{critical} kritieke problemen" },
+    warnings: { one: "{warnings} waarschuwing", other: "{warnings} waarschuwingen" },
+    summaryClean: "De audit heeft {pages} gecontroleerd en geen prioritaire technische SEO-problemen gevonden.",
+    summaryIssues:
+      "De audit heeft {pages} gecontroleerd en {critical} en {warnings} gevonden. De lijst begint met de grootste problemen."
+  },
+  ja: {
+    countCritical: { other: "重大 {count} 件" },
+    countWarnings: { other: "警告 {count} 件" },
+    countNotices: { other: "注意 {count} 件" },
+    pagesCheckedLine: { other: "{pages} ページを確認" },
+    pagesCheckedOf: { other: "{pages} ページを確認（上限 {max}）" },
+    summaryClean: "{pages} ページを監査し、優先度の高い技術的SEOの問題は見つかりませんでした。",
+    summaryIssues:
+      "{pages} ページを監査し、重大な問題 {critical} 件と警告 {warnings} 件が見つかりました。大きな問題から順に並べています。"
+  },
+  hi: {
+    countCritical: { other: "{count} गंभीर" },
+    countWarnings: { one: "{count} चेतावनी", other: "{count} चेतावनियाँ" },
+    countNotices: { one: "{count} सूचना", other: "{count} सूचनाएँ" },
+    pagesCheckedLine: { one: "{pages} पेज जाँचा गया", other: "{pages} पेज जाँचे गए" },
+    pagesCheckedOf: { one: "अधिकतम {max} में से {pages} पेज जाँचा गया", other: "अधिकतम {max} में से {pages} पेज जाँचे गए" },
+    critical: { one: "{critical} गंभीर समस्या", other: "{critical} गंभीर समस्याएँ" },
+    warnings: { one: "{warnings} चेतावनी", other: "{warnings} चेतावनियाँ" },
+    summaryClean: "ऑडिट में {pages} पेज की जाँच हुई और कोई प्राथमिक तकनीकी SEO समस्या नहीं मिली।",
+    summaryIssues: "ऑडिट में {pages} पेज की जाँच हुई और {critical} तथा {warnings} मिलीं। सूची सबसे बड़ी समस्याओं से शुरू होती है।"
+  },
+  pl: {
+    countCritical: { one: "{count} krytyczny", few: "{count} krytyczne", other: "{count} krytycznych" },
+    countWarnings: {
+      one: "{count} ostrzeżenie",
+      few: "{count} ostrzeżenia",
+      many: "{count} ostrzeżeń",
+      other: "{count} ostrzeżenia"
+    },
+    countNotices: { one: "{count} uwaga", few: "{count} uwagi", many: "{count} uwag", other: "{count} uwagi" },
+    pagesCheckedLine: {
+      one: "Sprawdzono {pages} stronę",
+      few: "Sprawdzono {pages} strony",
+      many: "Sprawdzono {pages} stron",
+      other: "Sprawdzono {pages} strony"
+    },
+    pagesCheckedOf: { other: "Sprawdzono {pages} z maks. {max} stron" },
+    pages: { one: "{pages} stronę", few: "{pages} strony", many: "{pages} stron", other: "{pages} strony" },
+    critical: {
+      one: "{critical} problem krytyczny",
+      few: "{critical} problemy krytyczne",
+      many: "{critical} problemów krytycznych",
+      other: "{critical} problemu krytycznego"
+    },
+    warnings: {
+      one: "{warnings} ostrzeżenie",
+      few: "{warnings} ostrzeżenia",
+      many: "{warnings} ostrzeżeń",
+      other: "{warnings} ostrzeżenia"
+    },
+    summaryClean: "Audyt objął {pages} i nie wykazał priorytetowych technicznych problemów SEO.",
+    summaryIssues:
+      "Audyt objął {pages} i wykazał {critical} oraz {warnings}. Lista zaczyna się od największych problemów."
+  },
+  sv: {
+    countCritical: { one: "{count} kritiskt", other: "{count} kritiska" },
+    countWarnings: { one: "{count} varning", other: "{count} varningar" },
+    countNotices: { one: "{count} notering", other: "{count} noteringar" },
+    pagesCheckedLine: { one: "{pages} sida kontrollerad", other: "{pages} sidor kontrollerade" },
+    pagesCheckedOf: { other: "{pages} av högst {max} sidor kontrollerade" },
+    pages: { one: "{pages} sida", other: "{pages} sidor" },
+    critical: { one: "{critical} kritiskt problem", other: "{critical} kritiska problem" },
+    warnings: { one: "{warnings} varning", other: "{warnings} varningar" },
+    summaryClean: "Granskningen omfattade {pages} och hittade inga prioriterade tekniska SEO-problem.",
+    summaryIssues:
+      "Granskningen omfattade {pages} och hittade {critical} och {warnings}. Listan börjar med de största problemen."
+  },
+  tr: {
+    countCritical: { other: "{count} kritik" },
+    countWarnings: { other: "{count} uyarı" },
+    countNotices: { other: "{count} not" },
+    pagesCheckedLine: { other: "{pages} sayfa kontrol edildi" },
+    pagesCheckedOf: { other: "En fazla {max} sayfadan {pages} sayfa kontrol edildi" },
+    summaryClean: "Denetim {pages} sayfayı inceledi ve öncelikli teknik SEO sorunu bulmadı.",
+    summaryIssues:
+      "Denetim {pages} sayfayı inceledi; {critical} kritik sorun ve {warnings} uyarı buldu. Liste en büyük sorunlarla başlar."
+  },
+  id: {
+    countCritical: { other: "{count} kritis" },
+    countWarnings: { other: "{count} peringatan" },
+    countNotices: { other: "{count} catatan" },
+    pagesCheckedLine: { other: "{pages} halaman diperiksa" },
+    pagesCheckedOf: { other: "{pages} dari maksimal {max} halaman diperiksa" },
+    summaryClean: "Audit memeriksa {pages} halaman dan tidak menemukan masalah SEO teknis prioritas.",
+    summaryIssues:
+      "Audit memeriksa {pages} halaman dan menemukan {critical} masalah kritis serta {warnings} peringatan. Daftar dimulai dari masalah terbesar."
+  },
+  ko: {
+    countCritical: { other: "심각 {count}건" },
+    countWarnings: { other: "경고 {count}건" },
+    countNotices: { other: "알림 {count}건" },
+    pagesCheckedLine: { other: "{pages}개 페이지 점검" },
+    pagesCheckedOf: { other: "최대 {max}개 중 {pages}개 페이지 점검" },
+    summaryClean: "감사에서 {pages}개 페이지를 검토했으며 우선순위가 높은 기술 SEO 문제는 없습니다.",
+    summaryIssues:
+      "감사에서 {pages}개 페이지를 검토해 심각한 문제 {critical}건과 경고 {warnings}건을 찾았습니다. 가장 큰 문제부터 정리했습니다."
+  },
+  zh: {
+    countCritical: { other: "严重 {count} 个" },
+    countWarnings: { other: "警告 {count} 个" },
+    countNotices: { other: "提示 {count} 个" },
+    pagesCheckedLine: { other: "已检查 {pages} 个页面" },
+    pagesCheckedOf: { other: "已检查 {pages} 个页面（上限 {max}）" },
+    summaryClean: "本次审核检查了 {pages} 个页面，没有发现优先的技术 SEO 问题。",
+    summaryIssues:
+      "本次审核检查了 {pages} 个页面，发现 {critical} 个严重问题和 {warnings} 个警告。列表从最大的问题开始。"
+  },
+  ar: {
+    countCritical: {
+      one: "مشكلة حرجة واحدة",
+      two: "مشكلتان حرجتان",
+      few: "{count} مشكلات حرجة",
+      other: "{count} مشكلة حرجة"
+    },
+    countWarnings: {
+      one: "تحذير واحد",
+      two: "تحذيران",
+      few: "{count} تحذيرات",
+      many: "{count} تحذيرًا",
+      other: "{count} تحذير"
+    },
+    countNotices: { one: "ملاحظة واحدة", two: "ملاحظتان", few: "{count} ملاحظات", other: "{count} ملاحظة" },
+    pagesCheckedLine: {
+      one: "فُحصت صفحة واحدة",
+      two: "فُحصت صفحتان",
+      few: "فُحصت {pages} صفحات",
+      other: "فُحصت {pages} صفحة"
+    },
+    pagesCheckedOf: { other: "فُحصت {pages} من أصل {max} صفحة كحد أقصى" },
+    pages: { one: "صفحة واحدة", two: "صفحتين", few: "{pages} صفحات", other: "{pages} صفحة" },
+    critical: {
+      one: "مشكلة حرجة واحدة",
+      two: "مشكلتين حرجتين",
+      few: "{critical} مشكلات حرجة",
+      other: "{critical} مشكلة حرجة"
+    },
+    warnings: {
+      one: "تحذيرًا واحدًا",
+      two: "تحذيرين",
+      few: "{warnings} تحذيرات",
+      many: "{warnings} تحذيرًا",
+      other: "{warnings} تحذير"
+    },
+    summaryClean: "راجع التدقيق {pages} ولم يجد مشكلات SEO تقنية ذات أولوية.",
+    summaryIssues: "راجع التدقيق {pages} ووجد {critical} و{warnings}. تبدأ القائمة بأكبر المشكلات."
+  }
+};
+
 const COLON = { fr: " : ", ja: "：", zh: "：" };
 
 Object.assign(EN, PAGE_EN, LOOK_EN, COMMENT_EN, CLIENT_PAGE_EN);
 for (const [code, table] of Object.entries(PAGE_STRINGS)) Object.assign(STRINGS[code], table);
 for (const [code, row] of Object.entries(CLIENT_PAGE_ROWS))
   Object.assign(STRINGS[code], Object.fromEntries(CLIENT_PAGE_KEYS.map((key, index) => [key, row[index]])));
-for (const [code, row] of Object.entries(LOOK_ROWS)) {
-  const colon = COLON[code] || ": ";
+for (const [code, row] of Object.entries(LOOK_ROWS))
   Object.assign(
     STRINGS[code],
     Object.fromEntries(LOOK_KEYS.map((key, index) => [key, row[index]])),
-    Object.fromEntries(
-      ["countCritical", "countWarnings", "countNotices", "pagesCheckedLine"].map((key) => [
-        key,
-        `{label}${colon}{${key === "pagesCheckedLine" ? "pages" : "count"}}`
-      ])
-    )
+    scoreLines(code, SCORE_ROWS[code])
   );
+
+export function clientColon(code) {
+  return COLON[clientLanguage(code)] || ": ";
 }
 
 export function clientLanguage(...codes) {
@@ -3948,6 +4366,14 @@ export function clientLanguage(...codes) {
     if (isUiLanguage(value)) return value;
   }
   return "en";
+}
+
+export function requestLanguage(header) {
+  const codes = String(header || "")
+    .split(",")
+    .map((part) => part.split(";")[0].trim().split("-")[0])
+    .filter((code) => hasClientStrings(code.toLowerCase()));
+  return clientLanguage(...codes);
 }
 
 export function hasClientStrings(code) {
@@ -3962,8 +4388,6 @@ export function htmlLangAttributes(code) {
   const lang = clientLanguage(code);
   return `lang="${lang}"${clientDirection(lang) === "rtl" ? ' dir="rtl"' : ""}`;
 }
-
-const fill = (template, vars) => template.replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ""));
 
 export function clientText(code, key, vars = {}) {
   const language = clientLanguage(code);

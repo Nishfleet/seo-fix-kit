@@ -15,7 +15,7 @@ import {
   sourceNote,
   withAbsoluteLogo
 } from "./white-label-report.js";
-import { clientPortalSiteHtml } from "./client-look-blocks.js";
+import { clientPortalSiteHtml, shortClientDate } from "./client-look-blocks.js";
 import { proposalPlan } from "./proposal-scope.js";
 import { liveNextStepOn } from "./proposal-follow-up.js";
 import { onSite } from "./url.js";
@@ -121,13 +121,16 @@ export const PROPOSAL_BILLING = { once: "one-time", month: "per month" };
 export function proposalItems(report = {}, titles = []) {
   const wanted = new Set((Array.isArray(titles) ? titles : []).map((title) => String(title)));
   return proposalPlan(report)
-    .filter((item) => !wanted.size || wanted.has(item.title) || item.titles.some((title) => wanted.has(title)))
+    .filter(
+      (item) =>
+        !wanted.size || wanted.has(item.title) || wanted.has(item.key) || item.titles.some((title) => wanted.has(title))
+    )
     .map((item) => ({
       title: String(item.title).slice(0, 200),
       fix: String(item.fix || "").slice(0, 600),
       severity: String(item.severity || "notice"),
-      area: teaserArea(item.title),
-      scoreGain: Math.max(0, Number(item.scoreGain) || 0),
+      area: item.area,
+      scoreGain: item.scoreGain,
       pages: item.pages,
       ...(item.pageUrl ? { pageUrl: String(item.pageUrl).slice(0, 600) } : {})
     }));
@@ -218,8 +221,7 @@ function nextStepHtml(proposal, booking, t, locale, now) {
   const day = live ? `${live}T12:00:00Z` : "";
   const tag = locale?.locale || t.language;
   const date = day ? formatClientDate(day, { locale: tag, timeZone: "UTC", time: false }) : "";
-  const newDate =
-    day && /^en\b/i.test(tag) ? formatClientDate(day, { locale: "en-GB", timeZone: "UTC", time: false }) : date;
+  const newDate = day ? shortClientDate(day, t.language, { year: true }) : "";
   const by = (value) => escapeHtml(t("nextStepBy", { date: value }));
   const dateLine =
     newDate === date ? by(date) : `<span class="cl-old">${by(date)}</span><span class="nl-only">${by(newDate)}</span>`;
@@ -249,7 +251,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
   const bookTag = locale?.locale || t.language;
   const bookBy =
     !proposal.answer && !String(proposal.nextStep || "").trim() && bookDay
-      ? formatClientDate(bookDay, { locale: /^en\b/i.test(bookTag) ? "en-GB" : bookTag, timeZone: "UTC", time: false })
+      ? shortClientDate(bookDay, t.language, { year: true })
       : "";
   const scoreTo = proposal.projectedScore ?? proposal.score;
   const ogScore =
@@ -288,7 +290,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       <ol class="scope">${items
         .map(
           (item) =>
-            `<li><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.area)} · <span class="cl-sev">${escapeHtml(severity(item.severity))}</span>${item.scoreGain ? ` · ${e("points", { points: item.scoreGain })}` : ""}</span>${item.fix ? `<p>${escapeHtml(item.fix)}</p>` : ""}</li>`
+            `<li><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(areaLabel(item.area, t))} · <span class="cl-sev">${escapeHtml(severity(item.severity))}</span>${item.scoreGain ? ` · ${e("points", { points: item.scoreGain })}` : ""}</span>${item.fix ? `<p>${escapeHtml(item.fix)}</p>` : ""}</li>`
         )
         .join("")}</ol>
     </section>
@@ -301,6 +303,12 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
     </section>
     ${proposalFooterHtml(brand, t)}`
   });
+}
+
+function areaLabel(area, t) {
+  const key = `area_${area}`;
+  const label = t(key);
+  return label === key ? String(area || "") : label;
 }
 
 function proposalFooterHtml(brand, t) {
@@ -412,7 +420,8 @@ const FIXES_CSS = `<style>
   .portal-fix p { margin: 0; }
   .portal-fix-actions { align-items: flex-start; display: flex; flex-wrap: wrap; gap: 10px; }
   .portal-fix-actions form { margin: 0; }
-  .portal-fix-actions details { flex: 1 1 260px; }
+  .portal-fix-actions details { flex: 0 1 auto; }
+  .portal-fix-actions details[open] { flex: 1 1 220px; }
   .portal-fix-actions summary { align-items: center; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); cursor: pointer; display: inline-flex; font-weight: 700; list-style: none; min-height: 44px; padding: 0 16px; }
   .portal-fix-actions summary::-webkit-details-marker { display: none; }
   .portal-reject { display: grid; gap: 8px; margin-top: 10px; max-width: 420px; }
@@ -436,7 +445,7 @@ export function portalFixesHtml({ fixes = [], action, csrf, notice = "", t = cli
   const items = fixes
     .map(
       (fix) => `<li class="portal-fix">
-        <div class="portal-fix-head"><strong>${escapeHtml(fix.title)}</strong><span>${/^[a-z]+$/.test(fix.severity || "") ? `${severity(fix.severity)} ` : ""}${escapeHtml(fix.page || "")}</span></div>
+        <div class="portal-fix-head"><strong>${escapeHtml(fix.title)}</strong><span>${/^[a-z]+$/.test(fix.severity || "") ? `${severity(fix.severity)} ` : ""}${escapeHtml(fix.page === "/" ? t("homePage") : fix.page || "")}</span></div>
         ${fix.change ? `<p>${escapeHtml(fix.change)}</p>` : ""}
         <div class="portal-fix-actions">
           <form method="post" action="${escapeHtml(action)}">${hidden(fix.id)}<input type="hidden" name="decision" value="approve" /><button type="submit">${escapeHtml(t("fixApprove"))}</button></form>

@@ -14,7 +14,7 @@
 
 :root[data-look="new"] .command-menu.command-nl::backdrop {
   backdrop-filter: none;
-  background: color-mix(in srgb, var(--ink) 16%, transparent);
+  background: var(--nl-scrim);
 }
 
 @keyframes command-nl-in {

@@ -59,6 +59,8 @@ const competitorsFromText = (value) =>
 const listText = (items) => new Intl.ListFormat("en", { type: "conjunction" }).format(items);
 const shortDate = (value) => new Intl.DateTimeFormat("en", { day: "numeric", month: "short" }).format(new Date(value));
 const ROWS_SHOWN = 8;
+const mentionTotal = (rows) => (rows || []).reduce((sum, row) => sum + (Number(row.mentions) || 0), 0);
+const shareText = (row, total) => (total ? `${row.share}%` : "–");
 
 const INSIGHTS = {
   scores: "Branded and unbranded scores, the trend over time and what moved",
@@ -125,7 +127,7 @@ export function AiVisibilityPage() {
       onParams={setParams}
       site={site}
       sites={data.sites}
-      view={VIEWS[params.view] && (params.view !== "demand" || data.demandOn) ? params.view : ""}
+      view={VIEWS[params.view] ? params.view : ""}
     />
   );
 }
@@ -587,6 +589,7 @@ function NewOverview({ site, summary, onOpen }) {
   const change = trend.length > 1 ? trend.at(-1).mentionRate - trend[0].mentionRate : null;
   const brands = [...(summary.shareOfVoice || [])].sort((a, b) => b.share - a.share || (a.isBrand ? -1 : 1));
   const brand = brands.find((row) => row.isBrand);
+  const voices = mentionTotal(brands);
   const next = (summary.recommendations || [])[0];
   return (
     <Columns
@@ -634,9 +637,9 @@ function NewOverview({ site, summary, onOpen }) {
                         {row.isBrand ? " (you)" : ""}
                       </span>
                       <span aria-hidden="true" className="aiv-nl-bar">
-                        <span style={{ width: `${row.share}%` }} />
+                        <span style={{ width: `${voices ? row.share : 0}%` }} />
                       </span>
-                      <span className="aiv-nl-share">{row.share}%</span>
+                      <span className="aiv-nl-share">{shareText(row, voices)}</span>
                     </li>
                   ))}
                 </ul>
@@ -646,21 +649,23 @@ function NewOverview({ site, summary, onOpen }) {
         </Panel>
       }
       side={
-        <>
-          <Card title="Cited as a source">
+        <Card className="aiv-nl-side-card">
+          <div className="aiv-nl-side-part">
+            <h3 className="nl-card-title">Cited as a source</h3>
             <p className="aiv-nl-side-text">
               {`${brand?.citations ?? 0} of ${counts.answers} answers link to ${site.host}.`}
             </p>
-          </Card>
+          </div>
           {next && (
-            <Card title="Next step">
+            <div className="aiv-nl-side-part">
+              <h3 className="nl-card-title">Next step</h3>
               <p className="aiv-nl-side-text">{next.title}</p>
               <button className="text-button aiv-nl-link" onClick={() => onOpen("next")} type="button">
                 See what to do
               </button>
-            </Card>
+            </div>
           )}
-        </>
+        </Card>
       }
       sideLabel="Citations and next step"
     />
@@ -671,7 +676,7 @@ function NewQuestions({ summary, engines, onOpen, open }) {
   const rows = questionRows(summary);
   const tabs = [
     { key: "all", label: "All", rows },
-    { key: "missed", label: "Missed by an engine", rows: rows.filter(rowMissed) },
+    { key: "missed", label: "Not named in every answer", rows: rows.filter(rowMissed) },
     { key: "lost", label: "Lost a citation", rows: rows.filter((row) => row.lost) }
   ].filter((tab) => tab.key !== "lost" || tab.rows.length);
   const [tab, setTab] = useState("all");
@@ -747,7 +752,7 @@ function NewQuestions({ summary, engines, onOpen, open }) {
         <p className="aiv-more-rows">
           {`Showing ${shown.length} of ${current.rows.length}.`}{" "}
           <button className="text-button aiv-nl-link" onClick={() => setAll((value) => !value)} type="button">
-            {all ? "Show fewer" : "Show all"}
+            {all ? "Show fewer" : `Show all ${current.rows.length}`}
           </button>
         </p>
       )}
@@ -937,7 +942,7 @@ function ViewBody({ view, site, sites, data, engines, onDone, onOpen }) {
   if (view === "scores")
     return (
       <>
-        <SegmentedMetrics brandShare={brand?.share} summary={summary} />
+        <SegmentedMetrics brandShare={mentionTotal(summary.shareOfVoice) ? brand?.share : null} summary={summary} />
         {site.trend.length > 1 && (
           <Loading>
             <AiVisibilityTrendChart site={site} trend={site.trend} />
@@ -1011,6 +1016,17 @@ function ViewBody({ view, site, sites, data, engines, onDone, onOpen }) {
       <Loading>
         <AiFixVerdicts host={site.host} />
       </Loading>
+    );
+  if (view === "demand" && !data.demandOn)
+    return (
+      <>
+        <p className="app-card-subtle">
+          AI search demand isn&apos;t switched on for this workspace yet, so there is nothing to show here.
+        </p>
+        <button className="text-button" onClick={() => onOpen("insights")} type="button">
+          See the other insights
+        </button>
+      </>
     );
   if (view === "demand")
     return (
@@ -1098,7 +1114,7 @@ function LocalAreas({ areas, directories }) {
               <th scope="row">{row.area}</th>
               <td>{row.mentionRate}%</td>
               <td>{row.citationRate}%</td>
-              <td>{row.aiMode.answers ? `Named in ${row.aiMode.named} of ${row.aiMode.answers}` : "—"}</td>
+              <td>{row.aiMode.answers ? `Named in ${row.aiMode.named} of ${row.aiMode.answers}` : "–"}</td>
             </tr>
           ))}
         </tbody>
@@ -1141,32 +1157,42 @@ function Moves({ moves }) {
   );
 }
 
-const ShareOfVoice = ({ rows }) => (
-  <>
-    <TableExport
-      filename="ai-share-of-voice"
-      label="AI share of voice"
-      rows={[
-        ["Brand", "Your brand", "Share (%)", "Named", "Cited"],
-        ...rows.map((row) => [row.name, row.isBrand ? "Yes" : "", row.share, row.mentions, row.citations])
-      ]}
-    />
-    <ul className="aiv-sov" aria-label="Share of voice">
-      {rows.map((row) => (
-        <li key={row.name} data-brand={row.isBrand || undefined}>
-          <span>{row.name}</span>
-          <span className="aiv-bar" aria-hidden="true">
-            <span style={{ width: `${row.share}%` }} />
-          </span>
-          <span>
-            {row.share}%{row.shareRange ? ` (likely ${rangeText(row.shareRange)})` : ""}
-            {` · named ${row.mentions}, cited ${row.citations}`}
-          </span>
-        </li>
-      ))}
-    </ul>
-  </>
-);
+function ShareOfVoice({ rows }) {
+  const total = mentionTotal(rows);
+  return (
+    <>
+      <TableExport
+        filename="ai-share-of-voice"
+        label="AI share of voice"
+        rows={[
+          ["Brand", "Your brand", "Share (%)", "Named", "Cited"],
+          ...rows.map((row) => [
+            row.name,
+            row.isBrand ? "Yes" : "",
+            total ? row.share : "",
+            row.mentions,
+            row.citations
+          ])
+        ]}
+      />
+      <ul className="aiv-sov" aria-label="Share of voice">
+        {rows.map((row) => (
+          <li key={row.name} data-brand={row.isBrand || undefined}>
+            <span>{row.name}</span>
+            <span className="aiv-bar" aria-hidden="true">
+              <span style={{ width: `${total ? row.share : 0}%` }} />
+            </span>
+            <span>
+              {shareText(row, total)}
+              {total && row.shareRange ? ` (likely ${rangeText(row.shareRange)})` : ""}
+              {` · named ${row.mentions}, cited ${row.citations}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 function RecommendationStrength({ rows }) {
   if (!rows?.length) return null;
@@ -1192,7 +1218,7 @@ function RecommendationStrength({ rows }) {
               <td>
                 {row.recommended}%{row.recommendedRange ? ` (${rangeText(row.recommendedRange)})` : ""}
               </td>
-              <td>{row.strengthWhenNamed || "—"}</td>
+              <td>{row.strengthWhenNamed || "–"}</td>
             </tr>
           ))}
         </tbody>
@@ -1224,7 +1250,7 @@ function SourcePosition({ rows }) {
               <th scope="row">{row.isBrand ? <strong>{row.name}</strong> : row.name}</th>
               <td>{row.firstSource}%</td>
               <td>{row.topThree}%</td>
-              <td>{row.averageRank ? `#${row.averageRank}` : "—"}</td>
+              <td>{row.averageRank ? `#${row.averageRank}` : "–"}</td>
             </tr>
           ))}
         </tbody>
@@ -1236,7 +1262,7 @@ function SourcePosition({ rows }) {
 function ProductMentions({ products }) {
   if (!products?.tracked) return null;
   const money = (amount, currency) =>
-    amount == null ? "—" : currency === "$" ? `$${amount}` : `${amount}${currency ? ` ${currency}` : ""}`;
+    amount == null ? "–" : currency === "$" ? `$${amount}` : `${amount}${currency ? ` ${currency}` : ""}`;
   return (
     <div className="aiv-local">
       <h3>Your products in AI answers</h3>
@@ -1305,7 +1331,7 @@ function Recommendations({ items }) {
 
 function Cell({ cell, plain = false }) {
   const Wrap = plain ? "span" : "td";
-  if (!cell) return <Wrap>—</Wrap>;
+  if (!cell) return <Wrap>–</Wrap>;
   if (cell.error)
     return (
       <Wrap>
