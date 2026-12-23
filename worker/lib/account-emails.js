@@ -181,3 +181,12 @@ export function passkeyBlockedMessage({ name, ownerEmail, t = same }) {
   );
   return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
 }
+
+/** @param {{ minutes: number, t?: (text: string) => string }} options */
+export function supportSignInMessage({ minutes, t = same }) {
+  const subject = t("SEO Fix Kit support opened your account");
+  const body = t(
+    `Someone on the SEO Fix Kit support team opened your account to help with a request. Their access ends by itself within ${minutes} minutes, and it's listed under Activity in your account. If you didn't ask us for help, reply to this email straight away.`
+  );
+  return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
+}
