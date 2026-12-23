@@ -130,11 +130,7 @@ test("Sites in the new look: the add form is the empty state, an unknown host ge
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "sites-new");
   await page.addInitScript(() => localStorage.setItem("seofixkit-look", "new"));
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
+  await signIn(page, request, email);
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
 
   await page.goto("/beta/sites");

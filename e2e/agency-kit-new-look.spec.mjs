@@ -204,11 +204,7 @@ test("in the new look Clients draws a trend from two audits and its header stack
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "clients-trend-look");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
+  await signIn(page, request, email);
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
   for (const [score, daysAgo] of [
@@ -308,11 +304,7 @@ test("in the new look Clients shows 25 at a time and a search narrows the list",
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "clients-paging-look");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
+  await signIn(page, request, email);
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
   for (let index = 1; index <= 30; index += 1) {
