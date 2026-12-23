@@ -103,6 +103,41 @@
   inset-inline-start: 0;
 }
 
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell :is(.text-button, .inline-link, .action-link):hover:not(:disabled) {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  :root[data-look="new"] .app-shell :is(.nl-seg, .segmented) button:not([aria-checked="true"], .active):hover {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+
+  :root[data-look="new"] .app-shell .rnl-pill-summary:hover {
+    border-color: var(--ink-3);
+    color: var(--ink);
+  }
+
+  :root[data-look="new"] .app-shell main summary:not([class]):hover {
+    color: var(--ink);
+  }
+}
+
+:root[data-look="new"] .app-shell main summary {
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="new"] :is(*, *::before, *::after) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @media (pointer: coarse) {
   :root[data-look="new"]
     .app-shell
@@ -1559,19 +1594,6 @@
   justify-content: flex-end;
 }
 
-/* Sign-in in the new look: the same navy ink and green button as the app (same values as the token block above). */
-:root[data-look="new"] .signin-shell.signin-plain,
-:root[data-look="new"][data-theme="light"] .signin-shell.signin-plain {
-  --ink: #1a2b42;
-  --ink-soft: #45566d;
-  --ink-muted: #627189;
-  --line-strong: #c9d3df;
-  --line-hover: #b5c1cf;
-  --btn-primary-bg: #00704a;
-  --btn-primary-bg-hover: #005c3d;
-  --focus-ring: 0 0 0 3px rgba(0, 122, 80, 0.28), 0 0 0 1px #007a50;
-}
-
 @media (max-width: 720px) {
   :root[data-look="new"] .settings-panel .app-table-row-payments {
     grid-template-columns: 64px minmax(0, 1fr) 80px;
@@ -1657,4 +1679,10 @@
 :root[data-look="new"] .sites-add-choice {
   margin-bottom: 14px;
   width: fit-content;
+}
+
+/* Tables: the first column holds names (sites, pages, clients), not figures. Tabular figures in Inter also widen
+   the hyphen ("fernway - supply.example"), so the name column keeps normal figures. Number columns stay tabular. */
+:root[data-look="new"] .app-shell :where(td, th):first-child {
+  font-variant-numeric: normal;
 }

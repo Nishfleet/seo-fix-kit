@@ -37,7 +37,7 @@ function buildFirstAuditNudge({
       ? [
           ["A score out of 100", "from your real pages, rendered in a browser."],
           ["How many problems we found", "by severity and area, so you know where you stand."],
-          ["Every fix, when you want it", "unlock the report to see each problem, its proof and the code to fix it."]
+          ["Every fix, when you want it.", "Unlock the report to see each problem, its proof and the code to fix it."]
         ]
       : [
           ["A score out of 100", "and every problem we found, with proof from your real page."],

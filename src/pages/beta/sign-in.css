@@ -211,3 +211,239 @@
 .signin-plain .form-message.error {
   color: var(--error);
 }
+
+/* Sign-in in the new look: the app's navy ink, hairlines and green button (same values as new-look.css), 40px
+   controls with radius 6, an "or" rule before the other ways in, and the app's navy dark mode. */
+:root[data-look="new"] .signin-shell.signin-plain,
+:root[data-look="new"][data-theme="light"] .signin-shell.signin-plain {
+  --bg: #ffffff;
+  --surface-field: #ffffff;
+  --line: #dbe2eb;
+  --line-strong: #c9d3df;
+  --line-hover: #b5c1cf;
+  --ink: #1a2b42;
+  --ink-soft: #45566d;
+  --ink-muted: #627189;
+  --accent: #007a50;
+  --accent-ink: #ffffff;
+  --bad: #c23a2f;
+  --btn-primary-bg: #00704a;
+  --btn-primary-bg-hover: #005c3d;
+  --mark-accent: #00915e;
+  --focus-ring: 0 0 0 3px rgba(0, 122, 80, 0.28), 0 0 0 1px #007a50;
+
+  color: var(--ink);
+}
+
+:root[data-look="new"]:not([data-theme="light"]) .signin-shell.signin-plain {
+  color-scheme: dark;
+
+  --bg: #0b131e;
+  --surface-field: #0f1825;
+  --line: #2a3749;
+  --line-strong: #364559;
+  --line-hover: #46566b;
+  --ink: #e8edf4;
+  --ink-soft: #b0bccb;
+  --ink-muted: #8a9bb0;
+  --accent: #4fd69c;
+  --accent-ink: #06140d;
+  --bad: #ff8a7a;
+  --btn-primary-bg: #3cc68b;
+  --btn-primary-bg-hover: #5ad8a2;
+  --mark-accent: #3cc68b;
+  --focus-ring: 0 0 0 3px rgba(79, 214, 156, 0.32), 0 0 0 1px #4fd69c;
+}
+
+:root[data-look="new"]:not([data-theme="light"]) body:has(.signin-shell) {
+  background: #0b131e;
+}
+
+:root[data-look="new"] .signin-plain :is(.signin-brand, .signin-card, .signin-legal) {
+  max-width: 400px;
+  width: 100%;
+}
+
+:root[data-look="new"] .signin-plain .app-brand {
+  color: var(--ink);
+}
+
+:root[data-look="new"] .signin-plain .signin-mark i:nth-child(5) {
+  background: var(--mark-accent);
+}
+
+:root[data-look="new"] .signin-plain .signin-card h1 {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+:root[data-look="new"] .signin-plain .signin-lead,
+:root[data-look="new"] .signin-plain .signin-sent p {
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+:root[data-look="new"] .signin-plain .signin-sent p strong {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+:root[data-look="new"] .signin-plain .signin-form {
+  margin-top: 24px;
+}
+
+:root[data-look="new"] .signin-plain .signin-form label {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+:root[data-look="new"] .signin-plain .signin-form input {
+  background: var(--surface-field);
+  border-color: var(--line-strong);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 14px;
+  margin-bottom: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+}
+
+:root[data-look="new"] .signin-plain .signin-form input::placeholder {
+  color: var(--ink-muted);
+}
+
+:root[data-look="new"] .signin-plain .signin-form input:focus {
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+:root[data-look="new"] .signin-plain .signin-submit {
+  border-radius: 6px;
+  color: var(--accent-ink);
+  font-size: 14px;
+  min-height: 40px;
+}
+
+:root[data-look="new"] .signin-plain .signin-submit:disabled {
+  filter: none;
+  opacity: 0.45;
+}
+
+:root[data-look="new"] .signin-plain :is(.signin-secondary, .signin-sso-button) {
+  background: var(--surface-field);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 40px;
+}
+
+:root[data-look="new"] .signin-plain :is(.signin-secondary, .signin-sso-button):hover:not(:disabled) {
+  background: var(--surface-field);
+  border-color: var(--line-hover);
+}
+
+:root[data-look="new"] .signin-plain .form-message {
+  color: var(--ink-muted);
+  margin-top: 8px;
+}
+
+:root[data-look="new"] .signin-plain .form-message.error,
+:root[data-look="new"] .signin-plain .signin-sent p.form-message.error {
+  color: var(--bad);
+}
+
+:root[data-look="new"] .signin-plain .signin-or {
+  align-items: center;
+  color: var(--ink-muted);
+  display: flex;
+  font-size: 12px;
+  gap: 12px;
+  margin: 24px 0 0;
+}
+
+:root[data-look="new"] .signin-plain .signin-or::before,
+:root[data-look="new"] .signin-plain .signin-or::after {
+  background: var(--line);
+  content: "";
+  flex: 1;
+  height: 1px;
+}
+
+:root[data-look="new"] .signin-plain .signin-or + .signin-alt,
+:root[data-look="new"] .signin-plain .signin-or + .signin-sso {
+  margin-top: 16px;
+}
+
+:root[data-look="new"] .signin-plain .signin-form + .signin-sso {
+  border-top: 1px solid var(--line);
+  margin-top: 24px;
+  padding-top: 20px;
+}
+
+:root[data-look="new"] .signin-plain .signin-sso {
+  gap: 8px;
+  margin-bottom: 0;
+}
+
+:root[data-look="new"] .signin-plain .signin-sso + .signin-alt {
+  margin-top: 8px;
+}
+
+:root[data-look="new"] .signin-plain .signin-sso-label {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+:root[data-look="new"] .signin-plain .signin-sso .form-message {
+  margin: 0;
+}
+
+:root[data-look="new"] .signin-plain .signin-alt {
+  gap: 12px;
+}
+
+:root[data-look="new"] .signin-plain :is(.signin-alt, .signin-sent-actions, .signin-code-choices) .text-button {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+:root[data-look="new"] .signin-plain .signin-code-choices {
+  gap: 4px 24px;
+}
+
+:root[data-look="new"] .signin-plain .signin-sent .signin-hint {
+  color: var(--ink-muted);
+  font-size: 13px;
+  margin-top: 16px;
+  text-align: center;
+}
+
+:root[data-look="new"] .signin-plain .signin-sent-actions {
+  gap: 4px 24px;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+:root[data-look="new"] .signin-plain .signin-sent-actions .text-button:disabled {
+  color: var(--ink-muted);
+  text-decoration: none;
+}
+
+:root[data-look="new"] .signin-plain .signin-legal {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+:root[data-look="new"] .signin-plain .signin-legal a {
+  color: var(--ink-soft);
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .signin-plain .signin-form input {
+    font-size: 16px;
+  }
+}

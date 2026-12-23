@@ -51,7 +51,7 @@ function Progress({ job, message, host }) {
   return (
     <div className="ar-run">
       <div className="ar-head">
-        <h3 className="ar-title">Checking {host}</h3>
+        <h3 className="ar-title">{`Checking ${host}`}</h3>
         <p className="ar-line">{line}</p>
       </div>
       <div
@@ -86,14 +86,14 @@ function Progress({ job, message, host }) {
 function Failed({ host, message, onRetry, onEdit }) {
   return (
     <div className="ar-failed" role="alert">
-      <h3 className="ar-title">The audit of {host} didn’t finish</h3>
+      <h3 className="ar-title">{`The audit of ${host} didn’t finish`}</h3>
       <p className="ar-reason">{message || "Something went wrong while checking the site."}</p>
       <ul className="ar-tips">
         <li>Open the address in a browser to check it loads.</li>
         <li>If the site blocks automated browsers, allow SEO Fix Kit or try one page.</li>
       </ul>
       <div className="ar-actions">
-        <button className="app-button" onClick={onRetry} type="button">
+        <button className="app-button app-button-secondary" onClick={onRetry} type="button">
           Try again
         </button>
         <button className="app-button app-button-secondary" onClick={onEdit} type="button">
@@ -115,7 +115,7 @@ function Finished({ job, host }) {
           <span aria-hidden="true" className="ar-tick">
             ✓
           </span>
-          {host} is checked
+          {`${host} is checked`}
         </h3>
         <p className="ar-line">
           {plural(total, "page")} checked. Opening the report…

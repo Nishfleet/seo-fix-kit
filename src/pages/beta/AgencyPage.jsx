@@ -20,6 +20,7 @@ import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { EmptyState as EmptyStateNew, LoadingState } from "../../components/look/Look.jsx";
+import { useRestoreFocus } from "../../lib/use-restore-focus.js";
 
 const enc = encodeURIComponent;
 const get = (path) => apiFetch(path, { fallbackError: "This didn’t load. Try again." });
@@ -202,7 +203,7 @@ function sortByAttention(list) {
 }
 
 const LockedCard = () => (
-  <section className="app-card" aria-labelledby="agency-locked">
+  <section className="app-card agency-locked" aria-labelledby="agency-locked">
     <div className="app-card-head">
       <h2 id="agency-locked">Run your agency from one place</h2>
     </div>
@@ -218,6 +219,7 @@ const LockedCard = () => (
 );
 
 function Dialog({ label, className = "", onClose, children }) {
+  useRestoreFocus();
   const ref = useRef(/** @type {HTMLDialogElement | null} */ (null));
   useEffect(() => {
     const dialog = ref.current;

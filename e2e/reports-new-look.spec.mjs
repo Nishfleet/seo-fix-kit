@@ -148,3 +148,30 @@ test("on a phone the new look's small text controls still give a finger 24px to 
   await expect(page.getByRole("button", { name: /All 6 sections/ })).toBeVisible();
   expect(await tooSmall()).toEqual([]);
 });
+
+test("in the new look a printed report keeps its problem list and section chart and drops the controls", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  test.skip(isMobile, "printing is checked once, on desktop");
+  const email = uniqueEmail(testInfo, "report-print");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, busy: true } })).json();
+
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await expect(page.locator(".finding-row-button").first()).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".finding-row-button").first()).toBeVisible();
+  await expect(page.locator(".rnl-band-row").first()).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^To fix/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^History/ })).toBeHidden();
+  await expect(page.locator(".rnl-toolbar")).toBeHidden();
+  const mainHeight = await page.locator(".app-main").evaluate((element) => getComputedStyle(element).minHeight);
+  expect(mainHeight).toBe("0px");
+});

@@ -338,7 +338,7 @@ test("the due-tomorrow and overdue email goes out once a day per teammate", asyn
   const mail = dueMails().at(-1);
   assert.equal(dueMails().length, before + 1);
   assert.equal(mail.subject, "You have overdue fixes");
-  assert.match(String(mail.text), /Overdue \(1\):\n- Missing title · alpha\.dev · Due: 3 Dec 2026/);
+  assert.match(String(mail.text), /Overdue \(1\):\n- Missing title · alpha\.dev · due 3 Dec 2026/);
   assert.match(String(mail.text), /Due tomorrow \(1\):\n- Missing description · alpha\.dev/);
   assert.doesNotMatch(String(mail.text), /Images without alt text|Two H1 headings/);
 

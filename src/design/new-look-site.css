@@ -28,7 +28,7 @@
   --bg: var(--surface-card);
   --header-bg: rgba(255, 255, 255, 0.86);
   --header-bg-clear: rgba(255, 255, 255, 0);
-  --sheet-bg: rgba(255, 255, 255, 0.98);
+  --sheet-bg: #ffffff;
   --btn-primary-bg: var(--accent-button);
   --btn-primary-bg-hover: var(--accent-hover);
   --btn-primary-shadow: none;
@@ -1118,7 +1118,7 @@
 }
 
 :root[data-look="new"] body:has(.site-header) main .client-fixed {
-  color: var(--accent-line);
+  color: var(--accent);
   font-size: 13px;
   font-weight: var(--weight-semibold);
 }
@@ -1915,7 +1915,7 @@
 }
 
 /* Reading measure: running text in a full-width band stops at about 70 characters, as on Stripe's guides. */
-:root[data-look="new"] body:has(.site-header) main .band > :is(p, ul, ol) {
+:root[data-look="new"] body:has(.site-header) main .band > :is(p, ul:not([class]), ol:not([class])) {
   max-width: 70ch;
 }
 
@@ -1972,4 +1972,421 @@
   :root[data-look="new"] body:has(.site-header) main .vs-strengths {
     grid-template-columns: 1fr;
   }
+}
+
+/* Cards follow the app's card rule: on a white page a card is white with a hairline; on a tinted well it is white with no border. */
+:root[data-look="new"] body:has(.site-header) main :is(.grid, .demo-proofs, .demo-rerun-grid) > article.panel,
+:root[data-look="new"] body:has(.site-header) main :is(.check-totals, .issue-cards, .steps) > li,
+:root[data-look="new"] body:has(.site-header) main .help-cards:not(.related-list) > li,
+:root[data-look="new"] body:has(.site-header) main .tool-stats > div {
+  align-content: start;
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.grid, .demo-proofs, .demo-rerun-grid) > article.panel {
+  padding: 18px 20px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .roadmap-column {
+  background: var(--surface-well);
+  border: 0;
+  border-radius: 12px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .roadmap-item {
+  background: var(--surface-card);
+  border: 0;
+  border-radius: 8px;
+}
+
+/* Paragraphs that were only links become a row of link cards. */
+:root[data-look="new"] body:has(.site-header) main .next-links {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .next-links a {
+  align-items: center;
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  display: flex;
+  font-weight: var(--weight-semibold);
+  gap: 12px;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 12px 16px;
+  text-decoration: none;
+  transition: border-color 120ms ease;
+}
+
+:root[data-look="new"] body:has(.site-header) main .next-links a:hover {
+  border-color: var(--accent);
+}
+
+:root[data-look="new"] body:has(.site-header) main .next-links .next-arrow {
+  color: var(--accent);
+}
+
+:root[data-look="new"] body:has(.site-header) .chip-ok {
+  background: var(--accent-soft);
+  color: #006b46;
+}
+
+/* Free tools: the result box keeps its own tick, notes sit on the cool well. */
+:root[data-look="new"] body:has(.site-header) main .tool-preview.verdict::before {
+  display: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tool-notes li {
+  background: var(--surface-well);
+  border-color: transparent;
+  border-radius: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tool-notes .note-info .note-tag {
+  background: var(--surface-card);
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] body:has(.site-header) main .verdict .tool-measure {
+  gap: 0;
+  margin-top: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .verdict .tool-measure > div {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  display: grid;
+  font-family: var(--font-sans);
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  padding: 8px 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .verdict .tool-measure dd {
+  font-family: var(--font-sans);
+}
+
+:root[data-look="new"] body:has(.site-header) main .verdict .tool-measure :is(dt, dd) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The open menu button shows a close mark, not the turned bars. */
+:root[data-look="new"] .site-menu-button[aria-expanded="true"] svg {
+  display: none;
+}
+
+:root[data-look="new"] .site-menu-button[aria-expanded="true"]::after {
+  background: currentColor;
+  content: "";
+  height: 16px;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 4l8 8M12 4l-8 8' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  width: 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) .result-row {
+  background: var(--surface-well);
+  border-color: transparent;
+}
+
+/* The smallest phones (320px) have room for the name and the menu only; the page itself leads with the check. */
+@media (max-width: 380px) {
+  :root[data-look="new"] .site-header .header-cta {
+    display: none;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-pane {
+  min-width: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .split-pane pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Round 3 (fresh review). */
+:root[data-look="new"] body:has(.site-header) main .help-cards.related-list {
+  display: grid;
+  gap: 0;
+  list-style: none;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-cards.related-list > li {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  border-radius: 0;
+  padding: 12px 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-cards.related-list > li > a {
+  display: block;
+  margin-bottom: 2px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tool-field {
+  align-content: start;
+}
+
+:root[data-look="new"] body:has(.site-header) main .issue-crumb {
+  color: var(--ink-3);
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .issue-body h2 {
+  margin-top: 40px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .issue-body .issue-crumb + h2 {
+  margin-top: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .issue-example {
+  background: var(--surface-well);
+  border-color: transparent;
+}
+
+:root[data-look="new"] body:has(.site-header) main .changelog-week li {
+  font-weight: var(--weight-regular, 400);
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-area > summary {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  list-style: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-area > summary::-webkit-details-marker {
+  display: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-area > summary > span {
+  margin-left: auto;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-area > summary::after {
+  color: var(--ink-3);
+  content: "+";
+  font-size: 18px;
+  line-height: 1;
+  width: 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-area[open] > summary::after {
+  content: "−";
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-list .check-sev {
+  display: inline-block;
+  min-width: 64px;
+  text-align: center;
+}
+
+:root[data-look="new"] body:has(.site-header) main .support-top,
+:root[data-look="new"] body:has(.site-header) main .support-top ~ .band > p {
+  max-width: 70ch;
+}
+
+:root[data-look="new"] body:has(.site-header) main .field-error {
+  color: var(--bad);
+  font-size: 14px;
+  margin: 8px 0 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .field[aria-invalid="true"] {
+  border-color: var(--bad);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 15%, transparent);
+}
+
+:root[data-look="new"] body:has(.site-header) main .csv-table {
+  border-collapse: collapse;
+  font-size: 14px;
+  width: 100%;
+}
+
+:root[data-look="new"] body:has(.site-header) main .csv-table :is(th, td) {
+  border-bottom: 1px solid var(--line-2);
+  padding: 8px 12px 8px 0;
+  text-align: left;
+}
+
+:root[data-look="new"] body:has(.site-header) main .csv-table th {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: var(--weight-medium);
+}
+
+:root[data-look="new"] body:has(.site-header) main .brand-previews {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .brand-previews a {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  display: grid;
+  font-size: 14px;
+  font-weight: var(--weight-medium);
+  gap: 10px;
+  padding: 12px;
+  text-decoration: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .brand-previews img {
+  background: var(--surface-well);
+  border-radius: 6px;
+  height: 96px;
+  object-fit: contain;
+  padding: 12px;
+  width: 100%;
+}
+
+:root[data-look="new"] body:has(.site-header) main .brand-previews .on-dark img {
+  background: #0f1b2d;
+}
+
+:root[data-look="new"] body:has(.site-header) main .prompt-list li {
+  align-items: start;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+:root[data-look="new"] body:has(.site-header) main .prompt-copy {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink-2);
+  cursor: pointer;
+  flex: none;
+  font: inherit;
+  font-size: 13px;
+  padding: 2px 10px;
+}
+
+/* Phone menu: a full-height sheet that holds the page still and ends on the main action. */
+@media (max-width: 760px) {
+  :root[data-look="new"]:has(.site-nav[data-open]) {
+    overflow: hidden;
+  }
+
+  :root[data-look="new"].js .site-nav[data-open] {
+    height: calc(100dvh - var(--header-height));
+  }
+
+  :root[data-look="new"] .site-nav .nav-cta {
+    background: var(--accent);
+    border: 0;
+    border-radius: 8px;
+    color: #fff;
+    font-weight: var(--weight-semibold);
+    justify-content: center;
+    margin-top: 20px;
+    padding: 14px 0;
+  }
+}
+
+:root[data-look="new"] .site-nav .nav-cta {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"].js .site-nav .nav-cta {
+    display: flex;
+  }
+}
+
+/* Tool forms sit in a half-width panel: one field per row, so long options and URLs are never cut. */
+:root[data-look="new"] body:has(.site-header) main .tool-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.grid, .demo-proofs) > article.panel p {
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+:root[data-look="new"] body:has(.site-header) main .csv-note {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+
+/* Sample report tabs on phones scroll sideways: fade the cut edge so a clipped label reads as "more", not as a typo. */
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) .demo-tablist {
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+    padding-right: 32px;
+    scrollbar-width: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-tabs a {
+    font-size: 14px;
+    padding: 14px 10px;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.issue-cards, .help-cards) > li {
+  align-content: start;
+}
+
+:root[data-look="new"] body:has(.site-header) main pre.growth-preview[hidden] {
+  display: none;
+}
+
+/* Safari draws its own black disclosure triangle on every summary unless the WebKit marker is hidden too. */
+:root[data-look="new"] body:has(.site-header) summary {
+  list-style: none;
+}
+
+:root[data-look="new"] body:has(.site-header) summary::-webkit-details-marker {
+  display: none;
+}
+
+:root[data-look="new"] body:has(.site-header) :is(.demo-prompt, .demo-score-fold) > summary::after {
+  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  content: "";
+  display: inline-block;
+  height: 6px;
+  margin-left: 10px;
+  transform: translateY(-3px) rotate(45deg);
+  transition: transform 0.15s ease;
+  width: 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) :is(.demo-prompt, .demo-score-fold)[open] > summary::after {
+  transform: translateY(1px) rotate(-135deg);
+}
+
+/* No lone last word: headings balance, body text avoids a one-word last line. */
+:root[data-look="new"] body:has(.site-header) main :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(p, li, dd) {
+  text-wrap: pretty;
 }

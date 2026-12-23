@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { formatLoadMs } from "../../lib/format.js";
+import { formatCount, formatLoadMs } from "../../lib/format.js";
 import { scoreClass } from "../../lib/score-tone.js";
 import { TableExportMenu } from "./TableExportMenu.jsx";
 import { newLookOn } from "../../lib/new-look.js";
@@ -65,6 +65,8 @@ const COLUMNS = [
   { key: "schema", label: "Schema", width: "minmax(120px, 0.8fr)", value: (page) => page.schemaTypes?.length }
 ];
 
+const PAGE_SIZE = 50;
+
 const NUMERIC = new Set(["score", "problems", "words", "linkScore", "inlinks", "links", "broken", "load"]);
 
 function worstFirst(pages) {
@@ -91,7 +93,7 @@ function cell(key, page, problems) {
     case "h1":
       return <span>{page.h1 || "missing"}</span>;
     case "words":
-      return <span>{page.wordCount}</span>;
+      return <span>{Number.isFinite(page.wordCount) ? formatCount(page.wordCount) : page.wordCount}</span>;
     case "linkScore":
       return <span>{page.linkScore ?? "–"}</span>;
     case "inlinks":
@@ -109,6 +111,7 @@ function cell(key, page, problems) {
 
 export function PageSummaryTable({ pages, problemsByPage = null }) {
   const [picked, setPicked] = useState(() => new Set(COLUMNS.filter((column) => column.shown).map((c) => c.key)));
+  const [start, setStart] = useState(0);
   if (!pages?.length) return <p className="quiet-note">No page details were saved for this audit.</p>;
   const problemsOf = (page) =>
     problemsByPage ? problemsByPage.get(page.url) || 0 : page.critical + page.warnings + page.notices;
@@ -122,7 +125,10 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
       return next;
     });
   const template = { gridTemplateColumns: visible.map((column) => column.width).join(" ") };
-  const rows = newLookOn() ? worstFirst(pages) : pages;
+  const paged = newLookOn() && pages.length > PAGE_SIZE;
+  const first = paged ? Math.min(start, Math.floor((pages.length - 1) / PAGE_SIZE) * PAGE_SIZE) : 0;
+  const sorted = newLookOn() ? worstFirst(pages) : pages;
+  const rows = paged ? sorted.slice(first, first + PAGE_SIZE) : sorted;
   return (
     <>
       <TableExportMenu
@@ -233,6 +239,29 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
           </article>
         ))}
       </div>
+      {paged && (
+        <div className="page-table-footer">
+          <span aria-live="polite">{`${formatCount(first + 1)}–${formatCount(first + rows.length)} of ${formatCount(pages.length)} pages`}</span>
+          <span className="page-table-pager">
+            <button
+              className="app-button-secondary"
+              disabled={first === 0}
+              onClick={() => setStart(Math.max(0, first - PAGE_SIZE))}
+              type="button"
+            >
+              Previous
+            </button>
+            <button
+              className="app-button-secondary"
+              disabled={first + PAGE_SIZE >= pages.length}
+              onClick={() => setStart(first + PAGE_SIZE)}
+              type="button"
+            >
+              Next
+            </button>
+          </span>
+        </div>
+      )}
     </>
   );
 }

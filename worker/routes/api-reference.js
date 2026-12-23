@@ -91,7 +91,7 @@ const operationHtml = (operation, origin) => {
           </tbody></table></div>`
               : ""
           }
-          <pre class="api-code"><code>${escapeHtml(curl(operation, origin))}</code></pre>
+          <pre class="api-code" tabindex="0" aria-label="${escapeHtml(`${operation.summary} request example`)}"><code>${escapeHtml(curl(operation, origin))}</code></pre>
           <ul class="api-responses">${responses}</ul>
           <p class="api-sdk"><code>seo.${operation.operationId}(…)</code> · <code>seo.${operation.operationId.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}(…)</code></p>
         </article>`;
@@ -130,7 +130,7 @@ export function apiReferenceHtml(origin) {
         <h2>Start here</h2>
         <p>Base URL <code>${origin}</code>. Send an API key from <strong>Alerts &amp; API</strong> in the app as <code>Authorization: Bearer sfk_live_…</code>. Without a paid plan, report endpoints answer with <code>teaser: true</code>, <code>code: "PLAN_REQUIRED"</code> and an <code>upgrade_url</code>.</p>
         <p>Machine-readable spec: <a href="${origin}/openapi.json">openapi.json</a> (OpenAPI 3.1). Guides: <a href="${origin}/docs/api-keys">API keys</a>, <a href="${origin}/docs/webhooks">webhooks</a>, <a href="${origin}/docs/mcp">MCP</a>.</p>
-        <pre class="api-code"><code>npm install @seofixkit/sdk      # JavaScript, no dependencies
+        <pre class="api-code" tabindex="0" aria-label="Install the SDK"><code>npm install @seofixkit/sdk      # JavaScript, no dependencies
 pip install seofixkit           # Python, standard library only</code></pre>
         <p>Until the packages are published, download <a href="https://github.com/Nishfleet/seo-fix-kit/blob/main/integrations/sdk-js/index.js">index.js</a> or <a href="https://github.com/Nishfleet/seo-fix-kit/blob/main/integrations/sdk-python/seofixkit.py">seofixkit.py</a> straight from GitHub.</p>
         <ul class="api-nav">${tags.map((tag) => `<li><a href="#${slug(tag.name)}">${escapeHtml(tag.name)}</a></li>`).join("")}</ul>

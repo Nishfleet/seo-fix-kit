@@ -176,10 +176,6 @@ export function NewHomePage() {
                 <CrawlerExample />
               </div>
             </div>
-            <p className="home-also reveal">
-              Also in paid plans: weekly reruns, an uptime check every 15 minutes with an email if a site goes down, and
-              an API with webhooks.
-            </p>
           </div>
         </section>
 
@@ -189,6 +185,10 @@ export function NewHomePage() {
               <h2 id="pricing-title">
                 {plans.data?.teaser === false ? "Audits are free. Fix files are paid." : "Free to find. Pay to fix."}
               </h2>
+              <p className="home-also">
+                Paid plans add weekly reruns, an uptime check every 15 minutes with an email if a site goes down, and an
+                API with webhooks.
+              </p>
               <a className="link-arrow" href="/pricing">
                 Compare plans <span className="arrow">→</span>
               </a>

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import { Icon } from "./Icon.jsx";
+import { useRestoreFocus } from "../lib/use-restore-focus.js";
 
 /** @param {{
  *   title: import("react").ReactNode,
@@ -11,6 +12,7 @@ import { Icon } from "./Icon.jsx";
  * }} props
  */
 export function SidePanel({ title, onClose, children, footer = null, eyebrow = null, className = "" }) {
+  useRestoreFocus();
   const ref = useRef(null);
   const bodyRef = useRef(null);
   const titleId = useId();

@@ -428,3 +428,45 @@
     white-space: normal;
   }
 }
+
+/* First run: "What one audit shows" and "Set up your account" are page sections, so both take the section title
+   (20/700 over a hairline). The setup step's own "Run audit" link hides while the audit form is on the page. */
+:root[data-look="new"] .nl-home-example {
+  padding-block: 0;
+}
+
+:root[data-look="new"] .nl-home-example .nl-card-head {
+  border-bottom: 1px solid var(--line-1);
+  margin-bottom: 4px;
+  padding-bottom: 12px;
+}
+
+:root[data-look="new"] .nl-home-example .nl-card-title {
+  font-size: 20px;
+}
+
+:root[data-look="new"] .nl-home .home-setup .home-section-head {
+  align-items: center;
+  border-bottom-color: var(--line-1);
+  padding-bottom: 12px;
+}
+
+:root[data-look="new"] .nl-home .home-setup .home-section-head h2 {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+:root[data-look="new"] .nl-home .home-setup .app-progress-label {
+  color: var(--ink-3);
+  font-size: 14px;
+}
+
+:root[data-look="new"] .nl-home:has(.nl-home-audit) .home-setup li.current a[href^="#"] {
+  display: none;
+}
+
+:root[data-look="new"] .nl-home:not(:has(.nl-home-panel)) .nl-home-audit {
+  margin-bottom: 0;
+}

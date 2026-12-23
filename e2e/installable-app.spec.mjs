@@ -64,11 +64,15 @@ test("after the first visit a reload takes the app's built files from its own ca
     const [first] = (await cache.keys()).filter((key) => /\/assets\/index-[^/]+\.js$/.test(key.url));
     await cache.delete(first);
   }, oldFile);
-  await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  const fresh = await page.context().newPage();
+  await fresh.goto("/beta");
+  await expect(fresh.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await expect
     .poll(() =>
-      page.evaluate(async (path) => Boolean(await (await globalThis.caches.open("sfk-assets-v1")).match(path)), oldFile)
+      fresh.evaluate(
+        async (path) => Boolean(await (await globalThis.caches.open("sfk-assets-v1")).match(path)),
+        oldFile
+      )
     )
     .toBe(false);
 });
