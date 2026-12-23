@@ -128,6 +128,7 @@ a{text-decoration:none}
 .sfk-tint,.sfk-stats{background:#151b18!important;border-color:#232b27!important}
 .sfk-btn,.sfk-card .sfk-btn-a{background:#98f0cc!important}
 .sfk-card .sfk-btn-a{color:#06100c!important}
+.sfk-btn2,.sfk-card .sfk-btn2-a{background:transparent!important;border-color:#3a443f!important;color:#f2f1ea!important}
 }
 [data-ogsc] .sfk-btn,[data-ogsc] .sfk-btn-a{background:#98f0cc!important}
 [data-ogsc] .sfk-btn-a{color:#06100c!important}
@@ -319,11 +320,16 @@ export function emailButton(href, label, t, { look = "", accent = "" } = {}) {
   ].join("");
 }
 
-const pasteLine = (/** @type {string} */ url, /** @type {((text: string) => string) | undefined} */ t, links = [url]) =>
+const pasteLine = (
+  /** @type {string} */ url,
+  /** @type {((text: string) => string) | undefined} */ t,
+  links = [url],
+  /** @type {string[]} */ labels = []
+) =>
   `<p class="sfk-muted" style="color:${MUTED};font-size:12px;line-height:18px;margin:12px 0 24px;word-break:normal;overflow-wrap:anywhere">${escapeHtml(emailPasteLinkLine(t))} ${links
     .map(
-      (href) =>
-        `<a href="${href}" class="sfk-muted" style="color:${MUTED};text-decoration:none">${href.replace(/(\w)\//g, "$1/<wbr>")}</a>`
+      (href, index) =>
+        `${labels[index] ? `${escapeHtml(labels[index])}: ` : ""}<a href="${href}" class="sfk-muted" style="color:${MUTED};text-decoration:none">${href.replace(/(\w)\//g, "$1/<wbr>")}</a>`
     )
     .join("<br />")}</p>`;
 
@@ -337,14 +343,22 @@ export function emailButtonPair(buttons, t) {
       ({ label }, index) =>
         `<td class="sfk-pair-cell" width="50%" style="padding:0 ${index ? 0 : 10}px 0 0;vertical-align:top;width:50%">` +
         `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%"><tr>` +
-        `<td class="sfk-btn" align="center" bgcolor="${ACCENT}" style="background:${ACCENT};border-radius:10px;mso-padding-alt:14px 26px">` +
-        `<a class="sfk-btn-a" href="${urls[index]}" style="background:${ACCENT};border-radius:10px;color:#ffffff;display:block;font-family:${EMAIL_FONT};font-size:16px;font-weight:600;letter-spacing:-0.01em;line-height:20px;mso-padding-alt:0;padding:14px 26px;text-align:center;text-decoration:none;white-space:nowrap">${escapeHtml(label)}</a>` +
+        (index
+          ? `<td class="sfk-btn2" align="center" bgcolor="#ffffff" style="background:#ffffff;border-radius:10px;mso-padding-alt:13px 25px">` +
+            `<a class="sfk-btn2-a" href="${urls[index]}" style="background:#ffffff;border:1px solid #d6dad7;border-radius:10px;color:${INK};display:block;font-family:${EMAIL_FONT};font-size:16px;font-weight:600;letter-spacing:-0.01em;line-height:20px;mso-padding-alt:0;padding:13px 25px;text-align:center;text-decoration:none;white-space:nowrap">${escapeHtml(label)}</a>`
+          : `<td class="sfk-btn" align="center" bgcolor="${ACCENT}" style="background:${ACCENT};border-radius:10px;mso-padding-alt:14px 26px">` +
+            `<a class="sfk-btn-a" href="${urls[index]}" style="background:${ACCENT};border-radius:10px;color:#ffffff;display:block;font-family:${EMAIL_FONT};font-size:16px;font-weight:600;letter-spacing:-0.01em;line-height:20px;mso-padding-alt:0;padding:14px 26px;text-align:center;text-decoration:none;white-space:nowrap">${escapeHtml(label)}</a>`) +
         "</td></tr></table></td>"
     )
     .join("");
   return [
     `<table role="presentation" class="sfk-pair" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0"><tr>${cells}</tr></table>`,
-    pasteLine(urls[0], t, urls)
+    pasteLine(
+      urls[0],
+      t,
+      urls,
+      buttons.map(({ label }) => label)
+    )
   ].join("");
 }
 

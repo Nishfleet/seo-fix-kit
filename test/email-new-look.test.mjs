@@ -37,7 +37,7 @@ test("the default look renders the sign-in email exactly as before", () => {
   const html = emailLayout({ preheader: message.preheader, body: message.html });
   assert.equal(
     createHash("sha256").update(html).digest("hex"),
-    "c28ed152e3aa39bd20fc63ccb6e058fbd36c17a127ccc05468239dd7b48f909f"
+    "0bc4cc1a1617e51c62faac9094cbd5720419d4192e0e75bb21db71317aaa075f"
   );
   assert.equal(signIn("old").html, message.html);
   assert.equal(emailLayout({ preheader: message.preheader, body: message.html, look: "old" }), html);

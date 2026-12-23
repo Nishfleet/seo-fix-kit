@@ -436,7 +436,11 @@ function assertLayoutTranslated(message, prefix, label) {
   );
   assert.ok(message.text.endsWith(`\n${prefix} For help, email support@seofixkit.com.`), `${label} text footer`);
   if (message.html.includes('class="sfk-btn-a"')) {
-    assert.ok(message.html.includes(`${prefix} Or paste this link into your browser: <a`), `${label} button line`);
+    assert.ok(
+      message.html.includes(`${prefix} Or paste this link into your browser: <a`) ||
+        message.html.includes(`${prefix} Or paste this link into your browser: ${prefix}`),
+      `${label} button line`
+    );
   }
 }
 
@@ -848,8 +852,10 @@ test("emails agree with themselves: counts, dates, plurals, labels and links", a
     assert.match(message.html, /letter-spacing:0\.06em/, "account emails carry an eyebrow");
   }
   const csat = await en(BUILDS.buildSupportCsat[0]);
-  assert.equal(csat.html.match(/class="sfk-btn-a"/g)?.length, 2, "yes and no are equal buttons");
-  assert.match(csat.html, /Or paste this link into your browser: <a[^>]*answer=yes/);
+  assert.equal(csat.html.match(/class="sfk-btn-a"/g)?.length, 1, "yes is the main button");
+  assert.equal(csat.html.match(/class="sfk-btn2-a"/g)?.length, 1, "no sits beside it as a secondary button");
+  assert.match(csat.html, /Or paste this link into your browser: Yes, it’s solved: <a[^>]*answer=yes/);
+  assert.match(csat.html, /No, not yet: <a[^>]*answer=no/, "each fallback link says which answer it gives");
   const autopilot = await en(OWNER_BUILDS.buildAutopilotEmail[2]);
   assert.match(autopilot.html, /letter-spacing:0\.06em[^>]*>Autopilot</);
   assert.match(autopilot.text, /Put back to the old value:\n- meta description on \/c/);
