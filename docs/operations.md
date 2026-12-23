@@ -87,11 +87,27 @@ incidents" afterwards.
 1. Confirm: Cloudflare Email Service logs show bounces or rejections, the
    `notification-errors` alert, the synthetic `sign-in` check failing,
    customers reporting missing sign-in links.
+   `GET /admin/email-health` shows the last 24 hours of sends by status, the
+   suppression list by reason, today's bulk room and whether Cloudflare's daily
+   limit was hit.
 2. Contain: lifecycle and marketing emails can wait; sign-in links must keep
-   working.
+   working. Set `SEOFIXKIT_BULK_EMAIL_DAILY_CAP=0` to stop bulk mail (the launch
+   email, win-back, upsell, nudges, roadmap and blog) for the day. Sign-in,
+   receipts, billing notices and ops alerts are never held by the cap.
 3. Check SPF, DKIM and DMARC on seofixkit.com in Cloudflare DNS, the sender
-   in `SEOFIXKIT_EMAIL_FROM`, and blocklists (MXToolbox). Drop hard-bounced
-   addresses before resuming.
+   in `SEOFIXKIT_EMAIL_FROM`, and blocklists (MXToolbox).
+4. Hard bounces and complaints suppress the address automatically through the
+   `seofixkit-email-events` queue. Suppressed addresses get no lifecycle,
+   alert or client mail, but sign-in and payment emails are still attempted.
+   Add or lift one by hand with `POST /admin/email-suppressions`
+   (`{"email": "...", "action": "suppress" | "unsuppress"}`).
+
+Email limits: bulk mail stops at `SEOFIXKIT_BULK_EMAIL_DAILY_CAP` sends a day
+(default 150). When `SEOFIXKIT_EMAIL_DAILY_LIMIT` is set to Cloudflare's daily
+quota, bulk mail also stops at 60% of it. Once Cloudflare returns
+`E_DAILY_LIMIT_EXCEEDED`, bulk mail waits until the next UTC day. The send
+log (`email_sends`) keeps a SHA-256 of each address, never the address, for 30
+days.
 
 ### AI provider model retirement
 

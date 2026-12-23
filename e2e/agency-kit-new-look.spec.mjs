@@ -266,7 +266,9 @@ test("in the new look Clients draws a trend from three audits, shows a dash for 
   const [addAt, menuAt] = await Promise.all(
     [add, page.locator(`summary[aria-label="More client options"]`)].map((item) => item.boundingBox())
   );
-  expect(addAt.x, "the header buttons keep one order on every screen").toBeLessThan(menuAt.x);
+  expect(menuAt.x, "the … button sits left of the main button, as on AI visibility and the report").toBeLessThan(
+    addAt.x
+  );
   expect(await row.locator(".agency-nl-name").evaluate((name) => getComputedStyle(name).fontWeight)).toBe("500");
   await expect(
     page.locator(".agency-nl-row", { hasText: "harborpine.example" }).locator(".agency-nl-change")
@@ -274,12 +276,15 @@ test("in the new look Clients draws a trend from three audits, shows a dash for 
   if (testInfo.project.name.includes("mobile")) {
     const lede = page.locator(".app-page-header p").first();
     const add = page.getByRole("button", { name: "Add a client" });
-    const [titleBox, ledeBox, addBox] = await Promise.all([title, lede, add].map((item) => item.boundingBox()));
+    const menu = page.locator(`summary[aria-label="More client options"]`);
+    const [titleBox, ledeBox, addBox, menuBox] = await Promise.all(
+      [title, lede, add, menu].map((item) => item.boundingBox())
+    );
     expect(ledeBox.y, "the count line sits under the title").toBeGreaterThan(titleBox.y + titleBox.height - 1);
     expect(addBox.y, "the buttons sit under the count line, as on Sites").toBeGreaterThan(
       ledeBox.y + ledeBox.height - 1
     );
-    expect(Math.abs(addBox.x - titleBox.x), "the main button lines up with the title").toBeLessThan(2);
+    expect(Math.abs(menuBox.x - titleBox.x), "the first header button lines up with the title").toBeLessThan(2);
     await expect(row.locator(".agency-nl-change"), "a phone keeps the change and drops the date").toHaveText("−2");
     await expect(row.locator(".agency-nl-date")).toBeHidden();
   } else {

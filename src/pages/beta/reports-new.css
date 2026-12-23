@@ -144,7 +144,7 @@
 }
 
 :root[data-look="new"] .rl-host {
-  font-weight: 400;
+  font-weight: 500;
 }
 
 :root[data-look="new"] .rl-sub {
@@ -361,9 +361,11 @@
   position: relative;
 }
 
+/* The sort arrow sits after the label in every column. In a number column it hangs past the label's end, so the
+   label stays flush with the numbers under it. */
 :root[data-look="new"] .nl-num .rl-sort-mark {
-  inset-inline-end: 100%;
-  margin-inline-end: 2px;
+  inset-inline-start: 100%;
+  margin-inline-start: 2px;
   position: absolute;
 }
 

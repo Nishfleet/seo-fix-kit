@@ -129,14 +129,13 @@ export default function AgencyPage() {
         actions={
           data && (
             <>
-              {look && addButton}
               <PageMenu
                 archivedCount={archived.length}
                 data={data}
                 onArchived={showClients}
                 onSettings={() => setTab("settings")}
               />
-              {!look && addButton}
+              {addButton}
             </>
           )
         }
@@ -581,8 +580,8 @@ function ClientsLoading() {
           <tr>
             <th className="agency-nl-client">Client</th>
             <th className="nl-num agency-nl-score">Score</th>
-            <th className="agency-nl-trend">Trend</th>
             <th className="nl-num agency-nl-change">Change</th>
+            <th className="agency-nl-trend">Trend</th>
             <th className="agency-nl-date">Last audit</th>
             <th className="agency-nl-portal">Portal</th>
           </tr>
@@ -594,8 +593,8 @@ function ClientsLoading() {
                 <span className="nl-loading-bar agency-nl-bar" style={{ width: `${width}%` }} />
               </td>
               <td className="nl-num agency-nl-score">{bar("agency-nl-bar-short")}</td>
-              <td className="agency-nl-trend">{bar("agency-nl-bar-trend")}</td>
               <td className="nl-num agency-nl-change">{bar("agency-nl-bar-short")}</td>
+              <td className="agency-nl-trend">{bar("agency-nl-bar-trend")}</td>
               <td className="agency-nl-date">{bar("agency-nl-bar-date")}</td>
               <td className="agency-nl-portal">{bar("agency-nl-bar-date")}</td>
             </tr>
@@ -647,10 +646,10 @@ function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = n
               {onSort && !sort && <span className="agency-nl-order"> · needing attention first</span>}
             </th>
             <SortHead className="nl-num agency-nl-score" field="score" label="Score" onSort={onSort} sort={sort} />
+            <SortHead className="nl-num agency-nl-change" field="change" label="Change" onSort={onSort} sort={sort} />
             <th className="agency-nl-trend" scope="col">
               Trend
             </th>
-            <SortHead className="nl-num agency-nl-change" field="change" label="Change" onSort={onSort} sort={sort} />
             <SortHead className="agency-nl-date" field="date" label="Last audit" onSort={onSort} sort={sort} />
             <th className="agency-nl-portal" scope="col">
               Portal
@@ -691,15 +690,15 @@ function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = n
                 <td className="nl-num agency-nl-score">
                   {client.lastNotScored ? <span className="agency-nl-muted">–</span> : (client.lastScore ?? "–")}
                 </td>
+                <td className={`nl-num agency-nl-change${change < 0 ? " nl-bad" : ""}`}>
+                  {change === null ? "–" : signed(change)}
+                </td>
                 <td className="agency-nl-trend">
                   {history.length >= TREND_CHECKS ? (
                     <TrendLine label={`Score over 12 weeks: ${history.join(", ")}`} values={history} />
                   ) : (
                     <span className="agency-nl-muted">–</span>
                   )}
-                </td>
-                <td className={`nl-num agency-nl-change${change < 0 ? " nl-bad" : ""}`}>
-                  {change === null ? "–" : signed(change)}
                 </td>
                 <td className="agency-nl-date">{shortDate(client.lastAuditAt) || "–"}</td>
                 <td className="agency-nl-portal">

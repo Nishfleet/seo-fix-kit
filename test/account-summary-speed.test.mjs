@@ -5,20 +5,52 @@ import { app } from "../worker/index.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const OWNER = "owner@example.com";
-const DELAY_MS = 25;
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
+
+/** @description Holds every query the stub is asked until the event loop has been quiet for a full turn, then
+ * releases all held queries together as one round. A query issued only after an earlier answer lands in the next
+ * round, and queries issued side by side share a round, however slow the machine is. */
+function roundGate() {
+  const waves = [];
+  let held = [];
+  let seen = 0;
+  let scheduled = false;
+  const release = () => {
+    if (held.length !== seen) {
+      seen = held.length;
+      setImmediate(release);
+      return;
+    }
+    const wave = held;
+    held = [];
+    seen = 0;
+    scheduled = false;
+    waves.push(wave.map(({ sql }) => sql));
+    for (const { resolve } of wave) resolve();
+  };
+  const wait = (sql) =>
+    new Promise((resolve) => {
+      held.push({ sql, resolve });
+      if (!scheduled) {
+        scheduled = true;
+        setImmediate(release);
+      }
+    });
+  const settle = async () => {
+    while (scheduled) await new Promise((resolve) => setImmediate(resolve));
+  };
+  return { waves, wait, settle };
+}
 
 function slowWorld() {
   const db = createTestD1();
-  const starts = [];
-  let origin = 0;
+  const gate = roundGate();
   const statement = Object.getPrototypeOf(db.prepare("SELECT 1"));
   const originals = {};
   for (const method of ["first", "all", "run", "raw"]) {
     originals[method] = statement[method];
     statement[method] = async function (...args) {
-      starts.push(performance.now() - origin);
-      await new Promise((resolve) => setTimeout(resolve, DELAY_MS));
+      await gate.wait(this.sql);
       return originals[method].apply(this, args);
     };
   }
@@ -68,8 +100,7 @@ function slowWorld() {
     updated_at: now
   });
   const summary = async () => {
-    starts.length = 0;
-    origin = performance.now();
+    gate.waves.length = 0;
     const response = await app.fetch(
       new Request("https://seofixkit.com/api/account/summary", { headers: { cookie: `sfk_beta_session=${token}` } }),
       { WAITLIST_DB: db },
@@ -77,7 +108,9 @@ function slowWorld() {
     );
     assert.equal(response.status, 200);
     await response.json();
-    return new Set(starts.map((start) => Math.floor(start / DELAY_MS))).size;
+    const rounds = gate.waves.length;
+    await gate.settle();
+    return rounds;
   };
   return { summary, restore };
 }
@@ -85,9 +118,10 @@ function slowWorld() {
 test("Home's account summary asks the database in a few rounds, not one query after another", async () => {
   const { summary, restore } = slowWorld();
   try {
-    await summary();
-    const rounds = await summary();
-    assert.ok(rounds <= 5, `the summary took ${rounds} database rounds in a row`);
+    const cold = await summary();
+    const warm = await summary();
+    assert.ok(cold <= 5, `the first summary took ${cold} database rounds in a row`);
+    assert.ok(warm <= 4, `a repeat summary took ${warm} database rounds in a row`);
   } finally {
     restore();
   }

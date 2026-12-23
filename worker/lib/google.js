@@ -80,7 +80,9 @@ const SEARCH_CONSOLE_API = "https://searchconsole.googleapis.com/webmasters/v3";
 const ANALYTICS_ADMIN_API = "https://analyticsadmin.googleapis.com/v1beta";
 const ANALYTICS_DATA_API = "https://analyticsdata.googleapis.com/v1beta";
 const REQUEST_TIMEOUT_MS = 15_000;
-const MAX_ANALYTICS_PROPERTIES = 25;
+const ACCOUNT_SUMMARY_PAGE_SIZE = 200;
+const MAX_ACCOUNT_SUMMARY_PAGES = 50;
+const ANALYTICS_STREAM_CONCURRENCY = 5;
 const BUSINESS_ACCOUNTS_API = "https://mybusinessaccountmanagement.googleapis.com/v1/accounts";
 const BUSINESS_INFO_API = "https://mybusinessbusinessinformation.googleapis.com/v1";
 const BUSINESS_READ_MASK =
@@ -266,39 +268,80 @@ export async function listSearchConsoleSites(accessToken) {
 }
 
 export async function listAnalyticsProperties(accessToken) {
-  const payload = await googleApi(accessToken, `${ANALYTICS_ADMIN_API}/accountSummaries?pageSize=200`);
   const properties = [];
-  for (const account of payload?.accountSummaries || []) {
-    for (const property of account?.propertySummaries || []) {
-      if (!/^properties\/\d+$/.test(String(property?.property || ""))) continue;
-      properties.push({
-        property: String(property.property),
-        displayName: cleanText(property.displayName || property.property, 120),
-        account: cleanText(account.displayName || "", 120),
-        hosts: []
-      });
-    }
-  }
-  const listed = properties.slice(0, MAX_ANALYTICS_PROPERTIES);
-  await Promise.all(
-    listed.map(async (property) => {
-      try {
-        const streams = await googleApi(accessToken, `${ANALYTICS_ADMIN_API}/${property.property}/dataStreams`);
-        property.hosts = (streams?.dataStreams || [])
-          .map((stream) => {
-            try {
-              return hostKey(new URL(stream?.webStreamData?.defaultUri || "").hostname);
-            } catch {
-              return "";
-            }
-          })
-          .filter(Boolean);
-      } catch {
-        property.hosts = [];
+  const seen = new Set();
+  const tokens = new Set();
+  let pageToken = "";
+  for (let page = 0; page < MAX_ACCOUNT_SUMMARY_PAGES; page += 1) {
+    const query = `pageSize=${ACCOUNT_SUMMARY_PAGE_SIZE}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ""}`;
+    const payload = await googleApi(accessToken, `${ANALYTICS_ADMIN_API}/accountSummaries?${query}`);
+    for (const account of payload?.accountSummaries || []) {
+      for (const property of account?.propertySummaries || []) {
+        const id = String(property?.property || "");
+        if (!/^properties\/\d+$/.test(id) || seen.has(id)) continue;
+        seen.add(id);
+        properties.push({
+          property: id,
+          displayName: cleanText(property.displayName || id, 120),
+          account: cleanText(account.displayName || "", 120),
+          hosts: []
+        });
       }
-    })
-  );
-  return listed;
+    }
+    pageToken = String(payload?.nextPageToken || "");
+    if (!pageToken || tokens.has(pageToken)) break;
+    tokens.add(pageToken);
+  }
+  return properties;
+}
+
+async function analyticsPropertyHosts(accessToken, propertyId) {
+  try {
+    const streams = await googleApi(accessToken, `${ANALYTICS_ADMIN_API}/${propertyId}/dataStreams`);
+    return (streams?.dataStreams || [])
+      .map((stream) => {
+        try {
+          return hostKey(new URL(stream?.webStreamData?.defaultUri || "").hostname);
+        } catch {
+          return "";
+        }
+      })
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export async function findAnalyticsProperty(accessToken, properties, host) {
+  const wanted = hostKey(host);
+  if (!wanted || !properties.length) return null;
+  const brand = brandToken(wanted);
+  const named = (property) => {
+    const text = `${property.displayName} ${property.account}`.toLowerCase().replace(/[^a-z0-9.]/g, "");
+    return text.includes(wanted) || (brand && text.includes(brand));
+  };
+  const candidates = [...properties.filter(named), ...properties.filter((property) => !named(property))];
+  let found = false;
+  const looked = await runBounded(candidates, ANALYTICS_STREAM_CONCURRENCY, async (property) => {
+    if (found) return null;
+    const hosts = await analyticsPropertyHosts(accessToken, property.property);
+    property.hosts = hosts;
+    if (pickAnalyticsProperty([property], wanted)) found = true;
+    return property;
+  });
+  return pickAnalyticsProperty(looked.filter(Boolean), wanted);
+}
+
+export async function readAnalyticsProperty(accessToken, propertyId) {
+  if (!/^properties\/\d+$/.test(String(propertyId || ""))) return null;
+  try {
+    const property = await googleApi(accessToken, `${ANALYTICS_ADMIN_API}/${propertyId}`);
+    if (String(property?.name || "") !== propertyId) return null;
+    return { property: propertyId, displayName: cleanText(property.displayName || propertyId, 120) };
+  } catch (error) {
+    if (error instanceof GoogleApiError && [400, 403, 404].includes(error.status)) return null;
+    throw error;
+  }
 }
 
 function searchAnalytics(accessToken, siteUrl, range, dimensions) {
@@ -1184,8 +1227,6 @@ export async function disconnectGoogle(env, ownerEmail) {
     : false;
   await env.WAITLIST_DB.batch([
     env.WAITLIST_DB.prepare(`DELETE FROM google_site_links WHERE owner_email = ?`).bind(ownerEmail),
-    env.WAITLIST_DB.prepare(`DELETE FROM search_history WHERE owner_email = ?`).bind(ownerEmail),
-    env.WAITLIST_DB.prepare(`DELETE FROM traffic_alerts WHERE owner_email = ?`).bind(ownerEmail),
     env.WAITLIST_DB.prepare(`DELETE FROM google_connections WHERE owner_email = ?`).bind(ownerEmail)
   ]);
   return { revokedAtGoogle };
@@ -1242,7 +1283,7 @@ export async function siteLinkFor(env, ownerEmail, host, accessToken, scopes) {
     scopes.searchConsole ? listSearchConsoleSites(accessToken).catch(failedList) : [],
     scopes.analytics ? listAnalyticsProperties(accessToken).catch(failedList) : []
   ]);
-  const property = pickAnalyticsProperty(properties, host);
+  const property = await findAnalyticsProperty(accessToken, properties, host);
   const link = {
     host,
     gscSiteUrl: pickSearchConsoleSite(sites, host),

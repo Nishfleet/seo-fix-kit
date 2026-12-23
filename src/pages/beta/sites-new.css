@@ -635,3 +635,13 @@
     justify-self: start;
   }
 }
+
+/* A site with fewer than three checks: no empty chart box. The score card shrinks to its figures and one line
+   saying when the trend line starts, instead of stretching to the Fix next card's height. */
+:root[data-look="new"] .nl-cols-main > .nl-panel.nl-site-notrend {
+  flex: none;
+}
+
+:root[data-look="new"] .nl-site-notrend .nl-trend-wait {
+  margin: 16px 0 0;
+}

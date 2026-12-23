@@ -769,3 +769,51 @@
   color: var(--ink-2);
   font-weight: 400;
 }
+
+/* Home's site rows use the shared list table's pitch and lines (Sites, Reports, Clients): a 32px header with a
+   hairline under it, 44px rows split by a soft line, and the same well tint on hover. */
+:root[data-look="new"] .nl-home-focal .nl-bands {
+  border-top: 0;
+  gap: 0;
+  padding-top: 0;
+}
+
+:root[data-look="new"] .nl-home-focal .nl-home-rowhead {
+  align-items: center;
+  border-bottom: 1px solid var(--line-1);
+  font-weight: 500;
+  min-height: 32px;
+}
+
+:root[data-look="new"] .nl-home-focal .nl-band-row {
+  border-bottom: 1px solid var(--line-2);
+  border-radius: 0;
+  font-size: 14px;
+  min-height: 44px;
+  padding-block: 0;
+}
+
+:root[data-look="new"] .nl-home-focal a.nl-band-row:hover {
+  background: var(--surface-well);
+}
+
+:root[data-look="new"] .nl-home-focal a.nl-band-row:hover .nl-band-name {
+  color: var(--ink);
+}
+
+:root[data-look="new"] .nl-home-focal .nl-band-meta {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+@media (min-width: 861px) {
+  :root[data-look="new"] .nl-home-focal .nl-band-row {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .nl-home-focal .nl-band-row {
+    padding-block: 10px;
+  }
+}

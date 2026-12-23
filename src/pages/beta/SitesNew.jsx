@@ -11,7 +11,7 @@ import { Icon } from "../../components/Icon.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { fixNextList, openFindings, problemGroups } from "../../../shared/fix-order.js";
-import { lastCheckChange, toFixOf } from "../../lib/home-summary.js";
+import { lastCheckChange, toFixOf, TREND_CHECKS, trendWait } from "../../lib/home-summary.js";
 import { shortDate } from "../../lib/look-date.js";
 import { sitePath } from "../../lib/site-paths.js";
 import { queryKeys } from "../../lib/queries.js";
@@ -23,7 +23,6 @@ import "./sites-new.css";
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0");
 const PAGE_SIZE = 25;
 const count = (value) => Number(value || 0).toLocaleString("en-GB");
-const TREND_CHECKS = 3;
 
 /** @param {{ label: string, placeholder: string, value: string, onChange: (value: string) => void }} props */
 function ListSearch({ label, placeholder, value, onChange }) {
@@ -353,7 +352,9 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
   const pages = Number(progress.pagesNow) || 0;
   const change = lastCheckChange(progress);
   const toFix = report ? problemGroups(openFindings(report)).length : toFixOf(progress);
-  const top = (report ? fixNextList(report, 3) : progress.fixNext || []).slice(0, 3);
+  const listed = report ? fixNextList(report, Infinity) : progress.fixNext || [];
+  const scored = listed.filter((fix) => Number(fix.points) > 0);
+  const top = (scored.length ? scored : listed).slice(0, 3);
   const fixHref = (fix) =>
     latestPath && fix.issueId
       ? `${latestPath}?problem=${encodeURIComponent(fix.issueId)}`
@@ -363,7 +364,7 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
     <div className="nl-site-overview">
       <Columns
         main={
-          <Panel>
+          <Panel className={points.length >= TREND_CHECKS ? "" : "nl-site-notrend"}>
             <Card>
               <div className="nl-figures">
                 <Figure
@@ -379,11 +380,7 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
               {points.length >= TREND_CHECKS ? (
                 <ScoreChart height={180} label="Score at each check" points={points} scale />
               ) : (
-                <EmptyState
-                  minHeight={180}
-                  text="The trend starts with the third check."
-                  title={points.length > 1 ? "Two checks so far" : "One check so far"}
-                />
+                <p className="nl-caption nl-trend-wait">{trendWait(points.length)}</p>
               )}
             </Card>
           </Panel>

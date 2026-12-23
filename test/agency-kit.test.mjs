@@ -31,7 +31,13 @@ const ORIGIN = "https://seofixkit.com";
 const OWNER = "agency@example.com";
 const now = () => new Date().toISOString();
 const later = (days) => new Date(Date.now() + days * 86_400_000).toISOString();
-const ctx = { waitUntil() {}, passThroughOnException() {} };
+const pending = [];
+const ctx = {
+  waitUntil(promise) {
+    pending.push(promise);
+  },
+  passThroughOnException() {}
+};
 
 const REPORT = {
   url: "https://client.example/",
@@ -91,8 +97,8 @@ function world({ agency = true } = {}) {
     SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <hello@seofixkit.com>",
     EMAIL: { send: async (message) => sent.push(message) }
   };
-  const call = (method, path, body, headers = {}) =>
-    app.fetch(
+  const call = async (method, path, body, headers = {}) => {
+    const response = await app.fetch(
       new Request(`${ORIGIN}${path}`, {
         method,
         headers: {
@@ -105,6 +111,9 @@ function world({ agency = true } = {}) {
       env,
       ctx
     );
+    await Promise.allSettled(pending.splice(0));
+    return response;
+  };
   const cookie = `sfk_beta_session=${token}`;
   return { db, env, call, sent, cookie };
 }
