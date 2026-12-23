@@ -1,7 +1,7 @@
 import { createAuditEngine, extractStaticFacts } from "../shared/audit-engine.js";
 import { VERSION } from "../shared/audit-basics.js";
 import { findingFixPrompt, reportFixPrompt } from "../shared/ai-fix-prompt.js";
-import { issuePatternKey, scoreBreakdown, scoreFindingKey, severityPenalty } from "../shared/fix-patterns.js";
+import { issuePatternKey, scoreBreakdown, severityPenalty } from "../shared/fix-patterns.js";
 import { buildReportDelta } from "../shared/report-delta.js";
 import { deriveRepairQueueItems } from "../shared/repair-queue.js";
 import {
@@ -78,7 +78,7 @@ const worst = (findings) =>
 function groupByPattern(findings) {
   const groups = new Map();
   for (const finding of findings) {
-    const key = scoreFindingKey(finding);
+    const key = issuePatternKey(finding.title);
     groups.set(key, [...(groups.get(key) || []), finding]);
   }
   return groups;
