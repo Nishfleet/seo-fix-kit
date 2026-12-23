@@ -919,7 +919,55 @@ function GoogleSearchPerformance({ performance, site, bing, onEngine }) {
           </tbody>
         </table>
       </div>
+      {performance.aiPages?.totals && <AiSearchPages ai={performance.aiPages} />}
     </section>
+  );
+}
+
+const AI_PAGE_ROWS = 10;
+
+/** @param {{ ai: { totals: { clicks: number, impressions: number, clickShare: number | null },
+ *   pages?: { url: string, clicks: number, impressions: number, previousClicks: number | null,
+ *   clickShare: number | null }[], pageCount?: number, range?: { startDate: string, endDate: string } } }} props */
+function AiSearchPages({ ai }) {
+  const { totals } = ai;
+  const pages = (ai.pages || []).slice(0, AI_PAGE_ROWS);
+  const count = ai.pageCount || pages.length;
+  const lead =
+    totals.clickShare === null || totals.clickShare === undefined
+      ? `${formatCount(totals.clicks)} Google ${totals.clicks === 1 ? "click" : "clicks"} came from AI Overviews and AI Mode`
+      : `${formatPercent(totals.clickShare)} of Google clicks came from AI Overviews and AI Mode`;
+  return (
+    <div className="search-ai-pages">
+      <h3 id="search-ai-pages-title">AI Overviews and AI Mode</h3>
+      <p>
+        {`${lead}: ${formatCount(totals.clicks)} ${totals.clicks === 1 ? "click" : "clicks"} and ${formatCount(totals.impressions)} ${totals.impressions === 1 ? "impression" : "impressions"} on ${formatCount(count)} ${count === 1 ? "page" : "pages"}${ai.range ? `, ${rangeLabel(ai.range)}` : ""}.`}
+      </p>
+      {pages.length > 0 && (
+        <div className="search-performance-scroll">
+          <table aria-labelledby="search-ai-pages-title" className="search-performance-table">
+            <thead>
+              <tr>
+                <th scope="col">Page</th>
+                <th scope="col">AI clicks</th>
+                <th scope="col">Period before</th>
+                <th scope="col">Share of the page's clicks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pages.map((page) => (
+                <tr key={page.url}>
+                  <th scope="row">{safePath(page.url)}</th>
+                  <td>{formatCount(page.clicks)}</td>
+                  <td>{page.previousClicks === null ? "–" : formatCount(page.previousClicks)}</td>
+                  <td>{page.clickShare === null ? "–" : formatPercent(page.clickShare)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }
 
