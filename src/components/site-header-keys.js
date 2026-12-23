@@ -69,7 +69,9 @@ export function wireHeader({ nav, button, state, setOpen, setGroup }) {
       }, 180);
     });
     listen(box, "focusout", (event) => {
-      if (!box.contains(/** @type {Node | null} */ (event.relatedTarget))) close();
+      const next = /** @type {Node | null} */ (event.relatedTarget);
+      if (!hoverable() && next && nav.contains(next)) return;
+      if (!box.contains(next)) close();
     });
     listen(
       trigger,

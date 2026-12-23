@@ -86,6 +86,7 @@
       }, 180);
     });
     group.addEventListener("focusout", (event) => {
+      if (!hoverable.matches && event.relatedTarget?.closest?.("#site-nav")) return;
       if (!group.contains(event.relatedTarget)) setGroup(group, false);
     });
   }
