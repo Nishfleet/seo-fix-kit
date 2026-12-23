@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import test from "node:test";
-import { runScheduledTasks } from "../worker/lib/scheduled.js";
 import { saveMailConnection, sendOutreach } from "../worker/lib/outreach-mail.js";
+import { runScheduledTasks } from "../worker/lib/scheduled.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 test("an overlapping run of the same cron lane is skipped, and the lane frees up afterwards", async () => {

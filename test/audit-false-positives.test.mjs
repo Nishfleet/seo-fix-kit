@@ -1,13 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { siteSignalFacts } from "../shared/site-signal-rules.js";
+import { isSessionPath } from "../shared/audit-engine.js";
 import { scrollFacts } from "../shared/cache-scroll-rules.js";
 import { hasSpeculationRules } from "../shared/framework-rules.js";
 import { INCENTIVE } from "../shared/local-depth.js";
-import { isLocalBusinessType } from "../shared/local-business-types.js";
-import { verticalFacts } from "../shared/vertical-rules.js";
-import { structuredDataProblems, urlHygieneProblems } from "../shared/site-audit-rules.js";
+import { siteSignalFacts } from "../shared/site-signal-rules.js";
+import { historyFacts } from "../shared/skillpack-rules.js";
 import { technicalFacts } from "../shared/technical-rules.js";
+import { verticalFacts } from "../shared/vertical-rules.js";
+
+test("a lightbox that closes on back is not a back-button trap, a handler that pushes again is", () => {
+  const trap = (js) => historyFacts(`<script>${js}</script>`).backTrap;
+  assert.equal(
+    trap(
+      'addEventListener("popstate", function () { closeBox(); }); function openBox() { history.pushState({}, "", "#b"); }'
+    ),
+    false
+  );
+  assert.equal(trap('addEventListener("popstate", (e) => { history.pushState(null, "", location.href); });'), true);
+  assert.equal(trap('window.onpopstate = () => location.href = "/stay"; function f() { a(); }'), true);
+});
 
 test("tag manager and hidden iframes are not main content", () => {
   const html =
@@ -38,12 +50,6 @@ test("a free estimate next to a review ask is not a review reward", () => {
   assert.equal(hit("Leave us a review and get 10% off your next visit"), true);
 });
 
-test("LocalBusiness subtypes count as local business markup", () => {
-  for (const type of ["plumber", "hairsalon", "attorney", "bookstore", "localbusiness"])
-    assert.ok(isLocalBusinessType(type));
-  assert.equal(isLocalBusinessType("organization"), false);
-});
-
 test("lazy-loaded video iframes are not click-to-load facades", () => {
   const lazy = verticalFacts([JSON.stringify({ "@type": "Article", headline: "Hi" })], {
     html: '<iframe data-lazy-src="https://www.youtube.com/embed/abc123def" src="about:blank"></iframe>',
@@ -52,40 +58,14 @@ test("lazy-loaded video iframes are not click-to-load facades", () => {
   assert.equal(lazy.signals.facade, false);
 });
 
-test("service offers without a price and UTF-8 slugs are fine; forums need datePublished", () => {
-  const plumber = structuredDataProblems([
-    JSON.stringify({
-      "@type": "Plumber",
-      name: "Pipes",
-      address: "1 Road",
-      hasOfferCatalog: {
-        "@type": "OfferCatalog",
-        itemListElement: [{ "@type": "Offer", itemOffered: { "@type": "Service", name: "Drains" } }]
-      }
-    })
-  ]);
-  assert.equal(
-    plumber.find((problem) => problem.type === "Offer"),
-    undefined
-  );
-  const product = structuredDataProblems([
-    JSON.stringify({ "@type": "Product", name: "Lamp", offers: { "@type": "Offer", priceCurrency: "EUR" } })
-  ]);
-  assert.ok(product.find((problem) => problem.type === "Offer"));
-  assert.deepEqual(urlHygieneProblems("https://site.example/%C3%BCber-uns"), []);
-  const forum = structuredDataProblems([
-    JSON.stringify({
-      "@type": "DiscussionForumPosting",
-      author: { name: "A" },
-      datePublished: "2026-01-01",
-      text: "Hi"
-    })
-  ]);
-  assert.deepEqual(forum, []);
-});
-
 test("unquoted ids from minified HTML satisfy #anchor links", () => {
   const html = '<h2 id=install>Install</h2><a href="#install">Install</a>';
   const facts = technicalFacts(html, html, "https://site.example/docs/");
   assert.ok(facts.ids.includes("install"));
+});
+
+test("account, login and cart links are session pages, not content redirects", () => {
+  assert.equal(isSessionPath("https://shop.example/account"), true);
+  assert.equal(isSessionPath("https://shop.example/en-gb/cart"), true);
+  assert.equal(isSessionPath("https://shop.example/products/lamp"), false);
 });

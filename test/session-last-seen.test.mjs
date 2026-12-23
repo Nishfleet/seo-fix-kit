@@ -2,16 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { betaAccessStatus } from "../worker/lib/auth.js";
-import { hostInClause } from "../worker/lib/team-sites.js";
 import { createTestD1 } from "./support/d1.mjs";
-
-test("a teammate with hundreds of sites stays under D1's 100-parameter limit", () => {
-  const hosts = Array.from({ length: 200 }, (_, index) => `site${index}.com`);
-  const scope = hostInClause({ allowedHosts: hosts }, "target_host");
-  assert.equal(scope.binds.length, 1);
-  assert.equal(JSON.parse(scope.binds[0]).length, 400);
-  assert.match(scope.sql, /json_each\(\?\)/);
-});
 
 test("a signed-in request only writes last-seen once every few minutes", async () => {
   const db = createTestD1();

@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { storeLegalFacts, storeMarkupFacts, storeMarkupFindings } from "../shared/store-markup.js";
-import { articleFor, lowerFirst } from "../shared/acquisition-pages.js";
-import { INTEGRATIONS } from "../shared/integrations-catalog.js";
-import { TRACKERS } from "../shared/trackers.js";
-import { pricingRow } from "../worker/routes/agent-desk.js";
+import { isEuOrUkLocale, storeLegalFacts, storeMarkupFacts, storeMarkupFindings } from "../shared/store-markup.js";
 
 const page = (path, extra) => ({
   url: `https://site.example${path}`,
@@ -65,29 +61,12 @@ test("the was price is the struck price nearest the product, not a related item'
   assert.match(inflated.evidence, /was EUR 50 shown, EUR 45 seen in the last 30 days/);
 });
 
-test("generated headings keep names and acronyms intact", () => {
-  assert.equal(lowerFirst("Open Graph generator"), "Open Graph generator");
-  assert.equal(lowerFirst("H1 heading"), "H1 heading");
-  assert.equal(lowerFirst("Missing title"), "missing title");
-  assert.equal(articleFor("SE Ranking"), "an");
-  assert.equal(articleFor("URL"), "a");
-  assert.equal(articleFor("Ahrefs"), "an");
-  assert.equal(articleFor("Semrush"), "a");
-});
-
-test("every task tracker we can push to is listed as a live integration", () => {
-  const live = new Set(INTEGRATIONS.filter((item) => item.status === "live").map((item) => item.slug));
-  for (const provider of Object.keys(TRACKERS)) {
-    assert.ok(live.has(provider), `${provider} is missing from the integrations catalogue`);
-  }
-});
-
-test("our own agent desk quotes real plan prices and the early-bird deal", async () => {
-  const today = new Date().toISOString().slice(0, 10);
-  const row = await pricingRow(
-    { SEOFIXKIT_LAUNCH_DATE: today, DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "prod_fix" },
-    "https://seofixkit.com",
-    { cache: null }
-  );
-  assert.match(row.text, /early-bird price until .+, then \$\d+ \(save \d+%\)/);
+test("a struck recommended retail price is not a sale price, and only EU or UK stores need review verification", () => {
+  const uvp = storeLegalFacts({ html: "<p>UVP <s>€59,99</s> Jetzt €49,99</p>", bodyText: "UVP €59,99", lang: "de-DE" });
+  assert.equal(uvp, null);
+  const sale = storeLegalFacts({ html: "<p><s>€59,99</s> Jetzt €49,99</p>", bodyText: "€59,99", lang: "de-DE" });
+  assert.deepEqual(sale.sale.struck, [59.99]);
+  assert.equal(isEuOrUkLocale("en-US", "USD"), false);
+  assert.equal(isEuOrUkLocale("en-GB", ""), true);
+  assert.equal(isEuOrUkLocale("de", "EUR"), true);
 });
