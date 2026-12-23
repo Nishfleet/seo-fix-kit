@@ -475,7 +475,7 @@ export function PromptIdeas({ id, onAdd, chosen }) {
       </button>
     );
   if (query.isPending) return <SkeletonRows rows={2} label="Finding questions" />;
-  if (query.isError) return <LoadError message={query.error.message} onRetry={() => query.refetch()} />;
+  if (query.isError) return <LoadError error={query.error} onRetry={() => query.refetch()} />;
   const ideas = query.data.ideas.filter((idea) => !chosen.has(idea.text.toLowerCase()));
   const branded = (query.data.branded || []).filter((idea) => !chosen.has(idea.text.toLowerCase())).slice(0, 10);
   if (!ideas.length && !branded.length)
@@ -491,7 +491,7 @@ export function PromptIdeas({ id, onAdd, chosen }) {
           {volumes.isPending ? "Loading…" : "Show how often people ask AI (about a cent each)"}
         </button>
       )}
-      {volumes.error && <LoadError message={volumes.error.message} onRetry={() => volumes.mutate()} />}
+      {volumes.error && <LoadError error={volumes.error} onRetry={() => volumes.mutate()} />}
       {shown.length > 0 && branded.length > 0 && <h4>Questions people ask</h4>}
       {shown.length > 0 && (
         <ul className="aiv-ideas" aria-label="Suggested questions">
@@ -598,7 +598,7 @@ export function TopicCompare({ id }) {
       </button>
     );
   if (query.isPending) return <SkeletonRows rows={3} label="Comparing topics" />;
-  if (query.isError) return <LoadError message={query.error.message} onRetry={() => query.refetch()} />;
+  if (query.isError) return <LoadError error={query.error} onRetry={() => query.refetch()} />;
   const data = query.data;
   if (!data.ranked)
     return (
@@ -738,7 +738,7 @@ export function ConsensusCheck({ id }) {
       </button>
     );
   if (query.isPending) return <SkeletonRows rows={3} label="Checking your claims" />;
-  if (query.isError) return <LoadError message={query.error.message} onRetry={() => query.refetch()} />;
+  if (query.isError) return <LoadError error={query.error} onRetry={() => query.refetch()} />;
   const data = query.data;
   if (!data.hasReport)
     return <p className="app-card-subtle">Run a report on this site first so we can read what it says about itself.</p>;

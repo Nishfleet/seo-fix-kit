@@ -450,7 +450,7 @@ export function EmailUpdatesCard() {
         </div>
       )}
       {preferences.isPending && <SkeletonRows rows={1} label="Loading email settings" />}
-      {preferences.isError && <LoadError message={preferences.error.message} onRetry={() => preferences.refetch()} />}
+      {preferences.isError && <LoadError error={preferences.error} onRetry={() => preferences.refetch()} />}
       {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
     </section>
   );

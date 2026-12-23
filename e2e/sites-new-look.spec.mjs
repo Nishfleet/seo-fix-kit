@@ -28,7 +28,7 @@ async function signIn(page, request, testInfo, label) {
   return email;
 }
 
-test("Sites wraps a long host at its dots, keeps the figures on screen and pages 25 at a time", async ({
+test("Sites keeps a long host on one line cut at its end, keeps the figures on screen and pages 25 at a time", async ({
   page,
   request,
   isMobile
@@ -57,11 +57,12 @@ test("Sites wraps a long host at its dots, keeps the figures on screen and pages
   const long = rows.filter({ hasText: "northwestern" });
   const name = long.getByRole("link", { name: LONG });
   await expect(name).toHaveAttribute("title", LONG);
-  expect(await name.evaluate((link) => link.scrollWidth <= link.clientWidth)).toBe(true);
+  expect(await name.evaluate((link) => link.scrollWidth > link.clientWidth)).toBe(true);
+  expect(await name.evaluate((link) => getComputedStyle(link).textOverflow)).toBe("ellipsis");
   const cell = await long.locator("td").first().boundingBox();
   const link = await name.boundingBox();
   expect(link && cell && link.x + link.width).toBeLessThanOrEqual((cell?.x || 0) + (cell?.width || 0));
-  expect(link?.height || 0).toBeGreaterThan(30);
+  expect(link?.height || 0).toBeLessThan(30);
   for (const index of [1, 2, 4]) {
     const box = await long.locator("td").nth(index).boundingBox();
     expect(box && box.x + box.width).toBeLessThanOrEqual(width);

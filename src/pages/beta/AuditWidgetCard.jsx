@@ -70,7 +70,7 @@ export function AuditWidgetCard() {
       </div>
       {newLook && widgetQuery.isSuccess && !widget && <WidgetPreview newLook={newLook} />}
       {widgetQuery.isPending && <SkeletonRows rows={1} label="Loading your audit widget" />}
-      {widgetQuery.isError && <LoadError message={widgetQuery.error.message} onRetry={() => widgetQuery.refetch()} />}
+      {widgetQuery.isError && <LoadError error={widgetQuery.error} onRetry={() => widgetQuery.refetch()} />}
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
       {widget && (
         <>

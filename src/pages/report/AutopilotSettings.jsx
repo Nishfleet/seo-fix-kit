@@ -32,7 +32,7 @@ export default function AutopilotSettings({ reportId, connectionId }) {
       saveAutopilot(reportId, { ...current, connectionId, ...changes }),
     onSuccess: (result) => queryClient.setQueryData(queryKey, result)
   });
-  if (autopilot.isError) return <LoadError message={autopilot.error?.message} onRetry={() => autopilot.refetch()} />;
+  if (autopilot.isError) return <LoadError error={autopilot.error} onRetry={() => autopilot.refetch()} />;
   if (!data) return reportId ? <SkeletonRows label="Loading Autopilot" rows={2} /> : null;
   if (data.included === false && !current.enabled)
     return (
