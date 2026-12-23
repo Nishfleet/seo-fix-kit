@@ -1310,11 +1310,11 @@ export function brandSplitFromSearchConsole(current, previous) {
   };
   const now = sum(current);
   if (!now.branded.impressions && !now.nonBranded.impressions) return null;
-  const before = sum(previous);
+  const before = previous == null ? null : sum(previous);
   return {
     source: "search-console-branded-filter",
-    branded: { ...now.branded, previousClicks: before.branded.clicks },
-    nonBranded: { ...now.nonBranded, previousClicks: before.nonBranded.clicks }
+    branded: { ...now.branded, previousClicks: before ? before.branded.clicks : null },
+    nonBranded: { ...now.nonBranded, previousClicks: before ? before.nonBranded.clicks : null }
   };
 }
 
@@ -1332,11 +1332,11 @@ export function brandSplitFromQueries(current, previous, host) {
   };
   const now = sum(current);
   if (!now.branded.impressions && !now.nonBranded.impressions) return null;
-  const before = sum(previous);
+  const before = previous == null ? null : sum(previous);
   return {
     source: "brand-name-match",
-    branded: { ...now.branded, previousClicks: before.branded.clicks },
-    nonBranded: { ...now.nonBranded, previousClicks: before.nonBranded.clicks }
+    branded: { ...now.branded, previousClicks: before ? before.branded.clicks : null },
+    nonBranded: { ...now.nonBranded, previousClicks: before ? before.nonBranded.clicks : null }
   };
 }
 
@@ -1353,6 +1353,9 @@ const privacyAnalyticsSource = (source) => ({
   provider: source.provider,
   label: source.label
 });
+
+const COMPARISON_MISSING_WARNING =
+  "Search Console didn't return the previous 28 days, so this report shows no change figures. The next audit tries again.";
 
 export async function searchDataForAudit(env, job) {
   const now = Date.now();
@@ -1401,7 +1404,12 @@ export async function searchDataForAudit(env, job) {
   };
   if (!googleConfigured(env)) return privacyOnly();
   const connection = await loadGoogleConnection(env, ownerEmail);
-  if (!connection || connection.status !== "active") return privacyOnly();
+  if (!connection) return privacyOnly();
+  if (connection.status !== "active") {
+    return privacyOnly([
+      "Google needs reconnecting on the Sites page, so this audit has no Search Console or GA4 data."
+    ]);
+  }
   if (!(await paidDataCovers(env, ownerEmail, { accessMode: job.access_mode }, jobScope(job)))) return none;
   try {
     const accessToken = await accessTokenFor(env, connection);
@@ -1438,6 +1446,12 @@ export async function searchDataForAudit(env, job) {
     const settle = (promise, label) =>
       promise.catch((error) => {
         warnings.push(`${label} data could not be read: ${cleanText(error?.message || "Google error.", 200)}`);
+        return null;
+      });
+    let comparisonMissing = false;
+    const comparison = (promise) =>
+      promise.catch(() => {
+        comparisonMissing = true;
         return null;
       });
     const gsc = link.gscSiteUrl && scopes.searchConsole;
@@ -1483,9 +1497,9 @@ export async function searchDataForAudit(env, job) {
       gsc
         ? settle(searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["query", "page"]), "Search Console")
         : null,
-      gsc ? searchAnalytics(accessToken, link.gscSiteUrl, ranges.previous, ["query", "page"]).catch(() => []) : null,
+      gsc ? comparison(searchAnalytics(accessToken, link.gscSiteUrl, ranges.previous, ["query", "page"])) : null,
       gsc ? settle(searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["page"]), "Search Console") : null,
-      gsc ? searchAnalytics(accessToken, link.gscSiteUrl, ranges.previous, ["page"]).catch(() => []) : null,
+      gsc ? comparison(searchAnalytics(accessToken, link.gscSiteUrl, ranges.previous, ["page"])) : null,
       ga4 ? settle(analyticsLandingPages(accessToken, link.ga4PropertyId, ranges.current, host), "GA4") : null,
       gsc ? searchAnalytics(accessToken, link.gscSiteUrl, longRange, ["query", "page"]).catch(() => []) : null,
       gsc ? listSitemaps(accessToken, link.gscSiteUrl).catch(() => null) : null,
@@ -1514,9 +1528,11 @@ export async function searchDataForAudit(env, job) {
       gsc ? generativeAiPageRows(accessToken, link.gscSiteUrl, ranges.current) : null,
       gsc ? generativeAiPageRows(accessToken, link.gscSiteUrl, ranges.previous) : null
     ]);
+    if (comparisonMissing) warnings.push(COMPARISON_MISSING_WARNING);
     const searchPerformance = buildSearchPerformance({
       host,
       ranges,
+      comparison: !comparisonMissing,
       searchConsoleSite: gscPages ? link.gscSiteUrl : "",
       analyticsProperty: privacy
         ? privacyAnalyticsSource(privacy)
@@ -1534,7 +1550,7 @@ export async function searchDataForAudit(env, job) {
       searchPerformance.aiReferrals = { ...privacy.traffic.aiReferrals, keyEvents: 0, previousSessions: null };
     const brandSplit =
       brandSplitFromSearchConsole(brandedCurrent, brandedPrevious) ||
-      brandSplitFromQueries(queries, previousQueries, host);
+      brandSplitFromQueries(queries, comparisonMissing ? null : previousQueries, host);
     if (brandSplit) searchPerformance.brandSplit = brandSplit;
     const aiSearch = aiPages
       ? aiSearchPages({
@@ -1591,10 +1607,10 @@ export async function searchDataForAudit(env, job) {
         host,
         range: ranges.current,
         queries,
-        previousQueries: previousQueries || [],
+        previousQueries: comparisonMissing ? null : previousQueries || [],
         longQueries: longQueries || [],
         gscPages,
-        gscPagesPrevious: gscPagesPrevious || [],
+        gscPagesPrevious: comparisonMissing ? null : gscPagesPrevious || [],
         inspections,
         sitemaps,
         now
@@ -1614,7 +1630,7 @@ export async function searchDataForAudit(env, job) {
       discoverNews: await discoverNewsPending,
       visualSearch: await visualSearchPending,
       searchQualityPages: longPages ? searchQuality : null,
-      keywordRows: keywordRowsFromSearchConsole(queries || [], previousQueries || [], host),
+      keywordRows: keywordRowsFromSearchConsole(queries || [], comparisonMissing ? null : previousQueries || [], host),
       searchPerformance: searchPerformance.status === "ready" ? searchPerformance : null,
       searchOpportunities: searchOpportunities?.status === "ready" ? searchOpportunities : null,
       searchConsolePageKeys: gscPages && gscPages.length < SEARCH_CONSOLE_ROW_LIMIT ? searchConsolePageKeys : null,
