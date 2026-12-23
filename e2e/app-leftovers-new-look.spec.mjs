@@ -85,16 +85,16 @@ test("a site's Pages tab sorts by its column heads like Sites", async ({ page, r
   const table = page.getByRole("table", { name: "Pages in the latest audit" });
   const firstPage = table.locator("tbody tr").first().locator("td").first();
   const problems = table.getByRole("columnheader", { name: /Problems/ });
-  await expect(problems).toHaveAttribute("aria-sort", "descending");
-  await expect(firstPage).toHaveText("/pricing");
-
   const score = table.getByRole("columnheader", { name: /Score/ });
-  await score.getByRole("button").click();
   await expect(score).toHaveAttribute("aria-sort", "ascending");
   await expect(problems).toHaveAttribute("aria-sort", "none");
   await expect(firstPage).toHaveText("/pricing");
   await score.getByRole("button").click();
+  await expect(score).toHaveAttribute("aria-sort", "descending");
   await expect(firstPage).toHaveText("/about");
+  await problems.getByRole("button").click();
+  await expect(problems).toHaveAttribute("aria-sort", "descending");
+  await expect(firstPage).toHaveText("/pricing");
 
   await table.getByRole("columnheader", { name: /Page/ }).getByRole("button").click();
   await expect(table.locator("tbody tr td:first-child")).toHaveText(["/about", "/blog", "/pricing"]);
@@ -143,8 +143,8 @@ test("Home lists sites lowest score first like Sites, and hides the range tabs u
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "home-order");
   await signIn(page, request, email, { look: "new" });
-  await seedSite(request, email, "dropped.example", [80, 60]);
-  await seedSite(request, email, "steady.example", [50, 52]);
+  await seedSite(request, email, "dropped.example", [78, 80, 60]);
+  await seedSite(request, email, "steady.example", [49, 50, 52]);
 
   await page.goto("/beta");
   const names = page.locator(".nl-home-focal .nl-band-name");

@@ -63,20 +63,34 @@ function tally(findings) {
   return groups;
 }
 
+function planGainsByProblem(report) {
+  const gains = new Map();
+  for (const item of report?.repairPlan || []) {
+    const gain = Number(item?.scoreGain);
+    const key = issuePatternKey(String(item?.title || ""));
+    if (key && gain > 0 && !gains.has(key)) gains.set(key, gain);
+  }
+  return gains;
+}
+
 function topLosers(report) {
   const site = tally((report?.findings || []).filter(counted));
   if (!site.size) return [];
   let total = 0;
   for (const counts of site.values()) total += groupPenalty(counts);
   const score = scoreFromPenalty(total);
+  const planned = planGainsByProblem(report);
   return [...findingsByPage(report)]
     .slice(0, MAX_PAGES_SCORED)
     .map(([url, findings]) => {
       let penalty = total;
+      let wholeProblems = 0;
       for (const [key, own] of tally(findings)) {
         const all = site.get(key);
         const rest = Object.fromEntries(SEVERITIES.map((severity) => [severity, all[severity] - own[severity]]));
         penalty -= groupPenalty(all) - groupPenalty(rest);
+        if (SEVERITIES.every((severity) => rest[severity] === 0))
+          wholeProblems = Math.max(wholeProblems, planned.get(key) || 0);
       }
       const worst = [...findings].sort(
         (a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3)
@@ -84,7 +98,7 @@ function topLosers(report) {
       return {
         url,
         host: hostOf(url),
-        points: scoreFromPenalty(penalty) - score,
+        points: Math.max(scoreFromPenalty(penalty) - score, wholeProblems),
         problem: issuePatternKey(worst?.title)
       };
     })

@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildHomeDigest } from "../shared/home-digest.js";
 import { scoreFindings } from "../shared/fix-patterns.js";
+import { withScoreGains } from "../shared/audit-engine.js";
+import { applyIgnoredIssues, ignoreRuleFor } from "../shared/ignored-issues.js";
+import { fixNextList } from "../shared/fix-order.js";
 
 const SITE = "https://shop.example";
 const finding = (page, title, severity) => ({ pageUrl: `${SITE}${page}`, title, severity });
@@ -28,6 +31,30 @@ test("points lost per page match a full rescore without that page's problems", (
     topLosers.map((page) => page.points),
     [...topLosers.map((page) => page.points)].sort((a, b) => b - a)
   );
+});
+
+test("a problem on one page is worth the same points on that page as in the report's plan, even after an ignore", () => {
+  const canonical = "Canonical tag points to the staging site";
+  const findings = [
+    finding("/a", `${canonical} on /a`, "critical"),
+    finding("/b", `${canonical} on /b`, "critical"),
+    ...Array.from({ length: 6 }, (_, index) =>
+      finding(`/p${index}`, `Product schema has no price on /p${index}`, "warning")
+    )
+  ];
+  const plan = withScoreGains(
+    [
+      { title: `${canonical} on /a`, severity: "critical", pageUrl: `${SITE}/a` },
+      { title: "Product schema has no price on /p0", severity: "warning" }
+    ],
+    findings
+  );
+  const audited = { url: SITE, findings, repairPlan: plan, score: scoreFindings(findings) };
+  const report = applyIgnoredIssues(audited, [ignoreRuleFor(findings[1])]);
+  const planned = fixNextList(report).find((item) => item.title === canonical);
+  const page = buildHomeDigest(report).topLosers.find((item) => item.url === `${SITE}/a`);
+  assert.ok(planned?.points > 0);
+  assert.equal(page?.points, planned.points);
 });
 
 test("page states count each page once, by its worst problem, and fixed pages against the last check", () => {

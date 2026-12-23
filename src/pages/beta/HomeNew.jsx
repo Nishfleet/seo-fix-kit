@@ -132,7 +132,7 @@ function SinceLastCheck({ progress, lastCheck }) {
   const newTotal = known ? 0 : changes.reduce((sum, change) => sum + Math.max(0, change.problems), 0);
   const fell = changes.filter((change) => change.score < 0).length;
   const rose = changes.filter((change) => change.score > 0).length;
-  const shown = changes.slice(0, 4);
+  const shown = progress.length > 1 ? changes.slice(0, 4) : [];
   return (
     <>
       <p className="nl-home-tally">
@@ -146,41 +146,41 @@ function SinceLastCheck({ progress, lastCheck }) {
             .filter(Boolean)
             .join(", ")}
       </p>
-      <ul className="nl-home-changes">
-        {shown.map((change) => {
-          const site = progress.find((entry) => entry.host === change.host);
-          return (
-            <li key={change.host}>
-              <a href={site?.reportPath || `/beta/sites/${encodeURIComponent(change.host)}`}>
-                <span className={`nl-home-tag${change.score < 0 ? " nl-bad" : ""}`}>{signed(change.score)}</span>
-                <span className="nl-home-change-title">{change.host}</span>
-                <span className="nl-caption">
-                  {[
-                    change.problems < 0 ? `${count(-change.problems, "problem")} fixed` : "",
-                    change.problems > 0 ? count(change.problems, "new problem") : ""
-                  ]
-                    .filter(Boolean)
-                    .join(", ") || "Same problems"}
-                </span>
+      {shown.length > 0 && (
+        <ul className="nl-home-changes">
+          {shown.map((change) => {
+            const site = progress.find((entry) => entry.host === change.host);
+            return (
+              <li key={change.host}>
+                <a href={site?.reportPath || `/beta/sites/${encodeURIComponent(change.host)}`}>
+                  <span className={`nl-home-tag${change.score < 0 ? " nl-bad" : ""}`}>{signed(change.score)}</span>
+                  <span className="nl-home-change-title">{change.host}</span>
+                  <span className="nl-caption">
+                    {[
+                      change.problems < 0 ? `${count(-change.problems, "problem")} fixed` : "",
+                      change.problems > 0 ? count(change.problems, "new problem") : ""
+                    ]
+                      .filter(Boolean)
+                      .join(", ") || "Same problems"}
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+          {changes.length > shown.length && (
+            <li>
+              <a className="nl-home-more" href="/beta/sites">
+                {`${(changes.length - shown.length).toLocaleString("en-GB")} more`}
               </a>
             </li>
-          );
-        })}
-        {changes.length > shown.length && (
-          <li>
-            <a className="nl-home-more" href="/beta/sites">
-              {`${(changes.length - shown.length).toLocaleString("en-GB")} more`}
-            </a>
-          </li>
-        )}
-      </ul>
+          )}
+        </ul>
+      )}
     </>
   );
 }
 
-const EXAMPLE = [
-  { host: "sample-store.example", pages: 1248, critical: 72, warning: 160, fixed: 41, score: 71, toFix: 34 }
-];
+const EXAMPLE = [{ host: "sample-store.example", pages: 1248, critical: 72, warning: 160, score: 71, toFix: 34 }];
 
 function ExampleMap() {
   const per = sitePagesPerSquare(1248);
@@ -263,6 +263,7 @@ function Glance({ glance }) {
 }
 
 const NO_RANK = 99;
+const TREND_CHECKS = 3;
 const MONTH_MS = 28 * 86_400_000;
 
 /** @param {Array<{ item: any, count: number, hosts: string[], rank?: number }>} fixes */
@@ -472,25 +473,26 @@ export function HomeNew({
                           />
                         )}
                       </div>
-                      {points.length > 1 && longerThanMonth && (
+                      {points.length >= TREND_CHECKS && longerThanMonth && (
                         <Segmented label="Range" onChange={setRange} options={RANGES} value={range} />
                       )}
                     </div>
-                    {points.length > 1 ? (
+                    {points.length >= TREND_CHECKS ? (
                       <ScoreChart
                         compare={compare.length > 1 ? compare : undefined}
                         compareLabel={`${RANGES.find((option) => option.value === range)?.label} before`}
                         height={180}
                         label={several ? "Average score by week" : "Score by week"}
                         points={points}
-                        scale
                         seriesLabel={several ? "Average score" : "Score"}
                       />
-                    ) : checks > 1 ? null : (
+                    ) : (
                       <p className="nl-caption nl-home-onecheck">
-                        {nextCheck
-                          ? `One check so far. The trend starts with the next check (${nextCheck.replace(/^Next check /, "")}).`
-                          : "One check so far. Rerun the audit after a fix and the trend starts here."}
+                        {checks > 1
+                          ? "Not enough checks for a trend yet. It starts at the third weekly check."
+                          : nextCheck
+                            ? `One check so far. The trend starts with the next check (${nextCheck.replace(/^Next check /, "")}).`
+                            : "One check so far. Rerun the audit after a fix and the trend starts here."}
                       </p>
                     )}
                     <SiteRows sites={progress} />
@@ -526,10 +528,14 @@ export function HomeNew({
                                   <span className="nl-visually-hidden">, {item.severity || "notice"}</span>
                                 </span>
                               </span>
-                              {Number(item.points) > 0 && (
+                              {Number(item.points) > 0 ? (
                                 <span className="nl-home-gain">
                                   +{item.points}
                                   <span className="nl-visually-hidden"> points</span>
+                                </span>
+                              ) : (
+                                <span className="nl-home-gain nl-zero">
+                                  –<span className="nl-visually-hidden"> points not known yet</span>
                                 </span>
                               )}
                             </a>

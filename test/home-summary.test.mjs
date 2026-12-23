@@ -54,11 +54,11 @@ test("since the last check lists falls first", () => {
   );
 });
 
-test("the title leads with a site that fell, with the average in the rest", () => {
+test("the title names a site that fell and why, leaving the figures to the score, the rows and the side card", () => {
   const base = { now: 74, before: 70, checks: 3, sites: 4, period: "over 12 weeks", recent: true, problems: 34 };
   assert.deepEqual(homeTitle({ ...base, falling: [{ host: "orbit.example", drop: 5 }] }), {
-    lead: "orbit.example fell 5 points since the last check.",
-    rest: "Average up 4 points over 12 weeks."
+    lead: "orbit.example fell at the last check.",
+    rest: ""
   });
   assert.equal(
     homeTitle({
@@ -76,7 +76,17 @@ test("the title leads with a site that fell, with the average in the rest", () =
         { host: "b.example", drop: 1 }
       ]
     }).rest,
-    "1 other site fell too. Average up 4 points over 12 weeks."
+    "1 other site fell too."
+  );
+  assert.equal(
+    homeTitle({
+      ...base,
+      falling: [
+        { host: "orbit.example", drop: 5 },
+        { host: "b.example", drop: 1 }
+      ]
+    }).lead,
+    "orbit.example fell most at the last check."
   );
   assert.deepEqual(homeTitle({ ...base, falling: [] }), {
     lead: "Scores are up 4 points over 12 weeks.",
@@ -142,7 +152,7 @@ test("a site checked twice in one week is never called a first check", () => {
     falling: fallingSites(TWO_CHECKS_ONE_WEEK)
   });
   assert.notEqual(title.lead, "Your first check is done.");
-  assert.equal(title.lead, "seofixkit.example fell 2 points since the last check.");
+  assert.equal(title.lead, "seofixkit.example fell at the last check.");
   assert.equal(
     homeTitle({
       now: 73,

@@ -598,3 +598,49 @@
 :root[data-look="new"] .nl-sites-table td .nl-zero {
   color: var(--ink-3);
 }
+
+/* Round 6. Phone Pages: the path wraps instead of being cut, and the Problems head keeps room for its sort arrow. */
+@media (max-width: 860px) {
+  :root[data-look="new"] .nl-site-pages col:nth-child(2) {
+    width: 60px;
+  }
+
+  :root[data-look="new"] .nl-site-pages col:nth-child(3) {
+    width: 100px;
+  }
+
+  :root[data-look="new"] .nl-site-pages .nl-sites-name > .nl-site-page-path {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+/* Round 6. A long host: the title breaks only between its dot-separated parts (each part is one unit, and only a part
+   wider than the screen wraps inside itself), and on desktop "Run an audit" stays on the title row. */
+:root[data-look="new"] .nl-site-host > span {
+  display: inline-block;
+  max-width: 100%;
+}
+
+@media (min-width: 721px) {
+  :root[data-look="new"] .app-site > .app-page-header {
+    flex-wrap: nowrap;
+  }
+
+  :root[data-look="new"] .app-site > .app-page-header > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  :root[data-look="new"] .app-site > .app-page-header > .app-page-actions {
+    flex: none;
+  }
+}
+
+/* Round 6. Phone Add a site: the field stays full width and the button takes its content's width, like the action in
+   every other empty state. */
+@media (max-width: 720px) {
+  :root[data-look="new"] .nl-sites .sites-add .audit-row > button {
+    justify-self: start;
+  }
+}

@@ -164,12 +164,10 @@ export function homeTitle({ now, before, checks, sites, period, problems, fallin
           : `${subject} held at ${value} ${period}`;
   if (falling.length) {
     const [worst, ...others] = falling;
-    const when = "since the last check";
-    const more = others.length ? `${many(others.length, "other site")} fell too. ` : "";
-    const reason = reasonFor(worst.host);
+    const more = others.length ? `${many(others.length, "other site")} fell too.` : "";
     return {
-      lead: `${worst.host} fell ${pts(worst.drop)} ${when}.`,
-      rest: reason ? `${reason}${more ? ` ${more.trim()}` : ""}` : `${more}${trend}.`
+      lead: `${worst.host} fell ${others.length ? "most " : ""}at the last check.`,
+      rest: [reasonFor(worst.host), more].filter(Boolean).join(" ")
     };
   }
   if (change == null) return { lead: `${trend}.`, rest: counts };
