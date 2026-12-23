@@ -502,7 +502,7 @@ function KeyCapCell({ busy, onSave, token }) {
             {used} of {units(token.monthlyLimit)}
           </>
         ) : (
-          <>{used} units</>
+          <>{`${used} units`}</>
         )}
       </span>
       <button
@@ -698,11 +698,7 @@ export function DeveloperApiPanel({
               </div>
             </div>
             <div className="developer-key-bar">
-              {!loading && (
-                <span className="app-progress-label">
-                  {liveKeys} of {API_KEY_LIMIT} keys
-                </span>
-              )}
+              {!loading && <span className="app-progress-label">{`${liveKeys} of ${API_KEY_LIMIT} keys`}</span>}
               {!creating && (
                 <button
                   className="app-button"
@@ -921,7 +917,7 @@ export function DeveloperApiPanel({
                     </span>
                     <span role="cell" className="app-table-muted">
                       {webhookEventsSummary(webhook)}
-                      {webhook.lastDeliveryStatus ? <> · last delivery: {webhook.lastDeliveryStatus}</> : ""}
+                      {webhook.lastDeliveryStatus ? <>{` · last delivery: ${webhook.lastDeliveryStatus}`}</> : ""}
                     </span>
                     <span role="cell" className="app-table-action">
                       <button

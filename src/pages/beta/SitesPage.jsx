@@ -21,6 +21,7 @@ import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 
 import { Sparkline } from "../../components/Sparkline.jsx";
+import Sentence from "../../components/Sentence.jsx";
 import "./sites.css";
 
 const GoogleDataCard = lazy(() =>
@@ -593,7 +594,7 @@ function SiteSettings({ entry, accountData, ...props }) {
         {verified && monitor ? (
           <>
             <p>
-              Checked {monitor.cadenceLabel?.toLowerCase() || "weekly"}.{" "}
+              {`Checked ${monitor.cadenceLabel?.toLowerCase() || "weekly"}.`}{" "}
               {monitor.maxPages > 1 || site ? scheduleLine(monitor) : `Checks ${monitor.targetUrl} every week.`}
             </p>
             <p className="site-setting-note">{uptimeDetail(monitor, uptimeIncluded)}</p>
@@ -743,7 +744,15 @@ function SitePage({ host, ...props }) {
         )
       ) : !entry ? (
         <EmptyState icon="browser">
-          {host} isn’t one of your sites. <Link to="/beta/sites">See your sites</Link> or add it there.
+          <Sentence
+            text="{0} isn’t one of your sites. {1} or add it there."
+            values={[
+              host,
+              <Link key="l" to="/beta/sites">
+                See your sites
+              </Link>
+            ]}
+          />
         </EmptyState>
       ) : (
         <>

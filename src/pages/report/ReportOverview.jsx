@@ -195,8 +195,7 @@ export function ReportOverview({
             <p className="rnl-hero-facts">
               {ready && change !== 0 && (
                 <span className="rnl-change">
-                  {change > 0 ? "+" : "−"}
-                  {Math.abs(change)} since {since}
+                  {change > 0 ? `+${change} since ${since}` : `−${Math.abs(change)} since ${since}`}
                 </span>
               )}
               {fixed > 0 && (

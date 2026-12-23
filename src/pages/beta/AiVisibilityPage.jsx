@@ -344,7 +344,11 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
         }
         description={
           <>
-            {count} question{count === 1 ? "" : "s"} asked to {listText(asked)} {every} · {status}
+            {count === 1
+              ? `1 question asked to ${listText(asked)} ${every}`
+              : `${count} questions asked to ${listText(asked)} ${every}`}
+            {" · "}
+            {status}
             {lastDiffers && ` · The last check asked ${listText(lastKeys.map(label))}`}
             {site.status === "paused" && " · Paused"}
           </>
@@ -603,13 +607,12 @@ function NewOverview({ site, summary, onOpen }) {
                   />
                 )}
                 <span>
-                  {counts.named} of {counts.answers} answers
-                  {change !== null && change !== 0 && (
-                    <>
-                      {" "}
-                      · {change > 0 ? "up" : "down"} {Math.abs(change)} points since {lookDate(trend[0].at)}
-                    </>
-                  )}
+                  {`${counts.named} of ${counts.answers} answers`}
+                  {change !== null &&
+                    change !== 0 &&
+                    (change > 0
+                      ? ` · up ${change} points since ${lookDate(trend[0].at)}`
+                      : ` · down ${Math.abs(change)} points since ${lookDate(trend[0].at)}`)}
                 </span>
               </span>
               {missingText && <span className="nl-caption">{missingText}</span>}
@@ -892,15 +895,17 @@ function ViewBody({ view, site, sites, data, engines, onDone, onOpen }) {
       <>
         {site.market && <p className="app-card-subtle">{`Questions are asked from ${countryName(site.market)}.`}</p>}
         {data.ready && engines.length > 0 && (
-          <p className="app-card-subtle">
-            We ask {engineNames(engines)} with live web search on. Yahoo Scout isn&apos;t asked directly, because no
-            data source offers it per question. It answers with Claude and Bing&apos;s index, so your Claude results are
-            the closest guide, and you can check it yourself at{" "}
-            <a href="https://scout.yahoo.com/" rel="noreferrer" target="_blank">
-              scout.yahoo.com
-            </a>
-            .
-          </p>
+          <Sentence
+            as="p"
+            className="app-card-subtle"
+            text="We ask {0} with live web search on. Yahoo Scout isn't asked directly, because no data source offers it per question. It answers with Claude and Bing's index, so your Claude results are the closest guide, and you can check it yourself at {1}."
+            values={[
+              engineNames(engines),
+              <a href="https://scout.yahoo.com/" key="a" rel="noreferrer" target="_blank">
+                scout.yahoo.com
+              </a>
+            ]}
+          />
         )}
         <EditForm
           dailyTopLimit={data.plan.dailyTopLimit || 0}
@@ -1154,8 +1159,8 @@ const ShareOfVoice = ({ rows }) => (
             <span style={{ width: `${row.share}%` }} />
           </span>
           <span>
-            {row.share}%{row.shareRange ? ` (likely ${rangeText(row.shareRange)})` : ""} · named {row.mentions}, cited{" "}
-            {row.citations}
+            {row.share}%{row.shareRange ? ` (likely ${rangeText(row.shareRange)})` : ""}
+            {` · named ${row.mentions}, cited ${row.citations}`}
           </span>
         </li>
       ))}
