@@ -855,7 +855,7 @@ const smallBusinessSeoAuditHtml = (origin) =>
         </ul>
       </section>
       <section class="grid three" aria-label="How to start">
-        <article class="panel proof"><strong>Free one-page check</strong><p>Paste a public URL at ${origin}/check. You get the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, no email, nothing stored.</p></article>
+        <article class="panel proof"><strong>Free one-page check</strong><p>Paste a public URL into the <a href="/check">free page check</a>. You get the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, no email, nothing stored.</p></article>
         <article class="panel"><strong>Audit your whole site</strong><p>Sign in with an emailed link to run audits. Once you verify the site, each audit can cover up to 1,000 pages.</p></article>
         <article class="panel"><strong>Fix Pack when you need it</strong><p>One repair pass on one report, plus one rerun after the fixes ship. You see the price at checkout before you pay.</p></article>
       </section>
