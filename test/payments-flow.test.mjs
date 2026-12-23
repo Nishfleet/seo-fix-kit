@@ -246,11 +246,12 @@ function subscriptionData(overrides = {}) {
   };
 }
 
-function databaseSnapshot(db) {
+function databaseSnapshot(db, { except = [] } = {}) {
   const tables = db
     .rows(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'api_latency' ORDER BY name"
     )
+    .filter((row) => !except.includes(row.name))
     .map((row) => row.name);
   return Object.fromEntries(tables.map((table) => [table, db.rows(`SELECT * FROM "${table}" ORDER BY rowid`)]));
 }
@@ -394,7 +395,7 @@ test("signed payment.succeeded marks the fix request paid, and a replay is dedup
   assert.equal(dodoCheckoutCalls(calls).length, 0);
 });
 
-test("unsigned, wrong-secret and stale webhooks are rejected with zero database changes", async () => {
+test("unsigned, wrong-secret and stale webhooks are rejected, counted by reason without their payload, and change nothing else", async () => {
   const world = createWorld();
   const token = await arrangeOwnerSession(world.db);
   arrangeSavedReport(world.db);
@@ -410,12 +411,13 @@ test("unsigned, wrong-secret and stale webhooks are rejected with zero database 
     ["stale timestamp", webhookRequest(payload, "wh_stale", { timestamp: Math.floor(Date.now() / 1000) - 60 * 60 })],
     ["future timestamp", webhookRequest(payload, "wh_future", { timestamp: Math.floor(Date.now() / 1000) + 60 * 60 })]
   ];
+  const except = ["dodo_webhook_rejections"];
   for (const [label, request] of scenarios) {
-    const before = databaseSnapshot(world.db);
+    const before = databaseSnapshot(world.db, { except });
     const response = await withDodo(() => send(world.env, request));
     assert.equal(response.status, 400, label);
     assert.equal(response.body.error, "Invalid signature.", label);
-    assert.deepEqual(databaseSnapshot(world.db), before, `${label}: database changed`);
+    assert.deepEqual(databaseSnapshot(world.db, { except }), before, `${label}: database changed`);
   }
   assert.equal(fixRequestRow(world.db).status, "checkout_created");
 
@@ -425,10 +427,21 @@ test("unsigned, wrong-secret and stale webhooks are rejected with zero database 
     headers: signed.headers,
     body: JSON.stringify({ ...payload, data: { ...payload.data, total_amount: 1 } })
   });
-  const before = databaseSnapshot(world.db);
+  const before = databaseSnapshot(world.db, { except });
   const response = await withDodo(() => send(world.env, tampered));
   assert.equal(response.status, 400);
-  assert.deepEqual(databaseSnapshot(world.db), before);
+  assert.deepEqual(databaseSnapshot(world.db, { except }), before);
+
+  const counted = world.db.rows(
+    "SELECT reason, SUM(count) AS count FROM dodo_webhook_rejections GROUP BY reason ORDER BY reason"
+  );
+  assert.deepEqual(counted, [
+    { reason: "bad_signature", count: 2 },
+    { reason: "missing_headers", count: 1 },
+    { reason: "stale_timestamp", count: 2 }
+  ]);
+  const stored = JSON.stringify(world.db.rows("SELECT * FROM dodo_webhook_rejections"));
+  assert.doesNotMatch(stored, /pay_1|owner@example\.com|v1,/, "no payload or signature is stored");
 });
 
 test("Pro: checkout, activation once, cancellation, and billing summary", async () => {

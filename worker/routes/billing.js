@@ -23,6 +23,7 @@ import {
   previewDodoPlanChange
 } from "../lib/retention.js";
 import { currentAccountEmail } from "../lib/email-change.js";
+import { dodoWebhookRejectionReason, recordRejectedDodoWebhook } from "../lib/dodo-webhook-rejections.js";
 import {
   carryTrialToPlan,
   moveTrialToSubscription,
@@ -3118,6 +3119,7 @@ function normalizeCurrencyCode(value) {
 
 async function handleDodoWebhook(request, env, ctx) {
   if (!dodoWebhookSecret(env)) {
+    await recordRejectedDodoWebhook(env, { reason: "secret_missing" });
     return jsonNoStore({ error: "Dodo webhook is not configured." }, 503);
   }
 
@@ -3133,7 +3135,15 @@ async function handleDodoWebhook(request, env, ctx) {
     webhookSignature,
     secret: dodoWebhookSecret(env)
   });
-  if (!verified) return jsonNoStore({ error: "Invalid signature." }, 400);
+  if (!verified) {
+    await recordRejectedDodoWebhook(env, {
+      reason: dodoWebhookRejectionReason({ webhookId, webhookTimestamp, webhookSignature }),
+      webhookId,
+      webhookTimestamp,
+      bodyBytes: payloadText.length
+    });
+    return jsonNoStore({ error: "Invalid signature." }, 400);
+  }
 
   let event;
   try {
@@ -3144,13 +3154,31 @@ async function handleDodoWebhook(request, env, ctx) {
 
   const eventType = String(event?.type || "");
   const isSubscriptionEvent = isDodoSubscriptionEvent(eventType);
-  const payment = isSubscriptionEvent ? {} : extractDodoPayment(event?.data || {});
-  const subscription = isSubscriptionEvent ? extractDodoSubscription(event?.data || {}) : null;
-  await followEmailMoves(env, isSubscriptionEvent ? subscription : payment);
-  const webhookIdentity = isSubscriptionEvent
-    ? { paymentId: subscription?.subscriptionId || "", metadataFixRequestId: "" }
+  const { reserved, result, failed } = await applyDodoEvent(env, ctx, {
+    webhookId,
+    eventType,
+    payment: isSubscriptionEvent ? {} : extractDodoPayment(event?.data || {}),
+    subscription: isSubscriptionEvent ? extractDodoSubscription(event?.data || {}) : null,
+    payloadHash: await sha256Hex(payloadText),
+    payloadText
+  });
+  if (reserved.duplicate) return jsonNoStore({ received: true, duplicate: true });
+  if (reserved.conflict) return jsonNoStore({ error: "This webhook id was already used for another event." }, 409);
+  if (reserved.inFlight) return jsonNoStore({ error: "This webhook is already being processed. Retry later." }, 503);
+  if (failed) return jsonNoStore({ error: "Webhook processing failed." }, 500);
+  return jsonNoStore({ received: true, ...result, adminAlert: result.adminAlert ? true : undefined });
+}
+
+/** @param {any} env
+ * @param {any} ctx
+ * @param {{ webhookId: string, eventType: string, payment: any, subscription: any, payloadHash: string, payloadText: string }} event
+ * @returns {Promise<{ reserved: { duplicate?: boolean, conflict?: boolean, inFlight?: boolean }, result?: any, failed?: boolean }>}
+ */
+async function applyDodoEvent(env, ctx, { webhookId, eventType, payment, subscription, payloadHash, payloadText }) {
+  await followEmailMoves(env, subscription || payment);
+  const webhookIdentity = subscription
+    ? { paymentId: subscription.subscriptionId || "", metadataFixRequestId: "" }
     : payment;
-  const payloadHash = await sha256Hex(payloadText);
   const reserved = await reserveDodoWebhookEvent(env, {
     webhookId,
     eventType,
@@ -3158,12 +3186,10 @@ async function handleDodoWebhook(request, env, ctx) {
     payloadHash,
     payloadText
   });
-  if (reserved.duplicate) return jsonNoStore({ received: true, duplicate: true });
-  if (reserved.conflict) return jsonNoStore({ error: "This webhook id was already used for another event." }, 409);
-  if (reserved.inFlight) return jsonNoStore({ error: "This webhook is already being processed. Retry later." }, 503);
+  if (reserved.duplicate || reserved.conflict || reserved.inFlight) return { reserved };
 
   try {
-    const result = isSubscriptionEvent
+    const result = subscription
       ? await processDodoSubscriptionWebhook(env, eventType, subscription, webhookId)
       : await processDodoPaymentWebhook(env, eventType, payment, webhookId);
     await markDodoWebhookProcessed(
@@ -3185,7 +3211,7 @@ async function handleDodoWebhook(request, env, ctx) {
       if (ctx?.waitUntil) ctx.waitUntil(notification);
       else await notification;
     }
-    return jsonNoStore({ received: true, ...result, adminAlert: result.adminAlert ? true : undefined });
+    return { reserved, result };
   } catch (error) {
     await markDodoWebhookProcessed(
       env,
@@ -3194,7 +3220,7 @@ async function handleDodoWebhook(request, env, ctx) {
       error?.message || "Webhook processing failed.",
       payment.metadataFixRequestId || ""
     );
-    return jsonNoStore({ error: "Webhook processing failed." }, 500);
+    return { reserved, failed: true };
   }
 }
 
@@ -5125,6 +5151,7 @@ async function reportForNotification(env, reportId) {
 }
 
 export {
+  applyDodoEvent,
   isPartialRefund,
   AGENCY_OFFER,
   openBillingPortal,
