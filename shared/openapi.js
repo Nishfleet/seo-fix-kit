@@ -2538,7 +2538,7 @@ export const OPENAPI = {
         operationId: "applyCmsFixes",
         summary: "Apply CMS fixes",
         description:
-          "Writes up to 100 fixes to the connected CMS and saves the previous values so the change can be rolled back. Only call it after the site owner has approved the preview. expectedBefore (each preview row's pageUrl, key and before value; or, when every op is on one page, an object of field key to before value) refuses the apply with 409 if a field changed since the preview, and with 400 if it names a field no op changes. publish also publishes draft-backed CMSs. Returns the application with its id.",
+          "Writes up to 100 fixes to the connected CMS and saves the previous values so the change can be rolled back. Only call it after the site owner has approved the preview. expectedBefore (each preview row's pageUrl, key and before value; or, when every op is on one page, an object of field key to before value) refuses the apply with 409 if a field changed since the preview, and with 400 if it names a field no op changes. publish also publishes draft-backed CMSs. When the site has other unpublished changes (Webflow, Duda), publish is refused with 409, code WEBFLOW_UNPUBLISHED_CHANGES or DUDA_UNPUBLISHED_CHANGES and publishHeld true; apply again without publish, or with publishAll to publish everything. Returns the application with its id.",
         tags: ["CMS fixes"],
         requestBody: {
           required: true,
@@ -2624,7 +2624,7 @@ export const OPENAPI = {
         operationId: "rollbackCmsFix",
         summary: "Roll back an applied CMS change",
         description:
-          "Restores the values saved before the change. Fields edited in the CMS since are left as they are and listed. The fixed issues go back to open in the repair queue.",
+          "Restores the values saved before the change. Fields edited in the CMS since are left as they are and listed. The fixed issues go back to open in the repair queue. If the change was published and the site now has other unpublished changes, the fields are restored without publishing and publishHeld says so in plain words.",
         tags: ["CMS fixes"],
         responses: {
           200: {
