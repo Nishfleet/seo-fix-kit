@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolveLook } from "../src/lib/new-look.js";
+import { newLookOn, resolveLook } from "../src/lib/new-look.js";
 import { reportsKeptFor } from "../src/lib/reports-kept.js";
 import {
   bandFromCounts,
@@ -109,4 +109,38 @@ test("the Reports footer names how long reports are kept only when no listed rep
     "New reports are kept for 12 months."
   );
   assert.equal(reportsKeptFor([], now), "");
+});
+
+test("checking the look on every row of a long table never writes to storage once the choice is saved", () => {
+  const writes = [];
+  const store = new Map([["seofixkit-look", "new"]]);
+  const previous = globalThis.window;
+  globalThis.window = {
+    location: { search: "" },
+    localStorage: {
+      getItem: (key) => (store.has(key) ? store.get(key) : null),
+      setItem: (key, value) => {
+        writes.push(["set", key]);
+        store.set(key, value);
+      },
+      removeItem: (key) => {
+        writes.push(["remove", key]);
+        store.delete(key);
+      }
+    }
+  };
+  try {
+    for (let index = 0; index < 2_000; index += 1) assert.equal(newLookOn(), true);
+    assert.deepEqual(writes, []);
+    globalThis.window.location.search = "?look=old";
+    for (let index = 0; index < 2_000; index += 1) assert.equal(newLookOn(), false);
+    assert.deepEqual(writes, [["remove", "seofixkit-look"]]);
+    globalThis.window.location.search = "?look=new";
+    newLookOn();
+    newLookOn();
+    assert.deepEqual(writes.at(-1), ["set", "seofixkit-look"]);
+    assert.equal(writes.length, 2);
+  } finally {
+    globalThis.window = previous;
+  }
 });
