@@ -1,8 +1,9 @@
 import { escapeHtml } from "../../shared/html.js";
 import { secureHeaders } from "../lib/http.js";
+import { CARD_FONT_PATH, cardFontSource } from "../lib/card-font.js";
 import { selfRequest } from "../lib/self-fetch.js";
 
-const OG_CARD_DESIGN = "3";
+const OG_CARD_DESIGN = "4";
 const MAX_PATH = 200;
 const FALLBACK_IMAGE = "/og-image.png";
 
@@ -195,9 +196,9 @@ function crawlMap(seed) {
   return `<div class="map" aria-hidden="true">${cells.join("")}</div>`;
 }
 
-/** @param {{ title: string, description?: string, path: string, origin?: string }} input
+/** @param {{ title: string, description?: string, path: string, origin?: string, font?: string }} input the page's shared title and description, its path, the site origin and the Inter font's source (a data: URL in production)
  */
-export function ogCardHtml({ title, description = "", path, origin = "https://seofixkit.com" }) {
+export function ogCardHtml({ title, description = "", path, origin = "https://seofixkit.com", font = "" }) {
   const size = title.length > 70 ? 54 : title.length > 44 ? 62 : 72;
   const sentences = cardSentences(description, DESCRIPTION_LINES * DESCRIPTION_LINE_CHARS);
   const host = new URL(origin).host.replace(/^www\./, "");
@@ -206,14 +207,14 @@ export function ogCardHtml({ title, description = "", path, origin = "https://se
   <head>
     <meta charset="utf-8" />
     <style>
-      @font-face { font-family: "Inter Card"; src: url("${origin}/fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+      @font-face { font-family: "Inter Card"; src: url("${font || `${origin}${CARD_FONT_PATH}`}") format("woff2"); font-weight: 100 900; font-display: block; }
       * { box-sizing: border-box; }
       html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
       body { background: #f6f4ee; color: #0b0f0d; display: grid; font-family: "Inter Card", Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; grid-template-columns: 1fr 264px; gap: 56px; padding: 64px 72px; }
       .main { display: flex; flex-direction: column; min-width: 0; }
       .brand { align-items: center; display: flex; font-size: 26px; font-weight: 700; gap: 14px; letter-spacing: -0.01em; }
       .section { color: #0f7a56; font-size: 24px; font-weight: 650; letter-spacing: 0; margin: auto 0 18px; }
-      h1 { -webkit-box-orient: vertical; -webkit-line-clamp: 3; display: -webkit-box; font-size: ${size}px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.06; margin: 0; overflow: hidden; text-wrap: balance; }
+      h1 { -webkit-box-orient: vertical; -webkit-line-clamp: 3; display: -webkit-box; font-size: ${size}px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.06; margin: 0; overflow: hidden; padding-bottom: 0.12em; text-wrap: balance; }
       p { -webkit-box-orient: vertical; -webkit-line-clamp: ${DESCRIPTION_LINES}; color: #4c5a53; display: -webkit-box; font-size: 26px; line-height: 1.38; margin: 22px 0 0; overflow: hidden; }
       .url { color: #5b6b63; font-size: 22px; font-weight: 500; margin-top: 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .url b { color: #0b0f0d; font-weight: 600; }
@@ -292,7 +293,13 @@ export async function serveOgCard(request, env, origin) {
   try {
     const png = await renderCard(
       env,
-      ogCardHtml({ title: shared.title, description: shared.description, path, origin })
+      ogCardHtml({
+        title: shared.title,
+        description: shared.description,
+        path,
+        origin,
+        font: await cardFontSource(env, origin)
+      })
     );
     await env.REPORTS?.put(key, png, { httpMetadata: { contentType: "image/png" }, customMetadata: { version } }).catch(
       () => {}

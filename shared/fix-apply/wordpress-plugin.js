@@ -674,9 +674,25 @@ JS;
 		return $data;
 	}
 
-	// The change against the 28 days before, in grey; red only when it got worse. Position moves in places, not percent.
+	// The change against the 28 days before, in grey; red only when it got worse. Position moves in places, and the
+	// click rate in percentage points, the way Search Console compares it, never as a percent of a percent.
 	private static function change_label($now, $before, $kind = 'percent') {
-		if (!is_numeric($now) || !is_numeric($before) || 0.0 === (float) $before) {
+		if (!is_numeric($now) || !is_numeric($before)) {
+			return '';
+		}
+		if ('points' === $kind) {
+			$points = ((float) $now - (float) $before) * 100;
+			if (abs($points) < 0.05) {
+				return '<span class="seofixkit-change">' . esc_html__('No change', 'seo-fix-kit-connector') . '</span>';
+			}
+			$text = sprintf(
+				/* translators: %s: change in click rate in percentage points, with its sign, such as +0.3 */
+				__('%s pts', 'seo-fix-kit-connector'),
+				($points > 0 ? '+' : '-') . number_format_i18n(abs($points), 1)
+			);
+			return '<span class="seofixkit-change' . ($points < 0 ? ' worse' : '') . '">' . esc_html($text) . '</span>';
+		}
+		if (0.0 === (float) $before) {
 			return '';
 		}
 		if ('position' === $kind) {
@@ -713,7 +729,7 @@ JS;
 		$cells = array(
 			array(__('Clicks', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['clicks'] ?? 0)), self::change_label($now['clicks'] ?? null, $before['clicks'] ?? null)),
 			array(__('Impressions', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['impressions'] ?? 0)), self::change_label($now['impressions'] ?? null, $before['impressions'] ?? null)),
-			array(__('Click rate', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['ctr'] ?? 0) * 100, 1) . '%', self::change_label($now['ctr'] ?? null, $before['ctr'] ?? null)),
+			array(__('Click rate', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['ctr'] ?? 0) * 100, 1) . '%', self::change_label($now['ctr'] ?? null, $before['ctr'] ?? null, 'points')),
 			array(__('Average position', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['position'] ?? 0), 1), self::change_label($now['position'] ?? null, $before['position'] ?? null, 'position')),
 		);
 		echo '<p class="seofixkit-caption">' . esc_html__('Changes compare with the 28 days before.', 'seo-fix-kit-connector') . '</p>';

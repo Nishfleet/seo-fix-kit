@@ -134,3 +134,38 @@ test("text from the page is fenced as data and cannot break out of its fence or 
     assert.ok(fences[0].length > 3, "the code fence is longer than any backtick run in the snippet");
   }
 });
+
+test("a problem on several pages gives its code as a pattern and asks for each page's own text", () => {
+  const description = '<meta name="description" content="Acme widgets for teams." />';
+  const viewport = '<meta name="viewport" content="width=device-width, initial-scale=1" />';
+  const entry = (title, page, snippet = null) => ({ severity: "warning", title, pageUrl: page, snippet });
+  const findings = [
+    entry("Missing meta description on home", "https://acme.example/", description),
+    entry("Missing meta description on /about", "https://acme.example/about"),
+    entry("Missing viewport on home", "https://acme.example/", viewport),
+    entry("Missing viewport on /about", "https://acme.example/about", viewport)
+  ];
+  const prompt = reportFixPrompt({
+    url: "https://acme.example/",
+    score: 40,
+    findings,
+    repairPlan: findings.map(({ title, snippet }) => ({
+      title,
+      snippet,
+      proof: "Seen.",
+      fix: "Fix it.",
+      acceptance: "Gone."
+    }))
+  });
+  const [descriptionBlock, viewportBlock] = prompt.split(/\n\n(?=2\. )/);
+  assert.match(
+    descriptionBlock,
+    /^Pages: <page_data>https:\/\/acme\.example\/, https:\/\/acme\.example\/about<\/page_data>$/m
+  );
+  assert.match(
+    descriptionBlock,
+    /Write a unique meta description for each page listed above, from that page's own content\. The code below is for <page_data>https:\/\/acme\.example\/<\/page_data> only: use it as the pattern, and never paste the same meta description on more than one page\.\nSuggested code \(the pattern only\):/
+  );
+  assert.match(viewportBlock, /The same code is right for every page listed\.\nSuggested code:/);
+  assert.doesNotMatch(viewportBlock, /pattern/);
+});

@@ -67,9 +67,35 @@ function pathOf(url) {
   }
 }
 
-/** @param {string} url @returns {string} a heading from the last path segment, such as "Pricing" for /pricing, or "" when the segment is an id or there is none */
+const LOCALE_SEGMENT = /^[a-z]{2}(?:[-_](?:[a-z]{2}|\d{3}|hans|hant|latn|cyrl))?$/i;
+const ACRONYMS = /** @type {Record<string, string>} */ ({
+  seo: "SEO",
+  ai: "AI",
+  api: "API",
+  apis: "APIs",
+  faq: "FAQ",
+  faqs: "FAQs",
+  uk: "UK",
+  usa: "USA",
+  eu: "EU"
+});
+
+/** @param {string} text @returns {string} the words with known acronyms in capitals; "us" only where it names the country (first word, or after "the"), so /about-us stays "About us" */
+function withAcronyms(text) {
+  const words = text.split(" ");
+  return words
+    .map((word, index) => {
+      const lower = word.toLowerCase();
+      if (lower === "us") return index === 0 || words[index - 1].toLowerCase() === "the" ? "US" : word;
+      return ACRONYMS[lower] || word;
+    })
+    .join(" ");
+}
+
+/** @param {string} url @returns {string} a heading from the last path segment that is not a locale (such as en-gb), with known acronyms in capitals: "Pricing" for /en-gb/pricing, "SEO audit" for /services/seo-audit, or "" when the segment is an id or there is none */
 export function pathHeading(url) {
-  const segment = pathOf(url).split("/").filter(Boolean).pop() || "";
+  const segments = pathOf(url).split("/").filter(Boolean);
+  const segment = [...segments].reverse().find((part) => !LOCALE_SEGMENT.test(part)) || "";
   let text;
   try {
     text = decodeURIComponent(segment);
@@ -78,7 +104,8 @@ export function pathHeading(url) {
   }
   text = clean(text.replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[-_+]+/g, " "));
   if (text.length < 3 || /^[\d\s]+$/.test(text) || /^[0-9a-f]{8,}$/i.test(text.replace(/\s/g, ""))) return "";
-  return text[0].toUpperCase() + text.slice(1);
+  const cased = withAcronyms(text);
+  return cased[0].toUpperCase() + cased.slice(1);
 }
 
 /** @param {string} url @param {any} facts @param {any} context @returns {(part: string) => boolean} whether a title segment names the site rather than the page */
@@ -103,7 +130,7 @@ function brandTest(url, facts, context) {
     if (!key) return true;
     if (names.has(key)) return true;
     if (host.length < 3) return false;
-    return key === host || key.includes(host) || (key.length >= 4 && host.startsWith(key));
+    return key === host || key.startsWith(host) || (key.length >= 4 && host.startsWith(key));
   };
 }
 

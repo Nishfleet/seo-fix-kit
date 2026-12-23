@@ -15,6 +15,7 @@ import {
 } from "../worker/routes/audit-widget.js";
 import { badgeSvg, scoreCardHost, scoreCardHtml } from "../worker/routes/badges.js";
 import { friendlyCheckError } from "../worker/routes/public-check.js";
+import { plainPageHtml } from "../worker/lib/plain-page.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -165,6 +166,80 @@ test("during maintenance a badge is still an image and the widget is a small car
   assert.match(html, /<h1>Back shortly<\/h1>/);
   assert.doesNotMatch(html, /SEO Fix Kit|support@/);
   assert.match(html, /seofixkit:widget-height/);
+});
+
+test("a brand colour change reaches the embedded widget on its next load, and an unchanged widget answers 304", async () => {
+  const { db, env } = widgetWorld();
+  const load = (etag) =>
+    app.fetch(
+      new Request(`${ORIGIN}/embed/${WIDGET}`, {
+        headers: { accept: BROWSER_ACCEPT, ...(etag ? { "if-none-match": etag } : {}) }
+      }),
+      env,
+      ctx
+    );
+  const first = await load();
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get("cache-control"), "no-cache", "every load asks whether the widget changed");
+  const etag = first.headers.get("etag");
+  assert.match(etag, /^W\/"[0-9a-f]{24}"$/);
+  assert.match(await first.text(), /--brand: #0f7a56/i);
+
+  const same = await load(etag);
+  assert.equal(same.status, 304);
+  assert.equal(await same.text(), "");
+  assert.equal(same.headers.get("x-frame-options"), null, "a 304 never adds a header that blocks framing");
+  assert.match(same.headers.get("content-security-policy"), /frame-ancestors \*/);
+
+  db.insert("report_branding", {
+    owner_email: OWNER,
+    agency_name: "Northwind",
+    brand_color: "#cc2244",
+    accent_color: "#cc2244",
+    created_at: iso(0),
+    updated_at: iso(0)
+  });
+  const changed = await load(etag);
+  assert.equal(changed.status, 200, "a new brand colour is a new version, not the cached one");
+  assert.notEqual(changed.headers.get("etag"), etag);
+  assert.match(await changed.text(), /--brand: #cc2244/);
+});
+
+test("the phone status bar starts in the page's own colour: light by default, dark only for a dark page", async () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const metas = [...html.matchAll(/<meta name="theme-color"[^>]*>/g)].map(([tag]) => tag);
+  assert.deepEqual(metas, [
+    '<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)" />',
+    '<meta name="theme-color" content="#070908" media="(prefers-color-scheme: dark)" />'
+  ]);
+  const manifest = JSON.parse(readFileSync(new URL("../public/manifest.webmanifest", import.meta.url), "utf8"));
+  assert.equal(manifest.theme_color, "#fbfaf7", "the manifest and the light default agree");
+
+  const browser = await chromium.launch();
+  try {
+    const colours = async (path, colorScheme, appearance) => {
+      const page = await browser.newPage({ colorScheme });
+      await page.route("https://app.test/**", (route) =>
+        route.request().resourceType() === "document"
+          ? route.fulfill({ contentType: "text/html", body: html.replaceAll('nonce="__SFK_NONCE__"', "") })
+          : route.abort()
+      );
+      if (appearance)
+        await page.addInitScript((value) => localStorage.setItem("seofixkit-appearance", value), appearance);
+      await page.goto(`https://app.test${path}`);
+      const found = await page.evaluate(() =>
+        [...document.querySelectorAll('meta[name="theme-color"]')].map((meta) => meta.getAttribute("content"))
+      );
+      await page.close();
+      return found;
+    };
+    assert.deepEqual(await colours("/beta", "dark"), ["#fbfaf7", "#fbfaf7"], "the light app on a dark phone");
+    assert.deepEqual(await colours("/beta", "light", "dark"), ["#070908", "#070908"], "a person who chose dark");
+    assert.deepEqual(await colours("/beta", "dark", "system"), ["#070908", "#070908"]);
+    assert.deepEqual(await colours("/beta", "light", "system"), ["#fbfaf7", "#fbfaf7"]);
+  } finally {
+    await browser.close();
+  }
 });
 
 test("a turned-off widget is a framable card, not plain text", async () => {
@@ -323,7 +398,7 @@ test("the consent page lets a person switch account, which signs them out and co
     ctx
   );
   assert.equal(switched.status, 303);
-  assert.equal(switched.headers.get("location"), "/beta/connect-ai?app=Claude");
+  assert.equal(switched.headers.get("location"), "/beta/connect-ai");
   const cookies = switched.headers.getSetCookie().join("\n");
   assert.match(cookies, /sfk_mcp_oauth=[^;]*client_id/);
   assert.match(cookies, /Max-Age=0/);
@@ -470,7 +545,7 @@ test("signing in partway through an app or extension connect names what is being
     );
     return (await response.json()).client_id;
   };
-  const handoff = async (clientId, uri, extra = {}) => {
+  const named = async (clientId, uri, extra = {}) => {
     const query = new URLSearchParams({
       response_type: "code",
       client_id: clientId,
@@ -483,18 +558,59 @@ test("signing in partway through an app or extension connect names what is being
     });
     const response = await app.fetch(new Request(`${ORIGIN}/oauth/authorize?${query}`), env, ctx);
     assert.equal(response.status, 303);
-    return response.headers.get("location");
+    assert.equal(response.headers.get("location"), "/beta/connect-ai", "nothing from the request rides in the URL");
+    const cookie = response.headers.get("set-cookie").match(/sfk_mcp_oauth=[^;]+/)[0];
+    const pending = await app.fetch(
+      new Request(`${ORIGIN}/oauth/authorize/pending`, { headers: { cookie } }),
+      env,
+      ctx
+    );
+    assert.equal(pending.headers.get("cache-control"), "no-store");
+    return (await pending.json()).app;
   };
   const claude = "https://claude.ai/api/mcp/auth_callback";
-  assert.equal(await handoff(await register("Claude", claude), claude), "/beta/connect-ai?app=Claude");
+  assert.equal(await named(await register("Claude", claude), claude), "Claude");
   const extension = "https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/connected";
   assert.equal(
-    await handoff(await register("SEO Fix Kit", extension), extension, { scope: "extension" }),
-    "/beta/connect-ai?app=the+Chrome+extension"
+    await named(await register("SEO Fix Kit", extension), extension, { scope: "extension" }),
+    "the Chrome extension"
   );
-  const odd = await handoff(await register(`Cursor   ${"x".repeat(80)}`, claude), claude);
-  const appName = new URL(odd, ORIGIN).searchParams.get("app");
-  assert.ok(appName.startsWith("Cursor x") && appName.length <= 60, appName);
+  assert.equal(
+    await named(await register(`Cursor   Agent for   ${"very ".repeat(12)}long teams`, claude), claude),
+    "Cursor Agent for very very very very…"
+  );
+  const unbroken = await named(
+    await register("Some-Extremely-Long-Assistant-Client-Name-Without-Spaces", claude),
+    claude
+  );
+  assert.equal(unbroken, "Some-Extremely-Long-Assistant-Client…");
+  assert.ok(unbroken.length <= 40);
+
+  const empty = async (cookie) => {
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/oauth/authorize/pending`, { headers: cookie ? { cookie } : {} }),
+      env,
+      ctx
+    );
+    return response.json();
+  };
+  assert.deepEqual(await empty(), { pending: false, app: "" }, "no pending request, no name");
+  assert.deepEqual(await empty("sfk_mcp_oauth=client_id%3Dmcp_nope"), { pending: false, app: "" });
+  assert.deepEqual(await empty("sfk_mcp_oauth=<b>Totally Official</b>"), { pending: false, app: "" });
+});
+
+test("the connect flow keeps one mark: the plain pages draw the favicon's green tile, and connect sign-in shows it", () => {
+  const cells = (svg) => [...svg.matchAll(/<rect[^>]*>/g)].map(([tag]) => tag.replace(/\s*(class|fill)="[^"]*"/g, ""));
+  const favicon = readFileSync(new URL("../public/favicon.svg", import.meta.url), "utf8");
+  const plain = plainPageHtml({ title: "Signing in", body: "<h1>Opening SEO Fix Kit…</h1>" });
+  assert.match(favicon, /fill="#0f7a56"/);
+  assert.match(plain, /<svg class="mark"[^>]*><rect width="64" height="64" rx="14" fill="#0f7a56"\/>/);
+  assert.deepEqual(cells(plain.match(/<svg class="mark".*?<\/svg>/s)[0]), cells(favicon));
+  const signIn = readFileSync(new URL("../src/pages/beta/SignIn.jsx", import.meta.url), "utf8");
+  assert.match(
+    signIn,
+    /connectingApp !== null \? \(\s*<img alt="" className="signin-tile" height="24" src="\/favicon\.svg"/
+  );
 });
 
 test("the widget checks the website first, marks the field that is wrong and moves focus to it", async () => {
@@ -532,12 +648,31 @@ test("the widget checks the website first, marks the field that is wrong and mov
         email: document.getElementById("email").getAttribute("aria-invalid")
       }));
 
+    const under = (field) =>
+      page.evaluate((id) => {
+        const input = document.getElementById(id).getBoundingClientRect();
+        const error = document.getElementById("error").getBoundingClientRect();
+        return { next: document.getElementById(id).nextElementSibling?.id, gap: Math.round(error.top - input.bottom) };
+      }, field);
+
     assert.equal(await submit.evaluate((node) => getComputedStyle(node).color), "rgb(11, 23, 18)");
     await submit.click();
     assert.deepEqual(await state(), { error: "Enter your website address.", focus: "url", url: "true", email: null });
     assert.equal(await page.locator("#url").getAttribute("aria-describedby"), "error");
+    const urlError = await under("url");
+    assert.equal(urlError.next, "error", "the message sits right under the field it names");
+    assert.ok(urlError.gap >= 0 && urlError.gap <= 12, `close to its field: ${urlError.gap}px`);
+
+    await page.locator("#url").pressSequentially("v");
+    assert.deepEqual(
+      await state(),
+      { error: "", focus: "url", url: null, email: null },
+      "a valid value clears the red state and the message as the person types"
+    );
+    assert.equal(await page.locator("#url").getAttribute("aria-describedby"), null);
 
     await page.fill("#url", "visitor.example");
+    await page.fill("#email", "visitor@");
     await submit.click();
     assert.deepEqual(await state(), {
       error: "Enter a valid email address.",
@@ -545,8 +680,12 @@ test("the widget checks the website first, marks the field that is wrong and mov
       url: null,
       email: "true"
     });
+    assert.equal((await under("email")).next, "error");
+    await page.locator("#email").pressSequentially("example");
+    assert.equal((await state()).email, "true", "still red while the email is still not valid");
+    await page.locator("#email").pressSequentially(".org");
+    assert.deepEqual(await state(), { error: "", focus: "email", url: null, email: null });
 
-    await page.fill("#email", "visitor@example.org");
     await page.waitForTimeout(1300);
     await submit.click();
     await page.waitForFunction(() => document.getElementById("url").getAttribute("aria-invalid") === "true");
@@ -556,6 +695,7 @@ test("the widget checks the website first, marks the field that is wrong and mov
       url: "true",
       email: null
     });
+    assert.equal((await under("url")).next, "error", "a server answer about the website also sits under it");
   } finally {
     await browser.close();
   }

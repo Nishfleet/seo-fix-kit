@@ -1,7 +1,7 @@
 // upstream: https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization (OAuth 2.1, PKCE, RFC 7591, RFC 9728)
 import { stringifySetCookie } from "cookie";
 import { betaAccessStatus } from "../lib/auth.js";
-import { cookieValue, json, secureHeaders } from "../lib/http.js";
+import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { hasAnyPaidPlan } from "../lib/paid-features.js";
 import { checkQuotaSet, sha256Hex } from "../lib/security.js";
 import { hourWindow, randomHex } from "../lib/text.js";
@@ -307,21 +307,37 @@ function authorizeParams(source) {
   return Object.fromEntries(AUTHORIZE_KEYS.map((key) => [key, String(source.get?.(key) ?? source[key] ?? "")]));
 }
 
-/** @param {Record<string, string>} params
- * @param {{ name?: string } | null | undefined} client
- */
-function resumeLocation(params, client) {
-  const name = isExtension(params)
-    ? "the Chrome extension"
-    : String(client?.name || "")
-        .replace(/[\p{C}\s]+/gu, " ")
-        .trim()
-        .slice(0, 60)
-        .trim();
-  return name ? `${RESUME_PATH}?${new URLSearchParams({ app: name })}` : RESUME_PATH;
+const APP_NAME_LIMIT = 40;
+
+/** @param {string} value */
+export function connectingAppName(value) {
+  const name = String(value || "")
+    .replace(/[\p{C}\s]+/gu, " ")
+    .trim();
+  if (name.length <= APP_NAME_LIMIT) return name;
+  const cut = name.slice(0, APP_NAME_LIMIT - 1);
+  const boundary = Math.max(cut.lastIndexOf(" "), cut.lastIndexOf("-"));
+  const kept = boundary >= 12 ? cut.slice(0, boundary) : cut;
+  return `${kept.replace(/[\s,;:.(\-–—_/]+$/u, "")}…`;
 }
 
-function signInHandoff(request, params, url, client) {
+/** @param {Request} request
+ * @param {Record<string, any>} env
+ */
+export async function pendingAuthorize(request, env) {
+  const saved = cookieValue(request, PENDING_COOKIE);
+  const none = () => jsonNoStore({ pending: false, app: "" });
+  if (!saved || !/^[\w%.~=&+*-]+$/.test(saved)) return none();
+  const params = authorizeParams(new URLSearchParams(saved));
+  const checked = await validateAuthorize(env, params, new URL(request.url).origin);
+  if (!checked.client || checked.page || checked.redirect) return none();
+  return jsonNoStore({
+    pending: true,
+    app: isExtension(params) ? "the Chrome extension" : connectingAppName(checked.client.name)
+  });
+}
+
+function signInHandoff(request, params, url) {
   const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value)).toString();
   if (!url.searchParams.has("hop")) {
     const next = `/oauth/authorize?${query}&hop=1`;
@@ -330,7 +346,7 @@ function signInHandoff(request, params, url, client) {
       `<h1>Opening SEO Fix Kit…</h1><p><a href="${escapeHtml(next)}">Continue</a></p><meta http-equiv="refresh" content="0;url=${escapeHtml(next)}">`
     );
   }
-  const headers = secureHeaders({ location: resumeLocation(params, client), "cache-control": "no-store" });
+  const headers = secureHeaders({ location: RESUME_PATH, "cache-control": "no-store" });
   headers.append(
     "set-cookie",
     stringifySetCookie({
@@ -357,7 +373,7 @@ export async function authorizePage(request, env) {
   if (checked.redirect) return checked.redirect;
   const access = await betaAccessStatus(request, env);
   if (access.code === "TEAM_ROLE") return errorPage(TEAMMATE_MESSAGE, 403, params);
-  if (!access.ok) return signInHandoff(request, params, url, checked.client);
+  if (!access.ok) return signInHandoff(request, params, url);
   const paid = await hasAnyPaidPlan(env, access.ownerEmail, access);
   const target = new URL(checked.redirectUri);
   const returnsTo =
@@ -420,7 +436,7 @@ export async function switchAuthorizeAccount(request, env) {
   if (checked.redirect) return checked.redirect;
   const signedOut = await betaLogout(request, env);
   const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value)).toString();
-  const headers = secureHeaders({ location: resumeLocation(params, checked.client), "cache-control": "no-store" });
+  const headers = secureHeaders({ location: RESUME_PATH, "cache-control": "no-store" });
   for (const cookie of signedOut.headers.getSetCookie()) headers.append("set-cookie", cookie);
   headers.append(
     "set-cookie",
@@ -453,7 +469,7 @@ export async function approveAuthorize(request, env) {
   if (checked.redirect) return checked.redirect;
   const access = await betaAccessStatus(request, env);
   if (access.code === "TEAM_ROLE") return errorPage(TEAMMATE_MESSAGE, 403, params);
-  if (!access.ok) return signInHandoff(request, params, url, checked.client);
+  if (!access.ok) return signInHandoff(request, params, url);
   const code = randomHex(32);
   await env.WAITLIST_DB.prepare(
     `INSERT INTO oauth_codes (code_hash, client_id, owner_email, redirect_uri, code_challenge, expires_at, scope,

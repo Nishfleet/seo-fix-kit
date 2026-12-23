@@ -95,3 +95,27 @@ export function csvCell(value) {
 export function csv(rows) {
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\n")}\n`;
 }
+
+const MARKDOWN_FENCE = /^\s*(```|~~~)/;
+const MARKDOWN_BLOCK = /^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s|\||>)/;
+
+/** @param {string[]} lines Markdown lines, one statement per line @returns {string[]} the same lines, with each run of plain lines that Markdown would join into one paragraph turned into bullets (nested under a list item when indented), so every viewer shows them on their own lines; code fences are left alone */
+export function markdownLineBreaks(lines) {
+  const input = lines.join("\n").split("\n");
+  let fenced = false;
+  const plain = input.map((line) => {
+    if (MARKDOWN_FENCE.test(line)) {
+      fenced = !fenced;
+      return false;
+    }
+    return !fenced && line.trim() !== "" && !MARKDOWN_BLOCK.test(line);
+  });
+  return input.map((line, index) => {
+    if (!plain[index]) return line;
+    const previous = input[index - 1] ?? "";
+    const joinsPrevious = previous.trim() !== "" && !MARKDOWN_FENCE.test(previous) && !/^\s*#{1,6}\s/.test(previous);
+    if (!joinsPrevious && plain[index + 1] !== true) return line;
+    const indent = line.match(/^\s*/)?.[0] || "";
+    return `${indent}- ${line.slice(indent.length)}`;
+  });
+}

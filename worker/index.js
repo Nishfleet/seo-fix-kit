@@ -589,6 +589,7 @@ const mcpOAuth = {
   authorizePage: lazy(load_mcp_oauth, "authorizePage"),
   approveAuthorize: lazy(load_mcp_oauth, "approveAuthorize"),
   resumeAuthorize: lazy(load_mcp_oauth, "resumeAuthorize"),
+  pendingAuthorize: lazy(load_mcp_oauth, "pendingAuthorize"),
   switchAuthorizeAccount: lazy(load_mcp_oauth, "switchAuthorizeAccount")
 };
 const load_extension = () => import("./routes/extension.js");
@@ -1833,6 +1834,7 @@ app.post("/oauth/token", route(mcpOAuth.exchangeToken));
 app.get("/oauth/authorize", route(mcpOAuth.authorizePage));
 app.post("/oauth/authorize", route(mcpOAuth.approveAuthorize));
 app.get("/oauth/authorize/resume", route(mcpOAuth.resumeAuthorize));
+app.get("/oauth/authorize/pending", route(mcpOAuth.pendingAuthorize));
 app.post("/oauth/authorize/switch-account", route(mcpOAuth.switchAuthorizeAccount));
 app.get("/v1/search-console/properties", route(searchConsoleApi.apiGscProperties));
 app.get("/v1/search-console/sitemaps", route(searchConsoleApi.apiGscSitemaps));

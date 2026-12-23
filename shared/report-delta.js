@@ -1,7 +1,7 @@
 import { buildPageChanges } from "./page-changes.js";
 import { issuePatternKey } from "./fix-patterns.js";
 import { reportServedError } from "./served-error.js";
-import { cleanText, numberOrZero, signed } from "./text.js";
+import { cleanText, markdownLineBreaks, numberOrZero, signed } from "./text.js";
 
 /** @typedef {"first_run" | "ready" | "skipped_served_error"} ReportDeltaStatus */
 
@@ -167,7 +167,7 @@ function reportDeltaBriefLines(delta) {
 
 export function appendReportDeltaBrief(brief, delta) {
   if (brief.includes("## Audit history delta")) return brief;
-  const section = reportDeltaBriefLines(delta).join("\n");
+  const section = markdownLineBreaks(reportDeltaBriefLines(delta)).join("\n");
   const closing = "Re-run SEO Fix Kit after shipping changes and keep only fixes that match visible page content.";
   if (!brief.includes(closing)) return `${brief.trim()}\n\n${section}`.trim();
   return brief.replace(closing, `${section}\n${closing}`);

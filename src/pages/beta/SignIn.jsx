@@ -108,11 +108,15 @@ export function SignIn({
     <div className="signin-shell signin-plain">
       <header className="signin-brand">
         <a className="app-brand" href="/">
-          <span aria-hidden="true" className="signin-mark">
-            {Array.from({ length: 9 }, (_, index) => (
-              <i key={index} />
-            ))}
-          </span>
+          {connectingApp !== null ? (
+            <img alt="" className="signin-tile" height="24" src="/favicon.svg" width="24" />
+          ) : (
+            <span aria-hidden="true" className="signin-mark">
+              {Array.from({ length: 9 }, (_, index) => (
+                <i key={index} />
+              ))}
+            </span>
+          )}
           SEO Fix Kit
         </a>
       </header>

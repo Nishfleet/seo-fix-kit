@@ -6,7 +6,8 @@ const MAX_CELL = 32_000;
 const MAX_LINKS = 65_000;
 const MAX_LINK_LENGTH = 2_000;
 const WRAP_OVER = 60;
-const STYLE = { header: 1, wrap: 2, link: 3 };
+const LINK_WIDTH = 110;
+const STYLE = { header: 1, wrap: 2, link: 3, body: 4, number: 5 };
 const LINK = /^https?:\/\/[^\s"<>]+$/i;
 
 const xml = (value) =>
@@ -71,6 +72,23 @@ export function columnWidths(rows = [], { min = 8, max = 60, sample = 500 } = {}
   return Array.from(widths, (width = 0) => Math.min(max, Math.max(min, width + 2)));
 }
 
+/** @param {unknown[][]} rows the header row, then the body @returns {number[]} column widths that fit the body's values, a link column's whole URLs (up to LINK_WIDTH) and the header in at most two lines, since the header wraps */
+function sheetWidths(rows = []) {
+  const [header = [], ...body] = rows.map((row) => (Array.isArray(row) ? row : []));
+  if (!body.length) return columnWidths(rows);
+  const values = columnWidths(body);
+  const whole = columnWidths(body, { max: Infinity });
+  return Array.from({ length: Math.max(values.length, header.length) }, (_, column) => {
+    const title = cellText(header[column]).trim();
+    const word = Math.max(0, ...title.split(/\s+/).map((part) => part.length));
+    const titleWidth = Math.min(title.length, Math.max(word, Math.ceil(title.length / 2))) + 2;
+    const cells = body.map((row) => row[column]).filter((value) => cellText(value) !== "");
+    const links = cells.length > 0 && cells.every(isLinkCell);
+    const valueWidth = links ? Math.min(LINK_WIDTH, whole[column] || 0) : values[column] || 0;
+    return Math.max(8, valueWidth, Math.min(links ? LINK_WIDTH : 60, titleWidth));
+  });
+}
+
 function filterRange(rows = []) {
   const kept = rows.slice(0, MAX_ROWS);
   const lastColumn = Math.max(0, ...kept.map((row) => (Array.isArray(row) ? row.length : 0)));
@@ -79,7 +97,7 @@ function filterRange(rows = []) {
 
 function sheetXml(rows = []) {
   const kept = rows.slice(0, MAX_ROWS);
-  const widths = columnWidths(kept);
+  const widths = sheetWidths(kept);
   const wrap = columnWidths(kept, { max: Infinity }).map((width) => width > WRAP_OVER);
   const links = [];
   const style = (value, r, c) => {
@@ -88,7 +106,8 @@ function sheetXml(rows = []) {
       links.push({ ref: `${columnName(c)}${r + 1}`, target: value });
       return STYLE.link;
     }
-    return wrap[c] ? STYLE.wrap : 0;
+    if (typeof value === "number") return STYLE.number;
+    return wrap[c] ? STYLE.wrap : STYLE.body;
   };
   const cols = widths.length
     ? `<cols>${widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join("")}</cols>`
@@ -192,7 +211,7 @@ export function xlsxWorkbook(sheets = [], date = new Date(), { title = "" } = {}
     },
     {
       path: "xl/styles.xml",
-      content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF1EFEA"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
+      content: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF1EFEA"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`
     },
     ...sheetsXml.map((sheet, index) => ({ path: `xl/worksheets/sheet${index + 1}.xml`, content: sheet.content })),
     ...sheetsXml
