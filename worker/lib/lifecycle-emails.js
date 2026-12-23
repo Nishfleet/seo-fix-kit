@@ -74,6 +74,7 @@ function render({
   numbered = false,
   details = [],
   detailsFirst = false,
+  detailsNote = "",
   stopLabel = "Stop these emails"
 }) {
   const copy = {
@@ -83,14 +84,17 @@ function render({
     label: t(cta.label),
     why: t(why),
     stop: t(stopLabel),
-    details: details.map(([label, value]) => [t(label), value])
+    details: details.map(([label, value]) => [t(label), value]),
+    note: detailsNote ? t(detailsNote) : ""
   };
   const html = [
     emailEyebrow(t(eyebrow), eyebrowTone),
     emailHeading(copy.headline),
     detailsFirst ? emailDetails(copy.details) : "",
+    detailsFirst && copy.note ? emailText(copy.note, { size: 14, tone: "muted" }) : "",
     ...copy.paragraphs.map((text) => emailText(text)),
     detailsFirst ? "" : emailDetails(copy.details),
+    !detailsFirst && copy.note ? emailText(copy.note, { size: 14, tone: "muted" }) : "",
     copy.bullets.length ? emailList(copy.bullets, { mark: listMark, numbered }) : "",
     emailButton(cta.href, copy.label, t),
     emailFootnote(copy.why, { unsubscribeUrl, unsubscribeLabel: copy.stop })
@@ -98,10 +102,12 @@ function render({
   const text = [
     copy.headline,
     "",
-    ...(detailsFirst && copy.details.length ? [...copy.details.map(([label, value]) => `${label}: ${value}`), ""] : []),
+    ...(detailsFirst && copy.details.length
+      ? [...copy.details.map(([label, value]) => `${label}: ${value}`), ...(copy.note ? [copy.note] : []), ""]
+      : []),
     ...copy.paragraphs.flatMap((text, index) => (index ? ["", text] : [text])),
     ...(!detailsFirst && copy.details.length
-      ? ["", ...copy.details.map(([label, value]) => `${label}: ${value}`)]
+      ? ["", ...copy.details.map(([label, value]) => `${label}: ${value}`), ...(copy.note ? [copy.note] : [])]
       : []),
     ...(copy.bullets.length ? [""] : []),
     ...copy.bullets.map(([title, detail], index) => `- ${numbered ? `${index + 1}. ` : ""}${title} ${detail}`),
@@ -269,7 +275,14 @@ function buildPaymentFailed({
           : status,
       shopify
         ? "Pay your bill in Shopify admin under Settings, then Billing, and the plan picks up where it left off on its own."
-        : "Update your card under Billing and the plan picks up where it left off. Banks sometimes block a first foreign charge, so a quick OK to your bank can also fix it."
+        : "Update your card under Billing and the plan picks up where it left off. Banks sometimes block a first foreign charge, so a quick OK to your bank can also fix it.",
+      ...(followUpDay >= 7
+        ? [
+            stillActive
+              ? "If the retries fail, the plan goes on hold and features that need it lock until the payment goes through."
+              : "Until then the plan stays on hold, so features that need it stay locked."
+          ]
+        : [])
     ],
     details: [
       ["Amount", priceLabel({ amountMinor, currency }, t)],
@@ -328,9 +341,18 @@ function buildRecovered({
   return {
     subject: t(subject),
     ...body,
-    preheader: t("Everything is unlocked again."),
+    preheader: recoveredPreheader({ resumed, amountMinor, currency, paidAt, t }),
     tag: resumed ? "plan-resumed" : "payment-recovered"
   };
+}
+
+function recoveredPreheader({ resumed, amountMinor, currency, paidAt, t }) {
+  const amount = resumed ? "" : priceLabel({ amountMinor, currency }, t);
+  const on = resumed ? "" : dateLabel(paidAt, t);
+  if (!amount) return t("Everything is unlocked again.");
+  return t(
+    on ? `${amount} paid on ${on}. Everything is unlocked again.` : `${amount} paid. Everything is unlocked again.`
+  );
 }
 
 function buildPaused({ appOrigin, offerKey, resumeAt = "", t = same }) {
@@ -406,10 +428,11 @@ function buildRenewalNotice({
       "To stop it renewing, open Billing and choose Cancel plan. It takes one step and you keep the plan until the end of the period you paid for."
     ],
     details: [
-      ["Amount", cost ? t(`${cost} (plus any tax shown at checkout)`) : ""],
+      ["Amount", cost],
       ["Renews on", on]
     ].filter(([, value]) => value),
     detailsFirst: true,
+    detailsNote: cost ? "Plus any tax that applies." : "",
     cta: { href: `${appOrigin}/beta/billing`, label: "Review or cancel my plan" },
     why: yearly
       ? "You get this before each yearly renewal, as automatic-renewal laws require."
