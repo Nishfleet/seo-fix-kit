@@ -57,6 +57,7 @@ import "../../app.css";
 import "../../design/app-ledger.css";
 import "../../design/new-look.css";
 import "../../design/new-look-print.css";
+import "../../design/new-look-feel.css";
 import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { forgetAccountSummary } from "../../lib/account-warmup.js";
