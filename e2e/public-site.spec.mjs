@@ -482,6 +482,64 @@ test.describe("new public look", () => {
     expect(Math.abs(box.x - (1600 - box.x - box.width))).toBeLessThan(4);
   });
 
+  test("each page type closes with its own next step", async ({ page }) => {
+    for (const [path, title] of [
+      ["/pricing", "Start free. Upgrade when it pays."],
+      ["/agencies", "Send your first client report."],
+      ["/vs/screaming-frog", "Run both on your own site."],
+      ["/issues/internal-links", "Check your site for this problem."],
+      ["/security", "Questions about this page?"],
+      ["/about", "See what’s wrong with your site."]
+    ]) {
+      await page.goto(path);
+      await expect(page.locator("#site-cta-title")).toHaveText(title);
+    }
+  });
+
+  test("link-only paragraphs become one row of link cards in the preview", async ({ page }) => {
+    await page.goto("/small-business-seo-audit?look=new");
+    const row = page.locator("main .next-links");
+    await expect(row).toHaveCount(1);
+    await expect(row.getByRole("link")).toHaveText(
+      ["Check a page", "See a sample report", "How it works", "Pricing"].map((t) => new RegExp(`^${t}`))
+    );
+  });
+
+  test("the open phone menu hides the page behind it", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const look of ["new", "old"]) {
+      await page.goto(`/pricing?look=${look}`);
+      await page.locator("[data-site-menu]").click();
+      const alpha = await page.locator("#site-nav").evaluate((nav) => {
+        const match = getComputedStyle(nav)
+          .backgroundColor.match(/rgba?\(([^)]+)\)/)[1]
+          .split(",");
+        return match.length === 4 ? Number(match[3]) : 1;
+      });
+      expect(alpha).toBe(1);
+    }
+  });
+
+  for (const width of [320, 768, 1024]) {
+    test(`public pages fit a ${width}px screen without sideways scrolling`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of ["/pricing", "/rendered-vs-static-seo-audit", "/vs/screaming-frog", "/tools/meta-tags"]) {
+        for (const look of ["new", "old"]) {
+          await page.goto(`${path}?look=${look}`);
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+          );
+          expect(overflow, `${path} ${look}`).toBeLessThanOrEqual(0);
+        }
+      }
+    });
+  }
+
+  test("example tables name their first column for screen readers", async ({ page }) => {
+    await page.goto("/small-business-seo-audit?look=new");
+    await expect(page.locator(".check-example thead th").first()).toHaveText("What was checked");
+  });
+
   test("a comparison preview lists each tool's strengths side by side", async ({ page }) => {
     await page.goto("/vs/screaming-frog?look=new");
     const lists = page.locator(".vs-strengths > div");
