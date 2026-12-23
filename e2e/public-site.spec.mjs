@@ -1720,4 +1720,61 @@ test.describe("new public look", () => {
     await page.goto("/issues/core-web-vitals?look=new");
     await expect(page.locator("main h2", { hasText: "What a report shows for" })).toHaveCount(1);
   });
+
+  test("an open group in the phone menu keeps the main button reachable on a small phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto("/pricing?look=new");
+    const box = await page.locator("[data-site-menu]").boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.locator("#site-nav .site-nav-trigger").first().click();
+    const spots = await page.evaluate(() => {
+      const nav = document.getElementById("site-nav");
+      const cta = nav.querySelector(".nav-cta");
+      return {
+        wide: nav.scrollWidth - nav.clientWidth,
+        right: cta.getBoundingClientRect().right,
+        left: cta.getBoundingClientRect().left
+      };
+    });
+    expect(spots.wide).toBeLessThanOrEqual(1);
+    expect(spots.right).toBeLessThanOrEqual(321);
+    expect(spots.left).toBeGreaterThanOrEqual(0);
+    await page.locator("#site-nav .nav-cta").scrollIntoViewIfNeeded();
+    await expect(page.locator("#site-nav .nav-cta")).toBeInViewport();
+  });
+
+  test("webhook event chips fit their boxes and the page check panels have room between them", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/docs/webhooks?look=new");
+    const tight = await page
+      .locator(".event-grid code")
+      .evaluateAll(
+        (chips) =>
+          chips.filter(
+            (chip) =>
+              chip.scrollWidth > chip.clientWidth + 1 ||
+              chip.getBoundingClientRect().right > chip.closest("li").getBoundingClientRect().right
+          ).length
+      );
+    expect(tight).toBe(0);
+    await page.goto("/check?look=new");
+    const gap = await page.evaluate(
+      () =>
+        document.querySelector(".check-example").getBoundingClientRect().top -
+        document.querySelector("form.check-form").getBoundingClientRect().bottom
+    );
+    expect(gap).toBeGreaterThanOrEqual(20);
+  });
+
+  test("the chat launcher is dark on dark app screens and white on public pages", async ({ page, isMobile }) => {
+    test.skip(isMobile, "the sign-in screen hides the launcher on phones");
+    await page.addInitScript(() => localStorage.setItem("seofixkit-appearance", "dark"));
+    await page.goto("/beta?look=new");
+    const toggle = page.locator("#sfk-chat .sfk-chat-toggle");
+    await expect(toggle).toBeVisible();
+    expect(await toggle.evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe("rgb(255, 255, 255)");
+    await page.goto("/pricing?look=new");
+    await expect(toggle).toBeVisible();
+    expect(await toggle.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(255, 255, 255)");
+  });
 });
