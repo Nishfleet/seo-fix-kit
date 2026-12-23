@@ -30,8 +30,9 @@ import { listedPlanPrice, loadPublicPlans } from "./lib/plan-pricing.js";
 import { ownRobotsTxt } from "../shared/ai-access-policy.js";
 import { OFFER_KEYS } from "../shared/offers.js";
 import { approvedQuotes } from "./lib/customer-quotes.js";
-import { LOCALES, LOCALIZED_PATHS, localizedPath } from "../shared/localized-pages.js";
+import { LOCALES, LOCALIZED_PATHS, localizedPath, parseLocalizedPath } from "../shared/localized-pages.js";
 import {
+  isLocalizedPageReady,
   localizedPageResponse,
   localizedSitemap,
   refreshLocalizedPages,
@@ -1189,7 +1190,9 @@ for (const path of LOCALIZED_PATHS) {
 }
 
 for (const lang of LOCALES) {
-  app.get(`/${lang}`, (c) => c.redirect(`/${lang}/`, 301));
+  app.get(`/${lang}`, async (c) =>
+    (await isLocalizedPageReady(c.env, lang, "/")) ? c.redirect(`/${lang}/`, 301) : c.notFound()
+  );
   for (const path of LOCALIZED_PATHS) {
     app.get(localizedPath(lang, path), async (c) => {
       const origin = originOf(c);
@@ -2538,7 +2541,7 @@ function slashlessTarget(request) {
   if (!["GET", "HEAD"].includes(request.method)) return "";
   const { pathname, search } = new URL(request.url);
   const trimmed = pathname.replace(/\/+$/, "");
-  if (!trimmed || trimmed === pathname || trimmed.startsWith("//")) return "";
+  if (!trimmed || trimmed === pathname || trimmed.startsWith("//") || parseLocalizedPath(pathname)) return "";
   return `${trimmed}${search}`;
 }
 

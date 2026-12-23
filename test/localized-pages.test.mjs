@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { app } from "../worker/index.js";
-import { LOCALIZED_PATHS, localizeHtml, pageStrings, parseLocalizedPath } from "../shared/localized-pages.js";
+import { LOCALES, LOCALIZED_PATHS, localizeHtml, pageStrings, parseLocalizedPath } from "../shared/localized-pages.js";
 import { refreshLocalizedPages, resetReadyCache } from "../worker/routes/localized-pages.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -51,7 +51,7 @@ test("only real text and labels are collected, and translation keeps code, scrip
     path: "/pricing",
     origin: "https://seofixkit.com",
     dictionary,
-    readyLangs: ["de", "fr"]
+    ready: { "/pricing": ["de", "fr"], "/check": ["de"] }
   });
   assert.match(html, /<html dir="ltr" lang="de">/);
   assert.match(
@@ -60,7 +60,7 @@ test("only real text and labels are collected, and translation keeps code, scrip
       path: "/pricing",
       origin: "https://seofixkit.com",
       dictionary: {},
-      readyLangs: ["ar"]
+      ready: { "/pricing": ["ar"] }
     }),
     /<html dir="rtl" lang="ar">/
   );
@@ -75,6 +75,23 @@ test("only real text and labels are collected, and translation keeps code, scrip
   assert.match(html, /<link rel="canonical" href="https:\/\/seofixkit\.com\/de\/pricing" \/>/);
   for (const lang of ["en", "de", "fr", "x-default"]) assert.match(html, new RegExp(`hreflang="${lang}"`));
   assert.match(html, /translated by machine/);
+});
+
+test("a translated page links to another page in its language only when that page is ready in it", () => {
+  const page = `<html lang="en"><head></head><body><main><a href="/">Logo</a>
+<a href="https://seofixkit.com/check">Check</a><a href="/pricing">Pricing</a><a href="/docs#api">Docs</a></main></body></html>`;
+  const html = localizeHtml(page, {
+    lang: "de",
+    path: "/pricing",
+    origin: "https://seofixkit.com",
+    dictionary: {},
+    ready: { "/pricing": ["de", "fr"], "/check": ["fr"], "/docs": ["de"] }
+  });
+  assert.match(html, /<a href="\/">Logo<\/a>/, "the home page is not ready in German, so the logo stays English");
+  assert.match(html, /href="https:\/\/seofixkit\.com\/check">Check/, "the check page is ready in French only");
+  assert.match(html, /href="https:\/\/seofixkit\.com\/de\/pricing">Pricing/);
+  assert.match(html, /href="https:\/\/seofixkit\.com\/de\/docs#api">Docs/);
+  assert.doesNotMatch(html, /href="https:\/\/seofixkit\.com\/de\/"/);
 });
 
 test("localized URLs parse only for supported languages and pages", () => {
@@ -134,5 +151,43 @@ test("a language goes live only once its page is translated, with reciprocal hre
   assert.equal(sitemap.match(/<loc>https:\/\/seofixkit\.com\/pricing<\/loc>/g).length, 1, "listed once");
   assert.equal((await get("/fr/pricing")).status, 404);
   assert.ok(LOCALIZED_PATHS.includes("/pricing"));
+  resetReadyCache();
+});
+
+async function hopsFrom(path, env) {
+  const seen = [];
+  let current = path;
+  for (let hop = 0; hop <= 5; hop += 1) {
+    assert.ok(!seen.includes(current), `${path} loops: ${[...seen, current].join(" -> ")}`);
+    seen.push(current);
+    const response = await app.fetch(new Request(`https://seofixkit.com${current}`), env, ctx);
+    if (![301, 302, 307, 308].includes(response.status)) return { status: response.status, seen };
+    current = new URL(response.headers.get("location"), "https://seofixkit.com").pathname;
+  }
+  assert.fail(`${path} takes more than 5 redirects: ${seen.join(" -> ")}`);
+}
+
+test("every language's home URL settles without a redirect loop, whether or not its home page is ready", async () => {
+  const ASSETS = {
+    fetch: async (request) =>
+      new URL(request.url).pathname === "/"
+        ? new Response("<html><head></head><body><main><h1>Home</h1></main></body></html>", {
+            headers: { "content-type": "text/html" }
+          })
+        : new Response("", { status: 404 })
+  };
+  for (const homeReady of [[], ["fr"]]) {
+    resetReadyCache();
+    const REPORTS = fakeR2({ "ui-translations/ready-pages.json": { "/": homeReady, "/pricing": LOCALES } });
+    const env = { WAITLIST_DB: createTestD1(), REPORTS, ASSETS };
+    for (const lang of LOCALES) {
+      for (const path of [`/${lang}`, `/${lang}/`]) {
+        const { status, seen } = await hopsFrom(path, env);
+        const ready = homeReady.includes(lang);
+        assert.equal(status, ready ? 200 : 404, `${seen.join(" -> ")} ends at ${status}`);
+        assert.ok(seen.length <= (ready ? 2 : 1), `${seen.join(" -> ")} takes a needless redirect`);
+      }
+    }
+  }
   resetReadyCache();
 });
