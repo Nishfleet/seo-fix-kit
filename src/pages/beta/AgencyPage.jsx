@@ -1870,7 +1870,7 @@ function WidgetNew() {
         </div>
         <div className="agency-nl-setting-control">
           <div className="agency-nl-area-groups">
-            {areaGroups(widget.data.allAreas).map(([title, areas]) => (
+            {areaGroups(widget.data.allAreas).map(({ title, areas }) => (
               <fieldset className="agency-nl-areas" disabled={save.isPending} key={title}>
                 <legend>{title}</legend>
                 {areas.map((area) => (
@@ -1905,16 +1905,16 @@ function WidgetNew() {
 }
 
 const AREA_GROUPS = [
-  ["Getting found", ["Indexing", "Search snippets", "Google listings", "Structured data", "Links"]],
-  ["Site health", ["Speed", "Security", "Page structure", "Content quality"]],
-  ["AI and ads", ["AI crawler access", "AI answers", "Paid ads"]]
+  { title: "Getting found", areas: ["Indexing", "Search snippets", "Google listings", "Structured data", "Links"] },
+  { title: "Site health", areas: ["Speed", "Security", "Page structure", "Content quality"] },
+  { title: "AI and ads", areas: ["AI crawler access", "AI answers", "Paid ads"] }
 ];
 
 function areaGroups(all) {
-  const known = new Set(AREA_GROUPS.flatMap(([, areas]) => areas));
-  const groups = AREA_GROUPS.map(([title, areas]) => [title, areas.filter((area) => all.includes(area))]);
+  const known = new Set(AREA_GROUPS.flatMap((group) => group.areas));
+  const groups = AREA_GROUPS.map((group) => ({ ...group, areas: group.areas.filter((area) => all.includes(area)) }));
   const rest = all.filter((area) => !known.has(area));
-  return [...groups, ["Other", rest]].filter(([, areas]) => areas.length);
+  return [...groups, { title: "Other", areas: rest }].filter((group) => group.areas.length);
 }
 
 function AccessChecklist({ host, items }) {
