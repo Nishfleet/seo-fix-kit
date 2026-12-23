@@ -1593,3 +1593,9 @@
 :root[data-look="new"] .app-shell .heard-about-thanks {
   font-size: 14px;
 }
+
+/* Tables: the first column holds names (sites, pages, clients), not figures. Tabular figures in Inter also widen
+   the hyphen ("fernway - supply.example"), so the name column keeps normal figures. Number columns stay tabular. */
+:root[data-look="new"] .app-shell :where(td, th):first-child {
+  font-variant-numeric: normal;
+}
