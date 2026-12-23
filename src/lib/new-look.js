@@ -14,11 +14,25 @@ export function resolveLook(search, stored) {
   return stored === "new" ? "new" : "old";
 }
 
+const LOOK_COOKIE = "sfk_look";
+
+function syncLookCookie(on) {
+  try {
+    const has = document.cookie.split(/;\s*/).includes(`${LOOK_COOKIE}=new`);
+    if (has === on) return;
+    const flags = `Path=/; SameSite=Lax${window.location.protocol === "https:" ? "; Secure" : ""}`;
+    document.cookie = on ? `${LOOK_COOKIE}=new; Max-Age=2592000; ${flags}` : `${LOOK_COOKIE}=; Max-Age=0; ${flags}`;
+  } catch {
+    return;
+  }
+}
+
 function readPreview() {
   try {
     const look = resolveLook(window.location.search, window.localStorage.getItem(PREVIEW_KEY));
     if (look === "new") window.localStorage.setItem(PREVIEW_KEY, "new");
     else window.localStorage.removeItem(PREVIEW_KEY);
+    syncLookCookie(look === "new");
     return look === "new";
   } catch {
     return false;

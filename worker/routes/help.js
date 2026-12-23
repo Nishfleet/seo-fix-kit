@@ -23,14 +23,19 @@ const itemId = (block, item) => {
   return name ? ` id="${name.toLowerCase().replace(/[^a-z0-9]+/g, "")}"` : "";
 };
 
-function blockHtml(block, origin, installs = {}) {
+function blockHtml(block, origin, installs = {}, newLook = false) {
   if (typeof block === "string") return `<p>${inline(block, origin)}</p>`;
   if (block.heading) return `<h2${block.id ? ` id="${escapeHtml(block.id)}"` : ""}>${escapeHtml(block.heading)}</h2>`;
   if (block.steps)
     return `<ol class="help-steps">${block.steps.map((step) => `<li>${inline(step, origin)}</li>`).join("")}</ol>`;
   if (block.list)
     return `<ul>${block.list.map((item) => `<li${itemId(block, item)}>${inline(item, origin)}</li>`).join("")}</ul>`;
-  if (block.code) return `<pre class="help-code"><code>${escapeHtml(block.code)}</code></pre>`;
+  if (block.code) {
+    const pre = `<pre class="help-code"><code>${escapeHtml(block.code)}</code></pre>`;
+    return newLook
+      ? `<div class="code-wrap">${pre}<button type="button" class="code-copy" aria-label="Copy code">Copy</button></div>`
+      : pre;
+  }
   if (block.whenOff)
     return installs.features?.[block.whenOff] === false ? `<p class="help-note">${inline(block.text, origin)}</p>` : "";
   if (block.whenOn) return installs.features?.[block.whenOn] === false ? "" : `<p>${inline(block.text, origin)}</p>`;
@@ -121,7 +126,7 @@ const SWITCHED_ARTICLES = { referrals: "referrals", "report-domains": "reportDom
 const listedArticles = (installs = {}) =>
   HELP_ARTICLES.filter((article) => installs.features?.[SWITCHED_ARTICLES[article.slug]] !== false);
 
-export function helpIndexHtml(origin, query = "", installs = {}) {
+export function helpIndexHtml(origin, query = "", installs = {}, { newLook = false } = {}) {
   const q = String(query || "")
     .trim()
     .slice(0, 80);
@@ -137,7 +142,7 @@ export function helpIndexHtml(origin, query = "", installs = {}) {
         </ul>
       </section>`;
   }).join("");
-  return publicProductPageHtml({
+  const html = publicProductPageHtml({
     origin,
     path: "/docs",
     title: "Help center and API docs",
@@ -173,6 +178,7 @@ export function helpIndexHtml(origin, query = "", installs = {}) {
     ],
     scripts: SEARCH_SCRIPT
   });
+  return newLook ? html.replace("<body>", '<body data-chat-phone="">') : html;
 }
 
 const videoBlock = (video) =>
@@ -198,7 +204,56 @@ export function helpInstallLinks(env = {}) {
   };
 }
 
-export function helpArticleHtml(origin, slug, installs = {}) {
+export const helpArticleLookFinal = (slug) => Boolean(helpArticle(slug));
+
+const eventNames = (paragraphs) => {
+  const names = [];
+  let prefix = "";
+  for (const [, text] of paragraphs.join("").matchAll(/<code>([^<]*)<\/code>/g)) {
+    if (/^[a-z_]+\.[a-z_.]+$/.test(text)) {
+      prefix = text.split(".")[0];
+      names.push(text);
+    } else if (/^\.[a-z_]+$/.test(text) && prefix) names.push(`${prefix}${text}`);
+  }
+  return [...new Set(names)];
+};
+
+const EVENT_HEADING = "<h2>Events</h2>";
+
+const withEventGrid = (blocks) => {
+  const at = blocks.indexOf(EVENT_HEADING);
+  if (at < 0) return blocks;
+  let end = at + 1;
+  while (end < blocks.length && blocks[end].startsWith("<p>")) end += 1;
+  const paragraphs = blocks.slice(at + 1, end);
+  const names = eventNames(paragraphs);
+  if (names.length < 8) return blocks;
+  const grid = `<ul class="event-grid" aria-label="${names.length} event names">${names.map((name) => `<li><code>${name}</code></li>`).join("")}</ul>`;
+  const notes = `<details class="fold event-notes"><summary>What each event means</summary>${paragraphs.join("")}</details>`;
+  return [...blocks.slice(0, at + 1), grid, notes, ...blocks.slice(end)];
+};
+
+const helpSideNav = (origin, current, installs) => {
+  const listed = listedArticles(installs);
+  const groups = HELP_CATEGORIES.map((category) => {
+    const articles = listed.filter((item) => item.category === category.id);
+    if (!articles.length) return "";
+    const open = articles.some((item) => item.slug === current.slug);
+    const links = articles
+      .map(
+        (item) =>
+          `<li><a href="${origin}/docs/${item.slug}"${item.slug === current.slug ? ' aria-current="page"' : ""}>${escapeHtml(item.title)}</a></li>`
+      )
+      .join("");
+    return `
+          <details${open ? " open" : ""}><summary>${escapeHtml(category.title)}</summary><ul>${links}</ul></details>`;
+  }).join("");
+  return `<nav class="side-nav side-help" aria-label="Help center">
+          <a class="side-title side-home" href="${origin}/docs">Help center</a>${groups}
+        </nav>`;
+};
+
+export function helpArticleHtml(origin, slug, installs = {}, { newLook = false } = {}) {
   const article = helpArticle(slug);
   if (!article) return null;
   const category = HELP_CATEGORIES.find((item) => item.id === article.category);
@@ -237,7 +292,32 @@ export function helpArticleHtml(origin, slug, installs = {}) {
       embedUrl: `https://www.youtube-nocookie.com/embed/${article.video.youtubeId}`
     });
   }
-  return publicProductPageHtml({
+  const crumbLinks = `<a href="${origin}/docs">Help center</a> · <a href="${origin}/docs#${article.category}">${escapeHtml(category?.title || "")}</a>`;
+  const articleBody = (withCrumb) => `
+      <article class="band help-article">${
+        withCrumb
+          ? `
+        <p class="help-crumb">${crumbLinks}</p>`
+          : ""
+      }
+        ${videoBlock(article.video)}
+        ${article.steps ? `<ol class="help-steps">${article.steps.map((step) => `<li>${inline(step, origin)}</li>`).join("")}</ol>` : ""}
+        ${(newLook ? withEventGrid : (blocks) => blocks)(
+          article.body.map((block) => blockHtml(block, origin, installs, newLook)).filter(Boolean)
+        ).join("\n        ")}
+        <p class="help-meta">Updated ${escapeHtml(article.updated)} · <a href="${url}.md">Markdown</a></p>
+      </article>`;
+  const relatedBand = (listClass) =>
+    related.length
+      ? `
+      <section class="band">
+        <h2>Related help articles</h2>
+        <p>${escapeHtml(`Related help articles pick up where “${article.title}” leaves off.`)}</p>
+        <ul class="${listClass}">${related.map((item) => articleCard(item, origin)).join("")}
+        </ul>
+      </section>`
+      : "";
+  const html = publicProductPageHtml({
     origin,
     path: `/docs/${article.slug}`,
     title: article.seoTitle || article.title,
@@ -247,28 +327,17 @@ export function helpArticleHtml(origin, slug, installs = {}) {
     lead: article.summary,
     extraStyle: ARTICLE_STYLE,
     structuredData,
-    body: `
-      <article class="band help-article">
-        <p class="help-crumb"><a href="${origin}/docs">Help center</a> · <a href="${origin}/docs#${article.category}">${escapeHtml(category?.title || "")}</a></p>
-        ${videoBlock(article.video)}
-        ${article.steps ? `<ol class="help-steps">${article.steps.map((step) => `<li>${inline(step, origin)}</li>`).join("")}</ol>` : ""}
-        ${article.body
-          .map((block) => blockHtml(block, origin, installs))
-          .filter(Boolean)
-          .join("\n        ")}
-        <p class="help-meta">Updated ${escapeHtml(article.updated)} · <a href="${url}.md">Markdown</a></p>
-      </article>${
-        related.length
-          ? `
-      <section class="band">
-        <h2>Related help articles</h2>
-        <p>${escapeHtml(`Related help articles pick up where “${article.title}” leaves off.`)}</p>
-        <ul class="help-cards">${related.map((item) => articleCard(item, origin)).join("")}
-        </ul>
-      </section>`
-          : ""
-      }`
+    ...(newLook ? { eyebrowHtml: `<p class="help-crumb eyebrow hero-crumb">${crumbLinks}</p>` } : {}),
+    body: newLook
+      ? `
+      <div class="side-layout">
+        ${helpSideNav(origin, article, installs)}
+        <div class="side-body">${articleBody(false)}${relatedBand("help-cards related-list")}
+        </div>
+      </div>`
+      : `${articleBody(true)}${relatedBand("help-cards")}`
   });
+  return newLook ? html.replace("<body>", '<body data-chat-phone="">') : html;
 }
 
 export function helpMarkdown(origin, slug, installs = {}) {
