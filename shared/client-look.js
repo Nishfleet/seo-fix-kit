@@ -28,6 +28,11 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .meta-grid { border-top: 1px solid var(--line); gap: 0; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin: 0; }
   ${N} .metric { background: none; border: 0; border-inline-start: 1px solid var(--line); border-radius: 0; padding: 14px 16px; }
   ${N} .metric:first-child { border-inline-start: 0; padding-inline-start: 0; }
+  ${N} .meta-grid.cl-history { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  @media screen and (max-width: 780px) {
+    ${N} .meta-grid.cl-history { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    ${N} .cl-history .metric:nth-child(4) { border-inline-start: 0; padding-inline-start: 0; }
+  }
   ${N} .metric strong { font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
   ${N} .metric span { font-size: 13px; font-weight: 500; margin-top: 2px; }
   ${N} .section { padding: 28px 0; }

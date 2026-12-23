@@ -1649,7 +1649,13 @@ async function portalDecision(request, env, ctx, { owner, hosts, reportId, brand
   const expected = await portalCsrf(request);
   if (!expected || !constantTimeEqual(String(form?.get("csrf") || ""), expected)) {
     return htmlResponse(
-      portalMessageHtml({ branding, origin, title: "Request refused", message: "Reload the report and try again." }),
+      portalMessageHtml({
+        branding,
+        origin,
+        title: "Request refused",
+        message: "Reload the report and try again.",
+        action: { href: base, label: clientText("en", "backToReports") }
+      }),
       403
     );
   }
@@ -1667,7 +1673,13 @@ async function portalDecision(request, env, ctx, { owner, hosts, reportId, brand
     .first();
   if (!row || !hosts.some((item) => item.host === row.target_host)) {
     return htmlResponse(
-      portalMessageHtml({ branding, origin, title: "Fix not available", message: "Ask your agency for an update." }),
+      portalMessageHtml({
+        branding,
+        origin,
+        title: "Fix not available",
+        message: "Ask your agency for an update.",
+        action: { href: base, label: clientText("en", "backToReports") }
+      }),
       404
     );
   }
@@ -1733,7 +1745,8 @@ async function portalReport(request, env, { owner, hosts, reportId, branding, or
         origin,
         locale,
         title: clientText(locale.language, "reportUnavailable"),
-        message: clientText(locale.language, "askUpdate")
+        message: clientText(locale.language, "askUpdate"),
+        action: { href: base, label: clientText(locale.language, "backToReports") }
       }),
       404
     );

@@ -554,6 +554,25 @@ test("printed reports let long sections break between rows and show page paths",
   assert.match(print, /\.pages-table td \.cl-old \{ display: none; \}/);
   assert.match(print, /\.pages-table td \.nl-only \{ display: inline; \}/);
   assert.match(print, /\.pages-table \.cl-num \{ text-align: end;/);
+  assert.match(
+    print,
+    /\.pages-table tbody tr:nth-last-child\(-n \+ 2\) \{ break-before: avoid; \}/,
+    "the last rows stay with the table instead of sitting alone on a page"
+  );
+  assert.match(print, /\.section-title \{ break-inside: avoid; \}/, "an eyebrow never sits alone under its page");
+  assert.match(print, /\.meta-grid\.cl-history \{ grid-template-columns: repeat\(5, minmax\(0, 1fr\)\); \}/);
+  const history = buildWhiteLabelReportHtml({
+    report: { ...report, reportDelta: { status: "ready", summary: { scoreDelta: 5 } } },
+    branding
+  });
+  assert.match(history, /<div class="meta-grid cl-history">/);
+  const phone = history.slice(history.indexOf("@media screen and (max-width: 780px)"));
+  assert.match(phone, /\.meta-grid\.cl-history \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}/);
+  assert.match(phone, /\.cl-history \.metric \{ grid-column: span 2; \}/);
+  assert.match(phone, /\.cl-history \.metric:nth-child\(n \+ 4\) \{ grid-column: span 3; \}/, "phones show 3 then 2");
+  assert.match(CLIENT_LOOK_CSS, /\.meta-grid\.cl-history \{ grid-template-columns: repeat\(5, minmax\(0, 1fr\)\); \}/);
+  const newPhone = CLIENT_LOOK_CSS.slice(CLIENT_LOOK_CSS.indexOf("@media screen and (max-width: 780px)"));
+  assert.match(newPhone, /\.meta-grid\.cl-history \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}/);
 });
 
 test("client form errors sit under the field, are announced and mark the field invalid", () => {
@@ -603,6 +622,19 @@ test("portal pages call themselves the client portal, not a report", async () =>
   assert.match(de, /<span class="nl-only">Kundenportal<\/span>/);
   const gone = portalMessageHtml({ branding: plain, title: "Gone", message: "Ask.", label: "Proposal" });
   assert.match(gone, /<span class="nl-only">Proposal<\/span>/);
+  assert.doesNotMatch(gone, /class="cl-again"/, "pages without a way back add no link");
+  const back = portalMessageHtml({ branding: plain, title: "Gone", message: "Ask.", action: { href: "/portal/x" } });
+  assert.match(back, /<p>Ask\.<\/p><p class="cl-again"><a href="\/portal\/x">Back to your reports<\/a><\/p>/);
+  const backDe = portalMessageHtml({
+    branding: plain,
+    title: "Gone",
+    message: "Ask.",
+    locale: { language: "de" },
+    action: { href: "/portal/x" }
+  });
+  assert.match(backDe, />Zurück zu Ihren Berichten<\/a>/);
+  assert.equal(clientText("en", "reportUnavailable"), "This report isn’t available");
+  assert.equal(clientText("de", "reportUnavailable"), clientText("de", "goneTitle"));
 });
 
 test("phones get a full-width Book a call button and domains that don't split at the dot", () => {
@@ -641,17 +673,21 @@ test("shared report links carry an agency-branded preview card, and locked ones 
   assert.doesNotMatch(noLogo, /og:image|og:url/, "relative logos and unknown origins are left out");
   const de = buildWhiteLabelReportHtml({ report, branding, share, locale: { language: "de" } });
   assert.match(de, /<meta property="og:title" content="SEO-Auditbericht für acme\.example" \/>/);
-  for (const locked of [
-    buildWhiteLabelReportHtml({ report, branding: brand, share, locked: true }),
-    buildWhiteLabelReportHtml({ report, branding: brand, share, locked: true, gone: true, error: "Gone." })
-  ]) {
-    const meta = locked
-      .slice(0, locked.indexOf("</head>"))
+  const metaOf = (html) =>
+    html
+      .slice(0, html.indexOf("</head>"))
       .match(/<meta (property="og|name="twitter)[^>]*>/g)
       .join("\n");
+  const locked = metaOf(buildWhiteLabelReportHtml({ report, branding: brand, share, locked: true }));
+  const gone = metaOf(
+    buildWhiteLabelReportHtml({ report, branding: brand, share, locked: true, gone: true, error: "Gone." })
+  );
+  for (const meta of [locked, gone]) {
     assert.match(meta, /og:title" content="SEO audit report"/);
-    assert.match(meta, /og:description" content="A report shared by Northlight Digital\."/);
     assert.doesNotMatch(meta, /acme|Acme|71/);
     assert.match(meta, /twitter:card/);
   }
+  assert.match(locked, /og:description" content="A report shared by Northlight Digital\."/);
+  assert.match(gone, /og:description" content="This report isn’t available"/, "a dead link's card says it is dead");
+  assert.doesNotMatch(gone, /A report shared by/);
 });

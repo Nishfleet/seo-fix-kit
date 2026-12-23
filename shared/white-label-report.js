@@ -115,7 +115,12 @@ export function buildWhiteLabelReportHtml({
       title: t("goneEyebrow"),
       branding: cleanBrand,
       language: t.language,
-      social: lockedSocial,
+      social: socialMeta({
+        branding: cleanBrand,
+        title: t("reportLabel"),
+        description: t("goneTitle"),
+        url: reportUrl
+      }),
       body: `
         <main class="shell locked-shell">
           ${brandHeader(cleanBrand, t)}
@@ -601,14 +606,22 @@ function fullHtml({ title, branding, body, language = "en", social = "" }) {
         .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .password-form div { flex-direction: column; }
       }
+      @media screen and (max-width: 780px) {
+        .meta-grid.cl-history { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+        .cl-history .metric { grid-column: span 2; }
+        .cl-history .metric:nth-child(n + 4) { grid-column: span 3; }
+      }
       @media print {
         :root { background: #fff; }
         .shell { margin: 0; max-width: none; min-height: 0; padding: 0; }
         .print-hidden { display: none !important; }
         .section-title, h2, h3 { break-after: avoid; }
+        .section-title { break-inside: avoid; }
         .section { break-inside: avoid; }
         .section:has(table, .finding-list) { break-inside: auto; }
         tr, .finding { break-inside: avoid; }
+        .pages-table tbody tr:nth-last-child(-n + 2) { break-before: avoid; }
+        .meta-grid.cl-history { grid-template-columns: repeat(5, minmax(0, 1fr)); }
         .pages-table td .cl-old { display: none; }
         .pages-table td .nl-only { display: inline; }
         .pages-table .cl-num { text-align: end; white-space: nowrap; }
@@ -800,7 +813,7 @@ function reportDeltaSection(delta = {}) {
         <h2>${summary.scoreDelta > 0 ? `Score improved by ${escapeHtml(String(summary.scoreDelta))} points` : summary.scoreDelta < 0 ? `Score dropped by ${escapeHtml(String(Math.abs(summary.scoreDelta)))} points` : "Score unchanged since the last audit"}</h2>
       </div>
       <p>Compared with the last saved audit of this site.</p>
-      <div class="meta-grid">
+      <div class="meta-grid cl-history">
         ${metric("Score change", signed(summary.scoreDelta || 0))}
         ${metric("Issue change", signed(summary.issuesDelta || 0))}
         ${metric("Fixed", summary.fixedIssuesCount || 0)}

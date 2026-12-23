@@ -462,9 +462,13 @@ export function portalMessageHtml({
   message,
   locale = null,
   label = "",
-  social = null
+  social = null,
+  action = null
 }) {
   const t = clientTranslator(locale?.language);
+  const link = action?.href
+    ? `<p class="cl-again"><a href="${escapeHtml(action.href)}">${escapeHtml(action.label || t("backToReports"))}</a></p>`
+    : "";
   return page({
     title,
     branding,
@@ -472,7 +476,7 @@ export function portalMessageHtml({
     t,
     label: label || t("clientPortal"),
     social,
-    body: `<section class="section cl-message"><div class="section-title"><h2>${escapeHtml(title)}</h2></div><p>${escapeHtml(message)}</p></section>`
+    body: `<section class="section cl-message"><div class="section-title"><h2>${escapeHtml(title)}</h2></div><p>${escapeHtml(message)}</p>${link}</section>`
   });
 }
 
