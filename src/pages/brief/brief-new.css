@@ -67,6 +67,11 @@
     padding: 16px 16px 40px;
   }
 
+  :root[data-look="new"] .shared-brief-gone .shared-brief-head {
+    justify-content: flex-start;
+    justify-self: stretch;
+  }
+
   :root[data-look="new"] .shared-brief-unavailable {
     border: 0;
     box-shadow: none;

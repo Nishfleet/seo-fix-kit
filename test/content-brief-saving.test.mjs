@@ -19,6 +19,7 @@ import {
   shareBrief
 } from "../worker/lib/content-briefs.js";
 import { createContentBrief } from "../worker/routes/content-score.js";
+import { clientText } from "../shared/client-locale.js";
 import { getSharedBrief, getSharedBriefDrafts, saveSharedBriefDraft } from "../worker/routes/content-briefs.js";
 import { moveAccountEmail } from "../worker/lib/email-change.js";
 import { createTestD1 } from "./support/d1.mjs";
@@ -180,7 +181,21 @@ test("a brief whose report lost its plan says sharing is paused, without repeati
   const { share } = await shareBrief(env, OWNER, brief.id, "view", { reportId: "r1" });
   const lapsed = await getSharedBrief(shareRequest(share.token), env);
   assert.equal(lapsed.status, 402);
-  assert.equal((await lapsed.json()).error, "Sharing for this brief is paused. Ask the sender for a new link.");
+  const body = await lapsed.json();
+  assert.equal(body.error, "Sharing for this brief is paused. Ask the sender for a new link.");
+  assert.equal(body.reason, "paused");
+  assert.equal(body.language, "en", "the owner is known, so the page gets the client language");
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO workspace_settings (owner_email, language, created_at, updated_at) VALUES (?, 'de', '', '')`
+  )
+    .bind(OWNER.toLowerCase())
+    .run();
+  const german = await (await getSharedBrief(shareRequest(share.token), env)).json();
+  assert.equal(german.language, "de");
+  assert.equal(german.error, clientText("de", "briefPaused"));
+  assert.match(german.error, /Freigabe dieses Briefings ist pausiert/);
+  const gone = await (await getSharedBrief(shareRequest("b".repeat(40)), env)).json();
+  assert.deepEqual(gone, { error: clientText("en", "briefGone"), reason: "gone" }, "no owner, so the page picks");
 });
 
 test("a full list drops old idle briefs, never shared ones, and dropped briefs still open by id or link", async () => {

@@ -10,6 +10,7 @@ import "../../app.css";
 import { formatDay } from "../../lib/format.js";
 import { useNewLook } from "../../lib/new-look.js";
 import "./brief-new.css";
+import { languageDirection } from "../../../shared/report-language.js";
 
 const SAVE_DELAY_MS = 1500;
 
@@ -17,13 +18,39 @@ const writerWho = (by) =>
   by === "writer" ? "Another writer on this link" : by === "api" ? "A plugin or the API" : "The person who shared this";
 const versionWho = (by) => (by === "writer" ? "Writer" : by === "api" ? "Plugin or API" : "Owner");
 
+const browserLanguages = () =>
+  (typeof navigator === "undefined" ? [] : navigator.languages || [navigator.language]).map(
+    (code) => String(code || "").split("-")[0]
+  );
+
+async function goneState(payload = {}, error = "") {
+  const { PAGE_EN, PAGE_STRINGS } = await import("../../../shared/client-page-strings.js");
+  const language =
+    [payload.language, ...browserLanguages()].find((code) => code === "en" || Object.hasOwn(PAGE_STRINGS, code)) ||
+    "en";
+  const text = (key) => PAGE_STRINGS[language]?.[key] ?? PAGE_EN[key];
+  const message =
+    payload.reason === "paused" ? text("briefPaused") : payload.reason === "gone" || !error ? text("briefGone") : error;
+  return {
+    status: "error",
+    error: message,
+    gone: { language, label: text("sharedBrief"), title: text("briefNotFound") },
+    data: null
+  };
+}
+
 const tokenFromPath = (pathname) => pathname.match(/^\/beta\/brief\/([a-f0-9]{40})\/?$/)?.[1] || "";
 
 export default function SharedBrief({ pathname }) {
   const token = tokenFromPath(pathname);
   const base = `/api/brief-shares/${token}`;
   const newLook = useNewLook();
-  const [state, setState] = useState({ status: token ? "loading" : "error", error: "", data: null });
+  const [state, setState] = useState({
+    status: "loading",
+    error: "",
+    gone: { language: "en", label: "", title: "" },
+    data: null
+  });
   const [draft, setDraft] = useState({ title: "", body: "" });
   const [saved, setSaved] = useState("");
   const lastSaved = useRef("");
@@ -36,21 +63,20 @@ export default function SharedBrief({ pathname }) {
   const editable = data?.mode === "edit";
 
   useEffect(() => {
-    if (!token) return;
+    if (!token) {
+      goneState().then(setState);
+      return;
+    }
     apiRequest(base).then(({ ok, payload }) => {
       if (!ok || !payload.ok) {
-        setState({
-          status: "error",
-          error: apiErrorMessage(payload, "This brief didn’t load. Try again."),
-          data: null
-        });
+        goneState(payload, apiErrorMessage(payload, "This brief didn’t load. Try again.")).then(setState);
         return;
       }
       const start = { title: payload.draft?.title || "", body: payload.draft?.body || "" };
       lastSaved.current = JSON.stringify(start);
       serverAt.current = payload.draft?.updatedAt ?? null;
       setDraft(start);
-      setState({ status: "ready", error: "", data: payload });
+      setState((current) => ({ ...current, status: "ready", error: "", data: payload }));
     });
   }, [base, token]);
 
@@ -113,7 +139,10 @@ export default function SharedBrief({ pathname }) {
   }
 
   return (
-    <main className={`beta-shell shared-brief${state.status === "error" ? " shared-brief-gone" : ""}`}>
+    <main
+      className={`beta-shell shared-brief${state.status === "error" ? " shared-brief-gone" : ""}`}
+      {...(state.status === "error" ? { lang: state.gone.language, dir: languageDirection(state.gone.language) } : {})}
+    >
       <header className="shared-brief-head">
         {state.status === "error" ? (
           <a className="shared-brief-lockup" href="/">
@@ -122,7 +151,7 @@ export default function SharedBrief({ pathname }) {
             </span>
             <span>
               <strong>SEO Fix Kit</strong>
-              <span>Shared brief</span>
+              <span>{state.gone.label}</span>
             </span>
           </a>
         ) : (
@@ -134,15 +163,13 @@ export default function SharedBrief({ pathname }) {
       </header>
       {state.status === "error" && newLook ? (
         <section className="shared-brief-unavailable">
-          <h1>This brief isn’t available</h1>
-          <p role="status">{state.error || "This link isn’t right. Ask the sender for a new one."}</p>
+          <h1>{state.gone.title}</h1>
+          <p role="status">{state.error}</p>
         </section>
       ) : state.status === "error" ? (
         <section className="app-card shared-brief-error">
-          <h1>This brief isn’t available</h1>
-          <StatusMessage tone="error">
-            {state.error || "This link isn’t right. Ask the sender for a new one."}
-          </StatusMessage>
+          <h1>{state.gone.title}</h1>
+          <StatusMessage tone="error">{state.error}</StatusMessage>
         </section>
       ) : (
         <section className="app-card content-editor">

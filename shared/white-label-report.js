@@ -335,13 +335,7 @@ export function buildWhiteLabelReportHtml({
           ${topFindings.length ? `<div class="finding-list">${topFindings.map((finding) => findingItem(finding, t)).join("")}</div>` : `<p class="muted">${escapeHtml(t("noFindings"))}</p>`}
         </section>
 
-        <section class="section">
-          <div class="section-title">
-            <p class="eyebrow cl-old">${escapeHtml(t("coverage"))}</p>
-            <h2>${escapeHtml(t("pagesChecked"))}</h2>
-          </div>
-          ${pagesTable(report.pageSummaries?.length ? report.pageSummaries : report.pages || [], t)}
-        </section>
+        ${pagesSection(report.pageSummaries?.length ? report.pageSummaries : report.pages || [], t)}
 
         ${reportFooterHtml(cleanBrand, t, crawlDay)}
       </main>
@@ -1626,8 +1620,18 @@ function defaultFindingAcceptanceCheck(finding = {}) {
   return "acc_rerun";
 }
 
+function pagesSection(pages, t) {
+  if (!pages.length) return "";
+  return `<section class="section">
+          <div class="section-title">
+            <p class="eyebrow cl-old">${escapeHtml(t("coverage"))}</p>
+            <h2>${escapeHtml(t("pagesChecked"))}</h2>
+          </div>
+          ${pagesTable(pages, t)}
+        </section>`;
+}
+
 function pagesTable(pages, t = clientTranslator("en")) {
-  if (!pages.length) return `<p class="muted">${escapeHtml(t("noPages"))}</p>`;
   const columns = [
     ["colStatus", (page) => String(page.status ?? "")],
     ["colScore", (page) => String(page.score ?? "")],
