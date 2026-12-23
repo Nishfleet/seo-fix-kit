@@ -38,12 +38,13 @@ jobs:
           npx -y wrangler@4 pages deploy --project-name seo-fix-kit-edge --branch main --commit-dirty=true > "$RUNNER_TEMP/deploy.log" 2>&1 || status=$?
           node ../server/deploy-log.mjs "$RUNNER_TEMP/deploy.log"
           exit $status
-      - name: Check the front door answers through the Worker
+      # What the Worker sees through Pages (host, https, country, client IP), health and the webhook
+      # self-test, robots and sitemap, canonicals and sign-in cookies, plus the noindex header on pages.dev.
+      - name: Check the site through the front door
         run: |
           for i in 1 2 3 4 5 6; do
             code=$(curl -s -o /dev/null -w '%{http_code}' https://seo-fix-kit-edge.pages.dev/robots.txt) && [ "$code" = 200 ] && break
             sleep 10
           done
-          echo "robots.txt: $code"
-          curl -sI https://seo-fix-kit-edge.pages.dev/ | grep -i '^x-robots-tag' || { echo "::error::noindex header missing"; exit 1; }
-          [ "$code" = 200 ]
+          curl -sI https://seo-fix-kit-edge.pages.dev/ | grep -qi '^x-robots-tag: noindex' || { echo "::error::noindex header missing"; exit 1; }
+          node server/front-door-check.mjs https://seo-fix-kit-edge.pages.dev --pages
