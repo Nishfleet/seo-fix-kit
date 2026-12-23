@@ -59,7 +59,10 @@ function visibleText(html) {
     const tag = part.slice(0, end).trim().toLowerCase();
     const name = tag.replace(/^\//, "").split(/[\s/]/)[0];
     if (skip) {
-      if (tag.startsWith("/") && name === skip) skip = "";
+      if (tag.startsWith("/") && name === skip) {
+        skip = "";
+        out += ` ${part.slice(end + 1)}`;
+      }
       continue;
     }
     if (name === "style" || name === "script") {
