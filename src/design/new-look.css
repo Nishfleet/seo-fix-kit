@@ -1656,32 +1656,3 @@
   margin-bottom: 14px;
   width: fit-content;
 }
-
-/* Disclosure rows: no browser triangle, a quiet plus or minus at the end instead. */
-:root[data-look="new"] .sites-accounts > summary {
-  align-items: center;
-  color: var(--ink);
-  cursor: pointer;
-  display: flex;
-  font-size: 14px;
-  font-weight: 500;
-  gap: 8px;
-  list-style: none;
-  min-height: 32px;
-  width: fit-content;
-}
-
-:root[data-look="new"] .sites-accounts > summary::-webkit-details-marker {
-  display: none;
-}
-
-:root[data-look="new"] .sites-accounts > summary::after {
-  color: var(--ink-3);
-  content: "+";
-  font-size: 16px;
-  font-weight: 400;
-}
-
-:root[data-look="new"] .sites-accounts[open] > summary::after {
-  content: "\2212";
-}
