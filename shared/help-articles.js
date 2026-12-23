@@ -275,7 +275,7 @@ export const HELP_ARTICLES = [
     body: [
       `Each link has its own **PDF** and **Revoke** buttons and shows when it was last viewed. A report holds ${BETA_AGENCY_LIMITS.clientLinksPerReport} client links, or ${PAID_AGENCY_LIMITS.clientLinksPerReport} with Agency Workspace.`,
       "The report header also has **Copy link**, **Download PDF** and **Download brief** (Markdown for a developer or an AI assistant).",
-      "**Download CSV** on the Problems tab exports the problems you have filtered to.",
+      "**Download CSV** on the To fix tab exports the problems you have filtered to.",
       "A link stops working when it expires, when you revoke it, or when the report itself expires.",
       "Without Agency Workspace, client links and PDFs carry SEO Fix Kit branding. See [White label your reports](/docs/agency-white-label)."
     ],

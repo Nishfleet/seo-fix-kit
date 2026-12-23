@@ -228,9 +228,7 @@ function ReportsPageToday({ accountData, message, status, onRetry }) {
               ))}
             </div>
           ) : (
-            <EmptyState icon="wrench">
-              No Fix Packs yet. You can buy one from the Problems tab of any report.
-            </EmptyState>
+            <EmptyState icon="wrench">No Fix Packs yet. You can buy one from the To fix tab of any report.</EmptyState>
           )}
         </section>
       )}

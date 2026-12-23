@@ -7606,6 +7606,15 @@
   margin: 0;
 }
 
+/* Phones: one site per line, so the checkboxes line up in a column instead of wrapping two to a row by name length. */
+@media (max-width: 860px) {
+  .webhook-sites {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+}
+
 /* Push notifications card */
 .push-kinds {
   border: 0;

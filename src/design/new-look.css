@@ -2231,7 +2231,8 @@
 }
 
 /* Phone More sheet: the account email wraps instead of being cut, and Sign out (a button) never underlines like a
-   text link. */
+   text link. The hover rule outranks the shell's .text-button hover underline, which a pointer resting where the
+   More tab was would otherwise trigger. */
 @media (max-width: 860px) {
   :root[data-look="new"] .app-more-who .app-account-email {
     overflow-wrap: anywhere;
@@ -2239,7 +2240,7 @@
   }
 
   :root[data-look="new"] .app-more-nav :is(a, button),
-  :root[data-look="new"] .app-more-nav :is(a, button):hover {
+  :root[data-look="new"] .app-shell .app-more-nav :is(a, .text-button):hover:not(:disabled) {
     text-decoration: none;
   }
 }
