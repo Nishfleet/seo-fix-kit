@@ -79,3 +79,46 @@ test("in the new look the keyboard shows where focus is and arrow keys move betw
   await page.keyboard.press("ArrowRight");
   await expect(general).toBeFocused();
 });
+
+test("in the new look closing a dialog or form puts keyboard focus back where it was", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  test.skip(isMobile, "keyboard focus is a desktop path");
+  const email = uniqueEmail(testInfo, "focus-back");
+  await page.addInitScript(() => localStorage.setItem("seofixkit-look", "new"));
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+
+  const search = page.getByRole("button", { name: /Search sites, reports and pages/ });
+  await search.focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page
+      .getByRole("combobox")
+      .or(page.getByRole("textbox", { name: /Jump to/ }))
+      .first()
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeFocused();
+
+  const help = page.getByRole("button", { name: "Help" });
+  await help.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(help).toBeFocused();
+
+  await page.goto("/beta/developers");
+  const create = page.getByRole("button", { name: "Create API key" });
+  await expect(create).toBeEnabled();
+  await create.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Access")).toBeFocused();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(create).toBeFocused();
+});
