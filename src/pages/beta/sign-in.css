@@ -44,6 +44,13 @@
   grid-template-columns: repeat(3, 5px);
 }
 
+.signin-plain .signin-tile {
+  display: block;
+  flex: none;
+  height: 24px;
+  width: 24px;
+}
+
 .signin-plain .signin-mark i {
   background: var(--ink);
   border-radius: 1px;

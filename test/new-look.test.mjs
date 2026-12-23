@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { resolveLook } from "../src/lib/new-look.js";
+import { reportsKeptFor } from "../src/lib/reports-kept.js";
 import {
   bandFromCounts,
   bandFromPages,
@@ -90,4 +91,22 @@ test("a phone tab row knows which ends still hide tabs and how far to centre the
   assert.equal(stripEdges({ scrollLeft: -300, scrollWidth: 600, clientWidth: 300, rtl: true }), "start");
   assert.equal(centreOffset({ left: 0, width: 300 }, { left: 400, width: 100 }), 300);
   assert.equal(centreOffset({ left: 0, width: 300 }, { left: 100, width: 100 }), 0);
+});
+
+test("the Reports footer names how long reports are kept only when no listed report is older than that", () => {
+  const now = Date.parse("2026-12-23T12:00:00Z");
+  const report = (created, days) => ({
+    createdAt: new Date(Date.parse(created)).toISOString(),
+    expiresAt: new Date(Date.parse(created) + days * 86_400_000).toISOString()
+  });
+  assert.equal(
+    reportsKeptFor([report("2026-12-22", 30), report("2026-12-01", 30)], now),
+    "New reports are kept for 30 days."
+  );
+  assert.equal(reportsKeptFor([report("2026-12-22", 30), report("2026-10-06", 30)], now), "");
+  assert.equal(
+    reportsKeptFor([report("2026-12-22", 365), report("2026-10-06", 365)], now),
+    "New reports are kept for 12 months."
+  );
+  assert.equal(reportsKeptFor([], now), "");
 });

@@ -136,7 +136,7 @@ export default function AgencyPage() {
           )
         }
       />
-      {clients.isPending && <SkeletonRows rows={3} label="Loading clients" />}
+      {clients.isPending && (look ? <ClientsLoading /> : <SkeletonRows rows={3} label="Loading clients" />)}
       {clients.isError && <LoadError message={clients.error.message} onRetry={() => clients.refetch()} />}
       {clients.data && !clients.data.unlocked && <LockedCard />}
       {data && (
@@ -557,6 +557,45 @@ function SortHead({ label, field, sort, onSort, className }) {
   );
 }
 
+function ClientsLoading() {
+  const bar = (className = "") => <span className={`nl-loading-bar agency-nl-bar ${className}`} />;
+  return (
+    <div aria-busy="true" aria-label="Loading clients" className="agency-nl-loading" role="status">
+      <div aria-hidden="true" className="agency-nl-loading-tabs">
+        {["Clients", "Prospects", "Proposals", "Lead widget"].map((label) => (
+          <span key={label}>{label}</span>
+        ))}
+      </div>
+      <table aria-hidden="true" className="nl-table agency-nl-table agency-nl-clients">
+        <thead>
+          <tr>
+            <th className="agency-nl-client">Client</th>
+            <th className="nl-num agency-nl-score">Score</th>
+            <th className="agency-nl-trend">Trend</th>
+            <th className="nl-num agency-nl-change">Change</th>
+            <th className="agency-nl-date">Last audit</th>
+            <th className="agency-nl-portal">Portal</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[44, 32, 50, 38].map((width) => (
+            <tr key={width}>
+              <td className="agency-nl-client">
+                <span className="nl-loading-bar agency-nl-bar" style={{ width: `${width}%` }} />
+              </td>
+              <td className="nl-num agency-nl-score">{bar("agency-nl-bar-short")}</td>
+              <td className="agency-nl-trend">{bar("agency-nl-bar-trend")}</td>
+              <td className="nl-num agency-nl-change">{bar("agency-nl-bar-short")}</td>
+              <td className="agency-nl-date">{bar("agency-nl-bar-date")}</td>
+              <td className="agency-nl-portal">{bar("agency-nl-bar-date")}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function moveFocus(event) {
   const step = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[event.key];
   if (!step || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -571,11 +610,12 @@ function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = n
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div className="agency-nl-scroll" onKeyDown={moveFocus}>
-      <table aria-label={label} className="nl-table agency-nl-table">
+      <table aria-label={label} className="nl-table agency-nl-table agency-nl-clients">
         <thead>
           <tr>
             <th className="agency-nl-client" scope="col">
               Client
+              {onSort && !sort && <span className="agency-nl-order"> · needing attention first</span>}
             </th>
             <SortHead className="nl-num agency-nl-score" field="score" label="Score" onSort={onSort} sort={sort} />
             <th className="agency-nl-trend" scope="col">
@@ -737,7 +777,7 @@ function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevio
           {typeof client.scoreChange === "number" && client.scoreChange !== 0 && (
             <span className={client.scoreChange > 0 ? "agency-rise" : "agency-drop"}>
               {client.scoreChange > 0 ? "+" : "−"}
-              {Math.abs(client.scoreChange)} since the audit before
+              {Math.abs(client.scoreChange)} since the last check
             </span>
           )}
         </div>
@@ -747,8 +787,10 @@ function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevio
           {client.awaitingApproval && (
             <p className="agency-panel-line">{`The report from ${shortDate(client.awaitingApproval.since || client.lastAuditAt)} waits for your approval before it emails out.`}</p>
           )}
-          {typeof implementation?.rate === "number" && (
-            <p className="agency-panel-line">{`${implementation.shipped} of ${plural(implementation.recommended, "page problem")} found since ${shortDate(implementation.from)} ${implementation.shipped === 1 ? "is" : "are"} fixed.`}</p>
+          {typeof client.toFix === "number" && (
+            <p className="agency-panel-line">
+              {`${plural(client.toFix, "problem")} to fix${typeof client.fixedSinceLast === "number" ? ` · ${client.fixedSinceLast} fixed since the last check` : ""}.`}
+            </p>
           )}
         </>
       ) : (
@@ -899,11 +941,11 @@ function PanelScore({ client }) {
       <div className="agency-nl-figure">
         <span className="agency-nl-caption">Score</span>
         <span className="agency-nl-value">
-          {client.lastNotScored ? "Not scored" : (client.lastScore ?? "—")}
+          {client.lastNotScored ? "Not scored" : (client.lastScore ?? "–")}
           {change !== null && change !== 0 && (
             <span
               className={`agency-nl-delta${change < 0 ? " nl-bad" : ""}`}
-            >{`${signed(change)} since the audit before`}</span>
+            >{`${signed(change)} since the last check`}</span>
           )}
         </span>
         {client.lastNotScored && <span className="agency-nl-caption">The last audit reached an error page.</span>}
@@ -1457,22 +1499,36 @@ function nextStepLine(row) {
     : `Next step by ${shortDate(row.nextStepOn)}`;
 }
 
-function ProposalStep({ row, fallback = "" }) {
+function proposalStep(row) {
   const day = shownNextStepOn(row);
-  const text =
-    row.answer === "yes"
-      ? "Client said yes"
-      : row.answer === "no"
-        ? "Client said no"
-        : day
-          ? `${row.followUpDue ? "No answer by" : "Next step by"} ${shortDate(day)}`
-          : "";
-  if (!row.followUpDue && !text && !fallback) return null;
+  return row.answer === "yes"
+    ? "Client said yes"
+    : row.answer === "no"
+      ? "Client said no"
+      : day
+        ? `${row.followUpDue ? "No answer by" : "Next step by"} ${shortDate(day)}`
+        : "";
+}
+
+function ProposalStatus({ row, phone = false }) {
+  const step = proposalStep(row);
+  const due = row.followUpDue && <span className="agency-nl-pill-due">Follow up</span>;
+  if (phone) {
+    return (
+      <span className="agency-nl-due">
+        {due}
+        {[proposalSent(row), step].filter(Boolean).join(" · ")}
+      </span>
+    );
+  }
   return (
-    <span className="agency-nl-due">
-      {row.followUpDue && <span className="agency-nl-pill-due">Follow up</span>}
-      {text || (row.followUpDue ? "" : fallback)}
-    </span>
+    <>
+      <span className="agency-nl-status">
+        {due}
+        {proposalSent(row)}
+      </span>
+      {step && <span className="agency-nl-due">{step}</span>}
+    </>
   );
 }
 
@@ -1649,7 +1705,7 @@ function ProposalsNew() {
                 <span className="agency-nl-host">{`${plural(row.items, "fix", "fixes")} priced`}</span>
                 <span className="agency-nl-phone-sub">
                   {`${row.clientName || row.host} · ${row.price} ${row.billing}`}
-                  <ProposalStep fallback={proposalSent(row)} row={row} />
+                  <ProposalStatus phone row={row} />
                 </span>
               </td>
               <td className="agency-nl-cell-cut">{row.clientName || row.host}</td>
@@ -1657,8 +1713,7 @@ function ProposalsNew() {
                 {row.price} <span className="agency-nl-muted">{row.billing}</span>
               </td>
               <td className="agency-nl-date">
-                {proposalSent(row)}
-                <ProposalStep row={row} />
+                <ProposalStatus row={row} />
               </td>
               <td className="agency-nl-actions">
                 <span className="agency-nl-rowactions">
@@ -1782,6 +1837,11 @@ function WidgetNew() {
         <div>
           <h3 id="agency-widget-title">Widget</h3>
           <p>An audit box on your site that turns visitors into leads.</p>
+          <p className="agency-nl-switch-state">
+            {widget.data.active
+              ? "On. Visitors can run an audit from the box on your site."
+              : "Off. Visitors can't run an audit from the box."}
+          </p>
         </div>
         <div className="agency-nl-setting-control">
           <button
@@ -1808,16 +1868,22 @@ function WidgetNew() {
           <h3>Problems it shows</h3>
           <p>Pick the areas you sell. With none picked, visitors see their biggest problems from any area.</p>
         </div>
-        <fieldset className="agency-nl-setting-control agency-nl-areas" disabled={save.isPending}>
-          <legend className="nl-visually-hidden">Areas the widget shows</legend>
-          {widget.data.allAreas.map((area) => (
-            <label key={area}>
-              <input checked={chosen.has(area)} onChange={() => toggle(area)} type="checkbox" />
-              {area}
-            </label>
-          ))}
+        <div className="agency-nl-setting-control">
+          <div className="agency-nl-area-groups">
+            {areaGroups(widget.data.allAreas).map(({ title, areas }) => (
+              <fieldset className="agency-nl-areas" disabled={save.isPending} key={title}>
+                <legend>{title}</legend>
+                {areas.map((area) => (
+                  <label key={area}>
+                    <input checked={chosen.has(area)} onChange={() => toggle(area)} type="checkbox" />
+                    {area}
+                  </label>
+                ))}
+              </fieldset>
+            ))}
+          </div>
           {save.error && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
-        </fieldset>
+        </div>
       </div>
       <div className="agency-nl-setting">
         <div>
@@ -1836,6 +1902,19 @@ function WidgetNew() {
       </div>
     </div>
   );
+}
+
+const AREA_GROUPS = [
+  { title: "Getting found", areas: ["Indexing", "Search snippets", "Google listings", "Structured data", "Links"] },
+  { title: "Site health", areas: ["Speed", "Security", "Page structure", "Content quality"] },
+  { title: "AI and ads", areas: ["AI crawler access", "AI answers", "Paid ads"] }
+];
+
+function areaGroups(all) {
+  const known = new Set(AREA_GROUPS.flatMap((group) => group.areas));
+  const groups = AREA_GROUPS.map((group) => ({ ...group, areas: group.areas.filter((area) => all.includes(area)) }));
+  const rest = all.filter((area) => !known.has(area));
+  return [...groups, { title: "Other", areas: rest }].filter((group) => group.areas.length);
 }
 
 function AccessChecklist({ host, items }) {

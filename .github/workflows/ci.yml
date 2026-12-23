@@ -107,6 +107,45 @@ jobs:
             test-results-quarantine/
           retention-days: 7
 
+  # A pull request's new or changed e2e tests run five times over, four at once, before they can merge, so a test
+  # that only passes now and then is caught on its own PR instead of failing other people's queue runs.
+  e2e-changed:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Find the changed tests
+        id: changed
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          node e2e/changed-tests.mjs "$BASE" > "$RUNNER_TEMP/changed.txt"
+          echo "count=$(wc -l < "$RUNNER_TEMP/changed.txt")" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/changed.txt"
+      - if: steps.changed.outputs.count != '0'
+        run: npx playwright install chromium
+      - if: steps.changed.outputs.count != '0'
+        run: npm run build
+      - if: steps.changed.outputs.count != '0'
+        run: xargs -a "$RUNNER_TEMP/changed.txt" npx playwright test --repeat-each=5
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-changed
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
   # Lab timing budgets: /, /check, /pricing and /tools on a throttled phone must stay
   # under the LCP, TBT and CLS budgets in e2e/perf-budgets.json.
   perf:
@@ -135,16 +174,19 @@ jobs:
   # The job name check is the required check; it passes only when every gate passed.
   check:
     if: always()
-    needs: [static, unit, e2e, perf]
+    needs: [static, unit, e2e, perf, e2e-changed]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every gate passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          RESULTS: ${{ needs.static.result }} ${{ needs.unit.result }} ${{ needs.e2e.result }} ${{ needs.perf.result }}
+          CHANGED: ${{ needs.e2e-changed.result }}
         run: |
-          echo "static unit e2e perf: $RESULTS"
+          echo "static unit e2e perf: $RESULTS; changed e2e tests repeated: $CHANGED"
           for r in $RESULTS; do [ "$r" = success ] || { echo "::error::a gate did not pass ($r)"; exit 1; }; done
+          # The repeat run is for pull requests only; the merge queue and main skip it.
+          [ "$CHANGED" = success ] || [ "$CHANGED" = skipped ] || { echo "::error::a changed e2e test failed when repeated ($CHANGED)"; exit 1; }
 
   dependency-review:
     # GitHub's own check: fails a PR that adds a dependency with a known vulnerability.

@@ -309,10 +309,45 @@
       document.addEventListener("click", (event) => {
         if (event.target.closest("button")) lastButton = event.target.closest("button");
       });
-      const errorText = (error) =>
-        String(error?.message || error || "")
-          .replace(/^\s*(Exception|Error|ScriptError):\s*/i, "")
-          .trim() || "Something went wrong. Try again.";
+      // Apps Script's own errors are written for developers, so each known one gets plain words; the add-on's own
+      // messages pass through; anything else that reads like code gets a plain fallback. The raw error goes to the console.
+      const GENERIC_ERROR = "Something went wrong. Try again.";
+      const APPS_SCRIPT_ERRORS = [
+        [
+          /too many times for one day|Bandwidth quota exceeded/i,
+          "Google's daily limit for this add-on is used up. Try again tomorrow."
+        ],
+        [
+          /too many times in a short time|too many simultaneous|Limit Exceeded:/i,
+          "Google is slowing this add-on down for a moment. Wait a minute, then try again."
+        ],
+        [
+          /Authorization is required|do not have permission to call|PERMISSION_DENIED|requires authorization/i,
+          "Google needs your OK again. Close this sidebar, reopen the add-on and allow it when Google asks."
+        ],
+        [
+          /Address unavailable|DNS error|Timeout: http|Request failed for|NetworkError|Failed to fetch|Connection failure/i,
+          "Can't reach SEO Fix Kit. Try again in a minute."
+        ],
+        [
+          /server error occurred|Service unavailable: |Service error: /i,
+          "Google Docs had a hiccup. Try again in a minute."
+        ],
+        [
+          /Service Documents failed|failed while accessing document|Document is missing|Document is inaccessible/i,
+          "Google Docs couldn't read this document just now. Reload it, then try again."
+        ]
+      ];
+      const LOOKS_RAW =
+        /\b(TypeError|ReferenceError|SyntaxError|RangeError|ScriptError|is not defined|is not a function|Cannot read propert|Cannot call method|undefined|null|line \d+|Unexpected error|Exception)\b/i;
+      const errorText = (error) => {
+        const raw = String(error?.message || error || "").trim();
+        const message = raw.replace(/^\s*(Exception|Error|ScriptError):\s*/i, "").trim();
+        const known = APPS_SCRIPT_ERRORS.find(([pattern]) => pattern.test(raw));
+        const shown = known ? known[1] : !message || LOOKS_RAW.test(message) ? GENERIC_ERROR : message;
+        if (shown !== message) console.error("SEO Fix Kit add-on error:", error);
+        return shown;
+      };
       const fail = (error) => {
         const place = lastButton?.closest(".actions") || $("busy");
         place.after($("error"));

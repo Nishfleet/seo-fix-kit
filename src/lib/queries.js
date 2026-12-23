@@ -12,6 +12,7 @@ export const queryClient = new QueryClient({
 
 export const queryKeys = {
   session: ["session"],
+  pendingConnect: ["pending-connect"],
   account: ["account-summary"],
   accountSecurity: ["account-security"],
   ipAllowlist: ["ip-allowlist"],

@@ -16,11 +16,14 @@ const PAYMENT_TONES = {
 };
 
 const NEW_LOOK_PAYMENT_KINDS = {
-  payment: "Fix Pack",
-  refund: "Fix Pack refund",
-  dispute: "Fix Pack dispute",
-  failed_payment: "Fix Pack, payment failed"
+  payment: "Fix pack",
+  refund: "Fix pack refund",
+  dispute: "Fix pack dispute",
+  failed_payment: "Fix pack, payment failed"
 };
+
+/** @param {string | number | null | undefined} label */
+export const wholeDollars = (label) => String(label ?? "").replace(/(\$[\d,]+)\.00(?!\d)/g, "$1");
 
 const REFUND_LABELS = { refunded: "Refunded", partially_refunded: "Partly refunded" };
 
@@ -39,7 +42,7 @@ async function fetchSubscriptionPayments() {
 function fixPackRow(payment, newLook) {
   const date = payment.disputedAt || payment.refundedAt || payment.paidAt || "";
   const description = newLook
-    ? [NEW_LOOK_PAYMENT_KINDS[payment.type] || "Fix Pack", payment.targetHost].filter(Boolean).join(", ")
+    ? [NEW_LOOK_PAYMENT_KINDS[payment.type] || "Fix pack", payment.targetHost].filter(Boolean).join(", ")
     : [payment.targetHost, payment.displayReference].filter(Boolean).join(" · ");
   return {
     key: `${payment.id}-${payment.type}`,
@@ -122,7 +125,7 @@ export function PaymentHistory({ payments, newLook }) {
                   </>
                 )}
               </span>
-              <span role="cell">{row.amount || "–"}</span>
+              <span role="cell">{(newLook ? wholeDollars(row.amount) : row.amount) || "–"}</span>
               <span role="cell">
                 <Badge tone={PAYMENT_TONES[row.type] || "neutral"}>{row.typeLabel || paymentTypeLabel(row.type)}</Badge>
               </span>

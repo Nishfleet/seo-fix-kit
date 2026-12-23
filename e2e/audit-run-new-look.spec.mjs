@@ -103,3 +103,23 @@ test("in the new look the audit form is 32px on a desktop and 40px with 16px tex
     ]);
   expect(marks.filter((content) => content !== "none")).toHaveLength(1);
 });
+
+test("in the new look opening the audit form keeps its title in view and its selects match the app's", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "audit-form-title");
+  await signIn(page, request, email);
+  for (let day = 0; day < 6; day += 1) {
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score: 70, daysAgo: day, reportUrl: `https://site-${day}.example/` }
+    });
+  }
+  await page.goto("/beta?look=new#new-audit");
+  const title = page.getByRole("heading", { name: "New audit" });
+  await expect(title).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Close" })).toBeInViewport();
+  const select = page.locator("#crawl-depth");
+  expect(await select.evaluate((element) => getComputedStyle(element).appearance)).toBe("none");
+  expect(await select.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("linear-gradient");
+});

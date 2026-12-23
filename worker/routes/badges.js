@@ -1,5 +1,6 @@
 import { escapeHtml } from "../../shared/html.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { CARD_FONT_PATH, cardFontSource } from "../lib/card-font.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { notFoundHtml, publicAssetHead, siteFooter, siteHeader } from "./pages.js";
 
@@ -252,7 +253,8 @@ export function scoreCardHost(host = "") {
   return `${name.slice(0, CARD_HOST_MAX - domain.length - 1)}…${domain}`;
 }
 
-export function scoreCardHtml({ host, points, origin = "https://seofixkit.com" }) {
+/** @param {{ host: string, points: any[], origin?: string, font?: string }} input the site host, its score history, the site origin and the Inter font's source (a data: URL in production) */
+export function scoreCardHtml({ host, points, origin = "https://seofixkit.com", font = "" }) {
   const { latest, first, score, change } = scoreSummary(points);
   const shownHost = scoreCardHost(host);
   const tone = scoreTone(score);
@@ -262,7 +264,7 @@ export function scoreCardHtml({ host, points, origin = "https://seofixkit.com" }
   <head>
     <meta charset="utf-8" />
     <style>
-      @font-face { font-family: "Inter Card"; src: url("${origin}/fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+      @font-face { font-family: "Inter Card"; src: url("${font || `${origin}${CARD_FONT_PATH}`}") format("woff2"); font-weight: 100 900; font-display: block; }
       * { box-sizing: border-box; }
       html, body { margin: 0; width: 1200px; height: 630px; }
       body { background: #f6f4ee; color: #0b0f0d; display: flex; flex-direction: column; font-family: "Inter Card", Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; justify-content: space-between; padding: 64px 72px; }
@@ -401,7 +403,7 @@ async function renderScoreCard(env, html) {
   }
 }
 
-const SCORE_CARD_DESIGN = "4";
+const SCORE_CARD_DESIGN = "5";
 
 export function scoreCardVersion(points = []) {
   let hash = 2166136261;
@@ -428,7 +430,10 @@ export async function serveScoreCard(request, env, params, origin) {
   if (cached?.customMetadata?.version === version) return new Response(cached.body, { headers });
   if (!env.BROWSER) return fallback();
   try {
-    const png = await renderScoreCard(env, scoreCardHtml({ host: badge.target_host, points, origin }));
+    const png = await renderScoreCard(
+      env,
+      scoreCardHtml({ host: badge.target_host, points, origin, font: await cardFontSource(env, origin) })
+    );
     await env.REPORTS?.put(key, png, { httpMetadata: { contentType: "image/png" }, customMetadata: { version } }).catch(
       () => {}
     );

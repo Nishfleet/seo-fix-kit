@@ -83,6 +83,8 @@ const TOOLS_STYLE = `
       .verdict { border-radius: var(--radius-lg); padding: 16px; }
       .verdict-ok { background: var(--success-surface); border: 1px solid var(--line-accent); }
       .verdict-blocked { background: var(--error-surface); border: 1px solid var(--error-line); }
+      .tool-notes:has(.note-warn) ~ .verdict-ok { background: var(--surface); border-color: var(--line); }
+      .tool-notes:has(.note-warn) ~ .verdict-ok .verdict-headline span { display: none; }
       .verdict-headline { color: var(--ink); font-size: 17px; font-weight: 600; margin: 0 0 12px; overflow-wrap: anywhere; }
       .verdict .tool-measure { margin: 0; }
       .tool-stats { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 16px; }

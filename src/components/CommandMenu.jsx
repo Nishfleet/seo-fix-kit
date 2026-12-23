@@ -102,7 +102,22 @@ function jumpItems(account, onReport, clients, look = false) {
       path: report.reportPath || `/beta/reports/${report.id}`
     });
   }
-  for (const site of account?.sites || []) {
+  if (look) {
+    const hosts = new Set([...(account?.sites || []).map((site) => site.host).filter(Boolean), ...latestByHost.keys()]);
+    for (const host of hosts) {
+      if (!host) continue;
+      const latest = latestByHost.get(host);
+      const score = Number.isFinite(Number(latest?.score)) ? ` · score ${latest.score}` : "";
+      items.push({
+        id: `site-${host}`,
+        label: host,
+        hint: `Site${score}`,
+        keywords: "site domain",
+        path: `/beta/sites/${encodeURIComponent(host)}`
+      });
+    }
+  }
+  for (const site of look ? [] : account?.sites || []) {
     if (!site.host) continue;
     const latest = latestByHost.get(site.host);
     items.push({
@@ -142,6 +157,32 @@ function ShortcutSheet() {
   );
 }
 
+function searchTrigger() {
+  const trigger = document.querySelector(".nl-search");
+  return trigger instanceof HTMLElement && trigger.getClientRects().length ? trigger : null;
+}
+
+function placeUnderSearch(dialog) {
+  const trigger = searchTrigger();
+  if (!trigger) return;
+  const box = trigger.getBoundingClientRect();
+  const width = Math.min(Math.max(box.width, 600), window.innerWidth - 32);
+  dialog.style.margin = "0";
+  dialog.style.inset = "auto";
+  dialog.style.top = `${Math.round(box.top)}px`;
+  dialog.style.left = `${Math.round(Math.min(box.left, window.innerWidth - width - 16))}px`;
+  dialog.style.width = `${Math.round(width)}px`;
+  dialog.classList.add("command-nl-anchored");
+}
+
+function backToSearch() {
+  window.requestAnimationFrame(() => {
+    const now = document.activeElement;
+    if (now && now !== document.body && now.isConnected) return;
+    searchTrigger()?.focus();
+  });
+}
+
 export default function CommandMenu({ mode, onClose, onMode }) {
   const dialogRef = useRef(null);
   useRestoreFocus();
@@ -174,16 +215,22 @@ export default function CommandMenu({ mode, onClose, onMode }) {
 
   useEffect(() => {
     const dialog = dialogRef.current;
+    if (look && dialog) placeUnderSearch(dialog);
     if (dialog && !dialog.open) dialog.showModal();
     if (mode === "jump") inputRef.current?.focus();
-  }, [mode]);
+  }, [mode, look]);
+
+  const dismiss = () => {
+    onClose();
+    if (look) backToSearch();
+  };
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    const onBackdrop = (event) => event.target === dialog && onClose();
+    const onBackdrop = (event) => event.target === dialog && dismiss();
     dialog?.addEventListener("click", onBackdrop);
     return () => dialog?.removeEventListener("click", onBackdrop);
-  }, [onClose]);
+  });
 
   function choose(item) {
     if (!item) return;
@@ -215,7 +262,7 @@ export default function CommandMenu({ mode, onClose, onMode }) {
       className={`${mode === "help" ? "command-menu is-help" : "command-menu"}${look ? " command-nl" : ""}`}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        dismiss();
       }}
       ref={dialogRef}
     >

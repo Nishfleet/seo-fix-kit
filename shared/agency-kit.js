@@ -422,6 +422,7 @@ const FIXES_CSS = `<style>
   .portal-fix-actions form { margin: 0; }
   .portal-fix-actions details { flex: 0 1 auto; }
   .portal-fix-actions details[open] { flex: 1 1 220px; }
+  @media (max-width: 480px) { .portal-fix-actions details[open] { flex-basis: 100%; } }
   .portal-fix-actions summary { align-items: center; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); cursor: pointer; display: inline-flex; font-weight: 700; list-style: none; min-height: 44px; padding: 0 16px; }
   .portal-fix-actions summary::-webkit-details-marker { display: none; }
   .portal-reject { display: grid; gap: 8px; margin-top: 10px; max-width: 420px; }

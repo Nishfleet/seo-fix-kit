@@ -307,6 +307,7 @@ export function widgetPageHtml(origin, { id, brand }) {
       button[disabled] { opacity: .7; cursor: progress; }
       .trap { left: -9999px; position: absolute; }
       .error { color: #b42318; font-size: 14px; margin: 10px 0 0; }
+      input + .error { margin: -8px 0 14px; }
       .result { display: grid; gap: 14px; }
       .score { align-items: baseline; display: flex; gap: 8px; }
       .score strong { color: var(--score); font-size: 56px; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1; }
@@ -355,7 +356,10 @@ export function widgetPageHtml(origin, { id, brand }) {
       if ("ResizeObserver" in window) new ResizeObserver(sendHeight).observe(document.documentElement);
       addEventListener("load", sendHeight);
       const EMAIL = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+      const valid = { url: (value) => Boolean(value.trim()), email: (value) => EMAIL.test(value.trim()) };
+      let failed = null;
       const clearInvalid = () => {
+        failed = null;
         for (const input of [form.url, form.email]) {
           input.removeAttribute("aria-invalid");
           input.removeAttribute("aria-describedby");
@@ -367,18 +371,30 @@ export function widgetPageHtml(origin, { id, brand }) {
         error.hidden = false;
         const input = field === "url" || field === "email" ? form[field] : null;
         if (input) {
+          input.after(error);
           input.setAttribute("aria-invalid", "true");
           input.setAttribute("aria-describedby", "error");
+          failed = { input, value: input.value };
           input.focus();
-        }
+        } else form.querySelector("button").after(error);
       };
+      for (const name of ["url", "email"]) {
+        form[name].addEventListener("input", () => {
+          const input = form[name];
+          if (!failed || failed.input !== input) return;
+          if (input.value === failed.value || !valid[name](input.value)) return;
+          clearInvalid();
+          error.hidden = true;
+          error.textContent = "";
+        });
+      }
       const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const button = form.querySelector("button");
         error.hidden = true;
-        if (!form.url.value.trim()) return fail("Enter your website address.", "url");
-        if (!EMAIL.test(form.email.value.trim())) return fail("Enter a valid email address.", "email");
+        if (!valid.url(form.url.value)) return fail("Enter your website address.", "url");
+        if (!valid.email(form.email.value)) return fail("Enter a valid email address.", "email");
         clearInvalid();
         button.disabled = true;
         button.textContent = "Checking your site…";
@@ -496,6 +512,12 @@ export async function showWidgetPage(request, env, params, origin) {
     );
   }
   const brand = await ownerBranding(env, widget.owner_email);
-  const headers = frameableHeaders({ "cache-control": "public, max-age=300" });
-  return new Response(widgetPageHtml(origin, { id: widget.id, brand }), { headers });
+  const html = widgetPageHtml(origin, { id: widget.id, brand });
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(html)));
+  const etag = `W/"${[...digest.slice(0, 12)].map((byte) => byte.toString(16).padStart(2, "0")).join("")}"`;
+  const cache = { "cache-control": "no-cache", etag };
+  const seen = (request.headers.get("if-none-match") || "").split(",").map((tag) => tag.trim());
+  const headers = frameableHeaders(cache);
+  if (seen.includes(etag) || seen.includes(etag.slice(2))) return new Response(null, { status: 304, headers });
+  return new Response(html, { headers });
 }

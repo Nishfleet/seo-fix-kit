@@ -382,10 +382,12 @@ function fullHtml({ title, branding, body, language = "en", social = "" }) {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content="light" />
     ${social}
     <title>${escapeHtml(title)}</title>
     <style>
       :root {
+        color-scheme: light;
         --brand: ${brand.brandColor};
         --accent: ${brand.accentColor};
         --ink: #18212b;

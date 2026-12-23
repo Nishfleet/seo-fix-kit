@@ -108,10 +108,14 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
     await expect(sub).toBeVisible();
     await expect(sub).toContainText("Bright Smile Family Dental · $1,450");
     await expect(sub.locator(".agency-nl-pill-due")).toHaveText("Follow up");
-    await expect(sub).toContainText("No answer by");
+    await expect(sub).toContainText(/(Sent|Opened) \d+ \w+ · No answer by/);
     expect((await sub.boundingBox()).y).toBeGreaterThan((await title.boundingBox()).y);
   } else {
     await expect(row.locator(".agency-nl-phone-sub")).toBeHidden();
+    const status = row.locator("td.agency-nl-date .agency-nl-status");
+    await expect(status).toHaveText(/^Follow up(Sent|Opened) \d+ \w+/);
+    const [pill, line] = await Promise.all([status.locator(".agency-nl-pill-due").boundingBox(), status.boundingBox()]);
+    expect(pill.height, "the pill and the sent date share one line").toBeGreaterThan(line.height / 2);
   }
   await table.screenshot({ path: testInfo.outputPath("proposals.png") });
   await row.getByLabel(/^More for/).click();
@@ -275,7 +279,10 @@ test("in the new look Clients draws a trend from two audits and its header stack
       ledeBox.y + ledeBox.height - 1
     );
     expect(Math.abs(addBox.x - titleBox.x), "the main button lines up with the title").toBeLessThan(2);
+    await expect(row.locator(".agency-nl-change"), "a phone keeps the change and drops the date").toHaveText("−2");
+    await expect(row.locator(".agency-nl-date")).toBeHidden();
   } else {
+    await expect(page.getByRole("columnheader", { name: /Client · needing attention first/ })).toBeVisible();
     await expect(row.getByRole("img", { name: /Score over 12 weeks: 75, 73/ })).toBeVisible();
     await expect(row.locator(".agency-nl-change")).toHaveText("−2");
     await expect(
@@ -318,7 +325,7 @@ test("in the new look Clients draws a trend from two audits and its header stack
   const chart = panel.getByRole("img", { name: /Score over the last 12 weeks/ });
   await expect(chart).toBeVisible();
   await expect(panel.locator(".agency-panel-line")).toHaveText(
-    /^\d+ of \d+ page problems? found since \d+ \w+ (is|are) fixed\.$/
+    /^\d+ problems? to fix( · \d+ fixed since the last check)?\.$/
   );
   const marks = await panel
     .locator(".agency-section summary")

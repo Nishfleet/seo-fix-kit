@@ -907,6 +907,11 @@
   font-weight: 500;
 }
 
+:root[data-look="new"] .agency-nl-order {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
 :root[data-look="new"] .agency-nl-proposals td.nl-num .agency-nl-muted {
   font-variant-numeric: normal;
 }
@@ -1052,6 +1057,19 @@
   margin: 16px 0 20px;
 }
 
+:root[data-look="new"] .agency-nl-panel .agency-panel-actions .app-button {
+  background: var(--accent-button);
+  border: 0;
+  box-shadow: none;
+  color: var(--accent-ink);
+  flex: 0 0 auto;
+}
+
+:root[data-look="new"] .agency-nl-panel .agency-panel-actions .app-button:hover {
+  background: var(--accent-hover);
+  filter: none;
+}
+
 :root[data-look="new"] .agency-nl-panel :is(.agency-sections, .agency-section) {
   border-color: var(--line-1);
 }
@@ -1067,7 +1085,8 @@
     min-width: 0;
   }
 
-  :root[data-look="new"] .agency-nl-table :is(.agency-nl-trend, .agency-nl-change, .agency-nl-portal) {
+  :root[data-look="new"] .agency-nl-table :is(.agency-nl-trend, .agency-nl-portal, .agency-nl-order),
+  :root[data-look="new"] .agency-nl-clients .agency-nl-date {
     display: none;
   }
 
@@ -1078,6 +1097,11 @@
   :root[data-look="new"] .agency-nl-table .agency-nl-date {
     padding-inline-start: 16px;
     width: 72px;
+  }
+
+  :root[data-look="new"] .agency-nl-clients .agency-nl-change {
+    padding-inline-start: 16px;
+    width: 64px;
   }
 
   :root[data-look="new"] .agency-nl-open {
@@ -1498,8 +1522,8 @@
   padding-top: 16px;
 }
 
-:root[data-look="new"] .agency-nl-rows {
-  border-top: 1px solid var(--line-1);
+:root[data-look="new"] .agency-nl-rows > .agency-nl-setting:first-child {
+  padding-top: 8px;
 }
 
 :root[data-look="new"] .agency-nl-setting {
@@ -1520,6 +1544,10 @@
   color: var(--ink-2);
   font-size: 13px;
   margin: 0;
+}
+
+:root[data-look="new"] .agency-nl-setting p.agency-nl-switch-state {
+  margin-top: 6px;
 }
 
 :root[data-look="new"] .agency-nl-setting-control {
@@ -1549,12 +1577,28 @@
   color: var(--accent);
 }
 
+:root[data-look="new"] .agency-nl-area-groups {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 20px 32px;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+
 :root[data-look="new"] .agency-nl-areas {
+  align-content: start;
   border: 0;
   display: grid;
-  gap: 10px 24px;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px;
   margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .agency-nl-areas legend {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  margin-bottom: 10px;
   padding: 0;
 }
 
@@ -1589,6 +1633,12 @@
   display: block;
   font-size: 12px;
   white-space: normal;
+}
+
+:root[data-look="new"] .agency-nl-status {
+  align-items: center;
+  display: flex;
+  white-space: nowrap;
 }
 
 :root[data-look="new"] .agency-nl-pill-due {
@@ -1707,4 +1757,36 @@
   color: var(--ink-2);
   font-size: 14px;
   margin: 24px 0;
+}
+:root[data-look="new"] .agency-nl-loading-tabs {
+  border-bottom: 1px solid var(--line-1);
+  color: var(--ink-3);
+  display: flex;
+  font-size: 14px;
+  gap: 24px;
+  margin: 12px 0 24px;
+  overflow: hidden;
+  padding: 0 0 10px;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .agency-nl-loading .agency-nl-bar {
+  display: inline-block;
+  height: 10px;
+}
+
+:root[data-look="new"] .agency-nl-loading td.nl-num .agency-nl-bar {
+  float: inline-end;
+}
+
+:root[data-look="new"] .agency-nl-bar-short {
+  width: 28px;
+}
+
+:root[data-look="new"] .agency-nl-bar-date {
+  width: 56px;
+}
+
+:root[data-look="new"] .agency-nl-bar-trend {
+  width: 80px;
 }
