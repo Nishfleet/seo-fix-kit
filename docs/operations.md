@@ -523,3 +523,13 @@ them; otherwise you get the files and exact steps.
 **10. "Do you work with agencies / white label?"**
 Yes. Agency Workspace adds your branding on reports and PDFs, your own report
 domain, team seats and client share links. Happy to do a 15-minute call.
+
+## PR previews
+
+A preview runs the pull request's code, so it never uses production resources. It deploys to its own Worker and gets a staging D1 database and a staging R2 bucket. It has no email, queue, backup or cron bindings, and no production secrets, because secrets belong to each Worker.
+
+Previews are skipped until the owner sets them up. To set them up:
+
+1. In Cloudflare, create a Worker named `seo-fix-kit-preview`, a D1 database `seofixkit_preview` and an R2 bucket for it. Apply the migrations to the new database.
+2. In GitHub, go to Settings → Secrets and variables → Actions → Variables. Set `PREVIEW_WORKER` (the Worker name), `PREVIEW_D1_ID` (the new database id) and `PREVIEW_R2_BUCKET` (the bucket name).
+3. Add any secrets a preview needs to the preview Worker only, using test-mode keys. Never copy production keys there.

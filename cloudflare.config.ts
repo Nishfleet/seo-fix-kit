@@ -3,9 +3,46 @@ import { bindings, defineConfig, exports, triggers } from "cf/config";
 // Previews reject `triggers` ("Preview uploads from Build Output don't support
 // the `triggers` field"), so the cron and queue consumers apply only to the real
 // Worker; cf sets isPreview on `cf previews deploy`. Same shape as 0509's config.
+// Previews run a PR's code, so they never get production data, email, queues or secrets. They deploy to their
+// own Worker and staging D1/R2 named by PREVIEW_WORKER, PREVIEW_D1_ID and PREVIEW_R2_BUCKET (docs/operations.md).
+const productionBindings = {
+  WAITLIST_DB: bindings.d1({
+    name: "seofixkit_waitlist",
+    id: "887316c4-ca9d-4068-a7fa-1f530b479437"
+  }),
+  REPORTS: bindings.r2({
+    name: "seofixkit-reports"
+  }),
+  EMAIL: bindings.sendEmail({}),
+  AUDIT_QUEUE: bindings.queue({
+    name: "seofixkit-audit-jobs"
+  }),
+  DATABASE_ID: bindings.text("887316c4-ca9d-4068-a7fa-1f530b479437"),
+  BACKUP_BUCKET: bindings.r2({
+    name: "seofixkit-backups"
+  }),
+  BACKUP_WORKFLOW: bindings.workflow({
+    name: "d1-backup-workflow",
+    worker: "seo-fix-kit",
+    exportName: "D1BackupWorkflow"
+  })
+};
+
+const previewBindings = () => ({
+  WAITLIST_DB: bindings.d1({
+    name: "seofixkit_preview",
+    id: process.env.PREVIEW_D1_ID || "unset"
+  }),
+  REPORTS: bindings.r2({
+    name: process.env.PREVIEW_R2_BUCKET || "unset"
+  }),
+  DATABASE_ID: bindings.text(process.env.PREVIEW_D1_ID || "unset"),
+  PREVIEW_DEPLOYMENT: bindings.text("true")
+});
+
 export default defineConfig(({ isPreview }) => ({
   worker: {
-    name: "seo-fix-kit",
+    name: isPreview ? process.env.PREVIEW_WORKER || "seo-fix-kit-preview" : "seo-fix-kit",
     compatibilityDate: "2026-05-20",
     compatibilityFlags: ["nodejs_compat"],
     entrypoint: "worker/index.js",
@@ -25,10 +62,14 @@ export default defineConfig(({ isPreview }) => ({
     // leaves whatever is attached alone on deploy; listing them here would pull them back off Pages.
     domains: [],
     exports: {
-      D1BackupWorkflow: exports.workflow({
-        name: "d1-backup-workflow",
-        schedules: "0 0 * * *"
-      }),
+      ...(isPreview
+        ? {}
+        : {
+            D1BackupWorkflow: exports.workflow({
+              name: "d1-backup-workflow",
+              schedules: "0 0 * * *"
+            })
+          }),
       // Every Shopify Admin API call leaves from this object, created with locationHint "enam", so the
       // Shopify app IP allowlist can name AS13335 for the United States and Canada only. Previews can't
       // create Durable Object classes, so there Shopify calls go out directly.
@@ -64,33 +105,14 @@ export default defineConfig(({ isPreview }) => ({
       INTERNAL_EMAIL_DOMAINS: bindings.text(
         "0509.io,0509.in,inish.in,aiconverter.app,siterep.net,tinystudio.io,tinystudio.in,seofixkit.com"
       ),
-      WAITLIST_DB: bindings.d1({
-        name: "seofixkit_waitlist",
-        id: "887316c4-ca9d-4068-a7fa-1f530b479437"
-      }),
-      REPORTS: bindings.r2({
-        name: "seofixkit-reports"
-      }),
-      EMAIL: bindings.sendEmail({}),
-      AUDIT_QUEUE: bindings.queue({
-        name: "seofixkit-audit-jobs"
-      }),
+      ...(isPreview ? previewBindings() : productionBindings),
       BROWSER: bindings.browser({}),
       ...(isPreview
         ? {}
         : { SHOPIFY_EGRESS: bindings.durableObject({ worker: "seo-fix-kit", exportName: "ShopifyEgress" }) }),
       ASSETS: bindings.assets(),
       VERSION_METADATA: bindings.versionMetadata(),
-      ACCOUNT_ID: bindings.text("f670a698e17bf160c8e4679823e68916"),
-      DATABASE_ID: bindings.text("887316c4-ca9d-4068-a7fa-1f530b479437"),
-      BACKUP_BUCKET: bindings.r2({
-        name: "seofixkit-backups"
-      }),
-      BACKUP_WORKFLOW: bindings.workflow({
-        name: "d1-backup-workflow",
-        worker: "seo-fix-kit",
-        exportName: "D1BackupWorkflow"
-      })
+      ACCOUNT_ID: bindings.text("f670a698e17bf160c8e4679823e68916")
     }
   }
 }));
