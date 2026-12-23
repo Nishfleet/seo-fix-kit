@@ -17,12 +17,12 @@ const FIX_FILE_SUBSCRIPTION_OFFERS = ["proof_monitoring", "agency_workspace"];
  * (docs/launch-plan.md). Pages show them only when Dodo can't be read; checkout always charges Dodo's own price.
  */
 const PLAN_LIST_PRICES = {
-  [OFFER_KEYS.MONITORING]: { amountMinor: 4999, currency: "USD" },
-  [OFFER_KEYS.AGENCY_WORKSPACE]: { amountMinor: 14999, currency: "USD" }
+  [OFFER_KEYS.MONITORING]: { amountMinor: 9900, currency: "USD" },
+  [OFFER_KEYS.AGENCY_WORKSPACE]: { amountMinor: 24900, currency: "USD" }
 };
 
 /** @param {string} key
- * @returns {string} the monthly list price as the pricing page writes it, such as "$49.99/mo"
+ * @returns {string} the monthly list price as the pricing page writes it, such as "$99/mo"
  */
 const planListPriceLabel = (key) => {
   const listed = PLAN_LIST_PRICES[key];

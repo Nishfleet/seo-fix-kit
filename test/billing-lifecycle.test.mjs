@@ -62,10 +62,10 @@ test("a failed renewal and a cancellation each get one email, and the digest cou
       pro: 2,
       agency: 1,
       yearly: 0,
-      mrrUsd: 250,
+      mrrUsd: 447,
       endedLast7Days: 2
     },
-    "two Pro at $49.99 and one Agency Workspace at $149.99, the live list prices"
+    "two Pro at $99 and one Agency Workspace at $249, the live list prices"
   );
 });
 
