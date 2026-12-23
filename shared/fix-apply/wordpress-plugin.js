@@ -1,6 +1,7 @@
+import { zipFiles } from "../zip.js";
 import { WORDPRESS_PLUGIN_UNINSTALL_PHP } from "./wordpress-uninstall.js";
 
-export const WORDPRESS_PLUGIN_VERSION = "1.13.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.14.0";
 export const WORDPRESS_PLUGIN_UPDATE_URL = "https://seofixkit.com/downloads/seo-fix-kit-connector.json";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
@@ -57,6 +58,7 @@ final class SEOFixKit_Connector {
 		add_filter('plugin_action_links_' . plugin_basename(__FILE__), array(__CLASS__, 'action_links'));
 		add_filter('update_plugins_seofixkit.com', array(__CLASS__, 'update_check'), 10, 3);
 		add_filter('pre_set_site_transient_update_plugins', array(__CLASS__, 'update_transient'));
+		add_filter('upgrader_pre_download', array(__CLASS__, 'update_download'), 10, 4);
 		add_action('wp_head', array(__CLASS__, 'head'), 1);
 		add_action('send_headers', array(__CLASS__, 'agent_headers'));
 		add_action('template_redirect', array(__CLASS__, 'markdown'), 0);
@@ -1540,22 +1542,59 @@ JS;
 	private static function update_info() {
 		$info = get_site_transient(self::UPDATE_INFO);
 		if (false === $info) {
-			$info = array();
-			$response = wp_remote_get(self::SERVICE . '/downloads/seo-fix-kit-connector.json', array('timeout' => 5));
-			if (!is_wp_error($response) && 200 === (int) wp_remote_retrieve_response_code($response)) {
-				$data = json_decode(wp_remote_retrieve_body($response), true);
-				if (is_array($data) && !empty($data['version']) && is_string($data['version']) && !empty($data['package']) && 0 === strpos((string) $data['package'], self::SERVICE . '/')) {
-					$info = array(
-						'version' => sanitize_text_field($data['version']),
-						'package' => esc_url_raw($data['package']),
-						'tested' => isset($data['tested']) ? sanitize_text_field((string) $data['tested']) : '',
-						'requires_php' => isset($data['requires_php']) ? sanitize_text_field((string) $data['requires_php']) : '',
-					);
-				}
-			}
+			$info = self::fetch_update_info();
 			set_site_transient(self::UPDATE_INFO, $info, 12 * HOUR_IN_SECONDS);
 		}
 		return is_array($info) ? $info : array();
+	}
+
+	private static function fetch_update_info() {
+		$response = wp_remote_get(self::SERVICE . '/downloads/seo-fix-kit-connector.json', array('timeout' => 5));
+		if (is_wp_error($response) || 200 !== (int) wp_remote_retrieve_response_code($response)) {
+			return array();
+		}
+		$data = json_decode(wp_remote_retrieve_body($response), true);
+		if (!is_array($data) || empty($data['version']) || !is_string($data['version']) || empty($data['package']) || 0 !== strpos((string) $data['package'], self::SERVICE . '/')) {
+			return array();
+		}
+		return array(
+			'version' => sanitize_text_field($data['version']),
+			'package' => esc_url_raw($data['package']),
+			'sha256' => isset($data['sha256']) && is_string($data['sha256']) && preg_match('/^[a-f0-9]{64}$/', $data['sha256']) ? $data['sha256'] : '',
+			'tested' => isset($data['tested']) ? sanitize_text_field((string) $data['tested']) : '',
+			'requires_php' => isset($data['requires_php']) ? sanitize_text_field((string) $data['requires_php']) : '',
+		);
+	}
+
+	// Installs an update of this plugin only when the zip matches the sha256 that seofixkit.com publishes for it,
+	// read again at download time so that a release between the update check and the click still matches.
+	public static function update_download($reply, $package, $upgrader = null, $hook_extra = array()) {
+		$ours = (is_array($hook_extra) && isset($hook_extra['plugin']) && plugin_basename(__FILE__) === $hook_extra['plugin'])
+			|| 0 === strpos((string) $package, self::SERVICE . '/downloads/seo-fix-kit-connector');
+		if (false !== $reply || !$ours) {
+			return $reply;
+		}
+		$info = self::fetch_update_info();
+		set_site_transient(self::UPDATE_INFO, $info, 12 * HOUR_IN_SECONDS);
+		if (empty($info['sha256']) || empty($info['package']) || $info['package'] !== $package) {
+			return new WP_Error('seofixkit_update_unverified', __('SEO Fix Kit could not confirm this update, so it was not installed. Try again later.', 'seo-fix-kit-connector'));
+		}
+		if (is_object($upgrader) && isset($upgrader->skin) && is_object($upgrader->skin)) {
+			$upgrader->skin->feedback('downloading_package', $package);
+		}
+		if (!function_exists('download_url')) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+		$file = download_url($package, 300);
+		if (is_wp_error($file)) {
+			return $file;
+		}
+		$hash = hash_file('sha256', $file);
+		if (!is_string($hash) || !hash_equals($info['sha256'], $hash)) {
+			wp_delete_file($file);
+			return new WP_Error('seofixkit_update_mismatch', __('The downloaded update did not match the checksum SEO Fix Kit published for it, so it was not installed.', 'seo-fix-kit-connector'));
+		}
+		return $file;
 	}
 
 	private static function update_offer() {
@@ -1981,6 +2020,15 @@ Only your home page address, and only when you press the button. See External se
 
 == Changelog ==
 
+= 1.14.0 =
+* New: updates from seofixkit.com install only when the download matches the checksum SEO Fix Kit publishes for it.
+* New: the Search Console widget says when Google has no data for your site yet, instead of showing zeros.
+* Fix: the Search Console widget shows click rate changes in percentage points and position changes in places, and only marks a change red when it got worse.
+* Fix: Tools > SEO Fix Kit shows a spinner while the check runs, counts problems with the right singular or plural, names each one by its area (such as "Structured data problem"), and links to the full audit when there are more than it lists.
+* Fix: when SEO Fix Kit can't be reached, you see "SEO Fix Kit didn't answer. Try again in a minute." instead of a technical error.
+* Fix: the content score sidebar is split into sections, shows when it is scoring, lets you remove your API key, and explains what to try when something fails.
+* Readme: tested up to WordPress 7.2, names The SEO Framework among the supported SEO plugins, and lists each external service once.
+
 = 1.13.0 =
 * New: WordPress offers updates to this plugin on the Plugins screen, so you get fixes like 1.12's without downloading the zip again.
 
@@ -2039,6 +2087,7 @@ const WORDPRESS_ORG_REMOVALS = [
   [" * Update URI: https://seofixkit.com/\n", ""],
   ["\t\tadd_filter('update_plugins_seofixkit.com', array(__CLASS__, 'update_check'), 10, 3);\n", ""],
   ["\t\tadd_filter('pre_set_site_transient_update_plugins', array(__CLASS__, 'update_transient'));\n", ""],
+  ["\t\tadd_filter('upgrader_pre_download', array(__CLASS__, 'update_download'), 10, 4);\n", ""],
   ["\tconst UPDATE_INFO = 'seofixkit_update_info';\n", ""],
   [/\tprivate static function update_info\(\) \{[\s\S]*?\n(?=\tpublic static function action_links)/, ""]
 ];
@@ -2067,4 +2116,22 @@ export function wordpressPluginFiles({ wordpressOrg = false } = {}) {
     { path: `${folder}/readme.txt`, content: WORDPRESS_PLUGIN_README },
     { path: `${folder}/uninstall.php`, content: WORDPRESS_PLUGIN_UNINSTALL_PHP }
   ];
+}
+
+export const WORDPRESS_PLUGIN_ZIP_DATE = new Date("2026-01-01T00:00:00Z");
+
+/** @param {{ wordpressOrg?: boolean }} [options]
+ * @returns {Uint8Array} the plugin zip. Every entry carries WORDPRESS_PLUGIN_ZIP_DATE, so the same plugin files always
+ * make the same bytes and the same sha256.
+ */
+export function wordpressPluginZip({ wordpressOrg = false } = {}) {
+  return zipFiles(wordpressPluginFiles({ wordpressOrg }), WORDPRESS_PLUGIN_ZIP_DATE);
+}
+
+/** @param {{ wordpressOrg?: boolean }} [options]
+ * @returns {Promise<string>} the zip's sha256 in lowercase hex, which the update check publishes and the plugin checks
+ */
+export async function wordpressPluginZipSha256({ wordpressOrg = false } = {}) {
+  const digest = await crypto.subtle.digest("SHA-256", wordpressPluginZip({ wordpressOrg }));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
