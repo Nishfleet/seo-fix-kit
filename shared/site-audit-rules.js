@@ -27,6 +27,13 @@ export function robotsRules(robots = {}) {
   }
 }
 
+/** @description True when robots.txt answered 5xx or never answered, which RFC 9309 section 2.3.1.3 reads as a full disallow. */
+export function robotsUnreachable(robots) {
+  if (!robots) return true;
+  const status = Number(robots.status) || 0;
+  return status >= 500 || (!robots.ok && !status);
+}
+
 export function robotsAllows(rules, url) {
   if (!rules) return true;
   return rules.isAllowed(url, GOOGLEBOT) !== false;

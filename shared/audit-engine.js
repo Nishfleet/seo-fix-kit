@@ -103,6 +103,7 @@ import {
   robotsMetaNotes,
   robotsAllows,
   robotsRules,
+  robotsUnreachable,
   hreflangProbeTargets,
   siteRuleFindings,
   structuredDataProblems
@@ -407,7 +408,8 @@ export function createAuditEngine({
     const policyRules = parseContentPolicy(options.contentPolicy || "").rules;
     const crawlSettings = { ...EMPTY_CRAWL_SETTINGS, ...(options.crawlSettings || {}) };
     const scope = crawlScope(crawlSettings, startUrl);
-    const crawlPolicy = createCrawlPolicy(robotsPending);
+    const robotsAgent = CRAWL_USER_AGENTS[crawlSettings.userAgent]?.robotsAgent || CRAWLER_AGENT;
+    const crawlPolicy = createCrawlPolicy(robotsPending, robotsAgent);
     const robotsSkipped = new Set(resume?.robotsSkipped || []);
     const clientRedirects = [...(resume?.clientRedirects || [])];
     const robotsRedirects = [...(resume?.robotsRedirects || [])];
@@ -656,11 +658,17 @@ export function createAuditEngine({
       repairBrief: "",
       fixPack
     };
-    if (robotsSkipped.size) {
+    if (robotsSkipped.size && robotsUnreachable(robots)) {
+      report.warnings.push({
+        title: "robots.txt could not be read, so this audit stopped at the start page",
+        body: `${robotsStatusText(robots)}, and a crawler must then treat the whole site as off-limits (RFC 9309), so we audited only the page you entered and left ${robotsSkipped.size} linked ${robotsSkipped.size === 1 ? "page" : "pages"} out. Google does the same and stops crawling the site.`,
+        detail: "Make /robots.txt answer 200 with your rules, or 404 if you have none, then run the audit again."
+      });
+    } else if (robotsSkipped.size) {
       report.warnings.push({
         title: "robots.txt kept some pages out of this audit",
         body: `${robotsSkipped.size} linked ${robotsSkipped.size === 1 ? "page is" : "pages are"} disallowed for our crawler by robots.txt, so ${robotsSkipped.size === 1 ? "it was" : "they were"} not audited.`,
-        detail: `To include them, add "User-agent: ${CRAWLER_AGENT}" followed by "Allow: /" to robots.txt.`
+        detail: `To include them, add "User-agent: ${robotsAgent}" followed by "Allow: /" to robots.txt.`
       });
     }
     if (robotsRedirects.length) {
@@ -2897,21 +2905,30 @@ function failedPagesWarning({ count, reason, browserLost }) {
   };
 }
 
-function createCrawlPolicy(robotsPending) {
+function robotsStatusText(robots) {
+  const status = Number(robots?.status) || 0;
+  return status ? `GET /robots.txt returned HTTP ${status}` : "GET /robots.txt got no response";
+}
+
+function createCrawlPolicy(robotsPending, agent = CRAWLER_AGENT) {
   let rules = null;
+  let unreachable = false;
   let known = false;
   let nextRequestAt = 0;
   const ready = Promise.resolve(robotsPending)
-    .then((robots) => (rules = robotsRules(robots)))
-    .catch(() => {})
+    .then((robots) => {
+      unreachable = robotsUnreachable(robots);
+      rules = robotsRules(robots);
+    })
+    .catch(() => (unreachable = true))
     .finally(() => (known = true));
   return {
     ready,
     known: () => known,
-    allows: (href) => !rules || rules.isAllowed(href, CRAWLER_AGENT) !== false,
+    allows: (href) => !unreachable && (!rules || rules.isAllowed(href, agent) !== false),
     async polite() {
       if (!known) await ready;
-      const delayMs = Math.min(Number(rules?.getCrawlDelay?.(CRAWLER_AGENT)) * 1000 || 0, MAX_CRAWL_DELAY_MS);
+      const delayMs = Math.min(Number(rules?.getCrawlDelay?.(agent)) * 1000 || 0, MAX_CRAWL_DELAY_MS);
       if (!(delayMs > 0)) return;
       const now = Date.now();
       const wait = Math.max(0, nextRequestAt - now);
