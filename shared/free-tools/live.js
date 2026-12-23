@@ -68,14 +68,14 @@ export function redirectCheck(_values, _measure, data) {
   for (const hop of hops)
     if ([302, 303, 307].includes(hop.status))
       notes.push(warn(`${hop.from} uses a temporary ${hop.status} redirect. Use 301 or 308 if the move is permanent.`));
-  if (hops.some((hop) => hop.from.startsWith("https:") && hop.to.startsWith("http:")))
-    notes.push(error("A redirect drops from HTTPS to HTTP."));
+  const drops = hops.some((hop) => hop.from.startsWith("https:") && hop.to.startsWith("http:"));
+  if (drops) notes.push(error("A redirect drops from HTTPS to HTTP."));
   if (data.status >= 400) notes.push(error(`The final URL returns ${data.status}.`));
   return result({
     notes,
     preview: {
       kind: "verdict",
-      ok: hops.length <= 1 && data.status < 400,
+      ok: !drops && data.status < 400,
       headline: hops.length
         ? `${hops.length} redirect${hops.length === 1 ? "" : "s"}, then ${data.status}`
         : `No redirect: ${data.status}`,

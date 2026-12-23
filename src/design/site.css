@@ -119,6 +119,10 @@
   text-decoration: none;
 }
 
+.site-nav .nav-cta {
+  display: none;
+}
+
 .site-nav .site-nav-sign-in {
   margin-inline-start: auto;
 }

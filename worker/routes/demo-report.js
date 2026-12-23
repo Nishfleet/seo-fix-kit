@@ -79,7 +79,7 @@ function issueItem(issue) {
           <summary>
             ${badge(issue.severity)}
             <span class="demo-issue-title">${escapeHtml(issue.key)}</span>
-            <span class="demo-issue-meta">${issue.count > 1 ? `${issue.count} pages · ` : ""}−${points(issue.penalty)} pts</span>
+            <span class="demo-issue-meta">${issue.count > 1 ? `${issue.count} pages · ` : ""}−${points(issue.penalty)} ${points(issue.penalty) === "1" ? "pt" : "pts"}</span>
           </summary>
           <div class="demo-issue-body">
             <p>${escapeHtml(issue.why)}</p>
@@ -234,7 +234,7 @@ function queuePanel(data) {
           .map(
             (item) => `<li>
           <div class="demo-queue-head">${badge(item.severity)} <strong>${escapeHtml(item.key)}</strong></div>
-          <p>${item.pages > 1 ? `${item.pages} pages · ` : ""}${item.gain ? `+${points(item.gain)} pts` : "Not scored"}${item.effort ? ` · ${escapeHtml(item.effort)}` : ""}</p>
+          <p>${item.pages > 1 ? `${item.pages} pages · ` : ""}${item.gain ? `+${points(item.gain)} ${points(item.gain) === "1" ? "pt" : "pts"}` : "Not scored"}${item.effort ? ` · ${escapeHtml(item.effort)}` : ""}</p>
           <p class="demo-done"><span>Done when:</span> ${escapeHtml(item.acceptance)}</p>
           <p class="demo-status demo-status-${item.rerun}"><span>After the rerun:</span> ${RERUN_LABEL[item.rerun] || "Still open"}</p>
         </li>`

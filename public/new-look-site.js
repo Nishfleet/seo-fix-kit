@@ -599,6 +599,23 @@
     }
     top.append(contact, links);
     title.after(top);
+    if (!main.querySelector(".site-cta")) {
+      const closer = make("section", { className: "site-cta support-closer" });
+      closer.dataset.theme = "dark";
+      closer.setAttribute("aria-labelledby", "support-closer-title");
+      const heading = make("h2", { id: "support-closer-title" }, "Still need a hand?");
+      const actions = make("div", { className: "site-cta-actions" });
+      actions.append(
+        make("a", { className: "btn btn-primary btn-lg", href: "mailto:support@seofixkit.com" }, "Email support"),
+        make("a", { className: "btn btn-secondary btn-lg", href: "/docs" }, "Browse help articles")
+      );
+      closer.append(
+        heading,
+        make("p", {}, "A person replies within one business day, and the same business day on paid plans."),
+        actions
+      );
+      main.append(closer);
+    }
   };
 
   const filterBox = (label, items, textOf) => {
@@ -841,16 +858,19 @@
       );
       input.addEventListener("input", clear);
       const result = document.querySelector("main .result");
-      if (result)
-        new MutationObserver(() => {
-          const error = result.querySelector(".error-box");
-          if (!error || !result.classList.contains("show")) return;
-          show(error.textContent.trim());
-          result.classList.remove("show");
-          error.removeAttribute("role");
-          error.textContent = "";
-          input.focus();
-        }).observe(result, { attributes: true, childList: true, subtree: true });
+      const moveError = () => {
+        const error = result.querySelector(".error-box");
+        if (!error || !result.classList.contains("show") || !error.textContent.trim()) return;
+        show(error.textContent.trim());
+        result.classList.remove("show");
+        error.removeAttribute("role");
+        error.textContent = "";
+        input.focus();
+      };
+      if (result) {
+        moveError();
+        new MutationObserver(moveError).observe(result, { attributes: true, childList: true, subtree: true });
+      }
     }
     const csv = document.querySelector("main pre.growth-preview");
     if (csv && !csv.nextElementSibling?.classList.contains("csv-wrap") && /,/.test(csv.textContent.split("\n")[0])) {
@@ -1231,6 +1251,11 @@
       block.addEventListener("scroll", update, { passive: true });
       new MutationObserver(update).observe(block, { childList: true, characterData: true, subtree: true });
       update();
+    }
+    for (const heading of document.querySelectorAll("main :is(h1, h2, h3)")) {
+      const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode())
+        if (node.data.includes("SEO Fix Kit")) node.data = node.data.replace(/SEO Fix Kit/g, "SEO\u00a0Fix\u00a0Kit");
     }
     if (/^\/blog\/[^/]+$/.test(path)) {
       const last = [...document.querySelectorAll("main > section.band")].pop();
