@@ -1185,13 +1185,19 @@ export async function saveGoogleConnection(env, ownerEmail, { refreshToken, scop
 
 async function markNeedsReconnect(env, ownerEmail, message) {
   await env.WAITLIST_DB.prepare(
-    `UPDATE google_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?`
+    `UPDATE google_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?
+      AND status = 'active'`
   )
     .bind(cleanText(message, 240), new Date().toISOString(), ownerEmail)
     .run();
 }
 
 export async function accessTokenFor(env, connection) {
+  if (connection.status && connection.status !== "active") {
+    throw new GoogleApiError("Reconnect Google to keep pulling Search Console and GA4 data.", {
+      code: "needs_reconnect"
+    });
+  }
   const refreshToken = await openSecret(env, connection.refresh_token_enc, tokenContext(connection.owner_email));
   let reason = "The saved Google sign-in can no longer be read. Reconnect.";
   if (refreshToken) {

@@ -180,7 +180,8 @@ export async function deleteBingConnection(env, ownerEmail) {
 
 export async function markNeedsNewKey(env, ownerEmail, message) {
   await env.WAITLIST_DB.prepare(
-    `UPDATE bing_webmaster_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?`
+    `UPDATE bing_webmaster_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?
+      AND status = 'active'`
   )
     .bind(cleanText(message, 240), new Date().toISOString(), ownerEmail)
     .run();
