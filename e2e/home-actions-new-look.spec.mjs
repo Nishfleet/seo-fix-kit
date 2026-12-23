@@ -1,14 +1,4 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
-
-async function signIn(page, request, email) {
-  await page.addInitScript(() => localStorage.setItem("seofixkit-look", "new"));
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-}
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 test("in the new look a team invite sits under the Home title, fields match 32px buttons and ⋯ keeps its size", async ({
   browser,
@@ -16,13 +6,13 @@ test("in the new look a team invite sits under the Home title, fields match 32px
   request
 }, testInfo) => {
   const owner = uniqueEmail(testInfo, "home-owner");
-  await signIn(page, request, owner);
+  await signIn(page, request, owner, { look: "new" });
   const mate = uniqueEmail(testInfo, "home-mate");
   expect((await page.request.post("/api/team/members", { data: { email: mate, name: "Mia Mate" } })).ok()).toBe(true);
 
   const mateContext = await browser.newContext();
   const matePage = await mateContext.newPage();
-  await signIn(matePage, request, mate);
+  await signIn(matePage, request, mate, { look: "new" });
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: mate } })).json();
   await matePage.goto("/beta");
   const invite = matePage.locator(".nl-home-actions").getByRole("heading", { name: /invited you to their workspace/ });

@@ -1,13 +1,8 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 test("an owner buys a Fix Pack from a report and sees the payment confirmed", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "buyer");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
 
   await page.route("https://test.dodopayments.com/**", (route) =>
@@ -49,12 +44,7 @@ test("an owner buys a Fix Pack from a report and sees the payment confirmed", as
 
 test("a Fix Pack owner connects GitHub and gets the fixes as a pull request", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "github");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await page.route("https://test.dodopayments.com/**", (route) =>
     route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Dodo</title><h1>Dodo test checkout</h1>" })
@@ -104,12 +94,7 @@ test("in teaser mode a buyer sees a locked report, pays once, and gets every fix
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "teaser");
   await page.setExtraHTTPHeaders({ "x-e2e-teaser": "true" });
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   const linkProfile = {
     status: "ready",
     target: { domain: "acme-widgets.example", authority: 21, referringDomains: 40, topReferringDomains: [] },
@@ -155,12 +140,7 @@ test("a Pro customer sees their plan payments in Billing and downloads a receipt
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "pro-payer");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   await request.post("/__e2e/plan", { data: { ownerEmail: email, subscription: true } });
 
   await page.goto("/beta/billing");

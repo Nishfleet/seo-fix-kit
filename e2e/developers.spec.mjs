@@ -1,16 +1,11 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 test("an owner creates an API key from its own tab and finds webhooks and docs one click away", async ({
   page,
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "developers");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
 
   await page.goto("/beta/developers");
   await expect(page.getByRole("tab", { name: "API keys" })).toHaveAttribute("aria-selected", "true");

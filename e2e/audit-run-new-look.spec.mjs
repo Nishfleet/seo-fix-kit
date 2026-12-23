@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 const job = (fields) => ({
   id: "job-look",
@@ -14,12 +14,7 @@ test("in the new look an audit shows its pages filling in, then a failure with T
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "audit-run-look");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
 
   let polls = 0;
   let posts = 0;
@@ -61,12 +56,7 @@ test("in the new look the audit form's Run audit button reads clearly in dark mo
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "audit-form-dark");
   await page.addInitScript(() => localStorage.setItem("seofixkit-appearance", "dark"));
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   await page.goto("/beta?look=new#new-audit");
   const run = page.getByRole("button", { name: "Run audit" });
   await expect(run).toBeVisible();
@@ -80,12 +70,7 @@ test("in the new look the audit form is 32px on a desktop and 40px with 16px tex
   isMobile
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "audit-form-size");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   await page.goto("/beta?look=new#new-audit");
   const run = page.getByRole("button", { name: "Run audit" });
   await expect(run).toBeVisible();

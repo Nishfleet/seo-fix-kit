@@ -4,6 +4,9 @@ import { test as base, expect } from "@playwright/test";
 export const test = base.extend({
   showTour: [false, { option: true }],
   allowFailedRequests: [false, { option: true }],
+  extraHTTPHeaders: async ({ extraHTTPHeaders }, use, testInfo) => {
+    await use({ ...extraHTTPHeaders, "x-e2e-client": `${testInfo.project.name}:${testInfo.testId}` });
+  },
   context: async ({ context }, use, testInfo) => {
     await context.setExtraHTTPHeaders({ "x-e2e-client": `${testInfo.project.name}:${testInfo.testId}` });
     await use(context);
@@ -59,6 +62,43 @@ export async function signInLinkFor(request, email) {
     .not.toBe("");
   const url = new URL(link);
   return `${url.pathname}${url.search}`;
+}
+
+/**
+ * Opens the latest sign-in link sent to `email` and waits for the session itself: the link's `access=` has left the
+ * URL and a signed-in request succeeds. Never wait for a heading instead, since "Signing you in…" shows one first.
+ * Pass `link` to open a link fetched earlier, and `origin` to open it on another host (the session is checked there).
+ * @param {import("@playwright/test").Page} page
+ * @param {import("@playwright/test").APIRequestContext} request
+ * @param {string} email
+ * @param {{ link?: string, origin?: string }} [options]
+ */
+export async function finishSignIn(page, request, email, { link, origin = "" } = {}) {
+  await page.goto(`${origin}${link || (await signInLinkFor(request, email))}`);
+  await expect(page, `the sign-in link for ${email} is used up`).not.toHaveURL(/[?&]access=/, { timeout: 15_000 });
+  await expect
+    .poll(async () => (await page.request.get(new URL("/api/account/summary", page.url()).href)).status(), {
+      message: `${email} is signed in`,
+      timeout: 15_000
+    })
+    .toBe(200);
+}
+
+/**
+ * Signs in from the sign-in screen the way a person would: types the email, asks for a link, then opens it and waits
+ * for the session with finishSignIn. Pass `look: "new"` to sign in with the new look already chosen.
+ * @param {import("@playwright/test").Page} page
+ * @param {import("@playwright/test").APIRequestContext} request
+ * @param {string} email
+ * @param {{ look?: string }} [options]
+ */
+export async function signIn(page, request, email, { look } = {}) {
+  if (look) await page.addInitScript((value) => localStorage.setItem("seofixkit-look", value), look);
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await finishSignIn(page, request, email);
 }
 
 /**

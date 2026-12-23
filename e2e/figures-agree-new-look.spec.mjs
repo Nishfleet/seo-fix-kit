@@ -1,4 +1,4 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 const SITE = "https://figures.example";
 const finding = (id, title, severity, path = "/") => ({
@@ -23,12 +23,7 @@ test("Home, Sites, the site page and the report agree on two checks in one week"
   isMobile
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "figures");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
 
   await request.post("/__e2e/site", { data: { ownerEmail: email, host: "figures.example" } });
   await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 75, daysAgo: 1, reportUrl: `${SITE}/` } });

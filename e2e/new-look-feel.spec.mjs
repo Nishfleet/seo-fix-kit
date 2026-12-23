@@ -1,13 +1,8 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 async function busyReport(page, request, testInfo, tag) {
   const email = uniqueEmail(testInfo, tag);
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, busy: true } })).json();
   await page.goto(`/beta/reports/${id}?look=new`);
   await expect(page.locator(".finding-row-button").first()).toBeVisible();
@@ -69,12 +64,7 @@ test.describe("first report tour", () => {
 
   test("in the new look the tour card matches the new cards and buttons", async ({ page, request }, testInfo) => {
     const email = uniqueEmail(testInfo, "feel-tour");
-    await page.goto("/beta");
-    await page.getByLabel("Email").fill(email);
-    await typeLikeAPerson(page);
-    await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-    await page.goto(await signInLinkFor(request, email));
-    await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+    await signIn(page, request, email);
     const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
     await page.goto(`/beta/reports/${id}?look=new`);
     const card = page.locator(".coach-card");
@@ -101,12 +91,7 @@ test("in the new look a small report's score card fits its content and the bread
 }, testInfo) => {
   test.skip(isMobile, "the side column only sits beside the score card on desktop");
   const email = uniqueEmail(testInfo, "feel-focal");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await page.goto(`/beta/reports/${id}?look=new`);
   const focal = page.locator(".rnl-focal");
@@ -131,12 +116,7 @@ test("in the new look tables export from one menu and chart labels stay small on
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "feel-export");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   const day = (daysAgo) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
   const keyword = (name, position, history) => ({
     keyword: name,

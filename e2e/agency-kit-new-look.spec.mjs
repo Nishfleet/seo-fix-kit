@@ -1,17 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 test("in the new look an agency prices fixes on the report's Share tab and gets a proposal link", async ({
   page,
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "agency-kit-look");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
 
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
   const { id } = await (
@@ -116,12 +111,7 @@ test("in the new look the Share tab leads with a client link and opens each sett
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "share-tab-look");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
 
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
   const { id } = await (
@@ -158,12 +148,7 @@ test("in the new look a client's report link passes the contrast check and lists
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "client-link-look");
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email);
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
   const { id } = await (
     await request.post("/__e2e/reports", {

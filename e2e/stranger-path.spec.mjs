@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { buildPublicCheckResponse } from "../worker/routes/public-check.js";
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, finishSignIn, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 
 const report = JSON.parse(fs.readFileSync(new URL("./fixtures/report.json", import.meta.url), "utf8"));
 
@@ -62,7 +62,7 @@ test("a stranger buys a Fix Pack from the free check without retyping the page",
   await page.getByLabel("Email").fill(email);
   await typeLikeAPerson(page);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
+  await finishSignIn(page, request, email);
   mark("sign up and sign in");
 
   await expect(page).toHaveURL(new RegExp(`/beta/reports/${id}$`));

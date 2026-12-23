@@ -1,17 +1,11 @@
-import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
 test("Settings in the new look: appearance sits in General, and deleting the account asks in a dialog", async ({
   page,
   request
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "settings-new");
-  await page.addInitScript(() => localStorage.setItem("seofixkit-look", "new"));
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email, { look: "new" });
 
   await page.goto("/beta/settings/appearance");
   await expect(page.getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
@@ -46,13 +40,7 @@ test("in the new look the keyboard shows where focus is and arrow keys move betw
 }, testInfo) => {
   test.skip(isMobile, "keyboard focus is a desktop path");
   const email = uniqueEmail(testInfo, "focus-new");
-  await page.addInitScript(() => localStorage.setItem("seofixkit-look", "new"));
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email, { look: "new" });
 
   await page.goto("/beta/settings");
   const general = page.getByRole("tab", { name: "General" });
@@ -87,13 +75,7 @@ test("in the new look closing a dialog or form puts keyboard focus back where it
 }, testInfo) => {
   test.skip(isMobile, "keyboard focus is a desktop path");
   const email = uniqueEmail(testInfo, "focus-back");
-  await page.addInitScript(() => localStorage.setItem("seofixkit-look", "new"));
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await signIn(page, request, email, { look: "new" });
 
   const search = page.getByRole("button", { name: /Search sites, reports and pages/ });
   await search.focus();
@@ -129,12 +111,7 @@ test("in the new look a reduced-motion setting stops page and skeleton animation
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "reduced-motion");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.addInitScript(() => localStorage.setItem("seofixkit-look", "new"));
-  await page.goto("/beta");
-  await page.getByLabel("Email").fill(email);
-  await typeLikeAPerson(page);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await signInLinkFor(request, email));
+  await signIn(page, request, email, { look: "new" });
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   const motion = await page
     .locator(".app-page")
