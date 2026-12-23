@@ -1,0 +1,121 @@
+import { maintenanceHtml, serverErrorHtml } from "../routes/pages.js";
+import { json, secureHeaders, withScriptNonce } from "./http.js";
+
+const MACHINE_PREFIXES = [
+  "/api/",
+  "/v1/",
+  "/admin/",
+  "/mcp",
+  "/oauth/token",
+  "/oauth/register",
+  "/.well-known/",
+  "/agent-desk/",
+  "/indexnow/",
+  "/badge/",
+  "/fixture/",
+  "/__e2e/"
+];
+const MACHINE_PATHS = new Set(["/ask", "/a2a"]);
+
+const FILE_PATH = /\/[^/]*\.(?!html?$)[a-z0-9]+$/i;
+
+/** @param {string} pathname */
+export function isMachinePath(pathname) {
+  return MACHINE_PATHS.has(pathname) || MACHINE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+function acceptQuality(accept, types) {
+  let best = 0;
+  for (const part of accept.split(",")) {
+    const [range, ...params] = part.trim().toLowerCase().split(";");
+    if (!types.includes(range.trim())) continue;
+    const q = params.map((param) => param.trim()).find((param) => param.startsWith("q="));
+    const value = q ? Number(q.slice(2)) : 1;
+    if (Number.isFinite(value)) best = Math.max(best, value);
+  }
+  return best;
+}
+
+export function isPageRequest(request) {
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+  const { pathname } = new URL(request.url);
+  if (isMachinePath(pathname) || FILE_PATH.test(pathname)) return false;
+  const accept = request.headers.get("accept") || "";
+  const html = acceptQuality(accept, ["text/html", "application/xhtml+xml"]);
+  return html > 0 && html >= acceptQuality(accept, ["application/json"]);
+}
+
+export function requestReference(request) {
+  const ray = (request.headers.get("cf-ray") || "").trim();
+  if (/^[A-Za-z0-9-]{8,64}$/.test(ray)) return ray;
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** @param {Request} request */
+function retryHref(request) {
+  const url = new URL(request.url);
+  return `${url.pathname}${url.search}`;
+}
+
+/** @param {string} html @param {number} status @param {Record<string, string>} [extra] */
+async function htmlResponse(html, status, extra = {}) {
+  const headers = secureHeaders({
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "x-robots-tag": "noindex, nofollow",
+    ...extra
+  });
+  return withScriptNonce(new Response(html, { status, headers }));
+}
+
+/** @param {Request} request @param {string} reference */
+export function serverErrorPage(request, reference) {
+  return htmlResponse(
+    serverErrorHtml({ path: new URL(request.url).pathname, retryHref: retryHref(request), reference }),
+    500,
+    { "x-request-id": reference }
+  );
+}
+
+const DEFAULT_RETRY_AFTER = 600;
+export const MAINTENANCE_MESSAGE =
+  "SEO Fix Kit is down for planned maintenance. Try again in a few minutes, or see https://seofixkit.com/status.";
+
+const MAINTENANCE_OPEN_PATHS = new Set(["/status", "/status/feed.xml", "/api/status", "/api/health", "/robots.txt"]);
+const STATIC_FILE = /^\/(?:(?:assets|fonts|brand|tour)\/.+|[\w.-]+\.(?:css|js|svg|png|ico|webmanifest|woff2))$/;
+
+/** @param {{ MAINTENANCE_MODE?: string } | undefined} env */
+export function maintenanceOn(env) {
+  return ["true", "1", "on"].includes(
+    String(env?.MAINTENANCE_MODE || "")
+      .trim()
+      .toLowerCase()
+  );
+}
+
+/** @param {{ MAINTENANCE_RETRY_AFTER?: string } | undefined} env */
+export function maintenanceRetryAfter(env) {
+  const seconds = Math.round(Number(env?.MAINTENANCE_RETRY_AFTER));
+  return Number.isFinite(seconds) && seconds >= 30 && seconds <= 86400 ? seconds : DEFAULT_RETRY_AFTER;
+}
+
+/** @param {string} pathname */
+export function openDuringMaintenance(pathname) {
+  return MAINTENANCE_OPEN_PATHS.has(pathname) || STATIC_FILE.test(pathname);
+}
+
+/** @param {Request} request @param {any} env */
+export async function maintenanceResponse(request, env) {
+  const retryAfterSeconds = maintenanceRetryAfter(env);
+  const retryAfter = String(retryAfterSeconds);
+  if (isPageRequest(request)) {
+    return htmlResponse(maintenanceHtml({ retryHref: retryHref(request), retryAfterSeconds }), 503, {
+      "retry-after": retryAfter
+    });
+  }
+  const response = json({ error: MAINTENANCE_MESSAGE, code: "MAINTENANCE" }, 503);
+  response.headers.set("retry-after", retryAfter);
+  response.headers.set("cache-control", "no-store");
+  return response;
+}

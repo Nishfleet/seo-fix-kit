@@ -1,0 +1,196 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { app } from "../worker/index.js";
+import { isPageRequest, maintenanceRetryAfter, openDuringMaintenance } from "../worker/lib/error-pages.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const ORIGIN = "https://seofixkit.com";
+const BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";
+const SECRET = "D1_ERROR: no such column owner_secret at /srv/worker/internal.js:42";
+const API_ERROR = {
+  error: "The server hit an error. Try again in a minute. If it keeps happening, email support@seofixkit.com."
+};
+
+const ctx = () => ({ waitUntil() {}, passThroughOnException() {} });
+const failingAssets = {
+  fetch() {
+    throw new Error(SECRET);
+  }
+};
+const failingDb = () => {
+  const db = createTestD1();
+  return {
+    prepare: (sql) => {
+      if (sql.includes("server_errors")) return db.prepare(sql);
+      throw new Error(SECRET);
+    }
+  };
+};
+
+function call(path, { accept = BROWSER_ACCEPT, method = "GET", env = {}, headers = {} } = {}) {
+  return app.fetch(
+    new Request(`${ORIGIN}${path}`, { method, headers: { ...(accept ? { accept } : {}), ...headers } }),
+    { ASSETS: failingAssets, WAITLIST_DB: failingDb(), ...env },
+    ctx()
+  );
+}
+
+test("a browser loading a page that errors gets an HTML 500 with a reference and no internal detail", async () => {
+  const response = await call("/pricing-old?utm=x", { headers: { "cf-ray": "8f3c2a1b9c0d1e2f-SIN" } });
+  assert.equal(response.status, 500);
+  assert.match(response.headers.get("content-type"), /^text\/html/);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.match(response.headers.get("x-robots-tag"), /noindex/);
+  assert.equal(response.headers.get("x-request-id"), "8f3c2a1b9c0d1e2f-SIN");
+  const html = await response.text();
+  assert.match(html, /<h1>Something went wrong on our end\.<\/h1>/);
+  assert.match(html, /href="\/pricing-old\?utm=x">Try again</);
+  assert.match(html, /href="\/">Go to homepage</);
+  assert.match(html, /href="\/status">System status</);
+  assert.match(html, /<code>8f3c2a1b9c0d1e2f-SIN<\/code>/);
+  for (const leak of ["D1_ERROR", "owner_secret", "internal.js", "/srv/", "at Object", "stack"]) {
+    assert.ok(!html.includes(leak), `page leaks ${leak}`);
+  }
+  assert.doesNotMatch(html, /__SFK_NONCE__/);
+  const nonce = /'nonce-([^']+)'/.exec(response.headers.get("content-security-policy"))?.[1];
+  assert.ok(nonce && html.includes(`nonce="${nonce}"`), "inline scripts carry the response nonce");
+  assert.doesNotMatch(html, /data-rum=/, "error pages stay out of real-visitor timing");
+});
+
+test("without a ray id the 500 page makes its own short reference", async () => {
+  const response = await call("/");
+  const html = await response.text();
+  const reference = response.headers.get("x-request-id");
+  assert.match(reference, /^[0-9a-f]{12}$/);
+  assert.ok(html.includes(`<code>${reference}</code>`));
+});
+
+test("a HEAD request for a page gets the 500 status with HTML headers", async () => {
+  const response = await call("/", { method: "HEAD" });
+  assert.equal(response.status, 500);
+  assert.match(response.headers.get("content-type"), /^text\/html/);
+});
+
+test("API, machine and non-browser callers keep the exact JSON 500", async () => {
+  const cases = [
+    ["/api/reports", { accept: BROWSER_ACCEPT, headers: { cookie: "sfk_beta_session=abc" } }],
+    ["/api/reports", { accept: "application/json", headers: { cookie: "sfk_beta_session=abc" } }],
+    ["/", { accept: "" }],
+    ["/", { accept: "*/*" }],
+    ["/", { accept: "application/json, text/html;q=0.5" }],
+    ["/pricing-old", { accept: "application/json" }]
+  ];
+  for (const [path, options] of cases) {
+    const response = await call(path, options);
+    assert.equal(response.status, 500, `${path} ${options.accept}`);
+    assert.match(response.headers.get("content-type"), /^application\/json/, `${path} ${options.accept}`);
+    assert.deepEqual(await response.json(), API_ERROR, `${path} ${options.accept}`);
+  }
+});
+
+test("only browser page loads count as page requests", () => {
+  const request = (path, { method = "GET", accept = BROWSER_ACCEPT } = {}) =>
+    new Request(`${ORIGIN}${path}`, { method, headers: { accept } });
+  for (const path of ["/", "/pricing", "/beta/reports/1", "/r/abc", "/oauth/authorize", "/docs/api", "/a.html"]) {
+    assert.equal(isPageRequest(request(path)), true, path);
+  }
+  for (const path of [
+    "/api/health",
+    "/api/webhooks/dodo",
+    "/v1/audits",
+    "/admin/funnel",
+    "/mcp",
+    "/oauth/token",
+    "/oauth/register",
+    "/.well-known/oauth-authorization-server",
+    "/ask",
+    "/a2a",
+    "/agent-desk/x",
+    "/openapi.json",
+    "/sitemap.xml",
+    "/blog/feed.xml",
+    "/llms.txt",
+    "/security/questionnaire.csv",
+    "/score/1/card.png",
+    "/r/report.pdf",
+    "/badge/abc.svg"
+  ]) {
+    assert.equal(isPageRequest(request(path)), false, path);
+  }
+  assert.equal(isPageRequest(request("/", { method: "POST" })), false);
+  assert.equal(isPageRequest(request("/", { accept: "application/json" })), false);
+});
+
+test("with maintenance on, pages get a 503 page and API callers a JSON 503, both with Retry-After", async () => {
+  const env = { MAINTENANCE_MODE: "true", ASSETS: { fetch: () => new Response("home") } };
+  const page = await call("/pricing", { env });
+  assert.equal(page.status, 503);
+  assert.equal(page.headers.get("retry-after"), "600");
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  assert.match(page.headers.get("content-type"), /^text\/html/);
+  const html = await page.text();
+  assert.match(html, /<h1>We’ll be right back\.<\/h1>/);
+  assert.match(html, /about 10 minutes/);
+  assert.match(html, /href="\/status">System status</);
+  assert.match(html, /data-no-chat/, "no support chat while its API is closed");
+  assert.doesNotMatch(html, /__SFK_NONCE__/);
+
+  for (const [path, method, accept] of [
+    ["/api/reports", "GET", BROWSER_ACCEPT],
+    ["/v1/audits", "GET", "application/json"],
+    ["/api/webhooks/dodo", "POST", "application/json"],
+    ["/mcp", "POST", "application/json"],
+    ["/pricing", "GET", "application/json"]
+  ]) {
+    const response = await call(path, { env, method, accept });
+    assert.equal(response.status, 503, path);
+    assert.equal(response.headers.get("retry-after"), "600", path);
+    const body = await response.json();
+    assert.deepEqual(Object.keys(body), ["error", "code"], path);
+    assert.equal(body.code, "MAINTENANCE");
+  }
+});
+
+test("maintenance keeps the status page, health checks and static files up", async () => {
+  const env = {
+    MAINTENANCE_MODE: "true",
+    WAITLIST_DB: createTestD1(),
+    ASSETS: { fetch: () => new Response("body{}", { headers: { "content-type": "text/css" } }) }
+  };
+  const health = await call("/api/health", { env, accept: "application/json" });
+  assert.equal(health.status, 200);
+  assert.equal((await health.json()).ok, true);
+  const status = await call("/status", { env });
+  assert.equal(status.status, 200);
+  assert.match(await status.text(), /<h1/);
+  const css = await call("/tokens.css", { env, accept: "text/css" });
+  assert.equal(css.status, 200);
+  for (const path of ["/status", "/status/feed.xml", "/api/status", "/api/health", "/tokens.css", "/fonts/a.woff2"]) {
+    assert.equal(openDuringMaintenance(path), true, path);
+  }
+  for (const path of ["/", "/pricing", "/api/reports", "/v1/audits", "/badge/abc.svg", "/score/1/card.png"]) {
+    assert.equal(openDuringMaintenance(path), false, path);
+  }
+});
+
+test("maintenance is off by default and only a true-ish value turns it on", async () => {
+  const env = { ASSETS: { fetch: () => new Response("home", { headers: { "content-type": "text/html" } }) } };
+  for (const value of [undefined, "", "false", "0", "off"]) {
+    const response = await call("/", { env: { ...env, MAINTENANCE_MODE: value } });
+    assert.equal(response.status, 200, String(value));
+  }
+  for (const value of ["true", "TRUE", "1", "on"]) {
+    const response = await call("/", { env: { ...env, MAINTENANCE_MODE: value } });
+    assert.equal(response.status, 503, value);
+  }
+});
+
+test("Retry-After follows MAINTENANCE_RETRY_AFTER within sane bounds", async () => {
+  assert.equal(maintenanceRetryAfter({}), 600);
+  assert.equal(maintenanceRetryAfter({ MAINTENANCE_RETRY_AFTER: "1800" }), 1800);
+  assert.equal(maintenanceRetryAfter({ MAINTENANCE_RETRY_AFTER: "5" }), 600);
+  assert.equal(maintenanceRetryAfter({ MAINTENANCE_RETRY_AFTER: "soon" }), 600);
+  const response = await call("/", { env: { MAINTENANCE_MODE: "true", MAINTENANCE_RETRY_AFTER: "7200" } });
+  assert.equal(response.headers.get("retry-after"), "7200");
+  assert.match(await response.text(), /about 2 hours/);
+});
