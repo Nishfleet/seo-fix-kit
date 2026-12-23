@@ -1527,3 +1527,24 @@
     grid-row: 1;
   }
 }
+
+.agency-tab-due {
+  background: var(--warning-surface);
+  color: var(--warning);
+}
+
+.agency-follow-up {
+  color: var(--warning);
+}
+
+:root[data-look="new"] .agency-nl-due {
+  color: var(--ink-3);
+  display: block;
+  font-size: 12px;
+  white-space: normal;
+}
+
+:root[data-look="new"] .agency-nl-due.agency-follow-up {
+  color: var(--warning);
+  font-weight: 500;
+}

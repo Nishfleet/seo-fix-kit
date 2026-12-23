@@ -786,3 +786,75 @@ test("a client link paused by a lapsed plan names the agency, and the agency see
   assert.equal(list.status, 402);
   assert.equal((await list.json()).code, "PLAN_REQUIRED");
 });
+
+test("a proposal carries a dated next step: the client page shows it, and the agency is reminded in the app once it passes unanswered", async () => {
+  const { db, call, sent } = world();
+  const { followUpDue, defaultNextStepOn, cleanNextStepOn } = await import("../shared/proposal-follow-up.js");
+  const today = new Date().toISOString().slice(0, 10);
+
+  const plain = await (
+    await call("POST", "/api/reports/client-report-0001/proposals", { items: ["Missing title"], price: 500 })
+  ).json();
+  assert.equal(plain.proposal.nextStepOn, defaultNextStepOn());
+  assert.equal(plain.proposal.nextStep, "");
+  assert.equal(plain.proposal.followUpDue, false);
+  const plainHtml = await (await call("GET", `/p/${plain.proposal.id}`, null, { cookie: "" })).text();
+  assert.ok(plainHtml.includes("Next step"));
+  assert.ok(plainHtml.includes("Reply to say yes or ask questions"));
+
+  const named = await (
+    await call("POST", "/api/reports/client-report-0001/proposals", {
+      items: ["Missing title"],
+      price: 500,
+      bookingUrl: "https://cal.example/acme",
+      nextStep: "Sign the scope on our call",
+      nextStepOn: defaultNextStepOn(Date.now() + 86_400_000)
+    })
+  ).json();
+  const namedHtml = await (await call("GET", `/p/${named.proposal.id}`, null, { cookie: "" })).text();
+  assert.ok(namedHtml.includes("Sign the scope on our call"));
+  assert.match(namedHtml, /By [^<]*20\d\d/);
+
+  const past = await call("POST", "/api/reports/client-report-0001/proposals", {
+    items: ["Missing title"],
+    price: 500,
+    nextStepOn: "2001-01-01"
+  });
+  assert.equal(past.status, 400);
+  assert.equal(cleanNextStepOn("not a date"), defaultNextStepOn());
+  assert.equal(cleanNextStepOn("2026-02-30"), defaultNextStepOn());
+
+  db.sqlite.prepare(`UPDATE agency_proposals SET next_step_on = '2001-01-01' WHERE id = ?`).run(plain.proposal.id);
+  let list = await (await call("GET", "/api/agency/proposals")).json();
+  assert.equal(list.followUps, 1);
+  assert.equal(list.proposals.find((row) => row.id === plain.proposal.id).followUpDue, true);
+  assert.equal(list.proposals.find((row) => row.id === named.proposal.id).followUpDue, false);
+  const emailsBefore = sent.length;
+
+  assert.equal(
+    (await call("PUT", `/api/agency/proposals/${plain.proposal.id}/answer`, { answer: "maybe" })).status,
+    400
+  );
+  const answered = await (
+    await call("PUT", `/api/agency/proposals/${plain.proposal.id}/answer`, { answer: "yes" })
+  ).json();
+  assert.equal(answered.proposal.answer, "yes");
+  assert.ok(answered.proposal.answeredAt);
+  list = await (await call("GET", "/api/agency/proposals")).json();
+  assert.equal(list.followUps, 0);
+  const answeredHtml = await (await call("GET", `/p/${plain.proposal.id}`, null, { cookie: "" })).text();
+  assert.ok(!answeredHtml.includes(`class="notice next-step"`));
+  assert.ok(
+    !sent.slice(emailsBefore).some((message) => !String(message.to).includes(OWNER)),
+    "never emails the client"
+  );
+
+  await call("PUT", `/api/agency/proposals/${plain.proposal.id}/answer`, { answer: "" });
+  assert.equal((await (await call("GET", "/api/agency/proposals")).json()).followUps, 1);
+  assert.equal((await call("PUT", "/api/agency/proposals/nope/answer", { answer: "no" })).status, 404);
+
+  assert.equal(followUpDue({ next_step_on: "2001-01-01", answer: "" }), true);
+  assert.equal(followUpDue({ next_step_on: today, answer: "" }), false);
+  assert.equal(followUpDue({ next_step_on: "2001-01-01", answer: "no" }), false);
+  assert.equal(followUpDue({ next_step_on: "" }), false);
+});

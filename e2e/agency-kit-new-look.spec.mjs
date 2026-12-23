@@ -42,6 +42,10 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
   await expect(preview).toContainText("Northlight Digital: local SEO repair plan");
   await expect(preview).toContainText("For Bright Smile Family Dental");
   await expect(preview).toContainText("$1,450 per month");
+  await expect(proposal.getByLabel("By", { exact: true })).not.toHaveValue("");
+  await expect(preview).toContainText("Book a call to agree the work");
+  await proposal.getByLabel("Next step for the client").fill("Sign the scope on our call");
+  await expect(preview).toContainText("Sign the scope on our call");
   const picked = await proposal.getByRole("checkbox", { checked: true }).count();
   expect(picked).toBeGreaterThan(0);
   await expect(preview.getByText(String(picked), { exact: true })).toBeVisible();
@@ -61,6 +65,27 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
   expect(JSON.stringify(listed)).toContain("Northlight Digital: local SEO repair plan");
   const sent = await (await page.request.get(await link.getAttribute("href"))).text();
   expect(sent).toContain(`<strong>${shown}</strong><small>/100</small>`);
+  expect(sent).toContain("Sign the scope on our call");
+
+  await request.post("/__e2e/proposal-due", { data: { ownerEmail: email } });
+  await page.goto("/beta?look=new");
+  const reminder = page.getByRole("region", { name: "Proposals to follow up" });
+  await expect(reminder).toContainText("Bright Smile Family Dental passed its next-step date with no answer");
+  await reminder.getByRole("link", { name: "Follow up" }).click();
+  await expect(page).toHaveURL(/\/beta\/agency\?tab=proposals$/);
+  await expect(page.getByRole("tab", { name: /Proposals/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("1 proposal passed its next-step date with no answer.")).toBeVisible();
+  const row = page.getByRole("row", { name: /Northlight Digital/ });
+  await expect(row).toContainText("Follow up: no answer by");
+  await row.getByLabel(/^More for/).click();
+  await row.getByRole("button", { name: "Client said yes" }).click();
+  await expect(row).toContainText("Client said yes");
+  await expect(page.getByText("1 proposal passed its next-step date with no answer.")).toHaveCount(0);
+  const reloaded = page.waitForResponse((response) => response.url().endsWith("/api/agency/proposals"));
+  await page.goto("/beta?look=new");
+  expect((await (await reloaded).json()).followUps).toBe(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Proposals to follow up" })).toHaveCount(0);
 
   await page.goto(`/beta/reports/${id}?look=new`);
   const path = page.locator(".rnl-hero");

@@ -428,6 +428,15 @@ const server = http.createServer(async (request, response) => {
       return;
     }
 
+    if (url.pathname === "/__e2e/proposal-due" && request.method === "POST") {
+      const { ownerEmail } = JSON.parse((await readBody(request)).toString());
+      env.WAITLIST_DB.sqlite
+        .prepare("UPDATE agency_proposals SET next_step_on = '2001-01-01' WHERE owner_email = ?")
+        .run(ownerEmail);
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ ok: true }));
+      return;
+    }
     if (url.pathname === "/__e2e/site" && request.method === "POST") {
       const { ownerEmail, host = "acme-widgets.example" } = JSON.parse((await readBody(request)).toString());
       const now = new Date().toISOString();

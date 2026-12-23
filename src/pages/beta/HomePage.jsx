@@ -16,6 +16,7 @@ const HomeNew = lazy(loadHomeNew);
 
 const PasskeyNudge = lazy(() => import("./PasskeyNudge.jsx"));
 const HeardAbout = lazy(() => import("../../components/HeardAbout.jsx"));
+const ProposalFollowUps = lazy(() => import("./ProposalFollowUps.jsx"));
 const PasskeyRequiredCard = lazy(() => import("./PasskeyRequiredCard.jsx"));
 const TeamInviteCard = lazy(() => import("./TeamInviteCard.jsx"));
 const HOME_SITES = 4;
@@ -306,6 +307,14 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
             </>
           }
           message={message}
+          notice={
+            loaded &&
+            accountData?.agencyWorkspace?.status === "active" && (
+              <Suspense fallback={null}>
+                <ProposalFollowUps />
+              </Suspense>
+            )
+          }
           onCloseAudit={() => {
             setAuditOpen(false);
             setHashClosed(true);
@@ -367,6 +376,7 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
       {loaded && (
         <Suspense fallback={null}>
           <HeardAbout on="signup" />
+          {accountData?.agencyWorkspace?.status === "active" && <ProposalFollowUps />}
           <TeamInviteCard />
           <PasskeyRequiredCard>
             <PasskeyNudge />
