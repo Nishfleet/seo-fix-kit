@@ -732,6 +732,12 @@ function SitePage({ host, ...props }) {
     const wanted = String(location.hash || "").replace(/^#/, "");
     return TABS.some(([key]) => key === wanted) ? wanted : "overview";
   });
+  const [seenHash, setSeenHash] = useState(location.hash);
+  if (location.hash !== seenHash) {
+    setSeenHash(location.hash);
+    const wanted = String(location.hash || "").replace(/^#/, "");
+    if (TABS.some(([key]) => key === wanted)) setTab(wanted);
+  }
   const loaded = Boolean(accountData);
   const entry = siteEntries(accountData).find((item) => hostKey(item.host) === host) || auditedOnly(accountData, host);
   const monitoringLocked = accountData?.monitoring?.status === "plan_required" || accountData?.monitoring?.limit === 0;

@@ -15,6 +15,7 @@ const ITEMS = [
   { id: "report-r1", label: "fernway.example", hint: "Report · score 71" },
   { id: "report-r2", label: "kettlerow.example", hint: "Report · score 54" },
   { id: "site-s1", label: "fernway.example", hint: "Site" },
+  { id: "site-pages-fernway.example", label: "fernway.example pages", hint: "Every page checked on this site" },
   { id: "docs", label: "Help center", hint: "Help" }
 ];
 
@@ -39,7 +40,8 @@ test("typed words are grouped by kind, and a domain offers an audit of it", () =
     [
       ["Actions", ["Run an audit of fernway.example"]],
       ["Reports", ["fernway.example"]],
-      ["Sites", ["fernway.example"]]
+      ["Sites", ["fernway.example"]],
+      ["Pages", ["fernway.example pages"]]
     ]
   );
   assert.equal(groups[0].items[0].fill, "fernway.example");
@@ -49,6 +51,8 @@ test("typed words are grouped by kind, and a domain offers an audit of it", () =
 test("kinds and audit targets", () => {
   assert.equal(itemKind({ id: "tab-problems" }), "report");
   assert.equal(itemKind({ id: "shortcuts" }), "help");
+  assert.equal(itemKind({ id: "site-pages-a.example" }), "page");
+  assert.equal(itemKind({ id: "site-a.example" }), "site");
   assert.equal(auditTarget("https://Shop.example.org/"), "Shop.example.org");
   assert.equal(auditTarget("falling"), "");
 });

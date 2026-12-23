@@ -877,6 +877,16 @@
   white-space: nowrap;
 }
 
+:root[data-look="new"] .agency-nl-table td.agency-nl-client:has(.agency-nl-name-host),
+:root[data-look="new"] .agency-nl-open:has(.agency-nl-name-host) {
+  white-space: normal;
+}
+
+:root[data-look="new"] .agency-nl-open > .agency-nl-name-host {
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
 :root[data-look="new"] .agency-nl-open {
   align-items: baseline;
   background: none;
@@ -944,7 +954,7 @@
   color: var(--ink-3);
 }
 
-:root[data-look="new"] .agency-page :is(.nl-trend, .agency-nl-history .nl-trend) polyline {
+:root[data-look="new"] .agency-page .nl-trend polyline {
   stroke: var(--ink-3);
 }
 
@@ -1032,20 +1042,6 @@
 
 :root[data-look="new"] .agency-nl-history {
   margin: 0;
-}
-
-:root[data-look="new"] .agency-nl-history svg {
-  display: block;
-  height: auto;
-  max-width: 100%;
-}
-
-:root[data-look="new"] .agency-nl-history figcaption {
-  color: var(--ink-3);
-  display: flex;
-  font-size: 12px;
-  justify-content: space-between;
-  margin-top: 4px;
 }
 
 :root[data-look="new"] .agency-nl-panel .agency-panel-line {

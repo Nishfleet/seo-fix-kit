@@ -30,15 +30,23 @@ test("in the new look a client row stays marked while its panel is open, with a 
   const panel = page.getByRole("dialog", { name: "falling.example" });
   await expect(panel.getByText("−14 since the last check")).toBeVisible();
   await expect(panel).not.toContainText("found since");
-  await expect(panel.getByRole("img", { name: /Score over the last 12 weeks: 90, 84, 70/ })).toBeVisible();
+  const chart = panel.getByRole("slider", { name: "Score over the last 12 weeks" });
+  await expect(chart).toBeVisible();
+  await expect(panel.locator(".nl-chart-grid").first()).toBeVisible();
+  await expect(panel.getByRole("table", { name: "Score over the last 12 weeks" })).toContainText("70");
   await expect(falling).toHaveAttribute("aria-current", "true");
   await expect(panel.getByText("1 of 2")).toBeVisible();
   await panel.getByRole("button", { name: "Next client" }).click();
   await expect(page.getByRole("dialog", { name: "steady.example" })).toBeVisible();
   await page.getByRole("button", { name: "Previous client" }).click();
   await expect(panel).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("dialog", { name: "steady.example" })).toBeVisible();
+  await page.keyboard.press("k");
+  await expect(panel).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
+  await expect(falling.getByRole("button", { name: /falling\.example/ })).toBeFocused();
   await expect(falling).not.toHaveAttribute("aria-current", "true");
 
   await table.getByRole("button", { name: "Score" }).click();
@@ -139,4 +147,34 @@ test("in the new look the Lead widget tab shows on a phone and the widget turns 
   await switcher.click();
   await expect(switcher).toHaveAttribute("aria-checked", "false");
   expect((await (await page.request.get("/api/agency/widget")).json()).active).toBe(false);
+});
+
+test("in the new look Clients wraps a long unnamed host like Sites, and puts the lowest score first after the fallers", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "clients-order");
+  await signIn(page, request, email);
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  const longHost = "shop-number-one-with-a-really-long-name.international-outlet.example";
+  for (const [host, score] of [
+    ["high.example", 93],
+    [longHost, 52],
+    ["middle.example", 70]
+  ]) {
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score, daysAgo: 1, reportUrl: `https://${host}/` }
+    });
+  }
+
+  await page.goto("/beta/agency?look=new");
+  const table = page.getByRole("table", { name: "Clients, needing attention first" });
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText(longHost);
+  await expect(rows.nth(1)).toContainText("middle.example");
+  await expect(rows.nth(2)).toContainText("high.example");
+  const name = rows.nth(0).locator(".agency-nl-name");
+  expect(await name.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), "the host shows whole").toBe(true);
+  expect(await name.innerText()).toBe(longHost);
 });

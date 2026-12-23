@@ -17,6 +17,7 @@ export function itemKind(item) {
   if (id === "new-audit" || id.startsWith("audit-")) return "action";
   if (id.startsWith("client-")) return "client";
   if (id.startsWith("report-")) return "report-list";
+  if (id.startsWith("site-pages-")) return "page";
   if (id.startsWith("site-")) return "site";
   if (id.startsWith("section-")) return "page";
   return "help";
@@ -89,6 +90,7 @@ export function groupJumpResults(items, query, recent = []) {
       for (const item of items) {
         if (chosen.length >= count) break;
         if (itemKind(item) !== kind || seen.has(item.id) || shown.has(item.label)) continue;
+        if (item.id.startsWith("site-pages-")) continue;
         chosen.push(item);
         shown.add(item.label);
       }

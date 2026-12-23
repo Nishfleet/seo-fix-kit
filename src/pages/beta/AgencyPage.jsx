@@ -21,6 +21,8 @@ import { scoreClass } from "../../lib/score-tone.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
+import { HostName } from "../../components/look/HostName.jsx";
+import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { LoadingState, NoMatches } from "../../components/look/Look.jsx";
 import { shownNextStepOn } from "../../../shared/proposal-shown-day.js";
 import { useRestoreFocus } from "../../lib/use-restore-focus.js";
@@ -203,7 +205,10 @@ export default function AgencyPage() {
               client={openClient}
               key={openClient.host}
               look={look}
-              onClose={() => setOpenHost("")}
+              onClose={() => {
+                setOpenHost("");
+                focusClientRow(openClient.host);
+              }}
               onNext={openIndex >= 0 && openIndex < order.length - 1 ? () => setOpenHost(order[openIndex + 1]) : null}
               onPrevious={openIndex > 0 ? () => setOpenHost(order[openIndex - 1]) : null}
               position={openIndex >= 0 ? `${openIndex + 1} of ${order.length}` : ""}
@@ -221,10 +226,11 @@ const plural = (count, word, many = `${word}s`) => `${count} ${count === 1 ? wor
 
 function sortByAttention(list) {
   const rank = (client) => (client.awaitingApproval ? 0 : client.scoreChange < 0 ? 1 : 2);
+  const score = (client) => (typeof client.lastScore === "number" ? client.lastScore : -1);
   return [...list].sort(
     (a, b) =>
       rank(a) - rank(b) ||
-      (rank(a) === 1 ? a.scoreChange - b.scoreChange : 0) ||
+      (rank(a) === 1 ? a.scoreChange - b.scoreChange : score(a) - score(b)) ||
       String(b.lastAuditAt).localeCompare(String(a.lastAuditAt))
   );
 }
@@ -245,7 +251,7 @@ const LockedCard = () => (
   </section>
 );
 
-function Dialog({ label, className = "", onClose, children }) {
+function Dialog({ label, className = "", onClose, children, onKeyDown = undefined }) {
   useRestoreFocus();
   const ref = useRef(/** @type {HTMLDialogElement | null} */ (null));
   useEffect(() => {
@@ -256,6 +262,7 @@ function Dialog({ label, className = "", onClose, children }) {
     <dialog
       aria-label={label}
       className={`agency-dialog ${className}`}
+      onKeyDown={onKeyDown}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -600,6 +607,25 @@ function ClientsLoading() {
   );
 }
 
+function focusClientRow(host) {
+  window.requestAnimationFrame(() =>
+    /** @type {HTMLElement | null} */ (document.querySelector(`[data-row-host="${CSS.escape(host)}"]`))?.focus()
+  );
+}
+
+function stepClients(event, onPrevious, onNext) {
+  const step = { j: onNext, ArrowDown: onNext, k: onPrevious, ArrowUp: onPrevious }[event.key];
+  if (!step || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  if (
+    /** @type {HTMLElement} */ (event.target).closest(
+      "input, textarea, select, [contenteditable='true'], [role='slider']"
+    )
+  )
+    return;
+  event.preventDefault();
+  step();
+}
+
 function moveFocus(event) {
   const step = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[event.key];
   if (!step || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -644,9 +670,21 @@ function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = n
                 onClick={() => onOpen(client.host)}
               >
                 <td className="agency-nl-client">
-                  <button className="agency-nl-open" data-row-link="" onClick={() => onOpen(client.host)} type="button">
-                    <span className="agency-nl-name">{client.name || client.host}</span>
-                    {client.name && <span className="agency-nl-host">{client.host}</span>}
+                  <button
+                    className="agency-nl-open"
+                    data-row-host={client.host}
+                    data-row-link=""
+                    onClick={() => onOpen(client.host)}
+                    type="button"
+                  >
+                    <span className={client.name ? "agency-nl-name" : "agency-nl-name agency-nl-name-host"}>
+                      {client.name || <HostName host={client.host} />}
+                    </span>
+                    {client.name && (
+                      <span className="agency-nl-host">
+                        <HostName host={client.host} />
+                      </span>
+                    )}
                   </button>
                   {client.awaitingApproval && <span className="agency-nl-flag">Report waiting</span>}
                   {client.archived && <span className="agency-nl-flag agency-nl-flag-plain">Archived</span>}
@@ -740,10 +778,21 @@ function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevio
       className={`agency-panel${look ? " agency-nl-panel" : ""}`}
       label={client.name || client.host}
       onClose={onClose}
+      onKeyDown={
+        look && (onNext || onPrevious)
+          ? (event) =>
+              stepClients(
+                event,
+                () => onPrevious?.(),
+                () => onNext?.()
+              )
+          : undefined
+      }
     >
       {look && (onNext || onPrevious) && (
         <div className="agency-nl-stepper">
           <button
+            aria-keyshortcuts="ArrowUp K"
             aria-label="Previous client"
             className="nl-icon-button"
             disabled={!onPrevious}
@@ -753,6 +802,7 @@ function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevio
             <span aria-hidden="true">↑</span>
           </button>
           <button
+            aria-keyshortcuts="ArrowDown J"
             aria-label="Next client"
             className="nl-icon-button"
             disabled={!onNext}
@@ -955,18 +1005,14 @@ function PanelScore({ client }) {
         {client.lastNotScored && <span className="agency-nl-caption">The last audit reached an error page.</span>}
       </div>
       {history.length >= TREND_CHECKS && (
-        <figure className="agency-nl-history">
-          <TrendLine
-            height={64}
-            label={`Score over the last 12 weeks: ${history.map((point) => point.score).join(", ")}`}
-            values={history.map((point) => point.score)}
-            width={552}
+        <div className="agency-nl-history">
+          <ScoreChart
+            height={140}
+            label="Score over the last 12 weeks"
+            points={history.map((point) => ({ label: shortDate(point.at), value: point.score }))}
+            scale
           />
-          <figcaption>
-            <span>{shortDate(history[0].at)}</span>
-            <span>{shortDate(history.at(-1).at)}</span>
-          </figcaption>
-        </figure>
+        </div>
       )}
     </div>
   );

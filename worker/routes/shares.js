@@ -185,8 +185,23 @@ async function listReportShares(request, env) {
   return jsonNoStore({
     ok: true,
     shares: shares.results.map((share) => reportShareResponse(share, url.origin, customDomain, env)),
-    agencyWorkspace
+    agencyWorkspace,
+    clientName: await knownClientName(env, access.ownerEmail, row.target_host)
   });
+}
+
+async function knownClientName(env, ownerEmail, host) {
+  if (!host) return "";
+  const named = await env.WAITLIST_DB.prepare(
+    `SELECT name FROM (
+      SELECT name, 0 AS rank, '' AS at FROM agency_clients WHERE owner_email = ?1 AND host = ?2
+      UNION ALL SELECT client_name, 1, created_at FROM agency_proposals WHERE owner_email = ?1 AND host = ?2
+    ) WHERE TRIM(COALESCE(name, '')) != '' ORDER BY rank, at DESC LIMIT 1`
+  )
+    .bind(ownerEmail, host)
+    .first()
+    .catch(() => null);
+  return String(named?.name || "").trim();
 }
 
 async function createReportShare(request, env) {
