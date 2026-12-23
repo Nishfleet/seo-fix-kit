@@ -28,7 +28,9 @@ export function SiteHeader() {
       }
       if (event.key !== "Escape") return;
       if (group) {
-        const trigger = document.querySelector(`[aria-controls="site-nav-${group}"]`);
+        const trigger = /** @type {HTMLElement | null} */ (
+          document.querySelector(`[aria-controls="site-nav-${group}"]`)
+        );
         const inside = trigger?.parentElement.contains(document.activeElement);
         setGroup(null);
         if (inside) trigger.focus();
