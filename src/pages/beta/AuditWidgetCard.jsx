@@ -86,7 +86,7 @@ export function AuditWidgetCard() {
                 <li key={`${lead.email}-${lead.createdAt}`}>
                   <a href={`mailto:${lead.email}`}>{lead.email}</a>
                   <span>{safeHostnameLabel(lead.url)}</span>
-                  <span>{lead.score}/100</span>
+                  <span>{lead.score == null ? "Check didn’t finish" : `${lead.score}/100`}</span>
                   <span>{formatDate(lead.createdAt)}</span>
                 </li>
               ))}

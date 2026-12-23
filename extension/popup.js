@@ -1,7 +1,15 @@
 /* global chrome */
 import { collectPageFacts } from "./collect.js";
 import { fullAuditUrl, pageChecks } from "./checks.js";
-import { APP_ORIGIN, accountErrorMessage, assigneeLine, clicksLine, clip, shortDate } from "./account.js";
+import {
+  APP_ORIGIN,
+  accountErrorMessage,
+  assigneeLine,
+  assigneeNamer,
+  clicksLine,
+  clip,
+  shortDate
+} from "./account.js";
 
 const view = document.getElementById("view");
 const summary = document.querySelector(".summary");
@@ -149,12 +157,17 @@ function renderError(error) {
   accountBody.replaceChildren(box);
 }
 
-function findingRow(finding) {
+function findingRow(finding, nameOf) {
   return row({
     status: finding.severity === "critical" ? "bad" : "warn",
     label: finding.title,
-    detail: finding.assignee ? assigneeLine(finding.assignee) : ""
+    detail: finding.assignee ? assigneeLine(finding.assignee, nameOf) : ""
   });
+}
+
+function auditedLabel(data) {
+  const date = shortDate(data.report?.auditedAt);
+  return date ? `the ${date} audit` : "your last audit";
 }
 
 function renderFixes(token, fixes) {
@@ -216,7 +229,7 @@ function disconnectButton() {
 function renderPage(token, data) {
   const parts = [];
   const actions = el("div", "account-actions");
-  accountTitle.textContent = data.audited ? "In your last audit" : "Your account";
+  accountTitle.textContent = data.audited ? "Your last full audit" : "Your account";
   if (!data.audited) {
     setMain(
       "Audit this site",
@@ -230,14 +243,8 @@ function renderPage(token, data) {
     setMain("See plans", data.upgradeUrl, "A paid plan unlocks every problem, AI fixes and Google clicks.");
     const count = data.problems;
     const meta = el("div", "account-meta");
-    meta.append(el("span", "account-stat", `${plural(count, "problem", "problems")} on this page`));
-    meta.append(
-      el(
-        "span",
-        "account-sub",
-        `In your last audit, ${shortDate(data.report.auditedAt)}. Unlock the report to see them.`
-      )
-    );
+    meta.append(el("span", "account-stat", `${plural(count, "problem", "problems")} in ${auditedLabel(data)}`));
+    meta.append(el("span", "account-sub", "Unlock the report to see them."));
     parts.push(meta);
   } else {
     setMain("Open report", data.report.url, "");
@@ -247,21 +254,24 @@ function renderPage(token, data) {
         "span",
         "account-stat",
         data.problems
-          ? `${plural(data.problems, "open problem", "open problems")} on this page`
-          : "No open problems on this page"
+          ? `${plural(data.problems, "open problem", "open problems")} in ${auditedLabel(data)}`
+          : `No open problems in ${auditedLabel(data)}`
       )
     );
+    const findings = Array.isArray(data.findings) ? data.findings : [];
+    const nameOf = assigneeNamer([data.assignee, ...findings.map((finding) => finding.assignee)]);
     // A plan upsell isn't a fact about this page, so the clicks line only shows when it says something useful.
     const clicks = data.clicks?.status === "plan" ? "" : clicksLine(data.clicks);
-    const sub = [clicks, assigneeLine(data.assignee), `Audited ${shortDate(data.report.auditedAt)}`];
+    const sub = [clicks, assigneeLine(data.assignee, nameOf)];
     meta.append(el("span", "account-sub", sub.filter(Boolean).join(" · ")));
     parts.push(meta);
-    if (data.findings.length) {
+    if (findings.length) {
       const open = el("div", "account-section");
       const rows = el("ul", "account-rows");
-      rows.append(...data.findings.slice(0, 6).map(findingRow));
+      rows.append(...findings.slice(0, 6).map((finding) => findingRow(finding, nameOf)));
       open.append(rows);
-      if (data.findings.length > 6) open.append(el("p", "account-more", `${data.problems - 6} more in the report`));
+      const more = Math.max(data.problems || 0, findings.length) - 6;
+      if (more > 0) open.append(el("p", "account-more", `${more} more in the report`));
       parts.push(open);
     }
     if (data.fixes.length) parts.push(renderFixes(token, data.fixes));
@@ -290,7 +300,9 @@ function renderPage(token, data) {
     parts.push(actions, result);
   }
   const signedIn = el("p", "account-who");
-  signedIn.append(el("span", "", data.account?.email ? `Signed in as ${data.account.email}` : "Signed in"));
+  const who = el("span", "account-email", data.account?.email ? `Signed in as ${data.account.email}` : "Signed in");
+  if (data.account?.email) who.title = data.account.email;
+  signedIn.append(who);
   signedIn.append(disconnectButton());
   parts.push(signedIn);
   accountBody.replaceChildren(...parts);
@@ -333,13 +345,13 @@ async function run() {
   const checks = pageChecks(result.result);
   const problems = checks.filter((check) => check.status !== "good").length;
   const counts = GROUPS.map((group) => [group, checks.filter((check) => check.status === group.status).length]);
-  const detail = counts
-    .filter(([, count]) => count)
-    .map(([group, count]) => plural(count, group.one, group.many))
-    .join(" · ");
+  const detail = [
+    "Live check",
+    ...counts.filter(([, count]) => count).map(([group, count]) => plural(count, group.one, group.many))
+  ].join(" · ");
   render(checks, problems);
   if (!problems) show("good", "This page looks good", detail);
-  else show(counts[0][1] ? "bad" : "warn", `${plural(problems, "thing", "things")} to fix on this page`, detail);
+  else show(counts[0][1] ? "bad" : "warn", `${plural(problems, "thing", "things")} to fix on this page now`, detail);
 }
 
 run().catch(() => {

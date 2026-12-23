@@ -37,6 +37,9 @@ a:hover{text-decoration:underline}
 .secondary{background:#fff;color:#0d1311;box-shadow:inset 0 0 0 1px #d3d8d5}
 .secondary:hover{background:#f4f5f4}
 .button:focus-visible,button:focus-visible,a:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #0b6b4b}
+.link{display:inline;flex:none;height:auto;padding:0;background:none;color:#0b6b4b;font-size:inherit;font-weight:500;line-height:inherit}
+.link:hover{background:none;text-decoration:underline}
+.who{font-size:13px;color:#5f6a65;margin:0 0 12px;overflow-wrap:anywhere}
 .small{font-size:13px;color:#5f6a65;margin-top:20px;margin-bottom:0}
 .spinner{width:16px;height:16px;border:2px solid #d3d8d5;border-top-color:#0d1311;border-radius:50%;display:inline-block;vertical-align:-3px;margin-right:8px;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}

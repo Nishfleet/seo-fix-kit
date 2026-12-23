@@ -6,6 +6,7 @@ import { hasAnyPaidPlan } from "../lib/paid-features.js";
 import { checkQuotaSet, sha256Hex } from "../lib/security.js";
 import { hourWindow, randomHex } from "../lib/text.js";
 import { plainPageHtml } from "../lib/plain-page.js";
+import { betaLogout } from "./access.js";
 import { insertApiToken } from "./developer-api.js";
 
 export const OAUTH_SCOPE = "seofixkit";
@@ -261,7 +262,7 @@ function htmlPage(title, bodyHtml, { status = 200, formTarget = "" } = {}) {
 const errorPage = (message, status = 400, params = {}) =>
   htmlPage(
     "Sign-in problem",
-    `<h1>This sign-in link doesn't work</h1><p>${escapeHtml(message)}</p><p class="small">Start again from ${isExtension(params) ? "the SEO Fix Kit extension in Chrome" : "the app you were connecting"}.</p>`,
+    `<h1>This sign-in link doesn't work</h1><p>${escapeHtml(message)}</p><p class="small">Start again from ${isExtension(params) ? "the SEO Fix Kit extension in Chrome" : "the app you were connecting"}.</p><div class="row"><a class="button secondary" href="mailto:support@seofixkit.com?subject=Sign-in%20problem">Contact support</a><a class="button primary" href="/beta">Go to SEO Fix Kit</a></div>`,
     { status }
   );
 
@@ -353,6 +354,7 @@ export async function authorizePage(request, env) {
   if (params.state) cancel.searchParams.set("state", params.state);
   cancel.searchParams.set("iss", url.origin);
   const extension = isExtension(params);
+  const signedInAs = `<p class="who">Signed in as <strong>${escapeHtml(access.ownerEmail)}</strong>. <button class="link" type="submit" form="switch-account">Not you? Use another account</button></p>`;
   const abilities = extension
     ? "<li>show the open problems, assignee and 28-day clicks for the page you're viewing</li><li>approve AI fixes and re-check that page</li>"
     : "<li>check pages and run audits of your verified sites</li><li>read your sites, reports, problems, fixes and big crawls, and your connected Search Console and Bing data</li><li>make the same changes you can make in your account, such as fixes, site settings and posts</li>";
@@ -361,14 +363,17 @@ export async function authorizePage(request, env) {
     `${
       extension
         ? `<h1>Connect the Chrome extension?</h1>
-<p>Signed in as <strong>${escapeHtml(access.ownerEmail)}</strong>. An extension that calls itself "${escapeHtml(checked.client.name)}" wants to connect. Only allow it if you just clicked Connect account in the extension. It will be able to:</p>`
+${signedInAs}
+<p>An extension that calls itself "${escapeHtml(checked.client.name)}" wants to connect. Only allow it if you just clicked Connect account in the extension. It will be able to:</p>`
         : `<h1>Connect ${escapeHtml(checked.client.name)} to SEO Fix Kit?</h1>
-<p>Signed in as <strong>${escapeHtml(access.ownerEmail)}</strong>. This app calls itself "${escapeHtml(checked.client.name)}" and returns to <strong>${escapeHtml(returnsTo)}</strong>. Only allow it if you started this. It will be able to:</p>`
+${signedInAs}
+<p>This app returns to <strong>${escapeHtml(returnsTo)}</strong>. Only allow it if you started this. It will be able to:</p>`
     }
 <ul>${abilities}</ul>
 ${paid ? "" : `<p class="small">You're not on a paid plan yet, so it gets previews: scores and problem counts. <a href="/pricing">See plans</a></p>`}
+<form id="switch-account" method="post" action="/oauth/authorize/switch-account">${hidden}</form>
 <form method="post" action="/oauth/authorize">${hidden}<div class="row"><a class="button secondary" href="${escapeHtml(cancel.toString())}">Cancel</a><button type="submit">Allow</button></div></form>
-<p class="small">Disconnect any time under Developer API in your account.${extension ? ` Extension ID: ${escapeHtml(returnsTo.split(".")[0])}.` : ""}</p>`,
+<p class="small">Disconnect any time under <a href="/beta/developers">Developer API</a> in your account.${extension ? ` Extension ID: ${escapeHtml(returnsTo.split(".")[0])}.` : ""}</p>`,
     { formTarget }
   );
   response.headers.append(
@@ -384,6 +389,33 @@ ${paid ? "" : `<p class="small">You're not on a paid plan yet, so it gets previe
     })
   );
   return response;
+}
+
+export async function switchAuthorizeAccount(request, env) {
+  const url = new URL(request.url);
+  const sourceOrigin = request.headers.get("origin");
+  if (sourceOrigin && sourceOrigin !== url.origin) return errorPage("This form must be sent from SEO Fix Kit.", 403);
+  const params = authorizeParams(await readForm(request));
+  const checked = await validateAuthorize(env, params, url.origin);
+  if (checked.page) return checked.page;
+  if (checked.redirect) return checked.redirect;
+  const signedOut = await betaLogout(request, env);
+  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value)).toString();
+  const headers = secureHeaders({ location: RESUME_PATH, "cache-control": "no-store" });
+  for (const cookie of signedOut.headers.getSetCookie()) headers.append("set-cookie", cookie);
+  headers.append(
+    "set-cookie",
+    stringifySetCookie({
+      name: PENDING_COOKIE,
+      value: query,
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: PENDING_TTL_SECONDS,
+      secure: true
+    })
+  );
+  return new Response(null, { status: 303, headers });
 }
 
 export function resumeAuthorize(request) {

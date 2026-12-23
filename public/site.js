@@ -2,7 +2,7 @@
   const CF_BEACON = "https://static.cloudflareinsights.com/beacon.min.js";
   const CF_BEACON_TOKEN = "4692ceed980d464dbccab65e016a6b7e";
   const rumKey = document.currentScript?.dataset.rum || "";
-  // The maintenance page sets data-no-chat: the chat answers from the API, which is closed then.
+  // Error and maintenance pages set data-no-chat: the launcher would cover their card on a phone, and in maintenance its API is closed.
   const chat = !document.currentScript?.hasAttribute("data-no-chat");
   const afterLoad = (run) => {
     const idle = () => (window.requestIdleCallback ? requestIdleCallback(run, { timeout: 3000 }) : setTimeout(run, 1));
