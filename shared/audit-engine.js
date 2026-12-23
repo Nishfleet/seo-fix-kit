@@ -752,7 +752,13 @@ export function createAuditEngine({
           profiles: pages[0]?.orgSameAs?.profiles || [],
           kind: siteKind({
             schemaTypes: pages[0]?.rendered?.schemaTypes || pages[0]?.static?.schemaTypes || [],
-            local: Boolean(pages[0]?.localSchema)
+            local: Boolean(pages[0]?.localSchema),
+            text: [
+              pages[0]?.rendered?.title,
+              pages[0]?.rendered?.description,
+              pages[0]?.static?.title,
+              pages[0]?.static?.description
+            ]
           }),
           youtubeApiKey: allowLocalAudits ? "" : youtubeApiKey
         }).catch(() => null);

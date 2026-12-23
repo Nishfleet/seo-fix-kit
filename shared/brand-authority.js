@@ -52,7 +52,12 @@ const PROFILE_HOSTS = [
   ["Glassdoor", /^glassdoor\.[a-z.]+\/(overview|reviews)\//],
   ["Yelp", /^yelp\.[a-z.]+\/biz\//],
   ["Tripadvisor", /^tripadvisor\.[a-z.]+\//],
-  ["Discord", /^discord\.(gg|com\/invite)\//]
+  ["Discord", /^discord\.(gg|com\/invite)\//],
+  ["There's An AI For That", /^theresanaiforthat\.com\/ai\/[\w-]+/],
+  ["Futurepedia", /^futurepedia\.io\/tool\/[\w-]+/],
+  ["Toolify", /^toolify\.ai\/([a-z]{2}(-[a-z]{2})?\/)?tool\/[\w-]+/],
+  ["Future Tools", /^futuretools\.io\/tools\/[\w-]+/],
+  ["TopAI.tools", /^topai\.tools\/t\/[\w-]+/]
 ];
 
 const PROFILE_SUGGESTIONS = [
@@ -67,6 +72,18 @@ const PROFILE_SUGGESTIONS = [
     "https://www.crunchbase.com/",
     ["any"],
     "A free company profile that answer engines and journalists check for founders, location and funding."
+  ],
+  [
+    "There's An AI For That",
+    "https://theresanaiforthat.com/",
+    ["ai"],
+    "The biggest AI tool directory; people and assistants use it to find AI tools by task."
+  ],
+  [
+    "Futurepedia",
+    "https://www.futurepedia.io/",
+    ["ai"],
+    "A large AI tool directory with a free listing, reviews and category pages."
   ],
   ["X", "https://x.com/", ["any"], "A handle in your name, linked from your site, stops lookalikes taking it."],
   [
@@ -113,6 +130,19 @@ const PROFILE_SUGGESTIONS = [
     ["software"],
     "A free product page in a founder community that links back to you."
   ],
+  ["Toolify", "https://www.toolify.ai/", ["ai"], "An AI tool directory with category rankings and a free listing."],
+  [
+    "Future Tools",
+    "https://www.futuretools.io/",
+    ["ai"],
+    "A hand-picked AI tool directory with a free submission form."
+  ],
+  [
+    "TopAI.tools",
+    "https://topai.tools/",
+    ["ai"],
+    "A free AI tool directory searched by task, with alternatives pages."
+  ],
   ["BetaList", "https://betalist.com/", ["software"], "Free launch listing for new startups."],
   ["Wellfound", "https://wellfound.com/", ["software"], "Free startup profile used by candidates and investors."],
   [
@@ -156,9 +186,16 @@ const PROFILE_SUGGESTIONS = [
 const SOFTWARE_TYPES = /^(SoftwareApplication|WebApplication|MobileApplication|SoftwareSourceCode)$/i;
 const STORE_TYPES = /^(Product|ProductGroup|Store|OnlineStore|OfferCatalog)$/i;
 
-export function siteKind({ schemaTypes = [], local = false } = {}) {
+const AI_WORDS = /\b(artificial intelligence|GPTs?|LLMs?|machine learning|chatbots?|AI[- ]powered)\b/i;
+
+const mentionsAi = (text) =>
+  (Array.isArray(text) ? text : [text]).some(
+    (value) => /\bA\.?I\b/.test(String(value || "")) || AI_WORDS.test(String(value || ""))
+  );
+
+export function siteKind({ schemaTypes = [], local = false, text = [] } = {}) {
   const types = (schemaTypes || []).map((type) => String(type).replace(/^https?:\/\/schema\.org\//i, ""));
-  if (types.some((type) => SOFTWARE_TYPES.test(type))) return "software";
+  if (types.some((type) => SOFTWARE_TYPES.test(type))) return mentionsAi(text) ? "ai" : "software";
   if (local) return "local";
   if (types.some((type) => STORE_TYPES.test(type))) return "store";
   return "any";
@@ -166,7 +203,8 @@ export function siteKind({ schemaTypes = [], local = false } = {}) {
 
 export function missingProfiles(networks = [], kind = "any", limit = 6) {
   const have = new Set(networks);
-  const fits = (kinds) => kinds.includes("any") || kinds.includes(kind);
+  const fits = (kinds) =>
+    kinds.includes("any") || kinds.includes(kind) || (kind === "ai" && kinds.includes("software"));
   return PROFILE_SUGGESTIONS.filter(([network, , kinds]) => !have.has(network) && fits(kinds))
     .slice(0, limit)
     .map(([network, url, , why]) => ({ network, url, why }));
