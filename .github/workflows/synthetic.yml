@@ -7,7 +7,8 @@ name: Synthetic checks
 # (server/smoke-production.mjs synthetic) checks, with no secrets, that the
 # site answers through the real edge (/api/health and the /check page), that
 # the Worker's last in-process run is under 45 minutes old
-# (GET /api/health/synthetic), and live-lag (merged work on main that hasn't
+# (GET /api/health/synthetic), that every cron lane started and finished
+# recently (GET /api/health/cron), and live-lag (merged work on main that hasn't
 # gone live within 15 minutes). Each check gets one retry 30 seconds later;
 # any failure turns the run red, and GitHub emails the repo owner. GitHub runs
 # this schedule late (34 runs from 16 to 23 Dec, every 3 to 7 hours), so this

@@ -9,13 +9,11 @@ import {
 } from "../../shared/migration-kit.js";
 import { shopifyGraphql } from "../../shared/fix-apply/shopify.js";
 import { listConnections, loadConnection, vendorRequest } from "../lib/fix-connections.js";
-import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { hasFullReportAccess, planRequiredResponse } from "../lib/plan-access.js";
-import { ownerReportRow } from "../lib/report-data.js";
-import { parseJson } from "../lib/text.js";
+import { readOwnedReport } from "../lib/report-store.js";
 
 const PASTED_LIMIT = 200_000;
 const SITEMAP_TIME_MS = 15_000;
@@ -24,9 +22,7 @@ const reportIdFromPath = (rawUrl) =>
   decodeURIComponent(new URL(rawUrl).pathname.match(/^\/api\/reports\/([^/]+)\/migration$/)?.[1] || "");
 
 async function ownedReport(env, access, reportId) {
-  const row = await ownerReportRow(env, reportId, access);
-  const parsed = row ? parseJson(row.report_json, null) : null;
-  return parsed ? reportWithAuditRow(parsed, row, reportId) : null;
+  return (await readOwnedReport(env, access, reportId))?.report ?? null;
 }
 
 const hostOf = (value) => {

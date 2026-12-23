@@ -38,7 +38,7 @@ export function agentSkillsHtml(origin) {
     origin,
     path: "/agent-skills",
     title: "SEO agent skills for Claude Code, Cursor and Codex",
-    description: `${AGENT_SKILLS.length} free agent skills that teach Claude Code, Cursor, Codex and other AI agents to audit and fix SEO, use your Search Console, track AI answers and run a weekly check-in through SEO Fix Kit.`,
+    description: `${AGENT_SKILLS.length} free skills teach Claude Code, Cursor, Codex and other agents to audit and fix SEO. They also read Search Console, track AI answers and run weekly check-ins.`,
     eyebrow: "Agent skills",
     heading: "Give your coding agent an SEO playbook.",
     lead: `${AGENT_SKILLS.length} free skills tell Claude Code, Cursor, Codex and other agents how to audit a site, fix what they find and keep watch, using SEO Fix Kit's MCP server. Install them in one line, then ask in plain words.`,

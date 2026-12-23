@@ -2,6 +2,7 @@ import { clearConnectionBroken, markConnectionBroken } from "./connection-alerts
 import { comparableHost } from "../../shared/fix-apply/ops.js";
 import { normalizeTemplates, templateOps } from "../../shared/meta-templates.js";
 import { adapterFor, loadConnection } from "./fix-connections.js";
+import { latestReportForHost } from "./report-store.js";
 import { parseJson } from "./text.js";
 
 const WEEK_MS = 6.5 * 86_400_000;
@@ -62,17 +63,6 @@ export async function saveTemplateSet(
   return loadTemplateSet(env, ownerEmail, siteHost);
 }
 
-async function latestReport(env, ownerEmail, siteHost) {
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, report_json FROM audit_reports WHERE owner_email = ? AND target_host IN (?, ?)
-      ORDER BY created_at DESC LIMIT 1`
-  )
-    .bind(ownerEmail, siteHost, `www.${siteHost}`)
-    .first();
-  const report = row ? parseJson(row.report_json, null) : null;
-  return report ? { id: row.id, report } : null;
-}
-
 export async function runMetaTemplates(env, { now = Date.now(), unlocked, apply } = {}) {
   const cutoff = new Date(now - WEEK_MS).toISOString();
   const rows = await env.WAITLIST_DB.prepare(
@@ -117,7 +107,7 @@ export async function runMetaTemplates(env, { now = Date.now(), unlocked, apply 
 }
 
 async function runOne(env, row, { unlocked, apply, budget = { maxOps: AUTO_OPS, used: 0 } }) {
-  const latest = await latestReport(env, row.owner_email, row.site_host);
+  const latest = await latestReportForHost(env, row.owner_email, row.site_host);
   if (!latest) return { status: "skipped", reason: "No audit of this site yet." };
   const access = { ownerEmail: row.owner_email, accessMode: "" };
   if (!(await unlocked(env, access, latest.id)))

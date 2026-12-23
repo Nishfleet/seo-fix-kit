@@ -170,8 +170,10 @@ test("with maintenance on, pages get a 503 page and API callers a JSON 503, both
     assert.equal(response.status, 503, path);
     assert.equal(response.headers.get("retry-after"), "600", path);
     const body = await response.json();
-    assert.deepEqual(Object.keys(body), ["error", "code"], path);
+    assert.deepEqual(Object.keys(body), ["error", "code", "reference"], path);
     assert.equal(body.code, "MAINTENANCE");
+    assert.equal(response.headers.get("x-request-id"), body.reference, path);
+    assert.equal(response.headers.get("cache-control"), "no-store", path);
   }
 });
 
@@ -235,8 +237,24 @@ test("a page path that is not there answers a JSON caller in JSON and a browser 
     const response = await get("/no-such-page", accept);
     assert.equal(response.status, 404, accept);
     assert.match(response.headers.get("content-type"), /^application\/json/, accept);
-    assert.deepEqual(await response.json(), { error: "Not found.", code: "NOT_FOUND" }, accept);
+    const reference = response.headers.get("x-request-id");
+    assert.match(reference, /^[0-9a-f]{12}$/, accept);
+    assert.deepEqual(await response.json(), { error: "Not found.", code: "NOT_FOUND", reference }, accept);
   }
+  const api = await app.fetch(
+    new Request(`${ORIGIN}/api/no-such-endpoint`, {
+      headers: { accept: "application/json", "cf-ray": "8f3c2a1b9c0d1e2f-SIN" }
+    }),
+    { ASSETS: assets },
+    ctx()
+  );
+  assert.equal(api.status, 404);
+  assert.equal(api.headers.get("x-request-id"), "8f3c2a1b9c0d1e2f-SIN");
+  assert.equal(
+    (await api.json()).reference,
+    "8f3c2a1b9c0d1e2f-SIN",
+    "the reference is the Cloudflare ray when there is one"
+  );
   for (const accept of [BROWSER_ACCEPT, "*/*", ""]) {
     const response = await get("/no-such-page", accept);
     assert.equal(response.status, 404, accept);
@@ -331,4 +349,39 @@ test("only the 404, 500 and 503 pages get the new look's sticky footer", async (
     selector.replace(/\/\*[\s\S]*?\*\//g, "").trim()
   );
   assert.deepEqual(rules, [':root[data-look="new"] body.error-page']);
+});
+
+test("a malformed address gives a browser the branded page and a JSON caller a code and reference", async () => {
+  const assets = {
+    fetch(request) {
+      decodeURIComponent(new URL(request.url).pathname);
+      return new Response("<h1>Nothing to fix here.</h1>", { status: 404, headers: { "content-type": "text/html" } });
+    }
+  };
+  const get = (path, accept, method = "GET") =>
+    app.fetch(new Request(`${ORIGIN}${path}`, { method, headers: { accept } }), { ASSETS: assets }, ctx());
+
+  for (const accept of [BROWSER_ACCEPT, "*/*", ""]) {
+    const response = await get("/%E0%A4%A", accept);
+    assert.equal(response.status, 400, accept);
+    assert.match(response.headers.get("content-type"), /^text\/html/, accept);
+    assert.equal(response.headers.get("cache-control"), "no-store", accept);
+    const html = await response.text();
+    assert.match(html, /<title>Page not found - SEO Fix Kit<\/title>/, accept);
+    assert.doesNotMatch(html, /__SFK_NONCE__/, accept);
+  }
+  for (const [path, accept, method] of [
+    ["/%E0%A4%A", "application/json", "GET"],
+    ["/%E0%A4%A", BROWSER_ACCEPT, "POST"]
+  ]) {
+    const response = await get(path, accept, method);
+    assert.equal(response.status, 400, `${method} ${accept}`);
+    const reference = response.headers.get("x-request-id");
+    assert.match(reference, /^[0-9a-f]{12}$/);
+    assert.deepEqual(await response.json(), {
+      error: "This URL is malformed. Check the address and try again.",
+      code: "MALFORMED_URL",
+      reference
+    });
+  }
 });

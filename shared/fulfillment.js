@@ -7,19 +7,10 @@ import {
   emailSubheading,
   emailText
 } from "./email-layout.js";
+import { FIX_REQUEST_STATUSES as STATUSES } from "./billing-states.js";
 import { supportStatsLine } from "./support-metrics.js";
 
-export const FIX_REQUEST_STATUSES = new Set([
-  "new",
-  "checkout_created",
-  "paid",
-  "in_progress",
-  "delivered",
-  "payment_failed",
-  "refunded",
-  "refund_failed",
-  "disputed"
-]);
+export const FIX_REQUEST_STATUSES = new Set(STATUSES);
 
 export const ADMIN_EDITABLE_FIX_REQUEST_STATUSES = new Set(["checkout_created", "in_progress", "delivered"]);
 

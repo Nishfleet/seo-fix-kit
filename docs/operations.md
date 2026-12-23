@@ -87,11 +87,27 @@ incidents" afterwards.
 1. Confirm: Cloudflare Email Service logs show bounces or rejections, the
    `notification-errors` alert, the synthetic `sign-in` check failing,
    customers reporting missing sign-in links.
+   `GET /admin/email-health` shows the last 24 hours of sends by status, the
+   suppression list by reason, today's bulk room and whether Cloudflare's daily
+   limit was hit.
 2. Contain: lifecycle and marketing emails can wait; sign-in links must keep
-   working.
+   working. Set `SEOFIXKIT_BULK_EMAIL_DAILY_CAP=0` to stop bulk mail (the launch
+   email, win-back, upsell, nudges, roadmap and blog) for the day. Sign-in,
+   receipts, billing notices and ops alerts are never held by the cap.
 3. Check SPF, DKIM and DMARC on seofixkit.com in Cloudflare DNS, the sender
-   in `SEOFIXKIT_EMAIL_FROM`, and blocklists (MXToolbox). Drop hard-bounced
-   addresses before resuming.
+   in `SEOFIXKIT_EMAIL_FROM`, and blocklists (MXToolbox).
+4. Hard bounces and complaints suppress the address automatically through the
+   `seofixkit-email-events` queue. Suppressed addresses get no lifecycle,
+   alert or client mail, but sign-in and payment emails are still attempted.
+   Add or lift one by hand with `POST /admin/email-suppressions`
+   (`{"email": "...", "action": "suppress" | "unsuppress"}`).
+
+Email limits: bulk mail stops at `SEOFIXKIT_BULK_EMAIL_DAILY_CAP` sends a day
+(default 150). When `SEOFIXKIT_EMAIL_DAILY_LIMIT` is set to Cloudflare's daily
+quota, bulk mail also stops at 60% of it. Once Cloudflare returns
+`E_DAILY_LIMIT_EXCEEDED`, bulk mail waits until the next UTC day. The send
+log (`email_sends`) keeps a SHA-256 of each address, never the address, for 30
+days.
 
 ### AI provider model retirement
 
@@ -166,8 +182,10 @@ Both are off by default. Conditions: audits queued over 30 minutes, webhook
 errors, customer email errors, audit failures, a server error spike,
 overdue Fix Packs, SLO burns, a synthetic check failing twice in a row,
 large crawls with no progress for 2 hours, report translations stuck or
-failing, any scheduled job failing for over 2 hours (lifecycle emails and
-app translation included), the cron not running for an hour, the weekly D1
+failing, any scheduled job not ok for over 2 hours (failed, too many failed
+items, or cut short by its lane's time budget; lifecycle emails and app
+translation included), a cron lane stale (see Scheduled work), the cron not
+running for an hour, the weekly D1
 backup workflow failing or older than 8 days, and the daily R2 backup older
 than 36 hours.
 
@@ -191,6 +209,7 @@ a row. A broken journey therefore alerts within about 30 minutes.
 | `site` (`/api/health` answers ok) | Outside (GitHub) | Needs the real edge: DNS, TLS and Cloudflare routing. |
 | `check-page` (`/check` heading) | Outside (GitHub) | Needs the real edge and asset serving through it. |
 | `synthetic-freshness` (`GET /api/health/synthetic`) | Outside (GitHub) | The dead man's switch for the probes above. The Worker can't report a stopped cron, a crash in `scheduled()` or D1 being down. |
+| `cron-freshness` (`GET /api/health/cron`: every lane in `shared/cron-lanes.js` started within 45 minutes and finished a run within 57) | Outside (GitHub) | The dead man's switch for the cron lanes: a deploy with no triggers, a crash in `scheduled()`, a Cloudflare cron incident or a stuck lease, none of which the Worker can alert on itself. |
 | `live-lag` (merged work on main not live within 15 minutes) | Outside (GitHub) | Reads GitHub deployments with the workflow's own `GITHUB_TOKEN`. The Worker doesn't know its commit, and anonymous GitHub API calls from shared Cloudflare IPs get rate-limited. |
 | `health`, `check-page`, `mcp` (deploy mode) | Deploy job | These run once after each deploy, and a failure rolls back. Unchanged. |
 
@@ -207,15 +226,14 @@ them off.
 
 `.github/workflows/synthetic.yml` is only the outside watchdog. It runs
 `node server/smoke-production.mjs synthetic` on a `*/15` schedule and by hand,
-needs no secrets, and runs the four outside checks above.
+needs no secrets, and runs the five outside checks above.
 `synthetic-freshness` fails when the Worker's last in-process run is over 45
 minutes old (`SYNTHETIC_STALE_MINUTES`: 15 minutes plus two missed ticks), or
 when there is no run at all. Each check gets one retry 30 seconds later. If
 any check still fails, the run goes red and GitHub emails the repo owner. The
 watchdog writes nothing to the Worker. GitHub runs this schedule late: 34 runs
 from 16 to 23 Dec 2026, every 3 to 7 hours. So a whole-Worker outage or a
-stopped cron is caught within about 7 hours. Once the cron-lane freshness
-check (`GET /api/health/cron`, PR 1582) lands, it runs in the same watchdog.
+stopped cron is caught within about 7 hours.
 `POST /api/ops/report` with `SYNTHETIC_CHECK_TOKEN` still records results
 from outside, and the weekly `d1-export.yml` reports its heartbeat there.
 
@@ -257,6 +275,16 @@ The cron runs as five triggers, one per lane in `worker/lib/scheduled.js`
 (:01), crawls (:02), messaging (:03) and data (:04). Each lane is its own
 invocation with its own CPU, wall and subrequest budget, and stops starting new
 jobs after 12 minutes. A trigger the code doesn't know runs every lane.
+
+Heartbeats (`ops_heartbeats`): `lane:<lane>` is stamped when a lane run
+starts (`updated_at`, state `running`) and when it finishes (`last_ok_at`).
+Each job's `cron:<job>` row is written as that job ends, with a state: `ok`,
+`failed` (it threw), `degraded` (it returned `{ processed, failed }` item
+counts and more than 20% of items failed, `ITEM_FAILURE_LIMIT`) or
+`cut_short` (the lane's budget ran out before it started). Uptime checks,
+traffic alerts and lifecycle email selectors report item counts. A job that
+is not ok for 2 hours alerts, and admin shows a "Scheduled jobs" panel with
+each lane's ages, every job that is not ok, and the current alert lines.
 
 Failure sweepers in the audits lane:
 
@@ -541,3 +569,13 @@ them; otherwise you get the files and exact steps.
 **10. "Do you work with agencies / white label?"**
 Yes. Agency Workspace adds your branding on reports and PDFs, your own report
 domain, team seats and client share links. Happy to do a 15-minute call.
+
+## PR previews
+
+A preview runs the pull request's code, so it never uses production resources. It deploys to its own Worker and gets a staging D1 database and a staging R2 bucket. It has no email, queue, backup or cron bindings, and no production secrets, because secrets belong to each Worker.
+
+Previews are skipped until the owner sets them up. To set them up:
+
+1. In Cloudflare, create a Worker named `seo-fix-kit-preview`, a D1 database `seofixkit_preview` and an R2 bucket for it. Apply the migrations to the new database.
+2. In GitHub, go to Settings → Secrets and variables → Actions → Variables. Set `PREVIEW_WORKER` (the Worker name), `PREVIEW_D1_ID` (the new database id) and `PREVIEW_R2_BUCKET` (the bucket name).
+3. Add any secrets a preview needs to the preview Worker only, using test-mode keys. Never copy production keys there.

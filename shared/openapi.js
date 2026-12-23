@@ -1,4 +1,5 @@
 import { VERSION } from "./audit-engine.js";
+import { cmsScopeFor } from "./cms-scopes.js";
 import { readOnlyKeyAllows } from "./read-only-keys.js";
 import { WEBHOOK_EVENTS, WEBHOOK_EVENT_DETAILS, WEBHOOK_EVENT_SAMPLES } from "./webhook-events.js";
 import { AGENCY_PATHS } from "./openapi-agency.js";
@@ -2538,7 +2539,7 @@ export const OPENAPI = {
         operationId: "applyCmsFixes",
         summary: "Apply CMS fixes",
         description:
-          "Writes up to 100 fixes to the connected CMS and saves the previous values so the change can be rolled back. Only call it after the site owner has approved the preview. expectedBefore (each preview row's pageUrl, key and before value; or, when every op is on one page, an object of field key to before value) refuses the apply with 409 if a field changed since the preview, and with 400 if it names a field no op changes. publish also publishes draft-backed CMSs. Returns the application with its id.",
+          "Writes up to 100 fixes to the connected CMS and saves the previous values so the change can be rolled back. Only call it after the site owner has approved the preview. expectedBefore (each preview row's pageUrl, key and before value; or, when every op is on one page, an object of field key to before value) refuses the apply with 409 if a field changed since the preview, and with 400 if it names a field no op changes. publish also publishes draft-backed CMSs. When the site has other unpublished changes (Webflow, Duda), publish is refused with 409, code WEBFLOW_UNPUBLISHED_CHANGES or DUDA_UNPUBLISHED_CHANGES and publishHeld true; apply again without publish, or with publishAll to publish everything. Returns the application with its id.",
         tags: ["CMS fixes"],
         requestBody: {
           required: true,
@@ -2624,7 +2625,7 @@ export const OPENAPI = {
         operationId: "rollbackCmsFix",
         summary: "Roll back an applied CMS change",
         description:
-          "Restores the values saved before the change. Fields edited in the CMS since are left as they are and listed. The fixed issues go back to open in the repair queue.",
+          "Restores the values saved before the change. Fields edited in the CMS since are left as they are and listed. The fixed issues go back to open in the repair queue. If the change was published and the site now has other unpublished changes, the fields are restored without publishing and publishHeld says so in plain words.",
         tags: ["CMS fixes"],
         responses: {
           200: {
@@ -7881,7 +7882,7 @@ export const OPENAPI = {
         type: "http",
         scheme: "bearer",
         description:
-          "An API key from Alerts & API in the app (starts with sfk_live_), or an MCP OAuth token. Send it as Authorization: Bearer YOUR_API_KEY. A read-only key can call every GET and the lookups (previews, research, page and draft checks, Search Console queries); any other write, such as applying or rolling back fixes, starting audits or changing sites, gets 403 with code READ_ONLY_KEY, over REST and MCP alike. Each operation's x-read-only-key says whether a read-only key may call it."
+          "An API key from Alerts & API in the app (starts with sfk_live_), or an MCP OAuth token. Send it as Authorization: Bearer YOUR_API_KEY. A read-only key can call every GET and the lookups (previews, research, page and draft checks, Search Console queries); any other write, such as applying or rolling back fixes, starting audits or changing sites, gets 403 with code READ_ONLY_KEY, over REST and MCP alike. Each operation's x-read-only-key says whether a read-only key may call it. Calls that read a connected CMS need the cms:read scope, and calls that change one (apply, rollback, set a redirect) need cms:write; x-required-scope names it, and a key without it gets 403 with code API_KEY_SCOPE. Keys from Developers get cms:read, and cms:write only when Can change connected sites is ticked (cms_write: true); MCP OAuth tokens get both unless the owner ticks Read-only on the consent screen, which leaves cms:read only."
       }
     },
     parameters: {
@@ -8848,5 +8849,7 @@ for (const [path, item] of Object.entries(OPENAPI.paths)) {
   for (const [method, operation] of Object.entries(item)) {
     if (!["get", "post", "put", "patch", "delete"].includes(method) || !operation) continue;
     operation["x-read-only-key"] = readOnlyKeyAllows(method, path.replace(/\{[^}]+\}/g, "x"));
+    const cmsScope = cmsScopeFor(method, path.replace(/\{[^}]+\}/g, "x"));
+    if (cmsScope) operation["x-required-scope"] = cmsScope;
   }
 }

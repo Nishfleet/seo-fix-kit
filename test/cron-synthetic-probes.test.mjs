@@ -219,13 +219,13 @@ test("/api/health/synthetic says how old the last in-process run is, and the wat
   await assert.rejects(checkSyntheticFreshness({ base: "https://seofixkit.com", fetcher: none }), /no synthetic run/);
 });
 
-test("the outside watchdog needs no secret: the real edge, the in-process freshness and live-lag", () => {
+test("the outside watchdog needs no secret: the real edge, the in-process and cron-lane freshness, and live-lag", () => {
   assert.deepEqual(
     plannedChecks("synthetic", {}).map(([name]) => name),
-    ["site", "check-page", "synthetic-freshness"]
+    ["site", "check-page", "synthetic-freshness", "cron-freshness"]
   );
   assert.deepEqual(
     plannedChecks("synthetic", { GITHUB_TOKEN: "t", GITHUB_REPOSITORY: "o/r", OPS_TOKEN: "x" }).map(([name]) => name),
-    ["site", "check-page", "synthetic-freshness", "live-lag"]
+    ["site", "check-page", "synthetic-freshness", "cron-freshness", "live-lag"]
   );
 });

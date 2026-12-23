@@ -158,18 +158,16 @@ export function NewHomePage() {
           <div className="home-wrap home-hero-grid">
             <div className="home-hero-copy">
               <ProofTicker />
-              <h1 className="home-title enter" id="page-title" style={{ "--enter-delay": "40ms" }}>
+              <h1 className="home-title" id="page-title">
                 Find what’s costing you Google and AI search traffic. Then ship the fix.
               </h1>
-              <p className="home-lede enter" style={{ "--enter-delay": "90ms" }}>
+              <p className="home-lede">
                 <span className="home-lede-long">
                   Every page loaded in a real browser and checked for what Google and AI crawlers can read.{" "}
                 </span>
                 See your score free, then unlock the evidence and code for each fix.
               </p>
-              <div className="enter" style={{ "--enter-delay": "140ms" }}>
-                <HeroCheckForm />
-              </div>
+              <HeroCheckForm />
             </div>
             <div className="home-hero-map enter" style={{ "--enter-delay": "200ms" }}>
               <CrawlDemo />

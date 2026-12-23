@@ -2,16 +2,14 @@ import { keywordHistories, positionChange, previousPosition } from "../../shared
 import { DAILY_DEPTH, RANK_ADDON_DAILY, WEEKLY_DEPTH } from "../../shared/rank-plan.js";
 import { latestByKeyword } from "../../shared/serp-insights.js";
 import { registrableDomain } from "../../shared/link-graph.js";
-import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { dailyRankSettings, rankQueueOn, saveDailyRankSettings } from "../lib/rank-queue.js";
 import { rankDevicesFor, rankPlanFor } from "../lib/rank-tracking.js";
 import { devicePlan, mobileMarket } from "../../shared/rank-devices.js";
-import { ownerReportRow } from "../lib/report-data.js";
+import { readOwnedReport } from "../lib/report-store.js";
 import { readSerpSnapshots } from "../lib/serp-snapshots.js";
 import { paidPlanKey } from "../lib/spend-budget.js";
-import { parseJson } from "../lib/text.js";
 import { apiAuditIdFromPath, resolveApiAuditReport, teaserLock } from "./developer-api.js";
 
 const HISTORY_DAYS = 35;
@@ -111,12 +109,12 @@ async function ownedReport(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   const reportId = decodeURIComponent(new URL(request.url).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
-  const row = await ownerReportRow(env, reportId, access);
-  const parsed = row ? parseJson(row.report_json, null) : null;
-  if (!parsed) return { response: json({ error: "Report not found." }, 404) };
+  const owned = await readOwnedReport(env, access, reportId);
+  if (!owned) return { response: json({ error: "Report not found." }, 404) };
+  const { row, report } = owned;
   return {
     who: { ownerEmail: row.owner_email || access.ownerEmail, accessMode: access.accessMode },
-    report: reportWithAuditRow(parsed, row, reportId)
+    report
   };
 }
 

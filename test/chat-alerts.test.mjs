@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chatConnectedMessage, chatMessage, chatWebhookKind } from "../worker/lib/slack.js";
+import { alertParts, chatConnectedMessage, chatMessage, chatWebhookKind } from "../worker/lib/slack.js";
 
 const report = {
   id: "r1",
@@ -49,4 +49,20 @@ test("each chat gets an audit alert in its own format with a link to the report"
 
   assert.ok(chatMessage("slack", "audit.completed", { report }).blocks);
   assert.match(chatConnectedMessage("discord").embeds[0].title, /connected/);
+});
+
+test("chat apps get a critical change message for page.critical_change", () => {
+  const parts = alertParts(
+    "page.critical_change",
+    {
+      url: "https://www.example.com/pricing",
+      report_id: "r1",
+      critical: [{ title: "Page set to noindex", after: "noindex" }],
+      critical_count: 2
+    },
+    "https://seofixkit.com"
+  );
+  assert.equal(parts.header, "2 critical SEO changes on example.com");
+  assert.match(parts.body, /Page set to noindex: noindex/);
+  assert.equal(parts.action.url, "https://seofixkit.com/beta/reports/r1");
 });

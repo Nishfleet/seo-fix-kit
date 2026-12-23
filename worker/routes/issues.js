@@ -104,7 +104,7 @@ export function issueHtml(origin, slug) {
     origin,
     path: `/issues/${entry.slug}`,
     title: fitTitle(`${entry.name}: why it matters and how to fix it`, `${entry.name}: how to fix it`, entry.name),
-    description: entry.why,
+    description: entry.summary || entry.why,
     eyebrow: area?.title || "Issue library",
     heading: entry.name,
     lead: entry.why,

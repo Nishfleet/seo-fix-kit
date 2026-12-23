@@ -206,3 +206,83 @@ test("a hung push service does not hold up the webhook delivery", async () => {
   await running;
   assert.equal(event(db).status, "delivered");
 });
+
+function manyWebhooksEnv(count) {
+  const { db, env } = webhookEnv();
+  db.sqlite.exec("DELETE FROM api_webhooks");
+  for (let index = 0; index < count; index += 1)
+    db.insert("api_webhooks", {
+      id: `webhook-${index}`,
+      owner_email: OWNER,
+      url: `https://hooks${index}.example.com/seo`,
+      events_json: JSON.stringify(["audit.completed"]),
+      status: "active",
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-01T00:00:00.000Z"
+    });
+  env.SEOFIXKIT_WEBHOOK_MAX_ATTEMPTS = "1";
+  env.SEOFIXKIT_WEBHOOK_EVENT_BUDGET_MS = "1000";
+  return { db, env };
+}
+
+const hangingFetcher = (_url, init = {}) =>
+  new Promise((_resolve, reject) =>
+    init.signal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })))
+  );
+
+test("many slow receivers are tried side by side, so one owner's event doesn't hold the caller for minutes", async () => {
+  const { db, env } = manyWebhooksEnv(20);
+  const started = Date.now();
+  await deliverApiWebhooks(
+    env,
+    OWNER,
+    "audit.completed",
+    { audit: { audit_id: "a-1" } },
+    {
+      ...deliveryOptions(hangingFetcher),
+      skipPush: true
+    }
+  );
+  const took = Date.now() - started;
+  assert.ok(took < 8000, `delivery held the caller for ${took}ms`);
+  const rows = db.rows("SELECT * FROM api_webhook_events");
+  assert.equal(rows.length, 20);
+  assert.ok(rows.every((row) => row.status === "retrying" && row.attempts === 1));
+});
+
+test("receivers not reached within the time budget are queued for the retry cron with the same event", async () => {
+  const { db, env } = manyWebhooksEnv(30);
+  const started = Date.now();
+  await deliverApiWebhooks(
+    env,
+    OWNER,
+    "audit.completed",
+    { audit: { audit_id: "a-2" } },
+    {
+      ...deliveryOptions(hangingFetcher),
+      skipPush: true,
+      fanOutBudgetMs: 1500
+    }
+  );
+  assert.ok(Date.now() - started < 4000, "the caller is released once the budget is spent");
+  let rows = db.rows("SELECT * FROM api_webhook_events");
+  assert.equal(rows.length, 30, "every receiver gets an event row");
+  assert.ok(rows.every((row) => row.status === "retrying"));
+  const untried = rows.filter((row) => row.attempts === 0);
+  assert.ok(untried.length > 0, "some receivers were left for the cron");
+  const sent = new Map();
+  for (let tick = 0; tick < 3; tick += 1)
+    await retryDueWebhookDeliveries(env, {
+      ...deliveryOptions(async (url, init) => {
+        sent.set(new URL(url).hostname, JSON.parse(init.body).id);
+        return new Response(null, { status: 204 });
+      }),
+      nowMs: Date.now() + 2 * MINUTE
+    });
+  rows = db.rows("SELECT * FROM api_webhook_events");
+  assert.ok(rows.every((row) => row.status === "delivered"));
+  for (const row of untried) {
+    const webhook = db.rows("SELECT url FROM api_webhooks WHERE id = ?", row.webhook_id)[0];
+    assert.equal(sent.get(new URL(webhook.url).hostname), row.id, "the retry sends the event id first stored");
+  }
+});

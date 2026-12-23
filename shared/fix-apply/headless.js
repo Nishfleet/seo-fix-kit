@@ -239,6 +239,30 @@ export function createDudaAdapter({ request }) {
       for (const [key, value] of Object.entries(values)) seo[key] = value ?? "";
       await dudaJson(request, connection, "PATCH", `/pages/${encodeURIComponent(target.id)}`, { seo });
     },
+    async precheck(connection, options = {}) {
+      if (!options.publish || options.publishAll) return { ok: true };
+      // upstream: https://developer.duda.co/reference/sites-get-site - modification_date is the latest change to the site, API calls included; Duda has no unpublished-changes flag.
+      const site = await dudaJson(request, connection, "GET", "");
+      if (site?.publish_status !== "PUBLISHED") {
+        return {
+          ok: false,
+          code: "DUDA_UNPUBLISHED_CHANGES",
+          error:
+            "This Duda site isn't live yet, so publishing would put the whole site live. Apply without publishing, or confirm you want everything published."
+        };
+      }
+      const modified = Date.parse(site?.modification_date || "");
+      const published = Date.parse(site?.last_published_date || "");
+      if (!Number.isFinite(modified) || !Number.isFinite(published) || modified > published + 1000) {
+        return {
+          ok: false,
+          code: "DUDA_UNPUBLISHED_CHANGES",
+          error:
+            "This Duda site has other unpublished changes. Publishing would push them live too. Apply without publishing, or confirm you want everything published."
+        };
+      }
+      return { ok: true };
+    },
     async afterApply(connection, targets, options = {}) {
       if (!options.publish) return { ok: true, published: false };
       await dudaJson(request, connection, "POST", "/publish", {});

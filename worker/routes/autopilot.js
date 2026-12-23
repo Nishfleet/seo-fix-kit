@@ -258,6 +258,20 @@ export async function runAutopilotSite(env, settings) {
     await sendAutopilotEmail(env, settings, { ...counts, detail, unfinished: true, reportId: context.reportId });
     return { status: "left_changed", ...counts };
   }
+  if (result.publishHeld) {
+    await recordRun(
+      env,
+      settings,
+      context.reportId,
+      "publish_held",
+      { applicationId },
+      {
+        error: `Autopilot changed nothing: your ${adapter.label} site has other unpublished changes, and publishing would have put them live too. Publish or discard them in ${adapter.label}, and Autopilot runs again after the next audit.`
+      }
+    );
+    await mark();
+    return { status: "publish_held" };
+  }
   if (!result.ok || result.noop) {
     await recordRun(
       env,
@@ -278,9 +292,11 @@ export async function runAutopilotSite(env, settings) {
   let undone = [];
   let stillLive = [];
   let undoError = "";
+  let publishHeld = "";
   if (failed.length) {
     const undo = await rollbackFixes(adapter, connection, failed, { publish: Boolean(settings.publish) });
     undone = [...undo.restored, ...undo.alreadyRestored];
+    publishHeld = undo.publishHeld || "";
     const back = new Set(undone);
     stillLive = failed.filter((change) => !back.has(change));
     undoError = undo.error || undo.failed[0]?.error || "";
@@ -315,7 +331,14 @@ export async function runAutopilotSite(env, settings) {
   const status =
     leftChanged && !kept.length ? "partially_rolled_back" : failed.length && !kept.length ? "rolled_back" : "applied";
   await finishApplication(env, applicationId, status, {
-    result: { autopilot: true, kept: kept.length, rolledBack, leftChanged, ...(leftoverId && { leftoverId }) },
+    result: {
+      autopilot: true,
+      kept: kept.length,
+      rolledBack,
+      leftChanged,
+      ...(leftoverId && { leftoverId }),
+      ...(publishHeld && { publishHeld })
+    },
     changes: kept.length ? kept : leftChanged ? stillLive : changes,
     ...(leftChanged && !kept.length && { error: leftNote }),
     ...(status === "rolled_back" ? { rolledBackAt: new Date().toISOString() } : {})
@@ -340,6 +363,7 @@ export async function runAutopilotSite(env, settings) {
     kept: kept.map(({ pageUrl, key, before, after }) => ({ pageUrl, key, before, after })),
     rolledBack: undone.map(({ pageUrl, key, after }) => ({ pageUrl, key, after })),
     ...(leftChanged && { leftChanged: stillLive.map(({ pageUrl, key, after }) => ({ pageUrl, key, after })) }),
+    ...(publishHeld && { publishHeld }),
     skipped: skipped.length
   };
   await recordRun(env, settings, context.reportId, failed.length ? "partly_kept" : "kept", counts, detail);

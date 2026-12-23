@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { LANE_NAMES, laneStaleReason } from "../shared/cron-lanes.js";
 
 import {
   CHECK_PAGE_MARKER,
@@ -82,10 +83,26 @@ export async function checkSyntheticFreshness({ base, fetcher }) {
   return `last in-process run ${age} min ago`;
 }
 
+/** @description Outside watchdog, part 3: the dead-man's switch for the cron. Fails when any lane hasn't started within
+ * its interval plus grace, or hasn't finished a run within interval, budget and grace, or is missing. The limits live
+ * here in the checker (shared/cron-lanes.js), not in the answer, so a broken Worker can't loosen them. */
+export async function checkCronFreshness({ base, fetcher }) {
+  const response = await fetcher(`${base}/api/health/cron`);
+  const payload = await readJson(response, "cron health");
+  if (!response.ok || payload.ok !== true) fail(`/api/health/cron answered HTTP ${response.status}`);
+  const byLane = new Map((payload.lanes || []).map((age) => [age.lane, age]));
+  const stale = LANE_NAMES.map((lane) =>
+    laneStaleReason(byLane.get(lane) || { lane, startedMinutesAgo: null, finishedMinutesAgo: null })
+  ).filter(Boolean);
+  if (stale.length) fail(stale.join("; "));
+  const oldest = Math.max(...LANE_NAMES.map((lane) => byLane.get(lane).startedMinutesAgo));
+  return `${LANE_NAMES.length} lanes fresh, oldest start ${oldest} min ago`;
+}
+
 /** @description The checks for one mode. deploy: the post-deploy smoke (any failure rolls back). synthetic: the outside
  * watchdog only, because the 15-minute journeys run inside the Worker's own cron and alert from there; this run must
  * not depend on the Worker to report its own outage, so it checks the real edge, the freshness of those in-process
- * runs, and live-lag (GitHub data, read with the workflow's own token). */
+ * runs and of every cron lane, and live-lag (GitHub data, read with the workflow's own token). */
 export function plannedChecks(mode, env = {}) {
   if (mode === "deploy") {
     return [
@@ -97,7 +114,8 @@ export function plannedChecks(mode, env = {}) {
   const checks = [
     ["site", checkSiteAnswers],
     ["check-page", checkPage],
-    ["synthetic-freshness", checkSyntheticFreshness]
+    ["synthetic-freshness", checkSyntheticFreshness],
+    ["cron-freshness", checkCronFreshness]
   ];
   if (env.GITHUB_TOKEN && env.GITHUB_REPOSITORY) checks.push(["live-lag", checkLiveLag]);
   return checks;

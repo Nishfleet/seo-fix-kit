@@ -5,6 +5,7 @@ import fc from "fast-check";
 import { app } from "../worker/index.js";
 import { hasPaidFixPackForReport } from "../worker/lib/paid-features.js";
 import { sha256Hex } from "../worker/lib/security.js";
+import { canReach, FIX_REQUEST_STATUSES } from "../shared/billing-states.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -19,17 +20,6 @@ const ENV = {
   DODO_SEOFIXKIT_ENVIRONMENT: "test",
   DODO_SEOFIXKIT_WEBHOOK_SECRET: SECRET
 };
-const FIX_REQUEST_STATUSES = new Set([
-  "new",
-  "checkout_created",
-  "paid",
-  "in_progress",
-  "delivered",
-  "refunded",
-  "refund_failed",
-  "disputed",
-  "payment_failed"
-]);
 
 function stubDodo() {
   const original = globalThis.fetch;
@@ -207,6 +197,7 @@ test("Fix Pack webhooks in any order, sent any number of times, end in the state
         const events = dodoEvents(order, item);
         const seen = new Set();
         let paidAt = null;
+        let status = db.rows("SELECT status FROM fix_requests")[0].status;
         for (const name of sequence) {
           const before = seen.has(name) ? orderState(db) : null;
           const result = await send(env, webhook(events[name], `wh_${name}`));
@@ -214,7 +205,9 @@ test("Fix Pack webhooks in any order, sent any number of times, end in the state
           if (before) assert.deepEqual(orderState(db), before, `a repeated ${name} changed nothing`);
           seen.add(name);
           const [row] = db.rows("SELECT * FROM fix_requests");
-          assert.ok(FIX_REQUEST_STATUSES.has(row.status), `unknown status ${row.status}`);
+          assert.ok(FIX_REQUEST_STATUSES.includes(row.status), `unknown status ${row.status}`);
+          assert.ok(canReach("fix_requests", status, row.status), `${name} moved ${status} to ${row.status}`);
+          status = row.status;
           if (paidAt) assert.equal(row.paid_at, paidAt, "paid_at never moves once set");
           paidAt = row.paid_at;
           assert.equal(Boolean(row.paid_at), seen.has("paid"), "paid_at is set exactly when the payment arrived");

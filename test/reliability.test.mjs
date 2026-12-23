@@ -3,10 +3,16 @@ import test from "node:test";
 import { app } from "../worker/index.js";
 import { sendDailyOpsDigest, sendUrgentOpsAlerts } from "../worker/routes/admin.js";
 import { statusHtml } from "../worker/routes/status.js";
-import { heartbeatProblems, recordHeartbeats, sliCounts, syntheticFailureStreaks } from "../worker/lib/reliability.js";
+import {
+  heartbeatProblems,
+  recordHeartbeats,
+  scheduledJobsSummary,
+  sliCounts,
+  syntheticFailureStreaks
+} from "../worker/lib/reliability.js";
 import { pushAlertRequest, pushAlertTargets } from "../worker/lib/push-alerts.js";
 import { meteredAiFetch, timedBrowser } from "../worker/lib/spend-budget.js";
-import { runScheduledTasks } from "../worker/lib/scheduled.js";
+import { itemCounts, runScheduledTasks } from "../worker/lib/scheduled.js";
 import {
   parseGoogleIncidents,
   parseRssIncidents,
@@ -17,7 +23,8 @@ import {
 import { SLOS, budgetRemaining, burnRate, burningWindow, sloSummaryLine } from "../shared/slo.js";
 import { estimateAiCostUsd } from "../shared/ai-pricing.js";
 import { dodoWebhookSelfTest } from "../shared/dodo.js";
-import { plannedChecks, runChecks } from "../server/smoke-production.mjs";
+import { checkCronFreshness, plannedChecks, runChecks } from "../server/smoke-production.mjs";
+import { LANE_NAMES } from "../shared/cron-lanes.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const TOKEN = "ops-test-token-0123456789";
@@ -417,6 +424,157 @@ test("the production smoke script checks health fields, the /check page and the 
 
   assert.deepEqual(
     plannedChecks("synthetic", { OPS_TOKEN: "t", CANARY_EMAIL: "c@example.com" }).map(([name]) => name),
-    ["site", "check-page", "synthetic-freshness"]
+    ["site", "check-page", "synthetic-freshness", "cron-freshness"]
+  );
+});
+
+const cronHealth = (env) =>
+  app.fetch(new Request("https://seofixkit.com/api/health/cron"), env, { waitUntil() {}, passThroughOnException() {} });
+
+test("a lane run stamps its start and finish, and each job's beat as that job ends", async () => {
+  const db = createTestD1();
+  let now = Date.parse("2026-12-05T12:00:00Z");
+  const seen = [];
+  await runScheduledTasks(
+    { WAITLIST_DB: db },
+    [
+      ["first", () => void (now += MINUTE)],
+      [
+        "second",
+        () => {
+          seen.push(db.rows("SELECT name, state FROM ops_heartbeats ORDER BY name"));
+          now += MINUTE;
+        }
+      ]
+    ],
+    { clock: () => now, lane: "audits" }
+  );
+  assert.deepEqual(seen[0], [
+    { name: "cron:first", state: "ok" },
+    { name: "lane:audits", state: "running" }
+  ]);
+  const lane = db.rows(
+    "SELECT state, last_ok_at, updated_at, processed, failed FROM ops_heartbeats WHERE name = 'lane:audits'"
+  );
+  assert.deepEqual(lane, [{ state: "ok", last_ok_at: iso(now), updated_at: iso(now), processed: 2, failed: 0 }]);
+});
+
+test("a job whose items fail above the limit is degraded, not ok, and alerts after 2 hours", async () => {
+  const db = createTestD1();
+  const start = Date.parse("2026-12-05T09:00:00Z");
+  let now = start;
+  const run = (result) =>
+    runScheduledTasks({ WAITLIST_DB: db }, [["runUptimeChecks", () => result]], { clock: () => now });
+  await run(itemCounts(["up", "up", "up", "up", "up", "error"]));
+  const row = () =>
+    db.rows("SELECT state, processed, failed, error FROM ops_heartbeats WHERE name = 'cron:runUptimeChecks'")[0];
+  assert.deepEqual(row(), { state: "ok", processed: 6, failed: 1, error: "" }, "1 of 6 is under the limit");
+  now += 15 * MINUTE;
+  await run(itemCounts(["error", "error", "up"]));
+  assert.deepEqual(row(), { state: "degraded", processed: 3, failed: 2, error: "2 of 3 items failed" });
+  now = start + 3 * 60 * MINUTE;
+  await run({ processed: 4, failed: 4 });
+  const keys = heartbeatProblems(db.rows("SELECT * FROM ops_heartbeats"), now).map((problem) => problem.line);
+  assert.deepEqual(keys, [
+    "Scheduled job runUptimeChecks has had too many failed items for over 2 hours: 4 of 4 items failed."
+  ]);
+});
+
+test("a job cut off by the lane budget records cut short, and the lane records the cut", async () => {
+  const db = createTestD1();
+  let now = Date.parse("2026-12-05T12:00:00Z");
+  await runScheduledTasks(
+    { WAITLIST_DB: db },
+    [
+      ["slow", () => void (now += 13 * MINUTE)],
+      ["starved", () => assert.fail("must not run")]
+    ],
+    { clock: () => now, lane: "data" }
+  );
+  assert.deepEqual(db.rows("SELECT name, state, last_ok_at, last_error_at FROM ops_heartbeats ORDER BY name"), [
+    { name: "cron:slow", state: "ok", last_ok_at: iso(now), last_error_at: "" },
+    { name: "cron:starved", state: "cut_short", last_ok_at: "", last_error_at: "" },
+    { name: "lane:data", state: "cut_short", last_ok_at: iso(now), last_error_at: "" }
+  ]);
+  const problems = heartbeatProblems(db.rows("SELECT * FROM ops_heartbeats"), now).map((problem) => problem.key);
+  assert.deepEqual(problems, ["job-stalled-starved"]);
+});
+
+test("a stale cron lane alerts and shows in the admin scheduled jobs summary", async () => {
+  const db = createTestD1();
+  const now = Date.parse("2026-12-05T12:00:00Z");
+  await recordHeartbeats({ WAITLIST_DB: db }, [{ name: "lane:audits", ok: true }], now - 5 * MINUTE);
+  await recordHeartbeats({ WAITLIST_DB: db }, [{ name: "lane:data", ok: true }], now - 50 * MINUTE);
+  await recordHeartbeats({ WAITLIST_DB: db }, [{ name: "cron:runAiVisibility", ok: false, error: "quota" }], now);
+  const summary = await scheduledJobsSummary({ WAITLIST_DB: db }, now);
+  assert.deepEqual(
+    summary.lanes.filter((lane) => lane.lane === "audits" || lane.lane === "data"),
+    [
+      { lane: "audits", startedMinutesAgo: 5, finishedMinutesAgo: 5, staleReason: "" },
+      {
+        lane: "data",
+        startedMinutesAgo: 50,
+        finishedMinutesAgo: 50,
+        staleReason: "cron lane data last started 50 min ago (limit 45)"
+      }
+    ]
+  );
+  assert.equal(summary.lanes.find((lane) => lane.lane === "crawls").staleReason, "cron lane crawls has never started");
+  assert.deepEqual(
+    summary.jobs.map((job) => [job.name, job.state, job.error]),
+    [["runAiVisibility", "failed", "quota"]]
+  );
+  assert.ok(summary.problems.includes("Scheduled work is stale: cron lane data last started 50 min ago (limit 45)."));
+  assert.ok(
+    !summary.problems.some((line) => /crawls/.test(line)),
+    "inside the Worker a lane with no row is not reported; the outside check covers it"
+  );
+});
+
+test("the cron health endpoint is public, gives only lane names and ages, and fails closed without a database", async () => {
+  const db = createTestD1();
+  await recordHeartbeats({ WAITLIST_DB: db }, [{ name: "lane:audits", ok: true, error: "secret detail" }]);
+  await recordHeartbeats({ WAITLIST_DB: db }, [{ name: "cron:x", ok: false, error: "secret detail" }]);
+  const response = await cronHealth({ WAITLIST_DB: db });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("cache-control") || "", /no-store/);
+  const payload = await response.json();
+  assert.deepEqual(Object.keys(payload).sort(), ["lanes", "ok"]);
+  assert.deepEqual(
+    payload.lanes.map((lane) => Object.keys(lane).sort()),
+    LANE_NAMES.map(() => ["finishedMinutesAgo", "lane", "startedMinutesAgo"])
+  );
+  assert.doesNotMatch(JSON.stringify(payload), /secret detail|cron:x/);
+  assert.equal((await cronHealth({})).status, 503);
+});
+
+test("the synthetic run fails when a cron lane is stale or missing, and passes when all are fresh", async () => {
+  const lanesAt = (ages) => async () =>
+    Response.json({
+      ok: true,
+      lanes: Object.entries(ages).map(([lane, minutes]) => ({
+        lane,
+        startedMinutesAgo: minutes,
+        finishedMinutesAgo: minutes
+      }))
+    });
+  const fresh = Object.fromEntries(LANE_NAMES.map((lane) => [lane, 3]));
+  assert.match(await checkCronFreshness({ base: "https://x.test", fetcher: lanesAt(fresh) }), /5 lanes fresh/);
+  await assert.rejects(
+    checkCronFreshness({ base: "https://x.test", fetcher: lanesAt({ ...fresh, messaging: 46 }) }),
+    /messaging last started 46 min ago/
+  );
+  const { data, ...withoutData } = fresh;
+  assert.equal(data, 3);
+  await assert.rejects(
+    checkCronFreshness({ base: "https://x.test", fetcher: lanesAt(withoutData) }),
+    /data has never started/
+  );
+  await assert.rejects(
+    checkCronFreshness({
+      base: "https://x.test",
+      fetcher: async () => Response.json({ ok: false, lanes: [] }, { status: 503 })
+    }),
+    /HTTP 503/
   );
 });

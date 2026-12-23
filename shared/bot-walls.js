@@ -1,3 +1,5 @@
+import { lowerAscii } from "./html-scan.js";
+
 const INTERSTITIAL_MARKUP =
   /cf-chl-|challenge-platform\/h\/|px-captcha|captcha-delivery\.com|\/\.well-known\/sgcaptcha|anubis_challenge|within\.website\/x\/cmd\/anubis|sucuri_cloudproxy_js/i;
 const PAGE_WIDE_MARKUP = /_incapsula_|awswaf/i;
@@ -14,11 +16,35 @@ const lowerHeaders = (headers = {}) =>
 
 const bodySample = (result) => String(result?.body || "").slice(0, 20_000);
 
-export const visibleText = (html = "") =>
-  String(html)
-    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->|<[^>]+>/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+const SKIPPED_BLOCKS = [
+  ["<script", "</script>"],
+  ["<style", "</style>"],
+  ["<!--", "-->"]
+];
+
+function withoutMarkup(html) {
+  const lower = lowerAscii(html);
+  const unclosed = new Set();
+  let out = "";
+  let from = 0;
+  let at = lower.indexOf("<");
+  while (at !== -1) {
+    const block = SKIPPED_BLOCKS.find(([open]) => !unclosed.has(open) && lower.startsWith(open, at));
+    const blockClose = block ? lower.indexOf(block[1], at + block[0].length) : -1;
+    if (block && blockClose === -1) unclosed.add(block[0]);
+    const tagClose = lower.indexOf(">", at + 1);
+    const end = blockClose !== -1 ? blockClose + block[1].length : tagClose > at + 1 ? tagClose + 1 : -1;
+    if (tagClose === -1) break;
+    if (end !== -1) {
+      out += `${html.slice(from, at)} `;
+      from = end;
+    }
+    at = lower.indexOf("<", end === -1 ? at + 1 : from);
+  }
+  return out + html.slice(from);
+}
+
+export const visibleText = (html = "") => withoutMarkup(String(html)).replace(/\s+/g, " ").trim();
 
 const S3_ERROR = /<Error>\s*<Code>(?:AccessDenied|NoSuchKey)<\/Code>|<li>\s*Code: (?:AccessDenied|NoSuchKey)\s*<\/li>/i;
 const ROBOTS_NOINDEX = /<meta[^>]+name=["']?robots["']?[^>]+noindex/i;
@@ -72,9 +98,18 @@ const WALL_ANCHORS = { Cloudflare: "cloudflare", Vercel: "vercel", SiteGround: "
 
 export const wallHelpAnchor = (vendor = "") => WALL_ANCHORS[vendor] || "firewalls";
 
+function titleStart(html) {
+  const lower = lowerAscii(html);
+  const at = lower.indexOf("<title");
+  const open = at === -1 ? -1 : lower.indexOf(">", at + 6);
+  if (open === -1) return "";
+  const end = lower.indexOf("<", open + 1);
+  return html.slice(open + 1, end === -1 ? undefined : end);
+}
+
 export function wallFingerprint(result = {}) {
   const headers = lowerHeaders(result.headers);
-  const title = (bodySample(result).match(/<title[^>]*>([^<]*)/i)?.[1] || "").trim().toLowerCase().slice(0, 80);
+  const title = titleStart(bodySample(result)).trim().toLowerCase().slice(0, 80);
   return [result.status ?? "", wallVendor(result), headers["cf-mitigated"] || "", title].join("|");
 }
 
