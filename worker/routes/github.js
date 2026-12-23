@@ -6,6 +6,7 @@ import { MAX_TEMPLATE_BYTES, templatePathsToRead } from "../../shared/fix-apply/
 import { fixBranchName, MAX_PLAN_BYTES, planBytes, planFixPullRequest } from "../../shared/github-fix-pr.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import {
+  canStillPush,
   exchangeUserCode,
   GitHubError,
   githubAppConfigured,
@@ -15,7 +16,8 @@ import {
   readRepo,
   readTextFiles,
   repoToken,
-  revokeUserToken
+  revokeUserToken,
+  signedInUser
 } from "../lib/github-app.js";
 import { cookieValue, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { checkQuotaSet, constantTimeEqual, randomToken, releaseQuotaSet, sha256Hex } from "../lib/security.js";
@@ -26,6 +28,7 @@ import { fixKitContext } from "./fix-kit.js";
 export const STATE_COOKIE = "sfk_github_state";
 const CALLBACK_PATH = "/api/github/callback";
 const STATE_TTL_SECONDS = 600;
+const CLAIM_TTL_SECONDS = 600;
 export const PULL_REQUESTS_PER_DAY = 20;
 
 const notConfigured = () =>
@@ -91,9 +94,16 @@ export async function startGitHubConnect(request, env) {
   await env.WAITLIST_DB.batch([
     env.WAITLIST_DB.prepare(`DELETE FROM github_connect_states WHERE expires_at <= ?`).bind(now),
     env.WAITLIST_DB.prepare(
-      `INSERT INTO github_connect_states (state_hash, owner_email, report_id, created_at, expires_at) VALUES (?, ?, ?,
-        ?, ?)`
-    ).bind(await sha256Hex(state), access.ownerEmail, reportId, now, isoSecondsFromNow(STATE_TTL_SECONDS))
+      `INSERT INTO github_connect_states (state_hash, owner_email, member_email, report_id, created_at, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?)`
+    ).bind(
+      await sha256Hex(state),
+      access.ownerEmail,
+      access.memberEmail || access.ownerEmail,
+      reportId,
+      now,
+      isoSecondsFromNow(STATE_TTL_SECONDS)
+    )
   ]);
   const response = jsonNoStore({ ok: true, url: installUrl(env, state) });
   response.headers.append("set-cookie", stateCookie(request, state, STATE_TTL_SECONDS));
@@ -108,7 +118,8 @@ export async function finishGitHubConnect(request, env) {
   const cookie = cookieValue(request, STATE_COOKIE);
   if (!state || !constantTimeEqual(state, cookie)) return redirect(request, fallback, "expired");
   const row = await env.WAITLIST_DB.prepare(
-    `DELETE FROM github_connect_states WHERE state_hash = ? AND expires_at > ? RETURNING owner_email, report_id`
+    `DELETE FROM github_connect_states WHERE state_hash = ? AND expires_at > ? RETURNING owner_email, member_email,
+      report_id`
   )
     .bind(await sha256Hex(state), new Date().toISOString())
     .first();
@@ -119,9 +130,11 @@ export async function finishGitHubConnect(request, env) {
   if (!code) return redirect(request, back, "cancelled");
 
   let repos;
+  let user;
   try {
     const userToken = await exchangeUserCode(env, code);
     try {
+      user = await signedInUser(userToken);
       repos = await pushableRepos(userToken);
     } finally {
       await revokeUserToken(env, userToken);
@@ -137,15 +150,25 @@ export async function finishGitHubConnect(request, env) {
     ...repos.map((repo) =>
       env.WAITLIST_DB.prepare(
         `INSERT OR REPLACE INTO github_repo_grants (owner_email, repo_id, repo_full_name, installation_id,
-          account_login, granted_at) VALUES (?, ?, ?, ?, ?, ?)`
-      ).bind(row.owner_email, repo.repoId, repo.fullName, repo.installationId, repo.accountLogin, grantedAt)
+          account_login, github_user_id, github_login, granted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        row.owner_email,
+        repo.repoId,
+        repo.fullName,
+        repo.installationId,
+        repo.accountLogin,
+        user.id,
+        user.login,
+        grantedAt
+      )
     )
   ]);
   if (repos.length) {
     await recordWorkspaceEvent(env, request, {
       ownerEmail: row.owner_email,
       action: "github.connected",
-      target: `${repos.length} repositor${repos.length === 1 ? "y" : "ies"}`
+      target: `${repos.length} repositor${repos.length === 1 ? "y" : "ies"} as ${user.login}`,
+      actor: row.member_email || row.owner_email
     });
   }
   return redirect(request, back, repos.length ? "connected" : "no-repos");
@@ -156,6 +179,35 @@ export async function disconnectGitHub(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   await env.WAITLIST_DB.prepare(`DELETE FROM github_repo_grants WHERE owner_email = ?`).bind(access.ownerEmail).run();
   return jsonNoStore({ ok: true, repos: [] });
+}
+
+const reconnect = (error, status) => jsonNoStore({ error, code: "GITHUB_RECONNECT" }, status);
+
+async function dropGrant(env, ownerEmail, repoId) {
+  await env.WAITLIST_DB.prepare(`DELETE FROM github_repo_grants WHERE owner_email = ? AND repo_id = ?`)
+    .bind(ownerEmail, repoId)
+    .run();
+}
+
+async function claimPullRequest(env, ownerEmail, reportId, repoId) {
+  const now = new Date().toISOString();
+  const [, inserted] = await env.WAITLIST_DB.batch([
+    env.WAITLIST_DB.prepare(
+      `DELETE FROM github_fix_pr_claims WHERE owner_email = ? AND report_id = ? AND repo_id = ? AND claimed_at <= ?`
+    ).bind(ownerEmail, reportId, repoId, isoSecondsFromNow(-CLAIM_TTL_SECONDS)),
+    env.WAITLIST_DB.prepare(
+      `INSERT OR IGNORE INTO github_fix_pr_claims (owner_email, report_id, repo_id, claimed_at) VALUES (?, ?, ?, ?)`
+    ).bind(ownerEmail, reportId, repoId, now)
+  ]);
+  if (!inserted?.meta?.changes) return null;
+  return {
+    release: () =>
+      env.WAITLIST_DB.prepare(
+        `DELETE FROM github_fix_pr_claims WHERE owner_email = ? AND report_id = ? AND repo_id = ? AND claimed_at = ?`
+      )
+        .bind(ownerEmail, reportId, repoId, now)
+        .run()
+  };
 }
 
 async function templateOps(env, access, reportId, report) {
@@ -185,7 +237,8 @@ export async function createFixPullRequest(request, env, params) {
   const repoId = Number(body.repoId);
   if (!Number.isSafeInteger(repoId) || repoId <= 0) return jsonNoStore({ error: "Choose a repository." }, 400);
   const grant = await env.WAITLIST_DB.prepare(
-    `SELECT repo_id, installation_id FROM github_repo_grants WHERE owner_email = ? AND repo_id = ? LIMIT 1`
+    `SELECT repo_id, installation_id, github_user_id, github_login FROM github_repo_grants WHERE owner_email = ?
+      AND repo_id = ? LIMIT 1`
   )
     .bind(access.ownerEmail, repoId)
     .first();
@@ -195,7 +248,34 @@ export async function createFixPullRequest(request, env, params) {
       403
     );
   }
+  if (!Number(grant.github_user_id) || !grant.github_login) {
+    await env.WAITLIST_DB.prepare(`DELETE FROM github_repo_grants WHERE owner_email = ? AND github_user_id = 0`)
+      .bind(access.ownerEmail)
+      .run();
+    return reconnect(
+      "Connect GitHub again so SEO Fix Kit can check that your GitHub account can still push to this repository.",
+      409
+    );
+  }
+  const claim = await claimPullRequest(env, access.ownerEmail, params.id, repoId);
+  if (!claim) {
+    return jsonNoStore(
+      {
+        error: "A pull request for this report is already being opened in that repository. It will show here shortly.",
+        code: "GITHUB_PR_IN_PROGRESS"
+      },
+      409
+    );
+  }
+  try {
+    return await openClaimedPullRequest(request, env, params, context, grant, repoId);
+  } finally {
+    await claim.release().catch((error) => console.error("github pull request claim release failed", error?.message));
+  }
+}
 
+async function openClaimedPullRequest(request, env, params, context, grant, repoId) {
+  const { access } = context;
   const day = dayWindow(new Date());
   const quotaChecks = [
     {
@@ -213,6 +293,14 @@ export async function createFixPullRequest(request, env, params) {
   try {
     const token = await repoToken(env, grant.installation_id, repoId);
     const repo = await readRepo(token, repoId);
+    if (!(await canStillPush(token, repo.fullName, { id: grant.github_user_id, login: grant.github_login }))) {
+      await releaseQuotaSet(env, quotaChecks);
+      await dropGrant(env, access.ownerEmail, repoId);
+      return reconnect(
+        `The GitHub account ${grant.github_login} can no longer push to ${repo.fullName}, so no pull request was opened. Connect GitHub again with an account that can.`,
+        403
+      );
+    }
     const ops = await templateOps(env, access, params.id, context.report);
     const templates = await readTextFiles(token, repo, templatePathsToRead(ops, repo), MAX_TEMPLATE_BYTES);
     const plan = planFixPullRequest(context.report, { ...repo, reportUrl, ops, templates });
@@ -228,6 +316,7 @@ export async function createFixPullRequest(request, env, params) {
       );
     }
     if (planBytes(plan) > MAX_PLAN_BYTES) {
+      await releaseQuotaSet(env, quotaChecks);
       return jsonNoStore({ error: "The fix files are too large for one pull request. Download the zip instead." }, 413);
     }
     const branch = fixBranchName(context.report, params.id, new Date());
@@ -272,13 +361,8 @@ export async function createFixPullRequest(request, env, params) {
       return jsonNoStore({ error: "GitHub is rate limiting requests right now. Try again in a few minutes." }, 503);
     }
     if (error instanceof GitHubError && [401, 403, 404].includes(error.status)) {
-      await env.WAITLIST_DB.prepare(`DELETE FROM github_repo_grants WHERE owner_email = ? AND repo_id = ?`)
-        .bind(access.ownerEmail, repoId)
-        .run();
-      return jsonNoStore(
-        { error: "SEO Fix Kit can no longer reach that repository. Connect GitHub again.", code: "GITHUB_RECONNECT" },
-        409
-      );
+      await dropGrant(env, access.ownerEmail, repoId);
+      return reconnect("SEO Fix Kit can no longer reach that repository. Connect GitHub again.", 409);
     }
     if (error instanceof GitHubError && error.status === 409) {
       return jsonNoStore({ error: "That repository is archived or empty, so a pull request can't be opened." }, 409);

@@ -55,7 +55,7 @@ export function distinctFixes(plan = [], limit = 3) {
   return picked;
 }
 
-/** @typedef {{ title?: unknown, severity?: unknown, ruleId?: unknown }} ScoredFinding
+/** @typedef {{ title?: unknown, severity?: unknown, ruleId?: unknown, advisory?: unknown }} ScoredFinding
  */
 
 /** @description The score group a finding counts in: the rule id the engine stamps on it (shared/rule-ids.js), so one
@@ -94,7 +94,7 @@ export function scoreFromPenalty(penalty) {
 export function scoreBreakdown(findings = []) {
   const groups = new Map();
   for (const finding of findings) {
-    if (!finding || finding.severity === "good") continue;
+    if (!finding || finding.severity === "good" || finding.advisory) continue;
     const key = scoreFindingKey(finding);
     const group = groups.get(key) || { key, critical: 0, warning: 0, notice: 0 };
     if (finding.severity === "critical") group.critical += 1;

@@ -97,7 +97,13 @@ function wireTool(root, tool) {
     output.innerHTML = html;
     if (edited) loadImages(output);
     const errors = result.notes.filter((note) => note.level === "error").length;
-    if (edited) live.textContent = errors ? `Updated. ${errors} thing${errors === 1 ? "" : "s"} to fix.` : "Updated.";
+    const failedRun = result.notes.some((note) => note.level === "fail");
+    if (edited)
+      live.textContent = failedRun
+        ? "The check didn’t run."
+        : errors
+          ? `Updated. ${errors} thing${errors === 1 ? "" : "s"} to fix.`
+          : "Updated.";
   }
 
   function showFieldError(text) {
@@ -198,6 +204,10 @@ function wireTool(root, tool) {
   });
 
   output.addEventListener("click", async (event) => {
+    if (event.target.closest("[data-tool-retry]")) {
+      form.querySelector("[data-tool-run]")?.click();
+      return;
+    }
     const copy = event.target.closest("[data-copy]");
     if (copy) {
       flash(copy, (await copyText(lastCode)) ? "Copied" : "Press Ctrl+C");

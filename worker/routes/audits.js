@@ -1,4 +1,5 @@
 import { siteMarket } from "../lib/site-market.js";
+import { checkpointJson } from "../../shared/crawl-checkpoint.js";
 import axeSource from "axe-core/axe.min.js?raw";
 import {
   activeRecipients,
@@ -1356,7 +1357,7 @@ async function processAuditJob(env, jobId, context = {}) {
     if (report?.checkpoint) {
       await env.REPORTS.put(
         auditCheckpointKey(jobId),
-        JSON.stringify({ inputs, crawl: report.checkpoint, ...(rawHtmlOnly ? { rawHtmlOnly: true } : {}) })
+        checkpointJson({ inputs, crawl: report.checkpoint, ...(rawHtmlOnly ? { rawHtmlOnly: true } : {}) })
       );
       await env.WAITLIST_DB.prepare(
         `UPDATE audit_jobs SET status = 'queued', started_at = NULL, updated_at = ? WHERE id = ? AND status = 'running'`
@@ -1437,7 +1438,14 @@ async function processAuditJob(env, jobId, context = {}) {
     const message =
       error?.code === "BROWSER_BUSY"
         ? "Our audit browsers stayed busy for two hours, so this audit stopped. Run it again."
-        : cleanText(friendlyCheckError(error?.message || "The audit failed. Try another URL."), 260);
+        : cleanText(
+            await friendlyCheckError(error, {
+              env,
+              where: `audit-job:${jobId}`,
+              fallback: "The audit failed. Try another URL."
+            }),
+            260
+          );
     const failed = await env.WAITLIST_DB.prepare(
       `UPDATE audit_jobs
        SET status = 'failed', error = ?, completed_at = ?, updated_at = ?
