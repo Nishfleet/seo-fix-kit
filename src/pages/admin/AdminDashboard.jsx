@@ -5,6 +5,7 @@ import { Metric } from "../../components/Metric.jsx";
 import { copyText } from "../../lib/browser.js";
 import { postAdminInvite } from "../../lib/requests.js";
 import { FixPackQueue } from "./FixPackQueue.jsx";
+import { AlertDelivery } from "./AlertDelivery.jsx";
 import { ScheduledJobs } from "./ScheduledJobs.jsx";
 
 const SupportOps = lazy(() => import("./SupportOps.jsx").then((module) => ({ default: module.SupportOps })));
@@ -99,6 +100,7 @@ export function AdminDashboard({
 
       {opsLoaded && (
         <>
+          <AlertDelivery adminToken={adminToken} delivery={adminData?.alertDelivery} onSent={onLoad} />
           <ScheduledJobs summary={adminData?.scheduledJobs} />
           <Suspense fallback={null}>
             <SupportOps />
