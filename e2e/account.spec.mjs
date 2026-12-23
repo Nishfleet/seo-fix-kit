@@ -1319,7 +1319,15 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   const next = page.getByRole("dialog", { name: "What to do next" });
   await expect(next.getByText(/Get covered on g2\.com/)).toBeVisible();
   await expect(next.getByRole("heading", { name: "How answers talk about you" })).toBeVisible();
+  await expect(next.getByRole("heading", { name: "What to do next" })).toHaveCount(1);
   await next.getByRole("button", { name: "Close" }).click();
+
+  await more.click();
+  await page.getByRole("button", { name: /^Insights/ }).click();
+  await insights.getByRole("button", { name: /^Questions AI suggests next/ }).click();
+  const followUps = page.getByRole("dialog", { name: "Questions AI suggests next" });
+  await expect(followUps.getByRole("region", { name: "Questions AI suggests next" })).toBeVisible();
+  await followUps.getByRole("button", { name: "Close" }).click();
 
   await page.getByRole("button", { name: "Add questions" }).click();
   const settings = page.getByRole("dialog", { name: "Questions and settings" });

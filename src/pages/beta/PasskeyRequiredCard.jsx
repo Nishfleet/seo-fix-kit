@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useNewLook } from "../../lib/new-look.js";
 import { passkeysSupported } from "../../lib/passkeys-support.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAccountSecurity, fetchWorkspaces, switchWorkspace } from "../../lib/requests.js";
 
 export default function PasskeyRequiredCard({ children = null }) {
   const queryClient = useQueryClient();
+  const button = useNewLook() ? "app-button-secondary" : "app-button";
   const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: fetchWorkspaces });
   const gate = workspaces.data?.workspaces?.find((item) => item.needsPasskey);
   const security = useQuery({
@@ -28,7 +30,7 @@ export default function PasskeyRequiredCard({ children = null }) {
   if (!gate) return children;
   if (gate.passkeyHeld)
     return (
-      <section className="app-card" aria-labelledby="passkey-required-title">
+      <section className="app-card nl-home-note" aria-labelledby="passkey-required-title">
         <h2 id="passkey-required-title">Your new passkey is waiting for {gate.owner}</h2>
         <p className="app-card-subtle">
           Passkeys added after an email-link sign-in, or before you joined, open a team workspace once the owner
@@ -42,7 +44,7 @@ export default function PasskeyRequiredCard({ children = null }) {
   const busy = add.isPending || signIn.isPending;
   const failure = add.error || signIn.error;
   return (
-    <section className="app-card" aria-labelledby="passkey-required-title">
+    <section className="app-card nl-home-note" aria-labelledby="passkey-required-title">
       <div className="app-card-head">
         <div>
           <h2 id="passkey-required-title">Sign in with a passkey to open {gate.owner}’s workspace</h2>
@@ -57,11 +59,11 @@ export default function PasskeyRequiredCard({ children = null }) {
         {supported && security.isSuccess && (
           <div className="app-card-actions">
             {hasPasskey ? (
-              <button className="app-button" disabled={busy} onClick={() => signIn.mutate()} type="button">
+              <button className={button} disabled={busy} onClick={() => signIn.mutate()} type="button">
                 {signIn.isPending ? "Waiting for your passkey…" : "Sign in with your passkey"}
               </button>
             ) : (
-              <button className="app-button" disabled={busy} onClick={() => add.mutate()} type="button">
+              <button className={button} disabled={busy} onClick={() => add.mutate()} type="button">
                 {add.isPending ? "Waiting for your device…" : "Add a passkey"}
               </button>
             )}

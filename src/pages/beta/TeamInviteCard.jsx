@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import StatusMessage from "../../StatusMessage.jsx";
+import { useNewLook } from "../../lib/new-look.js";
 import { apiFetch } from "../../api.js";
 import { fetchWorkspaces, switchWorkspace } from "../../lib/requests.js";
 
@@ -15,6 +16,7 @@ const answer = ({ owner, accept }) =>
 
 export default function TeamInviteCard() {
   const queryClient = useQueryClient();
+  const button = useNewLook() ? "app-button-secondary" : "app-button";
   const workspaces = useQuery({ queryKey: ["workspaces"], queryFn: fetchWorkspaces });
   const reply = useMutation({
     /** @param {{ owner: string, accept: boolean }} choice */
@@ -29,7 +31,7 @@ export default function TeamInviteCard() {
   const invites = workspaces.data?.invites || [];
   if (!invites.length) return null;
   return invites.map((invite) => (
-    <section className="app-card" aria-labelledby={`invite-${invite.owner}`} key={invite.owner}>
+    <section className="app-card nl-home-note" aria-labelledby={`invite-${invite.owner}`} key={invite.owner}>
       <div className="app-card-head">
         <div>
           <h2 id={`invite-${invite.owner}`}>{invite.owner} invited you to their workspace</h2>
@@ -40,7 +42,7 @@ export default function TeamInviteCard() {
         </div>
         <div className="app-card-actions">
           <button
-            className="app-button"
+            className={button}
             disabled={reply.isPending}
             onClick={() => reply.mutate({ owner: invite.owner, accept: true })}
             type="button"

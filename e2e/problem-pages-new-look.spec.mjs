@@ -43,7 +43,7 @@ test("in the new look an unknown app address, a missing report and a refused one
   );
   await page.goto("/beta/reports/someone-elses");
   await expect(page.getByRole("heading", { level: 1, name: "You don’t have access to this" })).toBeVisible();
-  await expect(page.getByText("You can only open reports for sites you have access to.")).toBeVisible();
+  await expect(page.getByText("You can only open reports for sites you have access to.")).toHaveCount(0);
   await shot(page, "app-no-access", testInfo);
 
   let calls = 0;

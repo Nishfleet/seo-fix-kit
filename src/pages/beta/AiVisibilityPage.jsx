@@ -1281,7 +1281,6 @@ function Recommendations({ items }) {
   if (!items.length) return null;
   return (
     <div className="aiv-recs">
-      <h3>What to do next</h3>
       <ol>
         {items.map((item) => (
           <li key={item.title}>
