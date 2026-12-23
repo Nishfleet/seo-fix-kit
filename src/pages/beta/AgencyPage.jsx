@@ -737,7 +737,7 @@ function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevio
           {typeof client.scoreChange === "number" && client.scoreChange !== 0 && (
             <span className={client.scoreChange > 0 ? "agency-rise" : "agency-drop"}>
               {client.scoreChange > 0 ? "+" : "−"}
-              {Math.abs(client.scoreChange)} since the audit before
+              {Math.abs(client.scoreChange)} since the last check
             </span>
           )}
         </div>
@@ -747,8 +747,10 @@ function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevio
           {client.awaitingApproval && (
             <p className="agency-panel-line">{`The report from ${shortDate(client.awaitingApproval.since || client.lastAuditAt)} waits for your approval before it emails out.`}</p>
           )}
-          {typeof implementation?.rate === "number" && (
-            <p className="agency-panel-line">{`${implementation.shipped} of ${plural(implementation.recommended, "page problem")} found since ${shortDate(implementation.from)} ${implementation.shipped === 1 ? "is" : "are"} fixed.`}</p>
+          {typeof client.toFix === "number" && (
+            <p className="agency-panel-line">
+              {`${plural(client.toFix, "problem")} to fix${typeof client.fixedSinceLast === "number" ? ` · ${client.fixedSinceLast} fixed since the last check` : ""}.`}
+            </p>
           )}
         </>
       ) : (
@@ -899,11 +901,11 @@ function PanelScore({ client }) {
       <div className="agency-nl-figure">
         <span className="agency-nl-caption">Score</span>
         <span className="agency-nl-value">
-          {client.lastNotScored ? "Not scored" : (client.lastScore ?? "—")}
+          {client.lastNotScored ? "Not scored" : (client.lastScore ?? "–")}
           {change !== null && change !== 0 && (
             <span
               className={`agency-nl-delta${change < 0 ? " nl-bad" : ""}`}
-            >{`${signed(change)} since the audit before`}</span>
+            >{`${signed(change)} since the last check`}</span>
           )}
         </span>
         {client.lastNotScored && <span className="agency-nl-caption">The last audit reached an error page.</span>}
@@ -1457,22 +1459,36 @@ function nextStepLine(row) {
     : `Next step by ${shortDate(row.nextStepOn)}`;
 }
 
-function ProposalStep({ row, fallback = "" }) {
+function proposalStep(row) {
   const day = shownNextStepOn(row);
-  const text =
-    row.answer === "yes"
-      ? "Client said yes"
-      : row.answer === "no"
-        ? "Client said no"
-        : day
-          ? `${row.followUpDue ? "No answer by" : "Next step by"} ${shortDate(day)}`
-          : "";
-  if (!row.followUpDue && !text && !fallback) return null;
+  return row.answer === "yes"
+    ? "Client said yes"
+    : row.answer === "no"
+      ? "Client said no"
+      : day
+        ? `${row.followUpDue ? "No answer by" : "Next step by"} ${shortDate(day)}`
+        : "";
+}
+
+function ProposalStatus({ row, phone = false }) {
+  const step = proposalStep(row);
+  const due = row.followUpDue && <span className="agency-nl-pill-due">Follow up</span>;
+  if (phone) {
+    return (
+      <span className="agency-nl-due">
+        {due}
+        {[proposalSent(row), step].filter(Boolean).join(" · ")}
+      </span>
+    );
+  }
   return (
-    <span className="agency-nl-due">
-      {row.followUpDue && <span className="agency-nl-pill-due">Follow up</span>}
-      {text || (row.followUpDue ? "" : fallback)}
-    </span>
+    <>
+      <span className="agency-nl-status">
+        {due}
+        {proposalSent(row)}
+      </span>
+      {step && <span className="agency-nl-due">{step}</span>}
+    </>
   );
 }
 
@@ -1649,7 +1665,7 @@ function ProposalsNew() {
                 <span className="agency-nl-host">{`${plural(row.items, "fix", "fixes")} priced`}</span>
                 <span className="agency-nl-phone-sub">
                   {`${row.clientName || row.host} · ${row.price} ${row.billing}`}
-                  <ProposalStep fallback={proposalSent(row)} row={row} />
+                  <ProposalStatus phone row={row} />
                 </span>
               </td>
               <td className="agency-nl-cell-cut">{row.clientName || row.host}</td>
@@ -1657,8 +1673,7 @@ function ProposalsNew() {
                 {row.price} <span className="agency-nl-muted">{row.billing}</span>
               </td>
               <td className="agency-nl-date">
-                {proposalSent(row)}
-                <ProposalStep row={row} />
+                <ProposalStatus row={row} />
               </td>
               <td className="agency-nl-actions">
                 <span className="agency-nl-rowactions">
@@ -1782,6 +1797,11 @@ function WidgetNew() {
         <div>
           <h3 id="agency-widget-title">Widget</h3>
           <p>An audit box on your site that turns visitors into leads.</p>
+          <p className="agency-nl-switch-state">
+            {widget.data.active
+              ? "On. Visitors can run an audit from the box on your site."
+              : "Off. Visitors can't run an audit from the box."}
+          </p>
         </div>
         <div className="agency-nl-setting-control">
           <button

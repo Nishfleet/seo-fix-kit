@@ -276,7 +276,10 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
 
   const focusAudit = () => {
     requestAnimationFrame(() => {
-      auditRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      (auditRef.current?.closest(".nl-home-audit") || auditRef.current)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
       document.getElementById("audit-url")?.focus({ preventScroll: true });
     });
   };

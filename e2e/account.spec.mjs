@@ -1433,7 +1433,7 @@ test("an agency sees clients needing attention first and opens one in a side pan
 
   await list.getByRole("button", { name: /falling\.example/ }).click();
   const panel = page.getByRole("dialog", { name: "falling.example" });
-  await expect(panel.getByText("−20 since the audit before")).toBeVisible();
+  await expect(panel.getByText("−20 since the last check")).toBeVisible();
   await expect(panel.getByRole("link", { name: "Latest report" })).toBeVisible();
   await expect(panel.getByLabel("Give a client portal login")).toBeHidden();
   await panel.getByText("Portal logins").click();

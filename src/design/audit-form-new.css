@@ -27,6 +27,16 @@
   padding: 0 12px;
 }
 
+:root[data-look="new"] .audit-form select {
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--ink-3) 50%) calc(100% - 18px) 50% / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--ink-3) 50%, transparent 50%) calc(100% - 13px) 50% / 5px 5px no-repeat,
+    var(--surface-card);
+  padding-inline-end: 36px;
+  text-overflow: ellipsis;
+}
+
 :root[data-look="new"] .audit-form textarea {
   min-height: 72px;
   padding: 8px 12px;

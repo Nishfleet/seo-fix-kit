@@ -1522,6 +1522,10 @@
   margin: 0;
 }
 
+:root[data-look="new"] .agency-nl-setting p.agency-nl-switch-state {
+  margin-top: 6px;
+}
+
 :root[data-look="new"] .agency-nl-setting-control {
   align-items: center;
   display: flex;
@@ -1589,6 +1593,12 @@
   display: block;
   font-size: 12px;
   white-space: normal;
+}
+
+:root[data-look="new"] .agency-nl-status {
+  align-items: center;
+  display: flex;
+  white-space: nowrap;
 }
 
 :root[data-look="new"] .agency-nl-pill-due {
