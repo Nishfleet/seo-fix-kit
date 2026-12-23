@@ -2174,4 +2174,21 @@ test.describe("new public look", () => {
       await expect(trigger).toHaveAttribute("aria-expanded", "false");
     }
   });
+
+  test("the header fits a narrow phone even in a wider fallback font", async ({ page }) => {
+    for (const look of ["old", "new"]) {
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 700 });
+        await page.goto(`/pricing?look=${look}`);
+        await page.addStyleTag({ content: '* { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });
+        const [scroll, right] = await page.evaluate(() => [
+          document.documentElement.scrollWidth,
+          document.querySelector(".site-header-actions").getBoundingClientRect().right
+        ]);
+        expect(scroll, `${look} ${width}`).toBeLessThanOrEqual(width);
+        expect(right, `${look} ${width}`).toBeLessThanOrEqual(width);
+        await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
+      }
+    }
+  });
 });
