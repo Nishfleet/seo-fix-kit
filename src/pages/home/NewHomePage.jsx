@@ -4,7 +4,7 @@ import { SiteFooter, SiteHeader } from "../../components/SiteChrome.jsx";
 import { usePaywallPlans } from "../../lib/paywall.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchPublicPlans } from "../../lib/requests.js";
-import { publicUrlError } from "../../../shared/public-check/client.js";
+import { publicUrlError } from "../../../shared/public-check/url.js";
 import { AccessForm, HeroCheckForm, ProofTicker } from "../LandingPage.jsx";
 import { CrawlDemo, CrawlerExample, ProblemExample, ReportWindow } from "./home-demos.jsx";
 import "../../design/new-look-site.css";
