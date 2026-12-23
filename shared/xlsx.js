@@ -24,19 +24,32 @@ export function columnName(index) {
   return name;
 }
 
+const SHEET_NAME_MAX = 31;
+
+/** @param {string} text
+ * @param {number} max
+ * @returns {string}
+ */
+function fitSheetName(text, max) {
+  if (text.length <= max) return text;
+  const room = text.slice(0, max - 1);
+  const space = room.lastIndexOf(" ");
+  const cut = (space >= max / 2 ? room.slice(0, space) : room).replace(/[\s,;.:–—-]+$/, "");
+  return `${cut}…`;
+}
+
 export function sheetNames(names = []) {
   const used = new Set();
   return names.map((raw, index) => {
-    const base =
-      String(raw ?? "")
-        .replace(/[[\]:*?/\\]+/g, " ")
-        .replace(/^'+|'+$/g, "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 31)
-        .trim() || `Sheet ${index + 1}`;
+    const clean = String(raw ?? "")
+      .replace(/[[\]:*?/\\]+/g, " ")
+      .replace(/^'+|'+$/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const base = fitSheetName(clean, SHEET_NAME_MAX) || `Sheet ${index + 1}`;
     let name = base;
-    for (let n = 2; used.has(name.toLowerCase()); n += 1) name = `${base.slice(0, 31 - String(n).length - 1)} ${n}`;
+    for (let n = 2; used.has(name.toLowerCase()); n += 1)
+      name = `${fitSheetName(clean || base, SHEET_NAME_MAX - String(n).length - 1)} ${n}`;
     used.add(name.toLowerCase());
     return name;
   });

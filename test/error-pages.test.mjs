@@ -7,9 +7,11 @@ import { createTestD1 } from "./support/d1.mjs";
 const ORIGIN = "https://seofixkit.com";
 const BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";
 const SECRET = "D1_ERROR: no such column owner_secret at /srv/worker/internal.js:42";
-const API_ERROR = {
-  error: "The server hit an error. Try again in a minute. If it keeps happening, email support@seofixkit.com."
-};
+const apiError = (reference) => ({
+  error: `The server hit an error. Try again in a minute. If it keeps happening, email support@seofixkit.com and quote reference ${reference}.`,
+  code: "INTERNAL_ERROR",
+  reference
+});
 
 const ctx = () => ({ waitUntil() {}, passThroughOnException() {} });
 const failingAssets = {
@@ -71,7 +73,7 @@ test("a HEAD request for a page gets the 500 status with HTML headers", async ()
   assert.match(response.headers.get("content-type"), /^text\/html/);
 });
 
-test("API, machine and non-browser callers keep the exact JSON 500", async () => {
+test("API, machine and non-browser callers get a JSON 500 with a reference to quote", async () => {
   const cases = [
     ["/api/reports", { accept: BROWSER_ACCEPT, headers: { cookie: "sfk_beta_session=abc" } }],
     ["/api/reports", { accept: "application/json", headers: { cookie: "sfk_beta_session=abc" } }],
@@ -84,8 +86,30 @@ test("API, machine and non-browser callers keep the exact JSON 500", async () =>
     const response = await call(path, options);
     assert.equal(response.status, 500, `${path} ${options.accept}`);
     assert.match(response.headers.get("content-type"), /^application\/json/, `${path} ${options.accept}`);
-    assert.deepEqual(await response.json(), API_ERROR, `${path} ${options.accept}`);
+    const reference = response.headers.get("x-request-id");
+    assert.match(reference, /^[0-9a-f]{12}$/, `${path} ${options.accept}`);
+    assert.equal(response.headers.get("cache-control"), "no-store", `${path} ${options.accept}`);
+    assert.deepEqual(await response.json(), apiError(reference), `${path} ${options.accept}`);
   }
+  const rayed = await call("/api/reports", {
+    accept: "application/json",
+    headers: { cookie: "sfk_beta_session=abc", "cf-ray": "8f3c2a1b9c0d1e2f-SIN" }
+  });
+  assert.equal(rayed.headers.get("x-request-id"), "8f3c2a1b9c0d1e2f-SIN", "the same reference the HTML 500 shows");
+  assert.equal((await rayed.json()).reference, "8f3c2a1b9c0d1e2f-SIN");
+});
+
+test("error pages colour the phone's toolbar to match the page, light or dark", async () => {
+  const pair = [
+    '<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)" />',
+    '<meta name="theme-color" content="#070908" media="(prefers-color-scheme: dark)" />'
+  ];
+  const metas = (html) => [...html.matchAll(/<meta name="theme-color"[^>]*>/g)].map(([tag]) => tag);
+  const { notFoundHtml } = await import("../worker/routes/pages.js");
+  assert.deepEqual(metas(notFoundHtml(ORIGIN)), pair, "404");
+  assert.deepEqual(metas(await (await call("/pricing-old")).text()), pair, "500");
+  const down = await call("/pricing", { env: { MAINTENANCE_MODE: "true" } });
+  assert.deepEqual(metas(await down.text()), pair, "503");
 });
 
 test("only browser page loads count as page requests", () => {
@@ -238,12 +262,18 @@ test("the light-only new look keeps error pages light when the system is dark", 
       await page.goto(`https://errors.test/missing${query}`);
       return page.evaluate(() => ({
         look: document.documentElement.dataset.look || "",
-        theme: document.documentElement.dataset.theme
+        theme: document.documentElement.dataset.theme,
+        toolbar: [...document.querySelectorAll('meta[name="theme-color"]')].map((meta) => meta.content).join(" ")
       }));
     };
-    assert.deepEqual(await theme(""), { look: "", theme: "dark" }, "the default look follows the system");
-    assert.deepEqual(await theme("?look=new"), { look: "new", theme: "light" }, "the new look stays light");
-    assert.deepEqual(await theme("?look=old"), { look: "", theme: "dark" });
+    const followsSystem = { look: "", theme: "dark", toolbar: "#fbfaf7 #070908" };
+    assert.deepEqual(await theme(""), followsSystem, "the default look follows the system");
+    assert.deepEqual(
+      await theme("?look=new"),
+      { look: "new", theme: "light", toolbar: "#ffffff #ffffff" },
+      "the new look stays light, white toolbar included"
+    );
+    assert.deepEqual(await theme("?look=old"), followsSystem);
   } finally {
     await browser.close();
   }

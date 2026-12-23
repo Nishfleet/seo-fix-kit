@@ -2515,15 +2515,19 @@ app.onError(async (error, c) => {
   recordServerError(c, pathname, error);
 
   if (isPageRequest(c.req.raw)) return serverErrorPage(c.req.raw, reference);
-  return json(
+  const appError = isAppErrorCode(error?.code) && error?.message;
+  const response = jsonNoStore(
     {
-      error:
-        isAppErrorCode(error?.code) && error?.message
-          ? error.message
-          : "The server hit an error. Try again in a minute. If it keeps happening, email support@seofixkit.com."
+      error: appError
+        ? error.message
+        : `The server hit an error. Try again in a minute. If it keeps happening, email support@seofixkit.com and quote reference ${reference}.`,
+      code: appError ? error.code : "INTERNAL_ERROR",
+      reference
     },
     500
   );
+  response.headers.set("x-request-id", reference);
+  return response;
 });
 
 function recordServerError(c, path, error) {

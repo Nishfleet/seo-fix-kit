@@ -124,7 +124,7 @@ async function summarizeAccessEvents(env, options = {}) {
   const baseline = counts[FUNNEL_STEPS[0]] || 0;
   const conversions = {};
   for (const step of FUNNEL_STEPS) {
-    if (baseline <= 0) conversions[step] = 0;
+    if (baseline <= 0) conversions[step] = null;
     else {
       conversions[step] = Number(((counts[step] / baseline) * 100).toFixed(1));
     }

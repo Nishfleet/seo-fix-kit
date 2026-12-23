@@ -5466,7 +5466,7 @@ export function buildRepairBrief(report) {
         `${number}. [${BRIEF_SEVERITY[item.severity] || item.severity}] ${item.title}`,
         `${indent}- Proof: ${item.proof}`,
         `${indent}- Fix: ${item.fix}`,
-        `${indent}- Done when: ${item.acceptance}`
+        ...(item.acceptance ? [`${indent}- Done when: ${item.acceptance}`] : [])
       );
       if (item.snippet) {
         const snippet = String(item.snippet || "").replaceAll("```", "` ` `");

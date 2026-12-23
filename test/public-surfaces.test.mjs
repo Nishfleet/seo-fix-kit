@@ -190,6 +190,18 @@ test("a brand colour change reaches the embedded widget on its next load, and an
   assert.equal(await same.text(), "");
   assert.equal(same.headers.get("x-frame-options"), null, "a 304 never adds a header that blocks framing");
   assert.match(same.headers.get("content-security-policy"), /frame-ancestors \*/);
+  const policy = first.headers.get("content-security-policy");
+  assert.equal(same.headers.get("content-security-policy"), policy, "a 304 keeps the 200's policy, not a weaker one");
+  const scriptSrc = policy.split(";").find((part) => part.trim().startsWith("script-src"));
+  assert.match(scriptSrc, /'sha256-[A-Za-z0-9+/]+=*'/);
+  assert.doesNotMatch(scriptSrc, /unsafe-inline|nonce-/);
+  assert.match(policy, /object-src 'none'/);
+  const reloaded = await load();
+  const script = /<script>([\s\S]*?)<\/script>/.exec(await reloaded.text())[1];
+  assert.ok(
+    scriptSrc.includes(`'sha256-${createHash("sha256").update(script).digest("base64")}'`),
+    "the hash is the page's own script"
+  );
 
   db.insert("report_branding", {
     owner_email: OWNER,
@@ -203,6 +215,67 @@ test("a brand colour change reaches the embedded widget on its next load, and an
   assert.equal(changed.status, 200, "a new brand colour is a new version, not the cached one");
   assert.notEqual(changed.headers.get("etag"), etag);
   assert.match(await changed.text(), /--brand: #cc2244/);
+});
+
+test("a widget sent the moment it loads waits out the bot check, and a too-fast post gets a plain message", async () => {
+  const { env } = widgetWorld();
+  const fast = await widgetCheckHandler({
+    audit: async () => assert.fail("no audit"),
+    isPrivateHost: async () => false
+  })(
+    new Request(`${ORIGIN}/api/embed/${WIDGET}/check`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.8" },
+      body: JSON.stringify({ url: "visitor.example", email: "visitor@example.org", timeToSubmitMs: 400 })
+    }),
+    env,
+    { id: WIDGET },
+    ORIGIN,
+    ctx
+  );
+  assert.equal(fast.status, 400);
+  assert.deepEqual(await fast.json(), { error: "That was quick. Press Check my site again." });
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    let sent = null;
+    await page.route("https://widget.test/**", (route) => route.abort());
+    await page.route("https://widget.test/embed", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: widgetPageHtml("https://widget.test", { id: WIDGET, brand: { name: "", color: "#0f7a56" } })
+      })
+    );
+    await page.route(`https://widget.test/api/embed/${WIDGET}/check`, (route) => {
+      sent = JSON.parse(route.request().postData());
+      return route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+    });
+    await page.goto("https://widget.test/embed");
+    await page.fill("#url", "visitor.example");
+    await page.fill("#email", "visitor@example.org");
+    await page.locator("#email").press("Enter");
+    await page.waitForFunction(() => !document.getElementById("error").hidden);
+    assert.ok(sent.timeToSubmitMs >= 1200, `posted after the bot window: ${sent.timeToSubmitMs}ms`);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("server-rendered public pages give the phone toolbar their light page colour", async () => {
+  const response = await app.fetch(
+    new Request(`${ORIGIN}/pricing`, { headers: { accept: BROWSER_ACCEPT } }),
+    { WAITLIST_DB: createTestD1() },
+    ctx
+  );
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.deepEqual(
+    [...html.matchAll(/<meta name="theme-color"[^>]*>/g)].map(([tag]) => tag),
+    ['<meta name="theme-color" content="#fbfaf7" />'],
+    "these pages are light-only, so one light colour"
+  );
+  assert.match(html, /meta\[name="theme-color"\]'\)\.forEach\(function\(t\)\{t\.content="#ffffff"\}\)/);
 });
 
 test("the phone status bar starts in the page's own colour: light by default, dark only for a dark page", async () => {

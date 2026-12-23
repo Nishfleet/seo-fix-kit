@@ -173,7 +173,7 @@ The Worker in `worker/index.js` is the only backend, locally and in production. 
 - `/api/health` is a shallow public runtime check; `/api/deep-health` is a public-safe readiness check for bindings, D1 schema, Dodo checkout/webhook config, and self-serve repair capabilities without exposing secrets, provider ids, checkout URLs, customer data, or table counts
 - `/api/public-check` runs the anonymous one-page URL check for any visitor: one public page rendered in a real browser, proof fields and guarded false positives from the shared audit engine, findings when present, per-network and per-site rate limits with hashed, short-lived counters, and no stored report; `/check` is the indexable public entry page
 - `/api/waitlist` handled by `worker/index.js` and stored in D1
-- `/admin/summary` powers the private ops dashboard, and `/admin/funnel` returns the ordered private-beta activation funnel (counts and conversion percentages) for any 1-90 day window
+- `/admin/summary` powers the private ops dashboard, and `/admin/funnel` returns the ordered private-beta activation funnel (counts and conversion percentages, which are `null` when the window has no page views) for any 1-90 day window
 - `/admin/leads.csv` exports waitlist leads when called with the admin export token
 - `/admin/invites` creates invite codes for specific emails
 - `/admin/beta-session` creates an admin-authorized founder-override beta session for production proof drills without returning raw session tokens
