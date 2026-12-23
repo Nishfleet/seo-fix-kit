@@ -1356,3 +1356,54 @@
 :root[data-look="new"] .aiv-nl .aiv-blank.aiv-locked .app-button {
   margin-top: 8px;
 }
+
+/* Cold load: placeholder bars laid out like the loaded page (subtitle, the summary card and side card, then the
+   Questions rows), instead of three generic lines. */
+:root[data-look="new"] .aiv-nl-loading .nl-loading-bar {
+  height: 10px;
+}
+
+:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-sub {
+  margin: 12px 0 40px;
+}
+
+:root[data-look="new"] .aiv-nl-loading-card {
+  border: 1px solid var(--line-1);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 210px;
+}
+
+:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-figure {
+  height: 24px;
+}
+
+:root[data-look="new"] .aiv-nl-loading-side {
+  min-height: 0;
+}
+
+:root[data-look="new"] .aiv-nl-loading-questions {
+  margin-top: 44px;
+}
+
+:root[data-look="new"] .aiv-nl-loading .aiv-nl-loading-title {
+  height: 16px;
+  margin-bottom: 28px;
+}
+
+:root[data-look="new"] .aiv-nl-loading-row {
+  align-items: center;
+  border-top: 1px solid var(--line-1);
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) 76px 76px;
+  height: 44px;
+  padding: 0 8px;
+}
+
+:root[data-look="new"] .aiv-nl-loading-row .aiv-nl-loading-dot {
+  border-radius: 50%;
+  height: 10px;
+  justify-self: center;
+}

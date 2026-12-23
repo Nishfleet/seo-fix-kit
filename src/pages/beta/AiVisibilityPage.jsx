@@ -103,8 +103,48 @@ function usePageParams() {
   return { params: { site: params.get("site") || "", view: params.get("view") || "" }, setParams: set };
 }
 
+/** @description The cold-load placeholder in the new look: the summary cards and the Questions table in the places the loaded page puts them, so nothing jumps when the data lands. */
+function AiLoading() {
+  const bar = (width, className = "") => (
+    <span className={`nl-loading-bar ${className}`.trim()} style={width ? { width } : undefined} />
+  );
+  return (
+    <div aria-busy="true" aria-label="Loading AI visibility" className="aiv-nl-loading" role="status">
+      <div aria-hidden="true">
+        {bar("44%", "aiv-nl-loading-sub")}
+        <div className="nl-cols">
+          <div className="nl-cols-main">
+            <div className="nl-card aiv-nl-loading-card">
+              {bar("22%")}
+              {bar("36%", "aiv-nl-loading-figure")}
+              {bar("58%")}
+            </div>
+          </div>
+          <div className="nl-card aiv-nl-loading-card aiv-nl-loading-side">
+            {bar("48%")}
+            {bar("80%")}
+            {bar("40%")}
+            {bar("66%")}
+          </div>
+        </div>
+        <div className="aiv-nl-loading-questions">
+          {bar("120px", "aiv-nl-loading-title")}
+          {[62, 54, 70, 48, 58].map((width) => (
+            <div className="aiv-nl-loading-row" key={width}>
+              {bar(`${width}%`)}
+              {bar("10px", "aiv-nl-loading-dot")}
+              {bar("10px", "aiv-nl-loading-dot")}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function AiVisibilityPage() {
   const query = useQuery({ queryKey: queryKeys.aiVisibility, queryFn: fetchAiVisibility });
+  const newLook = useNewLook();
   const { params, setParams } = usePageParams();
   const data = query.data;
   const engines = (data?.engines || []).filter((engine) => engine.on);
@@ -112,7 +152,7 @@ export function AiVisibilityPage() {
     return (
       <div className="app-page nl-page aiv-page aiv-nl">
         <Head title="AI visibility" />
-        {query.isPending && <SkeletonRows rows={3} label="Loading AI visibility" />}
+        {query.isPending && (newLook ? <AiLoading /> : <SkeletonRows rows={3} label="Loading AI visibility" />)}
         {query.isError && <LoadError message={query.error.message} onRetry={() => query.refetch()} />}
       </div>
     );

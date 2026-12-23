@@ -796,7 +796,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
               ) : (
                 <p className="app-card-text">
                   One guided repair pass on a report’s problems, plus a rerun to check the fixes. One payment per
-                  report, bought from its Problems tab, and you see the final price first.
+                  report, bought from its To fix tab, and you see the final price first.
                 </p>
               )}
             </section>

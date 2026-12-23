@@ -676,7 +676,7 @@ export function TeamRepairBoard({ report }) {
                     <div className="repair-proof-block">
                       <div>
                         <span>Evidence</span>
-                        <p>{issue.proof || "See this problem in the Problems tab for evidence."}</p>
+                        <p>{issue.proof || "See this problem in the To fix tab for evidence."}</p>
                       </div>
                       <div>
                         <span>Done when</span>
