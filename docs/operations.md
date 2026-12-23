@@ -307,6 +307,22 @@ from each response's token usage and the list prices in
 `shared/ai-pricing.js`), and owner `*browser` for Browser Rendering sessions
 and their estimated cost from open time.
 
+The free page check (`/check`, `POST /api/public-check`) gives way to paid
+work. Its overall caps are `PUBLIC_CHECK_HOURLY_CAP` (default 200) and
+`PUBLIC_CHECK_DAILY_CAP` (default 1,500) checks across all visitors;
+`FREE_CHECK_BROWSER_DAILY_USD` (default $2) stops free checks once the day's
+`*browser` spend, paid audits included, reaches it. Free checks also answer
+`BROWSER_BUSY` (the page retries on its own) when fewer than two Browser
+Rendering sessions or launches would be left for paid audits. A cap or the
+spend ceiling answers 503 `CHECKS_PAUSED` and sends one email and push that day
+per reason (owner `*free-check-pause`). Paid API checks and the synthetic probe
+are not counted. Each visitor network can check one site 5 times a day; a site
+takes 20 checks an hour and 60 a day from everyone. A successful result is kept
+in the edge cache for 15 minutes and answers repeat checks of the same URL. A
+check that runs past 60 seconds closes its browser, answers 504 `TIMEOUT` and
+gives the visitor's checks back. The live tools (`/api/tools/live`) take 20
+checks an hour and 60 a day per target host.
+
 `AI_SPEND_DAILY_USD` (default $25) is a hard stop for AI calls no customer
 pays for (translations, client summaries). Calls a customer's allowance pays
 for (AI visibility answers and judging, explore, fan-out, drafts, ad copy, page
@@ -391,7 +407,7 @@ and otherwise once a year.
 | Large crawls | `SEOFIXKIT_LARGE_CRAWL_WORKER_TOKEN`, `SEOFIXKIT_LARGE_CRAWL_ENABLED`, `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED` | Setting a new value on the Worker and the crawl workers together. |
 | Switches (not secret) | `MAINTENANCE_MODE`, `MAINTENANCE_RETRY_AFTER` (see "Error and maintenance pages"), `SEOFIXKIT_LAUNCH_DATE`, `SEOFIXKIT_LAUNCH_EMAIL`, `SEOFIXKIT_REFERRALS`, `SEOFIXKIT_TEASER_REPORTS`, `SEOFIXKIT_PAGESPEED_DISABLED`, `SEOFIXKIT_EMAIL_FROM`, `SEOFIXKIT_REPLY_TO`, `SEOFIXKIT_APP_ORIGIN`, `SEOFIXKIT_APP_HOSTS`, `SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET`, `SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS` (see `docs/white-label-email.md`), `INTERNAL_EMAIL_DOMAINS` | n/a |
 | Backups (GitHub Actions secrets) | `D1_REST_API_TOKEN`, `AGE_RECIPIENT` | Cloudflare API tokens page; age key pair. |
-| Reliability | `SYNTHETIC_CHECK_TOKEN` (Worker secret and GitHub Actions secret, same value), `ALERT_NTFY_URL`, `SLACK_ALERT_WEBHOOK_URL`, `AI_SPEND_DAILY_USD`, `AI_TRANSLATION_DAILY_USD`. GitHub Actions only: secrets `SYNTHETIC_CANARY_EMAIL`, `SMOKE_MCP_TOKEN`, `DODO_SYNTHETIC_TEST_API_KEY`, variable `DODO_SYNTHETIC_TEST_PRODUCT_ID` | Setting a new value in both places. |
+| Reliability | `SYNTHETIC_CHECK_TOKEN` (Worker secret and GitHub Actions secret, same value), `ALERT_NTFY_URL`, `SLACK_ALERT_WEBHOOK_URL`, `AI_SPEND_DAILY_USD`, `AI_TRANSLATION_DAILY_USD`, `PUBLIC_CHECK_HOURLY_CAP`, `PUBLIC_CHECK_DAILY_CAP`, `FREE_CHECK_BROWSER_DAILY_USD`. GitHub Actions only: secrets `SYNTHETIC_CANARY_EMAIL`, `SMOKE_MCP_TOKEN`, `DODO_SYNTHETIC_TEST_API_KEY`, variable `DODO_SYNTHETIC_TEST_PRODUCT_ID` | Setting a new value in both places. |
 
 Accounts that hold the business, each with a hardware key or app 2FA and
 recovery codes stored offline: GitHub, Cloudflare, Dodo, Google (Cloud and

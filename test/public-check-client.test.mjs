@@ -74,7 +74,7 @@ globalThis.document = {
   activeElement: null
 };
 
-const { crawlerSummary, renderResult, revealResult } = await import("../shared/public-check/client.js");
+const { crawlerSummary, recentNote, renderResult, revealResult } = await import("../shared/public-check/client.js");
 
 const finding = (severity, title) => ({ severity, title, why: "Why", fix: "Fix", evidence: "Seen", scoreGain: 0 });
 const payload = (findings, crawlers = []) => ({
@@ -88,6 +88,19 @@ const payload = (findings, crawlers = []) => ({
 });
 const tallies = (card) =>
   card.querySelector(".result-tally").children.map((pill) => ({ text: pill.textContent, className: pill.className }));
+
+test("a result served from a recent check says how old it is", () => {
+  const now = Date.parse("2026-12-23T10:20:00Z");
+  assert.equal(
+    recentNote("2026-12-23T10:13:00Z", now),
+    "Result from a check of this page 7 minutes ago. Check again in a few minutes for a fresh one."
+  );
+  assert.match(recentNote("2026-12-23T10:19:50Z", now), /less than a minute ago/);
+  const scannedAt = new Date().toISOString();
+  const card = renderResult({ ...payload([]), cached: true, scannedAt });
+  assert.ok(card.querySelector(".result-recent"));
+  assert.equal(renderResult(payload([])).querySelector(".result-recent"), null);
+});
 
 test("notices alone get a neutral pill, not a red count of problems to fix", () => {
   const card = renderResult(payload([finding("notice", "Description is short"), finding("notice", "No alt text")]));

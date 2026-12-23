@@ -121,6 +121,9 @@ interface EnvSecrets {
   DATAFORSEO_PASSWORD?: string;
   DATA_SPEND_DAILY_USD?: string;
   AI_SPEND_DAILY_USD?: string;
+  FREE_CHECK_BROWSER_DAILY_USD?: string;
+  PUBLIC_CHECK_HOURLY_CAP?: string;
+  PUBLIC_CHECK_DAILY_CAP?: string;
   SYNTHETIC_CHECK_TOKEN?: string;
   ALERT_NTFY_URL?: string;
   SLACK_ALERT_WEBHOOK_URL?: string;

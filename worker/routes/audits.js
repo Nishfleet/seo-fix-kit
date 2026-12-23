@@ -1693,10 +1693,16 @@ async function getAuditJob(request, env) {
   });
 }
 
-function workerAuditEngine(env) {
+function workerAuditEngine(env, signal) {
   return createAuditEngine({
-    launchBrowser: async () =>
-      timedBrowser(env, await (await import("@cloudflare/puppeteer")).default.launch(env.BROWSER)),
+    launchBrowser: async () => {
+      signal?.throwIfAborted();
+      const browser = timedBrowser(env, await (await import("@cloudflare/puppeteer")).default.launch(env.BROWSER));
+      const close = () => browser.close().catch(() => {});
+      if (signal?.aborted) await close();
+      else signal?.addEventListener("abort", close, { once: true });
+      return browser;
+    },
     fetchImpl: selfAwareFetch(env),
     pagespeedApiKey: env.GOOGLE_PAGESPEED_API_KEY || env.PAGESPEED_API_KEY || "",
     pagespeedDisabled: env.SEOFIXKIT_PAGESPEED_DISABLED === "1",
@@ -1707,7 +1713,8 @@ function workerAuditEngine(env) {
 }
 
 async function auditUrl(inputUrl, env, options = {}) {
-  return workerAuditEngine(env).auditUrl(inputUrl, options);
+  const { signal, ...rest } = options;
+  return workerAuditEngine(env, signal).auditUrl(inputUrl, rest);
 }
 
 async function auditQuotaStatus(request, env, access, targetUrl, { lite = false } = {}) {
