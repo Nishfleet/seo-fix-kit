@@ -281,3 +281,33 @@ test("client pages: no doubled locked eyebrow, parallel dead-link headings, no r
   });
   assert.match(plain, /<p class="client-line">Prepared for Acme Dental by Northlight[^<]*<\/p>/);
 });
+
+test("the client report drops empty columns, doubled headings and the repeated plan, and names the agency in the footer", () => {
+  const html = buildWhiteLabelReportHtml({
+    report: {
+      url: "https://acme.example/",
+      score: 70,
+      scannedAt: "2026-12-20T10:00:00.000Z",
+      summary: { critical: 1, warnings: 0, notices: 0, pagesScanned: 1 },
+      findings: [{ title: "Pages without a title", severity: "critical", pageUrl: "https://acme.example/blog/a" }],
+      repairPlan: [{ title: "Pages without a title", fix: "Add one." }],
+      pageSummaries: [{ url: "https://acme.example/blog/a", critical: 1 }]
+    },
+    branding: { agencyName: "Northlight" }
+  });
+  const table = html.slice(html.indexOf('<table class="pages-table">'), html.indexOf("</table>"));
+  assert.doesNotMatch(table, /<th>(Status|Score|Title|H1)<\/th>/, "columns with no values are left out");
+  assert.match(table, /<span class="nl-only">\/blog\/a<\/span>/, "the new look shows the path, not the full URL");
+  assert.match(
+    html,
+    /<p class="eyebrow cl-old">[^<]*<\/p>\s*<h2>/,
+    "eyebrows that repeat the heading are old-look only"
+  );
+  assert.match(
+    html,
+    /<section class="section cl-old">\s*<div class="section-title">\s*<p class="eyebrow cl-old">Action plan/
+  );
+  assert.match(html, /<span class="nl-only">Northlight · SEO audit report<\/span>/);
+  assert.match(html, /<span class="nl-only">Scanned 20 Dec 2026<\/span>/);
+  assert.match(html, /<span class="cl-old">Prepared for your team\.<\/span>/, "the old look keeps its footer");
+});

@@ -287,6 +287,104 @@ const siteCtaBand = (
         </div>
       </section>`;
 
+const CHECK = { href: "/check", label: "Check a page free" };
+const SIGN_UP = { href: "/#get-started", label: "Create a free account" };
+const SUPPORT = { href: "/support", label: "Contact support" };
+const PAGE_CTAS = [
+  [
+    /^\/pricing$/,
+    {
+      title: "Start free. Upgrade when it pays.",
+      text: "Audits are free. Pay for a Fix Pack only when a report finds something worth fixing.",
+      primary: CHECK,
+      secondary: SIGN_UP
+    }
+  ],
+  [
+    /^\/agencies$/,
+    {
+      title: "Send your first client report.",
+      text: "Audit a client site free, then put your name on the report and on the rerun that proves each fix.",
+      primary: SIGN_UP,
+      secondary: { href: "/check", label: "Check a client page" }
+    }
+  ],
+  [
+    /^\/vs(\/|$)/,
+    {
+      title: "Run both on your own site.",
+      text: "Check one page free with no account, and compare what it finds with the tool you use today.",
+      primary: CHECK,
+      secondary: SIGN_UP
+    }
+  ],
+  [
+    /^\/issues\//,
+    {
+      title: "Check your site for this problem.",
+      text: "The free page check loads a page in a real browser and shows whether this problem is there, with the evidence.",
+      primary: CHECK,
+      secondary: SIGN_UP
+    }
+  ],
+  [
+    /^\/(issues|checks|seo-myths)$/,
+    {
+      title: "Run every check on your own site.",
+      text: "A free account audits up to 1,000 pages and ranks each problem by what fixing it is worth.",
+      primary: SIGN_UP,
+      secondary: CHECK
+    }
+  ],
+  [
+    /^\/tools(\/|$)/,
+    {
+      title: "Go from one tool to the whole site.",
+      text: "Each tool checks one thing. A free audit checks up to 1,000 pages for every problem and ranks the fixes.",
+      primary: SIGN_UP,
+      secondary: CHECK
+    }
+  ],
+  [
+    /^\/templates(\/|$)/,
+    {
+      title: "Let the audit work through the checklist.",
+      text: "A free audit runs these checks across your site and shows what passes and what to fix.",
+      primary: SIGN_UP,
+      secondary: CHECK
+    }
+  ],
+  [
+    /^\/blog(\/|$)/,
+    {
+      title: "Run these checks on your own site.",
+      text: "Check one page free with no account, or audit the whole site with a free account.",
+      primary: CHECK,
+      secondary: SIGN_UP
+    }
+  ],
+  [
+    /^\/integrations(\/|$)/,
+    {
+      title: "Audit your site, then connect your tools.",
+      text: "Start with a free audit. Connect Search Console, analytics and your CMS when you want their data next to each fix.",
+      primary: SIGN_UP,
+      secondary: CHECK
+    }
+  ],
+  [
+    /^\/(accessibility|security|status|press)$/,
+    {
+      title: "Questions about this page?",
+      text: SUPPORT_REPLY_PROMISE.general,
+      primary: SUPPORT,
+      secondary: null
+    }
+  ]
+];
+
+const pageCta = (path = "") => PAGE_CTAS.find(([pattern]) => pattern.test(path.replace(/\/$/, "")))?.[1];
+
 const faqList = (items) =>
   `<div class="faq">${items.map(({ q, a }) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join("")}</div>`;
 
@@ -1352,7 +1450,7 @@ ${extraLd.join("\n")}
       </section>
       ${body}
       ${faqSection}
-      ${siteCtaBand(origin)}
+      ${siteCtaBand(origin, pageCta(path))}
     </main>
     ${siteFooter(origin)}${scripts}
   </body>

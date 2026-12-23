@@ -71,9 +71,64 @@
   grid-template-columns: 240px minmax(0, 1fr);
 }
 
-:root[data-look="new"] .app-shell :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  box-shadow: var(--focus-ring);
-  outline: none;
+:root[data-look="new"] .app-shell :where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+
+:root[data-look="new"] .app-shell :where(input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 0 !important;
+}
+
+:root[data-look="new"] .app-shell :where(.app-nav a, .app-tabbar a, .app-tabbar button):focus-visible {
+  outline-offset: -2px !important;
+}
+
+:root[data-look="new"] .app-shell :where([role="tab"]):focus-visible {
+  outline: none !important;
+  position: relative;
+}
+
+:root[data-look="new"] .app-shell :where([role="tab"]):focus-visible::after {
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--accent);
+  content: "";
+  inset: 4px -6px;
+  pointer-events: none;
+  position: absolute;
+}
+
+:root[data-look="new"] .app-shell :where([role="tab"]:first-child):focus-visible::after {
+  inset-inline-start: 0;
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"]
+    .app-shell
+    :is(
+      .text-button,
+      .action-link,
+      .inline-link,
+      .app-breadcrumb a,
+      .site-crumbs a,
+      .nl-card-action a,
+      .rl-sort,
+      .rl-link,
+      .agency-nl-sort,
+      .agency-nl-open,
+      .nl-home-site,
+      .payment-receipt,
+      .passkey-line-dismiss
+    ) {
+    margin-block: -5px !important;
+    padding-block: 5px !important;
+  }
+
+  :root[data-look="new"] .app-shell :is(.rnl-band-row) {
+    margin-block: -4px !important;
+    padding-block: 4px !important;
+  }
 }
 
 /* Sidebar: white, one hairline, rows 32 high, the active item is accent text with no box. */
@@ -1592,4 +1647,16 @@
 :root[data-look="new"] .app-shell .heard-about .text-button,
 :root[data-look="new"] .app-shell .heard-about-thanks {
   font-size: 14px;
+}
+
+/* Sites, add a site: "One site" or "Add many sites at once" is the shared segmented control. */
+:root[data-look="new"] .sites-add-choice {
+  margin-bottom: 14px;
+  width: fit-content;
+}
+
+/* Tables: the first column holds names (sites, pages, clients), not figures. Tabular figures in Inter also widen
+   the hyphen ("fernway - supply.example"), so the name column keeps normal figures. Number columns stay tabular. */
+:root[data-look="new"] .app-shell :where(td, th):first-child {
+  font-variant-numeric: normal;
 }

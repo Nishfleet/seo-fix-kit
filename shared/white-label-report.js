@@ -213,7 +213,7 @@ export function buildWhiteLabelReportHtml({
 
         <section class="section">
           <div class="section-title">
-            <p class="eyebrow">${escapeHtml(t("executiveSummary"))}</p>
+            <p class="eyebrow cl-old">${escapeHtml(t("executiveSummary"))}</p>
             <h2>${escapeHtml(topFindings.length ? t("problemsToFix") : t("noProblems"))}</h2>
           </div>
           <p>${escapeHtml(served ? t("unreachableLine", { host: host || report.url || "" }) : summaryCopy({ report, findings, pagesScanned, t }))}</p>
@@ -268,9 +268,9 @@ export function buildWhiteLabelReportHtml({
 
         ${crawled(growthOpportunitiesSection(growthOpportunities), "Audit data")}
 
-        <section class="section">
+        <section class="section cl-old">
           <div class="section-title">
-            <p class="eyebrow">${escapeHtml(t("actionPlan"))}</p>
+            <p class="eyebrow cl-old">${escapeHtml(t("actionPlan"))}</p>
             <h2>${escapeHtml(t("fixInOrder"))}</h2>
           </div>
           ${
@@ -292,7 +292,7 @@ export function buildWhiteLabelReportHtml({
 
         <section class="section page-break">
           <div class="section-title">
-            <p class="eyebrow">${escapeHtml(t("technicalFindings"))}</p>
+            <p class="eyebrow cl-old">${escapeHtml(t("technicalFindings"))}</p>
             <h2>${escapeHtml(t("findingsTitle"))}</h2>
           </div>
           ${topFindings.length ? `<div class="finding-list">${topFindings.map((finding) => findingItem(finding, t)).join("")}</div>` : `<p class="muted">${escapeHtml(t("noFindings"))}</p>`}
@@ -300,19 +300,33 @@ export function buildWhiteLabelReportHtml({
 
         <section class="section">
           <div class="section-title">
-            <p class="eyebrow">${escapeHtml(t("coverage"))}</p>
+            <p class="eyebrow cl-old">${escapeHtml(t("coverage"))}</p>
             <h2>${escapeHtml(t("pagesChecked"))}</h2>
           </div>
           ${pagesTable(report.pageSummaries?.length ? report.pageSummaries : report.pages || [], t)}
         </section>
 
-        <footer>
-          <span>${escapeHtml(cleanBrand.footerText)}</span>
-          ${scannedAt ? `<span>${escapeHtml(t("scanned", { date: scannedAt }))}</span>` : ""}
-        </footer>
+        ${reportFooterHtml(cleanBrand, report, locale, t, scannedAt)}
       </main>
     `
   });
+}
+
+function reportFooterHtml(brand, report, locale, t, scannedAt) {
+  const tag = locale?.locale || t.language;
+  const when = report.scannedAt || report.createdAt || "";
+  const day =
+    when && /^en\b/i.test(tag) ? formatClientDate(when, { locale: "en-GB", timeZone: "UTC", time: false }) : "";
+  const pair = (oldHtml, newHtml) =>
+    oldHtml === newHtml ? oldHtml : `<span class="cl-old">${oldHtml}</span><span class="nl-only">${newHtml}</span>`;
+  const note =
+    brand.footerText && brand.footerText !== DEFAULT_FOOTER_TEXT
+      ? escapeHtml(brand.footerText)
+      : pair(escapeHtml(brand.footerText), escapeHtml(`${brand.agencyName} · ${t("reportLabel")}`));
+  const scanned = scannedAt
+    ? pair(escapeHtml(t("scanned", { date: scannedAt })), escapeHtml(t("scanned", { date: day || scannedAt })))
+    : "";
+  return `<footer><span>${note}</span>${scanned ? `<span>${scanned}</span>` : ""}</footer>`;
 }
 
 function fullHtml({ title, branding, body, language = "en" }) {
@@ -1481,7 +1495,7 @@ function findingItem(finding, t = clientTranslator("en")) {
     <article class="finding">
       <span class="badge">${escapeHtml(severityLabel(finding.severity, t))}</span>
       <h3>${escapeHtml(finding.title || "SEO issue")}</h3>
-      <span class="finding-meta">${escapeHtml(page)}</span>
+      <span class="finding-meta">${pagePath(page)}</span>
       ${proof ? `<p><strong>${escapeHtml(t("proof"))}</strong>${escapeHtml(proof)}</p>` : ""}
       ${finding.fix ? `<p><strong>${escapeHtml(t("fix"))}</strong>${escapeHtml(finding.fix)}</p>` : ""}
       ${acceptanceCheck ? `<p><strong>${escapeHtml(t("confirm"))}</strong>${escapeHtml(acceptanceCheck)}</p>` : ""}
@@ -1507,25 +1521,26 @@ function defaultFindingAcceptanceCheck(finding = {}) {
 
 function pagesTable(pages, t = clientTranslator("en")) {
   if (!pages.length) return `<p class="muted">${escapeHtml(t("noPages"))}</p>`;
-  const heads = ["colPage", "colStatus", "colScore", "colProblems", "colTitle"]
-    .map((key) => `<th>${escapeHtml(t(key))}</th>`)
-    .join("");
+  const columns = [
+    ["colStatus", (page) => String(page.status ?? "")],
+    ["colScore", (page) => String(page.score ?? "")],
+    ["colProblems", (page) => String(pageProblemCount(page))],
+    ["colTitle", (page) => page.rendered?.title || page.title || ""],
+    ["H1", (page) => pageH1Text(page)]
+  ].filter(([, read]) => pages.some((page) => read(page) !== ""));
+  const heads = columns.map(([key]) => `<th>${escapeHtml(key === "H1" ? key : t(key))}</th>`).join("");
   return `
-    <table>
+    <table class="pages-table">
       <thead>
-        <tr>${heads}<th>H1</th></tr>
+        <tr><th>${escapeHtml(t("colPage"))}</th>${heads}</tr>
       </thead>
       <tbody>
         ${pages
           .map(
             (page) => `
           <tr>
-            <td>${escapeHtml(page.url || "")}</td>
-            <td>${escapeHtml(String(page.status ?? ""))}</td>
-            <td>${escapeHtml(String(page.score ?? ""))}</td>
-            <td>${escapeHtml(String(pageProblemCount(page)))}</td>
-            <td>${escapeHtml(page.rendered?.title || page.title || "")}</td>
-            <td>${escapeHtml(pageH1Text(page))}</td>
+            <td>${pagePath(page.url || "")}</td>
+            ${columns.map(([, read]) => `<td>${escapeHtml(read(page))}</td>`).join("")}
           </tr>
         `
           )
@@ -1533,6 +1548,18 @@ function pagesTable(pages, t = clientTranslator("en")) {
       </tbody>
     </table>
   `;
+}
+
+function pagePath(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return escapeHtml(url);
+  }
+  const path = `${parsed.pathname}${parsed.search}` || "/";
+  if (path === url) return escapeHtml(url);
+  return `<span class="cl-old">${escapeHtml(url)}</span><span class="nl-only">${escapeHtml(path)}</span>`;
 }
 
 function pageProblemCount(page = {}) {
