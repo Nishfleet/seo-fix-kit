@@ -113,15 +113,36 @@ function base64Url(bytes) {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-async function aesKey(env) {
-  const base = await crypto.subtle.importKey("raw", tokenKeyBytes(env), "HKDF", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: KEY_INFO },
-    base,
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["encrypt", "decrypt"]
-  );
+const aesKeyCache = new Map();
+
+async function aesKeyFrom(bytes) {
+  const cacheKey = base64Url(bytes);
+  if (!aesKeyCache.has(cacheKey)) {
+    aesKeyCache.set(
+      cacheKey,
+      crypto.subtle
+        .importKey("raw", bytes, "HKDF", false, ["deriveKey"])
+        .then((base) =>
+          crypto.subtle.deriveKey(
+            { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: KEY_INFO },
+            base,
+            { name: "AES-GCM", length: 256 },
+            false,
+            ["encrypt", "decrypt"]
+          )
+        )
+    );
+  }
+  return aesKeyCache.get(cacheKey);
+}
+
+function aesKey(env) {
+  return aesKeyFrom(tokenKeyBytes(env));
+}
+
+function previousAesKey(env) {
+  const bytes = tokenKeyBytes(env, "GOOGLE_TOKEN_KEY_PREVIOUS");
+  return bytes.length >= 32 ? aesKeyFrom(bytes) : null;
 }
 
 export async function sealSecret(env, plaintext, context) {
@@ -134,19 +155,31 @@ export async function sealSecret(env, plaintext, context) {
   return `v1.${base64Url(iv)}.${base64Url(new Uint8Array(sealed))}`;
 }
 
-export async function openSecret(env, sealed, context) {
-  const parts = String(sealed || "").split(".");
-  if (parts.length !== 3 || parts[0] !== "v1") return null;
+async function openWith(key, parts, context) {
   try {
     const plain = await crypto.subtle.decrypt(
       { name: "AES-GCM", iv: base64UrlDecode(parts[1]), additionalData: new TextEncoder().encode(context) },
-      await aesKey(env),
+      await key,
       base64UrlDecode(parts[2])
     );
     return new TextDecoder().decode(plain);
   } catch {
     return null;
   }
+}
+
+export async function openSecretWithKey(env, sealed, context) {
+  const parts = String(sealed || "").split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") return { plain: null, previousKey: false };
+  const plain = await openWith(aesKey(env), parts, context);
+  if (plain !== null) return { plain, previousKey: false };
+  const previous = previousAesKey(env);
+  const old = previous ? await openWith(previous, parts, context) : null;
+  return { plain: old, previousKey: old !== null };
+}
+
+export async function openSecret(env, sealed, context) {
+  return (await openSecretWithKey(env, sealed, context)).plain;
 }
 
 export const tokenContext = (ownerEmail) => `google-refresh-token:${ownerEmail.toLowerCase()}`;
@@ -1208,7 +1241,17 @@ export async function sealingKeyMatches(env) {
     .bind(CANARY_NAME)
     .first()
     .catch(() => null);
-  if (row) return (await openSecret(env, row.sealed, CANARY_CONTEXT)) === CANARY_TEXT;
+  if (row) {
+    const { plain, previousKey } = await openSecretWithKey(env, row.sealed, CANARY_CONTEXT);
+    if (plain !== CANARY_TEXT) return false;
+    if (previousKey) {
+      await env.WAITLIST_DB.prepare(`UPDATE sealing_canaries SET sealed = ? WHERE name = ?`)
+        .bind(await sealSecret(env, CANARY_TEXT, CANARY_CONTEXT), CANARY_NAME)
+        .run()
+        .catch(() => {});
+    }
+    return true;
+  }
   await env.WAITLIST_DB.prepare(`INSERT OR IGNORE INTO sealing_canaries (name, sealed, created_at) VALUES (?, ?, ?)`)
     .bind(CANARY_NAME, await sealSecret(env, CANARY_TEXT, CANARY_CONTEXT), new Date().toISOString())
     .run()
@@ -1241,7 +1284,14 @@ export async function accessTokenFor(env, connection) {
       code: "needs_reconnect"
     });
   }
-  const refreshToken = await openSecret(env, connection.refresh_token_enc, tokenContext(connection.owner_email));
+  const context = tokenContext(connection.owner_email);
+  const { plain: refreshToken, previousKey } = await openSecretWithKey(env, connection.refresh_token_enc, context);
+  if (previousKey) {
+    await env.WAITLIST_DB.prepare(`UPDATE google_connections SET refresh_token_enc = ? WHERE owner_email = ?`)
+      .bind(await sealSecret(env, refreshToken, context), connection.owner_email)
+      .run()
+      .catch((error) => console.error("Google token re-seal failed", error?.message));
+  }
   let reason = "The saved Google sign-in can no longer be read. Reconnect.";
   if (refreshToken) {
     try {
