@@ -70,6 +70,7 @@ import {
   securityQuestionnaireCsv
 } from "./routes/company-pages.js";
 import { aiPromptsHtml } from "./routes/ai-prompts-page.js";
+import { agentSkillsHtml } from "./routes/agent-skills-page.js";
 import { seoMythsHtml } from "./routes/seo-myths-page.js";
 import * as growth from "./routes/growth-pages.js";
 import { withDodoProducts } from "./lib/dodo-products.js";
@@ -2413,6 +2414,7 @@ app.get("/press", async (c) =>
   textResponse(pressHtml(originOf(c), await listedPrices(c.env)), "text/html; charset=utf-8")
 );
 app.get("/ai-prompts", htmlPage(aiPromptsHtml));
+app.get("/agent-skills", htmlPage(agentSkillsHtml));
 app.get("/status", async (c) =>
   textResponse(await status.statusPage(originOf(c), c.env), "text/html; charset=utf-8", {
     "cache-control": "no-store"

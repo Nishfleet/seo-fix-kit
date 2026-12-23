@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
+import { AGENT_SKILLS } from "../shared/agent-skills.js";
 import { PROMPT_LIBRARY } from "../shared/mcp-prompts.js";
 import { app } from "../worker/index.js";
 import { createTestD1 } from "./support/d1.mjs";
@@ -248,4 +249,19 @@ test("reviewer access gives a paid test login with a verified demo site, and can
     body: { email: reviewer.email, inviteCode: reviewer.inviteCode }
   });
   assert.equal(again.status, 401);
+});
+
+test("the agent skills page lists every skill we ship, with install steps, and is linked from the prompt library", async () => {
+  const shipped = readdirSync(new URL("../plugins/seofixkit/skills/", import.meta.url)).sort();
+  assert.deepEqual(AGENT_SKILLS.map((skill) => skill.name).sort(), shipped);
+  const { call } = world();
+  const page = await call("/agent-skills");
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /npx skills add seofixkit\.com/);
+  assert.match(html, /\/plugin install seofixkit@seofixkit/);
+  for (const name of shipped) assert.match(html, new RegExp(`agent-skills/${name}/SKILL\\.md`));
+  assert.match(await (await call("/sitemap.xml")).text(), /\/agent-skills</);
+  assert.match(await (await call("/ai-prompts")).text(), /href="[^"]*\/agent-skills"/);
+  assert.match(await (await call("/llms.txt")).text(), /\/agent-skills\)/);
 });

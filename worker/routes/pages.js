@@ -66,6 +66,7 @@ How buying works: the audit is free and shows a site's score and how many proble
 - [${origin}/accessibility](https://seofixkit.com/accessibility): Accessibility statement: WCAG 2.2 AA target, automated axe checks, known gaps and how to report a barrier.
 - [${origin}/press](https://seofixkit.com/press): Press kit: description, facts, logos and contact.
 - [${origin}/ai-prompts](https://seofixkit.com/ai-prompts): Example prompts for using SEO Fix Kit from Claude, ChatGPT and other MCP clients.
+- [${origin}/agent-skills](https://seofixkit.com/agent-skills): 19 free agent skills for Claude Code, Cursor, Codex and other agents (audit and fix, Search Console, keyword gap, AI answers, weekly check-in, daily SEO loop), with install steps. Index: ${origin}/.well-known/agent-skills/index.json.
 - [${origin}/privacy](https://seofixkit.com/privacy): Privacy policy: what we collect, every processor, Google user data (Limited Use), retention and deletion.
 - [${origin}/terms](https://seofixkit.com/terms): Terms of service, including plan renewal, cancellation and refunds.
 - [${origin}/dpa](https://seofixkit.com/dpa): Data processing agreement for agencies.
@@ -314,6 +315,15 @@ const PAGE_CTAS = [
       text: "Audits are free. Pay for a Fix Pack only when a report finds something worth fixing.",
       primary: CHECK,
       secondary: SIGN_UP
+    }
+  ],
+  [
+    /^\/agent-skills$/,
+    {
+      title: "Connect free, then ask your agent.",
+      text: "Create a free account, connect the MCP server and your agent can audit a page today. Upgrade when you want full evidence and fixes.",
+      primary: SIGN_UP,
+      secondary: { href: "/docs/mcp", label: "MCP setup guide" }
     }
   ],
   [

@@ -71,6 +71,7 @@ export const SITE_FOOTER = [
     links: [
       { href: "/tools", label: "Free SEO tools" },
       { href: "/docs", label: "Help and API docs" },
+      { href: "/agent-skills", label: "Agent skills" },
       { href: "/blog", label: "Blog" },
       { href: "/changelog", label: "Changelog" },
       { href: "/vs", label: "Compare SEO tools" }
