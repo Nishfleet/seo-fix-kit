@@ -43,8 +43,56 @@
 }
 
 :root[data-look="new"] .aiv-drawer-body .aiv-segment-controls .severity-filter {
-  flex-wrap: wrap;
-  overflow: visible;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-segment-controls .severity-filter button {
+  flex: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .aiv-drawer-body .aiv-segment-controls .severity-filter button {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+}
+
+:root[data-look="new"] .aiv-drawer {
+  border-left: 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body .aiv-gpt-totals {
+  gap: 8px 32px;
+  margin: 0;
+}
+
+:root[data-look="new"] .aiv-drawer-body :is(.aiv-recs, .aiv-depth) a {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+:root[data-look="new"] .aiv-drawer-body :is(.aiv-recs, .aiv-depth) a:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+}
+
+:root[data-look="new"] .aiv-nl .aiv-nl-side-card {
+  gap: 0;
+}
+
+:root[data-look="new"] .aiv-nl .aiv-nl-side-part {
+  display: flex;
+  flex-direction: column;
+}
+
+:root[data-look="new"] .aiv-nl .aiv-nl-side-part + .aiv-nl-side-part {
+  border-top: 1px solid var(--line-1);
+  margin-top: 24px;
+  padding-top: 24px;
 }
 
 :root[data-look="new"]:not([data-theme="light"]) .app-shell :is(.aiv-drawer, .side-panel) {
@@ -62,7 +110,10 @@
   background: rgba(2, 6, 12, 0.64);
 }
 
-:root[data-look="new"] .aiv-drawer:focus,
+:root[data-look="new"] .app-shell .aiv-drawer:is(:focus, :focus-visible) {
+  outline: none !important;
+}
+
 :root[data-look="new"] .aiv-drawer h2:focus {
   outline: none;
 }

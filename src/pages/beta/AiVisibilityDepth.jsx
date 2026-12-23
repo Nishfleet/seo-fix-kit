@@ -17,6 +17,12 @@ import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../../shared/ai-visi
 const engineName = (key) => CITATION_SOURCE_LABELS[key] || PROVIDER_LABELS[key] || key;
 const engineList = (keys = []) => keys.map(engineName).join(", ");
 const times = (count) => `${count} time${count === 1 ? "" : "s"}`;
+const shortUrl = (url) =>
+  String(url || "")
+    .replace(/^https?:\/\/(www\.)?/i, "")
+    .replace(/\/$/, "");
+const linkText = (link, label) =>
+  link.title && link.title.trim().toLowerCase() !== String(label || "").toLowerCase() ? link.title : shortUrl(link.url);
 
 const TONES = [
   { key: "positive", label: "Positive", tone: "good" },
@@ -279,7 +285,7 @@ export function DepthSections({ summary, host }) {
                     <span key={link.url}>
                       {index > 0 && " · "}
                       <a href={link.url} rel="noopener noreferrer" target="_blank">
-                        {link.title || link.url}
+                        {linkText(link, row.label)}
                       </a>
                     </span>
                   ))}

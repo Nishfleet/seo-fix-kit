@@ -130,7 +130,7 @@ export function promptSegments(samples = [], site = {}) {
       answers: cell.answers,
       mentionRate: rate(cell.named, cell.answers),
       citationRate: rate(cell.cited, cell.answers),
-      share: voices ? rate(cell.named, voices) : cell.answers ? 0 : null
+      share: voices ? rate(cell.named, voices) : null
     };
   }
   return {

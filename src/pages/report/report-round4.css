@@ -1,0 +1,151 @@
+/* Report "…" menu: groups with quiet labels, kept inside the viewport with its own scroll. */
+:root[data-look="new"] .report-header .rr4-menu {
+  max-height: max(240px, calc(100dvh - 200px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+:root[data-look="new"] .report-header .rr4-menu .report-menu-label,
+:root[data-look="new"] .report-header .rr4-menu .table-export-title {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  margin: 0;
+  padding: 6px 10px 4px;
+}
+
+:root[data-look="new"] .report-header .rr4-menu hr {
+  border-top-color: var(--line-2);
+  margin: 6px 0;
+}
+
+:root[data-look="new"] .report-header .rr4-menu .table-export {
+  border-top: 1px solid var(--line-2);
+  margin-top: 6px;
+  padding: 6px 0 0;
+}
+
+:root[data-look="new"] .report-header .rr4-menu .table-export-status:empty {
+  display: none;
+}
+
+:root[data-look="new"] .report-menu-scrim {
+  display: none;
+}
+
+/* Phone: the menu opens as a sheet above the bottom tab bar, with the page dimmed behind it. */
+@media (max-width: 860px) {
+  :root[data-look="new"] .app-page:has(.report-header .report-menu[open]) {
+    animation: none;
+  }
+
+  :root[data-look="new"] body:has(.report-header .report-menu[open]) #sfk-chat {
+    visibility: hidden;
+  }
+
+  :root[data-look="new"] .report-header .report-menu[open] > .report-menu-scrim {
+    animation: sfk-fade var(--duration, 160ms) var(--ease-out, ease-out);
+    background: rgba(13, 19, 17, 0.32);
+    display: block;
+    inset: 0;
+    position: fixed;
+    z-index: 40;
+  }
+
+  :root[data-look="new"] .report-header .report-menu[open] > .rr4-menu {
+    border-radius: 16px;
+    bottom: calc(65px + env(safe-area-inset-bottom));
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+    inset-inline: 8px;
+    max-height: calc(100dvh - 65px - env(safe-area-inset-bottom) - 64px);
+    max-width: none;
+    min-width: 0;
+    position: fixed;
+    top: auto;
+    z-index: 41;
+  }
+
+  :root[data-look="new"] .report-header .rr4-menu .report-menu-item,
+  :root[data-look="new"] .report-header .rr4-menu .table-export-button {
+    min-height: 44px;
+  }
+}
+
+/* Problem drawer code: one plain block with a hairline, a sentence-case label and a text Copy button. */
+:root[data-look="new"] .code-block .code-block-bar > span {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root[data-look="new"] .problem-panel .code-block {
+  background: none;
+  border: 1px solid var(--line-1, var(--line));
+  border-radius: 8px;
+}
+
+:root[data-look="new"] .problem-panel .code-block-bar {
+  border-bottom: 1px solid var(--line-2, var(--line));
+  padding: 4px 4px 4px 14px;
+}
+
+:root[data-look="new"] .problem-panel .code-block-bar > button {
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 32px;
+  padding: 0 10px;
+}
+
+:root[data-look="new"] .problem-panel .code-block-bar > button:hover {
+  background: var(--surface-well);
+}
+
+:root[data-look="new"] .problem-panel .code-block pre {
+  background:
+    linear-gradient(to right, var(--bg-raised) 60%, transparent) left center / 16px 100% no-repeat local,
+    linear-gradient(to left, var(--bg-raised) 60%, transparent) right center / 16px 100% no-repeat local,
+    linear-gradient(to right, color-mix(in srgb, var(--ink) 30%, transparent), transparent) left center / 14px 100%
+      no-repeat scroll,
+    linear-gradient(to left, color-mix(in srgb, var(--ink) 30%, transparent), transparent) right center / 14px 100%
+      no-repeat scroll;
+  overflow-wrap: normal;
+  overflow-x: auto;
+  white-space: pre;
+  word-break: normal;
+}
+
+/* Fixed tab: the empty state starts at the left edge like every other empty state. */
+:root[data-look="new"] .report-layout .fixed-section .nl-empty {
+  align-content: start;
+  justify-content: flex-start;
+  padding: 16px 0;
+  text-align: start;
+}
+
+:root[data-look="new"] .report-layout .fixed-section .nl-empty-text {
+  text-wrap: pretty;
+}
+
+/* "Other" is a group name, not a path, so it keeps the body font. */
+:root[data-look="new"] .rnl-band-name.rr4-band-other {
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* A path in a problem row's meta never breaks at its hyphens: it stays on one line and ends in an ellipsis. */
+:root[data-look="new"] .rnl-row-path {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}

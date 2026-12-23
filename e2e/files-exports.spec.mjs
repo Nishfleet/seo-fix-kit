@@ -51,7 +51,7 @@ test("a Fix Pack owner downloads files that open cleanly: zip, CSV, Excel and br
   };
   await menu();
   download = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download Excel" }).click();
+  await page.getByRole("link", { name: "Download report (Excel)" }).click();
   expect((await download).suggestedFilename()).toBe("acme-widgets.example-problems-2026-10-12.xlsx");
   const workbook = await readZipEntries(await saved(await download, testInfo));
   expect(text(workbook.get("xl/worksheets/sheet1.xml"))).toContain("<autoFilter ref=");
@@ -66,14 +66,14 @@ test("a Fix Pack owner downloads files that open cleanly: zip, CSV, Excel and br
   await menu();
   const thisList = page.getByRole("group", { name: "Export problems" });
   download = page.waitForEvent("download");
-  await thisList.getByRole("button", { name: "Download CSV" }).click();
+  await thisList.getByRole("button", { name: "Download this list (CSV)" }).click();
   const csv = text(await saved(await download, testInfo));
   expect(
     csv.startsWith("\uFEFFSeverity,Category,Problem,Page,Evidence,Fix,Points if fixed (whole problem),Guidance\r\n")
   ).toBe(true);
   expect(csv).toMatch(/\r\nCritical,/);
   download = page.waitForEvent("download");
-  await thisList.getByRole("button", { name: "Download Excel" }).click();
+  await thisList.getByRole("button", { name: "Download this list (Excel)" }).click();
   const sheet = await readZipEntries(await saved(await download, testInfo));
   expect(text(sheet.get("xl/workbook.xml"))).toContain('<sheet name="Problems"');
 });

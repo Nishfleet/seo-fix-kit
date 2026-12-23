@@ -7,7 +7,8 @@ export function ReportMenu({
   summary = null,
   className = "report-menu",
   panelClassName = "report-menu-panel",
-  panelProps = {}
+  panelProps = {},
+  sheet = false
 }) {
   const ref = useRef(null);
 
@@ -17,6 +18,13 @@ export function ReportMenu({
       if (!menu?.open) return;
       if (event.type === "keydown") {
         if (event.key !== "Escape") return;
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+        return;
+      }
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest(".report-menu-scrim") && menu.contains(target)) {
+        event.preventDefault();
         menu.open = false;
         menu.querySelector("summary")?.focus();
         return;
@@ -45,6 +53,7 @@ export function ReportMenu({
           <Icon name="more" />
         </summary>
       )}
+      {sheet && <div aria-hidden="true" className="report-menu-scrim" />}
       <div className={panelClassName} {...panelProps}>
         {children}
       </div>
