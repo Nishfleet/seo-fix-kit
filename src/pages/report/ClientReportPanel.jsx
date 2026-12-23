@@ -16,6 +16,7 @@ import {
 } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
+import { colorContrast } from "../../../shared/email-layout.js";
 
 const NO_ITEMS = [];
 const DEFAULT_LOGO = "/brand/mark.svg";
@@ -227,6 +228,12 @@ export function ClientReportPanel({ report, view = "all" }) {
           />
         </label>
       </div>
+      {/^#[0-9a-f]{6}$/i.test(branding.brandColor || "") && colorContrast(branding.brandColor, "#ffffff") < 3 ? (
+        <p className="field-note" id="brand-color-note" role="status">
+          This brand color is hard to read on white. Your audit widget will use dark text on its button and score so
+          visitors can still read them.
+        </p>
+      ) : null}
       <label htmlFor="custom-domain">Display domain</label>
       <input
         id="custom-domain"

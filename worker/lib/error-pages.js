@@ -45,6 +45,12 @@ export function isPageRequest(request) {
   return html > 0 && html >= acceptQuality(accept, ["application/json"]);
 }
 
+/** @param {Request} request */
+export function wantsJsonNotFound(request) {
+  const accept = request.headers.get("accept") || "";
+  return acceptQuality(accept, ["application/json"]) > 0 && !isPageRequest(request);
+}
+
 export function requestReference(request) {
   const ray = (request.headers.get("cf-ray") || "").trim();
   if (/^[A-Za-z0-9-]{8,64}$/.test(ray)) return ray;

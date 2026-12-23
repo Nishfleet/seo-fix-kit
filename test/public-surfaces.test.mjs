@@ -5,8 +5,15 @@ import test from "node:test";
 import { WIDGET_FORM_HEIGHTS, widgetEmbedCode, widgetFormHeight } from "../shared/audit-widget-embed.js";
 import { browserLaunchError } from "../shared/failure-modes.js";
 import { app } from "../worker/index.js";
-import { buildWidgetLeadEmail, widgetCheckHandler } from "../worker/routes/audit-widget.js";
-import { badgeSvg, scoreCardHtml } from "../worker/routes/badges.js";
+import { chromium } from "playwright";
+import { colorContrast } from "../shared/email-layout.js";
+import {
+  buildWidgetLeadEmail,
+  widgetBrandColors,
+  widgetCheckHandler,
+  widgetPageHtml
+} from "../worker/routes/audit-widget.js";
+import { badgeSvg, scoreCardHost, scoreCardHtml } from "../worker/routes/badges.js";
 import { friendlyCheckError } from "../worker/routes/public-check.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -31,11 +38,11 @@ function widgetWorld() {
   return { db, env: { WAITLIST_DB: db } };
 }
 
-function widgetCheck(env, audit) {
+function widgetCheck(env, audit, fields = { url: "visitor.example", email: "visitor@example.org" }) {
   const request = new Request(`${ORIGIN}/api/embed/${WIDGET}/check`, {
     method: "POST",
     headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.7" },
-    body: JSON.stringify({ url: "visitor.example", email: "visitor@example.org", timeToSubmitMs: 5000 })
+    body: JSON.stringify({ ...fields, timeToSubmitMs: 5000 })
   });
   return widgetCheckHandler({ audit, isPrivateHost: async () => false })(request, env, { id: WIDGET }, ORIGIN, ctx);
 }
@@ -208,6 +215,11 @@ test("error pages follow the system colour scheme and leave out the chat launche
   );
   const html = await notFound.text();
   assert.match(html, /prefers-color-scheme: dark\)"\)\.matches\)document\.documentElement\.dataset\.theme="dark"/);
+  assert.match(
+    html,
+    /if\(!document\.documentElement\.dataset\.look&&matchMedia/,
+    "the light-only new look stays light"
+  );
   assert.match(html, /data-no-chat/);
 });
 
@@ -328,4 +340,161 @@ test("the consent page lets a person switch account, which signs them out and co
     ctx
   );
   assert.equal(forged.status, 403);
+});
+
+test("a light brand colour never makes the widget unreadable: button text and score switch to ink", () => {
+  for (const color of ["#ffd400", "#f5f5f5", "#7fffd4", "#0f7a56", "#163f5f", "#e11d48", "#888888"]) {
+    const colors = widgetBrandColors(color);
+    assert.equal(colors.brand, color);
+    const button = colorContrast(color, colors.buttonText);
+    assert.ok(
+      button >= 4.5 || button >= colorContrast(color, colors.buttonText === "#ffffff" ? "#0b1712" : "#ffffff"),
+      `${color}: button text picks the more readable of white and ink`
+    );
+    assert.ok(colorContrast(colors.score, "#ffffff") >= 3, `${color}: the big score reads on white`);
+  }
+  assert.deepEqual(widgetBrandColors("#ffd400"), { brand: "#ffd400", buttonText: "#0b1712", score: "#0b1712" });
+  assert.deepEqual(widgetBrandColors("#0f7a56"), { brand: "#0f7a56", buttonText: "#ffffff", score: "#0f7a56" });
+  const html = widgetPageHtml(ORIGIN, { id: WIDGET, brand: { name: "", color: "#ffd400" } });
+  assert.match(html, /--brand: #ffd400; --on-brand: #0b1712; --score: #0b1712;/);
+  assert.match(html, /button \{ background: var\(--brand\);[^}]*color: var\(--on-brand\);/);
+  assert.match(html, /\.score strong \{ color: var\(--score\);/);
+});
+
+test("the widget checks the website first, marks the field that is wrong and moves focus to it", async () => {
+  const { env } = widgetWorld();
+  const empty = await widgetCheck(env, async () => assert.fail("no audit"), { url: "", email: "" });
+  assert.equal(empty.status, 400);
+  assert.deepEqual(await empty.json(), { error: "Enter your website address.", field: "url" });
+  const noEmail = await widgetCheck(env, async () => assert.fail("no audit"), { url: "visitor.example", email: "" });
+  assert.deepEqual(await noEmail.json(), { error: "Enter a valid email address.", field: "email" });
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 700 } });
+    await page.route("https://widget.test/**", (route) => route.abort());
+    await page.route("https://widget.test/embed", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: widgetPageHtml("https://widget.test", { id: WIDGET, brand: { name: "", color: "#ffd400" } })
+      })
+    );
+    await page.route(`https://widget.test/api/embed/${WIDGET}/check`, (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Enter a website address like example.com.", field: "url" })
+      })
+    );
+    await page.goto("https://widget.test/embed");
+    const submit = page.getByRole("button", { name: "Check my site" });
+    const state = () =>
+      page.evaluate(() => ({
+        error: document.getElementById("error").hidden ? "" : document.getElementById("error").textContent,
+        focus: document.activeElement?.id || "",
+        url: document.getElementById("url").getAttribute("aria-invalid"),
+        email: document.getElementById("email").getAttribute("aria-invalid")
+      }));
+
+    assert.equal(await submit.evaluate((node) => getComputedStyle(node).color), "rgb(11, 23, 18)");
+    await submit.click();
+    assert.deepEqual(await state(), { error: "Enter your website address.", focus: "url", url: "true", email: null });
+    assert.equal(await page.locator("#url").getAttribute("aria-describedby"), "error");
+
+    await page.fill("#url", "visitor.example");
+    await submit.click();
+    assert.deepEqual(await state(), {
+      error: "Enter a valid email address.",
+      focus: "email",
+      url: null,
+      email: "true"
+    });
+
+    await page.fill("#email", "visitor@example.org");
+    await page.waitForTimeout(1300);
+    await submit.click();
+    await page.waitForFunction(() => document.getElementById("url").getAttribute("aria-invalid") === "true");
+    assert.deepEqual(await state(), {
+      error: "Enter a website address like example.com.",
+      focus: "url",
+      url: "true",
+      email: null
+    });
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the score card keeps a long host's domain and keeps its score label on one line", async () => {
+  assert.equal(scoreCardHost("www.shop.example"), "shop.example");
+  const long = scoreCardHost("www.shop.very-long-department-name.example-company-website.co.uk");
+  assert.equal(long, "shop.very-long…example-company-website.co.uk");
+  assert.ok(long.length <= 44);
+  assert.match(
+    scoreCardHost("a.really-long-subdomain-name.goes-here.example-company-website.com"),
+    /…example-company-website\.com$/
+  );
+
+  const points = [
+    { score: 71, created_at: "2026-11-03T09:00:00Z" },
+    { score: 71, created_at: "2026-12-03T09:00:00Z" }
+  ];
+  const html = scoreCardHtml({
+    host: "www.shop.very-long-department-name.example-company-website.co.uk",
+    points,
+    origin: "https://card.test"
+  });
+  assert.match(html, />shop\.very-long…example-company-website\.co\.uk</);
+  assert.match(html, /\.tone \{[^}]*white-space: nowrap;/);
+
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+    await page.route("https://card.test/**", (route) =>
+      route.request().url().endsWith("/fonts/inter-latin-wght-normal.woff2")
+        ? route.fulfill({
+            contentType: "font/woff2",
+            body: readFileSync(new URL("../public/fonts/inter-latin-wght-normal.woff2", import.meta.url))
+          })
+        : route.abort()
+    );
+    await page.setContent(html);
+    await page.evaluate(() => document.fonts.ready);
+    const layout = await page.evaluate(() => {
+      const host = document.querySelector(".host");
+      const tone = document.querySelector(".tone");
+      return {
+        hostCut: host.scrollWidth > host.clientWidth,
+        tone: tone.textContent,
+        toneHeight: tone.getBoundingClientRect().height,
+        bodyWider: document.body.scrollWidth > 1200
+      };
+    });
+    assert.equal(layout.hostCut, false, "the whole shortened host fits");
+    assert.equal(layout.tone, "Room to improve");
+    assert.ok(layout.toneHeight < 50, `"Room to improve" stays on one line: ${layout.toneHeight}px`);
+    assert.equal(layout.bodyWider, false);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the OAuth error page says what is actually wrong with the link", async () => {
+  const page = async (clientId) => {
+    const query = new URLSearchParams({ response_type: "code", redirect_uri: "https://example.com/cb" });
+    if (clientId !== null) query.set("client_id", clientId);
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/oauth/authorize?${query}`),
+      { WAITLIST_DB: createTestD1() },
+      ctx
+    );
+    return response.text();
+  };
+  for (const html of [await page(null), await page("")]) {
+    assert.match(html, /This sign-in link is missing the app&#39;s details\./);
+  }
+  for (const html of [await page("missing"), await page(`mcp_${"a".repeat(32)}`)]) {
+    assert.match(html, /SEO Fix Kit doesn&#39;t recognise the app in this link\./);
+  }
+  for (const html of [await page(null), await page("missing")]) assert.doesNotMatch(html, /any more/);
 });

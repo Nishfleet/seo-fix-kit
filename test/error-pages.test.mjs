@@ -194,3 +194,57 @@ test("Retry-After follows MAINTENANCE_RETRY_AFTER within sane bounds", async () 
   assert.equal(response.headers.get("retry-after"), "7200");
   assert.match(await response.text(), /about 2 hours/);
 });
+
+test("a page path that is not there answers a JSON caller in JSON and a browser with the 404 page", async () => {
+  const assets = {
+    fetch(request) {
+      const { pathname } = new URL(request.url);
+      if (pathname === "/pricing")
+        return new Response("<h1>Pricing</h1>", { headers: { "content-type": "text/html" } });
+      return new Response("<h1>Nothing to fix here.</h1>", { status: 404, headers: { "content-type": "text/html" } });
+    }
+  };
+  const get = (path, accept) =>
+    app.fetch(new Request(`${ORIGIN}${path}`, { headers: { accept } }), { ASSETS: assets }, ctx());
+
+  for (const accept of ["application/json", "application/json, text/html;q=0.5"]) {
+    const response = await get("/no-such-page", accept);
+    assert.equal(response.status, 404, accept);
+    assert.match(response.headers.get("content-type"), /^application\/json/, accept);
+    assert.deepEqual(await response.json(), { error: "Not found." }, accept);
+  }
+  for (const accept of [BROWSER_ACCEPT, "*/*", ""]) {
+    const response = await get("/no-such-page", accept);
+    assert.equal(response.status, 404, accept);
+    assert.match(response.headers.get("content-type"), /^text\/html/, accept);
+  }
+  const page = await get("/pricing", "application/json");
+  assert.equal(page.status, 200, "a page that exists is still served");
+});
+
+test("the light-only new look keeps error pages light when the system is dark", async () => {
+  const { chromium } = await import("playwright");
+  const { notFoundHtml } = await import("../worker/routes/pages.js");
+  const html = notFoundHtml(ORIGIN).replaceAll("__SFK_NONCE__", "n");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ colorScheme: "dark" });
+    await page.route("https://errors.test/**", (route) =>
+      new URL(route.request().url()).pathname === "/missing"
+        ? route.fulfill({ status: 404, contentType: "text/html", body: html })
+        : route.abort()
+    );
+    const theme = async (query) => {
+      await page.goto(`https://errors.test/missing${query}`);
+      return page.evaluate(() => ({
+        look: document.documentElement.dataset.look || "",
+        theme: document.documentElement.dataset.theme
+      }));
+    };
+    assert.deepEqual(await theme(""), { look: "", theme: "dark" }, "the default look follows the system");
+    assert.deepEqual(await theme("?look=new"), { look: "new", theme: "light" }, "the new look stays light");
+    assert.deepEqual(await theme("?look=old"), { look: "", theme: "dark" });
+  } finally {
+    await browser.close();
+  }
+});
