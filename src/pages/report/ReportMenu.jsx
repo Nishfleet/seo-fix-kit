@@ -1,6 +1,32 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "../../components/Icon.jsx";
 
+const ITEMS = "a[href], button:not([disabled]), select:not([disabled]), input:not([disabled]):not([type='hidden'])";
+const TYPED = /^(text|search|email|url|tel|number|password|date)$/;
+const EDGE = 8;
+
+/** @param {HTMLElement} panel @param {HTMLElement} summary */
+function fitPanel(panel, summary) {
+  panel.style.removeProperty("max-height");
+  panel.style.removeProperty("overflow-y");
+  panel.style.removeProperty("top");
+  panel.style.removeProperty("bottom");
+  if (getComputedStyle(panel).position !== "absolute") return;
+  const trigger = summary.getBoundingClientRect();
+  const offset = panel.getBoundingClientRect().top - trigger.bottom;
+  const below = window.innerHeight - trigger.bottom - offset - EDGE;
+  const above = trigger.top - offset - EDGE;
+  const height = panel.scrollHeight;
+  if (height <= below) return;
+  const up = above > below && below < Math.min(height, 320);
+  if (up) {
+    panel.style.top = "auto";
+    panel.style.bottom = `calc(100% + ${offset}px)`;
+  }
+  panel.style.maxHeight = `${Math.max(120, Math.floor(up ? above : below))}px`;
+  panel.style.overflowY = "auto";
+}
+
 export function ReportMenu({
   label = "More actions",
   children,
@@ -8,9 +34,11 @@ export function ReportMenu({
   className = "report-menu",
   panelClassName = "report-menu-panel",
   panelProps = {},
-  sheet = false
+  sheet = false,
+  arrows = true
 }) {
   const ref = useRef(null);
+  const panelRef = useRef(null);
 
   useEffect(() => {
     function close(event) {
@@ -46,15 +74,65 @@ export function ReportMenu({
     };
   }, []);
 
+  function onToggle() {
+    const menu = ref.current;
+    const panel = panelRef.current;
+    const head = menu?.querySelector("summary");
+    if (menu?.open && panel && head) fitPanel(panel, head);
+  }
+
+  useEffect(() => {
+    function onKeyDown(event) {
+      const menu = ref.current;
+      const panel = panelRef.current;
+      if (
+        event.defaultPrevented ||
+        !arrows ||
+        !menu ||
+        !panel ||
+        !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)
+      )
+        return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (!target || target.matches("textarea") || (target.matches("input") && TYPED.test(target.type))) return;
+      const onSummary = target.matches("summary");
+      if (!menu.open) {
+        if (!onSummary || event.key !== "ArrowDown") return;
+        menu.open = true;
+      }
+      const items = [...panel.querySelectorAll(ITEMS)].filter((item) => item.getClientRects().length > 0);
+      if (!items.length) return;
+      const at = items.indexOf(target);
+      const last = items.length - 1;
+      const next =
+        event.key === "Home"
+          ? 0
+          : event.key === "End"
+            ? last
+            : event.key === "ArrowDown"
+              ? at < 0 || at === last
+                ? 0
+                : at + 1
+              : at <= 0
+                ? last
+                : at - 1;
+      event.preventDefault();
+      items[next].focus();
+    }
+    const menu = ref.current;
+    menu?.addEventListener("keydown", onKeyDown);
+    return () => menu?.removeEventListener("keydown", onKeyDown);
+  }, [arrows]);
+
   return (
-    <details className={className} ref={ref}>
+    <details className={className} onToggle={onToggle} ref={ref}>
       {summary || (
         <summary aria-label={label} className="app-button-secondary report-menu-button">
           <Icon name="more" />
         </summary>
       )}
       {sheet && <div aria-hidden="true" className="report-menu-scrim" />}
-      <div className={panelClassName} {...panelProps}>
+      <div className={panelClassName} ref={panelRef} {...panelProps}>
         {children}
       </div>
     </details>

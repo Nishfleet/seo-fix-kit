@@ -4,7 +4,7 @@ import { Card, Columns, Figure, LoadingState, Panel, SectionHead, Segmented } fr
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { SiteRows } from "../../components/look/SiteRows.jsx";
 import { CrawlBandRows } from "../../components/look/CrawlBand.jsx";
-import { bandFromCounts, pagesPerSquare } from "../../lib/crawl-band.js";
+import { bandFromCounts, sitePagesPerSquare } from "../../lib/crawl-band.js";
 import { shortDate } from "../../lib/look-date.js";
 import {
   checkCount,
@@ -180,7 +180,7 @@ const EXAMPLE = [
 ];
 
 function ExampleMap() {
-  const per = pagesPerSquare(1248, 160);
+  const per = sitePagesPerSquare(1248);
   return (
     <Card className="nl-home-example" title="What one audit shows">
       <p className="nl-caption">

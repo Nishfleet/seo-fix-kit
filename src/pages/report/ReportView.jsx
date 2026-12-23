@@ -509,7 +509,7 @@ export function ReportView({
     { key: "history", label: "History" },
     { key: "repair", label: "Repair board", extra: true },
     ...(insightPanels.length ? [{ key: "insights", label: "Insights", extra: true }] : []),
-    { key: "share", label: "Share", extra: true }
+    { key: "share", label: "Share", title: "Share and white-label", extra: true }
   ];
   const checkoutParam = new URLSearchParams(window.location.search).get("checkout");
   const checkoutReturned = checkoutParam === "return" || checkoutParam === "repair-sprint-return";
@@ -645,6 +645,7 @@ export function ReportView({
   );
   const problemFilter = issues.length > 3 && (
     <ReportMenu
+      arrows={false}
       className="report-filter"
       panelClassName="report-filter-panel"
       panelProps={{ role: "search", "aria-label": "Search and sort problems" }}
@@ -718,7 +719,7 @@ export function ReportView({
       finding: group.finding,
       number,
       plan: planFor(group.finding),
-      title: affected.length > 1 ? group.key : group.finding.title
+      title: newLook || affected.length > 1 ? group.key : group.finding.title
     };
   };
   const findingRow = (group, number = 0) => (
@@ -1042,6 +1043,7 @@ export function ReportView({
 
       <ReportTabs
         aside={(active) => !newLook && active === "problems" && problemFilter}
+        newLook={newLook}
         selectRef={tabsRef}
         tabs={tabs}
       >
@@ -1242,7 +1244,7 @@ export function ReportView({
               )}
             </div>
 
-            <div className="report-tab-panel" hidden={active !== "repair"} {...tabPanelProps("repair")}>
+            <div className="report-tab-panel" hidden={active !== "repair"} {...tabPanelProps("repair", newLook)}>
               {report.repairProposals?.length > 0 &&
                 (report.repairSprint?.checkoutReady || report.repairSprint?.hasPaidRequest) && (
                   <RepairProposalPanel
@@ -1316,12 +1318,12 @@ export function ReportView({
             </div>
 
             {insightPanels.length > 0 && (
-              <div className="report-tab-panel" hidden={active !== "insights"} {...tabPanelProps("insights")}>
+              <div className="report-tab-panel" hidden={active !== "insights"} {...tabPanelProps("insights", newLook)}>
                 <Suspense fallback={null}>{insightPanels}</Suspense>
               </div>
             )}
 
-            <div className="report-tab-panel" hidden={active !== "share"} {...tabPanelProps("share")}>
+            <div className="report-tab-panel" hidden={active !== "share"} {...tabPanelProps("share", newLook)}>
               {newLook ? (
                 <Suspense fallback={null}>
                   <ShareTabNew report={report} />
@@ -1373,10 +1375,10 @@ function linkedProblem(issues) {
   return match ? issuePatternKey(match.title) : "";
 }
 
-const tabPanelProps = (key) => ({
+const tabPanelProps = (key, view = false) => ({
   id: `report-panel-${key}`,
-  role: "tabpanel",
-  "aria-labelledby": `report-tab-${key}`
+  role: view ? "region" : "tabpanel",
+  "aria-labelledby": view ? `report-view-${key}` : `report-tab-${key}`
 });
 
 function ChangeSinceLastCheck({ delta, score, onDetails, onShare }) {
@@ -1425,7 +1427,7 @@ function ChangeSinceLastCheck({ delta, score, onDetails, onShare }) {
   );
 }
 
-function ReportTabs({ tabs, children, selectRef, aside }) {
+function ReportTabs({ tabs, children, selectRef, aside, newLook = false }) {
   const keys = tabs.map((tab) => tab.key);
   const location = useLocation();
   const navigate = useNavigate();
@@ -1435,15 +1437,28 @@ function ReportTabs({ tabs, children, selectRef, aside }) {
     return keys.includes(fromHash) ? fromHash : keys[0];
   });
   const listRef = useSelectedTabVisible(active);
+  const viewRef = useRef(null);
+  const focusView = useRef(false);
+  const backTo = useRef(keys[0]);
+  const isView = (key) => newLook && Boolean(tabs.find((tab) => tab.key === key)?.extra);
+  const view = isView(active) ? tabs.find((tab) => tab.key === active) : null;
+
+  useEffect(() => {
+    if (!view || !focusView.current) return;
+    focusView.current = false;
+    viewRef.current?.focus();
+  });
 
   function select(key, focus = false) {
     setActive(key);
+    if (!isView(key)) backTo.current = key;
     const hash = key === keys[0] ? "" : `#${key}`;
     navigate(`${location.pathname}${location.search}${hash}`, { replace: true, state: location.state });
-    if (focus) listRef.current?.querySelector(`#report-tab-${key}`)?.focus();
+    if (isView(key)) focusView.current = true;
+    else if (focus) listRef.current?.querySelector(`#report-tab-${key}`)?.focus();
   }
 
-  const shown = tabs.filter((tab) => !tab.extra || tab.key === active);
+  const shown = tabs.filter((tab) => !tab.extra || (!newLook && tab.key === active));
   const shownKeys = shown.map((tab) => tab.key);
 
   useEffect(() => {
@@ -1492,7 +1507,7 @@ function ReportTabs({ tabs, children, selectRef, aside }) {
               onClick={() => select(tab.key)}
               onKeyDown={onKeyDown}
               role="tab"
-              tabIndex={active === tab.key ? 0 : -1}
+              tabIndex={active === tab.key || (view && tab.key === shownKeys[0]) ? 0 : -1}
               type="button"
             >
               {tab.label}
@@ -1504,6 +1519,16 @@ function ReportTabs({ tabs, children, selectRef, aside }) {
         </div>
         {aside?.(active)}
       </div>
+      {view && (
+        <div className="rr5-view-head">
+          <button className="rr5-view-back" onClick={() => select(backTo.current, true)} type="button">
+            <span aria-hidden="true">←</span> Back to report
+          </button>
+          <h2 id={`report-view-${view.key}`} ref={viewRef} tabIndex={-1}>
+            {view.title || view.label}
+          </h2>
+        </div>
+      )}
       {children(active)}
     </>
   );

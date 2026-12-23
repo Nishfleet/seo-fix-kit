@@ -296,7 +296,7 @@
 
 :root[data-look="new"]
   .app-shell
-  .report-layout:has(#report-tab-share[aria-selected="true"])
+  .report-layout:has(:is(#report-tab-share[aria-selected="true"], #report-view-share))
   .report-header-actions
   .app-button {
   background: var(--surface-card);
@@ -306,14 +306,17 @@
 
 :root[data-look="new"]
   .app-shell
-  .report-layout:has(#report-tab-share[aria-selected="true"])
+  .report-layout:has(:is(#report-tab-share[aria-selected="true"], #report-view-share))
   .report-header-actions
   .app-button:hover:not(:disabled) {
   background: var(--surface-well);
 }
 
 @media (max-width: 720px) {
-  :root[data-look="new"] .report-layout:has(#report-tab-share[aria-selected="true"]) > .nl-cols > .nl-side {
+  :root[data-look="new"]
+    .report-layout:has(:is(#report-tab-share[aria-selected="true"], #report-view-share))
+    > .nl-cols
+    > .nl-side {
     display: none;
   }
 }

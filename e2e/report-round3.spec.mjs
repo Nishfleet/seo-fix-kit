@@ -20,7 +20,7 @@ async function reportMenu(page, item) {
   await page.locator(".report-menu-panel").getByRole("button", { name: item, exact: true }).click();
 }
 
-test("the repair board lists only this site's pages, counts problems like the report and keeps Export on the toolbar", async ({
+test("the repair board lists only this site's pages, shows one count and keeps Export on the toolbar", async ({
   page,
   request,
   isMobile
@@ -58,15 +58,15 @@ test("the repair board lists only this site's pages, counts problems like the re
     ]
   });
   await page.goto(`/beta/reports/${id}?look=new`);
-  const toFix = await page.getByRole("tab", { name: /^To fix/ }).innerText();
-  const problems = toFix.match(/\d[\d,]*/)?.[0];
   await reportMenu(page, "Repair board");
   const board = page.locator(".team-repair-panel");
-  await expect(board.getByRole("heading", { name: /oak-stool-101/ })).toBeVisible();
+  await expect(board.locator(".issue-board-title", { hasText: "/products/oak-stool-101" })).toBeVisible();
+  await expect(board.getByRole("heading", { name: /oak-stool-101/ })).toHaveCount(0);
   await expect(board).not.toContainText("fernway-supply.example");
   await expect(board).not.toContainText("oak-shelf-1");
-  await expect(board.locator(".team-board-summary > div").first()).toHaveText(new RegExp(`^${problems}\\s*Problems?$`));
-  await expect(board.getByText(/page fixes: one row for each problem on each page/)).toBeVisible();
+  await expect(board.locator(".team-board-summary")).not.toContainText("Problem");
+  const rows = await board.locator(".issue-board-row").count();
+  await expect(board.locator(".team-board-count")).toHaveText(`${rows} page fixes.`);
   const toolbar = board.locator(".repair-filters");
   const exportButton = toolbar.locator("summary.table-export-summary");
   await expect(exportButton).toBeVisible();
@@ -77,7 +77,7 @@ test("the repair board lists only this site's pages, counts problems like the re
   }
 });
 
-test("the Pages tab scores segments honestly, in the header's section order, with plain hyphens and link-styled connections", async ({
+test("the Pages tab leaves top-folder segments to the header's sections, with plain hyphens and link-styled connections", async ({
   page,
   request,
   isMobile
@@ -86,23 +86,9 @@ test("the Pages tab scores segments honestly, in the header's section order, wit
   const id = await seed(request, { ownerEmail: email, busy: true, reportUrl: "https://orbitbikes.example/" });
   await page.goto(`/beta/reports/${id}?look=new`);
   await expect(page.locator(".rnl-band-name").first()).toBeVisible();
-  const header = (await page.locator(".rnl-band-name").allTextContents()).filter((name) => name !== "Other");
   await page.getByRole("tab", { name: /^Pages/ }).click();
-  const table = page.getByRole("table", { name: "Score and problems by page segment" });
-  await expect(table).toBeVisible();
-  const rows = await table.locator("tbody tr").evaluateAll((trs) =>
-    trs.map((tr) => {
-      const cells = [...tr.querySelectorAll("th, td")].map((cell) => cell.textContent?.trim() || "");
-      return { name: tr.querySelector(".segment-name")?.textContent || "", score: cells[2], critical: cells[3] };
-    })
-  );
-  const named = rows.filter((row) => row.name !== "Other pages");
-  expect(named.map((row) => row.name.replace(/\/$/, ""))).toEqual(header.slice(0, named.length));
-  const withCritical = rows.filter((row) => Number(row.critical) > 0);
-  expect(withCritical.length).toBeGreaterThan(0);
-  for (const row of withCritical) expect(Number.parseInt(row.score, 10), row.name).toBeLessThan(100);
-  const worst = table.locator(".segment-worst").first();
-  await expect(worst).toHaveCSS("font-variant-numeric", "normal");
+  await expect(page.getByRole("table", { name: "Score and problems by page segment" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Group pages into your own segments" })).toBeVisible();
   await expect(page.locator(".rnl-map")).toHaveCount(1);
   if (!isMobile) await expect(page.getByRole("region", { name: "Every page, by section" })).toBeHidden();
   if (isMobile) await expect(page.locator(".page-summary-card strong").first()).toHaveText(/^\d+$/);

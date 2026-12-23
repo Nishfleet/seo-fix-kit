@@ -55,8 +55,9 @@ test("AI visibility round 3: the resting page reads calmly", async ({ page, requ
     });
     expect(style).toEqual({ opacity: "1", border: "dashed" });
   }
-  if (isMobile) {
-    const row = page.locator(".aiv-nl-table tbody tr").first();
+  const rows = page.locator(".aiv-nl-table tbody tr").filter({ has: page.locator(".aiv-instead:visible") });
+  if (isMobile && (await rows.count())) {
+    const row = rows.first();
     const named = await row.locator(".aiv-instead").evaluate((element) => element.getBoundingClientRect().left);
     const engine = await row
       .locator(".aiv-dot-col")
@@ -174,11 +175,10 @@ const unnamedSite = (page, request, testInfo, tag) =>
 
 test("AI visibility round 4: a share of no mentions reads as missing, not 0%", async ({ page, request }, testInfo) => {
   await unnamedSite(page, request, testInfo, "aiv-r4-share");
-  const named = page.getByRole("list", { name: "Who gets named" });
-  await expect(named.locator(".aiv-nl-share")).toHaveText(["–", "–", "–"]);
+  await expect(page.getByRole("list", { name: "Who gets named" })).toHaveCount(0);
   const competitors = await openView(page, "Competitors");
   const voice = competitors.getByRole("list", { name: "Share of voice" });
-  await expect(voice.locator("li").first()).toContainText("– · named 0, cited 0");
+  await expect(voice.locator("li").first()).toContainText("Not named or cited yet");
   await expect(voice).not.toContainText("0%");
   await expect(competitors).not.toContainText("—");
   await page.keyboard.press("Escape");
@@ -218,7 +218,8 @@ test("AI visibility round 4: the missed tab counts what it says and Show all nam
 
 test("AI visibility round 4: drawers keep one card, link their links and fit the phone", async ({
   page,
-  request
+  request,
+  isMobile
 }, testInfo) => {
   await unnamedSite(page, request, testInfo, "aiv-r4-drawers");
   const scores = await openView(page, "Scores and trend");
@@ -243,7 +244,7 @@ test("AI visibility round 4: drawers keep one card, link their links and fit the
       cut: buttons.filter((button) => button.right > box.right + 1 || button.height > 40).length
     };
   });
-  expect(layout).toEqual({ rows: 1, cut: 0 });
+  expect(layout).toEqual({ rows: isMobile ? 2 : 1, cut: 0 });
   await page.keyboard.press("Escape");
   const sources = await openView(page, "Sources AI cites");
   const totals = sources.locator(".aiv-gpt-totals div").first();
@@ -281,10 +282,172 @@ test("AI visibility round 4: a demand link opens a drawer and the side cards lin
       side.locator(".nl-card").boundingBox()
     ]);
     expect(Math.abs(main.y - card.y)).toBeLessThan(2);
-    expect(Math.abs(main.y + main.height - (card.y + card.height))).toBeLessThan(2);
   }
   await page.goto("/beta/ai-visibility?look=new&view=demand");
   const demand = page.getByRole("dialog", { name: "AI search demand" });
   await expect(demand).toBeVisible();
   await expect(demand.getByRole("button", { name: /Show AI search volume|See the other insights/ })).toBeVisible();
+});
+
+const phoneWidths = (isMobile) => (isMobile ? [412, 360] : [null]);
+
+async function atWidth(page, width) {
+  if (width) await page.setViewportSize({ width, height: 860 });
+}
+
+test("AI visibility round 5: Competitors keeps each figure whole and says when nobody is named", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-r5-competitors");
+  const competitors = await openView(page, "Competitors");
+  const voice = competitors.getByRole("list", { name: "Share of voice" });
+  await expect(voice).not.toContainText("named 0, cited 0");
+  await expect(voice).not.toContainText("– ·");
+  await expect(voice.locator("li")).toHaveText([
+    /Not named or cited yet$/,
+    /Not named or cited yet$/,
+    /Not named or cited yet$/
+  ]);
+  await expect(voice.locator(".aiv-bar")).toHaveCount(0);
+  const figures = competitors.locator("td.aiv-figure");
+  await expect(figures.first()).toContainText("%");
+  for (const width of phoneWidths(isMobile)) {
+    await atWidth(page, width);
+    const lines = await figures.evaluateAll((cells) =>
+      cells.map((cell) => {
+        const count = (node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const rects = [...range.getClientRects()].filter((rect) => rect.width > 0);
+          return new Set(rects.map((rect) => Math.round(rect.top))).size;
+        };
+        const part = cell.querySelector(".aiv-range");
+        return { cell: count(cell), range: part ? count(part) : 1 };
+      })
+    );
+    expect(lines.every((line) => line.range === 1 && line.cell <= (isMobile ? 2 : 1))).toBe(true);
+    const spill = await competitors.evaluate((dialog) => {
+      const edge = dialog.querySelector(".aiv-drawer-head button").getBoundingClientRect().right;
+      return [...dialog.querySelectorAll(".aiv-drawer-body *")]
+        .filter((node) => node.getBoundingClientRect().right > edge + 1)
+        .map((node) => node.className || node.tagName);
+    });
+    expect(spill).toEqual([]);
+  }
+});
+
+test("AI visibility round 5: the Scores intent filter shows every option in full", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-r5-intent");
+  const scores = await openView(page, "Scores and trend");
+  const intent = scores.getByRole("group", { name: "Intent" });
+  await expect(intent.getByRole("button", { name: "Transactional" })).toBeVisible();
+  for (const width of phoneWidths(isMobile)) {
+    await atWidth(page, width);
+    const layout = await intent.evaluate((group) => {
+      const edge = group.closest("dialog").getBoundingClientRect().right;
+      const buttons = [...group.querySelectorAll("button")];
+      const rows = new Map();
+      for (const button of buttons) {
+        const box = button.getBoundingClientRect();
+        rows.set(Math.round(box.top), [...(rows.get(Math.round(box.top)) || []), Math.round(box.width)]);
+      }
+      return {
+        clipped: buttons.filter(
+          (button) => button.scrollWidth > button.clientWidth + 1 || button.getBoundingClientRect().right > edge + 1
+        ).length,
+        overflow: group.scrollWidth > group.clientWidth + 1,
+        rows: [...rows.values()]
+      };
+    });
+    expect(layout.clipped).toBe(0);
+    expect(layout.overflow).toBe(false);
+    if (isMobile) {
+      expect(layout.rows.map((row) => row.length)).toEqual([2, 2]);
+      expect(Math.max(...layout.rows.flat()) - Math.min(...layout.rows.flat())).toBeLessThan(3);
+    }
+  }
+});
+
+test("AI visibility round 5: settings copy names only the asked engines and the field rests on a hairline", async ({
+  page,
+  request
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-r5-settings");
+  await page.getByRole("button", { name: "Add questions" }).click();
+  const settings = page.getByRole("dialog", { name: "Questions and settings" });
+  await expect(settings.getByText(/We ask ChatGPT and Perplexity/)).toBeVisible();
+  await expect(settings).not.toContainText("Claude");
+  const questions = settings.getByLabel(/Questions to ask/);
+  await expect(questions).toBeFocused();
+  const look = (field) =>
+    field.evaluate((element) => {
+      const css = getComputedStyle(element);
+      return { outline: css.outlineStyle, border: css.borderTopColor, width: css.borderTopWidth };
+    });
+  const rest = await look(settings.getByLabel(/Competitors/));
+  expect(await look(questions)).toEqual({ ...rest, outline: "none" });
+  await questions.press("End");
+  expect((await look(questions)).outline).toBe("solid");
+});
+
+test("AI visibility round 5: the day field reads a day, not a US mask", async ({ page, request }, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-r5-day");
+  await page.goto("/beta/ai-visibility?look=new&view=changes");
+  const dialog = page.getByRole("dialog", { name: "Did a change move AI answers?" });
+  const field = dialog.getByLabel("Or judge a day");
+  await expect(field).toHaveAttribute("type", "text");
+  await expect(field).toHaveAttribute("placeholder", /^e\.g\. \d{1,2} [A-Z][a-z]{2} \d{4}$/);
+  await field.fill("22 Dec 2026");
+  await expect(dialog.getByText("22 Dec", { exact: true })).toBeVisible();
+  await field.fill("22/12/2026");
+  await expect(dialog.getByText("22 Dec", { exact: true })).toBeVisible();
+  await field.fill("someday");
+  await dialog.getByRole("button", { name: "Check" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Write the day like");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+});
+
+test("AI visibility round 5: the resting page draws no empty bars or rows", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-r5-rest");
+  const main = page.locator(".aiv-nl .nl-cols-main .nl-card").first();
+  await expect(main.getByText("No brand was named in these answers yet")).toBeVisible();
+  await expect(main.locator(".aiv-nl-bar")).toHaveCount(0);
+  const side = page.getByRole("complementary", { name: "Citations and next step" }).locator(".nl-card");
+  const spare = await side.evaluate((card) => {
+    const last = card.lastElementChild.getBoundingClientRect().bottom;
+    return card.getBoundingClientRect().bottom - parseFloat(getComputedStyle(card).paddingBottom) - last;
+  });
+  expect(spare).toBeLessThan(4);
+  const empty = page.locator('.aiv-nl-table td.aiv-instead[data-empty="true"]');
+  await expect(empty.first()).toBeAttached();
+  const shown = await empty.evaluateAll(
+    (cells) => cells.filter((cell) => cell.getBoundingClientRect().height > 0).length
+  );
+  if (isMobile) expect(shown).toBe(0);
+  else expect(shown).toBeGreaterThan(0);
+});
+
+test("AI visibility round 5: Sources keeps Placement with its value", async ({ page, request, isMobile }, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-r5-placement");
+  const sources = await openView(page, "Sources AI cites");
+  const basis = sources.locator(".aiv-cited-basis").first();
+  await expect(basis).toBeVisible();
+  for (const width of phoneWidths(isMobile)) {
+    await atWidth(page, width);
+    const tops = await basis.evaluate((row) => [
+      Math.round(row.querySelector("dt").getBoundingClientRect().top),
+      Math.round(row.querySelector("dd").getClientRects()[0].top)
+    ]);
+    expect(Math.abs(tops[0] - tops[1])).toBeLessThan(4);
+  }
 });
