@@ -237,8 +237,24 @@ const MARK_SVG = `<svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="t
   .map(([x, y, on]) => `<rect x="${x}" y="${y}" width="18" height="18" rx="5" fill="${on ? "#0f7a56" : "#d3ebdf"}"/>`)
   .join("")}</svg>`;
 
+const CARD_HOST_MAX = 44;
+
+/** @param {string} host */
+export function scoreCardHost(host = "") {
+  const name = String(host)
+    .toLowerCase()
+    .replace(/^www\./, "");
+  if (name.length <= CARD_HOST_MAX) return name;
+  const labels = name.split(".");
+  const keep = labels.length > 2 && labels.at(-1).length === 2 && labels.at(-2).length <= 3 ? 3 : 2;
+  const domain = labels.slice(-keep).join(".");
+  if (domain.length >= CARD_HOST_MAX - 4) return `…${domain.slice(-(CARD_HOST_MAX - 1))}`;
+  return `${name.slice(0, CARD_HOST_MAX - domain.length - 1)}…${domain}`;
+}
+
 export function scoreCardHtml({ host, points, origin = "https://seofixkit.com" }) {
   const { latest, first, score, change } = scoreSummary(points);
+  const shownHost = scoreCardHost(host);
   const tone = scoreTone(score);
   const trendColor = change < 0 ? "#5b6b63" : "#0f7a56";
   return `<!doctype html>
@@ -251,14 +267,14 @@ export function scoreCardHtml({ host, points, origin = "https://seofixkit.com" }
       html, body { margin: 0; width: 1200px; height: 630px; }
       body { background: #f6f4ee; color: #0b0f0d; display: flex; flex-direction: column; font-family: "Inter Card", Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; justify-content: space-between; padding: 64px 72px; }
       .top { align-items: center; display: flex; gap: 18px; font-size: 30px; font-weight: 700; }
-      .host { font-size: ${host.length > 34 ? 36 : host.length > 26 ? 46 : 64}px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .host { font-size: ${shownHost.length > 34 ? 36 : shownHost.length > 26 ? 46 : 64}px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .row { align-items: flex-end; display: flex; gap: 40px; }
       .score { color: #0b0f0d; font-size: 220px; font-variant-numeric: tabular-nums; font-weight: 800; letter-spacing: -0.05em; line-height: 0.8; }
       .out { color: #5b6b63; font-size: 48px; font-weight: 600; margin-left: -24px; }
       .empty { color: #5b6b63; font-size: 72px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
       .change { background: #dcefe5; border-radius: 999px; color: #0f7a56; font-size: 36px; font-weight: 700; padding: 10px 26px; white-space: nowrap; }
       .foot { color: #5b6b63; display: flex; font-size: 28px; justify-content: space-between; }
-      .tone { align-items: center; color: #5b6b63; display: inline-flex; font-size: 28px; font-weight: 600; gap: 12px; margin-bottom: 18px; }
+      .tone { align-items: center; color: #5b6b63; display: inline-flex; font-size: 28px; font-weight: 600; gap: 12px; margin-bottom: 18px; white-space: nowrap; }
       .tone::before { background: ${tone.color}; border-radius: 50%; content: ""; height: 16px; width: 16px; }
       .trend { align-self: flex-end; color: ${trendColor}; height: 176px; margin-left: auto; min-width: 0; position: relative; width: 360px; }
       .trend svg { display: block; height: 100%; width: 100%; }
@@ -268,7 +284,7 @@ export function scoreCardHtml({ host, points, origin = "https://seofixkit.com" }
   <body>
     <div class="top">${MARK_SVG}<span>SEO Fix Kit</span></div>
     <div>
-      <p class="host">${escapeHtml(host)}</p>
+      <p class="host">${escapeHtml(shownHost)}</p>
       <div class="row">
         ${latest ? `<span class="score">${score}</span><span class="out">/100</span>` : `<span class="empty">No score yet</span>`}
         ${change > 0 ? `<span class="change">+${change} points</span>` : latest ? `<span class="tone">${tone.label === "ok" ? "Room to improve" : tone.label === "good" ? "Good" : "Needs work"}</span>` : ""}
@@ -385,7 +401,7 @@ async function renderScoreCard(env, html) {
   }
 }
 
-const SCORE_CARD_DESIGN = "3";
+const SCORE_CARD_DESIGN = "4";
 
 export function scoreCardVersion(points = []) {
   let hash = 2166136261;

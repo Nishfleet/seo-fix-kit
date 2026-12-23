@@ -7,6 +7,16 @@ export function cleanText(input, maxLength = 500) {
     .slice(0, maxLength);
 }
 
+/** @param {unknown} input @param {number} [maxLength] @returns {string} the cleaned text, cut at the last whole word within maxLength with "…" added when it was longer */
+export function clipAtWord(input, maxLength = 160) {
+  const text = cleanText(input, Number.MAX_SAFE_INTEGER);
+  if (text.length <= maxLength) return text;
+  const cut = text.slice(0, maxLength);
+  const space = cut.lastIndexOf(" ");
+  const kept = space > maxLength * 0.6 ? cut.slice(0, space) : cut;
+  return `${kept.replace(/[\s,;:.\-–—|·•]+$/, "")}…`;
+}
+
 /** @param {unknown} value @param {string} [fallback] @param {number} [maxLength] @returns {string} */
 export function slug(value, fallback = "", maxLength = 80) {
   return (

@@ -80,7 +80,8 @@ import {
   maintenanceResponse,
   openDuringMaintenance,
   requestReference,
-  serverErrorPage
+  serverErrorPage,
+  wantsJsonNotFound
 } from "./lib/error-pages.js";
 
 const CANONICAL_HOST = "seofixkit.com";
@@ -2493,7 +2494,9 @@ app.get("/", async (c) => {
 app.notFound(async (c) => {
   const { pathname } = new URL(c.req.url);
   if (API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return json({ error: "Not found." }, 404);
-  return withAssetHeaders(await c.env.ASSETS.fetch(c.req.raw), pathname);
+  const asset = await c.env.ASSETS.fetch(c.req.raw);
+  if (asset.status === 404 && wantsJsonNotFound(c.req.raw)) return json({ error: "Not found." }, 404);
+  return withAssetHeaders(asset, pathname);
 });
 
 const isAppErrorCode = (code) =>

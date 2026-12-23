@@ -2130,7 +2130,7 @@ ${pageSocialHead({ origin, title: brandedTitle(title), description: fitDescripti
 </html>`;
 
 const SYSTEM_THEME_SCRIPT = `
-    <script nonce="__SFK_NONCE__">try{if(matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.dataset.theme="dark"}catch(e){}</script>`;
+    <script nonce="__SFK_NONCE__">try{if(!document.documentElement.dataset.look&&matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.dataset.theme="dark"}catch(e){}</script>`;
 
 const LOST_PAGE_STYLE = `      main { margin: 0 auto; max-width: 1120px; min-width: 0; padding: clamp(40px, 6vw, 72px) 22px 64px; }
       .lost { align-items: center; display: grid; gap: clamp(32px, 5vw, 64px); grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); }

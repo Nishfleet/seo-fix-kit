@@ -277,7 +277,12 @@ function redirectWithParams(target, params) {
 
 async function validateAuthorize(env, params, origin) {
   const client = await loadClient(env, params.client_id);
-  if (!client) return { page: errorPage("This app isn't registered with SEO Fix Kit any more.", 400, params) };
+  if (!client) {
+    const message = String(params.client_id || "").trim()
+      ? "SEO Fix Kit doesn't recognise the app in this link."
+      : "This sign-in link is missing the app's details.";
+    return { page: errorPage(message, 400, params) };
+  }
   const redirectUri = String(params.redirect_uri || (client.redirectUris.length === 1 ? client.redirectUris[0] : ""));
   if (!client.redirectUris.some((registered) => redirectMatches(registered, redirectUri))) {
     return { page: errorPage("The app's return address doesn't match the one it registered.", 400, params) };

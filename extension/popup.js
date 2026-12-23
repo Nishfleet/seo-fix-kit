@@ -34,6 +34,8 @@ const AUDIT_NOTE = "Checks the raw HTML, every page, speed, links and AI crawler
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 let pageUrl = "";
+let live = null;
+let auditShown = false;
 
 function show(state, title, detail = "") {
   view.dataset.state = state;
@@ -115,6 +117,8 @@ async function api(token, path, payload) {
 
 // Signed out: the account sits under the live checks as a quiet offer, never a second main button.
 function renderPitch(message = "") {
+  auditShown = false;
+  showLive();
   // A sign-out the person didn't ask for stays where they last saw their account; otherwise the offer sits last.
   if (!message) view.append(account);
   accountTitle.textContent = "Your account";
@@ -165,9 +169,9 @@ function findingRow(finding, nameOf) {
   });
 }
 
-function auditedLabel(data) {
+function auditedLabel(data, kind = "audit") {
   const date = shortDate(data.report?.auditedAt);
-  return date ? `the ${date} audit` : "your last audit";
+  return date ? `your ${date} ${kind}` : `your last ${kind}`;
 }
 
 function renderFixes(token, fixes) {
@@ -227,6 +231,8 @@ function disconnectButton() {
 }
 
 function renderPage(token, data) {
+  auditShown = Boolean(data.audited);
+  showLive();
   const parts = [];
   const actions = el("div", "account-actions");
   accountTitle.textContent = data.audited ? "Your last full audit" : "Your account";
@@ -254,9 +260,12 @@ function renderPage(token, data) {
         "span",
         "account-stat",
         data.problems
-          ? `${plural(data.problems, "open problem", "open problems")} in ${auditedLabel(data)}`
-          : `No open problems in ${auditedLabel(data)}`
+          ? `${plural(data.problems, "open problem", "open problems")} in ${auditedLabel(data, "full audit")}`
+          : `No open problems in ${auditedLabel(data, "full audit")}`
       )
+    );
+    meta.append(
+      el("span", "account-note", "The full audit runs more checks than the live check, so the counts differ.")
     );
     const findings = Array.isArray(data.findings) ? data.findings : [];
     const nameOf = assigneeNamer([data.assignee, ...findings.map((finding) => finding.assignee)]);
@@ -300,8 +309,19 @@ function renderPage(token, data) {
     parts.push(actions, result);
   }
   const signedIn = el("p", "account-who");
-  const who = el("span", "account-email", data.account?.email ? `Signed in as ${data.account.email}` : "Signed in");
-  if (data.account?.email) who.title = data.account.email;
+  const email = String(data.account?.email || "");
+  const at = email.lastIndexOf("@");
+  const who = el("span", "account-email", email ? "" : "Signed in");
+  if (email) {
+    who.title = email;
+    who.append(el("span", "sr-only", "Signed in as "));
+    if (at > 0)
+      who.append(
+        el("span", "account-email-local", email.slice(0, at)),
+        el("span", "account-email-domain", email.slice(at))
+      );
+    else who.append(el("span", "account-email-local", email));
+  }
   signedIn.append(who);
   signedIn.append(disconnectButton());
   parts.push(signedIn);
@@ -345,13 +365,27 @@ async function run() {
   const checks = pageChecks(result.result);
   const problems = checks.filter((check) => check.status !== "good").length;
   const counts = GROUPS.map((group) => [group, checks.filter((check) => check.status === group.status).length]);
+  live = { problems, counts };
+  render(checks, problems);
+  showLive();
+}
+
+function showLive() {
+  if (!live) return;
+  const { problems, counts } = live;
   const detail = [
-    "Live check",
+    auditShown ? "This tab, just now" : "Live check",
     ...counts.filter(([, count]) => count).map(([group, count]) => plural(count, group.one, group.many))
   ].join(" · ");
-  render(checks, problems);
-  if (!problems) show("good", "This page looks good", detail);
-  else show(counts[0][1] ? "bad" : "warn", `${plural(problems, "thing", "things")} to fix on this page now`, detail);
+  if (!problems) show("good", auditShown ? "Live check: this page looks good" : "This page looks good", detail);
+  else
+    show(
+      counts[0][1] ? "bad" : "warn",
+      auditShown
+        ? `Live check: ${plural(problems, "thing", "things")} to fix right now`
+        : `${plural(problems, "thing", "things")} to fix on this page now`,
+      detail
+    );
 }
 
 run().catch(() => {

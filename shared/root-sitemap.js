@@ -56,7 +56,7 @@ export const ROOT_PUBLIC_PATHS = [
 
 export const ROOT_PUBLIC_LASTMODS = {
   "/": "2026-12-22T19:05:58Z",
-  "/demo": "2026-12-21T20:16:18Z",
+  "/demo": "2026-12-23T11:42:14Z",
   "/check": "2026-12-14T14:41:02Z",
   "/methodology": "2026-12-22T19:05:58Z",
   "/pricing": "2026-12-21T20:16:18Z",
@@ -351,15 +351,15 @@ export const ROOT_PUBLIC_LASTMODS = {
   "/glossary/mobile-first-indexing": "2026-12-06T16:42:04Z",
   "/glossary/https": "2026-12-06T16:42:04Z",
   "/glossary/indexnow": "2026-12-06T16:42:04Z",
-  "/templates": "2026-12-06T16:42:04Z",
-  "/templates/seo-audit-report": "2026-12-06T16:42:04Z",
-  "/templates/client-seo-report": "2026-12-06T16:42:04Z",
-  "/templates/technical-seo-checklist": "2026-12-06T16:42:04Z",
-  "/templates/robots-txt-ai-crawlers": "2026-12-07T07:13:00Z",
-  "/templates/llms-txt-starter": "2026-12-06T16:42:04Z",
-  "/templates/site-migration-redirect-map": "2026-12-06T16:42:04Z",
-  "/templates/seo-fix-tracker": "2026-12-06T16:42:04Z",
-  "/templates/content-brief": "2026-12-06T16:42:04Z",
+  "/templates": "2026-12-23T11:27:53Z",
+  "/templates/seo-audit-report": "2026-12-23T11:27:53Z",
+  "/templates/client-seo-report": "2026-12-23T11:27:53Z",
+  "/templates/technical-seo-checklist": "2026-12-23T11:27:53Z",
+  "/templates/robots-txt-ai-crawlers": "2026-12-23T11:27:53Z",
+  "/templates/llms-txt-starter": "2026-12-23T11:27:53Z",
+  "/templates/site-migration-redirect-map": "2026-12-23T11:27:53Z",
+  "/templates/seo-fix-tracker": "2026-12-23T11:27:53Z",
+  "/templates/content-brief": "2026-12-23T11:27:53Z",
   "/vs": "2026-12-13T05:18:47Z"
 };
 

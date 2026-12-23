@@ -62,6 +62,8 @@ const contrast = (a = "", b = "") => {
   return (high + 0.05) / (low + 0.05);
 };
 
+export { contrast as colorContrast };
+
 const mixWhite = (hex = "", amount = 0) =>
   `#${channels(hex)
     .map((value) =>

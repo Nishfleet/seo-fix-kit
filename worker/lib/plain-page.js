@@ -30,7 +30,7 @@ strong{color:#0d1311;font-weight:600}
 a{color:#0b6b4b;text-decoration:none;font-weight:500}
 a:hover{text-decoration:underline}
 .row{display:flex;gap:10px;margin-top:24px}
-.button,button{flex:1;display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 16px;border-radius:8px;font-family:inherit;font-size:14px;font-weight:600;line-height:1;text-decoration:none;cursor:pointer;border:0}
+.button,button{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 16px;border-radius:8px;font-family:inherit;font-size:14px;font-weight:600;line-height:1.25;text-align:center;text-decoration:none;cursor:pointer;border:0}
 .button:hover,button:hover{text-decoration:none}
 .primary,button{background:#0d1311;color:#fff}
 .primary:hover,button:hover{background:#2a3430}

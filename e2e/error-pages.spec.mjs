@@ -56,6 +56,35 @@ test("with maintenance on, pages show a 503 page, the API answers JSON and the s
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
+test("a missing page answers a JSON caller in JSON and a browser with the 404 page", async ({ page, request }) => {
+  const api = await request.get("/no-such-page", { headers: { accept: "application/json" } });
+  expect(api.status()).toBe(404);
+  expect(api.headers()["content-type"]).toContain("application/json");
+  expect(await api.json()).toEqual({ error: "Not found." });
+
+  const response = await page.goto("/no-such-page");
+  expect(response.status()).toBe(404);
+  await expect(page.getByRole("heading", { level: 1, name: "Nothing to fix here." })).toBeVisible();
+});
+
+test("the light-only new look keeps the 404 and maintenance pages light in dark mode", async ({
+  browser
+}, testInfo) => {
+  const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL, colorScheme: "dark" });
+  try {
+    await context.addInitScript(() => localStorage.setItem("seofixkit-look", "new"));
+    const page = await context.newPage();
+    await page.goto("/no-such-page");
+    await expect(page.locator("html")).toHaveAttribute("data-look", "new");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await page.setExtraHTTPHeaders(MAINTENANCE);
+    await page.goto("/pricing");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  } finally {
+    await context.close();
+  }
+});
+
 test("error page screenshots", async ({ browser }, testInfo) => {
   test.skip(!SHOTS || testInfo.project.name !== "desktop", "set ERROR_PAGE_SHOTS to save screenshots");
   test.setTimeout(240_000);
