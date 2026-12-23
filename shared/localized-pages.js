@@ -130,14 +130,16 @@ export function withHreflang(html, origin, path, langs) {
   return links ? html.replace(/<\/head>/i, `    ${links}\n  </head>`) : html;
 }
 
-export function localizeHtml(html, { lang, path, origin, dictionary, readyLangs }) {
+export function localizeHtml(html, { lang, path, origin, dictionary, ready }) {
+  const readyIn = (page) => ready[page] || [];
+  const readyLangs = readyIn(path);
   const translate = (value) => {
     const key = collapse(value);
     return key && dictionary[key] ? translateText(value, dictionary) : value;
   };
   const localHref = (href) => {
     const local = LOCALIZED_PATHS.find((candidate) => href === `${origin}${candidate}` || href === candidate);
-    if (!local || !readyLangs.includes(lang)) return href;
+    if (!local || !readyIn(local).includes(lang)) return href;
     return `${origin}${localizedPath(lang, local)}`;
   };
   const url = `${origin}${localizedPath(lang, path)}`;

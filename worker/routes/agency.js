@@ -759,7 +759,7 @@ export async function processProspect(
         .run();
       throw error;
     }
-    return fail(friendlyCheckError(error?.message));
+    return fail(await friendlyCheckError(error, { env, where: `agency-prospect:${id}` }));
   }
   const counts = {
     score: Number(report?.score) || 0,

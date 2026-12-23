@@ -13,8 +13,12 @@ import { chartDomain, scaleDomain } from "../../lib/chart-domain.js";
  *   domain?: [number, number],
  *   height?: number,
  *   formatValue?: (value: number) => string,
- *   scale?: boolean
+ *   scale?: boolean,
+ *   minSpan?: number,
+ *   extremes?: boolean
  * }} props
+ * `extremes` marks the lowest and highest values on a chart with no scale, and shows the latest value when the
+ * chart takes keyboard focus. `minSpan` is the smallest value range the plot covers.
  */
 export function ScoreChart({
   label,
@@ -25,13 +29,15 @@ export function ScoreChart({
   domain,
   height = 220,
   formatValue = (value) => String(Math.round(value)),
-  scale = false
+  scale = false,
+  minSpan = 0,
+  extremes = false
 }) {
   const [active, setActive] = useState(/** @type {number | null} */ (null));
   const tableId = useId();
   const count = points.length;
   const values = [...points.map((point) => point.value), ...(compare || []).map((point) => point.value)];
-  const [rawLow, rawHigh] = chartDomain(values, domain);
+  const [rawLow, rawHigh] = chartDomain(values, domain, minSpan);
   const scaled = scale ? scaleDomain(rawLow, rawHigh) : null;
   const [low, high] = scaled ? scaled.domain : [rawLow, rawHigh];
   const x = (index, total = count) => (total <= 1 ? 50 : (index / (total - 1)) * 100);
@@ -57,6 +63,11 @@ export function ScoreChart({
     setActive(Math.min(last, Math.max(0, moves[/** @type {keyof typeof moves} */ (event.key)])));
   };
   const point = active == null ? null : points[active];
+  const series = points.map((at) => at.value);
+  const highAt = series.indexOf(Math.max(...series));
+  const lowAt = series.lastIndexOf(Math.min(...series));
+  const edge = (index) => (x(index) < 8 ? " nl-chart-extreme-start" : x(index) > 92 ? " nl-chart-extreme-end" : "");
+  const marked = extremes && !point && count > 1 ? [...new Set([highAt, lowAt])] : [];
   const previous =
     active == null || !compare ? null : compare[Math.round((active / Math.max(1, count - 1)) * (compare.length - 1))];
   const left = active == null ? 0 : x(active);
@@ -88,6 +99,9 @@ export function ScoreChart({
         aria-valuetext={announce(active ?? count - 1)}
         className={scale ? "nl-chart-plot nl-chart-scaled" : "nl-chart-plot"}
         onBlur={() => setActive(null)}
+        onFocus={(event) => {
+          if (extremes && event.currentTarget.matches(":focus-visible")) setActive(count - 1);
+        }}
         onKeyDown={onKeyDown}
         onPointerLeave={() => setActive(null)}
         onPointerMove={(event) => pick(event.clientX, event.currentTarget.getBoundingClientRect())}
@@ -120,6 +134,16 @@ export function ScoreChart({
           )}
           <polyline className="nl-chart-line" fill="none" points={line(points)} vectorEffect="non-scaling-stroke" />
         </svg>
+        {marked.map((index) => (
+          <span
+            aria-hidden="true"
+            className={`nl-chart-extreme${index === highAt ? " nl-chart-extreme-high" : ""}${edge(index)}`}
+            key={index}
+            style={{ left: `${x(index)}%`, top: `${y(points[index].value)}%` }}
+          >
+            {formatValue(points[index].value)}
+          </span>
+        ))}
         {point && (
           <>
             <span aria-hidden="true" className="nl-chart-rule" style={{ left: `${left}%` }} />

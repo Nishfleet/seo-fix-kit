@@ -10,6 +10,7 @@ import {
   shopifyAddonChargeName
 } from "../lib/addons.js";
 import { nonprofitCheckoutCodes } from "../lib/discount-requests.js";
+import { normalizeShopDomain } from "../../shared/fix-apply/shopify.js";
 import { addonForProductIds, configuredAddons, discountCodesOn } from "../../shared/pricing-flags.js";
 import { hasFullReportAccess, teaserReportsOn } from "../lib/plan-access.js";
 import { autoEnableWeeklyCheck } from "../lib/audit-schedules.js";
@@ -1399,7 +1400,7 @@ function redirectPage(location) {
 }
 
 async function fulfillShopifyFixPack(env, fixRequest, charge, ownerEmail, now, offerKey = OFFER_KEYS.FIX_PACK) {
-  if (fixRequest.paid_at && fixRequest.payment_id === charge.id) return;
+  if (fixRequest.paid_at) return false;
   const payment = {
     paymentId: charge.id,
     checkoutSessionId: charge.id,
@@ -1407,9 +1408,9 @@ async function fulfillShopifyFixPack(env, fixRequest, charge, ownerEmail, now, o
     currency: charge.currency,
     customerEmail: ownerEmail
   };
-  await env.WAITLIST_DB.prepare(
+  const saved = await env.WAITLIST_DB.prepare(
     `UPDATE fix_requests
-     SET status = CASE WHEN status IN ('in_progress', 'delivered', 'refunded', 'disputed') THEN status ELSE 'paid' END,
+     SET status = CASE WHEN status IN (${SHOPIFY_KEEP_STATUS_SQL}) THEN status ELSE 'paid' END,
          payment_id = ?, payment_amount = ?, payment_currency = ?, payment_customer_email = ?,
          is_test = CASE WHEN ? = 1 THEN 1 ELSE is_test END,
          paid_at = COALESCE(paid_at, ?), due_at = COALESCE(due_at, ?), next_update_at = COALESCE(next_update_at, ?),
@@ -1429,6 +1430,7 @@ async function fulfillShopifyFixPack(env, fixRequest, charge, ownerEmail, now, o
       fixRequest.id
     )
     .run();
+  if (!Number(saved?.meta?.changes || 0)) return false;
   await recordFixRequestPayment(env, { fixRequestId: fixRequest.id, payment, role: "primary", webhookId: "", now });
   await logFixRequestEvent(env, {
     fixRequestId: fixRequest.id,
@@ -1443,6 +1445,152 @@ async function fulfillShopifyFixPack(env, fixRequest, charge, ownerEmail, now, o
   await seedRepairProposalsForPaidFixRequest(env, updated, now);
   await preserveFixRequestReports(env, updated);
   await notifyPaymentSucceeded(env, updated, payment, { offerKey });
+  return true;
+}
+
+const SHOPIFY_KEEP_STATUS_SQL = [...PAID_LIKE_FIX_REQUEST_STATUSES, ...REBUY_BLOCKED_FIX_REQUEST_STATUSES]
+  .filter((status) => status !== "paid")
+  .map((status) => `'${status}'`)
+  .join(", ");
+
+const SHOPIFY_ONE_TIME_PREFIX = "gid://shopify/AppPurchaseOneTime/";
+const SHOPIFY_UNPAID_CHARGE_DAYS = 3;
+const SHOPIFY_UNPAID_CHARGE_BATCH = 25;
+
+/** @param {Env} env
+ * @param {object} connection
+ * @param {Record<string, any>} fixRequest
+ * @param {{ now: string, source: string }} options
+ * @returns {Promise<"not_active" | "held" | "paid" | "already_paid">}
+ */
+async function settleShopifyOrderCharge(env, connection, fixRequest, { now, source }) {
+  const sprint = fixRequest.product_id !== SHOPIFY_BILLING_PROVIDER;
+  const charge = await shopifyCharge(connection, fixRequest.checkout_session_id).catch(() => null);
+  if (charge?.status !== "ACTIVE") return "not_active";
+  if (sprint) {
+    const target = checkoutRepairSprintTargetFromJson(fixRequest.checkout_repair_json || "");
+    const approved = target ? await checkoutRepairSprintFulfillmentState(env, fixRequest, target) : null;
+    if (fixRequest.product_id !== dodoRepairSprintProductId(env) || !approved?.ok) {
+      const reason = approved?.reason || "repair_sprint_checkout_target_missing";
+      if (!(await billingAlertAlreadySent(env, fixRequest.id, reason))) {
+        await notifyAdminBillingAlert(env, {
+          reason,
+          fixRequest,
+          ownerEmail: fixRequest.owner_email,
+          detail: { provider: SHOPIFY_BILLING_PROVIDER, chargeId: charge.id, source },
+          eventType: "shopify.repair_sprint",
+          webhookId: ""
+        });
+      }
+      return "held";
+    }
+  }
+  const paid = await fulfillShopifyFixPack(
+    env,
+    fixRequest,
+    charge,
+    fixRequest.owner_email,
+    now,
+    sprint ? OFFER_KEYS.REPAIR_SPRINT : OFFER_KEYS.FIX_PACK
+  );
+  return paid ? "paid" : "already_paid";
+}
+
+/** @param {Env} env
+ * @param {string} fixRequestId
+ * @param {string} reason
+ */
+async function billingAlertAlreadySent(env, fixRequestId, reason) {
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT 1 FROM fix_request_notifications WHERE fix_request_id = ? AND event = ? AND recipient_type = 'admin' LIMIT 1`
+  )
+    .bind(fixRequestId, `billing_alert_${cleanText(reason, 60)}`)
+    .first();
+  return Boolean(row);
+}
+
+/** @param {Env} env
+ * @param {string} shop
+ * @param {string} ownerEmail
+ */
+async function shopifyConnectionForShop(env, shop, ownerEmail) {
+  const connection = await shopifyBilledConnection(env, ownerEmail).catch(() => null);
+  return connection && normalizeShopDomain(String(connection.meta?.shop || "")) === shop ? connection : null;
+}
+
+/** @param {Env} env
+ * @param {string} shop
+ * @param {Record<string, any>} payload
+ */
+async function shopifyOneTimePurchaseUpdated(env, shop, payload = {}) {
+  const purchase = payload.app_purchase_one_time || {};
+  const gid = shopifyOneTimeChargeGid(String(purchase.admin_graphql_api_id || ""));
+  if (!gid || String(purchase.status || "").toUpperCase() !== "ACTIVE") return { ignored: true };
+  const now = new Date().toISOString();
+  const fixRequest = await env.WAITLIST_DB.prepare(`SELECT * FROM fix_requests WHERE checkout_session_id = ? LIMIT 1`)
+    .bind(gid)
+    .first();
+  if (fixRequest) {
+    const connection = await shopifyConnectionForShop(env, shop, String(fixRequest.owner_email || ""));
+    if (!connection) return { ignored: true };
+    return { outcome: await settleShopifyOrderCharge(env, connection, fixRequest, { now, source: "webhook" }) };
+  }
+  const owners = await env.WAITLIST_DB.prepare(
+    `SELECT DISTINCT owner_email FROM fix_connections WHERE provider = 'shopify' AND json_extract(meta_json, '$.shop') = ?`
+  )
+    .bind(shop)
+    .all();
+  const billed = [];
+  for (const row of owners.results || []) {
+    const connection = await shopifyConnectionForShop(env, shop, String(row.owner_email || ""));
+    if (connection) billed.push({ ownerEmail: String(row.owner_email), connection });
+  }
+  const charge = billed.length ? await shopifyCharge(billed[0].connection, gid).catch(() => null) : null;
+  if (charge?.status !== "ACTIVE") return { ignored: true };
+  const addon = configuredAddons(env).find((item) => shopifyAddonChargeName(item) === charge.name);
+  if (addon && billed.length === 1 && charge.currency === "USD" && Number(charge.amountMinor) > 0) {
+    const result = await grantAddonPurchase(env, {
+      ownerEmail: billed[0].ownerEmail,
+      addon,
+      payment: { paymentId: charge.id, amount: Number(charge.amountMinor), currency: charge.currency },
+      now: new Date(now)
+    });
+    return { outcome: result.granted ? "paid" : "already_paid" };
+  }
+  await notifyAdminBillingAlert(env, {
+    reason: "shopify_charge_unmatched",
+    ownerEmail: billed.length === 1 ? billed[0].ownerEmail : "",
+    detail: { provider: SHOPIFY_BILLING_PROVIDER, chargeId: charge.id, shop, owners: billed.length },
+    eventType: "shopify.app_purchases_one_time",
+    webhookId: ""
+  });
+  return { outcome: "held" };
+}
+
+/** @param {Env} env
+ * @param {Date} [at]
+ */
+export async function settleUnpaidShopifyCharges(env, at = new Date()) {
+  const since = new Date(at.getTime() - SHOPIFY_UNPAID_CHARGE_DAYS * 86_400_000).toISOString();
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT * FROM fix_requests WHERE status = 'checkout_created' AND paid_at IS NULL AND checkout_session_id LIKE ?
+      AND checkout_created_at > ? ORDER BY checkout_created_at LIMIT ?`
+  )
+    .bind(`${SHOPIFY_ONE_TIME_PREFIX}%`, since, SHOPIFY_UNPAID_CHARGE_BATCH)
+    .all();
+  const counts = { checked: 0, paid: 0, held: 0 };
+  for (const fixRequest of rows.results || []) {
+    const connection = await shopifyBilledConnection(env, String(fixRequest.owner_email || "")).catch(() => null);
+    if (!connection) continue;
+    counts.checked += 1;
+    const outcome = await settleShopifyOrderCharge(env, connection, fixRequest, {
+      now: at.toISOString(),
+      source: "reconcile"
+    });
+    if (outcome === "paid") counts.paid += 1;
+    if (outcome === "held") counts.held += 1;
+  }
+  return counts;
 }
 
 /** @param {string} chargeId */
@@ -1498,31 +1646,8 @@ async function finishShopifyCharge(request, env) {
       return redirectPage("/beta/billing?checkout=expired");
     }
     const back = `/beta/reports/${encodeURIComponent(fixRequest.report_id)}`;
-    const charge = await shopifyCharge(connection, fixRequest.checkout_session_id).catch(() => null);
-    if (charge?.status !== "ACTIVE") return redirectPage(`${back}?checkout=cancelled`);
-    if (sprint) {
-      const target = checkoutRepairSprintTargetFromJson(fixRequest.checkout_repair_json || "");
-      const approved = target ? await checkoutRepairSprintFulfillmentState(env, fixRequest, target) : null;
-      if (fixRequest.product_id !== dodoRepairSprintProductId(env) || !approved?.ok) {
-        await notifyAdminBillingAlert(env, {
-          reason: approved?.reason || "repair_sprint_checkout_target_missing",
-          fixRequest,
-          ownerEmail,
-          detail: { provider: SHOPIFY_BILLING_PROVIDER, chargeId: charge.id },
-          eventType: "shopify.repair_sprint",
-          webhookId: ""
-        });
-        return redirectPage(`${back}?checkout=repair-sprint-return`);
-      }
-    }
-    await fulfillShopifyFixPack(
-      env,
-      fixRequest,
-      charge,
-      ownerEmail,
-      now,
-      sprint ? OFFER_KEYS.REPAIR_SPRINT : OFFER_KEYS.FIX_PACK
-    );
+    const outcome = await settleShopifyOrderCharge(env, connection, fixRequest, { now, source: "return" });
+    if (outcome === "not_active") return redirectPage(`${back}?checkout=cancelled`);
     return redirectPage(`${back}?checkout=${sprint ? "repair-sprint-return" : "return"}`);
   }
 
@@ -5021,6 +5146,7 @@ export {
   dodoPaymentIdentityStatus,
   dodoSubscriptionIdentityStatus,
   endShopifyPlansForShop,
+  shopifyOneTimePurchaseUpdated,
   fetchDodoJson,
   finishShopifyCharge,
   findFixRequestForPayment,
