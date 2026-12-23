@@ -326,6 +326,10 @@
 }
 
 @media (max-width: 860px) {
+  :root[data-look="new"] .app-sidebar {
+    border-inline-end: 0;
+  }
+
   :root[data-look="new"] .app-sidebar .nl-account {
     display: none;
   }
@@ -1111,6 +1115,13 @@
   text-align: center;
 }
 
+/* Inside a card the card is already the box: the empty state is plain text centred in it, not a third dashed box
+   inside the well and the card. */
+:root[data-look="new"] .nl-card .nl-empty {
+  background: none;
+  border: 0;
+}
+
 :root[data-look="new"] .nl-empty-title {
   color: var(--ink);
   font-size: 14px;
@@ -1122,11 +1133,57 @@
   color: var(--ink-2);
   font-size: 14px;
   margin: 0;
-  max-width: 44ch;
+  max-width: 60ch;
+  text-wrap: balance;
 }
 
 :root[data-look="new"] .nl-empty-action {
   margin-top: 8px;
+}
+
+/* Radios and checkboxes take the accent, not the browser's blue. */
+:root[data-look="new"] .app-shell :is(input[type="radio"], input[type="checkbox"]) {
+  accent-color: var(--accent);
+}
+
+/* Developers, Edit alerts: the editor opens under the green Add button, so Save is the quiet button, not a second
+   green one on the screen. */
+:root[data-look="new"] .app-shell .webhook-events-actions .app-button {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  color: var(--ink);
+}
+
+:root[data-look="new"] .app-shell .webhook-events-actions .app-button:hover:not(:disabled) {
+  background: var(--surface-well);
+}
+
+/* A site that isn't verified yet: the three ways to verify are hairline sections, not a green box above two grey
+   boxes, and the section has no rule under it. */
+:root[data-look="new"] .app-site .site-setting:has(> #verify-first-title) {
+  border-bottom: 0;
+}
+
+:root[data-look="new"] .app-site .verification-records {
+  gap: 0 32px;
+  margin-top: 8px;
+}
+
+:root[data-look="new"] .app-site .verification-record {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line-1);
+  padding: 16px 0;
+}
+
+:root[data-look="new"] .app-site .verification-record dt {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+:root[data-look="new"] .app-site .verification-record .text-button {
+  font-size: 14px;
 }
 
 :root[data-look="new"] .nl-loading {
@@ -1635,8 +1692,8 @@
   font-size: 13px;
 }
 
-/* "How did you hear about us?" on Home: one quiet line like the passkey nudge under it, with a short picker and
-   32px controls, not a full-width form. */
+/* "How did you hear about us?" on Home: one quiet line like the passkey nudge under it, with a picker as wide as
+   the words in it (German needs more than English) up to the row, and 32px controls, not a full-width form. */
 :root[data-look="new"] .app-shell .heard-about {
   border-top-color: var(--line);
   font-size: 14px;
@@ -1650,7 +1707,10 @@
 
 :root[data-look="new"] .app-shell .heard-about select {
   border-radius: 6px;
-  flex: 0 1 240px;
+  field-sizing: content;
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: min(240px, 100%);
   min-height: 32px;
   padding-block: 0;
 }
