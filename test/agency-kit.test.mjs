@@ -712,6 +712,11 @@ test("review mode holds the client email until the agency approves and sends it,
   const sendNow = await call("POST", "/api/reports/client-report-0001/send-to-clients", {});
   assert.equal(sendNow.status, 200);
   assert.equal(sent.length, 1, "send now goes to the schedule's client");
+  const again = await call("POST", "/api/reports/client-report-0001/send-to-clients", {});
+  assert.equal(again.status, 409, "a second press right away doesn't email the client twice");
+  assert.equal((await again.json()).code, "CLIENT_REPORT_JUST_SENT");
+  assert.equal(sent.length, 1);
+  db.rows("UPDATE client_report_sends SET sent_at = ?", new Date(Date.now() - 11 * 60_000).toISOString());
   sent.length = 0;
 
   await holdClientReport(env, schedule, "client-report-0001", now());
@@ -748,6 +753,10 @@ test("review mode holds the client email until the agency approves and sends it,
   assert.equal(sent.length, 0, "skip drops the held report");
   await holdClientReport(env, schedule, "client-report-0001", new Date(Date.now() - 73 * 3_600_000).toISOString());
   db.rows("UPDATE audit_schedules SET client_summary_fallback = 'send'");
+  assert.deepEqual(await releaseHeldClientReports(env), { checked: 1, sent: 0 });
+  assert.equal(sent.length, 0, "the 3-day rule never re-sends a report the client already has");
+  db.rows("DELETE FROM client_report_sends");
+  await holdClientReport(env, schedule, "client-report-0001", new Date(Date.now() - 73 * 3_600_000).toISOString());
   assert.deepEqual(await releaseHeldClientReports(env), { checked: 1, sent: 1 });
   assert.equal(sent.length, 1);
   assert.deepEqual(await releaseHeldClientReports(env), { checked: 0, sent: 0 });
@@ -1295,5 +1304,34 @@ test("the repair queue follows the To fix order and keeps every problem when one
   assert.deepEqual(
     queue.map((item) => item.priority),
     queue.map((_, index) => index + 1)
+  );
+});
+
+test("two overlapping releases of a held report email the client once", async () => {
+  const { db, env, sent } = world();
+  const { mergeRecipients } = await import("../worker/lib/client-reports.js");
+  const { holdClientReport, releaseHeldClientReports } = await import("../worker/lib/client-send.js");
+  const schedule = {
+    id: crypto.randomUUID(),
+    owner_email: OWNER,
+    target_url: REPORT.url,
+    target_host: "client.example",
+    status: "active",
+    interval_days: 7,
+    max_pages: 10,
+    next_run_at: later(7),
+    client_emails_json: JSON.stringify(mergeRecipients([], ["owner@client.example"])),
+    client_name: "Client Co",
+    client_summary_mode: "review",
+    created_at: now(),
+    updated_at: now()
+  };
+  db.insert("audit_schedules", schedule);
+  await holdClientReport(env, schedule, "client-report-0001", new Date(Date.now() - 73 * 3_600_000).toISOString());
+  const runs = await Promise.all([releaseHeldClientReports(env), releaseHeldClientReports(env)]);
+  assert.equal(runs[0].sent + runs[1].sent, 1);
+  assert.deepEqual(
+    sent.map((message) => message.to),
+    ["owner@client.example"]
   );
 });

@@ -1,4 +1,4 @@
-import { releaseHeldClientReports } from "./client-send.js";
+import { releaseHeldClientReports, retryClientReportSends } from "./client-send.js";
 import { sendFirstAuditNudges } from "./activation-emails.js";
 import { sendLifecycleEmails } from "./lifecycle-emails.js";
 import { resumeDuePauses } from "./retention.js";
@@ -133,6 +133,10 @@ function scheduledLanes(env, extra = {}) {
       [
         "releaseHeldClientReports",
         (scheduledEnv) => releaseHeldClientReports(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
+      ],
+      [
+        "retryClientReportSends",
+        (scheduledEnv) => retryClientReportSends(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
       ]
     ],
     data: [
