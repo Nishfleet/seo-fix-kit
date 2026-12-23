@@ -17,8 +17,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PAGES = 300;
 let store;
 let origin;
-/** @description A clock that moves one step per request the store answers, so chunk boundaries follow the crawl and no page ever looks slow. */
-const engine = storeEngine({ now: () => store?.served() || 0, sleep: async () => {} });
+/** @description A clock that moves one millisecond per thousand requests the store answers, so chunk boundaries follow the
+ * crawl, and no page or response ever looks slow however many requests run beside it (one step per request made a busy
+ * CI runner report slow pages in one crawl and not the other). */
+const TICK = 0.001;
+const engine = storeEngine({ now: () => (store?.served() || 0) * TICK, sleep: async () => {} });
 const options = { maxPages: PAGES, pageSpeed: false, renderedCrawlTarget: 0 };
 
 before(async () => {
@@ -51,7 +54,11 @@ test("a long Deep crawl's saved progress stays small and gives back the same rep
   let report;
   for (let run = 1; ; run += 1) {
     assert.ok(run < 200, "the crawl keeps making progress");
-    const result = await engine.auditUrl(`${origin}/`, { ...options, crawlResume, crawlStopAt: store.served() + 60 });
+    const result = await engine.auditUrl(`${origin}/`, {
+      ...options,
+      crawlResume,
+      crawlStopAt: (store.served() + 60) * TICK
+    });
     if (!result.checkpoint) {
       report = result;
       break;
@@ -70,11 +77,11 @@ test("a long Deep crawl's saved progress stays small and gives back the same rep
   const urls = (r) => r.pages.map((p) => p.url).sort();
   assert.equal(report.pages.length, PAGES);
   assert.deepEqual(urls(report), urls(whole));
-  assert.equal(report.score, whole.score);
   assert.deepEqual(
     report.findings.map((finding) => finding.title).sort(),
     whole.findings.map((finding) => finding.title).sort()
   );
+  assert.equal(report.score, whole.score);
 });
 
 test("a crawl keeps one frozen copy of each link, so the header and footer don't repeat on every page", async () => {
