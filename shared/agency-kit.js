@@ -119,13 +119,16 @@ export const PROPOSAL_BILLING = { once: "one-time", month: "per month" };
 export function proposalItems(report = {}, titles = []) {
   const wanted = new Set((Array.isArray(titles) ? titles : []).map((title) => String(title)));
   return proposalPlan(report)
-    .filter((item) => !wanted.size || wanted.has(item.title) || item.titles.some((title) => wanted.has(title)))
+    .filter(
+      (item) =>
+        !wanted.size || wanted.has(item.title) || wanted.has(item.key) || item.titles.some((title) => wanted.has(title))
+    )
     .map((item) => ({
       title: String(item.title).slice(0, 200),
       fix: String(item.fix || "").slice(0, 600),
       severity: String(item.severity || "notice"),
-      area: teaserArea(item.title),
-      scoreGain: Math.max(0, Number(item.scoreGain) || 0),
+      area: item.area,
+      scoreGain: item.scoreGain,
       pages: item.pages
     }));
 }
