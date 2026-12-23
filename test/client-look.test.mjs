@@ -73,7 +73,7 @@ test("the new-look report top shows score, change, sections and the first fixes,
   assert.match(site, /\+5 since 6 Dec</);
   assert.match(
     site,
-    /<span class="cl-label" aria-hidden="true">Score over the last 2 reports<\/span><svg class="cl-spark"/
+    /<span class="cl-label" aria-hidden="true">Score trend<\/span><svg class="cl-spark"[^>]*aria-label="Score over the last 2 reports: 66, 71"/
   );
   assert.equal(shortClientDate("2026-11-08T00:00:00Z"), "8 Nov");
 });
@@ -128,7 +128,7 @@ test("a dead or lapsed report link shows a message, not a password form", () => 
     share: { id: "x" },
     error: "This report link was not found or has expired. Ask the sender for a new link."
   });
-  assert.match(html, /<h1>This link isn’t available<\/h1>/);
+  assert.match(html, /<h1>This report isn’t available<\/h1>/);
   assert.match(html, /cl-message/);
   assert.doesNotMatch(html, /<form class="password-form"/);
 });
@@ -212,13 +212,15 @@ test("a proposal in the new look fills its stats row, capitalises severity and s
   const base = { title: "Plan", host: "a.example", items, priceCents: 120000, currency: "USD" };
   const booked = { ...base, score: 71, projectedScore: 88, bookingUrl: "https://cal.example/x" };
   const html = proposalHtml({ branding, proposal: booked });
-  assert.match(html, /<div class="nl-only metric"><strong>\+17<\/strong><span>Score gain<\/span><\/div>/);
+  assert.match(html, /<div class="nl-only metric"><strong>\$1,200<\/strong><span>Price<\/span><\/div>/);
+  assert.doesNotMatch(html, /Score gain/, "the stats row doesn't repeat the score hero");
   assert.match(html, /<span class="cl-sev">critical<\/span>/);
   assert.match(html, /\.cl-sev \{ text-transform: capitalize; \}/);
   assert.match(html, /class="notice next-step cl-old"/);
   assert.doesNotMatch(html, /class="nl-only next-step-line"/);
   const dated = proposalHtml({ branding, proposal: { ...booked, nextStepOn: "2027-01-08" } });
-  assert.match(dated, /<p class="nl-only next-step-line">Book a call by 8 Jan 2027<\/p>/);
+  assert.match(dated, />Book a call<\/a><span class="nl-only cl-book-by">Please book by 8 Jan 2027<\/span><\/p>/);
+  assert.doesNotMatch(dated, /next-step-line/);
   const custom = proposalHtml({ branding, proposal: { ...booked, nextStep: "Send the logins" } });
   assert.match(custom, /class="notice next-step"/);
   assert.doesNotMatch(custom, /class="nl-only next-step-line"/);
@@ -253,4 +255,29 @@ test("the portal login-sent page says check your email, names the address and li
 test("the portal report table ends its link column at the same edge as the proposal list", async () => {
   const { CLIENT_LOOK_CSS } = await import("../shared/client-look.js");
   assert.match(CLIENT_LOOK_CSS, /\.cl-table :is\(th, td\):last-child \{ padding-inline-end: 0; \}/);
+});
+
+test("client pages: no doubled locked eyebrow, parallel dead-link headings, no repeated client name", async () => {
+  const { clientText } = await import("../shared/client-locale.js");
+  const locked = buildWhiteLabelReportHtml({ branding, locked: true, share: { id: "s1", clientName: "Acme" } });
+  assert.match(locked, /<p class="eyebrow cl-old">Password-protected report<\/p>/);
+  for (const language of ["en", "es", "de", "fr", "ja", "ar"]) {
+    assert.notEqual(clientText(language, "goneTitle"), clientText(language, "proposalNotFound"), language);
+    assert.ok(clientText(language, "proposalBy", { agency: "N" }).includes("N"), language);
+  }
+  assert.equal(clientText("en", "proposalNotFound"), "This proposal isn’t available");
+  const items = [{ title: "Titles", severity: "critical", area: "Content" }];
+  const named = proposalHtml({
+    branding,
+    proposal: { title: "Fix plan for Acme Dental", clientName: "Acme Dental", items, priceCents: 100, currency: "USD" }
+  });
+  assert.match(
+    named,
+    /<span class="cl-old">Prepared for Acme Dental by Northlight[^<]*<\/span><span class="nl-only">Prepared by Northlight[^<]*<\/span>/
+  );
+  const plain = proposalHtml({
+    branding,
+    proposal: { title: "Plan", clientName: "Acme Dental", items, priceCents: 100, currency: "USD" }
+  });
+  assert.match(plain, /<p class="client-line">Prepared for Acme Dental by Northlight[^<]*<\/p>/);
 });

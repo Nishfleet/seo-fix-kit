@@ -115,7 +115,7 @@ function sparkline(scores) {
         `${((index / (values.length - 1)) * width).toFixed(1)},${(height - ((value - min) / (max - min || 1)) * height).toFixed(1)}`
     )
     .join(" ");
-  return `<div class="cl-trend"><span class="cl-label" aria-hidden="true">Score over the last ${values.length} reports</span><svg class="cl-spark" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Score over the last ${values.length} reports: ${values.join(", ")}"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg></div>`;
+  return `<div class="cl-trend"><span class="cl-label" aria-hidden="true">Score trend</span><svg class="cl-spark" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Score over the last ${values.length} reports: ${values.join(", ")}"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg></div>`;
 }
 
 function missingNote(audits, shown) {

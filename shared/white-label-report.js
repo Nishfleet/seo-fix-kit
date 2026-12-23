@@ -130,7 +130,7 @@ export function buildWhiteLabelReportHtml({
         <main class="shell locked-shell">
           ${brandHeader(cleanBrand, t)}
           <section class="cover locked-cover">
-            <p class="eyebrow">${escapeHtml(t("lockedEyebrow"))}</p>
+            <p class="eyebrow cl-old">${escapeHtml(t("lockedEyebrow"))}</p>
             <h1>${escapeHtml(t("lockedTitle", { name: clientName || t("thisReport") }))}</h1>
             <p>${escapeHtml(t("lockedIntro"))}</p>
             <form class="password-form" action="/r/${escapeHtml(encodeURIComponent(shareId))}/unlock" method="post">

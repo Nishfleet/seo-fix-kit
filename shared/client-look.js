@@ -120,7 +120,6 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .cl-table :is(th, td):last-child { padding-inline-end: 0; }
   ${N} .cl-trend { justify-items: start; }
   ${N} .cl-sev { text-transform: capitalize; }
-  ${N} .next-step-line { color: var(--ink); font-weight: 600; margin: 16px 0 0; }
   ${N} .cl-message .notice { background: none; border: 0; padding: 0; }
   ${N} .cl-message p.cl-again { font-size: 14px; margin-top: 16px; }
   ${N} .cl-hidden { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; width: 1px; }
@@ -158,4 +157,6 @@ export const CLIENT_LOOK_CSS = `<style>
     ${N} .proposal-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     ${N} .metric { border-inline-start: 0; padding: 10px 0; }
   }
+  ${N} .actions:has(.cl-book-by) { column-gap: 12px; }
+  ${N} .cl-book-by { color: var(--muted); font-size: 14px; }
 </style>`;

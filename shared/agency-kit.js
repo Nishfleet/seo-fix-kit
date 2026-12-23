@@ -220,7 +220,7 @@ function nextStepHtml(proposal, booking, t, locale) {
   const box = (extra) =>
     `<div class="notice next-step${extra}" role="note"><p class="eyebrow">${escapeHtml(t("nextStep"))}</p><p class="next-step-text"><strong>${escapeHtml(step)}</strong></p>${date ? `<p>${dateLine}</p>` : ""}</div>`;
   if (!booking || String(proposal.nextStep || "").trim()) return box("");
-  return `${box(" cl-old")}${date ? `<p class="nl-only next-step-line">${escapeHtml(t("bookCallBy", { date: newDate }))}</p>` : ""}`;
+  return box(" cl-old");
 }
 
 export function proposalHtml({ proposal, branding = {}, origin = "", locale = null }) {
@@ -232,7 +232,18 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
   const booking = /^https:\/\//i.test(proposal.bookingUrl || "") ? proposal.bookingUrl : "";
   const billing = proposal.billing === "month" ? "billing_month" : "billing_once";
   const severity = (value) => (["critical", "warning", "notice"].includes(value) ? t(`sev_${value}`) : value);
-  const gain = Number(proposal.projectedScore) - Number(proposal.score);
+  const forLine = e("proposalFor", { client, agency: brand.agencyName });
+  const namedInTitle =
+    Boolean(client) &&
+    String(proposal.title || "")
+      .toLowerCase()
+      .includes(String(client).toLowerCase());
+  const bookDay = /^\d{4}-\d{2}-\d{2}$/.test(proposal.nextStepOn || "") ? `${proposal.nextStepOn}T12:00:00Z` : "";
+  const bookTag = locale?.locale || t.language;
+  const bookBy =
+    !proposal.answer && !String(proposal.nextStep || "").trim() && bookDay
+      ? formatClientDate(bookDay, { locale: /^en\b/i.test(bookTag) ? "en-GB" : bookTag, timeZone: "UTC", time: false })
+      : "";
   return page({
     title: t("proposalTitle", { title: proposal.title, client }),
     branding: brand,
@@ -244,7 +255,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       <div>
         <p class="eyebrow cl-old">${e("proposalEyebrow")}</p>
         <h1>${escapeHtml(proposal.title)}</h1>
-        <p class="client-line">${e("proposalFor", { client, agency: brand.agencyName })}</p>${proposal.host ? `<p class="client-line client-host nl-only">${escapeHtml(proposal.host)}</p>` : ""}
+        <p class="client-line">${namedInTitle ? `<span class="cl-old">${forLine}</span><span class="nl-only">${e("proposalBy", { agency: brand.agencyName })}</span>` : forLine}</p>${proposal.host ? `<p class="client-line client-host nl-only">${escapeHtml(proposal.host)}</p>` : ""}
         ${proposal.note ? `<p>${escapeHtml(proposal.note)}</p>` : ""}
       </div>
       <aside class="score-card"><span>${e("scoreAfter")}</span><strong>${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</strong><small>/100</small><span class="nl-only cl-move" aria-hidden="true"><b>${escapeHtml(String(proposal.score ?? 0))}</b><i>→</i><b class="cl-after">${escapeHtml(String(proposal.projectedScore ?? proposal.score ?? 0))}</b></span></aside>
@@ -253,7 +264,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       ${metric(t("scoreToday"), `${proposal.score ?? 0}/100`)}
       ${metric(t("fixesInScope"), items.length)}
       ${metric(t("critical"), items.filter((item) => item.severity === "critical").length)}
-      ${(gain > 0 ? metric(t("scoreGain"), `+${gain}`) : metric(t("price"), formatMoney(proposal.priceCents, proposal.currency))).replace('class="metric', 'class="nl-only metric')}
+      ${metric(t("price"), formatMoney(proposal.priceCents, proposal.currency)).replace('class="metric', 'class="nl-only metric')}
       ${metric(t("site"), proposal.host)}
     </section>
     <section class="section">
@@ -270,7 +281,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       <p class="price"><strong>${escapeHtml(formatMoney(proposal.priceCents, proposal.currency))}</strong><span>${e(billing)}</span></p>
       <p>${e("proposalProof")}</p>
       ${nextStepHtml(proposal, booking, t, locale)}
-      ${booking ? `<p class="actions"><a class="cta" href="${escapeHtml(booking)}" rel="noopener" target="_blank">${e("bookCall")}</a></p>` : `<p class="muted">${e("replyToGoAhead")}</p>`}
+      ${booking ? `<p class="actions"><a class="cta" href="${escapeHtml(booking)}" rel="noopener" target="_blank">${e("bookCall")}</a>${bookBy ? `<span class="nl-only cl-book-by">${e("bookCallBy", { date: bookBy })}</span>` : ""}</p>` : `<p class="muted">${e("replyToGoAhead")}</p>`}
     </section>
     ${proposalFooterHtml(brand, t)}`
   });
