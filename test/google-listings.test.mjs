@@ -2523,11 +2523,13 @@ test("the local markup check reads each page's text once, so a site-wide store l
     rendered: { title: `Page ${i}`, h1s: [`Page ${i}`], bodyText: `${words} page ${i}`, links: [] },
     localSchema: { partnersOnly: true, listed }
   }));
-  const started = performance.now();
+  const started = process.cpuUsage();
   const audit = await buildLocalSeoAudit(
     { url: "https://acme.example/", pages },
     { businessName: "Acme Plumbing", phone: "0113 496 0000", address: "12 Park Row, Leeds LS1 5HD" }
   );
   assert.equal(audit.siteChecks.schema.found, false);
-  assert.ok(performance.now() - started < 1500, `300 pages took ${Math.round(performance.now() - started)} ms`);
+  const { user, system } = process.cpuUsage(started);
+  const ms = Math.round((user + system) / 1000);
+  assert.ok(ms < 1500, `300 pages took ${ms} ms of CPU`);
 });
