@@ -73,6 +73,39 @@ function workerPageScripts() {
   };
 }
 
+// The browser's free-tools script never reads a tool's FAQ or how-to steps (the
+// Worker renders those), so the assets build leaves them out of the catalog.
+function slimToolCatalog() {
+  return {
+    name: "seofixkit-slim-tool-catalog",
+    apply: "build",
+    applyToEnvironment: isClient,
+    transform(code, id) {
+      if (!id.endsWith("shared/free-tools/catalog.js")) return null;
+      const cuts = [];
+      const visit = (node) => {
+        if (!node || typeof node.type !== "string") return;
+        if (
+          node.type === "Property" &&
+          !node.computed &&
+          ["faq", "howTo"].includes(node.key.name) &&
+          node.value.type === "ArrayExpression"
+        )
+          cuts.push(node.value);
+        for (const value of Object.values(node)) {
+          if (Array.isArray(value)) value.forEach(visit);
+          else if (value && typeof value === "object") visit(value);
+        }
+      };
+      visit(this.parse(code));
+      let out = code;
+      for (const node of cuts.sort((a, b) => b.start - a.start))
+        out = out.slice(0, node.start) + "[]" + out.slice(node.end);
+      return { code: out, map: null };
+    }
+  };
+}
+
 // Fill the homepage's empty #root once the assets are written, so `vite build`
 // and `cf build` ship the same prerendered page.
 function prerenderHomepage() {
@@ -144,5 +177,13 @@ function workspaceEarlyStart() {
 // `cf dev` runs `vite`, and the Cloudflare plugin serves the Worker and its
 // local bindings from the same dev server (https://developers.cloudflare.com/cf/projects/).
 export default defineConfig({
-  plugins: [react(), cloudflare(), siteStylesheet(), workerPageScripts(), prerenderHomepage(), workspaceEarlyStart()]
+  plugins: [
+    react(),
+    cloudflare(),
+    siteStylesheet(),
+    workerPageScripts(),
+    slimToolCatalog(),
+    prerenderHomepage(),
+    workspaceEarlyStart()
+  ]
 });

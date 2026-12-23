@@ -54,6 +54,18 @@
     panel.querySelector(".sfk-chat-close").addEventListener("click", () => setOpen(false));
     message.addEventListener("input", showAnswers);
     form.addEventListener("submit", submit);
+    if (location.pathname.startsWith("/beta"))
+      fetch("/api/beta/session", { credentials: "same-origin" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((session) => {
+          const address = session?.userEmail || session?.ownerEmail;
+          if (!address) return;
+          const field = form.elements.email;
+          form.dataset.signedIn = "";
+          field.hidden = field.labels[0].hidden = true;
+          form.querySelector(".sfk-chat-note").textContent = `A person reads every message and replies to ${address}.`;
+        })
+        .catch(() => {});
   }
 
   let opener = null;
@@ -141,17 +153,21 @@
   async function submit(event) {
     event.preventDefault();
     if (!message.value.trim()) {
+      status.classList.add("is-error");
       status.textContent = "Write your question first.";
       message.focus();
       return;
     }
-    if (!form.elements.email.checkValidity() || !form.elements.email.value) {
+    if (!("signedIn" in form.dataset) && (!form.elements.email.checkValidity() || !form.elements.email.value)) {
+      status.classList.add("is-error");
       status.textContent = "Enter your email so we can reply.";
       form.elements.email.focus();
       return;
     }
     const send = form.querySelector(".sfk-chat-send");
-    send.disabled = true;
+    if (send.getAttribute("aria-disabled") === "true") return;
+    send.setAttribute("aria-disabled", "true");
+    status.classList.remove("is-error");
     status.textContent = "Sending\u2026";
     try {
       const response = await fetch("/api/support/messages", {
@@ -172,9 +188,10 @@
       suggestions.replaceChildren();
       status.textContent = "Sent. We\u2019ll reply by email.";
     } catch (error) {
+      status.classList.add("is-error");
       status.textContent = error.message || "That didn\u2019t send. Email support@seofixkit.com instead.";
     } finally {
-      send.disabled = false;
+      send.removeAttribute("aria-disabled");
     }
   }
 })();

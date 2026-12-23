@@ -245,3 +245,20 @@ test("the digest carries one support line, and the metrics stay within their bou
   }
   assert.equal(median([]), null);
 });
+
+test("a signed-in chat message needs no email and is answered at the account's address", async () => {
+  const { db, call } = world();
+  const missing = await call("/api/support/messages", {
+    method: "POST",
+    body: { message: "Where is my report?", timeToSubmitMs: 9000 }
+  });
+  assert.equal(missing.status, 400);
+  const posted = await call("/api/support/messages", {
+    method: "POST",
+    headers: signIn(db, "member@acme.dev"),
+    body: { message: "Where is my report?", timeToSubmitMs: 9000 }
+  });
+  assert.equal(posted.status, 200);
+  const [row] = db.rows("SELECT * FROM support_messages");
+  assert.equal(row.email, "member@acme.dev");
+});

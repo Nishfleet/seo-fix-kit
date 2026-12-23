@@ -2033,4 +2033,122 @@ test.describe("new public look", () => {
     await expect(gains.first()).toBeVisible();
     expect(await gains.first().evaluate((node) => getComputedStyle(node).whiteSpace)).toBe("nowrap");
   });
+
+  test.describe("round 16", () => {
+    test.use({ allowFailedRequests: true });
+
+    test("once the home page falls back to the old page, a late script doesn't swap it out", async ({ page }) => {
+      let release;
+      const held = new Promise((resolve) => (release = resolve));
+      await page.route(/\/assets\/NewHomePage-[^/]*\.js$/, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto("/?look=new", { waitUntil: "domcontentloaded" });
+      await page.evaluate(() => document.documentElement.setAttribute("data-boot", "old"));
+      release();
+      await expect(page.locator("#root > .landing, #root .landing").first()).toBeVisible();
+      await page.waitForTimeout(500);
+      await expect(page.locator(".nh")).toHaveCount(0);
+    });
+
+    test("a redirect check that fails on our side doesn't blame the address", async ({ page }) => {
+      let calls = 0;
+      await page.route("**/api/tools/live", (route) => {
+        calls += 1;
+        return route.fulfill({ status: 500, json: { error: "Something broke on our side." } });
+      });
+      await page.goto("/tools/redirect-checker?look=new");
+      const field = page.getByLabel("Page URL");
+      await field.fill("");
+      await page.locator("[data-tool-run]").click();
+      await expect(page.locator(".tool-field-error")).toBeVisible();
+      expect(calls).toBe(0);
+      await field.fill("https://example.com/old");
+      await page.locator("[data-tool-run]").click();
+      await expect(page.locator("[data-tool-output]")).toContainText("Something broke on our side.");
+      await expect(field).not.toHaveAttribute("aria-invalid", "true");
+      expect(calls).toBe(1);
+    });
+
+    test("chat Send keeps focus and shows its error as an error", async ({ page, isMobile }) => {
+      test.skip(isMobile, "desktop chat");
+      await page.route("**/api/support/messages", (route) =>
+        route.fulfill({ status: 500, json: { error: "That didn’t send." } })
+      );
+      await page.goto("/support?look=new");
+      await page.locator("#sfk-chat .sfk-chat-toggle").click();
+      await page.locator("#sfk-chat-message").fill("Does the audit cover PDFs?");
+      await page.locator("#sfk-chat-email").fill("someone@example.com");
+      const send = page.locator("#sfk-chat .sfk-chat-send");
+      await send.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#sfk-chat .sfk-chat-status")).toHaveClass(/is-error/);
+      await expect(send).toBeFocused();
+    });
+  });
+
+  test("integration search covers every group and says how many match", async ({ page }) => {
+    await page.goto("/integrations?look=new");
+    const chips = page.locator(".group-chips button");
+    await chips.nth(1).click();
+    await expect(page.locator(".list-filter [role='status']")).toHaveText(/: \d+ integrations?$/);
+    await page.locator(".list-filter input").fill("shopify");
+    await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
+    const visible = await page.locator("main [data-filter-item]:visible").count();
+    expect(visible).toBeGreaterThan(0);
+    await expect(page.locator(".list-filter [role='status']")).toHaveText(new RegExp(`^${visible} match`));
+  });
+
+  test("an empty /check doesn't scroll the page when the form is already in view", async ({ page, isMobile }) => {
+    test.skip(isMobile, "desktop viewport");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/check?look=new");
+    await page.locator("#url-input").press("Enter");
+    await expect(page.locator("#url-field-error")).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test("on phones the chat shows where pages point to it, and stays out of the way elsewhere", async ({
+    page,
+    isMobile
+  }) => {
+    test.skip(!isMobile, "phones");
+    await page.goto("/support?look=new");
+    await expect(page.locator("#sfk-chat .sfk-chat-toggle")).toBeVisible();
+    await page.goto("/pricing?look=new");
+    await page.waitForFunction(() => document.querySelector("#sfk-chat"));
+    await expect(page.locator("#sfk-chat .sfk-chat-toggle")).toBeHidden();
+  });
+
+  test("related article links are a full tap target on phones", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/docs/first-audit?look=new");
+    const link = page.locator("main .related-list > li > a").first();
+    expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(40);
+  });
+
+  test("a score gain on the sample report stays on its label's line at 320px", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto("/demo?look=new");
+    const items = page.locator(".demo-focal-steps li:has(strong)");
+    await expect(items.first()).toBeVisible();
+    for (const item of await items.all()) {
+      const gap = await item.evaluate((node) => {
+        const label = node.querySelector("span").getClientRects();
+        const last = label[label.length - 1];
+        const gain = node.querySelector("strong").getBoundingClientRect();
+        return Math.abs(gain.top - last.top) < 4 ? gain.left - last.right : 0;
+      });
+      expect(gap).toBeLessThan(12);
+    }
+  });
+
+  test("the free-tools script leaves the FAQ to the page", async ({ page, request }) => {
+    const script = await (await request.get("/tools.js")).text();
+    expect(script).not.toContain("What happens to the URL I enter");
+    await page.goto("/tools/redirect-checker?look=new");
+    await expect(page.locator("main")).toContainText("What happens to the URL I enter");
+  });
 });

@@ -42,7 +42,7 @@
           var boot = document.documentElement;
           boot.setAttribute("data-boot", "new");
           var unboot = function () {
-            if (!document.querySelector(".nh")) boot.removeAttribute("data-boot");
+            if (!document.querySelector(".nh")) boot.setAttribute("data-boot", "old");
           };
           addEventListener(
             "error",
