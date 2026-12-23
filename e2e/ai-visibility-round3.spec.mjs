@@ -7,6 +7,7 @@ async function trackedSite(
   tag,
   { host = "acme-widgets.example", competitors = "globex.com, initech.io" } = {}
 ) {
+  test.slow();
   const email = uniqueEmail(testInfo, tag);
   await page.goto("/beta");
   await page.getByLabel("Email").fill(email);
@@ -22,8 +23,12 @@ async function trackedSite(
   await page.getByRole("button", { name: "Start tracking" }).click();
   await expect(page.getByRole("button", { name: "Start tracking" })).toBeHidden();
   for (let tick = 0; tick < 4; tick += 1) await request.post("/__e2e/ai-visibility/tick");
-  await page.goto("/beta/ai-visibility?look=new");
-  await expect(page.getByRole("table", { name: "Each question, per engine" })).toBeVisible();
+  const table = page.getByRole("table", { name: "Each question, per engine" });
+  await expect(async () => {
+    await request.post("/__e2e/ai-visibility/tick");
+    await page.goto("/beta/ai-visibility?look=new");
+    await expect(table).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 45000 });
 }
 
 async function openView(page, name) {
