@@ -50,6 +50,12 @@ test("robots.txt answering 503 stops the crawl after the start page", async () =
   assert.ok(!report.warnings.some((w) => w.title === "robots.txt kept some pages out of this audit"));
 });
 
+test("robots.txt answering 429 stops the crawl after the start page, as Google does", async () => {
+  const report = await audit({ status: 429, body: "Too many requests" });
+  assert.deepEqual(crawledPaths(report), ["/"]);
+  assert.match(stoppedWarning(report)?.body || "", /HTTP 429/);
+});
+
 test("robots.txt that never answers stops the crawl after the start page", async () => {
   const report = await audit({ drop: true });
   assert.deepEqual(crawledPaths(report), ["/"]);

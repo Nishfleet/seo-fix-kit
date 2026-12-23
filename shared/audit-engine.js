@@ -661,7 +661,7 @@ export function createAuditEngine({
     if (robotsSkipped.size && robotsUnreachable(robots)) {
       report.warnings.push({
         title: "robots.txt could not be read, so this audit stopped at the start page",
-        body: `${robotsStatusText(robots)}, and a crawler must then treat the whole site as off-limits (RFC 9309), so we audited only the page you entered and left ${robotsSkipped.size} linked ${robotsSkipped.size === 1 ? "page" : "pages"} out. Google does the same and stops crawling the site.`,
+        body: `${robotsStatusText(robots)}, and a crawler must then treat the whole site as off-limits (RFC 9309, and Google for a 429), so we audited only the page you entered and left ${robotsSkipped.size} linked ${robotsSkipped.size === 1 ? "page" : "pages"} out. Google does the same and stops crawling the site.`,
         detail: "Make /robots.txt answer 200 with your rules, or 404 if you have none, then run the audit again."
       });
     } else if (robotsSkipped.size) {

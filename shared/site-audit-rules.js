@@ -27,11 +27,13 @@ export function robotsRules(robots = {}) {
   }
 }
 
-/** @description True when robots.txt answered 5xx or never answered, which RFC 9309 section 2.3.1.3 reads as a full disallow. */
+/** @description True when robots.txt answered 5xx or never answered, which RFC 9309 section 2.3.1.3 reads as a full disallow,
+ * or answered 429: the site is asking crawlers to back off, and Google treats it like a 5xx, so the report shows what Google
+ * would see. */
 export function robotsUnreachable(robots) {
   if (!robots) return true;
   const status = Number(robots.status) || 0;
-  return status >= 500 || (!robots.ok && !status);
+  return status >= 500 || status === 429 || (!robots.ok && !status);
 }
 
 export function robotsAllows(rules, url) {
