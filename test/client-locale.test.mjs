@@ -162,6 +162,17 @@ test("an Arabic client gets an RTL portal, report and invite email", async () =>
   assert.ok(!login.html.includes(emailPasteLinkLine()), "no English button line in the sign-in email");
 });
 
+test("an expired portal sign-in link tells the client to enter their email for a new one, in every language", () => {
+  assert.equal(clientText("en", "linkExpired"), "That link expired. Enter your email to get a new one.");
+  const english = clientText("en", "linkExpired");
+  for (const language of Object.keys(CLIENT_LANGUAGES)) {
+    const line = clientText(language, "linkExpired");
+    assert.ok(line && !/Ask for a new one/.test(line), language);
+    const translated = clientText(language, "inviteCta") !== clientText("en", "inviteCta");
+    if (translated) assert.notEqual(line, english, language);
+  }
+});
+
 test("portal invite and sign-in emails use the agency colour, and sign-in opens with a heading", async () => {
   const { db, env, call, sent } = portalWorld();
   db.insert("report_branding", {

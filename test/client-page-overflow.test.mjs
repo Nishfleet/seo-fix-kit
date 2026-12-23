@@ -11,9 +11,12 @@ test("client pages keep the logo initials readable and long domains inside their
     report: { url: "https://brightsmilefamilydental.example/", score: 71 }
   });
   assert.match(report, /\.brand-lockup \.brand-logo \{ color: #fff;/);
-  assert.match(report, /<h1 class="long-title">brightsmilefamilydental\.<wbr>example<\/h1>/);
+  assert.match(
+    report,
+    /<h1 class="long-title" data-domain style="--cl-len: 31">brightsmilefamilydental\.<wbr>example<\/h1>/
+  );
   const short = buildWhiteLabelReportHtml({ branding, report: { url: "https://a.example/", score: 71 } });
-  assert.match(short, /<h1>a\.<wbr>example<\/h1>/);
+  assert.match(short, /<h1 data-domain style="--cl-len: 9">a\.<wbr>example<\/h1>/);
   const proposal = proposalHtml({
     branding,
     proposal: { title: "Plan", host: "brightsmilefamilydental.example", items: [], priceCents: 100, score: 71 }
