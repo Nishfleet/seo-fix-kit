@@ -58,6 +58,8 @@ test("the client email is branded, names the change and never mentions SEO Fix K
   });
   assert.equal(message.subject, "client.example SEO report: score 81 (up 6)");
   assert.match(message.text, /^Hi Sam,/);
+  assert.match(message.text, /^Hi Sam,\n\n\S/, "plain-text paragraphs are separated by a blank line");
+  assert.doesNotMatch(message.text, /\.\n[A-Z0-9]/);
   assert.match(message.text, /3 problems fixed since the last report/);
   assert.match(message.text, /2 problems still open/);
   assert.match(message.html, /Sent by Bright Agency/);

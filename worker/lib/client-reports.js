@@ -178,7 +178,7 @@ export function buildClientReportEmail({
     emailFootnote(sentBy, { unsubscribeUrl, unsubscribeLabel: t("stopReports") })
   ].join("");
   const text = [
-    ...lines,
+    lines.join("\n\n"),
     ...summaryParts.text,
     "",
     `${t("openTheReport")}: ${shareUrl}`,

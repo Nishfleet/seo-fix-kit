@@ -61,6 +61,7 @@ const PLAN_NAMES = { [OFFER_KEYS.MONITORING]: "Pro", [OFFER_KEYS.AGENCY_WORKSPAC
 
 function render({
   eyebrow,
+  eyebrowTone = "accent",
   headline,
   paragraphs,
   bullets = [],
@@ -85,7 +86,7 @@ function render({
     details: details.map(([label, value]) => [t(label), value])
   };
   const html = [
-    emailEyebrow(t(eyebrow)),
+    emailEyebrow(t(eyebrow), eyebrowTone),
     emailHeading(copy.headline),
     detailsFirst ? emailDetails(copy.details) : "",
     ...copy.paragraphs.map((text) => emailText(text)),
@@ -98,10 +99,11 @@ function render({
     copy.headline,
     "",
     ...(detailsFirst && copy.details.length ? [...copy.details.map(([label, value]) => `${label}: ${value}`), ""] : []),
-    ...copy.paragraphs,
+    ...copy.paragraphs.flatMap((text, index) => (index ? ["", text] : [text])),
     ...(!detailsFirst && copy.details.length
       ? ["", ...copy.details.map(([label, value]) => `${label}: ${value}`)]
       : []),
+    ...(copy.bullets.length ? [""] : []),
     ...copy.bullets.map(([title, detail], index) => `- ${numbered ? `${index + 1}. ` : ""}${title} ${detail}`),
     "",
     `${copy.label}: ${cta.href}`,
@@ -257,6 +259,7 @@ function buildPaymentFailed({
   const body = render({
     t,
     eyebrow: followUpDay ? "Reminder" : "Action needed",
+    eyebrowTone: "bad",
     headline: subject,
     paragraphs: [
       shopify
@@ -318,6 +321,7 @@ function buildRecovered({
           ["Amount", priceLabel({ amountMinor, currency }, t)],
           ["Paid on", dateLabel(paidAt, t)]
         ].filter(([, value]) => value),
+    detailsFirst: true,
     cta: { href: `${appOrigin}/beta`, label: "Open my dashboard" },
     why: "You get this once, to confirm your plan is on again."
   });
@@ -389,19 +393,23 @@ function buildRenewalNotice({
     ? `Your yearly ${name} plan renews on ${on}`
     : `Your monthly ${name} plan renews automatically`;
   const cost = priceLabel({ amount, amountMinor, currency }, t);
-  const price = cost ? t(`${cost} (plus any tax shown at checkout)`) : t("the price shown under Billing");
   const body = render({
     t,
     eyebrow: "Renewal notice",
     headline: subject,
     paragraphs: [
       yearly
-        ? `Your ${name} plan renews automatically on ${on} for ${price}, for another year.`
-        : on
-          ? `Your ${name} plan renews every month for ${price}. The next renewal is on ${on}.`
-          : `Your ${name} plan renews every month for ${price}.`,
+        ? `Your ${name} plan renews automatically for another year.`
+        : cost
+          ? `Your ${name} plan renews automatically every month.`
+          : `Your ${name} plan renews automatically every month, for the price shown under Billing.`,
       "To stop it renewing, open Billing and choose Cancel plan. It takes one step and you keep the plan until the end of the period you paid for."
     ],
+    details: [
+      ["Amount", cost ? t(`${cost} (plus any tax shown at checkout)`) : ""],
+      ["Renews on", on]
+    ].filter(([, value]) => value),
+    detailsFirst: true,
     cta: { href: `${appOrigin}/beta/billing`, label: "Review or cancel my plan" },
     why: yearly
       ? "You get this before each yearly renewal, as automatic-renewal laws require."
