@@ -162,8 +162,14 @@ alert means: open the matching runbook above.
 
 ## Alerts
 
-`sendUrgentOpsAlerts` runs every 15 minutes and sends each condition at most
-once a day, by email and by push when set:
+`sendUrgentOpsAlerts` runs every 15 minutes and treats each condition as an
+episode (`worker/lib/ops-alerts.js`, rows in `ops_digest_runs` with
+`alert_kind` `open` or `resolved`): one alert when it starts, nothing more
+while it holds, however many days that is, and one `Resolved: ...` line when
+it clears, sent only if the opening alert got through. A send that throws, or
+that nothing carried, is retried on the next run, up to 3 attempts
+(`ALERT_MAX_ATTEMPTS`). The same condition coming back later is a new
+episode and alerts again. Alerts go by email and by push when set:
 
 - `ALERT_NTFY_URL`: an ntfy topic URL (`https://ntfy.sh/<long-random-topic>`,
   free; subscribe to the topic in the ntfy phone app). The topic name is the

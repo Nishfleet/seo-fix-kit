@@ -44,6 +44,7 @@ import { pushAlertTargets, sendPushAlert } from "../lib/push-alerts.js";
 import { opsTokenValid, reliabilityAlerts, reliabilityDigest, scheduledJobsSummary } from "../lib/reliability.js";
 import { DEFAULT_INVITE_TTL_DAYS, randomInviteCode } from "./access.js";
 import { summarizeIssuePatterns } from "./reports.js";
+import { syncAlertEpisodes } from "../lib/ops-alerts.js";
 import {
   FIX_PACK_OFFER,
   dodoConfigMissing,
@@ -862,7 +863,6 @@ async function sendUrgentOpsAlerts(env) {
   const emailReady = Boolean(adminEmail && isEmailConfigured(env));
   if (!emailReady && !pushAlertTargets(env).length) return;
   const now = new Date().toISOString();
-  const today = now.slice(0, 10);
   const [webhookErrors24h, notificationErrors, failedJobsHour, overduePaid, stuckQueued, serverErrorsHour] =
     await Promise.all([
       countRows(env, "dodo_webhook_events", "status = 'error' AND last_received_at >= ?", [
@@ -933,38 +933,7 @@ async function sendUrgentOpsAlerts(env) {
     }))
   );
 
-  for (const condition of conditions) {
-    const alertKey = `alert:${condition.key}:${today}`;
-    const inserted = await env.WAITLIST_DB.prepare(
-      `INSERT OR IGNORE INTO ops_digest_runs (digest_key, status, summary_json, sent_at, error, created_at, updated_at)
-        VALUES (?, 'running', '', '', '', ?, ?)`
-    )
-      .bind(alertKey, now, now)
-      .run();
-    if (inserted?.meta?.changes === 0) continue;
-    try {
-      const { pushed, emailed, emailSkipped } = await deliverOpsAlert(env, condition.line);
-      if (!emailed) {
-        await env.WAITLIST_DB.prepare(
-          `UPDATE ops_digest_runs SET status = ?, error = ?, updated_at = ? WHERE digest_key = ?`
-        )
-          .bind(pushed ? "sent" : "skipped", emailSkipped, new Date().toISOString(), alertKey)
-          .run();
-        continue;
-      }
-      await env.WAITLIST_DB.prepare(
-        `UPDATE ops_digest_runs SET status = 'sent', sent_at = ?, updated_at = ? WHERE digest_key = ?`
-      )
-        .bind(new Date().toISOString(), new Date().toISOString(), alertKey)
-        .run();
-    } catch (error) {
-      await env.WAITLIST_DB.prepare(
-        `UPDATE ops_digest_runs SET status = 'error', error = ?, updated_at = ? WHERE digest_key = ?`
-      )
-        .bind(String(error?.message || "Alert failed.").slice(0, 1000), new Date().toISOString(), alertKey)
-        .run();
-    }
-  }
+  await syncAlertEpisodes(env, conditions, (line) => deliverOpsAlert(env, line));
 }
 
 async function sendDailyOpsDigest(env) {
