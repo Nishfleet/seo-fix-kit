@@ -7136,6 +7136,11 @@
   padding: 24px;
 }
 
+.app-card.is-chosen-plan {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
 .report-layout :is(section, aside, article)[class*="-panel"] :is(section, aside, article)[class*="-panel"] {
   background: var(--surface-sunken);
   padding: 16px;

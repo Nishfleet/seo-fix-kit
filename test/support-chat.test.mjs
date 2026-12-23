@@ -69,3 +69,46 @@ test("instant answers are public and cacheable", async () => {
     answers.every((entry) => entry.question && entry.answer && entry.link.startsWith("/") && entry.keywords.length)
   );
 });
+
+test("a chat message keeps its line breaks in the stored message and the support email", async () => {
+  const { env, sent, post } = world();
+  const typed = "Hi,\r\n\r\n\r\nMy report shows:\n  - no title\n\tand a slow page\u0007.";
+  assert.equal((await post({ ...message, message: typed })).status, 200);
+  const row = await env.WAITLIST_DB.prepare("SELECT message FROM support_messages").first();
+  assert.equal(row.message, "Hi,\n\nMy report shows:\n- no title\nand a slow page .");
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].text, /^Hi,\n\nMy report shows:\n- no title\n/);
+  assert.match(sent[0].html, /Hi,<br \/><br \/>My report shows:<br \/>- no title<br \/>and a slow page/);
+  assert.equal(sent[0].subject, "Chat: Hi, My report shows: - no title and a slow page .");
+  assert.doesNotMatch(sent[0].subject, /\n/);
+});
+
+test("a chat message that leaves out how long the form took is treated as a bot", async () => {
+  const { env, sent, post } = world();
+  const { timeToSubmitMs, ...withoutTiming } = message;
+  assert.equal(timeToSubmitMs, 9000);
+  assert.equal((await post(withoutTiming)).status, 200);
+  assert.equal((await post({ ...message, timeToSubmitMs: 0 })).status, 200);
+  assert.equal((await post({ ...message, timeToSubmitMs: -5 })).status, 200);
+  const { count } = await env.WAITLIST_DB.prepare("SELECT COUNT(*) AS count FROM support_messages").first();
+  assert.equal(count, 0);
+  assert.equal(sent.length, 0);
+});
+
+test("past the daily support email cap a chat message is still saved, support gets no email and one flood alert", async () => {
+  const { env, sent, post } = world();
+  const day = new Date().toISOString().slice(0, 10);
+  await env.WAITLIST_DB.prepare("INSERT INTO audit_usage (bucket, count, window_start, updated_at) VALUES (?, ?, ?, ?)")
+    .bind(`support:all-day:${day}`, 200, day, new Date().toISOString())
+    .run();
+  for (const ip of ["198.51.100.21", "198.51.100.22", "198.51.100.23"]) {
+    assert.equal((await post(message, ip)).status, 200);
+  }
+  const { count } = await env.WAITLIST_DB.prepare("SELECT COUNT(*) AS count FROM support_messages").first();
+  assert.equal(count, 3);
+  assert.equal(sent.filter((mail) => mail.subject.startsWith("Chat:")).length, 0);
+  const alerts = sent.filter((mail) => /Support chat flood/.test(mail.subject));
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].to, "support@seofixkit.com");
+  assert.match(alerts[0].subject, /more than 200 messages/);
+});

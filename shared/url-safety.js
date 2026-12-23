@@ -227,7 +227,7 @@ export async function resolvesToPrivateAddress(hostname, fetcher = globalThis.fe
 
 /** @param {unknown} hostname
  * @param {(input: string | URL, init?: RequestInit) => Promise<Response>} [fetcher]
- * @returns {Promise<{ private: boolean, missing: boolean }>}
+ * @returns {Promise<{ private: boolean, missing: boolean, lookupFailed?: true }>}
  */
 export async function lookupHost(hostname, fetcher = globalThis.fetch) {
   const host = normalizeHostname(hostname);
@@ -240,7 +240,10 @@ export async function lookupHost(hostname, fetcher = globalThis.fetch) {
         `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`,
         { headers: { accept: "application/dns-json" } }
       );
-      if (!response?.ok) return { private: true, answered: false, addresses: 0 };
+      if (!response?.ok) {
+        console.error("Private-address DNS lookup failed", type, response?.status ?? "no response");
+        return { private: true, answered: false, addresses: 0, failed: true };
+      }
       const payload = await response.json();
       const addresses = (payload?.Answer || []).filter(
         (/** @type {{ type?: number }} */ answer) => answer?.type === 1 || answer?.type === 28
@@ -254,13 +257,15 @@ export async function lookupHost(hostname, fetcher = globalThis.fetch) {
       };
     } catch (error) {
       console.error("Private-address DNS lookup failed", error);
-      return { private: true, answered: false, addresses: 0 };
+      return { private: true, answered: false, addresses: 0, failed: true };
     }
   });
   const results = await Promise.all(lookups);
+  const privateAnswer = results.some((result) => result.private && !result.failed);
   return {
     private: results.some((result) => result.private),
-    missing: results.every((result) => result.answered && result.addresses === 0)
+    missing: results.every((result) => result.answered && result.addresses === 0),
+    ...(!privateAnswer && results.some((result) => result.failed) ? { lookupFailed: true } : {})
   };
 }
 
