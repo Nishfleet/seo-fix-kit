@@ -8,10 +8,15 @@
 }
 
 :root[data-look="new"] .app-site .site-crumbs a {
-  color: var(--accent);
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] .app-site .site-crumbs a:hover {
+  color: var(--ink);
 }
 
 :root[data-look="new"] .app-site .site-crumbs {
+  font-size: 14px;
   margin-bottom: -4px;
 }
 
@@ -528,4 +533,62 @@
     align-self: center;
     grid-row: 1 / span 2;
   }
+}
+
+/* Round 4. Over the plan's weekly check limit: one amber note above the list that names the sites the worker skips,
+   and those rows' check cell in the same tone. */
+:root[data-look="new"] .nl-sites-over {
+  background: color-mix(in srgb, var(--warn) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  border-radius: 8px;
+  color: var(--ink);
+  display: grid;
+  font-size: 14px;
+  gap: 2px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+}
+
+:root[data-look="new"] .nl-sites-over p {
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-sites-over-title {
+  color: var(--warn-ink);
+  font-weight: 600;
+}
+
+:root[data-look="new"] .nl-table td.nl-sites-paused {
+  color: var(--warn-ink);
+}
+
+:root[data-look="new"] .nl-sites-table th .rl-sort {
+  font-weight: inherit;
+}
+
+/* Verify a site: the three ways stack in one column, so a token gets the full width and copy sits by its label. */
+:root[data-look="new"] .app-site .verification-records {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-look="new"] .app-site .verification-record code {
+  overflow-wrap: anywhere;
+}
+
+/* Site settings: Large crawl is its own row under the weekly check, and Remove reads as a destructive button. */
+:root[data-look="new"] .app-site .site-setting > .site-source {
+  border-top: 0;
+  margin-top: 4px;
+}
+
+:root[data-look="new"] .app-site .site-setting.site-remove > .text-button {
+  background: var(--surface-card);
+  border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--line-1));
+  border-radius: 6px;
+  color: var(--bad);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 32px;
+  padding: 0 12px;
+  width: fit-content;
 }

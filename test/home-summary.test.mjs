@@ -6,6 +6,7 @@ import {
   fixNextFrom,
   homeTitle,
   nextCheckLine,
+  periodPhrase,
   scoreSeries,
   sinceLastCheck,
   weeklyAverage
@@ -56,7 +57,7 @@ test("since the last check lists falls first", () => {
 test("the title leads with a site that fell, with the average in the rest", () => {
   const base = { now: 74, before: 70, checks: 3, sites: 4, period: "over 12 weeks", recent: true, problems: 34 };
   assert.deepEqual(homeTitle({ ...base, falling: [{ host: "orbit.example", drop: 5 }] }), {
-    lead: "orbit.example fell 5 points this week.",
+    lead: "orbit.example fell 5 points since the last check.",
     rest: "Average up 4 points over 12 weeks."
   });
   assert.equal(
@@ -141,7 +142,7 @@ test("a site checked twice in one week is never called a first check", () => {
     falling: fallingSites(TWO_CHECKS_ONE_WEEK)
   });
   assert.notEqual(title.lead, "Your first check is done.");
-  assert.equal(title.lead, "seofixkit.example fell 2 points this week.");
+  assert.equal(title.lead, "seofixkit.example fell 2 points since the last check.");
   assert.equal(
     homeTitle({
       now: 73,
@@ -204,4 +205,15 @@ test("the weekly chart ends on the newest check, not today", () => {
   assert.equal(series.at(-1).at, Date.parse(day(1)));
   assert.equal(series.at(-1).value, 60);
   assert.equal(series.length, 4);
+});
+
+test("the period never claims more weeks than the checks behind it", () => {
+  const dayOf = (value) => new Date(value).toISOString().slice(0, 10);
+  const oneWeek = [{ at: NOW - 7 * 86400000 }, { at: NOW }];
+  assert.equal(periodPhrase(oneWeek, 12, dayOf), "since 2026-12-15");
+  const twelveWeeks = [{ at: NOW - 84 * 86400000 }, { at: NOW }];
+  assert.equal(periodPhrase(twelveWeeks, 12, dayOf), "over 12 weeks");
+  assert.equal(periodPhrase(twelveWeeks, 4, dayOf), "over 4 weeks");
+  assert.equal(periodPhrase([{ at: NOW - 364 * 86400000 }, { at: NOW }], 52, dayOf), "over the year");
+  assert.equal(periodPhrase([{ at: NOW }], 12, dayOf), "");
 });

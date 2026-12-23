@@ -496,7 +496,7 @@
 }
 
 :root[data-look="new"] .nl-home .nl-cols {
-  align-items: stretch;
+  align-items: start;
 }
 
 @media (max-width: 600px) {
@@ -587,13 +587,8 @@
   margin-bottom: 0;
 }
 
-/* Round 3. Both columns end on one line: the focal card grows to the side column's height, the cards under it
-   keep their own height. */
-:root[data-look="new"] .nl-home .nl-cols-main > .nl-home-panel:first-child {
-  flex: 1 0 auto;
-}
-
-:root[data-look="new"] .nl-home .nl-cols-main > .nl-home-panel:not(:first-child) {
+/* Round 4. Each column keeps its own height, so neither card stretches into an empty block. */
+:root[data-look="new"] .nl-home .nl-cols-main > .nl-home-panel {
   flex: none;
 }
 

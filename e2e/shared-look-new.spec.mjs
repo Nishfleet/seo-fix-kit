@@ -118,7 +118,13 @@ test("in the new look empty states are plain text with no dashed frame, and date
   await expect(code).toHaveCSS("white-space", "pre");
 
   await page.goto("/beta/settings/general");
-  await expect(page.locator(".regional-preview strong")).toHaveText(/^\d{1,2} [A-Z][a-z]{2}, \d{2}:\d{2}$/);
+  await expect(page.locator(".regional-preview")).toHaveCount(0);
+  const format = page.getByLabel("Date format in emails");
+  const sample = page.locator(".regional-email-sample strong");
+  await format.selectOption("en-GB");
+  await expect(sample).toHaveText(/^\d{1,2} [A-Z][a-z]{2} \d{4}/);
+  await format.selectOption("en-US");
+  await expect(sample).toHaveText(/^[A-Z][a-z]{2} \d{1,2}, \d{4}/);
 });
 
 test.describe("a missing report", () => {

@@ -487,3 +487,59 @@
   font-size: 13px;
   margin: 4px 0 0;
 }
+
+/* Round 4, new look. The widget preview is one hairline card on the page, not a white card in a tinted well, and its
+   button is drawn as an outline so "Get the widget" stays the one green button on the screen. */
+:root[data-look="new"] .settings-panel .audit-widget-card .audit-widget-preview {
+  background: none;
+  border-radius: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .settings-panel .audit-widget-card .audit-widget-preview-box {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  border-radius: 8px;
+}
+
+:root[data-look="new"] .settings-panel .audit-widget-card .audit-widget-preview-button {
+  background: var(--surface-card);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+}
+
+:root[data-look="new"] .settings-panel .audit-widget-card .audit-widget-preview figcaption {
+  max-width: 340px;
+}
+
+/* Round 4, new look. The new sign-in email sits right under its label at the field width; on a phone the field takes
+   the full width and the button goes under it. */
+:root[data-look="new"] .settings-panel .settings-email-form {
+  display: grid;
+  gap: 6px;
+}
+
+:root[data-look="new"] .settings-panel .settings-email-form .audit-row {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  max-width: 560px;
+}
+
+:root[data-look="new"] .settings-panel .settings-email-form .audit-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  :root[data-look="new"] .settings-panel .settings-email-form .audit-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  :root[data-look="new"] .settings-panel .settings-email-form .audit-row button {
+    align-self: flex-start;
+    margin-inline: 0;
+    width: fit-content;
+  }
+}

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { CrawlBandRows } from "./CrawlBand.jsx";
 import { TrendLine } from "./TrendLine.jsx";
 import { lastCheckChange, toFixOf } from "../../lib/home-summary.js";
@@ -30,10 +29,7 @@ export function SiteRows({
   changeLabel: wanted,
   detailFor
 }) {
-  const [now] = useState(() => Date.now());
-  const latest = unsorted.map((site) => new Date(site.latestAt || 0).getTime()).filter(Boolean);
-  const changeLabel =
-    wanted || (latest.length && now - Math.max(...latest) < 7 * 86400000 ? "This week" : "Last check");
+  const changeLabel = wanted || "Change";
   const sites = worstFirst(unsorted);
   const banded = sites.some(hasPageCounts);
   const per = banded
@@ -53,7 +49,7 @@ export function SiteRows({
       href: hrefFor(site.host),
       pages,
       losing: Number(site.pageStates?.critical) || 0,
-      name: `${site.host}: score ${site.scoreNow}${change == null ? "" : `, ${signed(change)} ${changeLabel === "This week" ? "this week" : "at the last check"}`}, ${count(toFix, "problem")} to fix${pages ? `, ${count(pages, "page")}` : ""}`,
+      name: `${site.host}: score ${site.scoreNow}${change == null ? "" : `, ${signed(change)} since the last check`}, ${count(toFix, "problem")} to fix${pages ? `, ${count(pages, "page")}` : ""}`,
       ...(hasPageCounts(site)
         ? { cells: bandFromCounts({ pages, ...site.pageStates }, small(site) ? 1 : per) }
         : { visual: <TrendLine values={(site.points || []).map((point) => Number(point.score))} /> }),

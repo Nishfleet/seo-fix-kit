@@ -80,6 +80,19 @@ export function scoreSeries(sites, { weeks, now = Date.now() }) {
   return byCheck.length > 1 ? byCheck : weekly;
 }
 
+/** @param {Array<{ at: number }>} series
+ * @param {number} weeks
+ * @param {(value: number) => string} formatDay
+ * @returns {string} "over 12 weeks" only when the data really spans the range; otherwise "since 15 Dec", the day the
+ * data starts, so a span is never longer than the checks behind it.
+ */
+export function periodPhrase(series, weeks, formatDay) {
+  if (series.length < 2) return "";
+  const span = series[series.length - 1].at - series[0].at;
+  if (span >= weeks * 7 * DAY - DAY) return weeks === 52 ? "over the year" : `over ${weeks} weeks`;
+  return `since ${formatDay(series[0].at)}`;
+}
+
 /** @param {Array<{ host: string, points?: Array<{ score: number, issues?: number, createdAt: string }> }>} sites
  */
 export function sinceLastCheck(sites) {
@@ -130,10 +143,10 @@ export function fallingSites(sites) {
     .sort((a, b) => b.drop - a.drop || a.host.localeCompare(b.host));
 }
 
-/** @param {{ now: number | null, before: number | null, checks: number, sites: number, period: string, recent: boolean, problems: number, falling: Array<{ host: string, drop: number }>, reasonFor?: (host: string) => string }} input
+/** @param {{ now: number | null, before: number | null, checks: number, sites: number, period: string, recent?: boolean, problems: number, falling: Array<{ host: string, drop: number }>, reasonFor?: (host: string) => string }} input
  * @returns {{ lead: string, rest: string }}
  */
-export function homeTitle({ now, before, checks, sites, period, recent, problems, falling, reasonFor = () => "" }) {
+export function homeTitle({ now, before, checks, sites, period, problems, falling, reasonFor = () => "" }) {
   if (now == null) return { lead: "Home", rest: "" };
   const value = Math.round(now);
   const counts = `${sites > 1 ? `${many(sites, "site")}, ` : ""}${problems.toLocaleString("en-GB")} to fix.`;
@@ -151,7 +164,7 @@ export function homeTitle({ now, before, checks, sites, period, recent, problems
           : `${subject} held at ${value} ${period}`;
   if (falling.length) {
     const [worst, ...others] = falling;
-    const when = recent ? "this week" : "at the last check";
+    const when = "since the last check";
     const more = others.length ? `${many(others.length, "other site")} fell too. ` : "";
     const reason = reasonFor(worst.host);
     return {

@@ -97,7 +97,7 @@ function SignInEmailCard({ email }) {
         </div>
       </div>
       <form
-        className="developer-webhook-form"
+        className="developer-webhook-form settings-email-form"
         onSubmit={(event) => {
           event.preventDefault();
           if (typed) change.mutate(typed);
@@ -661,7 +661,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                   <h2 id="agency-title">
                     Agency Workspace <HelpLink article="agency-white-label" label="Agency white label" />
                   </h2>
-                  {agencyActive && <Badge tone="good">Active</Badge>}
+                  {agencyActive && !newLook && <Badge tone="good">Active</Badge>}
                 </div>
                 <p className="app-card-text">{agencyOffer.description}</p>
                 {!agencyActive && (
@@ -711,8 +711,10 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
 
             <section className="app-card" aria-labelledby="requests-title">
               <div className="app-card-head">
-                <h2 id="requests-title">Fix Packs</h2>
-                {!requests.length && !pricingUnavailable && <strong className="billing-price">{priceLabel}</strong>}
+                <h2 id="requests-title">{newLook ? "Fix packs" : "Fix Packs"}</h2>
+                {!requests.length && !pricingUnavailable && (
+                  <strong className="billing-price">{newLook ? priceLabel.replace(/\.00\b/, "") : priceLabel}</strong>
+                )}
               </div>
               {requests.length ? (
                 <ul className="site-list">

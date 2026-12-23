@@ -91,8 +91,33 @@ function auditedOnly(accountData, host) {
   return progress ? { host: progress.host, progress } : undefined;
 }
 
-function statusLine(entry, monitoringLocked, formatDay = formatShortDate, short = false) {
+/** @param {any} accountData
+ * @returns {{ limit: number, used: number, paused: any[] }} the weekly checks past the plan's limit. The worker runs
+ * the oldest schedules up to the limit and skips the rest (scheduleWithinPlan), so the newest ones are the paused ones.
+ */
+function weeklyLimit(accountData) {
+  const schedules = accountData?.schedules || [];
+  const monitoring = accountData?.monitoring || {};
+  const limit = Number(monitoring.limit ?? 5);
+  const exempt = accountData?.owner?.accessMode === "founder-override";
+  const ordered = [...schedules].sort(
+    (a, b) =>
+      String(a.createdAt || "").localeCompare(String(b.createdAt || "")) || String(a.id).localeCompare(String(b.id))
+  );
+  return { limit, used: schedules.length, paused: exempt || !limit ? [] : ordered.slice(limit) };
+}
+
+function statusLine(entry, monitoringLocked, formatDay = formatShortDate, short = false, paused = null) {
   if (entry.site && entry.site.status !== "verified") return "Not verified yet";
+  if (entry.schedule && paused) {
+    if (paused.has(entry.schedule))
+      return short ? "Paused, over plan limit" : "Weekly check paused: over your plan’s limit";
+    const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;
+    if (!entry.progress && !entry.schedule.lastRunAt) {
+      if (short) return next ? `First check ${formatDay(next)}` : "First check soon";
+      return next ? `No audit yet · first weekly check on ${formatDay(next)}` : "No audit yet";
+    }
+  }
   if (entry.schedule) {
     const next = entry.schedule.nextRunAt || entry.progress?.nextCheckAt;
     if (short) return next ? `Weekly, next ${formatDay(next)}` : "Weekly";
@@ -176,6 +201,8 @@ function SitesList(props) {
   const unmonitored = sites.filter((site) => site.status === "verified" && !scheduleFor(schedules, site.host));
   const accountsOpen = loaded && /[?&](google|bing|microsoft|openai)=/.test(location.search);
   const newLook = useNewLook();
+  const weekly = weeklyLimit(accountData);
+  const pausedSet = new Set(weekly.paused);
   if (newLook) {
     return (
       <Suspense fallback={null}>
@@ -231,10 +258,11 @@ function SitesList(props) {
             </>
           }
           status={status}
-          statusFor={(entry) => statusLine(entry, monitoringLocked, shortDate, true)}
+          statusFor={(entry) => statusLine(entry, monitoringLocked, shortDate, true, pausedSet)}
           weeklyUsed={
             loaded && !monitoringLocked ? `${schedules.length} of ${monitoring.limit ?? 5} weekly checks used` : ""
           }
+          weeklyOver={loaded && !monitoringLocked ? weekly.paused.map((schedule) => schedule.targetHost) : []}
         />
       </Suspense>
     );
@@ -750,7 +778,17 @@ function SitePage({ host, ...props }) {
       </nav>
       <PageHeader
         title={entry?.host || host}
-        description={entry ? statusLine(entry, monitoringLocked, newLook ? shortDate : formatShortDate) : ""}
+        description={
+          entry
+            ? statusLine(
+                entry,
+                monitoringLocked,
+                newLook ? shortDate : formatShortDate,
+                false,
+                newLook ? new Set(weeklyLimit(accountData).paused) : null
+              )
+            : ""
+        }
         actions={
           entry ? (
             unverified ? (
@@ -813,7 +851,9 @@ function SitePage({ host, ...props }) {
                 type="button"
               >
                 {label}
-                {key === "reports" && counts.reports > 0 && <span className="report-tab-count">{counts.reports}</span>}
+                {key === "reports" && (counts.reports > 0 || (newLook && (noAudit || reportTotal != null))) && (
+                  <span className="report-tab-count">{counts.reports}</span>
+                )}
               </button>
             ))}
           </div>
