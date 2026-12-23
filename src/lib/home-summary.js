@@ -1,5 +1,18 @@
 const DAY = 86400000;
 
+/** @description How many checks a site needs before Home, Sites and a site's page draw its score line. */
+export const TREND_CHECKS = 3;
+
+/** @param {number} checks
+ * @returns {string} the one line every screen shows where a score line will be: what there is so far and the rule
+ * (a line from the third check), worded the same on Home, a first check and a site's page.
+ */
+export function trendWait(checks) {
+  if (checks <= 1) return "One check so far. The trend line shows from the third check.";
+  if (checks === 2) return "Two checks so far. The trend line shows from the third check.";
+  return "The trend line shows from the third check.";
+}
+
 /** @param {{ toFix?: number | null, issuesNow?: number | null } | null | undefined} site */
 export const toFixOf = (site) => Number(site?.toFix ?? site?.issuesNow) || 0;
 
@@ -67,7 +80,8 @@ export function checkCount(sites) {
  */
 export function scoreSeries(sites, { weeks, now = Date.now() }) {
   const weekly = weeklyAverage(sites, { weeks, now });
-  if (weekly.length > 1 || checkCount(sites) < 2) return weekly;
+  const checks = checkCount(sites);
+  if (weekly.length >= Math.min(TREND_CHECKS, checks) || checks < 2) return weekly;
   const start = now - weeks * 7 * DAY;
   const times = [...new Set(sites.flatMap((site) => (site.points || []).map((point) => time(point.createdAt))))]
     .filter((at) => Number.isFinite(at) && at >= start && at <= now)
@@ -77,7 +91,7 @@ export function scoreSeries(sites, { weeks, now = Date.now() }) {
     const value = averageAt(sites, at);
     if (value != null) byCheck.push({ at, value });
   }
-  return byCheck.length > 1 ? byCheck : weekly;
+  return byCheck.length > weekly.length ? byCheck : weekly;
 }
 
 /** @param {Array<{ at: number }>} series
@@ -110,6 +124,33 @@ export function sinceLastCheck(sites) {
       };
     })
     .sort((a, b) => a.score - b.score || String(b.at).localeCompare(String(a.at)));
+}
+
+/** @param {{ points?: Array<unknown>, toFix?: number | null, toFixBefore?: number | null, changes?: { brokeCount?: number, fixedCount?: number } | null }} site
+ * @returns {number | null} how many more problems (or fewer, below 0) the site has than at the check before: the same
+ * unit as its To fix count. Null when the count before isn't known, rather than a count of page instances.
+ */
+export function toFixChange(site) {
+  if ((site?.points || []).length < 2 || site?.toFix == null) return null;
+  if (site.toFixBefore != null) return Number(site.toFix) - Number(site.toFixBefore);
+  const { brokeCount, fixedCount } = site.changes || {};
+  return brokeCount != null && fixedCount != null ? Number(brokeCount) - Number(fixedCount) : null;
+}
+
+/** @param {Array<Parameters<typeof toFixChange>[0]>} sites
+ * @returns {number | null} the change in problems to fix since the last check across every site checked twice, or
+ * null when any of them has no count from before (a partial sum would mislead).
+ */
+export function toFixChangeTotal(sites) {
+  const checked = sites.filter((site) => (site.points || []).length > 1);
+  if (!checked.length) return null;
+  let total = 0;
+  for (const site of checked) {
+    const change = toFixChange(site);
+    if (change == null) return null;
+    total += change;
+  }
+  return total;
 }
 
 /** @param {{ scorePrev?: number | null, scoreNow?: number, points?: Array<{ score: number, createdAt?: string }> }} site
@@ -238,4 +279,38 @@ export function fixNextFrom(sites, fallback = []) {
   );
   const rest = fallback.filter((fix) => !fix.hosts.some((host) => covered.has(bare(host))));
   return [...fromReports, ...rest];
+}
+
+const NO_RANK = 99;
+
+/** @param {HomeFix[]} fixes
+ * @param {(title: string) => string} keyOf groups one problem's titles ("... on /a", "... on /b") under one key.
+ * @returns {Array<HomeFix & { rank: number, low: number, high: number }>} one entry per problem across every site,
+ * counting every site that has it (from each report's whole To fix list, not its first five), ranked by the most
+ * points it is worth on any site (the report's own scoreGain), then by how many sites have it, then by its place in
+ * the reports. `low` and `high`
+ * are the smallest and largest known gain, so a problem worth different points on different sites can say "up to".
+ * When any problem has known points, problems without them are left out rather than listed as blanks.
+ */
+export function rankFixes(fixes, keyOf) {
+  const groups = new Map();
+  for (const fix of fixes) {
+    const key = fix.item.title ? keyOf(fix.item.title) : fix.item.nextActionLabel || fix.item.id;
+    const points = Number(fix.item.points) > 0 ? Number(fix.item.points) : 0;
+    const group = groups.get(key);
+    if (!group) {
+      groups.set(key, { ...fix, hosts: [...fix.hosts], rank: fix.rank ?? NO_RANK, low: points, high: points });
+      continue;
+    }
+    group.count += fix.count;
+    group.rank = Math.min(group.rank, fix.rank ?? NO_RANK);
+    for (const host of fix.hosts) if (!group.hosts.includes(host)) group.hosts.push(host);
+    if (points > group.high) group.item = fix.item;
+    if (points && (!group.low || points < group.low)) group.low = points;
+    group.high = Math.max(group.high, points);
+  }
+  const ranked = [...groups.values()].sort(
+    (a, b) => b.high - a.high || b.hosts.length - a.hosts.length || a.rank - b.rank
+  );
+  return ranked.some((group) => group.high > 0) ? ranked.filter((group) => group.high > 0) : ranked;
 }

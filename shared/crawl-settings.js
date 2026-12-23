@@ -4,24 +4,28 @@ const PATTERN_CHARS = 200;
 const CREDENTIAL_CHARS = 200;
 
 export const CRAWL_USER_AGENTS = {
-  seofixkit: { label: "SEO Fix Kit (default)", value: "" },
+  seofixkit: { label: "SEO Fix Kit (default)", value: "", robotsAgent: "SEOFixKit" },
   "googlebot-smartphone": {
     label: "Googlebot smartphone",
+    robotsAgent: "Googlebot",
     value:
       "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.204 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
   },
   "googlebot-desktop": {
     label: "Googlebot desktop",
+    robotsAgent: "Googlebot",
     value:
       "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/131.0.6778.204 Safari/537.36"
   },
   bingbot: {
     label: "Bingbot",
+    robotsAgent: "bingbot",
     value:
       "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/131.0.0.0 Safari/537.36"
   },
   chrome: {
     label: "Chrome on a laptop",
+    robotsAgent: "*",
     value:
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
   }

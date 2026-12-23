@@ -11,7 +11,16 @@ import { cookieValue, json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { agencyWorkspaceAccessForOwner } from "../lib/offers.js";
 import { hasAgencyExtras, paidFeatureLockedResponse } from "../lib/paid-features.js";
 import { ownerReportRow, reportJsonForRow } from "../lib/report-data.js";
-import { checkQuotaSet, constantTimeEqual, hmacSha256Hex, sha256Hex, requestNetworkHash } from "../lib/security.js";
+import {
+  checkQuotaSet,
+  constantTimeEqual,
+  hmacSha256Hex,
+  releaseQuotaSet,
+  sha256Hex,
+  requestNetworkHash
+} from "../lib/security.js";
+import { newReference } from "../lib/error-pages.js";
+import { logServerError } from "../lib/server-errors.js";
 import {
   cleanReportDomain,
   cleanText,
@@ -422,17 +431,21 @@ async function unlockClientReport(request, env) {
   const parsed = await passwordFromRequest(request);
   if (parsed.error) return clientReportLockedResponse(request, branding, shareView, 400, parsed.error.error);
   const { password } = parsed.data;
-  const quota = await clientReportUnlockQuotaStatus(request, env, share);
-  if (!quota.ok) return clientReportLockedResponse(request, branding, shareView, 429, quota.error);
-  if (!share.password_hash || (await verifyReportSharePassword(password, share.password_hash))) {
-    return new Response("", {
+  const unlocked = async (unlockedShare = share) =>
+    new Response("", {
       status: 303,
       headers: secureHeaders({
         "cache-control": "no-store",
         location: `/r/${encodeURIComponent(share.id)}`,
-        "set-cookie": await clientReportCookie(request, env, share)
+        "set-cookie": await clientReportCookie(request, env, unlockedShare)
       })
     });
+  if (!share.password_hash || (await clientReportUnlocked(request, env, share))) return unlocked();
+  const quota = await clientReportUnlockQuotaStatus(request, env, share);
+  if (!quota.ok) return clientReportLockedResponse(request, branding, shareView, 429, quota.error);
+  if (await verifyReportSharePassword(password, share.password_hash)) {
+    await quota.release();
+    return unlocked(await upgradeLegacySharePassword(env, share, password));
   }
   const reportRow = await env.WAITLIST_DB.prepare(
     `SELECT report_json FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`
@@ -892,7 +905,15 @@ async function renderWorkerWhiteLabelPdf(
     }
     return whiteLabelPdfResponse(pdf, args);
   } catch (error) {
-    return jsonNoStore({ error: error?.message || "PDF export failed." }, 500);
+    const reference = newReference();
+    await logServerError(env, `white-label-pdf (ref ${reference})`, error);
+    return jsonNoStore(
+      {
+        error: `The PDF could not be made right now. Try again in a minute. If it keeps happening, quote reference ${reference}.`,
+        reference
+      },
+      500
+    );
   } finally {
     await browser?.close?.().catch(() => {});
   }
@@ -953,28 +974,62 @@ async function passwordFromRequest(request) {
   return { error: { error: "password must be text.", field: "password" } };
 }
 
+const CLIENT_REPORT_UNLOCK_LIMITS = { network: 10, share: 50 };
+const CLIENT_REPORT_UNLOCK_ERROR = "Too many wrong password attempts for this report link. Try again in an hour.";
+
+/** @description Counts a password attempt against the link before it is checked. Only wrong passwords stay counted:
+ * the caller releases the count when the password is right. The per-link cap only stops networks that have already
+ * guessed wrong this hour, so strangers guessing cannot lock the client out.
+ * @returns {Promise<{ ok: true, release: () => Promise<void> } | { ok: false, error: string, resetAt: string }>}
+ */
 async function clientReportUnlockQuotaStatus(request, env, share = {}) {
   const hour = hourWindow(new Date());
   const ipHash = await requestNetworkHash(request, env);
   const shareKey = String(share.id || "")
     .replace(/[^a-f0-9-]/gi, "")
     .slice(0, 40);
-  return checkQuotaSet(env, [
-    {
-      bucket: `client-report-unlock:ip:${hour.key}:${shareKey}:${ipHash}`,
-      limit: 10,
-      windowStart: hour.key,
-      resetAt: hour.resetAt,
-      error: "Too many wrong password attempts for this report link. Try again in an hour."
-    },
-    {
-      bucket: `client-report-unlock:share:${hour.key}:${shareKey}`,
-      limit: 50,
-      windowStart: hour.key,
-      resetAt: hour.resetAt,
-      error: "Too many wrong password attempts for this report link. Try again in an hour."
-    }
-  ]);
+  const quotaCheck = (bucket, limit) => ({
+    bucket,
+    limit,
+    windowStart: hour.key,
+    resetAt: hour.resetAt,
+    error: CLIENT_REPORT_UNLOCK_ERROR
+  });
+  const networkCheck = quotaCheck(
+    `client-report-unlock:ip:${hour.key}:${shareKey}:${ipHash}`,
+    CLIENT_REPORT_UNLOCK_LIMITS.network
+  );
+  const shareBucket = `client-report-unlock:share:${hour.key}:${shareKey}`;
+  const network = await checkQuotaSet(env, [networkCheck]);
+  if (!network.ok) return network;
+  const counted = await env.WAITLIST_DB.prepare(`SELECT count FROM audit_usage WHERE bucket = ? LIMIT 1`)
+    .bind(networkCheck.bucket)
+    .first();
+  const guessedWrongBefore = Number(counted?.count || 0) > 1;
+  const shareCheck = quotaCheck(
+    shareBucket,
+    guessedWrongBefore ? CLIENT_REPORT_UNLOCK_LIMITS.share : Number.MAX_SAFE_INTEGER
+  );
+  const shared = await checkQuotaSet(env, [shareCheck]);
+  if (!shared.ok) {
+    await releaseQuotaSet(env, [networkCheck]);
+    return shared;
+  }
+  return { ok: true, release: () => releaseQuotaSet(env, [networkCheck, shareCheck]) };
+}
+
+/** @description Rehashes a share password still stored as unsalted SHA-256 with the PBKDF2 scheme new passwords use,
+ * once the right password has been typed. Returns the share as it is now stored.
+ */
+async function upgradeLegacySharePassword(env, share, password) {
+  if (String(share.password_hash || "").startsWith("pbkdf2$")) return share;
+  const passwordHash = await hashReportSharePassword(password);
+  const saved = await env.WAITLIST_DB.prepare(
+    `UPDATE report_share_links SET password_hash = ? WHERE id = ? AND password_hash = ?`
+  )
+    .bind(passwordHash, share.id, share.password_hash)
+    .run();
+  return Number(saved?.meta?.changes || 0) === 1 ? { ...share, password_hash: passwordHash } : share;
 }
 
 async function hashReportSharePassword(password = "") {
