@@ -145,6 +145,7 @@ pip install seofixkit           # Python, standard library only</code></pre>
         <p>${prose(tag.description)}</p>
         ${operations
           .filter((operation) => operation.tags?.[0] === tag.name)
+          .sort((a, b) => /\/looker\//.test(a.path) - /\/looker\//.test(b.path))
           .map((operation) => operationHtml(operation, origin))
           .join("")}
       </section>`

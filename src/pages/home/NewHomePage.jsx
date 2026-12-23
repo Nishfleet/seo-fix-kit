@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { SiteFooter, SiteHeader } from "../../components/SiteChrome.jsx";
 import { usePaywallPlans } from "../../lib/paywall.js";
 import { queryKeys } from "../../lib/queries.js";
@@ -79,7 +79,38 @@ export function NewHomePage() {
     document.title = "SEO Fix Kit: Google and AI search audit that checks its work";
     const root = document.documentElement;
     root.dataset.theme = "light";
+    const invalid = (event) => {
+      const input = event.target;
+      if (input.id !== "email" || !input.closest("#get-started")) return;
+      event.preventDefault();
+      const row = input.closest(".landing-form-row");
+      let note = document.getElementById("email-error");
+      if (!note) {
+        note = document.createElement("p");
+        note.className = "field-error";
+        note.id = "email-error";
+        note.setAttribute("role", "alert");
+        row.after(note);
+        input.addEventListener(
+          "input",
+          () => {
+            note.remove();
+            input.removeAttribute("aria-invalid");
+            input.removeAttribute("aria-describedby");
+          },
+          { once: true }
+        );
+      }
+      note.textContent = input.value
+        ? "Enter a full email address, like you@company.com."
+        : "Enter your email address to get a sign-in link.";
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", "email-error");
+      input.focus();
+    };
+    document.addEventListener("invalid", invalid, true);
     return () => {
+      document.removeEventListener("invalid", invalid, true);
       delete root.dataset.theme;
     };
   }, []);
@@ -192,8 +223,8 @@ export function NewHomePage() {
                 {plans.data?.teaser === false ? "Audits are free. Fix files are paid." : "Free to find. Pay to fix."}
               </h2>
               <p className="home-also">
-                Paid plans add weekly reruns, an uptime check every 15 minutes with an email if a site goes down, and an
-                API with webhooks.
+                Pro and Agency Workspace add weekly reruns and an uptime check every 15 minutes, with an email if a site
+                goes down. Every account gets the API and webhooks.
               </p>
               <a className="link-arrow" href="/pricing">
                 Compare plans <span className="arrow">→</span>
@@ -249,9 +280,17 @@ export function NewHomePage() {
 }
 
 function AccessSent({ accessUrl, email, onReset }) {
+  const title = useRef(null);
+  useEffect(() => title.current?.focus(), []);
+  const reset = () => {
+    onReset();
+    setTimeout(() => document.getElementById("email")?.focus());
+  };
   return (
     <div className="landing-form access-sent" id="get-started" role="status">
-      <p className="access-sent-title">Check your inbox</p>
+      <p className="access-sent-title" ref={title} tabIndex={-1}>
+        Check your inbox
+      </p>
       <p>
         We sent a sign-in link and a code to <strong>{email}</strong>. The link expires in 15 minutes.
       </p>
@@ -265,7 +304,7 @@ function AccessSent({ accessUrl, email, onReset }) {
             Enter the code instead
           </a>
         )}
-        <button className="inline-link" onClick={onReset} type="button">
+        <button className="inline-link" onClick={reset} type="button">
           Use a different email
         </button>
       </p>

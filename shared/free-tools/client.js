@@ -137,8 +137,9 @@ function wireTool(root, tool) {
     }
     const button = form.querySelector("[data-tool-run]");
     const values = readValues(form, tool);
+    const label = button.innerHTML;
     button.disabled = true;
-    live.textContent = "Checking…";
+    button.textContent = live.textContent = "Checking…";
     try {
       const response = await fetch("/api/tools/live", {
         method: "POST",
@@ -152,6 +153,7 @@ function wireTool(root, tool) {
     liveFor = values.url;
     showFieldError(liveData?.error || "");
     button.disabled = false;
+    button.innerHTML = label;
     edited = true;
     lastHtml = "";
     update();
