@@ -58,7 +58,7 @@ function SectionBands({ pages, section, onSection, onAll }) {
           return (
             <li className={index >= PHONE_SECTIONS ? "rnl-band-extra" : undefined} key={item.label}>
               <button
-                aria-label={`Show only ${item.label}: ${formatCount(count)} ${count === 1 ? "page" : "pages"}, ${formatCount(item.losing)} losing points`}
+                aria-label={`${item.label} ${formatCount(count)} ${count === 1 ? "page" : "pages"}, ${formatCount(item.losing)} losing points`}
                 aria-pressed={pressed}
                 className="rnl-band-row"
                 disabled={!onSection}

@@ -63,6 +63,7 @@ function buildFirstAuditNudge({
     headline,
     "",
     intro,
+    ...(gets.length ? [""] : []),
     ...gets.map(([title, detail]) => `- ${title} ${detail}`),
     "",
     `${cta}: ${auditUrl}`,

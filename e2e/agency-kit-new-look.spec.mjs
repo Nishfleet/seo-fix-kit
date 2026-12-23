@@ -188,3 +188,107 @@ test("in the new look a client's report link passes the contrast check and lists
   const { violations } = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
   expect(violations.flatMap((violation) => violation.nodes.map((node) => node.target.join(" ")))).toEqual([]);
 });
+
+test("in the new look Clients draws a trend from two audits and its header stacks like Sites on a phone", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "clients-trend-look");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  for (const [score, daysAgo] of [
+    [75, 9],
+    [73, 1]
+  ]) {
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score, daysAgo, reportUrl: "https://fernwaysupply.example/" }
+    });
+  }
+  await request.post("/__e2e/reports", {
+    data: { ownerEmail: email, score: 78, reportUrl: "https://harborpine.example/" }
+  });
+
+  await page.goto("/beta/agency?look=new");
+  const title = page.getByRole("heading", { level: 1, name: "Clients" });
+  await expect(title).toBeVisible();
+  const row = page.locator(".agency-nl-row", { hasText: "fernwaysupply.example" });
+  await expect(row).toBeVisible();
+  if (testInfo.project.name.includes("mobile")) {
+    const lede = page.locator(".app-page-header p").first();
+    const add = page.getByRole("button", { name: "Add a client" });
+    const [titleBox, ledeBox, addBox] = await Promise.all([title, lede, add].map((item) => item.boundingBox()));
+    expect(ledeBox.y, "the count line sits under the title").toBeGreaterThan(titleBox.y + titleBox.height - 1);
+    expect(addBox.y, "the buttons sit under the count line, as on Sites").toBeGreaterThan(
+      ledeBox.y + ledeBox.height - 1
+    );
+    expect(Math.abs(addBox.x - titleBox.x), "the main button lines up with the title").toBeLessThan(2);
+  } else {
+    await expect(row.getByRole("img", { name: /Score over 12 weeks: 75, 73/ })).toBeVisible();
+    await expect(row.locator(".agency-nl-change")).toHaveText("−2");
+  }
+
+  const longName = "Harbor & Pine Coastal Home Furnishings and Interior Design Studio of the Northern Shore";
+  await page.request.patch("/api/agency/clients/harborpine.example", { data: { name: longName } });
+  await page.reload();
+  const named = page.locator(".agency-nl-row", { hasText: "Harbor & Pine" });
+  const domain = named.locator(".agency-nl-host");
+  await expect(domain).toHaveText("harborpine.example");
+  await expect(domain).toBeVisible();
+  const cell = await named.locator("td.agency-nl-client").boundingBox();
+  const domainBox = await domain.boundingBox();
+  expect(await domain.evaluate((host) => host.scrollWidth <= host.clientWidth), "the domain is shown whole").toBe(true);
+  expect(domainBox.width, "the domain is not squeezed away").toBeGreaterThan(40);
+  expect(domainBox.x + domainBox.width, "the domain shows inside its cell").toBeLessThanOrEqual(
+    cell.x + cell.width + 1
+  );
+  expect(
+    await named.locator(".agency-nl-name").evaluate((name) => name.scrollWidth > name.clientWidth),
+    "the long name is the part cut short"
+  ).toBe(true);
+
+  if (testInfo.project.name.includes("mobile")) await page.setViewportSize({ width: 390, height: 844 });
+  await row.locator(".agency-nl-open").click();
+  const panel = page.locator("dialog.agency-nl-panel");
+  const chart = panel.getByRole("img", { name: /Score over the last 12 weeks/ });
+  await expect(chart).toBeVisible();
+  const content = await panel.locator(".agency-dialog-body").evaluate((body) => {
+    const box = body.getBoundingClientRect();
+    return box.right - parseFloat(getComputedStyle(body).paddingRight);
+  });
+  for (const part of [chart, panel.locator(".agency-nl-history figcaption")]) {
+    const box = await part.boundingBox();
+    expect(box.x + box.width, "the 12-week chart stays inside the panel's padding").toBeLessThanOrEqual(content + 0.5);
+  }
+  const edge = await panel.evaluate((dialog) => {
+    const style = getComputedStyle(dialog);
+    const probe = document.createElement("span");
+    probe.style.color = "var(--line-1)";
+    probe.style.boxShadow = "var(--shadow-md)";
+    dialog.append(probe);
+    const { color: line, boxShadow: shared } = getComputedStyle(probe);
+    probe.remove();
+    return {
+      ink: style.color.match(/\d+, \d+, \d+/)[0],
+      shadow: style.boxShadow,
+      width: style.borderLeftWidth,
+      color: style.borderLeftColor,
+      line,
+      shared
+    };
+  });
+  expect(edge.shadow, "the shadow is not tinted with the text colour").not.toContain(edge.ink);
+  if (testInfo.project.name.includes("mobile")) {
+    expect(edge.width, "a full-width panel has no left edge").toBe("0px");
+    expect(edge.shadow).toBe("none");
+  } else {
+    expect(edge.width).toBe("1px");
+    expect(edge.color, "the edge is the same hairline as the other side panels").toBe(edge.line);
+    expect(edge.shadow, "the shadow is the shared neutral one").toBe(edge.shared);
+  }
+  await panel.getByRole("button", { name: "Close" }).click();
+});

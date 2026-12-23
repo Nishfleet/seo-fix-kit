@@ -77,7 +77,7 @@ test("the fix kit README dates the audit in words and lists every file in the ki
   const topLevel = files
     .map((file) => file.path.split("/").slice(1).join("/"))
     .filter((path) => path !== "README.md" && !path.startsWith("code/") && path !== "GROWTH-PLAYBOOK.md");
-  for (const path of topLevel) assert.match(readme, new RegExp(`\\*\\*${path.replace(/\./g, "\\.")}\\*\\*`), path);
+  for (const path of topLevel) assert.ok(readme.includes(`**${path}**`), path);
 });
 
 test("only HTML goes into the page code files; headers and robots lines stay in FIXES.md with the right label", () => {

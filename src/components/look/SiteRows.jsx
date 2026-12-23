@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CrawlBandRows } from "./CrawlBand.jsx";
 import { TrendLine } from "./TrendLine.jsx";
-import { toFixOf } from "../../lib/home-summary.js";
+import { lastCheckChange, toFixOf } from "../../lib/home-summary.js";
 import { bandFromCounts, pagesPerSquare } from "../../lib/crawl-band.js";
 
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0");
@@ -13,16 +13,9 @@ function hasPageCounts(site) {
   return Number(site.pagesNow) > 0 && site.pageStates != null;
 }
 
-function lastChange(site) {
-  const points = site.points || [];
-  const prev = site.scorePrev ?? points.at(-2)?.score;
-  if (prev == null) return null;
-  return Math.round(Number(site.scoreNow ?? points.at(-1)?.score) - Number(prev));
-}
-
 /** @param {any[]} sites */
 function worstFirst(sites) {
-  const drops = sites.map((site) => ({ site, change: lastChange(site) ?? 0 }));
+  const drops = sites.map((site) => ({ site, change: lastCheckChange(site) ?? 0 }));
   const worst = drops.filter((entry) => entry.change < 0).sort((a, b) => a.change - b.change)[0];
   const rest = sites
     .filter((site) => site !== worst?.site)
@@ -50,7 +43,7 @@ export function SiteRows({
   const keyNote =
     per > 1 && sites.some(small) ? `${per} pages a square, 1 on sites under ${ONE_PAGE_SQUARES} pages` : undefined;
   const rows = sites.map((site) => {
-    const change = lastChange(site);
+    const change = lastCheckChange(site);
     const toFix = toFixOf(site);
     const pages = Number(site.pagesNow) || 0;
     return {

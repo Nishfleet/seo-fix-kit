@@ -32,6 +32,7 @@ import { deriveRepairQueueItems } from "../../shared/repair-queue.js";
 import { repairAccountSummaryFromItems } from "../../shared/account-repair-summary.js";
 import { buildSiteProgress, homeSiteFields } from "../../shared/site-progress.js";
 import { countToFix } from "../../shared/fix-patterns.js";
+import { fixNextList } from "../../shared/fix-order.js";
 import { withProgressNotes } from "../lib/site-notes.js";
 
 const SITE_PROGRESS_LIMIT = 25;
@@ -209,16 +210,19 @@ async function siteProgressForHome(env, ctx, ownerEmail, sites) {
     withProgressNotes(env, ownerEmail, sites),
     reportSummaries(env, ownerEmail, ids)
   ]);
-  const summaries = await withToFix(env, ctx, ownerEmail, rows);
+  const summaries = await withToFix(env, ctx, ownerEmail, rows, { fixNext: true });
   return withNotes.map((site) => homeSiteFields(site, summaries.get(reportIdFromPath(site.reportPath)) || {}));
 }
 
 const TO_FIX_BACKFILL_LIMIT = 4;
 
-async function withToFix(env, ctx, ownerEmail, rows) {
+async function withToFix(env, ctx, ownerEmail, rows, { fixNext = false } = {}) {
   const summaries = new Map(rows.map((row) => [row.id, parseJson(row.summary_json, {})]));
   const missing = [...summaries.keys()]
-    .filter((id) => !Number.isFinite(Number(summaries.get(id).home?.toFix ?? NaN)))
+    .filter((id) => {
+      const home = summaries.get(id).home;
+      return !Number.isFinite(Number(home?.toFix ?? NaN)) || (fixNext && !Array.isArray(home?.fixNext));
+    })
     .slice(0, TO_FIX_BACKFILL_LIMIT);
   if (missing.length) await backfillToFix(env, ctx, ownerEmail, missing, summaries);
   return summaries;
@@ -255,7 +259,15 @@ async function backfillToFix(env, ctx, ownerEmail, ids, summaries) {
       const report = parseJson(await reportJsonForRow(env, row), null);
       if (!report) continue;
       const summary = summaries.get(row.id) || {};
-      const next = { ...summary, home: { ...(summary.home || {}), toFix: countToFix(report) } };
+      const saved = Number(summary.home?.toFix ?? NaN);
+      const next = {
+        ...summary,
+        home: {
+          ...(summary.home || {}),
+          toFix: Number.isFinite(saved) ? saved : countToFix(report),
+          fixNext: fixNextList(report)
+        }
+      };
       summaries.set(row.id, next);
       updates.push(
         env.WAITLIST_DB.prepare("UPDATE audit_reports SET summary_json = ? WHERE id = ? AND owner_email = ?").bind(

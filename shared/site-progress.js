@@ -122,6 +122,7 @@ export function homeSiteFields(site, summary = {}, now = Date.now()) {
   return {
     ...site,
     toFix: countOrNull(home.toFix),
+    fixNext: Array.isArray(home.fixNext) ? home.fixNext : null,
     scorePrev: site.points?.length > 1 ? site.points.at(-2).score : null,
     pagesNow: countOrNull(summary.pagesScanned),
     critical: countOrNull(summary.critical),

@@ -8,8 +8,8 @@ import { CRAWL_DEPTH_TIERS, DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-de
 import { languageDirection, translateReport } from "../../../shared/report-language.js";
 import { useUrlFilters } from "../../lib/use-url-filters.js";
 import { SavedViews } from "./SavedViews.jsx";
-import { distinctFixes, issuePatternKey } from "../../../shared/fix-patterns.js";
-import { ownerCanFix } from "../../../shared/platform-limits.js";
+import { issuePatternKey } from "../../../shared/fix-patterns.js";
+import { fixFirst, openFindings, problemGroups } from "../../../shared/fix-order.js";
 import {
   ISSUE_CATEGORIES,
   ISSUE_SORTS,
@@ -147,16 +147,7 @@ export function ReportView({
   const newLook = useNewLook();
   const [translation, setTranslation] = useState({ language: "en", dictionary: null });
   const report = useMemo(() => translateReport(original, translation.dictionary), [original, translation.dictionary]);
-  const issues = useMemo(() => {
-    const open = (report.findings || []).filter((finding) => finding.severity !== "good");
-    if ((report.searchPerformance || report.search_performance)?.status !== "ready") return open;
-    const plan = report.repairPlan || [];
-    const rank = (finding) => {
-      const index = plan.findIndex((item) => item.title === finding.title);
-      return index === -1 ? plan.length : index;
-    };
-    return [...open].sort((a, b) => rank(a) - rank(b));
-  }, [report]);
+  const issues = useMemo(() => openFindings(report), [report]);
   const guarded = useMemo(() => (report.findings || []).filter((finding) => finding.severity === "good"), [report]);
   const topFixes = report.repairPlan || [];
   const [problemFilters, setProblemFilters] = useUrlFilters("problems");
@@ -208,8 +199,8 @@ export function ReportView({
   );
   const issueFiltersOn =
     Boolean(issueQuery.trim()) || issueCategoryFilter !== "all" || severityFilter !== "all" || Boolean(sectionPaths);
-  const issueGroups = useMemo(() => groupByProblem(shownIssues), [shownIssues]);
-  const allGroups = useMemo(() => groupByProblem(issues), [issues]);
+  const issueGroups = useMemo(() => problemGroups(shownIssues), [shownIssues]);
+  const allGroups = useMemo(() => problemGroups(issues), [issues]);
   const [openProblem, setOpenProblem] = useState(() => linkedProblem(issues));
   const competitorBenchmark = report.competitorBenchmark || null;
   const crawlInventory = report.crawlInventory || report.crawl_inventory || null;
@@ -251,14 +242,7 @@ export function ReportView({
   const remediationBrief = report.remediationBrief || report.remediation_brief || null;
   const pageSummaries = report.pageSummaries || summarizePages(report.pages || [], report.findings || [], report.url);
   const shareUrl = report.reportUrl || `${window.location.origin}${report.reportPath || window.location.pathname}`;
-  const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
-  const fixableTopFixes = topFixes.filter(ownerCanFix);
-  const topThree = fixableTopFixes.length
-    ? distinctFixes(fixableTopFixes, 3)
-    : [...issues.filter(ownerCanFix)]
-        .sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3))
-        .slice(0, 3)
-        .map((finding) => ({ title: finding.title, workType: finding.severity, estimatedEffort: finding.pageLabel }));
+  const topThree = fixFirst(report, issues);
   const formatStamp = (value) =>
     new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
   const scannedAt = report.scannedAt ? formatStamp(report.scannedAt) : "just now";
@@ -585,11 +569,11 @@ export function ReportView({
     count:
       filter.key === "all"
         ? allGroups.length
-        : groupByProblem(issues.filter((issue) => issue.severity === filter.key)).length
+        : problemGroups(issues.filter((issue) => issue.severity === filter.key)).length
   }));
   const problemCategories = issueCategories.map((item) => ({
     ...item,
-    count: groupByProblem(issues.filter((issue) => issueCategory(issue) === item.key)).length
+    count: problemGroups(issues.filter((issue) => issueCategory(issue) === item.key)).length
   }));
   const clearProblemFilters = () => {
     setSection(null);
@@ -1352,7 +1336,6 @@ const SEVERITY_WORDS = [
   ["warning", "warnings"],
   ["notice", "notices"]
 ];
-const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
 
 function linkedProblem(issues) {
   if (typeof window === "undefined") return "";
@@ -1360,18 +1343,6 @@ function linkedProblem(issues) {
   if (!wanted) return "";
   const match = issues.find((issue) => issue.id === wanted || issuePatternKey(issue.title) === wanted);
   return match ? issuePatternKey(match.title) : "";
-}
-
-function groupByProblem(findings) {
-  const groups = new Map();
-  for (const finding of findings) {
-    const key = issuePatternKey(finding.title);
-    const group = groups.get(key);
-    if (!group) groups.set(key, { key, finding });
-    else if ((SEVERITY_RANK[finding.severity] ?? 3) < (SEVERITY_RANK[group.finding.severity] ?? 3))
-      group.finding = finding;
-  }
-  return [...groups.values()];
 }
 
 const tabPanelProps = (key) => ({
