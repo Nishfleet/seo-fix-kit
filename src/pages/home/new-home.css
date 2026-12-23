@@ -1452,3 +1452,7 @@
 .nh [id] {
   scroll-margin-top: 88px;
 }
+
+.nh .crawl-demo-delta {
+  white-space: nowrap;
+}

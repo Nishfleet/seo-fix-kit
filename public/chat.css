@@ -175,3 +175,13 @@
     width: 40px;
   }
 }
+/* Dark app screens (sign-in included): a dark launcher, not a white disc. */
+:root[data-look="new"]:not([data-theme="light"]) body:not(:has(.site-header)) #sfk-chat .sfk-chat-toggle {
+  background: #18212d;
+  border-color: rgb(255 255 255 / 14%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 35%);
+  color: #dfe6ee;
+}
+:root[data-look="new"]:not([data-theme="light"]) body:not(:has(.site-header)) #sfk-chat .sfk-chat-toggle:hover {
+  border-color: rgb(255 255 255 / 26%);
+}
