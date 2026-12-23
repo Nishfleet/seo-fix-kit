@@ -95,7 +95,7 @@
 }
 
 :root[data-look="new"] .rl-table .rl-score {
-  width: 64px;
+  width: 88px;
 }
 
 :root[data-look="new"] .rl-table .rl-not-scored {
@@ -105,7 +105,13 @@
 }
 
 :root[data-look="new"] .rl-table .rl-change {
-  width: 84px;
+  width: 112px;
+}
+
+:root[data-look="new"] .rl-table thead th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 :root[data-look="new"] .rl-table .rl-date {

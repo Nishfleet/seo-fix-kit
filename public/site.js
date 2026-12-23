@@ -53,12 +53,34 @@
     for (const group of groups) if (group !== except) setGroup(group, false);
   }
 
+  const hoverable = window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 761px)");
+
   for (const group of groups) {
     const trigger = group.querySelector("button");
-    trigger.addEventListener("click", () => {
+    let leaveTimer;
+    let openedAt = 0;
+    trigger.addEventListener("click", (event) => {
+      if (hoverable.matches && Date.now() - openedAt < 600 && trigger.getAttribute("aria-expanded") === "true") return;
       const open = trigger.getAttribute("aria-expanded") !== "true";
       closeGroups(group);
       setGroup(group, open);
+    });
+    group.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "mouse" || !hoverable.matches) return;
+      clearTimeout(leaveTimer);
+      if (group.hasAttribute("data-open")) return;
+      closeGroups(group);
+      openedAt = Date.now();
+      setGroup(group, true);
+    });
+    group.addEventListener("pointerleave", (event) => {
+      if (event.pointerType !== "mouse" || !hoverable.matches) return;
+      leaveTimer = setTimeout(() => {
+        if (!group.contains(document.activeElement) || document.activeElement === trigger) setGroup(group, false);
+      }, 180);
+    });
+    group.addEventListener("focusout", (event) => {
+      if (!group.contains(event.relatedTarget)) setGroup(group, false);
     });
   }
 
@@ -76,7 +98,9 @@
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
-    const openGroup = groups.find((group) => group.hasAttribute("data-open"));
+    const openGroup =
+      groups.find((group) => group.contains(document.activeElement) && group.hasAttribute("data-open")) ||
+      groups.find((group) => group.hasAttribute("data-open"));
     if (openGroup) {
       setGroup(openGroup, false);
       openGroup.querySelector("button").focus();
