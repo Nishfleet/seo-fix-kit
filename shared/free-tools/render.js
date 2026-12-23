@@ -55,7 +55,7 @@ export function renderFields(tool, values) {
       return `<div class="tool-field${wide}" data-field="${esc(field.name)}"${hidden}>
           <label for="${id}">${esc(field.label)}</label>
           ${fieldControl(field, values[field.name] ?? "", id)}
-          ${help}
+          ${help}${tool.live ? `<p class="tool-field-error" id="${id}-error" hidden></p>` : ""}
         </div>`;
     })
     .join("\n        ");
@@ -178,25 +178,22 @@ export function renderOutput(result, { measure = estimateTextWidth } = {}) {
         </div>`
     : "";
   const warnings = result.notes.filter((note) => note.level === "warn").length;
+  const waiting = result.checked === false;
   const status = errors
     ? `${errors} thing${errors === 1 ? "" : "s"} to fix`
     : warnings
       ? `${warnings} thing${warnings === 1 ? "" : "s"} to check`
-      : result.checked === false
+      : waiting
         ? "Ready to check"
         : result.checked
           ? "Checked"
           : "Ready to use";
-  const head = `<p class="tool-status${errors ? " has-errors" : result.checked === false ? " is-waiting" : ""}">${esc(status)}</p>`;
-  if (errors || warnings)
-    return `${head}
-        ${renderNotes(result.notes)}
-        ${renderPreview(result.preview, measure)}
-        ${code}`;
-  return `${head}
+  const notes = renderNotes(result.notes);
+  return `<p class="tool-status${errors ? " has-errors" : waiting ? " is-waiting" : ""}">${esc(status)}</p>
+        ${errors || warnings ? notes : ""}
         ${renderPreview(result.preview, measure)}
         ${code}
-        ${renderNotes(result.notes)}`;
+        ${errors || warnings ? "" : notes}`;
 }
 
 export function renderChecklist(checklist) {

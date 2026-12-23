@@ -102,27 +102,17 @@ function wireTool(root, tool) {
   }
 
   function showFieldError(text) {
-    const input = form.elements.namedItem("url");
-    if (!input) return;
-    const id = `${input.id}-error`;
-    let box = form.querySelector(`#${CSS.escape(id)}`);
-    const described = (input.getAttribute("aria-describedby") || "").split(" ").filter((part) => part && part !== id);
-    if (!text) {
-      box?.remove();
-      input.removeAttribute("aria-invalid");
-      if (described.length) input.setAttribute("aria-describedby", described.join(" "));
-      else input.removeAttribute("aria-describedby");
-      return;
-    }
-    if (!box) {
-      box = document.createElement("p");
-      box.className = "tool-field-error";
-      box.id = id;
-      input.insertAdjacentElement("afterend", box);
-    }
+    const box = form.querySelector(".tool-field-error");
+    if (!box) return;
+    const input = box.parentElement.querySelector("input");
     box.textContent = text;
-    input.setAttribute("aria-invalid", "true");
-    input.setAttribute("aria-describedby", [...described, id].join(" "));
+    box.hidden = !text;
+    for (const [name, value] of [
+      ["aria-invalid", "true"],
+      ["aria-describedby", box.id]
+    ])
+      if (text) input.setAttribute(name, value);
+      else input.removeAttribute(name);
   }
 
   form.addEventListener("input", () => {

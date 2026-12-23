@@ -1036,7 +1036,7 @@ test.describe("new public look", () => {
     reply = { url: "https://shop.example/", finalUrl: "https://shop.example/", status: 200, chain: [], headers: {} };
     await page.getByRole("button", { name: "Example" }).click();
     await expect(status).toHaveText("Checked");
-    await expect(page.locator(".tool-field-error")).toHaveCount(0);
+    await expect(page.locator(".tool-field-error")).toBeHidden();
     await expect(page.getByLabel("Page URL")).not.toHaveAttribute("aria-invalid", "true");
   });
 
