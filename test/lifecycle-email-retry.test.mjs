@@ -7,6 +7,8 @@ import { sendUrgentOpsAlerts } from "../worker/routes/admin.js";
 import {
   CLAIM_LEASE_MS,
   MAX_SEND_ATTEMPTS,
+  deliverOnce,
+  releaseExpiredEmailClaims,
   emailErrorCode,
   retryDelayMs,
   sendFailureIsRetryable
@@ -231,4 +233,45 @@ test("provider errors are classed as retryable or permanent", () => {
     Object.assign(new Error("bad"), { status: 400 })
   ])
     assert.equal(sendFailureIsRetryable(permanent), false, String(permanent.message));
+});
+
+test("another table can use the same claim, retry and lease rules with its own key", async () => {
+  const db = createTestD1();
+  await db
+    .prepare(
+      `CREATE TABLE report_sends (schedule_id TEXT, report_id TEXT, recipient TEXT, sent_at TEXT, status TEXT,
+        attempts INTEGER, claim_id TEXT, lease_until TEXT, next_attempt_at TEXT, last_error TEXT, updated_at TEXT,
+        PRIMARY KEY (schedule_id, report_id, recipient))`
+    )
+    .run();
+  const store = {
+    table: "report_sends",
+    keyColumns: ["schedule_id", "report_id", "recipient"],
+    keyOf: (send) => [send.scheduleId, send.reportId, send.recipient]
+  };
+  const key = { scheduleId: "s1", reportId: "r1", recipient: "client@acme.dev" };
+  let sends = 0;
+  const failOnce = async () => {
+    sends += 1;
+    if (sends === 1) throw providerError("daily_quota_exceeded");
+  };
+
+  assert.equal((await deliverOnce(db, { ...key, now: NOW, send: failOnce }, store)).status, "retry");
+  assert.equal((await deliverOnce(db, { ...key, now: at(1000), send: failOnce }, store)).status, "held");
+  assert.equal((await deliverOnce(db, { ...key, now: at(retryDelayMs(1)), send: failOnce }, store)).status, "sent");
+  assert.equal((await deliverOnce(db, { ...key, now: at(2 * HOUR), send: failOnce }, store)).status, "held");
+  assert.equal(
+    (await deliverOnce(db, { ...key, recipient: "other@acme.dev", now: NOW, send: async () => {} }, store)).status,
+    "sent"
+  );
+  assert.equal(sends, 2);
+  assert.equal(await releaseExpiredEmailClaims(db, at(3 * HOUR), store), 0);
+  const lifecycle = await db.prepare("SELECT COUNT(*) AS n FROM lifecycle_emails").first();
+  assert.equal(lifecycle.n, 0);
+});
+
+test("a claim store with a table or column name that isn't a plain SQL name is refused", async () => {
+  const db = createTestD1();
+  const store = { table: "report_sends; DROP TABLE users", keyColumns: ["id"], keyOf: () => ["x"] };
+  await assert.rejects(deliverOnce(db, { now: NOW, send: async () => {} }, store), /unsafe table or column name/);
 });
