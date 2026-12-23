@@ -673,7 +673,7 @@ export const HELP_ARTICLES = [
     category: "growth",
     title: "Track your brand in AI answers",
     summary:
-      "See each week whether the AI assistants we track (ChatGPT, Claude, Perplexity and Gemini, each once it is switched on; the status page lists which are on now) mention and cite your site, and who they pick instead.",
+      "See each week whether ChatGPT, Claude, Perplexity and Gemini mention and cite your site, and who they pick instead. The status page shows which are switched on.",
     keywords: [
       "ai",
       "chatgpt",
@@ -723,7 +723,7 @@ export const HELP_ARTICLES = [
     category: "growth",
     title: "Import Google AI Mode and Bing AI reports",
     summary:
-      "Keep Search Console's generative AI report (AI Overviews and AI Mode) and Bing's AI Performance report past their own limits, and see AI's share of your search traffic.",
+      "Keep Google's AI Overviews and AI Mode report and Bing's AI Performance report past their own limits. See AI's share of your search traffic.",
     keywords: [
       "ai mode report",
       "ai overviews",

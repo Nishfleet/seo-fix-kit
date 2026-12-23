@@ -122,7 +122,7 @@ export function apiReferenceHtml(origin) {
     origin,
     path: "/docs/api",
     title: "API reference",
-    description: `Every SEO Fix Kit REST endpoint with parameters, curl examples and responses: ${operations.length} operations for audits, issues, the repair queue, links, webhooks and Search Console. OpenAPI 3.1 spec and JavaScript and Python SDKs.`,
+    description: `Every SEO Fix Kit REST endpoint, with parameters, curl examples and responses for ${operations.length} operations. Includes the OpenAPI 3.1 spec and JavaScript and Python SDKs.`,
     eyebrow: "Developers",
     heading: "API reference",
     lead: `${operations.length} endpoints, generated from the OpenAPI spec that also builds the SDKs, so this page and the clients never drift from the API.`,

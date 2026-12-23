@@ -356,7 +356,7 @@ export function checkJsonLd(origin, { teaser = false } = {}) {
       {
         "@type": "WebPage",
         "@id": `${url}#webpage`,
-        name: "Free SEO Page Check - SEO Fix Kit",
+        name: "Free SEO page check - SEO Fix Kit",
         description: checkDescription(teaser),
         url,
         isPartOf: { "@type": "WebSite", name: "SEO Fix Kit", url: origin },
@@ -377,7 +377,7 @@ export function checkJsonLd(origin, { teaser = false } = {}) {
   return `<script type="application/ld+json">${jsonLd}</script>`;
 }
 
-const CHECK_TITLE = "Free SEO Page Check - SEO Fix Kit";
+const CHECK_TITLE = "Free SEO page check - SEO Fix Kit";
 
 export function checkHtml(origin, { teaser = false } = {}) {
   const image = escapeHtml(ogCardUrl(origin, "/check", CHECK_TITLE, socialDescription(teaser)));
@@ -386,17 +386,17 @@ export function checkHtml(origin, { teaser = false } = {}) {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Free SEO Page Check - SEO Fix Kit</title>
+    <title>Free SEO page check - SEO Fix Kit</title>
     <meta name="description" content="${checkDescription(teaser)}" />
     <link rel="canonical" href="${origin}/check" />${publicAssetHead(origin)}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="SEO Fix Kit" />
-    <meta property="og:title" content="Free SEO Page Check - SEO Fix Kit" />
+    <meta property="og:title" content="Free SEO page check - SEO Fix Kit" />
     <meta property="og:description" content="${socialDescription(teaser)}" />
     <meta property="og:url" content="${origin}/check" />
     <meta property="og:image" content="${image}" />${socialImageMeta(CHECK_TITLE)}
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Free SEO Page Check - SEO Fix Kit" />
+    <meta name="twitter:title" content="Free SEO page check - SEO Fix Kit" />
     <meta name="twitter:description" content="${socialDescription(teaser)}" />
     <meta name="twitter:image" content="${image}" />
     ${checkJsonLd(origin, { teaser })}

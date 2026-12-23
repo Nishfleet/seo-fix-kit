@@ -43,7 +43,7 @@ export function seoMythsHtml(origin) {
     path: SEO_MYTHS_PATH,
     title: "SEO myths we don't flag",
     description:
-      "The SEO myths our audit deliberately ignores, from keyword density and toxic link scores to sitemap priority and llms.txt, with Google's own documentation and what we check instead.",
+      "The SEO myths our audit ignores on purpose, from keyword density to toxic link scores. Each one links Google's own documentation and says what we check instead.",
     eyebrow: "SEO myths",
     heading: "SEO myths we don't flag",
     lead: "Plenty of SEO tools still warn about things Google has said don't matter. Each one costs you time and buries the problems that do. Here is what our audit leaves out on purpose, why, and what it checks instead.",

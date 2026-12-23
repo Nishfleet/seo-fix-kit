@@ -303,6 +303,8 @@ export const ISSUE_LIBRARY = [
     slug: "ai-crawlers-blocked",
     area: "ai",
     name: "AI crawlers blocked",
+    summary:
+      "Answer crawlers like OAI-SearchBot let AI assistants quote and link your pages. Training crawlers like GPTBot only collect text, so you can block them separately.",
     why: "AI assistants have two kinds of crawler. Search and answer crawlers, such as OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User and PerplexityBot, fetch a page so the assistant can quote and link it; block them and you lose that visibility. Training crawlers, such as GPTBot, ClaudeBot, Google-Extended and CCBot, collect text to train models; blocking them is a choice that keeps you in AI answers. A robots.txt rule or a firewall setting can shut out either kind without you noticing.",
     fix: [
       "Allow the search and answer crawlers (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User) in robots.txt if you want to be quoted in AI answers.",
@@ -417,7 +419,7 @@ export const ISSUE_LIBRARY = [
     slug: "link-attributes",
     area: "links",
     name: "Link attributes and backlink health",
-    why: 'Paid and user-submitted links need rel="sponsored" or rel="ugc", repeated exact-match anchors look manipulative, and backlinks to dead pages waste the authority they pass.',
+    why: 'Paid and user-submitted links need rel="sponsored" or rel="ugc". Repeated exact-match anchors look manipulative, and links to dead pages waste their authority.',
     fix: [
       "Mark paid links sponsored and comment or forum links ugc.",
       "Redirect URLs that other sites link to but that now 404.",
