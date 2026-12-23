@@ -1443,8 +1443,12 @@ test("an agency sees clients needing attention first and opens one in a side pan
 
   await page.goto("/beta");
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
-  await page.keyboard.press("ControlOrMeta+k");
-  await page.getByRole("combobox", { name: "Jump to a client, site, report or page" }).fill("falling");
+  const jump = page.getByRole("combobox", { name: "Jump to a client, site, report or page" });
+  await expect(async () => {
+    if (!(await jump.isVisible())) await page.keyboard.press("ControlOrMeta+k");
+    await expect(jump).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await jump.fill("falling");
   await expect(page.getByRole("option").first()).toContainText("Client · score 70");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "falling.example" })).toBeVisible();
