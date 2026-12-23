@@ -215,7 +215,7 @@ import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
 import { fetchPublicUrl, isPrivateHost, safeFetch } from "./url-safety.js";
 import { inlineSchemaJson } from "./inline-markup.js";
 import { backgroundImageFindings } from "./background-image-rules.js";
-import { severityRank } from "./text.js";
+import { clipAtWord, severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
 import { hreflangSlip } from "./iso-codes.js";
 
@@ -5364,6 +5364,9 @@ function renderCoverageBriefLines(pages = []) {
 }
 
 const BRIEF_SEVERITY = { critical: "Critical", warning: "Warning", notice: "Notice" };
+const BRIEF_MAX_FIXES = 30;
+const BRIEF_MAX_GUARDED = 20;
+const BRIEF_PROOF_CHARS = 200;
 
 function briefDate(value) {
   const date = new Date(value || "");
@@ -5374,7 +5377,7 @@ function briefDate(value) {
       );
 }
 
-function buildRepairBrief(report) {
+export function buildRepairBrief(report) {
   const { url: startUrl, score, summary, pages, findings, repairPlan, performance } = report;
   const lines = [
     "# SEO Fix Kit repair brief",
@@ -5385,7 +5388,6 @@ function buildRepairBrief(report) {
     ...renderCoverageBriefLines(pages),
     `Score: ${score}/100`,
     `Issues: ${summary.critical} critical, ${summary.warnings} ${summary.warnings === 1 ? "warning" : "warnings"}, ${summary.notices} ${summary.notices === 1 ? "notice" : "notices"}`,
-    ...(summary.guardedFalsePositives ? [`False positives avoided: ${summary.guardedFalsePositives}`] : []),
     ""
   ];
 
@@ -5393,7 +5395,13 @@ function buildRepairBrief(report) {
     lines.push("## Fix order", "", "No critical repairs found in this scan.", "");
   } else {
     lines.push("## Fix order", "");
-    for (const item of repairPlan) {
+    if (repairPlan.length > BRIEF_MAX_FIXES) {
+      lines.push(
+        `The top ${BRIEF_MAX_FIXES} of ${repairPlan.length} fixes, most important first. The other ${repairPlan.length - BRIEF_MAX_FIXES} are in fixes.csv in the fix kit and on the report's To fix list.`,
+        ""
+      );
+    }
+    for (const item of repairPlan.slice(0, BRIEF_MAX_FIXES)) {
       lines.push(
         `${item.priority}. [${BRIEF_SEVERITY[item.severity] || item.severity}] ${item.title}`,
         `   Proof: ${item.proof}`,
@@ -5406,15 +5414,7 @@ function buildRepairBrief(report) {
         lines.push("", `\`\`\`${language}`, snippet.replaceAll("```", "` ` `"), "```", "");
       }
     }
-  }
-
-  const guarded = findings.filter((finding) => finding.severity === "good");
-  if (guarded.length) {
-    lines.push("## Do not fix these false positives", "");
-    for (const finding of guarded) {
-      lines.push(`- ${finding.title}: ${finding.evidence}`);
-    }
-    lines.push("");
+    if (lines.at(-1)) lines.push("");
   }
 
   if (pages[0]?.rendered) {
@@ -5478,6 +5478,22 @@ function buildRepairBrief(report) {
     ["geoReadiness", geoReadinessBriefLines]
   ])
     lines.push(...briefLines(report[key]));
+
+  const guarded = findings.filter((finding) => finding.severity === "good");
+  if (guarded.length) {
+    lines.push(
+      "## Appendix: do not fix these",
+      "",
+      "These looked like problems but are not, so leave them as they are.",
+      ""
+    );
+    for (const finding of guarded.slice(0, BRIEF_MAX_GUARDED)) {
+      lines.push(`- ${finding.title}${finding.evidence ? `: ${clipAtWord(finding.evidence, BRIEF_PROOF_CHARS)}` : ""}`);
+    }
+    if (guarded.length > BRIEF_MAX_GUARDED)
+      lines.push(`- and ${guarded.length - BRIEF_MAX_GUARDED} more in the report`);
+    lines.push("");
+  }
 
   lines.push("Re-run SEO Fix Kit after shipping changes and keep only fixes that match visible page content.");
   return lines.join("\n");

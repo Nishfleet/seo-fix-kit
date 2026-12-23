@@ -30,7 +30,7 @@ import {
   unsupportedSuperlatives
 } from "./aeo-signals.js";
 import { hasPriceText } from "./page-content-rules.js";
-import { cleanText } from "./text.js";
+import { cleanText, clipAtWord } from "./text.js";
 
 export const AEO_LIMITS = Object.freeze({
   jsMinRenderedWords: 150,
@@ -434,7 +434,7 @@ function answerFirstCheck(pages = [], queryRows = []) {
     const missesSubject = subject.length > 0 && !subject.some((word) => lead.has(word)) && !/\d/.test(page.leadText);
     const missesQuery = Boolean(query) && queryCoverage(query, lead) === 0;
     if (missesSubject || missesQuery) {
-      affected.push({ ...pageSummary(page), lead: cleanText(page.leadText, 160), query, missesSubject, missesQuery });
+      affected.push({ ...pageSummary(page), lead: clipAtWord(page.leadText, 160), query, missesSubject, missesQuery });
     }
   }
   return { status: affected.length ? "needs_review" : "passed", pages: affected.slice(0, 10), count: affected.length };

@@ -5,7 +5,8 @@ import { reportFixPrompt, reportPlatform, siteFramework } from "./ai-fix-prompt.
 import { fixTopic, frameworkGuide, verifyCommand, whereToFix } from "./fix-guidance.js";
 import { llmsTxt, robotsTxt, sitemapXml } from "./free-tools/generators.js";
 import { lineDiff, rewriteRobots } from "./robots-rewrite.js";
-import { csv, plural, slug } from "./text.js";
+import { clipAtWord, csv, plural, slug } from "./text.js";
+import { withFreshSnippets } from "./fresh-snippets.js";
 import { reportExportFilename } from "./table-csv.js";
 import { extractionCsvRows } from "./custom-extraction.js";
 import { GROWTH_PLAYBOOK_PATH, buildGrowthPlaybook } from "./playbook-files.js";
@@ -38,13 +39,25 @@ export function groupedFixes(report = {}) {
       severity: item.severity,
       fix: item.fix || "",
       snippet: item.snippet || "",
+      snippetPage: item.snippet ? item.pageUrl || "" : "",
+      proofs: [],
+      snippets: new Map(),
       acceptance: item.acceptance || "",
       effort: item.estimatedEffort || "",
       scoreGain: 0,
       pages: []
     };
     if (SEVERITY_ORDER[item.severity] < SEVERITY_ORDER[group.severity]) group.severity = item.severity;
-    if (!group.snippet && item.snippet) group.snippet = item.snippet;
+    if (!group.snippet && item.snippet) {
+      group.snippet = item.snippet;
+      group.snippetPage = item.pageUrl || "";
+    }
+    if (item.snippet && item.pageUrl && !group.snippets.has(item.pageUrl))
+      group.snippets.set(item.pageUrl, item.snippet);
+    const proof = String(item.proof || "").trim();
+    if (proof && !group.proofs.some((entry) => entry.proof === proof)) {
+      group.proofs.push({ page: item.pageUrl || "", proof });
+    }
     group.scoreGain = Math.max(group.scoreGain, Number(item.scoreGain || 0));
     const page = item.pageUrl || "";
     if (page && !group.pages.includes(page)) group.pages.push(page);
@@ -226,8 +239,21 @@ function robotsFile(report = {}) {
   const origin = report.origin || "";
   const sitemap = report.sitemapUrl || (origin && indexablePages(report).length ? `${origin}/sitemap.xml` : "");
   const access = report.crawlerAccess;
-  if (!access || (report.findings || []).some((finding) => /^Robots\.txt not found/.test(finding.title || ""))) {
-    return { path: "robots.txt", content: robotsTxt({ access: "allow", sitemaps: sitemap }).code };
+  if ((report.findings || []).some((finding) => /^Robots\.txt not found/.test(finding.title || ""))) {
+    return {
+      path: "robots.txt",
+      description: "Your site has no robots.txt, so this is a complete one. Upload it to your site root.",
+      content: robotsTxt({ access: "allow", sitemaps: sitemap }).code
+    };
+  }
+  if (!access) {
+    if (!sitemap) return null;
+    return {
+      path: "robots-additions.txt",
+      description:
+        "The audit could not read your robots.txt, so this holds only the line to add to it. Don't replace your robots.txt with it.",
+      content: `# Add this line to your existing robots.txt at ${origin}/robots.txt, unless it is there already.\n# The audit could not read that file, so nothing else in it was checked or changed.\n\nSitemap: ${sitemap}\n`
+    };
   }
   const blockedAnswers = access.blockedAnswerBots || [];
   const blockedSearch = access.blockedSearch || [];
@@ -238,7 +264,12 @@ function robotsFile(report = {}) {
     if (!unblock.length && !addSitemap) return null;
     const content = rewriteRobots(current, { unblock, path: access.path || "/", sitemap: addSitemap ? sitemap : "" });
     return [
-      { path: "robots.txt", content },
+      {
+        path: "robots.txt",
+        description:
+          "Your current robots.txt with the changes in robots.txt.diff made. Upload it to your site root in place of the old one.",
+        content
+      },
       {
         path: "robots.txt.diff",
         content: `# Changes to ${origin}/robots.txt. Lines starting with - are removed, + are added.\n\n${lineDiff(current.replace(/\r\n?/g, "\n").replace(/\n+$/, ""), content.replace(/\n$/, ""))}\n`
@@ -252,8 +283,12 @@ function robotsFile(report = {}) {
   }
   if (!(access.sitemaps || []).length && sitemap) lines.push(`Sitemap: ${sitemap}`, "");
   if (!lines.length) return null;
+  const onlySitemap = !blockedSearch.length && !blockedAnswers.length;
   return {
     path: "robots-additions.txt",
+    ...(onlySitemap
+      ? { description: "The Sitemap line your robots.txt is missing. Add it and keep everything else in the file." }
+      : {}),
     content: `# Add these lines to your existing robots.txt at ${origin}/robots.txt.\n# Remove or narrow the rule each comment names, or the block stays in place.\n\n${lines.join("\n")}`
   };
 }
@@ -335,6 +370,43 @@ function extraCodeFixes(groups, codeFiles) {
     .filter((file) => file.titles.length);
 }
 
+const SHOWN_PAGES = 10;
+const SHOWN_PROOFS = 3;
+const PROOF_CHARS = 240;
+
+function foundLines(group) {
+  const proofs = group.proofs || [];
+  if (!proofs.length) return [];
+  if (proofs.length === 1) return [`- Found: ${clipAtWord(proofs[0].proof, PROOF_CHARS)}`];
+  const lines = [
+    "- Found:",
+    ...proofs
+      .slice(0, SHOWN_PROOFS)
+      .map((entry) => `  - ${entry.page ? `${entry.page}: ` : ""}${clipAtWord(entry.proof, PROOF_CHARS)}`)
+  ];
+  if (proofs.length > SHOWN_PROOFS) lines.push(`  - and ${proofs.length - SHOWN_PROOFS} more in the report`);
+  return lines;
+}
+
+function snippetNote(group, codeFiles = []) {
+  if (group.pages.length < 2 || !group.snippetPage) return "";
+  const variants = new Set(group.snippets.values());
+  if (variants.size === 1 && group.pages.every((page) => group.snippets.has(page)))
+    return "Same code on every page listed.";
+  const own = codeFiles.filter(
+    (file) =>
+      file.page !== group.snippetPage &&
+      group.pages.includes(file.page) &&
+      (file.fixes || []).some((title) => issuePatternKey(title) === group.key)
+  );
+  const others = group.pages.length - 1;
+  if (own.length >= others) {
+    const names = own.slice(0, 3).map((file) => file.path);
+    return `Code for ${group.snippetPage} only. Each other page has its own version in ${names.join(", ")}${own.length > 3 ? ` and ${own.length - 3} more files in code/` : ""}.`;
+  }
+  return `Code for ${group.snippetPage} only. Adapt it for each other page; don't paste the same text on every page.`;
+}
+
 function fixesMarkdown(report, groups, codeFiles = []) {
   const guide = frameworkGuide(siteFramework(report));
   const projection = fixKitProjection(report.score, groups);
@@ -355,17 +427,26 @@ function fixesMarkdown(report, groups, codeFiles = []) {
     );
     if (group.pages.length) {
       lines.push(
-        `- Pages (${group.pages.length}): ${group.pages.slice(0, 10).join(", ")}${group.pages.length > 10 ? ", …" : ""}`
+        `- Pages (${group.pages.length}): ${group.pages.slice(0, SHOWN_PAGES).join(", ")}${group.pages.length > SHOWN_PAGES ? `, and ${group.pages.length - SHOWN_PAGES} more (all in fixes.csv)` : ""}`
       );
     }
+    lines.push(...foundLines(group));
     if (group.fix) lines.push(`- Fix: ${group.fix}`);
     const topic = fixTopic(group.title);
     const where = whereToFix(topic, guide);
     if (where) lines.push(`- Where in ${guide.name}: ${where}`);
     if (group.acceptance) lines.push(`- Done when: ${group.acceptance}`);
     const verify = verifyCommand(topic, group.pages[0] || report.url);
-    if (verify) lines.push(`- Check: \`${verify}\``);
-    if (group.snippet) lines.push("", `\`\`\`${snippetLanguage(group.snippet)}`, group.snippet.trim(), "```");
+    if (verify) {
+      lines.push(
+        `- Check${group.pages.length > 1 ? " (first page only; run it again with each other page's address)" : ""}: \`${verify}\``
+      );
+    }
+    if (group.snippet) {
+      const note = snippetNote(group, codeFiles);
+      if (note) lines.push(`- ${note}`);
+      lines.push("", `\`\`\`${snippetLanguage(group.snippet)}`, group.snippet.trim(), "```");
+    }
     lines.push("");
   });
   const extras = extraCodeFixes(groups, codeFiles);
@@ -409,7 +490,6 @@ function readme(report, files, groups) {
     "FIXES.md": "Every problem once, most important first, with pages, points, the fix and a done-when check.",
     "fixes.csv": "The same list for a spreadsheet, Trello, Jira, Asana or Linear import.",
     "AI-PROMPT.md": "Paste into ChatGPT, Claude or Cursor and it works through the fixes in order.",
-    "robots.txt": "A complete robots.txt. Upload it to your site root.",
     "robots.txt.diff": "What changes in your current robots.txt, line by line. Your other rules stay as they are.",
     "robots-additions.txt": "Lines to add to your robots.txt so search and AI answer crawlers can read the site.",
     "sitemap.xml": "Every indexable page the audit found. Upload it to your site root if you have no sitemap.",
@@ -435,7 +515,8 @@ function readme(report, files, groups) {
   ];
   for (const file of files) {
     if (file.path.startsWith("code/") || file.path === GROWTH_PLAYBOOK_PATH) continue;
-    const text = describe[file.path] || FALLBACK_DESCRIPTIONS.find(([pattern]) => pattern.test(file.path))[1];
+    const text =
+      file.description || describe[file.path] || FALLBACK_DESCRIPTIONS.find(([pattern]) => pattern.test(file.path))[1];
     lines.push(`- **${file.path}**: ${text}`);
   }
   const codeFiles = files.filter((file) => file.path.startsWith("code/"));
@@ -450,21 +531,33 @@ function readme(report, files, groups) {
       `- **${GROWTH_PLAYBOOK_PATH}**: growth work after the fixes, written from this audit's pages and data: ${playbook.sections.join(", ")}.`
     );
   }
+  const rootFiles = ["robots.txt", "sitemap.xml", "llms.txt"].filter((name) =>
+    files.some((file) => file.path === name)
+  );
+  const steps = [
+    "Start at the top of FIXES.md. Critical problems first.",
+    codeFiles.length ? "Paste the code from code/ into each page, or hand the folder to your developer." : "",
+    rootFiles.length
+      ? `Upload the site-root ${rootFiles.length === 1 ? "file" : "files"} (${rootFiles.join(", ")}) if the list says you need ${rootFiles.length === 1 ? "it" : "them"}.`
+      : "",
+    files.some((file) => file.path === "robots-additions.txt")
+      ? "Add the lines in robots-additions.txt to your robots.txt. Keep everything else in it."
+      : "",
+    "Rerun the audit in SEO Fix Kit. Each fix shows as fixed or still open."
+  ].filter(Boolean);
   lines.push(
     "",
     "## How to use it",
     "",
-    "1. Start at the top of FIXES.md. Critical problems first.",
-    "2. Paste the code from code/ into each page, or hand the folder to your developer.",
-    "3. Upload the site-root files (robots, sitemap, llms.txt) if the list says you need them.",
-    "4. Rerun the audit in SEO Fix Kit. Each fix shows as fixed or still open.",
+    ...steps.map((step, index) => `${index + 1}. ${step}`),
     "",
     "Nothing here was applied to your site. Review each change before it goes live. No ranking promise is made."
   );
   return `${lines.join("\n")}\n`;
 }
 
-export function buildFixKitFiles(report = {}) {
+export function buildFixKitFiles(stored = {}) {
+  const report = withFreshSnippets(stored);
   const groups = groupedFixes(report);
   const codeFiles = headSnippetFiles(report);
   const files = [];

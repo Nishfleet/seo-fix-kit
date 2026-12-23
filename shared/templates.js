@@ -108,7 +108,7 @@ export const TEMPLATES = [
   },
   {
     slug: "technical-seo-checklist",
-    title: "Technical SEO checklist (tracker)",
+    title: "Technical SEO checklist tracker",
     summary:
       "A technical SEO checklist of fifty checks across crawling, indexing, tags, links, speed, structured data and AI crawlers, as a spreadsheet you can tick off.",
     format: "CSV",

@@ -7,6 +7,7 @@ import { dodoRepairSprintCheckoutConfigStatus } from "../../shared/dodo.js";
 import { repairSprintEligibilityFromProposals } from "../../shared/offers.js";
 import { buildRepairProposalsFromReport } from "../../shared/repair-execution.js";
 import { buildRemediationBrief } from "../../shared/remediation-brief.js";
+import { repairBriefForDownload } from "../../shared/fresh-snippets.js";
 import {
   betaAccessResponse,
   betaAccessStatus,
@@ -919,18 +920,21 @@ async function getSavedReport(request, env) {
 
   if (wantsWorkbook) {
     const issues = (report.findings || []).filter((finding) => finding.severity !== "good");
-    return new Response(xlsxWorkbook(issueSheets(issues, report.repairPlan || [])), {
-      headers: {
-        "cache-control": "no-store",
-        "content-disposition": `attachment; filename="${reportExportFilename({ host: row.target_host, what: "problems", date: report.scannedAt, ext: "xlsx" })}"`,
-        "content-type": XLSX_TYPE,
-        "x-robots-tag": "noindex, nofollow"
+    return new Response(
+      xlsxWorkbook(issueSheets(issues, report.repairPlan || []), new Date(), { title: `${row.target_host} problems` }),
+      {
+        headers: {
+          "cache-control": "no-store",
+          "content-disposition": `attachment; filename="${reportExportFilename({ host: row.target_host, what: "problems", date: report.scannedAt, ext: "xlsx" })}"`,
+          "content-type": XLSX_TYPE,
+          "x-robots-tag": "noindex, nofollow"
+        }
       }
-    });
+    );
   }
 
   if (wantsBrief) {
-    return new Response(report.repairBrief || "# SEO Fix Kit repair brief\n", {
+    return new Response(repairBriefForDownload(report), {
       headers: {
         "cache-control": "no-store",
         "content-disposition": `attachment; filename="${reportExportFilename({ host: row.target_host, what: "repair brief", date: report.scannedAt, ext: "md" })}"`,

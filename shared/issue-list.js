@@ -131,7 +131,29 @@ export function pointsValue(value) {
   return Number.isFinite(number) ? number : value;
 }
 
-const pointsByTitle = (plan = []) => new Map(plan.map((item) => [item.title, pointsValue(item.scoreGain)]));
+export const POINTS_HEADER = "Points if fixed (whole problem)";
+
+function pointsByProblem(plan = []) {
+  const points = new Map();
+  for (const item of plan) {
+    const key = issuePatternKey(item.title);
+    const value = pointsValue(item.scoreGain);
+    const number = typeof value === "number" ? value : 0;
+    points.set(key, Math.max(points.get(key) ?? 0, number));
+  }
+  return points;
+}
+
+function firstRowPoints(plan = []) {
+  const points = pointsByProblem(plan);
+  const seen = new Set();
+  return (issue) => {
+    const key = issuePatternKey(issue.title);
+    if (seen.has(key) || !points.has(key)) return "";
+    seen.add(key);
+    return points.get(key);
+  };
+}
 
 export function bySeverity(issues = []) {
   return issues
@@ -143,10 +165,10 @@ export function bySeverity(issues = []) {
 }
 
 export function issueRows(issues = [], plan = []) {
-  const points = pointsByTitle(plan);
+  const points = firstRowPoints(plan);
   const categories = new Map(ISSUE_CATEGORIES.map((item) => [item.key, item.label]));
   return [
-    ["Severity", "Category", "Problem", "Page", "Evidence", "Fix", "Points", "Guidance"],
+    ["Severity", "Category", "Problem", "Page", "Evidence", "Fix", POINTS_HEADER, "Guidance"],
     ...issues.map((issue) => [
       severityLabel(issue.severity),
       categories.get(issueCategory(issue)),
@@ -154,7 +176,7 @@ export function issueRows(issues = [], plan = []) {
       pageOf(issue),
       issue.evidence,
       issue.fix,
-      points.get(issue.title) ?? "",
+      points(issue),
       issue.source
     ])
   ];
@@ -172,21 +194,23 @@ export function issueSheets(issues = [], plan = [], { maxSheets = 150 } = {}) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(issue);
   }
-  const points = pointsByTitle(plan);
   return [
     { name: "All issues", rows: issueRows(ordered, plan) },
-    ...[...groups.entries()].slice(0, maxSheets).map(([key, group]) => ({
-      name: key || group[0].title,
-      rows: [
-        ["Severity", "Page", "Evidence", "Fix", "Points"],
-        ...group.map((issue) => [
-          severityLabel(issue.severity),
-          pageOf(issue),
-          issue.evidence,
-          issue.fix,
-          points.get(issue.title) ?? ""
-        ])
-      ]
-    }))
+    ...[...groups.entries()].slice(0, maxSheets).map(([key, group]) => {
+      const points = firstRowPoints(plan);
+      return {
+        name: key || group[0].title,
+        rows: [
+          ["Severity", "Page", "Evidence", "Fix", POINTS_HEADER],
+          ...group.map((issue) => [
+            severityLabel(issue.severity),
+            pageOf(issue),
+            issue.evidence,
+            issue.fix,
+            points(issue)
+          ])
+        ]
+      };
+    })
   ];
 }
