@@ -348,8 +348,18 @@ test("a proposal in the new look shows the price once, capitalises severity and 
   assert.match(html, /\.cl-sev \{ text-transform: capitalize; \}/);
   assert.match(html, /class="notice next-step cl-old"/);
   assert.doesNotMatch(html, /class="nl-only next-step-line"/);
-  const dated = proposalHtml({ branding, proposal: { ...booked, nextStepOn: "2027-01-08" } });
+  const today = Date.parse("2026-12-23T09:00:00Z");
+  const dated = proposalHtml({ branding, now: today, proposal: { ...booked, nextStepOn: "2027-01-08" } });
   assert.match(dated, />Book a call<\/a><span class="nl-only cl-book-by">Please book by 8 Jan 2027<\/span><\/p>/);
+  for (const nextStepOn of ["2001-01-01", "2026-12-22", "2027-02-30", "soon"]) {
+    const stale = proposalHtml({ branding, now: today, proposal: { ...booked, nextStepOn } });
+    assert.doesNotMatch(stale, /Please book by|class="nl-only cl-book-by"|By \d/, nextStepOn);
+    assert.match(stale, />Book a call<\/a><\/p>/, nextStepOn);
+    const told = proposalHtml({ branding, now: today, proposal: { ...booked, nextStep: "Sign", nextStepOn } });
+    assert.doesNotMatch(told, /By \d|2001|2027/, nextStepOn);
+  }
+  const lastDay = proposalHtml({ branding, now: today, proposal: { ...booked, nextStepOn: "2026-12-23" } });
+  assert.match(lastDay, /Please book by 23 Dec 2026/);
   assert.doesNotMatch(dated, /next-step-line/);
   const custom = proposalHtml({ branding, proposal: { ...booked, nextStep: "Send the logins" } });
   assert.match(custom, /class="notice next-step"/);

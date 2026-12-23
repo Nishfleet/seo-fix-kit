@@ -1,8 +1,11 @@
 import { issuePatternKey } from "./fix-patterns.js";
 import { toFixList } from "./fix-order.js";
+import { onSite } from "./url.js";
 
 export function proposalPlan(report = {}, limit = 30) {
+  const site = report.url || report.origin;
   return toFixList(report)
+    .filter((item) => onSite(item.finding?.pageUrl || item.finding?.finalUrl, site))
     .slice(0, limit)
     .map((item) => ({
       key: item.key,
@@ -13,7 +16,8 @@ export function proposalPlan(report = {}, limit = 30) {
       area: item.area,
       scoreGain: item.scoreGain,
       pages: item.pages,
-      first: item.first
+      first: item.first,
+      ...(item.pages === 1 && item.finding?.pageUrl ? { pageUrl: String(item.finding.pageUrl) } : {})
     }));
 }
 

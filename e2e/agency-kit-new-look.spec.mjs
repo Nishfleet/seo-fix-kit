@@ -71,7 +71,32 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
   await expect(page.getByRole("tab", { name: /Proposals/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("1 proposal passed its next-step date with no answer.")).toBeVisible();
   const row = page.getByRole("row", { name: /Northlight Digital/ });
-  await expect(row).toContainText("Follow up: no answer by");
+  await expect(row.locator(".agency-nl-pill-due").first()).toHaveText("Follow up");
+  await expect(row, "a next-step date from before the proposal is not shown as a deadline").not.toContainText("2001");
+  await expect(row).toContainText(`${picked === 1 ? "1 fix" : `${picked} fixes`} priced`);
+  await expect(row.locator(".agency-follow-up")).toHaveCount(0);
+  const counts = await page
+    .getByRole("tab", { name: /Proposals/ })
+    .locator(".agency-tab-count")
+    .evaluate((due) => [
+      getComputedStyle(due).color,
+      getComputedStyle(due).backgroundColor,
+      getComputedStyle(document.querySelector(".agency-tab-count:not(.agency-tab-due)") || due).color
+    ]);
+  expect(counts[0], "the follow-up count is grey like the other counts").toBe(counts[2]);
+  expect(counts[1]).toBe("rgba(0, 0, 0, 0)");
+  const billing = row.locator("td.nl-num .agency-nl-muted");
+  expect(await billing.evaluate((word) => getComputedStyle(word).fontVariantNumeric), "no spaced hyphen").toBe(
+    "normal"
+  );
+  const dueOn = new Date(Date.now() - 6 * 86_400_000);
+  await request.post("/__e2e/proposal-due", {
+    data: { ownerEmail: email, nextStepOn: dueOn.toISOString().slice(0, 10), createdDaysAgo: 20 }
+  });
+  await page.reload();
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const year = dueOn.getUTCFullYear() === new Date().getUTCFullYear() ? "" : ` ${dueOn.getUTCFullYear()}`;
+  await expect(row).toContainText(`No answer by ${dueOn.getUTCDate()} ${months[dueOn.getUTCMonth()]}${year}`);
   const note = page.getByText("1 proposal passed its next-step date with no answer.");
   const table = page.getByRole("table", { name: "Proposals" });
   const gap = (await table.boundingBox()).y - ((await note.boundingBox()).y + (await note.boundingBox()).height);
@@ -82,7 +107,8 @@ test("in the new look an agency prices fixes on the report's Share tab and gets 
     const sub = row.locator(".agency-nl-phone-sub");
     await expect(sub).toBeVisible();
     await expect(sub).toContainText("Bright Smile Family Dental · $1,450");
-    await expect(sub.locator(".agency-follow-up")).toContainText("Follow up: no answer by");
+    await expect(sub.locator(".agency-nl-pill-due")).toHaveText("Follow up");
+    await expect(sub).toContainText("No answer by");
     expect((await sub.boundingBox()).y).toBeGreaterThan((await title.boundingBox()).y);
   } else {
     await expect(row.locator(".agency-nl-phone-sub")).toBeHidden();
@@ -218,12 +244,28 @@ test("in the new look Clients draws a trend from two audits and its header stack
   await request.post("/__e2e/reports", {
     data: { ownerEmail: email, score: 78, reportUrl: "https://harborpine.example/" }
   });
+  for (const daysAgo of [5, 2]) {
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score: 80, daysAgo, reportUrl: "https://steadyco.example/" }
+    });
+  }
 
   await page.goto("/beta/agency?look=new");
   const title = page.getByRole("heading", { level: 1, name: "Clients" });
   await expect(title).toBeVisible();
   const row = page.locator(".agency-nl-row", { hasText: "fernwaysupply.example" });
   await expect(row).toBeVisible();
+  const add = page.getByRole("button", { name: "Add a client" });
+  await expect(add).toHaveClass(/^app-button$/);
+  await expect(add.locator("svg"), "no plus icon, as on Add a site").toHaveCount(0);
+  const [addAt, menuAt] = await Promise.all(
+    [add, page.locator(`summary[aria-label="More client options"]`)].map((item) => item.boundingBox())
+  );
+  expect(addAt.x, "the header buttons keep one order on every screen").toBeLessThan(menuAt.x);
+  expect(await row.locator(".agency-nl-name").evaluate((name) => getComputedStyle(name).fontWeight)).toBe("500");
+  await expect(
+    page.locator(".agency-nl-row", { hasText: "harborpine.example" }).locator(".agency-nl-change")
+  ).toHaveText("–");
   if (testInfo.project.name.includes("mobile")) {
     const lede = page.locator(".app-page-header p").first();
     const add = page.getByRole("button", { name: "Add a client" });
@@ -236,6 +278,19 @@ test("in the new look Clients draws a trend from two audits and its header stack
   } else {
     await expect(row.getByRole("img", { name: /Score over 12 weeks: 75, 73/ })).toBeVisible();
     await expect(row.locator(".agency-nl-change")).toHaveText("−2");
+    await expect(
+      page.locator(".agency-nl-row", { hasText: "steadyco.example" }).locator(".agency-nl-change")
+    ).toHaveText("0");
+    await expect(page.getByRole("columnheader", { name: "Trend" })).toBeVisible();
+    const [stroke, grey] = await row.locator(".nl-trend polyline").evaluate((line) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--ink-3)";
+      line.closest("td").append(probe);
+      const ink = getComputedStyle(probe).color;
+      probe.remove();
+      return [getComputedStyle(line).stroke, ink];
+    });
+    expect(stroke, "a falling sparkline is grey, not green").toBe(grey);
   }
 
   const longName = "Harbor & Pine Coastal Home Furnishings and Interior Design Studio of the Northern Shore";
@@ -262,6 +317,19 @@ test("in the new look Clients draws a trend from two audits and its header stack
   const panel = page.locator("dialog.agency-nl-panel");
   const chart = panel.getByRole("img", { name: /Score over the last 12 weeks/ });
   await expect(chart).toBeVisible();
+  await expect(panel.locator(".agency-panel-line")).toHaveText(
+    /^\d+ of \d+ page problems? found since \d+ \w+ (is|are) fixed\.$/
+  );
+  const marks = await panel
+    .locator(".agency-section summary")
+    .evaluateAll((items) =>
+      items.map((item) => [getComputedStyle(item, "::before").content, getComputedStyle(item, "::after").content])
+    );
+  expect(marks.length).toBeGreaterThan(2);
+  for (const [before, after] of marks) {
+    expect(after, "the shared chevron").not.toBe("none");
+    expect(before, "no second chevron").toBe("none");
+  }
   const content = await panel.locator(".agency-dialog-body").evaluate((body) => {
     const box = body.getBoundingClientRect();
     return box.right - parseFloat(getComputedStyle(body).paddingRight);
