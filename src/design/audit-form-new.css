@@ -233,3 +233,14 @@
 :root[data-look="new"] .audit-fold-body .field-note {
   margin: 6px 0 0;
 }
+
+:root[data-look="new"] .audit-form .audit-url-error {
+  color: var(--bad);
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+
+:root[data-look="new"] .audit-row input[aria-invalid="true"] {
+  border-color: var(--bad);
+  box-shadow: 0 0 0 3px var(--bad-soft);
+}

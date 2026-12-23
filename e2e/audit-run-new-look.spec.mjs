@@ -123,3 +123,35 @@ test("in the new look opening the audit form keeps its title in view and its sel
   expect(await select.evaluate((element) => getComputedStyle(element).appearance)).toBe("none");
   expect(await select.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("linear-gradient");
 });
+
+test("in the new look a new audit opens in a side sheet over Home and an empty URL gets the form's own message", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "audit-sheet");
+  await signIn(page, request, email);
+  await request.post("/__e2e/reports", {
+    data: { ownerEmail: email, score: 60, daysAgo: 1, reportUrl: "https://orbitbikes.example/" }
+  });
+  await page.goto("/beta?look=new");
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toBeVisible();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  const before = await title.boundingBox();
+  await page.getByRole("button", { name: "Run an audit" }).click();
+  const sheet = page.getByRole("dialog", { name: "New audit" });
+  await expect(sheet).toBeVisible();
+  const url = sheet.getByLabel("Page or site URL");
+  await expect(url).toBeFocused();
+  expect((await title.boundingBox()).y, "the page stays where it was under the sheet").toBe(before.y);
+
+  await sheet.getByRole("button", { name: "Run an audit" }).click();
+  await expect(sheet.getByRole("alert")).toHaveText("Enter a page or site URL, like example.com.");
+  await expect(url).toHaveAttribute("aria-invalid", "true");
+  await expect(url).toBeFocused();
+  await url.fill("orbitbikes.example");
+  await expect(sheet.getByRole("alert")).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+});
