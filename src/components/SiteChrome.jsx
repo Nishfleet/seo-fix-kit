@@ -2,45 +2,24 @@ import { useEffect, useRef, useState } from "react";
 import { UiLanguagePicker } from "./UiLanguagePicker.jsx";
 import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
 
-const HOVER = "(hover: hover) and (pointer: fine) and (min-width: 761px)";
-
-const focusablesIn = (root) =>
-  [...root.querySelectorAll("a[href], button:not([disabled])")].filter((element) => element.offsetParent !== null);
-
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState(null);
   const navRef = useRef(null);
   const menuButtonRef = useRef(null);
-  const openedAt = useRef(0);
-  const leaveTimer = useRef(0);
+  const state = useRef({ open, group });
 
   useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === "Tab" && open && navRef.current) {
-        const items = [...focusablesIn(navRef.current), menuButtonRef.current];
-        const index = items.indexOf(document.activeElement);
-        if (index === -1) return;
-        const next = event.shiftKey ? (index === 0 ? items.length - 1 : index - 1) : (index + 1) % items.length;
-        event.preventDefault();
-        items[next].focus();
-        return;
-      }
-      if (event.key !== "Escape") return;
-      if (group) {
-        const trigger = /** @type {HTMLElement | null} */ (
-          document.querySelector(`[aria-controls="site-nav-${group}"]`)
-        );
-        const inside = trigger?.parentElement.contains(document.activeElement);
-        setGroup(null);
-        if (inside) trigger.focus();
-        return;
-      }
-      if (open) {
-        setOpen(false);
-        menuButtonRef.current?.focus();
-      }
-    };
+    state.current = { open, group };
+  });
+
+  useEffect(() => {
+    let unwire = null;
+    let gone = false;
+    import("./site-header-keys.js").then(({ wireHeader }) => {
+      if (!gone && navRef.current)
+        unwire = wireHeader({ nav: navRef.current, button: menuButtonRef.current, state, setOpen, setGroup });
+    });
     const onClick = (event) => {
       if (!event.target.closest("[data-nav-group]")) setGroup(null);
     };
@@ -49,46 +28,19 @@ export function SiteHeader() {
       setOpen(false);
       setGroup(null);
     };
-    document.addEventListener("keydown", onKey);
     document.addEventListener("click", onClick);
     wide.addEventListener("change", onWide);
     return () => {
-      document.removeEventListener("keydown", onKey);
+      gone = true;
+      unwire?.();
       document.removeEventListener("click", onClick);
       wide.removeEventListener("change", onWide);
     };
-  }, [group, open]);
+  }, []);
 
   useEffect(() => {
-    if (open && navRef.current) focusablesIn(navRef.current)[0]?.focus();
+    if (open) navRef.current?.querySelector("a[href], button")?.focus();
   }, [open]);
-
-  const hoverProps = (id) => ({
-    onPointerEnter: (event) => {
-      if (event.pointerType !== "mouse" || !window.matchMedia(HOVER).matches) return;
-      clearTimeout(leaveTimer.current);
-      if (group === id) return;
-      openedAt.current = event.timeStamp;
-      setGroup(id);
-    },
-    onPointerLeave: (event) => {
-      if (event.pointerType !== "mouse" || !window.matchMedia(HOVER).matches) return;
-      const box = event.currentTarget;
-      leaveTimer.current = setTimeout(() => {
-        const trigger = box.querySelector("button");
-        if (!box.contains(document.activeElement) || document.activeElement === trigger)
-          setGroup((value) => (value === id ? null : value));
-      }, 180);
-    },
-    onBlur: (event) => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setGroup((value) => (value === id ? null : value));
-    }
-  });
-
-  const toggleGroup = (id, event) => {
-    const justHovered = window.matchMedia(HOVER).matches && event.timeStamp - openedAt.current < 600;
-    setGroup((value) => (value === id ? (justHovered ? id : null) : id));
-  };
 
   return (
     <>
@@ -108,13 +60,12 @@ export function SiteHeader() {
                   data-nav-group
                   data-open={group === entry.id || undefined}
                   key={entry.id}
-                  {...hoverProps(entry.id)}
                 >
                   <button
                     aria-controls={`site-nav-${entry.id}`}
                     aria-expanded={group === entry.id}
                     className="site-nav-trigger"
-                    onClick={(event) => toggleGroup(entry.id, event)}
+                    onClick={() => setGroup((value) => (value === entry.id ? null : entry.id))}
                     type="button"
                   >
                     {entry.label}

@@ -905,9 +905,7 @@ test.describe("new public look", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/?look=new");
     await page.waitForFunction(
-      () =>
-        document.querySelector("main.nh, .nh") &&
-        Object.keys(document.querySelector(".site-nav-trigger")).some((key) => key.startsWith("__reactProps"))
+      () => document.querySelector("main.nh, .nh") && document.querySelector("#site-nav[data-keys]")
     );
     const trigger = page.locator(".site-nav-trigger").first();
     await trigger.hover();
@@ -934,9 +932,7 @@ test.describe("new public look", () => {
       await page.goto(path);
       if (path.startsWith("/?"))
         await page.waitForFunction(
-          () =>
-            document.querySelector(".nh") &&
-            Object.keys(document.querySelector("[data-site-menu]")).some((key) => key.startsWith("__reactProps"))
+          () => document.querySelector(".nh") && document.querySelector("#site-nav[data-keys]")
         );
       const button = page.locator("[data-site-menu]");
       await button.focus();
@@ -1028,6 +1024,15 @@ test.describe("new public look", () => {
     await page.getByRole("button", { name: "Check", exact: true }).click();
     await expect(page.locator(".tool-field-error")).toHaveText("We could not fetch that URL.");
     await expect(page.getByLabel("Page URL")).toHaveAttribute("aria-invalid", "true");
+    let sent = 0;
+    await page.unroute("**/api/tools/live");
+    await page.route("**/api/tools/live", (route) => {
+      sent += 1;
+      return route.fulfill({ json: reply });
+    });
+    await page.getByLabel("Page URL").fill("https://shop.example/other");
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await expect.poll(() => sent).toBe(1);
     reply = { url: "https://shop.example/", finalUrl: "https://shop.example/", status: 200, chain: [], headers: {} };
     await page.getByRole("button", { name: "Example" }).click();
     await expect(status).toHaveText("Checked");
