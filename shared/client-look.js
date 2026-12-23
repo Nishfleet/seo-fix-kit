@@ -1,6 +1,51 @@
+import { colorContrast } from "./email-layout.js";
+
 export const CLIENT_LOOK_SCRIPT = `<script nonce="__SFK_NONCE__">try{if(window.localStorage.getItem("seofixkit-look")==="new")document.documentElement.dataset.look="new"}catch(e){}</script>`;
 
 const N = ':root[data-look="new"]';
+
+export const CLIENT_DARK = Object.freeze({
+  page: "#0b131e",
+  ink: "#e8edf4",
+  muted: "#b0bccb",
+  line: "#2a3749",
+  soft: "#0f1825"
+});
+
+const mixWhite = (hex, amount) =>
+  `#${[1, 3, 5]
+    .map((start) => parseInt(hex.slice(start, start + 2), 16))
+    .map((value) =>
+      Math.round(value + (255 - value) * amount)
+        .toString(16)
+        .padStart(2, "0")
+    )
+    .join("")}`;
+
+/** @param {string} hex a brand colour picked against white @param {number} [min] the contrast it needs on the dark page */
+export function darkReadable(hex, min = 4.5) {
+  const color = /^#[0-9a-f]{6}$/i.test(String(hex || "")) ? String(hex).toLowerCase() : "#ffffff";
+  for (let step = 0; step <= 20; step += 1) {
+    const mixed = mixWhite(color, step / 20);
+    if (colorContrast(mixed, CLIENT_DARK.page) >= min) return mixed;
+  }
+  return "#ffffff";
+}
+
+const D = ':root[data-look="new"][data-scheme="auto"]';
+
+const CLIENT_DARK_CSS = `
+  ${D} { color-scheme: light dark; }
+  @media screen and (prefers-color-scheme: dark) {
+    ${D} { color-scheme: dark; --ink: ${CLIENT_DARK.ink}; --muted: ${CLIENT_DARK.muted}; --line: ${CLIENT_DARK.line}; --soft: ${CLIENT_DARK.soft}; --paper: ${CLIENT_DARK.page}; background: ${CLIENT_DARK.page}; }
+    ${D} .shell { background: ${CLIENT_DARK.page}; border-radius: 0; box-shadow: none; margin: 0 auto; min-height: 100vh; }
+    ${D} a, ${D} .cl-move .cl-after, ${D} .score-card strong, ${D} .cl-score-value, ${D} .cl-fixes strong { color: var(--brand-ink); }
+    ${D} .cl-move i, ${D} .cl-spark { color: var(--accent-ink); }
+    ${D} :is(input, textarea, button, a, summary):focus-visible { outline-color: var(--brand-ink); }
+    ${D} .cta, ${D} .brand-logo, ${D} .cl-head-actions :is(a, button) { box-shadow: 0 0 0 1px rgb(255 255 255 / 20%); color: #fff; }
+    ${D} .brand-logo:has(img) { box-shadow: none; }
+    ${D} .notice { background: var(--soft); }
+  }`;
 
 export const CLIENT_LOOK_CSS = `<style>
   ${N} { --ink: #1a2b42; --muted: #45566d; --line: #dbe2eb; --soft: #f5f7fa; background: #fff; font-size: 14px; }
@@ -183,4 +228,5 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .cl-head-actions :is(a, button) { align-items: center; background: var(--brand); border: 0; border-radius: 6px; cursor: pointer; color: #fff; display: inline-flex; font-size: 14px; font-weight: 600; min-height: 36px; padding: 0 12px; text-decoration: none; }
   ${N} .actions:has(.cl-book-by) { column-gap: 12px; }
   ${N} .cl-book-by { color: var(--muted); font-size: 14px; }
+${CLIENT_DARK_CSS}
 </style>`;
