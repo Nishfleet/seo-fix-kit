@@ -53,7 +53,7 @@
     for (const group of groups) if (group !== except) setGroup(group, false);
   }
 
-  const hoverable = window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 761px)");
+  const hoverable = window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 961px)");
 
   for (const group of groups) {
     const trigger = group.querySelector("button");
@@ -135,7 +135,7 @@
 
   if (!nav) return;
   button.addEventListener("click", () => setOpen(button.getAttribute("aria-expanded") !== "true"));
-  window.matchMedia("(min-width: 761px)").addEventListener("change", () => {
+  window.matchMedia("(min-width: 961px)").addEventListener("change", () => {
     setOpen(false);
     closeGroups();
   });
