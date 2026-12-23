@@ -17,6 +17,7 @@ import { AuditWidgetCard } from "./AuditWidgetCard.jsx";
 import { statusLabel, auditJobDetail } from "../../lib/labels.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { useNewLook } from "../../lib/new-look.js";
+import { sentenceCase } from "../../lib/sentence-case.js";
 import { shortDate } from "../../lib/look-date.js";
 import { SettingsHint } from "../billing/SettingsHint.jsx";
 import { IntegrationsList } from "./IntegrationsList.jsx";
@@ -248,14 +249,20 @@ const SecretBox = ({ title, value }) => (
 
 const API_KEY_LIMIT = 5;
 
-function webhookEventsSummary(webhook) {
+function webhookEventLabel(event, newLook) {
+  const label = WEBHOOK_EVENT_DETAILS[event]?.[0] || event;
+  return newLook ? sentenceCase(label) : label;
+}
+
+function webhookEventsSummary(webhook, newLook) {
   if (webhook.eventsMode === "default") return "Default chat alerts, new ones included";
   if (webhook.eventsMode === "all") return "Every event, new ones included";
   const events = webhook.events || [];
-  return events.length === 1 ? WEBHOOK_EVENT_DETAILS[events[0]]?.[0] || events[0] : `${events.length} chosen events`;
+  return events.length === 1 ? webhookEventLabel(events[0], newLook) : `${events.length} chosen events`;
 }
 
 function WebhookEventsEditor({ busy, onCancel, onSave, webhook }) {
+  const newLook = useNewLook();
   const chat = webhook.kind && webhook.kind !== "webhook";
   const [mode, setMode] = useState(webhook.eventsMode || "chosen");
   const [picked, setPicked] = useState(webhook.events || []);
@@ -298,7 +305,7 @@ function WebhookEventsEditor({ busy, onCancel, onSave, webhook }) {
                 }
                 type="checkbox"
               />
-              {WEBHOOK_EVENT_DETAILS[event]?.[0] || event}
+              {webhookEventLabel(event, newLook)}
             </label>
           ))}
         </fieldset>
@@ -940,7 +947,7 @@ export function DeveloperApiPanel({
                       </span>
                     </span>
                     <span role="cell" className="app-table-muted">
-                      {webhookEventsSummary(webhook)}
+                      {webhookEventsSummary(webhook, newLook)}
                       {webhook.lastDeliveryStatus ? <>{` · last delivery: ${webhook.lastDeliveryStatus}`}</> : ""}
                     </span>
                     <span role="cell" className="app-table-action">
