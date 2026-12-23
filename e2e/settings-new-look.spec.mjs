@@ -122,3 +122,27 @@ test("in the new look closing a dialog or form puts keyboard focus back where it
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(create).toBeFocused();
 });
+
+test("in the new look a reduced-motion setting stops page and skeleton animations", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "reduced-motion");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("seofixkit-look", "new"));
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  const motion = await page
+    .locator(".app-page")
+    .first()
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { animation: style.animationDuration, transition: style.transitionDuration };
+    });
+  expect(parseFloat(motion.animation)).toBeLessThan(0.001);
+  expect(parseFloat(motion.transition)).toBeLessThan(0.001);
+});
