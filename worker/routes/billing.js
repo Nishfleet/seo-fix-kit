@@ -326,6 +326,26 @@ async function claimFixRequestCheckoutLock(env, fixRequestId) {
   return Number(result?.meta?.changes || 0) === 1;
 }
 
+const STILL_UNPAID_SQL = `paid_at IS NULL AND status NOT IN (${[
+  ...PAID_LIKE_FIX_REQUEST_STATUSES,
+  ...REBUY_BLOCKED_FIX_REQUEST_STATUSES
+]
+  .map((status) => `'${status}'`)
+  .join(", ")})`;
+
+async function paidDuringCheckoutResponse(env, fixRequestId, offer, now) {
+  await releaseFixRequestCheckoutLock(env, fixRequestId);
+  const current = await fixRequestById(env, fixRequestId);
+  return jsonNoStore({
+    ok: true,
+    mode: current?.status || "paid",
+    checkoutAvailable: false,
+    request: fixRequestResponse(current || { id: fixRequestId }, now),
+    offer,
+    selectedRepair: null
+  });
+}
+
 async function releaseFixRequestCheckoutLock(env, fixRequestId) {
   await env.WAITLIST_DB.prepare("UPDATE fix_requests SET checkout_lock_until = NULL WHERE id = ?")
     .bind(fixRequestId)
@@ -576,7 +596,7 @@ async function requestFixPack(request, env) {
     );
   }
   const checkoutCreatedAt = new Date().toISOString();
-  await env.WAITLIST_DB.prepare(
+  const saved = await env.WAITLIST_DB.prepare(
     `UPDATE fix_requests
      SET status = 'checkout_created',
          checkout_session_id = ?,
@@ -588,7 +608,7 @@ async function requestFixPack(request, env) {
          expected_currency = ?,
          checkout_lock_until = NULL,
          updated_at = ?
-     WHERE id = ?`
+     WHERE id = ? AND ${STILL_UNPAID_SQL}`
   )
     .bind(
       checkout.checkoutSessionId,
@@ -602,6 +622,7 @@ async function requestFixPack(request, env) {
       fixRequest.id
     )
     .run();
+  if (!saved?.meta?.changes) return paidDuringCheckoutResponse(env, fixRequest.id, FIX_PACK_OFFER, now);
 
   return jsonNoStore({
     ok: true,
@@ -792,7 +813,7 @@ async function requestRepairSprintCheckout(request, env) {
     });
   }
   const checkoutCreatedAt = new Date().toISOString();
-  await env.WAITLIST_DB.prepare(
+  const saved = await env.WAITLIST_DB.prepare(
     `UPDATE fix_requests
      SET status = 'checkout_created',
          checkout_session_id = ?,
@@ -804,7 +825,7 @@ async function requestRepairSprintCheckout(request, env) {
          expected_currency = NULL,
          checkout_lock_until = NULL,
          updated_at = ?
-     WHERE id = ?`
+     WHERE id = ? AND ${STILL_UNPAID_SQL}`
   )
     .bind(
       checkout.checkoutSessionId,
@@ -816,6 +837,7 @@ async function requestRepairSprintCheckout(request, env) {
       fixRequest.id
     )
     .run();
+  if (!saved?.meta?.changes) return paidDuringCheckoutResponse(env, fixRequest.id, REPAIR_SPRINT_OFFER, now);
   await attachRepairSprintProposalsToFixRequest(env, fixRequest, proposals, now);
 
   return jsonNoStore({
