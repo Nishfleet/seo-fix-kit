@@ -74,6 +74,15 @@ function pageOf(item = {}, report = {}) {
   return item.pageUrl || item.finalUrl || item.pages?.[0] || report.url || "";
 }
 
+const OWN_TEXT = /** @type {Record<string, string>} */ ({
+  title: "title",
+  description: "meta description",
+  h1: "H1",
+  social: "share title and description",
+  schema: "structured data",
+  alt: "alt text"
+});
+
 function problemBlock(item = {}, index = null, guide = null, report = {}) {
   const lines = [`${index === null ? "Problem:" : `${index}.`} ${quoted(item.title, 200)}`];
   const page = item.pageUrl || item.finalUrl;
@@ -91,7 +100,16 @@ function problemBlock(item = {}, index = null, guide = null, report = {}) {
       ? " Text in [brackets] is a placeholder: write it from the page's real content, or ask me."
       : "";
     const api = where && guide.id !== "html" ? " (the result to produce; write it with the API above)" : "";
-    lines.push(`Suggested code${api}:${placeholder}`, ...codeBlock(item.snippet));
+    const own = OWN_TEXT[topic] || "text";
+    if (item.patternFor) {
+      lines.push(
+        `Write a unique ${own} for each page listed above, from that page's own content. The code below is for ${quoted(item.patternFor, 600)} only: use it as the pattern, and never paste the same ${own} on more than one page.`
+      );
+    } else if (item.pages?.length > 1) lines.push("The same code is right for every page listed.");
+    lines.push(
+      `Suggested code${item.patternFor ? " (the pattern only)" : ""}${api}:${placeholder}`,
+      ...codeBlock(item.snippet)
+    );
   }
   if (item.acceptance) lines.push(`Done when: ${clip(item.acceptance, 400)}`);
   const verify = verifyCommand(topic, pageOf(item, report));
@@ -145,13 +163,17 @@ export function reportFixPrompt(report = {}, { limit = 5 } = {}) {
     const finding = findings.find((item) => item.title === plan.title) || {};
     const item = { ...finding, ...plan, evidence: plan.proof || finding.evidence };
     if (plans.length < 2) return item;
-    const pages = plans
-      .map((entry) => {
-        const match = findings.find((candidate) => candidate.title === entry.title) || {};
-        return match.pageUrl || match.finalUrl || entry.title.slice(key.length).replace(/^\s*on\s+/i, "");
-      })
-      .filter(Boolean);
-    return { ...item, title: `${key} (${plans.length} pages)`, pages };
+    const entries = plans.map((entry) => {
+      const match = findings.find((candidate) => candidate.title === entry.title) || {};
+      return {
+        page: match.pageUrl || match.finalUrl || entry.title.slice(key.length).replace(/^\s*on\s+/i, ""),
+        snippet: entry.snippet || match.snippet || ""
+      };
+    });
+    const pages = entries.map((entry) => entry.page).filter(Boolean);
+    const sameCode = entries.every((entry) => entry.snippet === item.snippet);
+    const patternFor = item.snippet && !sameCode ? entries[0].page || "the first page" : "";
+    return { ...item, title: `${key} (${plans.length} pages)`, pages, patternFor };
   });
   if (!items.length) return "";
   const guide = frameworkGuide(siteFramework(report));

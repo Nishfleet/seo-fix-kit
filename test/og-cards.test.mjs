@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import { chromium } from "playwright";
 import { app } from "../worker/index.js";
 import {
   FIT_CARD_SCRIPT,
@@ -14,6 +16,8 @@ import {
   ogCardVersion,
   sharedHead
 } from "../worker/routes/og-cards.js";
+import { scoreCardHtml } from "../worker/routes/badges.js";
+import { CARD_FONT_PATH, cardFontSource } from "../worker/lib/card-font.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -196,4 +200,59 @@ test("the technical SEO checklist template title has one set of brackets", async
   assert.ok(head);
   assert.doesNotMatch(head.title, /\).*\(|\(tracker\)/);
   assert.match(head.title, /^Technical SEO checklist tracker/);
+});
+
+test("share and score cards carry Inter inline, so a card drawn on about:blank never needs a cross-origin font", async () => {
+  const font = readFileSync(new URL("../public/fonts/inter-latin-wght-normal.woff2", import.meta.url));
+  const asked = [];
+  const env = (/** @type {Response} */ response) => ({
+    ASSETS: {
+      fetch: (/** @type {Request} */ request) => {
+        asked.push(new URL(request.url).pathname);
+        return response.clone();
+      }
+    }
+  });
+  assert.equal(
+    await cardFontSource(env(new Response("Not found", { status: 404 })), ORIGIN),
+    `${ORIGIN}${CARD_FONT_PATH}`,
+    "a missing font falls back to its URL"
+  );
+  const source = await cardFontSource(env(new Response(font, { headers: { "content-type": "font/woff2" } })), ORIGIN);
+  assert.equal(source, `data:font/woff2;base64,${font.toString("base64")}`, "a failure is not kept");
+  assert.equal(await cardFontSource(env(new Response("", { status: 500 })), ORIGIN), source, "kept in memory");
+  assert.deepEqual(asked, [CARD_FONT_PATH, CARD_FONT_PATH]);
+
+  const cards = [
+    ogCardHtml({
+      title: "Pricing",
+      description: "Plans for every site.",
+      path: "/pricing",
+      origin: ORIGIN,
+      font: source
+    }),
+    scoreCardHtml({
+      host: "shop.example",
+      points: [
+        { score: 62, created_at: "2026-07-03T09:00:00Z" },
+        { score: 84, created_at: "2026-12-03T09:00:00Z" }
+      ],
+      origin: ORIGIN,
+      font: source
+    })
+  ];
+  for (const html of cards) assert.doesNotMatch(html, /url\("https:/, "no font is loaded from the site");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+    await page.route("**/*", (route) => route.abort());
+    for (const html of cards) {
+      await page.setContent(html, { waitUntil: "load" });
+      await page.evaluate(() => document.fonts.ready);
+      assert.equal(await page.evaluate(() => document.fonts.check('700 30px "Inter Card"')), true);
+      assert.equal(await page.evaluate(() => [...document.fonts].some((face) => face.status === "loaded")), true);
+    }
+  } finally {
+    await browser.close();
+  }
 });

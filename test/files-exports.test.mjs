@@ -296,7 +296,7 @@ test("Excel sheets have readable column widths, a filter on the header row and t
   const sheet = files.get("xl/worksheets/sheet1.xml");
   assert.match(sheet, /<cols><col min="1" max="1" width="10" customWidth="1"\/>/);
   assert.match(sheet, /<\/sheetData><autoFilter ref="A1:C2"\/>/);
-  assert.match(sheet, /<c r="C2"><v>8<\/v><\/c>/);
+  assert.match(sheet, /<c r="C2" s="5"><v>8<\/v><\/c>/);
   assert.doesNotMatch(files.get("xl/worksheets/sheet2.xml"), /autoFilter/);
   assert.match(
     files.get("xl/workbook.xml"),
@@ -379,7 +379,7 @@ test("the repair brief names severities in words and labels non-HTML code as tex
   const { buildRepairBrief } = await import("../shared/audit-engine.js");
   const demo = await auditDemoSite("before");
   const brief = demo.repairBrief;
-  assert.match(brief, /^Checked: 3 Nov 2026$/m);
+  assert.match(brief, /^- Checked: 3 Nov 2026$/m);
   assert.match(brief, /^1\. \[Critical\] /m);
   assert.doesNotMatch(brief, /\[(critical|warning|notice)\]/);
   const linkBrief = buildRepairBrief({
@@ -390,8 +390,74 @@ test("the repair brief names severities in words and labels non-HTML code as tex
   assert.match(linkBrief, /^ {3}```text\n {3}Link: [^\n]+\n {3}```$/m, "the code fence sits inside its list item");
   assert.ok(brief.endsWith("content.\n"), "the brief ends with a newline");
   assert.doesNotMatch(brief, /False positives avoided: 0\b/);
-  assert.match(brief, /^ {3}Done when: /m);
+  assert.match(brief, /^ {3}- Done when: /m);
   assert.doesNotMatch(brief, /Acceptance check/);
+});
+
+test("every line of the repair brief keeps its own line in any Markdown viewer", async () => {
+  const { auditDemoSite } = await import("../server/demo-report.js");
+  const { appendReportDeltaBrief } = await import("../shared/report-delta.js");
+  const { markdownLineBreaks } = await import("../shared/text.js");
+  const demo = await auditDemoSite("before");
+  const brief = appendReportDeltaBrief(demo.repairBrief, {
+    status: "ready",
+    previous: { reportPath: "/reports/abc" },
+    summary: { scoreDelta: 4, scoreBefore: 32, scoreNow: 36, issuesDelta: -2, issuesBefore: 113, issuesNow: 111 },
+    fixedIssues: [],
+    newIssues: []
+  });
+  const runOns = [];
+  let fenced = false;
+  brief.split("\n").forEach((line, index, all) => {
+    if (/^\s*```/.test(line)) fenced = !fenced;
+    else if (!fenced && line.trim() && !/^\s*(#{1,6} |[-*+] |\d+\. |\|)/.test(line)) {
+      const previous = all[index - 1] || "";
+      if (previous.trim() && !/^\s*(#{1,6} |```)/.test(previous)) runOns.push(`${previous} / ${line}`);
+    }
+  });
+  assert.deepEqual(runOns, [], "no line runs on into the one above it");
+  assert.match(brief, /^# SEO Fix Kit repair brief\n\n- Site: https:\/\/www\.tallyloom\.example\/\n- Checked: /);
+  assert.match(brief, /^- Score: \d+\/100\n- Issues: \d+ critical, /m);
+  assert.match(
+    brief,
+    /^1\. \[Critical\] [^\n]+\n {3}- Proof: [^\n]+\n {3}- Fix: [^\n]+\n {3}- Done when: [^\n]+\n\n {3}```html\n/m
+  );
+  assert.match(brief, /^- Previous report: \/reports\/abc\n- Score change: \+4 /m);
+  assert.ok(brief.endsWith("content.\n"), "the brief still ends with a newline");
+  assert.equal((brief.match(/```/g) || []).length % 2, 0, "every code fence is closed");
+
+  assert.deepEqual(
+    markdownLineBreaks([
+      "## Totals",
+      "",
+      "Pages: 3",
+      "Links: 9",
+      "",
+      "1. Title",
+      "   Proof: x",
+      "",
+      "   ```text",
+      "   a",
+      "b",
+      "   ```",
+      "Alone."
+    ]),
+    [
+      "## Totals",
+      "",
+      "- Pages: 3",
+      "- Links: 9",
+      "",
+      "1. Title",
+      "   - Proof: x",
+      "",
+      "   ```text",
+      "   a",
+      "b",
+      "   ```",
+      "Alone."
+    ]
+  );
 });
 
 test("the fix kit never ships a whole robots.txt unless the audit proved the site has none", () => {
@@ -598,7 +664,7 @@ test("the brief and FIXES.md agree on the problem count, and the brief says wher
     brief,
     /^Not in the fix order: 2 warnings and 1 notice \(Social share image incomplete; Images missing alt attributes; Apple touch icon missing\)\. They are on the report's To fix list and in its Excel download\.$/m
   );
-  assert.match(brief, /^ {3}Code: none is ready for this page\. Use the code in item 1 as the pattern/m);
+  assert.match(brief, /^ {3}- Code: none is ready for this page\. Use the code in item 1 as the pattern/m);
   assert.match(brief, /^ {3}```html\n {3}<h1>Pricing<\/h1>\n {3}```$/m);
   assert.doesNotMatch(brief, /^```/m, "no fence breaks out of the numbered list");
   assert.ok(brief.endsWith("\n") && !brief.endsWith("\n\n"), "one final newline");
@@ -637,7 +703,7 @@ test("code fences in the brief nest under list items numbered 10 and up, multi-l
   });
   assert.match(
     brief,
-    /^10\. \[Warning\] Problem 10\n {4}Proof: Seen\.\n {4}Fix: Fix it\.\n {4}Done when: Gone\.\n\n {4}```html\n {4}<script type="application\/ld\+json">\n {4}\{\n {6}"@type": "WebPage"\n {4}\}\n {4}<\/script>\n {4}```$/m
+    /^10\. \[Warning\] Problem 10\n {4}- Proof: Seen\.\n {4}- Fix: Fix it\.\n {4}- Done when: Gone\.\n\n {4}```html\n {4}<script type="application\/ld\+json">\n {4}\{\n {6}"@type": "WebPage"\n {4}\}\n {4}<\/script>\n {4}```$/m
   );
   assert.doesNotMatch(brief, /Not in the fix order/, "nothing is left out");
 });
@@ -707,6 +773,37 @@ test("Points sit once per problem, so the column never adds up past what fixing 
   );
 });
 
+test("every Excel cell sits at the top, whole guidance links show and the Points column fits its header and values", async () => {
+  const guidance =
+    "https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading";
+  const sheet = issueSheets(
+    [
+      {
+        severity: "warning",
+        title: "Images missing alt attributes",
+        pageUrl: "https://a.example/",
+        evidence: "3 images. ".repeat(12),
+        source: guidance
+      }
+    ],
+    [{ title: "Images missing alt attributes", scoreGain: 12 }]
+  )[0];
+  const files = await unzipText(xlsxWorkbook([sheet]));
+  const xml = files.get("xl/worksheets/sheet1.xml");
+  const styles = files.get("xl/styles.xml");
+  const xfs = styles.match(/<cellXfs count="(\d+)">(.*)<\/cellXfs>/);
+  const each = xfs[2].match(/<xf [^>]*?(\/>|>.*?<\/xf>)/g);
+  assert.equal(each.length, Number(xfs[1]));
+  for (const xf of each) assert.match(xf, /<alignment( horizontal="center")? vertical="top"( wrapText="1")?\/>/, xf);
+  assert.match(xml, /<c r="G2" s="5"><v>12<\/v><\/c>/, "points sit centred, clear of the links");
+  assert.match(xfs[2], /fillId="2"[^>]*><alignment vertical="top" wrapText="1"\/>/, "the header wraps");
+  for (const ref of ["A2", "B2", "C2", "G2"]) assert.match(xml, new RegExp(`<c r="${ref}"[^>]* s="[1-9]"`), ref);
+  const width = (column) => Number(xml.match(new RegExp(`<col min="${column}" max="${column}" width="(\\d+)"`))[1]);
+  assert.equal(sheet.rows[0][6], "Points if fixed (whole problem)");
+  assert.equal(width(7), 18, "Points fits its header in two lines, not 33 wide");
+  assert.equal(width(8), guidance.length + 2, "the whole guidance link shows");
+});
+
 test("the Excel file has a title, a created date, a shaded header and wrapped links", async () => {
   const files = await unzipText(
     xlsxWorkbook(
@@ -729,7 +826,7 @@ test("the Excel file has a title, a created date, a shaded header and wrapped li
   assert.match(files.get("_rels/.rels"), /Target="docProps\/core\.xml"/);
   assert.match(files.get("[Content_Types].xml"), /PartName="\/docProps\/core\.xml"/);
   const styles = files.get("xl/styles.xml");
-  assert.match(styles, /<xf numFmtId="0" fontId="1" fillId="2"[^>]*applyFill="1"\/>/);
+  assert.match(styles, /<xf numFmtId="0" fontId="1" fillId="2"[^>]*applyFill="1"[^>]*>/);
   assert.match(styles, /<xf numFmtId="0" fontId="2"[^>]*><alignment vertical="top" wrapText="1"\/><\/xf>/);
-  assert.match(files.get("xl/worksheets/sheet1.xml"), /<col min="2" max="2" width="60" customWidth="1"\/>/);
+  assert.match(files.get("xl/worksheets/sheet1.xml"), /<col min="2" max="2" width="110" customWidth="1"\/>/);
 });

@@ -150,3 +150,35 @@ test("pages that share one title get their own H1 from the path, not the same H1
   assert.equal(isBrandHeading("Acme Widgets", {}, { url: `${site}/pricing` }), true);
   assert.equal(isBrandHeading("Pricing", {}, { url: `${site}/pricing` }), false);
 });
+
+test("path headings skip locale segments and keep acronyms in capitals", () => {
+  const site = "https://acme.example";
+  assert.equal(pathHeading(`${site}/en-gb/`), "", "a locale alone is no heading");
+  assert.equal(pathHeading(`${site}/en-gb/pricing`), "Pricing");
+  assert.equal(pathHeading(`${site}/pricing/pt_BR`), "Pricing");
+  assert.equal(pathHeading(`${site}/de/`), "");
+  assert.equal(pathHeading(`${site}/services/seo-audit`), "SEO audit");
+  assert.equal(pathHeading(`${site}/ai-api-faq`), "AI API FAQ");
+  assert.equal(pathHeading(`${site}/faqs`), "FAQs");
+  assert.equal(pathHeading(`${site}/uk-shipping`), "UK shipping");
+  assert.equal(pathHeading(`${site}/us-shipping`), "US shipping");
+  assert.equal(pathHeading(`${site}/shipping-to-the-us`), "Shipping to the US");
+  assert.equal(pathHeading(`${site}/about-us`), "About us", "the pronoun stays lower case");
+  assert.equal(pathHeading(`${site}/seasonal`), "Seasonal", "only whole words change");
+  const shared = { url: `${site}/en-gb/`, sharedTitle: true };
+  assert.equal(headingSnippet({ title: "Acme" }, shared), "<h1>[Name the topic of this page]</h1>");
+});
+
+test("only the brand is stripped from a title, so a topic that mentions the brand stays whole", () => {
+  const at = (path) => ({ url: `https://acme.example${path}` });
+  assert.equal(suggestHeading({ title: "About the Acme workshop" }, at("/about")), "About the Acme workshop");
+  assert.equal(suggestHeading({ title: "About the Acme workshop | Acme" }, at("/about")), "About the Acme workshop");
+  assert.equal(
+    suggestHeading({ title: "Acme Inc | Pricing" }, at("/pricing")),
+    "Pricing",
+    "a part led by the brand is the brand"
+  );
+  assert.equal(suggestHeading({ title: "Acme" }, at("/")), "");
+  assert.equal(isBrandHeading("About the Acme workshop", {}, at("/about")), false);
+  assert.equal(isBrandHeading("Acme", {}, at("/about")), true);
+});

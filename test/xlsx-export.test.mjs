@@ -51,5 +51,5 @@ test("a workbook has one sheet per issue type and keeps text as text", () => {
   const third = files.get("xl/worksheets/sheet3.xml");
   assert.match(third, /t="inlineStr"[^>]*><is><t xml:space="preserve">a &quot;quote&quot;<\/t>/);
   assert.doesNotMatch(third, /<f>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="E2"><v>8<\/v><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="E2" s="5"><v>8<\/v><\/c>/);
 });

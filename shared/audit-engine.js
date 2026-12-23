@@ -215,7 +215,7 @@ import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
 import { fetchPublicUrl, isPrivateHost, safeFetch } from "./url-safety.js";
 import { inlineSchemaJson } from "./inline-markup.js";
 import { backgroundImageFindings } from "./background-image-rules.js";
-import { clipAtWord, plural, severityRank } from "./text.js";
+import { clipAtWord, markdownLineBreaks, plural, severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
 import { hreflangSlip } from "./iso-codes.js";
 
@@ -5388,7 +5388,7 @@ function renderCoverageBriefLines(pages = []) {
   if (!coverage.raw) return [];
   const templates = coverage.rawTemplates.map((item) => `${item.template} (${item.pages})`).join(", ");
   return [
-    `Browser-rendered pages: ${coverage.rendered}; checked from raw HTML only: ${coverage.raw}, because their template's rendered samples showed no JavaScript changes: ${templates}`
+    `- Browser-rendered pages: ${coverage.rendered}; checked from raw HTML only: ${coverage.raw}, because their template's rendered samples showed no JavaScript changes: ${templates}`
   ];
 }
 
@@ -5436,12 +5436,12 @@ export function buildRepairBrief(report) {
   const lines = [
     "# SEO Fix Kit repair brief",
     "",
-    `Site: ${startUrl}`,
-    ...(briefDate(report.scannedAt) ? [`Checked: ${briefDate(report.scannedAt)}`] : []),
-    `Scanned pages: ${summary.pagesScanned}`,
+    `- Site: ${startUrl}`,
+    ...(briefDate(report.scannedAt) ? [`- Checked: ${briefDate(report.scannedAt)}`] : []),
+    `- Scanned pages: ${summary.pagesScanned}`,
     ...renderCoverageBriefLines(pages),
-    `Score: ${score}/100`,
-    `Issues: ${summary.critical} critical, ${summary.warnings} ${summary.warnings === 1 ? "warning" : "warnings"}, ${summary.notices} ${summary.notices === 1 ? "notice" : "notices"}`,
+    `- Score: ${score}/100`,
+    `- Issues: ${summary.critical} critical, ${summary.warnings} ${summary.warnings === 1 ? "warning" : "warnings"}, ${summary.notices} ${summary.notices === 1 ? "notice" : "notices"}`,
     ""
   ];
 
@@ -5464,9 +5464,9 @@ export function buildRepairBrief(report) {
       const indent = " ".repeat(`${number}. `.length);
       lines.push(
         `${number}. [${BRIEF_SEVERITY[item.severity] || item.severity}] ${item.title}`,
-        `${indent}Proof: ${item.proof}`,
-        `${indent}Fix: ${item.fix}`,
-        `${indent}Done when: ${item.acceptance}`
+        `${indent}- Proof: ${item.proof}`,
+        `${indent}- Fix: ${item.fix}`,
+        `${indent}- Done when: ${item.acceptance}`
       );
       if (item.snippet) {
         const snippet = String(item.snippet || "").replaceAll("```", "` ` `");
@@ -5485,7 +5485,7 @@ export function buildRepairBrief(report) {
         );
         if (pattern >= 0) {
           lines.push(
-            `${indent}Code: none is ready for this page. Use the code in item ${pattern + 1} as the pattern and write this page's own text; don't paste the same text on every page.`
+            `${indent}- Code: none is ready for this page. Use the code in item ${pattern + 1} as the pattern and write this page's own text; don't paste the same text on every page.`
           );
         }
       }
@@ -5573,7 +5573,7 @@ export function buildRepairBrief(report) {
   }
 
   lines.push("Re-run SEO Fix Kit after shipping changes and keep only fixes that match visible page content.");
-  return `${lines.join("\n")}\n`;
+  return `${markdownLineBreaks(lines).join("\n")}\n`;
 }
 
 function buildFixPack(page, origin, findings = [], declaredImages = []) {
