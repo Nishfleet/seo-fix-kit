@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
-import { authorizeUrl, challengeFor, clicksLine, codeFromRedirect, randomVerifier } from "../extension/account.js";
+import {
+  assigneeLine,
+  assigneeNamer,
+  authorizeUrl,
+  challengeFor,
+  clicksLine,
+  codeFromRedirect,
+  randomVerifier
+} from "../extension/account.js";
 import { app } from "../worker/index.js";
 import { compareRecheck, pageKey, recheckExtensionPage } from "../worker/routes/extension.js";
 import { createTestD1 } from "./support/d1.mjs";
@@ -282,4 +290,19 @@ test("the help article shows Add to Chrome only once the store listing is set", 
   assert.match(markdown, /\[Add to Chrome\]\(https:\/\/chromewebstore/);
   const bogus = await (await page({ CHROME_EXTENSION_URL: "https://evil.example/x" })).text();
   assert.doesNotMatch(bogus, /Add to Chrome/);
+});
+
+test("one person gets one name in the popup, in the case the account gave it", () => {
+  const dana = { email: "dana@acme.example", name: "Dana" };
+  const bare = { email: "dana@acme.example", name: "" };
+  const shouty = { email: "DANA@acme.example" };
+  const other = { email: "sam.lee@acme.example" };
+  const nameOf = assigneeNamer([null, bare, dana, shouty, other]);
+  assert.equal(assigneeLine(bare, nameOf), "Assigned to Dana");
+  assert.equal(assigneeLine(shouty, nameOf), "Assigned to Dana");
+  assert.equal(assigneeLine(dana, nameOf), "Assigned to Dana");
+  assert.equal(assigneeLine(other, nameOf), "Assigned to sam.lee", "an email with no name keeps its own case");
+  assert.equal(assigneeLine({ name: "dana" }, assigneeNamer([{ name: "Dana" }])), "Assigned to Dana");
+  assert.equal(assigneeLine(null, nameOf), "Nobody assigned");
+  assert.equal(assigneeLine({ email: "kim@acme.example" }), "Assigned to kim");
 });
