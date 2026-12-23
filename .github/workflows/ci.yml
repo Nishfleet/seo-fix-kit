@@ -379,7 +379,8 @@ jobs:
           fi
           exit "$status"
       # Deep smoke (server/smoke-production.mjs): /api/health fields, /api/deep-health with the
-      # webhook signature self-test, the /check page and the /mcp auth challenge. A failure rolls back.
+      # webhook signature self-test, the /check page, the /mcp auth challenge and /admin refusing a
+      # request without a token. In maintenance mode /check and /mcp are skipped. A failure rolls back.
       - name: Smoke the production site
         id: smoke
         timeout-minutes: 6

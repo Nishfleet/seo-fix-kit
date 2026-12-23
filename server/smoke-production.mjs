@@ -50,6 +50,32 @@ export async function checkPage({ base, fetcher }) {
   return "heading present";
 }
 
+/** @param {{ base: string, fetcher: typeof fetch }} options */
+export async function checkAdminReachable({ base, fetcher }) {
+  const response = await fetcher(`${base}/admin/summary`);
+  if (response.status !== 401 && response.status !== 429) {
+    fail(`/admin/summary without a token answered HTTP ${response.status} instead of 401`);
+  }
+  return `refuses a request without a token (HTTP ${response.status})`;
+}
+
+/** @param {(options: any) => Promise<string>} check */
+export function skippedInMaintenance(check) {
+  return async (/** @type {any} */ options) => {
+    const health = await readJson(await options.fetcher(`${options.base}/api/health`), "health");
+    if (health.maintenance === true) return "skipped: maintenance mode is on, so this answers 503 on purpose";
+    return check(options);
+  };
+}
+
+/** @type {Array<[string, (options: any) => Promise<string>]>} */
+export const DEPLOY_CHECKS = [
+  ["health", checkHealth],
+  ["check-page", skippedInMaintenance(checkPage)],
+  ["mcp", skippedInMaintenance(checkMcp)],
+  ["admin", checkAdminReachable]
+];
+
 async function mcpCall(base, fetcher, token, method, id) {
   const response = await fetcher(`${base}/mcp`, {
     method: "POST",
@@ -182,7 +208,7 @@ export async function checkCronFreshness({ base, fetcher }) {
 export function plannedChecks(mode, env = {}, now = new Date()) {
   const checks = [];
   if (mode === "deploy") {
-    checks.push(["health", checkHealth], ["check-page", checkPage], ["mcp", checkMcp]);
+    checks.push(...DEPLOY_CHECKS);
     return checks;
   }
   checks.push(["cron-freshness", checkCronFreshness]);

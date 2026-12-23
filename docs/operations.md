@@ -48,6 +48,15 @@ itself after that long. While it is on:
   and static files (`/assets/`, `/fonts/`, `/tokens.css`, `/rum.js` and so on)
   stay up. Cron jobs and queue consumers keep running; pause them separately
   if the maintenance needs them stopped.
+- operator routes stay up too: `/beta/admin` and every `/admin/*` route (each
+  still needs the admin token or session), `/api/deep-health`, and
+  `/api/ops/*` (still needs `SYNTHETIC_CHECK_TOKEN`), so the founder can see
+  orders and support during the outage. `/api/health` says
+  `"maintenance": true`;
+- a deploy during maintenance is not rolled back for it: the deploy smoke
+  still checks `/api/health`, `/api/deep-health` and that `/admin/summary`
+  refuses a request without a token, and skips `/check` and `/mcp`, which
+  answer `503` on purpose, while `/api/health` reports maintenance.
 
 After any outage longer than 15 minutes: check the `/status` history shows
 it, email affected paying customers, and write three lines here under "Past

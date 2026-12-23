@@ -1272,6 +1272,7 @@ app.get("/api/health", (c) =>
     browserRun: Boolean(c.env.BROWSER),
     waitlistDb: Boolean(c.env.WAITLIST_DB),
     emailNotifications: isEmailConfigured(c.env),
+    maintenance: maintenanceOn(c.env),
     version: VERSION
   })
 );
