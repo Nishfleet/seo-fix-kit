@@ -21,9 +21,18 @@ import {
 } from "../lib/content-briefs.js";
 import { briefMarket, indexBrief, readContentBrief, scoreBriefDraft } from "./content-score.js";
 import { BRIEF_OVERRIDE_FIELDS, pickOverrides } from "../../shared/brief-overrides.js";
+import { clientText } from "../../shared/client-locale.js";
+import { reportClientLocale } from "../lib/workspace-settings.js";
 
-const SHARE_GONE = "This brief link was not found or was turned off. Ask the sender for a new link.";
-const SHARE_LAPSED = "Sharing for this brief is paused. Ask the sender for a new link.";
+const shareClosed = (key, status, language = "") =>
+  jsonNoStore(
+    {
+      error: clientText(language, key),
+      reason: key === "briefPaused" ? "paused" : "gone",
+      ...(language ? { language } : {})
+    },
+    status
+  );
 
 const pathParts = (request) => {
   const match = new URL(request.url).pathname.match(
@@ -215,11 +224,12 @@ const tokenFrom = (request) =>
 
 async function openShare(request, env) {
   const share = await resolveBriefShare(env, tokenFrom(request));
-  if (!share) return { response: jsonNoStore({ error: SHARE_GONE }, 404) };
+  if (!share) return { response: shareClosed("briefGone", 404) };
+  const language = async () => (await reportClientLocale(env, share.ownerEmail, share.reportId)).language;
   if (share.reportId && !(await hasFullReportAccess(env, { ownerEmail: share.ownerEmail }, share.reportId)))
-    return { response: jsonNoStore({ error: SHARE_LAPSED }, 402) };
+    return { response: shareClosed("briefPaused", 402, await language()) };
   const brief = await readContentBrief(env, share.ownerEmail, share.id);
-  if (!brief) return { response: jsonNoStore({ error: SHARE_GONE }, 404) };
+  if (!brief) return { response: shareClosed("briefGone", 404, await language()) };
   return { share, brief };
 }
 

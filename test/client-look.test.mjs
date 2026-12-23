@@ -144,7 +144,18 @@ test("a dead shared brief link matches the report and proposal unavailable pages
   const { readFile } = await import("node:fs/promises");
   const jsx = await readFile(new URL("../src/pages/brief/SharedBrief.jsx", import.meta.url), "utf8");
   const css = await readFile(new URL("../src/app.css", import.meta.url), "utf8");
-  assert.match(jsx, /<h1>This brief isn’t available<\/h1>/);
+  assert.match(jsx, /<h1>\{state\.gone\.title\}<\/h1>/);
+  assert.match(jsx, /title: text\("briefNotFound"\)/);
+  assert.equal(clientText("en", "briefNotFound"), "This brief isn’t available");
+  assert.equal(clientText("de", "briefNotFound"), "Dieses Briefing ist nicht verfügbar");
+  assert.equal(clientText("de", "sharedBrief"), "Geteiltes Briefing");
+  assert.doesNotMatch(jsx, /This brief isn’t available|This link isn’t right|<span>Shared brief<\/span>/);
+  assert.match(jsx, /\[payload\.language, \.\.\.browserLanguages\(\)\]/, "owner language first, then the browser");
+  assert.match(
+    jsx,
+    /await import\("\.\.\/\.\.\/\.\.\/shared\/client-page-strings\.js"\)/,
+    "strings load on a dead link only"
+  );
   assert.doesNotMatch(jsx, /Brief unavailable/);
   assert.match(jsx, /state\.status === "error" \? " shared-brief-gone"/);
   const gone = css.match(/\n\.shared-brief-gone \{([^}]*)\}/)?.[1] || "";
@@ -156,7 +167,7 @@ test("a dead shared brief link matches the report and proposal unavailable pages
   assert.match(css, /\.shared-brief-gone \.shared-brief-error \.form-message\.error \{[^}]*font-size: 15px;/);
   assert.match(
     jsx,
-    /<span className="shared-brief-tile" aria-hidden="true">\s*SF\s*<\/span>\s*<span>\s*<strong>SEO Fix Kit<\/strong>\s*<span>Shared brief<\/span>/,
+    /<span className="shared-brief-tile" aria-hidden="true">\s*SF\s*<\/span>\s*<span>\s*<strong>SEO Fix Kit<\/strong>\s*<span>\{state\.gone\.label\}<\/span>/,
     "the dead brief page carries the tile, name and subtitle like the dead report page"
   );
   assert.match(
@@ -784,6 +795,12 @@ test("the dead shared brief page is a centred card like the dead report and prop
   const head = rule(':root[data-look="new"] .shared-brief-gone .shared-brief-head');
   assert.match(head, /justify-content: center;/);
   assert.match(head, /justify-self: center;/);
+  const phone = css.slice(css.indexOf("@media (max-width: 720px)"));
+  assert.match(
+    phone,
+    /\.shared-brief-gone \.shared-brief-head \{\s*justify-content: flex-start;\s*justify-self: stretch;/,
+    "on a phone the logo lines up with the left-aligned heading, like the dead proposal and report pages"
+  );
   const card = rule(':root[data-look="new"] .shared-brief-unavailable');
   for (const decl of [
     "margin-inline: auto;",
@@ -847,4 +864,50 @@ test("German score counts and the section legend keep each count and each colour
     CLIENT_LOOK_CSS,
     /\.cl-key-item \{ align-items: center; display: inline-flex; gap: 4px; white-space: nowrap; \}/
   );
+});
+
+test("a report with no per-page results leaves out the pages section instead of an empty heading", () => {
+  for (const language of ["en", "de"]) {
+    const t = clientTranslator(language);
+    const empty = buildWhiteLabelReportHtml({
+      branding,
+      share: { locale: { language } },
+      report: { url: "https://a.example/", score: 70, findings: [] }
+    });
+    assert.ok(!empty.includes(`<h2>${t("pagesChecked")}</h2>`), language);
+    assert.ok(!empty.includes(t("noPages")), language);
+    const withPages = buildWhiteLabelReportHtml({
+      branding,
+      share: { locale: { language } },
+      report: {
+        url: "https://a.example/",
+        score: 70,
+        findings: [],
+        pages: [{ url: "https://a.example/", status: 200 }]
+      }
+    });
+    assert.ok(withPages.includes(`<h2>${t("pagesChecked")}</h2>`), language);
+  }
+});
+
+test("the pages table names the home page the way the findings do", () => {
+  for (const language of ["en", "de"]) {
+    const t = clientTranslator(language);
+    const html = buildWhiteLabelReportHtml({
+      branding,
+      share: { locale: { language } },
+      report: {
+        url: "https://a.example/",
+        score: 70,
+        findings: [],
+        pages: [
+          { url: "https://a.example/", status: 200 },
+          { url: "https://a.example/about", status: 200 }
+        ]
+      }
+    });
+    assert.ok(html.includes(`<span class="nl-only">${t("homePage")}</span>`), language);
+    assert.ok(!html.includes('<span class="nl-only">/</span>'), language);
+    assert.ok(html.includes('<span class="nl-only">/about</span>'), language);
+  }
 });
