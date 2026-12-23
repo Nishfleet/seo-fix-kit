@@ -10,6 +10,7 @@ import { WorkspaceSwitcher } from "./WorkspaceSwitcher.jsx";
 import { saveEmailLanguage } from "../lib/requests.js";
 import { useNewLook } from "../lib/new-look.js";
 import { AccountMenu } from "./look/AccountMenu.jsx";
+import { moveInTablist } from "../lib/tablist-keys.js";
 
 const BillingNotice = lazy(() => import("./BillingNotice.jsx").then((module) => ({ default: module.BillingNotice })));
 
@@ -38,6 +39,10 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
   const tabs = items.filter((item) => item.tab);
   const rest = items.filter((item) => !item.tab);
   const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => {
+    document.addEventListener("keydown", moveInTablist);
+    return () => document.removeEventListener("keydown", moveInTablist);
+  }, []);
   useEffect(() => {
     if (!moreOpen) return undefined;
     const onKey = (event) => event.key === "Escape" && setMoreOpen(false);

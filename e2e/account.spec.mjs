@@ -382,7 +382,8 @@ test("an owner embeds the audit widget and a visitor gets a score", async ({ pag
   await card.getByRole("button", { name: "Get the widget" }).click();
   await expect(card.getByRole("button", { name: "Copy embed code" })).toBeVisible();
   await expect(card.getByText("No leads yet.")).toBeVisible();
-  const widgetUrl = await card.getByRole("link", { name: "Preview" }).getAttribute("href");
+  const embedCode = await card.locator(".code-block pre").innerText();
+  expect(embedCode).toContain("<iframe");
 
   await page.route("**/api/embed/*/check", (route) =>
     route.fulfill({
@@ -395,15 +396,25 @@ test("an owner embeds the audit widget and a visitor gets a score", async ({ pag
       }
     })
   );
-  await page.setContent(
-    `<h1>Agency site</h1><iframe src="${widgetUrl}" title="Free SEO check" width="600" height="560"></iframe>`
+  await page.route("**/e2e-agency-site", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: `<body style="background:#f3efe6"><h1>Agency site</h1>${embedCode}<p>After the widget</p></body>`
+    })
   );
+  await page.goto("/e2e-agency-site");
+  const frame = page.locator('iframe[title="Free SEO check"]');
   const widget = page.frameLocator('iframe[title="Free SEO check"]');
+  await expect(widget.getByRole("button", { name: "Check my site" })).toBeVisible();
+  const formHeight = (await frame.boundingBox()).height;
+  expect(formHeight).toBeLessThan(480);
   await widget.getByLabel("Website").fill("visitor.example");
   await widget.getByLabel("Email").fill("visitor@example.com");
   await widget.getByRole("button", { name: "Check my site" }).click();
   await expect(widget.getByRole("heading", { name: "visitor.example" })).toBeVisible();
   await expect(widget.getByText("64", { exact: true })).toBeVisible();
+  await expect(widget.getByText("1 critical, 2 warnings, 0 notices.")).toBeVisible();
+  await expect.poll(async () => Math.round((await frame.boundingBox()).height)).not.toBe(Math.round(formHeight));
   await expect(widget.getByText("Noindex found on home")).toBeVisible();
   await expect(widget.getByRole("link", { name: "SEO Fix Kit" })).toHaveAttribute("href", /\?ref=widget$/);
 });
@@ -1605,6 +1616,9 @@ test("the busy report in the new look keeps the list in view and counts history 
   await expect(collections).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("tab", { name: /^To fix \d+$/ })).not.toHaveText(/To fix\s*8$/);
   await collections.click();
+  await page.locator(".rnl-pill-summary").first().click();
+  await expect(page.getByRole("group", { name: "Severity" }).getByRole("button", { name: /^All\s*8$/ })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   await page
     .getByRole("button", { name: /Canonical tag points to the staging site/ })
@@ -1620,6 +1634,10 @@ test("the busy report in the new look keeps the list in view and counts history 
     .allInnerTexts();
   const numbers = scores.map(Number).filter(Number.isFinite);
   expect(numbers.slice(0, 20)).toEqual([...numbers.slice(0, 20)].sort((a, b) => a - b));
+  const pagesPanel = page.getByRole("tabpanel", { name: /^Pages/ });
+  await expect(pagesPanel.getByText(/^1–50 of [\d,]+ pages$/)).toBeVisible();
+  await pagesPanel.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(pagesPanel.getByText(/^51–100 of [\d,]+ pages$/)).toBeVisible();
 
   await page.getByRole("tab", { name: /^History/ }).click();
   const checks = page.getByRole("table", { name: "Each check of this site, newest first" });

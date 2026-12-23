@@ -1,0 +1,90 @@
+@media print {
+  :root[data-look="new"] .app-shell .app-main {
+    min-height: 0 !important;
+    padding: 0 !important;
+  }
+
+  :root[data-look="new"] .app-shell .app-main * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  :root[data-look="new"] .report-layout .rnl-row .finding-row-button,
+  :root[data-look="new"] .rnl-band-row {
+    display: grid !important;
+  }
+
+  :root[data-look="new"] .report-layout .rnl-row .finding-row-button::after {
+    display: none !important;
+  }
+
+  :root[data-look="new"] .report-layout :is(.rnl-row, .rnl-band-row, tr) {
+    break-inside: avoid;
+  }
+
+  :root[data-look="new"]
+    .app-shell
+    :is(
+      .rnl-toolbar,
+      .rnl-band-all,
+      .rnl-hero-links,
+      .nl-card-fill:has(.paid-panel),
+      .nl-card:has(> .checkout-action),
+      form.heard-about,
+      .passkey-line,
+      .sites-accounts
+    ) {
+    display: none !important;
+  }
+
+  :root[data-look="new"] .report-tabs-row,
+  :root[data-look="new"] .report-tabs[role="tablist"] {
+    border: 0 !important;
+    display: block !important;
+  }
+
+  :root[data-look="new"] .report-tabs [role="tab"]:not([aria-selected="true"]),
+  :root[data-look="new"] .report-tabs-row > :not(.report-tabs) {
+    display: none !important;
+  }
+
+  :root[data-look="new"] .report-tabs [role="tab"][aria-selected="true"] {
+    background: none !important;
+    border: 0 !important;
+    color: var(--ink) !important;
+    display: block !important;
+    font-size: 18px !important;
+    font-weight: 600 !important;
+    margin: 24px 0 8px !important;
+    padding: 0 !important;
+  }
+
+  :root[data-look="new"] .app-shell .page-table {
+    display: block !important;
+    overflow: visible !important;
+  }
+
+  :root[data-look="new"] .app-shell .page-card-list {
+    display: none !important;
+  }
+
+  :root[data-look="new"] .app-shell .nl-empty {
+    border: 0 !important;
+    min-height: 0 !important;
+    padding: 8px 0 !important;
+    text-align: start !important;
+  }
+
+  :root[data-look="new"] .app-shell :is(.app-page, .report-layout) {
+    display: block !important;
+  }
+
+  :root[data-look="new"] .report-layout .report-tab-panel {
+    break-inside: auto !important;
+  }
+
+  :root[data-look="new"] .report-tabs-row,
+  :root[data-look="new"] .report-layout :is(h2, h3, .rnl-group-head) {
+    break-after: avoid;
+  }
+}

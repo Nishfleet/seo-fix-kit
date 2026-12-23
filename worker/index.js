@@ -74,6 +74,14 @@ import { seoMythsHtml } from "./routes/seo-myths-page.js";
 import * as growth from "./routes/growth-pages.js";
 import { withDodoProducts } from "./lib/dodo-products.js";
 import { SOCIAL_LEADS_ENABLED } from "../shared/feature-switches.js";
+import {
+  isPageRequest,
+  maintenanceOn,
+  maintenanceResponse,
+  openDuringMaintenance,
+  requestReference,
+  serverErrorPage
+} from "./lib/error-pages.js";
 
 const CANONICAL_HOST = "seofixkit.com";
 const CANONICAL_ORIGIN = `https://${CANONICAL_HOST}`;
@@ -1142,6 +1150,11 @@ app.use("*", async (c, next) => {
     });
   }
   return next();
+});
+
+app.use("*", async (c, next) => {
+  if (!maintenanceOn(c.env) || openDuringMaintenance(new URL(c.req.url).pathname)) return next();
+  return maintenanceResponse(c.req.raw, c.env);
 });
 
 const INTERNAL_HEADERS = ["cf-ipcountry", "accept-language", "user-agent"];
@@ -2483,14 +2496,17 @@ app.notFound(async (c) => {
 const isAppErrorCode = (code) =>
   typeof code === "string" && /^[A-Z][A-Z0-9_]+$/.test(code) && !/^(SQLITE|ERR_|E[A-Z]+$)/.test(code);
 
-app.onError((error, c) => {
+app.onError(async (error, c) => {
   if (error instanceof URIError) return json({ error: "This URL is malformed. Check the address and try again." }, 400);
   if (isAppErrorCode(error?.code) && [409, 503].includes(error?.httpStatus) && error?.message) {
     return json({ error: error.message, code: error.code }, error.httpStatus);
   }
   const { pathname } = new URL(c.req.url);
-  console.error(`Unhandled error on ${c.req.method} ${pathname}`, error);
+  const reference = requestReference(c.req.raw);
+  console.error(`Unhandled error on ${c.req.method} ${pathname} (ref ${reference})`, error);
   recordServerError(c, pathname, error);
+
+  if (isPageRequest(c.req.raw)) return serverErrorPage(c.req.raw, reference);
   return json(
     {
       error:

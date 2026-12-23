@@ -1,4 +1,5 @@
-import { emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
+import { emailEyebrow, emailFootnote, emailHeading, emailLink, emailText } from "../../shared/email-layout.js";
+import { escapeHtml } from "../../shared/html.js";
 import { forgetApprovedQuotes } from "./customer-quotes.js";
 import { deleteOwnerBriefs } from "./content-briefs.js";
 import { isEmailConfigured } from "../../shared/fulfillment.js";
@@ -600,25 +601,38 @@ function buildDeletionEmail({ paymentRecordsKept, storedFilesFailed, t = same })
     ? ""
     : paymentRecordsKept === 1
       ? t(
-          "We kept the 1 payment record we must keep for accounting and tax (amounts, dates and payment IDs), with your email, site and notes removed. Dodo Payments, our merchant of record, keeps its own receipts under its privacy policy."
+          "We kept your payment record, which we must keep for accounting and tax (amounts, dates and payment IDs), with your email, site and notes removed. Dodo Payments, our merchant of record, keeps its own receipts under its privacy policy."
         )
       : t(
-          `We kept the ${paymentRecordsKept} payment records we must keep for accounting and tax (amounts, dates and payment IDs), with your email, site and notes removed. Dodo Payments, our merchant of record, keeps its own receipts under its privacy policy.`
+          `We kept your ${paymentRecordsKept} payment records, which we must keep for accounting and tax (amounts, dates and payment IDs), with your email, site and notes removed. Dodo Payments, our merchant of record, keeps its own receipts under its privacy policy.`
         );
-  const files = storedFilesFailed
-    ? t(
-        `We could not remove ${storedFilesFailed} stored report file(s) just now. Email ${SUPPORT_EMAIL} and we will remove them for you.`
-      )
-    : "";
+  const files = !storedFilesFailed
+    ? ""
+    : storedFilesFailed === 1
+      ? t(`We could not remove 1 stored report file just now. Email ${SUPPORT_EMAIL} and we will remove it for you.`)
+      : t(
+          `We could not remove ${storedFilesFailed} stored report files just now. Email ${SUPPORT_EMAIL} and we will remove them for you.`
+        );
   const deleted = t(
     "Your SEO Fix Kit account and its data were deleted: reports, sites, checks, alerts, API keys, settings and sign-in records."
   );
   const why = t("If you did not ask for this, reply to this email.");
   const text = [deleted, files, kept, why].filter(Boolean).join("\n\n");
   const html = [
+    emailEyebrow(t("Account deleted")),
     emailHeading(t("Your account was deleted")),
     emailText(deleted),
-    files ? emailText(files) : "",
+    files
+      ? emailText(
+          escapeHtml(files).replace(
+            SUPPORT_EMAIL,
+            emailLink(`mailto:${SUPPORT_EMAIL}`, SUPPORT_EMAIL, { quiet: true })
+          ),
+          {
+            html: true
+          }
+        )
+      : "",
     kept ? emailText(kept, { size: 14, tone: "muted" }) : "",
     emailFootnote(why)
   ].join("");

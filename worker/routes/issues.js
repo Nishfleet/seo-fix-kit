@@ -15,10 +15,20 @@ const STYLE = `
       .issue-crumb { font-size: 14px; }
       @media (max-width: 760px) { .issue-cards { grid-template-columns: 1fr; } }`;
 
+const cardLine = (why) => {
+  const sentences = why.split(/(?<=\.) /);
+  let line = sentences[0];
+  for (const next of sentences.slice(1)) {
+    if (line.length >= 70) break;
+    line = `${line} ${next}`;
+  }
+  return line.replace(/\.$/, "");
+};
+
 const card = (entry, origin) => `
           <li>
             <a href="${origin}/issues/${entry.slug}"><strong>${escapeHtml(entry.name)}</strong></a>
-            <span>${escapeHtml(entry.why.split(". ")[0].replace(/\.$/, ""))}.</span>
+            <span>${escapeHtml(cardLine(entry.why))}.</span>
           </li>`;
 
 export const issuesIndexHtml = (origin) =>
@@ -108,8 +118,8 @@ export function issueHtml(origin, slug) {
         <h2>How ${escapeHtml(subjectOf(entry))} looks in a report</h2>
         <p>${escapeHtml(`In an SEO Fix Kit report, ${subjectOf(entry)} shows up with the page and the evidence, like this:`)}</p>
         <p class="issue-example">${escapeHtml(entry.example)}</p>
-        <h2>Check your fix for ${escapeHtml(subjectOf(entry))} worked</h2>
-        <p>${escapeHtml(`To check your fix for ${subjectOf(entry)} worked, rerun the audit once the fix is live.`)} The problem drops off the report, and the repair board marks it fixed.</p>
+        <h2>Check that your fix for ${escapeHtml(subjectOf(entry))} worked</h2>
+        <p>${escapeHtml(`To check that your fix for ${subjectOf(entry)} worked, rerun the audit once the fix is live.`)} The problem drops off the report, and the repair board marks it fixed.</p>
         <p><a href="${escapeHtml(entry.source)}" rel="noopener">Read the reference guidance</a> · <a href="${url}.md">Markdown</a></p>
       </section>${
         related.length

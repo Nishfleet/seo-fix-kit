@@ -108,7 +108,7 @@ export function AiVisibilityPage() {
   const engines = (data?.engines || []).filter((engine) => engine.on);
   if (!data)
     return (
-      <div className="app-page aiv-page">
+      <div className="app-page nl-page aiv-page aiv-nl">
         <Head title="AI visibility" />
         {query.isPending && <SkeletonRows rows={3} label="Loading AI visibility" />}
         {query.isError && <LoadError message={query.error.message} onRetry={() => query.refetch()} />}
@@ -144,9 +144,9 @@ function Head({ title, description = null, actions = null, children = null }) {
 }
 
 const Locked = () => (
-  <div className="app-page aiv-page">
+  <div className="app-page nl-page aiv-page aiv-nl">
     <Head title="AI visibility" />
-    <section className="aiv-blank" aria-labelledby="aiv-locked">
+    <section className="aiv-blank aiv-locked" aria-labelledby="aiv-locked">
       <h2 id="aiv-locked">See what AI answers say about you</h2>
       <p>
         Every week we ask the answer engines the questions your buyers ask, then show how often you are named, how often
@@ -169,7 +169,7 @@ const engineNames = (engines) =>
 
 function FirstSite({ engines, limit, ready }) {
   return (
-    <div className="app-page aiv-page">
+    <div className="app-page nl-page aiv-page aiv-nl">
       <Head
         title="AI visibility"
         description={`See how often ${engineNames(engines) || "AI answer engines"} name your brand when buyers ask about what you sell.`}

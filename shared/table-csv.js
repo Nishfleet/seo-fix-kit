@@ -45,3 +45,12 @@ export function tableFilename(...parts) {
     .slice(0, 80);
   return `${stem || "table"}.csv`;
 }
+
+/** @param {{ host?: string, what: string, date?: string, ext: string }} parts @returns {string} */
+export function reportExportFilename({ host = "", what, date = "", ext }) {
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(String(date || ""))?.[0] || "";
+  const site = String(host || "")
+    .toLowerCase()
+    .replace(/^www\./, "");
+  return tableFilename(site || "report", what, day).replace(/\.csv$/, `.${ext}`);
+}

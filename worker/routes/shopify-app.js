@@ -18,6 +18,7 @@ import {
 import { cookieValue, secureHeaders } from "../lib/http.js";
 import { hmacSha256Hex, signState, timingSafeEqualText, verifyState } from "../lib/secret-box.js";
 import { escapeHtml } from "../../shared/html.js";
+import { plainPageHtml } from "../lib/plain-page.js";
 import { normalizeEmail } from "../lib/text.js";
 
 const STATE_COOKIE = "sfk_shopify_install";
@@ -31,17 +32,17 @@ function page(title, body, { status = 200, cookies = [], refresh = "" } = {}) {
   const headers = secureHeaders({ "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
   headers.set("referrer-policy", "no-referrer");
   for (const cookie of cookies) headers.append("set-cookie", cookie);
-  const meta = refresh ? `<meta http-equiv="refresh" content="0; url=${escapeHtml(refresh)}">` : "";
-  return new Response(
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${meta}<title>${escapeHtml(title)} · SEO Fix Kit</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:48px 16px;color:#0b0f0d;background:#fff}main{max-width:560px;margin:0 auto}a{color:#0f7a56}</style></head><body><main><h1>${escapeHtml(title)}</h1>${body}</main></body></html>`,
-    { status, headers }
-  );
+  const head = refresh ? `<meta http-equiv="refresh" content="1; url=${escapeHtml(refresh)}">` : "";
+  return new Response(plainPageHtml({ title, body: `<h1>${escapeHtml(title)}</h1>${body}`, head }), {
+    status,
+    headers
+  });
 }
 
 const failure = (message, status = 400) =>
   page(
     "Shopify install didn't finish",
-    `<p>${escapeHtml(message)}</p><p>Open SEO Fix Kit again from your Shopify admin to retry.</p>`,
+    `<p>${escapeHtml(message)}</p><p class="small">Open SEO Fix Kit again from Apps in your Shopify admin to try again. Still stuck? Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>`,
     {
       status,
       cookies: [clearState]
@@ -59,7 +60,7 @@ async function validShopifyQuery(env, url) {
 export async function launchShopifyApp(request, env) {
   const url = new URL(request.url);
   if (!url.searchParams.get("shop")) return Response.redirect(`${url.origin}/shopify-seo-audit`, 302);
-  if (!providerAvailability(env).shopify) return failure("The Shopify app is not set up on this server yet.", 503);
+  if (!providerAvailability(env).shopify) return failure("The Shopify app isn't available right now.", 503);
   const shop = await validShopifyQuery(env, url);
   if (!shop) return failure("This link did not come from Shopify.");
   const timestamp = Number(url.searchParams.get("timestamp") || 0);
@@ -116,7 +117,7 @@ async function recordInstall(env, ownerEmail, shop, now) {
 
 export async function finishShopifyInstall(request, env) {
   const url = new URL(request.url);
-  if (!providerAvailability(env).shopify) return failure("The Shopify app is not set up on this server yet.", 503);
+  if (!providerAvailability(env).shopify) return failure("The Shopify app isn't available right now.", 503);
   const state = await verifyState(env, url.searchParams.get("state") || "");
   if (!state || state.p !== APP_SOURCE) return failure("This install link expired.");
   if (!timingSafeEqualText(cookieValue(request, STATE_COOKIE), state.n || "")) {
@@ -163,7 +164,7 @@ export async function finishShopifyInstall(request, env) {
     const signIn = `/beta?email=${encodeURIComponent(ownerEmail)}&url=${encodeURIComponent(`https://${siteHost}/`)}`;
     return page(
       `${info.name || shop} is connected`,
-      `<p>${escapeHtml(ownerEmail)} already has an SEO Fix Kit account, so sign in to it with an email link. Your store's audit starts as soon as you do.</p><p><a href="${escapeHtml(signIn)}">Sign in to SEO Fix Kit</a></p>`,
+      `<p><strong>${escapeHtml(ownerEmail)}</strong> already has an SEO Fix Kit account. Sign in with an email link and your store's audit starts straight away.</p><div class="row"><a class="button primary" href="${escapeHtml(signIn)}">Sign in to SEO Fix Kit</a></div>`,
       { cookies: [clearState] }
     );
   }
@@ -186,7 +187,7 @@ export async function finishShopifyInstall(request, env) {
   });
   return page(
     "Opening your store's audit",
-    `<p>Your store is connected. <a href="${escapeHtml(auditHref)}">Open your audit</a> if it doesn't open on its own.</p>`,
+    `<p><span class="spinner" aria-hidden="true"></span>Your store is connected. Taking you to its audit now.</p><div class="row"><a class="button secondary" href="${escapeHtml(auditHref)}">Open your audit</a></div>`,
     { cookies: [clearState, session.cookie], refresh: auditHref }
   );
 }

@@ -1,5 +1,13 @@
-import { emailButton } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
+import {
+  emailButton,
+  emailEyebrow,
+  emailFootnote,
+  emailHeading,
+  emailList,
+  emailSubheading,
+  emailText
+} from "../../shared/email-layout.js";
 import { same } from "./email-language.js";
 
 export const AUTOPILOT_PAUSED =
@@ -23,8 +31,9 @@ export function buildAutopilotEmail(
   { unsubscribeUrl, t = same }
 ) {
   if (unfinished) return unfinishedEmail({ site, applied, leftChanged, detail, reportUrl }, { unsubscribeUrl, t });
-  const subject =
-    rolledBack || leftChanged
+  const subject = paused
+    ? t(`Autopilot is paused on ${site}`)
+    : rolledBack || leftChanged
       ? t(`Autopilot kept ${kept} of ${applied} fixes on ${site}`)
       : kept === 1
         ? t(`Autopilot fixed 1 thing on ${site}`)
@@ -35,6 +44,9 @@ export function buildAutopilotEmail(
       ? t("1 change didn't show on the live page, so Autopilot put the old value back.")
       : t(`${rolledBack} changes didn't show on the live page, so Autopilot put the old value back.`);
   const lines = (detail.kept || []).slice(0, 8).map((row) => keptLine(String(row.key || ""), row.pageUrl, t));
+  const undone = (detail.rolledBack || []).slice(0, 8).map((row) => keptLine(String(row.key || ""), row.pageUrl, t));
+  const keptHeading = t("Kept on the live site");
+  const undoneHeading = t("Put back to the old value");
   const leftNote = !leftChanged
     ? ""
     : leftChanged === 1
@@ -44,38 +56,38 @@ export function buildAutopilotEmail(
       : t(
           `${leftChanged} changes didn't show on the live page and couldn't be undone, so they're still in your CMS. Open the report and use Try undo again.`
         );
-  const pausedNote = [leftNote, paused ? t(paused) : ""].filter(Boolean).join(" ");
+  const reason = paused ? t(paused) : "";
   const why = t(`You get this because Autopilot is on for ${site}. Any change can be undone from the report.`);
-  const cta = t("See every change");
+  const cta = paused ? t("Turn Autopilot back on") : t("See every change");
   const stop = t("Stop audit emails");
   const html = [
-    `<p style="color:#0b0f0d;font-size:20px;font-weight:650;line-height:28px;margin:0 0 12px">${escapeHtml(subject)}</p>`,
-    `<p style="color:#0b0f0d;font-size:14px;line-height:21px;margin:0">${escapeHtml(summary)}</p>`,
-    lines.length
-      ? `<ul style="color:#0b0f0d;font-size:14px;line-height:21px;margin:12px 0 0;padding-left:18px">${lines
-          .map((line) => `<li>${escapeHtml(line)}</li>`)
-          .join("")}</ul>`
-      : "",
-    pausedNote
-      ? `<p style="color:#b42318;font-size:14px;line-height:21px;margin:12px 0 0">${escapeHtml(pausedNote)}</p>`
+    emailEyebrow(t("Autopilot"), paused ? "bad" : "accent"),
+    emailHeading(subject),
+    reason ? emailText(reason) : "",
+    emailText(summary),
+    lines.length ? emailSubheading(keptHeading) + emailList(lines, { mark: "✓" }) : "",
+    undone.length ? emailSubheading(undoneHeading) + emailList(undone, { mark: "↺", tone: "bad" }) : "",
+    leftNote
+      ? `<p class="sfk-bad" style="color:#b42318;font-size:14px;line-height:21px;margin:12px 0 0">${escapeHtml(leftNote)}</p>`
       : "",
     emailButton(reportUrl, cta, t),
-    `<p style="color:#6b6f6c;font-size:12px;line-height:18px;margin:16px 0 0">${escapeHtml(why)} <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c;text-decoration:underline">${escapeHtml(stop)}</a>.</p>`
+    emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: stop })
   ].join("");
   const text = [
     subject,
     "",
+    ...(reason ? [reason, ""] : []),
     summary,
-    "",
-    ...lines.map((line) => `- ${line}`),
-    ...(pausedNote ? ["", pausedNote] : []),
+    ...(lines.length ? ["", `${keptHeading}:`, ...lines.map((line) => `- ${line}`)] : []),
+    ...(undone.length ? ["", `${undoneHeading}:`, ...undone.map((line) => `- ${line}`)] : []),
+    ...(leftNote ? ["", leftNote] : []),
     "",
     `${cta}: ${reportUrl}`,
     "",
     why,
     `${stop}: ${unsubscribeUrl}`
   ].join("\n");
-  return { subject, html, text, preheader: summary, tag: "autopilot" };
+  return { subject, html, text, preheader: reason || summary, tag: "autopilot" };
 }
 
 function unfinishedEmail({ site, applied, leftChanged, detail, reportUrl }, { unsubscribeUrl, t }) {
@@ -93,11 +105,12 @@ function unfinishedEmail({ site, applied, leftChanged, detail, reportUrl }, { un
   const cta = t("See every change");
   const stop = t("Stop audit emails");
   const html = [
-    `<p style="color:#0b0f0d;font-size:20px;font-weight:650;line-height:28px;margin:0 0 12px">${escapeHtml(subject)}</p>`,
-    `<p style="color:#0b0f0d;font-size:14px;line-height:21px;margin:0">${escapeHtml(summary)}</p>`,
-    reason ? `<p style="color:#6b6f6c;font-size:13px;line-height:20px;margin:12px 0 0">${escapeHtml(reason)}</p>` : "",
+    emailEyebrow(t("Autopilot"), "bad"),
+    emailHeading(subject),
+    emailText(summary),
+    reason ? emailText(reason, { size: 14, tone: "muted" }) : "",
     emailButton(reportUrl, cta, t),
-    `<p style="color:#6b6f6c;font-size:12px;line-height:18px;margin:16px 0 0">${escapeHtml(why)} <a href="${escapeHtml(unsubscribeUrl)}" style="color:#6b6f6c;text-decoration:underline">${escapeHtml(stop)}</a>.</p>`
+    emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: stop })
   ].join("");
   const text = [
     subject,

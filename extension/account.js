@@ -44,11 +44,31 @@ export function compactNumber(value) {
   return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(Number(value) || 0);
 }
 
-export function shortDate(value) {
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// Same format as the app (src/lib/look-date.js): "22 Dec", with the year only when it isn't this year.
+export function shortDate(value, now = new Date()) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? ""
-    : new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(date);
+  if (!value || Number.isNaN(date.getTime())) return "";
+  const day = `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+  return date.getUTCFullYear() === now.getUTCFullYear() ? day : `${day} ${date.getUTCFullYear()}`;
+}
+
+// Cuts long text at a word, with an ellipsis, so a detail line never ends mid-word.
+export function clip(text, max = 200) {
+  const value = String(text ?? "");
+  if (value.length <= max) return value;
+  const cut = value.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.(]+$/, "")}…`;
+}
+
+// What the popup says when the account call fails: never a raw browser error such as "Failed to fetch".
+export function accountErrorMessage(error, online = true) {
+  if (!online || !error?.status) return "Can't reach SEO Fix Kit. Check your connection, then try again.";
+  if (error.status === 429) return "Too many checks in a short time. Wait a minute, then try again.";
+  if (error.status >= 500) return "SEO Fix Kit didn't answer. Try again in a minute.";
+  return error.message || "Something went wrong. Try again.";
 }
 
 export function clicksLine(clicks) {

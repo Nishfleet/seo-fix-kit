@@ -8,12 +8,17 @@ const SQUARES = 48;
 
 const plural = (count, one, many = `${one}s`) => `${Number(count).toLocaleString("en")} ${count === 1 ? one : many}`;
 
-export function shortClientDate(value, locale = "en") {
+export function shortClientDate(value, locale = "en", { year = false } = {}) {
   const date = new Date(value || "");
   if (Number.isNaN(date.getTime())) return String(value || "");
   try {
     const tag = !locale || locale === "en" ? "en-GB" : locale;
-    return new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", timeZone: "UTC" }).format(date);
+    return new Intl.DateTimeFormat(tag, {
+      day: "numeric",
+      month: "short",
+      ...(year ? { year: "numeric" } : {}),
+      timeZone: "UTC"
+    }).format(date);
   } catch {
     return date.toISOString().slice(0, 10);
   }
@@ -91,7 +96,7 @@ export function clientReportTopHtml({ report = {}, served = false, pagesScanned 
       ${change ? `<span class="cl-change${Number(delta) < 0 ? " cl-down" : ""}">${escapeHtml(change)} since ${escapeHtml(shortClientDate(before))}</span>` : ""}
       ${counts.length ? `<span class="cl-counts">${escapeHtml(counts.join(" · "))}</span>` : ""}
       <span class="cl-pages">${escapeHtml(pagesLine)}</span>
-      ${crawlDay ? `<span class="cl-source">Source: site crawl · ${escapeHtml(crawlDay)}</span>` : ""}
+      ${crawlDay ? `<span class="cl-source">Source: Site crawl · ${escapeHtml(crawlDay)}</span>` : ""}
     </div>
     <div class="cl-top-main">${sectionRows(report)}${firstFixes(report)}</div>
   </section>`;
@@ -110,14 +115,14 @@ function sparkline(scores) {
         `${((index / (values.length - 1)) * width).toFixed(1)},${(height - ((value - min) / (max - min || 1)) * height).toFixed(1)}`
     )
     .join(" ");
-  return `<svg class="cl-spark" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Score over the last ${values.length} reports: ${values.join(", ")}"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  return `<div class="cl-trend"><span class="cl-label" aria-hidden="true">Score trend</span><svg class="cl-spark" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Score over the last ${values.length} reports: ${values.join(", ")}"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg></div>`;
 }
 
 function missingNote(audits, shown) {
   const hidden = Number(audits) - shown;
   if (!shown || !(hidden > 0)) return "";
   return `<p class="cl-note">${escapeHtml(
-    `${hidden === 1 ? "1 older audit counts" : `${hidden} older audits count`} toward the progress below, but ${hidden === 1 ? "its report has" : "their reports have"} expired, so ${plural(shown, "report")} ${shown === 1 ? "is" : "are"} listed here.`
+    `Progress includes ${plural(hidden, "older audit")} whose ${hidden === 1 ? "report has" : "reports have"} expired.`
   )}</p>`;
 }
 
@@ -128,10 +133,11 @@ export function clientPortalSiteHtml({ client, base, locale = "en", t }) {
   const previous = scored[1];
   const change = latest && previous ? changeText(Number(latest.score) - Number(previous.score)) : "";
   const when = (report) => shortClientDate(report.createdAt || report.date, locale);
+  const day = (report) => shortClientDate(report.createdAt || report.date, locale, { year: true });
   const rows = reports
     .map(
       (report) =>
-        `<tr><td>${escapeHtml(when(report))}</td><td class="cl-num">${escapeHtml(report.notScored ? t("notScored") : String(report.score ?? "–"))}</td><td class="cl-end"><a href="${escapeHtml(`${base}/reports/${encodeURIComponent(report.id)}`)}">${escapeHtml(t("openReport"))}</a></td></tr>`
+        `<tr><td>${escapeHtml(day(report))}</td><td class="cl-num">${escapeHtml(report.notScored ? t("notScored") : String(report.score ?? "–"))}</td><td class="cl-end"><a href="${escapeHtml(`${base}/reports/${encodeURIComponent(report.id)}`)}">${escapeHtml(t("openReport"))}</a></td></tr>`
     )
     .join("");
   return `<div class="cl-site nl-only">

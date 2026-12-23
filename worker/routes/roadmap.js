@@ -61,7 +61,7 @@ async function roadmapItems(env, ownerEmail = "") {
 const SHIPPED_RELEASES = 3;
 
 const releaseDate = (date) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
+  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
     year: "numeric",

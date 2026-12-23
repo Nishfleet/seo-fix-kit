@@ -53,6 +53,7 @@ final class SEOFixKit_Connector {
 		add_action('wp_head', array(__CLASS__, 'ga4_tag'), 5);
 		add_action('admin_post_seofixkit_check', array(__CLASS__, 'run_check'));
 		add_action('enqueue_block_editor_assets', array(__CLASS__, 'editor_assets'));
+		add_action('admin_enqueue_scripts', array(__CLASS__, 'admin_assets'));
 		add_filter('plugin_action_links_' . plugin_basename(__FILE__), array(__CLASS__, 'action_links'));
 		add_filter('update_plugins_seofixkit.com', array(__CLASS__, 'update_check'), 10, 3);
 		add_filter('pre_set_site_transient_update_plugins', array(__CLASS__, 'update_transient'));
@@ -222,7 +223,7 @@ final class SEOFixKit_Connector {
 	public static function editor_key($request) {
 		$key = sanitize_text_field((string) $request['key']);
 		if ('' !== $key && !preg_match('/^sfk_[A-Za-z0-9_]+$/', $key)) {
-			return new WP_Error('seofixkit_bad_key', __('That does not look like an SEO Fix Kit API key.', 'seo-fix-kit-connector'), array('status' => 400));
+			return new WP_Error('seofixkit_bad_key', __('That doesn\'t look like an SEO Fix Kit API key. Keys start with sfk_.', 'seo-fix-kit-connector'), array('status' => 400));
 		}
 		if ('' === $key) {
 			delete_user_meta(get_current_user_id(), self::KEY_OPTION);
@@ -309,12 +310,15 @@ final class SEOFixKit_Connector {
 	var useEffect = wp.element.useEffect;
 	var C = wp.components;
 	var Sidebar = (wp.editor && wp.editor.PluginSidebar) || wp.editPost.PluginSidebar;
+	var num = function (n) { return Number(n || 0).toLocaleString(); };
+	var muted = { color: '#757575', margin: '0 0 12px' };
 	function Panel() {
 		var s = useState(''), keyword = s[0], setKeyword = s[1];
 		var b = useState(null), brief = b[0], setBrief = b[1];
 		var r = useState(null), score = r[0], setScore = r[1];
 		var e = useState(''), error = e[0], setError = e[1];
 		var l = useState(false), busy = l[0], setBusy = l[1];
+		var sc = useState(false), scoring = sc[0], setScoring = sc[1];
 		var h = useState(!!window.seofixkitHasKey), hasKey = h[0], setHasKey = h[1];
 		var k = useState(''), apiKey = k[0], setApiKey = k[1];
 		var sv = useState([]), saved = sv[0], setSaved = sv[1];
@@ -328,7 +332,7 @@ final class SEOFixKit_Connector {
 			setBusy(true);
 			wp.apiFetch({ path: '/seofixkit/v1/editor/open', method: 'POST', data: { brief: id } })
 				.then(function (res) { setBrief(res.brief); setError(''); try { window.localStorage.setItem(memory, id); } catch (ignore) {} })
-				.catch(function (err) { setError(err.message || 'That brief could not be opened.'); })
+				.catch(function (err) { setError(err.message || 'That brief could not be opened. Try again.'); })
 				.then(function () { setBusy(false); });
 		}
 		useEffect(function () {
@@ -342,62 +346,90 @@ final class SEOFixKit_Connector {
 		}, [hasKey]);
 		useEffect(function () {
 			if (!brief) return undefined;
+			setScoring(true);
 			var timer = setTimeout(function () {
 				wp.apiFetch({ path: '/seofixkit/v1/editor/score', method: 'POST', data: { brief: brief.id, title: post.title, html: post.html } })
 					.then(function (res) { setScore(res.score); setError(''); })
-					.catch(function (err) { setError(err.message || 'Scoring failed.'); });
+					.catch(function (err) { setError(err.message || 'Scoring didn\'t finish. Try again.'); })
+					.then(function () { setScoring(false); });
 			}, 800);
 			return function () { clearTimeout(timer); };
 		}, [brief, post.title, post.html]);
 		function start() {
 			setBusy(true);
+			setError('');
 			wp.apiFetch({ path: '/seofixkit/v1/editor/brief', method: 'POST', data: { keyword: keyword } })
 				.then(function (res) { setBrief(res.brief); setError(''); })
-				.catch(function (err) { setError(err.message || 'That did not work.'); })
+				.catch(function (err) { setError(err.message || 'That didn\'t work. Try again.'); })
 				.then(function () { setBusy(false); });
 		}
-		function saveKey() {
-			wp.apiFetch({ path: '/seofixkit/v1/editor/key', method: 'POST', data: { key: apiKey } })
-				.then(function (res) { setHasKey(res.hasKey); setApiKey(''); setError(''); })
-				.catch(function (err) { setError(err.message || 'That key was not saved.'); });
+		function saveKey(value) {
+			setBusy(true);
+			wp.apiFetch({ path: '/seofixkit/v1/editor/key', method: 'POST', data: { key: value } })
+				.then(function (res) { setHasKey(res.hasKey); setApiKey(''); setError(''); if (!res.hasKey) { setBrief(null); setScore(null); } })
+				.catch(function (err) { setError(err.message || 'That key wasn\'t saved. Try again.'); })
+				.then(function () { setBusy(false); });
 		}
+		var notice = error ? el('div', { key: 'e', role: 'alert', style: { margin: '0 0 12px' } }, el(C.Notice, { status: 'error', isDismissible: false }, error)) : null;
+		var sidebar = function (panels) {
+			return el(Sidebar, { name: 'seofixkit-content-score', title: 'SEO Fix Kit content score', icon: 'chart-bar' }, panels);
+		};
 		if (!hasKey) {
-			return el(Sidebar, { name: 'seofixkit-content-score', title: 'SEO Fix Kit content score', icon: 'chart-bar' }, el(C.PanelBody, null, [
-				el('p', { key: 'p' }, 'Paste your API key from Developers in your SEO Fix Kit account. It is saved for your WordPress user only and never sent to the browser again.'),
-				el(C.TextControl, { key: 'i', label: 'API key', type: 'password', value: apiKey, onChange: setApiKey }),
-				el(C.Button, { key: 's', variant: 'primary', disabled: !apiKey, onClick: saveKey }, 'Save key'),
-				error ? el(C.Notice, { key: 'e', status: 'error', isDismissible: false }, error) : null
+			return sidebar(el(C.PanelBody, null, [
+				el('p', { key: 'p' }, 'Score this post against the pages that rank for your search term. Start with your API key from Developers in your SEO Fix Kit account.'),
+				el(C.TextControl, { key: 'i', label: 'API key', type: 'password', value: apiKey, onChange: setApiKey, help: 'Saved for your WordPress user only. It never comes back to the browser.' }),
+				notice,
+				el(C.Button, { key: 's', variant: 'primary', isBusy: busy, disabled: busy || !apiKey, onClick: function () { saveKey(apiKey); } }, 'Save key'),
+				el('p', { key: 'g', style: { marginTop: '12px' } }, el(C.ExternalLink, { href: 'https://seofixkit.com/beta/developers' }, 'Get an API key'))
 			]));
 		}
-		var children = [
-			el(C.TextControl, { key: 'k', label: 'Search term', value: keyword, onChange: setKeyword }),
-			el(C.Button, { key: 'b', variant: 'secondary', isBusy: busy, disabled: busy || !keyword, onClick: start }, brief ? 'Switch search term' : 'Score this post')
+		var panels = [];
+		var search = [
+			el(C.TextControl, { key: 'k', label: 'Search term', value: keyword, onChange: setKeyword, placeholder: 'trail running shoes' }),
+			el(C.Button, { key: 'b', variant: brief ? 'secondary' : 'primary', isBusy: busy, disabled: busy || !keyword, onClick: start }, brief ? 'Switch to this search term' : 'Score this post')
 		];
 		if (saved.length) {
-			children.push(el(C.SelectControl, {
-				key: 'sv',
+			search.push(el('div', { key: 'svw', style: { marginTop: '16px' } }, el(C.SelectControl, {
 				label: 'Or use a saved brief',
 				value: brief && saved.some(function (x) { return x.id === brief.id; }) ? brief.id : '',
 				options: [{ label: 'Choose a brief', value: '' }].concat(saved.map(function (x) { return { label: x.keyword + ' (' + x.status + ')', value: x.id }; })),
 				onChange: open
-			}));
+			})));
 		}
-		if (error) children.push(el(C.Notice, { key: 'e', status: 'error', isDismissible: false }, error));
-		if (brief && brief.notes) children.push(el('div', { key: 'n', style: { borderLeft: '3px solid #0f7a56', padding: '8px 12px', margin: '12px 0', whiteSpace: 'pre-wrap' } }, brief.notes));
-		var target = brief && brief.plan && brief.plan.targetWords;
-		if (target) children.push(el('p', { key: 'tw' }, 'Aim for about ' + target + ' words.'));
-		var added = [];
-		((brief && brief.plan && brief.plan.outline) || []).forEach(function (item) {
-			if (!item.yours) return;
-			if (item.h2 === 'Questions to answer') added = added.concat(item.h3 || []);
-			else added.push(item.h2);
-		});
-		if (added.length) children.push(el('ul', { key: 'ad' }, added.map(function (h) { return el('li', { key: h }, h + ' (from the brief)'); })));
 		if (score && score.status === 'ready') {
-			children.push(el('h2', { key: 's', style: { fontSize: '28px', margin: '16px 0 4px' } }, score.score + '/100'));
-			children.push(el('p', { key: 'w' }, score.page.wordCount + ' words, typical ' + score.benchmark.wordCount + '. ' + score.missingCount + ' terms missing.'));
-			if (score.factCoverage) children.push(el('p', { key: 'f' }, score.factCoverage.covered + ' of ' + score.factCoverage.total + ' key facts covered.'));
-			if (score.inclusiveLanguage && score.inclusiveLanguage.length) children.push(el('p', { key: 'i' }, 'Wording to review: ' + score.inclusiveLanguage.slice(0, 5).map(function (w) { return w.phrase + ' (try ' + w.instead + ')'; }).join(', ')));
+			var result = [
+				el('p', { key: 's', style: { fontSize: '32px', fontWeight: 600, lineHeight: 1.1, margin: '0 0 4px' } }, score.score, el('span', { style: { fontSize: '13px', fontWeight: 400, color: '#757575' } }, ' out of 100')),
+				el('p', { key: 'w', style: muted }, num(score.page.wordCount) + ' words, the top results average ' + num(score.benchmark.wordCount) + '. ' + score.missingCount + (score.missingCount === 1 ? ' term' : ' terms') + ' missing.' + (score.factCoverage ? ' ' + score.factCoverage.covered + ' of ' + score.factCoverage.total + ' key facts covered.' : '')),
+				scoring ? el('p', { key: 'sc', style: muted }, el(C.Spinner), 'Updating…') : null
+			];
+			if (score.actions && score.actions.length) {
+				result.push(el('p', { key: 'ah', style: { fontWeight: 600, margin: '16px 0 4px' } }, 'What to do next'));
+				result.push(el('ol', { key: 'a', style: { margin: '0 0 0 18px' } }, score.actions.slice(0, 5).map(function (a) { return el('li', { key: a }, a); })));
+			}
+			panels.push(el(C.PanelBody, { key: 'score', title: 'Score' }, result));
+		} else if (brief && scoring) {
+			panels.push(el(C.PanelBody, { key: 'score', title: 'Score' }, el('p', { style: muted }, el(C.Spinner), 'Scoring this post against the top results…')));
+		}
+		panels.push(el(C.PanelBody, { key: 'term', title: 'Search term', initialOpen: !brief }, [notice].concat(search)));
+		if (brief) {
+			var briefParts = [];
+			if (brief.notes) briefParts.push(el('div', { key: 'n', style: { borderLeft: '3px solid #0b6b4b', padding: '4px 12px', margin: '0 0 12px', whiteSpace: 'pre-wrap' } }, brief.notes));
+			var target = brief.plan && brief.plan.targetWords;
+			if (target) briefParts.push(el('p', { key: 'tw' }, 'Aim for about ' + num(target) + ' words.'));
+			var added = [];
+			((brief.plan && brief.plan.outline) || []).forEach(function (item) {
+				if (!item.yours) return;
+				if (item.h2 === 'Questions to answer') added = added.concat(item.h3 || []);
+				else added.push(item.h2);
+			});
+			if (added.length) {
+				briefParts.push(el('p', { key: 'adh', style: { fontWeight: 600, margin: '0 0 4px' } }, 'Headings from the brief'));
+				briefParts.push(el('ul', { key: 'ad', style: { listStyle: 'disc', margin: '0 0 0 18px' } }, added.map(function (h) { return el('li', { key: h }, h); })));
+			}
+			if (briefParts.length) panels.push(el(C.PanelBody, { key: 'brief', title: 'Brief: ' + brief.keyword, initialOpen: false }, briefParts));
+		}
+		if (score && score.status === 'ready') {
+			var details = [];
 			var img = score.images;
 			if (img && img.images) {
 				var notes = [];
@@ -407,14 +439,26 @@ final class SEOFixKit_Connector {
 				if (img.stuffed.length) notes.push('Alt text that stuffs keywords: ' + img.stuffed.join(', ') + '.');
 				if (img.duplicates.length) notes.push('The same alt text on more than one image: ' + img.duplicates.join(', ') + '.');
 				if (img.keywordInAlt === false) notes.push('No image alt text mentions the search term.');
-				children.push(el('p', { key: 'img' }, notes.length ? notes.join(' ') : 'Every image has good alt text.'));
+				details.push(el('p', { key: 'img' }, notes.length ? notes.join(' ') : 'Every image has good alt text.'));
 			}
-			children.push(el('ol', { key: 'a' }, score.actions.slice(0, 5).map(function (a) { return el('li', { key: a }, a); })));
-			children.push(el('ul', { key: 't' }, score.terms.slice(0, 25).map(function (t) {
-				return el('li', { key: t.term, style: { opacity: t.status === 'covered' ? 0.6 : 1 } }, t.term + ' (' + t.yours + '/' + t.typical + ')');
-			})));
+			if (score.inclusiveLanguage && score.inclusiveLanguage.length) details.push(el('p', { key: 'i' }, 'Wording to review: ' + score.inclusiveLanguage.slice(0, 5).map(function (w) { return w.phrase + ' (try ' + w.instead + ')'; }).join(', ')));
+			if (details.length) panels.push(el(C.PanelBody, { key: 'checks', title: 'Images and wording', initialOpen: false }, details));
+			panels.push(el(C.PanelBody, { key: 'terms', title: 'Terms the top results use', initialOpen: false }, [
+				el('p', { key: 'th', style: muted }, 'How often you use each term, and how often the top results do.'),
+				el('table', { key: 't', style: { width: '100%', borderCollapse: 'collapse' } }, el('tbody', null, score.terms.slice(0, 25).map(function (t) {
+					var done = t.status === 'covered';
+					return el('tr', { key: t.term, style: { borderTop: '1px solid #f0f0f0' } }, [
+						el('td', { key: 'n', style: { padding: '6px 0', color: done ? '#757575' : '#1e1e1e' } }, t.term),
+						el('td', { key: 'v', style: { padding: '6px 0', textAlign: 'right', color: '#757575', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } }, t.yours + ' of ' + t.typical)
+					]);
+				})))
+			]));
 		}
-		return el(Sidebar, { name: 'seofixkit-content-score', title: 'SEO Fix Kit content score', icon: 'chart-bar' }, el(C.PanelBody, null, children));
+		panels.push(el(C.PanelBody, { key: 'key', title: 'API key', initialOpen: false }, [
+			el('p', { key: 'p', style: muted }, 'Your key is saved for your WordPress user.'),
+			el(C.Button, { key: 'r', variant: 'secondary', isDestructive: true, disabled: busy, onClick: function () { saveKey(''); } }, 'Remove key')
+		]));
+		return sidebar(panels);
 	}
 	wp.plugins.registerPlugin('seofixkit-content-score', { render: Panel });
 })(window.wp);
@@ -625,19 +669,32 @@ JS;
 		return $data;
 	}
 
-	private static function change_label($now, $before, $lower_is_better = false) {
+	// The change against the 28 days before, in grey; red only when it got worse. Position moves in places, not percent.
+	private static function change_label($now, $before, $kind = 'percent') {
 		if (!is_numeric($now) || !is_numeric($before) || 0.0 === (float) $before) {
 			return '';
 		}
+		if ('position' === $kind) {
+			$places = (float) $before - (float) $now;
+			if (abs($places) < 0.05) {
+				return '<span class="seofixkit-change">' . esc_html__('No change', 'seo-fix-kit-connector') . '</span>';
+			}
+			$text = $places > 0
+				/* translators: %s: number of places a page moved up in Google */
+				? sprintf(__('Up %s places', 'seo-fix-kit-connector'), number_format_i18n(abs($places), 1))
+				/* translators: %s: number of places a page moved down in Google */
+				: sprintf(__('Down %s places', 'seo-fix-kit-connector'), number_format_i18n(abs($places), 1));
+			return '<span class="seofixkit-change' . ($places < 0 ? ' worse' : '') . '">' . esc_html($text) . '</span>';
+		}
 		$change = ((float) $now - (float) $before) / (float) $before * 100;
-		$good = $lower_is_better ? $change < 0 : $change > 0;
-		return sprintf('<span style="color:%s">%s%s%%</span>', $good ? '#1a7f37' : '#b32d2e', $change > 0 ? '+' : '', esc_html(number_format_i18n($change, 0)));
+		return '<span class="seofixkit-change' . ($change < -0.5 ? ' worse' : '') . '">' . esc_html(($change > 0 ? '+' : '') . number_format_i18n($change, 0) . '%') . '</span>';
 	}
 
 	public static function dashboard_widget() {
 		$data = self::dashboard_data();
 		if (isset($data['error'])) {
 			echo '<p>' . esc_html($data['error']) . '</p>';
+			echo '<p class="seofixkit-caption">' . esc_html__('This box tries again each time the dashboard opens.', 'seo-fix-kit-connector') . '</p>';
 			return;
 		}
 		$now = isset($data['current']) && is_array($data['current']) ? $data['current'] : array();
@@ -646,11 +703,12 @@ JS;
 			array(__('Clicks', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['clicks'] ?? 0)), self::change_label($now['clicks'] ?? null, $before['clicks'] ?? null)),
 			array(__('Impressions', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['impressions'] ?? 0)), self::change_label($now['impressions'] ?? null, $before['impressions'] ?? null)),
 			array(__('Click rate', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['ctr'] ?? 0) * 100, 1) . '%', self::change_label($now['ctr'] ?? null, $before['ctr'] ?? null)),
-			array(__('Average position', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['position'] ?? 0), 1), self::change_label($now['position'] ?? null, $before['position'] ?? null, true)),
+			array(__('Average position', 'seo-fix-kit-connector'), number_format_i18n((float) ($now['position'] ?? 0), 1), self::change_label($now['position'] ?? null, $before['position'] ?? null, 'position')),
 		);
-		echo '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:12px">';
+		echo '<p class="seofixkit-caption">' . esc_html__('Changes compare with the 28 days before.', 'seo-fix-kit-connector') . '</p>';
+		echo '<div class="seofixkit-figures">';
 		foreach ($cells as $cell) {
-			echo '<div><div style="color:#646970">' . esc_html($cell[0]) . '</div><div style="font-size:20px;font-weight:600">' . esc_html($cell[1]) . '</div><div>' . wp_kses($cell[2], array('span' => array('style' => array()))) . '</div></div>';
+			echo '<div><div class="seofixkit-figure-label">' . esc_html($cell[0]) . '</div><div class="seofixkit-figure-value">' . esc_html($cell[1]) . '</div>' . wp_kses($cell[2], array('span' => array('class' => array()))) . '</div>';
 		}
 		echo '</div>';
 		foreach (array('queries' => __('Top searches', 'seo-fix-kit-connector'), 'pages' => __('Top pages', 'seo-fix-kit-connector')) as $key => $label) {
@@ -658,22 +716,23 @@ JS;
 			if (!$rows) {
 				continue;
 			}
-			echo '<h3>' . esc_html($label) . '</h3><ol>';
+			echo '<table><caption>' . esc_html($label) . '</caption><tbody>';
 			foreach ($rows as $row) {
 				$name = isset($row['key']) ? (string) $row['key'] : '';
 				if ('pages' === $key) {
 					$name = (string) wp_parse_url($name, PHP_URL_PATH);
+					$name = '' === $name || '/' === $name ? __('Home page', 'seo-fix-kit-connector') : $name;
 				}
-				echo '<li>' . esc_html($name) . ' <span style="color:#646970">' . esc_html(sprintf(
+				echo '<tr><td>' . esc_html($name) . '</td><td class="num">' . esc_html(sprintf(
 					/* translators: %s: number of clicks */
 					_n('%s click', '%s clicks', (int) ($row['clicks'] ?? 0), 'seo-fix-kit-connector'),
 					number_format_i18n((float) ($row['clicks'] ?? 0))
-				)) . '</span></li>';
+				)) . '</td></tr>';
 			}
-			echo '</ol>';
+			echo '</tbody></table>';
 		}
 		if (!empty($data['reportUrl'])) {
-			echo '<p><a href="' . esc_url($data['reportUrl']) . '" target="_blank" rel="noopener">' . esc_html__('Open in SEO Fix Kit', 'seo-fix-kit-connector') . '</a></p>';
+			echo '<p class="seofixkit-foot"><a href="' . esc_url($data['reportUrl']) . '" target="_blank" rel="noopener">' . esc_html__('Open in SEO Fix Kit', 'seo-fix-kit-connector') . ' <span aria-hidden="true">&rarr;</span></a></p>';
 		}
 	}
 
@@ -1551,65 +1610,132 @@ JS;
 		);
 	}
 
+	// Styles and the busy state for the Tools page and the dashboard widget, on those two screens only.
+	public static function admin_assets($hook) {
+		if ('tools_page_' . self::PAGE !== $hook && 'index.php' !== $hook) {
+			return;
+		}
+		wp_register_style('seofixkit-admin', false, array(), self::VERSION_TAG);
+		wp_enqueue_style('seofixkit-admin');
+		wp_add_inline_style('seofixkit-admin', '
+.seofixkit .card{max-width:760px;padding:20px 24px;margin-top:16px;box-sizing:border-box}
+.seofixkit .card h2{margin:0 0 8px;font-size:16px}
+.seofixkit .seofixkit-score{font-size:32px;line-height:1.1;font-weight:600;margin:4px 0 6px;font-variant-numeric:tabular-nums}
+.seofixkit .seofixkit-score span{font-size:14px;font-weight:400;color:#646970}
+.seofixkit .seofixkit-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:16px}
+.seofixkit .seofixkit-actions .spinner{float:none;margin:0}
+.seofixkit .seofixkit-actions .spinner:not(.is-active){display:none}
+.seofixkit .seofixkit-findings{margin-top:12px}
+.seofixkit .seofixkit-findings td,.seofixkit .seofixkit-findings th{padding:8px 10px}
+.seofixkit .seofixkit-findings th:first-child,.seofixkit .seofixkit-findings td:first-child{width:96px}
+.seofixkit-sev{display:inline-block;font-size:12px;line-height:20px;padding:0 8px;border-radius:10px;background:#f0f0f1;color:#3c434a;font-weight:500}
+.seofixkit-sev-critical{background:#fcf0f1;color:#8a2424}
+.seofixkit-sev-warning{background:#fcf9e8;color:#6e4d00}
+#seofixkit_search .seofixkit-figures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px;margin:4px 0 16px}
+#seofixkit_search .seofixkit-figure-label{color:#646970;font-size:12px}
+#seofixkit_search .seofixkit-figure-value{font-size:20px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums}
+#seofixkit_search .seofixkit-change{font-size:12px;color:#646970;font-variant-numeric:tabular-nums}
+#seofixkit_search .seofixkit-change.worse{color:#b32d2e}
+#seofixkit_search .seofixkit-caption{color:#646970;margin:0 0 4px}
+#seofixkit_search table{width:100%;border-collapse:collapse;margin:0 0 16px}
+#seofixkit_search caption{text-align:left;font-weight:600;padding:0 0 6px;font-size:13px}
+#seofixkit_search td{padding:6px 0;border-top:1px solid #f0f0f1;vertical-align:top;word-break:break-word}
+#seofixkit_search td.num{text-align:right;color:#646970;white-space:nowrap;padding-left:12px;font-variant-numeric:tabular-nums}
+#seofixkit_search .seofixkit-foot{margin:0;padding-top:12px;border-top:1px solid #f0f0f1}
+');
+		if ('index.php' === $hook) {
+			return;
+		}
+		wp_register_script('seofixkit-admin', false, array(), self::VERSION_TAG, true);
+		wp_enqueue_script('seofixkit-admin');
+		wp_add_inline_script('seofixkit-admin', "document.addEventListener('submit', function (event) {
+	var form = event.target.closest('.seofixkit-check');
+	if (!form) return;
+	var button = form.querySelector('[type=submit]');
+	button.disabled = true;
+	button.value = " . wp_json_encode(__('Checking…', 'seo-fix-kit-connector')) . ";
+	form.querySelector('.spinner').classList.add('is-active');
+	form.querySelector('.seofixkit-wait').textContent = " . wp_json_encode(__('Loading your home page in a real browser. This takes up to a minute.', 'seo-fix-kit-connector')) . ";
+});");
+	}
+
+	private static function check_form($label) {
+		echo '<form class="seofixkit-check" method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+		echo '<input type="hidden" name="action" value="seofixkit_check" />';
+		wp_nonce_field('seofixkit_check');
+		echo '<div class="seofixkit-actions">';
+		submit_button($label, 'primary', 'submit', false);
+		echo '<span class="spinner" aria-hidden="true"></span><span class="description seofixkit-wait" role="status">' . esc_html__('Takes up to a minute.', 'seo-fix-kit-connector') . '</span>';
+		echo '</div></form>';
+	}
+
 	public static function render_page() {
 		if (!current_user_can('manage_options')) {
 			return;
 		}
 		$result = get_option(self::RESULT);
 		$audit = add_query_arg(array('url' => home_url('/'), 'ref' => 'wordpress'), self::SERVICE . '/');
-		echo '<div class="wrap"><h1>' . esc_html__('SEO Fix Kit', 'seo-fix-kit-connector') . '</h1>';
-		echo '<p>' . esc_html__('Check your home page in a real browser for Google and AI search problems.', 'seo-fix-kit-connector') . '</p>';
-		echo '<p>' . sprintf(
+		$privacy = sprintf(
 			/* translators: %s: link to the SEO Fix Kit privacy policy */
 			esc_html__('Pressing the button sends your home page address to SEO Fix Kit, which loads the page and sends back a score. Nothing is sent before you press it. %s', 'seo-fix-kit-connector'),
 			'<a href="' . esc_url(self::SERVICE . '/privacy') . '" target="_blank" rel="noopener">' . esc_html__('Privacy policy', 'seo-fix-kit-connector') . '</a>'
-		) . '</p>';
-		echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
-		echo '<input type="hidden" name="action" value="seofixkit_check" />';
-		wp_nonce_field('seofixkit_check');
-		submit_button(__('Check my home page', 'seo-fix-kit-connector'), 'primary', 'submit', false);
-		echo ' <span class="description">' . esc_html__('Takes up to a minute.', 'seo-fix-kit-connector') . '</span>';
-		echo '</form>';
-		echo '<h2>' . esc_html__('Live content score in the block editor', 'seo-fix-kit-connector') . '</h2>';
-		echo '<p>' . esc_html__('Open any post in the block editor and choose "SEO Fix Kit content score" in the top bar. Each editor pastes their own API key there; it is stored for that WordPress user only. Site owners can instead define SEOFIXKIT_API_KEY in wp-config.php.', 'seo-fix-kit-connector') . '</p>';
-		if (is_array($result)) {
-			echo '<hr />';
-			if (!empty($result['error'])) {
-				echo '<div class="notice notice-error inline"><p>' . esc_html((string) $result['error']) . '</p></div>';
-			} else {
-				$issues = isset($result['issues']) && is_array($result['issues']) ? $result['issues'] : array();
-				echo '<h2>' . sprintf(
-					/* translators: %d: SEO score from 0 to 100 */
-					esc_html__('Score: %d out of 100', 'seo-fix-kit-connector'),
-					isset($result['score']) ? (int) $result['score'] : 0
-				) . '</h2>';
-				echo '<p>' . sprintf(
-					/* translators: 1: critical problems, 2: warnings, 3: notices */
-					esc_html__('%1$d critical, %2$d warnings, %3$d notices.', 'seo-fix-kit-connector'),
-					isset($issues['critical']) ? (int) $issues['critical'] : 0,
-					isset($issues['warnings']) ? (int) $issues['warnings'] : 0,
-					isset($issues['notices']) ? (int) $issues['notices'] : 0
-				) . '</p>';
-				if (!empty($result['findings']) && is_array($result['findings'])) {
-					echo '<ul class="ul-disc">';
-					foreach (array_slice($result['findings'], 0, 10) as $finding) {
-						if (is_array($finding)) {
-							$severity = isset($finding['severity']) ? (string) $finding['severity'] : '';
-							echo '<li><strong>' . esc_html(ucfirst($severity)) . ':</strong> ' . esc_html(self::finding_label($finding)) . '</li>';
-						}
-					}
-					echo '</ul>';
-				}
-				if (!empty($result['checkedAt'])) {
-					echo '<p class="description">' . sprintf(
-						/* translators: %s: date and time of the check */
-						esc_html__('Checked %s.', 'seo-fix-kit-connector'),
-						esc_html(wp_date(get_option('date_format') . ' ' . get_option('time_format'), (int) $result['checkedAt']))
-					) . '</p>';
-				}
+		);
+		echo '<div class="wrap seofixkit"><h1>' . esc_html__('SEO Fix Kit', 'seo-fix-kit-connector') . '</h1>';
+		echo '<p>' . esc_html__('Check your home page in a real browser for Google and AI search problems.', 'seo-fix-kit-connector') . '</p>';
+		echo '<div class="card">';
+		if (!is_array($result)) {
+			echo '<h2>' . esc_html__('Check your home page', 'seo-fix-kit-connector') . '</h2>';
+			echo '<p>' . $privacy . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+			self::check_form(__('Check my home page', 'seo-fix-kit-connector'));
+		} elseif (!empty($result['error'])) {
+			echo '<h2>' . esc_html__('The check didn\'t finish', 'seo-fix-kit-connector') . '</h2>';
+			echo '<div class="notice notice-error inline"><p>' . esc_html((string) $result['error']) . '</p></div>';
+			self::check_form(__('Try again', 'seo-fix-kit-connector'));
+		} else {
+			$issues = isset($result['issues']) && is_array($result['issues']) ? $result['issues'] : array();
+			$score = isset($result['score']) ? (int) $result['score'] : 0;
+			echo '<h2>' . esc_html__('Your home page', 'seo-fix-kit-connector') . '</h2>';
+			echo '<p class="seofixkit-score">' . esc_html(number_format_i18n($score)) . ' <span>' . esc_html__('out of 100', 'seo-fix-kit-connector') . '</span></p>';
+			$line = sprintf(
+				/* translators: 1: critical problems, 2: warnings, 3: notices */
+				__('%1$d critical, %2$d warnings, %3$d notices.', 'seo-fix-kit-connector'),
+				isset($issues['critical']) ? (int) $issues['critical'] : 0,
+				isset($issues['warnings']) ? (int) $issues['warnings'] : 0,
+				isset($issues['notices']) ? (int) $issues['notices'] : 0
+			);
+			if (!empty($result['checkedAt'])) {
+				$line .= ' ' . sprintf(
+					/* translators: %s: date and time of the check */
+					__('Checked %s.', 'seo-fix-kit-connector'),
+					wp_date(get_option('date_format') . ' ' . get_option('time_format'), (int) $result['checkedAt'])
+				);
 			}
-			echo '<p><a class="button" href="' . esc_url($audit) . '" target="_blank" rel="noopener">' . esc_html__('Audit the whole site at seofixkit.com', 'seo-fix-kit-connector') . '</a></p>';
+			echo '<p class="description">' . esc_html($line) . '</p>';
+			if (!empty($result['findings']) && is_array($result['findings'])) {
+				echo '<table class="widefat striped seofixkit-findings"><thead><tr><th scope="col">' . esc_html__('Severity', 'seo-fix-kit-connector') . '</th><th scope="col">' . esc_html__('Problem', 'seo-fix-kit-connector') . '</th></tr></thead><tbody>';
+				$labels = array(
+					'critical' => __('Critical', 'seo-fix-kit-connector'),
+					'warning' => __('Warning', 'seo-fix-kit-connector'),
+					'notice' => __('Notice', 'seo-fix-kit-connector'),
+				);
+				foreach (array_slice($result['findings'], 0, 10) as $finding) {
+					if (is_array($finding)) {
+						$severity = isset($finding['severity']) ? (string) $finding['severity'] : 'notice';
+						$label = isset($labels[$severity]) ? $labels[$severity] : ucfirst($severity);
+						echo '<tr><td><span class="seofixkit-sev seofixkit-sev-' . esc_attr($severity) . '">' . esc_html($label) . '</span></td><td>' . esc_html(self::finding_label($finding)) . '</td></tr>';
+					}
+				}
+				echo '</tbody></table>';
+			}
+			echo '<div class="seofixkit-actions"><a class="button button-primary" href="' . esc_url($audit) . '" target="_blank" rel="noopener">' . esc_html__('Audit the whole site', 'seo-fix-kit-connector') . '</a></div>';
+			echo '<details style="margin-top:16px"><summary>' . esc_html__('Check again', 'seo-fix-kit-connector') . '</summary>';
+			echo '<p>' . $privacy . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+			self::check_form(__('Check my home page again', 'seo-fix-kit-connector'));
+			echo '</details>';
 		}
+		echo '</div>';
+		echo '<div class="card"><h2>' . esc_html__('Content score in the block editor', 'seo-fix-kit-connector') . '</h2>';
+		echo '<p>' . esc_html__('Open any post and click the chart icon in the top bar to score it against the pages that rank for your search term. Each editor adds their own API key there, saved for their WordPress user only. Site owners can define SEOFIXKIT_API_KEY in wp-config.php instead.', 'seo-fix-kit-connector') . '</p></div>';
 		echo '</div>';
 	}
 

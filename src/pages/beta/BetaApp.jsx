@@ -1,6 +1,9 @@
 import { EMPTY_CRAWL_FORM, crawlFormChanged, crawlSettingsPayload } from "../../lib/crawl-form.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { lazyRetry } from "../../lib/lazy-retry.js";
+import { guardRepeatSubmits } from "../../lib/submit-guard.js";
+import { OfflineNotice } from "../../components/OfflineNotice.jsx";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { AUDIT_TEMPLATES } from "../../../shared/agency-constants.js";
@@ -14,7 +17,7 @@ import {
   MAPS_COST_USD,
   gridCostUsd
 } from "../../../shared/local-rank-grid.js";
-import { apiFetch, isAbortError } from "../../api.js";
+import { apiFetch, isAbortError, SIGNED_OUT_EVENT } from "../../api.js";
 import { storageGet, storageRemove, storageSet } from "../../storage.js";
 import { AppShell, PageHeader } from "../../components/AppShell.jsx";
 import { LoadingAuditState, ErrorAuditState } from "../../components/AuditStates.jsx";
@@ -56,6 +59,8 @@ import { SignIn } from "./SignIn.jsx";
 import "../../app.css";
 import "../../design/app-ledger.css";
 import "../../design/new-look.css";
+import "../../design/new-look-print.css";
+import "../../design/new-look-feel.css";
 import { sentences } from "../../lib/sentences.js";
 import { SOCIAL_LEADS_ENABLED } from "../../../shared/feature-switches.js";
 import { forgetAccountSummary } from "../../lib/account-warmup.js";
@@ -66,11 +71,17 @@ import { StartupFallback } from "../../components/StartupGuard.jsx";
 newLookOn();
 
 const loadReportView = () => import("../report/ReportView.jsx");
-const AuditRunNew = lazy(() => import("./AuditRunNew.jsx"));
+const AuditRunNew = lazyRetry(() => import("./AuditRunNew.jsx"));
 const loadAuditRun = () => import("./AuditRunNew.jsx");
 
 function AuditMore({ newLook, children }) {
-  if (newLook) return <div className="audit-more">{children}</div>;
+  if (newLook)
+    return (
+      <details className="audit-more">
+        <summary>More options</summary>
+        <div className="audit-more-body">{children}</div>
+      </details>
+    );
   return (
     <details className="advanced-inputs">
       <summary>More options</summary>
@@ -86,29 +97,29 @@ function checkedSiteName(value) {
     return "";
   }
 }
-const ReportView = lazy(() => loadReportView().then((module) => ({ default: module.ReportView })));
+const ReportView = lazyRetry(() => loadReportView().then((module) => ({ default: module.ReportView })));
 
-const CrawlSettingsFields = lazy(() =>
+const CrawlSettingsFields = lazyRetry(() =>
   import("./CrawlSettingsFields.jsx").then((module) => ({ default: module.CrawlSettingsFields }))
 );
-const TeaserReport = lazy(() =>
+const TeaserReport = lazyRetry(() =>
   import("../report/TeaserReport.jsx").then((module) => ({ default: module.TeaserReport }))
 );
-const AgencyPage = lazy(() => import("./AgencyPage.jsx"));
-const AdminDashboard = lazy(() =>
+const AgencyPage = lazyRetry(() => import("./AgencyPage.jsx"));
+const AdminDashboard = lazyRetry(() =>
   import("../admin/AdminDashboard.jsx").then((module) => ({ default: module.AdminDashboard }))
 );
-const LookGallery = lazy(() => import("./LookGallery.jsx"));
-const ProblemPage = lazy(() =>
+const LookGallery = lazyRetry(() => import("./LookGallery.jsx"));
+const ProblemPage = lazyRetry(() =>
   import("../../components/look/ProblemPage.jsx").then((module) => ({ default: module.ProblemPage }))
 );
-const BillingPortal = lazy(() =>
+const BillingPortal = lazyRetry(() =>
   import("../billing/BillingPortal.jsx").then((module) => ({ default: module.BillingPortal }))
 );
-const SocialLeadsCard = lazy(() =>
+const SocialLeadsCard = lazyRetry(() =>
   import("./SocialLeadsCard.jsx").then((module) => ({ default: module.SocialLeadsCard }))
 );
-const AiVisibilityPage = lazy(() =>
+const AiVisibilityPage = lazyRetry(() =>
   import("./AiVisibilityPage.jsx").then((module) => ({ default: module.AiVisibilityPage }))
 );
 
@@ -346,6 +357,18 @@ export function BetaApp() {
   useEffect(() => {
     document.title = `${pageTitle} · SEO Fix Kit`;
   }, [pageTitle]);
+
+  const expiredRef = useRef(() => {});
+  expiredRef.current = () => {
+    if (isAuthed) markSignedOut();
+  };
+  useEffect(() => guardRepeatSubmits(document), []);
+
+  useEffect(() => {
+    const expired = () => expiredRef.current();
+    window.addEventListener(SIGNED_OUT_EVENT, expired);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, expired);
+  }, []);
 
   useEffect(() => {
     if (isAuthed) registerAppWorker();
@@ -808,6 +831,7 @@ export function BetaApp() {
       userEmail={session?.userEmail || ""}
       showOps={accountData?.owner?.accessMode === "founder-override" || isAdminRoute}
     >
+      <OfflineNotice />
       {newLookOn() ? <ProblemBoundary resetKey={location.pathname}>{children}</ProblemBoundary> : children}
     </AppShell>
   );
@@ -815,7 +839,7 @@ export function BetaApp() {
   if (isAdminRoute) {
     return shell(
       <div className="app-page app-page-wide">
-        <Suspense fallback={<LoadingAuditState message="Loading the admin dashboard" />}>
+        <Suspense fallback={<LoadingAuditState page message="Loading the admin dashboard" />}>
           <AdminDashboard
             adminData={adminData}
             adminMessage={adminMessage}
@@ -846,13 +870,14 @@ export function BetaApp() {
         onPasskeySignIn={setSignedIn}
         returningToReport={Boolean(reportId)}
         status={signInStatus}
+        verifying={Boolean(linkSigningIn)}
       />
     );
   }
 
   if (isBillingRoute)
     return shell(
-      <Suspense fallback={<LoadingAuditState message="Loading settings…" />}>
+      <Suspense fallback={<LoadingAuditState page message="Loading settings…" />}>
         <BillingPortal ownerEmail={ownerEmail} onAccountDeleted={accountDeleted} onSignedOut={signedOutEverywhere} />
       </Suspense>
     );
@@ -866,7 +891,7 @@ export function BetaApp() {
           <span>{report?.url ? safeHostnameLabel(report.url) : "Report"}</span>
         </nav>
         <section className="audit-stage" aria-live="polite">
-          {reportQuery.isPending && <LoadingAuditState message="Loading report…" />}
+          {reportQuery.isPending && <LoadingAuditState page message="Loading report…" />}
           {reportQuery.isError && newLookOn() && (
             <Suspense fallback={null}>
               <ProblemPage
@@ -906,12 +931,12 @@ export function BetaApp() {
             </ErrorAuditState>
           )}
           {report?.teaser && (
-            <Suspense fallback={<LoadingAuditState message="Loading report…" />}>
+            <Suspense fallback={<LoadingAuditState page message="Loading report…" />}>
               <TeaserReport report={report} />
             </Suspense>
           )}
           {report && !report.teaser && (
-            <Suspense fallback={<LoadingAuditState message="Loading report…" />}>
+            <Suspense fallback={<LoadingAuditState page message="Loading report…" />}>
               <ReportView
                 onRerun={(morePages) => rerunReport(report, morePages)}
                 onSchedule={() => createSchedule(report.url)}
@@ -968,7 +993,7 @@ export function BetaApp() {
 
   if (section === "aiVisibility") {
     return shell(
-      <Suspense fallback={<LoadingAuditState message="Loading AI visibility…" />}>
+      <Suspense fallback={<LoadingAuditState page message="Loading AI visibility…" />}>
         <AiVisibilityPage />
       </Suspense>
     );
@@ -978,7 +1003,7 @@ export function BetaApp() {
     return shell(
       <div className="app-page">
         <PageHeader title="Leads" />
-        <Suspense fallback={<LoadingAuditState message="Loading leads…" />}>
+        <Suspense fallback={<LoadingAuditState page message="Loading leads…" />}>
           <SocialLeadsCard isFounder={accountData?.owner?.accessMode === "founder-override"} />
         </Suspense>
       </div>
@@ -995,7 +1020,7 @@ export function BetaApp() {
 
   if (section === "agency") {
     return shell(
-      <Suspense fallback={<LoadingAuditState message="Loading clients…" />}>
+      <Suspense fallback={<LoadingAuditState page message="Loading clients…" />}>
         <AgencyPage />
       </Suspense>
     );

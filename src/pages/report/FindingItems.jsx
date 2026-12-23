@@ -3,7 +3,7 @@ import { issueSlugFor } from "../../../shared/issue-match.js";
 import { CodeBlock } from "../../components/CodeBlock.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { SearchValue } from "./ScoreGain.jsx";
-import { findingAnchor, formatLoadMs } from "../../lib/format.js";
+import { findingAnchor, formatCount, formatLoadMs } from "../../lib/format.js";
 import { Suspense, lazy } from "react";
 import { newLookOn } from "../../lib/new-look.js";
 import { pagesOf } from "../../lib/crawl-map.js";
@@ -349,7 +349,7 @@ export function PageProof({ page }) {
         <div>
           <dt>Words</dt>
           <dd>
-            {staticFacts.wordCount ?? "unknown"} in HTML → {facts.wordCount ?? "unknown"} after load
+            {`${Number.isFinite(staticFacts.wordCount) ? formatCount(staticFacts.wordCount) : "unknown"} in HTML → ${Number.isFinite(facts.wordCount) ? formatCount(facts.wordCount) : "unknown"} after load`}
           </dd>
         </div>
         <div>

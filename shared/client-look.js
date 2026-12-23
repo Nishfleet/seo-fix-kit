@@ -19,6 +19,8 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .cover h1 { font-size: 32px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; margin: 0 0 8px; }
   ${N} .cover p { font-size: 15px; line-height: 1.55; }
   ${N} .client-line { color: var(--muted) !important; font-weight: 500; margin-bottom: 8px !important; }
+  ${N} .client-line:has(+ .client-host) { margin-bottom: 0 !important; }
+  ${N} .client-host { font-size: 14px; font-weight: 400; }
   ${N} .eyebrow { color: var(--muted) !important; font-size: 13px !important; font-weight: 500; letter-spacing: 0; margin: 0 0 6px !important; text-transform: none; }
   ${N} .score-card { align-items: flex-end; background: none; border: 0; border-inline-start: 1px solid var(--line); border-radius: 0; color: var(--ink); justify-content: flex-start; min-height: 0; padding: 0 0 0 24px; text-align: end; }
   ${N} .score-card span, ${N} .score-card small { color: var(--muted); font-size: 13px; font-weight: 500; }
@@ -46,7 +48,11 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .portal-list li { padding: 12px 0; }
   ${N} .portal-fix-head strong { font-size: 14px; font-weight: 600; }
   ${N} .portal-fix-actions summary { border-radius: 6px; font-size: 14px; font-weight: 600; min-height: 36px; padding: 0 14px; }
-  ${N} .badge { background: var(--soft); border: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 500; padding: 2px 8px; text-transform: none; }
+  ${N} .badge { background: var(--soft); border: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 500; padding: 2px 8px; text-transform: capitalize; }
+  ${N} .badge-critical { background: color-mix(in srgb, #c23a2f 10%, #fff); border-color: color-mix(in srgb, #c23a2f 30%, #fff); color: color-mix(in srgb, #c23a2f 80%, #000); }
+  ${N} .badge-warning { background: color-mix(in srgb, #c27a12 10%, #fff); border-color: color-mix(in srgb, #c27a12 30%, #fff); color: color-mix(in srgb, #c27a12 65%, #000); }
+  ${N} .cl-lead { padding-bottom: 20px; }
+  ${N} .cl-lead p { margin-top: 0; }
   ${N} th { font-size: 12px; font-weight: 500; text-transform: none; }
   ${N} th, ${N} td { padding: 10px 12px 10px 0; }
   ${N} .price strong { color: var(--ink); font-size: 32px; font-weight: 600; }
@@ -66,6 +72,7 @@ export const CLIENT_LOOK_CSS = `<style>
   .nl-only { display: none; }
   ${N} .nl-only { display: revert; }
   ${N} .brand-lockup .nl-only { display: block; }
+  ${N} .pages-table td:first-child { overflow-wrap: anywhere; }
   ${N} .eyebrow { color: var(--muted) !important; font-weight: 600; }
   ${N} .cover:has(+ .cl-top) .score-card, ${N} .shell > .meta-grid:not(.proposal-meta), ${N} .shell > .meta-grid:not(.proposal-meta) + .source-note, ${N} .cl-old, ${N} .cl-old + .source-note { display: none; }
   ${N} .cover:has(+ .cl-top) { grid-template-columns: 1fr; padding-bottom: 20px; }
@@ -115,6 +122,11 @@ export const CLIENT_LOOK_CSS = `<style>
   ${N} .cl-table td { color: var(--ink); }
   ${N} .cl-num { text-align: end !important; width: 80px; }
   ${N} .cl-end { text-align: end !important; width: 140px; }
+  ${N} .cl-table :is(th, td):last-child { padding-inline-end: 0; }
+  ${N} .cl-trend { justify-items: start; }
+  ${N} .cl-sev { text-transform: capitalize; }
+  ${N} .cl-message .notice { background: none; border: 0; padding: 0; }
+  ${N} .cl-message p.cl-again { font-size: 14px; margin-top: 16px; }
   ${N} .cl-hidden { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; width: 1px; }
   ${N} .shell { position: relative; }
   ${N} .cl-signout { border: 0; inset-inline-end: 32px; padding: 0; position: absolute; top: 22px; }
@@ -147,6 +159,16 @@ export const CLIENT_LOOK_CSS = `<style>
     ${N} .cover h1 { font-size: 26px; }
     ${N} .score-card { align-items: flex-start; border-inline-start: 0; border-top: 1px solid var(--line); padding: 16px 0 0; text-align: start; }
     ${N} .meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    ${N} .proposal-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     ${N} .metric { border-inline-start: 0; padding: 10px 0; }
   }
+  ${N} .cl-pdf-moved { display: none; }
+  ${N} .cl-head-row { align-items: center; display: flex; flex-wrap: wrap; gap: 12px 16px; justify-content: space-between; }
+  ${N} .cl-head-actions { margin: 0; }
+  ${N} .cl-head-actions a { align-items: center; background: var(--brand); border-radius: 6px; color: #fff; display: inline-flex; font-size: 14px; font-weight: 600; min-height: 36px; padding: 0 12px; text-decoration: none; }
+  @media (max-width: 640px) {
+    ${N} .cl-head-row { display: grid; justify-content: start; }
+  }
+  ${N} .actions:has(.cl-book-by) { column-gap: 12px; }
+  ${N} .cl-book-by { color: var(--muted); font-size: 14px; }
 </style>`;

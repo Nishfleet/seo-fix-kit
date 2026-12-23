@@ -71,9 +71,99 @@
   grid-template-columns: 240px minmax(0, 1fr);
 }
 
-:root[data-look="new"] .app-shell :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  box-shadow: var(--focus-ring);
-  outline: none;
+:root[data-look="new"] .app-shell :where(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+}
+
+:root[data-look="new"] .app-shell :where(input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 0 !important;
+}
+
+:root[data-look="new"] .app-shell :where(.app-nav a, .app-tabbar a, .app-tabbar button):focus-visible {
+  outline-offset: -2px !important;
+}
+
+:root[data-look="new"] .app-shell :where([role="tab"]):focus-visible {
+  outline: none !important;
+  position: relative;
+}
+
+:root[data-look="new"] .app-shell :where([role="tab"]):focus-visible::after {
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--accent);
+  content: "";
+  inset: 4px -6px;
+  pointer-events: none;
+  position: absolute;
+}
+
+:root[data-look="new"] .app-shell :where([role="tab"]:first-child):focus-visible::after {
+  inset-inline-start: 0;
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell :is(.text-button, .inline-link, .action-link):hover:not(:disabled) {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  :root[data-look="new"] .app-shell :is(.nl-seg, .segmented) button:not([aria-checked="true"], .active):hover {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+
+  :root[data-look="new"] .app-shell .rnl-pill-summary:hover {
+    border-color: var(--ink-3);
+    color: var(--ink);
+  }
+
+  :root[data-look="new"] .app-shell main summary:not([class]):hover {
+    color: var(--ink);
+  }
+}
+
+:root[data-look="new"] .app-shell main summary {
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="new"] :is(*, *::before, *::after) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"]
+    .app-shell
+    :is(
+      .text-button,
+      .action-link,
+      .inline-link,
+      .app-breadcrumb a,
+      .site-crumbs a,
+      .nl-card-action a,
+      .rl-sort,
+      .rl-link,
+      .agency-nl-sort,
+      .agency-nl-open,
+      .nl-home-site,
+      .payment-receipt,
+      .passkey-line-dismiss
+    ) {
+    margin-block: -5px !important;
+    padding-block: 5px !important;
+  }
+
+  :root[data-look="new"] .app-shell :is(.rnl-band-row) {
+    margin-block: -4px !important;
+    padding-block: 4px !important;
+  }
 }
 
 /* Sidebar: white, one hairline, rows 32 high, the active item is accent text with no box. */
@@ -292,6 +382,18 @@
   z-index: 30;
 }
 
+/* The sidebar is sticky and one screen tall, so on desktop the main column draws the same hairline on the same
+   pixel, which carries it down the full page height. */
+@media (min-width: 861px) {
+  :root[data-look="new"] .app-main {
+    box-shadow: -1px 0 0 var(--line-1);
+  }
+
+  :root[data-look="new"] .app-main:dir(rtl) {
+    box-shadow: 1px 0 0 var(--line-1);
+  }
+}
+
 @media (max-width: 860px) {
   :root[data-look="new"] .app-sidebar .nl-account {
     display: none;
@@ -471,6 +573,54 @@
   font-size: 12px;
 }
 
+/* Icons keep their drawn size; a tight flex button (the ⋯ menu) must not squeeze them narrower. */
+:root[data-look="new"] .app-shell svg.icon {
+  flex: none;
+}
+
+/* Form fields: 32 high, radius 6, 14px text, the same height as the buttons beside them. The audit form keeps
+   its own taller fields (audit-form-new.css). On phones fields grow to 40 high with 16px text so taps land and
+   iOS doesn't zoom. */
+:root[data-look="new"]
+  .app-shell
+  :where(
+    input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [type="range"], [type="hidden"]),
+    select
+  ) {
+  border-radius: 6px;
+  font-size: 14px;
+  min-height: 32px;
+  padding-block: 0;
+  padding-inline: 10px;
+}
+
+:root[data-look="new"] .app-shell :where(select) {
+  padding-inline-end: 28px;
+}
+
+:root[data-look="new"] .app-shell :where(textarea) {
+  border-radius: 6px;
+  font-size: 14px;
+  min-height: 72px;
+  padding: 6px 10px;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"]
+    .app-shell
+    :where(
+      input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [type="range"], [type="hidden"]),
+      select
+    ) {
+    font-size: 16px;
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] .app-shell :where(textarea) {
+    font-size: 16px;
+  }
+}
+
 /* Buttons: 32 high, radius 6. One accent button per screen; the rest are white with a hairline. */
 :root[data-look="new"] .app-shell :where(.app-button, .app-button-secondary, .danger-button) {
   border-radius: 6px;
@@ -629,6 +779,7 @@
 }
 
 :root[data-look="new"] .nl-figure {
+  align-content: start;
   display: grid;
   gap: 2px;
 }
@@ -1042,6 +1193,10 @@
   padding-inline-end: 0;
 }
 
+:root[data-look="new"] .nl-table td.nl-bad {
+  color: var(--bad);
+}
+
 :root[data-look="new"] .nl-table .nl-num {
   font-variant-numeric: tabular-nums;
   text-align: end;
@@ -1371,6 +1526,7 @@
   }
 
   :root[data-look="new"] .app-sidebar {
+    flex-direction: row;
     padding: 0 16px;
   }
 
@@ -1472,13 +1628,20 @@
 
 :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > input,
 :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > select {
-  min-height: 40px;
+  min-height: 32px;
 }
 
 :root[data-look="new"] .settings-panel .audit-row button {
   box-shadow: none;
-  min-height: 40px;
+  min-height: 32px;
   padding-block: 0;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .settings-panel .developer-webhook-form .audit-row > :is(input, select),
+  :root[data-look="new"] .settings-panel .audit-row button {
+    min-height: 40px;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1557,19 +1720,6 @@
   justify-content: flex-end;
 }
 
-/* Sign-in in the new look: the same navy ink and green button as the app (same values as the token block above). */
-:root[data-look="new"] .signin-shell.signin-plain,
-:root[data-look="new"][data-theme="light"] .signin-shell.signin-plain {
-  --ink: #1a2b42;
-  --ink-soft: #45566d;
-  --ink-muted: #627189;
-  --line-strong: #c9d3df;
-  --line-hover: #b5c1cf;
-  --btn-primary-bg: #00704a;
-  --btn-primary-bg-hover: #005c3d;
-  --focus-ring: 0 0 0 3px rgba(0, 122, 80, 0.28), 0 0 0 1px #007a50;
-}
-
 @media (max-width: 720px) {
   :root[data-look="new"] .settings-panel .app-table-row-payments {
     grid-template-columns: 64px minmax(0, 1fr) 80px;
@@ -1646,6 +1796,12 @@
   padding-block: 0;
 }
 
+@media (max-width: 860px) {
+  :root[data-look="new"] .app-shell .heard-about :is(select, input, .app-button-secondary) {
+    min-height: 40px;
+  }
+}
+
 :root[data-look="new"] .app-shell .heard-about .text-button,
 :root[data-look="new"] .app-shell .heard-about-thanks {
   font-size: 14px;
@@ -1695,4 +1851,16 @@
   font-size: 14px;
   font-weight: 500;
   padding: 0 8px;
+}
+
+/* Sites, add a site: "One site" or "Add many sites at once" is the shared segmented control. */
+:root[data-look="new"] .sites-add-choice {
+  margin-bottom: 14px;
+  width: fit-content;
+}
+
+/* Tables: the first column holds names (sites, pages, clients), not figures. Tabular figures in Inter also widen
+   the hyphen ("fernway - supply.example"), so the name column keeps normal figures. Number columns stay tabular. */
+:root[data-look="new"] .app-shell :where(td, th):first-child {
+  font-variant-numeric: normal;
 }

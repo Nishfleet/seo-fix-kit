@@ -5,9 +5,9 @@ import { notesBetween, siteKey, sparkPosition } from "../../../shared/chart-note
 import { apiErrorMessage, apiRequest } from "../../api.js";
 import { AddNoteForm, NoteMarkers, NotesList } from "../../components/ChartNotes.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
+import { useChartWidth } from "../../lib/use-chart-width.js";
 import "./ai-visibility-trend.css";
 
-const WIDTH = 640;
 const HEIGHT = 200;
 const PAD = { top: 12, right: 12, bottom: 24, left: 36 };
 const METRICS = [
@@ -53,6 +53,7 @@ export default function AiVisibilityTrendChart({ trend, site }) {
   const query = useQuery({ queryKey: key, queryFn: () => loadNotes(host), enabled: Boolean(host), retry: false });
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const { ref: plotRef, width: WIDTH } = useChartWidth();
   const series = trendSeries(trend, metric, { brand: site.brand?.name || "You", competitors: site.competitors || [] });
   const days = trend.map(day);
   const notes = notesBetween(query.data || [], days[0], days.at(-1));
@@ -115,7 +116,7 @@ export default function AiVisibilityTrendChart({ trend, site }) {
               </li>
             ))}
           </ul>
-          <div className="trend-chart-plot">
+          <div className="trend-chart-plot" ref={plotRef}>
             <svg
               aria-label={`${label} by ${metric === "share" ? "brand" : "engine"}, ${days.length} checks`}
               className="aiv-trend-svg"

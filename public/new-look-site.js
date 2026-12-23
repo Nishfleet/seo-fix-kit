@@ -213,7 +213,9 @@
     card.append(make("p", { className: "check-example-label" }, label), make("h2", {}, title));
     const table = make("table");
     const head = make("tr");
-    head.append(make("th"), ...heads.map((text) => make("th", { scope: "col" }, text)));
+    const corner = make("th", { scope: "col" });
+    corner.append(make("span", { className: "sr-only" }, "What was checked"));
+    head.append(corner, ...heads.map((text) => make("th", { scope: "col" }, text)));
     table.append(make("thead"), make("tbody"));
     table.tHead.append(head);
     for (const [name, ...cells] of rows) {
@@ -769,6 +771,144 @@
     table.closest(".table-scroll").replaceWith(grid);
   };
 
+  const linkOnly = (para) => {
+    if (para.tagName !== "P" || para.className || !para.querySelector("a")) return false;
+    const rest = [...para.childNodes]
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => node.textContent)
+      .join("")
+      .replace(/[·,.|]|\b(or|and|see|vs)\b|\s/gi, "");
+    return !rest && [...para.children].every((child) => child.tagName === "A");
+  };
+
+  const linkRows = () => {
+    const sections = document.querySelectorAll("main > section:not(.hero):not(.site-cta), main > .band:not(.site-cta)");
+    for (const section of sections) {
+      const body = [...section.children].filter((child) => child.tagName !== "H2");
+      if (!body.length || section.querySelector(".next-links") || !body.every(linkOnly)) continue;
+      const row = make("ul", { className: "next-links" });
+      for (const link of body.flatMap((para) => [...para.querySelectorAll("a")])) {
+        const label = link.textContent.trim();
+        link.textContent = label.charAt(0).toUpperCase() + label.slice(1);
+        if (!label.endsWith("→")) link.append(make("span", { className: "next-arrow", ariaHidden: "true" }, "→"));
+        const item = make("li");
+        item.append(link);
+        row.append(item);
+      }
+      body[0].replaceWith(row);
+      body.slice(1).forEach((para) => para.remove());
+    }
+  };
+
+  const roundThree = () => {
+    const path = location.pathname.replace(/\/$/, "");
+    const nav = document.querySelector(".site-header #site-nav");
+    const headerCta = document.querySelector(".site-header .header-cta");
+    if (nav && headerCta && !nav.querySelector(".nav-cta")) {
+      const cta = make("a", { href: headerCta.href, className: "nav-cta" }, headerCta.textContent.trim());
+      nav.append(cta);
+    }
+    if (/^\/docs\/[^/]+$/.test(path)) document.querySelectorAll("main .band > .help-cards").forEach((list) => list.classList.add("related-list"));
+    const checkForm = document.querySelector("main #check-form");
+    if (checkForm && !checkForm.dataset.inline) {
+      checkForm.dataset.inline = "1";
+      checkForm.noValidate = true;
+      const input = checkForm.querySelector("input");
+      const note = make("p", { className: "field-error", id: "url-field-error", role: "alert" });
+      note.hidden = true;
+      checkForm.querySelector(".row")?.after(note);
+      const clear = () => {
+        note.hidden = true;
+        input.removeAttribute("aria-invalid");
+        input.removeAttribute("aria-describedby");
+      };
+      const show = (message) => {
+        note.textContent = message;
+        note.hidden = false;
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", "url-field-error");
+      };
+      checkForm.addEventListener(
+        "submit",
+        (event) => {
+          if (input.value.trim()) return clear();
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          show("Enter the address of a public page, like example.com/about.");
+          input.focus();
+        },
+        true
+      );
+      input.addEventListener("input", clear);
+      const result = document.querySelector("main .result");
+      if (result)
+        new MutationObserver(() => {
+          const error = result.querySelector(".error-box");
+          if (!error || !result.classList.contains("show")) return;
+          show(error.textContent.trim());
+          result.classList.remove("show");
+          error.removeAttribute("role");
+          error.textContent = "";
+        }).observe(result, { attributes: true, childList: true, subtree: true });
+    }
+    const csv = document.querySelector("main pre.growth-preview");
+    if (csv && !csv.nextElementSibling?.classList.contains("csv-wrap") && /,/.test(csv.textContent.split("\n")[0])) {
+      const rows = csv.textContent
+        .trim()
+        .split("\n")
+        .slice(0, 13)
+        .map((line) => [...line.matchAll(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)].map((match) => match[1].replace(/^"|"$/g, "").replace(/""/g, '"')));
+      if (rows.every((row) => row.length === rows[0].length)) {
+        const table = make("table", { className: "csv-table" });
+        const head = table.createTHead().insertRow();
+        rows[0].forEach((cell) => head.append(make("th", { scope: "col" }, cell)));
+        const body = table.createTBody();
+        rows.slice(1).forEach((row) => {
+          const tr = body.insertRow();
+          row.forEach((cell) => tr.append(make("td", {}, cell)));
+        });
+        const wrap = make("div", { className: "table-scroll csv-wrap" });
+        wrap.append(table);
+        csv.after(wrap);
+        const total = csv.textContent.trim().split("\n").length - 1;
+        if (total > rows.length - 1) wrap.after(make("p", { className: "csv-note" }, `First ${rows.length - 1} of ${total} rows. The download has all of them.`));
+        csv.hidden = true;
+      }
+    }
+    if (path === "/press" && !document.querySelector(".brand-previews")) {
+      const links = [...document.querySelectorAll('main a[href*="/brand/"], main a[href$="/og-image.png"]')];
+      if (links.length) {
+        const grid = make("ul", { className: "brand-previews" });
+        for (const link of links) {
+          const item = make("li");
+          const card = make("a", { href: link.href, className: /dark/.test(link.href) ? "on-dark" : "" });
+          card.append(make("img", { src: link.href, alt: "", loading: "lazy" }), document.createTextNode(link.textContent.trim().replace(/^./, (c) => c.toUpperCase())));
+          item.append(card);
+          grid.append(item);
+        }
+        links[0].closest("p, ul, section")?.after(grid);
+      }
+    }
+    if (path === "/ai-prompts") {
+      for (const list of document.querySelectorAll("main .band > .check-list")) {
+        if (list.classList.contains("prompt-list")) continue;
+        list.classList.add("prompt-list");
+        for (const item of list.children) {
+          const text = item.textContent.trim();
+          const button = make("button", { type: "button", className: "prompt-copy" }, "Copy");
+          button.setAttribute("aria-label", `Copy: ${text}`);
+          button.addEventListener("click", async () => {
+            await navigator.clipboard?.writeText(text).catch(() => {});
+            button.textContent = "Copied";
+            setTimeout(() => (button.textContent = "Copy"), 1600);
+          });
+          const span = make("span", {}, text);
+          item.replaceChildren(span, button);
+        }
+      }
+    }
+  };
+
   const changelogPage = () => {
     for (const week of document.querySelectorAll("main .changelog-week")) {
       if (week.querySelector(".week-top")) continue;
@@ -952,6 +1092,195 @@
     scoreBox.classList.add("demo-score-folded");
   };
 
+  const sideLayout = (aside, nodes, current) => {
+    const main = document.querySelector("main");
+    const layout = make("div", { className: "side-layout" });
+    const body = make("div", { className: "side-body" });
+    nodes[0].before(layout);
+    body.append(...nodes);
+    layout.append(aside, body);
+    const links = [...aside.querySelectorAll("a[href^='#']")];
+    if (current) current.setAttribute("aria-current", "page");
+    if (!links.length || !("IntersectionObserver" in window)) return main;
+    const byId = new Map(links.map((link) => [link.hash.slice(1), link]));
+    const seen = new Set();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) entry.isIntersecting ? seen.add(entry.target.id) : seen.delete(entry.target.id);
+        const first = [...byId.keys()].find((id) => seen.has(id));
+        if (!first) return;
+        for (const link of links) link.removeAttribute("aria-current");
+        const active = byId.get(first);
+        active.setAttribute("aria-current", "true");
+        const bar = aside.querySelector("ul");
+        if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollTo({ left: active.offsetLeft - 16 });
+      },
+      { rootMargin: "-20% 0px -70% 0px" }
+    );
+    for (const id of byId.keys()) {
+      const target = document.getElementById(id);
+      if (target) observer.observe(target);
+    }
+    return main;
+  };
+
+  const apiPage = () => {
+    const tags = document.querySelector("main .api-nav");
+    const sections = [...document.querySelectorAll("main > section.band[id^='tag-']")];
+    if (!tags || !sections.length || document.querySelector(".side-layout")) return;
+    const aside = make("nav", { className: "side-nav", ariaLabel: "API sections" });
+    aside.append(make("p", { className: "side-title" }, "Endpoints"));
+    const list = make("ul");
+    for (const section of sections) {
+      const title = section.querySelector("h2")?.textContent.trim() || section.id;
+      const count = section.querySelectorAll(".api-op").length;
+      const item = make("li");
+      const link = make("a", { href: `#${section.id}` }, title);
+      if (count) link.append(make("span", { className: "side-count" }, String(count)));
+      item.append(link);
+      list.append(item);
+    }
+    aside.append(list);
+    tags.hidden = true;
+    sideLayout(aside, sections);
+  };
+
+  const helpArticle = async () => {
+    const article = document.querySelector("main > article.help-article");
+    if (!article || document.querySelector(".side-layout")) return;
+    const nodes = [article];
+    let next = article.nextElementSibling;
+    while (next && next.matches("section.band")) {
+      nodes.push(next);
+      next = next.nextElementSibling;
+    }
+    let html;
+    try {
+      html = await (await fetch("/docs", { credentials: "same-origin" })).text();
+    } catch {
+      return;
+    }
+    const index = new DOMParser().parseFromString(html, "text/html");
+    const groups = [...index.querySelectorAll("main section.help-category")];
+    if (!groups.length) return;
+    const aside = make("nav", { className: "side-nav side-help", ariaLabel: "Help center" });
+    aside.append(make("a", { className: "side-title side-home", href: "/docs" }, "Help center"));
+    let current;
+    for (const group of groups) {
+      const details = make("details");
+      const summary = make("summary", {}, group.querySelector("h2")?.textContent.trim() || "");
+      const list = make("ul");
+      for (const card of group.querySelectorAll(".help-cards > li > a")) {
+        const link = make("a", { href: new URL(card.getAttribute("href"), location.origin).pathname }, card.textContent.trim());
+        if (link.getAttribute("href") === location.pathname) {
+          current = link;
+          details.open = true;
+        }
+        const item = make("li");
+        item.append(link);
+        list.append(item);
+      }
+      details.append(summary, list);
+      aside.append(details);
+    }
+    sideLayout(aside, nodes, current);
+  };
+
+  const hoverMenus = () => {
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    for (const group of document.querySelectorAll(".site-header [data-nav-group]")) {
+      if (group.dataset.hover) continue;
+      group.dataset.hover = "1";
+      const trigger = group.querySelector("button");
+      let timer;
+      let openedAt = 0;
+      const set = (open) => {
+        trigger.setAttribute("aria-expanded", String(open));
+        group.toggleAttribute("data-open", open);
+      };
+      group.addEventListener("pointerenter", () => {
+        if (window.innerWidth < 761) return;
+        clearTimeout(timer);
+        for (const other of document.querySelectorAll(".site-header [data-nav-group][data-open]")) {
+          if (other !== group) {
+            other.removeAttribute("data-open");
+            other.querySelector("button").setAttribute("aria-expanded", "false");
+          }
+        }
+        if (!group.hasAttribute("data-open")) {
+          openedAt = Date.now();
+          set(true);
+        }
+      });
+      group.addEventListener("pointerleave", () => {
+        if (window.innerWidth < 761) return;
+        timer = setTimeout(() => set(false), 180);
+      });
+      group.addEventListener(
+        "click",
+        (event) => {
+          if (event.target.closest("button") === trigger && Date.now() - openedAt < 600) event.stopPropagation();
+        },
+        true
+      );
+    }
+  };
+
+  const roundFour = () => {
+    const path = location.pathname;
+    const heroEyebrow = document.querySelector("main > section.hero > .eyebrow");
+    const crumb = document.querySelector("main :is(.issue-crumb, .help-crumb)");
+    if (heroEyebrow && crumb && !crumb.closest(".hero")) {
+      crumb.classList.add("eyebrow", "hero-crumb");
+      heroEyebrow.replaceWith(crumb);
+    }
+    const previews = document.querySelector("main .brand-previews");
+    if (previews) {
+      const list = previews.closest("section")?.querySelector("ul.check-list");
+      if (list && [...list.querySelectorAll("a")].every((link) => previews.querySelector(`a[href="${link.getAttribute("href")}"]`))) list.hidden = true;
+    }
+    for (const column of document.querySelectorAll("main .roadmap-column")) {
+      const items = [...column.querySelectorAll(".roadmap-item")];
+      if (items.length <= 4 || column.querySelector(".roadmap-more")) continue;
+      for (const item of items.slice(4)) item.hidden = true;
+      const more = make("button", { type: "button", className: "roadmap-more" }, `Show all ${items.length}`);
+      more.addEventListener("click", () => {
+        for (const item of items) item.hidden = false;
+        more.remove();
+        items[4].querySelector("a")?.focus();
+      });
+      column.append(more);
+    }
+    for (const para of document.querySelectorAll("main p")) {
+      if (para.querySelectorAll("a").length >= 3 && (para.textContent.match(/ · /g) || []).length >= 2) para.classList.add("dot-links");
+    }
+    const plans = document.querySelector("main .plans");
+    if (plans && !plans.querySelector(".btn-primary")) {
+      const featured = plans.querySelector(".plan:has(.plan-badge) .btn") || plans.querySelector(".plan .btn");
+      featured?.classList.replace("btn-secondary", "btn-primary");
+    }
+    for (const block of document.querySelectorAll("main .tool-code .code-block")) {
+      if (block.dataset.fade) continue;
+      block.dataset.fade = "1";
+      const update = () => block.classList.toggle("is-clipped", block.scrollHeight - block.scrollTop - block.clientHeight > 4);
+      block.addEventListener("scroll", update, { passive: true });
+      new MutationObserver(update).observe(block, { childList: true, characterData: true, subtree: true });
+      update();
+    }
+    if (/^\/blog\/[^/]+$/.test(path)) {
+      const last = [...document.querySelectorAll("main > section.band")].pop();
+      const back = last?.querySelector('a[href$="/blog"]');
+      if (last && back && !last.querySelector("h2")) {
+        const link = make("a", { href: back.getAttribute("href"), className: "link-arrow" }, "All guides ");
+        link.append(make("span", { className: "arrow", ariaHidden: "true" }, "→"));
+        const para = make("p", { className: "post-back" });
+        para.append(link);
+        last.replaceChildren(para);
+        last.classList.add("post-end");
+      }
+    }
+  };
+
   const run = () => {
     if (document.documentElement.dataset.look !== "new") return;
     const table = document.querySelector("table.compare");
@@ -970,6 +1299,12 @@
     checkExample();
     checkNote();
     methodologyGroups();
+    linkRows();
+    roundThree();
+    hoverMenus();
+    roundFour();
+    if (location.pathname === "/docs/api") apiPage();
+    if (/^\/docs\/[^/]+$/.test(location.pathname)) helpArticle();
     const page = {
       "/small-business-seo-audit": smallBusiness,
       "/rendered-vs-static-seo-audit": renderedVsStatic,

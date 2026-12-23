@@ -23,9 +23,10 @@ export function SignIn({
   onLinkRequest,
   onPasskeySignIn = undefined,
   returningToReport = false,
-  status
+  status,
+  verifying = false
 }) {
-  useNewLook();
+  const newLook = useNewLook();
   const [useCode, setUseCode] = useState(() => Boolean(inviteCode));
   const [linkSent, setLinkSent] = useState(
     () =>
@@ -115,7 +116,12 @@ export function SignIn({
         </a>
       </header>
       <main className="signin-card" aria-labelledby="beta-title">
-        {linkSent ? (
+        {verifying && !linkSent ? (
+          <div className="signin-sent signin-verifying" aria-busy="true">
+            <h1 id="beta-title">Signing you in…</h1>
+            <p>Checking your sign-in link. This takes a moment.</p>
+          </div>
+        ) : linkSent ? (
           <div className="signin-sent">
             <h1 id="beta-title">{codeOnly ? "Enter your code" : "Check your inbox"}</h1>
             <p>
@@ -204,7 +210,9 @@ export function SignIn({
         ) : (
           <>
             <h1 id="beta-title">
-              {checkedSite && !returningToReport ? (
+              {returningToReport ? (
+                "Sign in to open this report"
+              ) : checkedSite ? (
                 <>
                   Get your full report for <span translate="no">{checkedSite}</span>
                 </>
@@ -214,7 +222,7 @@ export function SignIn({
             </h1>
             <p className="signin-lead">
               {returningToReport
-                ? "Sign in to open this report."
+                ? "We’ll email you a link that opens it."
                 : checkedSite
                   ? "Enter your email. If you’re new, we’ll create a free account, with no password or card, and start the audit as soon as you’re in."
                   : "Enter your email. If you’re new, we’ll create a free account."}
@@ -257,6 +265,11 @@ export function SignIn({
                   (useCode ? "" : "No password needed. The link in the email signs you in.")}
               </p>
             </form>
+            {newLook && canUsePasskey && (
+              <p aria-hidden="true" className="signin-or">
+                <span>or</span>
+              </p>
+            )}
             <Suspense fallback={null}>
               <SsoButtons
                 email={email}

@@ -4,7 +4,7 @@ import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { SiteRows } from "../../components/look/SiteRows.jsx";
 import { groupByProblem } from "../../../shared/fix-patterns.js";
-import { toFixOf } from "../../lib/home-summary.js";
+import { lastCheckChange, toFixOf } from "../../lib/home-summary.js";
 import { shortDate } from "../../lib/look-date.js";
 import { sitePath } from "../../lib/site-paths.js";
 import "./home-new.css";
@@ -77,15 +77,17 @@ export function SitesListNew({
           </Panel>
         )
       ) : !entries.length ? (
-        <Panel>
-          <Card>
-            <EmptyState
-              minHeight={200}
-              text="Add your first site above. Its first check runs straight away."
-              title="No sites yet"
-            />
-          </Card>
-        </Panel>
+        addPanel ? null : (
+          <Panel>
+            <Card>
+              <EmptyState
+                minHeight={200}
+                text="Add your first site above. Its first check runs straight away."
+                title="No sites yet"
+              />
+            </Card>
+          </Panel>
+        )
       ) : showBands ? (
         <Panel>
           <Card className="nl-home-focal">
@@ -132,6 +134,7 @@ export function SitesListNew({
               <tbody>
                 {entries.map((entry) => {
                   const progress = entry.progress;
+                  const change = progress ? lastCheckChange(progress) : null;
                   return (
                     <tr key={entry.host}>
                       <td>
@@ -140,8 +143,8 @@ export function SitesListNew({
                         </Link>
                       </td>
                       <td className="nl-num">{progress ? progress.scoreNow : "–"}</td>
-                      <td className={`nl-num${progress?.scoreChange < 0 ? " nl-bad" : ""}`}>
-                        {progress ? (progress.checks > 1 ? signed(progress.scoreChange) : "First check") : ""}
+                      <td className={`nl-num${change != null && change < 0 ? " nl-bad" : ""}`}>
+                        {progress ? (change == null ? "First check" : signed(change)) : ""}
                       </td>
                       <td className="nl-wide-only">
                         {progress && <TrendLine values={(progress.points || []).map((point) => Number(point.score))} />}
@@ -182,6 +185,8 @@ export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, 
     value: Number(point.score)
   }));
   const pages = Number(progress.pagesNow) || 0;
+  const change = lastCheckChange(progress);
+  const previousAt = progress.points?.at(-2)?.createdAt;
   const top = groupByProblem(fixes)
     .map((group) => {
       const best = [...group.items].sort((a, b) => (Number(b.scoreGain) || 0) - (Number(a.scoreGain) || 0))[0];
@@ -198,10 +203,12 @@ export function SiteOverviewNew({ progress, latestPath, crawlMap, loadingPages, 
             <Card>
               <div className="nl-figures">
                 <Figure
-                  bad={progress.checks > 1 && progress.scoreChange < 0}
-                  change={progress.checks > 1 ? signed(progress.scoreChange) : ""}
+                  bad={change != null && change < 0}
+                  change={change == null ? "" : signed(change)}
                   label="Score"
-                  note={progress.checks > 1 ? `since ${shortDate(progress.since)}` : "first check"}
+                  note={
+                    change == null ? "first check" : previousAt ? `since ${shortDate(previousAt)}` : "since last check"
+                  }
                   value={progress.scoreNow}
                 />
                 <Figure label="To fix" value={toFixOf(progress).toLocaleString("en-GB")} />

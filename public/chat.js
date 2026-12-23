@@ -1,5 +1,6 @@
 (() => {
   if (document.getElementById("sfk-chat")) return;
+  if (/^\/(oauth\/|beta\/connect-ai(\/|$))/.test(location.pathname)) return;
   const started = Date.now();
   let answers = null;
   const session = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : "";
@@ -55,14 +56,21 @@
     form.addEventListener("submit", submit);
   }
 
+  let opener = null;
+
   function setOpen(open) {
     if (!panel) buildPanel();
+    if (open && panel.hidden && document.activeElement !== document.body) opener = document.activeElement;
     toggle.setAttribute("aria-expanded", String(open));
     panel.hidden = !open;
     if (open) {
       message.focus();
       loadAnswers();
-    } else toggle.focus();
+      return;
+    }
+    const back = opener && opener.isConnected && opener.getClientRects().length ? opener : toggle;
+    opener = null;
+    back.focus();
   }
 
   async function loadAnswers() {

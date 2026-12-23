@@ -222,13 +222,13 @@ const ldBlock = (value) =>
 
 const NEW_LOOK_HEAD_SCRIPT = `try{var q=new URLSearchParams(location.search).get("look"),k="seofixkit-look";if(q==="new")localStorage.setItem(k,"new");if(q==="old")localStorage.removeItem(k);if(localStorage.getItem(k)==="new"){var d=document,h=d.head,l=d.createElement("link"),m=d.createElement("meta");d.documentElement.dataset.look="new";l.rel="stylesheet";l.href="/new-look-site.css";h.appendChild(l);m.name="robots";m.content="noindex, nofollow";h.appendChild(m);var j=d.createElement("script");j.src="/new-look-site.js";h.appendChild(j)}}catch(e){}`;
 
-const publicAssetHead = (origin, { rum = true } = {}) => `
+const publicAssetHead = (origin, { rum = true, chat = true } = {}) => `
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="${origin}/apple-touch-icon.png" sizes="180x180" />
     <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/tokens.css" />
     <script nonce="__SFK_NONCE__">document.documentElement.classList.add("js");${NEW_LOOK_HEAD_SCRIPT}</script>
-    <script src="/site.js"${rum ? ownRumAttribute() : ""} defer></script>`;
+    <script src="/site.js"${rum ? ownRumAttribute() : ""}${chat ? "" : " data-no-chat"} defer></script>`;
 
 function siteHeader(origin, currentPath = "") {
   const current = (href) => (href === currentPath ? ' aria-current="page"' : "");
@@ -286,6 +286,104 @@ const siteCtaBand = (
           ${secondary ? `<a class="btn btn-secondary btn-lg" href="${origin}${secondary.href}">${escapeHtml(secondary.label)}</a>` : ""}
         </div>
       </section>`;
+
+const CHECK = { href: "/check", label: "Check a page free" };
+const SIGN_UP = { href: "/#get-started", label: "Create a free account" };
+const SUPPORT = { href: "/support", label: "Contact support" };
+const PAGE_CTAS = [
+  [
+    /^\/pricing$/,
+    {
+      title: "Start free. Upgrade when it pays.",
+      text: "Audits are free. Pay for a Fix Pack only when a report finds something worth fixing.",
+      primary: CHECK,
+      secondary: SIGN_UP
+    }
+  ],
+  [
+    /^\/agencies$/,
+    {
+      title: "Send your first client report.",
+      text: "Audit a client site free, then put your name on the report and on the rerun that proves each fix.",
+      primary: SIGN_UP,
+      secondary: { href: "/check", label: "Check a client page" }
+    }
+  ],
+  [
+    /^\/vs(\/|$)/,
+    {
+      title: "Run both on your own site.",
+      text: "Check one page free with no account, and compare what it finds with the tool you use today.",
+      primary: CHECK,
+      secondary: SIGN_UP
+    }
+  ],
+  [
+    /^\/issues\//,
+    {
+      title: "Check your site for this problem.",
+      text: "The free page check loads a page in a real browser and shows whether this problem is there, with the evidence.",
+      primary: CHECK,
+      secondary: SIGN_UP
+    }
+  ],
+  [
+    /^\/(issues|checks|seo-myths)$/,
+    {
+      title: "Run every check on your own site.",
+      text: "A free account audits up to 1,000 pages and ranks each problem by what fixing it is worth.",
+      primary: SIGN_UP,
+      secondary: CHECK
+    }
+  ],
+  [
+    /^\/tools(\/|$)/,
+    {
+      title: "Go from one tool to the whole site.",
+      text: "Each tool checks one thing. A free audit checks up to 1,000 pages for every problem and ranks the fixes.",
+      primary: SIGN_UP,
+      secondary: CHECK
+    }
+  ],
+  [
+    /^\/templates(\/|$)/,
+    {
+      title: "Let the audit work through the checklist.",
+      text: "A free audit runs these checks across your site and shows what passes and what to fix.",
+      primary: SIGN_UP,
+      secondary: CHECK
+    }
+  ],
+  [
+    /^\/blog(\/|$)/,
+    {
+      title: "Run these checks on your own site.",
+      text: "Check one page free with no account, or audit the whole site with a free account.",
+      primary: CHECK,
+      secondary: SIGN_UP
+    }
+  ],
+  [
+    /^\/integrations(\/|$)/,
+    {
+      title: "Audit your site, then connect your tools.",
+      text: "Start with a free audit. Connect Search Console, analytics and your CMS when you want their data next to each fix.",
+      primary: SIGN_UP,
+      secondary: CHECK
+    }
+  ],
+  [
+    /^\/(accessibility|security|status|press)$/,
+    {
+      title: "Questions about this page?",
+      text: SUPPORT_REPLY_PROMISE.general,
+      primary: SUPPORT,
+      secondary: null
+    }
+  ]
+];
+
+const pageCta = (path = "") => PAGE_CTAS.find(([pattern]) => pattern.test(path.replace(/\/$/, "")))?.[1];
 
 const faqList = (items) =>
   `<div class="faq">${items.map(({ q, a }) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join("")}</div>`;
@@ -1254,6 +1352,7 @@ function publicProductPageHtml({
   eyebrow,
   heading,
   lead,
+  byline = "",
   body,
   faq = [],
   softwareDescription = null,
@@ -1311,6 +1410,7 @@ ${extraLd.join("\n")}
       ul { margin: 0; padding-left: 22px; }
       .eyebrow { margin: 0 0 16px; }
       .lead { color: var(--ink-soft); font-size: clamp(18px, 2.2vw, 22px); line-height: 1.55; margin: 24px 0 0; max-width: 760px; }
+      .byline { color: var(--ink-muted); font-size: 14px; margin: 16px 0 0; }
       .hero { margin-bottom: 48px; }
       .band { border-top: 1px solid var(--line); padding: 40px 0; }
       .band > p:last-child { margin-bottom: 0; }
@@ -1348,11 +1448,16 @@ ${extraLd.join("\n")}
         ${breadcrumbs}
         <p class="eyebrow">${escapeHtml(eyebrow)}</p>
         <h1>${escapeHtml(heading)}</h1>
-        <p class="lead">${escapeHtml(lead)}</p>
+        <p class="lead">${escapeHtml(lead)}</p>${
+          byline
+            ? `
+        <p class="byline">${byline}</p>`
+            : ""
+        }
       </section>
       ${body}
       ${faqSection}
-      ${siteCtaBand(origin)}
+      ${siteCtaBand(origin, pageCta(path))}
     </main>
     ${siteFooter(origin)}${scripts}
   </body>
@@ -1845,7 +1950,8 @@ const blogPostHtml = (origin, slug) => {
     description: post.description,
     eyebrow: "Blog",
     heading: post.title,
-    lead: `${post.description} Published ${longDate(post.date)} by the SEO Fix Kit team.`,
+    lead: post.description,
+    byline: `Published <time datetime="${post.date}">${longDate(post.date)}</time> by the SEO Fix Kit team`,
     body: `${post.sections
       .map(
         (section) => `
@@ -2022,21 +2128,7 @@ ${pageSocialHead({ origin, title: brandedTitle(title), description: fitDescripti
   </body>
 </html>`;
 
-// upstream: https://developers.cloudflare.com/workers/static-assets/routing/ — Cloudflare serves dist/404.html for unknown paths when "not_found_handling" is "404-page".
-function notFoundHtml(origin = "") {
-  const description =
-    "This page does not exist on SEO Fix Kit. Go to the homepage, check a page for free, or contact support.";
-  return `<!doctype html>
-<html lang="en" data-theme="light">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Page not found - SEO Fix Kit</title>
-    <meta name="description" content="${description}" />
-    <meta name="robots" content="noindex, nofollow" />
-    <link rel="canonical" href="https://seofixkit.com/" />${publicAssetHead("https://seofixkit.com")}
-    <style>
-      main { margin: 0 auto; max-width: 1120px; min-width: 0; padding: clamp(40px, 6vw, 72px) 22px 64px; }
+const LOST_PAGE_STYLE = `      main { margin: 0 auto; max-width: 1120px; min-width: 0; padding: clamp(40px, 6vw, 72px) 22px 64px; }
       .lost { align-items: center; display: grid; gap: clamp(32px, 5vw, 64px); grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); }
       h1 { font-size: var(--text-display); line-height: var(--leading-display); margin: 16px 0 20px; min-width: 0; overflow-wrap: break-word; }
       p { color: var(--ink-soft); font-size: 18px; line-height: 1.6; margin: 0; overflow-wrap: anywhere; }
@@ -2053,8 +2145,25 @@ function notFoundHtml(origin = "") {
       .chip-ok { background: var(--success-surface); color: var(--success); }
       .result-fix { color: var(--ink-muted); font-size: 14px; }
       .result-fix strong { color: var(--ink); font-weight: 600; }
-      @media (max-width: 860px) { .lost { grid-template-columns: 1fr; } }
-    </style>
+      @media (max-width: 860px) { .lost { grid-template-columns: 1fr; } .result { margin: 0; } }
+      @media (max-width: 520px) { .links { align-items: stretch; flex-direction: column; } .links .btn { width: 100%; } .result-bar { gap: 6px; padding: 12px; } .result-bar span { white-space: nowrap; } .result-body { padding: 14px; } .result-row { padding: 10px 12px; } .result-row code { overflow-wrap: anywhere; white-space: normal; } }
+`;
+
+// upstream: https://developers.cloudflare.com/workers/static-assets/routing/ — Cloudflare serves dist/404.html for unknown paths when "not_found_handling" is "404-page".
+function notFoundHtml(origin = "") {
+  const description =
+    "This page does not exist on SEO Fix Kit. Go to the homepage, check a page for free, or contact support.";
+  return `<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page not found - SEO Fix Kit</title>
+    <meta name="description" content="${description}" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="canonical" href="https://seofixkit.com/" />${publicAssetHead("https://seofixkit.com")}
+    <style>
+${LOST_PAGE_STYLE}    </style>
   </head>
   <body>
     ${siteHeader(origin)}
@@ -2089,6 +2198,142 @@ function notFoundHtml(origin = "") {
 </html>`;
 }
 
+const ERROR_PAGE_STYLE = `      .chip-warn { background: var(--warning-surface); color: var(--warning); }
+      .chip-plain { background: var(--surface-strong); color: var(--ink-soft); }
+      .ref { color: var(--ink-muted); font-size: 15px; line-height: 1.6; margin: 24px 0 0; }
+      .ref a { color: var(--ink); }
+      .ref code { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--ink); font-family: var(--font-mono); font-size: 13px; padding: 2px 6px; user-select: all; white-space: nowrap; }
+      .ref-copy { margin-left: 4px; vertical-align: baseline; }
+`;
+
+const errorPageHead = (title, description, { chat = true } = {}) => `
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${escapeHtml(title)} - SEO Fix Kit</title>
+    <meta name="description" content="${escapeHtml(description)}" />
+    <meta name="robots" content="noindex, nofollow" />${publicAssetHead("https://seofixkit.com", { rum: false, chat })}
+    <style>
+${LOST_PAGE_STYLE}${ERROR_PAGE_STYLE}    </style>`;
+
+const COPY_REFERENCE_SCRIPT = `<script nonce="__SFK_NONCE__">
+      for (const button of document.querySelectorAll("[data-copy-ref]")) {
+        if (!navigator.clipboard) continue;
+        button.hidden = false;
+        button.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(button.dataset.copyRef);
+            button.textContent = "Copied";
+          } catch {
+            button.textContent = "Select and copy";
+          }
+        });
+      }
+    </script>`;
+
+function serverErrorHtml({ origin = "", path = "/", retryHref = path, reference = "" } = {}) {
+  const ref = escapeHtml(reference);
+  return `<!doctype html>
+<html lang="en" data-theme="light">
+  <head>${errorPageHead("Something went wrong", "SEO Fix Kit hit an error loading this page. Try again in a moment, or check the status page.")}
+  </head>
+  <body>
+    ${siteHeader(origin)}
+    <main class="hero-light" id="main">
+      <section class="lost">
+        <div class="enter">
+          <p class="kicker">500 · Server error</p>
+          <h1>Something went wrong on our end.</h1>
+          <p>This page hit an error on our server. It wasn’t anything you did. Try again in a moment; most errors like this clear up on their own.</p>
+          <nav class="links" aria-label="What to do next">
+            <a class="btn btn-primary" href="${escapeHtml(retryHref)}">Try again</a>
+            <a class="btn btn-secondary" href="${origin}/">Go to homepage</a>
+            <a class="btn btn-ghost" href="${origin}/status">System status</a>
+          </nav>${
+            ref
+              ? `
+          <p class="ref">Still not working? Email <a href="mailto:support@seofixkit.com?subject=${encodeURIComponent(`Error ${reference}`)}">support@seofixkit.com</a> and quote reference <code>${ref}</code><button class="btn btn-ghost btn-sm ref-copy" type="button" data-copy-ref="${ref}" hidden>Copy</button></p>`
+              : ""
+          }
+        </div>
+        <figure class="result enter" style="--enter-delay: 120ms" aria-label="This request, checked">
+          <div class="result-bar"><i></i><i></i><i></i><span>seofixkit.com · 1 request</span></div>
+          <div class="result-body">
+            <div class="result-row"><code>${escapeHtml(path)}</code><span class="chip chip-bad">500</span></div>
+            <div class="result-row"><code>Your connection</code><span class="chip chip-ok">OK</span></div>
+            <div class="result-row"><code>Our server</code><span class="chip chip-bad">Error logged</span></div>
+            <p class="result-fix"><strong>Suggested fix:</strong> try again in a minute.</p>
+          </div>
+        </figure>
+      </section>
+    </main>
+    ${siteFooter(origin)}
+    ${COPY_REFERENCE_SCRIPT}
+  </body>
+</html>`;
+}
+
+/** @param {number} seconds */
+function roughWait(seconds) {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  if (minutes < 90) return minutes === 1 ? "about a minute" : `about ${minutes} minutes`;
+  const hours = Math.round(minutes / 60);
+  return hours === 1 ? "about an hour" : `about ${hours} hours`;
+}
+
+/** @param {number} seconds */
+function shortWait(seconds) {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  return minutes < 90 ? `~${minutes} min` : `~${Math.round(minutes / 60)} h`;
+}
+
+function maintenanceHtml({ origin = "", retryHref = "/", retryAfterSeconds = 600 } = {}) {
+  const wait = roughWait(retryAfterSeconds);
+  return `<!doctype html>
+<html lang="en" data-theme="light">
+  <head>${errorPageHead(
+    "Down for maintenance",
+    "SEO Fix Kit is down for planned maintenance and will be back shortly.",
+    {
+      chat: false
+    }
+  )}
+  </head>
+  <body>
+    ${siteHeader(origin)}
+    <main class="hero-light" id="main">
+      <section class="lost">
+        <div class="enter">
+          <p class="kicker">503 · Planned maintenance</p>
+          <h1>We’ll be right back.</h1>
+          <p>SEO Fix Kit is down for planned maintenance. We expect to be back in ${wait}. Your account and reports are untouched while we work.</p>
+          <nav class="links" aria-label="What to do next">
+            <a class="btn btn-primary" href="${escapeHtml(retryHref)}">Try again</a>
+            <a class="btn btn-secondary" href="${origin}/status">System status</a>
+            <a class="btn btn-ghost" href="mailto:support@seofixkit.com">Email support</a>
+          </nav>
+          <p class="ref" data-auto-retry="${Math.max(30, Math.round(retryAfterSeconds))}">This page tries again by itself, so you can leave it open.</p>
+        </div>
+        <figure class="result enter" style="--enter-delay: 120ms" aria-label="Service state">
+          <div class="result-bar"><i></i><i></i><i></i><span>seofixkit.com · status</span></div>
+          <div class="result-body">
+            <div class="result-row"><code>App and API</code><span class="chip chip-warn">Paused</span></div>
+            <div class="result-row"><code>Your data</code><span class="chip chip-ok">Untouched</span></div>
+            <div class="result-row"><code>Expected back</code><span class="chip chip-plain">${shortWait(retryAfterSeconds)}</span></div>
+            <p class="result-fix"><strong>Live updates:</strong> <a href="${origin}/status">seofixkit.com/status</a></p>
+          </div>
+        </figure>
+      </section>
+    </main>
+    ${siteFooter(origin)}
+    <script nonce="__SFK_NONCE__">
+      for (const el of document.querySelectorAll("[data-auto-retry]")) {
+        setTimeout(() => location.reload(), Number(el.dataset.autoRetry) * 1000);
+      }
+    </script>
+  </body>
+</html>`;
+}
+
 export {
   SOCIAL_IMAGE_HEIGHT,
   aboutHtml,
@@ -2099,8 +2344,10 @@ export {
   faqList,
   homeMarkdown,
   llmsText,
+  maintenanceHtml,
   methodologyHtml,
   notFoundHtml,
+  serverErrorHtml,
   pricingHtml,
   policyPageHtml,
   privacyHtml,
