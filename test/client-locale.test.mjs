@@ -24,6 +24,7 @@ import {
   scheduleLeadMinutes,
   SCHEDULE_LEAD_WINDOW_MINUTES
 } from "../worker/lib/workspace-settings.js";
+import { hmacSha256Hex } from "../worker/lib/security.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -154,7 +155,7 @@ function portalWorld({ clientLanguage = null, clientZone = null, workspace = nul
       env,
       ctx
     );
-  return { db, env, sent, portal, call };
+  return { db, env, sent, portal, call, portalToken };
 }
 
 test("an Arabic client gets an RTL portal, report and invite email", async () => {
@@ -678,7 +679,14 @@ test("a German proposal, portal home and intake form leave no English in their o
     proposalHtml({
       locale,
       branding: { agencyName: "Northlight" },
-      proposal: { title: "Plan", host: "client.example", score: 71, projectedScore: 88, items: [], priceCents: 120000 }
+      proposal: {
+        title: "Plan",
+        host: "client.example",
+        score: 71,
+        projectedScore: 88,
+        items: [{ title: "Missing title", severity: "critical", scoreGain: 8, area: "Search snippets" }],
+        priceCents: 120000
+      }
     })
   );
   const home = visible(
@@ -714,14 +722,140 @@ test("a German proposal, portal home and intake form leave no English in their o
       "Site crawl",
       "latest ",
       "recommended fixes shipped",
-      "audits,"
+      "audits,",
+      "Search snippets"
     ]) {
       assert.ok(!text.includes(english), `German ${name} still says "${english}"`);
     }
   }
   assert.match(proposal, /Für Ihr Team erstellt\./);
+  assert.match(proposal, /Missing title Such-Snippets · kritisch · \+8 Punkte/);
+  const unknownArea = proposalHtml({
+    locale,
+    proposal: { title: "Plan", items: [{ title: "x", severity: "notice", area: "Content" }] }
+  });
+  assert.match(visible(unknownArea), /x Content · /, "an area without a label falls back to its name");
   assert.match(home, /Aktueller Score/);
   assert.match(home, /Quelle: Website-Crawl · zuletzt 2026-12-20/);
   assert.match(home, /Der Fortschritt enthält ältere Audits, deren Berichte abgelaufen sind: 4\./);
   assert.match(intake, /Für Ihr Team erstellt\./);
+});
+
+test("German dead links, password errors, withdrawn proposals, gone forms and unavailable fixes leave no English", async () => {
+  const { db, env, call, portalToken } = portalWorld({ clientLanguage: "de" });
+  const fetchText = async (path, init = {}) => {
+    const response = await app.fetch(new Request(`${ORIGIN}${path}`, init), env, ctx);
+    return { status: response.status, text: visibleText(await response.text()) };
+  };
+  const created = await call("POST", "/api/reports/client-report-0001/share", { password: "correct horse battery" });
+  assert.equal(created.status, 200, await created.clone().text());
+  const shareId = (await created.json()).share.id;
+  const ask = "Bitten Sie den Absender um einen neuen Link.";
+  const english = ["Ask the sender", "for a new link", "Password did not match", "not available", "Ask your agency"];
+  const noEnglish = (name, text) => {
+    for (const line of english) assert.ok(!text.includes(line), `German ${name} still says "${line}"`);
+  };
+
+  const wrong = await fetchText(`/r/${shareId}/unlock`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "password=wrong-password-123"
+  });
+  assert.equal(wrong.status, 401);
+  assert.ok(wrong.text.includes(clientText("de", "passwordMismatch")), wrong.text);
+  noEnglish("password form", wrong.text);
+
+  env.SEOFIXKIT_TEASER_REPORTS = "true";
+  db.sqlite
+    .prepare("UPDATE offer_entitlements SET status = 'cancelled', revoked_at = ?")
+    .run(new Date(Date.now() - 60 * DAY).toISOString());
+  const paused = await fetchText(`/r/${shareId}`);
+  assert.equal(paused.status, 403);
+  assert.ok(paused.text.includes(`Die Freigabe dieses Berichts ist pausiert. ${ask}`), paused.text);
+  noEnglish("paused link", paused.text);
+  delete env.SEOFIXKIT_TEASER_REPORTS;
+  db.sqlite.prepare("UPDATE offer_entitlements SET status = 'active', revoked_at = NULL").run();
+
+  db.sqlite.prepare("UPDATE audit_reports SET expires_at = ?").run(new Date(Date.now() - 1000).toISOString());
+  const deleted = await fetchText(`/r/${shareId}`);
+  assert.equal(deleted.status, 404);
+  assert.ok(deleted.text.includes(`Dieser Bericht existiert nicht mehr. ${ask}`), deleted.text);
+  noEnglish("deleted report", deleted.text);
+
+  db.sqlite.prepare("UPDATE report_share_links SET status = 'revoked'").run();
+  const gone = await fetchText(`/r/${shareId}`);
+  assert.equal(gone.status, 404);
+  assert.ok(gone.text.includes(`Dieser Berichtslink wurde nicht gefunden oder ist abgelaufen. ${ask}`), gone.text);
+  noEnglish("dead link", gone.text);
+  const unknown = await fetchText("/r/00000000-0000-4000-8000-000000000000");
+  assert.ok(unknown.text.includes("This report link was not found or has expired. Ask the sender for a new link."));
+
+  const csrf = await hmacSha256Hex(portalToken, "portal-csrf");
+  const fix = await fetchText(`/portal/${PORTAL_ID}/reports/client-report-0001/fixes`, {
+    method: "POST",
+    headers: { cookie: `sfk_portal=${portalToken}`, "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ csrf, decision: "approve", action_id: "missing-action" })
+  });
+  assert.equal(fix.status, 404);
+  assert.ok(fix.text.includes(clientText("de", "fixUnavailable")), fix.text);
+  assert.ok(fix.text.includes(clientText("de", "askUpdate")));
+  noEnglish("portal fix page", fix.text);
+
+  const proposalId = "a".repeat(24);
+  db.insert("agency_proposals", {
+    id: proposalId,
+    owner_email: OWNER,
+    report_id: "client-report-0001",
+    host: "client.example",
+    title: "Plan",
+    items_json: "[]",
+    revoked_at: now(),
+    created_at: now(),
+    updated_at: now()
+  });
+  const withdrawn = await fetchText(`/p/${proposalId}`);
+  assert.equal(withdrawn.status, 404);
+  assert.ok(withdrawn.text.includes(clientText("de", "proposalNotFound")), withdrawn.text);
+  assert.ok(withdrawn.text.includes(clientText("de", "proposalGone")));
+  noEnglish("withdrawn proposal", withdrawn.text);
+  assert.ok((await fetchText(`/p/${"b".repeat(24)}`)).text.includes("This proposal isn’t available"));
+
+  const intakeId = "c".repeat(24);
+  db.insert("agency_intake_links", {
+    id: intakeId,
+    owner_email: OWNER,
+    host: "client.example",
+    created_at: now(),
+    revoked_at: now()
+  });
+  const form = await fetchText(`/intake/${intakeId}`);
+  assert.equal(form.status, 404);
+  assert.ok(form.text.includes(clientText("de", "formNotFound")), form.text);
+  assert.ok(form.text.includes(clientText("de", "formGone")));
+  noEnglish("gone intake form", form.text);
+  assert.ok((await fetchText(`/intake/${"d".repeat(24)}`)).text.includes("Form not found"));
+});
+
+test("dead-link, password and area strings exist in every client language with a table", () => {
+  const areas = ["Paid ads", "Security", "Content quality", "Google listings", "AI crawler access", "AI answers"];
+  const more = ["Indexing", "Speed", "Search snippets", "Page structure", "Links", "Structured data", "Other"];
+  const keys = [
+    "theSender",
+    "sharePaused",
+    "linkGone",
+    "reportGone",
+    "passwordMismatch",
+    "fixUnavailable",
+    ...[...areas, ...more].map((area) => `area_${area}`)
+  ];
+  for (const language of Object.keys(CLIENT_LANGUAGES)) {
+    const translated = clientText(language, "backToReports") !== clientText("en", "backToReports");
+    for (const key of keys) {
+      const line = clientText(language, key, { agency: "Northlight" });
+      assert.ok(line && line !== key, `${language} ${key}`);
+      if (/^(share|link|report)/.test(key)) assert.ok(line.includes("Northlight"), `${language} ${key}`);
+      if (translated && !/^area_(Links|Other)$/.test(key))
+        assert.notEqual(line, clientText("en", key, { agency: "Northlight" }), `${language} ${key}`);
+    }
+  }
 });

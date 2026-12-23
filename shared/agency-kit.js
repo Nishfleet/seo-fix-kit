@@ -283,7 +283,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       <ol class="scope">${items
         .map(
           (item) =>
-            `<li><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.area)} · <span class="cl-sev">${escapeHtml(severity(item.severity))}</span>${item.scoreGain ? ` · ${e("points", { points: item.scoreGain })}` : ""}</span>${item.fix ? `<p>${escapeHtml(item.fix)}</p>` : ""}</li>`
+            `<li><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(areaLabel(item.area, t))} · <span class="cl-sev">${escapeHtml(severity(item.severity))}</span>${item.scoreGain ? ` · ${e("points", { points: item.scoreGain })}` : ""}</span>${item.fix ? `<p>${escapeHtml(item.fix)}</p>` : ""}</li>`
         )
         .join("")}</ol>
     </section>
@@ -296,6 +296,12 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
     </section>
     ${proposalFooterHtml(brand, t)}`
   });
+}
+
+function areaLabel(area, t) {
+  const key = `area_${area}`;
+  const label = t(key);
+  return label === key ? String(area || "") : label;
 }
 
 function proposalFooterHtml(brand, t) {

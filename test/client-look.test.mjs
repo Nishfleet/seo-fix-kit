@@ -54,7 +54,7 @@ test("the new-look report top shows score, change, sections and the first fixes,
   });
   assert.match(top, /class="cl-top nl-only"/);
   assert.match(top, /−3 since 6 Dec/);
-  assert.match(top, /1 critical · 2 warnings/);
+  assert.match(top, /<span class="cl-count">1 critical ·<\/span> <span class="cl-count">2 warnings<\/span>/);
   assert.match(top, /38 pages checked, of up to 50 allowed for this audit/);
   assert.match(top, /\/blog<\/span>/);
   assert.equal(top.match(/Missing title</g)?.length, 1);
@@ -753,4 +753,28 @@ test("a portal report without a share link prints from the cover, not from a lon
   assert.match(CLIENT_LOOK_CSS, /\.cl-head-actions :is\(a, button\) \{/);
   const shared = buildWhiteLabelReportHtml({ report, branding, share: { id: "s1" } });
   assert.match(shared, /<p class="cl-head-actions nl-only print-hidden"><a href="\/r\/s1\.pdf">Download PDF<\/a><\/p>/);
+});
+
+test("German score counts and the section legend keep each count and each colour key on one line", async () => {
+  const { clientReportTopHtml } = await import("../shared/client-look-blocks.js");
+  const top = clientReportTopHtml({
+    t: clientTranslator("de"),
+    pagesScanned: 8,
+    report: {
+      score: 71,
+      summary: { critical: 2, warnings: 4, notices: 1 },
+      pageSummaries: [{ url: "https://a.example/blog/1", critical: 1 }, { url: "https://a.example/team/1" }]
+    }
+  });
+  assert.match(
+    top,
+    /<span class="cl-counts"><span class="cl-count">Kritisch: 2 ·<\/span> <span class="cl-count">Warnungen: 4 ·<\/span> <span class="cl-count">Hinweise: 1<\/span><\/span>/
+  );
+  assert.match(top, /<span class="cl-key-item"><i class="cl-sq cl-clean"><\/i>Keine Probleme<\/span>/);
+  assert.equal(top.match(/class="cl-key-item"/g)?.length, 4);
+  assert.match(CLIENT_LOOK_CSS, /\.cl-count \{ white-space: nowrap; \}/);
+  assert.match(
+    CLIENT_LOOK_CSS,
+    /\.cl-key-item \{ align-items: center; display: inline-flex; gap: 4px; white-space: nowrap; \}/
+  );
 });
