@@ -3357,3 +3357,15 @@
   :is(section:not([class]) > p, .demo-guards p, ul:not([class]) > li, .week-top > li) {
   max-width: 68ch;
 }
+
+/* Round 15. */
+:root[data-look="new"] body:has(.site-header) .demo-focal li[class^="demo-step-"] > strong {
+  white-space: nowrap;
+}
+
+/* On touch screens the copy button is always shown, so code starts below it instead of under it. */
+@media (hover: none) {
+  :root[data-look="new"] body:has(.site-header) main .code-wrap pre {
+    padding-top: 52px;
+  }
+}

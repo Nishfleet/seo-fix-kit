@@ -623,6 +623,7 @@
     const input = make("input", { type: "search", placeholder: label, className: "field" });
     input.setAttribute("aria-label", label);
     const empty = make("p", { className: "list-filter-empty", hidden: true }, "Nothing matches. Try another word.");
+    const live = make("p", { className: "sr-only", role: "status" });
     input.addEventListener("input", () => {
       const query = input.value.trim().toLowerCase();
       let shown = 0;
@@ -635,8 +636,9 @@
         group.hidden = ![...group.querySelectorAll("[data-filter-item]")].some((item) => !item.hidden);
       }
       empty.hidden = shown > 0;
+      live.textContent = !query ? "" : shown ? `${shown} ${shown === 1 ? "match" : "matches"}` : "Nothing matches";
     });
-    box.append(input, empty);
+    box.append(input, empty, live);
     return box;
   };
 
@@ -1134,7 +1136,7 @@
     const targets = links.map((link) => [link, document.getElementById(link.hash.slice(1))]).filter(([, target]) => target);
     let active;
     const mark = () => {
-      const line = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 80) + 8;
+      const line = (parseFloat(getComputedStyle(targets[0][1]).scrollMarginTop) || 80) + 8;
       let next = targets[0];
       for (const pair of targets) if (pair[1].getBoundingClientRect().top <= line) next = pair;
       if (next[0] === active) return;
@@ -1311,9 +1313,21 @@
     const button = make("button", { type: "button", className: "code-copy" }, "Copy");
     button.setAttribute("aria-label", label);
     button.addEventListener("click", async () => {
-      await navigator.clipboard?.writeText(getText()).catch(() => {});
-      button.textContent = "Copied";
-      setTimeout(() => (button.textContent = "Copy"), 1600);
+      let done = true;
+      try {
+        await navigator.clipboard.writeText(getText());
+      } catch {
+        done = false;
+      }
+      let live = document.getElementById("copy-status");
+      if (!live) {
+        live = make("p", { id: "copy-status", className: "sr-only", role: "status" });
+        document.body.append(live);
+      }
+      live.textContent = "";
+      setTimeout(() => (live.textContent = done ? "Copied" : "Couldn't copy. Select the text and copy it instead."), 50);
+      button.textContent = done ? "Copied" : "Couldn't copy";
+      setTimeout(() => (button.textContent = "Copy"), done ? 1600 : 3000);
     });
     return button;
   };
