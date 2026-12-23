@@ -1227,8 +1227,8 @@
 }
 
 :root[data-look="new"] .nl-num .agency-nl-sort-mark {
-  inset-inline-end: 100%;
-  margin-inline-end: 2px;
+  inset-inline-start: 100%;
+  margin-inline-start: 2px;
   position: absolute;
 }
 

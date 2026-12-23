@@ -13,7 +13,7 @@ import {
   repairDeliveryReadiness
 } from "../../shared/fulfillment.js";
 import { D1_MAX_CONCURRENCY, runBounded } from "../lib/bounded.js";
-import { shouldSkipOwnedInternalEmail, sendWorkerEmail } from "../lib/email.js";
+import { sendWorkerEmail } from "../lib/email.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { csvCell, sha256Hex } from "../lib/security.js";
 import {
@@ -41,7 +41,7 @@ import { PRESERVED_FIX_REQUEST_STATUSES, hydrateReportRow, preserveFixRequestRep
 import { repairProposalSummaryForFixRequest } from "../lib/repair-proposal-summary.js";
 import { fixRequestResponse } from "../lib/serializers.js";
 import { pushAlertTargets, sendPushAlert } from "../lib/push-alerts.js";
-import { opsTokenValid, reliabilityAlerts, reliabilityDigest } from "../lib/reliability.js";
+import { opsTokenValid, reliabilityAlerts, reliabilityDigest, scheduledJobsSummary } from "../lib/reliability.js";
 import { DEFAULT_INVITE_TTL_DAYS, randomInviteCode } from "./access.js";
 import { summarizeIssuePatterns } from "./reports.js";
 import {
@@ -247,7 +247,9 @@ async function getAdminSummary(request, env) {
     fixQueue,
     notificationRows,
     eventRows,
-    opsHealth
+    opsHealth,
+    alertDelivery,
+    scheduledJobs
   ] = await Promise.all([
     countRows(env, "waitlist_leads"),
     countRows(env, "beta_invites"),
@@ -281,7 +283,9 @@ async function getAdminSummary(request, env) {
       `SELECT fix_request_id, event, actor_type, actor_email, from_status, to_status, reason, created_at FROM
         fix_request_events ORDER BY created_at DESC LIMIT 200`
     ).all(),
-    buildOpsSnapshot(env, { includeTest })
+    buildOpsSnapshot(env, { includeTest }),
+    alertDeliveryStatus(env),
+    scheduledJobsSummary(env)
   ]);
   const notificationsByFixRequest = groupNotificationsByFixRequest(notificationRows.results);
   const eventsByFixRequest = groupEventsByFixRequest(eventRows.results);
@@ -309,6 +313,8 @@ async function getAdminSummary(request, env) {
       emailNotificationsConfigured: isEmailConfigured(env)
     },
     opsHealth,
+    alertDelivery,
+    scheduledJobs,
     paymentHealth: {
       dodo: {
         checkoutReady: dodoConfig.checkoutReady,
@@ -824,34 +830,85 @@ async function buildOpsSnapshot(env, options = {}) {
 
 const SERVER_ERROR_ALERT_PER_HOUR = 5;
 
-/** @description Sends one ops alert line the one way every alert goes: push (ntfy, Slack) and an email to the admin address. Email is left out when it isn't configured, or when the admin address is one of our own inboxes the email rules skip. @returns {Promise<{ pushed: number, emailed: boolean, emailSkipped: string }>} */
+/** @description Sends one ops alert line the one way every alert goes: push (ntfy, Slack) and an email to the admin address. Ops email always goes out when email is set up, our own inboxes included, because an alert nobody receives is worse than a duplicate. A failed email send is reported, not thrown, so the caller can record it. @returns {Promise<{ pushed: number, pushTargets: string[], emailed: boolean, emailSkipped: string, emailError: string, delivered: boolean }>} */
 async function deliverOpsAlert(env, line) {
   const adminEmail = adminNotificationEmail(env);
-  const emailReady = Boolean(adminEmail && isEmailConfigured(env));
+  const pushTargets = pushAlertTargets(env).map((target) => target.kind);
   const pushed = await sendPushAlert(env, line);
-  if (!emailReady || shouldSkipOwnedInternalEmail(env, { to: adminEmail, tag: "ops-alert" })) {
-    return { pushed, emailed: false, emailSkipped: emailReady ? "owned_internal_email" : "push_only" };
+  const result = { pushed, pushTargets, emailed: false, emailSkipped: "", emailError: "", delivered: pushed > 0 };
+  if (!adminEmail) return { ...result, emailSkipped: "no_admin_email" };
+  if (!isEmailConfigured(env)) return { ...result, emailSkipped: "email_not_configured" };
+  try {
+    await sendWorkerEmail(env, {
+      to: adminEmail,
+      ...buildOpsAlertEmail({ appOrigin: "https://seofixkit.com", line }),
+      tag: "ops-alert"
+    });
+    return { ...result, emailed: true, delivered: true };
+  } catch (error) {
+    return { ...result, emailError: String(error?.message || "Email send failed.").slice(0, 300) };
   }
-  await sendWorkerEmail(env, {
-    to: adminEmail,
-    ...buildOpsAlertEmail({ appOrigin: "https://seofixkit.com", line }),
-    tag: "ops-alert"
-  });
-  return { pushed, emailed: true, emailSkipped: "" };
+}
+
+/** @description Why an alert reached nobody, in a line for the admin page and the alert row. */
+function undeliveredReason({ pushTargets, emailSkipped, emailError }) {
+  const push = pushTargets.length ? `no push target answered (${pushTargets.join(", ")})` : "no push target is set";
+  const email = emailError ? `the email failed: ${emailError}` : `the email was not sent (${emailSkipped})`;
+  return `Not delivered: ${push}, and ${email}.`;
+}
+
+/** @description Sends a test line through the real alert path and records it with the other alerts. Answers 503 when nothing carried it. */
+async function testOpsAlertResponse(env, actor) {
+  const sentAt = new Date().toISOString();
+  const result = await deliverOpsAlert(
+    env,
+    `Test alert sent ${sentAt}${actor ? ` by ${actor}` : ""}. If you can read this, SEO Fix Kit ops alerts reach you.`
+  );
+  const status = result.delivered ? "sent" : "error";
+  const error = result.delivered ? "" : undeliveredReason(result);
+  await env.WAITLIST_DB.prepare(
+    `INSERT OR REPLACE INTO ops_digest_runs (digest_key, status, summary_json, sent_at, error, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(`alert:test:${sentAt}`, status, JSON.stringify(result), result.delivered ? sentAt : "", error, sentAt, sentAt)
+    .run();
+  return jsonNoStore({ ok: result.delivered, ...result, error }, result.delivered ? 200 : 503);
 }
 
 /** @description POST /api/ops/test-alert with the ops token: sends a test line through the real alert path, so a person can see an alert arrive. Answers 503 when nothing could carry it. */
 async function sendTestOpsAlert(request, env) {
   if (!opsTokenValid(request, env)) return jsonNoStore({ error: "Not found." }, 404);
-  const result = await deliverOpsAlert(
-    env,
-    `Test alert sent ${new Date().toISOString()}. If you can read this, SEO Fix Kit ops alerts reach you.`
-  );
-  const delivered = result.pushed > 0 || result.emailed;
-  return jsonNoStore(
-    { ok: delivered, ...result, pushTargets: pushAlertTargets(env).map((target) => target.kind) },
-    delivered ? 200 : 503
-  );
+  return testOpsAlertResponse(env, "");
+}
+
+/** @description POST /admin/ops/test-alert, for a signed-in admin: the same test alert as the ops route, from the admin page's button. */
+async function sendAdminTestAlert(request, env) {
+  const admin = await adminAccessStatus(request, env, "ops-test-alert");
+  if (!admin.ok) return adminDeniedJson(admin);
+  await logAdminAction(request, env, "ops-test-alert", true, admin.actorEmail);
+  return testOpsAlertResponse(env, "the admin page");
+}
+
+/** @description What the admin page shows about alerts: where they go, without the secret URLs, and the last 10 sent, failed or test alerts. */
+async function alertDeliveryStatus(env) {
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT digest_key, status, error, sent_at, updated_at FROM ops_digest_runs WHERE digest_key LIKE 'alert:%' ORDER
+      BY updated_at DESC LIMIT 10`
+  )
+    .all()
+    .catch(() => ({ results: [] }));
+  const adminEmail = adminNotificationEmail(env);
+  return {
+    pushTargets: pushAlertTargets(env).map((target) => target.kind),
+    emailReady: Boolean(adminEmail && isEmailConfigured(env)),
+    emailDomain: adminEmail.split("@")[1] || "",
+    recent: (rows?.results || []).map((row) => ({
+      key: String(row.digest_key || "").replace(/^alert:/, ""),
+      status: row.status,
+      error: row.error || "",
+      at: row.sent_at || row.updated_at || ""
+    }))
+  };
 }
 
 async function sendUrgentOpsAlerts(env) {
@@ -933,19 +990,21 @@ async function sendUrgentOpsAlerts(env) {
   for (const condition of conditions) {
     const alertKey = `alert:${condition.key}:${today}`;
     const inserted = await env.WAITLIST_DB.prepare(
-      `INSERT OR IGNORE INTO ops_digest_runs (digest_key, status, summary_json, sent_at, error, created_at, updated_at)
-        VALUES (?, 'running', '', '', '', ?, ?)`
+      `INSERT INTO ops_digest_runs (digest_key, status, summary_json, sent_at, error, created_at, updated_at)
+        VALUES (?, 'running', '', '', '', ?, ?)
+        ON CONFLICT(digest_key) DO UPDATE SET status = 'running', error = '', updated_at = excluded.updated_at
+        WHERE ops_digest_runs.status = 'error'`
     )
       .bind(alertKey, now, now)
       .run();
     if (inserted?.meta?.changes === 0) continue;
     try {
-      const { pushed, emailed, emailSkipped } = await deliverOpsAlert(env, condition.line);
-      if (!emailed) {
+      const result = await deliverOpsAlert(env, condition.line);
+      if (!result.delivered) {
         await env.WAITLIST_DB.prepare(
-          `UPDATE ops_digest_runs SET status = ?, error = ?, updated_at = ? WHERE digest_key = ?`
+          `UPDATE ops_digest_runs SET status = 'error', error = ?, updated_at = ? WHERE digest_key = ?`
         )
-          .bind(pushed ? "sent" : "skipped", emailSkipped, new Date().toISOString(), alertKey)
+          .bind(undeliveredReason(result), new Date().toISOString(), alertKey)
           .run();
         continue;
       }
@@ -995,14 +1054,6 @@ async function sendDailyOpsDigest(env) {
     }
 
     const email = buildOpsDigestEmail({ appOrigin, snapshot });
-    if (shouldSkipOwnedInternalEmail(env, { to: adminEmail, tag: "ops-digest" })) {
-      await env.WAITLIST_DB.prepare(
-        `UPDATE ops_digest_runs SET status = 'skipped', summary_json = ?, error = ?, updated_at = ? WHERE digest_key = ?`
-      )
-        .bind(JSON.stringify(snapshot), "owned_internal_email", new Date().toISOString(), digestKey)
-        .run();
-      return;
-    }
     await sendWorkerEmail(env, {
       to: adminEmail,
       subject: email.subject,
@@ -1096,6 +1147,7 @@ export {
   getAdminSummary,
   getFunnelSummary,
   sendDailyOpsDigest,
+  sendAdminTestAlert,
   sendTestOpsAlert,
   sendUrgentOpsAlerts,
   syncRepairProposalDeliveryState,

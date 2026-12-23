@@ -4,6 +4,28 @@ Use this file only when an approach takes more than two attempts, or when a setu
 
 ## Known Failures
 
+### Browser tests fail with "Executable doesn't exist at …chromium_headless_shell-NNNN"
+
+**Symptom:** about 50 unit tests (rendered audits, the extension, the widget, share
+cards) fail with `browserType.launch: Executable doesn't exist`, and e2e fails at
+launch. CI passes.
+
+**Root cause:** the machine has an older Chromium build preinstalled than the one
+the repo's Playwright version expects (cloud sessions ship build 1243; Playwright
+1.66 asks for 1260). It is not a test bug.
+
+**Fix:** run `npx playwright install chromium` where the network allows it. Where it
+doesn't, point Playwright at a folder that links the newer build names to the
+installed browser, then run the tests with `PLAYWRIGHT_BROWSERS_PATH` set to it:
+
+```sh
+B=/tmp/pwb; for v in chromium_headless_shell:chrome-headless-shell-linux64 chromium:chrome-linux64; do
+  n=${v%%:*}; d=${v#*:}; mkdir -p $B/$n-1260/$d
+  ln -sf /opt/pw-browsers/$n-1243/$d/* $B/$n-1260/$d/; touch $B/$n-1260/INSTALLATION_COMPLETE
+done
+PLAYWRIGHT_BROWSERS_PATH=$B npm test
+```
+
 ### Recurring zero-byte ancestor `package.json` breaks Wrangler dry-runs and canaries
 
 **Status:** recurring host contamination. The in-repo shield that carried this

@@ -31,7 +31,14 @@ import {
   trendMove,
   withWinBacks
 } from "../../shared/ai-visibility-depth.js";
-import { answerUnitCosts, askEngine, configuredEngines, engineStatus, judgeEngine } from "../lib/ai-answer-engines.js";
+import {
+  answerUnitCosts,
+  askEngine,
+  configuredEngines,
+  engineStatus,
+  judgeEngine,
+  recentAnswerCosts
+} from "../lib/ai-answer-engines.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
 import { latestByKeyword, topicClusters } from "../../shared/serp-insights.js";
@@ -230,7 +237,7 @@ export async function getAiVisibility(request, env) {
       prompts: AI_VISIBILITY_LIMITS.defaultPrompts,
       providers: on,
       cadenceDays: AI_VISIBILITY_CADENCE_DAYS,
-      unitCosts: answerUnitCosts(env, { queued: true })
+      unitCosts: answerUnitCosts(env, { queued: true, measured: await recentAnswerCosts(env) })
     })
   };
   if (!plan.included) return jsonNoStore({ ...base, sites: [] });
@@ -830,7 +837,7 @@ export async function exploreAiVisibility(request, env) {
   const estimate = {
     ...exploreEstimate(
       engines.map((engine) => engine.key),
-      answerUnitCosts(env)
+      answerUnitCosts(env, { measured: await recentAnswerCosts(env) })
     ),
     engines: engines.map((engine) => engine.key),
     askedFrom: market?.country || null,

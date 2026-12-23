@@ -1,4 +1,5 @@
 import { WEBHOOK_EVENTS } from "../../shared/webhook-events.js";
+import { CMS_READ_SCOPE, CMS_WRITE_SCOPE } from "../../shared/cms-scopes.js";
 import { parseCrawlSettings } from "../../shared/crawl-settings.js";
 import { secretBoxConfigured } from "../lib/secret-box.js";
 import { PLAN_REQUIRED_MESSAGE, hasFullReportAccess } from "../lib/plan-access.js";
@@ -114,6 +115,7 @@ export const API_KEY_EXPIRY_DAYS = [30, 90, 365];
 const DeveloperApiTokenBody = body({
   label: text(80),
   access: z.enum(["read_write", "read_only"]).nullish(),
+  cms_write: z.boolean().nullish(),
   expires_in_days: z
     .number()
     .int()
@@ -362,6 +364,7 @@ async function getDeveloperApiSummary(request, env) {
 const API_TOKEN_SCOPES = [
   "audits:read",
   "audits:write",
+  CMS_READ_SCOPE,
   "large_crawls:read",
   "large_crawls:write",
   "projects:read",
@@ -436,11 +439,13 @@ async function createDeveloperApiToken(request, env) {
   }
 
   const readOnly = body.access === "read_only";
+  if (readOnly && body.cms_write)
+    return jsonNoStore({ error: "A read-only key can't change connected sites. Pick one or the other." }, 400);
   const { row, tokenSecret } = await insertApiToken(
     env,
     access.ownerEmail,
     body.label || (readOnly ? "Read-only key" : "API key"),
-    readOnly ? READ_ONLY_TOKEN_SCOPES : [],
+    readOnly ? READ_ONLY_TOKEN_SCOPES : body.cms_write ? [CMS_WRITE_SCOPE] : [],
     { only: readOnly, expiresInDays: body.expires_in_days || null, viaSso: access.signInMethod === "sso" }
   );
 
@@ -450,7 +455,9 @@ async function createDeveloperApiToken(request, env) {
     tokenSecret,
     message: readOnly
       ? "Copy this read-only key now. You will not be able to see it again. It can read and look things up, but it can't apply fixes or change anything."
-      : "Copy this API key now. You will not be able to see it again."
+      : body.cms_write
+        ? "Copy this API key now. You will not be able to see it again. It can change titles, descriptions and redirects on your connected sites, so keep it out of shared places."
+        : "Copy this API key now. You will not be able to see it again. It can read your connected sites but not change them."
   });
 }
 
@@ -1685,6 +1692,7 @@ const apiTokenResponse = (row = {}, unitsThisMonth = 0) => ({
   tokenPrefix: row.token_prefix || "",
   scopes: parseJson(row.scopes_json, []),
   readOnly: parseJson(row.scopes_json, []).includes(READ_ONLY_SCOPE),
+  cmsWrite: parseJson(row.scopes_json, []).includes(CMS_WRITE_SCOPE),
   status: row.status || "active",
   createdAt: row.created_at || "",
   updatedAt: row.updated_at || "",

@@ -955,19 +955,21 @@ export function servedModels(samples) {
   return Object.fromEntries(Object.entries(out).map(([key, set]) => [key, [...set].sort()]));
 }
 
+/** @param {Array<{ models?: Record<string, string[]> }>} points trend points, oldest first
+ * @returns {Array<any>} each point with the engines whose served model differs from the one they last answered
+ *   with (a check where an engine gave no answer doesn't hide the change), and modelChanged when there is any */
 export function modelShifts(points) {
-  return points.map((point, index) => {
-    const before = index ? points[index - 1].models || {} : null;
+  const lastSeen = {};
+  return points.map((point) => {
     const shifts = [];
-    if (before) {
-      for (const [provider, models] of Object.entries(point.models || {})) {
-        const prior = before[provider];
-        if (!prior?.length || !models.length) continue;
-        if (prior.join(",") !== models.join(","))
-          shifts.push({ provider, from: prior.join(", "), to: models.join(", ") });
-      }
+    for (const [provider, models] of Object.entries(point.models || {})) {
+      if (!models?.length) continue;
+      const prior = lastSeen[provider];
+      if (prior?.length && prior.join(",") !== models.join(","))
+        shifts.push({ provider, from: prior.join(", "), to: models.join(", ") });
+      lastSeen[provider] = models;
     }
-    return { ...point, shifts };
+    return { ...point, shifts, modelChanged: shifts.length > 0 };
   });
 }
 
@@ -1044,9 +1046,11 @@ export function trendMove(trend = [], metric = "share", engine = "") {
   if (points.length < 2) return null;
   const [previous, latest] = points.slice(-2).map(at);
   const whole = (point) => (metric === "share" ? (point.mentions ?? point.answers) : point.answers);
+  const shifts = (points.at(-1).shifts || []).filter((shift) => !engine || shift.provider === engine);
   return {
     metric,
-    ...rateChange(Number(previous[metric]) || 0, whole(previous), Number(latest[metric]) || 0, whole(latest))
+    ...rateChange(Number(previous[metric]) || 0, whole(previous), Number(latest[metric]) || 0, whole(latest)),
+    ...(shifts.length ? { modelChanged: shifts } : {})
   };
 }
 

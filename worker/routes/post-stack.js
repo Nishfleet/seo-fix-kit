@@ -1,5 +1,4 @@
 import { postStackTeaser } from "../../shared/post-stack.js";
-import { reportWithAuditRow } from "../../shared/repair-action-rules.js";
 import { apiAccessResponse, apiAccessStatus, betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import {
@@ -12,8 +11,7 @@ import {
   recordPost
 } from "../lib/post-stack.js";
 import { PublishError } from "../lib/post-publish.js";
-import { ownerReportRow } from "../lib/report-data.js";
-import { parseJson } from "../lib/text.js";
+import { readOwnedReport } from "../lib/report-store.js";
 import { resolveApiAuditReport, teaserLock } from "./developer-api.js";
 import { aiPausedResponse, isAiBudgetError } from "../lib/ai-spend-guard.js";
 
@@ -30,13 +28,13 @@ async function ownedReport(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return { response: betaAccessResponse(access) };
   const reportId = decodeURIComponent(new URL(request.url).pathname.match(/^\/api\/reports\/([^/]+)\//)?.[1] || "");
-  const row = await ownerReportRow(env, reportId, access);
-  const parsed = row ? parseJson(row.report_json, null) : null;
-  if (!parsed) return { response: json({ error: "Report not found." }, 404) };
+  const owned = await readOwnedReport(env, access, reportId);
+  if (!owned) return { response: json({ error: "Report not found." }, 404) };
+  const { row, report } = owned;
   return {
     ownerEmail: row.owner_email || access.ownerEmail,
     accessMode: access.accessMode,
-    report: reportWithAuditRow(parsed, row, reportId)
+    report
   };
 }
 

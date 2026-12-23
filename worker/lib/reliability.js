@@ -5,6 +5,7 @@ import { constantTimeEqual } from "./security.js";
 import { AI_SPEND_OWNER, BROWSER_SPEND_OWNER, aiCallBreakdown, aiDailyCeiling } from "./spend-budget.js";
 import { body, parseJsonBody, z } from "./validation.js";
 import { readUpstreamStatus, upstreamDigestLines } from "./upstream-status.js";
+import { laneAges, laneStaleReason } from "../../shared/cron-lanes.js";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -129,21 +130,40 @@ export async function recordOpsReport(request, env) {
   return jsonNoStore({ ok: true, recorded: checks.length });
 }
 
+/** @description Upserts heartbeats. `ok` stamps last_ok_at; a non-ok beat with an error stamps last_error_at and keeps
+ * that message; `state` (default ok or failed) and the item counts always describe the latest run.
+ * @param {{ WAITLIST_DB?: any }} env
+ * @param {Array<{ name: string, ok: boolean, error?: string, state?: string, processed?: number, failed?: number }>} beats
+ * @param {number} [now]
+ */
 export async function recordHeartbeats(env, beats, now = Date.now()) {
   if (!env?.WAITLIST_DB || !beats.length) return;
   const at = iso(now);
   await env.WAITLIST_DB.batch(
-    beats.map((beat) =>
-      env.WAITLIST_DB.prepare(
-        `INSERT INTO ops_heartbeats (name, last_ok_at, last_error_at, error, updated_at) VALUES (?, ?, ?, ?, ?)
+    beats.map((beat) => {
+      const error = String(beat.error || "").slice(0, 300);
+      const errored = !beat.ok && Boolean(error || !beat.state);
+      return env.WAITLIST_DB.prepare(
+        `INSERT INTO ops_heartbeats (name, last_ok_at, last_error_at, error, updated_at, state, processed, failed)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT (name) DO UPDATE SET
           last_ok_at = CASE WHEN excluded.last_ok_at != '' THEN excluded.last_ok_at ELSE ops_heartbeats.last_ok_at END,
           last_error_at = CASE WHEN excluded.last_error_at != '' THEN excluded.last_error_at
             ELSE ops_heartbeats.last_error_at END,
           error = CASE WHEN excluded.last_error_at != '' THEN excluded.error ELSE ops_heartbeats.error END,
-          updated_at = excluded.updated_at`
-      ).bind(beat.name, beat.ok ? at : "", beat.ok ? "" : at, String(beat.error || "").slice(0, 300), at)
-    )
+          updated_at = excluded.updated_at, state = excluded.state, processed = excluded.processed,
+          failed = excluded.failed`
+      ).bind(
+        beat.name,
+        beat.ok ? at : "",
+        errored ? at : "",
+        errored ? error : "",
+        at,
+        beat.state || (beat.ok ? "ok" : "failed"),
+        Math.max(0, Math.floor(Number(beat.processed) || 0)),
+        Math.max(0, Math.floor(Number(beat.failed) || 0))
+      );
+    })
   );
 }
 
@@ -163,6 +183,27 @@ export function syntheticFailureStreaks(rows = []) {
   return failing;
 }
 
+const JOB_STALL_MS = 2 * HOUR_MS;
+
+/** @description Why a job's latest run was not ok, or "" when it was. Rows written before job states existed fall
+ * back to comparing the last error with the last success.
+ * @param {{ state?: string, last_ok_at?: string, last_error_at?: string, error?: string, processed?: number, failed?: number }} row
+ */
+function jobTrouble(row) {
+  const reason = row.error ? `: ${row.error}` : "";
+  if (row.state === "degraded") return `has had too many failed items for over 2 hours${reason}`;
+  if (row.state === "cut_short") return "has been cut short by its lane's time budget for over 2 hours";
+  if (row.state === "failed" || (!row.state && row.last_error_at && row.last_error_at > (row.last_ok_at || ""))) {
+    return `has failed for over 2 hours${reason}`;
+  }
+  return "";
+}
+
+/** @description Ops conditions read from ops_heartbeats: every cron lane silent, one lane stale, a job not ok for
+ * 2 hours (failed, degraded or cut short), and the backups.
+ * @param {Array<Record<string, any>>} rows
+ * @param {number} [now]
+ */
 export function heartbeatProblems(rows = [], now = Date.now()) {
   const problems = [];
   const cron = rows.filter((row) => String(row.name).startsWith("cron:"));
@@ -170,15 +211,17 @@ export function heartbeatProblems(rows = [], now = Date.now()) {
   if (newestCron && Date.parse(newestCron) < now - HOUR_MS) {
     problems.push({ key: "cron-stopped", line: `The 15-minute cron has not run since ${newestCron}.` });
   }
+  const knownLanes = new Set(rows.map((row) => String(row.name)).filter((name) => name.startsWith("lane:")));
+  for (const age of laneAges(rows, now)) {
+    const stale = knownLanes.has(`lane:${age.lane}`) && laneStaleReason(age);
+    if (stale) problems.push({ key: `lane-stale-${age.lane}`, line: `Scheduled work is stale: ${stale}.` });
+  }
   for (const row of cron) {
-    const failingNow = row.last_error_at && row.last_error_at > (row.last_ok_at || "");
+    const trouble = jobTrouble(row);
     const lastOk = Date.parse(row.last_ok_at || "") || 0;
-    if (failingNow && lastOk < now - 2 * HOUR_MS) {
+    if (trouble && lastOk < now - JOB_STALL_MS) {
       const job = String(row.name).slice(5);
-      problems.push({
-        key: `job-stalled-${job}`,
-        line: `Scheduled job ${job} has failed for over 2 hours${row.error ? `: ${row.error}` : ""}.`.slice(0, 300)
-      });
+      problems.push({ key: `job-stalled-${job}`, line: `Scheduled job ${job} ${trouble}.`.slice(0, 300) });
     }
   }
   const backup = rows.find((row) => row.name === "gh:d1-export");
@@ -194,6 +237,61 @@ export function heartbeatProblems(rows = [], now = Date.now()) {
     }
   }
   return problems;
+}
+
+/** @description Every heartbeat row, or none when the table can't be read.
+ * @param {{ WAITLIST_DB: any }} env
+ */
+export async function readHeartbeats(env) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT name, last_ok_at, last_error_at, error, updated_at, state, processed, failed FROM ops_heartbeats`
+  )
+    .all()
+    .catch(() => ({ results: [] }));
+  return results;
+}
+
+/** @description GET /api/health/cron: each cron lane's name and the minutes since it last started and last finished
+ * a run, nothing else, so the external synthetic check can fail when the cron stops. Public like /api/health; 503
+ * when the heartbeats can't be read, so the check fails closed.
+ * @param {Request} _request
+ * @param {{ WAITLIST_DB?: any }} env
+ */
+export async function getCronHealth(_request, env) {
+  if (!env?.WAITLIST_DB) return jsonNoStore({ ok: false, lanes: [] }, 503);
+  try {
+    const { results = [] } = await env.WAITLIST_DB.prepare(
+      `SELECT name, last_ok_at, updated_at FROM ops_heartbeats WHERE name LIKE 'lane:%'`
+    ).all();
+    return jsonNoStore({ ok: true, lanes: laneAges(results) });
+  } catch {
+    return jsonNoStore({ ok: false, lanes: [] }, 503);
+  }
+}
+
+/** @description The admin "Scheduled jobs" view: each lane's ages and whether it is stale, every job whose latest run
+ * was not ok, and the heartbeat alert lines that sendUrgentOpsAlerts would raise now.
+ * @param {{ WAITLIST_DB: any }} env
+ * @param {number} [now]
+ */
+export async function scheduledJobsSummary(env, now = Date.now()) {
+  const rows = await readHeartbeats(env);
+  return {
+    lanes: laneAges(rows, now).map((age) => ({ ...age, staleReason: laneStaleReason(age) })),
+    jobs: rows
+      .filter((row) => String(row.name).startsWith("cron:") && row.state && row.state !== "ok")
+      .map((row) => ({
+        name: String(row.name).slice(5),
+        state: row.state,
+        processed: Number(row.processed) || 0,
+        failed: Number(row.failed) || 0,
+        error: row.state === "cut_short" ? "" : String(row.error || ""),
+        lastOkAt: row.last_ok_at || "",
+        updatedAt: row.updated_at || ""
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    problems: heartbeatProblems(rows, now).map((problem) => problem.line)
+  };
 }
 
 export async function latestR2Backup(env) {
@@ -237,7 +335,7 @@ export async function reliabilityAlerts(env, now = Date.now()) {
       )
     });
   }
-  const [stalledCrawls, stuckTranslations, failedTranslations] = await Promise.all([
+  const [stalledCrawls, stuckTranslations, failedTranslations, stuckAiRuns] = await Promise.all([
     count(
       env,
       `SELECT COUNT(*) AS count FROM large_crawl_jobs WHERE status IN ('queued', 'running') AND updated_at < ?`,
@@ -248,8 +346,17 @@ export async function reliabilityAlerts(env, now = Date.now()) {
     ]),
     count(env, `SELECT COUNT(*) AS count FROM report_translations WHERE status = 'failed' AND updated_at >= ?`, [
       iso(now - DAY_MS)
+    ]),
+    count(env, `SELECT COUNT(*) AS count FROM ai_visibility_runs WHERE status = 'running' AND started_at < ?`, [
+      iso(now - DAY_MS)
     ])
   ]);
+  if (stuckAiRuns > 0) {
+    conditions.push({
+      key: "ai-visibility-stuck",
+      line: `${stuckAiRuns} AI visibility check(s) have been running for more than 24 hours. "Run now" refuses those sites and their daily checks don't start. Check the AI spend ceilings and the cron:runAiVisibility heartbeat.`
+    });
+  }
   if (stalledCrawls > 0) {
     conditions.push({
       key: "large-crawl-backlog",
@@ -262,12 +369,7 @@ export async function reliabilityAlerts(env, now = Date.now()) {
       line: `Report translations are backing up: ${stuckTranslations} stuck over 30 minutes, ${failedTranslations} failed in 24 hours.`
     });
   }
-  const { results: beats = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT name, last_ok_at, last_error_at, error, updated_at FROM ops_heartbeats`
-  )
-    .all()
-    .catch(() => ({ results: [] }));
-  conditions.push(...heartbeatProblems(beats, now));
+  conditions.push(...heartbeatProblems(await readHeartbeats(env), now));
   const r2Backup = await latestR2Backup(env);
   if (r2Backup && Date.parse(r2Backup) < now - 36 * HOUR_MS) {
     conditions.push({ key: "backup-r2-stale", line: `The daily D1 backup to R2 last ran ${r2Backup}.` });

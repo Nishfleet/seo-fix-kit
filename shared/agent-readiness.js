@@ -1,3 +1,4 @@
+import { servedByCloudflare } from "./cloudflare-insights.js";
 import { collectAgentTools } from "./agent-tool-quality.js";
 
 export const AGENT_DISCOVERY_FILES = [
@@ -436,6 +437,7 @@ export function summariseAgentProbes({
   const markdownType = String(markdown?.contentType || "").toLowerCase();
   return {
     homeUrl,
+    cloudflare: servedByCloudflare(homeHeaders),
     markdown: {
       checked: Boolean(markdown),
       served: Boolean(markdown?.ok) && markdownType.includes("text/markdown"),
@@ -573,7 +575,9 @@ export function agentReadinessCheck(report = {}, checks = {}) {
     poppy: probes.poppy || null,
     nlweb: probes.nlweb || null,
     paymentRequired: Boolean(probes.paymentRequired),
-    payment: probes.payment || null
+    payment: probes.payment || null,
+    cloudflare: Boolean(probes.cloudflare),
+    homeUrl: probes.homeUrl || ""
   };
 }
 

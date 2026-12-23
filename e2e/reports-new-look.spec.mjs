@@ -33,7 +33,7 @@ test("in the new look the report list shows each change, moves with J and K, and
   } else {
     await expect(newest.locator(".rl-sub")).toHaveText("−6 · 5 to fix");
   }
-  await expect(newest.locator(".rl-host")).toHaveCSS("font-weight", "400");
+  await expect(newest.locator(".rl-host")).toHaveCSS("font-weight", "500");
   await expect(page.getByText("1 – 2 of 2 reports")).toBeVisible();
   const listed = await (await page.request.get("/api/reports")).json();
   expect(listed.reports.map((report) => report.toFix)).toEqual([5, 5]);

@@ -5,10 +5,15 @@ import { Metric } from "../../components/Metric.jsx";
 import { copyText } from "../../lib/browser.js";
 import { postAdminInvite } from "../../lib/requests.js";
 import { FixPackQueue } from "./FixPackQueue.jsx";
+import { AlertDelivery } from "./AlertDelivery.jsx";
+import { ScheduledJobs } from "./ScheduledJobs.jsx";
 
 const SupportOps = lazy(() => import("./SupportOps.jsx").then((module) => ({ default: module.SupportOps })));
 const RevenueProductPanel = lazy(() =>
   import("./RevenueProductPanel.jsx").then((module) => ({ default: module.RevenueProductPanel }))
+);
+const AnswerModelCompare = lazy(() =>
+  import("./AnswerModelCompare.jsx").then((module) => ({ default: module.AnswerModelCompare }))
 );
 
 export function AdminDashboard({
@@ -24,6 +29,7 @@ export function AdminDashboard({
   const [inviteLabel, setInviteLabel] = useState("");
   const [inviteResult, setInviteResult] = useState(null);
   const [showRevenue, setShowRevenue] = useState(false);
+  const [showCompare, setShowCompare] = useState(false);
   const metrics = adminData?.metrics || {};
   const opsLoaded = Boolean(adminData) && adminStatus !== "error";
   const stat = (value) => (adminData ? value || 0 : "—");
@@ -94,6 +100,8 @@ export function AdminDashboard({
 
       {opsLoaded && (
         <>
+          <AlertDelivery adminToken={adminToken} delivery={adminData?.alertDelivery} onSent={onLoad} />
+          <ScheduledJobs summary={adminData?.scheduledJobs} />
           <Suspense fallback={null}>
             <SupportOps />
           </Suspense>
@@ -112,6 +120,24 @@ export function AdminDashboard({
             {showRevenue && (
               <Suspense fallback={<p className="quiet-note">Loading…</p>}>
                 <RevenueProductPanel />
+              </Suspense>
+            )}
+          </section>
+          <section className="admin-panel" aria-label="Answer model comparison">
+            <div className="section-heading admin-heading">
+              <div>
+                <p className="beta-eyebrow">AI visibility</p>
+                <h2>Compare Claude answer models</h2>
+              </div>
+              {!showCompare && (
+                <button className="action-link" onClick={() => setShowCompare(true)} type="button">
+                  Compare models
+                </button>
+              )}
+            </div>
+            {showCompare && (
+              <Suspense fallback={<p className="quiet-note">Loading…</p>}>
+                <AnswerModelCompare />
               </Suspense>
             )}
           </section>

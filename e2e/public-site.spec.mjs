@@ -2318,9 +2318,131 @@ test.describe("new public look", () => {
     await page.getByRole("button", { name: "Menu" }).click();
     const header = page.locator(".site-header");
     expect(await header.evaluate((node) => getComputedStyle(node).backdropFilter)).toBe("none");
+    await page.getByRole("button", { name: "Menu" }).click();
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await page.getByRole("button", { name: "Menu" }).click();
+    expect(await header.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(255, 255, 255)");
     await page.goto("/integrations?look=new");
     const chips = page.locator("main .group-chips");
     await expect(chips).toBeVisible();
     expect(await chips.evaluate((node) => getComputedStyle(node).maskImage)).toContain("linear-gradient");
+  });
+
+  test("the header stays on one row at tablet widths, with the phone menu up to 960px", async ({ page }) => {
+    for (const look of ["old", "new"]) {
+      for (const width of [768, 820, 900, 960]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(`/pricing?look=${look}`);
+        const menu = page.locator(".site-menu-button");
+        await expect(menu, `${look} ${width}`).toBeVisible();
+        await expect(page.locator(".site-nav"), `${look} ${width}`).toBeHidden();
+        expect((await page.locator(".site-header").boundingBox()).height, `${look} ${width}`).toBeLessThan(80);
+      }
+      await page.setViewportSize({ width: 961, height: 800 });
+      await page.goto(`/pricing?look=${look}`);
+      await expect(page.locator(".site-menu-button")).toBeHidden();
+      const tops = await page
+        .locator(".site-nav > :is(a, .site-nav-group)")
+        .evaluateAll((nodes) =>
+          nodes.filter((node) => node.offsetParent).map((node) => Math.round(node.getBoundingClientRect().top))
+        );
+      expect(new Set(tops).size, look).toBe(1);
+    }
+  });
+
+  test("on a tablet held sideways the header and footer links are full tap targets", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "touch screens");
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto("/pricing?look=new");
+    const heights = await page
+      .locator(".site-nav > a:visible, .site-nav-trigger:visible, .site-foot nav > a")
+      .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+    expect(heights.length).toBeGreaterThan(4);
+    for (const height of heights) expect(height).toBeGreaterThanOrEqual(40);
+  });
+
+  test("the home headline paints without a fade, and the home code starts with the main bundle", async ({ page }) => {
+    await page.goto("/?look=new");
+    const title = page.locator("h1.home-title");
+    await expect(title).toBeVisible();
+    expect(await title.evaluate((node) => getComputedStyle(node).animationName)).toBe("none");
+    expect(
+      await page
+        .locator(".home-copy form.landing-form, .nh form.landing-form")
+        .first()
+        .evaluate((node) => getComputedStyle(node.parentElement).animationName)
+    ).toBe("none");
+    await expect(page.locator('head link[rel="modulepreload"][href*="NewHomePage-"]')).toHaveCount(1);
+    await page.goto("/?look=old");
+    await expect(page.locator('head link[rel="modulepreload"][href*="NewHomePage-"]')).toHaveCount(0);
+  });
+
+  test("a check result with a long site name wraps it under the score on phones", async ({ page }) => {
+    const host = "northwind-outdoor-supplies-and-camping-gear.com";
+    await page.route("**/api/public-check", (route) =>
+      route.fulfill({
+        json: {
+          ok: true,
+          checkedUrl: `https://${host}/`,
+          finalUrl: `https://${host}/`,
+          engineVersion: "e2e",
+          scannedAt: "2026-10-12T00:00:00.000Z",
+          score: 72,
+          crawlers: [],
+          measured: {
+            staticWordCount: 41,
+            renderedWordCount: 1284,
+            renderedH1: "Hi",
+            renderedTitle: "Hi",
+            renderedInternalLinkCount: 12
+          },
+          guards: [],
+          findings: []
+        }
+      })
+    );
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/check?look=new");
+      await page.locator("#url-input").fill(host);
+      await page.locator("#url-input").press("Enter");
+      const title = page.locator(".result-title");
+      await expect(title).toBeVisible();
+      const card = await page.locator(".result-card").boundingBox();
+      expect((await title.boundingBox()).width, String(width)).toBeGreaterThan(card.width * 0.7);
+      const spill = await page
+        .locator(".result-card :is(.result-next, .result-head) *")
+        .evaluateAll(
+          (nodes, right) => nodes.filter((node) => node.getBoundingClientRect().right > right + 1).length,
+          card.x + card.width
+        );
+      expect(spill, String(width)).toBe(0);
+      expect(await page.locator(".result-head h2").evaluate((node) => getComputedStyle(node).outlineStyle)).toBe(
+        "none"
+      );
+    }
+  });
+
+  test.describe("live tool failures", () => {
+    test.use({ allowFailedRequests: true });
+
+    test("a live tool that fails on our side says it didn't run and offers Try again, without counting a problem", async ({
+      page
+    }) => {
+      let calls = 0;
+      await page.route("**/api/tools/live", (route) => {
+        calls += 1;
+        return route.fulfill({ status: 500, json: { error: "Something broke on our side." } });
+      });
+      await page.goto("/tools/redirect-checker?look=new");
+      await page.getByLabel("Page URL").fill("https://example.com/old");
+      await page.locator("[data-tool-run]").click();
+      const output = page.locator("[data-tool-output]");
+      await expect(output.locator(".tool-status")).toHaveText("The check didn’t run");
+      await expect(output).not.toContainText("to fix");
+      await expect(page.locator("[data-tool-live]")).toHaveText("The check didn’t run.");
+      await output.getByRole("button", { name: "Try again" }).click();
+      await expect.poll(() => calls).toBe(2);
+    });
   });
 });

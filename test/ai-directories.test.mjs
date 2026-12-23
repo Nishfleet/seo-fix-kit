@@ -35,7 +35,7 @@ function apiKey(db, ownerEmail) {
     token_hash: sha256(secret),
     token_prefix: secret.slice(0, 12),
     label: "test",
-    scopes_json: "[]",
+    scopes_json: '["cms:write"]',
     status: "active",
     created_at: now,
     updated_at: now

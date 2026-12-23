@@ -56,6 +56,11 @@ export function buildAutopilotEmail(
       : t(
           `${leftChanged} changes didn't show on the live page and couldn't be undone, so they're still in your CMS. Open the report and use Try undo again.`
         );
+  const heldNote = detail.publishHeld
+    ? t(
+        "Autopilot put the old values back in your CMS but didn't publish them, because the site has other unpublished changes. Your drafts are untouched. Publish from your CMS when they're ready."
+      )
+    : "";
   const reason = paused ? t(paused) : "";
   const why = paused
     ? t(`You get this because Autopilot paused itself on ${site}. Any change can be undone from the report.`)
@@ -72,6 +77,7 @@ export function buildAutopilotEmail(
     leftNote
       ? `<p class="sfk-bad" style="color:#b42318;font-size:14px;line-height:21px;margin:12px 0 0">${escapeHtml(leftNote)}</p>`
       : "",
+    heldNote ? emailText(heldNote) : "",
     emailButton(reportUrl, cta, t),
     emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: stop })
   ].join("");
@@ -83,6 +89,7 @@ export function buildAutopilotEmail(
     ...(lines.length ? ["", `${keptHeading}:`, ...lines.map((line) => `- ${line}`)] : []),
     ...(undone.length ? ["", `${undoneHeading}:`, ...undone.map((line) => `- ${line}`)] : []),
     ...(leftNote ? ["", leftNote] : []),
+    ...(heldNote ? ["", heldNote] : []),
     "",
     `${cta}: ${reportUrl}`,
     "",
