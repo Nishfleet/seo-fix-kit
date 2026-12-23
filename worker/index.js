@@ -48,6 +48,7 @@ import {
   trackDbTime
 } from "./lib/performance.js";
 import { AUDITED_ROUTES, auditRouteResponse } from "./lib/audit-log.js";
+import { sameSiteFormRefusal } from "./lib/same-site-forms.js";
 import { routePath } from "hono/route";
 import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
@@ -1239,6 +1240,8 @@ app.use("/api/*", async (c, next) => {
   );
   await auditRouteResponse(c.env, c.req.raw, key, params, c.res);
 });
+
+app.use("/api/*", async (c, next) => sameSiteFormRefusal(c.req.raw, c.env) || next());
 
 app.use("*", async (c, next) => {
   const { pathname } = new URL(c.req.url);
