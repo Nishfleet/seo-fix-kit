@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
-import { formatDate } from "../../lib/format.js";
+import { shortDate } from "../../lib/look-date.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAiFixVerdicts } from "../../lib/requests.js";
 
@@ -41,6 +41,7 @@ export function AiFixVerdicts({ host }) {
           type="date"
           value={day}
         />
+        {day && <span className="app-card-subtle aiv-verdict-day">{shortDate(day)}</span>}
         <button className="app-button-secondary" type="submit">
           {day ? "Check" : "Show recent changes"}
         </button>
@@ -69,7 +70,7 @@ export function AiFixVerdicts({ host }) {
                       verdict.event.text || "Chosen day"
                     )}
                   </strong>
-                  <span className="app-card-subtle">{formatDate(verdict.day)}</span>
+                  <span className="app-card-subtle">{shortDate(verdict.day)}</span>
                 </div>
                 <p className="app-card-text">{verdict.sentence}</p>
               </li>

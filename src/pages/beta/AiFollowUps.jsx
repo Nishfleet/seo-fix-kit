@@ -32,7 +32,7 @@ export function AiFollowUps({ id }) {
         Track the ones your buyers would ask.
       </p>
       {!data.questions.length ? (
-        <p className="app-card-subtle">None yet. They show here after the next check.</p>
+        <p className="app-card-subtle">No suggested questions yet. They appear after the next check.</p>
       ) : (
         <ul className="aiv-ideas" aria-label="Suggested follow-up questions">
           {data.questions.map((row) => (
