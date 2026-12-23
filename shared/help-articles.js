@@ -220,7 +220,7 @@ export const HELP_ARTICLES = [
     summary: "How the score works, what each problem shows, and why some findings are listed as false alarms.",
     keywords: ["score", "problems", "findings", "severity", "false alarm", "evidence", "tabs"],
     body: [
-      "The score starts at 100 and loses points for each problem, more for critical ones. Repeats of the same template problem count less, so one bad template doesn't sink the score.",
+      "The score starts at 100 and loses points for each problem, more for critical ones. Repeats of the same template problem count less, so one bad template doesn't sink the score. Past the first 15 points of warnings and 5 of notices, each further batch counts half as much as the last, so minor problems alone never take a site below 60. Critical problems always count in full.",
       "Each problem shows why it matters, the evidence from the page, the fix and how to check it worked. Findings that the real browser render ruled out are listed as false alarms, so you know they were checked.",
       "With Search Console or GA4 connected, fixes on pages that bring clicks and sales come first.",
       { heading: "Tabs" },

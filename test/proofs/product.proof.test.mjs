@@ -4,7 +4,13 @@ import fc from "fast-check";
 import { init } from "z3-solver";
 import * as dodo from "../../shared/dodo.js";
 import { EARLY_BIRD, earlyBirdOffer } from "../../shared/early-bird.js";
-import { scoreBreakdown, scoreFromPenalty, severityPenalty } from "../../shared/fix-patterns.js";
+import {
+  SEVERITY_STEPS,
+  diminishing,
+  scoreBreakdown,
+  scoreFromPenalty,
+  severityPenalty
+} from "../../shared/fix-patterns.js";
 import { runBounded } from "../../worker/lib/bounded.js";
 import {
   DISPUTE_KEPT_EVENTS,
@@ -20,6 +26,7 @@ const QUARTERS = {
   warning: { first: 20, repeat: 6, cap: 40 },
   notice: { first: 4, repeat: 1, cap: 12 }
 };
+const STEP_QUARTERS = { warning: 60, notice: 20 };
 const SEVERITIES = Object.keys(QUARTERS);
 const DAY = 86_400_000;
 
@@ -40,16 +47,51 @@ test("score: the real penalty and score functions match their integer models ove
     title: `Issue ${index % 7} on /p${index}`,
     severity: SEVERITIES[index % 3]
   }));
-  let expected = 0;
+  const bySeverity = { critical: 0, warning: 0, notice: 0 };
   for (let group = 0; group < 7; group += 1) {
     for (const severity of SEVERITIES) {
-      expected += severityPenalty(
+      bySeverity[severity] += severityPenalty(
         findings.filter((item, index) => index % 7 === group && item.severity === severity).length,
         severity
       );
     }
   }
-  assert.equal(scoreBreakdown(findings).penalty, expected);
+  const expected =
+    bySeverity.critical +
+    diminishingModel(bySeverity.warning * 4, STEP_QUARTERS.warning) / 4 +
+    diminishingModel(bySeverity.notice * 4, STEP_QUARTERS.notice) / 4;
+  assert.equal(scoreBreakdown(findings).penalty, Number(expected.toFixed(2)));
+});
+
+/** @param {number} quarters
+ * @param {number} step
+ * @returns {number} the closed form of halving steps: k whole steps are worth step * (2 - 2^(1-k)), and the part of the
+ * next step is worth 2^-k each; the engine stops counting after 21 steps.
+ */
+function diminishingModel(quarters, step) {
+  const k = Math.floor(quarters / step);
+  if (k > 20) return step * (2 - 2 ** -20);
+  return step * (2 - 2 ** (1 - k)) + (quarters - k * step) * 2 ** -k;
+}
+
+test("score: warnings and notices count with halving steps that match their closed form, never go down, stay under twice the step and never take a score below 60", () => {
+  for (const severity of ["warning", "notice"]) {
+    const step = STEP_QUARTERS[severity];
+    assert.equal(SEVERITY_STEPS[severity] * 4, step);
+    let previous = -1;
+    for (let quarters = 0; quarters <= 40_000; quarters += 1) {
+      const value = diminishing(quarters / 4, step / 4) * 4;
+      assert.equal(value, diminishingModel(quarters, step));
+      assert.ok(value >= previous && value < 2 * step);
+      if (quarters <= 2 * step) assert.ok(value > previous);
+      previous = value;
+    }
+  }
+  for (let quarters = 0; quarters <= 40_000; quarters += 1) {
+    const points = quarters / 4;
+    const penalty = diminishing(points, SEVERITY_STEPS.warning) + diminishing(points, SEVERITY_STEPS.notice);
+    assert.ok(scoreFromPenalty(Number(penalty.toFixed(2))) >= 60);
+  }
 });
 
 test("score proof (Z3): penalties are bounded, flat past their cap and monotone; the score is 0-100 and never rises with the penalty or falls when findings are fixed", async () => {
