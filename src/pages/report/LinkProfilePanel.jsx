@@ -74,11 +74,12 @@ export default function LinkProfilePanel({ profile }) {
   return (
     <section className="keyword-rank-panel" aria-labelledby="link-profile-title">
       <div className="section-heading">
-        <p className="beta-eyebrow">Links · {month}</p>
+        <p className="beta-eyebrow">{month ? `Links · ${month}` : "Links"}</p>
         <h2 id="link-profile-title">Who links to {profile.target.domain}</h2>
         <p>
-          Authority runs 0 to 100 from the site's place in the web's link graph. From {profile.source}; refreshed
-          monthly.
+          {profile.source
+            ? `Authority runs 0 to 100 from the site's place in the web's link graph. From ${profile.source}; refreshed monthly.`
+            : "Authority runs 0 to 100 from the site's place in the web's link graph, refreshed monthly."}
         </p>
       </div>
       <DataAge

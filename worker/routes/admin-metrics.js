@@ -119,18 +119,28 @@ export async function cancelCategories(env, now = Date.now()) {
 
 async function featureUses(env, now) {
   const since = iso(weekStarts(now, WEEKS)[0]);
-  const list = await rows(
-    env.WAITLIST_DB.prepare(
+  const lists = await Promise.all(
+    [
       `SELECT 'fix_pr' AS feature, lower(owner_email) AS owner, substr(created_at, 1, 10) AS day
          FROM github_fix_pull_requests WHERE created_at >= ?1
        UNION SELECT 'cms_apply', lower(owner_email), substr(applied_at, 1, 10) FROM fix_applications WHERE applied_at >= ?1
-       UNION SELECT 'report_shared', lower(owner_email), substr(created_at, 1, 10) FROM report_share_links WHERE created_at >= ?1
-       UNION SELECT 'widget_lead', lower(owner_email), substr(created_at, 1, 10) FROM widget_leads WHERE created_at >= ?1
+       UNION SELECT 'report_shared', lower(owner_email), substr(created_at, 1, 10) FROM report_share_links WHERE created_at >= ?1`,
+      `SELECT 'widget_lead' AS feature, lower(owner_email) AS owner, substr(created_at, 1, 10) AS day
+         FROM widget_leads WHERE created_at >= ?1
        UNION SELECT 'ai_visibility_run', lower(owner_email), substr(started_at, 1, 10) FROM ai_visibility_runs WHERE started_at >= ?1
        UNION SELECT event, lower(owner_email), day FROM product_events WHERE day >= substr(?1, 1, 10)`
-    ).bind(since)
+    ].map((sql) => rows(env.WAITLIST_DB.prepare(sql).bind(since)))
   );
-  return list.map((row) => ({ feature: row.feature, owner: row.owner, at: Date.parse(`${row.day}T00:00:00.000Z`) }));
+  const seen = new Set();
+  return lists
+    .flat()
+    .filter((row) => {
+      const key = `${row.feature}\u0000${row.owner}\u0000${row.day}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((row) => ({ feature: row.feature, owner: row.owner, at: Date.parse(`${row.day}T00:00:00.000Z`) }));
 }
 
 async function cohortInputs(env, now) {

@@ -2,13 +2,15 @@
   const CF_BEACON = "https://static.cloudflareinsights.com/beacon.min.js";
   const CF_BEACON_TOKEN = "4692ceed980d464dbccab65e016a6b7e";
   const rumKey = document.currentScript?.dataset.rum || "";
+  // The maintenance page sets data-no-chat: the chat answers from the API, which is closed then.
+  const chat = !document.currentScript?.hasAttribute("data-no-chat");
   const afterLoad = (run) => {
     const idle = () => (window.requestIdleCallback ? requestIdleCallback(run, { timeout: 3000 }) : setTimeout(run, 1));
     if (document.readyState === "complete") idle();
     else addEventListener("load", idle, { once: true });
   };
   afterLoad(() => {
-    const scripts = [["/chat.js", {}]];
+    const scripts = chat ? [["/chat.js", {}]] : [];
     if (rumKey) scripts.push(["/rum.js", { key: rumKey }]);
     if (rumKey && location.hostname === "seofixkit.com" && !document.querySelector("script[data-cf-beacon]")) {
       scripts.push([CF_BEACON, { cfBeacon: JSON.stringify({ token: CF_BEACON_TOKEN, spa: false }) }]);

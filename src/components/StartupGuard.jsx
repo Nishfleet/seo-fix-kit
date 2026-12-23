@@ -4,11 +4,24 @@ export const SLOW_START_MS = 8000;
 
 const reload = () => window.location.reload();
 
+function Brand({ className = "app-brand" }) {
+  return (
+    <span className={className}>
+      <span aria-hidden="true" className="app-startup-mark">
+        {Array.from({ length: 9 }, (_, index) => (
+          <i key={index} />
+        ))}
+      </span>
+      SEO Fix Kit
+    </span>
+  );
+}
+
 function StartupProblem({ title, detail }) {
   return (
     <div className="app-loading app-startup-problem" role="alert">
       <div className="app-startup-card">
-        <span className="app-brand">SEO Fix Kit</span>
+        <Brand />
         <h1>{title}</h1>
         <p>{detail}</p>
         <button className="app-button" onClick={reload} type="button">
@@ -35,7 +48,7 @@ export function StartupFallback({ label = "Loading SEO Fix Kit" }) {
     );
   return (
     <div className="app-loading" aria-busy="true" aria-label={label}>
-      <span className="app-brand app-loading-brand">SEO Fix Kit</span>
+      <Brand className="app-brand app-loading-brand" />
     </div>
   );
 }

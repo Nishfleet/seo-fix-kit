@@ -764,6 +764,9 @@ test("a Shopify-billed store pays for a Repair Sprint on its Shopify bill", asyn
   assert.equal(refunded.status, "refunded");
   assert.equal(refunded.refund_amount, 24900);
   assert.ok(refunded.refunded_at);
+  const again = await adminSend(env, "/admin/shopify-refunds", { chargeId });
+  assert.equal(again.status, 409, "a second click does not record the refund twice");
+  assert.equal((await again.json()).code, "ALREADY_REFUNDED");
   const events = db.rows("SELECT event, actor_type FROM fix_request_events WHERE event LIKE '%refund%'");
   assert.deepEqual(
     events.map((row) => `${row.event}:${row.actor_type}`),

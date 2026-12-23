@@ -39,15 +39,18 @@ export const IDENTITY_COLUMNS = Object.freeze([
 
 const SKIP_TABLES = new Set(["email_change_requests", "account_email_moves", "d1_migrations"]);
 
-const IN_USE_SQL = `SELECT 1 AS used FROM beta_sessions WHERE owner_email = ?1
-  UNION ALL SELECT 1 FROM beta_invites WHERE owner_email = ?1
-  UNION ALL SELECT 1 FROM site_claims WHERE owner_email = ?1
-  UNION ALL SELECT 1 FROM audit_jobs WHERE owner_email = ?1
-  UNION ALL SELECT 1 FROM offer_entitlements WHERE owner_email = ?1
-  UNION ALL SELECT 1 FROM fix_requests WHERE owner_email = ?1
-  UNION ALL SELECT 1 FROM team_members WHERE member_email = ?1 AND status = 'active'
-  UNION ALL SELECT 1 FROM account_email_moves WHERE old_email = ?1
-  LIMIT 1`;
+const IN_USE_SQL = [
+  `SELECT 1 AS used FROM beta_sessions WHERE owner_email = ?1
+    UNION ALL SELECT 1 FROM beta_invites WHERE owner_email = ?1
+    UNION ALL SELECT 1 FROM site_claims WHERE owner_email = ?1
+    UNION ALL SELECT 1 FROM audit_jobs WHERE owner_email = ?1
+    LIMIT 1`,
+  `SELECT 1 AS used FROM offer_entitlements WHERE owner_email = ?1
+    UNION ALL SELECT 1 FROM fix_requests WHERE owner_email = ?1
+    UNION ALL SELECT 1 FROM team_members WHERE member_email = ?1 AND status = 'active'
+    UNION ALL SELECT 1 FROM account_email_moves WHERE old_email = ?1
+    LIMIT 1`
+];
 
 const secret = { open: openSecret, seal: sealSecret };
 const json = { open: openJson, seal: sealJson };
@@ -142,8 +145,10 @@ export function cleanNewEmail(value) {
 }
 
 export async function emailInUse(env, email) {
-  const row = await env.WAITLIST_DB.prepare(IN_USE_SQL).bind(email).first();
-  return Boolean(row);
+  for (const sql of IN_USE_SQL) {
+    if (await env.WAITLIST_DB.prepare(sql).bind(email).first()) return true;
+  }
+  return false;
 }
 
 export async function currentAccountEmail(env, email) {
@@ -229,7 +234,7 @@ export async function requestEmailChange(env, { userEmail, newEmail, origin, now
   await send(
     env,
     from,
-    (t) => emailChangeNoticeMessage({ oldEmail: from, newEmail: to, done: false, t }),
+    (t) => emailChangeNoticeMessage({ oldEmail: from, newEmail: to, done: false, at: created, t }),
     "email-change-requested",
     language
   );
@@ -384,7 +389,14 @@ export async function confirmEmailChange(env, token, now = new Date()) {
   await send(
     env,
     pending.user_email,
-    (t) => emailChangeNoticeMessage({ oldEmail: pending.user_email, newEmail: pending.new_email, done: true, t }),
+    (t) =>
+      emailChangeNoticeMessage({
+        oldEmail: pending.user_email,
+        newEmail: pending.new_email,
+        done: true,
+        at: now.toISOString(),
+        t
+      }),
     "email-changed",
     language
   );

@@ -942,3 +942,32 @@
   margin-bottom: 4px;
   padding-bottom: 0;
 }
+
+/* Locked and first-site AI visibility in the new look: the locked card matches the Clients one, and "Track a site"
+   is a 16px card title over a one-column form. */
+:root[data-look="new"] .aiv-nl .aiv-blank.aiv-locked {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  border-radius: 8px;
+  gap: 8px;
+  padding: 24px;
+}
+
+:root[data-look="new"] .aiv-nl .aiv-blank h2 {
+  align-items: center;
+  color: var(--ink);
+  display: flex;
+  font-size: 16px;
+  font-weight: 700;
+  gap: 6px;
+}
+
+:root[data-look="new"] .aiv-nl .aiv-blank p {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+:root[data-look="new"] .aiv-nl .aiv-blank.aiv-locked .app-button {
+  margin-top: 8px;
+}

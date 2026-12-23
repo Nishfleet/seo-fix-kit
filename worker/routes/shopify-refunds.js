@@ -239,6 +239,12 @@ async function recordShopifyRefund(request, env) {
     await logAdminAction(request, env, "record-shopify-refund", outcome.ok, admin.actorEmail, chargeId);
     return outcome.response;
   }
+  const paid = Number(fixRequest?.payment_amount) || 0;
+  const fixRequestDone = !fixRequest || (paid > 0 && (Number(fixRequest.refund_amount) || 0) >= paid);
+  if (fixRequestDone && (!addon || addon.refunded_at)) {
+    await logAdminAction(request, env, "record-shopify-refund", false, admin.actorEmail, chargeId);
+    return jsonNoStore({ error: "This charge is already refunded in full.", code: "ALREADY_REFUNDED" }, 409);
+  }
   const result = { ok: true, chargeId };
   if (fixRequest) result.fixRequest = await refundFixRequest(env, fixRequest, amount, reason, chargeId, now);
   if (addon) {
