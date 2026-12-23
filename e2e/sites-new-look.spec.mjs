@@ -1,0 +1,155 @@
+import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+
+const LONG = "northwestern-regional-plumbing-heating-and-air-conditioning-services.greater-metropolitan-area.example";
+const SITE = "https://figures.example";
+const finding = (id, title, severity, path = "/") => ({
+  id,
+  title,
+  severity,
+  pageUrl: `${SITE}${path}`,
+  evidence: "Seen in the rendered page.",
+  fix: "Fix it on the page."
+});
+const NEWEST = [
+  finding("slow-1", "Slow rendered load on /", "warning"),
+  finding("slow-2", "Slow rendered load on /pricing", "warning", "/pricing"),
+  finding("a11y", "Accessibility barriers", "warning"),
+  finding("meta", "Thin meta description", "notice")
+];
+
+async function signIn(page, request, testInfo, label) {
+  const email = uniqueEmail(testInfo, label);
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  return email;
+}
+
+test("Sites cuts a long host, keeps the figures on screen and pages 25 at a time", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = await signIn(page, request, testInfo, "sites-paging");
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  await request.post("/__e2e/site", { data: { ownerEmail: email, host: LONG } });
+  await request.post("/__e2e/reports", {
+    data: { ownerEmail: email, score: 60, daysAgo: 1, reportUrl: `https://${LONG}/` }
+  });
+  await request.post("/__e2e/reports", {
+    data: { ownerEmail: email, score: 58, daysAgo: 0, reportUrl: `https://${LONG}/` }
+  });
+  for (let index = 0; index < 25; index += 1) {
+    await request.post("/__e2e/site", {
+      data: { ownerEmail: email, host: `client-${String(index).padStart(2, "0")}.example` }
+    });
+  }
+
+  await page.goto("/beta/sites?look=new");
+  await expect(page.getByRole("heading", { level: 1, name: "Sites" })).toBeVisible();
+  const rows = page.locator(".nl-sites-table tbody tr");
+  await expect(rows).toHaveCount(25);
+  const width = page.viewportSize()?.width || 0;
+
+  const long = rows.filter({ hasText: "northwestern" });
+  const name = long.getByRole("link", { name: LONG });
+  await expect(name).toHaveAttribute("title", LONG);
+  expect(await name.evaluate((link) => link.scrollWidth > link.clientWidth)).toBe(true);
+  for (const index of [1, 2, 4]) {
+    const box = await long.locator("td").nth(index).boundingBox();
+    expect(box && box.x + box.width).toBeLessThanOrEqual(width);
+  }
+  await expect(long.locator("td").nth(2)).toHaveText("−2");
+  if (!isMobile) {
+    const check = long.locator("td").nth(5);
+    await expect(check).toBeVisible();
+    const box = await check.boundingBox();
+    expect(box && box.x + box.width).toBeLessThanOrEqual(width);
+  }
+
+  await expect(page.getByText("1 – 25 of 26 sites")).toBeVisible();
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByText("26 – 26 of 26 sites")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
+
+  await page.getByRole("searchbox", { name: "Search sites" }).fill("client-07");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("client-07.example");
+});
+
+test("the site page counts the report's problems and marks only a falling change red", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = await signIn(page, request, testInfo, "site-figures");
+  await request.post("/__e2e/site", { data: { ownerEmail: email, host: "figures.example" } });
+  for (const [score, daysAgo] of [
+    [70, 3],
+    [75, 2],
+    [73, 1]
+  ]) {
+    await request.post("/__e2e/reports", { data: { ownerEmail: email, score, daysAgo, reportUrl: `${SITE}/` } });
+  }
+  const newest = await (
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score: 73, daysAgo: 0, reportUrl: `${SITE}/`, findings: NEWEST }
+    })
+  ).json();
+
+  await page.goto(`/beta/reports/${newest.id}?look=new`);
+  const listed = page.locator(".finding-list > li");
+  await expect(listed).toHaveCount(3);
+  const reportTitles = await listed.evaluateAll((items) => items.map((item) => item.textContent || ""));
+
+  await page.goto("/beta/sites/figures.example?look=new");
+  await expect(page.getByTestId("site-to-fix")).toHaveText(String(reportTitles.length));
+  const fixes = page.locator(".nl-site-fixes li strong");
+  await expect(fixes).toHaveCount(3);
+  for (const [index, title] of (await fixes.allTextContents()).entries()) {
+    expect(reportTitles[index]).toContain(title);
+  }
+
+  await page.getByRole("tab", { name: /Reports/ }).click();
+  const rows = page.locator(".nl-site-reports tbody tr");
+  await expect(rows).toHaveCount(4);
+  const changes = rows.locator("td:nth-child(3)");
+  await expect(changes).toHaveText(["0", "−2", "+5", "–"]);
+  await expect(rows.locator("td:nth-child(4)").first()).toHaveText(String(reportTitles.length));
+  const colour = (index) => changes.nth(index).evaluate((cell) => getComputedStyle(cell).color);
+  const score = await rows
+    .first()
+    .locator("td:nth-child(2)")
+    .evaluate((cell) => getComputedStyle(cell).color);
+  const [zero, falling, rising, missing] = await Promise.all([0, 1, 2, 3].map(colour));
+  expect(falling).not.toBe(score);
+  expect(rising).toBe(score);
+  expect(zero).not.toBe(falling);
+  expect(zero).not.toBe(score);
+  expect(missing).toBe(zero);
+  if (!isMobile) await expect(page.getByRole("tab", { name: /Reports\s*4/ })).toBeVisible();
+});
+
+test("an unverified site shows only the tabs it can use", async ({ page, request }, testInfo) => {
+  await signIn(page, request, testInfo, "site-unverified");
+  const claimed = await page.evaluate(() =>
+    fetch("/api/sites/claim", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ host: "newshop.example" })
+    }).then((response) => response.status)
+  );
+  expect(claimed).toBeLessThan(300);
+  await page.goto("/beta/sites/newshop.example?look=new");
+  await expect(page.getByRole("tab")).toHaveText(["Overview", "Settings"]);
+  await expect(page.getByText("Reports, pages and connections open here once you verify the site.")).toBeVisible();
+
+  await page.goto("/beta/sites?look=new");
+  const row = page.getByRole("row").filter({ hasText: "newshop.example" });
+  await row.getByRole("link", { name: "Verify" }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/beta\/sites\/newshop\.example/);
+});

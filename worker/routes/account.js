@@ -462,14 +462,23 @@ function reportListItem(row, summary = parseJson(row.summary_json, {})) {
   };
 }
 
+/** @returns {{ sql: string, binds: unknown[] }} the team scope, narrowed to one site (with or without www.) when the
+ * list is asked for one host. */
+function withHostFilter(scope, host) {
+  const bare = safeHostname(`https://${String(host || "").trim()}/`).replace(/^www\./, "");
+  if (!bare) return scope;
+  return { sql: `${scope.sql} AND target_host IN (?, ?)`, binds: [...scope.binds, bare, `www.${bare}`] };
+}
+
 async function listReports(request, env, ctx = null) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
 
-  const cursor = new URL(request.url).searchParams.get("cursor") || "";
+  const params = new URL(request.url).searchParams;
+  const cursor = params.get("cursor") || "";
   const [cursorCreatedAt, cursorId] = cursor.split("|");
   const hasCursor = Boolean(cursorCreatedAt && cursorId);
-  const scope = hostInClause(access, "target_host");
+  const scope = withHostFilter(hostInClause(access, "target_host"), params.get("host"));
   const nowIso = new Date().toISOString();
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, url, target_host, score, summary_json, created_at, expires_at, served_error,
