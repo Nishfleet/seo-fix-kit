@@ -46,6 +46,7 @@ import { spendMonth } from "../../shared/spend-budget.js";
 import { teamDueMessage } from "./team-emails.js";
 import { canSeeHost, dueState, utcDay, zonedDay } from "../../shared/team-access.js";
 import { workspaceSettingsFor } from "./workspace-settings.js";
+import { bulkEmailRoom } from "./email-guard.js";
 
 const HOUR = 3_600_000;
 const REMIND_AFTER_HOURS = 2;
@@ -1342,6 +1343,8 @@ async function dueLaunchAnnouncements(env, now) {
   if (String(env.SEOFIXKIT_LAUNCH_EMAIL || "").toLowerCase() !== "true") return [];
   const launch = String(env.SEOFIXKIT_LAUNCH_DATE || "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(launch) || now < new Date(`${launch}T14:00:00Z`)) return [];
+  const room = Math.min(LAUNCH_BATCH, await bulkEmailRoom(env, now));
+  if (room <= 0) return [];
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT email AS owner_email FROM waitlist_leads w
      WHERE w.created_at < ?
@@ -1349,7 +1352,7 @@ async function dueLaunchAnnouncements(env, now) {
        AND NOT EXISTS (SELECT 1 FROM email_preferences p WHERE p.owner_email = w.email AND p.audit_emails = 'off')
      ORDER BY w.created_at LIMIT ?`
   )
-    .bind(`${launch}T00:00:00Z`, LAUNCH_BATCH)
+    .bind(`${launch}T00:00:00Z`, room)
     .all();
   return results;
 }

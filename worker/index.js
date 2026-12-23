@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { aiPausedResponse, installAiFetchGuard, isAiBudgetError } from "./lib/ai-spend-guard.js";
 import { coverageResponse } from "./lib/answer-coverage.js";
 import { useShopifyEgress } from "./lib/shopify-egress.js";
+import { EMAIL_EVENTS_QUEUE, handleEmailEvents } from "./lib/email-guard.js";
 import { isOwnPrivatePath } from "../shared/user-pages.js";
 import { isEmailConfigured } from "../shared/fulfillment.js";
 import { VERSION } from "../shared/audit-basics.js";
@@ -302,6 +303,11 @@ const packaging = {
   listDiscountRequests: lazy(load_packaging, "listDiscountRequests"),
   approveDiscountRequest: lazy(load_packaging, "approveDiscountRequest"),
   declineDiscountRequest: lazy(load_packaging, "declineDiscountRequest")
+};
+const load_email_health = () => import("./routes/email-health.js");
+const emailHealthRoutes = {
+  getEmailHealth: lazy(load_email_health, "getEmailHealth"),
+  changeEmailSuppression: lazy(load_email_health, "changeEmailSuppression")
 };
 const load_shopify_refunds = () => import("./routes/shopify-refunds.js");
 const shopifyRefunds = {
@@ -2022,6 +2028,8 @@ app.get("/api/sso/:provider/start", paramRoute(sso.startSso));
 app.get("/api/sso/:provider/callback", paramRoute(sso.finishSso));
 app.get("/admin/discount-requests", route(packaging.listDiscountRequests));
 app.get("/admin/shopify-purchases", route(shopifyRefunds.listShopifyPurchases));
+app.get("/admin/email-health", route(emailHealthRoutes.getEmailHealth));
+app.post("/admin/email-suppressions", route(emailHealthRoutes.changeEmailSuppression));
 app.post("/admin/shopify-refunds", route(shopifyRefunds.recordShopifyRefund));
 app.post("/admin/discount-requests/:id/approve", paramRoute(packaging.approveDiscountRequest));
 app.post("/admin/discount-requests/:id/decline", paramRoute(packaging.declineDiscountRequest));
@@ -2619,6 +2627,7 @@ export default {
   async queue(batch, rawEnv) {
     useShopifyEgress(rawEnv);
     const env = withRetryingDb(rawEnv);
+    if (batch.queue === EMAIL_EVENTS_QUEUE) return handleEmailEvents(env, batch);
     for (const message of batch.messages) {
       const body = message.body || {};
       try {

@@ -3,6 +3,7 @@ import { AUDIT_KEEP_DAYS } from "./audit-log.js";
 import { isoSecondsFromNow } from "./text.js";
 import { CRAWLER_HITS_KEEP_DAYS, RUM_KEEP_DAYS } from "../../shared/real-visitors.js";
 import { CLARITY_KEEP_DAYS } from "../../shared/clarity.js";
+import { SEND_LOG_KEEP_DAYS } from "./email-guard.js";
 
 async function runD1BatchChunks(env, statements = [], chunkSize = 100) {
   for (let index = 0; index < statements.length; index += chunkSize) {
@@ -60,6 +61,7 @@ async function cleanupExpiredRows(env) {
     ["score_history", "created_at < ?", [isoSecondsFromNow(-SCORE_HISTORY_DAYS * day)]],
     ["widget_leads", "created_at < ?", [isoSecondsFromNow(-SCORE_HISTORY_DAYS * day)]],
     ["server_errors", "created_at < ?", [isoSecondsFromNow(-7 * day)]],
+    ["email_sends", "created_at < ?", [isoSecondsFromNow(-SEND_LOG_KEEP_DAYS * day)]],
     ["search_term_pool", "updated_at < ?", [isoSecondsFromNow(-90 * day)]],
     ["keyword_facts", "updated_at < ?", [isoSecondsFromNow(-365 * day)]],
     ["api_latency", "hour < ?", [isoSecondsFromNow(-35 * day).slice(0, 13)]],

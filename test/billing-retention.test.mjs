@@ -18,7 +18,13 @@ import { createTestD1 } from "./support/d1.mjs";
 const ORIGIN = "https://seofixkit.com";
 const DAY = 86_400_000;
 const iso = (daysAgo) => new Date(Date.now() - daysAgo * DAY).toISOString();
-const ctx = { waitUntil() {}, passThroughOnException() {} };
+const pending = [];
+const ctx = {
+  waitUntil(promise) {
+    pending.push(promise);
+  },
+  passThroughOnException() {}
+};
 const DODO = {
   DODO_SEOFIXKIT_API_KEY: "key",
   DODO_SEOFIXKIT_ENVIRONMENT: "test_mode",
@@ -97,8 +103,8 @@ function signIn(db, email) {
   return token;
 }
 
-const call = (db, path, session, env, init = {}) =>
-  app.fetch(
+const call = async (db, path, session, env, init = {}) => {
+  const response = await app.fetch(
     new Request(`${ORIGIN}${path}`, {
       ...init,
       headers: {
@@ -110,6 +116,9 @@ const call = (db, path, session, env, init = {}) =>
     { WAITLIST_DB: db, ...env },
     ctx
   );
+  await Promise.allSettled(pending.splice(0));
+  return response;
+};
 
 test("win-back reaches only customers who cancelled, never paused or on-hold ones", async () => {
   const db = createTestD1();
