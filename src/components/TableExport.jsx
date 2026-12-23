@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { tableCsv, tableFilename, tableTsv } from "../../shared/table-csv.js";
 import { copyText } from "../lib/browser.js";
+import { useNewLook } from "../lib/new-look.js";
+import { ReportMenu } from "../pages/report/ReportMenu.jsx";
 
 function download(filename, rows) {
   save(filename, new Blob([tableCsv(rows)], { type: "text/csv;charset=utf-8" }));
@@ -29,7 +31,23 @@ export function TableExport({ filename, rows, label = "table", title = "", class
     const timer = window.setTimeout(() => setStatus(""), 4000);
     return () => window.clearTimeout(timer);
   }, [status]);
+  const newLook = useNewLook();
   if (!Array.isArray(rows) || rows.length < 2) return null;
+  if (newLook && !className.includes("report-menu-field"))
+    return (
+      <div className="table-export-menu">
+        <ReportMenu
+          label={`Export ${label}`}
+          summary={
+            <summary aria-label={`Export ${label}`} className="app-button-secondary table-export-summary">
+              Export
+            </summary>
+          }
+        >
+          <TableExport className="report-menu-field" filename={filename} label={label} rows={rows} title={title} />
+        </ReportMenu>
+      </div>
+    );
   const count = rows.length - 1;
   const file = tableFilename(filename);
   return (

@@ -42,6 +42,9 @@ function buildInit({ method, body, headers, signal, credentials = "same-origin",
   return init;
 }
 
+export const SIGNED_OUT_EVENT = "seofixkit:signed-out";
+const SIGNED_OUT_CODES = new Set(["SIGNED_OUT", "SSO_REQUIRED"]);
+
 const OFFLINE_MESSAGE = "We couldn’t reach SEO Fix Kit. Check your connection and try again.";
 
 /** @param {string} path
@@ -60,6 +63,8 @@ export async function apiRequest(path, options = {}) {
     return { response: offline, payload: { error: OFFLINE_MESSAGE }, ok: false, status: 0 };
   }
   const payload = await response.json().catch(() => ({}));
+  if (response.status === 401 && SIGNED_OUT_CODES.has(payload?.code) && typeof window !== "undefined")
+    window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT));
   return { response, payload, ok: response.ok, status: response.status };
 }
 
