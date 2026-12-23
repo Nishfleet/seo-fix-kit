@@ -12,6 +12,7 @@ const SECTIONS = /** @type {Record<string, string>} */ ({
   accessibility: "Accessibility",
   agencies: "For agencies",
   "ai-answer-readiness": "AI answers",
+  "agent-skills": "Agent skills",
   "ai-prompts": "AI prompts",
   alternatives: "Alternatives",
   blog: "Blog",

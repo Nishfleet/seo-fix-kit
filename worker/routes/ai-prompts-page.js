@@ -23,7 +23,7 @@ export function aiPromptsHtml(origin) {
     body: `${sections}
       <section class="band">
         <h2>Connect it</h2>
-        <p>Claude: Settings, Connectors, add a custom connector with <code>${origin}/mcp</code>. ChatGPT: Settings, Apps, turn on developer mode and add an app with the same address. Claude Code: <code>claude mcp add --transport http seofixkit ${origin}/mcp</code>. Full setup is in the <a href="${origin}/docs#api">docs</a>. Site audits and Search Console tools need a paid plan; without one you get a preview of each result.</p>
+        <p>Claude: Settings, Connectors, add a custom connector with <code>${origin}/mcp</code>. ChatGPT: Settings, Apps, turn on developer mode and add an app with the same address. Claude Code: <code>claude mcp add --transport http seofixkit ${origin}/mcp</code>. Full setup is in the <a href="${origin}/docs#api">docs</a>. To teach your agent the whole workflow, add the free <a href="${origin}/agent-skills">agent skills</a>. Site audits and Search Console tools need a paid plan; without one you get a preview of each result.</p>
       </section>`
   });
 }
