@@ -306,12 +306,16 @@
   }
 
   :root[data-look="new"] .rl-table thead .nl-num {
-    width: 52px;
+    width: 72px;
   }
 
   :root[data-look="new"] .rl-table .rl-date {
     padding-inline-start: 12px;
     width: 76px;
+  }
+
+  :root[data-look="new"] .rl-table .rl-chevron {
+    display: none;
   }
 
   :root[data-look="new"] .rl-table .rl-not-scored {

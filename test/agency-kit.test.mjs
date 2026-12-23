@@ -1001,6 +1001,10 @@ test("the client proposal page and the report's To fix list show the same fixes,
 
   const all = await proposalPage([]);
   assert.equal(all.titles.length, countToFix(report));
+  assert.ok(
+    all.titles.includes("Canonical tag points to the staging site"),
+    "a one-page fix is titled like the report's row, without its path"
+  );
   assert.ok(!all.titles.includes("Pages are losing search clicks and need a refresh"));
   assert.deepEqual(
     all.areas,
@@ -1023,6 +1027,32 @@ test("the client proposal page and the report's To fix list show the same fixes,
     withGain,
     "the proposal starts with the fixes the report's score path counts"
   );
+});
+
+test("sharing a report starts from the client name the agency already uses for that site", async () => {
+  const { db, call } = world();
+  const named = async () => (await (await call("GET", "/api/reports/client-report-0001/shares")).json()).clientName;
+  assert.equal(await named(), "");
+  db.insert("agency_proposals", {
+    id: "proposal-old",
+    owner_email: OWNER,
+    report_id: "client-report-0001",
+    host: "client.example",
+    client_name: "Client Company",
+    title: "Fix plan",
+    items_json: "[]",
+    created_at: now(),
+    updated_at: now()
+  });
+  assert.equal(await named(), "Client Company");
+  db.insert("agency_clients", {
+    owner_email: OWNER,
+    host: "client.example",
+    name: "Client Co",
+    created_at: now(),
+    updated_at: now()
+  });
+  assert.equal(await named(), "Client Co", "the name set on Clients wins over an older proposal's");
 });
 
 test("a client link paused by a lapsed plan names the agency, and the agency sees why", async () => {

@@ -46,7 +46,8 @@ export function ClientReportPanel({ report, view = "all" }) {
   const brandingUnlocked = tools.data?.unlocked !== false;
   const domainsEnabled = tools.data?.domainsEnabled !== false;
   const [domainName, setDomainName] = useState("");
-  const [clientName, setClientName] = useState(() => safeHostnameLabel(report.url));
+  const [typedClientName, setClientName] = useState(/** @type {string | null} */ (null));
+  const clientName = typedClientName ?? (tools.data?.clientName || safeHostnameLabel(report.url));
   const [password, setPassword] = useState("");
   const [passwordHint, setPasswordHint] = useState("");
   const [expiresDays, setExpiresDays] = useState("");

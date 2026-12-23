@@ -326,7 +326,7 @@ test("in the new look Clients draws a trend from three audits, shows a dash for 
   if (testInfo.project.name.includes("mobile")) await page.setViewportSize({ width: 390, height: 844 });
   await row.locator(".agency-nl-open").click();
   const panel = page.locator("dialog.agency-nl-panel");
-  const chart = panel.getByRole("img", { name: /Score over the last 12 weeks/ });
+  const chart = panel.getByRole("slider", { name: /Score over the last 12 weeks/ });
   await expect(chart).toBeVisible();
   await expect(panel.locator(".agency-panel-line")).toHaveText(
     /^\d+ problems? to fix( · \d+ fixed since the last check)?\.$/
@@ -345,7 +345,7 @@ test("in the new look Clients draws a trend from three audits, shows a dash for 
     const box = body.getBoundingClientRect();
     return box.right - parseFloat(getComputedStyle(body).paddingRight);
   });
-  for (const part of [chart, panel.locator(".agency-nl-history figcaption")]) {
+  for (const part of [chart, panel.locator(".agency-nl-history .nl-chart-axis")]) {
     const box = await part.boundingBox();
     expect(box.x + box.width, "the 12-week chart stays inside the panel's padding").toBeLessThanOrEqual(content + 0.5);
   }

@@ -601,6 +601,13 @@ function fullHtml({ title, branding, body, language = "en", social = "" }) {
         .cl-history .metric { grid-column: span 2; }
         .cl-history .metric:nth-child(n + 4) { grid-column: span 3; }
       }
+      @media screen and (prefers-color-scheme: dark) {
+        :root { background: #14181d; }
+        .shell { border-radius: 12px; box-shadow: 0 0 0 1px rgb(255 255 255 / 6%), 0 24px 48px rgb(0 0 0 / 45%); }
+      }
+      @media screen and (prefers-color-scheme: dark) and (max-width: 780px) {
+        .shell { margin: 12px; min-height: calc(100vh - 24px); }
+      }
       @media print {
         :root { background: #fff; }
         .shell { margin: 0; max-width: none; min-height: 0; padding: 0; }

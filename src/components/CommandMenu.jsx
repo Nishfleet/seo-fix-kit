@@ -115,6 +115,13 @@ function jumpItems(account, onReport, clients, look = false) {
         keywords: "site domain",
         path: `/beta/sites/${encodeURIComponent(host)}`
       });
+      items.push({
+        id: `site-pages-${host}`,
+        label: `${host} pages`,
+        hint: "Every page checked on this site",
+        keywords: "pages urls addresses",
+        path: `/beta/sites/${encodeURIComponent(host)}#pages`
+      });
     }
   }
   for (const site of look ? [] : account?.sites || []) {
