@@ -1,8 +1,9 @@
-# Either the owner or the approver bot reviews a change by default. The bot approves only
-# after the one non-Claude review passes, CI is green and a run-proof is present (decisions
-# ledger 2026-11-04). The owner-only block at the end keeps the gate, the checks and the
-# reserved classes his: GitHub's Actions hardening guide says to code-own workflow files,
-# and its code owners docs say to own this file. Last match wins.
+# Merging: every PR merges through the merge queue once the required check is green. The
+# main ruleset asks for no approving review (owner's standing rule, 23 Dec 2026: "merge every
+# green PR"), so the owners below are asked to review and see each change, but do not hold it.
+# The owner-only block at the end marks the gate, the checks and the reserved classes, so
+# changes there always reach the owner: GitHub's Actions hardening guide says to code-own
+# workflow files, and its code owners docs say to own this file. Last match wins.
 *                           @nish3451 @nishfleet-approver
 
 # No owner, so these merge on the required checks alone: docs, lockfiles and pure
@@ -22,8 +23,8 @@
 **/AGENTS.md                @nish3451
 /CLAUDE.md                  @nish3451
 
-# The owner alone (decisions ledger 2026-11-04, approver bot): the review gate, the
-# checks, the schema, money, sign-in, data deletion and privacy promises.
+# Always routed to the owner: the review gate, the checks, the schema, money, sign-in,
+# data deletion and privacy promises.
 /.github/                   @nish3451
 # Lint, type and test configs, and package.json, which holds the commands CI runs.
 /eslint.config.js           @nish3451
