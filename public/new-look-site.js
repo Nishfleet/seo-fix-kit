@@ -213,7 +213,9 @@
     card.append(make("p", { className: "check-example-label" }, label), make("h2", {}, title));
     const table = make("table");
     const head = make("tr");
-    head.append(make("th"), ...heads.map((text) => make("th", { scope: "col" }, text)));
+    const corner = make("th", { scope: "col" });
+    corner.append(make("span", { className: "sr-only" }, "What was checked"));
+    head.append(corner, ...heads.map((text) => make("th", { scope: "col" }, text)));
     table.append(make("thead"), make("tbody"));
     table.tHead.append(head);
     for (const [name, ...cells] of rows) {
@@ -769,6 +771,35 @@
     table.closest(".table-scroll").replaceWith(grid);
   };
 
+  const linkRows = () => {
+    const sections = document.querySelectorAll("main > section:not(.hero):not(.site-cta), main > .band:not(.site-cta)");
+    for (const section of sections) {
+      for (const para of section.querySelectorAll(":scope > p")) {
+        const links = [...para.querySelectorAll("a")];
+        if (!links.length || para.closest(".next-links")) continue;
+        const rest = [...para.childNodes]
+          .filter((node) => node.nodeType === Node.TEXT_NODE)
+          .map((node) => node.textContent)
+          .join("")
+          .replace(/[·,.|]|\b(or|and|see|vs)\b|\s/gi, "");
+        if (rest) continue;
+        if (links.length < 2 && para.previousElementSibling?.tagName !== "H2") continue;
+        const row = make("ul", { className: "next-links" });
+        for (const link of links) {
+          const item = make("li");
+          if (!link.textContent.trim().endsWith("→")) link.append(make("span", { className: "next-arrow", ariaHidden: "true" }, "→"));
+          item.append(link);
+          row.append(item);
+        }
+        const before = para.previousElementSibling;
+        if (before?.classList.contains("next-links")) {
+          before.append(...row.children);
+          para.remove();
+        } else para.replaceWith(row);
+      }
+    }
+  };
+
   const changelogPage = () => {
     for (const week of document.querySelectorAll("main .changelog-week")) {
       if (week.querySelector(".week-top")) continue;
@@ -970,6 +1001,7 @@
     checkExample();
     checkNote();
     methodologyGroups();
+    linkRows();
     const page = {
       "/small-business-seo-audit": smallBusiness,
       "/rendered-vs-static-seo-audit": renderedVsStatic,
