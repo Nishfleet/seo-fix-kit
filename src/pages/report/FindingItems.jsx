@@ -194,6 +194,27 @@ const severityLabel = (severity) =>
 
 const whereLabel = (finding, affected) => (affected.length > 1 ? `${affected.length} pages` : finding.pageLabel);
 
+/** @param {{ finding: any, affected: string[], area: string, title: string }} props */
+function RowMeta({ finding, affected, area, title }) {
+  const where = whereLabel(finding, affected);
+  const path = affected.length <= 1 && String(where || "").startsWith("/");
+  const shown = path && title.includes(where) ? "" : where;
+  const lead = [severityLabel(finding.severity), area].filter(Boolean).join(" · ");
+  return (
+    <span className="rnl-row-meta">
+      {lead}
+      {lead && shown ? " · " : ""}
+      {shown && path ? (
+        <span className="rnl-row-path" title={shown}>
+          {shown}
+        </span>
+      ) : (
+        shown
+      )}
+    </span>
+  );
+}
+
 /** @param {{
  *   finding: any,
  *   plan?: any,
@@ -243,9 +264,7 @@ export function ProblemRow({
           >
             {plan?.scoreGain > 0 ? `+${plan.scoreGain}` : "—"}
           </span>
-          <span className="rnl-row-meta">
-            {[severityLabel(finding.severity), area, whereLabel(finding, affected)].filter(Boolean).join(" · ")}
-          </span>
+          <RowMeta affected={affected} area={area} finding={finding} title={String(title || finding.title || "")} />
         </button>
       </li>
     );

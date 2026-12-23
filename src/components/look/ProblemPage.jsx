@@ -1,4 +1,5 @@
 import { Link } from "../../lib/router.jsx";
+import { openJumpMenu } from "../../lib/shortcuts.js";
 import "../../design/problem-page-new.css";
 
 const KINDS = {
@@ -10,7 +11,7 @@ const KINDS = {
   reportMissing: {
     code: "404",
     title: "Report not found",
-    text: "It may have expired, or it belongs to another account. Reports you can open are in Reports."
+    text: "The link may be old, or the report has expired. Reports you can open are in Reports."
   },
   noAccess: {
     code: "403",
@@ -62,9 +63,14 @@ export function ProblemPage({ kind = "notFound", detail = "", onRetry = null, ba
               </Link>
             </>
           ) : (
-            <Link className="app-button" to={target.to}>
-              {target.label}
-            </Link>
+            <>
+              <Link className="app-button" to={target.to}>
+                {target.label}
+              </Link>
+              <button className="app-button-secondary" onClick={openJumpMenu} type="button">
+                Search sites and reports
+              </button>
+            </>
           )}
         </div>
       </div>

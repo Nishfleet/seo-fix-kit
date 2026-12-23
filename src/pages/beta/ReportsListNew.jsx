@@ -210,6 +210,7 @@ function LoadingTable() {
             <tr key={width}>
               <td>
                 <span className="rl-bar" style={{ width: `${width}%` }} />
+                <span className="rl-bar rl-bar-sub" />
               </td>
               <td className="nl-num rl-score">
                 <span className="rl-bar rl-bar-short" />

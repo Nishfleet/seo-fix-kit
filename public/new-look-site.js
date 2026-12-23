@@ -860,8 +860,9 @@
       const result = document.querySelector("main .result");
       const moveError = () => {
         const error = result.querySelector(".error-box");
-        if (!error || !result.classList.contains("show") || !error.textContent.trim()) return;
-        show(error.textContent.trim());
+        if (!error || !result.classList.contains("show") || !error.textContent.trim() || error.querySelector(".error-retry")) return;
+        const part = (name) => error.querySelector(name)?.textContent.trim() || "";
+        show([part(".error-message"), part(".error-next")].filter(Boolean).join(" ") || error.textContent.trim());
         result.classList.remove("show");
         error.removeAttribute("role");
         error.textContent = "";
@@ -1379,12 +1380,22 @@
     const heroPages = ["/small-business-seo-audit", "/rendered-vs-static-seo-audit", "/ai-answer-readiness", "/shopify-seo-audit", "/agencies", "/integrations", "/proof"];
     const hero = document.querySelector("main > section:first-of-type");
     const actions = document.querySelector("main .site-cta-actions");
-    if (heroPages.includes(path) && hero && actions && !hero.querySelector(".hero-actions")) {
+    if ((heroPages.includes(path) || /^\/integrations\/[^/]+$/.test(path)) && hero && actions && !hero.querySelector(".hero-actions")) {
       const copy = actions.cloneNode(true);
       copy.className = "hero-actions";
       copy.querySelectorAll(".btn-lg").forEach((button) => button.classList.remove("btn-lg"));
       const lead = [...hero.children].filter((node) => node.matches("p:not(.eyebrow, .kicker)")).pop();
       (lead || hero.querySelector("h1"))?.after(copy);
+    }
+    for (const cell of document.querySelectorAll("[aria-label='False alarms ruled out'] td")) {
+      if (cell.querySelector("wbr")) continue;
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      const texts = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) texts.push(node);
+      for (const text of texts) {
+        const parts = text.data.split(/(?<=[/.\-_])(?=\S)/);
+        if (parts.length > 1) text.replaceWith(...parts.flatMap((part, index) => (index ? [document.createElement("wbr"), part] : [part])));
+      }
     }
     if (["/support", "/privacy", "/terms", "/dpa", "/security", "/accessibility"].includes(path)) {
       const title = document.querySelector("main h1");

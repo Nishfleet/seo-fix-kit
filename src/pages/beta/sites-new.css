@@ -7,14 +7,6 @@
   margin-top: 32px;
 }
 
-:root[data-look="new"] .app-site .site-crumbs a {
-  color: var(--ink-2);
-}
-
-:root[data-look="new"] .app-site .site-crumbs a:hover {
-  color: var(--ink);
-}
-
 :root[data-look="new"] .app-site .site-crumbs {
   font-size: 14px;
   margin-bottom: -4px;

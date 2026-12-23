@@ -62,7 +62,13 @@ import { auditUrl } from "./audits.js";
 import { commentResponse, reportComments } from "./comments.js";
 import { clientCommentMessage, sendTeamEmail } from "../lib/team-emails.js";
 import { auditWhenBrowserFrees, friendlyCheckError } from "./public-check.js";
-import { cleanTimeZone, clientLayoutText, clientText, clientTranslator } from "../../shared/client-locale.js";
+import {
+  cleanTimeZone,
+  clientLayoutText,
+  clientText,
+  clientTranslator,
+  requestLanguage
+} from "../../shared/client-locale.js";
 import { isUiLanguage } from "../../shared/ui-language.js";
 import { clientLocaleFor, realignSchedules, workspaceSettings } from "../lib/workspace-settings.js";
 import { translatorConfigured } from "./report-translation.js";
@@ -983,12 +989,12 @@ async function countProposalOpen(env, row, ctx) {
 export async function showProposal(request, env, params, origin, ctx) {
   const id = String(params.id || "");
   const gone = (locale = null) => {
-    const language = locale?.language || "en";
+    const language = locale?.language || requestLanguage(request.headers.get("accept-language"));
     return htmlResponse(
       portalMessageHtml({
         branding: {},
         origin,
-        locale,
+        locale: locale || { language },
         label: clientText(language, "proposalEyebrow"),
         title: clientText(language, "proposalNotFound"),
         message: clientText(language, "proposalGone"),
@@ -1433,8 +1439,14 @@ async function portalLoginQuota(request, env, userEmail) {
 export async function clientPortal(request, env, _params, origin, ctx) {
   const context = await portalContext(request, env);
   if (!context || !(await hasAgencyWorkspace(env, context.owner))) {
+    const language = requestLanguage(request.headers.get("accept-language"));
     return htmlResponse(
-      portalMessageHtml({ origin, title: "Portal not found", message: "Ask your agency for your portal link." }),
+      portalMessageHtml({
+        origin,
+        locale: { language },
+        title: clientText(language, "portalNotFound"),
+        message: clientText(language, "askPortalLink")
+      }),
       404
     );
   }

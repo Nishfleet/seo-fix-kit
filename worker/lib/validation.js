@@ -130,6 +130,7 @@ function describeIssue(issue) {
  */
 async function parseJsonBody(request, schema) {
   const input = await request.json().catch(() => undefined);
+  if (Array.isArray(input)) return { error: { error: "Request body must be a JSON object, not a list." } };
   const value = input && typeof input === "object" && !Array.isArray(input) ? input : {};
   const result = schema.safeParse(value, { error: describeIssue });
   if (result.success) return { data: result.data };

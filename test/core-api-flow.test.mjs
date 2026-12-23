@@ -502,7 +502,7 @@ test("an MCP client signs in through the browser and gets a key that works, once
   assert.match(await hop.text(), /hop=1/);
   const handoff = await call(world, `/oauth/authorize?${query}&hop=1`);
   assert.equal(handoff.status, 303);
-  assert.equal(handoff.headers.get("location"), "/beta/connect-ai");
+  assert.equal(handoff.headers.get("location"), "/beta/connect-ai?app=Claude+Code");
   const pending = handoff.headers.get("set-cookie").match(/sfk_mcp_oauth=([^;]+)/)[1];
   const resumed = await call(world, "/oauth/authorize/resume", { headers: { cookie: `sfk_mcp_oauth=${pending}` } });
   assert.match(resumed.headers.get("location"), /^\/oauth\/authorize\?.*code_challenge=.*&hop=1$/);

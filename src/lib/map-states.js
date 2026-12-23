@@ -14,3 +14,8 @@ export function mapStateLabel(key) {
   const state = MAP_STATES.find((entry) => entry.key === (key === "fine" ? "clean" : key));
   return state ? state.label : key;
 }
+
+/** @param {Partial<Record<MapState, number>>} counts */
+export function legendStates(counts) {
+  return MAP_STATES.filter((state) => state.key !== "fixed" || Number(counts.fixed) > 0);
+}

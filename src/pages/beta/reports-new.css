@@ -235,6 +235,23 @@
   width: 56px;
 }
 
+/* On phones a report row is two lines (host, then change and to-fix count), so its loading row is two bars. */
+:root[data-look="new"] .rl-bar-sub {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  :root[data-look="new"] .rl-table td:first-child .rl-bar {
+    display: block;
+  }
+
+  :root[data-look="new"] .rl-table td:first-child .rl-bar-sub {
+    height: 8px;
+    margin-top: 6px;
+    width: 72px;
+  }
+}
+
 :root[data-look="new"] .rl-foot {
   align-items: center;
   color: var(--ink-3);
