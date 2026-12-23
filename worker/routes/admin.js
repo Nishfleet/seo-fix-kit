@@ -35,6 +35,7 @@ import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { supportSignInMessage } from "../lib/account-emails.js";
 import { fixPackPriceCheck } from "../lib/plan-pricing.js";
 import { keptFixPackSql } from "../lib/paid-features.js";
+import { searchSyncBehind } from "../lib/traffic-alerts.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
 import { countRows } from "../lib/db.js";
 import { latencyOverBudget, speedDigestLines } from "../lib/performance.js";
@@ -1024,6 +1025,13 @@ async function sendUrgentOpsAlerts(env) {
     });
   }
   conditions.push(...(await fixPackPriceAlerts(env)));
+  const searchBehind = await searchSyncBehind(env).catch(() => 0);
+  if (searchBehind > 0) {
+    conditions.push({
+      key: "search-sync-behind",
+      line: `${searchBehind} Search Console site(s) missed their daily traffic check. The sync is behind; raise SITES_PER_TICK or move it to the queue.`
+    });
+  }
   const slowApi = await latencyOverBudget(env);
   if (slowApi) conditions.push({ key: "latency-budget", line: slowApi });
   conditions.push(

@@ -16,7 +16,7 @@ import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 import { accessTokenFor, grantedScopes, googleConfigured, querySearchAnalytics } from "./google.js";
 import { syncGenerativeAiDays } from "./gsc-ai-sync.js";
-import { hasSubscriptionPlan } from "./paid-features.js";
+import { SUBSCRIPTION_OWNERS_SQL, hasSubscriptionPlan } from "./paid-features.js";
 import { updatesDuring, updateSummary } from "../../shared/google-updates.js";
 import { loadGoogleUpdates } from "./site-notes.js";
 import { hydrateReportRow } from "./report-data.js";
@@ -40,6 +40,7 @@ async function dueSites(env, today) {
       FROM google_site_links l JOIN google_connections c ON c.owner_email = l.owner_email AND c.status = 'active'
       LEFT JOIN traffic_alerts t ON t.owner_email = l.owner_email AND t.site = l.gsc_site_url
       WHERE l.gsc_site_url != '' AND (t.checked_on IS NULL OR t.checked_on < ?)
+        AND l.owner_email IN (${SUBSCRIPTION_OWNERS_SQL})
       ORDER BY t.checked_on IS NOT NULL, t.checked_on ASC LIMIT ?`
   )
     .bind(today, SITES_PER_TICK * 2)
@@ -319,6 +320,20 @@ async function checkSite(env, site, accessToken, now, appOrigin) {
     console.error("Traffic drop webhooks failed", error)
   );
   return "alerted";
+}
+
+export async function searchSyncBehind(env, now = Date.now()) {
+  const yesterday = pacificDate(now - 24 * 60 * 60 * 1000);
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT COUNT(DISTINCT l.owner_email || char(10) || l.gsc_site_url) AS behind
+      FROM google_site_links l JOIN google_connections c ON c.owner_email = l.owner_email AND c.status = 'active'
+      LEFT JOIN traffic_alerts t ON t.owner_email = l.owner_email AND t.site = l.gsc_site_url
+      WHERE l.gsc_site_url != '' AND (t.checked_on IS NULL OR t.checked_on < ?)
+        AND l.owner_email IN (${SUBSCRIPTION_OWNERS_SQL}) AND l.updated_at < ?`
+  )
+    .bind(yesterday, `${yesterday}T00:00:00.000Z`)
+    .first();
+  return Number(row?.behind || 0);
 }
 
 export async function runTrafficAlerts(env, now = Date.now()) {
