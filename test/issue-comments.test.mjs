@@ -299,3 +299,24 @@ test("portal discussion escapes everything it prints", () => {
   assert.ok(!html.includes("<b>T</b>"));
   assert.ok(html.includes("&lt;Agency&gt;"));
 });
+
+test("the portal discussion problem picker looks like the comment box, not a grey bold control", () => {
+  const html = portalDiscussionHtml({
+    comments: [],
+    issues: [{ id: "a", title: "Missing title" }],
+    action: "/portal/x/reports/r/comments",
+    agencyName: "Agency",
+    escape: escapeHtml
+  });
+  const rule = html.match(/\.portal-comment-form select, \.portal-comment-form textarea \{([^}]*)\}/);
+  assert.ok(rule, "select and textarea share one rule");
+  for (const decl of [
+    "background: #fff",
+    "color: inherit",
+    "font-weight: 400",
+    "border: 1px solid var(--line)",
+    "border-radius: 6px"
+  ]) {
+    assert.ok(rule[1].includes(decl), decl);
+  }
+});

@@ -15,7 +15,7 @@ import {
   sourceNote,
   withAbsoluteLogo
 } from "./white-label-report.js";
-import { clientPortalSiteHtml } from "./client-look-blocks.js";
+import { clientPortalSiteHtml, shortClientDate } from "./client-look-blocks.js";
 import { proposalPlan } from "./proposal-scope.js";
 
 export { prospectRows, rankProspects } from "./agency-prospects.js";
@@ -217,8 +217,7 @@ function nextStepHtml(proposal, booking, t, locale) {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(proposal.nextStepOn || "") ? `${proposal.nextStepOn}T12:00:00Z` : "";
   const tag = locale?.locale || t.language;
   const date = day ? formatClientDate(day, { locale: tag, timeZone: "UTC", time: false }) : "";
-  const newDate =
-    day && /^en\b/i.test(tag) ? formatClientDate(day, { locale: "en-GB", timeZone: "UTC", time: false }) : date;
+  const newDate = day ? shortClientDate(day, t.language, { year: true }) : "";
   const by = (value) => escapeHtml(t("nextStepBy", { date: value }));
   const dateLine =
     newDate === date ? by(date) : `<span class="cl-old">${by(date)}</span><span class="nl-only">${by(newDate)}</span>`;
@@ -247,7 +246,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
   const bookTag = locale?.locale || t.language;
   const bookBy =
     !proposal.answer && !String(proposal.nextStep || "").trim() && bookDay
-      ? formatClientDate(bookDay, { locale: /^en\b/i.test(bookTag) ? "en-GB" : bookTag, timeZone: "UTC", time: false })
+      ? shortClientDate(bookDay, t.language, { year: true })
       : "";
   const scoreTo = proposal.projectedScore ?? proposal.score;
   const ogScore =
@@ -286,7 +285,7 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
       <ol class="scope">${items
         .map(
           (item) =>
-            `<li><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.area)} · <span class="cl-sev">${escapeHtml(severity(item.severity))}</span>${item.scoreGain ? ` · ${e("points", { points: item.scoreGain })}` : ""}</span>${item.fix ? `<p>${escapeHtml(item.fix)}</p>` : ""}</li>`
+            `<li><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(areaLabel(item.area, t))} · <span class="cl-sev">${escapeHtml(severity(item.severity))}</span>${item.scoreGain ? ` · ${e("points", { points: item.scoreGain })}` : ""}</span>${item.fix ? `<p>${escapeHtml(item.fix)}</p>` : ""}</li>`
         )
         .join("")}</ol>
     </section>
@@ -299,6 +298,12 @@ export function proposalHtml({ proposal, branding = {}, origin = "", locale = nu
     </section>
     ${proposalFooterHtml(brand, t)}`
   });
+}
+
+function areaLabel(area, t) {
+  const key = `area_${area}`;
+  const label = t(key);
+  return label === key ? String(area || "") : label;
 }
 
 function proposalFooterHtml(brand, t) {

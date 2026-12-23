@@ -60,7 +60,7 @@ test("the new-look report top shows score, change, sections and the first fixes,
   });
   assert.match(top, /class="cl-top nl-only"/);
   assert.match(top, /−3 since 6 Dec/);
-  assert.match(top, /1 critical · 2 warnings/);
+  assert.match(top, /<span class="cl-count">1 critical ·<\/span> <span class="cl-count">2 warnings<\/span>/);
   assert.match(top, /38 pages checked, of up to 50 allowed for this audit/);
   assert.match(top, /\/blog<\/span>/);
   assert.equal(top.match(/Missing title</g)?.length, 1);
@@ -562,9 +562,32 @@ test("printed reports let long sections break between rows and show page paths",
   assert.match(print, /\.pages-table \.cl-num \{ text-align: end;/);
   assert.match(
     print,
-    /\.pages-table tbody tr:nth-last-child\(-n \+ 2\) \{ break-before: avoid; \}/,
-    "the last rows stay with the table instead of sitting alone on a page"
+    /\.pages-table tbody:is\(\.pages-lead, \.pages-tail\) \{ break-inside: avoid; \}/,
+    "the first and last two rows are kept together, which Chromium honours on a tbody but not on break-before of a tr"
   );
+  assert.doesNotMatch(print, /tr:nth-last-child/);
+  const tbodies = (count) => {
+    const pageSummaries = Array.from({ length: count }, (_, i) => ({ url: `https://a.example/p${i}`, critical: 1 }));
+    const table = buildWhiteLabelReportHtml({ report: { ...report, pageSummaries }, branding });
+    return table
+      .slice(table.indexOf('<table class="pages-table">'))
+      .split("</table>")[0]
+      .split("<tbody")
+      .slice(1)
+      .map((part) => [part.slice(0, part.indexOf(">")).trim(), part.split("<tr>").length - 1]);
+  };
+  assert.deepEqual(tbodies(9), [
+    ['class="pages-lead"', 2],
+    ["", 5],
+    ['class="pages-tail"', 2]
+  ]);
+  assert.deepEqual(tbodies(5), [
+    ['class="pages-lead"', 2],
+    ["", 1],
+    ['class="pages-tail"', 2]
+  ]);
+  assert.deepEqual(tbodies(4), [['class="pages-tail"', 4]], "a short table stays whole");
+  assert.deepEqual(tbodies(1), [['class="pages-tail"', 1]]);
   assert.match(print, /\.section-title \{ break-inside: avoid; \}/, "an eyebrow never sits alone under its page");
   assert.match(print, /\.meta-grid\.cl-history \{ grid-template-columns: repeat\(5, minmax\(0, 1fr\)\); \}/);
   const history = buildWhiteLabelReportHtml({
@@ -723,7 +746,31 @@ test("a German proposal labels the score move in markup and prices in German", (
     proposal: { title: "Plan", host: "a.example", score: 71, projectedScore: 88, items: [], priceCents: 120000 }
   });
   assert.doesNotMatch(CLIENT_LOOK_CSS, /content: "Score now/, "no English label hidden in the stylesheet");
-  assert.match(html, /<span class="nl-only cl-move-label" aria-hidden="true">Wert jetzt und nach der Arbeit<\/span>/);
+  assert.match(html, /<span class="nl-only cl-move-label" aria-hidden="true">Score jetzt und nach der Arbeit<\/span>/);
+  const booked = proposalHtml({
+    branding,
+    locale: { language: "de", locale: "de", timeZone: "Europe/Berlin" },
+    proposal: {
+      title: "Plan",
+      items: [],
+      bookingUrl: "https://cal.example/x",
+      nextStepOn: "2027-01-08"
+    },
+    now: Date.parse("2026-12-20T00:00:00Z")
+  });
+  assert.match(
+    booked,
+    /<span class="nl-only cl-book-by">[^<]*8\. Jan\. 2027<\/span>/,
+    "same short date as report and portal"
+  );
+  assert.doesNotMatch(booked, /cl-book-by">[^<]*08\.01\.2027/);
+  const stepped = proposalHtml({
+    branding,
+    locale: { language: "de", locale: "de", timeZone: "Europe/Berlin" },
+    proposal: { title: "Plan", items: [], nextStepOn: "2027-01-08" },
+    now: Date.parse("2026-12-20T00:00:00Z")
+  });
+  assert.match(stepped, /<span class="nl-only">[^<]*8\. Jan\. 2027<\/span>/);
   assert.match(html, /<strong>1\.200\s\$<\/strong>/u);
   assert.doesNotMatch(html, /\$1,200/);
   const english = proposalHtml({
@@ -734,12 +781,35 @@ test("a German proposal labels the score move in markup and prices in German", (
   assert.match(english, /<strong>\$1,200<\/strong>/);
 });
 
-test("the dead shared brief page puts the logo on the text's left edge in the new look", async () => {
+test("the dead shared brief page is a centred card like the dead report and proposal links in the new look", async () => {
   const { readFile } = await import("node:fs/promises");
   const css = await readFile(new URL("../src/pages/brief/brief-new.css", import.meta.url), "utf8");
-  const head = css.match(/:root\[data-look="new"\] \.shared-brief-gone \.shared-brief-head \{([^}]*)\}/)?.[1] || "";
-  assert.match(head, /justify-content: flex-start;/);
-  assert.match(head, /margin-top: 0;/);
+  const jsx = await readFile(new URL("../src/pages/brief/SharedBrief.jsx", import.meta.url), "utf8");
+  const rule = (selector) =>
+    css.match(new RegExp(`\n${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] || "";
+  const head = rule(':root[data-look="new"] .shared-brief-gone .shared-brief-head');
+  assert.match(head, /justify-content: center;/);
+  assert.match(head, /justify-self: center;/);
+  const card = rule(':root[data-look="new"] .shared-brief-unavailable');
+  for (const decl of [
+    "margin-inline: auto;",
+    "max-width: 400px;",
+    "border: 1px solid var(--line);",
+    "border-radius: 10px;",
+    "padding: 28px;"
+  ]) {
+    assert.ok(card.includes(decl), decl);
+  }
+  assert.doesNotMatch(card, /justify-items: start|padding: 0;/);
+  assert.match(
+    CLIENT_LOOK_CSS,
+    /> section \{ border: 1px solid var\(--line\); border-radius: 10px;[^}]*max-width: 400px; padding: 28px;/
+  );
+  const unavailable = jsx.slice(
+    jsx.indexOf('<section className="shared-brief-unavailable">'),
+    jsx.indexOf("</section>", jsx.indexOf("shared-brief-unavailable"))
+  );
+  assert.doesNotMatch(unavailable, /<a |Go to SEO Fix Kit/, "no link out to the marketing site");
 });
 
 test("a portal report without a share link prints from the cover, not from a lone button between rules", () => {
@@ -759,4 +829,28 @@ test("a portal report without a share link prints from the cover, not from a lon
   assert.match(CLIENT_LOOK_CSS, /\.cl-head-actions :is\(a, button\) \{/);
   const shared = buildWhiteLabelReportHtml({ report, branding, share: { id: "s1" } });
   assert.match(shared, /<p class="cl-head-actions nl-only print-hidden"><a href="\/r\/s1\.pdf">Download PDF<\/a><\/p>/);
+});
+
+test("German score counts and the section legend keep each count and each colour key on one line", async () => {
+  const { clientReportTopHtml } = await import("../shared/client-look-blocks.js");
+  const top = clientReportTopHtml({
+    t: clientTranslator("de"),
+    pagesScanned: 8,
+    report: {
+      score: 71,
+      summary: { critical: 2, warnings: 4, notices: 1 },
+      pageSummaries: [{ url: "https://a.example/blog/1", critical: 1 }, { url: "https://a.example/team/1" }]
+    }
+  });
+  assert.match(
+    top,
+    /<span class="cl-counts"><span class="cl-count">2 kritisch ·<\/span> <span class="cl-count">4 Warnungen ·<\/span> <span class="cl-count">1 Hinweis<\/span><\/span>/
+  );
+  assert.match(top, /<span class="cl-key-item"><i class="cl-sq cl-clean"><\/i>Keine Probleme<\/span>/);
+  assert.equal(top.match(/class="cl-key-item"/g)?.length, 4);
+  assert.match(CLIENT_LOOK_CSS, /\.cl-count \{ white-space: nowrap; \}/);
+  assert.match(
+    CLIENT_LOOK_CSS,
+    /\.cl-key-item \{ align-items: center; display: inline-flex; gap: 4px; white-space: nowrap; \}/
+  );
 });

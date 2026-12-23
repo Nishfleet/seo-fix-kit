@@ -1180,8 +1180,9 @@ test.describe("new public look", () => {
     await page.locator("#get-started").getByRole("button", { name: "Start free" }).click();
     const sent = page.locator(".access-sent");
     await expect(sent).toContainText("you@shop.example");
+    await expect(sent.locator(".access-sent-title")).toBeFocused();
     await sent.getByRole("button", { name: "Use a different email" }).click();
-    await expect(page.locator("#email")).toBeVisible();
+    await expect(page.locator("#email")).toBeFocused();
   });
 
   test("the home page's phone menu ends on the main action", async ({ page }) => {
@@ -1269,5 +1270,145 @@ test.describe("new public look", () => {
       .locator("main :is(h1, h2, h3)")
       .evaluateAll((headings) => headings.filter((heading) => heading.textContent.includes("SEO Fix Kit")).length);
     expect(names).toBe(0);
+  });
+
+  test("the case-study figure keeps its numbers whole on a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/pricing?look=new");
+    const figure = page.locator(".case-figure");
+    const box = await figure.evaluate((node) => ({
+      height: node.getBoundingClientRect().height,
+      size: parseFloat(getComputedStyle(node).fontSize),
+      overflow: node.scrollWidth > node.clientWidth + 1
+    }));
+    expect(box.height).toBeLessThan(box.size * 1.5);
+    expect(box.overflow).toBe(false);
+  });
+
+  test("closing buttons keep their labels on one line on a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    for (const path of ["/pricing", "/blog", "/tools"]) {
+      await page.goto(`${path}?look=new`);
+      const tall = await page
+        .locator(".site-cta-actions .btn")
+        .evaluateAll((buttons) => buttons.filter((button) => button.getBoundingClientRect().height > 56).length);
+      expect(tall, path).toBe(0);
+    }
+  });
+
+  test("use-case and agency pages offer their main action in the hero", async ({ page }) => {
+    for (const path of ["/small-business-seo-audit", "/agencies", "/integrations", "/proof"]) {
+      await page.goto(`${path}?look=new`);
+      const button = page.locator("main .hero-actions .btn-primary");
+      await expect(button, path).toBeVisible();
+      expect((await button.boundingBox()).y, path).toBeLessThan(900);
+    }
+  });
+
+  test("the home sign-up uses an inline error, not the browser's bubble", async ({ page }) => {
+    await page.goto("/?look=new");
+    await page.waitForFunction(() => document.querySelector(".nh") && document.querySelector("#site-nav[data-keys]"));
+    await page.locator("#get-started").getByRole("button", { name: "Start free" }).click();
+    await expect(page.locator("#email-error")).toHaveText(/Enter your email/);
+    await expect(page.locator("#email")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("#email")).toBeFocused();
+    await page.locator("#email").fill("you@");
+    await expect(page.locator("#email-error")).toHaveCount(0);
+    await page.locator("#get-started").getByRole("button", { name: "Start free" }).click();
+    await expect(page.locator("#email-error")).toHaveText(/full email/);
+  });
+
+  test("main phone links are at least 40px tall and roadmap cards are clickable as a whole", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto("/vs/semrush-site-audit?look=new");
+    const short = await page
+      .locator("main p.dot-links a")
+      .evaluateAll((links) => links.filter((link) => link.getBoundingClientRect().height < 40).length);
+    expect(short).toBe(0);
+    await page.goto("/vs?look=new");
+    const compare = page.locator(".compare-block-links a").first();
+    expect((await compare.boundingBox()).height).toBeGreaterThanOrEqual(40);
+    await page.goto("/roadmap?look=new");
+    const card = page.locator(".roadmap-item:has(> a)").first();
+    const box = await card.boundingBox();
+    await page.mouse.click(box.x + box.width - 10, box.y + 10);
+    await expect(page).toHaveURL(/\/(integrations|changelog)/);
+  });
+
+  test("API docs list the core audit endpoints before the Looker ones", async ({ page }) => {
+    await page.goto("/docs/api?look=new");
+    const ids = await page.locator("#tag-audits .api-op").evaluateAll((ops) => ops.map((op) => op.id));
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids[0]).not.toMatch(/Looker/);
+  });
+
+  test("cards use one radius scale and support and legal pages label their hero", async ({ page }) => {
+    await page.goto("/tools/redirect-checker?look=new");
+    const radii = await page
+      .locator("main :is(.tool-card, .tool-panel)")
+      .evaluateAll((nodes) => [...new Set(nodes.map((node) => getComputedStyle(node).borderTopLeftRadius))]);
+    expect(radii.every((radius) => ["8px", "12px"].includes(radius))).toBe(true);
+    for (const [path, label] of [
+      ["/support", "Support"],
+      ["/terms", "Legal"]
+    ]) {
+      await page.goto(`${path}?look=new`);
+      await expect(page.locator("main h1").locator("xpath=preceding-sibling::p[1]")).toHaveText(label);
+    }
+  });
+
+  test.describe("failed requests", () => {
+    test.use({ allowFailedRequests: true });
+
+    test("a server-side check error lands in view under the field, not under the header", async ({ page }) => {
+      await page.route("**/api/public-check", (route) =>
+        route.fulfill({
+          status: 400,
+          json: { error: "This URL points at a private or internal address and cannot be checked." }
+        })
+      );
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto("/check?look=new");
+        await page.locator("#url-input").fill("http://192.168.0.1");
+        await page.locator("#url-input").press("Enter");
+        const error = page.locator("#url-field-error");
+        await expect(error).toContainText("private or internal");
+        await expect(page.locator("#url-input")).toBeFocused();
+        await page.waitForTimeout(700);
+        const spots = await page.evaluate(() => ({
+          header: document.querySelector(".site-header").getBoundingClientRect().bottom,
+          input: document.querySelector("#url-input").getBoundingClientRect().top,
+          error: document.querySelector("#url-field-error").getBoundingClientRect().bottom
+        }));
+        expect(spots.input).toBeGreaterThanOrEqual(spots.header);
+        expect(spots.error).toBeLessThanOrEqual(800);
+      }
+    });
+
+    test("a failed redirect check shows its error once, under the field, and says it is checking", async ({ page }) => {
+      let release;
+      const held = new Promise((resolve) => (release = resolve));
+      await page.route("**/api/tools/live", async (route) => {
+        await held;
+        await route.fulfill({ status: 400, json: { error: "Enter a full URL, like https://example.com/page." } });
+      });
+      await page.goto("/tools/redirect-checker?look=new");
+      const button = page.locator("[data-tool-run]");
+      await button.click();
+      await expect(button).toHaveText("Checking…");
+      release();
+      const error = page.locator(".tool-field-error");
+      await expect(error).toBeVisible();
+      await expect(button).toHaveText(/^Check/);
+      expect(await error.evaluate((node) => getComputedStyle(node).color)).not.toBe(
+        await page
+          .locator("main p")
+          .first()
+          .evaluate((node) => getComputedStyle(node).color)
+      );
+      await expect(page.locator(".tool-status")).toHaveText("Ready to check");
+      await expect(page.locator(".tool-notes .note-error")).toHaveCount(0);
+    });
   });
 });
