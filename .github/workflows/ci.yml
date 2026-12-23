@@ -280,7 +280,9 @@ jobs:
   # Deploy on merge (fleet-ops#8615). Deploys with cf, because wrangler refuses a
   # project built for cf (seo-fix-kit#234). Same shape as Nishfleet/drive deploy-production.yml.
   deploy:
-    if: github.event_name == 'push'
+    # !cancelled() is needed: without it GitHub skips this job whenever any job behind check was
+    # skipped, and e2e-changed always is on main.
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.check.result == 'success' }}
     needs: [check]
     runs-on: ubuntu-latest
     environment: production
