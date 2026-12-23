@@ -127,7 +127,7 @@ const trimCut = (text) => text.replace(/[\s.\-_+]+$/, "");
 /**
  * A long email cut in the middle with one ellipsis and no gap after it, so it still reads as one address:
  * "dana.okonkwo-har…@northwind-digital-agency.co". The domain is only cut once the name is down to `localChars`,
- * and then it keeps its last label: "@northwind-dig….co".
+ * and then it keeps its last label and ends on a whole word where one is close: "@northwind-digital….co".
  * @param {string} email
  * @param {number} localChars characters of the name to keep
  * @param {number} [domainChars] characters of the domain (after the @) to keep
@@ -142,18 +142,21 @@ export function shortEmail(email, localChars, domainChars = Infinity) {
   if (domain.length <= domainChars) return `${name}@${domain}`;
   const dot = domain.lastIndexOf(".");
   const tail = dot > 0 ? domain.slice(dot) : "";
-  const head = trimCut(domain.slice(0, Math.max(1, domainChars - tail.length)));
+  const cut = domain.slice(0, Math.max(1, domainChars - tail.length));
+  const word = Math.max(cut.lastIndexOf("-"), cut.lastIndexOf("."));
+  const head = trimCut(/[-.]/.test(domain[cut.length] || "") || word < cut.length * 0.6 ? cut : cut.slice(0, word));
   return `${name}@${head}…${tail}`;
 }
 
 /**
  * The longest `shortEmail` that fits, given a test for whether a candidate fits. The name gives way first, down to
- * `minLocal` characters, so the @domain that tells accounts apart stays whole; only then the domain, then the name.
+ * `minLocal` characters, so the @domain that tells accounts apart stays whole; then the domain's middle, keeping its
+ * TLD, so a long domain never leaves the person only a few letters of their name; and only then the name again.
  * @param {string} email
  * @param {(text: string) => boolean} fits
  * @param {number} [minLocal]
  */
-export function fitEmail(email, fits, minLocal = 6) {
+export function fitEmail(email, fits, minLocal = 12) {
   const value = String(email || "");
   if (fits(value)) return value;
   const at = value.lastIndexOf("@");

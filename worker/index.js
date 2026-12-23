@@ -20,7 +20,7 @@ import {
 } from "./lib/http.js";
 import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
-import { shellWithSummary, STREAMED_PAGES, wantsInlineSummary } from "./lib/beta-shell.js";
+import { shellWithSummary, STREAMED_PAGES, wantsInlineSummary, withPendingConnect } from "./lib/beta-shell.js";
 import { isSafeUuid } from "./lib/text.js";
 import { apiRateLimits, rateLimitHeaders } from "./lib/api-key-caps.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
@@ -2471,16 +2471,39 @@ for (const path of [
   app.get(path, redirectTo("/beta", 302));
 }
 
+/** @param {any} c @returns {Promise<string | null>} the app a pending connect names, "" when none is pending, or null off the connect page. */
+async function pendingConnectApp(c) {
+  if (new URL(c.req.url).pathname !== "/beta/connect-ai") return null;
+  return mcpOAuth
+    .pendingAuthorize(c.req.raw, c.env)
+    .then((response) => response.json())
+    .then((payload) => (payload?.pending ? String(payload.app || "") : ""))
+    .catch(() => "");
+}
+
 async function betaShell(c) {
   const shell = c.env.ASSETS.fetch(new Request(new URL("/beta-shell", c.req.url), c.req.raw));
-  if (!wantsInlineSummary(c.req.raw)) return withPrivateHeaders(await shell);
+  const connectingApp = await pendingConnectApp(c);
+  const named = (html) => (connectingApp === null ? html : withPendingConnect(html, connectingApp));
+  if (!wantsInlineSummary(c.req.raw)) {
+    const page = withPrivateHeaders(await shell);
+    if (
+      connectingApp === null ||
+      page.status !== 200 ||
+      !(page.headers.get("content-type") || "").includes("text/html")
+    )
+      return page;
+    const headers = new Headers(page.headers);
+    headers.delete("content-length");
+    return new Response(named(await page.text()), { status: page.status, statusText: page.statusText, headers });
+  }
   const summary = account
     .getAccountSummary(c.req.raw, c.env, executionContext(c))
     .then(async (response) => ({ status: response.status, text: await response.text() }));
   const page = withPrivateHeaders(await shell);
   if (page.status !== 200 || !(page.headers.get("content-type") || "").includes("text/html")) return page;
   return shellWithSummary(page, summary, {
-    rewrite: (html) => withLiveReportDomainClaims(withLiveCmsClaims(html, c.env), c.env)
+    rewrite: (html) => named(withLiveReportDomainClaims(withLiveCmsClaims(html, c.env), c.env))
   });
 }
 app.get("/beta", betaShell);

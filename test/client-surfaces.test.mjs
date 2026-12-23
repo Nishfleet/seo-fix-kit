@@ -73,10 +73,16 @@ test("the extension's page checks count in whole sentences: one link is, two lin
   assert.ok(pageChecks({ ...facts, images: 1 }).some((c) => c.label === "The only image has no alt text"));
 });
 
-test("a long email is cut once in the middle, keeps its @domain, and gives the domain a cut only when it must", () => {
+test("a long email is cut in the middle, keeps its @domain whole while the name can spare it, then cuts the domain before the name drops under 12", () => {
   const email = "dana.okonkwo-hargreaves-whitfield-lee@northwind-digital-agency.co";
   assert.equal(shortEmail(email, 16), "dana.okonkwo-har…@northwind-digital-agency.co");
-  assert.equal(shortEmail(email, 12, 16), "dana.okonkwo…@northwind-dig….co");
+  assert.equal(shortEmail(email, 12, 16), "dana.okonkwo…@northwind….co", "the domain ends on a whole word");
+  assert.equal(shortEmail(email, 12, 22), "dana.okonkwo…@northwind-digital….co");
+  assert.equal(
+    shortEmail("dana@northwinddigitalagency.co", 12, 18),
+    "dana@northwinddigita….co",
+    "no word boundary close by"
+  );
   assert.equal(shortEmail("short@acme.example", 12), "short@acme.example");
   assert.equal(shortEmail("no-at-sign-at-all-here", 8), "no-at-si…");
   assert.equal(
@@ -84,12 +90,17 @@ test("a long email is cut once in the middle, keeps its @domain, and gives the d
     email
   );
   assert.equal(
-    fitEmail(email, (text) => text.length <= 40),
-    "dana.okonkw…@northwind-digital-agency.co"
+    fitEmail(email, (text) => text.length <= 44),
+    "dana.okonkwo-ha…@northwind-digital-agency.co"
+  );
+  assert.equal(
+    fitEmail(email, (text) => text.length <= 37),
+    "dana.okonkwo…@northwind-digital….co",
+    "a long domain gives way before the name drops under 12 characters"
   );
   assert.equal(
     fitEmail(email, (text) => text.length <= 30),
-    "dana.o…@northwind-digital….co"
+    "dana.okonkwo…@northwind….co"
   );
   for (const max of [12, 20, 28, 36, 44, 52, 60]) {
     const fitted = fitEmail(email, (text) => text.length <= max);
@@ -236,7 +247,7 @@ async function overflowing(page) {
   });
 }
 
-test("a long account email never widens the popup: the name is cut, the @domain stays and Disconnect stays in view", async () => {
+test("a long account email never widens the popup: the name keeps 12 letters, the domain keeps its start and TLD, and Disconnect stays in view", async () => {
   assert.ok(LONG_EMAIL.length >= 60);
   const browser = await chromium.launch();
   try {
@@ -275,10 +286,14 @@ test("a long account email never widens the popup: the name is cut, the @domain 
     assert.equal(await email.locator(".sr-only").textContent(), `Signed in as ${LONG_EMAIL}`);
     const shown = page.locator(".account-email-text");
     const text = await shown.textContent();
-    assert.match(text, /^owner[^…@]*…@acme-widgets-example\.com$/, `one middle cut, the @domain whole: ${text}`);
+    assert.match(
+      text,
+      /^owner-with-a[^…@]*…@acme-widgets[^@…]*(…\.com|-example\.com)$/,
+      `at least 12 letters of the name, the domain's start and its TLD: ${text}`
+    );
     assert.ok(
       await shown.evaluate((node) => node.scrollWidth <= node.clientWidth),
-      "the cut text fits, so no second ellipsis and no gap after the first"
+      "the cut text fits, so the browser adds no ellipsis of its own and no gap after ours"
     );
     const findingIcons = await page
       .locator("#account .check")
@@ -580,6 +595,14 @@ test("the Docs sidebar turns Apps Script's own errors into plain words and keeps
         "We're sorry, a server error occurred. Please wait a bit and try again.",
         "Google Docs had a hiccup. Try again in a minute."
       ],
+      [
+        "Exceeded maximum execution time",
+        "This check took too long for Google Docs. Try a shorter document or run it again."
+      ],
+      [
+        "Exception: Exceeded maximum execution time",
+        "This check took too long for Google Docs. Try a shorter document or run it again."
+      ],
       ["TypeError: Cannot read properties of undefined (reading 'score')", "Something went wrong. Try again."],
       ['ReferenceError: draftHtml is not defined (line 120, file "Code")', "Something went wrong. Try again."],
       ["Exception: ", "Something went wrong. Try again."],
@@ -818,6 +841,52 @@ test("the popup's live check gives a missing description and a missing H1 the sa
     assert.ok(severity, `the audit engine still has "${audit}"`);
     assert.equal(checks.find((check) => check.label === live)?.status, popupStatus[severity], `${live} is ${severity}`);
   }
+});
+
+test("the popup calls an empty meta description empty, with the same severity as a missing one", () => {
+  const base = {
+    url: "https://acme.example/",
+    title: "Acme widgets for small workshops",
+    titleCount: 1,
+    descriptionCount: 1,
+    robots: "",
+    xRobotsTag: "",
+    robotsTxt: null,
+    canonical: "https://acme.example/",
+    canonicalCount: 1,
+    lang: "en",
+    viewport: true,
+    h1: ["Acme"],
+    h2Count: 2,
+    hreflang: [],
+    ogTitle: "a",
+    ogImage: "b",
+    schemaTypes: [],
+    schemaErrors: 0,
+    words: 400,
+    links: 4,
+    internalLinks: 4,
+    nofollowInternal: 0,
+    images: 0,
+    imagesWithoutAlt: 0
+  };
+  const missing = pageChecks({ ...base, description: null, descriptionCount: 0 }).find((check) =>
+    /meta description/i.test(check.label)
+  );
+  for (const description of ["", "   "]) {
+    const labels = pageChecks({ ...base, description }).map((check) => check.label);
+    assert.ok(labels.includes("Meta description is empty"), JSON.stringify(labels));
+    assert.ok(
+      !labels.some((label) => /only \d+ characters?/.test(label) && /description/i.test(label)),
+      "never only 0"
+    );
+    const empty = pageChecks({ ...base, description }).find((check) => check.label === "Meta description is empty");
+    assert.equal(empty.status, missing.status, "the engine treats empty like missing");
+  }
+  assert.equal(
+    pageChecks({ ...base, description: "Short one." }).find((check) => /description/.test(check.label))?.label,
+    "Meta description is only 10 characters"
+  );
 });
 
 test("the WordPress dashboard widget says there is no Search Console data yet instead of showing zeros", (t) => {

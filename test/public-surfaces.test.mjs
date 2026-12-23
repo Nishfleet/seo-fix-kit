@@ -16,6 +16,7 @@ import {
 import { badgeSvg, scoreCardHost, scoreCardHtml } from "../worker/routes/badges.js";
 import { friendlyCheckError } from "../worker/routes/public-check.js";
 import { plainPageHtml } from "../worker/lib/plain-page.js";
+import { withPendingConnect } from "../worker/lib/beta-shell.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -603,9 +604,30 @@ test("the widget's wrong field keeps its red border while it has focus, with a f
   }
 });
 
+const decodeAttribute = (value) =>
+  value.replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" })[name]);
+const connectAttribute = (html) => {
+  const found = html.match(/<html\b[^>]* data-connect="([^"]*)"/);
+  return found ? decodeAttribute(found[1]) : null;
+};
+
 test("signing in partway through an app or extension connect names what is being connected", async () => {
   const db = createTestD1();
-  const env = { WAITLIST_DB: db };
+  const shellHtml =
+    '<!doctype html><html><head><title>SEO Fix Kit</title></head><body><div id="root"></div></body></html>';
+  const env = {
+    WAITLIST_DB: db,
+    ASSETS: {
+      fetch: async () => new Response(shellHtml, { headers: { "content-type": "text/html; charset=utf-8" } })
+    }
+  };
+  const served = async (cookie, path = "/beta/connect-ai") => {
+    const response = await app.fetch(new Request(`${ORIGIN}${path}`, { headers: cookie ? { cookie } : {} }), env, ctx);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("cache-control"), /no-store/, "the name is never cached for someone else");
+    const html = await response.text();
+    return { html, app: connectAttribute(html) };
+  };
   const register = async (name, uri) => {
     const response = await app.fetch(
       new Request(`${ORIGIN}/oauth/register`, {
@@ -639,7 +661,9 @@ test("signing in partway through an app or extension connect names what is being
       ctx
     );
     assert.equal(pending.headers.get("cache-control"), "no-store");
-    return (await pending.json()).app;
+    const { app: name } = await pending.json();
+    assert.equal((await served(cookie)).app, name, "the page's first paint already has the same name");
+    return name;
   };
   const claude = "https://claude.ai/api/mcp/auth_callback";
   assert.equal(await named(await register("Claude", claude), claude), "Claude");
@@ -670,6 +694,21 @@ test("signing in partway through an app or extension connect names what is being
   assert.deepEqual(await empty(), { pending: false, app: "" }, "no pending request, no name");
   assert.deepEqual(await empty("sfk_mcp_oauth=client_id%3Dmcp_nope"), { pending: false, app: "" });
   assert.deepEqual(await empty("sfk_mcp_oauth=<b>Totally Official</b>"), { pending: false, app: "" });
+
+  assert.equal(
+    await named(await register(`Acme "Agent" & Co's $& tool`, claude), claude),
+    `Acme "Agent" & Co's $& tool`
+  );
+  const hostile = `"><script>alert(1)</script><x a='$&`;
+  const injected = withPendingConnect(shellHtml, hostile);
+  assert.equal(injected.match(/<script/g), null, "a name can't close the attribute or open a script");
+  assert.equal(connectAttribute(injected), hostile, "and it reads back exactly");
+  assert.equal((await served()).app, "", "no pending connect: the page says so on first paint");
+  assert.equal((await served("sfk_mcp_oauth=client_id%3Dmcp_nope")).app, "");
+  const spoofed = await served("", "/beta/connect-ai?app=Evil%20Corp");
+  assert.equal(spoofed.app, "");
+  assert.doesNotMatch(spoofed.html, /Evil Corp/);
+  assert.equal((await served("", "/beta")).html, shellHtml, "other workspace pages are left alone");
 });
 
 test("the connect flow keeps one mark: the plain pages draw the favicon's green tile, and connect sign-in shows it", () => {
