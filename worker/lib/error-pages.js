@@ -51,11 +51,16 @@ export function wantsJsonNotFound(request) {
   return acceptQuality(accept, ["application/json"]) > 0 && !isPageRequest(request);
 }
 
+/** @description A short random reference a customer can quote, for errors that have no request to name them. */
+export function newReference() {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export function requestReference(request) {
   const ray = (request.headers.get("cf-ray") || "").trim();
   if (/^[A-Za-z0-9-]{8,64}$/.test(ray)) return ray;
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return newReference();
 }
 
 /** @param {Request} request @param {{ error: string, code: string }} body @param {number} status @param {string} [reference] */
@@ -104,7 +109,14 @@ const DEFAULT_RETRY_AFTER = 600;
 export const MAINTENANCE_MESSAGE =
   "SEO Fix Kit is down for planned maintenance. Try again in a few minutes, or see https://seofixkit.com/status.";
 
-const MAINTENANCE_OPEN_PATHS = new Set(["/status", "/status/feed.xml", "/api/status", "/api/health", "/robots.txt"]);
+const MAINTENANCE_OPEN_PATHS = new Set([
+  "/status",
+  "/status/feed.xml",
+  "/api/status",
+  "/api/health",
+  "/api/health/cron",
+  "/robots.txt"
+]);
 const STATIC_FILE = /^\/(?:(?:assets|fonts|brand|tour)\/.+|[\w.-]+\.(?:css|js|svg|png|ico|webmanifest|woff2))$/;
 
 /** @param {{ MAINTENANCE_MODE?: string } | undefined} env */

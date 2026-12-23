@@ -160,7 +160,9 @@ export function buildHomeDigest(report, previous = null, delta = null) {
   const earlier = previous?.id ? previous : null;
   return {
     toFix: countToFix(report),
-    fixNext: fixNextList(report),
+    toFixBefore: earlier ? countToFix(earlier) : null,
+    fixNext: fixNextList(report, Infinity),
+    fixNextComplete: true,
     gains: planGains(report),
     pageStates: pageStates(report, earlier),
     topLosers: topLosers(report),

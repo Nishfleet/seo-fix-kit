@@ -66,6 +66,8 @@ const WEBHOOK_RETRY_DELAYS_MINUTES = [1, 5, 30, 120, 720];
 const WEBHOOK_PENDING_STALE_MINUTES = 5;
 const WEBHOOK_RETRIES_PER_TICK = 25;
 const WEBHOOK_RETRY_CONCURRENCY = 5;
+const WEBHOOK_FANOUT_CONCURRENCY = 8;
+const WEBHOOK_FANOUT_BUDGET_MS = 20_000;
 
 function webhookRetryPlan(attempts, nowMs = Date.now()) {
   const delay = WEBHOOK_RETRY_DELAYS_MINUTES[Math.max(Number(attempts) || 0, 1) - 1];
@@ -186,6 +188,8 @@ async function deliverWebhookRows(env, ownerEmail, eventType, data, options) {
       webhookCoversSite(row, site, eventType) &&
       !options.skipWebhook?.(row)
   );
+  const deadline = Date.now() + Math.max(Number(options.fanOutBudgetMs || WEBHOOK_FANOUT_BUDGET_MS), 1000);
+  const queued = [];
   for (const webhook of webhooks) {
     const now = new Date().toISOString();
     const payload = { id: crypto.randomUUID(), event: eventType, created_at: now, data };
@@ -212,15 +216,33 @@ async function deliverWebhookRows(env, ownerEmail, eventType, data, options) {
         now
       )
       .run();
-    const delivery = await attemptDelivery(env, webhook, eventType, data, body, options);
-    if (truncated && delivery.status !== "delivered" && delivery.retryable !== false) {
-      await env.REPORTS?.put(webhookPayloadKey(eventId), body).catch((error) =>
-        console.error("Webhook payload was not kept for retry", eventId, error)
-      );
-    }
-    await recordDeliveryOutcome(env, { eventId, webhookId: webhook.id, delivery, attempts: 0 });
+    queued.push({ webhook, eventId, body, truncated });
   }
+  await runBounded(queued, WEBHOOK_FANOUT_CONCURRENCY, async ({ webhook, eventId, body, truncated }) => {
+    try {
+      if (Date.now() >= deadline) {
+        if (truncated) await keepPayloadForRetry(env, eventId, body);
+        await env.WAITLIST_DB.prepare(
+          `UPDATE api_webhook_events SET status = 'retrying', next_attempt_at = ? WHERE id = ? AND status = 'pending'`
+        )
+          .bind(new Date().toISOString(), eventId)
+          .run();
+        return;
+      }
+      const delivery = await attemptDelivery(env, webhook, eventType, data, body, options);
+      if (truncated && delivery.status !== "delivered" && delivery.retryable !== false)
+        await keepPayloadForRetry(env, eventId, body);
+      await recordDeliveryOutcome(env, { eventId, webhookId: webhook.id, delivery, attempts: 0 });
+    } catch (error) {
+      console.error("Webhook delivery was not recorded", eventId, error);
+    }
+  });
 }
+
+const keepPayloadForRetry = (env, eventId, body) =>
+  env.REPORTS?.put(webhookPayloadKey(eventId), body).catch((error) =>
+    console.error("Webhook payload was not kept for retry", eventId, error)
+  );
 
 async function retryPayloadBody(env, row) {
   const stored = parseJson(row.payload_json, null);

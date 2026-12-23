@@ -2,6 +2,8 @@ import { cleanText } from "./text.js";
 import { pathLabel } from "./url.js";
 
 const MAX_CONTENT_PAIR_CHECKS = 250;
+/** @description Edges a report shows; the graph keeps no more, and counts the rest. */
+const MAX_GRAPH_EDGES_KEPT = 200;
 const DUPLICATE_CONTENT_THRESHOLD = 0.82;
 const SEMANTIC_DUPLICATE_THRESHOLD = 0.85;
 const OFF_TOPIC_THRESHOLD = 0.04;
@@ -56,7 +58,9 @@ const PARAMETER_RISK_NAMES = new Set([
 ]);
 
 export function buildCrawlIntelligence(report = {}, crawlInventory = {}) {
-  const pages = (report.pages || []).map((page) => pageRow(page, report.url || report.origin || ""));
+  const startUrl = report.url || report.origin || "";
+  const linkRow = sharedLinkRows();
+  const pages = (report.pages || []).map((page) => pageRow(page, startUrl, linkRow));
   if (!pages.length) {
     return { status: "skipped", source: "rendered-crawl-graph", summary: { crawledPages: 0 }, repairOpportunities: [] };
   }
@@ -65,8 +69,9 @@ export function buildCrawlIntelligence(report = {}, crawlInventory = {}) {
   const duplicateTitles = duplicateGroups(pages, "title");
   const duplicateDescriptions = duplicateGroups(pages, "description");
   const duplicateH1s = duplicateGroups(pages, "h1");
-  const duplicateContentPairs = contentSimilarityPairs(pages);
-  const { semanticDuplicatePairs, offTopicPages } = semanticChecks(pages, duplicateContentPairs);
+  const candidates = contentCandidates(pages, report.pages || []);
+  const duplicateContentPairs = contentSimilarityPairs(candidates);
+  const { semanticDuplicatePairs, offTopicPages } = semanticChecks(candidates, duplicateContentPairs);
   const cannibalizationGroups = keywordCannibalizationGroups(pages);
   const parameterizedLinks = parameterLinks(pages);
   const orphanInventoryCandidates = inventoryOrphanCandidates(crawlInventory, graph);
@@ -93,7 +98,7 @@ export function buildCrawlIntelligence(report = {}, crawlInventory = {}) {
         inboundLinks: graph.inboundCount.get(page.key) || 0,
         outboundInternalLinks: graph.outboundCount.get(page.key) || 0
       })),
-      edges: graph.edges.slice(0, 200)
+      edges: graph.edges
     },
     orphanInventoryCandidates,
     lowInboundPages,
@@ -110,7 +115,7 @@ export function buildCrawlIntelligence(report = {}, crawlInventory = {}) {
   const repairOpportunities = crawlIntelligenceRepairs(checks, crawlInventory);
   const summary = {
     crawledPages: pages.length,
-    linkedEdges: graph.edges.length,
+    linkedEdges: graph.edgeCount,
     maxDepth: maxNumber([...graph.depth.values()]),
     averageInboundLinks: average([...graph.inboundCount.values()]),
     orphanInventoryCandidates: orphanInventoryCandidates.length,
@@ -178,17 +183,52 @@ export function crawlIntelligenceSummaryCopy(audit = {}) {
   return `${summary.linkedEdges || 0} internal links across ${summary.crawledPages || 0} pages. ${summary.orphanInventoryCandidates || 0} sitemap pages with no links to them, ${summary.duplicateContentPairs || 0} near-duplicate page pairs, ${summary.cannibalizationGroups || 0} groups of pages competing for the same search.`;
 }
 
-function pageRow(page = {}, startUrl = "") {
+/** @description The pages whose text is compared for duplicates: the first MAX_CONTENT_PAIR_CHECKS with at least 40 words that count. Only these get a fingerprint, so a 1,000-page crawl doesn't tokenise every page's text at once. */
+function contentCandidates(rows = [], pages = []) {
+  const candidates = [];
+  for (let index = 0; index < rows.length && candidates.length < MAX_CONTENT_PAIR_CHECKS; index += 1) {
+    const page = pages[index] || {};
+    const text = cleanText(page.rendered?.bodyText || page.static?.bodyText || "", 6000);
+    const fingerprint = contentFingerprint(text);
+    if (fingerprint.tokens.length >= 40) candidates.push({ ...rows[index], fingerprint });
+  }
+  return candidates;
+}
+
+/** @description One `{ href, text }` row per distinct link for the whole crawl, so the header and footer links on every page are built once. */
+function sharedLinkRows() {
+  const hrefs = new Map();
+  const rows = new Map();
+  return (link, base) => {
+    const raw = link.href || "";
+    const hrefKey = `${base}\n${raw}`;
+    let href = hrefs.get(hrefKey);
+    if (href === undefined) {
+      href = normalizeUrl(raw, base);
+      hrefs.set(hrefKey, href);
+    }
+    if (!href) return null;
+    const text = cleanText(link.text || "", 120);
+    const rowKey = `${href}\n${text}`;
+    let row = rows.get(rowKey);
+    if (!row) {
+      row = Object.freeze({ href, text });
+      rows.set(rowKey, row);
+    }
+    return row;
+  };
+}
+
+function pageRow(page = {}, startUrl = "", linkRow = sharedLinkRows()) {
   const rendered = page.rendered || {};
   const fallback = page.static || {};
   const url = rendered.finalUrl || page.finalUrl || page.url || "";
   const title = cleanText(rendered.title || fallback.title || "", 180);
   const h1 = cleanText(rendered.h1s?.[0] || fallback.h1s?.[0] || "", 180);
   const description = cleanText(rendered.description || fallback.description || "", 260);
-  const bodyText = cleanText(rendered.bodyText || fallback.bodyText || "", 6000);
   const links = (rendered.internalLinks || fallback.internalLinks || [])
-    .map((link) => ({ href: normalizeUrl(link.href || "", startUrl || url), text: cleanText(link.text || "", 120) }))
-    .filter((link) => link.href);
+    .map((link) => linkRow(link, startUrl || url))
+    .filter(Boolean);
   return {
     url,
     key: canonicalKey(url),
@@ -199,8 +239,6 @@ function pageRow(page = {}, startUrl = "") {
     canonical: rendered.canonical || fallback.canonical || "",
     robots: rendered.robots || fallback.robots || "",
     wordCount: Number(rendered.wordCount || fallback.wordCount || 0),
-    bodyText,
-    fingerprint: contentFingerprint(bodyText),
     primaryKeyword: primaryKeyword(title || h1 || pathLabel(url)),
     links
   };
@@ -212,14 +250,19 @@ function buildGraph(pages = [], startUrl = "") {
   const inboundCount = new Map(pages.map((page) => [page.key, 0]));
   const outboundCount = new Map(pages.map((page) => [page.key, 0]));
   const adjacency = new Map(pages.map((page) => [page.key, []]));
+  const keyOf = memoizedBy(canonicalKey);
   const edges = [];
+  const linkedTargets = new Set();
+  let edgeCount = 0;
 
   for (const page of pages) {
     for (const link of page.links) {
-      const targetKey = canonicalKey(link.href);
+      const targetKey = keyOf(link.href);
       if (!pageKeys.has(targetKey)) continue;
       if (targetKey === page.key) continue;
-      edges.push({ from: page.url, to: link.href, text: link.text });
+      edgeCount += 1;
+      linkedTargets.add(targetKey);
+      if (edges.length < MAX_GRAPH_EDGES_KEPT) edges.push({ from: page.url, to: link.href, text: link.text });
       adjacency.get(page.key).push(targetKey);
       inboundCount.set(targetKey, (inboundCount.get(targetKey) || 0) + 1);
       outboundCount.set(page.key, (outboundCount.get(page.key) || 0) + 1);
@@ -227,17 +270,30 @@ function buildGraph(pages = [], startUrl = "") {
   }
 
   const depth = new Map();
-  const queue = [{ key: pageKeys.has(startKey) ? startKey : pages[0]?.key, depth: 0 }].filter((item) => item.key);
-  while (queue.length) {
-    const current = queue.shift();
-    if (depth.has(current.key)) continue;
-    depth.set(current.key, current.depth);
-    for (const nextKey of adjacency.get(current.key) || []) {
-      if (!depth.has(nextKey)) queue.push({ key: nextKey, depth: current.depth + 1 });
+  const first = pageKeys.has(startKey) ? startKey : pages[0]?.key;
+  const queue = first ? [first] : [];
+  if (first) depth.set(first, 0);
+  for (let head = 0; head < queue.length; head += 1) {
+    const key = queue[head];
+    for (const nextKey of adjacency.get(key) || []) {
+      if (depth.has(nextKey)) continue;
+      depth.set(nextKey, depth.get(key) + 1);
+      queue.push(nextKey);
     }
   }
 
-  return { edges, inboundCount, outboundCount, adjacency, depth };
+  return { edges, edgeCount, linkedTargets, inboundCount, outboundCount, adjacency, depth };
+}
+
+/** @description `fn` remembering its answer for each argument, for the same few thousand links seen on every page. */
+function memoizedBy(fn) {
+  const known = new Map();
+  return (value) => {
+    if (known.has(value)) return known.get(value);
+    const answer = fn(value);
+    known.set(value, answer);
+    return answer;
+  };
 }
 
 function duplicateGroups(pages = [], field = "") {
@@ -256,8 +312,7 @@ function duplicateGroups(pages = [], field = "") {
     .slice(0, 10);
 }
 
-function contentSimilarityPairs(pages = []) {
-  const candidates = pages.filter((page) => page.fingerprint.tokens.length >= 40).slice(0, MAX_CONTENT_PAIR_CHECKS);
+function contentSimilarityPairs(candidates = []) {
   const pairs = [];
   for (let leftIndex = 0; leftIndex < candidates.length; leftIndex += 1) {
     for (let rightIndex = leftIndex + 1; rightIndex < candidates.length; rightIndex += 1) {
@@ -304,8 +359,7 @@ export function cosine(left = new Map(), right = new Map()) {
   return sum;
 }
 
-function semanticChecks(pages = [], lexicalPairs = []) {
-  const candidates = pages.filter((page) => page.fingerprint.tokens.length >= 40).slice(0, MAX_CONTENT_PAIR_CHECKS);
+function semanticChecks(candidates = [], lexicalPairs = []) {
   if (candidates.length < 2) return { semanticDuplicatePairs: [], offTopicPages: [] };
   const vectors = tfidfVectors(candidates.map((page) => page.fingerprint.tokens));
   const lexical = new Set(lexicalPairs.map((pair) => [pair.left.url, pair.right.url].sort().join(" ")));
@@ -383,7 +437,7 @@ function parameterLinks(pages = []) {
 
 function inventoryOrphanCandidates(crawlInventory = {}, graph = {}) {
   if (!["ready", "empty"].includes(crawlInventory.status)) return [];
-  const linkedTargets = new Set((graph.edges || []).map((edge) => canonicalKey(edge.to)));
+  const linkedTargets = graph.linkedTargets || new Set((graph.edges || []).map((edge) => canonicalKey(edge.to)));
   const crawlNodes = new Set([...(graph.inboundCount?.keys?.() || [])]);
   return (crawlInventory.sampleUrls || [])
     .map((item) => ({ url: item.url || "", label: pathLabel(item.url || ""), lastmod: item.lastmod || "" }))
