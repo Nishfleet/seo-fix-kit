@@ -214,6 +214,12 @@ function fakeGitHub(url, options) {
   const repo = { id: 4242, full_name: "acme/widgets-site", default_branch: "main", permissions: { push: true } };
   const replies = {
     "POST github.com/login/oauth/access_token": { access_token: "e2e-user-token" },
+    "GET api.github.com/user": { id: 4343, login: "acme-dev" },
+    "GET api.github.com/repos/acme/widgets-site/collaborators/acme-dev/permission": {
+      permission: "write",
+      role_name: "write",
+      user: { id: 4343, login: "acme-dev" }
+    },
     "GET api.github.com/user/installations": { installations: [{ id: 77, account: { login: "acme" } }] },
     "GET api.github.com/user/installations/77/repositories": { repositories: [repo] },
     "POST api.github.com/app/installations/77/access_tokens": { token: "e2e-repo-token" },
