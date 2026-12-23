@@ -17,6 +17,9 @@ export function englishFor(locale = "") {
 /** @param {{ locale?: string } | undefined} t */
 export const emailLocale = (t) => t?.locale || "en-US";
 
+/** @param {{ locale?: string } | undefined} t */
+export const emailDateLocale = (t) => t?.locale || "en-GB";
+
 /** @param {(t: ((text: string) => string) & { locale?: string }) => any} build
  * @param {Record<string, string> | null | undefined} dictionary
  * @param {string} [language]

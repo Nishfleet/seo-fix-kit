@@ -7,7 +7,7 @@ import {
   emailSubheading,
   emailText
 } from "../../shared/email-layout.js";
-import { dictionaryFor, localizeEmail, recipientLanguage, same } from "./email-language.js";
+import { dictionaryFor, emailDateLocale, localizeEmail, recipientLanguage, same } from "./email-language.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
 
 const ROLE_LEADS = {
@@ -16,8 +16,15 @@ const ROLE_LEADS = {
   viewer: "You can now read every report and its proof in this workspace."
 };
 
-export function dueLabel(dueOn) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(String(dueOn || "")) ? String(dueOn) : "";
+export function dueLabel(dueOn, t = same) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dueOn || ""))) return "";
+  const locale = emailDateLocale(t);
+  return new Date(`${dueOn}T12:00:00Z`).toLocaleDateString(locale, {
+    day: "numeric",
+    month: /^en\b/i.test(locale) ? "short" : "long",
+    year: "numeric",
+    timeZone: "UTC"
+  });
 }
 
 const labelled = (t, label, value) => `${t(label)}: ${value}`;
@@ -56,7 +63,7 @@ export function teamAssignedMessage({ assignerEmail, items = [], reportId, appOr
     count === 1 ? `${t("Assigned to you")}: ${items[0].title}` : `${t("New problems assigned to you")} (${count})`;
   const lead = labelled(t, "Assigned by", assignerEmail);
   const lines = items.slice(0, 10).map((item) => {
-    const due = dueLabel(item.dueOn);
+    const due = dueLabel(item.dueOn, t);
     return `${item.title}${item.pageLabel ? ` (${item.pageLabel})` : ""}${due ? ` · ${labelled(t, "Due", due)}` : ""}`;
   });
   const href = `${appOrigin}/beta/reports/${encodeURIComponent(reportId)}`;
@@ -89,7 +96,7 @@ export function teamDueMessage({ overdue = [], today = [], tomorrow = [], appOri
   const groups = [
     [
       `${t("Overdue")} (${late})`,
-      overdue.map((item) => `${fixLine(item)} · ${labelled(t, "Due", dueLabel(item.dueOn))}`),
+      overdue.map((item) => `${fixLine(item)} · ${labelled(t, "Due", dueLabel(item.dueOn, t))}`),
       "bad",
       "!"
     ],

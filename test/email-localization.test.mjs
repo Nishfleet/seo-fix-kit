@@ -232,16 +232,18 @@ test("dates and amounts inside lifecycle emails use the recipient's locale", asy
   assert.equal(german.subject, "DE Your yearly DE Pro plan renews on 12. Dezember 2026");
   assert.match(german.text, /DE 290,00 € \(plus any tax shown at checkout\)/);
   const english = await localizeEmail(renewal, null, "en");
-  assert.equal(english.subject, "Your yearly Pro plan renews on December 12, 2026");
+  assert.equal(english.subject, "Your yearly Pro plan renews on 12 Dec 2026");
   assert.match(english.text, /€290\.00 \(plus any tax shown at checkout\)/);
   const british = await localizeEmail(renewal, null, "en", "en-GB");
-  assert.equal(british.subject, "Your yearly Pro plan renews on 12 December 2026");
+  assert.equal(british.subject, "Your yearly Pro plan renews on 12 Dec 2026");
+  const american = await localizeEmail(renewal, null, "en", "en-US");
+  assert.equal(american.subject, "Your yearly Pro plan renews on Dec 12, 2026");
 
   const partial = { ...GERMAN };
   delete partial["{0} (plus any tax shown at checkout)"];
   const fallback = await localizeEmail(renewal, partial, "de", "de-DE");
   assert.equal(fallback.language, undefined, "one missing string sends the whole email in English");
-  assert.equal(fallback.subject, "Your yearly Pro plan renews on December 12, 2026");
+  assert.equal(fallback.subject, "Your yearly Pro plan renews on 12 Dec 2026");
 
   const pause = await localizeEmail(
     (t) => buildPauseEnding({ appOrigin: ORIGIN, offerKey: PRO, resumeAt: WHEN, t }),
@@ -744,4 +746,33 @@ test("the account-deleted email uses the language read before the settings are d
   assert.equal(db.rows(`SELECT 1 FROM workspace_settings WHERE owner_email = ?`, "leaving@acme.dev").length, 0);
   assert.equal(sent.at(-1).subject, "DE Your SEO Fix Kit account was deleted");
   assert.match(sent.at(-1).html, /<html lang="de"/);
+});
+
+test("receipts, to-do lists and due dates read the way a person writes them", () => {
+  const receipt = buildPaymentNotificationEmail({
+    appOrigin: ORIGIN,
+    fixRequest: FIX_REQUEST,
+    payment: { amount: 4900, currency: "eur", paymentId: "pay_1" },
+    offerKey: OFFER_KEYS.FIX_PACK,
+    recipientType: "owner"
+  });
+  assert.match(receipt.html, />€49\.00</);
+  assert.doesNotMatch(receipt.html, /EUR 49/);
+  assert.doesNotMatch(receipt.html, />https?:\/\/[^<]*<\/td>/, "the Site row shows the host, not a full URL");
+
+  const weekly = buildWeeklyTasks({
+    appOrigin: ORIGIN,
+    host: "acme.dev",
+    reportId: "r1",
+    tasks: [{ title: "Add a meta description", fix: "Write one sentence.", scoreGain: 4 }],
+    unsubscribeUrl: "u"
+  });
+  assert.doesNotMatch(weekly.html, /✓/, "fixes still to do carry no done tick");
+
+  const due = teamDueMessage({
+    appOrigin: ORIGIN,
+    overdue: [{ title: "Fix it", host: "acme.dev", dueOn: "2026-12-01" }],
+    dueSoon: []
+  });
+  assert.match(due.text, /Due: 1 Dec 2026/);
 });

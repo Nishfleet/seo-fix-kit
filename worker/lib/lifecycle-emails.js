@@ -14,7 +14,7 @@ import { distinctFixes } from "../../shared/fix-patterns.js";
 import { applyIgnoredIssues } from "../../shared/ignored-issues.js";
 import { ownerCanFix } from "../../shared/platform-limits.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
-import { dictionaryFor, emailLocale, localizeEmail, same } from "./email-language.js";
+import { dictionaryFor, emailDateLocale, emailLocale, localizeEmail, same } from "./email-language.js";
 import { isNudgeableEmail } from "./activation-emails.js";
 import { emailPreferencesFor } from "./audit-emails.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
@@ -63,7 +63,8 @@ function render({
   why,
   unsubscribeUrl = "",
   t = same,
-  translateBullets = true
+  translateBullets = true,
+  listMark = "✓"
 }) {
   const copy = {
     headline: t(headline),
@@ -77,7 +78,7 @@ function render({
     emailEyebrow(t(eyebrow)),
     emailHeading(copy.headline),
     ...copy.paragraphs.map((text) => emailText(text)),
-    copy.bullets.length ? emailList(copy.bullets, { mark: "✓" }) : "",
+    copy.bullets.length ? emailList(copy.bullets, { mark: listMark }) : "",
     emailButton(cta.href, copy.label, t),
     emailFootnote(copy.why, { unsubscribeUrl, unsubscribeLabel: copy.stop })
   ].join("");
@@ -200,11 +201,13 @@ function buildLaunchAnnouncement({ appOrigin, launchDate, now = new Date(), unsu
 function dateLabel(iso, t) {
   const time = Date.parse(iso || "");
   if (!Number.isFinite(time)) return "";
-  const options = /** @type {const} */ ({ month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const locale = emailDateLocale(t);
+  const month = /^en\b/i.test(locale) ? "short" : "long";
+  const options = /** @type {const} */ ({ month, day: "numeric", year: "numeric", timeZone: "UTC" });
   try {
-    return new Date(time).toLocaleDateString(emailLocale(t), options);
+    return new Date(time).toLocaleDateString(locale, options);
   } catch {
-    return new Date(time).toLocaleDateString("en-US", options);
+    return new Date(time).toLocaleDateString("en-GB", options);
   }
 }
 
@@ -691,6 +694,7 @@ function buildWeeklyTasks({ appOrigin, host = "", reportId = "", tasks = [], uns
       "These are the fixes from your latest report that should raise your score the most. Do these first and leave the rest for later."
     ],
     translateBullets: false,
+    listMark: "",
     bullets: tasks.map((task, index) => [
       `${index + 1}. ${task.title}.`,
       [task.fix, task.scoreGain > 0 ? t(`About +${task.scoreGain} points.`) : ""].filter(Boolean).join(" ")

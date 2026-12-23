@@ -118,3 +118,33 @@ test("in the new look an audit that hit an error page reads Not scored and the n
   await page.getByRole("button", { name: "Score" }).click();
   await expect(page.getByRole("row").last()).toContainText("Not scored");
 });
+
+test("on a phone the new look's small text controls still give a finger 24px to hit", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  test.skip(!isMobile, "tap targets are a phone path");
+  const email = uniqueEmail(testInfo, "reports-targets");
+  await page.goto("/beta");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, busy: true } })).json();
+
+  const tooSmall = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("main a[href], main button")]
+        .map((element) => ({ element, box: element.getBoundingClientRect() }))
+        .filter(({ box }) => box.width > 0 && box.height > 0 && (box.height < 24 || box.width < 24))
+        .map(({ element, box }) => `${Math.round(box.width)}x${Math.round(box.height)} ${element.textContent?.trim()}`)
+    );
+  await page.goto("/beta/reports?look=new");
+  await expect(page.getByRole("button", { name: /Date/ })).toBeVisible();
+  expect(await tooSmall()).toEqual([]);
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await expect(page.getByRole("button", { name: /All 6 sections/ })).toBeVisible();
+  expect(await tooSmall()).toEqual([]);
+});

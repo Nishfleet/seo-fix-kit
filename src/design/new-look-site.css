@@ -108,7 +108,7 @@
 }
 
 /* Server-rendered public pages: one content width with the header, no hero glow or grid, plain type. */
-:root[data-look="new"] body:has(.site-header) main {
+:root[data-look="new"] body:has(.site-header):not(:has(.nh)) main {
   max-width: 1180px;
 }
 
@@ -1912,4 +1912,64 @@
   justify-self: start;
   margin-top: 4px;
   text-decoration: none;
+}
+
+/* Reading measure: running text in a full-width band stops at about 70 characters, as on Stripe's guides. */
+:root[data-look="new"] body:has(.site-header) main .band > :is(p, ul, ol) {
+  max-width: 70ch;
+}
+
+:root[data-look="new"] body:has(.site-header) main .growth-tag {
+  font-size: 12px;
+}
+
+/* Comparison pages: the strengths table becomes one list per tool, side by side on wide screens. */
+:root[data-look="new"] body:has(.site-header) main .vs-strengths {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 20px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .vs-strengths > div {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .vs-strengths h3 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .vs-strengths ul {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .vs-strengths li {
+  color: var(--ink-2);
+  line-height: 1.5;
+  padding-left: 22px;
+  position: relative;
+}
+
+:root[data-look="new"] body:has(.site-header) main .vs-strengths li::before {
+  color: var(--ink-3);
+  content: "✓";
+  left: 0;
+  position: absolute;
+}
+
+:root[data-look="new"] body:has(.site-header) main .vs-strengths .vs-ours li::before {
+  color: var(--accent);
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main .vs-strengths {
+    grid-template-columns: 1fr;
+  }
 }
