@@ -99,15 +99,18 @@ test("the site page and the report draw one page-map key, the trend notes sit wi
 
   if (!isMobile) {
     const score = page.locator(".nl-site-overview .nl-cols-main .nl-card");
+    const hole = async () => {
+      const [scoreBox, mapBox] = await Promise.all([score.boundingBox(), map.boundingBox()]);
+      return (mapBox?.y || 0) - ((scoreBox?.y || 0) + (scoreBox?.height || 0));
+    };
+    await expect
+      .poll(hole, { message: "no hole under the short score card once the page settles" })
+      .toBeLessThanOrEqual(32);
     const [scoreBox, mapBox, fixBox] = await Promise.all([
       score.boundingBox(),
       map.boundingBox(),
       fixNext.boundingBox()
     ]);
-    expect(
-      (mapBox?.y || 0) - ((scoreBox?.y || 0) + (scoreBox?.height || 0)),
-      "no hole under the short score card"
-    ).toBeLessThanOrEqual(32);
     expect(mapBox?.x, "the map moves up into the left column").toBeCloseTo(scoreBox?.x || 0, 0);
     expect(mapBox?.y || 0).toBeLessThan((fixBox?.y || 0) + (fixBox?.height || 0));
   }
