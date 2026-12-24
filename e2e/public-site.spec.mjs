@@ -628,14 +628,22 @@ test.describe("new public look", () => {
     expect(unnamed).toBe(0);
   });
 
-  test("the API reference keeps a section list beside the endpoints that follows the scroll", async ({ page }) => {
+  test("the API reference keeps an endpoint list beside the endpoints that follows the scroll", async ({
+    page,
+    isMobile
+  }) => {
+    test.skip(isMobile, "phones list the endpoints above the page instead");
     await page.goto("/docs/api?look=new");
     const nav = page.getByRole("navigation", { name: "API sections" });
-    await expect(nav.getByRole("link")).toHaveCount(await page.locator("main section[id^='tag-']").count());
-    await nav.getByRole("link").nth(3).click();
+    await expect(nav.locator("li[data-filter-item] a")).toHaveCount(await page.locator("main article.api-op").count());
+    await nav.locator("summary", { hasText: "Sites" }).click();
+    await nav.locator("details[data-group='tag-sites'] a").nth(2).click();
     await expect(nav).toBeInViewport();
     await expect(nav.locator("a[aria-current]")).toHaveCount(1);
-    await expect(nav.locator("a[aria-current]")).toHaveAttribute("href", /#tag-/);
+    await expect(nav.locator("a[aria-current]")).toHaveAttribute(
+      "href",
+      `#${await page.locator("#tag-sites article.api-op").nth(2).getAttribute("id")}`
+    );
   });
 
   test("a help article lists every article beside it, with this one marked", async ({ page, isMobile }) => {
@@ -733,14 +741,14 @@ test.describe("new public look", () => {
     await expect(page.locator('main [role="alert"]', { hasText: "valid public website URL" })).toHaveCount(1);
   });
 
-  test("the API section list marks the section on screen, also after scrolling back up", async ({ page }) => {
+  test("the API endpoint list marks the part on screen, also after scrolling back up", async ({ page }) => {
     await page.goto("/docs/api?look=new");
     const current = page.locator(".side-nav a[aria-current]");
-    await expect(current).toHaveAttribute("href", "#tag-audits");
+    await expect(current).toHaveAttribute("href", "#start");
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
-    await expect(current).not.toHaveAttribute("href", "#tag-audits");
+    await expect(current).not.toHaveAttribute("href", "#start");
     await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(current).toHaveAttribute("href", "#tag-audits");
+    await expect(current).toHaveAttribute("href", "#start");
   });
 
   test("Escape in a header menu closes it and returns to its button, and tabbing out closes it", async ({
@@ -1444,6 +1452,7 @@ test.describe("new public look", () => {
   test("API parameter types keep whole words on a narrow phone", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto("/docs/api?look=new");
+    await page.locator("details.api-fold").evaluateAll((folds) => folds.forEach((fold) => (fold.open = true)));
     const broken = await page.locator(".api-params tbody td:nth-child(2)").evaluateAll((cells) =>
       cells.flatMap((cell) => {
         const text = cell.firstChild;
@@ -1546,6 +1555,7 @@ test.describe("new public look", () => {
   test("API parameter names and types never overlap on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/docs/api?look=new");
+    await page.locator("details.api-fold").evaluateAll((folds) => folds.forEach((fold) => (fold.open = true)));
     const overlaps = await page.locator(".api-params tbody tr").evaluateAll(
       (rows) =>
         rows.filter((row) => {
