@@ -795,7 +795,7 @@ async function collectAnswers(env, fetcher, now, tick, ownerEmail = "") {
   return collected;
 }
 
-async function draftWinBacks(env, plan, lost, fetcher) {
+async function draftWinBacks(env, plan, lost, fetcher, allowance = null) {
   if (!plan.judge || !lost.length) return lost;
   const drafted = await runBounded(lost.slice(0, WIN_BACK_LIMIT), 3, async (row) => {
     try {
@@ -803,7 +803,8 @@ async function draftWinBacks(env, plan, lost, fetcher) {
         env,
         plan.judge,
         winBackPrompt({ brand: plan.brand, facts: plan.facts, lost: row }),
-        fetcher
+        fetcher,
+        { allowance }
       );
       const draft = parseWinBack(reply);
       return draft ? { ...row, draft } : row;
@@ -814,7 +815,7 @@ async function draftWinBacks(env, plan, lost, fetcher) {
   return [...drafted, ...lost.slice(WIN_BACK_LIMIT)];
 }
 
-async function draftForumReplies(env, plan, threads = [], fetcher) {
+async function draftForumReplies(env, plan, threads = [], fetcher, allowance = null) {
   if (!plan.judge || !threads.length) return threads;
   const limit = DEPTH_LIMITS.forumDrafts;
   const drafted = await runBounded(threads.slice(0, limit), 3, async (thread) => {
@@ -823,7 +824,8 @@ async function draftForumReplies(env, plan, threads = [], fetcher) {
         env,
         plan.judge,
         forumReplyPrompt({ brand: plan.brand, facts: plan.facts, thread }),
-        fetcher
+        fetcher,
+        { allowance }
       );
       const draft = parseForumReply(reply);
       return draft ? { ...thread, draft } : thread;
@@ -891,9 +893,11 @@ async function finishRuns(env, now, pageFetcher, webhookOptions, fetcher, tick, 
       plan,
       { fetcher: daily ? undefined : pageFetcher, listPages: summary.listPages }
     );
-    summary.forumThreads = daily ? [] : await draftForumReplies(env, plan, summary.forumThreads, fetcher);
+    const drafts = await monthlyAllowance(env, run.owner_email, plan.tier || "");
+    summary.forumThreads = daily ? [] : await draftForumReplies(env, plan, summary.forumThreads, fetcher, drafts);
     const lost = await findLostCitations(env, run, samples, plan);
-    summary.lostCitations = await draftWinBacks(env, plan, lost.rows, fetcher);
+    summary.lostCitations = await draftWinBacks(env, plan, lost.rows, fetcher, drafts);
+    await recordSpend(env, run.owner_email, `${plan.judge?.key || "ai"}-ai-drafts`, drafts);
     summary.chatgptVerdicts = withWinBacks(summary.chatgptVerdicts, summary.lostCitations);
     summary.lostCount = lost.lostCount;
     summary.lookalikes = lookalikeDomains(
