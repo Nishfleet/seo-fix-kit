@@ -2464,3 +2464,155 @@
   font-weight: 500;
   text-transform: none;
 }
+
+/* Repair board: the queue takes the full width and Teammates sits under it, folded behind its Invite button. */
+:root[data-look="new"] .report-layout .team-repair-panel .team-collab-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-look="new"] .report-layout .team-repair-panel .team-member-card {
+  order: 0;
+}
+
+:root[data-look="new"] .report-layout .team-repair-panel .team-member-form {
+  max-width: 480px;
+}
+
+/* While the queue loads, its rows hold their place in the same shape, so nothing moves when they arrive. */
+:root[data-look="new"] .report-layout .issue-board-loading {
+  display: grid;
+}
+
+:root[data-look="new"] .report-layout .rb-loading-text {
+  visibility: hidden;
+}
+
+:root[data-look="new"] .report-layout .issue-board-row-loading .issue-board-check {
+  visibility: hidden;
+}
+
+:root[data-look="new"] .report-layout .issue-board-row-loading .issue-board-summary {
+  cursor: default;
+}
+
+:root[data-look="new"] .report-layout .issue-board-row-loading :is(.status-pill, h3, small) {
+  background: var(--surface-well);
+  border-radius: 4px;
+  color: transparent;
+  width: fit-content;
+}
+
+:root[data-look="new"] .report-layout .issue-board-row-loading .status-pill::before,
+:root[data-look="new"] .report-layout .issue-board-row-loading .issue-board-summary::after {
+  visibility: hidden;
+}
+
+/* Proposed fixes: the chevron, title and pills share the title's first line, so their centres line up even when
+   the title wraps; on a phone the pills drop under the title, starting where it starts. */
+:root[data-look="new"] .app-shell .report-layout .repair-proposal-row > details > summary {
+  align-items: start;
+  column-gap: 8px;
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content) minmax(0, 1fr);
+}
+
+:root[data-look="new"] .app-shell .report-layout .repair-proposal-row > details > summary::after {
+  align-self: start;
+  margin-block: 13px 0;
+}
+
+:root[data-look="new"] .report-layout .repair-proposal-row .proposal-row-title {
+  line-height: 24px;
+  min-width: 0;
+  padding-block: 4px;
+}
+
+:root[data-look="new"] .report-layout .proposal-row-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 4px;
+}
+
+:root[data-look="new"] .report-layout .proposal-row-pills .status-pill {
+  align-items: center;
+  box-sizing: border-box;
+  display: inline-flex;
+  height: 24px;
+}
+
+:root[data-look="new"] .report-layout .proposal-row-pills .status-pill:is(.approved, .applied, .fixed) {
+  color: var(--accent);
+}
+
+:root[data-look="new"] .report-layout .repair-proposal-row:is(.applied, .fixed) {
+  box-shadow: inset 2px 0 var(--accent);
+  padding-left: 12px;
+}
+
+/* Hand it off: with no proof column beside it, Next steps uses the full width on a phone. */
+@media (max-width: 720px) {
+  :root[data-look="new"] .report-layout .remediation-brief-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  :root[data-look="new"] .app-shell .report-layout .repair-proposal-row > details > summary {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .report-layout .proposal-row-pills {
+    grid-column: 2;
+    padding-block-start: 0;
+  }
+}
+
+/* On a phone the filters share one row with Export, so the row keeps its height before and after the queue loads. */
+:root[data-look="new"] .report-layout .team-repair-panel .repair-filters .saved-views:empty {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .report-layout .team-repair-panel .repair-filters {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+
+  :root[data-look="new"] .report-layout .team-repair-panel .repair-filters .repair-filter {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  :root[data-look="new"] .report-layout .team-repair-panel .repair-filters .table-export-menu {
+    flex: none;
+  }
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .report-layout .team-repair-panel .repair-filters:has(> .saved-views:not(:empty)) {
+    flex-wrap: wrap;
+  }
+
+  :root[data-look="new"] .report-layout .team-repair-panel .repair-filters > .saved-views:not(:empty) {
+    flex: 1 1 100%;
+  }
+}
+
+/* Approve and Dismiss keep their own columns, so a row that has only one of them still lines up with the rest. */
+:root[data-look="new"] .report-layout .repair-proposal-row .proposal-actions {
+  display: grid;
+  grid-template-areas: "approve dismiss";
+  grid-template-columns: minmax(88px, max-content) minmax(64px, max-content);
+  min-height: 36px;
+}
+
+:root[data-look="new"] .report-layout .repair-proposal-row .proposal-actions .paid-action {
+  grid-area: approve;
+  justify-self: start;
+}
+
+:root[data-look="new"] .report-layout .repair-proposal-row .proposal-actions .action-link:not(.paid-action) {
+  grid-area: dismiss;
+  justify-self: start;
+}

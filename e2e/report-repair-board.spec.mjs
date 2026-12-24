@@ -154,6 +154,7 @@ test("the Repair board's selects use the app caret", async ({ page, request }, t
   await busyReport(page, request, testInfo, "r6-board-selects");
   await reportMenu(page, "Repair board");
   const board = page.locator(".team-repair-panel");
+  await board.locator(".team-member-card").getByRole("button", { name: "Invite", exact: true }).click();
   const selects = [...(await board.locator(".repair-filter select").all()), board.locator("#team-role")];
   expect(selects).toHaveLength(3);
   for (const select of selects) {
