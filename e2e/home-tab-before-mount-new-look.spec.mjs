@@ -27,15 +27,11 @@ test.describe("keyboard focus while the home preview mounts", () => {
   });
 
   test("a Tab pressed before the home falls back to today's page lands on that page's skip link", async ({ page }) => {
-    await page.route(/\/assets\/NewHomePage-[^/]*\.js$/, (route) =>
-      route.fulfill({ status: 404, contentType: "text/javascript", body: "" })
-    );
+    await page.goto("/?look=new");
+    await page.route(/\/assets\/NewHomePage-[^/]*\.js$/, () => {});
     await page.clock.install();
-    await page.goto("/?look=new", { waitUntil: "load" });
-    await page.evaluate(() => {
-      if (document.documentElement.getAttribute("data-boot") === "old")
-        document.documentElement.setAttribute("data-boot", "new");
-    });
+    await page.goto("/", { waitUntil: "load" });
+    await expect(page.locator("html")).not.toHaveAttribute("data-boot", "old");
     await page.keyboard.press("Tab");
     await expect(page.locator("html")).toHaveAttribute("data-held-tab", "");
     await page.clock.runFor(6_100);
