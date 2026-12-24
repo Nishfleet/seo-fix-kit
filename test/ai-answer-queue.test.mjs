@@ -58,8 +58,13 @@ function scraperFetcher(answer) {
   return { calls, fetcher };
 }
 
-const ageTasks = (db, minutes) =>
-  db.rows(`UPDATE ai_answer_tasks SET posted_at = ?`, new Date(Date.now() - minutes * 60_000).toISOString());
+const ageTasks = (db, minutes) => {
+  const today = new Date().toISOString();
+  const postedAt = new Date(Date.now() - minutes * 60_000).toISOString();
+  db.rows(`UPDATE ai_answer_tasks SET posted_at = ?`, postedAt);
+  for (const length of [10, 7])
+    db.rows(`UPDATE vendor_spend SET month = ? WHERE month = ?`, postedAt.slice(0, length), today.slice(0, length));
+};
 
 test("ChatGPT and Gemini work from the answer scraper alone, Perplexity through DataForSEO, and the judge still needs a real key", () => {
   assert.deepEqual(
