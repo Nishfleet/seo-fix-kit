@@ -336,6 +336,12 @@ The account owner can cap each API key's monthly API units under Alerts & API, o
 Each `/v1` call counts as one unit, and so does each MCP tool call made with that key. A key over its
 cap gets `429` with code `API_KEY_MONTHLY_LIMIT` and `reset_at`, which is the first of the next month (UTC).
 
+Every key is also limited to 300 requests a minute (`API_KEY_PER_MINUTE` changes it), counted per key in
+`audit_usage` (`api-key-minute:{id}:{minute}`). Over it, the key gets `429` with code `API_KEY_RATE_LIMIT` and a
+`Retry-After` of the seconds left in that minute. An MCP tool call counts once: the outer `/mcp` request, not the `/v1`
+call it makes inside the Worker. A `/v1` answer of 400, 404, 405, 413, 415 or 422 gives its monthly unit back, so a
+mistyped request costs nothing.
+
 A key can expire after 30, 90 or 365 days (`expires_in_days` when you create it; leave it out for a key that never
 expires). An expired key gets `401` with code `API_KEY_EXPIRED`, `GET /v1/usage` returns `key.expires_at`, and the
 owner gets an email a week before the date.

@@ -70,6 +70,7 @@ interface EnvSecrets {
   GOOGLE_OAUTH_CLIENT_SECRET?: string;
   GOOGLE_TOKEN_KEY?: string;
   GOOGLE_WEB_RISK_API_KEY?: string;
+  API_KEY_PER_MINUTE?: string;
   GOOGLE_SSO_CLIENT_ID?: string;
   GOOGLE_SSO_CLIENT_SECRET?: string;
   MICROSOFT_SSO_CLIENT_ID?: string;

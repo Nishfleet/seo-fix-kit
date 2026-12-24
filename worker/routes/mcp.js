@@ -112,6 +112,7 @@ import { apiAccessResponse, apiAccessStatus } from "../lib/auth.js";
 import { READ_ONLY_KEY_NOTE, READ_ONLY_KEY_VARIANTS, readOnlyKeyKeepsTool } from "../../shared/read-only-keys.js";
 import { CMS_READ_TOOLS, CMS_WRITE_TOOLS } from "../../shared/cms-scopes.js";
 import { MCP_TOOL_HEADER } from "../lib/product-events.js";
+import { mcpInnerRequests } from "../lib/api-key-caps.js";
 import { withCoverage } from "../lib/answer-coverage.js";
 import { registerAgencyTools } from "./mcp-agency.js";
 import { SOCIAL_LEAD_TOOLS, keepsTool, selectedToolsets } from "../lib/mcp-toolsets.js";
@@ -192,11 +193,13 @@ function forwardedRequest(request, path, { method = "GET", body } = {}) {
   }
   if (body !== undefined) headers.set("content-type", "application/json");
   headers.set(MCP_TOOL_HEADER, "1");
-  return new Request(new URL(path, request.url), {
+  const forwarded = new Request(new URL(path, request.url), {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body)
   });
+  mcpInnerRequests.add(forwarded);
+  return forwarded;
 }
 
 const ERROR_CODES = {

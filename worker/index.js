@@ -31,7 +31,7 @@ import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
 import { shellWithSummary, STREAMED_PAGES, wantsInlineSummary, withPendingConnect } from "./lib/beta-shell.js";
 import { isSafeUuid } from "./lib/text.js";
-import { apiRateLimits, rateLimitHeaders } from "./lib/api-key-caps.js";
+import { apiRateLimits, rateLimitHeaders, refundApiKeyUnit, unitRefundedFor } from "./lib/api-key-caps.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { dodoCountryFromRequest } from "../shared/dodo.js";
@@ -1202,6 +1202,10 @@ const JSON_BODY_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 app.use("/v1/*", async (c, next) => {
   await next();
   const spent = apiRateLimits.get(c.req.raw);
+  if (spent && unitRefundedFor(c.res.status)) {
+    await refundApiKeyUnit(c.env, spent);
+    if (spent.used) spent.used -= 1;
+  }
   if (!spent?.limit || c.res.status === 101) return;
   const headers = new Headers(c.res.headers);
   for (const [name, value] of Object.entries(rateLimitHeaders(spent))) headers.set(name, value);
