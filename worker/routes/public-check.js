@@ -7,7 +7,13 @@ import { distinctFixes } from "../../shared/fix-patterns.js";
 import { severityRank } from "../../shared/text.js";
 import { servedErrorPage } from "../../shared/error-pages.js";
 import { lookupHost } from "../../shared/url-safety.js";
-import { checkFailureFor, classifyCheckFailure, failureBody, ourSideFailure, servedPageFailure } from "../../shared/check-failures.js";
+import {
+  checkFailureFor,
+  classifyCheckFailure,
+  failureBody,
+  ourSideFailure,
+  servedPageFailure
+} from "../../shared/check-failures.js";
 import { BROWSER_LAUNCH_MESSAGE } from "../../shared/failure-modes.js";
 import { jsonNoStore } from "../lib/http.js";
 import { newReference } from "../lib/error-pages.js";
