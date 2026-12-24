@@ -143,6 +143,14 @@ function productFacts(node, inGroup) {
       200
     ),
     adultLabel: offer.adultLabel || hasSexualContentLabel(node.hasAdultConsideration),
+    wear: {
+      color: present(node.color),
+      size: present(node.size),
+      gender: asList(node.audience).some((item) => present(item?.suggestedGender)),
+      age: asList(node.audience).some(
+        (item) => present(item?.suggestedAge) || present(item?.suggestedMinAge) || present(item?.suggestedMaxAge)
+      )
+    },
     inGroup
   };
 }
@@ -592,10 +600,59 @@ export function storeMarkupFindings({
     ...saleClaimFindings(pages, priceHistory, now, label),
     ...reviewVerificationFindings(pages, label),
     ...ebookAccessibilityFindings(pages, label),
+    ...apparelFindings(pages, label),
     ...localePriceFindings(pages, label),
     ...leftoverCodeFindings(pages, label)
   );
   return findings;
+}
+
+const APPAREL_CATEGORY = /\b(apparel|clothing|clothes|shoes|footwear)\b/i;
+const APPAREL_NAME =
+  /\b(t-?shirts?|tees?|shirts?|blouses?|dress(?:es)?|jeans|trousers|pants|shorts|skirts?|leggings|jackets?|coats?|hoodies?|sweaters?|jumpers?|cardigans?|sweatshirts?|socks|shoes|sneakers|trainers|boots|sandals|heels|loafers|swimsuits?|bikinis?|bras?|underwear)\b/i;
+const WEAR_FIELDS = Object.freeze([
+  ["color", "color"],
+  ["size", "size"],
+  ["gender", "audience with suggestedGender"],
+  ["age", "audience with an age"]
+]);
+
+/** @param {{ name?: string, category?: string }} product @returns {boolean} */
+export function looksLikeApparel(product = {}) {
+  return APPAREL_CATEGORY.test(product.category || "") || APPAREL_NAME.test(product.name || "");
+}
+
+/** @param {any[]} pages @param {(page: any) => string} label */
+function apparelFindings(pages, label) {
+  const missing = new Map(WEAR_FIELDS.map(([key]) => [key, []]));
+  let checked = 0;
+  for (const page of pages) {
+    const products = (page.storeFacts?.products || []).filter((product) => product.hasOffer || product.inGroup);
+    if (!products.some(looksLikeApparel)) continue;
+    checked += 1;
+    const variesBy = (page.storeFacts?.groups || []).flatMap((group) => group.variesBy || []).join(" ");
+    for (const [key] of WEAR_FIELDS) {
+      const inGroup = (key === "color" && /color/i.test(variesBy)) || (key === "size" && /size/i.test(variesBy));
+      if (!inGroup && !products.some((product) => product.wear?.[key])) missing.get(key)?.push(label(page));
+    }
+  }
+  const gaps = WEAR_FIELDS.filter(([key]) => missing.get(key)?.length);
+  if (!checked || !gaps.length) return [];
+  return [
+    finding(
+      "notice",
+      "Clothing products leave out size, colour or who they're for",
+      "Google's Shopping results, virtual try-on and AI shopping answers filter clothes and shoes by size, colour, gender and age group. Merchant Center needs these attributes for apparel in many countries, and product markup is where Google can read them from the page.",
+      `${gaps
+        .map(([key, field]) => `${field} missing on ${plural(missing.get(key)?.length || 0, "clothing page")}`)
+        .join("; ")}, such as ${listed([...new Set(gaps.flatMap(([key]) => missing.get(key) || []))])}.`,
+      "Add color and size to each Product (or to each variant in a ProductGroup, with variesBy), and an audience of type PeopleAudience with suggestedGender and suggestedAge (or suggestedMinAge) on the product or its group.",
+      {
+        source: "https://developers.google.com/search/docs/appearance/structured-data/merchant-listing",
+        effort: "30-90 min"
+      }
+    )
+  ];
 }
 
 const ADULT_PRODUCT =

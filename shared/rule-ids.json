@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rules": [
     {
       "id": "a-bot-challenge-stopped-some-of-our-link-checks",
@@ -938,6 +938,11 @@
       "id": "click-to-load-videos-are-invisible-to-google",
       "title": "Click-to-load videos are invisible to Google",
       "since": 1
+    },
+    {
+      "id": "clothing-products-leave-out-size-colour-or-who-theyre-for",
+      "title": "Clothing products leave out size, colour or who they're for",
+      "since": 2
     },
     {
       "id": "cloudflare-error-came-back",
