@@ -222,11 +222,62 @@ export function authorizationUrl(env, { redirectUri, state, challenge, loginHint
   return url.toString();
 }
 
-async function googleFetch(url, init = {}) {
+const RETRY_STATUSES = new Set([429, 500, 502, 503, 504]);
+const RETRY_DELAYS_MS = [300, 900];
+const MAX_RETRY_AFTER_MS = 3_000;
+const MAX_CONCURRENT_REQUESTS = 6;
+const READ_ONLY_POST =
+  /^https:\/\/(?:oauth2\.googleapis\.com\/token|analyticsdata\.googleapis\.com\/v1beta\/properties\/\d+:run(?:Report|RealtimeReport)|searchconsole\.googleapis\.com\/(?:webmasters\/v3\/sites\/[^/]+\/searchAnalytics\/query|v1\/urlInspection\/index:inspect))$/;
+
+let activeRequests = 0;
+const waitingRequests = [];
+
+async function withRequestSlot(run) {
+  if (activeRequests >= MAX_CONCURRENT_REQUESTS) await new Promise((resolve) => waitingRequests.push(resolve));
+  activeRequests += 1;
   try {
-    return await safeFetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-  } catch (error) {
-    throw new GoogleApiError("Google did not answer in time. Try again.", { code: "network", cause: error });
+    return await run();
+  } finally {
+    activeRequests -= 1;
+    waitingRequests.shift()?.();
+  }
+}
+
+export function retryAfterMs(response, now = Date.now()) {
+  const value = response.headers.get("retry-after");
+  if (!value) return null;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const at = Date.parse(value);
+  return Number.isNaN(at) ? null : Math.max(0, at - now);
+}
+
+export function canRetryGoogleRequest(url, method = "GET") {
+  return method === "GET" || READ_ONLY_POST.test(String(url));
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function googleFetch(url, init = {}) {
+  const retries = canRetryGoogleRequest(url, init.method || "GET") ? RETRY_DELAYS_MS.length : 0;
+  for (let attempt = 0; ; attempt += 1) {
+    let response;
+    try {
+      response = await withRequestSlot(() =>
+        safeFetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+      );
+    } catch (error) {
+      if (attempt < retries && error?.name !== "TimeoutError") {
+        await pause(RETRY_DELAYS_MS[attempt]);
+        continue;
+      }
+      throw new GoogleApiError("Google did not answer in time. Try again.", { code: "network", cause: error });
+    }
+    if (attempt >= retries || !RETRY_STATUSES.has(response.status)) return response;
+    const asked = retryAfterMs(response);
+    if (asked !== null && asked > MAX_RETRY_AFTER_MS) return response;
+    response.body?.cancel().catch(() => {});
+    await pause(Math.max(asked ?? 0, RETRY_DELAYS_MS[attempt] + Math.floor(Math.random() * 100)));
   }
 }
 
