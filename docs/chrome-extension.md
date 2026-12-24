@@ -27,7 +27,9 @@ Unpaid accounts see the problem count and a link to plans. Sites not yet audited
 ## Permissions and store answers
 
 - Permissions: `activeTab` and `scripting` (read the open page when the button is clicked), `identity` (the sign-in
-  window) and `storage` (keeps the key). No host permissions: the API answers with CORS.
+  window), `storage` (keeps the key) and `sidePanel` (Keep beside the page shows the same check in Chrome's side
+  panel, `extension/sidepanel.html`). No host permissions: the API answers with CORS. Because of that, the panel can
+  read a tab only after the icon was clicked on it; on any other tab it asks for that click, then Check again.
 - Without connecting, it sends nothing anywhere. Connected, it sends the current tab's URL to seofixkit.com to look
   up that page.
 - Store privacy answers: authentication information (the SEO Fix Kit key) and the current page URL when connected;
