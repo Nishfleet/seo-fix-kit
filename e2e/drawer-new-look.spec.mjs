@@ -44,14 +44,11 @@ async function recordClose(dialog) {
   await dialog.evaluate((element) => {
     const log = [];
     window.drawerLog = log;
-    element.addEventListener("animationstart", (event) => {
-      if (event.animationName === "side-panel-out" && !event.pseudoElement)
-        log.push(`start ${event.animationName} open=${element.open} modal=${element.matches(":modal")}`);
-    });
-    element.addEventListener("animationend", (event) => {
-      if (event.animationName === "side-panel-out" && !event.pseudoElement)
-        log.push(`end ${event.animationName} open=${element.open}`);
-    });
+    new window.MutationObserver(() => {
+      if (!element.hasAttribute("data-closing")) return;
+      const sliding = element.getAnimations().some((animation) => animation.animationName === "side-panel-out");
+      log.push(`closing open=${element.open} modal=${element.matches(":modal")} sliding=${sliding}`);
+    }).observe(element, { attributes: true, attributeFilter: ["data-closing"] });
     element.addEventListener("close", () => {
       if (!element.open) log.push("close");
     });
@@ -133,7 +130,7 @@ test("in the new look a drawer slides out on Esc before it closes, then focus go
   await page.keyboard.press("Escape");
   await expect
     .poll(() => page.evaluate(() => window.drawerLog))
-    .toEqual(["start side-panel-out open=true modal=false", "end side-panel-out open=true", "close"]);
+    .toEqual(["closing open=true modal=false sliding=true", "close"]);
   await expect(problem).toHaveCount(0);
   await expect(row).toBeFocused();
 
@@ -151,7 +148,7 @@ test("in the new look a drawer slides out on Esc before it closes, then focus go
   await client.getByRole("button", { name: "Close" }).click();
   await expect
     .poll(() => page.evaluate(() => window.drawerLog))
-    .toEqual(["start side-panel-out open=true modal=false", "end side-panel-out open=true", "close"]);
+    .toEqual(["closing open=true modal=false sliding=true", "close"]);
   await expect(client).toHaveCount(0);
   await expect(clientRow).toBeFocused();
 });
@@ -273,4 +270,80 @@ test("in the new look with reduced motion a drawer closes on Esc at once", async
   expect(await page.evaluate(() => window.drawerLog)).toEqual(["close"]);
   await expect(problem).toHaveCount(0);
   await expect(row).toBeFocused();
+});
+
+test("in the new look closing a drawer from a scrolled report keeps the page still and slides off the viewport's edge", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = await signedIn(page, request, testInfo, "drawer-still-page");
+  const id = await busyReport(request, email);
+  await page.goto(`/beta/reports/${id}?look=new`);
+  const row = page.locator(".rnl-row .finding-row-button").nth(2);
+  await row.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollBy(0, 240));
+  await row.click();
+  const drawer = page.locator("dialog.side-panel");
+  await expect(drawer).toBeVisible();
+  await drawer.evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  });
+  const scrolled = await page.evaluate(() => window.scrollY);
+  expect(scrolled).toBeGreaterThan(100);
+  await page.evaluate(() => {
+    const element = document.querySelector("dialog.side-panel");
+    const open = element.getBoundingClientRect();
+    window.drawerFrames = new Promise((resolve) => {
+      const frames = [];
+      const sample = () => {
+        if (!element.isConnected || frames.length > 600) return resolve({ open: open.toJSON(), frames });
+        if (element.hasAttribute("data-closing")) {
+          const box = element.getBoundingClientRect();
+          const scrim = document.querySelector(".side-panel-scrim")?.getBoundingClientRect();
+          frames.push({ scrollY: window.scrollY, box: box.toJSON(), scrim: scrim ? scrim.toJSON() : null });
+        }
+        window.requestAnimationFrame(sample);
+      };
+      window.requestAnimationFrame(sample);
+    });
+  });
+  await page.keyboard.press("Escape");
+  const { open, frames } = await page.evaluate(() => window.drawerFrames);
+  const viewport = page.viewportSize();
+  expect(frames.length).toBeGreaterThan(0);
+  for (const frame of frames) {
+    expect(frame.scrollY, "the page never scrolls while the drawer leaves").toBe(scrolled);
+    expect(Math.round(frame.box.top), "the panel keeps its top").toBe(Math.round(open.top));
+    if (isMobile) expect(Math.round(frame.box.left)).toBeGreaterThanOrEqual(Math.round(open.left));
+    else expect(frame.box.left, "the panel only moves right").toBeGreaterThanOrEqual(open.left - 1);
+    if (frame.scrim)
+      expect(frame.scrim, "the fading scrim covers the whole viewport").toMatchObject({
+        x: 0,
+        y: 0,
+        width: viewport.width,
+        height: viewport.height
+      });
+  }
+  await expect(drawer).toHaveCount(0);
+  await expect(row).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+});
+
+test("in the new look the problem drawer gives focus back to the problem it was showing, not the one that opened it", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signedIn(page, request, testInfo, "drawer-focus-current");
+  const id = await busyReport(request, email);
+  await page.goto(`/beta/reports/${id}?look=new`);
+  const rows = page.locator(".rnl-row .finding-row-button");
+  await rows.first().click();
+  const drawer = page.locator("dialog.problem-panel");
+  await expect(drawer.getByText(/^1 of \d+$/)).toBeVisible();
+  await page.keyboard.press("j");
+  await expect(drawer.getByText(/^2 of \d+$/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(rows.nth(1)).toBeFocused();
 });

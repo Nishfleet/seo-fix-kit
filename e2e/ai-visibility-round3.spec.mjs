@@ -345,7 +345,7 @@ test("AI visibility round 5: the Scores intent filter shows every option in full
   const scores = await openView(page, "Scores and trend");
   const intent = scores.getByRole("group", { name: "Intent" });
   await expect(intent.getByRole("button", { name: "Transactional" })).toBeVisible();
-  for (const width of phoneWidths(isMobile)) {
+  for (const width of isMobile ? [412, 393, 390, 375, 360] : [null]) {
     await atWidth(page, width);
     const layout = await intent.evaluate((group) => {
       const edge = group.closest("dialog").getBoundingClientRect().right;
@@ -355,14 +355,20 @@ test("AI visibility round 5: the Scores intent filter shows every option in full
         const box = button.getBoundingClientRect();
         rows.set(Math.round(box.top), [...(rows.get(Math.round(box.top)) || []), Math.round(box.width)]);
       }
+      const track = group.getBoundingClientRect();
       return {
         clipped: buttons.filter(
           (button) => button.scrollWidth > button.clientWidth + 1 || button.getBoundingClientRect().right > edge + 1
         ).length,
         overflow: group.scrollWidth > group.clientWidth + 1,
-        rows: [...rows.values()]
+        rows: [...rows.values()],
+        insets: [
+          Math.round(buttons[0].getBoundingClientRect().left - track.left),
+          Math.round(track.right - buttons.at(-1).getBoundingClientRect().right)
+        ]
       };
     });
+    expect(layout.insets[1], `the last option keeps the track's end inset at ${width}px`).toBe(layout.insets[0]);
     expect(layout.clipped).toBe(0);
     expect(layout.overflow).toBe(false);
     expect(layout.rows.map((row) => row.length)).toEqual([4]);

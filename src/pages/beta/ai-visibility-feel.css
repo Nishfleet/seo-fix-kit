@@ -99,9 +99,15 @@
 }
 
 @media (max-width: 720px) {
+  :root[data-look="new"] .aiv-drawer-body .aiv-segment-controls .severity-filter {
+    display: flex;
+  }
+
   :root[data-look="new"] .aiv-drawer-body .aiv-segment-controls .severity-filter button {
+    flex: 1 1 auto;
     font-size: 13px;
-    padding-inline: 8px;
+    justify-content: center;
+    padding-inline: 4px;
   }
 }
 
@@ -169,10 +175,6 @@
     white-space: normal;
   }
 
-  :root[data-look="new"] .aiv-drawer-body .aiv-segment-controls .severity-filter button {
-    padding-inline: 7px;
-  }
-
   :root[data-look="new"] .aiv-drawer-body td.aiv-figure .aiv-range {
     color: var(--ink-3);
     display: block;
@@ -226,6 +228,5 @@
 @media (max-width: 380px) {
   :root[data-look="new"] .aiv-drawer-body .aiv-segment-controls .severity-filter button {
     font-size: 12px;
-    padding-inline: 4px;
   }
 }
