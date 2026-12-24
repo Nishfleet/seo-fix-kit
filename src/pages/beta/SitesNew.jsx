@@ -12,7 +12,14 @@ import { Icon } from "../../components/Icon.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { fixNextList, openFindings, problemGroups } from "../../../shared/fix-order.js";
-import { fixNextRows, lastCheckChange, toFixOf, TREND_CHECKS, trendWait } from "../../lib/home-summary.js";
+import {
+  fixNextRows,
+  lastCheckChange,
+  lastCheckFigure,
+  toFixOf,
+  TREND_CHECKS,
+  trendWait
+} from "../../lib/home-summary.js";
 import { shortDate } from "../../lib/look-date.js";
 import { countBy, crawlMapSections } from "../../lib/crawl-map.js";
 import { PAGE_MAP_PER_SQUARE, pageMapHeight } from "../../lib/crawl-band.js";
@@ -448,10 +455,9 @@ export function SiteOverviewNew({
         <div className="nl-figures">
           <Figure
             bad={change != null && change < 0}
-            change={change == null ? "" : signed(change)}
             label="Score"
-            note={change == null ? "first check" : "since the last check"}
             value={progress.scoreNow}
+            {...lastCheckFigure(change, { first: "first check" })}
           />
           <Figure label="To fix" value={<span data-testid="site-to-fix">{count(toFix)}</span>} />
           {pages > 0 && <Figure label="Pages" value={count(pages)} />}
