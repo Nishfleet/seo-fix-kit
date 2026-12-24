@@ -257,6 +257,7 @@ GET /api/reports/:id/wordpress-site <- /* > /* > /* > /* > /* > /* > /* > /* > /
 GET /api/review-sources/facebook/callback <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > GET /api/review-sources/facebook/callback
 GET /api/review-sources/trustpilot/callback <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > GET /api/review-sources/trustpilot/callback
 GET /api/saved-views <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > GET /api/saved-views
+GET /api/search/pages <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > GET /api/search/pages
 GET /api/shopify/billing/return <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > GET /api/shopify/billing/return
 GET /api/shopify/callback <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > GET /api/shopify/callback
 GET /api/sites <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > GET /api/sites
@@ -319,6 +320,7 @@ GET /dpa <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /dpa
 GET /email/client-unsubscribe/:token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /email/client-unsubscribe/:token
 GET /email/review-unsubscribe/:token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /email/review-unsubscribe/:token
 GET /email/unsubscribe/:token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /email/unsubscribe/:token
+GET /email/unsubscribe/:token/marketing <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /email/unsubscribe/:token/marketing
 GET /email/unsubscribe/:token/team-due <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /email/unsubscribe/:token/team-due
 GET /embed/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /embed/:id
 GET /es <- /* > /* > /* > /* > /* > /* > /* > /* > GET /es > /*
@@ -685,6 +687,7 @@ POST /api/audit <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > POST /a
 POST /api/audit/schedules <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > POST /api/audit/schedules
 POST /api/beta/agency-checkout <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > POST /api/beta/agency-checkout
 POST /api/beta/fix-request <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > POST /api/beta/fix-request
+POST /api/beta/fix-request/check-payment <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > POST /api/beta/fix-request/check-payment
 POST /api/beta/login <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > POST /api/beta/login
 POST /api/beta/logout <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > POST /api/beta/logout
 POST /api/beta/monitoring-checkout <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /* > POST /api/beta/monitoring-checkout
@@ -850,6 +853,7 @@ POST /cancel-feedback/:eventId <- /* > /* > /* > /* > /* > /* > /* > /* > /* > P
 POST /email/client-unsubscribe/:token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /email/client-unsubscribe/:token
 POST /email/review-unsubscribe/:token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /email/review-unsubscribe/:token
 POST /email/unsubscribe/:token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /email/unsubscribe/:token
+POST /email/unsubscribe/:token/marketing <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /email/unsubscribe/:token/marketing
 POST /email/unsubscribe/:token/team-due <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /email/unsubscribe/:token/team-due
 POST /feedback/:token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /feedback/:token
 POST /intake/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /intake/:id

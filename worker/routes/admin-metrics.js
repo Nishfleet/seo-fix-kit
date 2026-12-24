@@ -5,7 +5,7 @@ import { jsonNoStore } from "../lib/http.js";
 import { heardAboutByPlan } from "../../shared/heard-about.js";
 import { cancelCategoryBreakdown } from "../../shared/cancel-reasons.js";
 import { experimentReport } from "../lib/paywall-experiments.js";
-import { DISPUTE_KEPT_EVENTS, MONEY_KEPT_SQL } from "../lib/paid-features.js";
+import { DISPUTE_KEPT_EVENTS, KEPT_FIX_PACK_SQL } from "../lib/paid-features.js";
 import {
   cohortTable,
   featureAdoption,
@@ -171,7 +171,7 @@ async function ltvByChannel(env, timeline, now) {
     rows(
       env.WAITLIST_DB.prepare(
         `SELECT lower(owner_email) AS owner, SUM(payment_amount) AS minor FROM fix_requests
-          WHERE is_test = 0 AND payment_amount > 0 AND delivered_at IS NOT NULL AND ${MONEY_KEPT_SQL}
+          WHERE ${KEPT_FIX_PACK_SQL}
             AND upper(COALESCE(payment_currency, 'USD')) = 'USD'
           GROUP BY lower(owner_email)`
       )

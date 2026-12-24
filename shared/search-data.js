@@ -143,6 +143,7 @@ export function keywordRowsFromSearchConsole(
 ) {
   const wanted = hostKey(host);
   const keyOf = (row) => `${String(row?.keys?.[0] || "").toLowerCase()}|${pageKey(row?.keys?.[1])}`;
+  const known = previous != null;
   const before = new Map();
   for (const row of previous || []) before.set(keyOf(row), row);
   const rows = [];
@@ -158,9 +159,9 @@ export function keywordRowsFromSearchConsole(
       impressions: metric(row.impressions),
       ctr: metric(row.ctr),
       position: metric(row.position),
-      previousClicks: metric(old?.clicks),
-      previousImpressions: metric(old?.impressions),
-      previousPosition: metric(old?.position),
+      previousClicks: known ? metric(old?.clicks) : null,
+      previousImpressions: known ? metric(old?.impressions) : null,
+      previousPosition: known ? metric(old?.position) : null,
       source: "search-console-api"
     });
   }
@@ -231,8 +232,14 @@ export function buildSearchPerformance(input) {
     totals.keyEvents += keyEvents;
     totals.revenue += revenue;
   }
+  const compared = input.comparison !== false;
+  if (!compared) totals.previousClicks = null;
   const ranked = [...pages.values()]
-    .map((page) => ({ ...page, position: Math.round(page.position * 10) / 10 }))
+    .map((page) => ({
+      ...page,
+      position: Math.round(page.position * 10) / 10,
+      ...(compared ? {} : { previousClicks: null })
+    }))
     .sort(compareValue)
     .slice(0, Math.max(0, input.limit ?? SEARCH_DATA_PAGE_LIMIT));
   const hasData = totals.clicks + totals.impressions + totals.sessions > 0;
@@ -240,7 +247,7 @@ export function buildSearchPerformance(input) {
     status: hasData ? "ready" : "empty",
     windowDays: SEARCH_DATA_WINDOW_DAYS,
     range: input.ranges?.current || null,
-    previousRange: input.ranges?.previous || null,
+    previousRange: compared ? input.ranges?.previous || null : null,
     sources: {
       searchConsole: input.searchConsoleSite || null,
       analytics: input.analyticsProperty?.property ? analyticsSourceOf(input.analyticsProperty) : null

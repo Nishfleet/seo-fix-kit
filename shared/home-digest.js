@@ -1,5 +1,6 @@
 import { fixNextList } from "./fix-order.js";
-import { countToFix, issuePatternKey, scoreFindingKey, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
+import { countToFix, issuePatternKey, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
+import { scoreKey } from "./rule-ids.js";
 
 const LIST_LIMIT = 5;
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
@@ -55,22 +56,12 @@ function tally(findings) {
   const groups = new Map();
   for (const finding of findings) {
     if (!SEVERITIES.includes(finding.severity)) continue;
-    const key = scoreFindingKey(finding);
+    const key = scoreKey(finding);
     const counts = groups.get(key) || { critical: 0, warning: 0, notice: 0 };
     counts[finding.severity] += 1;
     groups.set(key, counts);
   }
   return groups;
-}
-
-function planGainsByProblem(report) {
-  const gains = new Map();
-  for (const item of report?.repairPlan || []) {
-    const gain = Number(item?.scoreGain);
-    const key = issuePatternKey(String(item?.title || ""));
-    if (key && gain > 0 && !gains.has(key)) gains.set(key, gain);
-  }
-  return gains;
 }
 
 function topLosers(report) {
@@ -79,18 +70,14 @@ function topLosers(report) {
   let total = 0;
   for (const counts of site.values()) total += groupPenalty(counts);
   const score = scoreFromPenalty(total);
-  const planned = planGainsByProblem(report);
   return [...findingsByPage(report)]
     .slice(0, MAX_PAGES_SCORED)
     .map(([url, findings]) => {
       let penalty = total;
-      let wholeProblems = 0;
       for (const [key, own] of tally(findings)) {
         const all = site.get(key);
         const rest = Object.fromEntries(SEVERITIES.map((severity) => [severity, all[severity] - own[severity]]));
         penalty -= groupPenalty(all) - groupPenalty(rest);
-        if (SEVERITIES.every((severity) => rest[severity] === 0))
-          wholeProblems = Math.max(wholeProblems, planned.get(key) || 0);
       }
       const worst = [...findings].sort(
         (a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3)
@@ -98,7 +85,7 @@ function topLosers(report) {
       return {
         url,
         host: hostOf(url),
-        points: Math.max(scoreFromPenalty(penalty) - score, wholeProblems),
+        points: scoreFromPenalty(penalty) - score,
         problem: issuePatternKey(worst?.title)
       };
     })

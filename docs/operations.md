@@ -4,14 +4,14 @@
 
 Check these first, in this order:
 
-1. `https://seofixkit.com/api/health`: `ok`, `browserRun`, `waitlistDb` and `emailNotifications` should all be `true`.
+1. `https://seofixkit.com/api/health`: `ok`, `browserRun`, `waitlistDb` and `emailNotifications` should all be `true`. `build.sha` is the commit serving and `build.versionId` the Cloudflare Worker version (see Rollback).
 2. `https://seofixkit.com/status` for the live check of each part.
 3. Cloudflare dashboard, Workers & Pages, `seo-fix-kit`, Logs (live tail) for the failing route.
 4. The `server_errors` table: `npx cf d1 query 887316c4-ca9d-4068-a7fa-1f530b479437 --sql "SELECT created_at, method, path, message FROM server_errors ORDER BY created_at DESC LIMIT 20"`.
 
 | Symptom | Likely cause | What to do |
 | --- | --- | --- |
-| Site down or 500 everywhere | Bad deploy | Cloudflare, Workers, `seo-fix-kit`, Deployments: roll back to the previous version. Then revert the PR on GitHub. |
+| Site down or 500 everywhere | Bad deploy | A deploy whose smoke fails rolls itself back. If it got past the smoke, roll back by hand: Runbooks, Rollback. Then revert the PR on GitHub. |
 | Free check says browsers are busy for more than 10 minutes | Browser Rendering limit reached, or a stuck crawl | Check Browser Rendering usage in Cloudflare. Pause large crawls by setting `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED=false`. |
 | Audits queued for more than 30 minutes (urgent alert email) | Queue consumer failing | Check the `AUDIT_QUEUE` consumer logs. Stale jobs are retried and failed automatically within 2 hours. |
 | Checkout button errors | Dodo key, product id or Dodo outage | Check [Dodo status](https://status.dodopayments.com) and the `DODO_SEOFIXKIT_*` secrets. Test mode vs live mode is `DODO_SEOFIXKIT_ENVIRONMENT`. |
@@ -49,6 +49,15 @@ itself after that long. While it is on:
   and static files (`/assets/`, `/fonts/`, `/tokens.css`, `/rum.js` and so on)
   stay up. Cron jobs and queue consumers keep running; pause them separately
   if the maintenance needs them stopped.
+- operator routes stay up too: `/beta/admin` and every `/admin/*` route (each
+  still needs the admin token or session), `/api/deep-health`, and
+  `/api/ops/*` (still needs `SYNTHETIC_CHECK_TOKEN`), so the founder can see
+  orders and support during the outage. `/api/health` says
+  `"maintenance": true`;
+- a deploy during maintenance is not rolled back for it: the deploy smoke
+  still checks `/api/health`, `/api/deep-health` and that `/admin/summary`
+  refuses a request without a token, and skips `/check` and `/mcp`, which
+  answer `503` on purpose, while `/api/health` reports maintenance.
 
 After any outage longer than 15 minutes: check the `/status` history shows
 it, email affected paying customers, and write three lines here under "Past
@@ -59,6 +68,38 @@ incidents": what broke, why, and what stops it happening again.
 Each one: confirm, contain, tell people, then fix. Write it up under "Past
 incidents" afterwards.
 
+### Rollback (bad deploy)
+
+Automatic: the CI `deploy` job records the serving Worker version before it
+deploys. The deploy smoke (`node server/smoke-production.mjs deploy`) then
+needs `/api/health` to serve `build.sha` equal to the commit just deployed
+(`SMOKE_EXPECTED_SHA`, retried for about a minute), plus the health, page,
+MCP and admin checks. A failure rolls back to the recorded version, and
+`node server/smoke-production.mjs rollback` fails the job unless
+`build.versionId` is that version again. The commit stays on main.
+
+By hand, when a bad build got past the smoke:
+
+1. Confirm: `curl -s https://seofixkit.com/api/health | jq .build` shows the
+   bad `sha`. Find the version to go back to:
+   `npx cf workers deployments list --worker seo-fix-kit` (the deploy job's
+   summary also shows the version it replaced).
+2. Contain: `npx cf workers deployments create --worker seo-fix-kit --strategy percentage --versions '[{"version_id":"<id>","percentage":100}]'`
+   (the same command CI runs), or Cloudflare, Workers, `seo-fix-kit`,
+   Deployments.
+3. Verify: `SMOKE_EXPECTED_VERSION_ID=<id> node server/smoke-production.mjs rollback`
+   must print `ok`, then `node server/smoke-production.mjs deploy` with
+   `SMOKE_EXPECTED_SHA` set to that version's commit.
+4. Fix main: revert the bad PR (through the merge queue) before anything else
+   merges, or the next deploy ships the bad commit again. A rollback never
+   touches D1; migrations are expand-only (see Migrations), so the older
+   Worker runs on the newer schema.
+
+Not rehearsed yet: no rollback drill has been run, so the automatic path and
+the verify step are proven only by unit tests (`test/deploy-version.test.mjs`).
+Rehearse once in a quiet hour: run steps 1 to 3 to go back one version, run
+them again to return to the newest, and log the date and timings here.
+
 ### Dodo outage (checkout or webhooks failing)
 
 1. Confirm: [Dodo status](https://status.dodopayments.com) (also in the
@@ -66,7 +107,16 @@ incidents" afterwards.
    `webhook-errors` alert, the "Dodo webhook unlocks within 5 minutes" SLO
    burn alert.
 2. Contain: nothing to switch off. Checkout fails closed (no payment, no
-   unlock); paid-but-locked buyers are the risk.
+   unlock); paid-but-locked buyers are the risk. Payment reconciliation
+   (`worker/lib/payment-reconcile.js`) covers lost webhooks: every 15 minutes
+   it asks Dodo about checkouts open for 10 minutes to 48 hours, and the
+   checkout return page asks at once. A confirmed payment goes through the
+   webhook's own fulfilment path under the ledger id `reconcile:<payment_id>`.
+   The `payment-reconciled` alert means an order was unlocked this way; the
+   `webhook-rejected` alert means 3 or more webhooks failed their signature
+   in an hour (check `DODO_SEOFIXKIT_WEBHOOK_SECRET`; counts by reason are in
+   `dodo_webhook_rejections`). The "finish your checkout" email is held for
+   any order that reconciliation has not found unpaid in the last 90 minutes.
 3. When Dodo recovers: Dodo dashboard, Webhooks, resend every failed event
    from the window. Then
    `SELECT webhook_id, status, error FROM dodo_webhook_events WHERE status NOT IN ('processed', 'ignored') ORDER BY first_received_at DESC LIMIT 50`
@@ -170,8 +220,14 @@ alert means: open the matching runbook above.
 
 ## Alerts
 
-`sendUrgentOpsAlerts` runs every 15 minutes and sends each condition at most
-once a day, by email and by push when set:
+`sendUrgentOpsAlerts` runs every 15 minutes and treats each condition as an
+episode (`worker/lib/ops-alerts.js`, rows in `ops_digest_runs` with
+`alert_kind` `open` or `resolved`): one alert when it starts, nothing more
+while it holds, however many days that is, and one `Resolved: ...` line when
+it clears, sent only if the opening alert got through. A send that throws, or
+that nothing carried, is retried on the next run, up to 3 attempts
+(`ALERT_MAX_ATTEMPTS`). The same condition coming back later is a new
+episode and alerts again. Alerts go by email and by push when set:
 
 - `ALERT_NTFY_URL`: an ntfy topic URL (`https://ntfy.sh/<long-random-topic>`,
   free; subscribe to the topic in the ntfy phone app). The topic name is the
@@ -185,10 +241,21 @@ overdue Fix Packs, SLO burns, a synthetic check failing twice in a row,
 large crawls with no progress for 2 hours, report translations stuck or
 failing, any scheduled job not ok for over 2 hours (failed, too many failed
 items, or cut short by its lane's time budget; lifecycle emails and app
-translation included), a cron lane stale (see Scheduled work), the cron not
-running for an hour, the weekly D1
+translation included; a lifecycle, activation or feedback email that fails
+makes its task fail, after the rest of the batch is sent), a customer email
+that failed for good in the last 24 hours (`lifecycle_emails` rows with
+`status = 'failed'`; `last_error` says why), a cron lane stale (see Scheduled
+work), the cron not running for an hour, the weekly D1
 backup workflow failing or older than 8 days, and the daily R2 backup older
 than 36 hours.
+
+A backup that is absent alerts like a late one (`worker/lib/reliability.js`):
+an empty `d1/` prefix in `BACKUP_BUCKET` is `backup-r2-missing`, a listing
+that fails is `backup-r2-unreadable`, and the listing pages through every key
+so the newest dump is always found. The weekly export alerts only once
+`gh:d1-export` has reported a heartbeat (the workflow is off until
+`AGE_RECIPIENT` is set); a heartbeat with no success yet is `backup-missing`.
+It keeps the 8-day limit, not 36 hours, because it runs weekly.
 
 ## Synthetic checks
 
@@ -348,6 +415,21 @@ from each response's token usage and the list prices in
 `shared/ai-pricing.js`), and owner `*browser` for Browser Rendering sessions
 and their estimated cost from open time.
 
+The free page check (`/check`, `POST /api/public-check`) gives way to paid
+work. Its overall caps are `PUBLIC_CHECK_HOURLY_CAP` (default 200) and
+`PUBLIC_CHECK_DAILY_CAP` (default 1,500) checks across all visitors;
+`FREE_CHECK_BROWSER_DAILY_USD` (default $2) stops free checks once the day's
+`*browser` spend, paid audits included, reaches it. Free checks also answer
+`BROWSER_BUSY` (the page retries on its own) when fewer than two Browser
+Rendering sessions or launches would be left for paid audits. A cap or the
+spend ceiling answers 503 `CHECKS_PAUSED` and sends one email and push that day
+per reason (owner `*free-check-pause`). Paid API checks and the synthetic probe
+are not counted. Each visitor network can check one site 5 times a day; a site
+takes 20 checks an hour and 60 a day from everyone. A
+check that runs past 60 seconds closes its browser, answers 504 `TIMEOUT` and
+gives the visitor's checks back. The live tools (`/api/tools/live`) take 20
+checks an hour and 60 a day per target host.
+
 `AI_SPEND_DAILY_USD` (default $25) is a hard stop for AI calls no customer
 pays for (translations, client summaries). Calls a customer's allowance pays
 for (AI visibility answers and judging, explore, fan-out, drafts, ad copy, page
@@ -432,7 +514,7 @@ and otherwise once a year.
 | Large crawls | `SEOFIXKIT_LARGE_CRAWL_WORKER_TOKEN`, `SEOFIXKIT_LARGE_CRAWL_ENABLED`, `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED` | Setting a new value on the Worker and the crawl workers together. |
 | Switches (not secret) | `MAINTENANCE_MODE`, `MAINTENANCE_RETRY_AFTER` (see "Error and maintenance pages"), `SEOFIXKIT_LAUNCH_DATE`, `SEOFIXKIT_LAUNCH_EMAIL`, `SEOFIXKIT_REFERRALS`, `SEOFIXKIT_TEASER_REPORTS`, `SEOFIXKIT_PAGESPEED_DISABLED`, `SEOFIXKIT_EMAIL_FROM`, `SEOFIXKIT_REPLY_TO`, `SEOFIXKIT_APP_ORIGIN`, `SEOFIXKIT_APP_HOSTS`, `SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET`, `SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS` (see `docs/white-label-email.md`), `INTERNAL_EMAIL_DOMAINS` | n/a |
 | Backups (GitHub Actions secrets) | `D1_REST_API_TOKEN`, `AGE_RECIPIENT` | Cloudflare API tokens page; age key pair. |
-| Reliability | `SYNTHETIC_CHECK_TOKEN` (Worker secret and GitHub Actions secret, same value), `ALERT_NTFY_URL`, `SLACK_ALERT_WEBHOOK_URL`, `AI_SPEND_DAILY_USD`, `AI_TRANSLATION_DAILY_USD`. GitHub Actions only: secrets `SYNTHETIC_CANARY_EMAIL`, `SMOKE_MCP_TOKEN`, `DODO_SYNTHETIC_TEST_API_KEY`, variable `DODO_SYNTHETIC_TEST_PRODUCT_ID` | Setting a new value in both places. |
+| Reliability | `SYNTHETIC_CHECK_TOKEN` (Worker secret and GitHub Actions secret, same value), `ALERT_NTFY_URL`, `SLACK_ALERT_WEBHOOK_URL`, `AI_SPEND_DAILY_USD`, `AI_TRANSLATION_DAILY_USD`, `PUBLIC_CHECK_HOURLY_CAP`, `PUBLIC_CHECK_DAILY_CAP`, `FREE_CHECK_BROWSER_DAILY_USD`. GitHub Actions only: secrets `SYNTHETIC_CANARY_EMAIL`, `SMOKE_MCP_TOKEN`, `DODO_SYNTHETIC_TEST_API_KEY`, variable `DODO_SYNTHETIC_TEST_PRODUCT_ID` | Setting a new value in both places. |
 
 Accounts that hold the business, each with a hardware key or app 2FA and
 recovery codes stored offline: GitHub, Cloudflare, Dodo, Google (Cloud and

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { mock } from "node:test";
 import {
   askEngine,
   configuredEngines,
@@ -245,15 +245,31 @@ test("a live scraper answer is charged to the daily data ceiling and stops once 
   assert.deepEqual(spend(db, "*"), { usd: 0.004, calls: 1 }, "a refused task isn't billed, so it isn't charged");
 });
 
-test("a queued answer the scraper rejects gives its charge back", async () => {
+test("a queued answer the scraper rejects gives its charge back to the day it was charged, even across midnight", async (t) => {
+  mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-05T23:59:59.500Z") });
+  t.after(() => mock.timers.reset());
   const db = createTestD1();
-  trackedSite(db, ["openai"]);
-  const { fetcher } = scraperFetcher(() => ({ tasks: [{ status_code: 40501, status_message: "Invalid field" }] }));
+  trackedSite(db, ["openai", "gemini"]);
+  const prompts = ["Best trail shoes", "Trail shoes for mud", "Light trail shoes", "Wide trail shoes"];
+  db.rows(`UPDATE ai_visibility_sites SET prompts_json = ?`, JSON.stringify(prompts.map((text) => ({ text }))));
+  let posted = 0;
+  const fetcher = async (url) => {
+    const href = String(url);
+    if (href.endsWith("/llm_scraper/task_post")) {
+      posted += 1;
+      mock.timers.tick(1_000);
+      return Response.json({ tasks: [{ status_code: 20100, id: `task-${posted}` }] });
+    }
+    if (href.includes("/llm_scraper/task_get/advanced/"))
+      return Response.json({ tasks: [{ status_code: 40501, status_message: "Invalid field" }] });
+    return new Response("not found", { status: 404 });
+  };
   const env = { WAITLIST_DB: db, ...dfs };
   const options = { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } };
   await runAiVisibility(env, options);
-  assert.deepEqual(spend(db, owner), { usd: 0.0012, calls: 1 });
-  ageTasks(db, 2);
+  assert.equal(posted, 8);
+  assert.deepEqual(spend(db, owner), { usd: 0.0096, calls: 8 });
+  mock.timers.tick(2 * 60_000);
   assert.equal((await runAiVisibility(env, options)).finished, 1);
   assert.deepEqual(spend(db, owner), { usd: 0, calls: 0 });
   assert.deepEqual(spend(db, "*"), { usd: 0, calls: 0 });

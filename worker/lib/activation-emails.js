@@ -9,6 +9,7 @@ import {
 import { emailPreferencesFor } from "./audit-emails.js";
 import { teaserReportsOn } from "./plan-access.js";
 import { emailSender, sendWorkerEmail } from "./email.js";
+import { deliverOnce, deliveryReport, releaseExpiredEmailClaims } from "./email-claims.js";
 import { dictionaryFor, localizeEmail, same } from "./email-language.js";
 import { workspaceSettings } from "./workspace-settings.js";
 
@@ -87,9 +88,9 @@ async function dueFirstAuditNudges(env, { now = new Date(), limit = 25 } = {}) {
   const { results = [] } = await env.WAITLIST_DB.prepare(
     `SELECT s.owner_email AS owner_email, MIN(s.created_at) AS first_seen FROM beta_sessions s WHERE NOT EXISTS (SELECT
       1 FROM audit_reports r WHERE r.owner_email = s.owner_email) AND NOT EXISTS (SELECT 1 FROM audit_jobs j WHERE
-      j.owner_email = s.owner_email) AND NOT EXISTS (SELECT 1 FROM lifecycle_emails l WHERE l.owner_email =
+      j.owner_email = s.owner_email) AND NOT EXISTS (SELECT 1 FROM lifecycle_emails_held l WHERE l.owner_email =
       s.owner_email AND l.kind = ?) AND NOT EXISTS (SELECT 1 FROM email_preferences p WHERE p.owner_email =
-      s.owner_email AND p.audit_emails = 'off') GROUP BY s.owner_email HAVING first_seen <= ? AND first_seen >= ?
+      s.owner_email AND p.marketing_emails = 'off') GROUP BY s.owner_email HAVING first_seen <= ? AND first_seen >= ?
       ORDER BY first_seen LIMIT ?`
   )
     .bind(NUDGE_KIND, latest, earliest, limit)
@@ -98,39 +99,39 @@ async function dueFirstAuditNudges(env, { now = new Date(), limit = 25 } = {}) {
 }
 
 async function sendFirstAuditNudges(env, { now = new Date(), appOrigin = "https://seofixkit.com" } = {}) {
-  const sent = [];
   const dictionaries = new Map();
-  try {
-    if (!env.EMAIL || !emailSender(env)) return sent;
-    for (const row of await dueFirstAuditNudges(env, { now })) {
-      const claim = await env.WAITLIST_DB.prepare(
-        `INSERT OR IGNORE INTO lifecycle_emails (owner_email, kind, sent_at) VALUES (?, ?, ?)`
-      )
-        .bind(row.owner_email, NUDGE_KIND, now.toISOString())
-        .run();
-      if (!claim.meta.changes) continue;
-      try {
-        const preferences = await emailPreferencesFor(env, row.owner_email);
-        if (!preferences?.auditEmails) continue;
-        const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}`;
-        const { language: chosen, locale } = await workspaceSettings(env, preferences.ownerEmail);
-        const language = chosen || "en";
-        const message = await localizeEmail(
-          (t) => buildFirstAuditNudge({ appOrigin, unsubscribeUrl, teaser: teaserReportsOn(env), t }),
-          await dictionaryFor(env, language, dictionaries),
-          language,
-          locale
-        );
-        await sendWorkerEmail(env, { to: preferences.ownerEmail, unsubscribeUrl, ...message });
-        sent.push(preferences.ownerEmail);
-      } catch (error) {
-        console.error("First-audit nudge failed", error);
-      }
+  if (!env.EMAIL || !emailSender(env)) return [];
+  const report = deliveryReport("First-audit nudges");
+  await releaseExpiredEmailClaims(env.WAITLIST_DB, now);
+  for (const row of await dueFirstAuditNudges(env, { now })) {
+    try {
+      const result = await deliverOnce(env.WAITLIST_DB, {
+        ownerEmail: row.owner_email,
+        kind: NUDGE_KIND,
+        now,
+        send: async () => {
+          const preferences = await emailPreferencesFor(env, row.owner_email);
+          if (!preferences) return { skipped: "no-address" };
+          if (!preferences.marketingEmails) return { skipped: "unsubscribed" };
+          const unsubscribeUrl = `${appOrigin}/email/unsubscribe/${preferences.unsubscribeToken}/marketing`;
+          const { language: chosen, locale } = await workspaceSettings(env, preferences.ownerEmail);
+          const language = chosen || "en";
+          const message = await localizeEmail(
+            (t) => buildFirstAuditNudge({ appOrigin, unsubscribeUrl, teaser: teaserReportsOn(env), t }),
+            await dictionaryFor(env, language, dictionaries),
+            language,
+            locale
+          );
+          await sendWorkerEmail(env, { to: preferences.ownerEmail, unsubscribeUrl, ...message });
+        }
+      });
+      report.record(row.owner_email, result);
+    } catch (error) {
+      report.jobFailed(row.owner_email, error);
     }
-  } catch (error) {
-    console.error("First-audit nudges failed", error);
   }
-  return sent;
+  report.throwIfFailed();
+  return report.sent;
 }
 
 export { buildFirstAuditNudge, dueFirstAuditNudges, isNudgeableEmail, sendFirstAuditNudges };

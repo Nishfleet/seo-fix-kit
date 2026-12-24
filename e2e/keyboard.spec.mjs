@@ -55,9 +55,9 @@ test("Cmd+K jumps to a report, ? shows the shortcuts, and j, k and g move around
   await page.keyboard.press("Escape");
 
   await page.keyboard.press("g");
-  await page.keyboard.press("r");
+  await page.keyboard.press("b");
   await expect(page.getByRole("tab", { name: "Repair board" })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("g");
-  await page.keyboard.press("l");
+  await page.keyboard.press("r");
   await expect(page.getByRole("heading", { level: 1, name: "Reports" })).toBeVisible();
 });

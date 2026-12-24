@@ -94,7 +94,7 @@ function markPaid(db) {
 
 const GITHUB_USER = { id: 9001, login: "octo-dev" };
 
-function fakeGitHub({ failPullWith = 0, site = null, permission = "write", slow = false } = {}) {
+function fakeGitHub({ failPullWith = 0, site = null, permission = "write", slow = false, openPulls = [] } = {}) {
   const calls = [];
   const repos = [
     { id: 101, full_name: "acme/site", archived: false, permissions: { push: true } },
@@ -169,8 +169,12 @@ function fakeGitHub({ failPullWith = 0, site = null, permission = "write", slow 
     if (route === "POST api.github.com/repos/acme/site/git/commits") return reply({ sha: "new-commit" }, 201);
     if (route === "POST api.github.com/repos/acme/site/git/refs") return reply({ ref: body.ref }, 201);
     if (route === "POST api.github.com/repos/acme/site/pulls") {
+      if (failPullWith === 422) return reply({ message: "Validation Failed" }, 422);
+      if (failPullWith === 502) return reply({ message: "Bad gateway" }, 502);
       return reply({ number: 42, html_url: "https://github.com/acme/site/pull/42" }, 201);
     }
+    if (route === "GET api.github.com/repos/acme/site/pulls") return reply(openPulls);
+    if (method === "DELETE" && url.pathname.startsWith("/repos/acme/site/git/refs/heads/")) return reply(null, 204);
     return reply({ message: `unexpected ${route}` }, 500);
   };
   return { calls, handler };
@@ -306,12 +310,12 @@ test("another account can't open a pull request on someone else's connected repo
   assert.ok(!github.calls.some((entry) => entry.path.includes("access_tokens")));
 });
 
-async function connectedAndPaid({ permission = "write", slow = false } = {}) {
+async function connectedAndPaid({ permission = "write", slow = false, failPullWith = 0, openPulls = [] } = {}) {
   const db = createTestD1();
   seedReport(db, fixture());
   markPaid(db);
   const session = signIn(db);
-  const github = fakeGitHub({ permission, slow });
+  const github = fakeGitHub({ permission, slow, failPullWith, openPulls });
   await withFetch(github.handler, () => connect(db, session));
   const open = () =>
     withFetch(github.handler, () =>
@@ -428,4 +432,34 @@ test("a double click opens one fix pull request", async () => {
   assert.equal(db.rows("SELECT id FROM github_fix_pull_requests").length, 1);
   assert.deepEqual(db.rows("SELECT * FROM github_fix_pr_claims"), [], "the claim is let go once the request ends");
   assert.equal((await open()).status, 200, "a later click opens another");
+});
+
+test("a failed fix pull request leaves no branch behind", async () => {
+  const { db, github, open } = await connectedAndPaid({ failPullWith: 502 });
+  const response = await open();
+  assert.equal(response.status, 502);
+  const ref = github.calls.find((entry) => entry.method === "POST" && entry.path.endsWith("/git/refs"));
+  const branch = ref.body.ref.replace(/^refs\/heads\//, "");
+  const deleted = github.calls.filter((entry) => entry.method === "DELETE" && entry.path.includes("/git/refs/heads/"));
+  assert.deepEqual(
+    deleted.map((entry) => decodeURIComponent(entry.path.split("/git/refs/heads/")[1])),
+    [branch]
+  );
+  assert.equal(db.rows("SELECT id FROM github_fix_pull_requests").length, 0);
+});
+
+test("when GitHub says the pull request already exists, the open one is shown, not an error", async () => {
+  const { db, github, open } = await connectedAndPaid({
+    failPullWith: 422,
+    openPulls: [{ number: 7, html_url: "https://github.com/acme/site/pull/7" }]
+  });
+  const response = await open();
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).pullRequest.number, 7);
+  assert.equal(
+    github.calls.filter((entry) => entry.method === "DELETE" && entry.path.includes("/git/refs/")).length,
+    0,
+    "the branch is kept for the open pull request"
+  );
+  assert.deepEqual(db.rows("SELECT pr_number FROM github_fix_pull_requests"), [{ pr_number: 7 }]);
 });

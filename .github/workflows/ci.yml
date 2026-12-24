@@ -111,7 +111,11 @@ jobs:
       - run: npm ci
       - run: npx playwright install chromium
       - run: npm run build
-      - run: npx playwright test --shard=${{ matrix.shard }}/4
+      # Shards are packed by recorded test time (e2e/shard-plan.mjs, e2e/test-times.json), not by test count, so they
+      # finish together instead of minutes apart.
+      - name: Plan this shard
+        run: node e2e/shard-plan.mjs ${{ matrix.shard }} 4 > "$RUNNER_TEMP/shard-tests.txt"
+      - run: npx playwright test --test-list "$RUNNER_TEMP/shard-tests.txt"
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -379,12 +383,15 @@ jobs:
           fi
           exit "$status"
       # Deep smoke (server/smoke-production.mjs): /api/health fields, /api/deep-health with the
-      # webhook signature self-test, the /check page and the /mcp auth challenge. A failure rolls back.
+      # webhook signature self-test, the /check page, the /mcp auth challenge and /admin refusing a
+      # request without a token. In maintenance mode /check and /mcp are skipped. A failure rolls back.
       - name: Smoke the production site
         id: smoke
         timeout-minutes: 6
         env:
           SMOKE_MCP_TOKEN: ${{ secrets.SMOKE_MCP_TOKEN }}
+          # The build bakes GITHUB_SHA into BUILD_SHA (cloudflare.config.ts); /api/health must serve it.
+          SMOKE_EXPECTED_SHA: ${{ github.sha }}
         run: node server/smoke-production.mjs deploy
       - name: Roll back to the serving Worker version
         if: always() && steps.deploy.outcome == 'success' && steps.smoke.outcome != 'success'
@@ -393,6 +400,13 @@ jobs:
             --versions "[{\"version_id\":\"$PREVIOUS\",\"percentage\":100}]"
         env:
           PREVIOUS: ${{ steps.live.outputs.version_id }}
+      # A rollback that didn't take would otherwise look like any other red deploy.
+      - name: Check the rollback is serving
+        if: always() && steps.deploy.outcome == 'success' && steps.smoke.outcome != 'success'
+        timeout-minutes: 3
+        env:
+          SMOKE_EXPECTED_VERSION_ID: ${{ steps.live.outputs.version_id }}
+        run: node server/smoke-production.mjs rollback
 
   deploy-ran:
     # A main run whose checks passed must have deployed. GitHub skips a job without an error

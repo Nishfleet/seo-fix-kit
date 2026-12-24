@@ -28,7 +28,7 @@ export default function SearchTermSharingCard({ asRow = false }) {
         {setting.isPending ? (
           <SkeletonRows rows={1} label="Loading search term sharing" />
         ) : setting.isError ? (
-          <LoadError message={setting.error?.message} onRetry={() => setting.refetch()} />
+          <LoadError error={setting.error} onRetry={() => setting.refetch()} />
         ) : (
           <div className="email-updates-row">
             <div>
@@ -79,7 +79,7 @@ export default function SearchTermSharingCard({ asRow = false }) {
       {setting.isPending ? (
         <SkeletonRows rows={1} label="Loading search term sharing" />
       ) : setting.isError ? (
-        <LoadError message={setting.error?.message} onRetry={() => setting.refetch()} />
+        <LoadError error={setting.error} onRetry={() => setting.refetch()} />
       ) : (
         <>
           <label className="app-checkbox">

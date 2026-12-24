@@ -336,6 +336,27 @@ export async function requestFixQuote(reportId, selectedRepair) {
   }
 }
 
+const PAYMENT_CHECK_GAP_MS = 15_000;
+const paymentCheckedAt = new Map();
+
+/** @param {string} reportId the report whose Fix Pack checkout the customer came back from; the server asks Dodo, at most once per 15 seconds a report
+ * @returns {Promise<boolean>} true once Dodo confirms the payment and the order is unlocked
+ */
+export async function checkFixPackPayment(reportId) {
+  const now = Date.now();
+  if (now - (paymentCheckedAt.get(reportId) || 0) < PAYMENT_CHECK_GAP_MS) return false;
+  paymentCheckedAt.set(reportId, now);
+  try {
+    const { response, payload } = await apiRequest("/api/beta/fix-request/check-payment", {
+      method: "POST",
+      body: { reportId }
+    });
+    return response.ok && payload?.paid === true;
+  } catch {
+    return false;
+  }
+}
+
 export const patchRepairProposalApproval = async (reportId, proposalId, body) =>
   sendOrFail(`/api/reports/${enc(reportId)}/repair-proposals/${enc(proposalId)}`, {
     method: "PATCH",

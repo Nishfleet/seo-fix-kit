@@ -448,13 +448,21 @@ test("the overview shows each site's progress and the Alerts page switches audit
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
 
   await page.goto("/beta/settings/notifications");
-  const toggle = page.getByRole("switch", { name: "Email updates" });
+  const toggle = page.getByRole("switch", { name: "Site alerts and audit results" });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect(page.getByRole("switch", { name: "Lost links" })).toBeDisabled();
+  const tips = page.getByRole("switch", { name: "Tips and offers" });
+  await expect(tips).toHaveAttribute("aria-checked", "true");
+  await tips.click();
+  await expect(tips).toHaveAttribute("aria-checked", "false");
   await page.reload();
-  await expect(page.getByRole("switch", { name: "Email updates" })).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("switch", { name: "Site alerts and audit results" })).toHaveAttribute(
+    "aria-checked",
+    "false"
+  );
+  await expect(page.getByRole("switch", { name: "Tips and offers" })).toHaveAttribute("aria-checked", "false");
 });
 
 test("an owner's dated note shows as a marker on the site's score trend with a readable list under it", async ({

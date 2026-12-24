@@ -924,6 +924,11 @@
   font-size: 14px;
 }
 
+:root[data-look="new"] .report-layout :is(.page-table-row, .page-summary-card)[aria-current="true"] {
+  background: var(--row-open);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
 :root[data-look="new"] .report-layout .report-delta-metrics {
   background: none;
   border: 0;

@@ -593,9 +593,8 @@
   flex: none;
 }
 
-/* One rule for long change and fix titles: wrap to two lines, then cut. */
-:root[data-look="new"] .nl-home-fixes strong,
-:root[data-look="new"] .nl-home-changes .nl-home-change-title {
+/* Long fix titles wrap to two lines, then cut. A host (the change rows) stays on one line: see the host cell rule. */
+:root[data-look="new"] .nl-home-fixes strong {
   -webkit-box-orient: vertical;
   display: -webkit-box;
   -webkit-line-clamp: 2;

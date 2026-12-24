@@ -580,16 +580,33 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
         aria-label={SETTINGS_TABS.find(([key]) => key === tab)[1]}
       >
         {tab === "billing" && billingQuery.isError && (
-          <LoadError
-            message={billingQuery.error?.message || "Billing details didn’t load. Try again."}
-            onRetry={() => billingQuery.refetch()}
-          />
+          <LoadError error={billingQuery.error} what="your billing details" onRetry={() => billingQuery.refetch()} />
         )}
-        {tab === "billing" && billingQuery.isPending && (
-          <section className="app-card" aria-label="Loading billing">
-            <SkeletonRows rows={4} label="Loading billing" />
-          </section>
-        )}
+        {tab === "billing" &&
+          billingQuery.isPending &&
+          (newLook ? (
+            [3, 2, 2].map((rows, index) => (
+              <section
+                aria-hidden={index ? true : undefined}
+                aria-label={index ? undefined : "Loading billing"}
+                className="app-card nl-skel-section"
+                key={index}
+              >
+                <div aria-hidden="true" className="app-card-head">
+                  <span className="nl-loading-bar nl-skel-head" />
+                </div>
+                <div aria-hidden="true" className="nl-loading">
+                  {Array.from({ length: rows }, (_, row) => (
+                    <span className="nl-loading-bar" key={row} style={{ width: `${72 - row * 18}%` }} />
+                  ))}
+                </div>
+              </section>
+            ))
+          ) : (
+            <section className="app-card" aria-label="Loading billing">
+              <SkeletonRows rows={4} label="Loading billing" />
+            </section>
+          ))}
         {tab === "billing" && billing && (
           <>
             <section className="app-card" aria-labelledby="plan-title">

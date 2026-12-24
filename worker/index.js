@@ -288,6 +288,7 @@ const requestMonitoringCheckout = lazy(load_billing, "requestMonitoringCheckout"
 const requestRepairSprintCheckout = lazy(load_billing, "requestRepairSprintCheckout");
 const load_answer_model_compare = () => import("./routes/answer-model-compare.js");
 const compareModelsAdmin = lazy(load_answer_model_compare, "compareModelsAdmin");
+const checkFixPackPayment = lazy(() => import("./lib/payment-reconcile.js"), "checkFixPackPayment");
 const load_admin = () => import("./routes/admin.js");
 const admin = {
   createAdminBetaSession: lazy(load_admin, "createAdminBetaSession"),
@@ -344,6 +345,8 @@ const load_email_preferences = () => import("./routes/email-preferences.js");
 const emailPreferences = {
   getEmailPreferences: lazy(load_email_preferences, "getEmailPreferences"),
   saveEmailPreferences: lazy(load_email_preferences, "saveEmailPreferences"),
+  showMarketingUnsubscribe: lazy(load_email_preferences, "showMarketingUnsubscribe"),
+  confirmMarketingUnsubscribe: lazy(load_email_preferences, "confirmMarketingUnsubscribe"),
   showTeamDueUnsubscribe: lazy(load_email_preferences, "showTeamDueUnsubscribe"),
   confirmTeamDueUnsubscribe: lazy(load_email_preferences, "confirmTeamDueUnsubscribe"),
   showUnsubscribe: lazy(load_email_preferences, "showUnsubscribe"),
@@ -732,6 +735,8 @@ const aiSearchPerformance = {
   apiPostAiSearchPerformance: lazy(load_ai_search_performance, "apiPostAiSearchPerformance"),
   apiDeleteAiSearchPerformance: lazy(load_ai_search_performance, "apiDeleteAiSearchPerformance")
 };
+const load_page_search = () => import("./routes/page-search.js");
+const pageSearch = { searchPages: lazy(load_page_search, "searchPages") };
 const load_site_notes = () => import("./routes/site-notes.js");
 const siteNotes = {
   getSiteNotes: lazy(load_site_notes, "getSiteNotes"),
@@ -1311,14 +1316,20 @@ app.use("*", async (c, next) => {
 });
 
 app.get("/api/health", (c) =>
-  json({
+  jsonNoStore({
     ok: true,
     service: "seo-fix-kit",
     runtime: "cloudflare-worker",
     browserRun: Boolean(c.env.BROWSER),
     waitlistDb: Boolean(c.env.WAITLIST_DB),
     emailNotifications: isEmailConfigured(c.env),
-    version: VERSION
+    maintenance: maintenanceOn(c.env),
+    version: VERSION,
+    build: {
+      sha: c.env.BUILD_SHA || "unknown",
+      time: c.env.BUILD_TIME || "",
+      versionId: c.env.VERSION_METADATA?.id || ""
+    }
   })
 );
 /** @description What the Worker sees of a request (never the IP itself), so a front door in front of it can be
@@ -1372,6 +1383,7 @@ app.put("/api/account/ip-allowlist", route(ipAllowlist.saveIpAllowlist));
 app.get("/api/account/team-sign-in", route(workspaceSecurity.getTeamSignIn));
 app.put("/api/account/team-sign-in", route(workspaceSecurity.saveTeamSignIn));
 app.post("/api/account/team-sign-in/passkeys/:id", route(workspaceSecurity.decideHeldPasskey));
+app.get("/api/search/pages", route(pageSearch.searchPages));
 app.get("/api/sites", route(access.listSiteClaims));
 app.post("/api/sites/claim", route(access.createSiteClaim));
 app.post("/api/sites/claim-bulk", route(access.createSiteClaimsBulk));
@@ -1425,6 +1437,7 @@ app.post("/api/outreach/do-not-contact", route(doNotContact.addToDoNotContact));
 app.delete("/api/outreach/do-not-contact/:entry", route(doNotContact.removeFromDoNotContact));
 
 app.post("/api/beta/fix-request", route(requestFixPack));
+app.post("/api/beta/fix-request/check-payment", route(checkFixPackPayment));
 app.post("/api/beta/monitoring-checkout", route(requestMonitoringCheckout));
 app.post("/api/beta/agency-checkout", route(requestAgencyCheckout));
 app.post("/api/beta/repair-sprint-checkout", route(requestRepairSprintCheckout));
@@ -1495,6 +1508,8 @@ app.post("/api/saved-views", route(savedViews.createSavedView));
 app.delete("/api/saved-views/:id", route(savedViews.deleteSavedView));
 app.get("/api/account/email-preferences", route(emailPreferences.getEmailPreferences));
 app.post("/api/account/email-preferences", route(emailPreferences.saveEmailPreferences));
+app.get("/email/unsubscribe/:token/marketing", route(emailPreferences.showMarketingUnsubscribe));
+app.post("/email/unsubscribe/:token/marketing", route(emailPreferences.confirmMarketingUnsubscribe));
 app.get("/email/unsubscribe/:token/team-due", route(emailPreferences.showTeamDueUnsubscribe));
 app.post("/email/unsubscribe/:token/team-due", route(emailPreferences.confirmTeamDueUnsubscribe));
 app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));

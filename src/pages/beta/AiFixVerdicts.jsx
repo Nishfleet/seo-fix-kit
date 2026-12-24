@@ -106,7 +106,7 @@ export function AiFixVerdicts({ host }) {
         )}
       </form>
       {query.isPending && <SkeletonRows rows={2} label="Comparing answers" />}
-      {query.isError && <LoadError message={query.error.message} onRetry={() => query.refetch()} />}
+      {query.isError && <LoadError error={query.error} onRetry={() => query.refetch()} />}
       {query.data && !verdicts.length && (
         <p className="app-card-text">
           No fixes or notes in the last 180 days. Add a note on the day you ship a change.

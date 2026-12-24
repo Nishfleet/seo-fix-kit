@@ -18,6 +18,16 @@
   margin: 0;
 }
 
+:root[data-look="new"] .rl-head-actions {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+}
+
+:root[data-look="new"] .rl-head .nl-refreshing:empty {
+  display: none;
+}
+
 :root[data-look="new"] .rl-page .app-button {
   align-items: center;
   display: inline-flex;
@@ -122,10 +132,6 @@
   white-space: nowrap;
 }
 
-:root[data-look="new"] .rl-row {
-  cursor: pointer;
-}
-
 :root[data-look="new"] .rl-job-sub {
   color: var(--ink-3);
   display: none;
@@ -171,25 +177,6 @@
 
 :root[data-look="new"] .rl-table .nl-bad {
   color: var(--bad);
-}
-
-:root[data-look="new"] .rl-chevron {
-  color: var(--ink-2);
-  display: inline-flex;
-  float: inline-end;
-  opacity: 0;
-  transition: opacity 150ms ease;
-}
-
-@media (hover: none) {
-  :root[data-look="new"] .rl-chevron {
-    color: var(--ink-3);
-    opacity: 1;
-  }
-}
-
-:root[data-look="new"] .rl-row:is(:hover, :focus-within) .rl-chevron {
-  opacity: 1;
 }
 
 :root[data-look="new"] .rl-job-detail {
@@ -290,7 +277,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-look="new"] :is(.rl-pulse, .rl-chevron, .rl-search) {
+  :root[data-look="new"] :is(.rl-pulse, .rl-search) {
     animation: none;
     transition: none;
   }
@@ -312,10 +299,6 @@
   :root[data-look="new"] .rl-table .rl-date {
     padding-inline-start: 12px;
     width: 76px;
-  }
-
-  :root[data-look="new"] .rl-table .rl-chevron {
-    display: none;
   }
 
   :root[data-look="new"] .rl-table .rl-not-scored {

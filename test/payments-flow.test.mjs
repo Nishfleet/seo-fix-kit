@@ -30,7 +30,10 @@ function createWorld(envOverrides = {}) {
   return { db, env };
 }
 
-async function withDodo(callback, { checkoutUrl = DODO_CHECKOUT_URL, sessionId = "cs_test_1" } = {}) {
+async function withDodo(
+  callback,
+  { checkoutUrl = DODO_CHECKOUT_URL, sessionId = "cs_test_1", checkoutResponse = null } = {}
+) {
   const calls = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, options = {}) => {
@@ -46,6 +49,7 @@ async function withDodo(callback, { checkoutUrl = DODO_CHECKOUT_URL, sessionId =
       return Response.json({ display_price: "$99.00", currency: "USD", total_amount: 9900 });
     }
     if (url === "https://test.dodopayments.com/checkouts") {
+      if (checkoutResponse) return checkoutResponse();
       return Response.json({ checkout_url: checkoutUrl, session_id: sessionId });
     }
     return new Response("unexpected outgoing request", { status: 599 });
@@ -246,11 +250,12 @@ function subscriptionData(overrides = {}) {
   };
 }
 
-function databaseSnapshot(db) {
+function databaseSnapshot(db, { except = [] } = {}) {
   const tables = db
     .rows(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != 'api_latency' ORDER BY name"
     )
+    .filter((row) => !except.includes(row.name))
     .map((row) => row.name);
   return Object.fromEntries(tables.map((table) => [table, db.rows(`SELECT * FROM "${table}" ORDER BY rowid`)]));
 }
@@ -327,6 +332,63 @@ test("logged-in owner starts Fix Pack checkout from a saved report", async () =>
   assert.deepEqual(events, [{ event: "created", to_status: "new" }]);
 });
 
+test("a Dodo checkout error shows the customer a plain message and its code, never Dodo's own wording", async () => {
+  const world = createWorld();
+  const token = await arrangeOwnerSession(world.db);
+  arrangeSavedReport(world.db);
+  const logged = [];
+  const originalError = console.error;
+  console.error = (...args) => logged.push(args.join(" "));
+  let response;
+  try {
+    response = await withDodo(
+      () =>
+        send(world.env, apiRequest("/api/beta/fix-request", { method: "POST", token, body: { reportId: REPORT_ID } })),
+      {
+        checkoutResponse: () =>
+          Response.json(
+            { code: "INVALID_REQUEST", message: "product pdt_fix_pack is archived for brand-1" },
+            { status: 422 }
+          )
+      }
+    );
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(response.status, 503);
+  assert.equal(response.body.code, "INVALID_REQUEST");
+  assert.equal(response.body.error, "Checkout could not be started. Try again in a minute.");
+  assert.doesNotMatch(JSON.stringify(response.body), /archived|brand-1/);
+  assert.ok(
+    logged.some((line) => line.includes("product pdt_fix_pack is archived")),
+    "the provider message is logged"
+  );
+});
+
+test("a Dodo checkout that fails with an empty body still logs its status for support", async () => {
+  const world = createWorld();
+  const token = await arrangeOwnerSession(world.db);
+  arrangeSavedReport(world.db);
+  const logged = [];
+  const originalError = console.error;
+  console.error = (...args) => logged.push(args.join(" "));
+  let response;
+  try {
+    response = await withDodo(
+      () =>
+        send(world.env, apiRequest("/api/beta/fix-request", { method: "POST", token, body: { reportId: REPORT_ID } })),
+      { checkoutResponse: () => new Response("", { status: 502 }) }
+    );
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(response.body.error, "Checkout could not be started. Try again in a minute.");
+  assert.ok(
+    logged.some((line) => line.startsWith("Dodo request failed 502")),
+    "the status is logged even without a provider message"
+  );
+});
+
 test("signed payment.succeeded marks the fix request paid, and a replay is deduped", async () => {
   const world = createWorld();
   const token = await arrangeOwnerSession(world.db);
@@ -394,7 +456,7 @@ test("signed payment.succeeded marks the fix request paid, and a replay is dedup
   assert.equal(dodoCheckoutCalls(calls).length, 0);
 });
 
-test("unsigned, wrong-secret and stale webhooks are rejected with zero database changes", async () => {
+test("unsigned, wrong-secret and stale webhooks are rejected, counted by reason without their payload, and change nothing else", async () => {
   const world = createWorld();
   const token = await arrangeOwnerSession(world.db);
   arrangeSavedReport(world.db);
@@ -410,12 +472,13 @@ test("unsigned, wrong-secret and stale webhooks are rejected with zero database 
     ["stale timestamp", webhookRequest(payload, "wh_stale", { timestamp: Math.floor(Date.now() / 1000) - 60 * 60 })],
     ["future timestamp", webhookRequest(payload, "wh_future", { timestamp: Math.floor(Date.now() / 1000) + 60 * 60 })]
   ];
+  const except = ["dodo_webhook_rejections"];
   for (const [label, request] of scenarios) {
-    const before = databaseSnapshot(world.db);
+    const before = databaseSnapshot(world.db, { except });
     const response = await withDodo(() => send(world.env, request));
     assert.equal(response.status, 400, label);
     assert.equal(response.body.error, "Invalid signature.", label);
-    assert.deepEqual(databaseSnapshot(world.db), before, `${label}: database changed`);
+    assert.deepEqual(databaseSnapshot(world.db, { except }), before, `${label}: database changed`);
   }
   assert.equal(fixRequestRow(world.db).status, "checkout_created");
 
@@ -425,10 +488,21 @@ test("unsigned, wrong-secret and stale webhooks are rejected with zero database 
     headers: signed.headers,
     body: JSON.stringify({ ...payload, data: { ...payload.data, total_amount: 1 } })
   });
-  const before = databaseSnapshot(world.db);
+  const before = databaseSnapshot(world.db, { except });
   const response = await withDodo(() => send(world.env, tampered));
   assert.equal(response.status, 400);
-  assert.deepEqual(databaseSnapshot(world.db), before);
+  assert.deepEqual(databaseSnapshot(world.db, { except }), before);
+
+  const counted = world.db.rows(
+    "SELECT reason, SUM(count) AS count FROM dodo_webhook_rejections GROUP BY reason ORDER BY reason"
+  );
+  assert.deepEqual(counted, [
+    { reason: "bad_signature", count: 2 },
+    { reason: "missing_headers", count: 1 },
+    { reason: "stale_timestamp", count: 2 }
+  ]);
+  const stored = JSON.stringify(world.db.rows("SELECT * FROM dodo_webhook_rejections"));
+  assert.doesNotMatch(stored, /pay_1|owner@example\.com|v1,/, "no payload or signature is stored");
 });
 
 test("Pro: checkout, activation once, cancellation, and billing summary", async () => {
