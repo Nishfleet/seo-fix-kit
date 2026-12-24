@@ -100,6 +100,8 @@ const storeLargeCrawlFrontierChunk = lazy(load_large_crawls, "storeLargeCrawlFro
 
 const load_autopilot = () => import("./routes/autopilot.js");
 const autopilotSettings = lazy(load_autopilot, "autopilotSettings");
+const approveAutopilotRun = lazy(load_autopilot, "approveAutopilotRun");
+const dismissAutopilotRun = lazy(load_autopilot, "dismissAutopilotRun");
 const load_live_tools = () => import("./routes/live-tools.js");
 const runLiveTool = lazy(load_live_tools, "runLiveTool");
 const load_fan_out = () => import("./routes/fan-out.js");
@@ -468,6 +470,8 @@ registerBadges(app);
 registerExtension(app);
 registerFixDelivery(app);
 app.on(["GET", "PUT"], "/api/reports/:id/autopilot", paramRoute(autopilotSettings));
+app.post("/api/reports/:id/autopilot/runs/:runId/approve", paramRoute(approveAutopilotRun));
+app.post("/api/reports/:id/autopilot/runs/:runId/dismiss", paramRoute(dismissAutopilotRun));
 app.get("/og/card.png", async (c) => (await import("./routes/og-cards.js")).serveOgCard(c.req.raw, c.env, originOf(c)));
 registerSocial(app);
 
