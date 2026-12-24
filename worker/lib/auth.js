@@ -1,4 +1,6 @@
 import { getPath } from "hono/utils/url";
+import { recordAccessEvent } from "./access-events.js";
+import { isFounderEmail } from "./founder-access.js";
 import { MCP_TOOL_HEADER, recordProductEvent } from "./product-events.js";
 import { stringifySetCookie } from "cookie";
 import { cookieValue, json, jsonNoStore } from "./http.js";
@@ -588,33 +590,15 @@ async function defaultWorkspaceFor(env, userEmail) {
   }
 }
 
-/** @type {string[]} SHA-256 of the founder's sign-in email (lower case), so the owner gets every paid feature with no plan and no plain address in the code */
-const FOUNDER_EMAIL_SHA256 = ["ba5fa6e6efb8c29c64c911fe21fc75bff32c4205ac1462538fb9aa4b27fa31a1"];
-
-/** @param {any} env worker env; FOUNDER_EMAIL_HASHES adds comma-separated SHA-256 hashes
- * @param {string} email a signed-in email
- * @returns {Promise<boolean>} true for the founder's own accounts */
-export async function isFounderEmail(env, email) {
-  const clean = String(email || "")
-    .trim()
-    .toLowerCase();
-  if (!clean) return false;
-  const hashes = new Set([
-    ...FOUNDER_EMAIL_SHA256,
-    ...String(env?.FOUNDER_EMAIL_HASHES || "")
-      .split(",")
-      .map((value) => value.trim().toLowerCase())
-      .filter(Boolean)
-  ]);
-  return hashes.has(await sha256Hex(clean));
-}
+/** @type {Record<string, string>} access_events source for a session when the route names none */
+const SESSION_SOURCES = { passkey: "passkey", support: "support", founder: "support" };
 
 /** @type {Set<string>} sign-in methods that may only carry founder access: the access password and admin-made sessions */
 const FOUNDER_ONLY_METHODS = new Set(["invite-code", "founder"]);
 
 /** @param {Request} request
  * @param {any} env worker env
- * @param {{ ownerEmail: string, inviteId?: string | null, accessMode?: string, signInMethod?: string, passkeyId?: string | null, ttlSeconds?: number }} access the new session; ttlSeconds shortens it below the 7-day default
+ * @param {{ ownerEmail: string, inviteId?: string | null, accessMode?: string, signInMethod?: string, passkeyId?: string | null, ttlSeconds?: number, source?: string, funnelKey?: string, landingPath?: string, metadata?: Record<string, any> }} access the new session; ttlSeconds shortens it below the 7-day default; source and the rest describe its access_events session_created row
  * @returns {Promise<{ expiresAt: string, cookie: string }>} the expiry and the Set-Cookie value */
 async function createBetaSession(request, env, access) {
   const token = randomToken();
@@ -626,6 +610,10 @@ async function createBetaSession(request, env, access) {
   );
   const expiresAt = isoSecondsFromNow(ttlSeconds);
   const support = access.accessMode === "support";
+  const storedMode =
+    !support && (await isFounderEmail(env, access.ownerEmail))
+      ? "founder-override"
+      : cleanAccessMode(access.accessMode);
   const workspaceOwner = await defaultWorkspaceFor(env, access.ownerEmail);
   await env.WAITLIST_DB.prepare(
     `INSERT INTO beta_sessions (token_hash, owner_email, created_at, expires_at, last_seen_at, ip_hash, user_agent,
@@ -641,9 +629,7 @@ async function createBetaSession(request, env, access) {
       await requestIpHash(request),
       cleanText(request.headers.get("user-agent") || "", 500),
       access.inviteId || null,
-      !support && (await isFounderEmail(env, access.ownerEmail))
-        ? "founder-override"
-        : cleanAccessMode(access.accessMode),
+      storedMode,
       requestCountry(request),
       SIGN_IN_METHODS.has(access.signInMethod) ? access.signInMethod : "email-link",
       workspaceOwner,
@@ -651,6 +637,15 @@ async function createBetaSession(request, env, access) {
     )
     .run();
 
+  await recordAccessEvent(env, {
+    step: "session_created",
+    funnelKey: access.funnelKey || "",
+    ownerEmail: access.ownerEmail,
+    source: access.source || SESSION_SOURCES[access.signInMethod] || "self-serve-access",
+    landingPath: access.landingPath || "/beta",
+    request,
+    metadata: { accessMode: storedMode, ...(access.metadata || {}), expiresAt }
+  });
   return { expiresAt, cookie: sessionCookie(request, token, ttlSeconds) };
 }
 
@@ -717,6 +712,8 @@ const revokeOwnedRoute =
 const SEEN_WRITE_MS = 5 * 60_000;
 const seenLongAgo = (seen, now) =>
   !seen || Date.parse(now) - Date.parse(seen) >= SEEN_WRITE_MS || !Number.isFinite(Date.parse(seen));
+
+export { isFounderEmail };
 
 export {
   grantAccess,

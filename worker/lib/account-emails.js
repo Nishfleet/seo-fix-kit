@@ -103,8 +103,16 @@ function changeTime(iso, t) {
   }
 }
 
-/** @param {{ oldEmail: string, newEmail: string, done: boolean, at?: string, t?: (text: string) => string }} options */
-export function emailChangeNoticeMessage({ oldEmail, newEmail, done, at = "", t = same }) {
+/** @param {{ oldEmail: string, newEmail: string, done: boolean, at?: string, cancelLink?: string, cancelHours?: number, t?: (text: string) => string }} options */
+export function emailChangeNoticeMessage({
+  oldEmail,
+  newEmail,
+  done,
+  at = "",
+  cancelLink = "",
+  cancelHours = 72,
+  t = same
+}) {
   const subject = t(done ? "Your SEO Fix Kit sign-in email changed" : "Someone asked to change your sign-in email");
   const body = done
     ? t(
@@ -113,19 +121,35 @@ export function emailChangeNoticeMessage({ oldEmail, newEmail, done, at = "", t 
     : t(
         `Someone signed in to your SEO Fix Kit account asked to change its sign-in email to ${newEmail}. Nothing changes until that address confirms. If this wasn't you, reply to this email, then sign out your other sessions in Billing → Sign-in and security.`
       );
+  const cancelText = cancelLink
+    ? t(
+        `Or cancel it with one click. The link also signs out every device on your account, and it works for ${cancelHours} hours:`
+      )
+    : "";
   const when = changeTime(at, t);
   const whenLine = when ? t(done ? `Changed: ${when}` : `Asked: ${when}`) : "";
   return {
     subject,
     preheader: body.slice(0, 90),
-    text: [body, whenLine].filter(Boolean).join("\n\n"),
+    text: [body, cancelText && `${cancelText}\n${cancelLink}`, whenLine].filter(Boolean).join("\n\n"),
     html: [
       emailEyebrow(t("Email change")),
       emailHeading(subject),
       emailText(body),
+      cancelText ? emailText(cancelText) : "",
+      cancelLink ? emailButton(cancelLink, t("This wasn't me, cancel it"), t) : "",
       whenLine ? emailText(whenLine, { size: 14, tone: "muted" }) : ""
     ].join("")
   };
+}
+
+/** @param {{ code: string, newEmail: string, minutes: number, t?: (text: string) => string }} options */
+export function emailChangeCodeMessage({ code, newEmail, minutes, t = same }) {
+  const subject = t(`Your code to change your sign-in email: ${code}`);
+  const body = t(
+    `Enter ${code} in SEO Fix Kit to change your sign-in email to ${newEmail}. The code works once and expires in ${minutes} minutes. If you didn't ask for this, someone may be signed in to your account: sign out every device under Billing, Sign-in and security.`
+  );
+  return { subject, preheader: body.slice(0, 90), text: body, html: [emailHeading(subject), emailText(body)].join("") };
 }
 
 /** @param {{ name: string, added: boolean, t?: (text: string) => string }} options */

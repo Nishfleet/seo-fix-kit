@@ -6,7 +6,6 @@ import {
   shopifyShopInfo
 } from "../../shared/fix-apply/shopify.js";
 import { checkHandoffHref } from "../../shared/public-check/check-handoff.js";
-import { recordAccessEvent } from "../lib/access-events.js";
 import { createBetaSession } from "../lib/auth.js";
 import {
   exchangeShopifyCode,
@@ -174,16 +173,10 @@ export async function finishShopifyInstall(request, env) {
     ownerEmail,
     inviteId: null,
     accessMode: "self-serve",
-    signInMethod: "shopify"
-  });
-  await recordAccessEvent(env, {
-    step: "session_created",
-    funnelKey: "",
-    ownerEmail,
+    signInMethod: "shopify",
     source: APP_SOURCE,
     landingPath: "/shopify",
-    request,
-    metadata: { shop, expiresAt: session.expiresAt }
+    metadata: { shop }
   });
   return page(
     "Opening your store's audit",

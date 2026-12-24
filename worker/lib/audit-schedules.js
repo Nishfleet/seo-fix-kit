@@ -4,6 +4,7 @@ import { auditAuthorizationStatus } from "./auth.js";
 import { monitoringAccessForOwner } from "./offers.js";
 import { isoDaysFromDate, safeHostname } from "./text.js";
 import { nextScheduledRun } from "./workspace-settings.js";
+import { trustedAccessMode } from "./founder-access.js";
 
 async function insertAuditSchedule(env, schedule) {
   await env.WAITLIST_DB.prepare(
@@ -58,7 +59,7 @@ async function autoEnableWeeklyCheck(env, job, completedAt) {
       ownerEmail: job.owner_email,
       sessionHash: job.owner_session_hash || "",
       inviteId: job.owner_invite_id || "",
-      accessMode: job.access_mode || "invite"
+      accessMode: await trustedAccessMode(env, job.owner_email, job.access_mode || "invite")
     };
     const authorization = await auditAuthorizationStatus(env, access, job.target_url, { allowLite: true });
     if (!authorization.ok || (anySchedule?.id && authorization.lite)) return null;

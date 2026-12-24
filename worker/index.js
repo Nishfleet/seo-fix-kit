@@ -367,7 +367,9 @@ const load_email_change = () => import("./routes/email-change.js");
 const emailChange = {
   startEmailChange: lazy(load_email_change, "startEmailChange"),
   showEmailChange: lazy(load_email_change, "showEmailChange"),
-  finishEmailChange: lazy(load_email_change, "finishEmailChange")
+  finishEmailChange: lazy(load_email_change, "finishEmailChange"),
+  showEmailChangeCancel: lazy(load_email_change, "showEmailChangeCancel"),
+  finishEmailChangeCancel: lazy(load_email_change, "finishEmailChangeCancel")
 };
 const load_badges = () => import("./routes/badges.js");
 const badges = {
@@ -1469,6 +1471,8 @@ app.post("/api/account/delete", route(account.deleteOwnAccount));
 app.post("/api/account/email", route(emailChange.startEmailChange));
 app.get("/account/email-change", route(emailChange.showEmailChange));
 app.post("/account/email-change", route(emailChange.finishEmailChange));
+app.get("/account/email-change/cancel", route(emailChange.showEmailChangeCancel));
+app.post("/account/email-change/cancel", route(emailChange.finishEmailChangeCancel));
 app.get("/api/account/export", route(account.exportOwnAccount));
 app.get("/api/account/heard-about", route(heardAbout.getHeardAbout));
 app.post("/api/account/heard-about", route(heardAbout.saveHeardAbout));
