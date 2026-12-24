@@ -1,6 +1,6 @@
 import DEMO_REPORT from "../../shared/demo-report.json" with { type: "json" };
 import { escapeHtml } from "../../shared/html.js";
-import { severityPenalty } from "../../shared/fix-patterns.js";
+import { SEVERITY_STEPS, severityPenalty } from "../../shared/fix-patterns.js";
 
 export { DEMO_REPORT };
 
@@ -189,6 +189,7 @@ function focalCard(data) {
 function scoreSection(data, newLook = false) {
   const { audit } = data;
   const total = audit.issues.reduce((sum, issue) => sum + issue.penalty, 0);
+  const capped = Number((total - audit.penalty).toFixed(2));
   const rules = SEVERITIES.map((severity) => {
     const { first, repeat, cap } = severityRule(severity);
     return `<li>${badge(severity)} ${plural(first, "point")} for the first, ${points(repeat)} for each repeat, at most ${cap}.</li>`;
@@ -209,6 +210,7 @@ function scoreSection(data, newLook = false) {
         <ul class="demo-rules">
             ${rules}
         </ul>
+        <p>Warnings count in full up to ${SEVERITY_STEPS.warning} points and notices up to ${SEVERITY_STEPS.notice}. Past that, each further ${SEVERITY_STEPS.warning} points of warnings (or ${SEVERITY_STEPS.notice} of notices) counts half as much as the last, so many small problems can't sink the score. Critical problems always count in full.</p>
         <div class="demo-scroll" role="region" aria-label="Points taken off, by problem" tabindex="0">
           <table class="demo-table demo-breakdown">
             <caption>Points taken off, by problem</caption>
@@ -221,7 +223,7 @@ function scoreSection(data, newLook = false) {
                 )
                 .join("\n              ")}
             </tbody>
-            <tfoot><tr><th scope="row" colspan="3">Score: 100 − ${points(total)}</th><td>${audit.score}</td></tr></tfoot>
+            <tfoot>${capped > 0 ? `<tr><th scope="row" colspan="3">Discount on many warnings and notices</th><td>+${points(capped)}</td></tr>` : ""}<tr><th scope="row" colspan="3">Score: 100 − ${points(audit.penalty)}</th><td>${audit.score}</td></tr></tfoot>
           </table>
         </div>
         ${
