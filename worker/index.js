@@ -18,6 +18,7 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerReportsCore } from "./routers/reports-core.js";
 import { register as registerReportsAi } from "./routers/reports-ai.js";
 import { register as registerReportsContent } from "./routers/reports-content.js";
 import { register as registerReportsRank } from "./routers/reports-rank.js";
@@ -66,7 +67,7 @@ import * as pages from "./routes/pages.js";
 import { runPublicCheck } from "./routes/public-check.js";
 import { registerSelfFetch } from "./lib/self-fetch.js";
 import * as access from "./routes/access.js";
-import { pingIndexingApi } from "./lib/verticals.js";
+
 import { withDodoProducts } from "./lib/dodo-products.js";
 import { SOCIAL_LEADS_ENABLED } from "../shared/feature-switches.js";
 import {
@@ -100,9 +101,6 @@ const apiRetryLargeRenderedCrawl = lazy(load_large_crawls, "apiRetryLargeRendere
 const apiSaveLargeRenderedCrawlBatchProof = lazy(load_large_crawls, "apiSaveLargeRenderedCrawlBatchProof");
 const storeLargeCrawlFrontierChunk = lazy(load_large_crawls, "storeLargeCrawlFrontierChunk");
 
-const load_fix_kit = () => import("./routes/fix-kit.js");
-const downloadFixKit = lazy(load_fix_kit, "downloadFixKit");
-const getFixKit = lazy(load_fix_kit, "getFixKit");
 const load_autopilot = () => import("./routes/autopilot.js");
 const autopilotSettings = lazy(load_autopilot, "autopilotSettings");
 const load_shopify_app = () => import("./routes/shopify-app.js");
@@ -186,8 +184,6 @@ const emailChange = {
 };
 const load_badges = () => import("./routes/badges.js");
 const badges = {
-  getScoreBadgeForReport: lazy(load_badges, "getScoreBadgeForReport"),
-  createScoreBadge: lazy(load_badges, "createScoreBadge"),
   revokeScoreBadge: lazy(load_badges, "revokeScoreBadge"),
   serveBadgeSvg: lazy(load_badges, "serveBadgeSvg"),
   serveScoreCard: lazy(load_badges, "serveScoreCard"),
@@ -197,21 +193,6 @@ const load_roadmap = () => import("./routes/roadmap.js");
 const roadmap = {
   showRoadmap: lazy(load_roadmap, "showRoadmap"),
   voteRoadmap: lazy(load_roadmap, "voteRoadmap")
-};
-const load_github = () => import("./routes/github.js");
-const github = {
-  listFixPullRequests: lazy(load_github, "listFixPullRequests"),
-  createFixPullRequest: lazy(load_github, "createFixPullRequest")
-};
-const load_gitlab = () => import("./routes/gitlab.js");
-const gitlab = {
-  listGitLabMergeRequests: lazy(load_gitlab, "listGitLabMergeRequests"),
-  createGitLabMergeRequest: lazy(load_gitlab, "createGitLabMergeRequest")
-};
-const load_channels = () => import("./routes/channels.js");
-const channels = {
-  getPinterestPages: lazy(load_channels, "getPinterestPages"),
-  getYouTubeChannel: lazy(load_channels, "getYouTubeChannel")
 };
 const load_cms_connect_more = () => import("./routes/cms-connect-more.js");
 const cmsConnectMore = {
@@ -250,12 +231,6 @@ const cmsFixes = {
   rollbackCmsFix: lazy(load_cms_fixes, "rollbackCmsFix"),
   verifyCmsFix: lazy(load_cms_fixes, "verifyCmsFix")
 };
-const load_proof = () => import("./routes/proof.js");
-const proof = {
-  md: lazy(load_proof, "md"),
-  getProof: lazy(load_proof, "getProof"),
-  saveGoal: lazy(load_proof, "saveGoal")
-};
 const load_wordpress_site = () => import("./routes/wordpress-site.js");
 const wordpressSite = {
   getWordPressSite: lazy(load_wordpress_site, "getWordPressSite"),
@@ -274,11 +249,6 @@ const auditWidget = {
 };
 const load_agency = () => import("./routes/agency.js");
 const agency = {
-  createProposal: lazy(load_agency, "createProposal"),
-  getClientSummary: lazy(load_agency, "getClientSummary"),
-  runClientSummary: lazy(load_agency, "runClientSummary"),
-  updateClientSummary: lazy(load_agency, "updateClientSummary"),
-  sendReportToClientsNow: lazy(load_agency, "sendReportToClientsNow"),
   processProspect: lazy(load_agency, "processProspect")
 };
 const load_agency_api = () => import("./routes/agency-api.js");
@@ -308,14 +278,6 @@ const agencyApi = {
 };
 const load_social_leads = () => import("./routes/social-leads.js");
 const socialLeads = lazy(load_social_leads, "socialLeads");
-const load_bulk = () => import("./routes/bulk.js");
-const bulk = { bulkUpdate: lazy(load_bulk, "bulkUpdate") };
-const load_comments = () => import("./routes/comments.js");
-const comments = {
-  listComments: lazy(load_comments, "listComments"),
-  addComment: lazy(load_comments, "addComment"),
-  deleteComment: lazy(load_comments, "deleteComment")
-};
 const load_tours = () => import("./routes/tours.js");
 const tours = { listTours: lazy(load_tours, "listTours"), markTourSeen: lazy(load_tours, "markTourSeen") };
 const load_mcp_oauth = () => import("./routes/mcp-oauth.js");
@@ -384,14 +346,6 @@ const sso = {
   startSso: lazy(load_sso, "startSso"),
   finishSso: lazy(load_sso, "finishSso")
 };
-const load_reports = () => import("./routes/reports.js");
-const reports = {
-  getReportCollaboration: lazy(load_reports, "getReportCollaboration"),
-  compareReports: lazy(load_reports, "compareReports"),
-  saveReportCollaboration: lazy(load_reports, "saveReportCollaboration"),
-  changeIgnoredIssue: lazy(load_reports, "changeIgnoredIssue"),
-  getSavedReport: lazy(load_reports, "getSavedReport")
-};
 const load_crawler_hits = () => import("./routes/crawler-hits.js");
 const crawlerHits = {
   ingestCrawlerHits: lazy(load_crawler_hits, "ingestCrawlerHits")
@@ -404,10 +358,6 @@ const realVisitors = {
 };
 const load_clarity = () => import("./routes/clarity.js");
 const clarity = {
-  getReportClarity: lazy(load_clarity, "getReportClarity"),
-  connectReportClarity: lazy(load_clarity, "connectReportClarity"),
-  syncReportClarity: lazy(load_clarity, "syncReportClarity"),
-  deleteReportClarity: lazy(load_clarity, "deleteReportClarity"),
   apiGetClarity: lazy(load_clarity, "apiGetClarity")
 };
 const load_ai_traffic_api = () => import("./routes/ai-traffic-api.js");
@@ -454,10 +404,6 @@ const siteSettings = {
 };
 const load_integrations = () => import("./routes/integrations.js");
 const integrations = {
-  listTrackerPushes: lazy(load_integrations, "listTrackerPushes"),
-  pushToTracker: lazy(load_integrations, "pushToTracker"),
-  createReportFeed: lazy(load_integrations, "createReportFeed"),
-  revokeReportFeed: lazy(load_integrations, "revokeReportFeed"),
   serveReportFeed: lazy(load_integrations, "serveReportFeed")
 };
 const load_deploy_hooks = () => import("./routes/deploy-hooks.js");
@@ -470,18 +416,12 @@ const deployHooks = {
 };
 const load_link_opportunities = () => import("./routes/link-opportunities.js");
 const linkOpportunities = {
-  saveReportOutreach: lazy(load_link_opportunities, "saveReportOutreach"),
   apiGetLinkOpportunities: lazy(load_link_opportunities, "apiGetLinkOpportunities"),
   apiSaveOutreach: lazy(load_link_opportunities, "apiSaveOutreach")
 };
 const load_data_assets = () => import("./routes/data-assets.js");
 const dataAssets = {
   apiGetDataAssets: lazy(load_data_assets, "apiGetDataAssets")
-};
-const load_outreach_mail = () => import("./routes/outreach-mail.js");
-const outreachMail = {
-  sendReportOutreach: lazy(load_outreach_mail, "sendReportOutreach"),
-  getReportOutreachMessages: lazy(load_outreach_mail, "getReportOutreachMessages")
 };
 const load_do_not_contact = () => import("./routes/do-not-contact.js");
 const doNotContact = {
@@ -656,9 +596,6 @@ const shares = {
   getReportBranding: lazy(load_shares, "getReportBranding"),
   saveReportBranding: lazy(load_shares, "saveReportBranding"),
   revokeReportShare: lazy(load_shares, "revokeReportShare"),
-  listReportShares: lazy(load_shares, "listReportShares"),
-  createReportShare: lazy(load_shares, "createReportShare"),
-  getPrivateReportPdf: lazy(load_shares, "getPrivateReportPdf"),
   getReportDomainChallenge: lazy(load_shares, "getReportDomainChallenge")
 };
 const load_feedback = () => import("./routes/feedback.js");
@@ -1076,20 +1013,9 @@ for (const path of [
 }
 
 app.delete("/api/report-shares/:id", route(shares.revokeReportShare));
-app.get("/api/reports/:id/shares", route(shares.listReportShares));
-app.post("/api/reports/:id/share", route(shares.createReportShare));
-app.get("/api/reports/:id/client.pdf", route(shares.getPrivateReportPdf));
-app.get("/api/reports/:id/comments", route(comments.listComments));
-app.post("/api/reports/:id/comments", route(comments.addComment));
-app.delete("/api/reports/:id/comments/:commentId", route(comments.deleteComment));
-app.get("/api/reports/:id/collaboration", route(reports.getReportCollaboration));
-app.get("/api/reports/:id/compare", route(reports.compareReports));
-app.patch("/api/reports/:id/collaboration", route(reports.saveReportCollaboration));
-app.post("/api/reports/:id/bulk", route(bulk.bulkUpdate));
+registerReportsCore(app);
 app.get("/api/tours", route(tours.listTours));
 app.post("/api/tours/:tour/seen", route(tours.markTourSeen));
-app.post("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
-app.delete("/api/reports/:id/ignored-issues", route(reports.changeIgnoredIssue));
 registerReportsContent(app);
 registerReportsAi(app);
 app.on(["GET", "POST", "DELETE"], "/api/reports/:id/agent-desk", route(agentDeskOwner));
@@ -1099,10 +1025,6 @@ app.post("/api/rum", route(realVisitors.ingestRealVisitor));
 app.options("/api/rum", realVisitors.rumPreflight);
 app.get("/rum.js", realVisitors.rumScript);
 registerReportsRank(app);
-app.post("/api/reports/:id/indexing-ping", route(pingIndexingApi));
-app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
-app.post("/api/reports/:id/outreach/send", route(outreachMail.sendReportOutreach));
-app.get("/api/reports/:id/outreach/messages", route(outreachMail.getReportOutreachMessages));
 registerPostPublish(app);
 app.get("/api/ui-translations", route(listUiLanguages));
 app.get("/api/ui-translations/:language", route(getUiTranslation));
@@ -1118,10 +1040,6 @@ app.get(
   "/api/reports/:id/repair-actions/:actionId/implementation.md",
   route(repairAgent.getRepairActionImplementationPack)
 );
-app.get("/api/reports/:id/brief.md", route(reports.getSavedReport));
-app.get("/api/reports/:id/remediation-brief.json", route(reports.getSavedReport));
-app.get("/api/reports/:id/issues.xlsx", route(reports.getSavedReport));
-app.get("/api/reports/:id", route(reports.getSavedReport));
 
 registerMcp(app);
 app.get("/v1/search-console/properties", route(searchConsoleApi.apiGscProperties));
@@ -1259,12 +1177,6 @@ registerAdmin(app);
 
 app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomainChallenge));
 
-app.get("/api/reports/:id/badge", badgeRoute(badges.getScoreBadgeForReport));
-app.get("/api/reports/:id/fix-kit", badgeRoute(getFixKit));
-app.get("/api/reports/:id/fix-kit.zip", badgeRoute(downloadFixKit));
-app.get("/api/reports/:id/github-pr", badgeRoute(github.listFixPullRequests));
-app.post("/api/reports/:id/github-pr", badgeRoute(github.createFixPullRequest));
-app.post("/api/reports/:id/badge", badgeRoute(badges.createScoreBadge));
 app.delete("/api/badges/:id", badgeRoute(badges.revokeScoreBadge));
 for (const path of ["/api/extension/page", "/api/extension/fixes/:id", "/api/extension/recheck"]) {
   app.options(path, extensionApi.extensionPreflight);
@@ -1307,21 +1219,7 @@ app.post("/api/reports/:id/wordpress-site/redirects", paramRoute(wordpressSite.s
 app.post("/api/reports/:id/wordpress-site/schema", paramRoute(wordpressSite.saveWordPressSiteSchema));
 app.post("/api/reports/:id/wordpress-site/settings", paramRoute(wordpressSite.saveWordPressSettings));
 app.get("/api/wordpress/dashboard", (c) => wordpressSite.getWordPressDashboard(c.req.raw, c.env));
-app.get("/api/reports/:id/proof", paramRoute(proof.getProof));
-app.put("/api/reports/:id/goals", paramRoute(proof.saveGoal));
-app.get("/api/reports/:id/tracker-pushes", paramRoute(integrations.listTrackerPushes));
-app.post("/api/reports/:id/tracker-push", paramRoute(integrations.pushToTracker));
-app.post("/api/reports/:id/feed", paramRoute(integrations.createReportFeed));
-app.delete("/api/reports/:id/feed", paramRoute(integrations.revokeReportFeed));
 app.get("/api/feeds/:token/:view", paramRoute(integrations.serveReportFeed));
-app.get("/api/reports/:id/clarity", paramRoute(clarity.getReportClarity));
-app.post("/api/reports/:id/clarity", paramRoute(clarity.connectReportClarity));
-app.post("/api/reports/:id/clarity/sync", paramRoute(clarity.syncReportClarity));
-app.delete("/api/reports/:id/clarity", paramRoute(clarity.deleteReportClarity));
-app.get("/api/reports/:id/gitlab-mr", paramRoute(gitlab.listGitLabMergeRequests));
-app.post("/api/reports/:id/gitlab-mr", paramRoute(gitlab.createGitLabMergeRequest));
-app.get("/api/reports/:id/channels/pinterest", paramRoute(channels.getPinterestPages));
-app.get("/api/reports/:id/channels/youtube", paramRoute(channels.getYouTubeChannel));
 app.get("/api/reports/:id/deploy-hook", paramRoute(deployHooks.getDeployHook));
 app.post("/api/reports/:id/deploy-hook", paramRoute(deployHooks.createDeployHook));
 app.put("/api/reports/:id/deploy-hook/secret", paramRoute(deployHooks.saveDeploySecret));
@@ -1407,11 +1305,6 @@ app.get("/v1/audits/:id/client-summary", badgeRoute(agencyApi.apiGetClientSummar
 app.post("/v1/audits/:id/client-summary", badgeRoute(agencyApi.apiDraftClientSummary));
 app.put("/v1/audits/:id/client-summary", badgeRoute(agencyApi.apiEditClientSummary));
 app.post("/v1/audits/:id/send-to-clients", badgeRoute(agencyApi.apiSendToClients));
-app.post("/api/reports/:id/proposals", badgeRoute(agency.createProposal));
-app.get("/api/reports/:id/client-summary", badgeRoute(agency.getClientSummary));
-app.post("/api/reports/:id/client-summary", badgeRoute(agency.runClientSummary));
-app.put("/api/reports/:id/client-summary", badgeRoute(agency.updateClientSummary));
-app.post("/api/reports/:id/send-to-clients", badgeRoute(agency.sendReportToClientsNow));
 
 app.get("/fixture/rendered-page", async (c) =>
   textResponse(await renderedFixture(originOf(c)), "text/html; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
