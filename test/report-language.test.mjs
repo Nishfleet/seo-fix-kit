@@ -159,7 +159,7 @@ test("UI text keeps its surrounding spaces when translated, and unknown text sta
   }
 });
 
-test("the scheduled UI translator fills only missing strings, per language, and drops stale ones", async () => {
+test("the scheduled UI translator fills only missing strings, per language, and sets aside ones that left the app", async () => {
   const { translateMissingUiStrings } = await import("../worker/routes/ui-translation.js");
   const objects = new Map([["ui-translations/es.json", JSON.stringify({ Old: "Viejo", Save: "Guardar" })]]);
   const env = {
@@ -190,6 +190,7 @@ test("the scheduled UI translator fills only missing strings, per language, and 
   assert.equal(translated, 34, "es and fr need only Cancel, the sixteen others need both");
   assert.deepEqual(JSON.parse(objects.get("ui-translations/es.json")), { Save: "Guardar", Cancel: "~Cancel" });
   assert.deepEqual(JSON.parse(objects.get("ui-translations/fr.json")), { Cancel: "~Cancel" });
+  assert.equal(JSON.parse(objects.get("ui-translations/retired/es.json")).Old.t, "Viejo");
   assert.ok(asked.every(([, strings]) => strings.length <= 2));
   const again = await translateMissingUiStrings(env, { fetcher, strings: ["Save", "Cancel"] });
   assert.equal(again.translated, 0, "nothing left to translate, so no calls");
