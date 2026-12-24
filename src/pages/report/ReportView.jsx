@@ -897,7 +897,7 @@ export function ReportView({
                 }}
                 type="button"
               >
-                {newLook ? "Get the fix files" : "Download fix files"}
+                Get the fix files
               </button>
             ) : (
               onRerun && rerunButton("app-button", false)
@@ -1022,7 +1022,10 @@ export function ReportView({
           delta={reportDelta}
           score={score}
           onDetails={() => tabsRef.current?.("history")}
-          onShare={() => tabsRef.current?.("share")}
+          onShare={() => {
+            tabsRef.current?.("share");
+            focusWhenShown("client-link-create");
+          }}
         />
       )}
 
@@ -1363,11 +1366,11 @@ export function ReportView({
                 </Suspense>
               ) : (
                 <>
-                  <ScoreBadgePanel report={report} />
                   <ClientReportPanel report={report} />
                   <Suspense fallback={null}>
                     <AgencyKitPanel report={report} />
                   </Suspense>
+                  <ScoreBadgePanel report={report} />
                 </>
               )}
             </div>
@@ -1413,6 +1416,18 @@ const tabPanelProps = (key, view = false) => ({
   role: view ? "region" : "tabpanel",
   "aria-labelledby": view ? `report-view-${key}` : `report-tab-${key}`
 });
+
+/** @param {string} id @param {number} [tries] */
+function focusWhenShown(id, tries = 120) {
+  const element = document.getElementById(id);
+  const shown = element instanceof HTMLElement && element.getClientRects().length > 0;
+  if (shown && (!element.matches(":disabled") || tries === 0)) {
+    element.scrollIntoView({ behavior: "smooth", block: "center" });
+    element.focus({ preventScroll: true });
+    return;
+  }
+  if (tries > 0) requestAnimationFrame(() => focusWhenShown(id, tries - 1));
+}
 
 function ChangeSinceLastCheck({ delta, score, onDetails, onShare }) {
   const summary = delta.summary || {};

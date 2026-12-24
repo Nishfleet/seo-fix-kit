@@ -14,7 +14,7 @@ test("an owner buys a Fix Pack from a report and sees the payment confirmed", as
   await page.goto(`/beta/reports/${id}`);
   const fixPack = page.locator(".paid-panel");
   await expect(fixPack.getByText("$99.00, one-time for this report.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Download fix files" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Get the fix files" })).toBeVisible();
   await fixPack.getByText("What you get").click();
   await expect(fixPack.getByText("Download with the Fix Pack")).toBeVisible();
   await expect(fixPack.getByText("Every fix in one checklist: 2 fixes, most important first")).toBeVisible();
