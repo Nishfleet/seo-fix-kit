@@ -305,8 +305,12 @@ const siteCtaBand = (
     secondary = CTA_SECONDARY
   } = {}
 ) => `<section class="site-cta" data-theme="dark" aria-labelledby="site-cta-title">
-        <h2 id="site-cta-title">${escapeHtml(title)}</h2>
-        <p>${escapeHtml(text)}</p>
+        <h2 id="site-cta-title">${escapeHtml(title)}</h2>${
+          text
+            ? `
+        <p>${escapeHtml(text)}</p>`
+            : ""
+        }
         <div class="site-cta-actions">${ctaActionLinks(origin, { primary, secondary })}</div>
       </section>`;
 
@@ -435,6 +439,11 @@ const nextStepLinks = (origin, path = "") => {
 };
 
 const pageCta = (path = "") => PAGE_CTAS.find(([pattern]) => pattern.test(path.replace(/\/$/, "")))?.[1];
+
+const closingCta = (path, body = "") => {
+  const cta = pageCta(path);
+  return cta?.text && body.includes(cta.text) ? { ...cta, text: "" } : cta;
+};
 
 const faqList = (items) =>
   `<div class="faq">${items.map(({ q, a }) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join("")}</div>`;
@@ -1815,7 +1824,7 @@ ${extraLd.join("\n")}
       ${body}
       ${faqSection}
       ${nextStepLinks(origin, path)}
-      ${siteCtaBand(origin, pageCta(path))}
+      ${siteCtaBand(origin, closingCta(path, body))}
     </main>
     ${siteFooter(origin)}${scripts}
   </body>
@@ -2322,19 +2331,29 @@ const comparisonHtml = (origin, slug, { newLook = false } = {}) => {
   });
 };
 
+const WEEK_TOP_ITEMS = 3;
+
 const changelogFold = (week) => {
-  const total = week.entries.reduce((sum, entry) => sum + entry.items.length, 0);
+  const [first, ...rest] = week.entries;
+  const more = [{ ...first, items: first.items.slice(WEEK_TOP_ITEMS), anchored: false }, ...rest].filter(
+    (entry) => entry.items.length
+  );
+  const count = more.reduce((sum, entry) => sum + entry.items.length, 0);
   return `
-        <ul class="week-top">${listItems(week.entries[0].items.slice(0, 3))}</ul>
-        <details class="fold"><summary>All changes this week (${total})</summary>${changelogDays(week)}
-        </details>`;
+        <ul class="week-top" id="${first.date}">${listItems(first.items.slice(0, WEEK_TOP_ITEMS))}</ul>${
+          count
+            ? `
+        <details class="fold"><summary>${count} more change${count === 1 ? "" : "s"} this week</summary>${changelogDays({ entries: more })}
+        </details>`
+            : ""
+        }`;
 };
 
 const changelogDays = (week) =>
   week.entries
     .map(
       (entry) => `
-        <h3 id="${entry.date}"><time datetime="${entry.date}">${longDate(entry.date)}</time></h3>
+        <h3${entry.anchored === false ? "" : ` id="${entry.date}"`}><time datetime="${entry.date}">${longDate(entry.date)}</time></h3>
         <ul class="check-list">${listItems(entry.items)}</ul>`
     )
     .join("");

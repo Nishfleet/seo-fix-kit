@@ -1,4 +1,6 @@
 (() => {
+  const ADDRESS_ERRORS = new Set(["INVALID", "PRIVATE_ADDRESS", "DOMAIN_NOT_FOUND"]);
+
   const make = (tag, props = {}, text = "") => {
     const el = Object.assign(document.createElement(tag), props);
     if (text) el.textContent = text;
@@ -151,7 +153,14 @@
       const result = document.querySelector("main .result");
       const moveError = () => {
         const error = result.querySelector(".error-box");
-        if (!error || !result.classList.contains("show") || !error.textContent.trim() || error.querySelector(".error-retry")) return;
+        if (
+          !error ||
+          !result.classList.contains("show") ||
+          !error.textContent.trim() ||
+          error.querySelector(".error-retry") ||
+          !ADDRESS_ERRORS.has(error.dataset.code)
+        )
+          return;
         const part = (name) => error.querySelector(name)?.textContent.trim() || "";
         show([part(".error-message"), part(".error-next")].filter(Boolean).join(" ") || error.textContent.trim());
         result.classList.remove("show");
@@ -279,17 +288,19 @@
     roundFour();
     roundFive();
     roundSix();
-    requestAnimationFrame(() => {
-      for (const node of document.querySelectorAll("main.hero-light > :is(section, .band, .grid, .panel)")) {
-        if (node.getBoundingClientRect().top < innerHeight) node.setAttribute("data-seen", "");
-      }
-    });
+  };
+
+  const markOnScreen = () => {
+    for (const node of document.querySelectorAll("main.hero-light > :is(section, .band, .grid, .panel)")) {
+      if (node.getBoundingClientRect().top < innerHeight) node.setAttribute("data-seen", "");
+    }
   };
 
   const start = () => {
     try {
       run();
     } finally {
+      markOnScreen();
       document.documentElement.classList.add("nl-ready");
     }
   };

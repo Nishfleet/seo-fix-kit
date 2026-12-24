@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import { typesetPreviewMain } from "../worker/lib/new-look-text.js";
-import { withServerLook, NEW_LOOK_HEAD_SCRIPT } from "../worker/lib/new-look.js";
+import { withServerLook, NEW_HOME_MOUNT_GRACE_MS, NEW_LOOK_HEAD_SCRIPT } from "../worker/lib/new-look.js";
 import { publicPlans } from "../worker/lib/plan-pricing.js";
 import { pricingHtml } from "../worker/routes/pages.js";
 import { toolsIndexHtml } from "../worker/routes/tools.js";
@@ -11,6 +11,9 @@ import { FREE_TOOLS, TOOL_CATEGORIES } from "../shared/free-tools/catalog.js";
 import { INTEGRATIONS, INTEGRATION_CATEGORIES } from "../shared/integrations-catalog.js";
 import { SHOPIFY_AUDIT_SAMPLE } from "../shared/shopify-audit-sample.js";
 import { DEMO_REPORT } from "../worker/routes/demo-report.js";
+import { readFileSync } from "node:fs";
+import { CHANGELOG } from "../shared/acquisition-pages.js";
+import { SUPPORT_REPLY_PROMISE } from "../shared/support-promise.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -41,7 +44,7 @@ const SERVED_PAGES = {
   "/terms": [/<div class="legal-body">/, /<a href="#refunds">/],
   "/dpa": [/<p class="eyebrow">Legal<\/p>/, /<p class="byline">Last updated:/],
   "/status": [/>Checked \d{1,2} [A-Z][a-z]{2}, \d\d:\d\d UTC</],
-  "/changelog": [/<ul class="week-top">/, /<details class="fold"><summary>All changes this week \(\d+\)<\/summary>/],
+  "/changelog": [/<ul class="week-top" id="\d{4}-\d{2}-\d{2}">/],
   "/about": [/<section class="about-proof" aria-label="Our first repair">/],
   "/methodology": [/<dl class="check-groups">/, /<div class="loop-map" aria-hidden="true">/, /<p class="ai-lede">/],
   "/blog": [/<li class="post-row"><time datetime="/],
@@ -76,15 +79,18 @@ const SERVED_PAGES = {
     /<p class="form-note" data-short="true">Public pages only, one at a time\.<\/p>/,
     /<section class="check-example" aria-label="Example result">[\s\S]*?<\/section><section class="grid check-facts"/
   ],
-  "/security": [/<main class="hero-light nl-prose" id="main">/],
-  "/accessibility": [/<main class="hero-light nl-prose" id="main">/],
+  "/security": [/<main tabindex="-1" class="hero-light nl-prose" id="main">/],
+  "/accessibility": [/<main tabindex="-1" class="hero-light nl-prose" id="main">/],
   "/press": [/<ul class="check-list" hidden>/, /<\/ul><ul class="brand-previews">/],
   "/ai-prompts": [
     /<ul class="check-list prompt-list"><li><span>/,
     /<button type="button" class="prompt-copy" aria-label="Copy: /
   ],
   "/roadmap": [/<section class="roadmap-column"/],
-  "/blog/soft-404-errors": [/<main class="hero-light nl-article" id="main">/, /<section class="band post-end">/],
+  "/blog/soft-404-errors": [
+    /<main tabindex="-1" class="hero-light nl-article" id="main">/,
+    /<section class="band post-end">/
+  ],
   "/issues/llms-txt": [/<section class="hero enter">\s*<p class="issue-crumb eyebrow hero-crumb"><a href=/],
   "/templates/technical-seo-checklist": [
     /<pre class="code-block growth-preview"[^>]* hidden>/,
@@ -513,7 +519,7 @@ test("the home page is booted in the new look for a visitor with only the previe
       ctx
     );
   const booted = await home("sfk_look=new");
-  assert.match(await booted.text(), /^<!doctype html><html data-boot="new" lang="en">/);
+  assert.match(await booted.text(), /^<!doctype html><html data-boot="new" lang="en"><head><noscript>/);
   assert.equal(booted.headers.get("cache-control"), "private, no-cache");
   assert.match(booted.headers.get("vary") || "", /Cookie/);
   const plain = await home("");
@@ -535,4 +541,49 @@ test("template pages go straight from a heading to its content instead of restat
     assert.match(await text("/issues/broken-links"), /In links, these checks often turn up next to/);
     assert.doesNotMatch(await text("/docs/first-audit"), /pick up where/);
   }
+});
+
+test("the home preview shows today's page when scripts are off, and falls back to it soon after load if the new home never mounts", async () => {
+  const shell =
+    '<!doctype html><html lang="en"><head></head><body><div id="root"><div class="landing"></div></div></body></html>';
+  const booted = await (
+    await app.fetch(
+      new Request(`${ORIGIN}/`, { headers: { cookie: "sfk_look=new" } }),
+      {
+        WAITLIST_DB: createTestD1(),
+        ASSETS: { fetch: async () => new Response(shell, { headers: { "content-type": "text/html; charset=utf-8" } }) }
+      },
+      ctx
+    )
+  ).text();
+  assert.match(booted, /<noscript><style>#root>\.landing\{visibility:visible!important\}<\/style><\/noscript>/);
+  assert.match(booted, /<script nonce="[^"]+">addEventListener\("load",/);
+  assert.match(booted, new RegExp(`\\},${NEW_HOME_MOUNT_GRACE_MS}\\)\\}\\)</script>`));
+  assert.ok(NEW_HOME_MOUNT_GRACE_MS <= 2000);
+  const css = readFileSync(new URL("../src/design/site.css", import.meta.url), "utf8");
+  assert.match(css, /:root\.js\[data-boot="new"\] #root > \.landing \{\s*visibility: hidden;/);
+  assert.doesNotMatch(css, /:root\[data-boot="new"\] #root > \.landing/);
+});
+
+test("the preview changelog lists each change of the week once, and every day keeps its link target", async () => {
+  const html = mainOf(await preview("/changelog"));
+  const week = html.slice(html.indexOf('<section class="band changelog-week"'), html.indexOf("</section>"));
+  const items = [...week.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((match) => match[1]);
+  assert.equal(new Set(items).size, items.length);
+  const ids = [...html.matchAll(/ id="(\d{4}-\d{2}-\d{2})"/g)].map((match) => match[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const entry of CHANGELOG) assert.ok(ids.includes(entry.date), entry.date);
+});
+
+test("the skip link in the preview lands focus inside the page, and other visitors get today's markup", async () => {
+  assert.match(await preview("/pricing"), /<main tabindex="-1" class="hero-light" id="main">/);
+  assert.match(await (await get("/pricing")).text(), /<main class="hero-light" id="main">/);
+});
+
+test("a page's closing band doesn't repeat the reply promise the page already makes", async () => {
+  for (const cookie of ["", "sfk_look=new"]) {
+    const text = (await (await get("/accessibility", cookie)).text()).replace(/<[^>]+>/g, " ");
+    assert.equal(text.split(SUPPORT_REPLY_PROMISE.general).length - 1, 1, cookie || "today's look");
+  }
+  assert.match(await (await get("/security")).text(), new RegExp(SUPPORT_REPLY_PROMISE.general));
 });
