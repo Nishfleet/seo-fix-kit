@@ -86,7 +86,7 @@ test("an alert nothing carried is recorded as failed, says why, and is tried aga
     () => new Response("ok"),
     () => sendUrgentOpsAlerts(env)
   );
-  assert.equal(alertRows(env).length, 1, "a delivered alert is not sent twice the same day");
+  assert.equal(alertRows(env).length, 1, "a delivered alert is not sent again while the condition lasts");
 });
 
 test("the admin page's test alert says what carried it, and shows it with the other alerts", async () => {

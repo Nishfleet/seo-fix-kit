@@ -37,6 +37,8 @@ const DEFAULT_DAILY_CEILING_USD = 20;
 const DEFAULT_AI_DAILY_CEILING_USD = 25;
 export const AI_SPEND_OWNER = "*ai";
 export const BROWSER_SPEND_OWNER = "*browser";
+const FREE_CHECK_PAUSE_OWNER = "*free-check-pause";
+const DEFAULT_FREE_CHECK_BROWSER_DAILY_USD = 2;
 
 export function jobScope(job) {
   let host = String(job?.target_host || "");
@@ -110,6 +112,9 @@ function ceilingFrom(raw, fallback) {
 export const dailyCeiling = (env) => ceilingFrom(env?.DATA_SPEND_DAILY_USD, DEFAULT_DAILY_CEILING_USD);
 
 export const aiDailyCeiling = (env) => ceilingFrom(env?.AI_SPEND_DAILY_USD, DEFAULT_AI_DAILY_CEILING_USD);
+
+export const freeCheckBrowserCeiling = (env) =>
+  ceilingFrom(env?.FREE_CHECK_BROWSER_DAILY_USD, DEFAULT_FREE_CHECK_BROWSER_DAILY_USD);
 
 const spendDay = (now) => new Date(now).toISOString().slice(0, 10);
 
@@ -1018,6 +1023,54 @@ export function meteredAiFetch(env, feature, fetcher, { allowance = null, charge
   };
   metered[AI_METERED] = true;
   return metered;
+}
+
+export async function browserSpentTodayUsd(env, now = Date.now()) {
+  if (!env?.WAITLIST_DB) return 0;
+  return spentUsd(env, BROWSER_SPEND_OWNER, spendDay(now));
+}
+
+const FREE_CHECK_PAUSES = {
+  spend: (detail) => ({
+    what: `Browser time reached ${detail.spent} today, the free-check ceiling of ${detail.limit}.`,
+    until: "midnight UTC",
+    setting: "FREE_CHECK_BROWSER_DAILY_USD"
+  }),
+  hour: (detail) => ({
+    what: `Free page checks reached the overall cap of ${detail.limit} this hour.`,
+    until: "the top of the hour",
+    setting: "PUBLIC_CHECK_HOURLY_CAP"
+  }),
+  day: (detail) => ({
+    what: `Free page checks reached the overall cap of ${detail.limit} today.`,
+    until: "midnight UTC",
+    setting: "PUBLIC_CHECK_DAILY_CAP"
+  })
+};
+
+export function buildFreeChecksPausedEmail({ reason, day, ...detail }) {
+  const copy = FREE_CHECK_PAUSES[reason](detail);
+  const heading = "Free page checks are paused";
+  const after = `New free checks at /check get a "paused" message until ${copy.until} (${day} UTC). Paid audits and API checks keep running.`;
+  return {
+    subject: `${heading}: ${copy.what}`,
+    text: `${copy.what} ${after} Raise ${copy.setting} to move the limit.`,
+    html: [
+      emailEyebrow("Ops alert", "warn"),
+      emailHeading(heading),
+      emailText(escapeHtml(copy.what)),
+      emailText(escapeHtml(after)),
+      emailText(`Raise <code>${copy.setting}</code> to move the limit.`, { html: true })
+    ].join(""),
+    preheader: `${copy.what} Paid audits keep running.`
+  };
+}
+
+export async function alertFreeChecksPausedOnce(env, reason, detail = {}, now = Date.now()) {
+  if (!env?.WAITLIST_DB) return;
+  const day = spendDay(now);
+  if (!(await markOnce(env, FREE_CHECK_PAUSE_OWNER, day, reason))) return;
+  await sendOpsAlert(env, buildFreeChecksPausedEmail({ reason, day, ...detail }));
 }
 
 export async function recordBrowserSeconds(env, seconds, now = Date.now()) {

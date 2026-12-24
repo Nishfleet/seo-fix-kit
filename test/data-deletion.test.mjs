@@ -221,3 +221,55 @@ test("account deletion cancels paused, on-hold and ending Dodo plans, and stops 
     ]
   );
 });
+
+function listingR2(entries = {}) {
+  const objects = new Map(Object.entries(entries));
+  return {
+    objects,
+    async head() {
+      return null;
+    },
+    async get() {
+      return null;
+    },
+    async put(key) {
+      objects.set(key, new Date());
+    },
+    async delete(keys) {
+      for (const key of [keys].flat()) objects.delete(key);
+    },
+    async list({ prefix = "" } = {}) {
+      return {
+        truncated: false,
+        objects: [...objects].filter(([key]) => key.startsWith(prefix)).map(([key, uploaded]) => ({ key, uploaded }))
+      };
+    }
+  };
+}
+
+test("deleting an account, or disconnecting Bing, removes that owner's Bing organic cache", async () => {
+  const { bingOrganicCacheKey, deleteBingConnection } = await import("../worker/lib/bing-webmaster.js");
+  const mine = await bingOrganicCacheKey(OWNER, "https://leaving.example/");
+  const theirs = await bingOrganicCacheKey(OTHER, "https://staying.example/");
+  const db = createTestD1();
+  db.seed("site_claims", { id: "claim-1", owner_email: OWNER, host: "leaving.example" });
+  const r2 = listingR2({ [mine]: new Date(), [theirs]: new Date() });
+  const result = await deleteAccount({ WAITLIST_DB: db, REPORTS: r2 }, OWNER);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.deepEqual([...r2.objects.keys()], [theirs]);
+
+  await deleteBingConnection({ WAITLIST_DB: db, REPORTS: r2 }, OTHER);
+  assert.deepEqual([...r2.objects.keys()], []);
+});
+
+test("Bing organic cache files older than two days are pruned, newer ones are kept", async () => {
+  const { pruneBingOrganicCache } = await import("../worker/lib/bing-webmaster.js");
+  const now = Date.parse("2026-12-23T12:00:00Z");
+  const r2 = listingR2({
+    "bing-organic/old-flat-key.json": new Date(now - 3 * 86_400_000),
+    "bing-organic/owner/fresh.json": new Date(now - 3_600_000),
+    "reports/keep.json": new Date(now - 30 * 86_400_000)
+  });
+  assert.equal(await pruneBingOrganicCache({ REPORTS: r2 }, now), 1);
+  assert.deepEqual([...r2.objects.keys()].sort(), ["bing-organic/owner/fresh.json", "reports/keep.json"]);
+});

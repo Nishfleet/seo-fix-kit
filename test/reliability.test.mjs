@@ -403,7 +403,8 @@ test("the production smoke script checks health fields, the /check page and the 
       }),
     "/check": () => new Response("<h1>Check any page the way a browser sees it.</h1>"),
     "/mcp": () => new Response("", { status: 401, headers: { "www-authenticate": 'Bearer resource_metadata="x"' } }),
-    "/.well-known/mcp/server-card.json": () => Response.json({ tools: [{ name: "page_check" }] })
+    "/.well-known/mcp/server-card.json": () => Response.json({ tools: [{ name: "page_check" }] }),
+    "/admin/summary": () => Response.json({ error: "Unauthorized" }, { status: 401 })
   };
   const fetcherFor = (routes) => async (url) => routes[new URL(url).pathname]();
   const ok = await runChecks({ base: "https://seofixkit.com", mode: "deploy", fetcher: fetcherFor(healthy) });
@@ -412,7 +413,8 @@ test("the production smoke script checks health fields, the /check page and the 
     [
       ["health", true],
       ["check-page", true],
-      ["mcp", true]
+      ["mcp", true],
+      ["admin", true]
     ]
   );
   const broken = {
