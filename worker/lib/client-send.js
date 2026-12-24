@@ -1,4 +1,5 @@
-import { activeRecipients, sendClientReports } from "./client-reports.js";
+import { CLIENT_REPORT_SEND_STORE, activeRecipients, claimClientSend, sendClientReports } from "./client-reports.js";
+import { deliveryReport, recordEmailFailure, releaseExpiredEmailClaims, settleEmail } from "./email-claims.js";
 import { publishedClientSummary } from "./client-summary.js";
 import { reportJsonForRow } from "./report-data.js";
 import { parseJson } from "./text.js";
@@ -14,7 +15,10 @@ const hostVariants = (host) => {
   return [bare, `www.${bare}`];
 };
 
-export async function deliverClientReport(env, { schedule, report, appOrigin, summary = null }) {
+export async function deliverClientReport(
+  env,
+  { schedule, report, appOrigin, summary = null, resend = false, retryEmails = null, now = undefined }
+) {
   const domain = await primaryVerifiedReportDomain(env, schedule.owner_email);
   return sendClientReports(env, {
     schedule,
@@ -22,8 +26,21 @@ export async function deliverClientReport(env, { schedule, report, appOrigin, su
     appOrigin,
     branding: await reportBrandingForOwner(env, schedule.owner_email),
     shareOrigin: domain?.domain ? `https://${domain.domain}` : "",
-    summary
+    summary,
+    resend,
+    retryEmails,
+    ...(now ? { now } : {})
   });
+}
+
+async function deliverReportRow(
+  env,
+  { schedule, row, appOrigin, resend = false, retryEmails = null, now = undefined }
+) {
+  const report = { ...parseJson(await reportJsonForRow(env, row), {}), id: row.id };
+  const summary = await publishedClientSummary(env, row.id);
+  const result = await deliverClientReport(env, { schedule, report, appOrigin, summary, resend, retryEmails, now });
+  return { ...result, summaryIncluded: Boolean(summary) };
 }
 
 export async function holdClientReport(env, schedule, reportId, now = new Date().toISOString()) {
@@ -35,12 +52,13 @@ export async function holdClientReport(env, schedule, reportId, now = new Date()
 }
 
 async function clearHold(env, scheduleId, reportId) {
-  await env.WAITLIST_DB.prepare(
+  const result = await env.WAITLIST_DB.prepare(
     `UPDATE audit_schedules SET pending_client_report_id = NULL, pending_client_since = NULL WHERE id = ?
       AND pending_client_report_id = ?`
   )
     .bind(scheduleId, reportId)
     .run();
+  return Number(result.meta?.changes || 0) === 1;
 }
 
 export async function clientScheduleFor(env, owner, host) {
@@ -64,14 +82,12 @@ export function clientEmailState(schedule, reportId = "") {
   };
 }
 
-export async function sendReportToClients(env, { owner, row, appOrigin, schedule = null }) {
+export async function sendReportToClients(env, { owner, row, appOrigin, schedule = null, resend = false }) {
   const target = schedule || (await clientScheduleFor(env, owner, row.target_host));
   if (!target || !activeRecipients(target).length) return { sent: 0, reason: "no-recipients" };
-  const report = { ...parseJson(await reportJsonForRow(env, row), {}), id: row.id };
-  const summary = await publishedClientSummary(env, row.id);
-  const result = await deliverClientReport(env, { schedule: target, report, appOrigin, summary });
+  const result = await deliverReportRow(env, { schedule: target, row, appOrigin, resend });
   if (target.pending_client_report_id) await clearHold(env, target.id, target.pending_client_report_id);
-  return { ...result, summaryIncluded: Boolean(summary) };
+  return result;
 }
 
 export async function releaseHeldClientReports(env, { now = Date.now(), appOrigin = "https://seofixkit.com" } = {}) {
@@ -84,27 +100,110 @@ export async function releaseHeldClientReports(env, { now = Date.now(), appOrigi
   let sent = 0;
   for (const schedule of results) {
     const reportId = schedule.pending_client_report_id;
-    if (schedule.client_summary_fallback === "skip" || schedule.status !== "active") {
-      await clearHold(env, schedule.id, reportId);
-      continue;
-    }
+    if (!(await clearHold(env, schedule.id, reportId))) continue;
+    if (schedule.client_summary_fallback === "skip" || schedule.status !== "active") continue;
     const row = await env.WAITLIST_DB.prepare(
       `SELECT id, report_json, target_host, url FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`
     )
       .bind(reportId, schedule.owner_email)
       .first();
-    if (!row) {
-      await clearHold(env, schedule.id, reportId);
-      continue;
-    }
+    if (!row) continue;
     const result = await sendReportToClients(env, { owner: schedule.owner_email, row, appOrigin, schedule }).catch(
       (error) => {
         console.error("Held client report failed", schedule.id, error);
         return { sent: 0 };
       }
     );
-    if (!result.sent) await clearHold(env, schedule.id, reportId);
     sent += Number(result.sent || 0);
   }
   return { checked: results.length, sent };
+}
+
+const RETRY_BATCH = 50;
+const GONE_REASONS = new Set(["no-recipients", "not-agency", "gone"]);
+
+/** @description Drops, or fails, the due retries a run couldn't send. Each is claimed first, so a send in flight is left alone.
+ * @param {any} env
+ * @param {{ schedule_id: string, report_id: string, owner_email: string, email: string }[]} rows
+ * @param {string} reason
+ * @param {Date} now
+ */
+async function settleUnsent(env, rows, reason, now) {
+  const results = [];
+  for (const row of rows) {
+    const claim = await claimClientSend(env, {
+      schedule: { id: row.schedule_id, owner_email: row.owner_email },
+      reportId: row.report_id,
+      email: row.email,
+      now: now.toISOString()
+    });
+    if (!claim) continue;
+    if (GONE_REASONS.has(reason)) {
+      await settleEmail(env.WAITLIST_DB, claim, "skipped", reason, CLIENT_REPORT_SEND_STORE);
+      continue;
+    }
+    const error = new Error(`Client report not sent: ${reason}`);
+    const status = await recordEmailFailure(env.WAITLIST_DB, claim, error, CLIENT_REPORT_SEND_STORE);
+    results.push({ email: row.email, status, error: error.message });
+  }
+  return results;
+}
+
+/** @description Sends again the client report emails whose last try failed with a retryable error once their backoff is over, and turns claims whose lease ran out back into retries first, the way the lifecycle emails do. A client who got the report is never emailed again; a client no longer on the schedule, or a report or schedule that is gone, drops the retry.
+ * @param {any} env
+ * @param {{ now?: Date, appOrigin?: string }} [options]
+ */
+export async function retryClientReportSends(env, { now = new Date(), appOrigin = "https://seofixkit.com" } = {}) {
+  const report = deliveryReport("Client report retries");
+  await releaseExpiredEmailClaims(env.WAITLIST_DB, now, CLIENT_REPORT_SEND_STORE);
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT schedule_id, report_id, owner_email, email FROM client_report_sends WHERE status = 'retry'
+      AND next_attempt_at <= ? ORDER BY next_attempt_at LIMIT ?`
+  )
+    .bind(now.toISOString(), RETRY_BATCH)
+    .all();
+  const groups = new Map();
+  for (const row of results) {
+    const key = `${row.schedule_id}\n${row.report_id}`;
+    groups.set(key, [...(groups.get(key) || []), row]);
+  }
+  for (const rows of groups.values()) {
+    const [{ schedule_id: scheduleId, report_id: reportId, owner_email: owner }] = rows;
+    const label = `report ${reportId}`;
+    try {
+      const schedule = await env.WAITLIST_DB.prepare(
+        `SELECT * FROM audit_schedules WHERE id = ? AND owner_email = ? AND status = 'active' LIMIT 1`
+      )
+        .bind(scheduleId, owner)
+        .first();
+      const row = schedule
+        ? await env.WAITLIST_DB.prepare(
+            `SELECT id, report_json, target_host, url FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`
+          )
+            .bind(reportId, owner)
+            .first()
+        : null;
+      const result = row
+        ? await deliverReportRow(env, {
+            schedule,
+            row,
+            appOrigin,
+            retryEmails: rows.map((item) => item.email),
+            now: now.toISOString()
+          })
+        : { sent: 0, reason: "gone", deliveries: [] };
+      const tried = new Set((result.deliveries || []).map((item) => item.email));
+      const unsent = await settleUnsent(
+        env,
+        rows.filter((item) => !tried.has(item.email)),
+        result.reason || "gone",
+        now
+      );
+      for (const delivery of [...(result.deliveries || []), ...unsent]) report.record(label, delivery);
+    } catch (error) {
+      report.jobFailed(label, error);
+    }
+  }
+  report.throwIfFailed();
+  return { checked: groups.size, sent: report.sent.length };
 }

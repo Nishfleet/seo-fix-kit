@@ -17,6 +17,8 @@ import { clientLocaleFor } from "./workspace-settings.js";
 import { randomToken } from "./security.js";
 import { normalizeEmail, parseJson, safeHostname } from "./text.js";
 import { emailSender, sendWorkerEmail, sendWorkerEmailWithRetry } from "./email.js";
+import { claimEmail, recordEmailFailure, settleEmail } from "./email-claims.js";
+import { emailErrorCode } from "./email-guard.js";
 import { hasAgencyExtras } from "./paid-features.js";
 import { clientEmailBrand, clientEmailSender } from "./agency-sender.js";
 import { aiTrafficForReport } from "./ai-traffic.js";
@@ -305,6 +307,8 @@ export function summaryReviewMessage({
   return { subject, html, text, preheader: lead, tag: "client-summary-review" };
 }
 
+export const RESEND_AFTER_MS = 10 * 60_000;
+
 async function createScheduledShare(env, { reportId, ownerEmail, clientName, now }) {
   const share = {
     id: crypto.randomUUID(),
@@ -317,6 +321,77 @@ async function createScheduledShare(env, { reportId, ownerEmail, clientName, now
     .bind(share.id, reportId, ownerEmail, clientName || null, share.expires_at, now, now)
     .run();
   return share;
+}
+
+async function scheduledShareFor(env, { schedule, reportId, clientName, now }) {
+  const minimumExpiry = new Date(Date.parse(now) + 86_400_000).toISOString();
+  const reused = await env.WAITLIST_DB.prepare(
+    `SELECT l.id, l.expires_at FROM client_report_sends s JOIN report_share_links l ON l.id = s.share_id
+      WHERE s.schedule_id = ? AND s.report_id = ? AND l.owner_email = ? AND l.status = 'active'
+      AND l.password_hash IS NULL AND l.expires_at > ? ORDER BY l.expires_at DESC LIMIT 1`
+  )
+    .bind(schedule.id, reportId, schedule.owner_email, minimumExpiry)
+    .first();
+  if (reused) return reused;
+  return createScheduledShare(env, { reportId, ownerEmail: schedule.owner_email, clientName, now });
+}
+
+export const CLIENT_REPORT_SEND_STORE = Object.freeze({
+  table: "client_report_sends",
+  keyColumns: ["schedule_id", "report_id", "email"],
+  keyOf: (/** @type {{ scheduleId: string, reportId: string, email: string }} */ send) => [
+    send.scheduleId,
+    send.reportId,
+    send.email
+  ],
+  insertColumns: ["owner_email"],
+  insertOf: (/** @type {{ ownerEmail: string }} */ send) => [send.ownerEmail]
+});
+
+/** @param {any} env
+ * @param {{ schedule: any, reportId: string, email: string, now: string, resend?: boolean }} send
+ */
+export async function claimClientSend(env, { schedule, reportId, email, now, resend = false }) {
+  const at = new Date(now);
+  const send = {
+    scheduleId: schedule.id,
+    reportId,
+    email,
+    ownerEmail: schedule.owner_email,
+    now: at,
+    ...(resend ? { resendSentBefore: new Date(at.getTime() - RESEND_AFTER_MS).toISOString() } : {})
+  };
+  const claimId = await claimEmail(env.WAITLIST_DB, send, CLIENT_REPORT_SEND_STORE);
+  return claimId ? { ...send, claimId } : null;
+}
+
+/** @param {any} env
+ * @param {any[]} claims
+ * @param {string} shareId
+ */
+async function recordClientShare(env, claims, shareId) {
+  await env.WAITLIST_DB.batch(
+    claims.map((claim) =>
+      env.WAITLIST_DB.prepare(
+        `UPDATE client_report_sends SET share_id = ? WHERE schedule_id = ? AND report_id = ? AND email = ?
+          AND claim_id = ?`
+      ).bind(shareId, claim.scheduleId, claim.reportId, claim.email, claim.claimId)
+    )
+  );
+}
+
+/** @param {any} env
+ * @param {any} claim
+ * @param {unknown} error
+ */
+async function clientSendFailed(env, claim, error) {
+  const status = await recordEmailFailure(env.WAITLIST_DB, claim, error, CLIENT_REPORT_SEND_STORE);
+  return {
+    email: claim.email,
+    status,
+    code: emailErrorCode(error),
+    error: String(error instanceof Error ? error.message : error).slice(0, 300)
+  };
 }
 
 export async function brokenFeedsFor(env, ownerEmail) {
@@ -338,9 +413,19 @@ export async function brokenFeedsFor(env, ownerEmail) {
 
 export async function sendClientReports(
   env,
-  { schedule, report, appOrigin, now = new Date().toISOString(), branding, shareOrigin = "", summary = null }
+  {
+    schedule,
+    report,
+    appOrigin,
+    now = new Date().toISOString(),
+    branding,
+    shareOrigin = "",
+    summary = null,
+    resend = false,
+    retryEmails = null
+  }
 ) {
-  const active = activeRecipients(schedule);
+  const active = activeRecipients(schedule).filter((item) => !retryEmails || retryEmails.includes(item.email));
   const suppressed = await suppressedClientEmails(
     env,
     schedule.owner_email,
@@ -350,57 +435,61 @@ export async function sendClientReports(
   if (!recipients.length || !report?.id) return { sent: 0, reason: "no-recipients" };
   if (!env.EMAIL || !emailSender(env)) return { sent: 0, reason: "email-not-configured" };
   if (!(await hasAgencyExtras(env, schedule.owner_email))) return { sent: 0, reason: "not-agency" };
-  const share = await createScheduledShare(env, {
-    reportId: report.id,
-    ownerEmail: schedule.owner_email,
-    clientName: schedule.client_name || safeHostname(report.url || ""),
-    now
-  });
-  const base = shareOrigin || appOrigin;
-  const missingData = await brokenFeedsFor(env, schedule.owner_email);
-  const sender = await clientEmailSender(env, schedule.owner_email, branding.agencyName);
-  const brand = clientEmailBrand(branding, sender);
-  const locale = await clientLocaleFor(
-    env,
-    schedule.owner_email,
-    schedule.target_host || safeHostname(report.url || "")
-  );
-  const aiVisibility = await aiVisibilityForReport(
-    env,
-    schedule.owner_email,
-    schedule.target_host || safeHostname(report.url || "")
-  );
-  const reviewThemes = await latestReviewThemes(
-    env,
-    schedule.owner_email,
-    schedule.target_host || safeHostname(report.url || "")
-  );
-  const aiTraffic = await aiTrafficForReport(
-    env,
-    schedule.owner_email,
-    schedule.target_host || safeHostname(report.url || ""),
-    report
-  );
-  let sent = 0;
-  const failed = [];
+  const claimed = [];
   for (const recipient of recipients) {
+    const claim = await claimClientSend(env, { schedule, reportId: report.id, email: recipient.email, now, resend });
+    if (claim) claimed.push({ recipient, claim });
+  }
+  if (!claimed.length) return { sent: 0, reason: "already-sent" };
+  const host = schedule.target_host || safeHostname(report.url || "");
+  const base = shareOrigin || appOrigin;
+  let prepared;
+  try {
+    prepared = await prepareClientReportEmails(env, { schedule, report, branding, host, now });
+    await recordClientShare(
+      env,
+      claimed.map((item) => item.claim),
+      prepared.share.id
+    );
+  } catch (error) {
+    console.error("Client report could not be prepared", schedule.id, error);
+    const deliveries = [];
+    for (const { claim } of claimed) deliveries.push(await clientSendFailed(env, claim, error));
+    const failed = deliveries.map((item) => item.email);
+    const tell = resend ? [] : retryEmails ? deliveries.filter((item) => item.status === "failed") : deliveries;
+    if (tell.length)
+      await tellAgencyReportFailed(env, {
+        schedule,
+        report,
+        failed: tell.map((item) => item.email),
+        shareUrl: `${appOrigin}/beta/reports/${encodeURIComponent(report.id)}`,
+        appOrigin,
+        early: true
+      }).catch((tellError) =>
+        console.error("Could not tell the agency a client report failed", schedule.id, tellError)
+      );
+    return { sent: 0, reason: "error", failed, deliveries };
+  }
+  const { share, missingData, sender, brand, locale, aiVisibility, reviewThemes, aiTraffic } = prepared;
+  const deliveries = [];
+  for (const { recipient, claim } of claimed) {
     const unsubscribeUrl = `${appOrigin}/email/client-unsubscribe/${recipient.token}`;
-    const message = buildClientReportEmail({
-      report,
-      branding: { ...branding, agencyName: brand.name },
-      clientName: schedule.client_name || "",
-      shareUrl: `${base}/r/${share.id}`,
-      pdfUrl: `${base}/r/${share.id}.pdf`,
-      unsubscribeUrl,
-      missingData,
-      language: locale.language,
-      intervalDays: Number(schedule.interval_days || 7),
-      aiVisibility,
-      aiTraffic,
-      reviewThemes,
-      summary
-    });
     try {
+      const message = buildClientReportEmail({
+        report,
+        branding: { ...branding, agencyName: brand.name },
+        clientName: schedule.client_name || "",
+        shareUrl: `${base}/r/${share.id}`,
+        pdfUrl: `${base}/r/${share.id}.pdf`,
+        unsubscribeUrl,
+        missingData,
+        language: locale.language,
+        intervalDays: Number(schedule.interval_days || 7),
+        aiVisibility,
+        aiTraffic,
+        reviewThemes,
+        summary
+      });
       await sendWorkerEmailWithRetry(env, {
         to: recipient.email,
         ...message,
@@ -409,42 +498,73 @@ export async function sendClientReports(
         brand,
         sender
       });
-      sent += 1;
     } catch (error) {
       console.error("Client report email failed", schedule.id, error);
-      failed.push(recipient.email);
+      deliveries.push(await clientSendFailed(env, claim, error));
+      continue;
     }
+    await settleEmail(env.WAITLIST_DB, claim, "sent", "", CLIENT_REPORT_SEND_STORE);
+    deliveries.push({ email: recipient.email, status: "sent" });
   }
+  const sentTo = deliveries.filter((item) => item.status === "sent").map((item) => item.email);
+  const failed = deliveries.filter((item) => item.status !== "sent").map((item) => item.email);
+  const gaveUp = deliveries.filter((item) => item.status === "failed").map((item) => item.email);
+  const sent = sentTo.length;
   if (sent)
     await deliverApiWebhooks(env, schedule.owner_email, "client_report.sent", {
-      site: { host: schedule.target_host || safeHostname(report.url || "") },
+      site: { host },
       client_name: schedule.client_name || "",
       report_id: report.id,
       score: Math.round(Number(report.score || 0)),
       served_error: apiServedError(report),
-      sent_to: recipients.map((item) => item.email).filter((email) => !failed.includes(email)),
+      sent_to: sentTo,
       failed,
       share_url: `${base}/r/${share.id}`,
       summary_included: Boolean(summary?.headline)
     }).catch((error) => console.error("Client report webhook failed", schedule.id, error));
-  if (failed.length)
-    await tellAgencyReportFailed(env, { schedule, report, failed, shareUrl: `${base}/r/${share.id}`, appOrigin }).catch(
-      (error) => console.error("Could not tell the agency a client report failed", schedule.id, error)
-    );
-  return { sent, failed, shareId: share.id };
+  if (gaveUp.length)
+    await tellAgencyReportFailed(env, {
+      schedule,
+      report,
+      failed: gaveUp,
+      shareUrl: `${base}/r/${share.id}`,
+      appOrigin
+    }).catch((error) => console.error("Could not tell the agency a client report failed", schedule.id, error));
+  return { sent, failed, shareId: share.id, deliveries };
 }
 
-export function clientReportFailedMessage({ clientName, host, failed, shareUrl, appOrigin, look = "" }) {
+async function prepareClientReportEmails(env, { schedule, report, branding, host, now }) {
+  const share = await scheduledShareFor(env, {
+    schedule,
+    reportId: report.id,
+    clientName: schedule.client_name || safeHostname(report.url || ""),
+    now
+  });
+  const missingData = await brokenFeedsFor(env, schedule.owner_email);
+  const sender = await clientEmailSender(env, schedule.owner_email, branding.agencyName);
+  const brand = clientEmailBrand(branding, sender);
+  const locale = await clientLocaleFor(env, schedule.owner_email, host);
+  const aiVisibility = await aiVisibilityForReport(env, schedule.owner_email, host);
+  const reviewThemes = await latestReviewThemes(env, schedule.owner_email, host);
+  const aiTraffic = await aiTrafficForReport(env, schedule.owner_email, host, report);
+  return { share, missingData, sender, brand, locale, aiVisibility, reviewThemes, aiTraffic };
+}
+
+export function clientReportFailedMessage({ clientName, host, failed, shareUrl, appOrigin, early = false, look = "" }) {
   const who = clientName || host;
   const subject = `Your report for ${who} didn’t reach ${failed.length === 1 ? failed[0] : `${failed.length} people`}`;
-  const lead = `We tried three times to email this week’s report and couldn’t send it to ${failed.join(", ")}.`;
-  const next = "Send them the report link yourself, and check the address on the Clients page.";
+  const lead = early
+    ? `Something went wrong while we prepared this week’s report email, so it didn’t go to ${failed.join(", ")}.`
+    : `We tried three times to email this week’s report and couldn’t send it to ${failed.join(", ")}.`;
+  const next = early
+    ? "Open the report and press Send to clients to try again."
+    : "Send them the report link yourself, and check the address on the Clients page.";
   const html = [
     emailEyebrow("Client report not sent", "bad", { look }),
     emailHeading(subject, { look }),
     emailText(lead, { look }),
     emailText(next, { look }),
-    emailButton(shareUrl, "Open the report link", undefined, { look }),
+    emailButton(shareUrl, early ? "Open the report" : "Open the report link", undefined, { look }),
     emailFootnote(
       `You get this when a scheduled client report email fails. Manage clients at ${appOrigin}/beta/agency.`,
       { look }
@@ -454,13 +574,14 @@ export function clientReportFailedMessage({ clientName, host, failed, shareUrl, 
   return { subject, html, text, preheader: lead, tag: "client-report-failed" };
 }
 
-async function tellAgencyReportFailed(env, { schedule, report, failed, shareUrl, appOrigin }) {
+async function tellAgencyReportFailed(env, { schedule, report, failed, shareUrl, appOrigin, early = false }) {
   const message = clientReportFailedMessage({
     clientName: schedule.client_name || "",
     host: schedule.target_host || safeHostname(report.url || ""),
     failed,
     shareUrl,
-    appOrigin
+    appOrigin,
+    early
   });
   await sendWorkerEmail(env, { to: schedule.owner_email, ...message });
 }
