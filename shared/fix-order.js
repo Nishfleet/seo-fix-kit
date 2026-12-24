@@ -1,4 +1,4 @@
-import { distinctFixes, issuePatternKey } from "./fix-patterns.js";
+import { distinctFixes, issuePatternKey, scoreFindingKey, scoreGains } from "./fix-patterns.js";
 import { ISSUE_CATEGORIES, affectedUrls, issueCategory } from "./issue-list.js";
 import { ownerCanFix } from "./platform-limits.js";
 
@@ -60,17 +60,25 @@ export function issueArea(finding) {
   return ISSUE_CATEGORIES.find((item) => item.key === key)?.label || "Other";
 }
 
+/** @param {any} report
+ * @returns {Array<{ key: string, title: string, titles: string[], severity: string, finding: any, fix: string,
+ *   area: string, scoreGain: number, pages: number, first: boolean }>} one entry per open problem in fix order. Each
+ * scoreGain is the repair plan's, or, for a problem the plan leaves out, the points the report's own findings give it
+ * by the same scoring (scoreGains), so every screen that lists fixes knows the same gain.
+ */
 export function toFixList(report) {
   const issues = openFindings(report);
   const groups = problemGroups(issues);
   const plan = report?.repairPlan || [];
+  const gains = scoreGains(report?.findings || []);
   const first = fixFirst(report, issues)
     .map((fix) => groups.find((group) => group.key === issuePatternKey(fix.title)))
     .filter(Boolean);
   return [...first, ...groups.filter((group) => !first.includes(group))].map((group, index) => {
     const planned = planFor(plan, group.finding);
     const pages = affectedUrls(group.finding, issues).length;
-    const gain = Number(planned?.scoreGain);
+    const gain =
+      Number(planned?.scoreGain) > 0 ? Number(planned.scoreGain) : gains.get(scoreFindingKey(group.finding)) || 0;
     return {
       key: group.key,
       title: pages > 1 ? group.key : String(group.finding.title),

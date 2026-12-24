@@ -73,7 +73,7 @@ test("Home's Fix next cuts a long host in its subline inside the card", async ({
   }
 });
 
-test("the site page and the report draw one page-map key, the trend notes sit with the chart and the map fills the left column", async ({
+test("the site page and the report draw one page-map key, the short card and Fix next stack with the map full width under them", async ({
   page,
   request,
   isMobile
@@ -98,21 +98,25 @@ test("the site page and the report draw one page-map key, the trend notes sit wi
   await expect(fixNext.locator(".nl-site-fixes li")).toHaveCount(Math.min(5, toFix));
 
   if (!isMobile) {
-    const score = page.locator(".nl-site-overview .nl-cols-main .nl-card");
-    const hole = async () => {
-      const [scoreBox, mapBox] = await Promise.all([score.boundingBox(), map.boundingBox()]);
-      return (mapBox?.y || 0) - ((scoreBox?.y || 0) + (scoreBox?.height || 0));
+    const score = page.locator(".nl-site-overview .nl-site-notrend .nl-card");
+    const overview = page.locator(".nl-site-overview");
+    const layout = async () => {
+      const [scoreBox, mapBox, fixBox, overviewBox] = await Promise.all([
+        score.boundingBox(),
+        map.boundingBox(),
+        fixNext.boundingBox(),
+        overview.boundingBox()
+      ]);
+      const bottom = (box) => (box?.y || 0) + (box?.height || 0);
+      return {
+        fixUnderScore: Math.round((fixBox?.y || 0) - bottom(scoreBox)) <= 24,
+        mapUnderFix: Math.round((mapBox?.y || 0) - bottom(fixBox)) <= 40,
+        mapFullWidth: Math.abs((mapBox?.width || 0) - (overviewBox?.width || 0)) <= 1
+      };
     };
     await expect
-      .poll(hole, { message: "no hole under the short score card once the page settles" })
-      .toBeLessThanOrEqual(32);
-    const [scoreBox, mapBox, fixBox] = await Promise.all([
-      score.boundingBox(),
-      map.boundingBox(),
-      fixNext.boundingBox()
-    ]);
-    expect(mapBox?.x, "the map moves up into the left column").toBeCloseTo(scoreBox?.x || 0, 0);
-    expect(mapBox?.y || 0).toBeLessThan((fixBox?.y || 0) + (fixBox?.height || 0));
+      .poll(layout, { message: "before a trend, the short card and Fix next stack full width with the map under them" })
+      .toEqual({ fixUnderScore: true, mapUnderFix: true, mapFullWidth: true });
   }
 
   const { id } = await (

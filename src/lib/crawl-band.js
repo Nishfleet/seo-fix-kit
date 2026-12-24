@@ -18,6 +18,23 @@ export function sitePagesPerSquare(pages) {
 /** @type {number} the full page map (the site page's and the report's Pages tab) draws every page as its own square */
 export const PAGE_MAP_PER_SQUARE = 1;
 
+/** @type {number} a page map square's side plus the gap after it, in px (9 px squares, 3 px apart) */
+export const PAGE_MAP_PITCH = 12;
+const PAGE_MAP_GAP = 3;
+
+/** @param {number} width the px width a section's squares wrap in @returns {number} squares in each row */
+export function pageMapColumns(width) {
+  return Math.max(1, Math.floor((Math.max(0, width) + PAGE_MAP_GAP) / PAGE_MAP_PITCH));
+}
+
+/** @param {number} pages one section's page count @param {number} width the px width its squares wrap in
+ * @returns {number} the px height those squares take, so a stand-in for the map can take the map's size before it
+ * draws */
+export function pageMapHeight(pages, width) {
+  const rows = Math.ceil(Math.max(0, pages) / pageMapColumns(width));
+  return rows ? rows * PAGE_MAP_PITCH - PAGE_MAP_GAP : 0;
+}
+
 /** @param {number} per pages in each square @returns {string} the key's scale line, the same words on every screen */
 export function perSquareLabel(per) {
   return per === 1 ? "1 page a square" : `${per} pages a square`;

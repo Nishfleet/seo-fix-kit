@@ -452,14 +452,9 @@ function SiteOverview({ entry, onRunAudit }) {
     return (
       <Suspense fallback={null}>
         <SiteOverviewNew
-          crawlMap={
-            pagesNow.length ? (
-              <Suspense fallback={<SkeletonRows rows={3} label="Loading every page" />}>
-                <CrawlMap pages={pagesNow} previous={pagesBefore.length ? pagesBefore : null} />
-              </Suspense>
-            ) : null
-          }
           latestPath={latestPath}
+          mapPages={pagesNow}
+          mapPrevious={pagesBefore.length ? pagesBefore : null}
           loadingPages={latest.isLoading}
           onRunAudit={onRunAudit}
           report={latest.data}

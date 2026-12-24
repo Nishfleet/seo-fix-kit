@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { useNewLook } from "../../lib/new-look.js";
 import { TONES, countBy, crawlMapSections, sectionSummary, squareText } from "../../lib/crawl-map.js";
-import { PAGE_MAP_PER_SQUARE } from "../../lib/crawl-band.js";
+import { PAGE_MAP_PER_SQUARE, pageMapColumns } from "../../lib/crawl-band.js";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
 
 const TONE_RANK = { critical: 0, warning: 1, notice: 2, fixed: 3, clean: 4 };
 const HINT = "Point at, tap or tab to a square to see its page.";
-const SQUARE = 12;
 
 function SectionSquares({ section, sectionIndex, active, onPick }) {
   const current = active?.section === sectionIndex ? active.index : -1;
@@ -17,7 +16,7 @@ function SectionSquares({ section, sectionIndex, active, onPick }) {
   };
   const onKeyDown = (event) => {
     const from = Math.max(0, current);
-    const columns = Math.max(1, Math.floor((event.currentTarget.clientWidth + 3) / SQUARE));
+    const columns = pageMapColumns(event.currentTarget.clientWidth);
     const steps = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns };
     let next = null;
     if (event.key in steps) next = Math.min(last, Math.max(0, from + steps[event.key]));
