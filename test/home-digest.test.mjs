@@ -33,7 +33,7 @@ test("points lost per page match a full rescore without that page's problems", (
   );
 });
 
-test("a problem on one page is worth the same points on that page as in the report's plan, even after an ignore", () => {
+test("after an ignore leaves a problem on one page, that page, the plan and a rescore give the same points", () => {
   const canonical = "Canonical tag points to the staging site";
   const findings = [
     finding("/a", `${canonical} on /a`, "critical"),
@@ -53,7 +53,9 @@ test("a problem on one page is worth the same points on that page as in the repo
   const report = applyIgnoredIssues(audited, [ignoreRuleFor(findings[1])]);
   const planned = fixNextList(report).find((item) => item.title === canonical);
   const page = buildHomeDigest(report).topLosers.find((item) => item.url === `${SITE}/a`);
+  const rescored = scoreFindings(report.findings.filter((item) => item.pageUrl !== `${SITE}/a`)) - report.score;
   assert.ok(planned?.points > 0);
+  assert.equal(planned.points, rescored);
   assert.equal(page?.points, planned.points);
 });
 
