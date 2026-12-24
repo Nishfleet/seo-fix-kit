@@ -19,6 +19,7 @@ import { register as registerPlatform, siteFeatures } from "./routers/platform.j
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
 import { register as registerSupport } from "./routers/support.js";
 import { register as registerBadges } from "./routers/badges.js";
+import { register as registerExtension } from "./routers/extension.js";
 import { register as registerFixDelivery } from "./routers/fix-delivery.js";
 import { register as registerAccess } from "./routers/access.js";
 import { register as registerDeveloperApi } from "./routers/developer-api.js";
@@ -129,13 +130,6 @@ const tours = { listTours: lazy(load_tours, "listTours"), markTourSeen: lazy(loa
 const load_mcp_oauth = () => import("./routes/mcp-oauth.js");
 const mcpOAuth = {
   pendingAuthorize: lazy(load_mcp_oauth, "pendingAuthorize")
-};
-const load_extension = () => import("./routes/extension.js");
-const extensionApi = {
-  extensionPreflight: lazy(load_extension, "extensionPreflight"),
-  getExtensionPage: lazy(load_extension, "getExtensionPage"),
-  reviewExtensionFix: lazy(load_extension, "reviewExtensionFix"),
-  recheckExtensionPage: lazy(load_extension, "recheckExtensionPage")
 };
 const load_crawler_hits = () => import("./routes/crawler-hits.js");
 const crawlerHits = {
@@ -524,12 +518,7 @@ registerAdmin(app);
 app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomainChallenge));
 
 registerBadges(app);
-for (const path of ["/api/extension/page", "/api/extension/fixes/:id", "/api/extension/recheck"]) {
-  app.options(path, extensionApi.extensionPreflight);
-}
-app.get("/api/extension/page", route(extensionApi.getExtensionPage));
-app.post("/api/extension/fixes/:id", paramRoute(extensionApi.reviewExtensionFix));
-app.post("/api/extension/recheck", route(extensionApi.recheckExtensionPage));
+registerExtension(app);
 registerFixDelivery(app);
 app.get("/downloads/seo-fix-kit-connector.zip", route(cmsFixes.downloadWordPressPlugin));
 app.get("/downloads/seo-fix-kit-connector.json", route(cmsFixes.wordPressPluginUpdateInfo));
