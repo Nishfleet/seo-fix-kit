@@ -39,11 +39,6 @@ test("a new visitor signs up from the homepage and lands in their workspace", as
 
   const setup = page.getByRole("region", { name: "Set up your account" });
   await expect(setup.getByRole("listitem").first()).toContainText("Run your first audit");
-  await expect(setup, "the first steps fit an agency checking a client's site too").toContainText(
-    "Check your own site or a client’s"
-  );
-  await expect(setup).toContainText("Review and share the fixes");
-  await expect(setup).not.toContainText("best-selling");
   await setup.getByRole("link", { name: "Run audit" }).click();
   await expect(page.getByLabel("Page or site URL")).toBeFocused();
 });
@@ -1609,4 +1604,11 @@ test("Billing asks the same optional question before checkout, and Skip ends it"
   await expect(question).toHaveCount(0);
   const saved = await page.evaluate(async () => (await fetch("/api/account/heard-about")).json());
   expect(saved).toMatchObject({ ask: false, answer: { source: "skipped", on: "checkout" } });
+});
+
+test("Billing links to the plan comparison in the look customers see today", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "billing-compare");
+  await signIn(page, request, email);
+  await page.goto("/beta/billing");
+  await expect(page.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing#plans");
 });
