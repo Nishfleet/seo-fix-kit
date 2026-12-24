@@ -63,7 +63,7 @@ for (const look of ["", "?look=new"]) {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/docs/api${look}`);
-    await expect(firstOp(page).getByRole("tablist")).toBeVisible();
+    await expect(firstOp(page).getByRole("tablist", { includeHidden: true })).toBeAttached();
     const folds = page.locator("details.api-fold");
     expect(await folds.count()).toBeGreaterThan(100);
     const open = await folds.evaluateAll((items) => items.filter((item) => item.open).length);
@@ -71,12 +71,12 @@ for (const look of ["", "?look=new"]) {
     const params = page.locator("#getAudit details.api-fold").first();
     await expect(params.locator("table")).toBeHidden();
     await expect(params.locator("table")).toHaveCount(1);
-    await params.locator("summary").click();
+    await params.locator("> summary").click();
     await expect(params.locator("table")).toBeVisible();
     await expect(params.getByText("audit_id", { exact: true })).toBeVisible();
-    const response = page.locator("#getAudit details.api-fold", { hasText: "Response" });
-    await response.locator("summary").click();
-    await expect(response.locator("pre.api-code")).toBeVisible();
+    const response = look ? params : page.locator("#getAudit details.api-fold", { hasText: "Response" });
+    if (!look) await response.locator("summary").click();
+    await expect(response.locator("pre.api-code").last()).toBeVisible();
     const folded = await page.evaluate(() => document.documentElement.scrollHeight);
     const unfolded = await folds.evaluateAll((items) => {
       for (const item of items) item.open = true;

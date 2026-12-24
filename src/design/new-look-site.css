@@ -2561,7 +2561,7 @@
     display: none;
   }
 
-  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help) {
+  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help, .side-api) {
     background: var(--bg);
     border-bottom: 1px solid var(--line-2);
     margin: 0 -20px;
@@ -2572,11 +2572,11 @@
     z-index: 3;
   }
 
-  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help) .side-title {
+  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help, .side-api) .side-title {
     display: none;
   }
 
-  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help) ul {
+  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help, .side-api) ul {
     display: flex;
     gap: 4px;
     margin: 0;
@@ -2586,17 +2586,17 @@
     scrollbar-width: none;
   }
 
-  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help) li a {
+  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help, .side-api) li a {
     white-space: nowrap;
   }
 
-  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help) .side-count {
+  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help, .side-api) .side-count {
     display: none;
   }
 }
 
 @media (max-width: 1000px) {
-  :root[data-look="new"]:has(.side-nav:not(.side-help)) {
+  :root[data-look="new"]:has(.side-nav:not(.side-help, .side-api)) {
     scroll-padding-top: calc(var(--header-height) + 72px);
   }
 }
@@ -2839,7 +2839,7 @@
     min-height: 40px;
   }
 
-  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help) li a {
+  :root[data-look="new"] body:has(.site-header) main .side-nav:not(.side-help, .side-api) li a {
     align-items: center;
     min-height: 40px;
   }
@@ -3324,7 +3324,7 @@
   box-shadow: 0 0 0 4px #f5f7fa;
 }
 
-:root[data-look="new"] body:has(.site-header) main :is(.api-op, section.band[id^="tag-"]) > p {
+:root[data-look="new"] body:has(.site-header) main :is(.api-op, .api-more, section.band[id^="tag-"]) > p {
   max-width: 68ch;
 }
 
@@ -3355,7 +3355,7 @@
 /* Round 14. */
 /* The sticky header sits inside the old scroll padding, so focusing a header item scrolled the page up. Offset anchor and focus targets in the content instead. */
 :root[data-look="new"]:has(body .site-header),
-:root[data-look="new"]:has(body .site-header):has(.side-nav:not(.side-help)) {
+:root[data-look="new"]:has(body .site-header):has(.side-nav:not(.side-help, .side-api)) {
   scroll-padding-top: 0;
 }
 
@@ -3365,7 +3365,7 @@
 }
 
 @media (max-width: 1000px) {
-  :where(:root[data-look="new"] body:has(.side-nav:not(.side-help)) main)
+  :where(:root[data-look="new"] body:has(.side-nav:not(.side-help, .side-api)) main)
     :where([id], a, button, input, select, textarea, summary, [tabindex]) {
     scroll-margin-top: calc(var(--header-height) + 72px);
   }
@@ -3548,4 +3548,87 @@
 :root[data-look="new"] body:has(.site-header) main .api-fold > summary {
   font-size: 14px;
   font-weight: 600;
+}
+
+/* API reference: every endpoint listed beside the page, grouped by tag, from the server. */
+:root[data-look="new"] body:has(.site-header) main .side-api .list-filter {
+  margin: 0 0 12px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-api .list-filter input {
+  font-size: 14px;
+  min-height: 36px;
+  padding: 6px 10px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-api details {
+  border-top: 1px solid var(--line-2);
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-api summary {
+  align-items: baseline;
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-api summary .side-count {
+  margin-left: auto;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-api summary::after {
+  color: var(--ink-3);
+  content: "+";
+  font-weight: var(--weight-regular);
+  width: 1ch;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-api details[open] > summary::after {
+  content: "−";
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-api details ul {
+  margin: 0 0 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-api li a {
+  justify-content: flex-start;
+  padding: 5px 10px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-api li span {
+  color: var(--ink-3);
+  flex: none;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+  width: 4.2em;
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-more > summary {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] body:has(.site-header) main .api-more h4 {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  margin: 16px 0 4px;
+}
+
+@media (max-width: 1000px) {
+  :root[data-look="new"] body:has(.site-header) main .side-api {
+    border-bottom: 1px solid var(--line-2);
+    margin-bottom: 24px;
+    max-height: none;
+    overflow: visible;
+    padding: 0 0 8px;
+    position: static;
+  }
 }

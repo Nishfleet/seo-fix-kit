@@ -2,6 +2,7 @@ import { escapeHtml } from "../../shared/audit-engine.js";
 import { OPENAPI } from "../../shared/openapi.js";
 import { publicProductPageHtml } from "./pages.js";
 import { requestSnippet } from "../../shared/api-reference/snippets.js";
+import { filterBoxHtml } from "../lib/new-look.js";
 
 const text = (value) => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -218,28 +219,87 @@ const codeBlock = (label, code, attributes = "") =>
 
 const fold = (summary, content) => `<details class="api-fold" open><summary>${summary}</summary>${content}</details>`;
 
+const LEAD_LIMIT = 200;
+const SENTENCE_END = /\.\s+(?=[A-Z0-9`"(])/g;
+
+export function splitDescription(value = "") {
+  if (value.length <= LEAD_LIMIT) return [value, ""];
+  for (const match of value.matchAll(SENTENCE_END)) {
+    const lead = value.slice(0, match.index + 1);
+    if ((lead.match(/`/g) || []).length % 2 || /\b(e\.g|i\.e|vs)\.$/.test(lead)) continue;
+    return [lead, value.slice(match.index + match[0].length)];
+  }
+  return [value, ""];
+}
+
+const countLabel = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
+
+const foldLabel = (count, response) => {
+  const parts = [...(count ? [countLabel(count, "parameter")] : []), "request", ...(response ? ["response"] : [])];
+  const label = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
+  return label.charAt(0).toUpperCase() + label.slice(1);
+};
+
+const sdkLine = (operation) =>
+  `<p class="api-sdk"><code>seo.${operation.operationId}(…)</code> · <code>seo.${operation.operationId.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}(…)</code></p>`;
+
+const paramsTable = (rows) =>
+  `<table class="api-params"><thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead><tbody>${rows}</tbody></table>`;
+
+const requestBlock = (operation, request) =>
+  codeBlock(
+    `${operation.summary} request example`,
+    requestSnippet("curl", request),
+    request.text ? ' data-request="text"' : " data-request"
+  );
+
+const operationHeading = (operation) =>
+  `<h3><span class="api-method api-${operation.method}">${operation.method.toUpperCase()}</span> <code>${text(operation.path)}</code></h3>`;
+
 const operationHtml = (operation, origin, common) => {
   const rows = parameterRows(operation) + bodyRows(operation);
   const count = (rows.match(/<tr>/g) || []).length;
   const request = requestOf(operation, origin);
   const response = responseExample(operation);
   return `
-<article class="api-op" id="${operation.operationId}"><h3><span class="api-method api-${operation.method}">${operation.method.toUpperCase()}</span> <code>${text(operation.path)}</code></h3><p><strong>${text(operation.summary)}.</strong> ${prose(operation.description)}</p>${
-    rows
-      ? fold(
-          `Parameters (${count})`,
-          `<table class="api-params"><thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead><tbody>${rows}</tbody></table>`
-        )
-      : ""
-  }${codeBlock(`${operation.summary} request example`, requestSnippet("curl", request), request.text ? ' data-request="text"' : " data-request")}${
+<article class="api-op" id="${operation.operationId}">${operationHeading(operation)}<p><strong>${text(operation.summary)}.</strong> ${prose(operation.description)}</p>${
+    rows ? fold(`Parameters (${count})`, paramsTable(rows)) : ""
+  }${requestBlock(operation, request)}${
     response
       ? fold(
           `Response <code>${response.status}</code>`,
           codeBlock(`${operation.summary} response example`, exampleJson(response.example))
         )
       : ""
-  }${responsesHtml(operation, common)}<p class="api-sdk"><code>seo.${operation.operationId}(…)</code> · <code>seo.${operation.operationId.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}(…)</code></p></article>`;
+  }${responsesHtml(operation, common)}${sdkLine(operation)}</article>`;
 };
+
+const foldedOperationHtml = (operation, origin, common) => {
+  const rows = parameterRows(operation) + bodyRows(operation);
+  const count = (rows.match(/<tr>/g) || []).length;
+  const request = requestOf(operation, origin);
+  const response = responseExample(operation);
+  const [lead, rest] = splitDescription(operation.description);
+  return `
+<article class="api-op" id="${operation.operationId}">${operationHeading(operation)}<p><strong>${text(operation.summary)}.</strong> ${prose(lead)}</p><details class="api-fold api-more"><summary>${foldLabel(count, response)}</summary>${
+    rest ? `<p>${prose(rest)}</p>` : ""
+  }${rows ? `<h4>Parameters</h4>${paramsTable(rows)}` : ""}<h4>Request</h4>${requestBlock(operation, request)}${
+    response
+      ? `<h4>Response <code>${response.status}</code></h4>${codeBlock(`${operation.summary} response example`, exampleJson(response.example))}`
+      : ""
+  }${responsesHtml(operation, common)}${sdkLine(operation)}</details></article>`;
+};
+
+export function apiSideNavHtml(groups) {
+  const group = ({ name, slug, operations }) =>
+    `<details data-filter-group data-group="${slug}"><summary>${escapeHtml(name)}<span class="side-count">${operations.length}</span></summary><ul>${operations
+      .map(
+        (operation) =>
+          `<li data-filter-item="${operation.method} ${escapeHtml(operation.path)}"><a href="#${operation.operationId}"><span>${operation.method.toUpperCase()}</span>${text(operation.summary)}</a></li>`
+      )
+      .join("")}</ul></details>`;
+  return `<nav class="side-nav side-api" aria-label="API sections"><p class="side-title">Endpoints</p>${filterBoxHtml("Find an endpoint")}<ul><li><a href="#start">Start here</a></li><li><a href="#errors">Common errors</a></li></ul>${groups.map(group).join("")}</nav>`;
+}
 
 const STYLE = `
       .api-nav { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
@@ -271,23 +331,21 @@ const STYLE = `
       .api-responses a { font-family: var(--font-mono, ui-monospace, monospace); }
       .api-errors { display: grid; margin: 0 0 16px; }`;
 
-export function apiReferenceHtml(origin) {
+export function apiReferenceHtml(origin, { newLook = false } = {}) {
   const operations = apiOperations();
   const common = commonErrors(operations);
   const tags = OPENAPI.tags.filter((tag) => operations.some((operation) => operation.tags?.includes(tag.name)));
   const slug = (name) => `tag-${name.toLowerCase().replace(/\W+/g, "-")}`;
-  return publicProductPageHtml({
-    origin,
-    path: "/docs/api",
-    title: "API reference",
-    description: `Every SEO Fix Kit REST endpoint, with parameters, request examples in curl, JavaScript and Python, and example responses for ${operations.length} operations. Includes the OpenAPI 3.1 spec and JavaScript and Python SDKs.`,
-    eyebrow: "Developers",
-    heading: "API reference",
-    lead: `${operations.length} endpoints, generated from the OpenAPI spec that also builds the SDKs, so this page and the clients never drift from the API.`,
-    extraStyle: STYLE,
-    scripts: `\n    <script type="module" src="/api-reference.js"></script>`,
-    body: `
-      <section class="band">
+  const groups = tags.map((tag) => ({
+    ...tag,
+    slug: slug(tag.name),
+    operations: operations
+      .filter((operation) => operation.tags?.[0] === tag.name)
+      .sort((a, b) => /\/looker\//.test(a.path) - /\/looker\//.test(b.path))
+  }));
+  const renderOperation = newLook ? foldedOperationHtml : operationHtml;
+  const start = `
+      <section class="band"${newLook ? ' id="start"' : ""}>
         <h2>Start here</h2>
         <p>Base URL <code>${origin}</code>. Send an API key from <strong>Alerts &amp; API</strong> in the app as <code>Authorization: Bearer sfk_live_…</code>. Without a paid plan, report endpoints answer with <code>teaser: true</code>, <code>code: "PLAN_REQUIRED"</code> and an <code>upgrade_url</code>.</p>
         <p>Machine-readable spec: <a href="${origin}/openapi.json">openapi.json</a> (OpenAPI 3.1). Guides: <a href="${origin}/docs/api-keys">API keys</a>, <a href="${origin}/docs/webhooks">webhooks</a>, <a href="${origin}/docs/mcp">MCP</a>.</p>
@@ -305,23 +363,41 @@ pip install seofixkit           # Python, standard library only`
             ([, { status, response, anchor, everywhere }]) =>
               `<li id="${anchor}"><code>${status}</code> ${prose(resolve(response).description)}${everywhere ? " Any endpoint can answer with this." : ""}</li>`
           )
-          .join("")}</ul>
-        <ul class="api-nav">${tags.map((tag) => `<li><a href="#${slug(tag.name)}">${escapeHtml(tag.name)}</a></li>`).join("")}</ul>
-      </section>
-      ${tags
-        .map(
-          (tag) => `
-      <section class="band" id="${slug(tag.name)}">
-        <h2>${escapeHtml(tag.name)}</h2>
-        <p>${prose(tag.description)}</p>
-        ${operations
-          .filter((operation) => operation.tags?.[0] === tag.name)
-          .sort((a, b) => /\/looker\//.test(a.path) - /\/looker\//.test(b.path))
-          .map((operation) => operationHtml(operation, origin, common))
-          .join("")}
+          .join("")}</ul>${
+          newLook
+            ? ""
+            : `
+        <ul class="api-nav">${tags.map((tag) => `<li><a href="#${slug(tag.name)}">${escapeHtml(tag.name)}</a></li>`).join("")}</ul>`
+        }
+      </section>`;
+  const sections = groups
+    .map(
+      (group) => `
+      <section class="band" id="${group.slug}">
+        <h2>${escapeHtml(group.name)}</h2>
+        <p>${prose(group.description)}</p>
+        ${group.operations.map((operation) => renderOperation(operation, origin, common)).join("")}
       </section>`
-        )
-        .join("")}`,
+    )
+    .join("");
+  return publicProductPageHtml({
+    origin,
+    path: "/docs/api",
+    title: "API reference",
+    description: `Every SEO Fix Kit REST endpoint, with parameters, request examples in curl, JavaScript and Python, and example responses for ${operations.length} operations. Includes the OpenAPI 3.1 spec and JavaScript and Python SDKs.`,
+    eyebrow: "Developers",
+    heading: "API reference",
+    lead: `${operations.length} endpoints, generated from the OpenAPI spec that also builds the SDKs, so this page and the clients never drift from the API.`,
+    extraStyle: STYLE,
+    scripts: `\n    <script type="module" src="/api-reference.js"></script>`,
+    body: newLook
+      ? `
+      <div class="side-layout">
+        ${apiSideNavHtml(groups)}
+        <div class="side-body">${start}${sections}
+        </div>
+      </div>`
+      : `${start}${sections}`,
     structuredData: [
       {
         "@context": "https://schema.org",

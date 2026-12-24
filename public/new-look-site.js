@@ -25,7 +25,7 @@
       const query = input.value.trim().toLowerCase();
       let shown = 0;
       for (const item of items) {
-        const hit = !query || item.textContent.toLowerCase().includes(query);
+        const hit = !query || `${item.textContent} ${item.dataset.filterItem}`.toLowerCase().includes(query);
         item.hidden = !hit;
         if (hit) shown += 1;
       }
@@ -189,67 +189,6 @@
     }
   };
 
-  const sideLayout = (aside, nodes, current) => {
-    const main = document.querySelector("main");
-    const layout = make("div", { className: "side-layout" });
-    const body = make("div", { className: "side-body" });
-    nodes[0].before(layout);
-    body.append(...nodes);
-    layout.append(aside, body);
-    const links = [...aside.querySelectorAll("a[href^='#']")];
-    if (current) current.setAttribute("aria-current", "page");
-    if (!links.length) return main;
-    const targets = links.map((link) => [link, document.getElementById(link.hash.slice(1))]).filter(([, target]) => target);
-    let active;
-    const mark = () => {
-      const line = (parseFloat(getComputedStyle(targets[0][1]).scrollMarginTop) || 80) + 8;
-      let next = targets[0];
-      for (const pair of targets) if (pair[1].getBoundingClientRect().top <= line) next = pair;
-      if (next[0] === active) return;
-      active?.removeAttribute("aria-current");
-      active = next[0];
-      active.setAttribute("aria-current", "true");
-      const bar = aside.querySelector("ul");
-      if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = active.parentElement.offsetLeft - bar.offsetLeft - 16;
-    };
-    let queued = false;
-    window.addEventListener(
-      "scroll",
-      () => {
-        if (queued) return;
-        queued = true;
-        requestAnimationFrame(() => {
-          queued = false;
-          mark();
-        });
-      },
-      { passive: true }
-    );
-    mark();
-    return main;
-  };
-
-  const apiPage = () => {
-    const tags = document.querySelector("main .api-nav");
-    const sections = [...document.querySelectorAll("main > section.band[id^='tag-']")];
-    if (!tags || !sections.length || document.querySelector(".side-layout")) return;
-    const aside = make("nav", { className: "side-nav", ariaLabel: "API sections" });
-    aside.append(make("p", { className: "side-title" }, "Endpoints"));
-    const list = make("ul");
-    for (const section of sections) {
-      const title = section.querySelector("h2")?.textContent.trim() || section.id;
-      const count = section.querySelectorAll(".api-op").length;
-      const item = make("li");
-      const link = make("a", { href: `#${section.id}` }, title);
-      if (count) link.append(make("span", { className: "side-count" }, String(count)));
-      item.append(link);
-      list.append(item);
-    }
-    aside.append(list);
-    tags.hidden = true;
-    sideLayout(aside, sections);
-  };
-
   const roundFour = () => {
     for (const more of document.querySelectorAll("main .roadmap-column .roadmap-more")) {
       const items = [...more.closest(".roadmap-column").querySelectorAll(".roadmap-item")];
@@ -338,7 +277,6 @@
     linkRows();
     roundThree();
     roundFour();
-    if (location.pathname === "/docs/api") apiPage();
     roundFive();
     roundSix();
     requestAnimationFrame(() => {

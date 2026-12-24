@@ -80,7 +80,7 @@ test("a help article in the preview carries its help center sidebar from the ser
 });
 
 test("a page the preview script still reshapes keeps waiting for it", async () => {
-  const html = await (await get("/docs/api", "sfk_look=new")).text();
+  const html = await (await get("/tools/redirect-checker", "sfk_look=new")).text();
   assert.match(html, /<html data-look="new" lang=/);
 });
 

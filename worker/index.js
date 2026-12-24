@@ -2326,9 +2326,7 @@ previewFinalRoute("/dpa", (c, look) => pages.dpaHtml(originOf(c), look));
 for (const path of ["/.well-known/security.txt", "/security.txt"]) {
   app.get(path, (c) => textResponse(pages.securityTxt(originOf(c)), "text/plain; charset=utf-8"));
 }
-app.get("/docs/api", async (c) =>
-  textResponse((await apiReferenceRoutes()).apiReferenceHtml(originOf(c)), "text/html; charset=utf-8")
-);
+previewFinalRoute("/docs/api", async (c, look) => (await apiReferenceRoutes()).apiReferenceHtml(originOf(c), look));
 app.get("/openapi.json", async (c) =>
   textResponse(
     JSON.stringify((await apiReferenceRoutes()).openApiDocument(originOf(c)), null, 2),

@@ -99,6 +99,93 @@ function requestTabs(wrap, index, select) {
   };
 }
 
+function openTarget(id) {
+  const target = id && document.getElementById(id);
+  if (!target) return;
+  const fold = target.matches(".api-op") ? target.querySelector(":scope > details.api-more") : null;
+  if (fold) fold.open = true;
+  let moved = false;
+  for (let group = target.parentElement?.closest("details"); group; group = group.parentElement?.closest("details"))
+    if (!group.open) moved = group.open = true;
+  if (moved) target.scrollIntoView();
+}
+
+const hashId = (hash) => {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+};
+
+function followHash() {
+  const open = () => openTarget(hashId(location.hash));
+  addEventListener("hashchange", open);
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest?.("main a[href^='#']");
+    if (link) openTarget(hashId(link.hash));
+  });
+  open();
+}
+
+function followSections() {
+  const nav = document.querySelector("main .side-api");
+  if (!nav) return;
+  const pairs = [...nav.querySelectorAll("a[href^='#']")]
+    .map((link) => [link, document.getElementById(hashId(link.hash))])
+    .filter(([, target]) => target);
+  if (!pairs.length) return;
+  const filter = nav.querySelector(".list-filter input");
+  let active;
+  let opened;
+  const mark = () => {
+    const line = (parseFloat(getComputedStyle(pairs[0][1]).scrollMarginTop) || 80) + 8;
+    let low = 0;
+    let high = pairs.length - 1;
+    let at = 0;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      if (pairs[mid][1].getBoundingClientRect().top <= line) low = (at = mid) + 1;
+      else high = mid - 1;
+    }
+    const link = pairs[at][0];
+    if (link === active) return;
+    active?.removeAttribute("aria-current");
+    active = link;
+    link.setAttribute("aria-current", "true");
+    if (getComputedStyle(nav).position !== "sticky" || filter?.value) return;
+    const group = link.closest("details");
+    if (group !== opened) {
+      if (opened?.dataset.auto === "") {
+        opened.open = false;
+        delete opened.dataset.auto;
+      }
+      if (group && !group.open) {
+        group.open = true;
+        group.dataset.auto = "";
+      }
+      opened = group;
+    }
+    const box = link.getBoundingClientRect();
+    const frame = nav.getBoundingClientRect();
+    if (box.top < frame.top || box.bottom > frame.bottom) nav.scrollTop += box.top - frame.top - frame.height / 3;
+  };
+  let queued = false;
+  addEventListener(
+    "scroll",
+    () => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        mark();
+      });
+    },
+    { passive: true }
+  );
+  mark();
+}
+
 function enhance() {
   const views = [];
   const known = new Set(LANGUAGES.map(({ id }) => id));
@@ -118,6 +205,8 @@ function enhance() {
   document.querySelectorAll("main .code-wrap").forEach(addCopyButton);
   if (window.matchMedia(PHONE).matches)
     for (const fold of document.querySelectorAll("main details.api-fold")) fold.open = false;
+  followHash();
+  followSections();
 }
 
 if (typeof document !== "undefined") enhance();
