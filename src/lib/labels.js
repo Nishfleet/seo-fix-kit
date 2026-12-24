@@ -118,7 +118,7 @@ export function checkoutMessage(status, checkoutReturned) {
 export function statusLabel(status) {
   const labels = {
     new: "Request saved",
-    checkout_created: "Checkout opened",
+    checkout_created: "Checkout not finished",
     queued: "Queued",
     running: "Running",
     completed: "Completed",

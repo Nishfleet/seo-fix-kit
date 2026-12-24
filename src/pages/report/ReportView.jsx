@@ -1030,8 +1030,14 @@ export function ReportView({
       {checkoutParam === "cancelled" && (
         <StatusMessage tone="info">{checkoutReturnNotice("cancelled").text}</StatusMessage>
       )}
-      {(checkoutReturned || report.fixRequest) && !subView && (
+      {(checkoutReturned || (report.fixRequest && !(fixesUnlocked && !report.fixRequest.paidAt))) && !subView && (
         <FixRequestStatusPanel fixRequest={report.fixRequest} checkoutReturned={checkoutReturned} />
+      )}
+
+      {fixKit?.unlockedBy === "grant" && !subView && (
+        <StatusMessage tone="success">
+          {`This report is unlocked free for ${safeHostnameLabel(report.url)}. Connect WordPress below to apply the fixes, then check again to see the change.`}
+        </StatusMessage>
       )}
 
       {fixesUnlocked && !subView && <FixKitDownload reportId={report.id} />}

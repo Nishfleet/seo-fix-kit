@@ -362,6 +362,25 @@ export function createSeedRoutes({ env, sentEmails, githubPulls, deliverWebhook 
         return { ok: true };
       }
     },
+    {
+      method: "POST",
+      path: "/__e2e/report-grant",
+      kind: "seed",
+      scope: "owner",
+      handle: ({ body, scope }) => {
+        const { reportId, targetHost = "" } = body;
+        db.insert("report_grants", {
+          id: seedId("grant"),
+          owner_email: scope,
+          report_id: reportId,
+          target_host: targetHost,
+          note: "e2e",
+          granted_by: "admin@e2e.example",
+          granted_at: new Date().toISOString()
+        });
+        return { ok: true };
+      }
+    },
     { method: "POST", path: "/__e2e/ai-visibility/subscribe", kind: "seed", scope: "owner", handle: entitlement },
     { method: "POST", path: "/__e2e/plan", kind: "seed", scope: "owner", handle: entitlement },
     {
