@@ -52,8 +52,30 @@
         ) {
           boot.setAttribute("data-boot", "new");
           var unboot = function () {
-            if (!document.querySelector(".nh")) boot.setAttribute("data-boot", "old");
+            if (document.querySelector(".nh")) return;
+            boot.setAttribute("data-boot", "old");
+            if (boot.hasAttribute("data-held-tab")) {
+              boot.removeAttribute("data-held-tab");
+              var skip = document.querySelector("#root .site-skip");
+              if (skip) skip.focus();
+            }
           };
+          addEventListener(
+            "keydown",
+            function (event) {
+              var active = document.activeElement;
+              if (
+                event.key === "Tab" &&
+                boot.getAttribute("data-boot") === "new" &&
+                !document.querySelector(".nh") &&
+                (!active || active === document.body)
+              ) {
+                event.preventDefault();
+                boot.setAttribute("data-held-tab", "");
+              }
+            },
+            true
+          );
           addEventListener(
             "error",
             function (event) {

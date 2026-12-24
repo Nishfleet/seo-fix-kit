@@ -68,6 +68,35 @@ test.describe("help center index in the new look", () => {
     await expect(hit).toBeVisible();
   });
 
+  test("typing a search finds articles by their text, puts title matches first and counts matches in each group", async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/docs?look=new");
+    await page.getByLabel("Search the help center").fill("sitemap");
+    for (const slug of ["fix-files", "site-migration", "index-now"])
+      await expect(page.locator(`main [data-help-card][data-slug="${slug}"]`)).toBeVisible();
+    for (const group of await page.locator("main .help-category:not([hidden])").all()) {
+      const shown = await group.locator("[data-help-card]:not([hidden])").count();
+      await expect(group.locator("summary")).toHaveText(`${shown} ${shown === 1 ? "match" : "matches"}`);
+    }
+    await page.getByLabel("Search the help center").fill("api key");
+    await expect(page.locator("main [data-help-card]:not([hidden])").first()).toHaveAttribute("data-slug", "api-keys");
+    await page.getByLabel("Search the help center").fill("");
+    const first = page.locator("main .help-category").first();
+    const total = await first.locator("[data-help-card]").count();
+    await expect(first.locator("summary")).toHaveText(`${total} ${total === 1 ? "article" : "articles"}`);
+  });
+
+  test("a search link keeps every article the server found once the page's script runs", async ({ page }) => {
+    await page.goto("/docs?look=new&q=sitemap");
+    await expect(page.locator("main [data-help-card][data-slug='site-migration']")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator("main [data-help-card][data-slug='site-migration']")).toBeVisible();
+    await expect(page.locator("main [data-help-card][data-slug='index-now']")).toBeVisible();
+    await expect(page.locator("#help-count")).toHaveText(/^\d+ articles$/);
+  });
+
   test("a wide screen shows every card with no group toggles", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/docs?look=new");

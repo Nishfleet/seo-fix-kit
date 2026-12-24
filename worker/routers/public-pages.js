@@ -74,9 +74,11 @@ export function register(app) {
     )
   );
   app.get("/help-index.json", (c) =>
-    textResponse(JSON.stringify(helpSearchIndex(helpInstallLinks(c.env))), "application/json; charset=utf-8", {
-      "cache-control": "public, max-age=3600"
-    })
+    textResponse(
+      JSON.stringify(helpSearchIndex(helpInstallLinks(c.env), { withBody: c.req.query("body") === "1" })),
+      "application/json; charset=utf-8",
+      { "cache-control": "public, max-age=3600" }
+    )
   );
   previewFinalRoute("/docs", (c, look) => helpIndexHtml(originOf(c), c.req.query("q"), helpInstallLinks(c.env), look));
   app.get("/docs/:slug", (c) => {
@@ -154,10 +156,12 @@ export function register(app) {
     { "cache-control": "private, max-age=300", vary: "cf-ipcountry" }
   );
   previewFinalRoute("/small-business-seo-audit", (c, look) => pages.smallBusinessSeoAuditHtml(originOf(c), look));
-  previewFinalRoute("/wordpress-seo-audit", async (c) =>
-    (await platformPages()).wordpressSeoAuditHtml(originOf(c), c.env)
+  previewFinalRoute("/wordpress-seo-audit", async (c, look) =>
+    (await platformPages()).wordpressSeoAuditHtml(originOf(c), c.env, look)
   );
-  previewFinalRoute("/webflow-seo-audit", async (c) => (await platformPages()).webflowSeoAuditHtml(originOf(c), c.env));
+  previewFinalRoute("/webflow-seo-audit", async (c, look) =>
+    (await platformPages()).webflowSeoAuditHtml(originOf(c), c.env, look)
+  );
   app.get("/refunds", (c) => c.redirect("/terms#refunds", 301));
   app.get("/bot", (c) => c.redirect("/docs/crawler", 301));
   for (const path of ["/help", "/help/", "/faq"]) app.get(path, (c) => c.redirect("/docs", 301));
@@ -203,7 +207,7 @@ export function register(app) {
     if (result.sent)
       return new Response(null, {
         status: 303,
-        headers: secureHeaders({ Location: "/agencies?request=sent#free-fix", "cache-control": "no-store" })
+        headers: secureHeaders({ Location: "/agencies?request=sent", "cache-control": "no-store" })
       });
     const newLook = c.get("look") === "new";
     const html = withLiveReportDomainClaims(

@@ -56,7 +56,7 @@ test("a free fix request lands in the support queue and emails the team with the
   const { sent, post, rows } = world();
   const response = await post(request());
   assert.equal(response.status, 303);
-  assert.equal(response.headers.get("location"), "/agencies?request=sent#free-fix");
+  assert.equal(response.headers.get("location"), "/agencies?request=sent");
   assert.deepEqual(await rows(), [
     {
       email: "sam@brightleaf.example.com",
@@ -115,7 +115,7 @@ test("a free fix request that fills the hidden company field is dropped but look
   const { sent, post, rows } = world();
   const response = await post({ ...request(), company: "Acme" });
   assert.equal(response.status, 303);
-  assert.equal(response.headers.get("location"), "/agencies?request=sent#free-fix");
+  assert.equal(response.headers.get("location"), "/agencies?request=sent");
   assert.deepEqual(await rows(), []);
   assert.equal(sent.length, 0);
 });
@@ -140,6 +140,44 @@ test("a free fix request that comes back too fast is asked to send again, keepin
   assert.deepEqual(await rows(), []);
   assert.equal(sent.length, 0);
 });
+const startedIn = (html) => html.match(/<input type="hidden" name="started" value="(\d+)" \/>/)?.[1];
+
+test("a free fix request shown again with errors keeps the time the form first loaded, so fixing one field is not refused as too quick", async () => {
+  const { post, rows } = world();
+  const firstLoaded = String(Date.now() - 1600);
+  const refused = await post({ ...request(), clientSite: "", started: firstLoaded });
+  assert.equal(refused.status, 400);
+  const shownAgain = startedIn(await refused.text());
+  assert.equal(shownAgain, firstLoaded);
+  const fixed = await post({ ...request(), started: shownAgain });
+  assert.equal(fixed.status, 303);
+  assert.equal((await rows()).length, 1);
+});
+
+test("a free fix form shown again after a missing, junk or future start time starts the clock now, so an instant resend is still too quick", async () => {
+  const { post, rows } = world();
+  for (const started of ["", "soon", "-5", String(Date.now() + 60_000)]) {
+    const refused = await post({ ...request(), clientSite: "", started });
+    assert.equal(refused.status, 400);
+    const shownAgain = Number(startedIn(await refused.text()));
+    assert.ok(Math.abs(Date.now() - shownAgain) < 1000, started);
+    const resent = await post({ ...request(), started: String(shownAgain) });
+    assert.equal(resent.status, 400, started);
+    assert.match(await resent.text(), /That was quick\./);
+  }
+  assert.deepEqual(await rows(), []);
+});
+
+test("the free fix confirmation takes focus when the page loads, so it is in view and read out", async () => {
+  const { env } = world();
+  const sentPage = await (await app.fetch(new Request(`${ORIGIN}/agencies?request=sent`), env, ctx)).text();
+  assert.match(sentPage, /<div class="free-fix-sent" role="status" tabindex="-1" autofocus>/);
+  const preview = await (
+    await app.fetch(new Request(`${ORIGIN}/agencies?request=sent`, { headers: { cookie: "sfk_look=new" } }), env, ctx)
+  ).text();
+  assert.match(preview, /<div class="free-fix-sent" role="status" tabindex="-1" autofocus>/);
+});
+
 test("a free fix request posted from another site is refused", async () => {
   const { post, rows } = world();
   assert.equal((await post(request(), { headers: { origin: "https://evil.example" } })).status, 403);

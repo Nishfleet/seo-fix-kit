@@ -101,6 +101,7 @@ function securityHtml(origin, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,
     mainClass: newLook ? "nl-prose" : "",
+    withContents: newLook,
     path: "/security",
     title: "Security and trust",
     description:
@@ -278,7 +279,11 @@ function freeFixField({ name, id, label, attrs }, values, errors, focus) {
   }</div>`;
 }
 
-function freeFixForm(origin, { values = {}, errors = {}, error = "" } = {}, startedAt = Date.now()) {
+const firstStart = (value, now) =>
+  /^\d{1,15}$/.test(String(value ?? "")) && Number(value) <= now ? Number(value) : now;
+
+function freeFixForm(origin, { values = {}, errors = {}, error = "" } = {}, now = Date.now()) {
+  const startedAt = firstStart(values.started, now);
   const firstInvalid = FREE_FIX_FIELDS.find((field) => errors[field.name])?.name;
   return `<form class="free-fix-form" method="post" action="${origin}/agencies/free-fix" novalidate>${
     error
@@ -288,7 +293,7 @@ function freeFixForm(origin, { values = {}, errors = {}, error = "" } = {}, star
 }
 
 const freeFixSent = () =>
-  `<div class="free-fix-sent" role="status"><p><strong>Request sent.</strong> We reply by email to the address you gave. ${SUPPORT_REPLY_PROMISE.general}</p><p>Next, create a free account and run a check on the client site. We unlock that report for you, with every problem it found, the evidence and the fix files.</p></div>`;
+  `<div class="free-fix-sent" role="status" tabindex="-1" autofocus><p><strong>Request sent.</strong> We reply by email to the address you gave. ${SUPPORT_REPLY_PROMISE.general}</p><p>Next, create a free account and run a check on the client site. We unlock that report for you, with every problem it found, the evidence and the fix files.</p></div>`;
 
 function freeFixSection(origin, price, freeFix = {}, inHero = false) {
   return `

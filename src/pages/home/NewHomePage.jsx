@@ -77,6 +77,13 @@ export function NewHomePage() {
   const shownPlans = usePaywallPlans(plans.data?.plans, "pricing");
   const extras = plans.data?.extras;
   useEffect(() => {
+    const root = document.documentElement;
+    if (!root.hasAttribute("data-held-tab")) return;
+    root.removeAttribute("data-held-tab");
+    const skip = document.querySelector(".nh .site-skip");
+    if (document.activeElement === document.body && skip instanceof HTMLElement) skip.focus();
+  }, []);
+  useEffect(() => {
     document.title = "SEO Fix Kit: Google and AI search audit that checks its work";
     const root = document.documentElement;
     root.dataset.theme = "light";
