@@ -220,13 +220,15 @@ test("the link engine joins competitor links, Google results, AI citations, logs
     owner_email: OWNER,
     target_host: "site.com",
     brand_json: "{}",
+    competitors_json: JSON.stringify([{ name: "Tracked Rival", url: "https://www.tracked-rival.com/" }]),
     next_run_at: stamp,
     created_at: stamp,
     updated_at: stamp
   });
   for (const [index, provider, hosts] of [
     [0, "openai", ["compare.io", "www.reddit.com"]],
-    [1, "perplexity", ["compare.io", "linker.org"]]
+    [1, "perplexity", ["compare.io", "linker.org"]],
+    [2, "gemini", ["tracked-rival.com"]]
   ]) {
     db.insert("ai_visibility_samples", {
       run_id: "r1",
@@ -291,7 +293,7 @@ test("the link engine joins competitor links, Google results, AI citations, logs
       ["reviews.net", 2],
       ["compare.io", 2]
     ],
-    "friend.org already links, linker.org sends visits, reddit cannot be pitched"
+    "friend.org already links, linker.org sends visits, reddit cannot be pitched, and a rival the AI tracking names is never a prospect"
   );
   const [top] = links.opportunities;
   assert.deepEqual(top.linksTo, ["rival.com"]);

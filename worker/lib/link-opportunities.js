@@ -117,14 +117,22 @@ export async function saveOutreach(env, ownerEmail, siteDomain, input, now = new
   };
 }
 
+/** @returns {Promise<{ citations: any[], rivals: string[] }>} who the site's AI answers cite, and the rivals its AI
+ * visibility tracking names, so a rival cited in those answers is never offered as a link prospect */
 async function aiCitations(env, ownerEmail, siteDomain, now) {
-  const sites = await env.WAITLIST_DB.prepare(`SELECT id, target_host FROM ai_visibility_sites WHERE owner_email = ?`)
+  const sites = await env.WAITLIST_DB.prepare(
+    `SELECT id, target_host, competitors_json FROM ai_visibility_sites WHERE owner_email = ?`
+  )
     .bind(ownerEmail)
     .all();
-  const ids = (sites.results || [])
-    .filter((row) => registrableDomain(row.target_host) === siteDomain)
-    .map((row) => row.id);
-  if (!ids.length) return [];
+  const tracked = (sites.results || []).filter((row) => registrableDomain(row.target_host) === siteDomain);
+  const ids = tracked.map((row) => row.id);
+  const rivals = tracked.flatMap((row) =>
+    parseJson(row.competitors_json, [])
+      .map((rival) => (typeof rival === "string" ? rival : rival?.url || rival?.domain || ""))
+      .filter(Boolean)
+  );
+  if (!ids.length) return { citations: [], rivals };
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT provider, prompt, cited_hosts_json FROM ai_visibility_samples WHERE site_id IN
       (${ids.map(() => "?").join(", ")}) AND created_at >= ? AND error IS NULL AND cited_hosts_json != '[]'
@@ -135,7 +143,7 @@ async function aiCitations(env, ownerEmail, siteDomain, now) {
   const cited = (rows.results || []).flatMap((row) =>
     parseJson(row.cited_hosts_json, []).map((host) => ({ host, provider: row.provider, prompt: row.prompt }))
   );
-  return [...cited, ...(await aiListsWithoutYou(env, ids))];
+  return { citations: [...cited, ...(await aiListsWithoutYou(env, ids))], rivals };
 }
 
 async function aiListsWithoutYou(env, siteIds) {
@@ -180,7 +188,7 @@ function competitorDomains(report) {
 export async function linkOpportunitiesFor(env, ownerEmail, report, now = Date.now()) {
   const site = registrableDomain(report?.url || report?.origin || "");
   if (!site) return { status: "empty", site: "" };
-  const [snapshots, citations, logRow, outreachRows, blocked, elsewhere] = await Promise.all([
+  const [snapshots, ai, logRow, outreachRows, blocked, elsewhere] = await Promise.all([
     serpRows(env, ownerEmail, site, now),
     aiCitations(env, ownerEmail, site, now),
     env.WAITLIST_DB.prepare(`SELECT * FROM log_signals WHERE owner_email = ? AND site_domain = ?`)
@@ -196,11 +204,11 @@ export async function linkOpportunitiesFor(env, ownerEmail, report, now = Date.n
   ]);
   const input = {
     site,
-    competitors: competitorDomains(report),
+    competitors: [...competitorDomains(report), ...ai.rivals],
     linkGap: report?.linkProfile?.linkGap || [],
     existing: existingLinkers(report),
     serp: latestSerps(snapshots, now),
-    aiCitations: citations,
+    aiCitations: ai.citations,
     logSignals: logRow ? parseJson(logRow.signals_json, null) : null,
     outreach: outreachRows.results || [],
     blocked,
