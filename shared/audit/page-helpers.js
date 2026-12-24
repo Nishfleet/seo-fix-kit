@@ -143,3 +143,14 @@ export function formatResourceEvidence(resources = []) {
   const extra = resources.length > shown.length ? `; ${resources.length - shown.length} more` : "";
   return `${shown.join("; ")}${extra}.`;
 }
+
+export function canonicalKey(value = "") {
+  try {
+    const url = new URL(value);
+    url.hash = "";
+    url.searchParams.sort?.();
+    return url.href.replace(/\/$/, "");
+  } catch {
+    return String(value || "");
+  }
+}
