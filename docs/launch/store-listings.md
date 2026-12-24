@@ -151,7 +151,7 @@ Note that `plugins/seofixkit/` is the Claude Code plugin, not the WordPress plug
 
 ## 3. Chrome Web Store
 
-Extension source: `extension/` (manifest version 3, version `1.1.0`).
+Extension source: `extension/` (manifest version 3, version `1.2.0`).
 
 ### Before you submit
 

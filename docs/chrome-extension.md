@@ -42,4 +42,5 @@ Unpaid accounts see the problem count and a link to plans. Sites not yet audited
 - Once the listing is live, set the Worker variable `CHROME_EXTENSION_URL` to its `https://chromewebstore.google.com/...`
   address. The help article `/docs/chrome-extension` then shows **Add to Chrome**; without it the button is hidden.
 - Release: bump `version` in `extension/manifest.json`, rebuild the zip, upload it as a new package. 1.1.0 adds
-  Connect account; the store asks for the new permissions to be justified (identity: sign-in; storage: keep the key).
+  Connect account; the store asks for the new permissions to be justified (identity: sign-in; storage: keep the key). 1.2.0
+  adds the side panel (sidePanel: keep the check beside the page). Uploading it is Nishant's step.
