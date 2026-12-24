@@ -55,8 +55,39 @@ export interface WaterfallSummary {
   imageBytes: number;
 }
 
+/** @description One checked link, image, script or other resource. */
+export interface ResourceCheck {
+  url: string;
+  key?: string;
+  kind?: string;
+  ok?: boolean;
+  status?: number;
+  error?: unknown;
+  redirected?: boolean;
+  finalUrl?: string;
+  contentLength?: number;
+}
+
+/** @description One PageSpeed Insights opportunity as parsePageSpeedResult keeps it. */
+export interface PageSpeedOpportunity {
+  title: string;
+  score: number | null;
+  savingsMs?: number;
+  savingsBytes?: number;
+  displayValue?: string;
+}
+
+/** @description A fetched file such as a sitemap, as the engine's fetcher returns it. */
+export interface FetchedText {
+  ok?: boolean;
+  status?: number;
+  body?: string;
+  contentType?: string;
+}
+
 export interface AuditPage {
   url?: string;
+  clientRedirect?: unknown;
   finalUrl?: string;
   isHtml?: boolean;
   status?: number;
