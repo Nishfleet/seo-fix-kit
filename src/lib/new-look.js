@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { NEW_LOOK_ON } from "../../shared/new-look-switch.js";
 
-export const NEW_LOOK_ENABLED = false;
+export const NEW_LOOK_ENABLED = NEW_LOOK_ON;
 const PREVIEW_KEY = "seofixkit-look";
 const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 

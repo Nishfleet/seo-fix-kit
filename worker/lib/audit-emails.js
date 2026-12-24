@@ -25,6 +25,7 @@ import { normalizeEmail, randomHex } from "./text.js";
 import { signed } from "../../shared/text.js";
 import { reportServedError } from "../../shared/served-error.js";
 import { dictionaryFor, localizeEmail, same } from "./email-language.js";
+import { EMAIL_LOOK } from "../../shared/new-look-switch.js";
 
 const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
 const { ink: INK, muted: MUTED, accent: GOOD, bad: BAD, line: LINE, tint: TINT } = EMAIL_COLORS;
@@ -290,7 +291,7 @@ const noteText = (note) => (note[1] ? `${note[0]} (${note[1]})` : note[0] || "")
 
 /** @param {{ report: any, job: any, appOrigin: string, unsubscribeUrl: string, served: import("../../shared/served-error.js").ServedError, t?: (text: string) => string, look?: string }} input
  */
-function buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, served, t = same, look = "" }) {
+function buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, served, t = same, look = EMAIL_LOOK }) {
   const host = reportHost(report, job);
   const scheduled = Boolean(job.schedule_id);
   const reportUrl = `${appOrigin}${report.reportPath || `/beta/reports/${report.id || ""}`}`;
@@ -348,7 +349,7 @@ function buildAuditEmail({
   overdueCount = 0,
   regional = {},
   t = same,
-  look = ""
+  look = EMAIL_LOOK
 }) {
   const served = reportServedError(report);
   if (served) return buildServedErrorAuditEmail({ report, job, appOrigin, unsubscribeUrl, served, t, look });
