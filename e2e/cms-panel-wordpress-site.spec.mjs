@@ -81,6 +81,27 @@ for (const look of ["old", "new"]) {
     await expect(panel.getByRole("button", { name: "Connect Ghost" })).toBeVisible();
   });
 
+  test(`once WordPress is connected the panel fits a phone, long schema lines included (${look} look)${look === "old" ? " @old-look" : ""}`, async ({
+    page,
+    request,
+    isMobile
+  }, testInfo) => {
+    test.skip(!isMobile, "the phone is the narrow case");
+    const { email, site } = siteFor(testInfo, `cms-phone-${look}`);
+    await signIn(page, request, email);
+    const id = await seedWordPressReport(request, email, site);
+    await fakeWordPressApproval(page, site);
+
+    const panel = await openApplyFixes(page, id, look);
+    await panel.getByRole("button", { name: "Connect WordPress" }).click();
+    await expect(panel.getByText(/Connected to WordPress/)).toBeVisible();
+    await expect(panel.getByRole("heading", { name: "Site-wide schema" })).toBeVisible();
+    expect(
+      await panel.evaluate((element) => element.scrollWidth - element.clientWidth),
+      "nothing in the panel is wider than the panel, so nothing is cut off"
+    ).toBeLessThanOrEqual(1);
+  });
+
   test(`after preview the apply count and the unticked count add up to the preview count (${look} look)${look === "old" ? " @old-look" : ""}`, async ({
     page,
     request,

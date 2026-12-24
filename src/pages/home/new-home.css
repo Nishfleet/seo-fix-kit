@@ -339,8 +339,10 @@
   font-family: var(--font-mono);
 }
 
+/* The page counts are 12px on the card's well, so they take the secondary ink: the muted one only just clears 4.5:1
+   there, and drops under it while the card fades in. */
 .nh .crawl-demo-row p span {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .nh .crawl-demo-row canvas {
@@ -1033,24 +1035,6 @@
   color: var(--ink-3);
   font-size: var(--text-13);
   margin-top: 14px;
-}
-
-.nh .brand-grid {
-  display: inline-grid;
-  flex: none;
-  gap: 1.5px;
-  grid-template-columns: repeat(3, 5px);
-}
-
-.nh .brand-grid i {
-  background: var(--ink);
-  border-radius: 1px;
-  height: 5px;
-  width: 5px;
-}
-
-.nh .brand-grid i:nth-child(5) {
-  background: var(--accent-line);
 }
 
 /* Proof first: one real problem and one AI crawler check */

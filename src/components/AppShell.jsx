@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { BrandTile } from "./BrandTile.jsx";
 import { Link } from "../lib/router.jsx";
 import { APP_SECTIONS } from "../lib/app-sections.js";
 import { applyAppearance, printInLight, subscribeAppearance } from "../lib/appearance.js";
@@ -94,7 +95,7 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
       </a>
       <aside className="app-sidebar">
         <Link className="app-brand" to="/beta">
-          <BrandMark />
+          <BrandTile />
           SEO Fix Kit
         </Link>
         {newLook && who && (
@@ -260,16 +261,6 @@ function openChat() {
     return;
   }
   window.location.href = "mailto:support@seofixkit.com";
-}
-
-function BrandMark() {
-  return (
-    <span aria-hidden="true" className="app-brand-mark">
-      {Array.from({ length: 9 }, (_, index) => (
-        <i key={index} />
-      ))}
-    </span>
-  );
 }
 
 /** @param {{

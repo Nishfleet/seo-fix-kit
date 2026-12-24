@@ -135,7 +135,7 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
   }
 }
 
@@ -177,14 +177,6 @@
 :root[data-look="new"] .app-brand {
   color: var(--ink);
   font-size: 15px;
-}
-
-:root[data-look="new"] .app-brand-mark i {
-  background: var(--ink);
-}
-
-:root[data-look="new"] .app-brand-mark i:nth-child(5) {
-  background: var(--accent-line);
 }
 
 :root[data-look="new"] .app-sidebar .app-jump {

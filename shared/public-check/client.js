@@ -311,7 +311,6 @@ export function checkFailure(payload = {}, status = 0) {
 
 function failureCard(failure, retry) {
   const box = el("div", "", "error-box");
-  box.setAttribute("role", "alert");
   box.tabIndex = -1;
   box.dataset.code = failure.code;
   box.appendChild(el("strong", failure.title, "error-title"));
@@ -627,7 +626,7 @@ export function mount() {
     );
     button.removeAttribute?.("aria-disabled");
     button.textContent = "Check this page";
-    announce(failure ? failure.title : resultSummary(payload));
+    announce(failure ? "" : resultSummary(payload));
     revealResult(result);
   });
 

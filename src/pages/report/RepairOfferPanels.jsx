@@ -32,7 +32,6 @@ export function FixRequestStatusPanel({ fixRequest, checkoutReturned, action = n
         <p className="beta-eyebrow">Fix Pack</p>
         <h2>{label}</h2>
         <p>{message}</p>
-        {action}
       </div>
       {fixRequest && (
         <dl>
@@ -83,6 +82,7 @@ export function FixRequestStatusPanel({ fixRequest, checkoutReturned, action = n
           )}
         </dl>
       )}
+      {action}
     </section>
   );
 }
@@ -149,6 +149,8 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
     })
   };
 
+  const newLook = newLookOn();
+
   return (
     <section className="repair-proposal-panel">
       <div className="section-heading">
@@ -180,42 +182,33 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
         )}
       </div>
       <StatusMessage tone={messageIsError ? "error" : "success"}>{message}</StatusMessage>
-      <div className="repair-proposal-list">
-        {proposals.map((proposal) => (
-          <article className={`repair-proposal-card ${proposal.approvalStatus}`} key={proposal.id}>
-            <div className="proposal-card-main">
-              <div>
-                <span className="status-pill">{proposal.executionModeLabel || proposal.executionMode}</span>
-                <span className="status-pill">{proposalStatusLabel(proposal.approvalStatus)}</span>
-                {proposal.deliveryStatus && (
-                  <span className="status-pill">{proposalStatusLabel(proposal.deliveryStatus)}</span>
-                )}
-                <h3>{proposal.generatedTitle || proposal.issueTitle}</h3>
-                <p>{proposal.generatedSummary || proposal.proposal?.fix}</p>
-              </div>
-              <div className="proposal-actions">
-                <button
-                  className="action-link paid-action"
-                  disabled={
-                    savingId === proposal.id ||
-                    proposal.approvalStatus === "approved" ||
-                    proposal.executionMode === "unsupported"
-                  }
-                  onClick={() => updateProposal(proposal, "approve")}
-                  type="button"
-                >
-                  {savingId === proposal.id ? "Saving…" : "Approve"}
-                </button>
-                <button
-                  className="action-link"
-                  disabled={savingId === proposal.id || proposal.approvalStatus === "dismissed"}
-                  onClick={() => updateProposal(proposal, "dismiss")}
-                  type="button"
-                >
-                  Dismiss
-                </button>
-              </div>
+      <div className={newLook ? "repair-proposal-list repair-proposal-rows" : "repair-proposal-list"}>
+        {proposals.map((proposal) => {
+          const actions = (
+            <div className="proposal-actions">
+              <button
+                className="action-link paid-action"
+                disabled={
+                  savingId === proposal.id ||
+                  proposal.approvalStatus === "approved" ||
+                  proposal.executionMode === "unsupported"
+                }
+                onClick={() => updateProposal(proposal, "approve")}
+                type="button"
+              >
+                {savingId === proposal.id ? "Saving…" : "Approve"}
+              </button>
+              <button
+                className="action-link"
+                disabled={savingId === proposal.id || proposal.approvalStatus === "dismissed"}
+                onClick={() => updateProposal(proposal, "dismiss")}
+                type="button"
+              >
+                Dismiss
+              </button>
             </div>
+          );
+          const proof = (
             <dl className="proposal-proof">
               {proposal.proof?.evidence && (
                 <div>
@@ -233,13 +226,59 @@ export function RepairProposalPanel({ reportId, initialProposals, repairSprint }
                 <div>
                   <dt>Snippet</dt>
                   <dd>
-                    <code>{proposal.proposal.snippet}</code>
+                    {newLook ? (
+                      <pre className="proposal-snippet">
+                        <code>{proposal.proposal.snippet}</code>
+                      </pre>
+                    ) : (
+                      <code>{proposal.proposal.snippet}</code>
+                    )}
                   </dd>
                 </div>
               )}
             </dl>
-          </article>
-        ))}
+          );
+          if (newLook) {
+            return (
+              <article className={`repair-proposal-row ${proposal.approvalStatus}`} key={proposal.id}>
+                <details>
+                  <summary>
+                    <span className="proposal-row-title">{proposal.issueTitle || proposal.generatedTitle}</span>
+                    <span className="status-pill">{proposal.executionModeLabel || proposal.executionMode}</span>
+                    {proposal.approvalStatus && proposal.approvalStatus !== "pending" && (
+                      <span className="status-pill">{proposalStatusLabel(proposal.approvalStatus)}</span>
+                    )}
+                    {proposal.deliveryStatus && proposal.deliveryStatus !== "draft" && (
+                      <span className="status-pill">{proposalStatusLabel(proposal.deliveryStatus)}</span>
+                    )}
+                  </summary>
+                  <div className="proposal-row-body">
+                    {proposal.proposal?.fix && <p>{proposal.proposal.fix}</p>}
+                    {proof}
+                  </div>
+                </details>
+                {actions}
+              </article>
+            );
+          }
+          return (
+            <article className={`repair-proposal-card ${proposal.approvalStatus}`} key={proposal.id}>
+              <div className="proposal-card-main">
+                <div>
+                  <span className="status-pill">{proposal.executionModeLabel || proposal.executionMode}</span>
+                  <span className="status-pill">{proposalStatusLabel(proposal.approvalStatus)}</span>
+                  {proposal.deliveryStatus && (
+                    <span className="status-pill">{proposalStatusLabel(proposal.deliveryStatus)}</span>
+                  )}
+                  <h3>{proposal.generatedTitle || proposal.issueTitle}</h3>
+                  <p>{proposal.generatedSummary || proposal.proposal?.fix}</p>
+                </div>
+                {actions}
+              </div>
+              {proof}
+            </article>
+          );
+        })}
       </div>
     </section>
   );

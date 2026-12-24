@@ -40,3 +40,51 @@ test("without JavaScript the support page shows no chat button, only the email a
   await expect(page.locator("main .support-mail")).toBeVisible();
   await context.close();
 });
+
+test("on a phone the open chat covers the page, so it is modal: Tab stays inside, the page behind is inert, and Escape gives focus back", async ({
+  page
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/support?look=new");
+  await page.waitForFunction(() => document.querySelector("#sfk-chat"));
+  const button = page.locator("main .support-chat");
+  await button.click();
+  const panel = page.getByRole("dialog", { name: "Ask us anything" });
+  await expect(panel).toHaveAttribute("aria-modal", "true");
+  await expect(page.locator("#sfk-chat-message")).toBeFocused();
+  await expect(page.locator("main")).toHaveJSProperty("inert", true);
+  await expect(page.locator(".site-header")).toHaveJSProperty("inert", true);
+  for (let step = 0; step < 6; step += 1) {
+    await page.keyboard.press("Tab");
+    expect(await panel.evaluate((node) => node.contains(document.activeElement)), `Tab ${step + 1}`).toBe(true);
+  }
+  await page.locator("#sfk-chat .sfk-chat-close").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("#sfk-chat .sfk-chat-send")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#sfk-chat .sfk-chat-close")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(page.locator("main")).toHaveJSProperty("inert", false);
+  await expect(page.locator(".site-header")).toHaveJSProperty("inert", false);
+  await expect(button).toBeFocused();
+});
+
+test("on a wide screen the chat is a small corner panel beside the page, so it stays a non-modal dialog the page can still be used around", async ({
+  page
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/support?look=new");
+  await page.waitForFunction(() => document.querySelector("#sfk-chat"));
+  await page.locator("main .support-chat").click();
+  const panel = page.getByRole("dialog", { name: "Ask us anything" });
+  await expect(panel).toBeVisible();
+  await expect(panel).not.toHaveAttribute("aria-modal", /.*/);
+  await expect(page.locator("main")).toHaveJSProperty("inert", false);
+  const box = await panel.boundingBox();
+  expect(box.width).toBeLessThan(1440 / 3);
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+});

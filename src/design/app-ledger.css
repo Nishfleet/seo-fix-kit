@@ -77,24 +77,6 @@
   content: none;
 }
 
-.app-brand-mark {
-  display: grid;
-  flex: none;
-  gap: 1.5px;
-  grid-template-columns: repeat(3, 5px);
-}
-
-.app-brand-mark i {
-  background: var(--ink);
-  border-radius: 1px;
-  height: 5px;
-  width: 5px;
-}
-
-.app-brand-mark i:nth-child(5) {
-  background: #0e8a5f;
-}
-
 .app-jump {
   background: var(--bg-raised);
   border-color: var(--line);

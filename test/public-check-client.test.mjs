@@ -268,10 +268,50 @@ test("screen readers hear a short line when a check starts and ends, not the who
     assert.equal(input.getAttribute("aria-describedby"), box.id, "and points at the message");
     assert.equal(globalThis.document.activeElement, box);
     input.value = "example.com";
+    globalThis.fetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, ...payload([finding("critical", "A")]) })
+    });
     await form.listeners.submit({ preventDefault() {} });
     await new Promise((resolve) => setTimeout(resolve, 80));
     assert.ok(live.textContent.length > 0, "the result is announced in the small live region");
     assert.ok(live.textContent.length < 160, "as one short line");
+  } finally {
+    globalThis.fetch = saved.fetch;
+    globalThis.location = saved.location;
+    globalThis.document.getElementById = saved.getById;
+    delete globalThis.window;
+  }
+});
+
+test("a failed check is read out once, from the card that takes focus, not again from an alert or the live region", async () => {
+  const form = Object.assign(new FakeNode("form"), { listeners: {} });
+  form.addEventListener = (type, handler) => (form.listeners[type] = handler);
+  const input = Object.assign(new FakeNode("input"), { value: "example.com" });
+  const button = new FakeNode("button");
+  const result = Object.assign(new FakeNode("div"), { classList: { add() {}, remove() {} } });
+  const live = new FakeNode("p");
+  const elements = { "check-form": form, "url-input": input, "check-button": button, result, "check-live": live };
+  const saved = { fetch: globalThis.fetch, location: globalThis.location, getById: globalThis.document.getElementById };
+  globalThis.document.getElementById = (id) => elements[id] || null;
+  globalThis.location = { search: "", origin: "https://seofixkit.example" };
+  globalThis.window = { matchMedia: () => ({ matches: true }) };
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 500,
+    json: async () => ({ code: "CHECK_FAILED", error: "The check failed on our side." })
+  });
+  try {
+    const { mount } = await import("../shared/public-check/client.js");
+    mount();
+    await form.listeners.submit({ preventDefault() {} });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const card = result.querySelector(".error-box");
+    assert.ok(card, "the failure card is shown");
+    assert.equal(globalThis.document.activeElement, card, "focus reads the card once");
+    assert.equal(card.getAttribute("role"), null, "the card is not also an alert");
+    assert.equal(live.textContent, "", "and the live region does not repeat its title");
   } finally {
     globalThis.fetch = saved.fetch;
     globalThis.location = saved.location;

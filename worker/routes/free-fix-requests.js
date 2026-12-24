@@ -1,4 +1,5 @@
 import { publicUrlStatus } from "../../shared/url-safety.js";
+import { hostNameError } from "../../shared/public-check/url.js";
 import { body, email, text, z } from "../lib/validation.js";
 import { MIN_SUBMIT_MS, cleanMessageText, saveSupportMessage } from "./support.js";
 
@@ -12,8 +13,13 @@ const site = (missing) =>
       .trim()
       .slice(0, 300);
     const status = raw ? publicUrlStatus(raw) : null;
-    if (status?.ok && new URL(status.url).hostname.includes(".")) return status.url;
-    ctx.addIssue({ code: "custom", message: raw ? "Enter a public website address, like example.com." : missing });
+    const host = status?.ok ? new URL(status.url).hostname : "";
+    const tooLong = hostNameError(host);
+    if (status?.ok && host.includes(".") && !tooLong) return status.url;
+    ctx.addIssue({
+      code: "custom",
+      message: raw ? tooLong || "Enter a public website address, like example.com." : missing
+    });
     return z.NEVER;
   });
 

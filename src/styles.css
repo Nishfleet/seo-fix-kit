@@ -101,7 +101,7 @@ a {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
   }
 }
 
@@ -371,4 +371,10 @@ a {
 
 :root:not([data-look="new"]) .app-startup-mark {
   display: none;
+}
+
+/* The product mark (components/BrandTile.jsx): its size comes from the img's own width and height. */
+.brand-tile {
+  display: block;
+  flex: none;
 }
