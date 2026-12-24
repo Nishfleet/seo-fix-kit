@@ -269,7 +269,7 @@ test("Grok and Brave answer through their own APIs", async () => {
   );
 
   const brave = await askEngine(
-    { BRAVE_SEARCH_API_KEY: "b" },
+    { BRAVE_SEARCH_API_KEY: "b", WAITLIST_DB: createTestD1() },
     { key: "brave", model: "brave-web-search" },
     "best saw?",
     async (url, init) => {
@@ -947,6 +947,70 @@ test("agents explore AI answers over the API: estimate first, answers on confirm
     const capped = await ask({ prompt: "Best saw for decks?", confirm: true });
     assert.equal(capped.status, 429);
     assert.equal((await capped.json()).code, "EXPLORE_CAP");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("an explore answer that fails gives its unit of the daily cap back", async () => {
+  const { createHash } = await import("node:crypto");
+  const { app } = await import("../worker/index.js");
+  const db = createTestD1();
+  const owner = "agent@acme.dev";
+  const at = new Date().toISOString();
+  const secret = "sfk_test_agent_key_9876543210";
+  db.insert("api_tokens", {
+    id: crypto.randomUUID(),
+    owner_email: owner,
+    token_hash: createHash("sha256").update(secret).digest("hex"),
+    token_prefix: secret.slice(0, 12),
+    label: "test",
+    scopes_json: "[]",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: owner,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const env = { WAITLIST_DB: db, AI_VISIBILITY_OPENAI_API_KEY: "k", AI_VISIBILITY_PERPLEXITY_API_KEY: "k" };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (input) =>
+    String(input).includes("perplexity")
+      ? Response.json({ error: { message: "overloaded" } }, { status: 503 })
+      : Response.json({
+          model: "gpt-5-mini",
+          output: [{ type: "message", content: [{ type: "output_text", text: "Acme" }] }]
+        });
+  try {
+    const response = await app.fetch(
+      new Request("https://seofixkit.com/v1/ai-visibility/explore", {
+        method: "POST",
+        headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
+        body: JSON.stringify({ prompt: "Best saw for decks?", engines: ["openai", "perplexity"], confirm: true })
+      }),
+      env,
+      { waitUntil() {}, passThroughOnException() {} }
+    );
+    const asked = await response.json();
+    assert.deepEqual(
+      asked.answers.map((answer) => [answer.engine, Boolean(answer.error)]),
+      [
+        ["openai", false],
+        ["perplexity", true]
+      ]
+    );
+    assert.equal(db.rows(`SELECT answers FROM ai_visibility_explores WHERE owner_email = ?`, owner)[0].answers, 1);
+    assert.deepEqual(
+      [asked.estimate.usedToday, asked.estimate.leftToday],
+      [1, EXPLORE_DAILY_ANSWERS.proof_monitoring - 1]
+    );
   } finally {
     globalThis.fetch = realFetch;
   }

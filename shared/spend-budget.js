@@ -71,6 +71,13 @@ export function createAllowance(budgetUsd, spentUsd) {
       tally(vendor, cost, 1);
       return true;
     },
+    owe(costUsd, vendor = "") {
+      const cost = Math.max(0, Number(costUsd) || 0);
+      left = Math.max(0, left - cost);
+      used += cost;
+      calls += 1;
+      tally(vendor, cost, 1);
+    },
     refund(costUsd, vendor = "") {
       const cost = Math.max(0, Number(costUsd) || 0);
       if (!calls || cost > used + 1e-9) return;

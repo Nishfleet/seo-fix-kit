@@ -47,7 +47,12 @@ const SEARCH_USD = Object.freeze({
   xai: 0.025
 });
 
+const PER_CALL_USD = Object.freeze({ brave: 0.005 });
+
+export const APP_PAID_AI_PROVIDERS = Object.freeze(new Set(Object.keys(PER_CALL_USD)));
+
 export const AI_PROVIDER_HOSTS = Object.freeze({
+  "api.search.brave.com": "brave",
   "api.anthropic.com": "anthropic",
   "api.openai.com": "openai",
   "api.perplexity.ai": "perplexity",
@@ -95,10 +100,12 @@ export function aiUsage(provider, payload) {
       searches: payload?.candidates?.[0]?.groundingMetadata ? 1 : 0
     };
   }
+  if (provider === "brave") return { input: 0, output: 0, searches: 1 };
   return { input: 0, output: 0, searches: 0 };
 }
 
 export function priceAiUsageUsd(provider, model, usage) {
+  if (PER_CALL_USD[provider] !== undefined) return PER_CALL_USD[provider];
   const table = PER_MILLION[provider];
   if (!table) return 0;
   const [, inputPrice, outputPrice] = table.find(([pattern]) => pattern.test(String(model || "")));
@@ -131,6 +138,7 @@ export function estimateAiCostUsd(provider, model, payload) {
 
 const DEFAULT_MAX_OUTPUT_TOKENS = 8192;
 const UNKNOWN_SEARCHES = 5;
+const MAX_SEARCH_RESULT_TOKENS = 8_000;
 
 function maxOutputTokens(body) {
   const value =
@@ -163,13 +171,13 @@ export function maxAiCostUsd(provider, model, bodyText) {
   } catch {
     body = null;
   }
-  const input = Math.ceil(text.length / 3);
+  const searches = maxSearches(provider, body);
   const priced = priceAiUsageUsd(provider, model, {
-    input,
+    input: Math.ceil(text.length / 3) + searches * MAX_SEARCH_RESULT_TOKENS,
     output: maxOutputTokens(body),
-    searches: maxSearches(provider, body)
+    searches
   });
-  return PER_MILLION[provider] ? priced : 0;
+  return PER_MILLION[provider] || PER_CALL_USD[provider] !== undefined ? priced : 0;
 }
 
 export const BROWSER_USD_PER_HOUR = 0.09;

@@ -907,7 +907,20 @@ export async function exploreAiVisibility(request, env) {
     })
   );
   await recordSpend(env, access.ownerEmail, "explore-ai-answers", allowance);
-  return jsonNoStore({ ok: true, prompt, estimate: { ...estimate, usedToday: used + engines.length }, answers });
+  const failed = answers.filter((answer) => answer.error).length;
+  if (failed)
+    await env.WAITLIST_DB.prepare(
+      `UPDATE ai_visibility_explores SET answers = MAX(0, answers - ?) WHERE owner_email = ? AND day = ?`
+    )
+      .bind(failed, access.ownerEmail, day)
+      .run();
+  const usedToday = used + engines.length - failed;
+  return jsonNoStore({
+    ok: true,
+    prompt,
+    estimate: { ...estimate, usedToday, leftToday: Math.max(0, cap - usedToday) },
+    answers
+  });
 }
 
 function demandFailure(error) {
