@@ -217,7 +217,9 @@ export function memoized(compute) {
   };
 }
 
-/** @description The URL as an absolute href, or the value as text when it does not parse. */
+/** @description The URL as an absolute href, or the value as text when it does not parse.
+ * @param {string | URL} url
+ */
 export function hrefOf(url) {
   try {
     return new URL(url).href;
@@ -226,7 +228,10 @@ export function hrefOf(url) {
   }
 }
 
-/** @description Whether a fetch result is an HTML page, from its content type, or from the address when the type is missing or generic. */
+/** @description Whether a fetch result is an HTML page, from its content type, or from the address when the type is missing or generic.
+ * @param {import("./types").FetchedText} fetchResult
+ * @param {string} url
+ */
 export function isHtmlResponse(fetchResult, url) {
   const contentType = (fetchResult.contentType || "").toLowerCase();
   if (contentType.includes("text/html") || contentType.includes("application/xhtml+xml")) return true;
@@ -242,7 +247,9 @@ export function isHtmlResponse(fetchResult, url) {
   return isLikelyHtmlUrl(url);
 }
 
-/** @description Whether an address looks like a page rather than a file such as an image, feed or script. */
+/** @description Whether an address looks like a page rather than a file such as an image, feed or script.
+ * @param {string} value
+ */
 export function isLikelyHtmlUrl(value) {
   try {
     const pathname = new URL(value).pathname.toLowerCase();
