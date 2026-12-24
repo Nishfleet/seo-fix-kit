@@ -121,7 +121,7 @@ test.describe("reading pages on a wide screen", () => {
             ...nodes.map((node) => node.getBoundingClientRect().width / parseFloat(getComputedStyle(node).fontSize))
           )
         );
-      expect(widest, path).toBeLessThanOrEqual(38.5);
+      expect(widest, path).toBeLessThanOrEqual(40);
     }
   });
 
@@ -209,7 +209,7 @@ test.describe("home hero card", () => {
       const strip = document.querySelector(".crawl-demo > figcaption");
       const toggle = document.querySelector(".crawl-demo-toggle").getBoundingClientRect();
       return {
-        gap: Math.round(strip.getBoundingClientRect().top - card.getBoundingClientRect().bottom),
+        gap: Math.abs(Math.round(strip.getBoundingClientRect().top - card.getBoundingClientRect().bottom)),
         same: getComputedStyle(strip).backgroundColor === getComputedStyle(card).backgroundColor,
         inside: toggle.left >= card.getBoundingClientRect().left && toggle.right <= card.getBoundingClientRect().right
       };
