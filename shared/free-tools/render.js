@@ -89,7 +89,7 @@ function socialCard(preview) {
   const { host } = hostAndPath(preview.url);
   const image = preview.image
     ? `<div class="og-image" data-src="${esc(preview.image)}"><span>${esc(preview.large ? "1200 × 630 image" : "Square image")}</span></div>`
-    : `<div class="og-image og-image-missing"><span>No image set</span></div>`;
+    : `<div class="og-image og-image-missing"><span>${preview.badImage ? "Image URL isn’t a web address" : "No image set"}</span></div>`;
   return `<figure class="og-card${preview.large ? "" : " og-card-small"}">
             ${image}
             <figcaption>
@@ -125,7 +125,7 @@ function renderPreview(preview, measure) {
     case "verdict":
       return `<div class="tool-preview verdict ${preview.ok ? "verdict-ok" : "verdict-blocked"}" role="status">
           <p class="verdict-headline"><span aria-hidden="true">${preview.ok ? "✓" : "✕"}</span> ${esc(preview.headline)}</p>
-          <dl class="tool-measure">${preview.details.map((d) => `<div><dt>${esc(d.label)}</dt><dd><code>${breakable(d.value)}</code></dd></div>`).join("")}</dl>
+          <dl class="tool-measure">${preview.details.map((d) => `<div><dt>${esc(d.label)}</dt><dd>${d.plain ? esc(d.value) : `<code>${breakable(d.value)}</code>`}</dd></div>`).join("")}</dl>
         </div>`;
     case "stats":
       return `<dl class="tool-stats">${preview.rows.map((row) => `<div><dt>${esc(row.label)}</dt><dd>${esc(row.value)}</dd></div>`).join("")}</dl>`;

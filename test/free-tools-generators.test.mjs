@@ -12,8 +12,10 @@ import {
   normalizeHreflang,
   openGraph,
   parseFaq,
+  robotsTest,
   robotsTxt,
   schemaMarkup,
+  hreflang,
   serpPreview,
   sitemapXml,
   truncateToWidth,
@@ -177,6 +179,59 @@ test("llms.txt: the name is the only H1, the summary a quote, and links are grou
   assert.match(empty.code, /^# Your site\n$/);
   assert.ok(has(empty, "error", /Add the site name/));
   assert.ok(has(empty, "warn", /Add the pages that matter most/));
+});
+
+test("Open Graph: a relative image is previewed against the page URL and a value that isn't an address is not loaded", () => {
+  const relative = openGraph({ title: "x", url: "https://site.example/blog/post", image: "/relative.png" });
+  assert.equal(relative.preview.image, "https://site.example/relative.png");
+  assert.ok(
+    has(
+      relative,
+      "error",
+      /"\/relative\.png" is relative\. Apps need the full address: https:\/\/site\.example\/relative\.png/
+    )
+  );
+  assert.match(renderOutput(relative), /data-src="https:\/\/site\.example\/relative\.png"/);
+  for (const values of [
+    { url: "https://site.example/", image: "not a url" },
+    { url: "https://site.example/", image: "javascript:alert(1)" },
+    { url: "", image: "/relative.png" }
+  ]) {
+    const bad = openGraph({ title: "x", ...values });
+    assert.equal(bad.preview.image, "", values.image);
+    assert.ok(has(bad, "error", /image URL must be a full address/), values.image);
+    const html = renderOutput(bad);
+    assert.doesNotMatch(html, /data-src/, values.image);
+    assert.match(html, /Image URL isn’t a web address/, values.image);
+  }
+  assert.doesNotMatch(renderOutput(openGraph({ title: "x" })), /data-src|isn’t a web address/);
+});
+
+test("hreflang quotes codes exactly as typed and only rewrites the case of codes that are valid", () => {
+  const result = hreflang({
+    entries:
+      "english-version | https://site.example/\nen_gb | https://site.example/uk/\nEN-uk | https://site.example/x/\nZZ-us | https://a.example/"
+  });
+  assert.ok(has(result, "error", /^"english-version" is not a valid language code/));
+  assert.ok(has(result, "error", /^"EN-uk" should be en-GB/));
+  assert.ok(has(result, "error", /^"ZZ-us": "ZZ" isn't an ISO 639-1 language code/));
+  assert.doesNotMatch(texts(result).join("\n"), /VERSION/);
+  assert.match(result.code, /hreflang="english-version"/);
+  assert.match(result.code, /hreflang="en-GB" href="https:\/\/site\.example\/uk\/"/);
+});
+
+test("the robots.txt tester says in words when no group or rule applies", () => {
+  const result = robotsTest({ robots: "Sitemap: https://site.example/sitemap.xml", userAgent: "Googlebot", path: "/" });
+  assert.deepEqual(
+    result.preview.details.map((detail) => detail.value),
+    ["No group applies", "No rule matched"]
+  );
+  const html = renderOutput(result);
+  assert.match(html, /<dd>No group applies<\/dd>/);
+  assert.match(html, /<dd>No rule matched<\/dd>/);
+  assert.doesNotMatch(html, /None/);
+  const matched = renderOutput(robotsTest({ robots: "User-agent: *\nDisallow: /a", path: "/a" }));
+  assert.match(matched, /<dd><code>User-agent: \*<\/code><\/dd>/);
 });
 
 test("hreflang codes are normalized to language-Script-REGION form", () => {

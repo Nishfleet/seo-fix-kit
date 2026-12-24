@@ -267,14 +267,15 @@ test("a CSV template preview shows its first rows as a table and names the colum
   assert.doesNotMatch(markdown, /growth-preview"[^>]* hidden/);
 });
 
-test("the roadmap shows four items a column and a button for the rest", async () => {
+test("the roadmap folds all but four items a column behind a button, and the markup keeps every item shown", async () => {
   const html = await preview("/roadmap");
   for (const [, column] of html.matchAll(/<section class="roadmap-column"[^>]*>([\s\S]*?)<\/section>/g)) {
     const items = column.match(/<li class="roadmap-item"[^>]*>/g) || [];
-    const hidden = items.filter((item) => item.endsWith(" hidden>"));
+    assert.ok(items.every((item) => !/\shidden\b/.test(item)));
+    const hidden = items.filter((item) => item.endsWith(" data-fold>"));
     if (items.length > 4) {
       assert.equal(hidden.length, items.length - 4);
-      assert.ok(items.slice(0, 4).every((item) => !item.endsWith(" hidden>")));
+      assert.ok(items.slice(0, 4).every((item) => !item.endsWith(" data-fold>")));
       assert.match(column, new RegExp(`<button type="button" class="roadmap-more">Show all ${items.length}</button>$`));
     } else {
       assert.equal(hidden.length, 0);

@@ -1586,6 +1586,15 @@
   visibility: hidden;
 }
 
+/* Controls that only the script can run take no room with JavaScript off, and folded lists stay open. */
+:root[data-look="new"]:not(.js) body:has(.site-header) main :is(.group-chips, .prompt-copy, .code-copy, .roadmap-more) {
+  display: none;
+}
+
+:root[data-look="new"].js body:has(.site-header) main .roadmap-item[data-fold] {
+  display: none;
+}
+
 :root[data-look="new"] body:has(.site-header) main .growth-section.is-off,
 :root[data-look="new"] body:has(.site-header) main [data-filter-item][hidden],
 :root[data-look="new"] body:has(.site-header) main [data-filter-group][hidden] {
