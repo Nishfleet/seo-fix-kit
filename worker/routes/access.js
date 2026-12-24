@@ -139,9 +139,6 @@ async function joinWaitlist(request, env) {
   const body = parsed.data;
   if (body.company) return json({ ok: true, status: "joined" });
 
-  const submitMs = body.timeToSubmitMs;
-  if (submitMs > 0 && submitMs < 1200) return json({ ok: true, status: "joined" });
-
   const email = normalizeEmail(body.email);
   if (!email) return json({ error: "Enter a valid email address." }, 400);
 
@@ -159,7 +156,7 @@ async function joinWaitlist(request, env) {
     source,
     landingPath,
     request,
-    metadata: { submitMs }
+    metadata: { submitMs: body.timeToSubmitMs }
   });
 
   return json({ ok: true, status: "joined" });
@@ -172,9 +169,6 @@ async function requestAccessLink(request, env) {
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const body = parsed.data;
   if (body.company) return jsonNoStore({ ok: true, status: "requested" });
-
-  const submitMs = body.timeToSubmitMs;
-  if (submitMs > 0 && submitMs < 1200) return jsonNoStore({ ok: true, status: "requested" });
 
   const ownerEmail = normalizeEmail(body.email);
   if (!ownerEmail) return jsonNoStore({ error: "Enter a valid email address." }, 400);
@@ -205,7 +199,7 @@ async function requestAccessLink(request, env) {
     source: "self-serve-access",
     landingPath,
     request,
-    metadata: { submitMs }
+    metadata: { submitMs: body.timeToSubmitMs }
   });
 
   const token = randomToken();
