@@ -99,7 +99,7 @@ test("Repair board opens as its own view without a fifth tab and shows one count
       ])
     );
   for (const [title, path] of rows) expect(title).not.toContain(path);
-  await page.getByRole("button", { name: "Back to report" }).click();
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link").last().click();
   await expect(page.getByRole("tab", { name: /^To fix/ })).toHaveAttribute("aria-selected", "true");
   await expect(tabs).toHaveCount(4);
 
