@@ -12,6 +12,7 @@ const ROUTES = [
   ["get", "/api/ai-visibility/sites/:id/topics", route, lazy(load_ai_visibility, "getAiVisibilityTopics")],
   ["get", "/api/ai-visibility/sites/:id/consensus", route, lazy(load_ai_visibility, "getAiVisibilityConsensus")],
   ["get", "/api/ai-visibility/sites/:id/sentiment", route, lazy(load_ai_visibility, "getAiVisibilitySentiment")],
+  ["get", "/api/ai-visibility/sites/:id/answers.csv", route, lazy(load_ai_visibility, "getAiVisibilityAnswersCsv")],
   ["get", "/api/ai-visibility/sites/:id/cited-sources", route, lazy(load_ai_visibility, "getAiVisibilityCitedSources")],
   ["post", "/api/ai-visibility/sites/:id/prompt-volumes", route, lazy(load_ai_visibility, "getAiPromptVolumes")],
   ["post", "/api/ai-visibility/mentions", route, lazy(load_ai_visibility, "lookupAiMentions")],

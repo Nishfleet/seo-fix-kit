@@ -17,7 +17,7 @@ import { GRID_KEYWORD_CAPS, GRID_SIZES } from "../../shared/local-rank-grid.js";
 import { MONTHLY_DATA_BUDGET_USD } from "../../shared/spend-budget.js";
 import { RANK_TRACKING_CAPS } from "../../shared/rank-tracking.js";
 import { RANK_ADDON_DAILY, rankPlan } from "../../shared/rank-plan.js";
-import { configuredEngines, trackedEnginesText } from "./ai-answer-engines.js";
+import { answeringEngines, refreshEngineHealth, trackedEnginesText } from "./ai-answer-engines.js";
 import { githubAppConfigured } from "./github-app.js";
 import { googleConfigured } from "./google-config.js";
 import { bingConfigured } from "./bing-webmaster.js";
@@ -135,7 +135,7 @@ const KEYED_FEATURES = [
   },
   {
     key: "aiVisibility",
-    on: (env) => configuredEngines(env).length > 0,
+    on: (env) => answeringEngines(env).length > 0,
     label: "AI answer tracking: whether AI assistants cite you",
     engines: trackedEnginesText,
     values: { proof_monitoring: "3 sites", agency_workspace: "25 sites" }
@@ -163,7 +163,7 @@ const KEYED_FEATURES = [
   },
   {
     key: "dailyRanksAddon",
-    on: (env) => configuredAddons(env).some((addon) => addon.kind === "rank_daily"),
+    on: (env) => rankTrackingOn(env) && configuredAddons(env).some((addon) => addon.kind === "rank_daily"),
     label: "Daily keywords add-on, billed monthly",
     values: {
       proof_monitoring: `Up to ${RANK_ADDON_DAILY} daily keywords`,
@@ -380,6 +380,7 @@ export async function loadPublicPlans(
   env = {},
   { now = new Date(), fetchImpl, cache = globalThis.caches?.default, country = "" } = {}
 ) {
+  await refreshEngineHealth(env);
   const configured = PAID_PLANS.flatMap((plan) => [
     [plan.key, regionalProduct(env, plan.envName, country)],
     [`${plan.key}:year`, plan.annualEnvName ? regionalProduct(env, plan.annualEnvName, country) : { productId: "" }]

@@ -35,6 +35,7 @@ export const PLAYBOOKS = Object.freeze([
   { id: "customer-journey", title: "Customer journey map", skills: ["customer-journey"] },
   { id: "comparison-pages", title: "Comparison and alternative pages", skills: ["vs-and-alternatives"] },
   { id: "proof-kb", title: "First-hand proof knowledge base", skills: ["proof-kb"] },
+  { id: "one-topic", title: "One-topic plan", skills: ["blitz-seo"] },
   { id: "30-day-sprint", title: "30-day money page sprint", skills: ["blitz-seo", "seo-autopilot"] },
   { id: "local-90-day", title: "90-day local plan", skills: ["seo-autopilot"] },
   { id: "link-outreach", title: "Link outreach batch", skills: ["honest-link-outreach", "linkdr"] },
@@ -473,6 +474,164 @@ function proofKb(report, pages, spec) {
     "## Pages that should cite these facts",
     "",
     ...pages.slice(0, 10).map((page) => `- ${page.path}: ${page.title || "untitled"}`),
+    ""
+  );
+  return lines.join("\n");
+}
+
+const TOPIC_STOP = new Set(
+  "a an and are as at be best by can do does for from how i in is it my of on or the to vs what when where which who why with you your near me".split(
+    " "
+  )
+);
+const QUESTION_START = /^(how|what|why|which|who|when|where|is|are|can|does|do|should)\b/i;
+const STAGE_NAMES = ["Unaware", "Problem aware", "Solution aware", "Product aware", "Most aware"];
+
+const topicWords = (query) =>
+  String(query)
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 2 && !TOPIC_STOP.has(word));
+
+/** @description Groups imported Search Console queries by the page that ranks for them, so each page is one topic,
+ * and scores each on the playbook's four questions: do people look for it (impressions), is it close to a sale (the
+ * page's buying stage), can you win it (queries at positions 8 to 30) and do you know more (left for the owner).
+ * @param {any} report @param {any[]} pages */
+export function topicCandidates(report = {}, pages = playbookPages(report)) {
+  const byUrl = new Map(pages.map((page) => [page.url.replace(/\/+$/, ""), page]));
+  const topics = new Map();
+  for (const row of keywordRows(report)) {
+    const key = row.pageUrl.replace(/\/+$/, "");
+    const topic = topics.get(key) || { url: row.pageUrl, impressions: 0, clicks: 0, queries: [] };
+    topic.impressions += row.impressions;
+    topic.clicks += row.clicks;
+    topic.queries.push(row);
+    topics.set(key, topic);
+  }
+  return [...topics.entries()]
+    .map(([key, topic]) => {
+      const page = byUrl.get(key);
+      const stage = page ? pageStage(page) : -1;
+      const winnable = topic.queries.filter((row) => row.position >= 8 && row.position <= 30);
+      const counts = new Map();
+      for (const row of topic.queries)
+        for (const word of new Set(topicWords(row.query))) counts.set(word, (counts.get(word) || 0) + row.impressions);
+      const pairs = new Map();
+      for (const row of topic.queries) {
+        const words = topicWords(row.query);
+        for (const pair of new Set(words.slice(1).map((word, index) => `${words[index]} ${word}`)))
+          pairs.set(pair, (pairs.get(pair) || 0) + row.impressions);
+      }
+      const top = (map) => [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+      const [word = "", wordWeight = 0] = top(counts) || [];
+      const [pair = "", pairWeight = 0] = top(pairs) || [];
+      const head = pair && pairWeight >= wordWeight / 2 ? pair : word;
+      return { ...topic, page, stage, winnable, head };
+    })
+    .filter((topic) => topic.head)
+    .map((topic, _index, all) => {
+      const most = Math.max(...all.map((row) => row.impressions), 1);
+      const demand = topic.impressions / most;
+      const sale =
+        topic.stage >= 4 ? 1 : topic.stage === 3 ? 0.8 : topic.stage === 2 ? 0.6 : topic.stage >= 0 ? 0.3 : 0.4;
+      const win = topic.queries.length ? topic.winnable.length / topic.queries.length : 0;
+      return { ...topic, score: Math.round((demand + sale + win) * 100) / 100 };
+    })
+    .sort((a, b) => b.score - a.score || b.impressions - a.impressions || a.url.localeCompare(b.url));
+}
+
+function oneTopicPlan(report, pages, spec) {
+  const topics = topicCandidates(report, pages);
+  if (!topics.length) return null;
+  const pick = topics[0];
+  const lines = header(
+    report,
+    spec.title,
+    spec.skills,
+    "Fifteen questions about one topic beat a hundred about everything. Pick one topic, make one main page the best answer for it, surround it with 3 to 7 pages that each answer one question, and track only that topic until it moves."
+  );
+  lines.push(
+    "## Score your topics",
+    "",
+    "Each page that ranks in Search Console is a topic, with the searches it gets. Score is demand plus closeness to a sale plus how winnable it is (each 0 to 1). Fill in the last column yourself: a topic you know better than the pages ranking now is worth more.",
+    "",
+    table([
+      [
+        "Topic (main search word)",
+        "Page",
+        "Demand (impressions)",
+        "Close to a sale",
+        "Searches at 8 to 30",
+        "Do you know more?",
+        "Score"
+      ],
+      ...topics
+        .slice(0, 5)
+        .map((topic) => [
+          topic.head,
+          topic.url,
+          topic.impressions,
+          topic.stage >= 0 ? STAGE_NAMES[topic.stage] : "Unclear",
+          `${topic.winnable.length} of ${topic.queries.length}`,
+          NEEDS("yes or no"),
+          topic.score
+        ])
+    ]),
+    "",
+    `## Your one topic: ${pick.head}`,
+    "",
+    `Main page: ${pick.url}`,
+    ""
+  );
+  const fixFirst = [...pick.winnable].sort((a, b) => b.impressions - a.impressions).slice(0, 10);
+  lines.push("## Fix first: searches where the main page ranks 8 to 30", "");
+  if (fixFirst.length) {
+    lines.push(
+      "Search each one, read the top three results, and draft the edits that would make your page the better answer.",
+      ""
+    );
+    for (const row of fixFirst)
+      lines.push(`- [ ] "${row.query}": position ${row.position.toFixed(1)}, ${row.impressions} impressions`);
+  } else lines.push("- None of this page's searches sit at 8 to 30. Start with the pages around it.");
+  lines.push("");
+  const pickWords = new Set(pick.queries.flatMap((row) => topicWords(row.query)));
+  const around = pages
+    .filter((page) => page.url.replace(/\/+$/, "") !== pick.url.replace(/\/+$/, ""))
+    .map((page) => ({
+      page,
+      overlap: topicWords(`${page.title} ${page.h1} ${page.path.replace(/[-_/]+/g, " ")}`).filter((word) =>
+        pickWords.has(word)
+      ).length
+    }))
+    .filter((row) => row.overlap > 0)
+    .sort((a, b) => b.overlap - a.overlap || a.page.url.localeCompare(b.page.url))
+    .slice(0, 7);
+  const asked = pick.queries
+    .filter((row) => QUESTION_START.test(row.query) || row.position > 30)
+    .sort((a, b) => b.impressions - a.impressions)
+    .map((row) => row.query);
+  lines.push("## 3 to 7 pages around it, each answering one question, each linking to the main page", "");
+  for (const { page } of around)
+    lines.push(`- [ ] Existing: ${page.url} (link it to the main page with a descriptive anchor)`);
+  for (const query of asked.slice(0, Math.max(0, 7 - around.length)))
+    lines.push(`- [ ] Write: a page that answers "${query}", linked to and from the main page`);
+  if (around.length + asked.length < 3) lines.push(`- [ ] Write: ${NEEDS(`a question buyers ask about ${pick.head}`)}`);
+  lines.push("");
+  const questions = [...new Set([...pick.queries.map((row) => row.query), ...asked])].slice(0, 15);
+  for (const template of [
+    `best ${pick.head}`,
+    `${pick.head} pricing`,
+    `how to choose ${pick.head}`,
+    `${pick.head} alternatives`,
+    `is ${siteName(report)} good for ${pick.head}`
+  ])
+    if (questions.length < 15 && !questions.includes(template)) questions.push(template);
+  lines.push(
+    "## 15 questions to track in AI answers, all from this one topic",
+    "",
+    "Add these under AI visibility, Questions and settings, and remove the rest while this topic is the focus.",
+    "",
+    ...questions.map((question, index) => `${index + 1}. ${question}`),
     ""
   );
   return lines.join("\n");
@@ -1109,6 +1268,7 @@ const GENERATORS = {
   "customer-journey": customerJourney,
   "comparison-pages": comparisonPages,
   "proof-kb": proofKb,
+  "one-topic": oneTopicPlan,
   "30-day-sprint": sprint,
   "local-90-day": localNinetyDays,
   "link-outreach": linkOutreach,

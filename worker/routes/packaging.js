@@ -29,6 +29,7 @@ import { checkoutQuotaResponse, createDodoCheckout, shopifyReturnUrl } from "./b
 import { dodoListedProductPrice } from "../lib/plan-pricing.js";
 import { createShopifyOneTimeCharge, shopifyBilledConnection } from "../lib/shopify-billing.js";
 import { shopifyAddonChargeName } from "../lib/addons.js";
+import { rankTrackingOn } from "../lib/rank-tracking.js";
 
 const AddonCheckoutBody = body({ addon: text(40) });
 const NonprofitBody = body({ organisation: text(160), note: text(1000) });
@@ -50,7 +51,8 @@ async function addonsForOwner(env, ownerEmail) {
   const agency = entitlements.some((row) => row.offer_key === OFFER_KEYS.AGENCY_WORKSPACE && row.status === "active");
   return addons.filter((addon) => {
     if (addon.kind === "data_credits") return Boolean(plan);
-    if (addon.kind === "rank_daily") return plan === "proof_monitoring" || plan === "agency_workspace";
+    if (addon.kind === "rank_daily")
+      return rankTrackingOn(env) && (plan === "proof_monitoring" || plan === "agency_workspace");
     return agency;
   });
 }

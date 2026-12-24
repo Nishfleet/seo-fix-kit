@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
-import { copyText } from "../../lib/browser.js";
 import { safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchClientTools } from "./client-tools.js";
@@ -16,6 +15,9 @@ import {
 } from "../../lib/requests.js";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { ConfirmButton } from "../../components/ConfirmButton.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { CopyButton } from "../../components/CopyButton.jsx";
+import { useFocusResult } from "../../lib/use-focus-result.js";
 import { colorContrast } from "../../../shared/email-layout.js";
 
 const NO_ITEMS = [];
@@ -64,6 +66,8 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
             ? "success"
             : "idle";
   const createLinkRef = useRef(null);
+  const [createdShareId, setCreatedShareId] = useState("");
+  const newShareCopy = useFocusResult(createdShareId, createLinkRef);
   const focusedRequest = useRef(0);
   useEffect(() => {
     const button = createLinkRef.current;
@@ -113,6 +117,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
 
   async function onShareCreate(event) {
     event.preventDefault();
+    if (status === "loading") return;
     setStatus("loading");
     setMessage("Creating client link…");
     try {
@@ -124,6 +129,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
       });
       setShares((current) => [payload.share, ...current.filter((share) => share.id !== payload.share.id)]);
       setPassword("");
+      setCreatedShareId(payload.share.id);
       setStatus("success");
       setMessage("Client link created.");
     } catch (error) {
@@ -361,9 +367,12 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
             <code>{share.shareUrl}</code>
           </div>
           <div className="client-share-actions">
-            <button className="text-button accent-text" onClick={() => copyText(share.shareUrl)} type="button">
-              Copy link
-            </button>
+            <CopyButton
+              className="text-button accent-text"
+              label="Copy link"
+              ref={share.id === createdShareId ? newShareCopy : undefined}
+              value={share.shareUrl}
+            />
             <a className="text-button accent-text" href={share.sharePath} target="_blank" rel="noreferrer">
               Open
             </a>
@@ -389,9 +398,9 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
           <label htmlFor="client-name">Client name</label>
           <input id="client-name" onChange={(event) => setClientName(event.target.value)} required value={clientName} />
         </div>
-        <button className="app-button" disabled={status === "loading"} ref={createLinkRef} type="submit">
+        <BusyButton busy={status === "loading"} className="app-button" ref={createLinkRef} type="submit">
           Create link
-        </button>
+        </BusyButton>
       </div>
       <details className="share-nl-options">
         <summary>Options</summary>
@@ -468,9 +477,9 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
         <form className="client-report-card" onSubmit={onShareCreate}>
           <div className="client-report-card-head">
             <strong>Client link</strong>
-            <button disabled={status === "loading"} ref={createLinkRef} type="submit">
+            <BusyButton busy={status === "loading"} ref={createLinkRef} type="submit">
               Create link
-            </button>
+            </BusyButton>
           </div>
           <label htmlFor="client-name">Client name</label>
           <input id="client-name" onChange={(event) => setClientName(event.target.value)} required value={clientName} />
