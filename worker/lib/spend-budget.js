@@ -1,6 +1,5 @@
 import {
   AI_PROVIDER_HOSTS,
-  APP_PAID_AI_PROVIDERS,
   aiUsage,
   browserCostUsd,
   estimateAiCostUsd,
@@ -978,18 +977,15 @@ function servedModel(payload, requested) {
  * @param {any} fetcher
  * @param {{ allowance?: any, charged?: boolean }} [options] charged: a customer's allowance already pays for this
  * call, so the app-wide AI ceiling only counts it and never stops it. allowance: charge the call's real cost to that
- * customer allowance (the most it can cost is held while it runs), and refuse it when the allowance is out. A
- * provider in APP_PAID_AI_PROVIDERS is never charged to a customer: it counts against the app's own AI ceiling.
+ * customer allowance (the most it can cost is held while it runs), and refuse it when the allowance is out.
  */
-export function meteredAiFetch(env, feature, fetcher, { allowance: customerAllowance = null, charged = false } = {}) {
+export function meteredAiFetch(env, feature, fetcher, { allowance = null, charged = false } = {}) {
   if (fetcher?.[AI_METERED]) return fetcher;
+  const owned = Boolean(allowance || charged);
   const metered = async (input, init) => {
     const url = requestUrl(input);
     const provider = url ? AI_PROVIDER_HOSTS[url.hostname] : "";
     if (!provider) return fetcher(input, init);
-    const appPaid = APP_PAID_AI_PROVIDERS.has(provider);
-    const allowance = appPaid ? null : customerAllowance;
-    const owned = !appPaid && Boolean(customerAllowance || charged);
     const model = requestModel(url, init);
     const bodyText = requestBodyText(init);
     const held = allowance ? Number(maxAiCostUsd(provider, model, bodyText).toFixed(6)) : 0;

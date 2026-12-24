@@ -3,7 +3,7 @@ import { zipFiles } from "../../shared/zip.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { offerEntitlementsForOwner } from "../lib/offers.js";
-import { FIX_KIT_UNLOCKED_STATUSES, hasPaidFixPackForReport } from "../lib/paid-features.js";
+import { FIX_KIT_UNLOCKED_STATUSES, hasReportUnlock } from "../lib/paid-features.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { hasFixFileSubscription } from "../../shared/offers.js";
 import { parseJson } from "../lib/text.js";
@@ -12,7 +12,7 @@ export { FIX_KIT_UNLOCKED_STATUSES };
 
 export async function reportFixesUnlocked(env, access, reportId) {
   if (access.accessMode === "founder-override") return true;
-  if (await hasPaidFixPackForReport(env, access.ownerEmail, reportId)) return true;
+  if (await hasReportUnlock(env, access.ownerEmail, reportId)) return true;
   return hasFixFileSubscription(await offerEntitlementsForOwner(env, access.ownerEmail));
 }
 

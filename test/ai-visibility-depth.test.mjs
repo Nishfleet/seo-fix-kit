@@ -712,6 +712,13 @@ test("daily checks ask only the top questions inside the plan cap, skip days nea
     schema.mainEntity.map((entry) => entry.name),
     ["Which saw is best?", "Is there a trial?"]
   );
+  assert.deepEqual(
+    db
+      .rows(`SELECT vendor FROM vendor_spend WHERE owner_email = '*ai' AND vendor LIKE '%judge%'`)
+      .map((row) => row.vendor),
+    ["openai:ai-visibility-judge+paid"],
+    "the win-back draft is paid from the customer's allowance, not the app's own AI ceiling"
+  );
   const [s1] = db.rows(`SELECT daily_next_at FROM ai_visibility_sites WHERE id = 's1'`);
   assert.ok(Date.parse(s1.daily_next_at) - now > 23 * 3_600_000);
   assert.equal((await runAiVisibility(env, options)).started, 0, "one daily check a day");

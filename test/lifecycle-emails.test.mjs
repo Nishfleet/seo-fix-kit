@@ -71,3 +71,51 @@ test("weekly tasks arrive on the owner's own Monday morning, even when UTC is st
   await sendLifecycleEmails(env, { now: new Date("2026-12-14T21:00:00Z") });
   assert.equal(tasks(), 1, "once a week");
 });
+
+test("the weekly email says how many problems were fixed since the last check, and stays quiet when none were", async () => {
+  const { db, env, sent } = mailWorld();
+  const report = (id, delta) => ({
+    url: `https://${id}.dev/`,
+    score: 70,
+    findings: [{ title: "Missing H1", severity: "warning", fix: "Add one H1." }],
+    repairPlan: [{ title: "Missing H1", severity: "warning", fix: "Add one H1.", scoreGain: 3, priority: 1 }],
+    reportDelta: delta
+  });
+  const fixedThree = {
+    status: "ready",
+    previous: { scannedAt: "2026-12-07T09:00:00Z", score: 61 },
+    summary: { scoreBefore: 61, scoreNow: 70, fixedIssuesCount: 7 },
+    fixedProblems: [{ title: "A" }, { title: "B" }, { title: "C" }]
+  };
+  const noneFixed = { status: "ready", previous: { scannedAt: "2026-12-07T09:00:00Z", score: 70 }, summary: {} };
+  for (const [email, id, delta] of [
+    ["fixed@acme.dev", "fixed", fixedThree],
+    ["none@acme.dev", "none", noneFixed],
+    ["first@acme.dev", "first", { status: "first_run" }]
+  ]) {
+    plan(db, email, "2026-12-01T00:00:00Z");
+    db.insert("audit_reports", {
+      id: `report-${id}`,
+      url: `https://${id}.dev/`,
+      origin: `https://${id}.dev`,
+      score: 70,
+      summary_json: "{}",
+      report_json: JSON.stringify(report(id, delta)),
+      owner_email: email,
+      target_host: `${id}.dev`,
+      created_at: "2026-12-14T06:00:00Z",
+      updated_at: "2026-12-14T06:00:00Z"
+    });
+  }
+  await sendLifecycleEmails(env, { now: new Date("2026-12-14T09:00:00Z") });
+  const weekly = (email) => sent.find((m) => m.headers?.["X-SEOFIXKIT-Tag"] === "weekly-tasks" && m.to === email);
+  const fixed = weekly("fixed@acme.dev");
+  assert.ok(fixed, "the owner with fixes gets the weekly email");
+  assert.match(fixed.text, /You fixed 3 problems since the check on 7 Dec 2026\./, "problems, not page findings");
+  assert.match(fixed.text, /Your score went from 61 to 70\./);
+  for (const email of ["none@acme.dev", "first@acme.dev"]) {
+    const mail = weekly(email);
+    assert.ok(mail, `${email} still gets this week's fixes`);
+    assert.doesNotMatch(mail.text, /You fixed|Your score went/, `${email} gets no progress line`);
+  }
+});

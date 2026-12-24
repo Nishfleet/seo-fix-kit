@@ -209,6 +209,24 @@ const BUILDS = {
         tasks: [{ title: "Add a title", fix: "", scoreGain: 1 }],
         unsubscribeUrl: "u",
         t
+      }),
+    (t) =>
+      buildWeeklyTasks({
+        appOrigin: ORIGIN,
+        host: "acme.dev",
+        reportId: "r1",
+        tasks: [{ title: "Add a title", fix: "", scoreGain: 1 }],
+        progress: { fixed: 3, since: WHEN, scoreBefore: 61, scoreNow: 70 },
+        unsubscribeUrl: "u",
+        t
+      }),
+    (t) =>
+      buildWeeklyTasks({
+        appOrigin: ORIGIN,
+        tasks: [{ title: "Add a title", fix: "", scoreGain: 1 }],
+        progress: { fixed: 1, since: "", scoreBefore: 70, scoreNow: 70 },
+        unsubscribeUrl: "u",
+        t
       })
   ],
   buildDataAllowanceAlert: [

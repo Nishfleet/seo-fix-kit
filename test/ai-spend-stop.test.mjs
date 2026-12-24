@@ -540,15 +540,16 @@ test("an answer that costs more than the customer has left is still written to t
   assert.equal(calls, 1, "nothing more is sent once the books are over");
 });
 
-test("Brave answers count against the app's own AI ceiling and log, and never touch a customer's allowance", async () => {
+test("Brave answers are logged and charged to the customer's allowance like other AI answers", async () => {
+  const { createAllowance } = await import("../shared/spend-budget.js");
   const { env } = aiEnv();
-  const allowance = { take: async () => assert.fail("a Brave answer is never charged to a customer"), refund() {} };
+  const allowance = createAllowance(1, 0);
   const brave = meteredAiFetch(env, "ai-visibility", async () => Response.json({ web: { results: [] } }), {
     allowance
   });
   await brave("https://api.search.brave.com/res/v1/web/search?q=saws");
   await brave("https://api.search.brave.com/res/v1/web/search?q=drills");
-  assert.ok(Math.abs(spent(env) - 0.01) < 1e-9, "two answers at Brave's $0.005");
+  assert.deepEqual(allowance.byVendor, [{ vendor: "brave", calls: 2, used: 0.01 }], "two answers at Brave's $0.005");
   const logged = env.WAITLIST_DB.rows("SELECT provider, outcome, usd, searches FROM ai_call_log");
   assert.deepEqual(
     logged.map((row) => [row.provider, row.outcome, row.usd, row.searches]),
@@ -557,11 +558,11 @@ test("Brave answers count against the app's own AI ceiling and log, and never to
       ["brave", "ok", 0.005, 1]
     ]
   );
-  const { env: full } = aiEnv({ AI_SPEND_DAILY_USD: "0.004" });
+  const spentOut = createAllowance(0.004, 0);
   await assert.rejects(
-    meteredAiFetch(full, "ai-visibility", async () => assert.fail("not sent"))(
+    meteredAiFetch(env, "ai-visibility", async () => assert.fail("not sent"), { allowance: spentOut })(
       "https://api.search.brave.com/res/v1/web/search?q=saws"
     ),
-    pausedError("ceiling")
+    pausedError("allowance")
   );
 });

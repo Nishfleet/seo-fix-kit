@@ -130,6 +130,31 @@ export async function hasPaidFixPackForReport(env, ownerEmail, reportId) {
   return Boolean(row);
 }
 
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} reportId
+ * @returns {Promise<boolean>}
+ */
+export async function hasActiveReportGrant(env, ownerEmail, reportId) {
+  if (!ownerEmail || !reportId) return false;
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT 1 AS granted FROM report_grants WHERE owner_email = ? AND report_id = ? AND revoked_at IS NULL LIMIT 1`
+  )
+    .bind(ownerEmail, reportId)
+    .first();
+  return Boolean(row);
+}
+
+/** @param {Env} env
+ * @param {string} ownerEmail
+ * @param {string} reportId
+ * @returns {Promise<boolean>}
+ */
+export async function hasReportUnlock(env, ownerEmail, reportId) {
+  if (await hasPaidFixPackForReport(env, ownerEmail, reportId)) return true;
+  return hasActiveReportGrant(env, ownerEmail, reportId);
+}
+
 const FIX_PACK_WINDOW_SQL = `status IN (${FIX_KIT_UNLOCKED_STATUSES.map(() => "?").join(", ")}) AND ${MONEY_KEPT_SQL}
   AND paid_at IS NOT NULL AND paid_at <= ? AND ? <= strftime('%Y-%m-%dT%H:%M:%fZ', paid_at, '+${FIX_PACK_RERUN_DAYS} days')`;
 

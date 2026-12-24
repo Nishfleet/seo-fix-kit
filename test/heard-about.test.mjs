@@ -4,6 +4,7 @@ import test from "node:test";
 import { app } from "../worker/index.js";
 import { exportAccountData } from "../worker/lib/account-export.js";
 import { cleanHeardAbout, heardAboutByPlan } from "../shared/heard-about.js";
+import { revenueAndProductMetrics } from "../worker/routes/admin-metrics.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ctx = { waitUntil() {}, passThroughOnException() {} };
@@ -121,4 +122,42 @@ test("revenue metrics break answers down by plan, with paying accounts and what 
   assert.equal(result.rows.find((row) => row.key === "google").plans.free, 1);
   assert.deepEqual(result.rows.find((row) => row.key === "other").others, ["podcast"]);
   assert.ok(!result.rows.some((row) => row.key === "skipped"));
+});
+
+test("each answer shows the link tags its accounts first arrived with, so our own tagged links can be told apart", async () => {
+  const db = createTestD1();
+  const at = now();
+  const lead = (email, utm_source, utm_campaign) =>
+    db.insert("waitlist_leads", { email, source: "beta", utm_source, utm_campaign, created_at: at, updated_at: at });
+  const answer = (owner_email, source) =>
+    db.insert("heard_about", {
+      owner_email,
+      source,
+      other_text: "",
+      asked_on: "signup",
+      created_at: at,
+      updated_at: at
+    });
+  lead("a@x.com", "futurepedia", "directory-dec26");
+  lead("b@x.com", "futurepedia", "directory-dec26");
+  lead("c@x.com", "weekly-email", "");
+  lead("d@x.com", "", "");
+  answer("a@x.com", "ai_assistant");
+  answer("b@x.com", "ai_assistant");
+  answer("c@x.com", "ai_assistant");
+  answer("d@x.com", "google");
+  answer("e@x.com", "google");
+
+  const { heardAbout } = await revenueAndProductMetrics({ WAITLIST_DB: db });
+  const ai = heardAbout.rows.find((row) => row.key === "ai_assistant");
+  assert.equal(ai.tagged, 3);
+  assert.deepEqual(ai.tags, [
+    { tag: "futurepedia / directory-dec26", count: 2 },
+    { tag: "weekly-email", count: 1 }
+  ]);
+  const google = heardAbout.rows.find((row) => row.key === "google");
+  assert.equal(google.total, 2, "an answer without a lead row still counts");
+  assert.equal(google.tagged, 0);
+  assert.deepEqual(google.tags, []);
+  assert.ok(!("tagCounts" in google), "the working map stays out of the response");
 });

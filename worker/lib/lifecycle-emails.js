@@ -767,6 +767,25 @@ function weeklyTasks(report = {}, limit = 3) {
   }));
 }
 
+/** @param {any} report the latest report
+ * @returns {{ fixed: number, since: string, scoreBefore: number, scoreNow: number } | null} what got fixed since the
+ * report before it, from the delta saved with the report (the same one the report and agency client reports show),
+ * or null when there's nothing earlier to compare with or nothing was fixed */
+export function weeklyProgress(report = {}) {
+  const delta = report?.reportDelta;
+  if (delta?.status !== "ready") return null;
+  const fixed = Array.isArray(delta.fixedProblems)
+    ? delta.fixedProblems.length
+    : Number(delta.summary?.fixedIssuesCount || 0);
+  if (!(fixed > 0)) return null;
+  return {
+    fixed,
+    since: String(delta.previous?.scannedAt || ""),
+    scoreBefore: Number(delta.summary?.scoreBefore ?? delta.previous?.score ?? 0),
+    scoreNow: Number(delta.summary?.scoreNow ?? report.score ?? 0)
+  };
+}
+
 function isoWeekKey(now) {
   const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7));
@@ -775,9 +794,34 @@ function isoWeekKey(now) {
   return `${day.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
-function buildWeeklyTasks({ appOrigin, host = "", reportId = "", tasks = [], unsubscribeUrl, t = same }) {
+function buildWeeklyTasks({
+  appOrigin,
+  host = "",
+  reportId = "",
+  tasks = [],
+  progress = null,
+  unsubscribeUrl,
+  t = same
+}) {
   const site = host || "your site";
   const count = tasks.length;
+  const since = progress ? dateLabel(progress.since, t) : "";
+  const fixedLines = [];
+  if (progress) {
+    const n = progress.fixed;
+    if (since)
+      fixedLines.push(
+        n === 1
+          ? `You fixed 1 problem since the check on ${since}.`
+          : `You fixed ${n} problems since the check on ${since}.`
+      );
+    else
+      fixedLines.push(
+        n === 1 ? "You fixed 1 problem since the last check." : `You fixed ${n} problems since the last check.`
+      );
+    if (progress.scoreNow > progress.scoreBefore)
+      fixedLines.push(`Your score went from ${progress.scoreBefore} to ${progress.scoreNow}.`);
+  }
   const subject =
     count === 3
       ? `This week's three fixes for ${site}`
@@ -790,6 +834,7 @@ function buildWeeklyTasks({ appOrigin, host = "", reportId = "", tasks = [], uns
     headline:
       count === 1 ? `One fix for ${site} this week.` : `${count === 3 ? "Three" : "Two"} fixes for ${site} this week.`,
     paragraphs: [
+      ...fixedLines,
       count === 1
         ? "This is the fix from your latest report that should raise your score the most. Do it first and leave the rest for later."
         : "These are the fixes from your latest report that should raise your score the most. Do these first and leave the rest for later."
@@ -816,7 +861,13 @@ function buildWeeklyTasks({ appOrigin, host = "", reportId = "", tasks = [], uns
   return {
     subject: t(subject),
     ...body,
-    preheader: t("Only the top fixes from your latest report."),
+    preheader: t(
+      !progress
+        ? "Only the top fixes from your latest report."
+        : progress.fixed === 1
+          ? "1 problem fixed, and the top fixes for this week."
+          : `${progress.fixed} problems fixed, and the top fixes for this week.`
+    ),
     tag: "weekly-tasks"
   };
 }
@@ -877,7 +928,14 @@ async function dueWeeklyTasks(env, now) {
     const kept = applyIgnoredIssues(report, await ignoreRulesFor(env, row.owner_email, row.target_host));
     const tasks = weeklyTasks(kept);
     if (tasks.length)
-      due.push({ ownerEmail: row.owner_email, reportId: row.report_id, host: row.target_host, kind: row.kind, tasks });
+      due.push({
+        ownerEmail: row.owner_email,
+        reportId: row.report_id,
+        host: row.target_host,
+        kind: row.kind,
+        tasks,
+        progress: weeklyProgress(kept)
+      });
   }
   return due;
 }
@@ -1637,7 +1695,15 @@ async function sendLifecycleEmails(env, { now = new Date(), appOrigin = "https:/
         ownerEmail: row.ownerEmail,
         kind: row.kind,
         build: (unsubscribeUrl, t) =>
-          buildWeeklyTasks({ appOrigin, host: row.host, reportId: row.reportId, tasks: row.tasks, unsubscribeUrl, t })
+          buildWeeklyTasks({
+            appOrigin,
+            host: row.host,
+            reportId: row.reportId,
+            tasks: row.tasks,
+            progress: row.progress,
+            unsubscribeUrl,
+            t
+          })
       }));
     },
     async () =>

@@ -1494,6 +1494,26 @@
   .nh .crawl-demo-score strong {
     font-size: 30px;
   }
+
+  /* The old score sits over the new one, so the site name keeps to one line beside them. */
+  .nh .crawl-demo-score {
+    align-items: flex-end;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+/* The score's "71 →" appears at once when the rerun lands, never part-faded. */
+.nh .crawl-demo-delta {
+  transition: none;
+}
+
+/* Below 1180px the headline and the crawl map stack, so the headline keeps to three lines and the fix's code to one
+   line each, instead of both squeezing into half the width. */
+@media (max-width: 1179.98px) {
+  .nh .home-hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* The hero card never shows an empty band while it plays: the rerun row is drawn from the start, faded until the
@@ -1504,11 +1524,19 @@
 }
 
 .nh .crawl-demo-rerun > * {
-  transition: opacity var(--duration-slow) var(--ease-out);
+  transition:
+    opacity var(--duration-slow) var(--ease-out),
+    color var(--duration-slow) var(--ease-out);
 }
 
-.nh .crawl-demo:not([data-stage="done"]) .crawl-demo-rerun > * {
+/* Until the rerun lands its words wait in the muted ink, which still reads at 4.5:1; only the tick fades. */
+.nh .crawl-demo:not([data-stage="done"]) .crawl-demo-rerun > svg {
   opacity: 0.3;
+}
+
+.nh .crawl-demo:not([data-stage="done"]) .crawl-demo-rerun > span,
+.nh .crawl-demo:not([data-stage="done"]) .crawl-demo-rerun > span strong {
+  color: var(--ink-3);
 }
 
 .nh .crawl-demo:has(> figcaption) .crawl-demo-card {

@@ -294,7 +294,8 @@ export function apiSideNavHtml(groups) {
           `<li data-filter-item="${operation.method} ${escapeHtml(operation.path)}"><a href="#${operation.operationId}"><span>${operation.method.toUpperCase()}</span>${text(operation.summary)}</a></li>`
       )
       .join("")}</ul></details>`;
-  return `<nav class="side-nav side-api" aria-label="API sections"><p class="side-title">Endpoints</p>${filterBoxHtml("Find an endpoint")}<ul><li><a href="#start">Start here</a></li><li><a href="#errors">Common errors</a></li></ul>${groups.map(group).join("")}</nav>`;
+  const total = groups.reduce((sum, { operations }) => sum + operations.length, 0);
+  return `<nav class="side-nav side-api" aria-label="API sections"><details class="api-jump"><summary>All endpoints<span class="side-count">${total}</span></summary><p class="side-title">Endpoints</p>${filterBoxHtml("Find an endpoint")}<ul><li><a href="#start">Start here</a></li><li><a href="#errors">Common errors</a></li></ul>${groups.map(group).join("")}</details></nav>`;
 }
 
 const STYLE = `

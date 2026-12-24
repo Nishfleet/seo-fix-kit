@@ -1,0 +1,146 @@
+import { adminAccessStatus, adminDeniedJson, logAdminAction } from "../lib/auth.js";
+import { jsonNoStore } from "../lib/http.js";
+import { bareHostSql } from "../lib/paid-features.js";
+import {
+  REPORT_RETENTION_DAYS,
+  preserveReportIds,
+  protectedFixRequestForReport,
+  protectedRepairExecutionForReport
+} from "../lib/report-data.js";
+import { cleanText, isSafeReportId, isoDaysFromNow, normalizeEmail } from "../lib/text.js";
+import { bareHost } from "../../shared/url.js";
+
+const LIST_LIMIT = 100;
+const NOTE_MAX = 300;
+
+async function stillProtected(env, reportId) {
+  const otherGrant = await env.WAITLIST_DB.prepare(
+    `SELECT 1 AS kept FROM report_grants WHERE report_id = ? AND revoked_at IS NULL LIMIT 1`
+  )
+    .bind(reportId)
+    .first();
+  if (otherGrant) return true;
+  if (await protectedFixRequestForReport(env, reportId)) return true;
+  return Boolean(await protectedRepairExecutionForReport(env, reportId));
+}
+
+function grantView(row) {
+  return {
+    id: row.id,
+    email: row.owner_email,
+    reportId: row.report_id,
+    host: row.target_host,
+    note: row.note,
+    grantedBy: row.granted_by,
+    grantedAt: row.granted_at,
+    revokedBy: row.revoked_by || null,
+    revokedAt: row.revoked_at || null
+  };
+}
+
+function siteHost(value) {
+  const text = String(value || "")
+    .trim()
+    .toLowerCase();
+  if (!text) return "";
+  return bareHost(/^https?:\/\//.test(text) ? text : `https://${text}`);
+}
+
+async function reportToGrant(db, ownerEmail, { reportId, host }) {
+  if (reportId) {
+    if (!isSafeReportId(reportId)) return null;
+    return db
+      .prepare(`SELECT id, target_host, expires_at FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`)
+      .bind(reportId, ownerEmail)
+      .first();
+  }
+  return db
+    .prepare(
+      `SELECT id, target_host, expires_at FROM audit_reports WHERE owner_email = ? AND ${bareHostSql("target_host")} = ?
+        ORDER BY created_at DESC LIMIT 1`
+    )
+    .bind(ownerEmail, host)
+    .first();
+}
+
+export async function listReportGrants(request, env) {
+  const admin = await adminAccessStatus(request, env, "list-report-grants");
+  if (!admin.ok) return adminDeniedJson(admin);
+  const rows = await env.WAITLIST_DB.prepare(`SELECT * FROM report_grants ORDER BY granted_at DESC LIMIT ?`)
+    .bind(LIST_LIMIT)
+    .all();
+  return jsonNoStore({ ok: true, grants: (rows.results || []).map(grantView) });
+}
+
+export async function createReportGrant(request, env) {
+  const admin = await adminAccessStatus(request, env, "grant-report");
+  if (!admin.ok) return adminDeniedJson(admin);
+  const body = await request.json().catch(() => ({}));
+  const ownerEmail = normalizeEmail(body?.email || "");
+  if (!ownerEmail) return jsonNoStore({ error: "Enter the account's email." }, 400);
+  const reportId = String(body?.reportId || "").trim();
+  const host = siteHost(body?.site);
+  if (!reportId && !host) return jsonNoStore({ error: "Enter the client site or a report ID." }, 400);
+  const db = env.WAITLIST_DB;
+  const report = await reportToGrant(db, ownerEmail, { reportId, host });
+  if (!report) {
+    return jsonNoStore(
+      { error: "That account has no report for this site yet. Ask them to run a check on it first." },
+      404
+    );
+  }
+  const now = new Date().toISOString();
+  const id = crypto.randomUUID();
+  const inserted = await db
+    .prepare(
+      `INSERT OR IGNORE INTO report_grants (id, owner_email, report_id, target_host, note, granted_by, granted_at,
+        previous_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      id,
+      ownerEmail,
+      report.id,
+      report.target_host || "",
+      cleanText(body?.note || "", NOTE_MAX),
+      admin.actorEmail,
+      now,
+      report.expires_at || null
+    )
+    .run();
+  if (!inserted?.meta?.changes) {
+    return jsonNoStore({ error: "This report is already unlocked for that account.", code: "ALREADY_GRANTED" }, 409);
+  }
+  await preserveReportIds(env, [report.id]);
+  await logAdminAction(request, env, "grant-report", true, admin.actorEmail, `${ownerEmail} ${report.id}`);
+  const row = await db.prepare(`SELECT * FROM report_grants WHERE id = ?`).bind(id).first();
+  return jsonNoStore({ ok: true, grant: grantView(row) });
+}
+
+export async function revokeReportGrant(request, env, params) {
+  const admin = await adminAccessStatus(request, env, "revoke-report-grant");
+  if (!admin.ok) return adminDeniedJson(admin);
+  const db = env.WAITLIST_DB;
+  const now = new Date().toISOString();
+  const grant = await db
+    .prepare(`UPDATE report_grants SET revoked_at = ?, revoked_by = ? WHERE id = ? AND revoked_at IS NULL RETURNING *`)
+    .bind(now, admin.actorEmail, String(params?.id || ""))
+    .first();
+  if (!grant) return jsonNoStore({ error: "No active unlock with that ID." }, 404);
+  if (grant.previous_expires_at && !(await stillProtected(env, grant.report_id))) {
+    const restored =
+      grant.previous_expires_at > now ? grant.previous_expires_at : isoDaysFromNow(REPORT_RETENTION_DAYS);
+    await db
+      .prepare(`UPDATE audit_reports SET expires_at = ?, updated_at = ? WHERE id = ? AND expires_at IS NULL`)
+      .bind(restored, now, grant.report_id)
+      .run();
+  }
+  await logAdminAction(
+    request,
+    env,
+    "revoke-report-grant",
+    true,
+    admin.actorEmail,
+    `${grant.owner_email} ${grant.report_id}`
+  );
+  return jsonNoStore({ ok: true, grant: grantView(grant) });
+}

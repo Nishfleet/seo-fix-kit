@@ -213,6 +213,14 @@
   font-weight: var(--weight-semibold);
 }
 
+.site-nav .site-nav-menu a[aria-current="page"] strong {
+  color: var(--accent);
+}
+
+.site-nav-group:has(a[aria-current="page"]) > .site-nav-trigger {
+  color: var(--ink);
+}
+
 .site-nav-menu span {
   color: var(--ink-muted);
   font-size: var(--text-13);
@@ -820,9 +828,11 @@
   }
 }
 
-/* The home preview hides today's prerendered page until the new one mounts, only while a script runs to mount it. */
+/* The home preview leaves today's prerendered page out of the layout until the new one mounts, only while a script runs
+   to mount it. Out of the layout, not just hidden, so a link to /#get-started can't scroll to the old page's form first
+   and then jump when the new home lands. */
 :root.js[data-boot="new"] #root > .landing {
-  visibility: hidden;
+  display: none;
 }
 
 /* Narrow phones: if a wider fallback font stands in for Inter, the header must still fit. The menu button keeps its name for screen readers but shows only its icon. */

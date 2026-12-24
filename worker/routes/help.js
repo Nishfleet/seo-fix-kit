@@ -222,7 +222,7 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
       ${categories}
       <section class="band">
         <h2>Still stuck?</h2>
-        <p>Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> or use the chat on <a href="${origin}/support">Support</a>. Developers: the <a href="${origin}/docs/api-keys">API</a>, <a href="${origin}/docs/webhooks">webhooks</a> and <a href="${origin}/docs/mcp">MCP server</a> each have their own article.</p>
+        <p>Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> or use the chat on <a href="${origin}/support">Support</a>. Developers: the <a href="${origin}/docs/api-keys">API</a>, <a href="${origin}/docs/webhooks">webhooks</a> and <a href="${origin}/docs/mcp">MCP server</a> each have their own article, and the <a href="${origin}/docs/api">API reference</a> lists every endpoint.</p>
       </section>`,
     structuredData: [
       {

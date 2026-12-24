@@ -209,9 +209,19 @@ async function ltvByChannel(env, timeline, now) {
 
 async function heardAboutAnswers(env) {
   const list = await rows(
-    env.WAITLIST_DB.prepare(`SELECT lower(owner_email) AS owner, source, other_text AS other FROM heard_about`)
+    env.WAITLIST_DB.prepare(
+      `SELECT lower(h.owner_email) AS owner, h.source, h.other_text AS other, l.utm_source, l.utm_campaign
+         FROM heard_about h
+         LEFT JOIN waitlist_leads l ON l.email = h.owner_email`
+    )
   );
-  return list.map((row) => ({ owner: row.owner, source: row.source, other: row.other || "" }));
+  return list.map((row) => ({
+    owner: row.owner,
+    source: row.source,
+    other: row.other || "",
+    utmSource: row.utm_source || "",
+    utmCampaign: row.utm_campaign || ""
+  }));
 }
 
 export async function revenueDigest(env, now = Date.now()) {
