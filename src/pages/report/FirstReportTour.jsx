@@ -8,7 +8,29 @@ import { placeCard, TOUR_STEPS, visibleTarget } from "../../lib/coach-marks.js";
 
 const TOUR = "first-report";
 const STORAGE_KEY = "sfk-tour-first-report";
-export default function FirstReportTour() {
+
+/** @param {Element | null} before @param {{ current: HTMLElement | null } | undefined} heading */
+function returnFocus(before, heading) {
+  const target =
+    before instanceof HTMLElement && before !== document.body && before.isConnected && before.getClientRects().length
+      ? before
+      : heading?.current;
+  target?.focus();
+}
+
+/** @param {KeyboardEvent} event @param {HTMLElement} card */
+function keepTabInside(event, card) {
+  const stops = [...card.querySelectorAll("button:not(:disabled)")];
+  if (!stops.length) return;
+  const at = stops.indexOf(/** @type {Element} */ (document.activeElement));
+  const step = event.shiftKey ? -1 : 1;
+  const next = at === -1 ? (event.shiftKey ? stops.length - 1 : 0) : (at + step + stops.length) % stops.length;
+  event.preventDefault();
+  /** @type {HTMLElement} */ (stops[next]).focus();
+}
+
+/** @param {{ heading?: { current: HTMLElement | null } }} props */
+export default function FirstReportTour({ heading = undefined }) {
   const queryClient = useQueryClient();
   const seenLocally = storageGet(STORAGE_KEY, "local") === "1";
   const tours = useQuery({
@@ -24,6 +46,7 @@ export default function FirstReportTour() {
   const [box, setBox] = useState(null);
   const card = useRef(null);
   const next = useRef(null);
+  const focusBefore = useRef(/** @type {Element | null} */ (null));
   const titleId = useId();
 
   useEffect(() => {
@@ -31,7 +54,9 @@ export default function FirstReportTour() {
     const timer = window.setTimeout(() => {
       if (document.querySelector("dialog[open]")) return;
       const available = TOUR_STEPS.filter((step) => visibleTarget(step.target));
-      if (available.length >= 2) setSteps(available);
+      if (available.length < 2) return;
+      focusBefore.current = document.activeElement;
+      setSteps(available);
     }, 700);
     return () => window.clearTimeout(timer);
   }, [ready]);
@@ -40,12 +65,15 @@ export default function FirstReportTour() {
 
   const finish = useCallback(
     (outcome) => {
+      const active = document.activeElement;
+      if (!active || active === document.body || card.current?.contains(active))
+        returnFocus(focusBefore.current, heading);
       storageSet(STORAGE_KEY, "1", "local");
       setSteps(null);
       queryClient.setQueryData(queryKeys.tours, { ok: true, seen: [TOUR] });
       markTourSeen(TOUR, outcome).catch(() => {});
     },
-    [queryClient]
+    [queryClient, heading]
   );
 
   const measure = useCallback(() => {
@@ -56,7 +84,7 @@ export default function FirstReportTour() {
     const size = card.current.getBoundingClientRect();
     setBox({
       spot: { top: rect.top - 6, left: rect.left - 6, width: rect.width + 12, height: rect.height + 12 },
-      ...placeCard(rect, size, { width: window.innerWidth, height: window.innerHeight })
+      ...placeCard(rect, size, { width: window.innerWidth, height: window.innerHeight }, step.placement)
     });
   }, [step]);
 
@@ -101,7 +129,12 @@ export default function FirstReportTour() {
         finish("skipped");
         return;
       }
-      if (!card.current?.contains(document.activeElement)) return;
+      const inside = card.current?.contains(document.activeElement);
+      if (event.key === "Tab" && card.current && (inside || document.activeElement === document.body)) {
+        keepTabInside(event, card.current);
+        return;
+      }
+      if (!inside) return;
       if (event.key === "ArrowRight") setIndex((current) => Math.min(current + 1, steps.length - 1));
       else if (event.key === "ArrowLeft") setIndex((current) => Math.max(current - 1, 0));
     }

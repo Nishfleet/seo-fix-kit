@@ -270,6 +270,7 @@ export function ReportView({
   const scannedAt = report.scannedAt ? formatStamp(report.scannedAt) : "just now";
   const expiresAt = report.retention?.expiresAt ? formatStamp(report.retention.expiresAt) : "";
   const tabsRef = useRef(null);
+  const headingRef = useRef(null);
   const location = useLocation();
   const insightPanels = [
     searchPerformance?.status === "ready" && (
@@ -793,7 +794,7 @@ export function ReportView({
       {!subView && (
         <header className="report-header">
           <div className="report-header-main">
-            <h1>
+            <h1 ref={headingRef} tabIndex={-1}>
               {newLook ? <HostName host={new URL(report.url).hostname} /> : new URL(report.url).hostname}
               {newLook && pagesScanned > 0 && !reportServedError(report) && (
                 <span className="rnl-h1-pages">
@@ -1054,7 +1055,7 @@ export function ReportView({
       <ServedErrorNotice report={report} />
       {report.id && (
         <Suspense fallback={null}>
-          <FirstReportTour />
+          <FirstReportTour heading={headingRef} />
         </Suspense>
       )}
 
