@@ -1,3 +1,4 @@
+import { aiEngineErrorAlerts } from "../lib/ai-answer-engines.js";
 import { cancelReasonCounts } from "./feedback.js";
 import { supportStats } from "./support.js";
 import { revenueDigest } from "./admin-metrics.js";
@@ -1063,6 +1064,12 @@ async function sendUrgentOpsAlerts(env) {
   const slowApi = await latencyOverBudget(env);
   if (slowApi) conditions.push({ key: "latency-budget", line: slowApi });
   conditions.push(...(await toolOutcomeAlerts(env)));
+  conditions.push(
+    ...(await aiEngineErrorAlerts(env).catch((error) => {
+      console.error("AI engine error alerts failed", error);
+      return [];
+    }))
+  );
   conditions.push(
     ...(await reliabilityAlerts(env).catch((error) => {
       console.error("Reliability alerts failed", error);

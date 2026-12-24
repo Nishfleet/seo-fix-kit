@@ -37,7 +37,8 @@ import {
   configuredEngines,
   engineStatus,
   judgeEngine,
-  recentAnswerCosts
+  recentAnswerCosts,
+  engineFailureText
 } from "../lib/ai-answer-engines.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
@@ -900,7 +901,8 @@ export async function exploreAiVisibility(request, env) {
             : {})
         };
       } catch (caught) {
-        return { engine: engine.key, error: String(caught?.message || "The engine call failed.").slice(0, 200) };
+        console.warn("AI explore answer failed", engine.key, String(caught?.message || "").slice(0, 300));
+        return { engine: engine.key, error: engineFailureText(caught) };
       }
     })
   );

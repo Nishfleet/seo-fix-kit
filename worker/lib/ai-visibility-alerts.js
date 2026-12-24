@@ -1,3 +1,4 @@
+import { logServerError } from "./server-errors.js";
 import robotsParser from "robots-parser";
 import { listPageMentions, pageText } from "../../shared/ai-visibility-depth.js";
 import { extractLinks, salePageLinks, sellsPostsSignals } from "../../shared/backlink-audit.js";
@@ -187,7 +188,7 @@ export async function sendCitationAlerts(env, run, plan, lost, webhookOptions = 
       lost: lost.slice(0, 20).map((row) => ({ ...row, label: sourceLabel(row.source) }))
     },
     webhookOptions
-  ).catch(() => {});
+  ).catch((caught) => logServerError(env, `ai-visibility:webhook:ai_visibility.citation_lost:${run.id}`, caught));
   if (!env.EMAIL || !emailSender(env)) return;
   const preferences = await emailPreferencesFor(env, run.owner_email);
   if (!preferences?.auditEmails) return;
@@ -228,7 +229,7 @@ export async function sendAreaAlerts(env, run, plan, areas, webhookOptions = {},
     "ai_visibility.area_dropped",
     { site: { host, id: run.site_id }, run_id: run.id, areas, ...(visibility ? { visibility } : {}) },
     webhookOptions
-  ).catch(() => {});
+  ).catch((caught) => logServerError(env, `ai-visibility:webhook:ai_visibility.area_dropped:${run.id}`, caught));
   if (!env.EMAIL || !emailSender(env)) return;
   const preferences = await emailPreferencesFor(env, run.owner_email);
   if (!preferences?.auditEmails) return;
@@ -278,7 +279,7 @@ export async function sendSentimentAlerts(env, run, plan, found, webhookOptions 
     "ai_visibility.sentiment_dropped",
     { site: { host, id: run.site_id }, run_id: run.id, sentiment: drop },
     webhookOptions
-  ).catch(() => {});
+  ).catch((caught) => logServerError(env, `ai-visibility:webhook:ai_visibility.sentiment_dropped:${run.id}`, caught));
   if (!env.EMAIL || !emailSender(env)) return;
   const preferences = await emailPreferencesFor(env, run.owner_email);
   if (!preferences?.auditEmails) return;
@@ -340,7 +341,7 @@ export async function sendVisibilityAlerts(env, run, plan, drop, { coveredByArea
           skipWebhook: (row) => webhookEventList(row).includes("ai_visibility.area_dropped")
         }
       : webhookOptions
-  ).catch(() => {});
+  ).catch((caught) => logServerError(env, `ai-visibility:webhook:ai_visibility.dropped:${run.id}`, caught));
   if (coveredByAreas || !env.EMAIL || !emailSender(env)) return;
   const preferences = await emailPreferencesFor(env, run.owner_email);
   if (!preferences?.auditEmails) return;
