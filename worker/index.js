@@ -18,6 +18,7 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerFixDelivery } from "./routers/fix-delivery.js";
 import { register as registerAccess } from "./routers/access.js";
 import { register as registerDeveloperApi } from "./routers/developer-api.js";
 import { register as registerDeveloperApiRead } from "./routers/developer-api-read.js";
@@ -96,9 +97,6 @@ const storeLargeCrawlFrontierChunk = lazy(load_large_crawls, "storeLargeCrawlFro
 
 const load_autopilot = () => import("./routes/autopilot.js");
 const autopilotSettings = lazy(load_autopilot, "autopilotSettings");
-const load_shopify_app = () => import("./routes/shopify-app.js");
-const finishShopifyInstall = lazy(load_shopify_app, "finishShopifyInstall");
-const launchShopifyApp = lazy(load_shopify_app, "launchShopifyApp");
 const load_live_tools = () => import("./routes/live-tools.js");
 const runLiveTool = lazy(load_live_tools, "runLiveTool");
 const load_fan_out = () => import("./routes/fan-out.js");
@@ -108,8 +106,6 @@ const runReportTranslation = lazy(load_report_translation, "runReportTranslation
 const load_ui_translation = () => import("./routes/ui-translation.js");
 const getUiTranslation = lazy(load_ui_translation, "getUiTranslation");
 const listUiLanguages = lazy(load_ui_translation, "listUiLanguages");
-const load_billing = () => import("./routes/billing.js");
-const finishShopifyCharge = lazy(load_billing, "finishShopifyCharge");
 const load_account = () => import("./routes/account.js");
 const account = {
   getAccountSummary: lazy(load_account, "getAccountSummary"),
@@ -127,40 +123,13 @@ const roadmap = {
   showRoadmap: lazy(load_roadmap, "showRoadmap"),
   voteRoadmap: lazy(load_roadmap, "voteRoadmap")
 };
-const load_cms_connect_more = () => import("./routes/cms-connect-more.js");
-const cmsConnectMore = {
-  startHubSpotConnection: lazy(load_cms_connect_more, "startHubSpotConnection"),
-  finishHubSpotConnection: lazy(load_cms_connect_more, "finishHubSpotConnection"),
-  startWixConnection: lazy(load_cms_connect_more, "startWixConnection"),
-  finishWixConnection: lazy(load_cms_connect_more, "finishWixConnection"),
-  connectWithToken: lazy(load_cms_connect_more, "connectWithToken")
-};
 const load_cms_fixes = () => import("./routes/cms-fixes.js");
 const cmsFixes = {
-  listFixConnections: lazy(load_cms_fixes, "listFixConnections"),
-  deleteFixConnection: lazy(load_cms_fixes, "deleteFixConnection"),
-  getUninstallCheck: lazy(load_cms_fixes, "getUninstallCheck"),
-  revertAllFixes: lazy(load_cms_fixes, "revertAllFixes"),
-  startWordPressConnection: lazy(load_cms_fixes, "startWordPressConnection"),
-  finishWordPressConnection: lazy(load_cms_fixes, "finishWordPressConnection"),
-  startShopifyConnection: lazy(load_cms_fixes, "startShopifyConnection"),
-  finishShopifyConnection: lazy(load_cms_fixes, "finishShopifyConnection"),
-  startWebflowConnection: lazy(load_cms_fixes, "startWebflowConnection"),
-  finishWebflowConnection: lazy(load_cms_fixes, "finishWebflowConnection"),
   downloadWordPressPlugin: lazy(load_cms_fixes, "downloadWordPressPlugin"),
-  wordPressPluginUpdateInfo: lazy(load_cms_fixes, "wordPressPluginUpdateInfo"),
-  getCmsFixes: lazy(load_cms_fixes, "getCmsFixes"),
-  previewCmsFixes: lazy(load_cms_fixes, "previewCmsFixes"),
-  applyCmsFixes: lazy(load_cms_fixes, "applyCmsFixes"),
-  rollbackCmsFix: lazy(load_cms_fixes, "rollbackCmsFix"),
-  verifyCmsFix: lazy(load_cms_fixes, "verifyCmsFix")
+  wordPressPluginUpdateInfo: lazy(load_cms_fixes, "wordPressPluginUpdateInfo")
 };
 const load_wordpress_site = () => import("./routes/wordpress-site.js");
 const wordpressSite = {
-  getWordPressSite: lazy(load_wordpress_site, "getWordPressSite"),
-  saveWordPressRedirects: lazy(load_wordpress_site, "saveWordPressRedirects"),
-  saveWordPressSiteSchema: lazy(load_wordpress_site, "saveWordPressSiteSchema"),
-  saveWordPressSettings: lazy(load_wordpress_site, "saveWordPressSettings"),
   getWordPressDashboard: lazy(load_wordpress_site, "getWordPressDashboard")
 };
 const load_audit_widget = () => import("./routes/audit-widget.js");
@@ -206,10 +175,6 @@ const integrations = {
 };
 const load_deploy_hooks = () => import("./routes/deploy-hooks.js");
 const deployHooks = {
-  getDeployHook: lazy(load_deploy_hooks, "getDeployHook"),
-  createDeployHook: lazy(load_deploy_hooks, "createDeployHook"),
-  saveDeploySecret: lazy(load_deploy_hooks, "saveDeploySecret"),
-  deleteDeployHook: lazy(load_deploy_hooks, "deleteDeployHook"),
   receiveDeployHook: lazy(load_deploy_hooks, "receiveDeployHook")
 };
 const load_review_requests = () => import("./routes/review-requests.js");
@@ -606,43 +571,13 @@ app.get("/roadmap", (c) => {
   return roadmap.showRoadmap(c.req.raw, c.env, look);
 });
 app.post("/roadmap/:id/vote", paramRoute(roadmap.voteRoadmap));
-app.get("/api/fix-connections", route(cmsFixes.listFixConnections));
-app.delete("/api/fix-connections/:id", paramRoute(cmsFixes.deleteFixConnection));
-app.get("/api/fix-connections/:id/uninstall-check", paramRoute(cmsFixes.getUninstallCheck));
-app.post("/api/fix-connections/:id/revert-all", paramRoute(cmsFixes.revertAllFixes));
-app.post("/api/fix-connections/wordpress/start", route(cmsFixes.startWordPressConnection));
-app.get("/api/fix-connections/wordpress/callback", route(cmsFixes.finishWordPressConnection));
-app.post("/api/fix-connections/shopify/start", route(cmsFixes.startShopifyConnection));
-app.get("/api/fix-connections/shopify/callback", route(cmsFixes.finishShopifyConnection));
-app.post("/api/fix-connections/webflow/start", route(cmsFixes.startWebflowConnection));
-app.get("/api/fix-connections/webflow/callback", route(cmsFixes.finishWebflowConnection));
-app.post("/api/fix-connections/hubspot/start", route(cmsConnectMore.startHubSpotConnection));
-app.get("/api/fix-connections/hubspot/callback", route(cmsConnectMore.finishHubSpotConnection));
-app.post("/api/fix-connections/wix/start", route(cmsConnectMore.startWixConnection));
-app.get("/api/fix-connections/wix/callback", route(cmsConnectMore.finishWixConnection));
-app.post("/api/fix-connections/:provider/token", paramRoute(cmsConnectMore.connectWithToken));
-app.get("/shopify", route(launchShopifyApp));
-app.get("/api/shopify/callback", route(finishShopifyInstall));
-app.get("/api/shopify/billing/return", route(finishShopifyCharge));
+registerFixDelivery(app);
 app.get("/downloads/seo-fix-kit-connector.zip", route(cmsFixes.downloadWordPressPlugin));
 app.get("/downloads/seo-fix-kit-connector.json", route(cmsFixes.wordPressPluginUpdateInfo));
-app.get("/api/reports/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
 app.on(["GET", "PUT"], "/api/reports/:id/autopilot", paramRoute(autopilotSettings));
-app.get("/api/reports/:id/wordpress-site", paramRoute(wordpressSite.getWordPressSite));
-app.post("/api/reports/:id/wordpress-site/redirects", paramRoute(wordpressSite.saveWordPressRedirects));
-app.post("/api/reports/:id/wordpress-site/schema", paramRoute(wordpressSite.saveWordPressSiteSchema));
-app.post("/api/reports/:id/wordpress-site/settings", paramRoute(wordpressSite.saveWordPressSettings));
 app.get("/api/wordpress/dashboard", (c) => wordpressSite.getWordPressDashboard(c.req.raw, c.env));
 app.get("/api/feeds/:token/:view", paramRoute(integrations.serveReportFeed));
-app.get("/api/reports/:id/deploy-hook", paramRoute(deployHooks.getDeployHook));
-app.post("/api/reports/:id/deploy-hook", paramRoute(deployHooks.createDeployHook));
-app.put("/api/reports/:id/deploy-hook/secret", paramRoute(deployHooks.saveDeploySecret));
-app.delete("/api/reports/:id/deploy-hook", paramRoute(deployHooks.deleteDeployHook));
 app.post("/api/hooks/deploy/:token", paramRoute(deployHooks.receiveDeployHook));
-app.post("/api/reports/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
-app.post("/api/reports/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
-app.post("/api/reports/:id/cms-fixes/:applicationId/rollback", paramRoute(cmsFixes.rollbackCmsFix));
-app.post("/api/reports/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes.verifyCmsFix));
 app.get("/badge/:file{[a-f0-9]+\\.svg}", badgeRoute(badges.serveBadgeSvg));
 app.get("/score/:id/card.png", badgeRoute(badges.serveScoreCard));
 app.get("/og/card.png", async (c) => (await import("./routes/og-cards.js")).serveOgCard(c.req.raw, c.env, originOf(c)));
