@@ -244,7 +244,7 @@ export function SitesListNew({
             />
           ) : (
             <div className="nl-table-wrap">
-              <table className="nl-table nl-sites-table">
+              <table aria-label="Sites" className="nl-table nl-sites-table">
                 <colgroup>
                   <col />
                   <col className="nl-sites-col-num" />
