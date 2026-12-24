@@ -1,0 +1,107 @@
+import { expect, test } from "./fixtures.mjs";
+
+const LONG_WORD = "a".repeat(272);
+
+for (const slug of ["serp-preview", "meta-tags"]) {
+  test(`the ${slug} search preview stays inside its panel with a long unbroken title and address`, async ({ page }) => {
+    await page.goto(`/tools/${slug}?look=new`);
+    await page.locator("#tool-title").fill(LONG_WORD);
+    await page.locator("#tool-url").fill(`https://${LONG_WORD}.com/${LONG_WORD}`);
+    for (const width of [320, 390, 820, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(page.locator("figure.serp-desktop .serp-title")).toContainText("aaaa");
+      const edges = await page.evaluate(() => {
+        const panel = document.querySelector(".tool-output-panel").getBoundingClientRect().right;
+        const parts = [...document.querySelectorAll("figure.serp, figure.serp *")];
+        return { panel, widest: Math.max(...parts.map((part) => part.getBoundingClientRect().right)) };
+      });
+      expect(edges.widest, `${width}px`).toBeLessThanOrEqual(edges.panel);
+    }
+  });
+}
+
+test("a live tool explains an over-long address under the field in plain words", async ({ page }) => {
+  let sent = false;
+  await page.route("**/api/tools/live", (route) => {
+    sent = true;
+    return route.continue();
+  });
+  await page.goto("/tools/redirect-checker?look=new");
+  await page.getByLabel("Page URL").fill(`https://shop.example/${"a".repeat(2100)}`);
+  await page.locator("[data-tool-run]").click();
+  const error = page.locator(".tool-field-error");
+  await expect(error).toHaveText("That address is too long. Use a URL of 2,048 characters or fewer.");
+  await expect(page.getByLabel("Page URL")).toHaveAttribute("aria-describedby", await error.getAttribute("id"));
+  expect(sent).toBe(false);
+});
+
+test("the page check shows an address error between the field and the button, as the tools do", async ({ page }) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/check?look=new");
+    await page.locator("#check-button").click();
+    const error = page.locator("#url-field-error");
+    await expect(error).toBeVisible();
+    await expect(page.locator("#url-input")).toHaveAttribute("aria-describedby", "url-field-error");
+    const [input, box, button] = await Promise.all([
+      page.locator("#url-input").boundingBox(),
+      error.boundingBox(),
+      page.locator("#check-button").boundingBox()
+    ]);
+    expect(box.y, `${width}px: under the field`).toBeGreaterThanOrEqual(input.y + input.height);
+    expect(box.x, `${width}px: lined up with the field`).toBeCloseTo(input.x, 0);
+    if (width < 761) expect(box.y + box.height, "above the button").toBeLessThanOrEqual(button.y);
+    else expect(button.y, "the button stays level with the field").toBeCloseTo(input.y, 0);
+  }
+});
+
+test("without JavaScript the page check and the live tools say the check needs it", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  const page = await context.newPage();
+  for (const look of ["new", "old"]) {
+    await page.goto(`/?look=${look}`);
+    await page.goto("/check?url=example.com");
+    await expect(page.locator("#check-form .no-script-note")).toHaveText(/needs JavaScript/);
+    await expect(page.locator("#check-form .no-script-note")).toBeVisible();
+    await page.goto("/tools/indexability-checker");
+    await expect(page.locator("[data-tool-form] .no-script-note")).toBeVisible();
+  }
+  await context.close();
+});
+
+test("a sign-up link to the home form puts the cursor in the email field in the current look", async ({ page }) => {
+  await page.goto("/?look=old");
+  await page.goto("/pricing");
+  await page.getByRole("link", { name: "Audit your site free" }).first().click();
+  await expect(page).toHaveURL(/\/#get-started$/);
+  await expect(page.locator("#email")).toBeFocused();
+  await expect(page.locator("#email")).toBeInViewport();
+});
+
+test("the chat panel shows a missing question under the question field", async ({ page, isMobile }) => {
+  test.skip(isMobile, "the chat button shows on wide screens");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/pricing?look=old");
+  await page.waitForFunction(() => document.querySelector("#sfk-chat .sfk-chat-toggle"));
+  await page.locator("#sfk-chat .sfk-chat-toggle").click();
+  await page.locator("#sfk-chat").getByRole("button", { name: "Send" }).click();
+  const question = page.locator("#sfk-chat-message");
+  const error = page.locator("#sfk-chat-message-error");
+  await expect(error).toHaveText("Write your question first.");
+  await expect(question).toBeFocused();
+  await expect(question).toHaveAttribute("aria-invalid", "true");
+  await expect(question).toHaveAttribute("aria-describedby", "sfk-chat-message-error");
+  const [field, box, email] = await Promise.all([
+    question.boundingBox(),
+    error.boundingBox(),
+    page.locator("#sfk-chat-email").boundingBox()
+  ]);
+  expect(box.y).toBeGreaterThanOrEqual(field.y + field.height);
+  expect(box.y + box.height).toBeLessThanOrEqual(email.y);
+  await question.fill("How do I verify my site?");
+  await expect(error).toBeHidden();
+  await expect(question).not.toHaveAttribute("aria-invalid", "true");
+  await page.locator("#sfk-chat").getByRole("button", { name: "Send" }).click();
+  await expect(page.locator("#sfk-chat-email-error")).toHaveText("Enter your email so we can reply.");
+  await expect(page.locator("#sfk-chat-email")).toBeFocused();
+});

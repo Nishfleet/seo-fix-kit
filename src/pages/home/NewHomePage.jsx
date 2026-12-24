@@ -128,10 +128,7 @@ export function NewHomePage() {
       if (!anchor) return;
       const form = anchor.id === "get-started";
       if (event && !form) return;
-      requestAnimationFrame(() => {
-        (form ? document.getElementById("final-title") || anchor : anchor).scrollIntoView();
-        if (form) document.getElementById("email")?.focus({ preventScroll: true });
-      });
+      requestAnimationFrame(() => (form ? document.getElementById("final-title") || anchor : anchor).scrollIntoView());
     };
     land();
     window.addEventListener("hashchange", land);

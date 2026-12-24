@@ -129,3 +129,17 @@ export function formatResourceUrl(value = "") {
     return String(value || "unknown");
   }
 }
+
+export function formatResourceEvidence(resources = []) {
+  const shown = resources.slice(0, 5).map((resource) => {
+    const status = resource.status || resourceErrorText(resource.error);
+    const destination =
+      resource.redirected && resource.finalUrl && resource.finalUrl !== resource.url
+        ? ` -> ${formatResourceUrl(resource.finalUrl)}`
+        : "";
+    const size = resource.contentLength ? ` (${formatBytes(resource.contentLength)})` : "";
+    return `${formatResourceUrl(resource.url)} returned ${status}${destination}${size}`;
+  });
+  const extra = resources.length > shown.length ? `; ${resources.length - shown.length} more` : "";
+  return `${shown.join("; ")}${extra}.`;
+}

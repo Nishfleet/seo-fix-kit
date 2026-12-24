@@ -29,6 +29,7 @@ import { body, parseJsonBody, z } from "../lib/validation.js";
 import { selfHosts } from "../lib/self-fetch.js";
 import { recordToolOutcome } from "../lib/tool-outcomes.js";
 import { escapeHtml } from "../../shared/html.js";
+import { PUBLIC_URL_MAX_LENGTH, urlTooLongMessage } from "../../shared/public-check/url.js";
 import { ogCardUrl } from "./og-cards.js";
 import {
   checkExampleHtml,
@@ -113,6 +114,7 @@ export async function friendlyCheckError(raw, { env = null, where = "check", fal
 }
 
 export function validatePublicCheckUrl(input) {
+  if (String(input ?? "").trim().length > PUBLIC_URL_MAX_LENGTH) return { ok: false, error: urlTooLongMessage() };
   let url;
   try {
     url = normalizeUrl(input);
@@ -514,6 +516,7 @@ const CHECK_NOTE =
 const CHECK_NOTE_SHORT = "Public pages only, one at a time.";
 const CHECK_LIMITS_FAQ = { q: "Are there limits on how often I can check?", a: CHECK_NOTE };
 const URL_FIELD_ERROR = `<p class="field-error" id="url-field-error" role="alert" hidden></p>`;
+const URL_INPUT = `<input class="field" id="url-input" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://example.com/about" required />`;
 
 const checkFaq = (teaser) => [
   {
@@ -729,10 +732,11 @@ export function checkHtml(origin, { teaser = false, newLook = false } = {}) {
       <form class="check-form" id="check-form" aria-label="One-page URL check"${newLook ? ' data-inline="1" novalidate' : ""}>
         <label for="url-input">Public page URL</label>
         <div class="row">
-          <input class="field" id="url-input" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://example.com/about" required />
+          ${newLook ? `<div class="check-field">${URL_INPUT}${URL_FIELD_ERROR}</div>` : URL_INPUT}
           <button class="btn btn-primary" id="check-button" type="submit">Check this page</button>
-        </div>${newLook ? URL_FIELD_ERROR : ""}
+        </div>
         ${newLook ? `<p class="form-note" data-short="true">${CHECK_NOTE_SHORT}</p>` : `<p class="form-note">${CHECK_NOTE}</p>`}
+        <noscript><p class="form-note no-script-note">The check runs in your browser, so it needs JavaScript. Turn JavaScript on, then press Check this page.</p></noscript>
       </form>
       <p class="sr-only" id="check-live" role="status" aria-live="polite"></p>
       <section class="result" id="result"></section>

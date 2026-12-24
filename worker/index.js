@@ -18,6 +18,7 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerIntegrations } from "./routers/integrations.js";
 import { register as registerBilling } from "./routers/billing.js";
 import {
   register as registerPublicPages,
@@ -31,6 +32,7 @@ import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
 import {
   isSignedOutShell,
+  wantsDrawnSignIn,
   shellWithSummary,
   STREAMED_PAGES,
   wantsInlineSummary,
@@ -255,16 +257,6 @@ const badges = {
   serveScoreCard: lazy(load_badges, "serveScoreCard"),
   showScorePage: lazy(load_badges, "showScorePage")
 };
-const load_google = () => import("./routes/google.js");
-const google = {
-  getGoogleStatus: lazy(load_google, "getGoogleStatus"),
-  startGoogleConnect: lazy(load_google, "startGoogleConnect"),
-  finishGoogleConnect: lazy(load_google, "finishGoogleConnect"),
-  getGoogleProperties: lazy(load_google, "getGoogleProperties"),
-  getGooglePlatforms: lazy(load_google, "getGooglePlatforms"),
-  saveGoogleSiteLink: lazy(load_google, "saveGoogleSiteLink"),
-  deleteGoogleConnection: lazy(load_google, "deleteGoogleConnection")
-};
 const load_roadmap = () => import("./routes/roadmap.js");
 const roadmap = {
   listRoadmapAdmin: lazy(load_roadmap, "listRoadmapAdmin"),
@@ -274,33 +266,10 @@ const roadmap = {
   showRoadmap: lazy(load_roadmap, "showRoadmap"),
   voteRoadmap: lazy(load_roadmap, "voteRoadmap")
 };
-const load_bing_webmaster = () => import("./routes/bing-webmaster.js");
-const bingWebmaster = {
-  getBingWebmasterStatus: lazy(load_bing_webmaster, "getBingWebmasterStatus"),
-  saveBingWebmasterKey: lazy(load_bing_webmaster, "saveBingWebmasterKey"),
-  deleteBingWebmasterConnection: lazy(load_bing_webmaster, "deleteBingWebmasterConnection")
-};
-const load_microsoft_ads = () => import("./routes/microsoft-ads.js");
-const microsoftAds = {
-  getMicrosoftAdsStatus: lazy(load_microsoft_ads, "getMicrosoftAdsStatus"),
-  startMicrosoftAdsConnect: lazy(load_microsoft_ads, "startMicrosoftAdsConnect"),
-  finishMicrosoftAdsConnect: lazy(load_microsoft_ads, "finishMicrosoftAdsConnect"),
-  deleteMicrosoftAdsConnection: lazy(load_microsoft_ads, "deleteMicrosoftAdsConnection")
-};
-const load_openai_ads = () => import("./routes/openai-ads.js");
-const openaiAds = {
-  getOpenaiAdsStatus: lazy(load_openai_ads, "getOpenaiAdsStatus"),
-  saveOpenaiAdsKey: lazy(load_openai_ads, "saveOpenaiAdsKey"),
-  deleteOpenaiAdsKey: lazy(load_openai_ads, "deleteOpenaiAdsKey")
-};
 const load_github = () => import("./routes/github.js");
 const github = {
   listFixPullRequests: lazy(load_github, "listFixPullRequests"),
-  createFixPullRequest: lazy(load_github, "createFixPullRequest"),
-  getGitHubConnection: lazy(load_github, "getGitHubConnection"),
-  startGitHubConnect: lazy(load_github, "startGitHubConnect"),
-  finishGitHubConnect: lazy(load_github, "finishGitHubConnect"),
-  disconnectGitHub: lazy(load_github, "disconnectGitHub")
+  createFixPullRequest: lazy(load_github, "createFixPullRequest")
 };
 const load_gitlab = () => import("./routes/gitlab.js");
 const gitlab = {
@@ -309,12 +278,6 @@ const gitlab = {
 };
 const load_channels = () => import("./routes/channels.js");
 const channels = {
-  getChannels: lazy(load_channels, "getChannels"),
-  startChannelConnect: lazy(load_channels, "startChannelConnect"),
-  disconnectChannel: lazy(load_channels, "disconnectChannel"),
-  finishChannelConnect: lazy(load_channels, "finishChannelConnect"),
-  getEtsyAudit: lazy(load_channels, "getEtsyAudit"),
-  getAmazonAudit: lazy(load_channels, "getAmazonAudit"),
   getPinterestPages: lazy(load_channels, "getPinterestPages"),
   getYouTubeChannel: lazy(load_channels, "getYouTubeChannel")
 };
@@ -448,13 +411,6 @@ const load_social_leads = () => import("./routes/social-leads.js");
 const socialLeads = lazy(load_social_leads, "socialLeads");
 const load_bulk = () => import("./routes/bulk.js");
 const bulk = { bulkUpdate: lazy(load_bulk, "bulkUpdate") };
-const load_push = () => import("./routes/push.js");
-const push = {
-  getPushSettings: lazy(load_push, "getPushSettings"),
-  savePushSubscription: lazy(load_push, "savePushSubscription"),
-  deletePushSubscription: lazy(load_push, "deletePushSubscription"),
-  testPush: lazy(load_push, "testPush")
-};
 const load_comments = () => import("./routes/comments.js");
 const comments = {
   listComments: lazy(load_comments, "listComments"),
@@ -653,11 +609,6 @@ const siteSettings = {
 };
 const load_callrail = () => import("./routes/callrail.js");
 const callrail = {
-  getCallRail: lazy(load_callrail, "getCallRail"),
-  checkCallRail: lazy(load_callrail, "checkCallRail"),
-  saveCallRail: lazy(load_callrail, "saveCallRail"),
-  syncCallRailNow: lazy(load_callrail, "syncCallRailNow"),
-  deleteCallRail: lazy(load_callrail, "deleteCallRail"),
   reportCallRail: lazy(load_callrail, "reportCallRail")
 };
 const load_integrations = () => import("./routes/integrations.js");
@@ -671,19 +622,6 @@ const integrations = {
   revokeReportFeed: lazy(load_integrations, "revokeReportFeed"),
   serveReportFeed: lazy(load_integrations, "serveReportFeed")
 };
-const load_analytics_sources = () => import("./routes/analytics-sources.js");
-const analyticsSources = {
-  listSources: lazy(load_analytics_sources, "listSources"),
-  saveSource: lazy(load_analytics_sources, "saveSource"),
-  deleteSource: lazy(load_analytics_sources, "deleteSource")
-};
-const load_bigquery = () => import("./routes/bigquery.js");
-const bigquery = {
-  getBigQueryExport: lazy(load_bigquery, "getBigQueryExport"),
-  saveBigQueryExport: lazy(load_bigquery, "saveBigQueryExport"),
-  deleteBigQueryExport: lazy(load_bigquery, "deleteBigQueryExport"),
-  exportBigQueryNow: lazy(load_bigquery, "exportBigQueryNow")
-};
 const load_deploy_hooks = () => import("./routes/deploy-hooks.js");
 const deployHooks = {
   getDeployHook: lazy(load_deploy_hooks, "getDeployHook"),
@@ -691,16 +629,6 @@ const deployHooks = {
   saveDeploySecret: lazy(load_deploy_hooks, "saveDeploySecret"),
   deleteDeployHook: lazy(load_deploy_hooks, "deleteDeployHook"),
   receiveDeployHook: lazy(load_deploy_hooks, "receiveDeployHook")
-};
-const load_gohighlevel = () => import("./routes/gohighlevel.js");
-const highLevel = {
-  getHighLevel: lazy(load_gohighlevel, "getHighLevel"),
-  startHighLevelConnect: lazy(load_gohighlevel, "startHighLevelConnect"),
-  finishHighLevelConnect: lazy(load_gohighlevel, "finishHighLevelConnect"),
-  listHighLevelPipelines: lazy(load_gohighlevel, "listHighLevelPipelines"),
-  saveHighLevelLocation: lazy(load_gohighlevel, "saveHighLevelLocation"),
-  pushHighLevelSummary: lazy(load_gohighlevel, "pushHighLevelSummary"),
-  deleteHighLevelLocation: lazy(load_gohighlevel, "deleteHighLevelLocation")
 };
 const load_link_opportunities = () => import("./routes/link-opportunities.js");
 const linkOpportunities = {
@@ -792,12 +720,6 @@ const reviewRequests = {
 };
 const load_review_sources = () => import("./routes/review-sources.js");
 const reviewSources = {
-  startFacebookConnect: lazy(load_review_sources, "startFacebookConnect"),
-  finishFacebookConnect: lazy(load_review_sources, "finishFacebookConnect"),
-  removeFacebook: lazy(load_review_sources, "removeFacebook"),
-  startTrustpilotConnect: lazy(load_review_sources, "startTrustpilotConnect"),
-  finishTrustpilotConnect: lazy(load_review_sources, "finishTrustpilotConnect"),
-  removeTrustpilot: lazy(load_review_sources, "removeTrustpilot"),
   getReportReviewSources: lazy(load_review_sources, "getReportReviewSources"),
   putReportReviewSource: lazy(load_review_sources, "putReportReviewSource"),
   replyReportSourceReview: lazy(load_review_sources, "replyReportSourceReview"),
@@ -1218,35 +1140,13 @@ app.get("/api/sites/:host/segments", route(siteSegments.getSiteSegments));
 app.put("/api/sites/:host/segments", route(siteSegments.putSiteSegments));
 app.get("/api/sites/:host/profile", route(siteProfile.getSiteProfile));
 app.put("/api/sites/:host/profile", route(siteProfile.putSiteProfile));
-app.get("/api/google", route(google.getGoogleStatus));
-app.post("/api/google/connect", route(google.startGoogleConnect));
-app.get("/api/google/callback", route(google.finishGoogleConnect));
-app.get("/api/google/properties", route(google.getGoogleProperties));
-app.get("/api/google/platforms", route(google.getGooglePlatforms));
-app.put("/api/google/sites", route(google.saveGoogleSiteLink));
-app.delete("/api/google", route(google.deleteGoogleConnection));
-app.get("/api/bing-webmaster", route(bingWebmaster.getBingWebmasterStatus));
-app.put("/api/bing-webmaster", route(bingWebmaster.saveBingWebmasterKey));
-app.delete("/api/bing-webmaster", route(bingWebmaster.deleteBingWebmasterConnection));
-app.get("/api/microsoft-ads", route(microsoftAds.getMicrosoftAdsStatus));
-app.post("/api/microsoft-ads/connect", route(microsoftAds.startMicrosoftAdsConnect));
-app.get("/api/microsoft-ads/callback", route(microsoftAds.finishMicrosoftAdsConnect));
-app.delete("/api/microsoft-ads", route(microsoftAds.deleteMicrosoftAdsConnection));
-app.get("/api/openai-ads", route(openaiAds.getOpenaiAdsStatus));
-app.put("/api/openai-ads", route(openaiAds.saveOpenaiAdsKey));
-app.delete("/api/openai-ads", route(openaiAds.deleteOpenaiAdsKey));
+registerIntegrations(app);
 app.get("/api/outreach/mailbox", route(outreachMail.getMailbox));
 app.post("/api/outreach/mailbox/connect", route(outreachMail.startMailboxConnect));
 app.get("/api/outreach/mailbox/callback", route(outreachMail.finishMailboxConnect));
 app.delete("/api/outreach/mailbox", route(outreachMail.disconnectMailbox));
 app.put("/api/review-requests/sms", route(reviewRequests.saveSmsSender));
 app.delete("/api/review-requests/sms", route(reviewRequests.removeSmsSender));
-app.post("/api/review-sources/facebook/connect", route(reviewSources.startFacebookConnect));
-app.get("/api/review-sources/facebook/callback", route(reviewSources.finishFacebookConnect));
-app.delete("/api/review-sources/facebook", route(reviewSources.removeFacebook));
-app.post("/api/review-sources/trustpilot/connect", route(reviewSources.startTrustpilotConnect));
-app.get("/api/review-sources/trustpilot/callback", route(reviewSources.finishTrustpilotConnect));
-app.delete("/api/review-sources/trustpilot", route(reviewSources.removeTrustpilot));
 app.post("/api/outreach/templates", route(outreachMail.writeTemplate));
 app.delete("/api/outreach/templates/:id", route(outreachMail.removeTemplate));
 app.get("/api/outreach/do-not-contact", route(doNotContact.getDoNotContact));
@@ -1305,10 +1205,6 @@ app.post("/api/report-domains", route(shares.createReportDomain));
 app.post("/api/report-domains/:id/verify", route(shares.verifyReportDomain));
 app.delete("/api/report-domains/:id", route(shares.revokeReportDomain));
 
-app.get("/api/push", route(push.getPushSettings));
-app.post("/api/push/subscriptions", route(push.savePushSubscription));
-app.post("/api/push/subscriptions/delete", route(push.deletePushSubscription));
-app.post("/api/push/test", route(push.testPush));
 app.get("/api/saved-views", route(savedViews.listSavedViews));
 app.post("/api/saved-views", route(savedViews.createSavedView));
 app.delete("/api/saved-views/:id", route(savedViews.deleteSavedView));
@@ -1807,10 +1703,6 @@ app.get("/api/reports/:id/fix-kit", badgeRoute(getFixKit));
 app.get("/api/reports/:id/fix-kit.zip", badgeRoute(downloadFixKit));
 app.get("/api/reports/:id/github-pr", badgeRoute(github.listFixPullRequests));
 app.post("/api/reports/:id/github-pr", badgeRoute(github.createFixPullRequest));
-app.get("/api/github", route(github.getGitHubConnection));
-app.post("/api/github/connect", route(github.startGitHubConnect));
-app.get("/api/github/callback", route(github.finishGitHubConnect));
-app.delete("/api/github", route(github.disconnectGitHub));
 app.post("/api/reports/:id/badge", badgeRoute(badges.createScoreBadge));
 app.delete("/api/badges/:id", badgeRoute(badges.revokeScoreBadge));
 for (const path of ["/api/extension/page", "/api/extension/fixes/:id", "/api/extension/recheck"]) {
@@ -1880,16 +1772,6 @@ app.put("/api/reports/:id/goals", paramRoute(proof.saveGoal));
 app.post("/api/reports/:id/split-tests", paramRoute(proof.startSplitTest));
 app.post("/api/reports/:id/split-tests/:testId/end", paramRoute(proof.endSplitTest));
 app.post("/api/reports/:id/assistant", paramRoute(aiFixes.askReportAssistant));
-app.get("/api/analytics-sources", route(analyticsSources.listSources));
-app.put("/api/analytics-sources", route(analyticsSources.saveSource));
-app.delete("/api/analytics-sources/:host", paramRoute(analyticsSources.deleteSource));
-app.get("/api/gohighlevel", route(highLevel.getHighLevel));
-app.post("/api/gohighlevel/connect", route(highLevel.startHighLevelConnect));
-app.get("/api/gohighlevel/callback", route(highLevel.finishHighLevelConnect));
-app.get("/api/gohighlevel/locations/:locationId/pipelines", paramRoute(highLevel.listHighLevelPipelines));
-app.put("/api/gohighlevel/locations/:locationId", paramRoute(highLevel.saveHighLevelLocation));
-app.post("/api/gohighlevel/locations/:locationId/summary", paramRoute(highLevel.pushHighLevelSummary));
-app.delete("/api/gohighlevel/locations/:locationId", paramRoute(highLevel.deleteHighLevelLocation));
 app.get("/api/trackers", route(integrations.listTrackers));
 app.post("/api/trackers", route(integrations.saveTracker));
 app.delete("/api/trackers/:provider", paramRoute(integrations.deleteTracker));
@@ -1898,28 +1780,13 @@ app.post("/api/reports/:id/tracker-push", paramRoute(integrations.pushToTracker)
 app.post("/api/reports/:id/feed", paramRoute(integrations.createReportFeed));
 app.delete("/api/reports/:id/feed", paramRoute(integrations.revokeReportFeed));
 app.get("/api/feeds/:token/:view", paramRoute(integrations.serveReportFeed));
-app.get("/api/callrail", route(callrail.getCallRail));
-app.post("/api/callrail/check", route(callrail.checkCallRail));
-app.post("/api/callrail", route(callrail.saveCallRail));
-app.post("/api/callrail/sync", route(callrail.syncCallRailNow));
-app.delete("/api/callrail", route(callrail.deleteCallRail));
 app.get("/api/reports/:id/callrail", paramRoute(callrail.reportCallRail));
 app.get("/api/reports/:id/clarity", paramRoute(clarity.getReportClarity));
 app.post("/api/reports/:id/clarity", paramRoute(clarity.connectReportClarity));
 app.post("/api/reports/:id/clarity/sync", paramRoute(clarity.syncReportClarity));
 app.delete("/api/reports/:id/clarity", paramRoute(clarity.deleteReportClarity));
-app.get("/api/bigquery", route(bigquery.getBigQueryExport));
-app.post("/api/bigquery", route(bigquery.saveBigQueryExport));
-app.delete("/api/bigquery", route(bigquery.deleteBigQueryExport));
-app.post("/api/bigquery/export", route(bigquery.exportBigQueryNow));
 app.get("/api/reports/:id/gitlab-mr", paramRoute(gitlab.listGitLabMergeRequests));
 app.post("/api/reports/:id/gitlab-mr", paramRoute(gitlab.createGitLabMergeRequest));
-app.get("/api/channels", route(channels.getChannels));
-app.post("/api/channels/:provider/connect", paramRoute(channels.startChannelConnect));
-app.delete("/api/channels/:provider", paramRoute(channels.disconnectChannel));
-app.get("/api/connect/:provider/callback", paramRoute(channels.finishChannelConnect));
-app.get("/api/channels/etsy/audit", paramRoute(channels.getEtsyAudit));
-app.get("/api/channels/amazon/audit", paramRoute(channels.getAmazonAudit));
 app.get("/api/reports/:id/channels/pinterest", paramRoute(channels.getPinterestPages));
 app.get("/api/reports/:id/channels/youtube", paramRoute(channels.getYouTubeChannel));
 app.get("/api/reports/:id/deploy-hook", paramRoute(deployHooks.getDeployHook));
@@ -2070,8 +1937,11 @@ async function pendingConnectApp(c) {
 }
 
 async function betaShell(c) {
-  const shell = c.env.ASSETS.fetch(new Request(new URL("/beta-shell", c.req.url), c.req.raw));
+  const fetchShell = (path) => c.env.ASSETS.fetch(new Request(new URL(path, c.req.url), c.req.raw));
+  const drawn = wantsDrawnSignIn(c.req.raw, null);
+  let shell = fetchShell(drawn ? "/beta-signin" : "/beta-shell");
   const connectingApp = await pendingConnectApp(c);
+  if (drawn && connectingApp !== null) shell = fetchShell("/beta-shell");
   const named = (html) => (connectingApp === null ? html : withPendingConnect(html, connectingApp));
   if (!wantsInlineSummary(c.req.raw)) {
     const signedOut = isSignedOutShell(c.req.raw);

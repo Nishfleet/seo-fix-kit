@@ -169,7 +169,7 @@ const P75 = (metric) => {
 
 async function cruxFor(env, fetcher, url) {
   const key = cruxKey(env);
-  if (!key) return { reason: "Real-user data lookups are switched off right now. Try again later." };
+  if (!key) return { off: true, reason: "Real-user data lookups are switched off right now. Try again later." };
   for (const [scope, body] of [
     ["page", { url }],
     ["origin", { origin: new URL(url).origin }]

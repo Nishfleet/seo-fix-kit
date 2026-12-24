@@ -237,7 +237,7 @@ export function aiCrawlerCheck(_values, _measure, data) {
   if (words < 120 && !data.botWall)
     notes.push(
       warn(
-        `The raw HTML has only ${words} words. Most AI crawlers skip JavaScript, so content added by scripts is invisible to them.`
+        `${words ? `The raw HTML has only ${words} word${words === 1 ? "" : "s"}.` : "The raw HTML has no words."} Most AI crawlers skip JavaScript, so content added by scripts is invisible to them.`
       )
     );
   if (!data.robotsTxt) notes.push(info("No robots.txt found, so every crawler is allowed by default."));
@@ -292,6 +292,7 @@ export function vitalsCheck(_values, _measure, data) {
   if (!data) return waiting("look up its real-user Core Web Vitals");
   if (data.error || data.botWall) return failed(data);
   const crux = data.crux;
+  if (crux?.off) return result({ notes: [limitReached(crux.reason)], checked: false });
   if (!crux?.metrics)
     return result({
       notes: [

@@ -161,8 +161,8 @@ function noteBody(note) {
   return `<span class="note-text">${text}</span>${retry}`;
 }
 
-function renderNotes(notes) {
-  if (!notes.length) return `<p class="tool-ok"><span aria-hidden="true">✓</span> No problems found.</p>`;
+function renderNotes(notes, empty) {
+  if (!notes.length) return empty ? "" : `<p class="tool-ok"><span aria-hidden="true">✓</span> No problems found.</p>`;
   const order = { fail: -1, error: 0, warn: 1, info: 2 };
   return `<ul class="tool-notes">${[...notes]
     .sort((a, b) => order[a.level] - order[b.level])
@@ -174,14 +174,16 @@ function renderNotes(notes) {
 }
 
 export function renderOutput(result, { measure = estimateTextWidth } = {}) {
+  const empty = Boolean(result.empty);
+  const off = empty ? " disabled" : "";
   const errors = result.notes.filter((note) => note.level === "error").length;
   const code = result.code
     ? `<div class="tool-code">
           <div class="tool-code-bar">
             <span>${esc(result.filename || "Result")}</span>
             <span class="tool-code-actions">
-              <button class="btn btn-secondary btn-sm" type="button" data-copy>Copy</button>
-              ${result.filename ? `<button class="btn btn-ghost btn-sm" type="button" data-download="${esc(result.filename)}">Download</button>` : ""}
+              <button class="btn btn-secondary btn-sm" type="button" data-copy${off}>Copy</button>
+              ${result.filename ? `<button class="btn btn-ghost btn-sm" type="button" data-download="${esc(result.filename)}"${off}>Download</button>` : ""}
             </span>
           </div>
           <pre class="code-block" data-code data-language="${esc(result.language)}" tabindex="0" aria-label="Generated code">${esc(result.code)}</pre>
@@ -194,20 +196,23 @@ export function renderOutput(result, { measure = estimateTextWidth } = {}) {
     ? "The check didn’t run"
     : result.unreached
       ? "Couldn’t check that address"
-      : errors
-        ? `${errors} thing${errors === 1 ? "" : "s"} to fix`
-        : warnings
-          ? `${warnings} thing${warnings === 1 ? "" : "s"} to check`
-          : waiting
-            ? "Ready to check"
-            : result.checked
-              ? "Checked"
-              : "Ready to use";
-  const notes = renderNotes(result.notes);
-  const lead = failedRun || errors || warnings;
-  return `<p class="tool-status${failedRun || result.unreached ? " is-failed" : errors ? " has-errors" : waiting ? " is-waiting" : ""}">${esc(status)}</p>
+      : empty
+        ? "Waiting for input"
+        : errors
+          ? `${errors} thing${errors === 1 ? "" : "s"} to fix`
+          : warnings
+            ? `${warnings} thing${warnings === 1 ? "" : "s"} to check`
+            : waiting
+              ? "Ready to check"
+              : result.checked
+                ? "Checked"
+                : "Ready to use";
+  const notes = renderNotes(result.notes, empty);
+  const lead = !empty && (failedRun || errors || warnings);
+  const preview = empty && result.preview?.kind === "verdict" ? null : result.preview;
+  return `<p class="tool-status${failedRun || result.unreached ? " is-failed" : empty || waiting ? " is-waiting" : errors ? " has-errors" : ""}">${esc(status)}</p>
         ${lead ? notes : ""}
-        ${renderPreview(result.preview, measure)}
+        ${renderPreview(preview, measure)}
         ${code}
         ${lead ? "" : notes}`;
 }

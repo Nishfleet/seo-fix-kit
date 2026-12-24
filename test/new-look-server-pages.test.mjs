@@ -75,7 +75,7 @@ const SERVED_PAGES = {
   ],
   "/check": [
     /<form class="check-form" id="check-form" aria-label="One-page URL check" data-inline="1" novalidate>/,
-    /<\/div><p class="field-error" id="url-field-error" role="alert" hidden><\/p>/,
+    /<div class="check-field"><input class="field" id="url-input"[^>]*\/><p class="field-error" id="url-field-error" role="alert" hidden><\/p><\/div>\s*<button class="btn btn-primary" id="check-button"/,
     /<p class="form-note" data-short="true">Public pages only, one at a time\.<\/p>/,
     /<section class="check-example" aria-label="Example result">[\s\S]*?<\/section><section class="grid check-facts"/
   ],
@@ -108,7 +108,7 @@ const SERVED_PAGES = {
 };
 
 const PREVIEW_ONLY =
-  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|nl-prose|nav-cta|data-chat-phone/;
+  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|check-field|nl-prose|nav-cta|data-chat-phone/;
 
 test("pages the server finishes in the preview are marked final and carry their preview markup", async () => {
   for (const [path, patterns] of Object.entries(SERVED_PAGES)) {

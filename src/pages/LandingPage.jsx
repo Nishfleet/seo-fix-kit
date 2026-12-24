@@ -473,6 +473,16 @@ export function AccessForm({ Sent = null } = {}) {
   const [inputFired, setInputFired] = useState(false);
 
   useEffect(() => {
+    const arrive = () => {
+      if (location.hash !== "#get-started") return;
+      requestAnimationFrame(() => document.getElementById("email")?.focus());
+    };
+    arrive();
+    window.addEventListener("hashchange", arrive);
+    return () => window.removeEventListener("hashchange", arrive);
+  }, []);
+
+  useEffect(() => {
     sendAccessBeacon("beta_view", {
       funnelKey,
       source: "homepage-access",
