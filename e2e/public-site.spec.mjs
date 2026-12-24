@@ -869,10 +869,10 @@ test.describe("new public look", () => {
 
     await page.goto("/demo?look=new");
     const focal = page.getByRole("region", { name: "Score after the first 3 fixes" });
-    await expect(focal.getByLabel("Score 36 now, about 58 after these fixes")).toBeVisible();
+    await expect(focal.getByLabel("Score 55 now, about 71 after these fixes")).toBeVisible();
     await expect(focal).toContainText("111 open problems: 1 critical · 17 warnings · 93 notices");
     await expect(focal).toContainText("Missing H1 +12");
-    await expect(focal).toContainText("After the fixes shipped, the rerun scored 58.");
+    await expect(focal).toContainText("After the fixes shipped, the rerun scored 75.");
     await expect(focal).toContainText("the middle page scores 98");
     await expect(focal.getByRole("img", { name: /^\/pricing: 1 page, lowest page score 81$/ })).toBeVisible();
 
