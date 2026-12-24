@@ -49,10 +49,71 @@ export async function recipientHash(email) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+/** @description How each Cloudflare Email Service failure code is handled, the one list every sender reads.
+ * "permanent": the message, sender or recipient is the problem, so it is never sent again.
+ * "next-run": a quota that clears by a following scheduled run but never within seconds, so it is not retried now.
+ * "now": the provider was busy or down, so the same send can be tried again straight away.
+ * @type {Readonly<Record<string, "permanent" | "next-run" | "now">>}
+ */
+export const EMAIL_FAILURE_CLASS = Object.freeze({
+  E_VALIDATION_ERROR: "permanent",
+  E_FIELD_MISSING: "permanent",
+  E_TOO_MANY_RECIPIENTS: "permanent",
+  E_SENDER_NOT_VERIFIED: "permanent",
+  E_SENDER_DOMAIN_NOT_AVAILABLE: "permanent",
+  E_RECIPIENT_NOT_ALLOWED: "permanent",
+  [RECIPIENT_SUPPRESSED]: "permanent",
+  E_CONTENT_TOO_LARGE: "permanent",
+  E_HEADER_NOT_ALLOWED: "permanent",
+  E_HEADER_USE_API_FIELD: "permanent",
+  E_HEADER_VALUE_INVALID: "permanent",
+  E_HEADER_VALUE_TOO_LONG: "permanent",
+  E_HEADER_NAME_INVALID: "permanent",
+  E_HEADERS_TOO_LARGE: "permanent",
+  E_HEADERS_TOO_MANY: "permanent",
+  [DAILY_LIMIT_EXCEEDED]: "next-run",
+  [BULK_QUOTA_RESERVED]: "next-run",
+  E_RATE_LIMIT_EXCEEDED: "now",
+  E_INTERNAL_SERVER_ERROR: "now",
+  E_DELIVERY_FAILED: "now"
+});
+
+/** @description The E_ code of a failed send, read from its `code` or, failing that, from its message.
+ * @param {unknown} error
+ */
 export function emailErrorCode(error) {
-  const code = String(error?.code || "");
+  const record = /** @type {{ code?: unknown, message?: unknown }} */ (error && typeof error === "object" ? error : {});
+  const code = String(record.code || "");
   if (/^E_[A-Z_]+$/.test(code)) return code;
-  return String(error?.message || "").match(/\bE_[A-Z_]{3,}\b/)?.[0] || "";
+  return String(record.message || (typeof error === "string" ? error : "")).match(/\bE_[A-Z_]{3,}\b/)?.[0] || "";
+}
+
+/** @description Whether a failed send may be tried again, on this run or a following one. Unknown causes, such as a
+ * network error, are retried, because a lost billing notice costs more than a few capped retries; a 4xx status other
+ * than 408 or 429 is not.
+ * @param {unknown} error
+ */
+export function sendFailureIsRetryable(error) {
+  const code = emailErrorCode(error);
+  if (Object.hasOwn(EMAIL_FAILURE_CLASS, code)) return EMAIL_FAILURE_CLASS[code] !== "permanent";
+  const record = /** @type {{ status?: unknown, statusCode?: unknown }} */ (
+    error && typeof error === "object" ? error : {}
+  );
+  const status = Number(record.status || record.statusCode || 0);
+  if (status >= 400 && status < 500) return status === 408 || status === 429;
+  return true;
+}
+
+/** @description Whether to try the same send again straight away, inside one request or run. A "next-run" quota is
+ * left for a following scheduled run.
+ * @param {unknown} error
+ */
+export function canRetryNow(error) {
+  const code = emailErrorCode(error);
+  return (
+    !(Object.hasOwn(EMAIL_FAILURE_CLASS, code) && EMAIL_FAILURE_CLASS[code] === "next-run") &&
+    sendFailureIsRetryable(error)
+  );
 }
 
 function guardError(code, message) {

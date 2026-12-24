@@ -359,6 +359,11 @@
   }
 }
 
+/* The open phone menu is the whole screen; the chat pill must not sit on top of it. */
+:root[data-look="new"] body:has(#site-nav[data-open]) #sfk-chat {
+  display: none;
+}
+
 /* Pricing, arranged by /new-look-site.js under the preview: the Pro trial steps sit under the cards,
    the comparison rows are grouped, and phones pick one plan at a time. */
 :root[data-look="new"] body:has(.site-header) .trial-strip {
@@ -558,6 +563,17 @@
   border-radius: 0;
   border-top: 1px solid var(--line-2);
   padding: 14px 0;
+}
+
+/* The whole row opens the check's issue page, as rows do on /issues and /docs. */
+:root[data-look="new"] body:has(.site-header) main .check-list li:has(> a) {
+  position: relative;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-list li > a::after {
+  content: "";
+  inset: 0;
+  position: absolute;
 }
 
 /* Sample report: severity as a small square and a word, as in the app; problems as rows, not boxes. */
@@ -2859,7 +2875,7 @@
   white-space: nowrap;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) {
   :root[data-look="new"] body:has(.site-header) main :is(.tool-code-actions, .tool-panel-head, .tool-field) .btn,
   :root[data-look="new"] body:has(.site-header) main .demo-chip {
     min-height: 40px;
@@ -3449,5 +3465,22 @@
   :root[data-look="new"] .site-nav > a,
   :root[data-look="new"] .site-nav-trigger {
     min-height: 40px;
+  }
+}
+
+/* Touch: every link a thumb is meant to hit is at least 40px tall. */
+@media (pointer: coarse) {
+  :root[data-look="new"] .site-header .brand {
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-nav :is(a, summary),
+  :root[data-look="new"] body:has(.site-header) main .check-area > summary {
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-nav li a {
+    align-items: center;
+    display: flex;
   }
 }

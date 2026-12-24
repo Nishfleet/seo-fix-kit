@@ -42,6 +42,7 @@ export const SHORTCUT_GROUPS = Object.freeze([
 export const SEQUENCE_MS = 1200;
 
 export const OPEN_JUMP_EVENT = "sfk:open-jump";
+export const OPEN_SHORTCUTS_EVENT = "sfk:open-shortcuts";
 
 export function openJumpMenu() {
   window.dispatchEvent(new Event(OPEN_JUMP_EVENT));

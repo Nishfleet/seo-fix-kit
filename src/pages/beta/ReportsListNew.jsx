@@ -1,9 +1,11 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
 import { EmptyState, NoMatches } from "../../components/look/Look.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
+import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
+import { useRefreshing } from "../../lib/use-refreshing.js";
 import { Icon } from "../../components/Icon.jsx";
 import { shortDate } from "../../lib/look-date.js";
 import { safeHostnameLabel } from "../../lib/format.js";
@@ -146,11 +148,11 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
             const { host, path } = siteParts(item);
             const change = Number(item.scoreChange);
             return (
-              <tr className="rl-row" key={item.id} onClick={() => navigate(item.reportPath)}>
+              <tr className="rl-row nl-click-row" key={item.id} onClick={() => navigate(item.reportPath)}>
                 <td className="rl-site">
-                  <Link className="rl-link" data-row-link="" to={item.reportPath}>
-                    <span className="rl-host">{host}</span>
-                    {path && <span className="rl-path">{path}</span>}
+                  <Link className="rl-link nl-host-line" data-row-link="" title={`${host}${path}`} to={item.reportPath}>
+                    <span className="rl-host nl-host-cell">{host}</span>
+                    {path && <span className="rl-path nl-host-meta">{path}</span>}
                   </Link>
                   <span className="rl-sub">
                     <span className={change < 0 ? "nl-bad" : undefined}>{changeText(item.scoreChange)}</span>
@@ -163,12 +165,7 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
                 <td className={`nl-num rl-wide${change < 0 ? " nl-bad" : ""}`}>{changeText(item.scoreChange)}</td>
                 <td className="nl-num rl-wide">{count(item.pagesScanned)}</td>
                 <td className="nl-num rl-wide">{item.notScored ? "–" : count(item.toFix ?? item.totalFindings)}</td>
-                <td className="rl-date">
-                  {shortDate(item.createdAt || item.savedAt || item.generatedAt)}
-                  <span aria-hidden="true" className="rl-chevron">
-                    <Icon name="chevron" size={16} />
-                  </span>
-                </td>
+                <td className="rl-date">{shortDate(item.createdAt || item.savedAt || item.generatedAt)}</td>
               </tr>
             );
           })}
@@ -293,6 +290,13 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
     getNextPageParam: (lastPage) => lastPage.nextCursor || undefined
   });
   const loaded = Boolean(accountData) && !reportPages.isPending;
+  const account = useQuery({ queryKey: queryKeys.account, enabled: false });
+  const refreshing = useRefreshing(
+    (Boolean(reportPages.data) && reportPages.isFetching && !reportPages.isFetchingNextPage) ||
+      (Boolean(accountData) && account.isFetching)
+  );
+  const listStale = reportPages.isRefetchError;
+  const accountStale = status === "error" && Boolean(accountData);
   const reports = reportPages.data
     ? reportPages.data.pages.flatMap((page) => page.reports || [])
     : accountData?.recentReports || [];
@@ -343,9 +347,20 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
     <div className="app-page nl-page rl-page">
       <header className="rl-head">
         <h1 className="nl-title">Reports</h1>
-        {!empty && runButton}
+        <div className="rl-head-actions">
+          <span aria-live="polite" className="nl-caption nl-refreshing">
+            {refreshing ? "Updating…" : ""}
+          </span>
+          {!empty && runButton}
+        </div>
       </header>
-      {status === "error" && <LoadError message={message} onRetry={onRetry} />}
+      {status === "error" && !accountData && <LoadError message={message} onRetry={onRetry} />}
+      {(listStale || accountStale) && (
+        <StaleNotice
+          at={listStale ? reportPages.dataUpdatedAt : account.dataUpdatedAt}
+          onRetry={() => (listStale ? reportPages.refetch() : onRetry())}
+        />
+      )}
       {myFixes}
       {empty ? (
         <EmptyState
@@ -392,7 +407,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
                     />
                   </label>
                 )}
-                {reportPages.isError && (
+                {reportPages.isError && !reportPages.isRefetchError && (
                   <LoadError
                     message="The full list didn’t load, so only your newest reports are showing."
                     onRetry={() => reportPages.refetch()}

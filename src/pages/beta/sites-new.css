@@ -585,16 +585,7 @@
   width: fit-content;
 }
 
-/* Round 4b. A long host wraps at its dots (and anywhere inside a very long label) instead of being cut short, so the
-   whole name shows and nothing overflows; the full host stays in the link's tooltip. The trend shows "–" until there
-   are three checks. */
-:root[data-look="new"] .nl-sites-table .nl-sites-name > a {
-  overflow: visible;
-  overflow-wrap: anywhere;
-  text-overflow: clip;
-  white-space: normal;
-}
-
+/* The trend shows "–" until there are three checks. A long host follows the shared host cell rule (new-look.css). */
 :root[data-look="new"] .nl-sites-table td .nl-zero {
   color: var(--ink-3);
 }

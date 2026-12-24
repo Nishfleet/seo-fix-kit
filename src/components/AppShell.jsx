@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "../lib/router.jsx";
 import { APP_SECTIONS } from "../lib/app-sections.js";
 import { applyAppearance, printInLight, subscribeAppearance } from "../lib/appearance.js";
@@ -41,15 +41,25 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
   const tabs = items.filter((item) => item.tab);
   const rest = items.filter((item) => !item.tab);
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const moreSheet = useRef(/** @type {HTMLDivElement | null} */ (null));
   useEffect(() => {
     document.addEventListener("keydown", moveInTablist);
     return () => document.removeEventListener("keydown", moveInTablist);
   }, []);
   useEffect(() => {
     if (!moreOpen) return undefined;
+    const sheet = moreSheet.current;
+    const opener = moreButton.current;
+    const first = sheet?.querySelector(".app-more-nav a[href], .app-more-nav button");
+    if (first instanceof HTMLElement) first.focus();
     const onKey = (event) => event.key === "Escape" && setMoreOpen(false);
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      const focus = document.activeElement;
+      if (!focus || focus === document.body || sheet?.contains(focus)) opener?.focus();
+    };
   }, [moreOpen]);
   const link = (item, className = "") => (
     <Link
@@ -142,6 +152,7 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
           aria-haspopup="dialog"
           className={`app-tab${moreActive ? " active" : ""}`}
           onClick={() => setMoreOpen((open) => !open)}
+          ref={moreButton}
           type="button"
         >
           <Icon name="more" size={22} />
@@ -151,7 +162,7 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
       {moreOpen && (
         <div className="app-more">
           <button aria-label="Close" className="app-more-backdrop" onClick={() => setMoreOpen(false)} type="button" />
-          <div aria-label="More" aria-modal="true" className="app-more-sheet" role="dialog">
+          <div aria-label="More" aria-modal="true" className="app-more-sheet" ref={moreSheet} role="dialog">
             <span aria-hidden="true" className="app-more-grabber" />
             {who && (
               <p className="app-more-who">
