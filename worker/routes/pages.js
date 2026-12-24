@@ -751,6 +751,7 @@ const PRICING_FEATURES = [
   {
     label: "Backlinks: authority score, referring domains and the link gap against competitors",
     tableOnly: true,
+    on: (pricing) => Boolean(pricing.backlinksOn),
     values: () => ({ free: "Score and counts", fix_pack: true, proof_monitoring: true, agency_workspace: true })
   },
   {
@@ -912,7 +913,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
   const { teaser, plans } = pricing;
   const packaging = pricing.packaging || {};
   const features = [
-    ...PRICING_FEATURES,
+    ...PRICING_FEATURES.filter((feature) => !feature.on || feature.on(pricing)),
     ...(pricing.extras || []).map((extra) => ({
       label: extra.label,
       tableOnly: Boolean(extra.tableOnly),

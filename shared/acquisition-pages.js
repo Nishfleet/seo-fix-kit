@@ -66,7 +66,7 @@ export const COMPARISONS = [
       "Nothing to install: audits run in the cloud and keep running on a schedule.",
       "Plain-language findings with evidence, ranked by the traffic behind each page when Search Console is connected.",
       "Fixes as code, a GitHub pull request or a previewed CMS change, and a rerun that proves them.",
-      "AI answer readiness, AI citation tracking, backlinks and keyword data in the same report.",
+      "AI answer readiness, AI citation tracking and Search Console keyword data in the same report.",
       "White-label client reports and an audit widget on Agency Workspace."
     ],
     bestFor:
