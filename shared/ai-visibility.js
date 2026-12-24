@@ -124,10 +124,16 @@ export function firstMention(text, names) {
   return best;
 }
 
+const GROUNDING_REDIRECT_HOST = "vertexaisearch.cloud.google.com";
+
+/** @param {{ url?: string, title?: string } | null | undefined} citation @returns {string} the cited site. Only a
+ * Gemini grounding link Google wouldn't resolve names its site in the title; anywhere else the title is the page's */
 export function citationHost(citation) {
+  const host = normalizeHost(parseUrl(String(citation?.url || ""))?.hostname || "");
   const title = String(citation?.title || "").trim();
-  if (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(title)) return normalizeHost(title);
-  return normalizeHost(parseUrl(String(citation?.url || ""))?.hostname || "");
+  if ((!host || host === GROUNDING_REDIRECT_HOST) && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(title))
+    return normalizeHost(title);
+  return host;
 }
 
 function entityNames(entity) {
