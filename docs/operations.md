@@ -21,6 +21,7 @@ Check these first, in this order:
 | Database wrong after a bad change | Bad migration or bulk update | `docs/restore-runbook.md` (D1 Time Travel, last 30 days). |
 | Google connect fails for everyone | OAuth client or verification | Google Cloud console, OAuth consent screen status; `GOOGLE_OAUTH_*` secrets. |
 | "API p95 over budget" alert email | Slow D1 queries, a slow upstream, or a slow deploy | Every API response has a `Server-Timing` header (`total`, `db`). Hourly p95 per route: `npx cf d1 query 887316c4-ca9d-4068-a7fa-1f530b479437 --sql "SELECT hour, route, count, total_ms / count AS avg_ms FROM api_latency ORDER BY hour DESC, count DESC LIMIT 40"`. Budgets live in `LATENCY_BUDGETS` (`worker/lib/performance.js`). |
+| "Free tool ... checks failed in the last hour" alert, or "Free SEO tools" / "Page checks" down on `/status` | The DNS-over-HTTPS resolver failing (every check reads as a private address), a blocked egress, or Browser Rendering down | Every free check and live tool run logs one `tool_outcome` JSON line (tool, outcome, duration, host hash). Counts per 10 minutes: `npx cf d1 query 887316c4-ca9d-4068-a7fa-1f530b479437 --sql "SELECT bucket, tool, outcome, count FROM tool_outcomes ORDER BY bucket DESC LIMIT 40"`. The admin page shows the last 24 hours per tool. |
 
 ### Error and maintenance pages
 
