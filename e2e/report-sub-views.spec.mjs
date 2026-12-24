@@ -131,6 +131,10 @@ test("Back from a report sub-view returns to the report, and its own Back link d
   await expect(page.getByRole("heading", { level: 2, name: "Repair board", exact: true })).toHaveCount(0);
 
   await openView(page, "Insights");
+  await page.evaluate(() => {
+    const back = window.history.back.bind(window.history);
+    window.history.back = () => window.setTimeout(back, 150);
+  });
   await page.getByRole("button", { name: "Back to report" }).click();
   await expect(page).toHaveURL(new RegExp(`/beta/reports/${id}\\?look=new$`));
   await expect(toFix).toBeFocused();

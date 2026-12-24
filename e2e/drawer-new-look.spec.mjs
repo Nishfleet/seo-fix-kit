@@ -177,6 +177,31 @@ test("in the new look a row clicked while a drawer slides out opens that row's d
   await expect(page.locator("dialog.side-panel:not([data-closing]) h2")).not.toHaveText(first);
 });
 
+test("in the new look a row clicked just as a drawer finishes sliding out still opens that row's drawer", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signedIn(page, request, testInfo, "drawer-through-end");
+  const id = await busyReport(request, email);
+  await page.goto(`/beta/reports/${id}?look=new`);
+  const rows = page.locator(".rnl-row .finding-row-button");
+  await rows.first().click();
+  const drawer = page.locator("dialog.side-panel");
+  await expect(drawer).toBeVisible();
+  const first = await drawer.locator("h2").innerText();
+  await page.addStyleTag({
+    content: ':root[data-look="new"] .side-panel[open][data-closing] { animation-duration: 3s !important; }'
+  });
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await page.evaluate(() => {
+    const dialog = document.querySelector("dialog.side-panel");
+    document.querySelectorAll(".rnl-row .finding-row-button")[1].click();
+    dialog.dispatchEvent(new AnimationEvent("animationend", { animationName: "side-panel-out" }));
+  });
+  await expect(page.locator("dialog.side-panel[open]:not([data-closing])")).toHaveCount(1);
+  await expect(page.locator("dialog.side-panel[open] h2")).not.toHaveText(first);
+});
+
 test("in the new look a drawer whose slide-out never reports its end still closes once the slide has had its time", async ({
   page,
   request

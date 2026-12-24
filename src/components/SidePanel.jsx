@@ -164,8 +164,13 @@ export function SidePanel({
         dialog.showModal();
       }
     }
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+      const first = dialog.querySelector("[data-autofocus]") || (focusSelf ? dialog : closeRef.current);
+      if (first instanceof HTMLElement) first.focus();
+    }
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
-  }, [title]);
+  }, [title, focusSelf]);
 
   return (
     <dialog

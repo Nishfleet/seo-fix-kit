@@ -1467,13 +1467,15 @@ function ReportTabs({ tabs, children, selectRef, aside, newLook = false }) {
   if (!isView(active) && active !== backTo) setBackTo(active);
   const listRef = useSelectedTabVisible(active);
   const viewRef = useRef(null);
-  const focusView = useRef(false);
+  const focusNext = useRef("");
   const view = isView(active) ? tabs.find((tab) => tab.key === active) : null;
 
   useEffect(() => {
-    if (!view || !focusView.current) return;
-    focusView.current = false;
-    viewRef.current?.focus();
+    const target = focusNext.current;
+    if (!target || target !== active) return;
+    focusNext.current = "";
+    if (view) viewRef.current?.focus();
+    else listRef.current?.querySelector(`#report-tab-${target}`)?.focus();
   });
 
   function select(key, focus = false) {
@@ -1483,14 +1485,15 @@ function ReportTabs({ tabs, children, selectRef, aside, newLook = false }) {
       replace: !opensView,
       state: opensView ? { ...location.state, reportView: true } : location.state
     });
-    if (isView(key)) focusView.current = true;
-    else if (focus) window.requestAnimationFrame(() => listRef.current?.querySelector(`#report-tab-${key}`)?.focus());
+    if (key === active) {
+      if (focus) listRef.current?.querySelector(`#report-tab-${key}`)?.focus();
+    } else if (isView(key) || focus) focusNext.current = key;
   }
 
   function leaveView() {
     if (location.state?.reportView) {
+      focusNext.current = backTo;
       window.history.back();
-      window.requestAnimationFrame(() => listRef.current?.querySelector(`#report-tab-${backTo}`)?.focus());
     } else select(backTo, true);
   }
 
