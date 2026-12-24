@@ -4,6 +4,7 @@ import { createAdminSession, revokeAdminSession } from "../lib/auth.js";
 
 const load_admin = () => import("../routes/admin.js");
 const load_answer_model_compare = () => import("../routes/answer-model-compare.js");
+const load_data_feature_check = () => import("../routes/data-feature-check.js");
 const load_admin_metrics = () => import("../routes/admin-metrics.js");
 const load_agency_outreach = () => import("../routes/agency-outreach.js");
 const load_email_health = () => import("../routes/email-health.js");
@@ -27,6 +28,7 @@ const ROUTES = [
   ["post", "/admin/invites", route, lazy(load_admin, "createInvite")],
   ["post", "/admin/ops/test-alert", route, lazy(load_admin, "sendAdminTestAlert")],
   ["post", "/admin/ai-visibility/compare-models", route, (request, env) => compareModelsAdmin(request, env)],
+  ["post", "/admin/data-feature-check", route, lazy(load_data_feature_check, "dataFeatureCheckAdmin")],
   ["post", "/admin/reviewer-access", route, lazy(load_reviewer_access, "grantReviewerAccess")],
   ["delete", "/admin/reviewer-access", route, lazy(load_reviewer_access, "revokeReviewerAccess")],
   ["get", "/admin/report-grants", route, lazy(load_report_grants, "listReportGrants")],

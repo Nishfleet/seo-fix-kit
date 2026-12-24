@@ -1,4 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import HeardAbout from "../../components/HeardAbout.jsx";
+import { heardAboutQuery } from "../../lib/heard-about-query.js";
 import { lazy, Suspense, useRef, useState } from "react";
 import { newLookOn, useNewLook, wholePrice } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
@@ -28,7 +30,6 @@ import { PaymentHistory, wholeDollars } from "./PaymentHistory.jsx";
 import { CANCEL_CLICKS, trialReminderDay } from "../../../shared/trial-timeline.js";
 import { chosenPlan } from "../../../shared/public-check/check-handoff.js";
 
-const HeardAbout = lazy(() => import("../../components/HeardAbout.jsx"));
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
 const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
 const RegionalSettingsCard = lazy(() => import("./RegionalSettingsCard.jsx"));
@@ -484,7 +485,9 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
       return notice?.waiting && Date.now() - returnedAt < 180_000 ? 4000 : false;
     }
   });
-  const billing = billingQuery.data || null;
+  const heardQuery = useQuery({ ...heardAboutQuery, enabled: tab === "billing" });
+  const heardPending = tab === "billing" && heardQuery.isPending;
+  const billing = heardPending ? null : billingQuery.data || null;
   const [monitoringCheckoutStatus, setMonitoringCheckoutStatus] = useState("idle");
   const [monitoringCheckoutMessage, setMonitoringCheckoutMessage] = useState("");
   const [agencyCheckoutStatus, setAgencyCheckoutStatus] = useState("idle");
@@ -625,7 +628,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
           <LoadError error={billingQuery.error} what="your billing details" onRetry={() => billingQuery.refetch()} />
         )}
         {tab === "billing" &&
-          billingQuery.isPending &&
+          (billingQuery.isPending || heardPending) &&
           (newLook ? (
             [3, 2, 2].map((rows, index) => (
               <section
@@ -701,11 +704,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                   </div>
                 </>
               )}
-              {!monitoringActive && !agencyActive && (
-                <Suspense fallback={null}>
-                  <HeardAbout on="checkout" />
-                </Suspense>
-              )}
+              {!monitoringActive && !agencyActive && <HeardAbout on="checkout" />}
               {monitoring.checkoutReady && !monitoringActive && !agencyActive && (
                 <div>
                   {annualReady.proof_monitoring && (

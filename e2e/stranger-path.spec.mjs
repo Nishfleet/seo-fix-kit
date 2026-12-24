@@ -23,7 +23,7 @@ const checkedPage = {
   ]
 };
 
-test("a stranger buys a Fix Pack from the free check without retyping the page", async ({
+test("a stranger buys a Fix Pack from the free check without retyping the page @old-look", async ({
   page,
   request
 }, testInfo) => {
