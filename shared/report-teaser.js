@@ -11,7 +11,7 @@ import { localSeoPackTeaser } from "./local-seo-pack.js";
 import { rankTrackingTeaser } from "./rank-tracking.js";
 import { clicksAtStake } from "./proof-forecast.js";
 import { reportServedError } from "./served-error.js";
-import { issuePatternKey } from "./fix-patterns.js";
+import { issuePatternKey, problemPoints } from "./fix-patterns.js";
 
 const AREAS = [
   [
@@ -59,7 +59,7 @@ function teaserSummary(report = {}) {
   const findings = (Array.isArray(report.findings) ? report.findings : []).filter((finding) =>
     SEVERITIES.includes(String(finding?.severity || ""))
   );
-  const plan = Array.isArray(report.repairPlan) ? report.repairPlan : [];
+  const points = problemPoints(report);
   const areas = new Map();
   const counts = { critical: 0, warning: 0, notice: 0 };
   const pages = new Set();
@@ -76,7 +76,7 @@ function teaserSummary(report = {}) {
       id: String(finding.id || `issue-${index + 1}`),
       severity,
       area,
-      scoreGain: Number(plan.find((item) => item.title === finding.title)?.scoreGain || 0),
+      scoreGain: points(finding),
       clicksAtStake: stake.byFinding.get(String(finding.id)) || 0
     };
   });
@@ -97,7 +97,7 @@ function teaserSummary(report = {}) {
       severity,
       area: teaserArea(finding.title),
       pages: 1,
-      scoreGain: Number(plan.find((item) => issuePatternKey(item.title) === key)?.scoreGain || 0)
+      scoreGain: points(finding)
     });
   });
   const problems = [...grouped.values()].sort(

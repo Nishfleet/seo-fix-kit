@@ -1,4 +1,4 @@
-import { distinctFixes, issuePatternKey, scoreFindingKey, scoreGains } from "./fix-patterns.js";
+import { distinctFixes, issuePatternKey, problemPoints } from "./fix-patterns.js";
 import { ISSUE_CATEGORIES, affectedUrls, issueCategory } from "./issue-list.js";
 import { ownerCanFix } from "./platform-limits.js";
 
@@ -70,15 +70,13 @@ export function toFixList(report) {
   const issues = openFindings(report);
   const groups = problemGroups(issues);
   const plan = report?.repairPlan || [];
-  const gains = scoreGains(report?.findings || []);
+  const points = problemPoints(report);
   const first = fixFirst(report, issues)
     .map((fix) => groups.find((group) => group.key === issuePatternKey(fix.title)))
     .filter(Boolean);
   return [...first, ...groups.filter((group) => !first.includes(group))].map((group, index) => {
     const planned = planFor(plan, group.finding);
     const pages = affectedUrls(group.finding, issues).length;
-    const gain =
-      Number(planned?.scoreGain) > 0 ? Number(planned.scoreGain) : gains.get(scoreFindingKey(group.finding)) || 0;
     return {
       key: group.key,
       title: pages > 1 ? group.key : String(group.finding.title),
@@ -91,7 +89,7 @@ export function toFixList(report) {
       finding: group.finding,
       fix: String(planned?.fix || group.finding.fix || ""),
       area: issueArea(group.finding),
-      scoreGain: gain > 0 ? gain : 0,
+      scoreGain: points(group.finding),
       pages: Math.max(1, pages),
       first: index < first.length
     };

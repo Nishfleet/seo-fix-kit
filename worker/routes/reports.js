@@ -1,3 +1,4 @@
+import { problemPoints } from "../../shared/fix-patterns.js";
 import { issueSheets } from "../../shared/issue-list.js";
 import { reportExportFilename } from "../../shared/table-csv.js";
 import { XLSX_TYPE, xlsxWorkbook } from "../../shared/xlsx.js";
@@ -921,7 +922,7 @@ async function getSavedReport(request, env) {
   if (wantsWorkbook) {
     const issues = (report.findings || []).filter((finding) => finding.severity !== "good");
     return new Response(
-      xlsxWorkbook(issueSheets(issues, report.repairPlan || []), new Date(), { title: `${row.target_host} problems` }),
+      xlsxWorkbook(issueSheets(issues, problemPoints(report)), new Date(), { title: `${row.target_host} problems` }),
       {
         headers: {
           "cache-control": "no-store",

@@ -19,11 +19,11 @@ const REPORT = {
     finding("g1", "Canonical present", "good")
   ],
   repairPlan: [
-    { title: "Search Console reports sitemap problems", scoreGain: 4 },
-    { title: "Slow rendered load on /", scoreGain: 10 },
-    { title: "Accessibility barriers", scoreGain: 6 },
-    { title: "Broken external links on /ai-answer-readiness", scoreGain: 5 },
-    { title: "Faceted or variant URLs are crawlable", scoreGain: 3 }
+    { title: "Search Console reports sitemap problems" },
+    { title: "Slow rendered load on /" },
+    { title: "Accessibility barriers" },
+    { title: "Broken external links on /ai-answer-readiness" },
+    { title: "Faceted or variant URLs are crawlable" }
   ]
 };
 
@@ -32,8 +32,8 @@ test("Fix next is the report's To fix list in its own order, one entry per probl
   assert.deepEqual(
     list.map((item) => [item.title, item.points, item.first]),
     [
-      ["Slow rendered load", 10, true],
-      ["Accessibility barriers", 6, true],
+      ["Slow rendered load", 6, true],
+      ["Accessibility barriers", 5, true],
       ["Missing alt text", 1, false],
       ["Broken external links", 5, false],
       ["Thin meta description", 1, false]

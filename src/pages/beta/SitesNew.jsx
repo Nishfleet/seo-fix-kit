@@ -2,16 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
-import {
-  Card,
-  Columns,
-  EmptyState,
-  Figure,
-  LoadingState,
-  NoMatches,
-  Panel,
-  SideColumn
-} from "../../components/look/Look.jsx";
+import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
@@ -486,7 +477,7 @@ export function SiteOverviewNew({
                 {Number(fix.points) > 0 && (
                   <span className="nl-home-gain">
                     +{fix.points}
-                    <span className="nl-visually-hidden"> points</span>
+                    <span className="nl-visually-hidden">{Number(fix.points) === 1 ? " point" : " points"}</span>
                   </span>
                 )}
               </Link>
@@ -509,14 +500,7 @@ export function SiteOverviewNew({
   );
   return (
     <div className="nl-site-overview">
-      {trend ? (
-        <Columns flow main={score} side={fixNext} />
-      ) : (
-        <div className="nl-site-stack">
-          {score}
-          <SideColumn>{fixNext}</SideColumn>
-        </div>
-      )}
+      <Columns flow main={score} side={fixNext} />
       <SitePageMap loading={loadingPages} pages={mapPages} pagesNow={pages} previous={mapPrevious} />
     </div>
   );

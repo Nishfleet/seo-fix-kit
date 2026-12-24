@@ -3,6 +3,7 @@ import { inflateRawSync } from "node:zlib";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { helpArticle } from "../shared/help-articles.js";
+import { problemPoints } from "../shared/fix-patterns.js";
 import { issueSheets } from "../shared/issue-list.js";
 import { columnName, sheetNames, xlsxWorkbook } from "../shared/xlsx.js";
 
@@ -62,7 +63,7 @@ test("a workbook has one sheet per issue type and keeps text as text", () => {
     { severity: "critical", title: "Missing title", finalUrl: "https://a.example/b", fix: "Add one" },
     { severity: "warning", title: '=HYPERLINK("x") & <b>', finalUrl: "https://a.example/c", evidence: 'a "quote"' }
   ];
-  const sheets = issueSheets(issues, [{ title: "Missing title", scoreGain: 8 }]);
+  const sheets = issueSheets(issues, problemPoints({ findings: issues }));
   assert.deepEqual(
     sheets.map((sheet) => sheet.name),
     ["Problems", "Missing title", '=HYPERLINK("x") & <b>']
@@ -75,7 +76,7 @@ test("a workbook has one sheet per issue type and keeps text as text", () => {
   const third = files.get("xl/worksheets/sheet3.xml");
   assert.match(third, /t="inlineStr"[^>]*><is><t xml:space="preserve">a &quot;quote&quot;<\/t>/);
   assert.doesNotMatch(third, /<f>/);
-  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="E2" s="5"><v>8<\/v><\/c>/);
+  assert.match(files.get("xl/worksheets/sheet2.xml"), /<c r="E2" s="5"><v>16<\/v><\/c>/);
 });
 
 test("both Excel downloads of a report's problems open on a tab with the same name, and the help names the real buttons", () => {

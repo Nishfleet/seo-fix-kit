@@ -89,7 +89,7 @@ export function scoreDisagreements(report) {
     );
   if (report.servedError) return problems;
   const bare = report.repairPlan.map((item) => ({ ...item, scoreGain: undefined, sameIssueCount: undefined }));
-  const regained = withScoreGains(bare, findings, report.score);
+  const regained = withScoreGains(bare, findings);
   report.repairPlan.forEach((item, index) =>
     differ(
       `repairPlan gain for "${item.title}"`,

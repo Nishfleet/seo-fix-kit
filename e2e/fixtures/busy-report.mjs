@@ -167,7 +167,7 @@ export function buildBusyReport({ drop = {} } = {}) {
     });
   }
   const score = scoreFindings(findings);
-  const ranked = withScoreGains(plan, findings, score)
+  const ranked = withScoreGains(plan, findings)
     .sort((a, b) => (b.scoreGain || 0) - (a.scoreGain || 0))
     .map((item, index) => ({ ...item, priority: index + 1 }));
   const byPage = new Map();
