@@ -276,6 +276,11 @@
   padding-bottom: 0;
 }
 
+:root[data-look="new"] .report-layout .team-repair-panel .queue-heading > div:first-child {
+  flex-basis: 100%;
+  order: 1;
+}
+
 :root[data-look="new"] .report-layout .team-repair-panel .queue-heading > div:empty {
   display: none;
 }
