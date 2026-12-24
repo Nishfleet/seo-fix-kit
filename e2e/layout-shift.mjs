@@ -52,14 +52,19 @@ export const shiftSinceStart = (page, { outside = "" } = {}) =>
     outside
   );
 
-/** @description Waits for every finite animation on the page to finish. @param {import("@playwright/test").Page} page */
+/** @description Waits for every finite, running, time-driven animation on the page to finish. Scroll-driven and paused animations never finish on their own, so they are left out. @param {import("@playwright/test").Page} page */
 export const settle = (page) =>
   page.evaluate(() =>
     Promise.all(
       document
         .getAnimations()
-        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
-        .map((animation) => animation.finished)
+        .filter(
+          (animation) =>
+            animation.timeline === document.timeline &&
+            animation.playState === "running" &&
+            animation.effect?.getComputedTiming().endTime !== Infinity
+        )
+        .map((animation) => animation.finished.catch(() => undefined))
     )
   );
 
