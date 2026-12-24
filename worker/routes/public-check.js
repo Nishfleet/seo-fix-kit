@@ -6,7 +6,7 @@ import { projectedScore } from "../../shared/audit-engine.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
 import { severityRank } from "../../shared/text.js";
 import { servedErrorPage } from "../../shared/error-pages.js";
-import { lookupHost } from "../../shared/url-safety.js";
+import { lookupHost, webPortError } from "../../shared/url-safety.js";
 import {
   checkFailureFor,
   classifyCheckFailure,
@@ -27,6 +27,7 @@ import { alertFreeChecksPausedOnce } from "../lib/spend-budget.js";
 import { runWithin } from "../../shared/deadline.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { selfHosts } from "../lib/self-fetch.js";
+import { recordToolOutcome } from "../lib/tool-outcomes.js";
 import { escapeHtml } from "../../shared/html.js";
 import { ogCardUrl } from "./og-cards.js";
 import {
@@ -120,6 +121,8 @@ export function validatePublicCheckUrl(input) {
   }
   const check = publicAuditUrlStatus(url);
   if (!check.ok) return { ok: false, error: check.error };
+  const portError = webPortError(new URL(url).port);
+  if (portError) return { ok: false, error: portError };
   return { ok: true, url };
 }
 
@@ -365,24 +368,42 @@ function pausedResponse(reason, resetAt = "") {
   );
 }
 
-export async function runPageCheck(
+export async function runPageCheck(request, env, options) {
+  const started = Date.now();
+  const { response, outcome, host = "", detail = "" } = await pageCheck(request, env, options);
+  await recordToolOutcome(env, { tool: "page-check", outcome, ms: Date.now() - started, host, detail });
+  return response;
+}
+
+async function pageCheck(
   request,
   env,
   { teaser, quotaChecks, audit = engineAudit, capacity = freeCheckCapacity, deadlineMs = PUBLIC_CHECK_DEADLINE_MS }
 ) {
   const parsed = await parseJsonBody(request, PublicCheckBody);
-  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  if (parsed.error) return { response: jsonNoStore(parsed.error, 400), outcome: "invalid" };
   const validated = validatePublicCheckUrl(parsed.data.url || "");
-  if (!validated.ok) return jsonNoStore({ error: validated.error }, 400);
+  if (!validated.ok) return { response: jsonNoStore({ error: validated.error }, 400), outcome: "invalid" };
 
   const hostname = new URL(validated.url).hostname;
   const dns = await lookupHost(hostname);
   if (dns.private) {
-    return jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400);
+    return {
+      response: jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400),
+      outcome: "private",
+      host: hostname
+    };
   }
 
   if (dns.missing)
-    return jsonNoStore(failureBody(classifyCheckFailure("ERR_NAME_NOT_RESOLVED"), { checkedUrl: validated.url }), 422);
+    return {
+      response: jsonNoStore(
+        failureBody(classifyCheckFailure("ERR_NAME_NOT_RESOLVED"), { checkedUrl: validated.url }),
+        422
+      ),
+      outcome: "site",
+      host: hostname
+    };
 
   const free = !quotaChecks;
 
@@ -395,9 +416,19 @@ export async function runPageCheck(
   const quota = await checkQuotaSet(env, checks);
   if (!quota.ok) {
     const overall = checks.find((check) => check.pause && check.bucket === quota.bucket);
-    if (!overall) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
+    if (!overall)
+      return {
+        response: jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429),
+        outcome: "quota",
+        host: hostname
+      };
     await alertFreeChecksPausedOnce(env, overall.pause, { limit: overall.limit });
-    return pausedResponse(overall.pause, quota.resetAt);
+    return {
+      response: pausedResponse(overall.pause, quota.resetAt),
+      outcome: "paused",
+      host: hostname,
+      detail: overall.pause
+    };
   }
   const giveBack = (given = checks) =>
     releaseQuotaSet(env, given).catch((releaseError) => console.error("check quota release failed", releaseError));
@@ -406,7 +437,9 @@ export async function runPageCheck(
     const room = await capacity(env);
     if (!room.ok) {
       await giveBack();
-      return room.reason === "spend" ? pausedResponse("spend") : busyResponse();
+      return room.reason === "spend"
+        ? { response: pausedResponse("spend"), outcome: "paused", host: hostname, detail: "spend" }
+        : { response: busyResponse(), outcome: "busy", host: hostname, detail: room.reason || "capacity" };
     }
   }
 
@@ -420,25 +453,46 @@ export async function runPageCheck(
     );
     if (run.stopped) {
       await giveBack();
-      return jsonNoStore(failureBody(checkFailureFor("TIMEOUT"), { checkedUrl: validated.url }), 504);
+      return {
+        response: jsonNoStore(failureBody(checkFailureFor("TIMEOUT"), { checkedUrl: validated.url }), 504),
+        outcome: "timeout",
+        host: hostname,
+        detail: `deadline ${deadlineMs}ms`
+      };
     }
     const report = run.value;
     const served = servedErrorPage(report?.pages?.[0]);
     if (served) {
       await giveBack(checks.filter((check) => check.perSite));
-      return jsonNoStore(errorPageResponse(report, served), 422);
+      return { response: jsonNoStore(errorPageResponse(report, served), 422), outcome: "site", host: hostname };
     }
-    return jsonNoStore(buildPublicCheckResponse(report, { teaser: teaserFor(env, hostname, teaser) }));
+    return {
+      response: jsonNoStore(buildPublicCheckResponse(report, { teaser: teaserFor(env, hostname, teaser) })),
+      outcome: "ok",
+      host: hostname
+    };
   } catch (error) {
     const failure = classifyCheckFailure(error);
+    const detail = `${failure.code}: ${String(error?.message || "").slice(0, 160)}`;
     if (!failure.siteFault || failure.code === "DOMAIN_NOT_FOUND") await giveBack();
-    if (failure.code === "BROWSER_BUSY") return busyResponse();
+    if (failure.code === "BROWSER_BUSY") return { response: busyResponse(), outcome: "busy", host: hostname, detail };
+    const outcome = failure.siteFault ? "site" : "failed";
     if (failure.code === "CHECK_FAILED")
-      return jsonNoStore(
-        failureBody(ourSideFailure(await friendlyCheckError(error, { env, where: "public-check" }))),
-        422
-      );
-    return jsonNoStore(failureBody(failure, { checkedUrl: validated.url }), 422);
+      return {
+        response: jsonNoStore(
+          failureBody(ourSideFailure(await friendlyCheckError(error, { env, where: "public-check" }))),
+          422
+        ),
+        outcome,
+        host: hostname,
+        detail
+      };
+    return {
+      response: jsonNoStore(failureBody(failure, { checkedUrl: validated.url }), 422),
+      outcome,
+      host: hostname,
+      detail
+    };
   }
 }
 

@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import test from "node:test";
+import test, { mock } from "node:test";
 import { app } from "../worker/index.js";
 import { apiKeyMinuteBucket, apiKeyUsageBucket } from "../worker/lib/api-key-caps.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const OWNER = "agency@example.com";
+
+/** @description Each test runs at half past one fixed minute, so its requests never straddle a new minute. */
+test.beforeEach(() => {
+  const now = Date.now();
+  mock.timers.enable({ apis: ["Date"], now: now - (now % 60_000) + 30_000 });
+});
+test.afterEach(() => mock.timers.reset());
 const sha256 = (value) => createHash("sha256").update(String(value)).digest("hex");
 
 function world(perMinute) {
@@ -70,7 +77,7 @@ test("a key that sends more than its per-minute limit gets 429 with retry-after,
   assert.equal(body.code, "API_KEY_RATE_LIMIT");
   assert.match(body.error, /more than 3 requests in one minute/);
   const wait = Number(limited.headers.get("retry-after"));
-  assert.ok(wait >= 1 && wait <= 60, `retry-after ${wait}`);
+  assert.equal(wait, 30, "the seconds left in the minute");
   assert.equal((await call(w, "/v1/projects", { bearer: second.secret })).status, 200);
 });
 

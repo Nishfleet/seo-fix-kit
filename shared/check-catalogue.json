@@ -444,7 +444,7 @@
     "title": "Viewport meta tag missing",
     "severity": "warning",
     "area": "accessibility",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "viewport-and-basics"
   },
   {
@@ -1067,21 +1067,21 @@
     "title": "Missing H1",
     "severity": "critical",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "missing-h1"
   },
   {
     "title": "Page answers with HTTP …",
     "severity": "critical",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
     "title": "Page shows content but answers with HTTP …",
     "severity": "critical",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -1249,14 +1249,14 @@
     "title": "Heading hierarchy needs cleanup",
     "severity": "warning",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "multiple-h1"
   },
   {
     "title": "Hidden instructions aimed at AI assistants",
     "severity": "warning",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -1270,7 +1270,7 @@
     "title": "Long title",
     "severity": "warning",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "long-title"
   },
   {
@@ -1291,7 +1291,7 @@
     "title": "Missing meta description",
     "severity": "warning",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "missing-meta-description"
   },
   {
@@ -1361,7 +1361,7 @@
     "title": "Some internal pages took too long to respond",
     "severity": "warning",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -1473,7 +1473,7 @@
     "title": "Apple touch icon missing",
     "severity": "notice",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -1494,7 +1494,7 @@
     "title": "Character encoding missing",
     "severity": "notice",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "viewport-and-basics"
   },
   {
@@ -1536,14 +1536,14 @@
     "title": "HTML doctype missing",
     "severity": "notice",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "viewport-and-basics"
   },
   {
     "title": "HTML language missing",
     "severity": "notice",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "viewport-and-basics"
   },
   {
@@ -1564,7 +1564,7 @@
     "title": "Large HTML response",
     "severity": "notice",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -1592,7 +1592,7 @@
     "title": "Meta description needs tightening",
     "severity": "notice",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "missing-meta-description"
   },
   {
@@ -1606,7 +1606,7 @@
     "title": "Multiple H1s",
     "severity": "notice",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "multiple-h1"
   },
   {
@@ -1669,7 +1669,7 @@
     "title": "Plain requests can't read this page",
     "severity": "notice",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -1732,7 +1732,7 @@
     "title": "Thin rendered content",
     "severity": "notice",
     "area": "content",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "thin-content"
   },
   {
@@ -1788,21 +1788,21 @@
     "title": "Broken images",
     "severity": "warning",
     "area": "images",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "broken-links"
   },
   {
     "title": "Images missing alt attributes",
     "severity": "warning",
     "area": "images",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
     "title": "Social share image incomplete",
     "severity": "warning",
     "area": "images",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "social-preview"
   },
   {
@@ -1830,7 +1830,7 @@
     "title": "Large image files",
     "severity": "notice",
     "area": "images",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -1844,7 +1844,7 @@
     "title": "Canonical conflicts with noindex",
     "severity": "critical",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "missing-canonical"
   },
   {
@@ -1858,7 +1858,7 @@
     "title": "Noindex found",
     "severity": "critical",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "noindex"
   },
   {
@@ -1879,14 +1879,14 @@
     "title": "Robots.txt blocks search engines from your site",
     "severity": "critical",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "robots-txt"
   },
   {
     "title": "Robots.txt returns a server error, so Google may stop crawling",
     "severity": "critical",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "robots-txt"
   },
   {
@@ -1956,7 +1956,7 @@
     "title": "Canonical URL is not reachable",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -1970,7 +1970,7 @@
     "title": "Duplicate hreflang tag",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "hreflang"
   },
   {
@@ -2026,14 +2026,14 @@
     "title": "Hreflang uses relative URLs",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "hreflang"
   },
   {
     "title": "Invalid hreflang code",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "hreflang"
   },
   {
@@ -2061,21 +2061,21 @@
     "title": "Links go to old pages that redirect to the homepage",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
     "title": "Long redirect chain before rendering",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
     "title": "Missing canonical URL",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "missing-canonical"
   },
   {
@@ -2103,7 +2103,7 @@
     "title": "Noindex header may apply to every crawler",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -2173,14 +2173,14 @@
     "title": "Robots.txt blocks a search engine your visitors use",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "robots-txt"
   },
   {
     "title": "Robots.txt could not be loaded",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "robots-txt"
   },
   {
@@ -2194,14 +2194,14 @@
     "title": "Robots.txt is larger than Google reads",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "robots-txt"
   },
   {
     "title": "Robots.txt not found",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "robots-txt"
   },
   {
@@ -2250,7 +2250,7 @@
     "title": "Sitemap not found",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "sitemap"
   },
   {
@@ -2285,7 +2285,7 @@
     "title": "Canonical and og:url disagree",
     "severity": "notice",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "missing-canonical"
   },
   {
@@ -2306,7 +2306,7 @@
     "title": "Canonical URL redirects",
     "severity": "notice",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -2355,14 +2355,14 @@
     "title": "Hreflang cluster has no x-default",
     "severity": "notice",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "hreflang"
   },
   {
     "title": "Hreflang is missing a self-reference",
     "severity": "notice",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "hreflang"
   },
   {
@@ -2474,7 +2474,7 @@
     "title": "Robots.txt does not list your sitemap",
     "severity": "notice",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "robots-txt"
   },
   {
@@ -2523,7 +2523,7 @@
     "title": "URL redirects before rendering",
     "severity": "notice",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -2544,7 +2544,7 @@
     "title": "Your no-AI-training signal is overridden by robots.txt",
     "severity": "notice",
     "area": "indexing",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -2866,14 +2866,14 @@
     "title": "Broken internal links",
     "severity": "critical",
     "area": "links",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "broken-links"
   },
   {
     "title": "Broken link repeated across the site",
     "severity": "critical",
     "area": "links",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "broken-links"
   },
   {
@@ -2887,7 +2887,7 @@
     "title": "No rendered internal links",
     "severity": "critical",
     "area": "links",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "internal-links"
   },
   {
@@ -2901,7 +2901,7 @@
     "title": "Broken external links",
     "severity": "warning",
     "area": "links",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "broken-links"
   },
   {
@@ -2957,7 +2957,7 @@
     "title": "Summarize-with-AI links carry biasing prompts",
     "severity": "warning",
     "area": "links",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -2971,7 +2971,7 @@
     "title": "A bot challenge stopped some of our link checks",
     "severity": "notice",
     "area": "links",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -2999,7 +2999,7 @@
     "title": "Internal links go through temporary redirects",
     "severity": "notice",
     "area": "links",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -3055,7 +3055,7 @@
     "title": "Redirecting internal links",
     "severity": "notice",
     "area": "links",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "broken-links"
   },
   {
@@ -3769,7 +3769,7 @@
     "title": "Non-HTTPS resources",
     "severity": "warning",
     "area": "security",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -3783,7 +3783,7 @@
     "title": "Page is not served over HTTPS",
     "severity": "warning",
     "area": "security",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -3804,7 +3804,7 @@
     "title": "Basic security headers missing",
     "severity": "notice",
     "area": "security",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "security-headers"
   },
   {
@@ -3818,7 +3818,7 @@
     "title": "HSTS security header missing",
     "severity": "notice",
     "area": "security",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -3874,7 +3874,7 @@
     "title": "HTML is over Google's 2 MB limit",
     "severity": "warning",
     "area": "speed",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -3930,14 +3930,14 @@
     "title": "Slow rendered load",
     "severity": "warning",
     "area": "speed",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
     "title": "Social share image is not loadable",
     "severity": "warning",
     "area": "speed",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "social-preview"
   },
   {
@@ -3951,7 +3951,7 @@
     "title": "Apple touch icon is not loadable",
     "severity": "notice",
     "area": "speed",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": ""
   },
   {
@@ -4266,7 +4266,7 @@
     "title": "Structured data JSON is invalid",
     "severity": "warning",
     "area": "structured",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "structured-data"
   },
   {
@@ -4280,7 +4280,7 @@
     "title": "Structured data opportunity",
     "severity": "notice",
     "area": "structured",
-    "source": "audit-engine.js",
+    "source": "audit/rules/index.js",
     "issue": "structured-data"
   },
   {

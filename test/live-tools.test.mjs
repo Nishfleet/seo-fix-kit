@@ -268,3 +268,84 @@ test("behind a plain bot check, AI crawlers sent to another host are reported on
   );
   assert.doesNotMatch(fine.wallText || "", /different block/);
 });
+
+test("the indexability checker judges a PDF as a file and reads its canonical from the Link header", async () => {
+  const fetcher = fakeWeb({
+    "https://shop.example/guide.pdf": {
+      body: "%PDF-1.7",
+      headers: { "content-type": "application/pdf", link: '<https://shop.example/guide>; rel="canonical"' }
+    }
+  });
+  const tool = FREE_TOOLS.find((item) => item.slug === "indexability-checker");
+  const result = tool.generate(
+    {},
+    undefined,
+    await inspectUrl({}, "https://shop.example/guide.pdf", "indexability-checker", fetcher)
+  );
+  assert.equal(result.preview.headline, "Indexable file (application/pdf)");
+  assert.equal(result.preview.details.find((row) => row.label === "Canonical").value, "https://shop.example/guide");
+  assert.ok(result.notes.some((note) => /canonical points at https:\/\/shop\.example\/guide,/.test(note.text)));
+  assert.ok(!result.notes.some((note) => /no title|No canonical tag/.test(note.text)));
+
+  const own = tool.generate({}, undefined, {
+    url: "https://shop.example/guide.pdf",
+    finalUrl: "https://shop.example/guide.pdf",
+    status: 200,
+    headers: { "content-type": "application/pdf", link: "</guide.pdf>; rel=canonical" }
+  });
+  assert.deepEqual(own.notes, []);
+  assert.equal(own.preview.details.find((row) => row.label === "Canonical").value, "https://shop.example/guide.pdf");
+});
+
+test("the indexability checker still asks an HTML page for its canonical tag and title", () => {
+  const tool = FREE_TOOLS.find((item) => item.slug === "indexability-checker");
+  const result = tool.generate({}, undefined, {
+    url: "https://shop.example/",
+    finalUrl: "https://shop.example/",
+    status: 200,
+    headers: { "content-type": "text/html; charset=utf-8" },
+    page: {}
+  });
+  assert.equal(result.preview.headline, "Indexable");
+  assert.ok(result.notes.some((note) => /No canonical tag/.test(note.text)));
+  assert.ok(result.notes.some((note) => /no title/.test(note.text)));
+});
+
+test("the Link header canonical skips other relations and reads quoted relation lists", async () => {
+  const { linkHeaderCanonical } = await import("../shared/free-tools/live.js");
+  const base = "https://shop.example/a.pdf";
+  assert.equal(linkHeaderCanonical("", base), "");
+  assert.equal(linkHeaderCanonical('</b.pdf>; rel="alternate"', base), "");
+  assert.equal(
+    linkHeaderCanonical('</fr/a.pdf>; rel="alternate"; hreflang=fr, </a>; rel="canonical"', base),
+    "https://shop.example/a"
+  );
+  assert.equal(linkHeaderCanonical('</c>; rel="preload canonical"', base), "https://shop.example/c");
+});
+
+test("an over-quota live check is refused before any DNS lookup or fetch", async () => {
+  const { runLiveTool } = await import("../worker/routes/live-tools.js");
+  const exhaustedDb = {
+    prepare: () => ({ bind: () => ({ run: async () => ({ meta: { changes: 0 } }) }) })
+  };
+  const original = globalThis.fetch;
+  const fetched = [];
+  globalThis.fetch = async (input) => {
+    fetched.push(String(input?.url || input));
+    return Response.json({ Answer: [{ type: 1, data: "93.184.216.34" }] });
+  };
+  try {
+    const response = await runLiveTool(
+      new Request("https://seofixkit.com/api/tools/live", {
+        method: "POST",
+        headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.9" },
+        body: JSON.stringify({ url: "https://shop.example/", tool: "redirect-checker" })
+      }),
+      { WAITLIST_DB: exhaustedDb }
+    );
+    assert.equal(response.status, 429);
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.deepEqual(fetched, []);
+});

@@ -145,8 +145,13 @@ export default [
     }
   },
   {
-    // Browser code: Worker-rendered page entries (bundled by Vite to /tools.js and /check.js) and the Chrome extension.
-    files: ["shared/free-tools/client.js", "shared/public-check/client.js", "extension/**/*.js"],
+    // Browser code: Worker-rendered page entries (bundled by Vite to /tools.js, /check.js and /api-reference.js) and the Chrome extension.
+    files: [
+      "shared/free-tools/client.js",
+      "shared/public-check/client.js",
+      "shared/api-reference/client.js",
+      "extension/**/*.js"
+    ],
     languageOptions: {
       globals: { ...globals.browser }
     }

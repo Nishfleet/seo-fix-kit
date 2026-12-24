@@ -1,5 +1,6 @@
 import { Suspense, lazy, useState } from "react";
 import { Link } from "../../lib/router.jsx";
+import { FreeToolHealth } from "./FreeToolHealth.jsx";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Metric } from "../../components/Metric.jsx";
 import { copyText } from "../../lib/browser.js";
@@ -143,6 +144,8 @@ export function AdminDashboard({
           </section>
         </>
       )}
+
+      {opsLoaded && <FreeToolHealth tools={adminData?.opsHealth?.freeTools} />}
 
       <section className="admin-grid">
         <div className="admin-panel">
