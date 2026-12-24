@@ -619,16 +619,6 @@ export async function getAiVisibilityIdeas(request, env) {
     : (parseJson(fanOutRow?.result_json, null)?.pages || []).flatMap((page) =>
         (page.questions || []).map((question) => ({ query: question.query, seed: page.seed }))
       );
-  const ideas = promptIdeas({
-    tracked: site.prompts.map((prompt) => prompt.text),
-    brandNames: [site.brand.name, ...site.brand.aliases, site.host],
-    searchQueries: (report?.keywordRankAudit?.rows || []).map((entry) => ({
-      query: entry.query || entry.normalizedQuery || "",
-      impressions: Number(entry.impressions || 0)
-    })),
-    fanOut,
-    peopleAlsoAsk: await peopleAlsoAsk(env, access.ownerEmail, site.host)
-  });
   const run = await env.WAITLIST_DB.prepare(
     `SELECT summary_json FROM ai_visibility_runs WHERE site_id = ? AND kind = 'full' AND status = 'done'
       AND summary_json IS NOT NULL ORDER BY started_at DESC LIMIT 1`
@@ -637,6 +627,17 @@ export async function getAiVisibilityIdeas(request, env) {
     .first()
     .catch(() => null);
   const summary = parseJson(run?.summary_json, null) || {};
+  const ideas = promptIdeas({
+    tracked: site.prompts.map((prompt) => prompt.text),
+    brandNames: [site.brand.name, ...site.brand.aliases, site.host],
+    searchQueries: (report?.keywordRankAudit?.rows || []).map((entry) => ({
+      query: entry.query || entry.normalizedQuery || "",
+      impressions: Number(entry.impressions || 0)
+    })),
+    fanOut,
+    peopleAlsoAsk: await peopleAlsoAsk(env, access.ownerEmail, site.host),
+    forumThreads: summary.forumThreads || []
+  });
   const tracked = site.prompts.map((prompt) => prompt.text);
   const branded = brandedPromptIdeas({
     brandNames: [site.brand.name, ...site.brand.aliases].filter(Boolean),
