@@ -1499,6 +1499,12 @@ function SiteDetail({ id }) {
           ])
         ]}
       />
+      <p className="quiet-note">
+        <a className="action-link" download href={`/api/ai-visibility/sites/${encodeURIComponent(id)}/answers.csv`}>
+          Download every answer from the last 90 days (CSV)
+        </a>{" "}
+        One dated row per answer: engine, question, named or not, your position, rivals named and the links cited.
+      </p>
       <ul className="aiv-tag-list">
         {summary.prompts.map((row) => (
           <li key={row.prompt}>
