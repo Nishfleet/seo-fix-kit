@@ -84,6 +84,7 @@ test("a link to the home sign-up form never scrolls to the old page's form befor
 });
 
 test("every line of the home crawl demo keeps readable contrast through its whole loop", async ({ page }) => {
+  await page.clock.install();
   await page.goto("/?look=new");
   const demo = page.locator(".nh .crawl-demo");
   await demo.scrollIntoViewIfNeeded();
