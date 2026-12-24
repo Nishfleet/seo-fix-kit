@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { copyText } from "../../lib/browser.js";
 import { safeHostnameLabel } from "../../lib/format.js";
@@ -31,7 +31,7 @@ const DEFAULT_BRANDING = {
   footerText: ""
 };
 
-export function ClientReportPanel({ report, view = "all" }) {
+export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 }) {
   const queryClient = useQueryClient();
   const toolsKey = queryKeys.clientTools(report.id);
   const tools = useQuery({
@@ -63,6 +63,15 @@ export function ClientReportPanel({ report, view = "all" }) {
           : tools.isSuccess
             ? "success"
             : "idle";
+  const createLinkRef = useRef(null);
+  const focusedRequest = useRef(0);
+  useEffect(() => {
+    const button = createLinkRef.current;
+    if (!focusCreateLink || focusCreateLink === focusedRequest.current || status === "loading" || !button) return;
+    focusedRequest.current = focusCreateLink;
+    button.scrollIntoView({ behavior: "smooth", block: "center" });
+    button.focus({ preventScroll: true });
+  }, [focusCreateLink, status]);
   const message =
     actionMessage ||
     (tools.isLoading
@@ -459,7 +468,7 @@ export function ClientReportPanel({ report, view = "all" }) {
         <form className="client-report-card" onSubmit={onShareCreate}>
           <div className="client-report-card-head">
             <strong>Client link</strong>
-            <button disabled={status === "loading"} id="client-link-create" type="submit">
+            <button disabled={status === "loading"} ref={createLinkRef} type="submit">
               Create link
             </button>
           </div>
