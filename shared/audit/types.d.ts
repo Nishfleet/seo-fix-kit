@@ -117,6 +117,7 @@ export interface AuditPage {
   contentInlinks?: number;
   static?: StaticPageFacts;
   rendered?: RenderedPageFacts;
+  plainWall?: string;
   resourceWaterfall?: {
     summary?: WaterfallSummary;
     resources?: { url?: string }[];
