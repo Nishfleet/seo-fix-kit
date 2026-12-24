@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 
-const DIRS = ["src/design", "src/pages/beta", "src/pages/billing"];
+const DIRS = ["src/design", "src/pages/beta", "src/pages/billing", "src/pages/report", "src/components"];
 
 /** @param {string} css
  * @returns {string[]} the new-look selectors with :hover that no `@media (hover: hover)` block holds

@@ -346,8 +346,10 @@
   grid-column: 7;
 }
 
-:root[data-look="new"] .report-layout .rnl-row .finding-row-button:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .report-layout .rnl-row .finding-row-button:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .report-layout .rnl-row[aria-current="true"] .finding-row-button {
@@ -561,8 +563,10 @@
   font-weight: 500;
 }
 
-:root[data-look="new"] .report-layout .page-table-row:not(.page-table-head):hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .report-layout .page-table-row:not(.page-table-head):hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .rnl-hero-head {
@@ -672,8 +676,10 @@
   width: 100%;
 }
 
-:root[data-look="new"] .rnl-band-row:hover:not(:disabled) {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .rnl-band-row:hover:not(:disabled) {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .rnl-band-row[aria-pressed="true"] {
@@ -1089,8 +1095,10 @@
   padding: 12px 16px 16px 18px;
 }
 
-:root[data-look="new"] .rnl-checks tr.rnl-check-detail:hover td {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .rnl-checks tr.rnl-check-detail:hover td {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .rnl-check-detail td {
@@ -1231,8 +1239,10 @@
   align-items: baseline;
 }
 
-:root[data-look="new"] .rnl-checks tbody tr:hover > th {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .rnl-checks tbody tr:hover > th {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .rnl-checks :where(th, td):last-child {
@@ -1320,10 +1330,12 @@
   padding: 0;
 }
 
-:root[data-look="new"] .report-layout .rnl-offer .paid-action:hover:not(:disabled) {
-  background: none;
-  color: var(--accent-hover);
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] .report-layout .rnl-offer .paid-action:hover:not(:disabled) {
+    background: none;
+    color: var(--accent-hover);
+    text-decoration: underline;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1397,8 +1409,10 @@
   border-bottom: 1px solid var(--line-2);
 }
 
-:root[data-look="new"] .rnl-fixed-table tbody tr:hover > th {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .rnl-fixed-table tbody tr:hover > th {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .rnl-fixed-pages {
@@ -1636,8 +1650,10 @@
   color: var(--ink);
 }
 
-:root[data-look="new"] .app-shell #report-panel-insights .app-button:hover:not(:disabled) {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell #report-panel-insights .app-button:hover:not(:disabled) {
+    background: var(--surface-well);
+  }
 }
 
 /* Pages tab */
@@ -1943,8 +1959,10 @@
   width: 100%;
 }
 
-:root[data-look="new"] .report-menu-panel .table-export-button:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .report-menu-panel .table-export-button:hover {
+    background: var(--surface-well);
+  }
 }
 
 /* Locked report: the stakes read as body copy. */
@@ -2058,9 +2076,11 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .report-layout .report-connections-link a:hover {
-  color: var(--accent-hover);
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] .report-layout .report-connections-link a:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+  }
 }
 
 :root[data-look="new"] .rnl-history .nl-chart-line {

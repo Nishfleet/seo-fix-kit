@@ -79,8 +79,10 @@
   display: none;
 }
 
-:root[data-look="new"] .share-nl-options > summary:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] .share-nl-options > summary:hover {
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"] .share-nl-options-body {
@@ -171,8 +173,10 @@
   width: 100%;
 }
 
-:root[data-look="new"] .share-nl-row:hover {
-  background: var(--surface-hover);
+@media (hover: hover) {
+  :root[data-look="new"] .share-nl-row:hover {
+    background: var(--surface-hover);
+  }
 }
 
 :root[data-look="new"] .share-nl-row-main {
