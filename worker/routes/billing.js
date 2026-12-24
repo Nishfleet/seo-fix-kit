@@ -55,9 +55,7 @@ import {
   dodoMonitoringCheckoutConfigStatus,
   dodoAgencyCheckoutConfigStatus,
   dodoAgencyAnnualProductId,
-  dodoAgencyProductId,
   dodoMonitoringAnnualProductId,
-  dodoMonitoringProductId,
   dodoProductId,
   dodoProductMatchesAny,
   dodoRepairSprintCheckoutConfigStatus,
@@ -74,7 +72,7 @@ import {
   fixRequestStatusLabel,
   normalizeFixRequestStatus
 } from "../../shared/fulfillment.js";
-import { planProductIds, regionalProduct } from "../../shared/regional-pricing.js";
+import { planProductIds } from "../../shared/regional-pricing.js";
 import { buildRepairProposalsFromReport } from "../../shared/repair-execution.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
@@ -96,12 +94,7 @@ import { checkQuotaSet, sha256Hex } from "../lib/security.js";
 import { billingFixRequestResponse, fixRequestResponse } from "../lib/serializers.js";
 import { cleanQueueStatus } from "../../shared/repair-queue.js";
 import { selectFixPackRepair } from "../../shared/fix-pack-repair-selection.js";
-import {
-  OFFER_KEYS,
-  PAID_AGENCY_LIMITS,
-  PAID_MONITOR_LIMIT,
-  repairSprintEligibilityFromProposals
-} from "../../shared/offers.js";
+import { OFFER_KEYS, repairSprintEligibilityFromProposals } from "../../shared/offers.js";
 import {
   cleanText,
   cleanReportDomain,
@@ -116,8 +109,6 @@ import {
 import { body, flag, parseJsonBody, text, z } from "../lib/validation.js";
 import {
   ADMIN_FIX_REQUEST_MOVES,
-  FIX_REQUEST_MONEY_RETURNED,
-  FIX_REQUEST_PAID_LIKE,
   PLAN_ENDED,
   PLAN_FINAL,
   PLAN_PAUSED,
@@ -145,6 +136,35 @@ import {
   logFixRequestEvent,
   reportForNotification
 } from "./billing/fix-request-notifications.js";
+import {
+  FIX_PACK_OFFER,
+  MONITORING_OFFER,
+  AGENCY_OFFER,
+  SUBSCRIPTION_PLANS,
+  MONITORING_PLAN,
+  FIX_PACK_ENV,
+  planProductFor,
+  fixPackProductFor,
+  withCheckoutCountry,
+  annualUnavailableResponse,
+  subscriptionPlanFromProduct,
+  subscriptionPlanFor,
+  REPAIR_SPRINT_OFFER,
+  FIX_PACK_DUE_DAYS,
+  FIX_PACK_NEXT_UPDATE_DAYS,
+  PAID_LIKE_FIX_REQUEST_STATUSES,
+  REBUY_BLOCKED_FIX_REQUEST_STATUSES,
+  KEEP_STATUS_ON_PAYMENT,
+  KEEP_STATUS_ON_PAYMENT_SQL,
+  MONEY_RETURNED_SQL,
+  FORFEITED_DISPUTE_EVENTS,
+  REPAIR_SPRINT_BLOCKED_FIX_REQUEST_STATUSES,
+  CHECKOUT_URL_TTL_HOURS,
+  UNATTRIBUTABLE_PAYMENT_IDENTITY_REASONS,
+  MIN_EXPECTED_AMOUNT_RATIO,
+  isRefundOrDisputeEvent,
+  STILL_UNPAID_SQL
+} from "./billing/catalog.js";
 
 const ReportCheckoutBody = body({
   reportId: text(140),
@@ -172,159 +192,9 @@ const PlanCheckoutBody = body({
   confirm: z.boolean().nullish()
 });
 
-const FIX_PACK_OFFER = {
-  name: "SEO Fix Pack",
-  productKey: "seofixkit_fix_pack",
-  description: "One proof-backed repair pass for this report plus one rerun after fixes."
-};
-
-const MONITORING_OFFER = {
-  name: "Pro",
-  productKey: "seofixkit_proof_monitoring",
-  offerKey: OFFER_KEYS.MONITORING,
-  description: "Weekly proof monitoring, report deltas, and change alerts for verified sites."
-};
-
-const AGENCY_OFFER = {
-  name: "Agency Workspace",
-  productKey: "seofixkit_agency_workspace",
-  offerKey: OFFER_KEYS.AGENCY_WORKSPACE,
-  description: "Branded client reports, the audit widget, team seats and fix files for every report."
-};
-
-const SUBSCRIPTION_PLANS = {
-  [MONITORING_OFFER.productKey]: {
-    ...MONITORING_OFFER,
-    productId: dodoMonitoringProductId,
-    annualProductId: dodoMonitoringAnnualProductId,
-    envName: "DODO_SEOFIXKIT_PRODUCT_MONITORING_ID",
-    annualEnvName: "DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID",
-    limits: () => ({ monitoredSites: PAID_MONITOR_LIMIT, cadenceDays: 7 }),
-    notConfiguredReason: "monitoring_product_not_configured"
-  },
-  [AGENCY_OFFER.productKey]: {
-    ...AGENCY_OFFER,
-    productId: dodoAgencyProductId,
-    annualProductId: dodoAgencyAnnualProductId,
-    envName: "DODO_SEOFIXKIT_PRODUCT_AGENCY_ID",
-    annualEnvName: "DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_ID",
-    limits: () => ({ ...PAID_AGENCY_LIMITS }),
-    notConfiguredReason: "agency_product_not_configured"
-  }
-};
-
-const MONITORING_PLAN = SUBSCRIPTION_PLANS[MONITORING_OFFER.productKey];
-
-const FIX_PACK_ENV = "DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID";
-
-function planProductFor(request, env, plan, interval) {
-  return regionalProduct(env, interval === "year" ? plan.annualEnvName : plan.envName, dodoCountryFromRequest(request));
-}
-
-function fixPackProductFor(request, env) {
-  return regionalProduct(env, FIX_PACK_ENV, dodoCountryFromRequest(request));
-}
-
-function dodoCheckoutCountryFields(request, product) {
-  const country = dodoCountryFromRequest(request);
-  if (!country) return {};
-  return {
-    billing_address: { country },
-    ...(product?.tier ? { feature_flags: { allow_customer_editing_country: false } } : {})
-  };
-}
-
-function withCheckoutCountry(body, request, product) {
-  const fields = dodoCheckoutCountryFields(request, product);
-  return {
-    ...body,
-    ...fields,
-    feature_flags: { ...(body.feature_flags || {}), ...(fields.feature_flags || {}) }
-  };
-}
-
-function annualUnavailableResponse(offer, reason) {
-  return jsonNoStore(
-    {
-      error:
-        reason === "shopify"
-          ? "Yearly billing isn't available through Shopify. Choose monthly, or email support@seofixkit.com."
-          : "Yearly billing isn't open yet. Choose monthly. You have not been charged.",
-      code: "ANNUAL_BILLING_UNAVAILABLE",
-      offer
-    },
-    409
-  );
-}
-
-/** @param {Partial<Env>} env
- * @param {{ productIds?: string[] }} subscription
- */
-function subscriptionPlanFromProduct(env, subscription = {}) {
-  if (!env || !subscription.productIds?.length) return null;
-  return (
-    Object.values(SUBSCRIPTION_PLANS).find((plan) =>
-      dodoProductMatchesAny(subscription, [
-        ...planProductIds(env, plan.envName),
-        ...planProductIds(env, plan.annualEnvName)
-      ])
-    ) || null
-  );
-}
-
-/** @param {{ metadataProductKey?: string }} [subscription] */
-function subscriptionPlanFor(subscription = {}) {
-  return Object.hasOwn(SUBSCRIPTION_PLANS, subscription.metadataProductKey || "")
-    ? SUBSCRIPTION_PLANS[subscription.metadataProductKey]
-    : null;
-}
-
-const REPAIR_SPRINT_OFFER = {
-  name: "Repair Sprint",
-  productKey: "seofixkit_repair_sprint",
-  offerKey: OFFER_KEYS.REPAIR_SPRINT,
-  description: "A scoped repair queue, owner approval, delivery notes, and final rerun proof."
-};
-
-const FIX_PACK_DUE_DAYS = 5;
-
-const FIX_PACK_NEXT_UPDATE_DAYS = 2;
-
-const PAID_LIKE_FIX_REQUEST_STATUSES = new Set(FIX_REQUEST_PAID_LIKE);
-
-const REBUY_BLOCKED_FIX_REQUEST_STATUSES = new Set(FIX_REQUEST_MONEY_RETURNED);
-
-const KEEP_STATUS_ON_PAYMENT = new Set(["in_progress", "delivered", ...FIX_REQUEST_MONEY_RETURNED]);
-const KEEP_STATUS_ON_PAYMENT_SQL = sqlList([...KEEP_STATUS_ON_PAYMENT]);
-const MONEY_RETURNED_SQL = sqlList(FIX_REQUEST_MONEY_RETURNED);
-const FORFEITED_DISPUTE_EVENTS = ["dispute.lost", "dispute.accepted"];
-const REPAIR_SPRINT_BLOCKED_FIX_REQUEST_STATUSES = new Set(REBUY_BLOCKED_FIX_REQUEST_STATUSES);
-
-const CHECKOUT_URL_TTL_HOURS = 24;
-
-const UNATTRIBUTABLE_PAYMENT_IDENTITY_REASONS = new Set([
-  "checkout_product_mismatch",
-  "repair_sprint_checkout_target_missing",
-  "customer_email_mismatch",
-  "product_mismatch",
-  "missing_product_cart",
-  "product_quantity_mismatch"
-]);
-
 const CHECKOUT_LOCK_SECONDS = 30;
 
 const CHECKOUT_HOURLY_LIMIT = 10;
-
-const MIN_EXPECTED_AMOUNT_RATIO = 0.5;
-
-function isRefundOrDisputeEvent(eventType) {
-  return (
-    DODO_REFUND_SUCCESS_EVENTS.has(eventType) ||
-    DODO_REFUND_FAILURE_EVENTS.has(eventType) ||
-    DODO_DISPUTE_EVENTS.has(eventType) ||
-    DODO_DISPUTE_RESOLVED_EVENTS.has(eventType)
-  );
-}
 
 async function checkoutQuotaResponse(env, access, kind) {
   const hour = hourWindow(new Date());
@@ -352,13 +222,6 @@ async function claimFixRequestCheckoutLock(env, fixRequestId) {
     .run();
   return Number(result?.meta?.changes || 0) === 1;
 }
-
-const STILL_UNPAID_SQL = `paid_at IS NULL AND status NOT IN (${[
-  ...PAID_LIKE_FIX_REQUEST_STATUSES,
-  ...REBUY_BLOCKED_FIX_REQUEST_STATUSES
-]
-  .map((status) => `'${status}'`)
-  .join(", ")})`;
 
 async function paidDuringCheckoutResponse(env, fixRequestId, offer, now) {
   await releaseFixRequestCheckoutLock(env, fixRequestId);
