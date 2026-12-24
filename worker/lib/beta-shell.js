@@ -4,8 +4,6 @@ import { nonceContentSecurityPolicy, SCRIPT_NONCE_PLACEHOLDER } from "./http.js"
 const SESSION_COOKIES = /(?:^|;\s*)(?:sfk_beta_session|__Host-sfk_session)=[^;]/;
 export const SUMMARY_ELEMENT_ID = "sfk-account-summary";
 
-/** @returns {boolean} true when the page can carry the account summary: a signed-in workspace page that isn't the
- * ops page or a sign-in link. */
 function isAccountPage(request) {
   const url = new URL(request.url);
   const path = url.pathname;

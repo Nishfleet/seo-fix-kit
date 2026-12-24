@@ -398,7 +398,7 @@ async function pageCheck(
       503
     );
     response.headers.set("retry-after", String(DNS_RETRY_SECONDS));
-    return response;
+    return { response, outcome: "failed", host: hostname, detail: "dns-lookup" };
   }
   if (dns.private) {
     return {
