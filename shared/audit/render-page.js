@@ -8,12 +8,15 @@ import { pageFacts, waitForQuietDom } from "./page-facts.browser.js";
 const NETWORK_QUIET_MS = 500;
 
 // upstream: https://developer.chrome.com/docs/web-platform/long-animation-frames — Long Animation Frame entries (buffered) attribute main-thread script time to each script's source URL.
+/** @param {import("./types").BrowserTab} page @returns {Promise<{ url: string; ms: number }[]>} */
 async function scriptMainThreadTime(page) {
   const rows = await page
     .evaluate(
-      (waitMs) =>
+      (/** @type {number} */ waitMs) =>
         new Promise((resolve) => {
+          /** @type {Map<string, number>} */
           const totals = new Map();
+          /** @param {any[]} entries */
           const add = (entries) => {
             for (const frame of entries || [])
               for (const script of frame.scripts || []) {
@@ -23,7 +26,7 @@ async function scriptMainThreadTime(page) {
               }
           };
           try {
-            const observer = new PerformanceObserver((list) => add(list.getEntries()));
+            const observer = new PerformanceObserver((/** @type {any} */ list) => add(list.getEntries()));
             observer.observe({ type: "long-animation-frame", buffered: true });
             setTimeout(() => {
               add(observer.takeRecords());
@@ -46,9 +49,9 @@ async function scriptMainThreadTime(page) {
 }
 
 /** @description Opens a new tab, renders `url` until the network and DOM settle, and returns the page facts, timings, TLS details, script main-thread time, accessibility results and custom extraction. The tab is always closed.
- * @param {any} browser The browser to open the tab in.
+ * @param {import("./types").AuditBrowser} browser The browser to open the tab in.
  * @param {string} url The page to render.
- * @param {{ clock?: { now(): number }, navigationTimeoutMs?: number, extractionRules?: any, axeSource?: string, urlGuard?: Function, privateDnsGuard?: Function }} [options]
+ * @param {{ clock?: { now(): number }, navigationTimeoutMs?: number, extractionRules?: import("../custom-extraction.js").ExtractionRule[], axeSource?: string, urlGuard?: import("./types").UrlGuard, privateDnsGuard?: import("./types").PrivateDnsGuard | null }} [options]
  */
 export async function extractRenderedFacts(browser, url, options = {}) {
   const clock = options.clock || SYSTEM_CLOCK;
@@ -70,7 +73,7 @@ export async function extractRenderedFacts(browser, url, options = {}) {
       });
       loadSettled = await waitForNetworkAlmostIdle(page, network, NETWORK_IDLE_WAIT_MS);
     } catch (navigationError) {
-      if (!/timeout/i.test(String(navigationError?.message || ""))) throw navigationError;
+      if (!/timeout/i.test(String(/** @type {any} */ (navigationError)?.message || ""))) throw navigationError;
       loadSettled = false;
       if (network) network.tracker.documents = 0;
       response = await page.goto(url, {
@@ -107,10 +110,12 @@ export async function extractRenderedFacts(browser, url, options = {}) {
   }
 }
 
+/** @param {import("./types").BrowserResponse | null | undefined} response */
 async function tlsDetails(response) {
   try {
     const details = await response?.securityDetails?.();
     if (!details) return null;
+    /** @param {string} key */
     const read = (key) => (typeof details[key] === "function" ? details[key]() : details[key]);
     return {
       validTo: Number(read("validTo")) || null,
@@ -122,6 +127,7 @@ async function tlsDetails(response) {
   }
 }
 
+/** @param {import("./types").BrowserRequest} request */
 function isMainDocumentLoad(request) {
   try {
     return Boolean(
@@ -136,9 +142,12 @@ function isMainDocumentLoad(request) {
   }
 }
 
+/** @param {import("./types").BrowserTab} page */
 function trackRequests(page) {
   if (typeof page.on !== "function") return null;
+  /** @type {Set<import("./types").BrowserRequest>} */
   const inFlight = new Set();
+  /** @type {Set<() => void>} */
   const listeners = new Set();
   const changed = () => listeners.forEach((listener) => listener());
   const tracker = { documents: 0 };
@@ -147,6 +156,7 @@ function trackRequests(page) {
     if (isMainDocumentLoad(request)) tracker.documents += 1;
     changed();
   });
+  /** @type {{ url: string; type: string; status: number; cacheControl: string; contentEncoding: string; contentLength: number }[]} */
   const assets = [];
   page.on("response", (response) => {
     try {
@@ -165,16 +175,17 @@ function trackRequests(page) {
       return;
     }
   });
+  /** @type {string[]} */
   const errors = [];
   page.on("pageerror", (error) => {
     if (errors.length < 5)
       errors.push(
-        String(error?.message || error)
+        String(/** @type {any} */ (error)?.message || error)
           .split("\n")[0]
           .slice(0, 160)
       );
   });
-  for (const event of ["requestfinished", "requestfailed"]) {
+  for (const event of /** @type {const} */ (["requestfinished", "requestfailed"])) {
     page.on(event, (request) => {
       inFlight.delete(request);
       changed();
@@ -183,6 +194,7 @@ function trackRequests(page) {
   return { inFlight, listeners, assets, errors, tracker };
 }
 
+/** @param {import("./types").BrowserTab} page @param {ReturnType<typeof trackRequests>} network @param {number} timeoutMs @returns {Promise<boolean>} */
 async function waitForNetworkAlmostIdle(page, network, timeoutMs) {
   if (!network) {
     if (typeof page.waitForNetworkIdle !== "function") return true;
@@ -192,7 +204,9 @@ async function waitForNetworkAlmostIdle(page, network, timeoutMs) {
     );
   }
   return new Promise((resolve) => {
+    /** @type {ReturnType<typeof setTimeout> | null} */
     let quiet = null;
+    /** @param {boolean} settled */
     const finish = (settled) => {
       clearTimeout(quiet);
       clearTimeout(ceiling);
@@ -213,15 +227,17 @@ async function waitForNetworkAlmostIdle(page, network, timeoutMs) {
   });
 }
 
+/** @param {import("./types").BrowserTab} page */
 async function waitForDomQuiet(page) {
   await page.evaluate(waitForQuietDom, { quietMs: 150, maxMs: 1500 }).catch(() => false);
 }
 
 /** @description Intercepts every request the tab makes and aborts any that fails the audit's URL guard or resolves to a private address, so a rendered page can't reach internal hosts.
- * @param {any} page The browser tab.
- * @param {{ urlGuard?: Function, privateDnsGuard?: Function }} [options]
+ * @param {import("./types").BrowserTab} page The browser tab.
+ * @param {{ urlGuard?: import("./types").UrlGuard, privateDnsGuard?: import("./types").PrivateDnsGuard | null }} [options]
  */
 export async function installRenderRequestGuard(page, options = {}) {
+  /** @param {import("./types").BrowserRoute | import("./types").BrowserRequest} target @param {import("./types").BrowserRequest | null} request */
   const intercept = async (target, request) => {
     const requestUrl = typeof request?.url === "function" ? request.url() : String(request?.url || "");
     const allowed = await isAllowedRenderRequest(requestUrl, options);
@@ -237,6 +253,7 @@ export async function installRenderRequestGuard(page, options = {}) {
   page.on("request", (request) => intercept(request, request));
 }
 
+/** @param {string} [requestUrl] @param {{ urlGuard?: import("./types").UrlGuard, privateDnsGuard?: import("./types").PrivateDnsGuard | null }} [options] */
 async function isAllowedRenderRequest(requestUrl = "", options = {}) {
   let parsed;
   try {

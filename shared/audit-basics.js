@@ -3,6 +3,10 @@ import { PRIVATE_URL_MESSAGE } from "./public-check/url.js";
 
 export const VERSION = "0.9.0";
 
+/** @description Turns what a user typed into a full http or https address without a fragment, adding https:// when no scheme is given. Throws on other schemes and on embedded credentials.
+ * @param {unknown} input
+ * @returns {string}
+ */
 export function normalizeUrl(input) {
   const trimmed = String(input || "").trim();
   const explicitScheme = /^([a-z][a-z0-9+.-]*):\/\//i.exec(trimmed);
@@ -18,6 +22,10 @@ export function normalizeUrl(input) {
   return url.href;
 }
 
+/** @description Whether an address may be audited: a valid public http or https URL on a host that is not private.
+ * @param {string | URL} value
+ * @returns {{ ok: boolean; error?: string; [field: string]: unknown }}
+ */
 export function publicAuditUrlStatus(value) {
   let parsed;
   try {
