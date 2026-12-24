@@ -1,17 +1,13 @@
-import { referralCodeFor, referralsOn, REFERRAL_PERCENT } from "../lib/referrals.js";
 import { discountCodesOn } from "../../shared/pricing-flags.js";
-import { hasFullReportAccess, teaserReportsOn } from "../lib/plan-access.js";
+import { hasFullReportAccess } from "../lib/plan-access.js";
 import { changeDodoPlan, matchingProductId, moneyLabel, previewDodoPlanChange } from "../lib/retention.js";
 import { proTrialDays, proTrialEligible, proTrialEndsAt, trialDaysLeft } from "../lib/pro-trial.js";
 import {
   dodoAdaptiveCurrencyFeesInclusive,
   dodoApiKey,
   dodoBaseUrl,
-  dodoCheckoutConfigStatus,
-  dodoCountryFromRequest,
   dodoMonitoringCheckoutConfigStatus,
   dodoAgencyCheckoutConfigStatus,
-  dodoAgencyAnnualProductId,
   dodoMonitoringAnnualProductId,
   dodoProductId,
   dodoRepairSprintCheckoutConfigStatus,
@@ -20,29 +16,18 @@ import {
   hasDodoMonitoringCheckoutConfig
 } from "../../shared/dodo.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
-import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
-import { monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js";
-import { dodoListedProductPrice, loadPublicPlans } from "../lib/plan-pricing.js";
+import { json, jsonNoStore } from "../lib/http.js";
+import { monitoringAccessForOwner } from "../lib/offers.js";
 import {
   SHOPIFY_BILLING_PROVIDER,
   createShopifyOneTimeCharge,
-  shopifyBilledConnection,
-  shopifyBillingAdminUrl
+  shopifyBilledConnection
 } from "../lib/shopify-billing.js";
 import { reportJsonForRow } from "../lib/report-data.js";
-import { repairProposalSummariesForFixRequests } from "../lib/repair-proposal-summary.js";
 import { checkQuotaSet } from "../lib/security.js";
-import { billingFixRequestResponse, fixRequestResponse } from "../lib/serializers.js";
+import { fixRequestResponse } from "../lib/serializers.js";
 import { OFFER_KEYS, repairSprintEligibilityFromProposals } from "../../shared/offers.js";
-import {
-  cleanReportDomain,
-  hourWindow,
-  isSafeReportId,
-  isoSecondsFromNow,
-  normalizeEmail,
-  parseJson,
-  safeHostname
-} from "../lib/text.js";
+import { hourWindow, isSafeReportId, isoSecondsFromNow, normalizeEmail, parseJson } from "../lib/text.js";
 import { body, flag, parseJsonBody, text, z } from "../lib/validation.js";
 import {
   fetchDodoJson,
@@ -116,7 +101,6 @@ import {
   markDodoWebhookProcessed
 } from "./billing/payment-identity.js";
 import {
-  lastUpgradeFailedAt,
   monitoringEntitlementSchemaStatus,
   dodoSubscriptionIdentityStatus,
   monitoringSubscriptionNextStatus,
@@ -143,6 +127,16 @@ import {
   processDodoPaymentWebhook,
   processDodoSubscriptionWebhook
 } from "./billing/dodo-webhooks.js";
+import {
+  getPublicPlanPricing,
+  getFixPackPricingPreview,
+  getBillingSummary,
+  openBillingPortal,
+  billingPricingState,
+  monitoringCheckoutContext,
+  monitoringCheckoutTargetResponse,
+  monitoringCheckoutErrorResponse
+} from "./billing/account-billing.js";
 
 const ReportCheckoutBody = body({
   reportId: text(140),
@@ -1178,432 +1172,6 @@ async function claimMonitoringCheckout(env, ownerEmail, targetHost, interval = "
     return { claimed: false, cachedUrl: raced };
   }
   return { claimed, cachedUrl: "" };
-}
-
-async function getPublicPlanPricing(request, env) {
-  const { teaser, plans, region } = await loadPublicPlans(env, { country: dodoCountryFromRequest(request) });
-  return new Response(JSON.stringify({ ok: true, teaser, plans, region }), {
-    headers: secureHeaders({
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "private, max-age=300",
-      vary: "cf-ipcountry"
-    })
-  });
-}
-
-async function getFixPackPricingPreview(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return betaAccessResponse(access);
-
-  const config = dodoCheckoutConfigStatus(env);
-  if (!config.checkoutReady) {
-    return jsonNoStore(
-      {
-        ok: false,
-        code: "PRICING_UNAVAILABLE",
-        message: "Pricing is not available because checkout is not set up yet. Try again later.",
-        pricing: {
-          status: "unavailable",
-          source: "dodo",
-          environment: config.environment || "",
-          missing: dodoConfigMissing(config)
-        }
-      },
-      503
-    );
-  }
-
-  try {
-    const pricing = await previewDodoFixPackPricing(request, env, access);
-    return jsonNoStore({ ok: true, pricing });
-  } catch (error) {
-    return jsonNoStore(
-      {
-        ok: false,
-        code: error?.code || "PRICING_UNAVAILABLE",
-        message: error?.message || "Dodo Payments did not return a price. Try again in a minute.",
-        pricing: {
-          status: "unavailable",
-          source: "dodo"
-        }
-      },
-      503
-    );
-  }
-}
-
-async function getBillingSummary(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return betaAccessResponse(access);
-
-  const now = new Date().toISOString();
-  const dodoConfig = dodoCheckoutConfigStatus(env);
-  const monitoringConfig = dodoMonitoringCheckoutConfigStatus(env);
-  const repairSprintConfig = dodoRepairSprintCheckoutConfigStatus(env);
-  const [monitoringEntitlementSchema, activeMonitorCount, monitoringEligibility] = await Promise.all([
-    monitoringEntitlementSchemaStatus(env),
-    activeAuditScheduleCount(env, access.ownerEmail),
-    monitoringCheckoutEligibilitySummary(env, access.ownerEmail)
-  ]);
-  const monitoringCheckoutReady = monitoringConfig.checkoutReady && monitoringEntitlementSchema.ok;
-  const effectiveMonitoringConfig = {
-    ...monitoringConfig,
-    checkoutReady: monitoringCheckoutReady
-  };
-  const monitoring = await monitoringAccessForOwner(env, access.ownerEmail, activeMonitorCount);
-  const [trialEligible, trialEndsAt, upgradeFailedAt, shopifyBilled] = await Promise.all([
-    proTrialEligible(env, access.ownerEmail),
-    proTrialEndsAt(env, access.ownerEmail),
-    lastUpgradeFailedAt(env, access.ownerEmail),
-    shopifyBilledConnection(env, access.ownerEmail)
-      .then(Boolean)
-      .catch(() => false)
-  ]);
-  const pricing = await billingPricingState(request, env, access, dodoConfig);
-  const trialPrice =
-    trialEligible && proTrialDays(env)
-      ? await dodoListedProductPrice(env, planProductFor(request, env, MONITORING_PLAN, "month").productId).catch(
-          () => null
-        )
-      : null;
-  const offers = await offerCatalogForOwner(env, access.ownerEmail, {
-    fixPackCheckoutReady: dodoConfig.checkoutReady,
-    monitoringCheckoutReady,
-    repairSprintCheckoutReady: repairSprintConfig.checkoutReady
-  });
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM fix_requests
-     WHERE owner_email = ?
-       AND is_test = 0
-     ORDER BY updated_at DESC
-     LIMIT 50`
-  )
-    .bind(access.ownerEmail)
-    .all();
-  const fixRows = rows.results;
-  const proposalSummaries = await repairProposalSummariesForFixRequests(
-    env,
-    fixRows.map((row) => row.id),
-    access.ownerEmail
-  );
-  const requests = fixRows.map((row) => billingFixRequestResponse(row, now, proposalSummaries.get(row.id)));
-  const referralCode = referralsOn(env) ? await referralCodeFor(env, access.ownerEmail).catch(() => "") : "";
-  const payments = fixRows
-    .filter(
-      (row) => row.payment_id || row.paid_at || row.refunded_at || row.dispute_event || row.status === "payment_failed"
-    )
-    .map(billingPaymentResponse);
-
-  return jsonNoStore({
-    ok: true,
-    teaser: teaserReportsOn(env),
-    manageBilling: Boolean(await billingPortalReference(env, access.ownerEmail)),
-    owner: {
-      email: access.ownerEmail
-    },
-    provider: {
-      name: "Dodo Payments",
-      source: "dodo",
-      environment: dodoConfig.environment || "",
-      checkoutReady: dodoConfig.checkoutReady,
-      missing: dodoConfigMissing(dodoConfig),
-      monitoringCheckoutReady,
-      monitoringMissing: dodoConfigMissing(monitoringConfig),
-      repairSprintCheckoutReady: repairSprintConfig.checkoutReady,
-      repairSprintMissing: dodoConfigMissing(repairSprintConfig),
-      monitoringEntitlementSchemaReady: monitoringEntitlementSchema.ok,
-      annualReady: {
-        [OFFER_KEYS.MONITORING]: Boolean(dodoMonitoringAnnualProductId(env)),
-        [OFFER_KEYS.AGENCY_WORKSPACE]: Boolean(dodoAgencyAnnualProductId(env))
-      }
-    },
-    billingLayer: {
-      name: "BillingSDK-compatible customer portal",
-      mode: "worker-dodo-source-of-truth"
-    },
-    product: {
-      ...FIX_PACK_OFFER,
-      mode: "one_time_fix_pack",
-      checkoutStartsFrom: "report",
-      checkoutNote: "Start checkout from a report with proven fixes so payment stays tied to a repair brief."
-    },
-    pricing,
-    offers,
-    referral: referralCode
-      ? { code: referralCode, url: `${new URL(request.url).origin}/?ref=${referralCode}`, percent: REFERRAL_PERCENT }
-      : null,
-    monitoring: {
-      ...monitoring,
-      ...monitoringEligibility,
-      checkoutReady: monitoringCheckoutReady,
-      trial: {
-        days: trialEligible ? proTrialDays(env) : 0,
-        price: trialPrice?.price || "",
-        cadence: trialPrice?.cadence || "",
-        endsAt: trialEndsAt,
-        provider: shopifyBilled ? SHOPIFY_BILLING_PROVIDER : "dodo"
-      },
-      upgradeFailedAt,
-      checkoutMissing: [
-        ...dodoConfigMissing(monitoringConfig),
-        ...(monitoringEntitlementSchema.ok ? [] : ["entitlementSchema"])
-      ],
-      offer: MONITORING_OFFER
-    },
-    subscriptionState: billingSubscriptionState(monitoring, effectiveMonitoringConfig),
-    subscriptions:
-      monitoring.status === "active"
-        ? [
-            {
-              offerKey: OFFER_KEYS.MONITORING,
-              name: MONITORING_OFFER.name,
-              status: "active",
-              activeCount: monitoring.activeCount,
-              limit: monitoring.limit,
-              currentPeriodEnd: monitoring.currentPeriodEnd || ""
-            }
-          ]
-        : [],
-    requests,
-    payments,
-    generatedAt: now
-  });
-}
-
-async function billingPortalReference(env, ownerEmail) {
-  const subscription = await env.WAITLIST_DB.prepare(
-    `SELECT subscription_id FROM offer_entitlements
-     WHERE owner_email = ? AND source = 'dodo_subscription' AND subscription_id IS NOT NULL AND subscription_id != ''
-     ORDER BY updated_at DESC LIMIT 1`
-  )
-    .bind(ownerEmail)
-    .first();
-  if (subscription?.subscription_id) return { kind: "subscriptions", id: String(subscription.subscription_id) };
-  const payment = await env.WAITLIST_DB.prepare(
-    `SELECT payment_id FROM fix_requests
-     WHERE owner_email = ? AND is_test = 0 AND payment_id IS NOT NULL AND payment_id != ''
-     ORDER BY updated_at DESC LIMIT 1`
-  )
-    .bind(ownerEmail)
-    .first();
-  if (payment?.payment_id) return { kind: "payments", id: String(payment.payment_id) };
-  return null;
-}
-
-async function openBillingPortal(request, env) {
-  const access = await betaAccessStatus(request, env);
-  if (!access.ok) return betaAccessResponse(access);
-  const shopifyConnection = await shopifyBilledConnection(env, access.ownerEmail).catch(() => null);
-  if (shopifyConnection) return jsonNoStore({ ok: true, url: shopifyBillingAdminUrl(shopifyConnection.meta.shop) });
-  const base = dodoBaseUrl(env);
-  const apiKey = dodoApiKey(env);
-  if (!base || !apiKey) {
-    return jsonNoStore({ error: "Billing management isn't set up yet. Email support@seofixkit.com." }, 503);
-  }
-  const reference = await billingPortalReference(env, access.ownerEmail);
-  if (!reference) {
-    return jsonNoStore(
-      { error: "You haven't paid for anything yet, so there is nothing to manage.", code: "NO_BILLING_ACCOUNT" },
-      404
-    );
-  }
-  const headers = { authorization: `Bearer ${apiKey}` };
-  try {
-    const found = await fetchDodoJson(`${base}/${reference.kind}/${encodeURIComponent(reference.id)}`, { headers });
-    const customerId = String(found.payload?.customer?.customer_id || found.payload?.customer_id || "");
-    if (!found.response.ok || !customerId) throw new Error(`Dodo ${reference.kind} lookup ${found.response.status}`);
-    const returnUrl = new URL("/beta/billing", request.url).toString();
-    const session = await fetchDodoJson(
-      `${base}/customers/${encodeURIComponent(customerId)}/customer-portal/session?return_url=${encodeURIComponent(returnUrl)}`,
-      { method: "POST", headers }
-    );
-    const url = safeDodoCheckoutUrl(session.payload?.link, env);
-    if (!session.response.ok || !url) throw new Error(`Dodo portal session ${session.response.status}`);
-    return jsonNoStore({ ok: true, url });
-  } catch (error) {
-    console.error("billing portal failed", error?.message);
-    return jsonNoStore(
-      { error: "Dodo Payments didn't open the billing page. Try again in a minute, or email support@seofixkit.com." },
-      502
-    );
-  }
-}
-
-async function billingPricingState(request, env, access, config) {
-  if (!config.checkoutReady) {
-    return {
-      status: "unavailable",
-      source: "dodo",
-      environment: config.environment || "",
-      missing: dodoConfigMissing(config),
-      message: "Pricing is not available because checkout is not set up yet. Try again later."
-    };
-  }
-
-  try {
-    return await previewDodoFixPackPricing(request, env, access);
-  } catch (error) {
-    return {
-      status: "unavailable",
-      source: "dodo",
-      environment: config.environment || "",
-      missing: [],
-      message: error?.message || "Dodo Payments did not return a price. Try again in a minute."
-    };
-  }
-}
-
-async function activeAuditScheduleCount(env, ownerEmail) {
-  if (!ownerEmail) return 0;
-  try {
-    const row = await env.WAITLIST_DB.prepare(
-      `SELECT COUNT(*) AS count
-       FROM audit_schedules
-       WHERE owner_email = ?
-         AND status = 'active'`
-    )
-      .bind(ownerEmail)
-      .first();
-    return Number(row?.count || 0);
-  } catch {
-    return 0;
-  }
-}
-
-async function monitoringCheckoutEligibilitySummary(env, ownerEmail) {
-  try {
-    const context = await monitoringCheckoutContext(env, { ownerEmail }, {});
-    return {
-      hasEligibleSite: Boolean(context.targetHost),
-      eligibleSiteCount: context.eligibleSites.length
-    };
-  } catch {
-    return {
-      hasEligibleSite: false,
-      eligibleSiteCount: 0
-    };
-  }
-}
-
-function billingSubscriptionState(monitoring = {}, config = {}) {
-  if (monitoring.status === "active") {
-    return {
-      status: "active",
-      label: "Pro active",
-      message: "Weekly monitoring is on for this workspace."
-    };
-  }
-  if (config.checkoutReady) {
-    return {
-      status: "available",
-      label: "Pro available",
-      message:
-        "Paid monitoring is available for verified sites. It starts once Dodo Payments confirms your subscription."
-    };
-  }
-  return {
-    status: "not_live",
-    label: "No recurring subscription",
-    message: "You have no subscription. Paid monitoring is not on sale. The Fix Pack is a one-time payment."
-  };
-}
-
-async function monitoringCheckoutContext(env, access, body = {}) {
-  const requestedHost =
-    cleanReportDomain(body.targetHost || body.host || "") || safeHostname(body.targetUrl || body.url || "");
-  const [siteRows, scheduleRows] = await Promise.all([
-    env.WAITLIST_DB.prepare(
-      `SELECT id, host, status, updated_at
-       FROM site_claims
-       WHERE owner_email = ?
-         AND status = 'verified'
-         AND revoked_at IS NULL
-       ORDER BY updated_at DESC
-       LIMIT 20`
-    )
-      .bind(access.ownerEmail)
-      .all(),
-    env.WAITLIST_DB.prepare(
-      `SELECT id, target_url, target_host, interval_days, max_pages, updated_at
-       FROM audit_schedules
-       WHERE owner_email = ?
-         AND status = 'active'
-       ORDER BY updated_at DESC
-       LIMIT 20`
-    )
-      .bind(access.ownerEmail)
-      .all()
-  ]);
-  const sites = siteRows.results
-    .map((row) => ({ ...row, host: cleanReportDomain(row.host || "") }))
-    .filter((row) => row.host);
-  const schedules = scheduleRows.results
-    .map((row) => ({
-      ...row,
-      target_host: cleanReportDomain(row.target_host || "") || safeHostname(row.target_url || "")
-    }))
-    .filter((row) => row.target_host);
-
-  const eligible = new Map();
-  for (const site of sites) {
-    eligible.set(site.host, { host: site.host, siteClaimId: site.id || "", auditScheduleId: "" });
-  }
-  for (const schedule of schedules) {
-    const current = eligible.get(schedule.target_host) || {
-      host: schedule.target_host,
-      siteClaimId: "",
-      auditScheduleId: ""
-    };
-    eligible.set(schedule.target_host, { ...current, auditScheduleId: schedule.id || "" });
-  }
-
-  const fallback = schedules[0]?.target_host || sites[0]?.host || "";
-  const targetHost = requestedHost ? (eligible.has(requestedHost) ? requestedHost : "") : fallback;
-  const target = targetHost ? eligible.get(targetHost) : null;
-  return {
-    requestedHost,
-    targetHost,
-    siteClaimId: target?.siteClaimId || "",
-    auditScheduleId: target?.auditScheduleId || "",
-    activeScheduleCount: schedules.length,
-    eligibleSites: [...eligible.values()].slice(0, 20)
-  };
-}
-
-function monitoringCheckoutTargetResponse(context = {}) {
-  return {
-    targetHost: context.targetHost || "",
-    siteClaimId: context.siteClaimId || "",
-    auditScheduleId: context.auditScheduleId || ""
-  };
-}
-
-function monitoringCheckoutErrorResponse({
-  status = 503,
-  code,
-  error,
-  message = "",
-  monitoring = null,
-  target = null,
-  missing = undefined,
-  eligibleSites = undefined
-} = {}) {
-  return jsonNoStore(
-    {
-      ok: false,
-      code,
-      error,
-      message: message || error,
-      checkoutAvailable: false,
-      monitoring,
-      offer: MONITORING_OFFER,
-      target,
-      ...(missing ? { missing } : {}),
-      ...(eligibleSites ? { eligibleSites } : {})
-    },
-    status
-  );
 }
 
 export {
