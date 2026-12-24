@@ -11,6 +11,14 @@ const PRIVATE_HOST =
 
 export const PUBLIC_URL_MAX_LENGTH = 2048;
 
+export const HOST_NAME_TOO_LONG_MESSAGE =
+  "That website name is too long. Each part between the dots can have up to 63 characters, and the whole name up to 253.";
+
+export function hostNameError(host = "") {
+  const name = String(host || "").replace(/\.$/, "");
+  return name.length > 253 || name.split(".").some((label) => label.length > 63) ? HOST_NAME_TOO_LONG_MESSAGE : "";
+}
+
 export const urlTooLongMessage = (max = PUBLIC_URL_MAX_LENGTH) =>
   `That address is too long. Use a URL of ${max.toLocaleString("en-US")} characters or fewer.`;
 
@@ -29,6 +37,7 @@ export function publicUrlError(value) {
   if (!["http:", "https:"].includes(parsed.protocol)) return INVALID_URL;
   const host = parsed.hostname.toLowerCase();
   if (PRIVATE_HOST.test(host)) return PRIVATE_URL_MESSAGE;
+  if (hostNameError(host)) return HOST_NAME_TOO_LONG_MESSAGE;
   if (!host.includes(".") && !host.includes(":")) return INVALID_URL;
   return "";
 }

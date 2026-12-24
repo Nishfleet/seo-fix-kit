@@ -13,10 +13,18 @@ import {
 } from "../../lib/requests.js";
 import "./ai-visibility-depth.css";
 import { CITATION_SOURCE_LABELS, PROVIDER_LABELS } from "../../../shared/ai-visibility.js";
+import { listStanding } from "../../../shared/ai-visibility-depth.js";
 
 const engineName = (key) => CITATION_SOURCE_LABELS[key] || PROVIDER_LABELS[key] || key;
 const engineList = (keys = []) => keys.map(engineName).join(", ");
 const times = (count) => `${count} time${count === 1 ? "" : "s"}`;
+const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`;
+/** @param {any} page */
+const leaderText = (page) => {
+  const top = page.rivalSpots?.[0];
+  if (!top || (page.yourSpot && page.yourSpot < top.spot)) return "";
+  return page.spotsNumbered ? ` · #${top.spot} is ${top.name}` : ` · ${top.name} comes first`;
+};
 const shortUrl = (url) =>
   String(url || "")
     .replace(/^https?:\/\/(www\.)?/i, "")
@@ -164,7 +172,8 @@ export function DepthSections({ summary, host }) {
   const wrongFacts = summary.wrongFacts || [];
   const objections = summary.objections || [];
   const lost = summary.lostCitations || [];
-  const lists = (summary.listPages || []).filter((page) => page.includesYou === false);
+  const lists = (summary.listPages || []).filter((page) => typeof page.includesYou === "boolean");
+  const standing = listStanding(lists);
   const platforms = summary.platforms || [];
   const threads = summary.forumThreads || [];
   const steady = summary.consistency;
@@ -243,8 +252,13 @@ export function DepthSections({ summary, host }) {
           </ul>
         </Section>
       )}
-      {lists.length > 0 && (
-        <Section title="Cited lists that leave you out">
+      {lists.length > 0 && standing && (
+        <Section title="Your spot on the lists AI cites">
+          <p className="aiv-list-standing">
+            On {standing.onLists} of {standing.checked} cited list{standing.checked === 1 ? "" : "s"}
+            {standing.averageSpot !== null ? <> · average spot #{standing.averageSpot}</> : ""}. Lists with the most of
+            your questions behind them come first.
+          </p>
           <ul>
             {lists.map((page) => (
               <li key={page.url}>
@@ -252,8 +266,21 @@ export function DepthSections({ summary, host }) {
                   {page.title || page.host}
                 </a>{" "}
                 <span>
-                  {page.host} · cited {times(page.count)}
-                  {page.rivals?.length ? <> · lists {page.rivals.join(", ")}</> : ""} · added to your link opportunities
+                  {page.includesYou ? (
+                    page.yourSpot ? (
+                      page.spotsNumbered ? (
+                        <>you are #{page.yourSpot}</>
+                      ) : (
+                        <>you are named {ordinal(page.yourSpot)} of the brands you track</>
+                      )
+                    ) : (
+                      "names you, without a ranked spot"
+                    )
+                  ) : (
+                    "leaves you out · added to your link opportunities"
+                  )}
+                  {leaderText(page)} · cited for {page.questions || page.prompts?.length || 1} question
+                  {(page.questions || page.prompts?.length || 1) === 1 ? "" : "s"}, {times(page.count)} · {page.host}
                 </span>
               </li>
             ))}

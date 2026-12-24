@@ -373,7 +373,7 @@ test.describe("sample report", () => {
     );
     await expect(main.getByRole("link", { name: "Create a free account" }).first()).toHaveAttribute(
       "href",
-      /\/beta\?signup=1$/
+      /\/#get-started$/
     );
   });
 });

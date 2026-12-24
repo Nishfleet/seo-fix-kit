@@ -1,6 +1,7 @@
 import { COMPARISONS } from "../../shared/acquisition-pages.js";
 import { MOVED_PATHS } from "../../shared/growth-paths.js";
 import { dodoCountryFromRequest } from "../../shared/dodo.js";
+import { refreshEngineHealth } from "../lib/ai-answer-engines.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
 import { LOCALES, LOCALIZED_PATHS, localizedPath } from "../../shared/localized-pages.js";
 import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
@@ -43,6 +44,7 @@ import { agentSkillsHtml } from "../routes/agent-skills-page.js";
 import { seoMythsHtml } from "../routes/seo-myths-page.js";
 import { agencyToolsHtml } from "../routes/agency-tools-page.js";
 import { AGENCY_TOOLS_PATH } from "../../shared/agency-tools.js";
+import { linkGraphReady } from "../lib/link-graph.js";
 
 const platformPages = () => import("../routes/platform-pages.js");
 const freeFixRequest = lazy(() => import("../routes/free-fix-requests.js"), "freeFixRequest");
@@ -52,6 +54,7 @@ export function register(app) {
   const previewFinalRoute = (path, render, headers) =>
     app.get(path, async (c) => {
       const look = { newLook: c.get("look") === "new" };
+      await refreshEngineHealth(c.env);
       const html = await render(c, look);
       if (!html) return c.notFound();
       if (look.newLook) c.set("lookFinal", true);
@@ -148,9 +151,12 @@ export function register(app) {
       pages.pricingHtml(
         originOf(c),
         ...(await Promise.all([
-          loadPublicPlans(c.env, { country: dodoCountryFromRequest(c.req.raw) }).then((pricing) =>
-            pricingWithExperiments(c.req.raw, c.env, pricing)
-          ),
+          Promise.all([
+            loadPublicPlans(c.env, { country: dodoCountryFromRequest(c.req.raw) }).then((pricing) =>
+              pricingWithExperiments(c.req.raw, c.env, pricing)
+            ),
+            linkGraphReady(c.env)
+          ]).then(([pricing, backlinksOn]) => ({ ...pricing, backlinksOn })),
           approvedQuotes(c.env)
         ])),
         look
@@ -204,6 +210,14 @@ export function register(app) {
       ...look,
       freeFix: { sent: c.req.query("request") === "sent" }
     })
+  );
+  app.get(
+    "/agencies/free-fix",
+    () =>
+      new Response(null, {
+        status: 303,
+        headers: secureHeaders({ Location: "/agencies#free-fix", "cache-control": "no-store" })
+      })
   );
   app.post("/agencies/free-fix", async (c) => {
     const refused = crossSiteRefusal(c.req.raw, c.env);

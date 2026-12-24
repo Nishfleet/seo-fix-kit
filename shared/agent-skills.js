@@ -105,7 +105,7 @@ export const AGENT_SKILL_GROUPS = [
       {
         name: "seofixkit-rank-on-ai",
         title: "Rank on AI answers",
-        line: "Runs buyer questions across ChatGPT, Claude, Perplexity, Gemini and Google's AI answers, tracks who gets named and cited, and fixes what keeps you out.",
+        line: "Runs buyer questions through the AI answer engines SEO Fix Kit has switched on, tracks who gets named and cited, and fixes what keeps you out.",
         ask: "Why does ChatGPT recommend our rivals and not us?"
       },
       {

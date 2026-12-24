@@ -69,6 +69,24 @@ const RESET_SCRIPT =
   /(localStorage|sessionStorage|document\.cookie)[\s\S]{0,400}(countdown|timer|deadline|expir|offer)|(countdown|timer|deadline|expir|offer)[\s\S]{0,400}(localStorage|sessionStorage|document\.cookie)|(Date\.now\(\)|new Date\(\)\.getTime\(\))\s*\+\s*(?:\(?\s*\d)|data-(?:evergreen|duration|minutes|reset)=|evergreen[-_ ]?(timer|countdown)/i;
 const FIXED_TARGET_ATTR =
   /\bdata-(?:date|deadline|end|ends|end-date|until|target|expires|countdown)=["']([^"']{6,40})["']|\bdatetime=["']([^"']{6,40})["']/gi;
+const COUNTDOWN_WINDOW = 600;
+
+/** @description The deadline attributes that belong to a countdown: on its own tag or within a short stretch after it, so a blog post's <time datetime> elsewhere on the page isn't read as the countdown's end.
+ * @param {string} raw The page markup.
+ * @returns {RegExpMatchArray[]} */
+function countdownTargetAttributes(raw) {
+  const found = [];
+  const shown = withoutDialogs(raw);
+  for (const tag of shown.matchAll(COUNTDOWN_MARKUP))
+    found.push(...shown.slice(tag.index, tag.index + tag[0].length + COUNTDOWN_WINDOW).matchAll(FIXED_TARGET_ATTR));
+  return found;
+}
+/** @description Markup with <dialog> elements blanked out: a countdown in a dialog that isn't open (such as "closing in 5" after a form is sent) isn't a deadline shown to buyers.
+ * @param {string} markup
+ * @returns {string} */
+function withoutDialogs(markup) {
+  return markup.replace(/<dialog\b(?![^>]*\sopen\b)[\s\S]*?<\/dialog\s*>/gi, " ");
+}
 const SCRIPT_DATE =
   /new Date\(\s*["'`](20\d\d-\d\d-\d\d[^"'`]*)["'`]\s*\)|Date\.UTC\(\s*(20\d\d)\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})/g;
 const OFFER_END =
@@ -262,12 +280,12 @@ export function buyingPageFacts(html, url, { now = Date.now() } = {}) {
 
   const dates = datesIn(text);
   const fixedTargets = [
-    ...[...raw.matchAll(FIXED_TARGET_ATTR)].map((match) => parseDate(match[1] || match[2])),
+    ...countdownTargetAttributes(raw).map((match) => parseDate(match[1] || match[2])),
     ...[...scripts.matchAll(SCRIPT_DATE)].map((match) =>
       match[1] ? parseDate(match[1]) : Date.UTC(Number(match[2]), Number(match[3]), Number(match[4]))
     )
   ].filter((time) => Number.isFinite(time));
-  const countdownMarkup = [...markup.matchAll(COUNTDOWN_MARKUP)].length;
+  const countdownMarkup = [...withoutDialogs(markup).matchAll(COUNTDOWN_MARKUP)].length;
   const countdownText = [...text.matchAll(COUNTDOWN_TEXT)];
   const countdown = countdownMarkup > 0 || countdownText.length > 0;
   const resets = RESET_SCRIPT.test(scripts) || RESET_SCRIPT.test(markup);

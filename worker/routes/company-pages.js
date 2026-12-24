@@ -282,12 +282,17 @@ function freeFixField({ name, id, label, attrs }, values, errors, focus) {
 const firstStart = (value, now) =>
   /^\d{1,15}$/.test(String(value ?? "")) && Number(value) <= now ? Number(value) : now;
 
+const SUPPORT_ADDRESS = "support@seofixkit.com";
+
+const withSupportLink = (text) =>
+  escapeHtml(text).replace(SUPPORT_ADDRESS, `<a href="mailto:${SUPPORT_ADDRESS}">${SUPPORT_ADDRESS}</a>`);
+
 function freeFixForm(origin, { values = {}, errors = {}, error = "" } = {}, now = Date.now()) {
   const startedAt = firstStart(values.started, now);
   const firstInvalid = FREE_FIX_FIELDS.find((field) => errors[field.name])?.name;
   return `<form class="free-fix-form" method="post" action="${origin}/agencies/free-fix" novalidate>${
     error
-      ? `<p class="free-fix-error" id="free-fix-error" role="alert" tabindex="-1"${firstInvalid ? "" : " autofocus"}>${escapeHtml(error)}</p>`
+      ? `<p class="free-fix-error" id="free-fix-error" role="alert" tabindex="-1"${firstInvalid ? "" : " autofocus"}>${withSupportLink(error)}</p>`
       : ""
   }${FREE_FIX_FIELDS.map((field) => freeFixField(field, values, errors, field.name === firstInvalid)).join("")}<div class="free-fix-field"><label for="ff-note">Anything we should know (optional)</label><textarea class="field" id="ff-note" name="note" rows="3" maxlength="1000">${escapeHtml(values.note || "")}</textarea></div><div class="free-fix-trap" aria-hidden="true"><label for="ff-company">Leave this empty</label><input id="ff-company" name="company" tabindex="-1" autocomplete="off" /></div><input type="hidden" name="started" value="${startedAt}" /><button class="btn btn-primary" type="submit">${FREE_FIX_ACTION}</button></form>`;
 }
@@ -334,6 +339,8 @@ function agencyFixSteps(wordpressLive) {
       </section>`;
 }
 
+const freeFixHasErrors = ({ error = "", errors = {} } = {}) => Boolean(error) || Object.keys(errors).length > 0;
+
 function agenciesHtml(origin, env = {}, prices = {}, { newLook = false, freeFix = {} } = {}) {
   const limits = agencyLimits();
   const invoiceEmail = invoiceBillingEmail(env);
@@ -343,7 +350,7 @@ function agenciesHtml(origin, env = {}, prices = {}, { newLook = false, freeFix 
     origin,
     withHeroActions: true,
     path: "/agencies",
-    title: "Finished SEO Fixes for Agencies",
+    title: `${freeFixHasErrors(freeFix) ? "Error: " : ""}Finished SEO Fixes for Agencies`,
     description:
       "SEO fixes for agencies, finished: SEO Fix Kit finds on-page problems on each client site, writes the fix into the client's SEO plugin and reruns to prove it.",
     eyebrow: "For SEO agencies",

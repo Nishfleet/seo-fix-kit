@@ -1077,8 +1077,8 @@ export function ReportView({
         <FixRequestStatusPanel
           action={
             newLook && fixesUnlocked ? (
-              <button className="text-button" onClick={() => tabsRef.current?.("repair")} type="button">
-                Open the Repair board
+              <button className="text-button board-link" onClick={() => tabsRef.current?.("repair")} type="button">
+                Open the Repair board <span aria-hidden="true">→</span>
               </button>
             ) : null
           }
@@ -1092,8 +1092,8 @@ export function ReportView({
           {newLook ? (
             <>
               {`This report is unlocked free for ${safeHostnameLabel(report.url)}. Apply the fixes on the Repair board, then check again to see the change.`}{" "}
-              <button className="text-button" onClick={() => tabsRef.current?.("repair")} type="button">
-                Open the Repair board
+              <button className="text-button board-link" onClick={() => tabsRef.current?.("repair")} type="button">
+                Open the Repair board <span aria-hidden="true">→</span>
               </button>
             </>
           ) : (

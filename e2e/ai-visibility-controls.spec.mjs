@@ -173,7 +173,7 @@ test("AI visibility: a brand named after everyday words is flagged, and the flag
   request
 }, testInfo) => {
   await trackedSite(page, request, testInfo, "aiv-generic-brand", { host: "seo-tools.example" });
-  const note = page.getByRole("note");
+  const note = page.getByRole("note").filter({ hasText: "everyday word" });
   await expect(note).toContainText('"Seo Tools" is also an everyday word');
   await note.getByRole("button", { name: "Edit names" }).click();
   const drawer = page.getByRole("dialog", { name: "Questions and settings" });
@@ -182,4 +182,29 @@ test("AI visibility: a brand named after everyday words is flagged, and the flag
   await brand.fill("Seo Tools Quorvex");
   await expect(drawer.getByText(/is also an everyday word/)).toHaveCount(0);
   await expect(brand).not.toHaveAttribute("aria-describedby");
+});
+
+test("AI visibility: a check that asked each question once says so and offers the setting that asks more", async ({
+  page,
+  request
+}, testInfo) => {
+  await trackedSite(page, request, testInfo, "aiv-single-run");
+  const note = page.getByRole("note").filter({ hasText: "Single run" });
+  await expect(note).toContainText("each question was asked once per engine");
+  await note.getByRole("button", { name: /^Ask each question/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Questions and settings" });
+  await expect(drawer.getByLabel("Times to ask each question per check")).toBeVisible();
+});
+
+test("AI visibility: settings show what the questions cost from the data allowance before saving", async ({
+  page,
+  request
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-allowance-line");
+  await page.getByRole("button", { name: "Add questions" }).click();
+  const settings = page.getByRole("dialog", { name: "Questions and settings" });
+  await settings.getByLabel(/Questions to ask/).fill("best trail running shoes\ntop trail shoes for beginners");
+  const line = settings.getByTestId("allowance-line");
+  await expect(line).toContainText(/These settings ask about \d+ answers a check, about \$\d+\.\d\d a month/);
+  await expect(line).toContainText(/monthly allowance, which covers about \d+ sites? set up like this/);
 });

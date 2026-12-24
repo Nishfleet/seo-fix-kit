@@ -3,6 +3,7 @@ import test from "node:test";
 import { app } from "../worker/index.js";
 import { agenciesHtml } from "../worker/routes/company-pages.js";
 import { OFFER_KEYS } from "../shared/offers.js";
+import { HOST_NAME_TOO_LONG_MESSAGE, publicUrlError } from "../shared/public-check/url.js";
 import { createTestD1 } from "./support/d1.mjs";
 import { visibleText } from "./support/public-site.mjs";
 
@@ -79,7 +80,12 @@ test("a free fix request with missing or wrong fields shows an error under each 
   assert.match(response.headers.get("x-robots-tag"), /noindex/);
   const html = await response.text();
   assert.match(html, /id="ff-agency"[^>]*aria-invalid="true" aria-describedby="ff-agency-error" autofocus/);
-  assert.match(html, /<p class="field-error" id="ff-agency-error">Enter your agency&#39;s website\.<\/p>/);
+  assert.match(
+    html,
+    /<html data-look="new"/.test(html)
+      ? /<p class="field-error" id="ff-agency-error">Enter your agency\u2019s website\.<\/p>/
+      : /<p class="field-error" id="ff-agency-error">Enter your agency&#39;s website\.<\/p>/
+  );
   assert.match(
     html,
     /<p class="field-error" id="ff-client-error">Enter a public website address, like example\.com\.<\/p>/
@@ -90,6 +96,53 @@ test("a free fix request with missing or wrong fields shows an error under each 
   assert.match(html, /<textarea class="field" id="ff-note" name="note" rows="3" maxlength="1000">Hi<\/textarea>/);
   assert.deepEqual(await rows(), []);
   assert.equal(sent.length, 0);
+});
+
+test("opening the free fix address itself, from a reload, a back step or a shared link, lands on the agencies form, not a missing page", async () => {
+  const { env } = world();
+  for (const cookie of ["", "sfk_look=new"]) {
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/agencies/free-fix`, { headers: cookie ? { cookie } : {} }),
+      env,
+      ctx
+    );
+    assert.equal(response.status, 303, cookie);
+    assert.equal(response.headers.get("location"), "/agencies#free-fix", cookie);
+    assert.equal(response.headers.get("cache-control"), "no-store", cookie);
+  }
+});
+
+test("a free fix page shown with errors says Error first in its title, and the plain page does not", async () => {
+  const { env, post } = world();
+  const titleOf = (html) => html.match(/<title>([^<]*)<\/title>/)[1];
+  for (const cookie of ["", "sfk_look=new"]) {
+    const invalid = await (await post({ ...request(), email: "" }, { cookie })).text();
+    assert.equal(titleOf(invalid), "Error: Finished SEO Fixes for Agencies - SEO Fix Kit", cookie);
+    const quick = await (await post({ ...request(), started: "" }, { cookie })).text();
+    assert.match(titleOf(quick), /^Error: /, cookie);
+    const plain = await (
+      await app.fetch(new Request(`${ORIGIN}/agencies`, { headers: cookie ? { cookie } : {} }), env, ctx)
+    ).text();
+    assert.equal(titleOf(plain), "Finished SEO Fixes for Agencies - SEO Fix Kit", cookie);
+  }
+});
+
+test("a free fix request with a host name no website can have is refused with the page check's message", async () => {
+  const { post, rows } = world();
+  const longLabel = `https://${"a".repeat(280)}.com`;
+  const longName = `${Array.from({ length: 4 }, () => "b".repeat(62)).join(".")}.com`;
+  assert.equal(publicUrlError(longLabel), HOST_NAME_TOO_LONG_MESSAGE);
+  assert.equal(publicUrlError(longName), HOST_NAME_TOO_LONG_MESSAGE);
+  assert.equal(publicUrlError(`${"c".repeat(63)}.com`), "");
+  const response = await post({ ...request(), agencySite: longLabel, clientSite: longName });
+  assert.equal(response.status, 400);
+  const html = await response.text();
+  const message = HOST_NAME_TOO_LONG_MESSAGE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  assert.match(html, new RegExp(`<p class="field-error" id="ff-agency-error">${message}</p>`));
+  assert.match(html, new RegExp(`<p class="field-error" id="ff-client-error">${message}</p>`));
+  assert.deepEqual(await rows(), []);
+  const fine = await post({ ...request(), agencySite: `${"c".repeat(63)}.com` });
+  assert.equal(fine.status, 303);
 });
 
 test("a free fix request with errors in the new look comes back in the finished new-look page", async () => {
@@ -106,7 +159,7 @@ test("free fix requests share the support limit of five an hour from one network
   assert.equal(limited.status, 429);
   assert.match(
     await limited.text(),
-    /<p class="free-fix-error" id="free-fix-error" role="alert" tabindex="-1" autofocus>Too many messages from this network\. Email support@seofixkit\.com instead\.<\/p>/
+    /<p class="free-fix-error" id="free-fix-error" role="alert" tabindex="-1" autofocus>Too many messages from this network\. Email <a href="mailto:support@seofixkit\.com">support@seofixkit\.com<\/a> instead\.<\/p>/
   );
   assert.equal((await rows()).length, 5);
 });
@@ -231,7 +284,7 @@ test("the agencies page has one main action, to get one client site fixed free, 
     assert.equal(main.match(/id="ff-agency"/g).length, 1, cookie);
     assert.match(
       main,
-      cookie
+      /<html data-look="new"/.test(html)
         ? /<section class="hero enter hero-split"><div class="hero-copy">[\s\S]*<\/div>\s*<section class="free-fix hero-aside" id="free-fix"/
         : /<section class="band free-fix" id="free-fix"/
     );

@@ -210,11 +210,12 @@ test("adding a second passkey needs a passkey sign-in, and every change is email
   assert.equal((await addPasskey(env, fresh, await makeAuthenticator())).status, 200);
   const mails = sent.slice(before);
   assert.deepEqual(
-    mails.map((mail) => [mail.to, mail.subject]),
+    mails.map((mail) => [mail.to, mail.subject]).sort(),
     [
       ["new@example.com", "New passkey added to your SEO Fix Kit account"],
       [OWNER, "new@example.com added a passkey"]
-    ]
+    ].sort(),
+    "the teammate and the owner each get one email, sent at the same time, so in either order"
   );
 
   const log = await call(env, "/api/account/audit-log", { cookie: owner });

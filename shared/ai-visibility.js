@@ -440,6 +440,19 @@ export function aiVisibilityRecommendations(summary, site) {
     });
   }
 
+  for (const page of (summary.listPages || [])
+    .filter((row) => row.includesYou && row.yourSpot > 1 && row.rivalSpots?.[0]?.spot < row.yourSpot)
+    .slice(0, 2)) {
+    const top = page.rivalSpots[0];
+    items.push({
+      kind: "list_climb",
+      title: `Move up on “${page.title || page.host}”`,
+      detail: page.spotsNumbered
+        ? `This list puts ${brand} at #${page.yourSpot} and ${top.name} at #${top.spot}, and AI answers cited it for ${page.questions || 1} of your questions. Send its writer something new to judge by: current prices, a test login, or a number only you have.`
+        : `This list names ${top.name} before ${brand}, and AI answers cited it for ${page.questions || 1} of your questions. Send its writer something new to judge by: current prices, a test login, or a number only you have.`,
+      url: page.url
+    });
+  }
   for (const page of (summary.listPages || []).filter((row) => row.includesYou === false).slice(0, 3)) {
     items.push({
       kind: "list_gap",

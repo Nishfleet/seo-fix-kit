@@ -38,6 +38,25 @@ test.describe("check and tool messages in the preview", () => {
     await expect(field).not.toHaveAttribute("aria-invalid", "true");
   });
 
+  test("a check that fails on our side is read out once: the card takes focus, with no alert role and an empty live region", async ({
+    page
+  }) => {
+    await page.route("**/api/public-check", (route) =>
+      route.fulfill({ status: 500, json: { code: "CHECK_FAILED", error: "The check failed on our side." } })
+    );
+    await page.goto("/check?look=new");
+    const field = page.getByLabel("Public page URL");
+    await field.fill("https://shop.example/");
+    await field.press("Enter");
+    const card = page.locator("main .result .error-box");
+    await expect(card).toBeVisible();
+    await expect(card).toBeFocused();
+    await expect(page.locator('main .result [role="alert"]')).toHaveCount(0);
+    await expect(card).not.toHaveAttribute("role", /.*/);
+    await page.clock.runFor(200);
+    await expect(page.locator("#check-live")).toHaveText("");
+  });
+
   test("a live tool's rate limit shows in the result, with no retry and no field error", async ({ page }) => {
     await page.route("**/api/tools/live", (route) =>
       route.fulfill({ status: 429, json: { error: "Too many checks from here. Try again in an hour." } })
