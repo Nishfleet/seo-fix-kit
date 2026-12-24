@@ -265,7 +265,7 @@ function FixPackTable({ requests }) {
   }
   return (
     <div className="rl-scroll">
-      <table className="nl-table rl-table">
+      <table aria-label="Fix packs" className="nl-table rl-table">
         <thead>
           <tr>
             <th scope="col">Site</th>
