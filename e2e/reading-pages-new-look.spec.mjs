@@ -124,7 +124,8 @@ test.describe("API reference on a wide screen", () => {
     expect(codeBox.x).toBeGreaterThanOrEqual(textBox.x + textBox.width);
     expect(Math.abs(codeBox.y - (await endpoint.locator("h3").boundingBox()).y)).toBeLessThan(24);
 
-    await endpoint.locator("> details.api-more > summary").click();
+    await expect(endpoint.locator("> details.api-more > summary")).toBeHidden();
+    await expect(endpoint.locator("table.api-params")).toBeVisible();
     const header = await page.locator(".site-header").evaluate((node) => node.getBoundingClientRect().bottom);
     await endpoint.locator("table.api-params").evaluate((node) => node.scrollIntoView({ block: "end" }));
     await page.evaluate(() => window.scrollBy(0, 40));
