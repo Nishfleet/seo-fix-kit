@@ -21,6 +21,7 @@ import { monthlyAllowance, paidPlanKey, recordSpend } from "./spend-budget.js";
 import { deliverRankAlerts } from "./rank-alerts.js";
 import { parseJson } from "./text.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { trustedAccessMode } from "./founder-access.js";
 
 const SERP_API = "https://api.dataforseo.com/v3/serp";
 const DAILY_MOBILE_KIND = "daily-mobile";
@@ -313,7 +314,8 @@ export async function queueDailyRankChecks(env, { fetcher = safeFetch, now = Dat
       .bind(today, site.owner_email, site.site_domain, today)
       .run();
     if (Number(claimed?.meta?.changes || 0) !== 1) continue;
-    const plan = await paidPlanKey(env, site.owner_email, String(site.access_mode || ""));
+    const stored = String(site.access_mode || "");
+    const plan = await paidPlanKey(env, site.owner_email, await trustedAccessMode(env, site.owner_email, stored));
     const limit = (await rankPlanFor(env, site.owner_email, plan, now)).daily;
     if (!limit) continue;
     const allowance = await monthlyAllowance(env, site.owner_email, plan, now);

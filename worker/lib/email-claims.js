@@ -17,7 +17,9 @@ function retryDelayMs(attempts) {
   return RETRY_BACKOFF_MS[Math.min(Math.max(attempts, 1), RETRY_BACKOFF_MS.length) - 1];
 }
 
-/** @typedef {{ table: string, keyColumns: string[], keyOf: (claim: any) => unknown[] }} EmailClaimStore */
+/** @typedef {{ table: string, keyColumns: string[], keyOf: (claim: any) => unknown[], insertColumns?: string[], insertOf?: (claim: any) => unknown[] }} EmailClaimStore
+ * insertColumns and insertOf are optional: more columns written when the email's row is first inserted, such as the owner a row is deleted with.
+ */
 
 /** @type {EmailClaimStore} */
 const LIFECYCLE_EMAIL_STORE = Object.freeze({
@@ -32,9 +34,11 @@ const SQL_NAME = /^[a-z_][a-z0-9_]*$/;
  * @param {EmailClaimStore} store
  */
 function checkedStore(store) {
-  const names = [store.table, ...store.keyColumns];
+  const names = [store.table, ...store.keyColumns, ...(store.insertColumns || [])];
   if (!store.keyColumns.length || names.some((name) => !SQL_NAME.test(name)))
     throw new Error(`Email claim store has an unsafe table or column name: ${names.join(", ")}`);
+  if (store.insertColumns?.length && typeof store.insertOf !== "function")
+    throw new Error(`Email claim store ${store.table} has insert columns but no insertOf`);
   return store;
 }
 
@@ -64,35 +68,48 @@ async function releaseExpiredEmailClaims(db, now, store = LIFECYCLE_EMAIL_STORE)
 }
 
 /** @description Claims one email. A new row is claimed outright; an existing one only when it is a retry that is due, or a claim whose lease expired, and it still has attempts left. The store's key is the table's unique key, so two overlapping runs never both send. The default store is one lifecycle email per owner and kind.
+ * A resend asked for by a person passes `resendSentBefore` (an ISO time): it also claims a failed email or a waiting retry straight away, and a sent one last sent at or before that time, with a fresh count of attempts. A claim in flight is never taken, and an email that failed because the address bounced or complained is left alone unless `resendSuppressed` is true.
  * @param {any} db
- * @param {{ now: Date } & Record<string, any>} email
+ * @param {{ now: Date, resendSentBefore?: string, resendSuppressed?: boolean } & Record<string, any>} email
  * @param {EmailClaimStore} [store]
  * @returns {Promise<string>} the claim id, or "" when someone else holds the email or it is settled
  */
 async function claimEmail(db, email, store = LIFECYCLE_EMAIL_STORE) {
   const { table, keyColumns } = checkedStore(store);
+  const insertColumns = store.insertColumns || [];
+  const columns = [...keyColumns, ...insertColumns];
   const { now } = email;
+  const resendSentBefore = typeof email.resendSentBefore === "string" ? email.resendSentBefore : "";
   const at = now.toISOString();
   const claimId = crypto.randomUUID();
   const result = await db
     .prepare(
-      `INSERT INTO ${table} (${keyColumns.join(", ")}, sent_at, status, attempts, claim_id, lease_until, updated_at)
-        VALUES (${keyColumns.map(() => "?").join(", ")}, ?, 'sending', 1, ?, ?, ?)
-      ON CONFLICT(${keyColumns.join(", ")}) DO UPDATE SET status = 'sending', attempts = ${table}.attempts + 1,
+      `INSERT INTO ${table} (${columns.join(", ")}, sent_at, status, attempts, claim_id, lease_until, updated_at)
+        VALUES (${columns.map(() => "?").join(", ")}, ?, 'sending', 1, ?, ?, ?)
+      ON CONFLICT(${keyColumns.join(", ")}) DO UPDATE SET status = 'sending',
+        attempts = CASE WHEN ? = 1 AND ${table}.status <> 'sending' THEN 1 ELSE ${table}.attempts + 1 END,
         claim_id = excluded.claim_id, lease_until = excluded.lease_until, sent_at = excluded.sent_at,
         updated_at = excluded.updated_at
-      WHERE ${table}.attempts < ? AND ((${table}.status = 'retry' AND ${table}.next_attempt_at <= ?)
-        OR (${table}.status = 'sending' AND ${table}.lease_until <= ?))`
+      WHERE (${table}.attempts < ? AND ((${table}.status = 'retry' AND ${table}.next_attempt_at <= ?)
+        OR (${table}.status = 'sending' AND ${table}.lease_until <= ?)))
+        OR (? = 1 AND (${table}.status IN ('retry', 'failed') OR (${table}.status = 'sent' AND ${table}.sent_at <= ?))
+          AND (? = 1 OR ${table}.status <> 'failed' OR COALESCE(${table}.last_error, '') NOT LIKE ?))`
     )
     .bind(
       ...store.keyOf(email),
+      ...(insertColumns.length && store.insertOf ? store.insertOf(email) : []),
       at,
       claimId,
       new Date(now.getTime() + CLAIM_LEASE_MS).toISOString(),
       at,
+      resendSentBefore ? 1 : 0,
       MAX_SEND_ATTEMPTS,
       at,
-      at
+      at,
+      resendSentBefore ? 1 : 0,
+      resendSentBefore,
+      email.resendSuppressed === true ? 1 : 0,
+      `%${RECIPIENT_SUPPRESSED}%`
     )
     .run();
   return Number(result?.meta?.changes || 0) === 1 ? claimId : "";

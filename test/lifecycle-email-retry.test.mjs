@@ -6,8 +6,10 @@ import { sendFeedbackAsks } from "../worker/routes/feedback.js";
 import { sendUrgentOpsAlerts } from "../worker/routes/admin.js";
 import {
   CLAIM_LEASE_MS,
+  claimEmail,
   MAX_SEND_ATTEMPTS,
   deliverOnce,
+  recordEmailFailure,
   releaseExpiredEmailClaims,
   retryDelayMs
 } from "../worker/lib/email-claims.js";
@@ -354,4 +356,65 @@ test("an email refused because the address is suppressed doesn't raise the faile
   db.sqlite.prepare("UPDATE lifecycle_emails SET updated_at = ?").run(new Date().toISOString());
   await sendUrgentOpsAlerts(env);
   assert.ok(!sent.some((message) => /customer email\(s\).*failed for good/.test(message.subject)));
+});
+
+test("a store can write more columns on insert, and a resend by hand reclaims a settled email only from a given time", async () => {
+  const db = createTestD1();
+  await db
+    .prepare(
+      `CREATE TABLE report_sends (schedule_id TEXT, recipient TEXT, owner_email TEXT NOT NULL, sent_at TEXT,
+        status TEXT, attempts INTEGER, claim_id TEXT, lease_until TEXT, next_attempt_at TEXT, last_error TEXT,
+        updated_at TEXT, PRIMARY KEY (schedule_id, recipient))`
+    )
+    .run();
+  const store = {
+    table: "report_sends",
+    keyColumns: ["schedule_id", "recipient"],
+    keyOf: (send) => [send.scheduleId, send.recipient],
+    insertColumns: ["owner_email"],
+    insertOf: (send) => [send.ownerEmail]
+  };
+  const key = { scheduleId: "s1", recipient: "client@acme.dev", ownerEmail: "agency@acme.dev" };
+  const state = () => db.rows("SELECT owner_email, status, attempts FROM report_sends")[0];
+  const resendAt = (ms) => ({ now: at(ms), resendSentBefore: at(ms - 10 * 60_000).toISOString() });
+
+  assert.equal((await deliverOnce(db, { ...key, now: NOW, send: async () => {} }, store)).status, "sent");
+  assert.deepEqual({ ...state() }, { owner_email: "agency@acme.dev", status: "sent", attempts: 1 });
+  assert.equal((await deliverOnce(db, { ...key, now: at(HOUR), send: async () => {} }, store)).status, "held");
+  assert.equal(await claimEmail(db, { ...key, ...resendAt(5 * 60_000) }, store), "", "sent five minutes ago");
+  const resent = await claimEmail(db, { ...key, ...resendAt(11 * 60_000) }, store);
+  assert.ok(resent);
+  assert.equal(await claimEmail(db, { ...key, ...resendAt(12 * 60_000) }, store), "", "a claim in flight is kept");
+  assert.equal(
+    await recordEmailFailure(
+      db,
+      { ...key, claimId: resent, now: at(12 * 60_000) },
+      providerError("E_RECIPIENT_SUPPRESSED"),
+      store
+    ),
+    "failed"
+  );
+  assert.equal(await claimEmail(db, { ...key, now: at(2 * HOUR) }, store), "", "an automatic send leaves a failure");
+  assert.equal(
+    await claimEmail(db, { ...key, ...resendAt(13 * 60_000) }, store),
+    "",
+    "a resend leaves an address that bounced or complained alone"
+  );
+  const chosen = await claimEmail(db, { ...key, ...resendAt(13 * 60_000), resendSuppressed: true }, store);
+  assert.ok(chosen, "a person who picks that address explicitly can try it again");
+  assert.deepEqual({ ...state() }, { owner_email: "agency@acme.dev", status: "sending", attempts: 1 });
+  db.rows("UPDATE report_sends SET attempts = 5");
+  await recordEmailFailure(
+    db,
+    { ...key, claimId: chosen, now: at(14 * 60_000) },
+    providerError("E_DAILY_LIMIT_EXCEEDED"),
+    store
+  );
+  assert.equal(state().status, "failed", "out of attempts");
+  assert.ok(await claimEmail(db, { ...key, ...resendAt(15 * 60_000) }, store), "a person can try a failure again");
+  assert.deepEqual({ ...state() }, { owner_email: "agency@acme.dev", status: "sending", attempts: 1 });
+  await assert.rejects(
+    claimEmail(db, { ...key, now: NOW }, { ...store, insertOf: undefined }),
+    /insert columns but no insertOf/
+  );
 });

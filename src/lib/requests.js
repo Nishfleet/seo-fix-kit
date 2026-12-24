@@ -372,8 +372,13 @@ export const deleteOwnAccount = async (confirmEmail) =>
     "Your account could not be deleted. Try again, or email support@seofixkit.com."
   );
 
-export const requestEmailChange = async (newEmail) =>
-  send("POST", "/api/account/email", { newEmail }, "The confirmation email didn’t send. Try again.");
+export const requestEmailChange = async ({ newEmail, code = "" }) =>
+  send(
+    "POST",
+    "/api/account/email",
+    code ? { newEmail, code } : { newEmail },
+    "The confirmation email didn’t send. Try again."
+  );
 
 export const fetchAuditLog = async (before = "") =>
   apiFetch(`/api/account/audit-log${before ? `?before=${encodeURIComponent(before)}` : ""}`, {
@@ -400,11 +405,11 @@ export const removePasskey = async (id) =>
 export const revokeSession = async (id) =>
   send("POST", "/api/account/sessions/revoke", { id }, "That device wasn’t signed out. Try again.");
 
-export const revokeAllSessions = async (includeThisDevice) =>
+export const revokeAllSessions = async ({ includeThisDevice, keepApiKeys = false }) =>
   send(
     "POST",
     "/api/account/sessions/revoke-all",
-    { includeThisDevice },
+    { includeThisDevice, keepApiKeys },
     "We couldn’t sign out your devices. Try again."
   );
 

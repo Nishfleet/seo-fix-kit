@@ -11,7 +11,9 @@ same OAuth 2.1 + PKCE sign-in as MCP clients through `chrome.identity.launchWebA
 `/oauth/register` with its `https://<extension-id>.chromiumapp.org/connected` return address, asks for
 `scope=extension`, and swaps the code at `/oauth/token`. The key it gets has the single scope `extension` and only
 opens `/api/extension/*` (every other API path answers 403). It is stored in `chrome.storage.local`, listed under
-Developer API in the account, and revoked there or with **Disconnect**.
+Developer API in the account, and revoked there, with **Disconnect**, or by "Sign out everywhere". It expires after 90
+days and comes with no refresh token, because the extension can't use one; when it expires the popup asks the person
+to connect again.
 
 For the page in the tab, `GET /api/extension/page?url=` returns, from the owner's latest audit of that site:
 

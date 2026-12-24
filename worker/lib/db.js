@@ -47,6 +47,7 @@ async function cleanupExpiredRows(env) {
     ["admin_sessions", "expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)", [now, isoSecondsFromNow(-day)]],
     ["workspace_audit_log", "created_at < ?", [isoSecondsFromNow(-AUDIT_KEEP_DAYS * day)]],
     ["sso_states", "expires_at < ?", [now]],
+    ["email_change_codes", "created_at < ?", [isoSecondsFromNow(-7 * day)]],
     ["audit_usage", "updated_at < ?", [isoSecondsFromNow(-7 * day)]],
     ["rank_tasks", "status != 'posted' AND posted_at < ?", [isoSecondsFromNow(-14 * day)]],
     ["support_answer_views", "created_at < ?", [isoSecondsFromNow(-180 * day)]],
@@ -64,6 +65,16 @@ async function cleanupExpiredRows(env) {
     ["widget_leads", "created_at < ?", [isoSecondsFromNow(-SCORE_HISTORY_DAYS * day)]],
     ["server_errors", "created_at < ?", [isoSecondsFromNow(-7 * day)]],
     ["email_sends", "created_at < ?", [isoSecondsFromNow(-SEND_LOG_KEEP_DAYS * day)]],
+    [
+      "api_webhook_events",
+      "status IN ('delivered', 'failed') AND created_at < ?",
+      [isoSecondsFromNow(-WEBHOOK_EVENT_KEEP_DAYS * day)]
+    ],
+    [
+      "api_webhook_events",
+      "created_at < ? AND webhook_id NOT IN (SELECT id FROM api_webhooks WHERE status = 'active' AND revoked_at IS NULL)",
+      [isoSecondsFromNow(-day)]
+    ],
     ["search_term_pool", "updated_at < ?", [isoSecondsFromNow(-90 * day)]],
     ["keyword_facts", "updated_at < ?", [isoSecondsFromNow(-365 * day)]],
     ["api_latency", "hour < ?", [isoSecondsFromNow(-35 * day).slice(0, 13)]],
@@ -100,6 +111,7 @@ async function cleanupExpiredRows(env) {
 const CLEANUP_BATCH_ROWS = 2000;
 const CALLRAIL_KEEP_DAYS = 800;
 const OUTREACH_KEEP_DAYS = 365;
+const WEBHOOK_EVENT_KEEP_DAYS = 30;
 const CLEANUP_BATCHES_PER_TABLE = 5;
 
 async function deleteInBatches(

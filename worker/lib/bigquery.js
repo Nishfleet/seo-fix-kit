@@ -18,13 +18,16 @@ import { openJson, secretBoxConfigured } from "./secret-box.js";
 import { sha256Hex } from "./security.js";
 import { parseJson } from "./text.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { founderOwnersSql } from "./founder-access.js";
 
 export const BIGQUERY_SCOPE = "https://www.googleapis.com/auth/bigquery";
 export const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const API = "https://bigquery.googleapis.com/bigquery/v2";
 const OFFERS = ["proof_monitoring", "agency_workspace"];
 const OFFER_LIST = OFFERS.map((key) => `'${key}'`).join(", ");
-const PLAN_SQL = `(b.access_mode = 'founder-override' OR EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email =
+const PLAN_SQL = (
+  founders
+) => `((b.access_mode = 'founder-override' AND b.owner_email IN ${founders}) OR EXISTS (SELECT 1 FROM offer_entitlements e WHERE e.owner_email =
   b.owner_email AND e.offer_key IN (${OFFER_LIST}) AND e.status = 'active' AND e.revoked_at IS NULL))`;
 const DAY_MS = 86_400_000;
 const RETRY_MS = 3 * 3_600_000;
@@ -719,8 +722,9 @@ export async function bigQueryIncluded(env, access) {
 export async function runBigQueryExports(env, options = {}) {
   if (!secretBoxConfigured(env)) return { exported: 0 };
   const now = options.now || Date.now();
+  const founders = await founderOwnersSql(env, "bigquery_exports");
   const due = await env.WAITLIST_DB.prepare(
-    `SELECT b.* FROM bigquery_exports b WHERE b.next_export_at <= ? AND ${PLAN_SQL} ORDER BY b.next_export_at ASC
+    `SELECT b.* FROM bigquery_exports b WHERE b.next_export_at <= ? AND ${PLAN_SQL(founders)} ORDER BY b.next_export_at ASC
       LIMIT ?`
   )
     .bind(new Date(now).toISOString(), EXPORTS_PER_TICK)

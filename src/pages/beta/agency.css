@@ -952,38 +952,19 @@
   background: var(--surface-well);
 }
 
-:root[data-look="new"] .agency-nl-panel {
-  background: var(--surface-card);
-  border: 0;
-  border-inline-start: 1px solid var(--line-1);
-  box-shadow: var(--shadow-md);
-  color: var(--ink);
-  width: min(600px, 100vw);
-}
-
-:root[data-look="new"] .agency-nl-panel[open] {
-  animation: agency-nl-in 150ms ease-out;
-}
-
-:root[data-look="new"] .agency-nl-panel::backdrop {
-  background: color-mix(in srgb, var(--ink) 16%, transparent);
-}
-
-@keyframes agency-nl-in {
-  from {
-    transform: translateX(24px);
-    opacity: 0;
-  }
-}
-
 :root[data-look="new"] .agency-nl-panel .agency-dialog-body {
-  padding: 24px;
+  align-content: start;
+  padding: 20px 24px 28px;
 }
 
-:root[data-look="new"] .agency-nl-panel h2 {
-  font-size: 24px;
-  font-weight: 700;
-  margin: 0 40px 4px 0;
+.agency-nl-panel .agency-dialog-body p {
+  margin: 0;
+}
+
+@media (max-width: 560px) {
+  :root[data-look="new"] .agency-nl-panel .agency-dialog-body {
+    padding: 16px 16px 24px;
+  }
 }
 
 :root[data-look="new"] .agency-nl-panel .agency-muted {
@@ -1056,12 +1037,6 @@
   border-color: var(--line-1);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  :root[data-look="new"] .agency-nl-panel[open] {
-    animation: none;
-  }
-}
-
 @media (max-width: 640px) {
   :root[data-look="new"] .agency-nl-table {
     min-width: 0;
@@ -1103,11 +1078,6 @@
     display: block;
     font-size: 13px;
     margin-inline-start: 0;
-  }
-
-  :root[data-look="new"] .agency-nl-panel {
-    border-inline-start: 0;
-    box-shadow: none;
   }
 }
 
@@ -1462,22 +1432,6 @@
 :root[data-look="new"] .agency-nl-sort:hover .agency-nl-sort-mark,
 :root[data-look="new"] .agency-nl-sort-on {
   opacity: 1;
-}
-
-:root[data-look="new"] .agency-nl-stepper {
-  align-items: center;
-  display: flex;
-  gap: 4px;
-  margin: -4px 0 12px;
-}
-
-:root[data-look="new"] .agency-nl-stepper .agency-nl-caption {
-  margin-inline-start: 6px;
-}
-
-:root[data-look="new"] .agency-nl-stepper .nl-icon-button:disabled {
-  cursor: default;
-  opacity: 0.35;
 }
 
 :root[data-look="new"] .agency-nl-file {

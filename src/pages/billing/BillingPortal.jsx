@@ -78,8 +78,14 @@ function ManageBillingButton({ compact = false }) {
 
 function SignInEmailCard({ email }) {
   const [newEmail, setNewEmail] = useState("");
-  const change = useMutation({ mutationFn: requestEmailChange });
+  const [code, setCode] = useState("");
+  const [codeFor, setCodeFor] = useState("");
+  const change = useMutation({
+    mutationFn: requestEmailChange,
+    onSuccess: (data) => setCodeFor(data?.step === "code" ? String(data.newEmail || "") : "")
+  });
   const typed = newEmail.trim();
+  const askingCode = Boolean(codeFor) && codeFor === typed.toLowerCase();
   return (
     <section className="app-card" aria-labelledby="sign-in-email-title">
       <div className="app-card-head">
@@ -87,8 +93,9 @@ function SignInEmailCard({ email }) {
           <div className="settings-title-row">
             <h2 id="sign-in-email-title">Sign-in email</h2>
             <SettingsHint label="What happens when you change it">
-              Your reports, sites, plan, teammates and connections move with you. We send a link to the new address, and
-              nothing changes until you open it.
+              Your reports, sites, plan, teammates and connections move with you. First we send a code to your current
+              address, then a link to the new one. Nothing changes until you open it, and your current address can
+              cancel it for 3 days.
             </SettingsHint>
           </div>
           <p className="app-card-subtle">
@@ -100,7 +107,9 @@ function SignInEmailCard({ email }) {
         className="developer-webhook-form settings-email-form"
         onSubmit={(event) => {
           event.preventDefault();
-          if (typed) change.mutate(typed);
+          if (!typed) return;
+          if (askingCode && code.trim()) change.mutate({ newEmail: typed, code: code.trim() });
+          else change.mutate({ newEmail: typed });
         }}
       >
         <label htmlFor="new-sign-in-email">New email</label>
@@ -110,15 +119,46 @@ function SignInEmailCard({ email }) {
             autoComplete="email"
             id="new-sign-in-email"
             inputMode="email"
-            onChange={(event) => setNewEmail(event.target.value)}
+            onChange={(event) => {
+              setNewEmail(event.target.value);
+              setCode("");
+            }}
             spellCheck={false}
             type="email"
             value={newEmail}
           />
-          <button className="app-button-secondary" disabled={!typed || change.isPending} type="submit">
-            {change.isPending ? "Sending…" : "Send confirmation link"}
-          </button>
+          {!askingCode && (
+            <button className="app-button-secondary" disabled={!typed || change.isPending} type="submit">
+              {change.isPending ? "Sending…" : "Continue"}
+            </button>
+          )}
         </div>
+        {askingCode && (
+          <>
+            <label htmlFor="email-change-code">Code sent to {email}</label>
+            <div className="audit-row">
+              <input
+                autoComplete="one-time-code"
+                id="email-change-code"
+                inputMode="numeric"
+                maxLength={7}
+                onChange={(event) => setCode(event.target.value)}
+                value={code}
+              />
+              <button className="app-button-secondary" disabled={!code.trim() || change.isPending} type="submit">
+                {change.isPending ? "Checking…" : "Send confirmation link"}
+              </button>
+              <button
+                className="text-button"
+                disabled={change.isPending}
+                onClick={() => change.mutate({ newEmail: typed })}
+                type="button"
+              >
+                Send a new code
+              </button>
+            </div>
+          </>
+        )}
       </form>
       {change.isError && <StatusMessage tone="error">{change.error.message}</StatusMessage>}
       {change.isSuccess && <StatusMessage tone="success">{change.data?.message}</StatusMessage>}

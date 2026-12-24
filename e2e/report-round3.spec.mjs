@@ -161,6 +161,21 @@ test("the migration picker shows the app's short date", async ({ page, request }
   expect(option).toMatch(/, \d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)( \d{4})?$/);
 });
 
+/**
+ * @param {import("@playwright/test").Locator[]} locators
+ */
+async function boxesInOneFrame(locators) {
+  const handles = await Promise.all(locators.map((locator) => locator.elementHandle()));
+  return handles[0].evaluate(
+    (_, elements) =>
+      elements.map((element) => {
+        const { top, left, right, width } = element.getBoundingClientRect();
+        return { top, left, right, width };
+      }),
+    handles
+  );
+}
+
 test("the score note reads the same on every screen and Insights lays each tool out beside its description", async ({
   page,
   request,
@@ -181,11 +196,14 @@ test("the score note reads the same on every screen and Insights lays each tool 
   const heading = panel.getByRole("heading", { name: "Your own content rules" });
   await expect(heading).toBeVisible();
   const rules = panel.getByRole("textbox", { name: "Rules", exact: true });
-  const [headingBox, rulesBox] = [await heading.boundingBox(), await rules.boundingBox()];
-  if (isMobile) expect(rulesBox.y).toBeGreaterThan(headingBox.y);
-  else expect(rulesBox.x).toBeGreaterThan(headingBox.x + headingBox.width);
-  const keyword = await panel.getByLabel("Keyword", { exact: true }).boundingBox();
-  const subreddit = await panel.getByLabel("Your subreddit (optional)").boundingBox();
+  await expect(rules).toBeVisible();
+  const [headingBox, rulesBox] = await boxesInOneFrame([heading, rules]);
+  if (isMobile) expect(rulesBox.top).toBeGreaterThan(headingBox.top);
+  else expect(rulesBox.left).toBeGreaterThan(headingBox.right);
+  const [keyword, subreddit] = await boxesInOneFrame([
+    panel.getByLabel("Keyword", { exact: true }),
+    panel.getByLabel("Your subreddit (optional)")
+  ]);
   expect(Math.abs(keyword.width - subreddit.width)).toBeLessThan(2);
 });
 

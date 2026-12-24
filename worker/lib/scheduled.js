@@ -1,4 +1,4 @@
-import { releaseHeldClientReports } from "./client-send.js";
+import { releaseHeldClientReports, retryClientReportSends } from "./client-send.js";
 import { sendFirstAuditNudges } from "./activation-emails.js";
 import { sendLifecycleEmails } from "./lifecycle-emails.js";
 import { runPaymentReconcile } from "./payment-reconcile.js";
@@ -8,6 +8,8 @@ import { sendFeedbackAsks } from "../routes/feedback.js";
 import { withD1Retry } from "./d1-retry.js";
 import { ensureDodoProducts, withDodoProducts } from "./dodo-products.js";
 import { cleanupExpiredRows } from "./db.js";
+import { retryPendingGoogleRevokes } from "./google.js";
+import { pruneBingOrganicCache } from "./bing-webmaster.js";
 import {
   failStaleRunningAuditJobs,
   rerunFixPackAudits,
@@ -135,10 +137,16 @@ function scheduledLanes(env, extra = {}) {
       [
         "releaseHeldClientReports",
         (scheduledEnv) => releaseHeldClientReports(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
+      ],
+      [
+        "retryClientReportSends",
+        (scheduledEnv) => retryClientReportSends(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
       ]
     ],
     data: [
       ["cleanupExpiredRows", cleanupExpiredRows],
+      ["retryPendingGoogleRevokes", (scheduledEnv) => retryPendingGoogleRevokes(scheduledEnv)],
+      ["pruneBingOrganicCache", (scheduledEnv) => pruneBingOrganicCache(scheduledEnv)],
       ["ensureOwnBrandTracking", (scheduledEnv) => ensureOwnBrandTracking(scheduledEnv)],
       ["recordSerpTurbulence", (scheduledEnv) => recordSerpTurbulence(scheduledEnv)],
       ["queueDailyRankChecks", (scheduledEnv) => queueDailyRankChecks(scheduledEnv)],

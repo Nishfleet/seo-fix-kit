@@ -95,7 +95,8 @@ async function recordAccessEvent(env, options = {}) {
     )
       .bind(step, funnelKey, ownerEmail, source, landingPath, referrer, userAgent, country, ipHash, metadata, now)
       .run();
-  } catch {
+  } catch (error) {
+    console.error("Access event write failed", step, error?.message || "");
     return { ok: false, reason: "insert_failed" };
   }
 

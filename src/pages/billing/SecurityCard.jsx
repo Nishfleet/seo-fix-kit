@@ -37,6 +37,53 @@ const regionNames =
   typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(undefined, { type: "region" }) : null;
 const countryName = (code) => (code ? regionNames?.of(code) || code : "");
 
+const EVERYWHERE_STYLE = { display: "grid", gap: "0.5rem" };
+
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+
+function SignOutEverywhere({ label, apiKeys, connectedApps, disabled, onConfirm }) {
+  const [asking, setAsking] = useState(false);
+  const [revokeKeys, setRevokeKeys] = useState(true);
+  if (!asking) {
+    return (
+      <button className="text-button" disabled={disabled} onClick={() => setAsking(true)} type="button">
+        {label}
+      </button>
+    );
+  }
+  return (
+    <span className="sign-out-everywhere" role="group" aria-label="Sign out everywhere" style={EVERYWHERE_STYLE}>
+      <span className="app-card-subtle">
+        This ends every session, this one too
+        {connectedApps ? `, and disconnects ${plural(connectedApps, "connected app", "connected apps")}` : ""}, and
+        cancels any email change in progress.
+      </span>
+      {apiKeys > 0 && (
+        <label className="checkbox-row">
+          <input checked={revokeKeys} onChange={(event) => setRevokeKeys(event.target.checked)} type="checkbox" />
+          Also revoke {apiKeys === 1 ? "your API key" : `all ${apiKeys} API keys`}
+        </label>
+      )}
+      <span className="confirm-inline">
+        <button
+          className="text-button danger-text"
+          disabled={disabled}
+          onClick={() => {
+            setAsking(false);
+            onConfirm(apiKeys > 0 && !revokeKeys);
+          }}
+          type="button"
+        >
+          Yes, sign out everywhere
+        </button>
+        <button className="text-button" onClick={() => setAsking(false)} type="button">
+          Cancel
+        </button>
+      </span>
+    </span>
+  );
+}
+
 export default function SecurityCard({ onSignedOut = () => {} }) {
   const queryClient = useQueryClient();
   const security = useQuery({ queryKey: queryKeys.accountSecurity, queryFn: fetchAccountSecurity });
@@ -190,26 +237,28 @@ export default function SecurityCard({ onSignedOut = () => {} }) {
                 confirmLabel="Sign out other devices"
                 disabled={busy}
                 label="Sign out other devices"
-                onConfirm={() => endAll.mutate(false)}
+                onConfirm={() => endAll.mutate({ includeThisDevice: false })}
               />
             )}
             {!newLook && (
-              <ConfirmButton
-                confirmLabel="Yes, sign out everywhere"
+              <SignOutEverywhere
+                apiKeys={security.data?.apiKeys || 0}
+                connectedApps={security.data?.connectedApps || 0}
                 disabled={busy}
                 label="Sign out everywhere"
-                onConfirm={() => endAll.mutate(true)}
+                onConfirm={(keepApiKeys) => endAll.mutate({ includeThisDevice: true, keepApiKeys })}
               />
             )}
           </div>
           {newLook && (
             <p className="security-lost-device">
               Lost a device?{" "}
-              <ConfirmButton
-                confirmLabel="Yes, sign out everywhere"
+              <SignOutEverywhere
+                apiKeys={security.data?.apiKeys || 0}
+                connectedApps={security.data?.connectedApps || 0}
                 disabled={busy}
                 label="Sign out everywhere, this device too"
-                onConfirm={() => endAll.mutate(true)}
+                onConfirm={(keepApiKeys) => endAll.mutate({ includeThisDevice: true, keepApiKeys })}
               />
             </p>
           )}

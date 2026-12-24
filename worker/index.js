@@ -1,8 +1,22 @@
 import { Hono } from "hono";
-import { aiPausedResponse, installAiFetchGuard, isAiBudgetError } from "./lib/ai-spend-guard.js";
+import { installAiFetchGuard } from "./lib/ai-spend-guard.js";
 import { coverageResponse } from "./lib/answer-coverage.js";
 import { useShopifyEgress } from "./lib/shopify-egress.js";
 import { EMAIL_EVENTS_QUEUE, handleEmailEvents } from "./lib/email-guard.js";
+import {
+  API_PREFIXES,
+  badgeRoute,
+  CANONICAL_HOST,
+  CANONICAL_ORIGIN,
+  executionContext,
+  lazy,
+  LLMS_LINK,
+  originOf,
+  paramRoute,
+  route,
+  textResponse,
+  withAssetHeaders
+} from "./lib/route-kit.js";
 import { isOwnPrivatePath } from "../shared/user-pages.js";
 import { isEmailConfigured } from "../shared/fulfillment.js";
 import { VERSION } from "../shared/audit-basics.js";
@@ -11,14 +25,7 @@ import { MOVED_PATHS } from "../shared/growth-paths.js";
 import { referralsOn } from "./lib/referrals.js";
 import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.js";
 import * as support from "./routes/support.js";
-import {
-  json,
-  jsonNoStore,
-  secureHeaders,
-  withPrivateHeaders,
-  withScriptNonce,
-  withSecurityHeaders
-} from "./lib/http.js";
+import { json, jsonNoStore, secureHeaders, withPrivateHeaders, withScriptNonce } from "./lib/http.js";
 import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
 import { shellWithSummary, STREAMED_PAGES, wantsInlineSummary, withPendingConnect } from "./lib/beta-shell.js";
@@ -51,6 +58,7 @@ import {
   trackDbTime
 } from "./lib/performance.js";
 import { AUDITED_ROUTES, auditRouteResponse } from "./lib/audit-log.js";
+import { sameSiteFormRefusal } from "./lib/same-site-forms.js";
 import { routePath } from "hono/route";
 import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
@@ -97,75 +105,7 @@ import {
   wantsJsonNotFound
 } from "./lib/error-pages.js";
 
-const CANONICAL_HOST = "seofixkit.com";
-const CANONICAL_ORIGIN = `https://${CANONICAL_HOST}`;
-
-const API_PREFIXES = ["/api/", "/v1/", "/admin/"];
-
-function executionContext(c) {
-  try {
-    return c.executionCtx;
-  } catch {
-    return undefined;
-  }
-}
-
 installAiFetchGuard();
-
-function route(handler) {
-  return async (c) => {
-    try {
-      return await handler(c.req.raw, c.env, executionContext(c));
-    } catch (error) {
-      if (isAiBudgetError(error)) return aiPausedResponse();
-      throw error;
-    }
-  };
-}
-
-function originOf(c) {
-  const url = new URL(c.req.url);
-  const hostname = url.hostname.toLowerCase();
-  return hostname === CANONICAL_HOST || hostname === `www.${CANONICAL_HOST}` ? CANONICAL_ORIGIN : url.origin;
-}
-
-const LLMS_LINK = '</llms.txt>; rel="describedby"; type="text/plain"';
-
-export const MARKETING_HTML_CACHE = "private, max-age=60, stale-while-revalidate=86400";
-
-function textResponse(body, contentType, extraHeaders = {}) {
-  const html = contentType.startsWith("text/html");
-  const defaults = html ? { link: LLMS_LINK, "cache-control": MARKETING_HTML_CACHE } : {};
-  return new Response(body, { headers: secureHeaders({ "content-type": contentType, ...defaults, ...extraHeaders }) });
-}
-
-const IMMUTABLE_ASSET = /^\/assets\//;
-const LONG_LIVED_ASSET = /^\/fonts\/|\.(?:png|webp|jpe?g|svg|ico|avif|woff2)$/;
-const SHORT_LIVED_ASSET = /\.(?:css|js|txt|xml|json|webmanifest)$/;
-
-function withAssetHeaders(response, pathname) {
-  const headers = new Headers(response.headers);
-  if (response.ok || response.status === 304) {
-    if (IMMUTABLE_ASSET.test(pathname)) headers.set("cache-control", "public, max-age=31536000, immutable");
-    else if (LONG_LIVED_ASSET.test(pathname))
-      headers.set("cache-control", "public, max-age=2592000, stale-while-revalidate=86400");
-    else if (SHORT_LIVED_ASSET.test(pathname))
-      headers.set("cache-control", "public, max-age=3600, stale-while-revalidate=86400");
-  }
-  const type = headers.get("content-type") || "";
-  if (type.startsWith("text/html") && !(headers.get("link") || "").includes("/llms.txt"))
-    headers.set("link", [headers.get("link"), LLMS_LINK].filter(Boolean).join(", "));
-  if (/^text\/(html|css|plain)|javascript/.test(type) && !/charset/i.test(type)) {
-    headers.set("content-type", `${type}; charset=utf-8`);
-  }
-  return withSecurityHeaders(
-    new Response(response.body, { status: response.status, statusText: response.statusText, headers })
-  );
-}
-
-function lazy(load, name) {
-  return async (...args) => (await load())[name](...args);
-}
 
 const siteFeatures = (env) => ({ referrals: referralsOn(env) });
 
@@ -362,7 +302,9 @@ const load_email_change = () => import("./routes/email-change.js");
 const emailChange = {
   startEmailChange: lazy(load_email_change, "startEmailChange"),
   showEmailChange: lazy(load_email_change, "showEmailChange"),
-  finishEmailChange: lazy(load_email_change, "finishEmailChange")
+  finishEmailChange: lazy(load_email_change, "finishEmailChange"),
+  showEmailChangeCancel: lazy(load_email_change, "showEmailChangeCancel"),
+  finishEmailChangeCancel: lazy(load_email_change, "finishEmailChangeCancel")
 };
 const load_badges = () => import("./routes/badges.js");
 const badges = {
@@ -1293,6 +1235,8 @@ app.use("/api/*", async (c, next) => {
   await auditRouteResponse(c.env, c.req.raw, key, params, c.res);
 });
 
+app.use("/api/*", async (c, next) => sameSiteFormRefusal(c.req.raw, c.env) || next());
+
 app.use("*", async (c, next) => {
   const { pathname } = new URL(c.req.url);
   if (
@@ -1464,6 +1408,8 @@ app.post("/api/account/delete", route(account.deleteOwnAccount));
 app.post("/api/account/email", route(emailChange.startEmailChange));
 app.get("/account/email-change", route(emailChange.showEmailChange));
 app.post("/account/email-change", route(emailChange.finishEmailChange));
+app.get("/account/email-change/cancel", route(emailChange.showEmailChangeCancel));
+app.post("/account/email-change/cancel", route(emailChange.finishEmailChangeCancel));
 app.get("/api/account/export", route(account.exportOwnAccount));
 app.get("/api/account/heard-about", route(heardAbout.getHeardAbout));
 app.post("/api/account/heard-about", route(heardAbout.saveHeardAbout));
@@ -2057,7 +2003,6 @@ app.post("/r/:id/unlock", route(shares.unlockClientReport));
 app.get("/r/:file{.+\\.pdf}", route(shares.getClientReportPdf));
 app.get("/r/:id", route(shares.getClientReport));
 
-const badgeRoute = (handler) => (c) => handler(c.req.raw, c.env, c.req.param(), originOf(c), executionContext(c));
 app.get("/api/reports/:id/badge", badgeRoute(badges.getScoreBadgeForReport));
 app.get("/api/reports/:id/fix-kit", badgeRoute(getFixKit));
 app.get("/api/reports/:id/fix-kit.zip", badgeRoute(downloadFixKit));
@@ -2069,7 +2014,6 @@ app.get("/api/github/callback", route(github.finishGitHubConnect));
 app.delete("/api/github", route(github.disconnectGitHub));
 app.post("/api/reports/:id/badge", badgeRoute(badges.createScoreBadge));
 app.delete("/api/badges/:id", badgeRoute(badges.revokeScoreBadge));
-const paramRoute = (handler) => (c) => handler(c.req.raw, c.env, c.req.param(), executionContext(c));
 for (const path of ["/api/extension/page", "/api/extension/fixes/:id", "/api/extension/recheck"]) {
   app.options(path, extensionApi.extensionPreflight);
 }
@@ -2644,6 +2588,7 @@ function recordServerError(c, path, error) {
 }
 
 export { app };
+export { MARKETING_HTML_CACHE } from "./lib/route-kit.js";
 export { D1BackupWorkflow } from "./d1-backup-workflow.js";
 export { ShopifyEgress } from "./shopify-egress-object.js";
 

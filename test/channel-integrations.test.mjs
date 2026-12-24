@@ -719,6 +719,47 @@ test("connecting a different Google account drops the automatic property picks a
   assert.deepEqual(hosts(), ["chosen.example"]);
 });
 
+test("when Google's revoke fails, disconnect says so and the revoke is retried until Google accepts it", async () => {
+  const { retryPendingGoogleRevokes, saveGoogleConnection } = await import("../worker/lib/google.js");
+  const db = createTestD1();
+  const session = signIn(db);
+  seed(db);
+  const env = { WAITLIST_DB: db, FIX_APPLY_ENCRYPTION_KEY: KEY, ...GOOGLE_ENV };
+  await saveGoogleConnection(env, OWNER, {
+    refreshToken: "refresh",
+    scope: GOOGLE_SCOPE,
+    googleEmail: "o@gmail.example"
+  });
+  let googleUp = false;
+  const revoked = [];
+  const google = async (url, init = {}) => {
+    if (!String(url).startsWith("https://oauth2.googleapis.com/revoke")) return reply({});
+    if (!googleUp) return new Response("unavailable", { status: 503 });
+    revoked.push(String(init.body));
+    return reply({});
+  };
+  const response = await withFetch(google, () =>
+    call(db, "/api/google", { session, method: "DELETE", env: GOOGLE_ENV })
+  );
+  assert.deepEqual(await response.json(), { ok: true, revokedAtGoogle: false, revokeRetrying: true });
+  assert.equal(db.rows("SELECT * FROM google_connections").length, 0);
+  const [pending] = db.rows("SELECT * FROM google_pending_revokes");
+  assert.ok(pending, "the token is kept, sealed, only to revoke it later");
+  assert.doesNotMatch(pending.token_enc, /refresh/);
+
+  const later = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  await withFetch(google, () => retryPendingGoogleRevokes(env, later));
+  assert.equal(
+    db.rows("SELECT attempts FROM google_pending_revokes")[0].attempts,
+    1,
+    "Google still down: try again later"
+  );
+  googleUp = true;
+  await withFetch(google, () => retryPendingGoogleRevokes(env, new Date(later.getTime() + 3 * 60 * 60 * 1000)));
+  assert.deepEqual(revoked, ["token=refresh"]);
+  assert.equal(db.rows("SELECT * FROM google_pending_revokes").length, 0);
+});
+
 test("an account with 60 GA4 properties over two pages can link property 40, and it is auto-matched", async () => {
   const { siteLinkFor, saveGoogleConnection } = await import("../worker/lib/google.js");
   const db = createTestD1();
