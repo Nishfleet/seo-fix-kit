@@ -25,6 +25,8 @@ const note = document.getElementById("footer-note");
 const account = document.getElementById("account");
 const accountBody = document.getElementById("account-body");
 const accountTitle = document.getElementById("account-title");
+const dock = document.getElementById("dock");
+const inPanel = document.body.dataset.surface === "panel";
 
 const GROUPS = [
   { status: "bad", title: "Fix first", one: "error", many: "errors" },
@@ -85,6 +87,7 @@ function groupHeading(tag, title, count) {
 }
 
 function render(checks, problems) {
+  list.replaceChildren();
   for (const group of GROUPS) {
     const items = checks.filter((check) => check.status === group.status);
     if (!items.length) continue;
@@ -355,6 +358,10 @@ async function loadAccount() {
 }
 
 async function run() {
+  live = null;
+  auditShown = false;
+  view.dataset.state = "loading";
+  view.setAttribute("aria-busy", "true");
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.url || !/^https?:/.test(tab.url)) {
     show("empty", "Open a web page to check it", "Go to any site, then click SEO Fix Kit again.");
@@ -394,10 +401,35 @@ function showLive() {
     );
 }
 
-run().catch(() => {
-  show(
-    "error",
-    "This page can't be checked",
-    "Chrome doesn't let extensions read some pages, such as the Web Store. A full audit still works."
-  );
-});
+function checkFailed() {
+  if (inPanel)
+    show(
+      "error",
+      "Click SEO Fix Kit on this tab first",
+      "Chrome lets the panel read a tab once you've clicked the SEO Fix Kit icon on it. Then press Check again."
+    );
+  else
+    show(
+      "error",
+      "This page can't be checked",
+      "Chrome doesn't let extensions read some pages, such as the Web Store. A full audit still works."
+    );
+}
+
+if (inPanel) {
+  dock.hidden = false;
+  dock.addEventListener("click", () => run().catch(checkFailed));
+  chrome.tabs.onActivated.addListener(() => run().catch(checkFailed));
+  chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
+    if (tab.active && change.status === "complete") run().catch(checkFailed);
+  });
+} else if (chrome.sidePanel?.open) {
+  dock.hidden = false;
+  dock.addEventListener("click", async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    await chrome.sidePanel.open({ windowId: tab.windowId });
+    window.close();
+  });
+}
+
+run().catch(checkFailed);
