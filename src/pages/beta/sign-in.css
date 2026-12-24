@@ -463,3 +463,33 @@
     font-size: 16px;
   }
 }
+
+/* An email or invite code that can't be sent is named under its field, in the page's words, not the browser's bubble. */
+.signin-plain .signin-form .signin-field-error {
+  margin: 6px 0 0;
+}
+
+/* The heading of "Check your inbox" takes focus after a send, so keyboard and screen-reader users keep their place.
+   It is not a control, so it shows no ring. */
+.signin-plain .signin-sent h1:focus {
+  outline: none;
+}
+
+/* Every link and text button on the page gives a finger at least 40px of height. The legal links stay inline in their
+   sentence: the extra height is padding pulled back by a negative margin, so the line doesn't move. */
+.signin-plain .signin-brand .app-brand {
+  align-items: center;
+  display: inline-flex;
+  margin-block: -10px;
+  min-height: 40px;
+}
+
+.signin-plain :is(.signin-alt, .signin-sent-actions, .signin-code-choices) .text-button {
+  min-height: 40px;
+}
+
+.signin-plain .signin-legal a {
+  display: inline-block;
+  margin: -13px -2px;
+  padding: 13px 2px;
+}

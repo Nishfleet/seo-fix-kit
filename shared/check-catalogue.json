@@ -1788,7 +1788,7 @@
     "title": "Broken images",
     "severity": "warning",
     "area": "images",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-resources.js",
     "issue": "broken-links"
   },
   {
@@ -1830,7 +1830,7 @@
     "title": "Large image files",
     "severity": "notice",
     "area": "images",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-resources.js",
     "issue": ""
   },
   {
@@ -2061,14 +2061,14 @@
     "title": "Links go to old pages that redirect to the homepage",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-resources.js",
     "issue": ""
   },
   {
     "title": "Long redirect chain before rendering",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-resources.js",
     "issue": ""
   },
   {
@@ -2523,7 +2523,7 @@
     "title": "URL redirects before rendering",
     "severity": "notice",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-resources.js",
     "issue": ""
   },
   {
@@ -2866,7 +2866,7 @@
     "title": "Broken internal links",
     "severity": "critical",
     "area": "links",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-resources.js",
     "issue": "broken-links"
   },
   {
@@ -2901,7 +2901,7 @@
     "title": "Broken external links",
     "severity": "warning",
     "area": "links",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-resources.js",
     "issue": "broken-links"
   },
   {
@@ -2999,7 +2999,7 @@
     "title": "Internal links go through temporary redirects",
     "severity": "notice",
     "area": "links",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-resources.js",
     "issue": ""
   },
   {
@@ -3055,7 +3055,7 @@
     "title": "Redirecting internal links",
     "severity": "notice",
     "area": "links",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-resources.js",
     "issue": "broken-links"
   },
   {
@@ -3769,7 +3769,7 @@
     "title": "Non-HTTPS resources",
     "severity": "warning",
     "area": "security",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-resources.js",
     "issue": ""
   },
   {

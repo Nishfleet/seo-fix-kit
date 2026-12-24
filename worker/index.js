@@ -18,6 +18,7 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerBilling } from "./routers/billing.js";
 import {
   register as registerPublicPages,
   registerLocalized as registerLocalizedPages
@@ -30,6 +31,7 @@ import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
 import {
   isSignedOutShell,
+  wantsDrawnSignIn,
   shellWithSummary,
   STREAMED_PAGES,
   wantsInlineSummary,
@@ -102,8 +104,6 @@ const saveLargeRenderedCrawlBatchProof = lazy(load_large_crawls, "saveLargeRende
 const storeLargeCrawlFrontierChunk = lazy(load_large_crawls, "storeLargeCrawlFrontierChunk");
 
 const load_admin_metrics = () => import("./routes/admin-metrics.js");
-const load_paywall = () => import("./routes/paywall.js");
-const getPaywallVariants = lazy(load_paywall, "getPaywallVariants");
 const getRevenueMetrics = lazy(load_admin_metrics, "getRevenueMetrics");
 const load_fix_kit = () => import("./routes/fix-kit.js");
 const downloadFixKit = lazy(load_fix_kit, "downloadFixKit");
@@ -172,18 +172,9 @@ const load_ui_translation = () => import("./routes/ui-translation.js");
 const getUiTranslation = lazy(load_ui_translation, "getUiTranslation");
 const listUiLanguages = lazy(load_ui_translation, "listUiLanguages");
 const load_billing = () => import("./routes/billing.js");
-const getBillingSummary = lazy(load_billing, "getBillingSummary");
 const finishShopifyCharge = lazy(load_billing, "finishShopifyCharge");
-const getFixPackPricingPreview = lazy(load_billing, "getFixPackPricingPreview");
-const getPublicPlanPricing = lazy(load_billing, "getPublicPlanPricing");
-const openBillingPortal = lazy(load_billing, "openBillingPortal");
-const requestFixPack = lazy(load_billing, "requestFixPack");
-const requestAgencyCheckout = lazy(load_billing, "requestAgencyCheckout");
-const requestMonitoringCheckout = lazy(load_billing, "requestMonitoringCheckout");
-const requestRepairSprintCheckout = lazy(load_billing, "requestRepairSprintCheckout");
 const load_answer_model_compare = () => import("./routes/answer-model-compare.js");
 const compareModelsAdmin = lazy(load_answer_model_compare, "compareModelsAdmin");
-const checkFixPackPayment = lazy(() => import("./lib/payment-reconcile.js"), "checkFixPackPayment");
 const load_admin = () => import("./routes/admin.js");
 const admin = {
   createAdminBetaSession: lazy(load_admin, "createAdminBetaSession"),
@@ -199,10 +190,6 @@ const admin = {
 };
 const load_packaging = () => import("./routes/packaging.js");
 const packaging = {
-  getDataAllowance: lazy(load_packaging, "getDataAllowance"),
-  getBillingExtras: lazy(load_packaging, "getBillingExtras"),
-  requestAddonCheckout: lazy(load_packaging, "requestAddonCheckout"),
-  createNonprofitRequest: lazy(load_packaging, "createNonprofitRequest"),
   listDiscountRequests: lazy(load_packaging, "listDiscountRequests"),
   approveDiscountRequest: lazy(load_packaging, "approveDiscountRequest"),
   declineDiscountRequest: lazy(load_packaging, "declineDiscountRequest")
@@ -980,19 +967,6 @@ const feedback = {
   listFeedback: lazy(load_feedback, "listFeedback"),
   approveFeedback: lazy(load_feedback, "approveFeedback")
 };
-const load_subscription_payments = () => import("./routes/subscription-payments.js");
-const subscriptionPaymentRoutes = {
-  subscriptionPayments: lazy(load_subscription_payments, "subscriptionPayments"),
-  subscriptionReceipt: lazy(load_subscription_payments, "subscriptionReceipt")
-};
-const load_retention = () => import("./routes/retention.js");
-const retention = {
-  billingLifecycle: lazy(load_retention, "billingLifecycle"),
-  cancelPlan: lazy(load_retention, "cancelPlan"),
-  acceptSaveOffer: lazy(load_retention, "acceptSaveOffer"),
-  keepPlan: lazy(load_retention, "keepPlan"),
-  resumePlan: lazy(load_retention, "resumePlan")
-};
 
 const mcpRoutes = () => import("./routes/mcp.js");
 const agentDeskRoutes = () => import("./routes/agent-desk.js");
@@ -1281,27 +1255,7 @@ app.get("/api/outreach/do-not-contact/check", route(doNotContact.checkDoNotConta
 app.post("/api/outreach/do-not-contact", route(doNotContact.addToDoNotContact));
 app.delete("/api/outreach/do-not-contact/:entry", route(doNotContact.removeFromDoNotContact));
 
-app.post("/api/beta/fix-request", route(requestFixPack));
-app.post("/api/beta/fix-request/check-payment", route(checkFixPackPayment));
-app.post("/api/beta/monitoring-checkout", route(requestMonitoringCheckout));
-app.post("/api/beta/agency-checkout", route(requestAgencyCheckout));
-app.post("/api/beta/repair-sprint-checkout", route(requestRepairSprintCheckout));
-app.get("/api/pricing-preview", route(getFixPackPricingPreview));
-app.get("/api/public-pricing", route(getPublicPlanPricing));
-app.get("/api/paywall/variants", route(getPaywallVariants));
-app.get("/api/billing/data-allowance", route(packaging.getDataAllowance));
-app.get("/api/billing/extras", route(packaging.getBillingExtras));
-app.post("/api/billing/addon-checkout", route(packaging.requestAddonCheckout));
-app.post("/api/billing/nonprofit-request", route(packaging.createNonprofitRequest));
-app.get("/api/billing/summary", route(getBillingSummary));
-app.post("/api/billing/portal", route(openBillingPortal));
-app.get("/api/billing/lifecycle", route(retention.billingLifecycle));
-app.get("/api/billing/subscription-payments", route(subscriptionPaymentRoutes.subscriptionPayments));
-app.get("/api/billing/receipts/:paymentId", route(subscriptionPaymentRoutes.subscriptionReceipt));
-app.post("/api/billing/cancel", route(retention.cancelPlan));
-app.post("/api/billing/save", route(retention.acceptSaveOffer));
-app.post("/api/billing/keep", route(retention.keepPlan));
-app.post("/api/billing/resume", route(retention.resumePlan));
+registerBilling(app);
 registerWebhooks(app);
 
 app.get("/api/account/summary", route(account.getAccountSummary));
@@ -2117,8 +2071,11 @@ async function pendingConnectApp(c) {
 }
 
 async function betaShell(c) {
-  const shell = c.env.ASSETS.fetch(new Request(new URL("/beta-shell", c.req.url), c.req.raw));
+  const fetchShell = (path) => c.env.ASSETS.fetch(new Request(new URL(path, c.req.url), c.req.raw));
+  const drawn = wantsDrawnSignIn(c.req.raw, null);
+  let shell = fetchShell(drawn ? "/beta-signin" : "/beta-shell");
   const connectingApp = await pendingConnectApp(c);
+  if (drawn && connectingApp !== null) shell = fetchShell("/beta-shell");
   const named = (html) => (connectingApp === null ? html : withPendingConnect(html, connectingApp));
   if (!wantsInlineSummary(c.req.raw)) {
     const signedOut = isSignedOutShell(c.req.raw);
