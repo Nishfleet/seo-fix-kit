@@ -208,9 +208,11 @@
   width: 18px;
 }
 
-:root[data-look="new"] .app-sidebar nav.app-nav a:hover {
-  background: var(--surface-well);
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] .app-sidebar nav.app-nav a:hover {
+    background: var(--surface-well);
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"] .app-sidebar nav.app-nav a.active {
@@ -252,9 +254,14 @@
   width: 100%;
 }
 
-:root[data-look="new"] .nl-account-button:hover,
 :root[data-look="new"] .nl-account-button[aria-expanded="true"] {
   background: var(--surface-well);
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] .nl-account-button:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .nl-account-button svg {
@@ -342,8 +349,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .nl-account-item:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-account-item:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .nl-account-item svg {
@@ -462,8 +471,10 @@
   text-align: start;
 }
 
-:root[data-look="new"] .crawl-map-filter:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .crawl-map-filter:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .crawl-map-filter[aria-pressed="true"] {
@@ -488,8 +499,10 @@
   width: 100%;
 }
 
-:root[data-look="new"] .nl-search:hover {
-  border-color: var(--line-1);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-search:hover {
+    border-color: var(--line-1);
+  }
 }
 
 :root[data-look="new"] .nl-search kbd {
@@ -522,9 +535,11 @@
   width: 32px;
 }
 
-:root[data-look="new"] .nl-icon-button:hover {
-  background: var(--surface-well);
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-icon-button:hover {
+    background: var(--surface-well);
+    color: var(--ink);
+  }
 }
 
 /* Help in the top bar: a panel anchored under its button, like the account menu. Search first (it searches the docs,
@@ -638,8 +653,10 @@
   width: 100%;
 }
 
-:root[data-look="new"] .nl-help-item:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-help-item:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .app-shell .nl-help-item:focus-visible {
@@ -651,8 +668,21 @@
   flex: none;
 }
 
-:root[data-look="new"] .nl-help-all {
+:root[data-look="new"] :is(.nl-help-all, .nl-help-retry) {
   color: var(--accent);
+}
+
+/* Each search result names its kind (Docs, Issue, Glossary) in a muted label at the row's end, so an issue page and
+   the glossary term of the same name read apart. */
+:root[data-look="new"] .nl-help-doc-title {
+  flex: 1;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-help-kind {
+  color: var(--ink-3);
+  flex: none;
+  font-size: 12px;
 }
 
 :root[data-look="new"] .nl-help-links {
@@ -841,9 +871,11 @@
   color: var(--accent-ink);
 }
 
-:root[data-look="new"] .app-shell .app-button:hover:not(:disabled) {
-  background: var(--accent-hover);
-  filter: none;
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell .app-button:hover:not(:disabled) {
+    background: var(--accent-hover);
+    filter: none;
+  }
 }
 
 :root[data-look="new"] .app-shell :is(button, .app-button, .app-button-secondary):disabled {
@@ -858,8 +890,10 @@
   color: var(--ink);
 }
 
-:root[data-look="new"] .app-shell .app-button-secondary:hover:not(:disabled) {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell .app-button-secondary:hover:not(:disabled) {
+    background: var(--surface-well);
+  }
 }
 
 /* A panel groups cards without a frame of its own: each card is one white card with a 1px hairline, radius 8, on
@@ -940,9 +974,11 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .app-shell :where(.nl-card, .nl-panel, .nl-side) a:not([class]):hover {
-  color: var(--accent-hover);
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell :where(.nl-card, .nl-panel, .nl-side) a:not([class]):hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+  }
 }
 
 /* Main column plus side column. Both end on the same line: the last side card grows. */
@@ -1335,8 +1371,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] a.nl-band-row:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] a.nl-band-row:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .nl-band-name {
@@ -1523,8 +1561,10 @@
   text-align: end;
 }
 
-:root[data-look="new"] .nl-table tbody tr:hover td {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-table tbody tr:hover td {
+    background: var(--surface-well);
+  }
 }
 
 /* Long lists keep their column labels: on computers a list table's header row (and the report's Pages header) sticks
@@ -1643,8 +1683,10 @@
   color: var(--ink);
 }
 
-:root[data-look="new"] .app-shell .webhook-events-actions .app-button:hover:not(:disabled) {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell .webhook-events-actions .app-button:hover:not(:disabled) {
+    background: var(--surface-well);
+  }
 }
 
 /* A site that isn't verified yet: the three ways to verify are hairline sections, not a green box above two grey
@@ -1751,8 +1793,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) :is(button, a):hover {
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) :is(button, a):hover {
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"]
@@ -2631,10 +2675,12 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .app-shell :is(.app-breadcrumb, .site-crumbs) a:hover {
-  color: var(--ink-3);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell :is(.app-breadcrumb, .site-crumbs) a:hover {
+    color: var(--ink-3);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 /* Cold load: until the session names the account, the sidebar keeps the account row's place with a quiet skeleton
@@ -2687,9 +2733,14 @@
     white-space: normal;
   }
 
-  :root[data-look="new"] .app-more-nav :is(a, button),
-  :root[data-look="new"] .app-shell .app-more-nav :is(a, .text-button):hover:not(:disabled) {
+  :root[data-look="new"] .app-more-nav :is(a, button) {
     text-decoration: none;
+  }
+
+  @media (hover: hover) {
+    :root[data-look="new"] .app-shell .app-more-nav :is(a, .text-button):hover:not(:disabled) {
+      text-decoration: none;
+    }
   }
 }
 

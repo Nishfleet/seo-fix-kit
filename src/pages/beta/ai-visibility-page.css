@@ -641,8 +641,10 @@
   color: var(--surface-card);
 }
 
-:root[data-look="new"] .aiv-nl .aiv-primary:hover {
-  background: var(--accent-hover);
+@media (hover: hover) {
+  :root[data-look="new"] .aiv-nl .aiv-primary:hover {
+    background: var(--accent-hover);
+  }
 }
 
 :root[data-look="new"] .aiv-nl .aiv-body {
@@ -807,8 +809,10 @@
   width: 100%;
 }
 
-:root[data-look="new"] .aiv-nl-table tbody tr:hover th {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .aiv-nl-table tbody tr:hover th {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .aiv-nl-table .aiv-question {

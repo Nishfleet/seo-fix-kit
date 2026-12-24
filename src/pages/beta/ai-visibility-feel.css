@@ -122,9 +122,11 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .aiv-drawer-body :is(.aiv-recs, .aiv-depth) a:hover {
-  color: var(--accent-hover);
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] .aiv-drawer-body :is(.aiv-recs, .aiv-depth) a:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+  }
 }
 
 :root[data-look="new"] .aiv-nl .aiv-nl-side-card {

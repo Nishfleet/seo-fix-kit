@@ -568,6 +568,8 @@
   min-height: 32px;
 }
 
-:root[data-look="new"] .settings-panel .code-block .code-block-bar > button:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .settings-panel .code-block .code-block-bar > button:hover {
+    background: var(--surface-well);
+  }
 }

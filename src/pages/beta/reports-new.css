@@ -297,8 +297,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .rl-text-link:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] .rl-text-link:hover {
+    text-decoration: underline;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -366,8 +368,10 @@
   padding: 0;
 }
 
-:root[data-look="new"] .rl-sort:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] .rl-sort:hover {
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"] .rl-sort-mark {
@@ -375,9 +379,14 @@
   width: 10px;
 }
 
-:root[data-look="new"] .rl-sort:hover .rl-sort-mark,
 :root[data-look="new"] .rl-sort-on {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] .rl-sort:hover .rl-sort-mark {
+    opacity: 1;
+  }
 }
 
 :root[data-look="new"] .nl-table .rl-row:has(.rl-link:focus-visible) td {
@@ -414,8 +423,10 @@
   padding: 0;
 }
 
-:root[data-look="new"] .rl-why:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] .rl-why:hover {
+    text-decoration: underline;
+  }
 }
 
 :root[data-look="new"] .nl-table .rl-job-reason td {

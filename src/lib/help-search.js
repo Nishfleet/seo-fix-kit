@@ -12,19 +12,30 @@ export const POPULAR = [
 ];
 const SHOWN = 6;
 
-/** @type {Promise<HelpEntry[]> | null} */
+/** @type {Promise<HelpEntry[] | null> | null} */
 let helpIndex = null;
 
-/** @returns {Promise<HelpEntry[]>} the docs, issue and glossary pages to search, fetched once when Help first opens */
+/** @returns {Promise<HelpEntry[] | null>} the docs, issue and glossary pages to search, fetched once when Help first
+ *   opens, or null when the index couldn't be loaded (the next call fetches it again)
+ */
 export function loadHelpIndex() {
   helpIndex ??= fetch("/help-index.json", { credentials: "same-origin" })
     .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
     .then((entries) => (Array.isArray(entries) ? entries : []))
     .catch(() => {
       helpIndex = null;
-      return POPULAR;
+      return null;
     });
   return helpIndex;
+}
+
+/** @param {string} path
+ * @returns {"Issue" | "Glossary" | "Docs"} the kind of help page a path leads to, shown beside each search result
+ */
+export function helpKind(path) {
+  if (path === "/issues" || path.startsWith("/issues/")) return "Issue";
+  if (path === "/glossary" || path.startsWith("/glossary/")) return "Glossary";
+  return "Docs";
 }
 
 /** @param {string} query

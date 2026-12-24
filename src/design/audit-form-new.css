@@ -63,8 +63,10 @@
   padding: 0 16px;
 }
 
-:root[data-look="new"] .audit-row button:hover:not(:disabled) {
-  background: var(--accent-hover);
+@media (hover: hover) {
+  :root[data-look="new"] .audit-row button:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
 }
 
 :root[data-look="new"] .audit-row button:disabled {
@@ -85,8 +87,10 @@
   padding: 4px 0;
 }
 
-:root[data-look="new"] .audit-form .advanced-inputs > summary:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] .audit-form .advanced-inputs > summary:hover {
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"] .audit-form .advanced-inputs[open] {

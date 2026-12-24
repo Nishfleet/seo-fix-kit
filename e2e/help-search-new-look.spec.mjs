@@ -11,14 +11,13 @@ test("in the new look Help search shows matching docs, issue and glossary pages 
   await page.locator(".nl-topbar").getByRole("button", { name: "Help" }).click();
   const panel = page.getByRole("dialog", { name: "Help" });
   await panel.getByRole("searchbox", { name: "Search help" }).fill("canonical");
-  await expect(panel.getByRole("link", { name: "Canonical tag", exact: true })).toHaveAttribute(
-    "href",
-    "/glossary/canonical-tag"
-  );
-  await expect(panel.getByRole("link", { name: "Canonical tag problems" })).toHaveAttribute(
-    "href",
-    "/issues/missing-canonical"
-  );
+  const glossary = panel.locator('a[href="/glossary/canonical-tag"]');
+  const issue = panel.locator('a[href="/issues/missing-canonical"]');
+  await expect(glossary.locator(".nl-help-doc-title")).toHaveText("Canonical tag");
+  await expect(issue.locator(".nl-help-doc-title")).toHaveText("Canonical tag problems");
+  await expect(glossary.locator(".nl-help-kind"), "each result names its kind").toHaveText("Glossary");
+  await expect(issue.locator(".nl-help-kind")).toHaveText("Issue");
+  await expect(panel.locator('a[href="/docs/key-page-watch"] .nl-help-kind')).toHaveText("Docs");
   await expect(panel.getByText("Matching articles")).toBeVisible();
   await expect(panel.getByText(/No articles match/)).toHaveCount(0);
   await expect(panel.getByRole("link", { name: "Search docs for “canonical”" })).toHaveAttribute(
@@ -75,12 +74,18 @@ test("in the new look Help on a phone is one More item that opens the Help panel
   const order = await sheet
     .locator("input, .nl-help-links a, .nl-help-links button, .nl-help-contact")
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label") || node.textContent.trim()));
-  expect(order).toEqual(["Search help", "Docs", "Keyboard shortcuts", "Status", "Contact us"]);
+  expect(order, "a phone has no keyboard shortcuts, so the sheet leaves them out").toEqual([
+    "Search help",
+    "Docs",
+    "Status",
+    "Contact us"
+  ]);
+  await expect(sheet.getByRole("button", { name: "Keyboard shortcuts" })).toHaveCount(0);
   const [box, viewport] = [await sheet.boundingBox(), page.viewportSize()];
   expect(viewport.height - (box.y + box.height), "the sheet sits at the foot of the screen").toBeLessThan(40);
 
   await search.fill("webhook");
-  await expect(sheet.getByRole("link", { name: "Webhooks" })).toHaveAttribute("href", "/docs/webhooks");
+  await expect(sheet.locator('a[href="/docs/webhooks"] .nl-help-doc-title')).toHaveText("Webhooks");
 
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
@@ -91,4 +96,42 @@ test("in the new look Help on a phone is one More item that opens the Help panel
   await sheet.getByRole("button", { name: "Contact us" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Ask us anything" })).toBeVisible();
+});
+
+test.describe("when the help index fails", () => {
+  test.use({ allowFailedRequests: true });
+
+  test("in the new look Help says the articles couldn't load when the index fails, and Retry loads them", async ({
+    page,
+    request,
+    isMobile
+  }, testInfo) => {
+    test.skip(isMobile, "the phone opens Help from More");
+    let fail = true;
+    await page.route("**/help-index.json", (route) =>
+      fail ? route.fulfill({ status: 500, body: "" }) : route.fallback()
+    );
+    await signIn(page, request, uniqueEmail(testInfo, "help-fail"), { look: "new" });
+    await page.goto("/beta");
+    await page.waitForFunction(() => document.querySelector("#sfk-chat"));
+    await page.locator(".nl-topbar").getByRole("button", { name: "Help" }).click();
+    const panel = page.getByRole("dialog", { name: "Help" });
+    const search = panel.getByRole("searchbox", { name: "Search help" });
+    await search.fill("canonical");
+    await expect(panel.getByRole("status")).toHaveText("Couldn’t load help articles.");
+    await expect(panel.getByText(/No articles match/)).toHaveCount(0);
+    await expect(panel.locator(".nl-help-docs .nl-help-kind")).toHaveCount(0);
+    await expect(panel.getByRole("link", { name: "Search docs for “canonical”" })).toHaveAttribute(
+      "href",
+      "/docs?q=canonical"
+    );
+    await expect(panel.getByRole("button", { name: "Contact us" })).toHaveCount(1);
+
+    fail = false;
+    await panel.getByRole("button", { name: "Retry" }).click();
+    await expect(search, "Retry leaves focus in the search field").toBeFocused();
+    await expect(panel.getByRole("status")).toHaveText("Matching articles");
+    await expect(panel.locator('a[href="/glossary/canonical-tag"]')).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  });
 });

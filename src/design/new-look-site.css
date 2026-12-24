@@ -72,9 +72,11 @@
   color: var(--ink);
 }
 
-:root[data-look="new"] .site-header .header-cta:hover {
-  background: var(--surface-well);
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] .site-header .header-cta:hover {
+    background: var(--surface-well);
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"] .site-foot {
@@ -177,8 +179,10 @@
   color: var(--ink);
 }
 
-:root[data-look="new"] body:has(.site-header) .btn-secondary:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) .btn-secondary:hover {
+    background: var(--surface-well);
+  }
 }
 
 /* The closing call to action: a light well with one accent button, not a dark glowing slab. */
@@ -1315,8 +1319,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] body:has(.site-header) main .legal-toc a:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main .legal-toc a:hover {
+    color: var(--ink);
+  }
 }
 
 /* Support: contact first, then the four things people come for. */
@@ -1376,8 +1382,10 @@
   font-weight: var(--weight-semibold);
 }
 
-:root[data-look="new"] body:has(.site-header) main :is(.support-links, .row-list) a:hover strong {
-  color: var(--accent-line);
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main :is(.support-links, .row-list) a:hover strong {
+    color: var(--accent-line);
+  }
 }
 
 /* Tools and integrations: plain rows with a filter, not boxes. */
@@ -1579,8 +1587,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] body:has(.site-header) main .post-row > a:hover {
-  color: var(--accent-line);
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main .post-row > a:hover {
+    color: var(--accent-line);
+  }
 }
 
 :root[data-look="new"] body:has(.site-header) main .post-row > span {
@@ -2075,8 +2085,10 @@
   transition: border-color 120ms ease;
 }
 
-:root[data-look="new"] body:has(.site-header) main .next-links a:hover {
-  border-color: var(--accent);
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main .next-links a:hover {
+    border-color: var(--accent);
+  }
 }
 
 :root[data-look="new"] body:has(.site-header) main .next-links .next-arrow {
@@ -2523,9 +2535,11 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] body:has(.site-header) main .side-nav li a:hover {
-  background: var(--surface-well);
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main .side-nav li a:hover {
+    background: var(--surface-well);
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"] body:has(.site-header) main .side-nav li a[aria-current] {
@@ -2678,8 +2692,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] body:has(.site-header) main .hero-crumb a:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main .hero-crumb a:hover {
+    text-decoration: underline;
+  }
 }
 
 :root[data-look="new"] body:has(.site-header) main :is(.issue-body, .help-article) {
@@ -2726,8 +2742,10 @@
   width: 100%;
 }
 
-:root[data-look="new"] body:has(.site-header) main .roadmap-more:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main .roadmap-more:hover {
+    text-decoration: underline;
+  }
 }
 
 :root[data-look="new"] body:has(.site-header) main .dot-links a {
@@ -3032,8 +3050,10 @@
   transition: opacity 0.15s;
 }
 
-:root[data-look="new"] body:has(.site-header) main .code-wrap:is(:hover, :focus-within) .code-copy {
-  opacity: 1;
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main .code-wrap:is(:hover, :focus-within) .code-copy {
+    opacity: 1;
+  }
 }
 
 @media (hover: none) {
@@ -3076,8 +3096,10 @@
   font-weight: var(--weight-semibold, 600);
 }
 
-:root[data-look="new"] body:has(.site-header) main :is(.issue-cards, .help-cards) li > a:hover strong {
-  color: var(--accent, #007a50);
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main :is(.issue-cards, .help-cards) li > a:hover strong {
+    color: var(--accent, #007a50);
+  }
 }
 
 /* Round 7. */

@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../Icon.jsx";
 import { OPEN_SHORTCUTS_EVENT } from "../../lib/shortcuts.js";
-import { POPULAR, loadHelpIndex, matchHelpDocs } from "../../lib/help-search.js";
+import { POPULAR, helpKind, loadHelpIndex, matchHelpDocs } from "../../lib/help-search.js";
 
 const ITEMS = "input, a[href], button:not([disabled])";
 
@@ -15,20 +15,30 @@ const ITEMS = "input, a[href], button:not([disabled])";
 export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
   const [query, setQuery] = useState("");
   const [entries, setEntries] = useState(/** @type {import("../../lib/help-search.js").HelpEntry[] | null} */ (null));
+  const [failed, setFailed] = useState(false);
+  const live = useRef(true);
   const panel = useRef(/** @type {HTMLDivElement | null} */ (null));
   const field = useRef(/** @type {HTMLInputElement | null} */ (null));
   const titleId = useId();
   const trimmed = query.trim();
-  const docs = matchHelpDocs(query, entries || POPULAR);
-  const loading = Boolean(trimmed) && !entries && !docs.length;
+  const broken = Boolean(trimmed) && failed && !entries;
+  const docs = broken ? [] : matchHelpDocs(query, entries || POPULAR);
+  const loading = Boolean(trimmed) && !entries && !failed && !docs.length;
   const none = Boolean(trimmed) && Boolean(entries) && !docs.length;
-  useEffect(() => {
-    let live = true;
-    loadHelpIndex().then((list) => live && setEntries(list));
-    return () => {
-      live = false;
-    };
+  const load = useCallback(() => {
+    loadHelpIndex().then((list) => {
+      if (!live.current) return;
+      if (list) setEntries(list);
+      else setFailed(true);
+    });
   }, []);
+  useEffect(() => {
+    live.current = true;
+    load();
+    return () => {
+      live.current = false;
+    };
+  }, [load]);
   useEffect(() => {
     field.current?.focus();
     const onPointer = (event) => {
@@ -98,7 +108,11 @@ export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
           value={query}
         />
       </form>
-      {none ? (
+      {broken ? (
+        <p className="nl-help-empty" role="status">
+          Couldn’t load help articles.
+        </p>
+      ) : none ? (
         <p className="nl-help-empty" role="status">{`No articles match “${trimmed}”`}</p>
       ) : (
         <p className="nl-help-label" role={trimmed ? "status" : undefined}>
@@ -109,10 +123,26 @@ export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
         {docs.map((doc) => (
           <li key={doc.path}>
             <a className="nl-help-item" href={doc.path} rel="noopener" target="_blank">
-              {doc.title}
+              <span className="nl-help-doc-title">{doc.title}</span>
+              {trimmed && <span className="nl-help-kind">{helpKind(doc.path)}</span>}
             </a>
           </li>
         ))}
+        {broken && (
+          <li>
+            <button
+              className="nl-help-item nl-help-retry"
+              onClick={() => {
+                setFailed(false);
+                load();
+                field.current?.focus();
+              }}
+              type="button"
+            >
+              Retry
+            </button>
+          </li>
+        )}
         {trimmed && (
           <li>
             <a
@@ -126,27 +156,29 @@ export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
             </a>
           </li>
         )}
-        {none && <li>{contact}</li>}
+        {(none || broken) && <li>{contact}</li>}
       </ul>
       <nav aria-label="Help" className="nl-help-links">
         <a className="nl-help-item" href="/docs" rel="noopener" target="_blank">
           Docs
         </a>
-        <button
-          className="nl-help-item"
-          onClick={() => {
-            onClose(false);
-            window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT));
-          }}
-          type="button"
-        >
-          Keyboard shortcuts
-        </button>
+        {!sheet && (
+          <button
+            className="nl-help-item"
+            onClick={() => {
+              onClose(false);
+              window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT));
+            }}
+            type="button"
+          >
+            Keyboard shortcuts
+          </button>
+        )}
         <a className="nl-help-item" href="/status" rel="noopener" target="_blank">
           Status
         </a>
       </nav>
-      {!none && contact}
+      {!none && !broken && contact}
     </div>
   );
   if (!sheet) return menu;

@@ -257,7 +257,7 @@ export function SitesListNew({
                 <colgroup>
                   <col />
                   <col className="nl-sites-col-num" />
-                  <col className="nl-sites-col-num" />
+                  <col className="nl-sites-col-num nl-sites-col-change" />
                   <col className="nl-sites-col-trend nl-sites-trend nl-wide-only" />
                   <col className="nl-sites-col-num" />
                   <col className="nl-sites-col-check nl-wide-only" />
