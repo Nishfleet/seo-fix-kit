@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
+import { FREE_TOOLS, defaultValues } from "../shared/free-tools/catalog.js";
 import { LIVE_TOOL_SLUGS } from "../shared/free-tools/live-slugs.js";
-import { renderOutput } from "../shared/free-tools/render.js";
+import { renderFields, renderOutput } from "../shared/free-tools/render.js";
 import { isBotWall, wallFingerprint } from "../shared/bot-walls.js";
 import { aiCrawlerCheck, vitalsCheck } from "../shared/free-tools/live.js";
 import { inspectUrl, readPage } from "../worker/routes/live-tools.js";
@@ -28,9 +28,8 @@ test("every live tool is in the catalog, renders a waiting state server-side and
     const tool = FREE_TOOLS.find((item) => item.slug === slug);
     assert.ok(tool?.live, slug);
     assert.match(renderOutput(tool.generate({ url: "https://example.com" })), /press Check/);
-    const failed = renderOutput(tool.generate({}, undefined, { error: "Nope" }));
+    const failed = renderOutput(tool.generate({}, undefined, { error: "Nope." }));
     assert.match(failed, /<p class="tool-status is-failed">Couldn’t check that address<\/p>/);
-    assert.match(failed, /note under the address/);
     assert.doesNotMatch(failed, /to fix/);
   }
 });
@@ -441,4 +440,48 @@ test("the Core Web Vitals checker says it didn't run when real-user lookups are 
     vitalsCheck({}, null, { finalUrl: "https://shop.example/", crux: { reason: "Chrome has no real-user data." } })
   );
   assert.match(none, /<p class="tool-status">Checked<\/p>/);
+});
+
+test("a live check that couldn't reach the address says what happened in the result panel and leaves the detail under the field", () => {
+  const tool = FREE_TOOLS.find((item) => item.slug === "redirect-checker");
+  const html = renderOutput(
+    tool.generate({}, undefined, { error: "We could not reach that URL. Check the address and that the site is up." })
+  );
+  assert.match(html, /<p class="tool-status is-failed">Couldn’t check that address<\/p>/);
+  assert.match(
+    html,
+    /<span class="note-text">We could not reach that URL\.<\/span><button[^>]*data-tool-retry>Try again<\/button>/
+  );
+  assert.doesNotMatch(html, /Check the address and that the site is up|note under the address/);
+  const refused = renderOutput(
+    tool.generate({}, undefined, {
+      error: "Private and local addresses can’t be checked. Enter a public website address.",
+      invalid: 1
+    })
+  );
+  assert.match(refused, /<span class="note-text">Private and local addresses can’t be checked\.<\/span><\/li>/);
+  assert.doesNotMatch(refused, /data-tool-retry/);
+});
+
+test("a live tool at its rate limit offers the free account as the next step, without promising more live checks", () => {
+  const tool = FREE_TOOLS.find((item) => item.slug === "http-header-checker");
+  const html = renderOutput(
+    tool.generate({}, undefined, {
+      error: "You’ve used this hour’s free live checks. Try again in about 15 minutes.",
+      limited: 1
+    })
+  );
+  assert.match(html, /Try again in about 15 minutes\./);
+  assert.match(html, /<a href="\/beta">Create a free account to audit your whole site\.<\/a>/);
+  assert.doesNotMatch(html, /more (live )?checks|unlimited/i);
+});
+
+test("one-entry-per-line fields keep each entry on one line instead of wrapping it", () => {
+  for (const slug of ["hreflang", "redirects", "sitemap-generator", "disavow"]) {
+    const tool = FREE_TOOLS.find((item) => item.slug === slug);
+    const html = renderFields(tool, defaultValues(tool));
+    assert.match(html, /<textarea class="field tool-textarea is-lines" wrap="off"/, slug);
+  }
+  const meta = FREE_TOOLS.find((item) => item.slug === "meta-tags");
+  assert.doesNotMatch(renderFields(meta, defaultValues(meta)), /wrap="off"/);
 });

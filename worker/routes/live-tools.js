@@ -9,6 +9,7 @@ import {
   SHOWN_CHAIN_MAX_REDIRECTS
 } from "../../shared/free-tools/live-config.js";
 import { LIVE_HEADERS, LIVE_TOOL_SLUGS } from "../../shared/free-tools/live-slugs.js";
+import { defaultValues, toolBySlug } from "../../shared/free-tools/catalog.js";
 import { isBotWall, wallFingerprint, wallHelpAnchor, wallVendor } from "../../shared/bot-walls.js";
 import { readPage } from "../../shared/read-page.js";
 import { AI_PROBE_AGENTS, firewallBlocked, probeDropped, probeRedirectedAway } from "../../shared/robots-access.js";
@@ -240,42 +241,50 @@ export async function inspectUrl(env, url, tool, fetcher = safeFetch) {
   return data;
 }
 
-export async function liveToolQuotaChecks(ipHash, targetHost, now = new Date()) {
+export function isToolExample(tool, url) {
+  const example = toolBySlug(tool);
+  if (!example?.live) return false;
+  const checked = validatePublicCheckUrl(defaultValues(example).url);
+  return checked.ok && checked.url === url;
+}
+
+export async function liveToolQuotaChecks(ipHash, targetHost, now = new Date(), { example = false } = {}) {
   const targetKey = await quotaTargetKey(targetHost);
-  return quotaRules(
-    "tools",
-    [
-      {
-        name: "ip-hour",
-        per: "hour",
-        key: ipHash,
-        limit: LIVE_TOOL_LIMITS.ipHour,
-        error: "You have used this hour's free live checks. Try again in an hour."
-      },
-      {
-        name: "ip-day",
-        per: "day",
-        key: ipHash,
-        limit: LIVE_TOOL_LIMITS.ipDay,
-        error: "You have used today's free live checks. Try again tomorrow."
-      },
-      {
-        name: "target-hour",
-        per: "hour",
-        key: targetKey,
-        limit: LIVE_TOOL_LIMITS.targetHour,
-        error: "That site has already had many live checks this hour. Try again in an hour."
-      },
-      {
-        name: "target-day",
-        per: "day",
-        key: targetKey,
-        limit: LIVE_TOOL_LIMITS.targetDay,
-        error: "That site has had its live checks for today. Try again tomorrow."
-      }
-    ],
-    now
-  );
+  const rules = [
+    {
+      name: "ip-hour",
+      per: "hour",
+      key: ipHash,
+      limit: LIVE_TOOL_LIMITS.ipHour,
+      error: (when) => `You’ve used this hour’s free live checks. Try again ${when}.`
+    },
+    {
+      name: "ip-day",
+      per: "day",
+      key: ipHash,
+      limit: LIVE_TOOL_LIMITS.ipDay,
+      error: (when) => `You’ve used today’s free live checks. Try again ${when}.`
+    },
+    ...(example
+      ? []
+      : [
+          {
+            name: "target-hour",
+            per: "hour",
+            key: targetKey,
+            limit: LIVE_TOOL_LIMITS.targetHour,
+            error: (when) => `That site has already had many live checks this hour. Try again ${when}.`
+          },
+          {
+            name: "target-day",
+            per: "day",
+            key: targetKey,
+            limit: LIVE_TOOL_LIMITS.targetDay,
+            error: (when) => `That site has had its live checks for today. Try again ${when}.`
+          }
+        ])
+  ];
+  return quotaRules("tools", rules, now);
 }
 
 export async function runLiveTool(request, env) {
@@ -290,7 +299,12 @@ export async function runLiveTool(request, env) {
   const validated = validatePublicCheckUrl(parsed.data.url);
   if (!validated.ok) return done(jsonNoStore({ error: validated.error }, 400), "invalid");
   const host = new URL(validated.url).hostname;
-  const quota = await checkQuotaSet(env, await liveToolQuotaChecks(await requestNetworkHash(request, env), host));
+  const quota = await checkQuotaSet(
+    env,
+    await liveToolQuotaChecks(await requestNetworkHash(request, env), host, new Date(), {
+      example: isToolExample(tool, validated.url)
+    })
+  );
   if (!quota.ok)
     return done(
       jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429),

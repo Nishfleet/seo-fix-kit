@@ -28,17 +28,19 @@ const result = ({
 const waiting = (what) =>
   result({ notes: [info(`Enter a public URL and press Check to ${what}.`)], preview: null, checked: false });
 
+const firstSentence = (text) => String(text || "").match(/^.*?[.!?](?=\s|$)/)?.[0] || String(text || "");
+
+const FREE_ACCOUNT = { level: "info", text: "Create a free account to audit your whole site.", href: "/beta" };
+
 const failed = (data) =>
   result({
-    notes: [
-      data.botWall
-        ? { ...warn(data.wallText), href: data.wallHref }
-        : data.limited
-          ? limitReached(data.error)
-          : data.server
-            ? didNotRun(data.error)
-            : info("See the note under the address.")
-    ],
+    notes: data.botWall
+      ? [{ ...warn(data.wallText), href: data.wallHref }]
+      : data.limited
+        ? [limitReached(data.error), FREE_ACCOUNT]
+        : data.server
+          ? [didNotRun(data.error)]
+          : [{ ...didNotRun(firstSentence(data.error)), ...(data.invalid ? { retry: false } : {}) }],
     checked: false,
     unreached: !data.botWall && !data.server && !data.limited
   });

@@ -38,6 +38,8 @@ const TOOLS_STYLE = `
       .tool-textarea { font-family: var(--font-mono); font-size: 14px; line-height: 1.55; min-height: 0; padding: 12px 14px; resize: vertical; }
       .tool-textarea.is-prose { font-family: inherit; font-size: 16px; }
       @media (pointer: coarse) { .tool-textarea { font-size: 16px; } }
+      .tool-textarea.is-lines { overflow-x: auto; overflow-wrap: normal; white-space: pre; }
+      :root:not(.js) .tool-panel-head .actions { display: none; }
       .tool-help { color: var(--ink-muted); font-size: 13px; line-height: 1.45; }
       .tool-status { align-items: center; color: var(--success); display: inline-flex; font-size: 13px; font-weight: 600; gap: 6px; margin: 0 0 14px; }
       .tool-status::before { background: currentColor; border-radius: 50%; content: ""; height: 7px; width: 7px; }
@@ -131,7 +133,7 @@ const TOOLS_STYLE = `
       .checklist-item a { font-size: 13px; margin-left: 4px; white-space: nowrap; }
       .sr-live { clip: rect(0 0 0 0); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
       @media (max-width: 960px) { .tool-workspace { grid-template-columns: 1fr; } .tool-output-panel { position: static; } .tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-      @media (max-width: 640px) { .tool-form, .tool-grid, .steps { grid-template-columns: 1fr; } .tool-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tool-panel { padding: 18px; } .og-card-small { grid-template-columns: 88px 1fr; } }`;
+      @media (max-width: 640px) { .tool-panel-head .actions { margin-inline-start: -15px; } .tool-form, .tool-grid, .steps { grid-template-columns: 1fr; } .tool-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tool-panel { padding: 18px; } .og-card-small { grid-template-columns: 88px 1fr; } }`;
 
 const toolCard = (origin, tool) => `<a class="card tool-card" href="${origin}/tools/${tool.slug}">
             <h3>${esc(tool.name)}</h3>

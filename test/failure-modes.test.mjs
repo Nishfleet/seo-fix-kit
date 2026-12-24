@@ -505,7 +505,7 @@ test("a launch error that is not about capacity fails at once with a clear messa
     }).auditUrl(reachable, crawlOptions),
     (error) =>
       error.code === "BROWSER_LAUNCH_FAILED" &&
-      error.message === "The check couldn't run right now. Try again in a minute." &&
+      error.message === "The check couldn’t run right now. Try again in a minute." &&
       /BROWSER binding/.test(error.cause?.message)
   );
   await assert.rejects(

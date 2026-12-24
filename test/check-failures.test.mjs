@@ -210,7 +210,7 @@ test("a domain that doesn't exist is reported before any quota or browser is use
   });
   assert.equal(response.status, 422);
   assert.equal(body.code, "DOMAIN_NOT_FOUND");
-  assert.equal(body.title, "That domain doesn't exist");
+  assert.equal(body.title, "That domain doesn’t exist");
   assert.match(body.nextStep, /spelling/);
   assert.equal(body.retryable, true);
   assert.equal(db.statements, 0, "no quota row was touched");
@@ -243,9 +243,9 @@ test("a failed DNS lookup asks the visitor to try again instead of calling their
       assert.equal(response.headers.get("retry-after"), "30");
       assert.equal(body.retryable, true);
       assert.equal(body.checkedUrl, "https://flaky-dns.example/");
-      assert.match(body.error, /couldn't look up that address/);
+      assert.match(body.error, /couldn’t look up that address/);
       assert.doesNotMatch(JSON.stringify(body), /private|internal/i);
-      assert.match(body.nextStep, /didn't use up any of your checks/);
+      assert.match(body.nextStep, /didn’t use up any of your checks/);
       assert.equal(db.statements, 0, "no quota was taken");
       assert.equal(audits, 0);
     }
@@ -273,7 +273,7 @@ test("a check that fails for a reason we don't recognise shows plain words and l
   try {
     const raw = "Protocol error (Runtime.callFunctionOn): Execution context was destroyed at worker 7f3a";
     const { response, body } = await check("https://site.example/", { audit: () => Promise.reject(new Error(raw)) });
-    assert.equal(response.status, 422);
+    assert.equal(response.status, 503);
     assert.equal(body.code, "CHECK_FAILED");
     assert.match(body.error, /problem on our side.*quote reference [0-9a-f]{12}\.$/);
     assert.doesNotMatch(JSON.stringify(body), /Protocol error|Execution context|7f3a/);
@@ -291,6 +291,27 @@ test("a check that fails for a reason we don't recognise shows plain words and l
   }
 });
 
+test("a check that fails on our side answers 503 with a Retry-After, and a site's own fault stays 422", async () => {
+  const quietly = console.error;
+  console.error = () => {};
+  try {
+    const ours = await check("https://site.example/", {
+      audit: () => Promise.reject(new TypeError("Cannot read properties of undefined (reading 'acquire')"))
+    });
+    assert.equal(ours.response.status, 503);
+    assert.equal(ours.response.headers.get("retry-after"), "60");
+    assert.equal(ours.body.code, "CHECK_FAILED");
+    assert.equal(ours.body.retryable, true);
+    const theirs = await check("https://site.example/", {
+      audit: () => Promise.reject(new Error("net::ERR_CONNECTION_REFUSED"))
+    });
+    assert.equal(theirs.response.status, 422);
+    assert.equal(theirs.response.headers.get("retry-after"), null);
+  } finally {
+    console.error = quietly;
+  }
+});
+
 test("quota comes back for failures on our side and stays for failures of the site", async () => {
   const thrown = [
     ["page.goto: Timeout 30000ms exceeded.", "TIMEOUT", 1],
@@ -304,7 +325,7 @@ test("quota comes back for failures on our side and stays for failures of the si
     const { response, body, db } = await check("https://site.example/", {
       audit: () => Promise.reject(new Error(message))
     });
-    assert.equal(response.status, 422, message);
+    assert.equal(response.status, code === "CHECK_FAILED" ? 503 : 422, message);
     assert.equal(body.code, code, message);
     assert.ok(body.title && body.error && body.nextStep, `${code} carries title, message and next step`);
     assert.equal(db.taken, 1, message);
@@ -374,7 +395,7 @@ test("a used-up free check limit reads as a limit, not as a wrong address", () =
     429
   );
   assert.equal(limited.code, "RATE_LIMITED");
-  assert.equal(limited.title, "You've reached the limit for free checks");
+  assert.equal(limited.title, "You’ve reached the limit for free checks");
   assert.equal(limited.message, "You have used your free checks for today.");
   assert.equal(limited.retryable, false);
   assert.equal(checkFailure({ error: "Enter a valid public website URL." }, 400).code, "INVALID");
@@ -403,5 +424,5 @@ test("a check whose browser couldn't start gives its advice once", async () => {
   assert.equal(body.code, "CHECK_FAILED");
   const advice = `${body.error} ${body.nextStep}`.match(/try again/gi) || [];
   assert.equal(advice.length, 1, `${body.error} | ${body.nextStep}`);
-  assert.match(body.nextStep, /didn't use up any of your checks/);
+  assert.match(body.nextStep, /didn’t use up any of your checks/);
 });

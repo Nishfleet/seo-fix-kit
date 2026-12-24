@@ -21,7 +21,8 @@ function fieldControl(field, value, id) {
   const common = `id="${id}" name="${esc(field.name)}" toolparamdescription="${esc(about)}"${field.placeholder ? ` placeholder="${esc(field.placeholder)}"` : ""}${field.help ? ` aria-describedby="${id}-help"` : ""}`;
   if (field.type === "textarea") {
     const prose = /^(description|text|faq)$/.test(field.name) ? " is-prose" : "";
-    return `<textarea class="field tool-textarea${prose}" ${common} rows="${field.rows ?? 5}" spellcheck="false">${esc(value)}</textarea>`;
+    const lines = field.lines ? " is-lines" : "";
+    return `<textarea class="field tool-textarea${prose}${lines}"${lines ? ' wrap="off"' : ""} ${common} rows="${field.rows ?? 5}" spellcheck="false">${esc(value)}</textarea>`;
   }
   if (field.type === "select") {
     const options = field.options
@@ -192,10 +193,10 @@ export function renderOutput(result, { measure = estimateTextWidth } = {}) {
   const warnings = result.notes.filter((note) => note.level === "warn").length;
   const waiting = result.checked === false;
   const failedRun = result.notes.some((note) => note.level === "fail");
-  const status = failedRun
-    ? "The check didn’t run"
-    : result.unreached
-      ? "Couldn’t check that address"
+  const status = result.unreached
+    ? "Couldn’t check that address"
+    : failedRun
+      ? "The check didn’t run"
       : empty
         ? "Waiting for input"
         : errors

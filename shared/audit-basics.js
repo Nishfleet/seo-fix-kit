@@ -1,4 +1,5 @@
 import { isPrivateHostname } from "./url-safety.js";
+import { PRIVATE_URL_MESSAGE } from "./public-check/url.js";
 
 export const VERSION = "0.9.0";
 
@@ -30,10 +31,6 @@ export function publicAuditUrlStatus(value) {
   }
 
   const host = parsed.hostname.toLowerCase();
-  if (!host.includes(".") && !host.includes(":")) {
-    return { ok: false, error: "Enter a valid public website URL." };
-  }
-
   if (
     host === "localhost" ||
     host.endsWith(".localhost") ||
@@ -41,7 +38,11 @@ export function publicAuditUrlStatus(value) {
     host.endsWith(".internal") ||
     isPrivateHostname(host)
   ) {
-    return { ok: false, error: "Use a public website URL, not a private or local address." };
+    return { ok: false, error: PRIVATE_URL_MESSAGE };
+  }
+
+  if (!host.includes(".") && !host.includes(":")) {
+    return { ok: false, error: "Enter a valid public website URL." };
   }
 
   return { ok: true };
