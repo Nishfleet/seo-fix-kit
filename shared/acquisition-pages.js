@@ -284,6 +284,74 @@ export const COMPARISONS = [
       "Issues stay open because nobody turns them into fixes.",
       "You want proof that each fix worked."
     ]
+  },
+  {
+    slug: "search-atlas-otto",
+    rival: "Search Atlas OTTO",
+    rivalUrl: "https://searchatlas.com/otto-seo/",
+    summary:
+      "Search Atlas OTTO is the automation layer of the Search Atlas suite. Its product page says OTTO scans a site and deploys fixes, connected through a JavaScript snippet in the site header, a Cloudflare Worker or a native CMS connector. SEO Fix Kit audits every page in a real browser, applies only the fixes you approve, and on WordPress saves them in the site's own SEO plugin.",
+    theyWin: [
+      "One suite: its pricing page lists OTTO next to keyword tracking, AI content, AI visibility tracking and, from Growth up, ad tools.",
+      "Several ways to deploy: its product page lists a JavaScript snippet, a Cloudflare Worker, and connectors for WordPress, HubSpot, Webflow, Shopify, Contentful and Duda.",
+      "Off-page work as well: its product page describes automated link building, press releases and local SEO next to on-page fixes.",
+      "Indexing built in: its product page says OTTO submits every changed URL through Google Search Console Instant Indexing and IndexNow.",
+      "Its product page says OTTO can run on autopilot or in an approval mode, and that every optimization stays live even after cancellation."
+    ],
+    weWin: [
+      "On WordPress, approved titles, meta descriptions, canonical URLs and social share tags are written into the site's own SEO plugin fields: Yoast SEO, Rank Math, SEOPress, All in One SEO or The SEO Framework.",
+      "Values written into those plugin fields belong to the SEO plugin and stay if our plugin is deleted. Structured data we add, and the fields we keep on sites with no supported SEO plugin, are removed with our plugin.",
+      "Every audited page is loaded in Chromium and compared with its raw HTML, and each problem shows the evidence behind it.",
+      "Nothing changes on a client site until you approve it, each WordPress change can be undone in one click, and a rerun marks every fix fixed, still open, new or regressed.",
+      "Agency Workspace covers up to 25 client sites and 10 team seats on one plan, with white-label client reports."
+    ],
+    costs:
+      "Search Atlas's pricing page lists OTTO on every plan, sized by how many sites are powered by OTTO: Starter at $99 billed monthly for 1 site, Growth at $199 billed monthly for 2, Pro at $399 billed monthly for 4 with white-label dashboards and reporting, and Agency from $999 billed monthly for 10. The same page offers 20% off for annual billing.",
+    sources: [
+      { label: "pricing page", url: "https://searchatlas.com/pricing/", checked: "2026-12-24" },
+      { label: "OTTO SEO product page", url: "https://searchatlas.com/otto-seo/", checked: "2026-12-24" }
+    ],
+    bestFor:
+      "Choose Search Atlas OTTO if you want one suite for content, links, ads and automated on-page changes on any CMS. Choose SEO Fix Kit if your clients run WordPress and you want approved fixes saved in their own SEO plugin and proven by a rerun.",
+    whySwitch: [
+      "Your client sites run WordPress with Yoast SEO or Rank Math, and you want changes to show up in the plugin your clients already edit.",
+      "You want every change approved before it goes live and confirmed by a rerun afterwards.",
+      "You look after 8 to 25 client sites and mostly need the technical audit and its fixes, not a whole marketing suite."
+    ]
+  },
+  {
+    slug: "alli-ai",
+    rival: "Alli AI",
+    rivalUrl: "https://www.alliai.com/",
+    summary:
+      "Alli AI is an SEO and AI search platform. Its home page says it fixes every page of a site from one install, either one line of code or its WordPress plugin, and works on any CMS. SEO Fix Kit renders every audited page in a real browser, ships only the fixes you approve, and on WordPress stores them in the SEO plugin the site already uses.",
+    theyWin: [
+      "Site-wide rules: its home page says a rule written once goes live on every page it fits, on one site or on every client site you run.",
+      "AI bot pre-rendering: its pricing page lists pre-rendering for 200+ AI bots and a live monitor of AI bot traffic.",
+      "Any platform: its pricing page says it works on WordPress, Shopify, Wix, Squarespace, Webflow or any site that can add one line of code.",
+      "A live editor: its pricing page lists pointing, clicking and publishing AEO and SEO edits right on the live site.",
+      "Every feature on every plan, with a 10-day free trial and a 30-day money-back guarantee, according to its pricing page."
+    ],
+    weWin: [
+      "On WordPress sites, the titles, descriptions, canonicals and Open Graph tags you approve are saved in the SEO plugin already installed: Yoast SEO, Rank Math, SEOPress, All in One SEO or The SEO Framework.",
+      "If our plugin is deleted, what we saved in those SEO plugin fields stays with that plugin. Our structured data, and our own fields on sites without a supported SEO plugin, are deleted with it.",
+      "Each audited page is rendered in Chromium next to its raw HTML, so JavaScript false alarms are ruled out and shown as such.",
+      "Approval comes first: no client page changes until you approve the fix, any WordPress change can be undone in one click, and a rerun proves the result.",
+      "A one-time Fix Pack unlocks a single client report, next to monthly plans; Agency Workspace takes up to 25 client sites and 10 team seats."
+    ],
+    costs:
+      "Alli AI's pricing page lists Business at $299 billed monthly, or $2,990 billed annually, for 5 sites, 5 team members and 1,250 pages with a weekly crawl. The same pricing page lists Agency at $599 billed monthly, or $5,990 billed annually, for 15 sites, 15 team members and 5,000 pages with a daily crawl and API access. It prices Enterprise on request for 50 sites and sells extra sites on every plan.",
+    sources: [
+      { label: "pricing page", url: "https://www.alliai.com/pricing", checked: "2026-12-24" },
+      { label: "home page", url: "https://www.alliai.com/", checked: "2026-12-24" }
+    ],
+    bestFor:
+      "Choose Alli AI if you want one install that applies site-wide rules and pre-renders pages for AI bots on any platform. Choose SEO Fix Kit if your clients run WordPress and you want each approved fix stored in their own SEO plugin and proven by a rerun.",
+    whySwitch: [
+      "Your clients' WordPress sites already use an SEO plugin, and you want approved changes stored in that plugin's fields where clients can see and edit them.",
+      "You want the evidence for each problem from a rendered page, and a rerun that proves each fix.",
+      "Some clients want a one-off fix for one report rather than another monthly subscription."
+    ]
   }
 ];
 

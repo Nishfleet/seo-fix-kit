@@ -5,6 +5,8 @@ const PAGES = [
   { path: "/support", shows: ".support-top .support-mail", count: [".support-links > li", 4] },
   { path: "/vs", shows: ".compare-blocks .compare-block-head", hidden: ".growth-section[hidden]" },
   { path: "/vs/screaming-frog", shows: ".vs-strengths .vs-ours", count: [".vs-strengths > div", 2] },
+  { path: "/vs/search-atlas-otto", shows: ".vs-strengths .vs-ours", count: [".vs-strengths > div", 2] },
+  { path: "/vs/alli-ai", shows: ".vs-strengths .vs-ours", count: [".vs-strengths > div", 2] },
   { path: "/privacy", shows: ".legal-body > .legal-subhead", count: [".legal-toc a", 8] },
   { path: "/terms", shows: ".legal-body > .byline" },
   { path: "/dpa", shows: ".legal-body > .eyebrow" },
