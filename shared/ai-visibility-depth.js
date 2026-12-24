@@ -575,9 +575,14 @@ export function listPageCandidates(samples, hostOf, { ownHost, competitorHosts =
     pages.set(pageKey, entry);
   }
   return [...pages.values()]
-    .sort((a, b) => b.count - a.count || a.url.localeCompare(b.url))
+    .sort((a, b) => b.prompts.size - a.prompts.size || b.count - a.count || a.url.localeCompare(b.url))
     .slice(0, DEPTH_LIMITS.listPages)
-    .map((entry) => ({ ...entry, prompts: [...entry.prompts].slice(0, 3), engines: [...entry.engines].sort() }));
+    .map((entry) => ({
+      ...entry,
+      questions: entry.prompts.size,
+      prompts: [...entry.prompts].slice(0, 3),
+      engines: [...entry.engines].sort()
+    }));
 }
 
 function dropBlocks(html, tag) {
@@ -613,17 +618,72 @@ export function pageText(html) {
     .replace(/\s+/g, " ");
 }
 
+const LIST_HEADING = /<h([2-4])\b[^>]*>([\s\S]*?)<\/h\1\s*>/gi;
+const HEADING_NUMBER = /^\s*(?:#|no\.?\s*)?(\d{1,2})\s*(?:[.):\-–—]|\s)/i;
+
+/** @description Where each tracked brand sits on a "best X" page: the number in front of the first heading that
+ * names it when the list is numbered, otherwise its place among the headings that name a tracked brand. A brand named
+ * only in running text, or not at all, has no spot.
+ * @param {string} html
+ * @param {{ key: string, pattern: RegExp | null }[]} brands
+ * @returns {{ spots: Map<string, number>, numbered: boolean }} */
+function listSpots(html, brands) {
+  const headings = [...dropBlocks(dropBlocks(String(html || ""), "script"), "style").matchAll(LIST_HEADING)].map(
+    (match) => pageText(match[2]).trim()
+  );
+  const named = [];
+  for (const heading of headings) {
+    const owners = brands.filter((brand) => brand.pattern?.test(heading)).map((brand) => brand.key);
+    if (owners.length === 1) named.push({ key: owners[0], number: Number(HEADING_NUMBER.exec(heading)?.[1]) || null });
+  }
+  const numbered = named.length > 0 && named.every((item) => item.number);
+  const spots = new Map();
+  for (const item of named) if (!spots.has(item.key)) spots.set(item.key, numbered ? item.number : spots.size + 1);
+  return { spots, numbered };
+}
+
+/** @param {string} html the cited list page
+ * @param {string[]} brandNames the site's own names
+ * @param {{ name: string, host?: string }[]} [competitors] tracked rivals
+ * @returns {{ includesYou: boolean, rivals: string[], yourSpot: number | null, spotsNumbered: boolean, rivalSpots: { name: string, spot: number }[] }}
+ *   spotsNumbered is false when the page doesn't number its entries, so a spot is the order among the tracked brands */
 export function listPageMentions(html, brandNames, competitors = []) {
   const text = pageText(html);
   const brand = namePattern(brandNames);
+  const rivals = competitors.map((entity) => ({
+    key: entity.name,
+    pattern: namePattern([entity.name, entity.host].filter(Boolean))
+  }));
+  const { spots, numbered } = listSpots(html, [{ key: "\u0000you", pattern: brand }, ...rivals]);
+  const includesYou = Boolean(brand && brand.test(text));
   return {
-    includesYou: Boolean(brand && brand.test(text)),
-    rivals: competitors
-      .filter((entity) => {
-        const pattern = namePattern([entity.name, entity.host].filter(Boolean));
-        return pattern ? pattern.test(text) : false;
-      })
-      .map((entity) => entity.name)
+    includesYou,
+    rivals: rivals.filter((entity) => entity.pattern?.test(text)).map((entity) => entity.key),
+    yourSpot: includesYou ? (spots.get("\u0000you") ?? null) : null,
+    spotsNumbered: numbered,
+    rivalSpots: rivals
+      .filter((entity) => spots.has(entity.key))
+      .map((entity) => ({ name: entity.key, spot: /** @type {number} */ (spots.get(entity.key)) }))
+      .sort((a, b) => a.spot - b.spot)
+  };
+}
+
+/** @description One line on how the site stands across the cited "best X" lists that could be read: how many list
+ * it, its average spot where it has one, and a score that counts a first spot as 1, a second as 1/2, a third as 1/3.
+ * @param {any[]} listPages summary.listPages after the pages were read
+ * @returns {{ checked: number, onLists: number, ranked: number, averageSpot: number | null, score: number } | null} */
+export function listStanding(listPages = []) {
+  const checked = listPages.filter((page) => typeof page.includesYou === "boolean");
+  if (!checked.length) return null;
+  const spots = checked.map((page) => page.yourSpot).filter((spot) => Number.isFinite(spot) && spot > 0);
+  return {
+    checked: checked.length,
+    onLists: checked.filter((page) => page.includesYou).length,
+    ranked: spots.length,
+    averageSpot: spots.length
+      ? Math.round((spots.reduce((sum, spot) => sum + spot, 0) / spots.length) * 10) / 10
+      : null,
+    score: Math.round(spots.reduce((sum, spot) => sum + 1 / spot, 0) * 100) / 100
   };
 }
 

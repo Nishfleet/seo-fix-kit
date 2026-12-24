@@ -434,6 +434,7 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
         </p>
       )}
       <section aria-label={`AI visibility for ${site.host}`} className="aiv-body">
+        {summary && <SingleRunNote onOpen={open} repeatLimit={data.plan?.repeatLimit || 1} site={site} />}
         {newLook ? (
           summary ? (
             <>
@@ -500,6 +501,26 @@ function Sparkline({ values }) {
       <polyline fill="none" points={points} stroke="currentColor" strokeWidth="1.5" />
       <circle cx={last[0]} cy={last[1]} fill="currentColor" r="2.5" />
     </svg>
+  );
+}
+
+/** @description Says plainly when a result rests on asking each question once, because AI answers change from one
+ * ask to the next, and points to the setting that asks 2 or 3 times where the plan has it.
+ * @param {{ site: any, repeatLimit: number, onOpen: (tab: string) => void }} props */
+function SingleRunNote({ site, repeatLimit, onOpen }) {
+  if ((site.repeats || 1) > 1) return null;
+  return (
+    <p className="form-message info aiv-single-run" role="note">
+      Single run: each question was asked once per engine in this check. AI answers change from one ask to the next, so
+      read these numbers as a rough guide.{" "}
+      {repeatLimit > 1 ? (
+        <button className="text-button" onClick={() => onOpen("settings")} type="button">
+          Ask each question {repeatLimit === 2 ? "twice" : `up to ${repeatLimit} times`}
+        </button>
+      ) : (
+        "Pro asks each question twice per check, and Agency Workspace up to 3 times."
+      )}
+    </p>
   );
 }
 
