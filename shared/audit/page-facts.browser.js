@@ -3,7 +3,7 @@
  * must stay self-contained: browser globals and its own locals only, nothing imported and nothing from module scope.
  * @returns {object} The rendered facts read from the live DOM. */
 export function pageFacts() {
-  /** @param {string | null | undefined} value */
+  /** @param {string} value */
   const parses = (value) => {
     try {
       return Boolean(new URL(value));
@@ -11,6 +11,7 @@ export function pageFacts() {
       return false;
     }
   };
+  /** @param {string | null | undefined} value */
   const absolute = (value) => {
     try {
       return value ? new URL(value, document.baseURI || location.href).href : null;
