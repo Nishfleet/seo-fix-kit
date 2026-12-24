@@ -266,6 +266,7 @@ export function ReportView({
   const scannedAt = report.scannedAt ? formatStamp(report.scannedAt) : "just now";
   const expiresAt = report.retention?.expiresAt ? formatStamp(report.retention.expiresAt) : "";
   const tabsRef = useRef(null);
+  const location = useLocation();
   const insightPanels = [
     searchPerformance?.status === "ready" && (
       <SearchPerformancePanel key="search" performance={searchPerformance} site={report.url} bing={bingOrganic} />
@@ -515,6 +516,7 @@ export function ReportView({
     ...(insightPanels.length ? [{ key: "insights", label: "Insights", extra: true }] : []),
     { key: "share", label: "Share", title: "Share and white-label", extra: true }
   ];
+  const subView = newLook && tabs.some((tab) => tab.extra && `#${tab.key}` === location.hash);
   const checkoutParam = new URLSearchParams(window.location.search).get("checkout");
   const checkoutReturned = checkoutParam === "return" || checkoutParam === "repair-sprint-return";
   const fixPackBought = checkoutReturned || ["paid", "in_progress", "delivered"].includes(report.fixRequest?.status);
@@ -907,7 +909,7 @@ export function ReportView({
           </p>
         )}
       </header>
-      {newLook && reportServedError(report) ? null : newLook ? (
+      {newLook && (reportServedError(report) || subView) ? null : newLook ? (
         <ReportOverview
           areas={problemAreas}
           onSection={(label) => {
@@ -1260,6 +1262,7 @@ export function ReportView({
               <TeamRepairBoard report={report} />
               {remediationBrief && (
                 <RemediationBriefPanel
+                  proofHistory={!newLook}
                   brief={remediationBrief}
                   developerBrief={report.repairBrief}
                   reportId={report.id}
@@ -1500,7 +1503,7 @@ function ReportTabs({ tabs, children, selectRef, aside, newLook = false }) {
 
   return (
     <>
-      <div className="report-tabs-row">
+      <div className="report-tabs-row" hidden={Boolean(view)}>
         <div className="report-tabs" role="tablist" aria-label="Report sections" ref={listRef}>
           {shown.map((tab) => (
             <button

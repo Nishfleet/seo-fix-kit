@@ -40,7 +40,8 @@
   align-items: end;
   display: grid;
   gap: 12px;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 40rem) auto;
+  justify-content: start;
 }
 
 :root[data-look="new"] .share-nl-send-row > div,

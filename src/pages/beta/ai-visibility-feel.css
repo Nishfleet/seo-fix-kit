@@ -173,15 +173,6 @@
     padding-inline: 7px;
   }
 
-  :root[data-look="new"] .aiv-drawer-body .aiv-segment-controls .aiv-seg-cut {
-    clip-path: inset(50%);
-    height: 1px;
-    overflow: hidden;
-    position: absolute;
-    white-space: nowrap;
-    width: 1px;
-  }
-
   :root[data-look="new"] .aiv-drawer-body td.aiv-figure .aiv-range {
     color: var(--ink-3);
     display: block;
@@ -230,4 +221,11 @@
   color: var(--ink);
   font-size: 14px;
   font-weight: 500;
+}
+
+@media (max-width: 380px) {
+  :root[data-look="new"] .aiv-drawer-body .aiv-segment-controls .severity-filter button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
 }

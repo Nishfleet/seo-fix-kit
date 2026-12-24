@@ -31,28 +31,12 @@ const Stat = ({ label, value, range = null }) => (
   </div>
 );
 
-const PHONE_CUTS = { informational: 4 };
-
-const phoneCut = (text, at) => (
-  <span>
-    {text.slice(0, at)}
-    <span className="aiv-seg-cut">{text.slice(at)}</span>
-  </span>
-);
-
 function Toggle({ label, keys, labels, value, onChange }) {
   return (
     <div className="severity-filter" role="group" aria-label={label}>
       {keys.map((key) => (
-        <button
-          aria-label={PHONE_CUTS[key] ? labels[key] : undefined}
-          aria-pressed={value === key}
-          data-tone="all"
-          key={key}
-          onClick={() => onChange(key)}
-          type="button"
-        >
-          {(labels[key] && PHONE_CUTS[key] ? phoneCut(labels[key], PHONE_CUTS[key]) : labels[key]) || "All intents"}
+        <button aria-pressed={value === key} data-tone="all" key={key} onClick={() => onChange(key)} type="button">
+          {labels[key] || "All intents"}
         </button>
       ))}
     </div>
