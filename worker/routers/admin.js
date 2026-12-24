@@ -35,6 +35,7 @@ const ROUTES = [
   ["get", "/admin/agency-outreach", route, lazy(load_agency_outreach, "listAgencyOutreach")],
   ["post", "/admin/agency-outreach", route, lazy(load_agency_outreach, "logAgencyOutreach")],
   ["delete", "/admin/agency-outreach/:id", paramRoute, lazy(load_agency_outreach, "deleteAgencyOutreach")],
+  ["patch", "/admin/agency-outreach/:id", paramRoute, lazy(load_agency_outreach, "updateAgencyOutreach")],
   ["patch", "/admin/fix-requests/:id", route, lazy(load_admin, "updateFixRequestAdmin")],
   ["post", "/admin/account-deletions", route, lazy(load_admin, "deleteAccountAdmin")],
   ["get", "/admin/data-requests", route, lazy(load_admin, "exportSubjectAdmin")],
