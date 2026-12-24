@@ -2,15 +2,7 @@ import { emailLayout } from "../../shared/email-layout.js";
 import { SUPPORT_EMAIL, emailHelpLine } from "../../shared/email-layout-text.js";
 import { languageDirection } from "../../shared/report-language.js";
 import { normalizeEmail } from "./text.js";
-import {
-  BULK_QUOTA_RESERVED,
-  DAILY_LIMIT_EXCEEDED,
-  RECIPIENT_SUPPRESSED,
-  emailErrorCode,
-  logEmailSend,
-  recordSendFailure,
-  screenRecipients
-} from "./email-guard.js";
+import { canRetryNow, logEmailSend, recordSendFailure, screenRecipients } from "./email-guard.js";
 
 const EMAIL_PROVIDER = "cloudflare_email";
 const INTERNAL_EMAIL_TAGS = new Set([
@@ -115,7 +107,6 @@ async function sendWorkerEmail(
 }
 
 const RETRY_DELAYS_MS = [400, 1600];
-const NOT_RETRIED = new Set([RECIPIENT_SUPPRESSED, BULK_QUOTA_RESERVED, DAILY_LIMIT_EXCEEDED]);
 
 async function sendWorkerEmailWithRetry(env, message, { delays = RETRY_DELAYS_MS, wait = defaultWait } = {}) {
   let lastError;
@@ -125,7 +116,7 @@ async function sendWorkerEmailWithRetry(env, message, { delays = RETRY_DELAYS_MS
       return await sendWorkerEmail(env, message);
     } catch (error) {
       lastError = error;
-      if (NOT_RETRIED.has(emailErrorCode(error))) break;
+      if (!canRetryNow(error)) break;
     }
   }
   console.error(

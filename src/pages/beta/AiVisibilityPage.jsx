@@ -160,7 +160,7 @@ export function AiVisibilityPage() {
       <div className="app-page nl-page aiv-page aiv-nl">
         <Head title="AI visibility" />
         {query.isPending && (newLook ? <AiLoading /> : <SkeletonRows rows={3} label="Loading AI visibility" />)}
-        {query.isError && <LoadError message={query.error.message} onRetry={() => query.refetch()} />}
+        {query.isError && <LoadError error={query.error} onRetry={() => query.refetch()} what="AI visibility" />}
       </div>
     );
   if (!data.plan.included) return <Locked />;
@@ -1148,7 +1148,7 @@ function QuestionDetail({ row, site }) {
         ))}
       </ul>
       {query.isPending && <SkeletonRows rows={2} label="Loading answers" />}
-      {query.isError && <LoadError message={query.error.message} onRetry={() => query.refetch()} />}
+      {query.isError && <LoadError error={query.error} onRetry={() => query.refetch()} />}
       {answers.length > 0 && <h3 className="aiv-answers-title">What each engine answered</h3>}
       {answers.map((answer) => (
         <div className="aiv-answer-text" key={answer.index}>
@@ -1440,7 +1440,7 @@ function Cell({ cell, plain = false }) {
 function SiteDetail({ id }) {
   const query = useQuery({ queryKey: queryKeys.aiVisibilitySite(id), queryFn: () => fetchAiVisibilitySite(id) });
   if (query.isPending) return <SkeletonRows rows={3} label="Loading answers" />;
-  if (query.isError) return <LoadError message={query.error.message} onRetry={() => query.refetch()} />;
+  if (query.isError) return <LoadError error={query.error} onRetry={() => query.refetch()} />;
   const site = query.data.site;
   const summary = site.latest.summary;
   const engines = summary.engines || Object.keys(summary.byProvider);

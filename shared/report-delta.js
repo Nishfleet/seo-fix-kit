@@ -1,12 +1,16 @@
 import { buildPageChanges } from "./page-changes.js";
-import { issuePatternKey } from "./fix-patterns.js";
+import { groupByProblem } from "./delta-problems.js";
+import { reportRulesVersion, ruleIdFor, ruleKey, ruleSince } from "./rule-ids.js";
 import { reportServedError } from "./served-error.js";
 import { cleanText, markdownLineBreaks, numberOrZero, signed } from "./text.js";
 
+export { groupByProblem };
+
 /** @typedef {"first_run" | "ready" | "skipped_served_error"} ReportDeltaStatus */
 
-/** @param {any} [currentReport] @param {any} [previousReport] */
-export function buildReportDelta(currentReport = {}, previousReport = null) {
+/** @param {any} [currentReport] @param {any} [previousReport]
+ * @param {{ ruleSince?: (id: string) => number }} [options] `ruleSince`: the rules version each rule shipped in. */
+export function buildReportDelta(currentReport = {}, previousReport = null, { ruleSince: since = ruleSince } = {}) {
   const servedNow = reportServedError(currentReport);
   const servedBefore = previousReport?.id ? reportServedError(previousReport) : null;
   if (servedNow || servedBefore) {
@@ -29,6 +33,7 @@ export function buildReportDelta(currentReport = {}, previousReport = null) {
       },
       fixedIssues: [],
       newIssues: [],
+      newCheckIssues: [],
       persistentIssues: []
     };
   }
@@ -45,6 +50,7 @@ export function buildReportDelta(currentReport = {}, previousReport = null) {
       },
       fixedIssues: [],
       newIssues: [],
+      newCheckIssues: [],
       persistentIssues: []
     };
   }
@@ -54,7 +60,12 @@ export function buildReportDelta(currentReport = {}, previousReport = null) {
   const currentByKey = mapByIssueKey(currentIssues);
   const previousByKey = mapByIssueKey(previousIssues);
   const fixedIssues = previousIssues.filter((issue) => !currentByKey.has(issue.key)).map(deltaIssue);
-  const newIssues = currentIssues.filter((issue) => !previousByKey.has(issue.key)).map(deltaIssue);
+  const rulesBefore = reportRulesVersion(previousReport);
+  /** @description A problem only a check added since the last report could find is not a regression. */
+  const fromNewCheck = (issue) => Boolean(issue.ruleId) && since(issue.ruleId) > rulesBefore;
+  const appeared = currentIssues.filter((issue) => !previousByKey.has(issue.key));
+  const newIssues = appeared.filter((issue) => !fromNewCheck(issue)).map(deltaIssue);
+  const newCheckIssues = appeared.filter(fromNewCheck).map((issue) => ({ ...deltaIssue(issue), newCheck: true }));
   const persistentIssues = currentIssues
     .filter((issue) => previousByKey.has(issue.key))
     .map((issue) => {
@@ -94,6 +105,7 @@ export function buildReportDelta(currentReport = {}, previousReport = null) {
       pagesScannedDelta: pagesNow - pagesBefore,
       fixedIssuesCount: fixedIssues.length,
       newIssuesCount: newIssues.length,
+      newCheckIssuesCount: newCheckIssues.length,
       persistentIssuesCount: persistentIssues.length,
       criticalDelta: severityCount(currentIssues, "critical") - severityCount(previousIssues, "critical"),
       warningDelta: severityCount(currentIssues, "warning") - severityCount(previousIssues, "warning"),
@@ -101,6 +113,7 @@ export function buildReportDelta(currentReport = {}, previousReport = null) {
     },
     fixedIssues: fixedIssues.slice(0, 20),
     newIssues: newIssues.slice(0, 20),
+    newCheckIssues: newCheckIssues.slice(0, 20),
     fixedProblems: groupByProblem(fixedIssues),
     newProblems: groupByProblem(newIssues),
     persistentIssues: persistentIssues.slice(0, 20),
@@ -178,6 +191,7 @@ const issueRows = (report = {}) =>
     .filter((finding) => finding?.severity && finding.severity !== "good")
     .map((finding) => ({
       key: issueKey(finding),
+      ruleId: ruleIdFor(finding),
       severity: finding.severity,
       title: cleanText(finding.title || "Issue"),
       pageUrl: finding.pageUrl || "",
@@ -188,30 +202,6 @@ const issueRows = (report = {}) =>
       source: finding.source || "",
       type: finding.type || ""
     }));
-
-const SHOWN_PROBLEMS = 50;
-const SHOWN_PAGES = 10;
-
-/** @param {Array<{ title: string, severity: string, pageUrl: string, pageLabel: string }>} issues */
-export function groupByProblem(issues = []) {
-  const groups = new Map();
-  for (const issue of issues) {
-    const key = issuePatternKey(issue.title);
-    let group = groups.get(key);
-    if (!group) {
-      group = {
-        title: key,
-        severity: issue.severity,
-        pages: 0,
-        shownPages: []
-      };
-      groups.set(key, group);
-    }
-    group.pages += 1;
-    if (group.shownPages.length < SHOWN_PAGES) group.shownPages.push(issue.pageLabel || issue.pageUrl || "");
-  }
-  return [...groups.values()].sort((a, b) => b.pages - a.pages).slice(0, SHOWN_PROBLEMS);
-}
 
 /** @param {any} [report] */
 export function openIssueKeys(report = {}) {
@@ -237,13 +227,16 @@ const deltaIssue = (issue = {}) => ({
   fix: issue.fix || "",
   confidence: issue.confidence || "verified",
   source: issue.source || "",
-  type: issue.type || ""
+  type: issue.type || "",
+  ruleId: issue.ruleId || ""
 });
 
+/** @description One problem on one page across reports: its rule (shared/rule-ids.js), not its wording, so a
+ * reworded check is still the same problem and history holds. Stored as fingerprints in score_history. */
 const issueKey = (finding = {}) =>
   [
     finding.type || "",
-    normalizeText(finding.title || ""),
+    ruleKey(finding),
     normalizeUrlKey(finding.pageUrl || ""),
     normalizeText(finding.source || "")
   ].join("|");
@@ -285,6 +278,19 @@ function fingerprint(value = "") {
   return hash.toString(16).padStart(8, "0");
 }
 
+/** @description Marks fingerprints taken from rule ids. Ones without it were taken from titles; they are recomputed
+ * from the saved report when read (worker/lib/agency-insights.js), never compared with these. */
+export const FINGERPRINT_PREFIX = "r1:";
+
+/** @param {any} [report] @param {number} [limit] */
 export function reportIssueFingerprints(report = {}, limit = 1500) {
-  return [...new Set(issueRows(report).map((issue) => fingerprint(issue.key)))].slice(0, limit);
+  return [...new Set(issueRows(report).map((issue) => `${FINGERPRINT_PREFIX}${fingerprint(issue.key)}`))].slice(
+    0,
+    limit
+  );
 }
+
+/** @description Fingerprints in the current format, or null for none or for ones taken from titles.
+ * @param {unknown} keys */
+export const currentFingerprints = (keys) =>
+  Array.isArray(keys) && keys.every((key) => String(key).startsWith(FINGERPRINT_PREFIX)) ? keys : null;

@@ -115,7 +115,7 @@ export default function PushCard() {
         )}
       </div>
       {settings.isPending && <SkeletonRows rows={1} label="Loading push settings" />}
-      {settings.isError && <LoadError message={settings.error.message} onRetry={() => settings.refetch()} />}
+      {settings.isError && <LoadError error={settings.error} onRetry={() => settings.refetch()} />}
       {settings.isSuccess && !configured && (
         <p className="quiet-note">
           Push alerts aren’t switched on for SEO Fix Kit yet. Email and chat alerts still work.

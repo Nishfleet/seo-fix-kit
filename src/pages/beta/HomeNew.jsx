@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { LoadError } from "../../components/AppStates.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
+import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
+import { useRefreshing } from "../../lib/use-refreshing.js";
 import { Card, Columns, Figure, LoadingState, Panel, SectionHead, Segmented } from "../../components/look/Look.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { SiteRows } from "../../components/look/SiteRows.jsx";
@@ -9,6 +11,7 @@ import { CrawlBandRows } from "../../components/look/CrawlBand.jsx";
 import { bandFromCounts, sitePagesPerSquare } from "../../lib/crawl-band.js";
 import { shortDate } from "../../lib/look-date.js";
 import { queryKeys } from "../../lib/queries.js";
+import { fetchAccountSummary } from "../../lib/requests.js";
 import {
   checkCount,
   fallingSites,
@@ -162,7 +165,9 @@ function SinceLastCheck({ progress, lastCheck }) {
               <li key={change.host}>
                 <a href={site?.reportPath || `/beta/sites/${encodeURIComponent(change.host)}`}>
                   <span className={`nl-home-tag${change.score < 0 ? " nl-bad" : ""}`}>{signed(change.score)}</span>
-                  <span className="nl-home-change-title">{change.host}</span>
+                  <span className="nl-home-change-title nl-host-cell" title={change.host}>
+                    {change.host}
+                  </span>
                   <span className="nl-caption">{problemShift(kinds.get(change.host))}</span>
                 </a>
               </li>
@@ -305,7 +310,8 @@ export function HomeNew({
   const longerThanMonth = progress.some((site) =>
     (site.points || []).some((point) => now - Date.parse(point.createdAt) > MONTH_MS)
   );
-  const refreshing = useQuery({ queryKey: queryKeys.account, enabled: false }).isFetching && loaded;
+  const account = useQuery({ queryKey: queryKeys.account, queryFn: fetchAccountSummary, enabled: loaded });
+  const refreshing = useRefreshing(account.isFetching && loaded);
   const series = useMemo(() => scoreSeries(progress, { weeks, now }), [progress, weeks, now]);
   const before = useMemo(() => weeklyAverage(progress, { weeks, now, offsetWeeks: weeks }), [progress, weeks, now]);
   const fixList = useMemo(() => fixNextFrom(progress, fixes), [progress, fixes]);
@@ -396,7 +402,8 @@ export function HomeNew({
           }
         />
       )}
-      {status === "error" && <LoadError message={message} onRetry={onRetry} />}
+      {status === "error" && !loaded && <LoadError message={message} onRetry={onRetry} />}
+      {status === "error" && loaded && <StaleNotice at={account.dataUpdatedAt} onRetry={onRetry} />}
       {notice}
 
       {loaded && showAudit && hasReports && (
@@ -503,7 +510,9 @@ export function HomeNew({
                               <span>
                                 <strong>{item.title ? issuePatternKey(item.title) : item.nextActionLabel}</strong>
                                 <span className="nl-caption">
-                                  {hosts.length > 1 ? `${hosts.length} sites` : item.targetHost || "Saved report"}
+                                  <span className="nl-host-cell" title={hosts.length > 1 ? undefined : item.targetHost}>
+                                    {hosts.length > 1 ? `${hosts.length} sites` : item.targetHost || "Saved report"}
+                                  </span>
                                   <span className="nl-visually-hidden">, {item.severity || "notice"}</span>
                                 </span>
                               </span>

@@ -1,0 +1,3166 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "a-bot-challenge-stopped-some-of-our-link-checks",
+      "title": "A bot challenge stopped some of our link checks",
+      "since": 1
+    },
+    {
+      "id": "a-deadline-on-the-page-has-already-passed",
+      "title": "A deadline on the page has already passed",
+      "since": 1
+    },
+    {
+      "id": "a-googlebot-only-meta-tag-keeps-this-page-out-of-google",
+      "title": "A Googlebot-only meta tag keeps this page out of Google",
+      "since": 1
+    },
+    {
+      "id": "a-popup-covers-the-page-as-soon-as-it-opens",
+      "title": "A popup covers the page as soon as it opens",
+      "since": 1
+    },
+    {
+      "id": "a-section-looks-like-third-party-content-hosted-for-your-ranking",
+      "title": "A section looks like third-party content hosted for your rankings",
+      "since": 1
+    },
+    {
+      "id": "accessibility-accesskey-attribute-value-should-be-unique",
+      "title": "Accessibility: accesskey attribute value should be unique",
+      "since": 1
+    },
+    {
+      "id": "accessibility-active-area-elements-must-have-alternative-text",
+      "title": "Accessibility: Active <area> elements must have alternative text",
+      "since": 1
+    },
+    {
+      "id": "accessibility-all-page-content-should-be-contained-by-landmarks",
+      "title": "Accessibility: All page content should be contained by landmarks",
+      "since": 1
+    },
+    {
+      "id": "accessibility-alternative-text-of-images-should-not-be-repeated",
+      "title": "Accessibility: Alternative text of images should not be repeated as text",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-attributes-must-be-used-as-specified-for-the",
+      "title": "Accessibility: ARIA attributes must be used as specified for the element's role",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-attributes-must-conform-to-valid-names",
+      "title": "Accessibility: ARIA attributes must conform to valid names",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-attributes-must-conform-to-valid-values",
+      "title": "Accessibility: ARIA attributes must conform to valid values",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-braille-attributes-must-have-a-non-braille-eq",
+      "title": "Accessibility: aria-braille attributes must have a non-braille equivalent",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-commands-must-have-an-accessible-name",
+      "title": "Accessibility: ARIA commands must have an accessible name",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-dialog-and-alertdialog-nodes-should-have-an-a",
+      "title": "Accessibility: ARIA dialog and alertdialog nodes should have an accessible name",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-hidden-element-must-not-be-focusable-or-conta",
+      "title": "Accessibility: ARIA hidden element must not be focusable or contain focusable elements",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-hidden-true-must-not-be-present-on-the-docume",
+      "title": "Accessibility: aria-hidden=\"true\" must not be present on the document body",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-input-fields-must-have-an-accessible-name",
+      "title": "Accessibility: ARIA input fields must have an accessible name",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-meter-nodes-must-have-an-accessible-name",
+      "title": "Accessibility: ARIA meter nodes must have an accessible name",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-progressbar-nodes-must-have-an-accessible-nam",
+      "title": "Accessibility: ARIA progressbar nodes must have an accessible name",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-role-should-be-appropriate-for-the-element",
+      "title": "Accessibility: ARIA role should be appropriate for the element",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-roledescription-must-be-on-elements-with-a-se",
+      "title": "Accessibility: aria-roledescription must be on elements with a semantic role",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-roles-used-must-conform-to-valid-values",
+      "title": "Accessibility: ARIA roles used must conform to valid values",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-tab-nodes-must-have-an-accessible-name",
+      "title": "Accessibility: ARIA tab nodes must have an accessible name",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-toggle-fields-must-have-an-accessible-name",
+      "title": "Accessibility: ARIA toggle fields must have an accessible name",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-tooltip-nodes-must-have-an-accessible-name",
+      "title": "Accessibility: ARIA tooltip nodes must have an accessible name",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aria-treeitem-nodes-should-have-an-accessible-name",
+      "title": "Accessibility: ARIA treeitem nodes should have an accessible name",
+      "since": 1
+    },
+    {
+      "id": "accessibility-aside-should-not-be-contained-in-another-landmark",
+      "title": "Accessibility: Aside should not be contained in another landmark",
+      "since": 1
+    },
+    {
+      "id": "accessibility-audio-elements-must-have-a-captions-track",
+      "title": "Accessibility: <audio> elements must have a captions track",
+      "since": 1
+    },
+    {
+      "id": "accessibility-autocomplete-attribute-must-be-used-correctly",
+      "title": "Accessibility: autocomplete attribute must be used correctly",
+      "since": 1
+    },
+    {
+      "id": "accessibility-banner-landmark-should-not-be-contained-in-another",
+      "title": "Accessibility: Banner landmark should not be contained in another landmark",
+      "since": 1
+    },
+    {
+      "id": "accessibility-blink-elements-are-deprecated-and-must-not-be-used",
+      "title": "Accessibility: <blink> elements are deprecated and must not be used",
+      "since": 1
+    },
+    {
+      "id": "accessibility-certain-aria-roles-must-be-contained-by-particular",
+      "title": "Accessibility: Certain ARIA roles must be contained by particular parents",
+      "since": 1
+    },
+    {
+      "id": "accessibility-certain-aria-roles-must-contain-particular-childre",
+      "title": "Accessibility: Certain ARIA roles must contain particular children",
+      "since": 1
+    },
+    {
+      "id": "accessibility-contentinfo-landmark-should-not-be-contained-in-an",
+      "title": "Accessibility: Contentinfo landmark should not be contained in another landmark",
+      "since": 1
+    },
+    {
+      "id": "accessibility-delayed-refresh-under-20-hours-must-not-be-used",
+      "title": "Accessibility: Delayed refresh under 20 hours must not be used",
+      "since": 1
+    },
+    {
+      "id": "accessibility-deprecated-aria-roles-must-not-be-used",
+      "title": "Accessibility: Deprecated ARIA roles must not be used",
+      "since": 1
+    },
+    {
+      "id": "accessibility-dl-elements-must-only-directly-contain-properly-or",
+      "title": "Accessibility: <dl> elements must only directly contain properly-ordered <dt> and <dd> groups, <script>, <template> or <div> elements",
+      "since": 1
+    },
+    {
+      "id": "accessibility-document-should-not-have-more-than-one-banner-land",
+      "title": "Accessibility: Document should not have more than one banner landmark",
+      "since": 1
+    },
+    {
+      "id": "accessibility-document-should-not-have-more-than-one-contentinfo",
+      "title": "Accessibility: Document should not have more than one contentinfo landmark",
+      "since": 1
+    },
+    {
+      "id": "accessibility-document-should-not-have-more-than-one-main-landma",
+      "title": "Accessibility: Document should not have more than one main landmark",
+      "since": 1
+    },
+    {
+      "id": "accessibility-dt-and-dd-elements-must-be-contained-by-a-dl",
+      "title": "Accessibility: <dt> and <dd> elements must be contained by a <dl>",
+      "since": 1
+    },
+    {
+      "id": "accessibility-elements-marked-as-presentational-should-be-consis",
+      "title": "Accessibility: Elements marked as presentational should be consistently ignored",
+      "since": 1
+    },
+    {
+      "id": "accessibility-elements-must-have-their-visible-text-as-part-of-t",
+      "title": "Accessibility: Elements must have their visible text as part of their accessible name",
+      "since": 1
+    },
+    {
+      "id": "accessibility-elements-must-only-use-permitted-aria-attributes",
+      "title": "Accessibility: Elements must only use permitted ARIA attributes",
+      "since": 1
+    },
+    {
+      "id": "accessibility-elements-must-only-use-supported-aria-attributes",
+      "title": "Accessibility: Elements must only use supported ARIA attributes",
+      "since": 1
+    },
+    {
+      "id": "accessibility-form-elements-should-have-a-visible-label",
+      "title": "Accessibility: Form elements should have a visible label",
+      "since": 1
+    },
+    {
+      "id": "accessibility-form-field-must-not-have-multiple-label-elements",
+      "title": "Accessibility: Form field must not have multiple label elements",
+      "since": 1
+    },
+    {
+      "id": "accessibility-frames-must-have-a-unique-title-attribute",
+      "title": "Accessibility: Frames must have a unique title attribute",
+      "since": 1
+    },
+    {
+      "id": "accessibility-frames-should-be-tested-with-axe-core",
+      "title": "Accessibility: Frames should be tested with axe-core",
+      "since": 1
+    },
+    {
+      "id": "accessibility-frames-with-focusable-content-must-not-have-tabind",
+      "title": "Accessibility: Frames with focusable content must not have tabindex=-1",
+      "since": 1
+    },
+    {
+      "id": "accessibility-heading-levels-should-only-increase-by-one",
+      "title": "Accessibility: Heading levels should only increase by one",
+      "since": 1
+    },
+    {
+      "id": "accessibility-html-element-must-have-a-valid-value-for-the-lang",
+      "title": "Accessibility: <html> element must have a valid value for the lang attribute",
+      "since": 1
+    },
+    {
+      "id": "accessibility-html-elements-with-lang-and-xml-lang-must-have-the",
+      "title": "Accessibility: HTML elements with lang and xml:lang must have the same base language",
+      "since": 1
+    },
+    {
+      "id": "accessibility-image-buttons-must-have-alternative-text",
+      "title": "Accessibility: Image buttons must have alternative text",
+      "since": 1
+    },
+    {
+      "id": "accessibility-inline-text-spacing-must-be-adjustable-with-custom",
+      "title": "Accessibility: Inline text spacing must be adjustable with custom stylesheets",
+      "since": 1
+    },
+    {
+      "id": "accessibility-input-buttons-must-have-discernible-text",
+      "title": "Accessibility: Input buttons must have discernible text",
+      "since": 1
+    },
+    {
+      "id": "accessibility-interactive-controls-must-not-be-nested",
+      "title": "Accessibility: Interactive controls must not be nested",
+      "since": 1
+    },
+    {
+      "id": "accessibility-landmarks-should-have-a-unique-role-or-role-label",
+      "title": "Accessibility: Landmarks should have a unique role or role/label/title (i.e. accessible name) combination",
+      "since": 1
+    },
+    {
+      "id": "accessibility-lang-attribute-must-have-a-valid-value",
+      "title": "Accessibility: lang attribute must have a valid value",
+      "since": 1
+    },
+    {
+      "id": "accessibility-li-elements-must-be-contained-in-a-ul-or-ol",
+      "title": "Accessibility: <li> elements must be contained in a <ul> or <ol>",
+      "since": 1
+    },
+    {
+      "id": "accessibility-links-must-be-distinguishable-without-relying-on-c",
+      "title": "Accessibility: Links must be distinguishable without relying on color",
+      "since": 1
+    },
+    {
+      "id": "accessibility-main-landmark-should-not-be-contained-in-another-l",
+      "title": "Accessibility: Main landmark should not be contained in another landmark",
+      "since": 1
+    },
+    {
+      "id": "accessibility-marquee-elements-are-deprecated-and-must-not-be-us",
+      "title": "Accessibility: <marquee> elements are deprecated and must not be used",
+      "since": 1
+    },
+    {
+      "id": "accessibility-object-elements-must-have-alternative-text",
+      "title": "Accessibility: <object> elements must have alternative text",
+      "since": 1
+    },
+    {
+      "id": "accessibility-page-must-have-means-to-bypass-repeated-blocks",
+      "title": "Accessibility: Page must have means to bypass repeated blocks",
+      "since": 1
+    },
+    {
+      "id": "accessibility-page-should-contain-a-level-one-heading",
+      "title": "Accessibility: Page should contain a level-one heading",
+      "since": 1
+    },
+    {
+      "id": "accessibility-required-aria-attributes-must-be-provided",
+      "title": "Accessibility: Required ARIA attributes must be provided",
+      "since": 1
+    },
+    {
+      "id": "accessibility-role-img-and-role-image-elements-must-have-alterna",
+      "title": "Accessibility: [role=\"img\"] and [role=\"image\"] elements must have alternative text",
+      "since": 1
+    },
+    {
+      "id": "accessibility-role-text-should-have-no-focusable-descendants",
+      "title": "Accessibility: \"role=text\" should have no focusable descendants",
+      "since": 1
+    },
+    {
+      "id": "accessibility-scope-attribute-should-be-used-correctly",
+      "title": "Accessibility: scope attribute should be used correctly",
+      "since": 1
+    },
+    {
+      "id": "accessibility-scrollable-region-must-have-keyboard-access",
+      "title": "Accessibility: Scrollable region must have keyboard access",
+      "since": 1
+    },
+    {
+      "id": "accessibility-select-element-must-have-an-accessible-name",
+      "title": "Accessibility: Select element must have an accessible name",
+      "since": 1
+    },
+    {
+      "id": "accessibility-server-side-image-maps-must-not-be-used",
+      "title": "Accessibility: Server-side image maps must not be used",
+      "since": 1
+    },
+    {
+      "id": "accessibility-summary-elements-must-have-discernible-text",
+      "title": "Accessibility: Summary elements must have discernible text",
+      "since": 1
+    },
+    {
+      "id": "accessibility-svg-elements-with-an-img-or-image-role-must-have-a",
+      "title": "Accessibility: <svg> elements with an img or image role must have alternative text",
+      "since": 1
+    },
+    {
+      "id": "accessibility-table-cell-headers-attributes-must-refer-to-other",
+      "title": "Accessibility: Table cell headers attributes must refer to other <th> elements in the same table",
+      "since": 1
+    },
+    {
+      "id": "accessibility-table-header-text-should-not-be-empty",
+      "title": "Accessibility: Table header text should not be empty",
+      "since": 1
+    },
+    {
+      "id": "accessibility-table-headers-in-a-data-table-must-refer-to-data-c",
+      "title": "Accessibility: Table headers in a data table must refer to data cells",
+      "since": 1
+    },
+    {
+      "id": "accessibility-tables-should-not-have-the-same-summary-and-captio",
+      "title": "Accessibility: Tables should not have the same summary and caption",
+      "since": 1
+    },
+    {
+      "id": "accessibility-the-skip-link-target-should-exist-and-be-focusable",
+      "title": "Accessibility: The skip-link target should exist and be focusable",
+      "since": 1
+    },
+    {
+      "id": "accessibility-ul-and-ol-must-only-directly-contain-li-script-or",
+      "title": "Accessibility: <ul> and <ol> must only directly contain <li>, <script> or <template> elements",
+      "since": 1
+    },
+    {
+      "id": "accessibility-users-should-be-able-to-zoom-and-scale-the-text-up",
+      "title": "Accessibility: Users should be able to zoom and scale the text up to 500%",
+      "since": 1
+    },
+    {
+      "id": "accessibility-video-elements-must-have-captions",
+      "title": "Accessibility: <video> elements must have captions",
+      "since": 1
+    },
+    {
+      "id": "accessibility-video-or-audio-elements-must-not-play-automaticall",
+      "title": "Accessibility: <video> or <audio> elements must not play automatically",
+      "since": 1
+    },
+    {
+      "id": "active-chatgpt-campaigns-that-showed-no-ads",
+      "title": "Active ChatGPT campaigns that showed no ads",
+      "since": 1
+    },
+    {
+      "id": "ad-conversion-tags-are-missing-on-some-pages",
+      "title": "Ad conversion tags are missing on some pages",
+      "since": 1
+    },
+    {
+      "id": "ad-pixels-load-with-no-consent-banner",
+      "title": "Ad pixels load with no consent banner",
+      "since": 1
+    },
+    {
+      "id": "ad-pixels-run-on-health-appointment-pages",
+      "title": "Ad pixels run on health appointment pages",
+      "since": 1
+    },
+    {
+      "id": "ad-pixels-run-on-health-treatment-condition-or-product-pages",
+      "title": "Ad pixels run on health treatment, condition or product pages",
+      "since": 1
+    },
+    {
+      "id": "ad-trackers-ignore-global-privacy-control",
+      "title": "Ad trackers ignore Global Privacy Control",
+      "since": 1
+    },
+    {
+      "id": "add-answer-ready-sections-for-buyer-questions",
+      "title": "Add answer-ready sections for buyer questions",
+      "since": 1
+    },
+    {
+      "id": "add-ons-or-opt-ins-are-pre-ticked",
+      "title": "Add-ons or opt-ins are pre-ticked",
+      "since": 1
+    },
+    {
+      "id": "add-truthful-entity-schema-where-useful",
+      "title": "Add truthful entity schema where useful",
+      "since": 1
+    },
+    {
+      "id": "ads-crowd-the-main-content",
+      "title": "Ads crowd the main content",
+      "since": 1
+    },
+    {
+      "id": "adult-pages-dont-carry-the-adult-rating-tag",
+      "title": "Adult pages don't carry the adult rating tag",
+      "since": 1
+    },
+    {
+      "id": "adult-products-arent-labelled-in-markup",
+      "title": "Adult products aren't labelled in markup",
+      "since": 1
+    },
+    {
+      "id": "affiliate-links-with-no-disclosure",
+      "title": "Affiliate links with no disclosure",
+      "since": 1
+    },
+    {
+      "id": "affiliate-links-without-a-disclosure",
+      "title": "Affiliate links without a disclosure",
+      "since": 1
+    },
+    {
+      "id": "age-gated-pages-show-search-engines-only-the-gate",
+      "title": "Age-gated pages show search engines only the gate",
+      "since": 1
+    },
+    {
+      "id": "ai-agents-cant-finish-a-booking-on-your-site",
+      "title": "AI agents can't finish a booking on your site",
+      "since": 1
+    },
+    {
+      "id": "ai-agents-cant-finish-a-purchase-on-your-site",
+      "title": "AI agents can't finish a purchase on your site",
+      "since": 1
+    },
+    {
+      "id": "ai-agents-cant-send-you-a-message",
+      "title": "AI agents can't send you a message",
+      "since": 1
+    },
+    {
+      "id": "ai-agents-cant-sign-a-user-up",
+      "title": "AI agents can't sign a user up",
+      "since": 1
+    },
+    {
+      "id": "ai-agents-cant-tell-when-or-how-to-use-your-tools",
+      "title": "AI agents can't tell when or how to use your tools",
+      "since": 1
+    },
+    {
+      "id": "ai-agents-get-402-payment-required-on-product-pages",
+      "title": "AI agents get 402 Payment Required on product pages",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-crawlers-are-being-refused",
+      "title": "AI answer crawlers are being refused",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-agent-tools-can-buy-send-or-delete-without-a",
+      "title": "AI Answer Readiness: agent tools can buy, send or delete without asking the user",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-agents-cant-call-your-search-or-booking-form",
+      "title": "AI Answer Readiness: agents can't call your search or booking forms",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-ai-agents-cant-ask-for-markdown",
+      "title": "AI Answer Readiness: AI agents can't ask for Markdown",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-ai-search-crawlers-blocked-in-robots-txt",
+      "title": "AI Answer Readiness: AI search crawlers blocked in robots.txt",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-articles-have-no-named-author",
+      "title": "AI Answer Readiness: articles have no named author",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-articles-not-updated-in-over-two-years",
+      "title": "AI Answer Readiness: articles not updated in over two years",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-articles-show-no-published-or-updated-date",
+      "title": "AI Answer Readiness: articles show no published or updated date",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-articles-state-statistics-without-sources",
+      "title": "AI Answer Readiness: articles state statistics without sources",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-cdn-or-firewall-turns-ai-crawlers-away",
+      "title": "AI Answer Readiness: CDN or firewall turns AI crawlers away",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-claims-with-no-facts-behind-them",
+      "title": "AI Answer Readiness: claims with no facts behind them",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-different-prices-on-different-pages",
+      "title": "AI Answer Readiness: different prices on different pages",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-docs-or-blog-subdomain-blocks-ai-crawlers",
+      "title": "AI Answer Readiness: docs or blog subdomain blocks AI crawlers",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-first-paragraph-doesnt-state-the-facts-up-fr",
+      "title": "AI Answer Readiness: first paragraph doesn't state the facts up front",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-helpful-structured-data-was-not-proven",
+      "title": "AI Answer Readiness: helpful structured data was not proven",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-no-checkout-profile-for-ai-shopping-agents",
+      "title": "AI Answer Readiness: no checkout profile for AI shopping agents",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-no-wikidata-item-lists-this-site",
+      "title": "AI Answer Readiness: no Wikidata item lists this site",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-nothing-tells-agents-where-your-key-files-ar",
+      "title": "AI Answer Readiness: nothing tells agents where your key files are",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-optional-llms-txt-is-not-reachable",
+      "title": "AI Answer Readiness: optional llms.txt is not reachable",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-page-text-needs-javascript-so-ai-crawlers-se",
+      "title": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-pages-are-too-heavy-for-ai-agents-to-read-wh",
+      "title": "AI Answer Readiness: pages are too heavy for AI agents to read whole",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-pages-dont-answer-the-questions-people-searc",
+      "title": "AI Answer Readiness: pages don't answer the questions people search",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-pages-skip-the-follow-up-searches-ai-runs",
+      "title": "AI Answer Readiness: pages skip the follow-up searches AI runs",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-preferred-source-pages-are-unclear",
+      "title": "AI Answer Readiness: preferred source pages are unclear",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "ai-answer-readiness-pricing-page-has-no-offer-schema",
+      "title": "AI Answer Readiness: pricing page has no Offer schema",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-question-led-sections-are-missing",
+      "title": "AI Answer Readiness: question-led sections are missing",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-rendered-pages-lack-extractable-detail",
+      "title": "AI Answer Readiness: rendered pages lack extractable detail",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-robots-txt-blocks-crawlers-on-key-sections",
+      "title": "AI Answer Readiness: robots.txt blocks crawlers on key sections",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "ai-answer-readiness-sitemap-dates-cant-be-trusted",
+      "title": "AI Answer Readiness: sitemap dates can't be trusted",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-the-site-names-itself-more-than-one-way",
+      "title": "AI Answer Readiness: the site names itself more than one way",
+      "since": 1
+    },
+    {
+      "id": "ai-answer-readiness-webmcp-tools-use-the-old-navigator-modelcont",
+      "title": "AI Answer Readiness: WebMCP tools use the old navigator.modelContext API",
+      "since": 1
+    },
+    {
+      "id": "ai-answers-dont-name-you-for-local-searches",
+      "title": "AI answers don't name you for local searches",
+      "since": 1
+    },
+    {
+      "id": "ai-crawlers-get-the-title-and-meta-tags-outside-the-head",
+      "title": "AI crawlers get the title and meta tags outside the head",
+      "since": 1
+    },
+    {
+      "id": "ai-generated-images-carry-no-content-credentials",
+      "title": "AI-generated images carry no Content Credentials",
+      "since": 1
+    },
+    {
+      "id": "ai-written-articles-have-no-visible-ai-label",
+      "title": "AI-written articles have no visible AI label",
+      "since": 1
+    },
+    {
+      "id": "all-of-your-google-listings-link-to-your-homepage",
+      "title": "All … of your Google listings link to your homepage",
+      "since": 1
+    },
+    {
+      "id": "amp-versions-are-broken-or-point-their-canonical-elsewhere",
+      "title": "AMP versions are broken or point their canonical elsewhere",
+      "since": 1
+    },
+    {
+      "id": "an-accessibility-overlay-widget-is-installed",
+      "title": "An accessibility overlay widget is installed",
+      "since": 1
+    },
+    {
+      "id": "an-age-gate-redirects-every-page-to-one-address",
+      "title": "An age gate redirects every page to one address",
+      "since": 1
+    },
+    {
+      "id": "analytics-tag-is-missing-on-some-pages",
+      "title": "Analytics tag is missing on some pages",
+      "since": 1
+    },
+    {
+      "id": "anchor-text-over-optimization-risk",
+      "title": "Anchor text over-optimization risk: \"…\"",
+      "since": 1
+    },
+    {
+      "id": "app-link-files-dont-load-cleanly",
+      "title": "App link files don't load cleanly",
+      "since": 1
+    },
+    {
+      "id": "apple-touch-icon-is-not-loadable",
+      "title": "Apple touch icon is not loadable",
+      "since": 1
+    },
+    {
+      "id": "apple-touch-icon-missing",
+      "title": "Apple touch icon missing",
+      "since": 1
+    },
+    {
+      "id": "article-dates-dont-add-up",
+      "title": "Article dates don't add up",
+      "since": 1
+    },
+    {
+      "id": "articles-arent-ready-for-google-discover",
+      "title": "Articles aren't ready for Google Discover",
+      "since": 1
+    },
+    {
+      "id": "articles-dont-show-a-verifiable-author",
+      "title": "Articles don't show a verifiable author",
+      "since": 1
+    },
+    {
+      "id": "articles-dont-use-article-and-time-markup",
+      "title": "Articles don't use <article> and <time> markup",
+      "since": 1
+    },
+    {
+      "id": "author-profiles-may-not-be-real-people",
+      "title": "Author profiles may not be real people",
+      "since": 1
+    },
+    {
+      "id": "authors-show-no-credentials",
+      "title": "Authors show no credentials",
+      "since": 1
+    },
+    {
+      "id": "auto-renewal-is-only-in-the-fine-print",
+      "title": "Auto-renewal is only in the fine print",
+      "since": 1
+    },
+    {
+      "id": "backlinks-point-at-broken-target-urls",
+      "title": "Backlinks point at broken target URLs",
+      "since": 1
+    },
+    {
+      "id": "basic-security-headers-missing",
+      "title": "Basic security headers missing",
+      "since": 1
+    },
+    {
+      "id": "best-of-lists-rank-your-own-product-first",
+      "title": "Best-of lists rank your own product first",
+      "since": 1
+    },
+    {
+      "id": "bing-cant-read-this-pages-value",
+      "title": "Bing can't read this page's … value",
+      "since": 1
+    },
+    {
+      "id": "boilerplate-content-reads-as-ai-written",
+      "title": "Boilerplate content reads as AI-written",
+      "since": 1
+    },
+    {
+      "id": "broken-external-links",
+      "title": "Broken external links",
+      "since": 1
+    },
+    {
+      "id": "broken-images",
+      "title": "Broken images",
+      "since": 1
+    },
+    {
+      "id": "broken-internal-links",
+      "title": "Broken internal links",
+      "since": 1
+    },
+    {
+      "id": "broken-link-repeated-across-the-site",
+      "title": "Broken link repeated across the site",
+      "since": 1
+    },
+    {
+      "id": "button-with-no-accessible-name-wcag-4-1-2",
+      "title": "Button with no accessible name (WCAG 4.1.2)",
+      "since": 1
+    },
+    {
+      "id": "buyers-comparing-options-already-see-your-site",
+      "title": "Buyers comparing options already see your site",
+      "since": 1
+    },
+    {
+      "id": "calls-clicks-and-directions-from-your-google-profile-fell",
+      "title": "Calls, clicks and directions from your Google profile fell …%",
+      "since": 1
+    },
+    {
+      "id": "canonical-and-og-url-disagree",
+      "title": "Canonical and og:url disagree",
+      "since": 1
+    },
+    {
+      "id": "canonical-changed-by-javascript",
+      "title": "Canonical changed by JavaScript",
+      "since": 1
+    },
+    {
+      "id": "canonical-conflicts-with-noindex",
+      "title": "Canonical conflicts with noindex",
+      "since": 1
+    },
+    {
+      "id": "canonical-points-at-a-different-domain",
+      "title": "Canonical points at a different domain",
+      "since": 1
+    },
+    {
+      "id": "canonical-points-at-a-preview-staging-or-http-address",
+      "title": "Canonical points at a preview, staging or http address",
+      "since": 1
+    },
+    {
+      "id": "canonical-points-to-a-page-that-cannot-be-indexed",
+      "title": "Canonical points to a page that cannot be indexed",
+      "since": 1
+    },
+    {
+      "id": "canonical-set-in-both-html-and-http-header",
+      "title": "Canonical set in both HTML and HTTP header",
+      "since": 1
+    },
+    {
+      "id": "canonical-url-is-not-reachable",
+      "title": "Canonical URL is not reachable",
+      "since": 1
+    },
+    {
+      "id": "canonical-url-redirects",
+      "title": "Canonical URL redirects",
+      "since": 1
+    },
+    {
+      "id": "cart-checkout-account-or-thank-you-pages-can-be-indexed",
+      "title": "Cart, checkout, account or thank-you pages can be indexed",
+      "since": 1
+    },
+    {
+      "id": "category-pages-arent-ready-for-googles-carousels-in-europe",
+      "title": "Category pages aren't ready for Google's carousels in Europe",
+      "since": 1
+    },
+    {
+      "id": "character-encoding-missing",
+      "title": "Character encoding missing",
+      "since": 1
+    },
+    {
+      "id": "chat-widget-loads-before-the-visitor-answers-the-cookie-banner",
+      "title": "Chat widget loads before the visitor answers the cookie banner",
+      "since": 1
+    },
+    {
+      "id": "chatgpt-ads-people-scroll-past",
+      "title": "ChatGPT ads people scroll past",
+      "since": 1
+    },
+    {
+      "id": "chatgpt-ads-with-no-conversions-recorded",
+      "title": "ChatGPT ads with no conversions recorded",
+      "since": 1
+    },
+    {
+      "id": "chatgpt-campaigns-spending-with-no-clicks",
+      "title": "ChatGPT campaigns spending with no clicks",
+      "since": 1
+    },
+    {
+      "id": "check-blocked-by-a-firewall",
+      "title": "… blocked the check",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "click-to-load-videos-are-invisible-to-google",
+      "title": "Click-to-load videos are invisible to Google",
+      "since": 1
+    },
+    {
+      "id": "cloudflare-error-came-back",
+      "title": "Cloudflare error … came back",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "cloudflare-hides-your-email-address-from-crawlers-and-ai-agents",
+      "title": "Cloudflare hides your email address from crawlers and AI agents",
+      "since": 1
+    },
+    {
+      "id": "comment-and-paid-links-arent-marked-ugc-or-sponsored",
+      "title": "Comment and paid links aren't marked ugc or sponsored",
+      "since": 1
+    },
+    {
+      "id": "consent-mode-is-missing-the-v2-ad-signals",
+      "title": "Consent mode is missing the v2 ad signals",
+      "since": 1
+    },
+    {
+      "id": "consent-tool-did-not-answer-tcf-requests",
+      "title": "Consent tool did not answer TCF requests",
+      "since": 1
+    },
+    {
+      "id": "consent-tool-uses-an-outdated-tcf-version",
+      "title": "Consent tool uses an outdated TCF version",
+      "since": 1
+    },
+    {
+      "id": "cookie-banner-has-no-reject-all-button-on-its-first-screen",
+      "title": "Cookie banner has no Reject all button on its first screen",
+      "since": 1
+    },
+    {
+      "id": "cookies-are-missing-security-flags",
+      "title": "Cookies are missing security flags",
+      "since": 1
+    },
+    {
+      "id": "countdown-timer-with-no-real-deadline",
+      "title": "Countdown timer with no real deadline",
+      "since": 1
+    },
+    {
+      "id": "crawled-pages-get-no-google-impressions-at-all",
+      "title": "Crawled pages get no Google impressions at all",
+      "since": 1
+    },
+    {
+      "id": "different-html-for-phones-without-a-vary-user-agent-header",
+      "title": "Different HTML for phones without a Vary: User-Agent header",
+      "since": 1
+    },
+    {
+      "id": "directapply-is-set-but-applying-leaves-the-page",
+      "title": "directApply is set but applying leaves the page",
+      "since": 1
+    },
+    {
+      "id": "docs-site-is-cut-off-from-the-main-site",
+      "title": "Docs site is cut off from the main site",
+      "since": 1
+    },
+    {
+      "id": "domain-is-parked",
+      "title": "That domain is parked",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "drag-only-list-with-no-buttons-to-move-items-wcag-2-5-7",
+      "title": "Drag-only list with no buttons to move items (WCAG 2.5.7)",
+      "since": 1
+    },
+    {
+      "id": "duplicate-hreflang-tag",
+      "title": "Duplicate hreflang tag",
+      "since": 1
+    },
+    {
+      "id": "duplicate-ids-break-labels-for-assistive-tech",
+      "title": "Duplicate IDs break labels for assistive tech",
+      "since": 1
+    },
+    {
+      "id": "duplicate-meta-descriptions-across-crawled-pages",
+      "title": "Duplicate meta descriptions across crawled pages",
+      "since": 1
+    },
+    {
+      "id": "duplicate-title-tags-across-crawled-pages",
+      "title": "Duplicate title tags across crawled pages",
+      "since": 1
+    },
+    {
+      "id": "e-book-has-no-accessibility-information",
+      "title": "E-book has no accessibility information",
+      "since": 1
+    },
+    {
+      "id": "ecommerce-pages-lack-breadcrumblist-schema",
+      "title": "Ecommerce pages lack BreadcrumbList schema",
+      "since": 1
+    },
+    {
+      "id": "ecommerce-product-pages-are-missing-product-schema",
+      "title": "Ecommerce product pages are missing Product schema",
+      "since": 1
+    },
+    {
+      "id": "embedded-youtube-video-cant-play-here",
+      "title": "Embedded YouTube video can’t play here",
+      "since": 1
+    },
+    {
+      "id": "embedded-youtube-video-is-gone",
+      "title": "Embedded YouTube video is gone",
+      "since": 1
+    },
+    {
+      "id": "embedded-youtube-video-is-private",
+      "title": "Embedded YouTube video is private",
+      "since": 1
+    },
+    {
+      "id": "embedded-youtube-videos-no-longer-play",
+      "title": "Embedded YouTube videos no longer play",
+      "since": 1
+    },
+    {
+      "id": "empty-heading-wcag-1-3-1",
+      "title": "Empty heading (WCAG 1.3.1)",
+      "since": 1
+    },
+    {
+      "id": "event-status-or-attendance-mode-doesnt-match-the-event",
+      "title": "Event status or attendance mode doesn't match the event",
+      "since": 1
+    },
+    {
+      "id": "event-tickets-or-times-are-incomplete",
+      "title": "Event tickets or times are incomplete",
+      "since": 1
+    },
+    {
+      "id": "external-links-open-new-tabs-without-rel-noopener",
+      "title": "External links open new tabs without rel=noopener",
+      "since": 1
+    },
+    {
+      "id": "faceted-or-variant-urls-are-crawlable",
+      "title": "Faceted or variant URLs are crawlable",
+      "since": 1
+    },
+    {
+      "id": "fake-googlebot-traffic",
+      "title": "Fake Googlebot traffic",
+      "since": 1
+    },
+    {
+      "id": "faster-length-1-a-rival-is",
+      "title": "${faster.length === 1 ? \"A rival is\" :",
+      "since": 1
+    },
+    {
+      "id": "favicon-cant-be-shown-in-google",
+      "title": "Favicon can't be shown in Google",
+      "since": 1
+    },
+    {
+      "id": "focus-outline-removed-with-no-replacement-wcag-2-4-7",
+      "title": "Focus outline removed with no replacement (WCAG 2.4.7)",
+      "since": 1
+    },
+    {
+      "id": "focused-control-hidden-behind-a-sticky-bar-wcag-2-4-11",
+      "title": "Focused control hidden behind a sticky bar (WCAG 2.4.11)",
+      "since": 1
+    },
+    {
+      "id": "form-field-without-a-label-wcag-1-3-1-and-4-1-2",
+      "title": "Form field without a label (WCAG 1.3.1 and 4.1.2)",
+      "since": 1
+    },
+    {
+      "id": "forms-ask-for-too-many-fields",
+      "title": "Forms ask for too many fields",
+      "since": 1
+    },
+    {
+      "id": "forms-send-data-over-plain-http",
+      "title": "Forms send data over plain HTTP",
+      "since": 1
+    },
+    {
+      "id": "forum-markup-isnt-ready-for-googles-ugc-fresh-data-program",
+      "title": "Forum markup isn't ready for Google's UGC Fresh Data program",
+      "since": 1
+    },
+    {
+      "id": "free-shopping-listings-are-seen-but-never-clicked",
+      "title": "Free Shopping listings are seen but never clicked",
+      "since": 1
+    },
+    {
+      "id": "front-end-libraries-with-known-vulnerabilities",
+      "title": "Front-end libraries with known vulnerabilities",
+      "since": 1
+    },
+    {
+      "id": "full-recipe-markup-on-collection-pages",
+      "title": "Full recipe markup on collection pages",
+      "since": 1
+    },
+    {
+      "id": "ga4-misses-search-visits-because-its-tag-is-missing-on-some-page",
+      "title": "GA4 misses search visits because its tag is missing on some pages",
+      "since": 1
+    },
+    {
+      "id": "ga4-sees-far-fewer-search-visits-than-google-sends",
+      "title": "GA4 sees far fewer search visits than Google sends",
+      "since": 1
+    },
+    {
+      "id": "ga4-sees-far-fewer-search-visits-than-google-sends-most-likely-f",
+      "title": "GA4 sees far fewer search visits than Google sends, most likely from refused consent",
+      "since": 1
+    },
+    {
+      "id": "gated-article-text-isnt-in-the-html",
+      "title": "Gated article text isn't in the HTML",
+      "since": 1
+    },
+    {
+      "id": "generic-title",
+      "title": "Generic title",
+      "since": 1
+    },
+    {
+      "id": "google-ads-tag-runs-without-consent-mode",
+      "title": "Google Ads tag runs without consent mode",
+      "since": 1
+    },
+    {
+      "id": "google-business-profile-is-not-linked-from-the-site",
+      "title": "Google Business Profile is not linked from the site",
+      "since": 1
+    },
+    {
+      "id": "google-cant-confirm-your-site-name",
+      "title": "Google can't confirm your site name",
+      "since": 1
+    },
+    {
+      "id": "google-cant-use-your-logo",
+      "title": "Google can't use your logo",
+      "since": 1
+    },
+    {
+      "id": "google-changed-your-profile-and-is-waiting-for-you-to-review-it",
+      "title": "Google changed your profile and is waiting for you to review it",
+      "since": 1
+    },
+    {
+      "id": "google-lists-this-site-as-unsafe",
+      "title": "Google lists this site as unsafe",
+      "since": 1
+    },
+    {
+      "id": "google-points-your-book-or-order-button-at-a-third-party-site",
+      "title": "Google points your Book or Order button at a third-party site",
+      "since": 1
+    },
+    {
+      "id": "google-shopping-limits-of-your-products",
+      "title": "Google Shopping limits … of your products",
+      "since": 1
+    },
+    {
+      "id": "google-shopping-rejected-of-your-products",
+      "title": "Google Shopping rejected … of your products",
+      "since": 1
+    },
+    {
+      "id": "googlebot-crawls-pages-your-site-doesnt-link-to",
+      "title": "Googlebot crawls pages your site doesn't link to",
+      "since": 1
+    },
+    {
+      "id": "googlebot-gets-errors-on-urls-it-crawls",
+      "title": "Googlebot gets errors on URLs it crawls",
+      "since": 1
+    },
+    {
+      "id": "googlebot-spends-crawls-on-next-js-rsc-and-dpl-variants",
+      "title": "Googlebot spends crawls on Next.js _rsc and dpl variants",
+      "since": 1
+    },
+    {
+      "id": "googlebot-spends-crawls-on-parameter-urls",
+      "title": "Googlebot spends crawls on parameter URLs",
+      "since": 1
+    },
+    {
+      "id": "googlebot-spends-crawls-on-redirects",
+      "title": "Googlebot spends crawls on redirects",
+      "since": 1
+    },
+    {
+      "id": "h1-headings-are-too-long",
+      "title": "H1 headings are too long",
+      "since": 1
+    },
+    {
+      "id": "head-tags-placed-in-the-body",
+      "title": "Head tags placed in the body",
+      "since": 1
+    },
+    {
+      "id": "heading-hierarchy-needs-cleanup",
+      "title": "Heading hierarchy needs cleanup",
+      "since": 1
+    },
+    {
+      "id": "health-pages-have-no-medical-reviewer",
+      "title": "Health pages have no medical reviewer",
+      "since": 1
+    },
+    {
+      "id": "heavy-image-payload",
+      "title": "Heavy image payload",
+      "since": 1
+    },
+    {
+      "id": "heavy-javascript-payload",
+      "title": "Heavy JavaScript payload",
+      "since": 1
+    },
+    {
+      "id": "hidden-instructions-aimed-at-ai-assistants",
+      "title": "Hidden instructions aimed at AI assistants",
+      "since": 1
+    },
+    {
+      "id": "hidden-links-to-spam-sites-a-sign-the-site-was-hacked",
+      "title": "Hidden links to spam sites, a sign the site was hacked",
+      "since": 1
+    },
+    {
+      "id": "high-impression-keywords-get-zero-clicks",
+      "title": "High-impression keywords get zero clicks",
+      "since": 1
+    },
+    {
+      "id": "high-impression-keywords-have-low-ctr",
+      "title": "High-impression keywords have low CTR",
+      "since": 1
+    },
+    {
+      "id": "hreflang-annotations-are-missing-return-links",
+      "title": "Hreflang annotations are missing return links",
+      "since": 1
+    },
+    {
+      "id": "hreflang-cluster-has-no-x-default",
+      "title": "Hreflang cluster has no x-default",
+      "since": 1
+    },
+    {
+      "id": "hreflang-in-the-http-header-disagrees-with-the-html",
+      "title": "hreflang in the HTTP header disagrees with the HTML",
+      "since": 1
+    },
+    {
+      "id": "hreflang-in-the-http-header-uses-relative-urls",
+      "title": "Hreflang in the HTTP header uses relative URLs",
+      "since": 1
+    },
+    {
+      "id": "hreflang-is-missing-a-self-reference",
+      "title": "Hreflang is missing a self-reference",
+      "since": 1
+    },
+    {
+      "id": "hreflang-points-to-pages-that-cannot-be-indexed",
+      "title": "Hreflang points to pages that cannot be indexed",
+      "since": 1
+    },
+    {
+      "id": "hreflang-uses-relative-urls",
+      "title": "Hreflang uses relative URLs",
+      "since": 1
+    },
+    {
+      "id": "hsts-security-header-missing",
+      "title": "HSTS security header missing",
+      "since": 1
+    },
+    {
+      "id": "html-doctype-missing",
+      "title": "HTML doctype missing",
+      "since": 1
+    },
+    {
+      "id": "html-has-more-than-one-head-or-body",
+      "title": "HTML has more than one head or body",
+      "since": 1
+    },
+    {
+      "id": "html-is-over-googles-2-mb-limit",
+      "title": "HTML is over Google's 2 MB limit",
+      "since": 1
+    },
+    {
+      "id": "html-language-missing",
+      "title": "HTML language missing",
+      "since": 1
+    },
+    {
+      "id": "iframe-without-a-title-wcag-4-1-2",
+      "title": "Iframe without a title (WCAG 4.1.2)",
+      "since": 1
+    },
+    {
+      "id": "image-alt-text-is-too-long",
+      "title": "Image alt text is too long",
+      "since": 1
+    },
+    {
+      "id": "image-file-names-and-alt-text-say-nothing",
+      "title": "Image file names and alt text say nothing",
+      "since": 1
+    },
+    {
+      "id": "image-rights-metadata-is-stripped-from-the-files",
+      "title": "Image rights metadata is stripped from the files",
+      "since": 1
+    },
+    {
+      "id": "images-are-much-larger-than-they-display",
+      "title": "Images are much larger than they display",
+      "since": 1
+    },
+    {
+      "id": "images-are-not-in-an-image-sitemap",
+      "title": "Images are not in an image sitemap",
+      "since": 1
+    },
+    {
+      "id": "images-below-the-fold-load-straight-away",
+      "title": "Images below the fold load straight away",
+      "since": 1
+    },
+    {
+      "id": "images-missing-alt-attributes",
+      "title": "Images missing alt attributes",
+      "since": 1
+    },
+    {
+      "id": "images-without-width-and-height-risk-layout-shift",
+      "title": "Images without width and height risk layout shift",
+      "since": 1
+    },
+    {
+      "id": "important-pages-are-too-deep-in-the-rendered-link-graph",
+      "title": "Important pages are too deep in the rendered link graph",
+      "since": 1
+    },
+    {
+      "id": "imported-keywords-show-ranking-or-click-declines",
+      "title": "Imported keywords show ranking or click declines",
+      "since": 1
+    },
+    {
+      "id": "indexable-pages-are-missing-from-the-sitemap",
+      "title": "Indexable pages are missing from the sitemap",
+      "since": 1
+    },
+    {
+      "id": "indexifembedded-does-nothing-without-noindex",
+      "title": "indexifembedded does nothing without noindex",
+      "since": 1
+    },
+    {
+      "id": "infinite-scroll-or-load-more-hides-items-from-search",
+      "title": "Infinite scroll or “load more” hides items from search",
+      "since": 1
+    },
+    {
+      "id": "internal-link-opportunities",
+      "title": "Internal link opportunities",
+      "since": 1
+    },
+    {
+      "id": "internal-links-go-through-temporary-redirects",
+      "title": "Internal links go through temporary redirects",
+      "since": 1
+    },
+    {
+      "id": "internal-urls-are-hard-to-read-or-share",
+      "title": "Internal URLs are hard to read or share",
+      "since": 1
+    },
+    {
+      "id": "invalid-hreflang-code",
+      "title": "Invalid hreflang code",
+      "since": 1
+    },
+    {
+      "id": "invalid-hreflang-code-in-the-http-header",
+      "title": "Invalid hreflang code in the HTTP header",
+      "since": 1
+    },
+    {
+      "id": "invalid-hreflang-code-in-the-sitemap",
+      "title": "Invalid hreflang code in the sitemap",
+      "since": 1
+    },
+    {
+      "id": "inventory-was-truncated-before-large-crawl-planning-finished",
+      "title": "Inventory was truncated before large-crawl planning finished",
+      "since": 1
+    },
+    {
+      "id": "japanese-text-injected-into-pages-in-another-language",
+      "title": "Japanese text injected into pages in another language",
+      "since": 1
+    },
+    {
+      "id": "javascript-errors-on-page-load",
+      "title": "JavaScript errors on page load",
+      "since": 1
+    },
+    {
+      "id": "javascript-source-maps-are-publicly-downloadable",
+      "title": "JavaScript source maps are publicly downloadable",
+      "since": 1
+    },
+    {
+      "id": "job-markup-on-job-list-pages",
+      "title": "Job markup on job list pages",
+      "since": 1
+    },
+    {
+      "id": "job-pages-ask-applicants-to-pay",
+      "title": "Job pages ask applicants to pay",
+      "since": 1
+    },
+    {
+      "id": "jobs-have-no-salary-in-the-markup",
+      "title": "Jobs have no salary in the markup",
+      "since": 1
+    },
+    {
+      "id": "key-images-load-only-as-css-backgrounds",
+      "title": "Key images load only as CSS backgrounds",
+      "since": 1
+    },
+    {
+      "id": "key-pages-have-no-button-in-the-first-screen",
+      "title": "Key pages have no button in the first screen",
+      "since": 1
+    },
+    {
+      "id": "keyword-cannibalization-candidates",
+      "title": "Keyword cannibalization candidates",
+      "since": 1
+    },
+    {
+      "id": "keyword-landing-pages-were-not-crawled-in-this-proof-run",
+      "title": "Keyword landing pages were not crawled in this proof run",
+      "since": 1
+    },
+    {
+      "id": "language-versions-leave-out-much-of-the-content",
+      "title": "Language versions leave out much of the content",
+      "since": 1
+    },
+    {
+      "id": "large-html-response",
+      "title": "Large HTML response",
+      "since": 1
+    },
+    {
+      "id": "large-image-files",
+      "title": "Large image files",
+      "since": 1
+    },
+    {
+      "id": "large-rendered-crawl-needs-complete-sitemap-inventory",
+      "title": "Large rendered crawl needs complete sitemap inventory",
+      "since": 1
+    },
+    {
+      "id": "large-total-page-payload",
+      "title": "Large total page payload",
+      "since": 1
+    },
+    {
+      "id": "law-firm-pages-have-no-attorney-advertising-notice",
+      "title": "Law firm pages have no attorney advertising notice",
+      "since": 1
+    },
+    {
+      "id": "lawyer-and-adviser-profiles-dont-mark-up-their-credentials",
+      "title": "Lawyer and adviser profiles don't mark up their credentials",
+      "since": 1
+    },
+    {
+      "id": "lazy-loaded-hero-image-slows-largest-contentful-paint",
+      "title": "Lazy-loaded hero image slows Largest Contentful Paint",
+      "since": 1
+    },
+    {
+      "id": "lazy-loaded-images-have-no-real-src",
+      "title": "Lazy-loaded images have no real src",
+      "since": 1
+    },
+    {
+      "id": "leftover-code-from-removed-apps-or-plugins",
+      "title": "Leftover code from removed apps or plugins",
+      "since": 1
+    },
+    {
+      "id": "licensable-image-markup-is-incomplete",
+      "title": "Licensable image markup is incomplete",
+      "since": 1
+    },
+    {
+      "id": "lighthouse-agentic-browsing-checks-pass",
+      "title": "Lighthouse Agentic Browsing: …/… checks pass",
+      "since": 1
+    },
+    {
+      "id": "limited-time-claims-with-no-date",
+      "title": "\"Limited time\" claims with no date",
+      "since": 1
+    },
+    {
+      "id": "link-with-no-text-or-label-wcag-2-4-4",
+      "title": "Link with no text or label (WCAG 2.4.4)",
+      "since": 1
+    },
+    {
+      "id": "links-go-to-old-pages-that-redirect-to-the-homepage",
+      "title": "Links go to old pages that redirect to the homepage",
+      "since": 1
+    },
+    {
+      "id": "links-google-cant-follow",
+      "title": "Links Google can't follow",
+      "since": 1
+    },
+    {
+      "id": "links-jump-to-anchors-that-dont-exist",
+      "title": "Links jump to #anchors that don't exist",
+      "since": 1
+    },
+    {
+      "id": "links-point-to-localhost",
+      "title": "Links point to localhost",
+      "since": 1
+    },
+    {
+      "id": "links-still-point-to-google-podcasts-which-shut-down",
+      "title": "Links still point to Google Podcasts, which shut down",
+      "since": 1
+    },
+    {
+      "id": "links-use-firebase-dynamic-links-which-no-longer-work",
+      "title": "Links use Firebase Dynamic Links, which no longer work",
+      "since": 1
+    },
+    {
+      "id": "livestream-markup-is-missing-times-or-has-ended",
+      "title": "Livestream markup is missing times or has ended",
+      "since": 1
+    },
+    {
+      "id": "local-citation-urls-could-not-be-verified",
+      "title": "Local citation URLs could not be verified",
+      "since": 1
+    },
+    {
+      "id": "local-citations-have-nap-mismatches",
+      "title": "Local citations have NAP mismatches",
+      "since": 1
+    },
+    {
+      "id": "local-keyword-coverage-is-thin",
+      "title": "Local keyword coverage is thin",
+      "since": 1
+    },
+    {
+      "id": "local-seo-nap-is-missing-from-audited-pages",
+      "title": "Local SEO NAP is missing from audited pages",
+      "since": 1
+    },
+    {
+      "id": "localbusiness-schema-is-missing",
+      "title": "LocalBusiness schema is missing",
+      "since": 1
+    },
+    {
+      "id": "lodging-markup-is-thin",
+      "title": "Lodging markup is thin",
+      "since": 1
+    },
+    {
+      "id": "long-articles-have-no-table-of-contents",
+      "title": "Long articles have no table of contents",
+      "since": 1
+    },
+    {
+      "id": "long-articles-open-without-a-tl-dr-or-key-takeaways",
+      "title": "Long articles open without a TL;DR or key takeaways",
+      "since": 1
+    },
+    {
+      "id": "long-page-has-too-few-section-headings",
+      "title": "Long page has too few section headings",
+      "since": 1
+    },
+    {
+      "id": "long-redirect-chain-before-rendering",
+      "title": "Long redirect chain before rendering",
+      "since": 1
+    },
+    {
+      "id": "long-title",
+      "title": "Long title",
+      "since": 1
+    },
+    {
+      "id": "low-inbound-pages-need-stronger-internal-links",
+      "title": "Low-inbound pages need stronger internal links",
+      "since": 1
+    },
+    {
+      "id": "loyalty-program-is-not-marked-up",
+      "title": "Loyalty program is not marked up",
+      "since": 1
+    },
+    {
+      "id": "loyalty-program-markup-has-no-tiers",
+      "title": "Loyalty program markup has no tiers",
+      "since": 1
+    },
+    {
+      "id": "main-content-sits-in-an-iframe-from-another-site",
+      "title": "Main content sits in an iframe from another site",
+      "since": 1
+    },
+    {
+      "id": "make-core-answer-content-crawlable",
+      "title": "Make core answer content crawlable",
+      "since": 1
+    },
+    {
+      "id": "malformed-link-urls",
+      "title": "Malformed link URLs",
+      "since": 1
+    },
+    {
+      "id": "many-third-party-resources",
+      "title": "Many third-party resources",
+      "since": 1
+    },
+    {
+      "id": "media-plays-sound-automatically",
+      "title": "Media plays sound automatically",
+      "since": 1
+    },
+    {
+      "id": "medical-review-isnt-shown-or-is-out-of-date",
+      "title": "Medical review isn't shown or is out of date",
+      "since": 1
+    },
+    {
+      "id": "menu-items-have-no-prices",
+      "title": "Menu items have no prices",
+      "since": 1
+    },
+    {
+      "id": "menu-links-need-javascript",
+      "title": "Menu links need JavaScript",
+      "since": 1
+    },
+    {
+      "id": "menu-links-to-pages-kept-out-of-search",
+      "title": "Menu links to pages kept out of search",
+      "since": 1
+    },
+    {
+      "id": "menu-markup-has-no-dishes-or-unnamed-dishes",
+      "title": "Menu markup has no dishes or unnamed dishes",
+      "since": 1
+    },
+    {
+      "id": "merchant-center-price-or-stock-differs-from-the-page",
+      "title": "Merchant Center price or stock differs from the page",
+      "since": 1
+    },
+    {
+      "id": "meta-description-needs-tightening",
+      "title": "Meta description needs tightening",
+      "since": 1
+    },
+    {
+      "id": "meta-keywords-tag-is-still-in-use",
+      "title": "Meta keywords tag is still in use",
+      "since": 1
+    },
+    {
+      "id": "missing-canonical-url",
+      "title": "Missing canonical URL",
+      "since": 1
+    },
+    {
+      "id": "missing-h1",
+      "title": "Missing H1",
+      "since": 1
+    },
+    {
+      "id": "missing-meta-description",
+      "title": "Missing meta description",
+      "since": 1
+    },
+    {
+      "id": "missing-or-weak-title",
+      "title": "Missing or weak title",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "mobile-visitors-get-different-content-than-desktop",
+      "title": "Mobile visitors get different content than desktop",
+      "since": 1
+    },
+    {
+      "id": "most-content-images-are-stock-photos",
+      "title": "Most content images are stock photos",
+      "since": 1
+    },
+    {
+      "id": "multiple-h1s",
+      "title": "Multiple H1s",
+      "since": 1
+    },
+    {
+      "id": "multiple-landing-pages-compete-for-the-same-query",
+      "title": "Multiple landing pages compete for the same query",
+      "since": 1
+    },
+    {
+      "id": "national-id-or-tax-numbers-are-published-on-the-site",
+      "title": "National ID or tax numbers are published on the site",
+      "since": 1
+    },
+    {
+      "id": "near-duplicate-rendered-content",
+      "title": "Near-duplicate rendered content",
+      "since": 1
+    },
+    {
+      "id": "new-and-long-questions-are-finding-pages-not-written-for-them",
+      "title": "New and long questions are finding pages not written for them",
+      "since": 1
+    },
+    {
+      "id": "no-accessibility-statement",
+      "title": "No accessibility statement",
+      "since": 1
+    },
+    {
+      "id": "no-add-to-favorites-button-for-google",
+      "title": "No Add to favorites button for Google",
+      "since": 1
+    },
+    {
+      "id": "no-analytics-tag-found",
+      "title": "No analytics tag found",
+      "since": 1
+    },
+    {
+      "id": "no-clear-call-to-action-at-the-top",
+      "title": "No clear call to action at the top",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "no-clear-value-proposition-above-the-fold",
+      "title": "No clear value proposition above the fold",
+      "since": 1
+    },
+    {
+      "id": "no-confirmation-shown-when-global-privacy-control-is-honored",
+      "title": "No confirmation shown when Global Privacy Control is honored",
+      "since": 1
+    },
+    {
+      "id": "no-content-security-policy",
+      "title": "No Content-Security-Policy",
+      "since": 1
+    },
+    {
+      "id": "no-customer-proof",
+      "title": "No customer proof",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "no-do-not-sell-or-share-link-for-us-visitors",
+      "title": "No Do Not Sell or Share link for US visitors",
+      "since": 1
+    },
+    {
+      "id": "no-faq-to-answer-buying-objections",
+      "title": "No FAQ to answer buying objections",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "no-favicon",
+      "title": "No favicon",
+      "since": 1
+    },
+    {
+      "id": "no-google-news-sitemap",
+      "title": "No Google News sitemap",
+      "since": 1
+    },
+    {
+      "id": "no-new-articles-in-over-a-month",
+      "title": "No new articles in over a month",
+      "since": 1
+    },
+    {
+      "id": "no-prices-shown",
+      "title": "No prices shown",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "no-privacy-policy-link-on-pages-that-collect-data",
+      "title": "No privacy policy link on pages that collect data",
+      "since": 1
+    },
+    {
+      "id": "no-rendered-internal-links",
+      "title": "No rendered internal links",
+      "since": 1
+    },
+    {
+      "id": "no-return-policy-in-your-store-markup",
+      "title": "No return policy in your store markup",
+      "since": 1
+    },
+    {
+      "id": "no-rss-or-atom-feed-linked",
+      "title": "No RSS or Atom feed linked",
+      "since": 1
+    },
+    {
+      "id": "no-security-txt",
+      "title": "No security.txt",
+      "since": 1
+    },
+    {
+      "id": "no-shipping-policy-in-your-store-markup",
+      "title": "No shipping policy in your store markup",
+      "since": 1
+    },
+    {
+      "id": "no-testimonials-or-customer-logos-on-key-pages",
+      "title": "No testimonials or customer logos on key pages",
+      "since": 1
+    },
+    {
+      "id": "no-verification-tag-found",
+      "title": "No … verification tag found",
+      "since": 1
+    },
+    {
+      "id": "nofollow-on-internal-links",
+      "title": "Nofollow on internal links",
+      "since": 1
+    },
+    {
+      "id": "noimageindex-keeps-this-pages-images-out-of-google-images",
+      "title": "noimageindex keeps this page's images out of Google Images",
+      "since": 1
+    },
+    {
+      "id": "noindex-found",
+      "title": "Noindex found",
+      "since": 1
+    },
+    {
+      "id": "noindex-header-may-apply-to-every-crawler",
+      "title": "Noindex header may apply to every crawler",
+      "since": 1
+    },
+    {
+      "id": "noindex-in-raw-html",
+      "title": "Noindex in raw HTML",
+      "since": 1
+    },
+    {
+      "id": "noindexed-pages-still-show-in-google",
+      "title": "Noindexed pages still show in Google",
+      "since": 1
+    },
+    {
+      "id": "non-https-resources",
+      "title": "Non-HTTPS resources",
+      "since": 1
+    },
+    {
+      "id": "old-docs-versions-compete-with-the-latest",
+      "title": "Old docs versions compete with the latest",
+      "since": 1
+    },
+    {
+      "id": "old-tls-version-in-use",
+      "title": "Old TLS version in use",
+      "since": 1
+    },
+    {
+      "id": "opening-content-delays-the-answer",
+      "title": "Opening content delays the answer",
+      "since": 1
+    },
+    {
+      "id": "opt-out-text-shames-the-visitor",
+      "title": "Opt-out text shames the visitor",
+      "since": 1
+    },
+    {
+      "id": "organization-profiles-differ-between-pages",
+      "title": "Organization profiles differ between pages",
+      "since": 1
+    },
+    {
+      "id": "organization-sameas-entries-are-not-full-urls",
+      "title": "Organization sameAs entries are not full URLs",
+      "since": 1
+    },
+    {
+      "id": "out-of-stock-product-handling-needs-review",
+      "title": "Out-of-stock product handling needs review",
+      "since": 1
+    },
+    {
+      "id": "out-of-stock-sold-and-discontinued-items-need-a-plan",
+      "title": "Out-of-stock, sold and discontinued items need a plan",
+      "since": 1
+    },
+    {
+      "id": "outdated-year-in-title",
+      "title": "Outdated year in title",
+      "since": 1
+    },
+    {
+      "id": "page-answers-with-http",
+      "title": "Page answers with HTTP …",
+      "since": 1
+    },
+    {
+      "id": "page-is-not-served-over-https",
+      "title": "Page is not served over HTTPS",
+      "since": 1
+    },
+    {
+      "id": "page-language-doesnt-match-the-lang-attribute",
+      "title": "Page language doesn't match the lang attribute",
+      "since": 1
+    },
+    {
+      "id": "page-shows-content-but-answers-with-http",
+      "title": "Page shows content but answers with HTTP …",
+      "since": 1
+    },
+    {
+      "id": "page-text-is-in-a-different-language-than-lang-or-hreflang-says",
+      "title": "Page text is in a different language than lang or hreflang says",
+      "since": 1
+    },
+    {
+      "id": "page-two-keywords-are-close-to-traffic",
+      "title": "Page-two keywords are close to traffic",
+      "since": 1
+    },
+    {
+      "id": "page-with-no-main-landmark-wcag-1-3-1-and-2-4-1",
+      "title": "Page with no main landmark (WCAG 1.3.1 and 2.4.1)",
+      "since": 1
+    },
+    {
+      "id": "pages-are-hard-to-read",
+      "title": "Pages are hard to read",
+      "since": 1
+    },
+    {
+      "id": "pages-are-losing-search-clicks-and-need-a-refresh",
+      "title": "Pages are losing search clicks and need a refresh",
+      "since": 1
+    },
+    {
+      "id": "pages-are-off-topic-for-the-rest-of-the-site",
+      "title": "Pages are off-topic for the rest of the site",
+      "since": 1
+    },
+    {
+      "id": "pages-arent-ready-for-pinterest-rich-pins",
+      "title": "Pages aren't ready for Pinterest Rich Pins",
+      "since": 1
+    },
+    {
+      "id": "pages-block-search-snippets",
+      "title": "Pages block search snippets",
+      "since": 1
+    },
+    {
+      "id": "pages-carry-a-very-large-number-of-links",
+      "title": "Pages carry a very large number of links",
+      "since": 1
+    },
+    {
+      "id": "pages-carry-injected-pharma-casino-or-loan-spam",
+      "title": "Pages carry injected pharma, casino or loan spam",
+      "since": 1
+    },
+    {
+      "id": "pages-carry-outbound-links-hidden-from-visitors",
+      "title": "Pages carry outbound links hidden from visitors",
+      "since": 1
+    },
+    {
+      "id": "pages-cover-the-same-topic-in-different-words",
+      "title": "Pages cover the same topic in different words",
+      "since": 1
+    },
+    {
+      "id": "pages-dont-preload-on-hover",
+      "title": "Pages don't preload on hover",
+      "since": 1
+    },
+    {
+      "id": "pages-dont-use-the-keyword-youre-targeting",
+      "title": "Pages don't use the keyword you're targeting",
+      "since": 1
+    },
+    {
+      "id": "pages-for-china-load-google-services-that-are-blocked-there",
+      "title": "Pages for China load Google services that are blocked there",
+      "since": 1
+    },
+    {
+      "id": "pages-have-a-very-large-dom",
+      "title": "Pages have a very large DOM",
+      "since": 1
+    },
+    {
+      "id": "pages-link-to-urls-that-robots-txt-blocks",
+      "title": "Pages link to URLs that robots.txt blocks",
+      "since": 1
+    },
+    {
+      "id": "pages-linked-only-from-menus-and-footers",
+      "title": "Pages linked only from menus and footers",
+      "since": 1
+    },
+    {
+      "id": "pages-list-many-email-addresses-or-phone-numbers",
+      "title": "Pages list many email addresses or phone numbers",
+      "since": 1
+    },
+    {
+      "id": "pages-ranking-5-to-20-are-close-to-page-one-clicks",
+      "title": "Pages ranking 5 to 20 are close to page-one clicks",
+      "since": 1
+    },
+    {
+      "id": "pages-rate-for-carbon-about-g-co2e-per-view",
+      "title": "Pages rate … for carbon, about … g CO2e per view",
+      "since": 1
+    },
+    {
+      "id": "pages-redirect-in-the-browser-instead-of-on-the-server",
+      "title": "Pages redirect in the browser instead of on the server",
+      "since": 1
+    },
+    {
+      "id": "pages-say-not-found-or-no-results-but-return-200",
+      "title": "Pages say \"not found\" or \"no results\" but return 200",
+      "since": 1
+    },
+    {
+      "id": "pages-stopped-appearing-in-google-search",
+      "title": "Pages stopped appearing in Google search",
+      "since": 1
+    },
+    {
+      "id": "pages-that-get-search-traffic-have-no-internal-links",
+      "title": "Pages that get search traffic have no internal links",
+      "since": 1
+    },
+    {
+      "id": "pages-that-still-earn-clicks-havent-been-updated-in-over-a-year",
+      "title": "Pages that still earn clicks haven't been updated in over a year",
+      "since": 1
+    },
+    {
+      "id": "pages-use-urls-that-google-cant-index",
+      "title": "Pages use #/ URLs that Google can't index",
+      "since": 1
+    },
+    {
+      "id": "paginated-pages-are-noindexed",
+      "title": "Paginated pages are noindexed",
+      "since": 1
+    },
+    {
+      "id": "paginated-pages-point-their-canonical-at-page-1",
+      "title": "Paginated pages point their canonical at page 1",
+      "since": 1
+    },
+    {
+      "id": "parameterized-internal-urls-may-waste-crawl-budget",
+      "title": "Parameterized internal URLs may waste crawl budget",
+      "since": 1
+    },
+    {
+      "id": "past-events-are-still-marked-as-upcoming",
+      "title": "Past events are still marked as upcoming",
+      "since": 1
+    },
+    {
+      "id": "paywall-has-no-paywall-markup",
+      "title": "Paywall has no paywall markup",
+      "since": 1
+    },
+    {
+      "id": "paywall-markup-doesnt-point-at-the-gated-text",
+      "title": "Paywall markup doesn't point at the gated text",
+      "since": 1
+    },
+    {
+      "id": "personal-agents-cant-use-your-poppy-json",
+      "title": "Personal agents can't use your poppy.json",
+      "since": 1
+    },
+    {
+      "id": "placeholder-text-is-live",
+      "title": "Placeholder text is live",
+      "since": 1
+    },
+    {
+      "id": "plain-requests-cant-read-this-page",
+      "title": "Plain requests can't read this page",
+      "since": 1
+    },
+    {
+      "id": "podcast-episodes-have-no-transcripts-or-chapters-in-the-feed",
+      "title": "Podcast episodes have no transcripts or chapters in the feed",
+      "since": 1
+    },
+    {
+      "id": "positive-tabindex-that-reorders-keyboard-focus-wcag-2-4-3",
+      "title": "Positive tabindex that reorders keyboard focus (WCAG 2.4.3)",
+      "since": 1
+    },
+    {
+      "id": "prices-are-in-the-wrong-currency-for-the-pages-country",
+      "title": "Prices are in the wrong currency for the page's country",
+      "since": 1
+    },
+    {
+      "id": "prices-may-leave-out-mandatory-fees",
+      "title": "Prices may leave out mandatory fees",
+      "since": 1
+    },
+    {
+      "id": "pricing-content-has-no-html-table",
+      "title": "Pricing or comparison content has no HTML table",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "pricing-content-needs-javascript",
+      "title": "Pricing content needs JavaScript",
+      "since": 1
+    },
+    {
+      "id": "pricing-page-is-missing-from-the-main-menu",
+      "title": "Pricing page is missing from the main menu",
+      "since": 1
+    },
+    {
+      "id": "private-files-are-publicly-downloadable",
+      "title": "Private files are publicly downloadable",
+      "since": 1
+    },
+    {
+      "id": "product-certification-markup-is-outdated-or-incomplete",
+      "title": "Product certification markup is outdated or incomplete",
+      "since": 1
+    },
+    {
+      "id": "product-markup-currency-doesnt-match-the-price-shown",
+      "title": "Product markup currency doesn't match the price shown",
+      "since": 1
+    },
+    {
+      "id": "product-prices-have-expired-in-the-markup",
+      "title": "Product prices have expired in the markup",
+      "since": 1
+    },
+    {
+      "id": "product-schema-lacks-merchant-listing-details",
+      "title": "Product schema lacks merchant listing details",
+      "since": 1
+    },
+    {
+      "id": "product-variants-are-only-partly-marked-up",
+      "title": "Product variants are only partly marked up",
+      "since": 1
+    },
+    {
+      "id": "pros-and-cons-markup-on-product-pages-wont-show",
+      "title": "Pros and cons markup on product pages won't show",
+      "since": 1
+    },
+    {
+      "id": "public-pdfs-list-many-email-addresses-or-phone-numbers",
+      "title": "Public PDFs list many email addresses or phone numbers",
+      "since": 1
+    },
+    {
+      "id": "public-spreadsheets-contain-personal-data",
+      "title": "Public spreadsheets contain personal data",
+      "since": 1
+    },
+    {
+      "id": "publisher-ads-run-without-a-certified-consent-tool",
+      "title": "Publisher ads run without a certified consent tool",
+      "since": 1
+    },
+    {
+      "id": "questions-you-appear-for-go-unanswered-on-the-page",
+      "title": "Questions you appear for go unanswered on the page",
+      "since": 1
+    },
+    {
+      "id": "ranking-pages-do-not-clearly-reflect-query-intent",
+      "title": "Ranking pages do not clearly reflect query intent",
+      "since": 1
+    },
+    {
+      "id": "ranking-pages-dont-match-what-google-shows-for-the-search",
+      "title": "Ranking pages don't match what Google shows for the search",
+      "since": 1
+    },
+    {
+      "id": "rates-are-shown-without-an-as-of-date",
+      "title": "Rates are shown without an \"as of\" date",
+      "since": 1
+    },
+    {
+      "id": "recipe-markup-misses-recommended-fields",
+      "title": "Recipe markup misses recommended fields",
+      "since": 1
+    },
+    {
+      "id": "recipe-reviews-look-made-up",
+      "title": "Recipe reviews look made up",
+      "since": 1
+    },
+    {
+      "id": "redirecting-internal-links",
+      "title": "Redirecting internal links",
+      "since": 1
+    },
+    {
+      "id": "reject-button-is-less-prominent-than-accept-on-the-cookie-banner",
+      "title": "Reject button is less prominent than Accept on the cookie banner",
+      "since": 1
+    },
+    {
+      "id": "remote-jobs-dont-say-where-applicants-can-live",
+      "title": "Remote jobs don't say where applicants can live",
+      "since": 1
+    },
+    {
+      "id": "render-blocking-resources",
+      "title": "Render-blocking resources",
+      "since": 1
+    },
+    {
+      "id": "requested-crawl-scale-needs-staged-rendered-batches",
+      "title": "Requested crawl scale needs staged rendered batches",
+      "since": 1
+    },
+    {
+      "id": "resources-use-protocol-relative-urls",
+      "title": "Resources use protocol-relative URLs",
+      "since": 1
+    },
+    {
+      "id": "restaurant-markup-doesnt-point-to-your-menu",
+      "title": "Restaurant markup doesn't point to your menu",
+      "since": 1
+    },
+    {
+      "id": "restaurant-markup-is-thin",
+      "title": "Restaurant markup is thin",
+      "since": 1
+    },
+    {
+      "id": "review-pages-list-pros-and-cons-without-markup",
+      "title": "Review pages list pros and cons without markup",
+      "since": 1
+    },
+    {
+      "id": "reviews-dont-say-how-they-are-verified",
+      "title": "Reviews don't say how they are verified",
+      "since": 1
+    },
+    {
+      "id": "right-to-left-pages-don",
+      "title": "Right-to-left pages don\\",
+      "since": 1
+    },
+    {
+      "id": "robots-meta-limits-how-microsoft-copilot-can-use-this-page",
+      "title": "Robots meta limits how Microsoft Copilot can use this page",
+      "since": 1
+    },
+    {
+      "id": "robots-txt-blocks-a-search-engine-your-visitors-use",
+      "title": "Robots.txt blocks a search engine your visitors use",
+      "since": 1
+    },
+    {
+      "id": "robots-txt-blocks-css-or-javascript",
+      "title": "robots.txt blocks CSS or JavaScript",
+      "since": 1
+    },
+    {
+      "id": "robots-txt-blocks-openais-ad-checker",
+      "title": "robots.txt blocks OpenAI's ad checker",
+      "since": 1
+    },
+    {
+      "id": "robots-txt-blocks-search-engines-from-your-site",
+      "title": "Robots.txt blocks search engines from your site",
+      "since": 1
+    },
+    {
+      "id": "robots-txt-could-not-be-loaded",
+      "title": "Robots.txt could not be loaded",
+      "since": 1
+    },
+    {
+      "id": "robots-txt-does-not-list-your-sitemap",
+      "title": "Robots.txt does not list your sitemap",
+      "since": 1
+    },
+    {
+      "id": "robots-txt-has-lines-search-engines-cant-read",
+      "title": "robots.txt has lines search engines can't read",
+      "since": 1
+    },
+    {
+      "id": "robots-txt-is-larger-than-google-reads",
+      "title": "Robots.txt is larger than Google reads",
+      "since": 1
+    },
+    {
+      "id": "robots-txt-not-found",
+      "title": "Robots.txt not found",
+      "since": 1
+    },
+    {
+      "id": "robots-txt-returns-a-server-error-so-google-may-stop-crawling",
+      "title": "Robots.txt returns a server error, so Google may stop crawling",
+      "since": 1
+    },
+    {
+      "id": "sale-prices-dont-show-the-lowest-price-of-the-last-30-days",
+      "title": "Sale prices don't show the lowest price of the last 30 days",
+      "since": 1
+    },
+    {
+      "id": "scarcity-or-live-activity-claims-that-may-not-be-real",
+      "title": "Scarcity or live-activity claims that may not be real",
+      "since": 1
+    },
+    {
+      "id": "scripts-may-hijack-the-back-button",
+      "title": "Scripts may hijack the back button",
+      "since": 1
+    },
+    {
+      "id": "search-console-reports-sitemap-problems",
+      "title": "Search Console reports sitemap problems",
+      "since": 1
+    },
+    {
+      "id": "secret-keys-are-exposed-in-the-sites-public-javascript",
+      "title": "Secret keys are exposed in the site's public JavaScript",
+      "since": 1
+    },
+    {
+      "id": "sections-are-hard-for-ai-answers-to-quote",
+      "title": "Sections are hard for AI answers to quote",
+      "since": 1
+    },
+    {
+      "id": "security-txt-has-expired",
+      "title": "security.txt has expired",
+      "since": 1
+    },
+    {
+      "id": "seo-geo-entity-clarity-needs-cleanup",
+      "title": "SEO/GEO entity clarity needs cleanup",
+      "since": 1
+    },
+    {
+      "id": "server-ignores-conditional-requests-and-never-answers-304",
+      "title": "Server ignores conditional requests and never answers 304",
+      "since": 1
+    },
+    {
+      "id": "several-events-share-one-page",
+      "title": "Several events share one page",
+      "since": 1
+    },
+    {
+      "id": "several-of-your-pages-split-the-same-search",
+      "title": "Several of your pages split the same search",
+      "since": 1
+    },
+    {
+      "id": "several-pages-share-the-same-h1",
+      "title": "Several pages share the same H1",
+      "since": 1
+    },
+    {
+      "id": "share-print-search-or-user-pages-can-be-indexed",
+      "title": "Share, print, search or user pages can be indexed",
+      "since": 1
+    },
+    {
+      "id": "shopify-apps-are-slowing-your-store",
+      "title": "Shopify apps are slowing your store",
+      "since": 1
+    },
+    {
+      "id": "shopifys-auto-made-tag-and-vendor-pages-are-indexable",
+      "title": "Shopify's auto-made tag and vendor pages are indexable",
+      "since": 1
+    },
+    {
+      "id": "sign-in-field-that-blocks-paste-wcag-3-3-8",
+      "title": "Sign-in field that blocks paste (WCAG 3.3.8)",
+      "since": 1
+    },
+    {
+      "id": "signed-ai-agents-visit-your-site",
+      "title": "Signed AI agents visit your site",
+      "since": 1
+    },
+    {
+      "id": "site-answered-an-http-error",
+      "title": "The site answered HTTP …",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "site-is-served-over-http-1-1",
+      "title": "Site is served over HTTP/1.1",
+      "since": 1
+    },
+    {
+      "id": "site-name-or-favicon-isnt-ready-for-google-news",
+      "title": "Site name or favicon isn't ready for Google News",
+      "since": 1
+    },
+    {
+      "id": "sitemap-cant-be-read",
+      "title": "Sitemap can't be read",
+      "since": 1
+    },
+    {
+      "id": "sitemap-hreflang-annotations-are-incomplete",
+      "title": "Sitemap hreflang annotations are incomplete",
+      "since": 1
+    },
+    {
+      "id": "sitemap-hreflang-disagrees-with-the-pages-hreflang-tags",
+      "title": "Sitemap hreflang disagrees with the page's hreflang tags",
+      "since": 1
+    },
+    {
+      "id": "sitemap-index-lists-another-sitemap-index",
+      "title": "Sitemap index lists another sitemap index",
+      "since": 1
+    },
+    {
+      "id": "sitemap-inventory-exceeds-rendered-proof-depth",
+      "title": "Sitemap inventory exceeds rendered proof depth",
+      "since": 1
+    },
+    {
+      "id": "sitemap-inventory-is-smaller-than-the-rendered-crawl-target",
+      "title": "Sitemap inventory is smaller than the rendered crawl target",
+      "since": 1
+    },
+    {
+      "id": "sitemap-is-over-the-size-limit",
+      "title": "Sitemap is over the size limit",
+      "since": 1
+    },
+    {
+      "id": "sitemap-lists-noindex-urls",
+      "title": "Sitemap lists noindex URLs",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "sitemap-lists-urls-whose-canonical-points-elsewhere",
+      "title": "Sitemap lists URLs whose canonical points elsewhere",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "sitemap-not-found",
+      "title": "Sitemap not found",
+      "since": 1
+    },
+    {
+      "id": "sitemap-urls-are-not-linked-in-the-rendered-crawl-sample",
+      "title": "Sitemap URLs are not linked in the rendered crawl sample",
+      "since": 1
+    },
+    {
+      "id": "slow-rendered-load",
+      "title": "Slow rendered load",
+      "since": 1
+    },
+    {
+      "id": "slow-resource-requests",
+      "title": "Slow resource requests",
+      "since": 1
+    },
+    {
+      "id": "social-share-image-incomplete",
+      "title": "Social share image incomplete",
+      "since": 1
+    },
+    {
+      "id": "social-share-image-is-not-loadable",
+      "title": "Social share image is not loadable",
+      "since": 1
+    },
+    {
+      "id": "some-internal-pages-took-too-long-to-respond",
+      "title": "Some internal pages took too long to respond",
+      "since": 1
+    },
+    {
+      "id": "some-robots-txt-groups-have-no-content-signal",
+      "title": "Some robots.txt groups have no Content-Signal",
+      "since": 1
+    },
+    {
+      "id": "some-youtube-embeds-couldnt-be-checked",
+      "title": "Some YouTube embeds couldn’t be checked",
+      "since": 1
+    },
+    {
+      "id": "spammy-looking-backlinks-usually-nothing-to-do",
+      "title": "Spammy-looking backlinks: usually nothing to do",
+      "since": 1
+    },
+    {
+      "id": "spelling-and-grammar-slips",
+      "title": "Spelling and grammar slips",
+      "since": 1
+    },
+    {
+      "id": "star-ratings-about-your-own-business-wont-show",
+      "title": "Star ratings about your own business won't show",
+      "since": 1
+    },
+    {
+      "id": "start-page-does-not-exist",
+      "title": "That page doesn't exist",
+      "since": 1,
+      "manual": true
+    },
+    {
+      "id": "static-files-are-cached-for-less-than-a-day",
+      "title": "Static files are cached for less than a day",
+      "since": 1
+    },
+    {
+      "id": "struck-through-prices-are-higher-than-your-recent-prices",
+      "title": "Struck-through prices are higher than your recent prices",
+      "since": 1
+    },
+    {
+      "id": "structured-data-for-rich-results-google-has-retired",
+      "title": "Structured data for rich results Google has retired",
+      "since": 1
+    },
+    {
+      "id": "structured-data-is-over-escaped",
+      "title": "Structured data is over-escaped",
+      "since": 1
+    },
+    {
+      "id": "structured-data-json-is-invalid",
+      "title": "Structured data JSON is invalid",
+      "since": 1
+    },
+    {
+      "id": "structured-data-opportunity",
+      "title": "Structured data opportunity",
+      "since": 1
+    },
+    {
+      "id": "structured-data-uses-names-schema-org-doesnt-recognise",
+      "title": "Structured data uses names Schema.org doesn't recognise",
+      "since": 1
+    },
+    {
+      "id": "summarize-with-ai-links-carry-biasing-prompts",
+      "title": "Summarize-with-AI links carry biasing prompts",
+      "since": 1
+    },
+    {
+      "id": "tap-target-smaller-than-24-by-24-pixels-wcag-2-5-8",
+      "title": "Tap target smaller than 24 by 24 pixels (WCAG 2.5.8)",
+      "since": 1
+    },
+    {
+      "id": "template-pages-with-little-unique-text",
+      "title": "Template pages with little unique text",
+      "since": 1
+    },
+    {
+      "id": "text-below-the-contrast-minimum-wcag-1-4-3",
+      "title": "Text below the contrast minimum (WCAG 1.4.3)",
+      "since": 1
+    },
+    {
+      "id": "text-files-are-sent-without-compression",
+      "title": "Text files are sent without compression",
+      "since": 1
+    },
+    {
+      "id": "the-404-page-has-no-links-back-into-the-site",
+      "title": "The 404 page has no links back into the site",
+      "since": 1
+    },
+    {
+      "id": "the-ai-chat-widget-may-not-say-its-ai",
+      "title": "The AI chat widget may not say it's AI",
+      "since": 1
+    },
+    {
+      "id": "the-base-tag-is-broken-duplicated-or-points-elsewhere",
+      "title": "The <base> tag is broken, duplicated or points elsewhere",
+      "since": 1
+    },
+    {
+      "id": "the-bimi-logo-record-has-no-effect-without-an-enforcing-dmarc-po",
+      "title": "The BIMI logo record has no effect without an enforcing DMARC policy",
+      "since": 1
+    },
+    {
+      "id": "the-bimi-records-logo-isnt-an-https-svg",
+      "title": "The BIMI record's logo isn't an HTTPS SVG",
+      "since": 1
+    },
+    {
+      "id": "the-businesses-that-take-the-map-pack-have-more-google-reviews-t",
+      "title": "The businesses that take the map pack have more Google reviews than you (… vs …)",
+      "since": 1
+    },
+    {
+      "id": "the-cookie-banner-covers-a-large-part-of-the-screen",
+      "title": "The cookie banner covers a large part of the screen",
+      "since": 1
+    },
+    {
+      "id": "the-footer-copyright-year-is-out-of-date",
+      "title": "The footer copyright year is out of date",
+      "since": 1
+    },
+    {
+      "id": "the-local-leaders-use-the-category",
+      "title": "The local leaders use the category \"…\"",
+      "since": 1
+    },
+    {
+      "id": "the-newsletter-archive-lives-on-another-domain",
+      "title": "The newsletter archive lives on another domain",
+      "since": 1
+    },
+    {
+      "id": "the-platforms-default-address-still-serves-a-copy-of-the-site",
+      "title": "The platform's default address still serves a copy of the site",
+      "since": 1
+    },
+    {
+      "id": "the-reviews-shown-look-more-positive-than-the-overall-rating",
+      "title": "The reviews shown look more positive than the overall rating",
+      "since": 1
+    },
+    {
+      "id": "the-same-entity-is-marked-up-twice-in-json-ld-and-microdata",
+      "title": "The same entity is marked up twice, in JSON-LD and microdata",
+      "since": 1
+    },
+    {
+      "id": "the-same-url-changes-language-by-browser-setting",
+      "title": "The same URL changes language by browser setting",
+      "since": 1
+    },
+    {
+      "id": "the-site-points-to-an-app-store-app-that-doesnt-exist",
+      "title": "The site points to an App Store app that doesn't exist",
+      "since": 1
+    },
+    {
+      "id": "the-sitemap-lists-spam-pages",
+      "title": "The sitemap lists spam pages",
+      "since": 1
+    },
+    {
+      "id": "thin-ecommerce-category-content",
+      "title": "Thin ecommerce category content",
+      "since": 1
+    },
+    {
+      "id": "thin-rendered-content",
+      "title": "Thin rendered content",
+      "since": 1
+    },
+    {
+      "id": "title-and-h1-name-different-topics",
+      "title": "Title and H1 name different topics",
+      "since": 1
+    },
+    {
+      "id": "title-changed-by-javascript",
+      "title": "Title changed by JavaScript",
+      "since": 1
+    },
+    {
+      "id": "titles-claim-a-newer-year-than-the-content",
+      "title": "Titles claim a newer year than the content",
+      "since": 1
+    },
+    {
+      "id": "titles-use-clickbait-wording",
+      "title": "Titles use clickbait wording",
+      "since": 1
+    },
+    {
+      "id": "too-few-daily-users-for-ga4-to-model-visitors-who-refuse-consent",
+      "title": "Too few daily users for GA4 to model visitors who refuse consent",
+      "since": 1
+    },
+    {
+      "id": "top-8-results-get-fewer-clicks-than-their-position-should",
+      "title": "Top-8 results get fewer clicks than their position should",
+      "since": 1
+    },
+    {
+      "id": "track-large-crawl-progress-by-batch",
+      "title": "Track large-crawl progress by batch",
+      "since": 1
+    },
+    {
+      "id": "trackers-load-before-the-visitor-answers-the-cookie-banner",
+      "title": "Trackers load before the visitor answers the cookie banner",
+      "since": 1
+    },
+    {
+      "id": "trackers-run-and-no-cookie-banner-was-shown",
+      "title": "Trackers run and no cookie banner was shown",
+      "since": 1
+    },
+    {
+      "id": "trackers-still-run-after-the-visitor-clicks-reject-all",
+      "title": "Trackers still run after the visitor clicks Reject all",
+      "since": 1
+    },
+    {
+      "id": "translations-exist-only-in-javascript",
+      "title": "Translations exist only in JavaScript",
+      "since": 1
+    },
+    {
+      "id": "two-agent-tools-share-a-name",
+      "title": "Two agent tools share a name",
+      "since": 1
+    },
+    {
+      "id": "uncovered-length-1-a-service-page-has",
+      "title": "${uncovered.length === 1 ? \"A service page has\" :",
+      "since": 1
+    },
+    {
+      "id": "unknown-urls-return-200-instead-of-404-soft-404",
+      "title": "Unknown URLs return 200 instead of 404 (soft 404)",
+      "since": 1
+    },
+    {
+      "id": "unmatched-length-1-a-category",
+      "title": "${unmatched.length === 1 ? \"A category\" :",
+      "since": 1
+    },
+    {
+      "id": "updated-date-changed-but-the-content-didnt",
+      "title": "Updated date changed but the content didn't",
+      "since": 1
+    },
+    {
+      "id": "url-redirects-before-rendering",
+      "title": "URL redirects before rendering",
+      "since": 1
+    },
+    {
+      "id": "urls-are-listed-in-more-than-one-sitemap",
+      "title": "URLs are listed in more than one sitemap",
+      "since": 1
+    },
+    {
+      "id": "urls-work-with-and-without-a-trailing-slash",
+      "title": "URLs work with and without a trailing slash",
+      "since": 1
+    },
+    {
+      "id": "vacation-rental-or-hotel-markup-misses-required-fields",
+      "title": "Vacation rental or hotel markup misses required fields",
+      "since": 1
+    },
+    {
+      "id": "vague-link-text",
+      "title": "Vague link text",
+      "since": 1
+    },
+    {
+      "id": "vague-section-headings",
+      "title": "Vague section headings",
+      "since": 1
+    },
+    {
+      "id": "variants-are-listed-as-offers-instead-of-a-productgroup",
+      "title": "Variants are listed as offers instead of a ProductGroup",
+      "since": 1
+    },
+    {
+      "id": "video-isnt-the-main-content-of-the-page",
+      "title": "Video isn't the main content of the page",
+      "since": 1
+    },
+    {
+      "id": "video-previews-are-blocked",
+      "title": "Video previews are blocked",
+      "since": 1
+    },
+    {
+      "id": "videos-are-not-in-a-video-sitemap",
+      "title": "Videos are not in a video sitemap",
+      "since": 1
+    },
+    {
+      "id": "viewport-meta-tag-missing",
+      "title": "Viewport meta tag missing",
+      "since": 1
+    },
+    {
+      "id": "viewport-tag-that-stops-pinch-zoom-wcag-1-4-4",
+      "title": "Viewport tag that stops pinch zoom (WCAG 1.4.4)",
+      "since": 1
+    },
+    {
+      "id": "visitors-are-redirected-by-browser-language",
+      "title": "Visitors are redirected by browser language",
+      "since": 1
+    },
+    {
+      "id": "visitors-from-google-are-redirected-to-another-site",
+      "title": "Visitors from Google are redirected to another site",
+      "since": 1
+    },
+    {
+      "id": "weak-length-1-a-service-in-town-page-is",
+      "title": "${weak.length === 1 ? \"A service-in-town page is\" :",
+      "since": 1
+    },
+    {
+      "id": "weak-length-1-a-service-page-asks",
+      "title": "${weak.length === 1 ? \"A service page asks\" :",
+      "since": 1
+    },
+    {
+      "id": "weak-pages-to-merge-noindex-or-improve",
+      "title": "Weak pages to merge, noindex or improve",
+      "since": 1
+    },
+    {
+      "id": "web-fonts-hide-text-while-loading",
+      "title": "Web fonts hide text while loading",
+      "since": 1
+    },
+    {
+      "id": "website-not-claimed-on-pinterest",
+      "title": "Website not claimed on Pinterest",
+      "since": 1
+    },
+    {
+      "id": "wordpress-archive-urls-are-crawlable",
+      "title": "WordPress archive URLs are crawlable",
+      "since": 1
+    },
+    {
+      "id": "wordpress-crawl-waste-attachment-pages-feeds-or-reply-links",
+      "title": "WordPress crawl waste: attachment pages, feeds or reply links",
+      "since": 1
+    },
+    {
+      "id": "wordpress-plugin-resources-may-be-slowing-the-page",
+      "title": "WordPress plugin resources may be slowing the page",
+      "since": 1
+    },
+    {
+      "id": "wordpress-seo-plugin-configuration-was-not-proven",
+      "title": "WordPress SEO plugin configuration was not proven",
+      "since": 1
+    },
+    {
+      "id": "your-brand-logo-could-show-next-to-your-emails",
+      "title": "Your brand logo could show next to your emails",
+      "since": 1
+    },
+    {
+      "id": "your-business-profile-has-no-link-of-your-own",
+      "title": "Your Business Profile has no … link of your own",
+      "since": 1
+    },
+    {
+      "id": "your-business-profile-has-no-menu-link",
+      "title": "Your Business Profile has no menu link",
+      "since": 1
+    },
+    {
+      "id": "your-business-profile-has-no-message-button",
+      "title": "Your Business Profile has no Message button",
+      "since": 1
+    },
+    {
+      "id": "your-business-profiles-message-link-wont-open-a-chat",
+      "title": "Your Business Profile's message link won't open a chat",
+      "since": 1
+    },
+    {
+      "id": "your-cdn-may-be-serving-old-copies-of-updated-pages",
+      "title": "Your CDN may be serving old copies of updated pages",
+      "since": 1
+    },
+    {
+      "id": "your-drop-overlaps-the-and-of-your-links-come-from-sites-that-se",
+      "title": "Your drop overlaps the …, and … of your links come from sites that sell posts",
+      "since": 1
+    },
+    {
+      "id": "your-forum-can-apply-to-googles-ugc-fresh-data-program",
+      "title": "Your forum can apply to Google's UGC Fresh Data program",
+      "since": 1
+    },
+    {
+      "id": "your-google-business-profile-has-no-description",
+      "title": "Your Google Business Profile has no description",
+      "since": 1
+    },
+    {
+      "id": "your-google-business-profile-has-no-holiday-hours",
+      "title": "Your Google Business Profile has no holiday hours",
+      "since": 1
+    },
+    {
+      "id": "your-google-business-profile-has-no-opening-hours",
+      "title": "Your Google Business Profile has no opening hours",
+      "since": 1
+    },
+    {
+      "id": "your-google-business-profile-links-to-a-different-website",
+      "title": "Your Google Business Profile links to a different website",
+      "since": 1
+    },
+    {
+      "id": "your-google-business-profile-uses-only-one-category",
+      "title": "Your Google Business Profile uses only one category",
+      "since": 1
+    },
+    {
+      "id": "your-google-maps-listing-links-to-a-different-website",
+      "title": "Your Google Maps listing links to a different website",
+      "since": 1
+    },
+    {
+      "id": "your-google-maps-listing-uses-a-different-name-from-your-busines",
+      "title": "Your Google Maps listing uses a different name from your business",
+      "since": 1
+    },
+    {
+      "id": "your-google-rating-is-from-reviews",
+      "title": "Your Google rating is … from … reviews",
+      "since": 1
+    },
+    {
+      "id": "your-homepage-has-no-clear-call-to-action",
+      "title": "Your homepage has no clear call to action",
+      "since": 1
+    },
+    {
+      "id": "your-llms-txt-isnt-linked-the-way-llms-txt-v2-asks",
+      "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+      "since": 1
+    },
+    {
+      "id": "your-localbusiness-markup-has-a-different-phone-or-address-from",
+      "title": "Your LocalBusiness markup has a different phone or address from your business",
+      "since": 1
+    },
+    {
+      "id": "your-menu-is-only-a-pdf",
+      "title": "Your menu is only a PDF",
+      "since": 1
+    },
+    {
+      "id": "your-no-ai-training-signal-is-overridden-by-robots-txt",
+      "title": "Your no-AI-training signal is overridden by robots.txt",
+      "since": 1
+    },
+    {
+      "id": "your-order-link-isnt-on-your-own-website-so-maps-shows-a-globe-i",
+      "title": "Your Order link isn't on your own website, so Maps shows a globe instead of your logo",
+      "since": 1
+    },
+    {
+      "id": "your-primary-google-category-is-broader-than-your-top-local-riva",
+      "title": "Your primary Google category \"…\" is broader than your top local rivals use",
+      "since": 1
+    },
+    {
+      "id": "your-profile-lists-service-areas",
+      "title": "Your profile lists … service areas",
+      "since": 1
+    },
+    {
+      "id": "your-service-area-listing-shows-a-street-address",
+      "title": "Your service-area listing shows a street address",
+      "since": 1
+    },
+    {
+      "id": "your-site-asks-for-5-star-reviews",
+      "title": "Your site asks for 5-star reviews",
+      "since": 1
+    },
+    {
+      "id": "your-site-offers-a-reward-for-reviews",
+      "title": "Your site offers a reward for reviews",
+      "since": 1
+    },
+    {
+      "id": "your-site-only-asks-happy-customers-for-reviews",
+      "title": "Your site only asks happy customers for reviews",
+      "since": 1
+    },
+    {
+      "id": "your-site-tells-customers-what-to-write-in-reviews",
+      "title": "Your site tells customers what to write in reviews",
+      "since": 1
+    },
+    {
+      "id": "your-sites-authority-is-points-below-the-businesses-you-compete",
+      "title": "Your site's authority is … points below the businesses you compete with",
+      "since": 1
+    },
+    {
+      "id": "your-sites-localbusiness-markup-shows-the-address-your-google-pr",
+      "title": "Your site's LocalBusiness markup shows the address your Google profile hides",
+      "since": 1
+    },
+    {
+      "id": "your-sites-markup-doesnt-list-the-areas-you-serve",
+      "title": "Your site's markup doesn't list the areas you serve",
+      "since": 1
+    },
+    {
+      "id": "your-store-locator-hides-your-stores-from-search-engines",
+      "title": "Your store locator hides your stores from search engines",
+      "since": 1
+    },
+    {
+      "id": "your-web-bot-auth-key-directory-cant-be-used-to-verify-your-bot",
+      "title": "Your Web Bot Auth key directory can't be used to verify your bot",
+      "since": 1
+    }
+  ],
+  "retired": []
+}

@@ -22,7 +22,7 @@ test("the app can be installed and offers push on the alerts page", async ({ pag
     .toBe(true);
 
   await page.goto("/beta/settings/notifications");
-  await expect(page.getByRole("switch", { name: "Email updates" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Site alerts and audit results" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Push notifications" })).toHaveCount(0);
 });
 

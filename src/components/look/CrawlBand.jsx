@@ -1,4 +1,5 @@
 import { MAP_STATES } from "../../lib/map-states.js";
+import { perSquareLabel } from "../../lib/crawl-band.js";
 import { Link } from "../../lib/router.jsx";
 
 const cellState = (key) => (key === "clean" ? "fine" : key);
@@ -41,7 +42,7 @@ export function CrawlBandRows({
           const body = (
             <>
               <span className="nl-band-name" title={row.label}>
-                {row.label}
+                <span className="nl-host-cell">{row.label}</span>
                 {row.sub && <small className="nl-band-sub">{row.sub}</small>}
               </span>
               {row.visual || <CrawlBand cells={row.cells || []} />}
@@ -78,7 +79,7 @@ export function CrawlBandRows({
 export function CrawlBandKey({ per, states, note }) {
   return (
     <p className="nl-band-key">
-      <span>{note || (per === 1 ? "1 page a square" : `${per} pages a square`)}</span>
+      <span>{note || perSquareLabel(per)}</span>
       {MAP_STATES.filter((state) => !states || states.includes(cellState(state.key))).map((state) => (
         <span key={state.key}>
           <i aria-hidden="true" data-state={cellState(state.key)} />

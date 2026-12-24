@@ -942,7 +942,7 @@ test("emails agree with themselves: counts, dates, plurals, labels and links", a
   assert.equal(weeklyThree.subject, "This week's three fixes for acme.dev");
   assert.equal(weekly.subject, "This week's fix for your site");
   assert.doesNotMatch(weeklyThree.text, /counts as an audit email/);
-  assert.match(weeklyThree.text, /^Turn off audit emails to stop these: u$/m);
+  assert.match(weeklyThree.text, /^Stop tips and offers like this: u$/m);
   const team = await en(BUILDS.teamDueMessage[0]);
   assert.match(team.text, /^- Fix it · due 1 Dec 2026$/m);
   assert.doesNotMatch(team.html, /class="sfk-bad" style="color:#b42318;font-size:12px;font-weight:650;letter-spacing/);

@@ -46,7 +46,7 @@ export default function IpAllowlistPanel() {
   });
 
   if (allowlist.isPending) return <SkeletonRows rows={1} label="Loading allowed networks" />;
-  if (allowlist.isError) return <LoadError message={allowlist.error?.message} onRetry={() => allowlist.refetch()} />;
+  if (allowlist.isError) return <LoadError error={allowlist.error} onRetry={() => allowlist.refetch()} />;
 
   const dirty = draft !== null && draft.trim() !== saved.join("\n");
   const addMine = () => {

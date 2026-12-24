@@ -11,6 +11,7 @@ import {
   preferencesForToken,
   setAuditEmails,
   setLostLinkEmails,
+  setMarketingEmails,
   setNewLinkEmails,
   setTeamDueEmails
 } from "../lib/audit-emails.js";
@@ -22,6 +23,7 @@ import { publicAssetHead, siteFooter, siteHeader } from "./pages.js";
 
 const EmailPreferencesBody = body({
   auditEmails: z.boolean().optional(),
+  marketingEmails: z.boolean().optional(),
   teamDueEmails: z.boolean().optional(),
   lostLinkEmails: z.boolean().optional(),
   newLinkEmails: z.boolean().optional(),
@@ -38,6 +40,7 @@ async function preferencesView(env, access) {
   return {
     ok: true,
     auditEmails: access.memberEmail ? null : own ? own.auditEmails : false,
+    marketingEmails: mine ? mine.marketingEmails : false,
     teamDueEmails: mine ? mine.teamDueEmails : false,
     lostLinkEmails: access.memberEmail ? null : own ? own.lostLinkEmails : false,
     newLinkEmails: access.memberEmail ? null : own ? own.newLinkEmails : false,
@@ -57,14 +60,23 @@ async function saveEmailPreferences(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   const parsed = await parseJsonBody(request, EmailPreferencesBody);
   if (parsed.error) return json(parsed.error, 400);
-  const { auditEmails, teamDueEmails, lostLinkEmails, newLinkEmails, newLinkScope } = parsed.data;
+  const { auditEmails, marketingEmails, teamDueEmails, lostLinkEmails, newLinkEmails, newLinkScope } = parsed.data;
   const newLinks = newLinkEmails !== undefined || newLinkScope !== undefined;
-  if (auditEmails === undefined && teamDueEmails === undefined && lostLinkEmails === undefined && !newLinks)
+  if (
+    auditEmails === undefined &&
+    marketingEmails === undefined &&
+    teamDueEmails === undefined &&
+    lostLinkEmails === undefined &&
+    !newLinks
+  )
     return json({ error: "Pick a setting to change." }, 400);
   if ((auditEmails !== undefined || lostLinkEmails !== undefined || newLinks) && access.memberEmail)
     return json({ error: "Only the workspace owner can change this workspace's audit emails." }, 403);
   const saved = [
     auditEmails === undefined ? true : await setAuditEmails(env, access.ownerEmail, auditEmails),
+    marketingEmails === undefined
+      ? true
+      : await setMarketingEmails(env, access.userEmail || access.ownerEmail, marketingEmails),
     teamDueEmails === undefined
       ? true
       : await setTeamDueEmails(env, access.userEmail || access.ownerEmail, teamDueEmails),
@@ -188,11 +200,16 @@ const notFoundPage = (origin) =>
     unsubscribePageHtml(origin, {
       title: "This link doesn’t work",
       message:
-        "The unsubscribe link is out of date or was copied incompletely. You can turn audit emails off from the Alerts page in the app.",
+        "The unsubscribe link is out of date or was copied incompletely. You can choose which emails you get under Notifications in the app.",
       action: `<div class="links"><a class="btn btn-primary" href="${origin}/beta/settings/notifications">Open email settings</a></div>`
     }),
     404
   );
+
+const settingsLink = (origin, label) =>
+  `<div class="links"><a class="btn btn-secondary" href="${origin}/beta/settings/notifications">${label}</a></div>`;
+
+const ALWAYS_ARRIVE = "Sign-in links, receipts and billing notices always arrive.";
 
 async function showUnsubscribe(request, env) {
   const url = new URL(request.url);
@@ -205,16 +222,16 @@ async function showUnsubscribe(request, env) {
     return htmlResponse(
       unsubscribePageHtml(origin, {
         title: "You’re already unsubscribed",
-        message: `${who} doesn’t get audit emails. Sign-in links and receipts still arrive.`,
-        action: `<div class="links"><a class="btn btn-secondary" href="${origin}/beta/settings/notifications">Turn them back on</a></div>`
+        message: `${who} doesn’t get site alerts or audit results by email. ${ALWAYS_ARRIVE}`,
+        action: settingsLink(origin, "Turn them back on")
       })
     );
   }
   return htmlResponse(
     unsubscribePageHtml(origin, {
-      title: "Stop audit emails?",
-      message: `${who} will stop getting “report ready”, weekly check and weekly task emails, and email alerts when a site goes down, a domain or certificate is about to expire, a key page changes, traffic drops, a crawler stops visiting or a connection breaks. Checks keep running, and the results stay in the app.`,
-      action: `<form method="post" action="${escapeHtml(url.pathname)}"><button class="btn btn-primary" type="submit">Stop audit emails</button></form>`
+      title: "Stop site alerts and audit results?",
+      message: `${who} will stop getting email alerts when a site goes down, a domain or certificate is about to expire, a key page changes, traffic drops, a crawler stops visiting or a connection breaks, and “report ready” and weekly check emails. Checks keep running, and the results stay in the app. Tips and offers are a separate setting. ${ALWAYS_ARRIVE}`,
+      action: `<form method="post" action="${escapeHtml(url.pathname)}"><button class="btn btn-primary" type="submit">Stop site alerts</button></form>`
     })
   );
 }
@@ -229,8 +246,47 @@ async function confirmUnsubscribe(request, env) {
   return htmlResponse(
     unsubscribePageHtml(origin, {
       title: "You’re unsubscribed",
-      message: `${escapeHtml(maskEmail(preferences.ownerEmail))} won’t get audit emails anymore. Sign-in links and receipts still arrive. Changed your mind? Turn them back on from the Alerts page.`,
-      action: `<div class="links"><a class="btn btn-secondary" href="${origin}/beta/settings/notifications">Email settings</a></div>`
+      message: `${escapeHtml(maskEmail(preferences.ownerEmail))} won’t get site alerts or audit results by email anymore. ${ALWAYS_ARRIVE} Changed your mind? Turn them back on under Notifications in the app.`,
+      action: settingsLink(origin, "Email settings")
+    })
+  );
+}
+
+const marketingToken = (request) => new URL(request.url).pathname.split("/").at(-2) || "";
+
+async function showMarketingUnsubscribe(request, env) {
+  const url = new URL(request.url);
+  const preferences = await preferencesForToken(env, marketingToken(request));
+  if (!preferences) return notFoundPage(url.origin);
+  const who = escapeHtml(maskEmail(preferences.ownerEmail));
+  if (!preferences.marketingEmails) {
+    return htmlResponse(
+      unsubscribePageHtml(url.origin, {
+        title: "You’re already unsubscribed",
+        message: `${who} doesn’t get tips and offers. Site alerts and audit results follow their own setting. ${ALWAYS_ARRIVE}`,
+        action: settingsLink(url.origin, "Email settings")
+      })
+    );
+  }
+  return htmlResponse(
+    unsubscribePageHtml(url.origin, {
+      title: "Stop tips and offers?",
+      message: `${who} will stop getting tips and offers: checkout reminders, plan offers, product news, weekly task emails and feedback asks. Site alerts (a site going down, an expiring domain or certificate, a traffic drop) and audit results keep arriving. ${ALWAYS_ARRIVE}`,
+      action: `<form method="post" action="${escapeHtml(url.pathname)}"><button class="btn btn-primary" type="submit">Stop tips and offers</button></form>`
+    })
+  );
+}
+
+async function confirmMarketingUnsubscribe(request, env) {
+  const url = new URL(request.url);
+  const preferences = await preferencesForToken(env, marketingToken(request));
+  if (!preferences) return notFoundPage(url.origin);
+  await setMarketingEmails(env, preferences.ownerEmail, false);
+  return htmlResponse(
+    unsubscribePageHtml(url.origin, {
+      title: "You’re unsubscribed",
+      message: `${escapeHtml(maskEmail(preferences.ownerEmail))} won’t get tips and offers anymore. Site alerts and audit results still arrive, and so do sign-in links, receipts and billing notices. Changed your mind? Turn them back on under Notifications in the app.`,
+      action: settingsLink(url.origin, "Email settings")
     })
   );
 }
@@ -345,12 +401,14 @@ export {
   confirmTeamDueUnsubscribe,
   showTeamDueUnsubscribe,
   confirmUnsubscribe,
+  confirmMarketingUnsubscribe,
   getEmailPreferences,
   maskEmail,
   saveEmailPreferences,
   htmlResponse,
   showClientUnsubscribe,
   showReviewUnsubscribe,
+  showMarketingUnsubscribe,
   showUnsubscribe,
   unsubscribePageHtml
 };

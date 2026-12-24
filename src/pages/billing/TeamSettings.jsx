@@ -100,7 +100,7 @@ export default function TeamSettings() {
         </div>
       </div>
       {team.isPending && <SkeletonRows rows={2} label="Loading teammates" />}
-      {team.isError && <LoadError message={team.error.message} onRetry={() => team.refetch()} />}
+      {team.isError && <LoadError error={team.error} onRetry={() => team.refetch()} />}
       {team.isSuccess && (
         <>
           {members.length ? (
