@@ -42,7 +42,7 @@ import {
   PlatformSeoAuditPanel
 } from "./ImportedDataPanels.jsx";
 import { PerformancePanel, ResourceWaterfallPanel } from "./PerformancePanels.jsx";
-import { FixKitDownload } from "./FixKitPanel.jsx";
+import { FixKitCodeHosts, FixKitDownload } from "./FixKitPanel.jsx";
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "../../lib/queries.js";
 import { FixRequestStatusPanel, RepairProposalPanel, FixQuotePanel } from "./RepairOfferPanels.jsx";
@@ -559,6 +559,7 @@ export function ReportView({
           reportId={report.id}
         />
       </Suspense>
+      {newLook && <FixKitCodeHosts reportId={report.id} />}
       <Suspense fallback={null}>
         <ReportAssistant reportId={report.id} />
       </Suspense>
@@ -1107,7 +1108,7 @@ export function ReportView({
       <ReportTabs
         aside={(active) => !newLook && active === "problems" && problemFilter}
         newLook={newLook}
-        openFirst={newLook && /[?&]cms(_error)?=/.test(location.search) ? "repair" : ""}
+        openFirst={newLook && /[?&](cms(_error)?|github)=/.test(location.search) ? "repair" : ""}
         reportLabel={report.url ? safeHostnameLabel(report.url) : "Report"}
         selectRef={tabsRef}
         tabs={tabs}
