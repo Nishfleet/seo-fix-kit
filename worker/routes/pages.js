@@ -62,7 +62,7 @@ How buying works: the audit is free and shows a site's score and how many proble
 - [${origin}/ai-answer-readiness](https://seofixkit.com/ai-answer-readiness): Proof-derived AI Answer Readiness from rendered content, schema, links, sitemap context, and optional llms.txt. Citation tracking across AI engines is a separate Pro and Agency Workspace feature.
 - [${origin}/shopify-seo-audit](https://seofixkit.com/shopify-seo-audit): SEO audit for Shopify stores, with problem counts from a ${SHOPIFY_AUDIT_SAMPLE.completed}-store sample of public Shopify stores audited on ${SHOPIFY_AUDIT_SAMPLE.auditDate}. Counts only; no store is named.
 - [${origin}/support](https://seofixkit.com/support): Support and contact page.
-- [${origin}/agencies](https://seofixkit.com/agencies): Agency Workspace: white-label client reports, client sites, team seats and the lead-capture audit widget.
+- [${origin}/agencies](https://seofixkit.com/agencies): Finished SEO fixes for agencies: fixes written into each client's SEO plugin and rerun to prove them, plus white-label client reports, client sites, team seats and the lead-capture audit widget.
 - [${origin}/security](https://seofixkit.com/security): Security and trust: sign-in, encrypted tokens, site verification, how we build and scan the code, compliance, incident response, a security questionnaire (CSV at /security/questionnaire.csv) and vulnerability reporting.
 - [${origin}/accessibility](https://seofixkit.com/accessibility): Accessibility statement: WCAG 2.2 AA target, automated axe checks, known gaps and how to report a barrier.
 - [${origin}/press](https://seofixkit.com/press): Press kit: description, facts, logos and contact.
@@ -339,10 +339,10 @@ const PAGE_CTAS = [
   [
     /^\/agencies$/,
     {
-      title: "Send your first client report.",
-      text: "Audit a client site free, then put your name on the report and on the rerun that proves each fix.",
-      primary: SIGN_UP,
-      secondary: { href: "/check", label: "Check a client page" }
+      title: "Get one client site fixed free.",
+      text: "For the first 10 agencies, we fix one client site free. Tell us the site and we reply by email.",
+      primary: { href: "/agencies#free-fix", label: "Get one client site fixed free" },
+      secondary: null
     }
   ],
   [
