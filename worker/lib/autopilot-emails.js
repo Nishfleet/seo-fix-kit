@@ -27,9 +27,10 @@ function keptLine(key, pageUrl, t) {
 }
 
 export function buildAutopilotEmail(
-  { site, applied, kept, rolledBack, leftChanged = 0, unfinished = false, detail, paused, reportUrl },
+  { site, applied, kept, rolledBack, leftChanged = 0, unfinished = false, staged = 0, detail, paused, reportUrl },
   { unsubscribeUrl, t = same }
 ) {
+  if (staged) return stagedEmail({ site, staged, reportUrl }, { unsubscribeUrl, t });
   if (unfinished) return unfinishedEmail({ site, applied, leftChanged, detail, reportUrl }, { unsubscribeUrl, t });
   const subject = paused
     ? t(`Autopilot is paused on ${site}`)
@@ -132,5 +133,27 @@ function unfinishedEmail({ site, applied, leftChanged, detail, reportUrl }, { un
     why,
     `${stop}: ${unsubscribeUrl}`
   ].join("\n");
+  return { subject, html, text, preheader: summary, tag: "autopilot" };
+}
+
+function stagedEmail({ site, staged, reportUrl }, { unsubscribeUrl, t }) {
+  const subject =
+    staged === 1 ? t(`1 fix is ready to approve on ${site}`) : t(`${staged} fixes are ready to approve on ${site}`);
+  const summary = t(
+    "Autopilot found these in your latest audit and hasn't changed anything yet. Open the report to see each change before and after, then approve or dismiss them."
+  );
+  const why = t(
+    `You get this because Autopilot asks before changing ${site}. Approved changes are checked live and can be undone from the report.`
+  );
+  const cta = t("Review and approve");
+  const stop = t("Stop audit emails");
+  const html = [
+    emailEyebrow(t("Autopilot"), "accent"),
+    emailHeading(subject),
+    emailText(summary),
+    emailButton(reportUrl, cta, t),
+    emailFootnote(why, { unsubscribeUrl, unsubscribeLabel: stop })
+  ].join("");
+  const text = [subject, "", summary, "", `${cta}: ${reportUrl}`, "", why, `${stop}: ${unsubscribeUrl}`].join("\n");
   return { subject, html, text, preheader: summary, tag: "autopilot" };
 }

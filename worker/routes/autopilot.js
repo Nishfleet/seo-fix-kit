@@ -65,6 +65,7 @@ function publicSettings(row) {
         publish: Boolean(row.publish),
         kinds: cleanKinds(parseJson(row.kinds_json, [])),
         maxChanges: row.max_changes,
+        askFirst: Boolean(row.ask_first),
         pausedReason: row.paused_reason || "",
         lastRunAt: row.last_run_at || ""
       }
@@ -83,13 +84,16 @@ export async function autopilotSettings(request, env, params) {
     const resolved = enabled ? await connectionForReport(env, context, String(body.connectionId || "")) : null;
     if (resolved?.response) return resolved.response;
     const now = new Date().toISOString();
+    const askFirst = typeof body.askFirst === "boolean" ? (body.askFirst ? 1 : 0) : null;
     const maxChanges = Math.max(1, Math.min(AUTOPILOT_MAX_CHANGES, Number(body.maxChanges) || AUTOPILOT_MAX_CHANGES));
     await env.WAITLIST_DB.prepare(
       `INSERT INTO autopilot_sites (owner_email, site_host, connection_id, enabled, publish, kinds_json, max_changes,
-        paused_reason, last_report_at, last_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?)
+        ask_first, paused_reason, last_report_at, last_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL,
+        NULL, NULL, ?, ?)
         ON CONFLICT(owner_email, site_host) DO UPDATE SET connection_id = COALESCE(excluded.connection_id,
         autopilot_sites.connection_id), enabled = excluded.enabled, publish = excluded.publish, kinds_json =
-        excluded.kinds_json, max_changes = excluded.max_changes, paused_reason = NULL, updated_at = excluded.updated_at`
+        excluded.kinds_json, max_changes = excluded.max_changes, ask_first = COALESCE(?, autopilot_sites.ask_first), paused_reason = NULL,
+        updated_at = excluded.updated_at`
     )
       .bind(
         ownerEmail,
@@ -99,13 +103,23 @@ export async function autopilotSettings(request, env, params) {
         body.publish === false ? 0 : 1,
         JSON.stringify(cleanKinds(body.kinds)),
         maxChanges,
+        askFirst ?? 1,
         now,
-        now
+        now,
+        askFirst
       )
       .run();
+    if (!enabled) await expireStaged(env, ownerEmail, context.siteHost);
   }
+  return settingsView(env, context);
+}
+
+async function settingsView(env, context, extra = {}) {
+  const { ownerEmail } = context.access;
   const included = await hasSubscriptionPlan(env, ownerEmail, context.access);
   return jsonNoStore({
+    ...extra,
+    canDecide: context.access.teamRole !== "viewer",
     ok: true,
     included,
     ...(included ? {} : { planMessage: PLAN_MESSAGE }),
@@ -114,6 +128,157 @@ export async function autopilotSettings(request, env, params) {
     settings: publicSettings(await settingsFor(env, ownerEmail, context.siteHost)),
     runs: await runsFor(env, ownerEmail, context.siteHost)
   });
+}
+
+const STAGED_GONE =
+  "These fixes aren't waiting any more: they were approved, dismissed or replaced by a newer audit's.";
+
+async function stagedRun(env, context, runId) {
+  return env.WAITLIST_DB.prepare(
+    `SELECT * FROM autopilot_runs WHERE id = ? AND owner_email = ? AND site_host = ? AND status = 'awaiting_approval'`
+  )
+    .bind(runId, context.access.ownerEmail, context.siteHost)
+    .first();
+}
+
+/** @description Moves a staged run out of awaiting_approval once, so a double click or a second tab can't apply it twice. `decision` (who decided and when) is merged into the run's detail. */
+async function claimStaged(env, runId, status, decision = null) {
+  const claimed = await env.WAITLIST_DB.prepare(
+    `UPDATE autopilot_runs SET status = ?, detail_json = CASE WHEN ? IS NULL THEN detail_json ELSE json_patch(detail_json,
+      ?) END WHERE id = ? AND status = 'awaiting_approval'`
+  )
+    .bind(status, decision && JSON.stringify(decision), decision && JSON.stringify(decision), runId)
+    .run();
+  return Boolean(claimed.meta?.changes);
+}
+
+/** @description Puts an approved run back to waiting when the approval changed nothing on the site, so the owner's yes isn't lost. */
+async function unclaimStaged(env, runId, note) {
+  await env.WAITLIST_DB.prepare(
+    `UPDATE autopilot_runs SET status = 'awaiting_approval', detail_json = json_patch(detail_json, ?) WHERE id = ? AND
+      status = 'approved'`
+  )
+    .bind(JSON.stringify({ approvedBy: null, approvedAt: null, lastTry: note }), runId)
+    .run();
+}
+
+const decidedBy = (access) => access.memberEmail || access.ownerEmail;
+
+const AUTOPILOT_OFF =
+  "Autopilot is off or paused for this site, so these fixes can't be applied. Turn it on again, and the next audit stages fresh ones.";
+
+/** @description Staged fixes stop being approvable once Autopilot is turned off or pauses itself. */
+async function expireStaged(env, ownerEmail, siteHost) {
+  await env.WAITLIST_DB.prepare(
+    `UPDATE autopilot_runs SET status = 'expired' WHERE owner_email = ? AND site_host = ? AND status = 'awaiting_approval'`
+  )
+    .bind(ownerEmail, siteHost)
+    .run();
+}
+
+/** @param {Request} request POST /api/reports/:id/autopilot/runs/:runId/dismiss: drops staged fixes without touching the site. */
+export async function dismissAutopilotRun(request, env, params) {
+  const context = await reportContext(request, env, params.id);
+  if (context.response) return context.response;
+  const run = await stagedRun(env, context, params.runId);
+  const decision = { dismissedBy: decidedBy(context.access), dismissedAt: new Date().toISOString() };
+  if (!run || !(await claimStaged(env, run.id, "dismissed", decision)))
+    return jsonNoStore({ error: STAGED_GONE, code: "AUTOPILOT_NOT_STAGED" }, 409);
+  return settingsView(env, context, { dismissed: parseJson(run.detail_json, {}).staged?.length || 0 });
+}
+
+/** @param {Request} request POST /api/reports/:id/autopilot/runs/:runId/approve: applies the staged fixes the owner previewed, through the same write, live check and undo path as an automatic run. A page edited since staging is left alone. */
+export async function approveAutopilotRun(request, env, params) {
+  const context = await reportContext(request, env, params.id);
+  if (context.response) return context.response;
+  const { ownerEmail } = context.access;
+  if (!(await hasSubscriptionPlan(env, ownerEmail, context.access)))
+    return jsonNoStore({ error: PLAN_MESSAGE, code: "PAID_FEATURE_LOCKED" }, 402);
+  const settings = await settingsFor(env, ownerEmail, context.siteHost);
+  const run = await stagedRun(env, context, params.runId);
+  if (!run || !settings) return jsonNoStore({ error: STAGED_GONE, code: "AUTOPILOT_NOT_STAGED" }, 409);
+  if (!settings.enabled || settings.paused_reason) {
+    await expireStaged(env, ownerEmail, context.siteHost);
+    return jsonNoStore({ error: AUTOPILOT_OFF, code: "AUTOPILOT_OFF" }, 409);
+  }
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT id, url, report_json, owner_email, target_host, created_at FROM audit_reports WHERE id = ? AND owner_email = ?
+      LIMIT 1`
+  )
+    .bind(run.report_id, ownerEmail)
+    .first();
+  const hydrated = row ? await hydrateReportRow(env, row) : null;
+  const report = parseJson(hydrated?.report_json, null);
+  if (!report) {
+    await claimStaged(env, run.id, "expired");
+    return jsonNoStore(
+      { error: "The audit these fixes came from has expired, so nothing was changed.", code: "AUTOPILOT_NOT_STAGED" },
+      409
+    );
+  }
+  const runContext = {
+    access: { ownerEmail, accessMode: "autopilot" },
+    report,
+    row: hydrated,
+    reportId: hydrated.id,
+    siteHost: context.siteHost
+  };
+  const resolved = await connectionForReport(env, runContext, settings.connection_id);
+  if (resolved.response) return resolved.response;
+  const decision = { approvedBy: decidedBy(context.access), approvedAt: new Date().toISOString() };
+  if (!(await claimStaged(env, run.id, "approved", decision)))
+    return jsonNoStore({ error: STAGED_GONE, code: "AUTOPILOT_NOT_STAGED" }, 409);
+  const staged = parseJson(run.detail_json, {}).staged || [];
+  const picks = staged.map(({ pageUrl, key, before, after, issueIds }) => ({
+    pageUrl,
+    key,
+    value: after,
+    before,
+    issueIds: issueIds || []
+  }));
+  const now = new Date().toISOString();
+  const touch = (paused) =>
+    env.WAITLIST_DB.prepare(
+      `UPDATE autopilot_sites SET last_run_at = ?, paused_reason = COALESCE(?, paused_reason), enabled = CASE WHEN ? IS
+        NULL THEN enabled ELSE 0 END, updated_at = ? WHERE owner_email = ? AND site_host = ?`
+    )
+      .bind(now, paused, paused, now, ownerEmail, context.siteHost)
+      .run();
+  let outcome;
+  try {
+    outcome = await applyPicks(env, settings, {
+      context: runContext,
+      connection: resolved.connection,
+      adapter: resolved.adapter,
+      picks,
+      skipped: 0,
+      mark: (paused = null) => touch(paused),
+      retryLater: () => touch(null)
+    });
+  } catch (error) {
+    await recordRun(
+      env,
+      settings,
+      runContext.reportId,
+      "failed",
+      {},
+      { error: String(error?.message || error).slice(0, 300) }
+    );
+    outcome = { status: "failed", error: String(error?.message || error).slice(0, 300) };
+  }
+  const changedNothing =
+    ["rate_limited", "publish_held"].includes(outcome.status) || (outcome.status === "failed" && !outcome.changedSince);
+  if (changedNothing) {
+    const note =
+      outcome.status === "rate_limited"
+        ? `${resolved.adapter.label}'s API limit was reached, so nothing was changed. Your fixes are still waiting: approve them again in a few minutes.`
+        : outcome.status === "publish_held"
+          ? `Nothing was changed: your ${resolved.adapter.label} site has other unpublished changes. Publish or discard them, then approve again.`
+          : `Nothing was changed${outcome.error ? ` (${outcome.error})` : ""}. Your fixes are still waiting: try again.`;
+    await unclaimStaged(env, run.id, note);
+    return jsonNoStore({ error: note, code: "AUTOPILOT_APPROVAL_NOT_APPLIED", approved: outcome }, 409);
+  }
+  return settingsView(env, context, { approved: { ...outcome, count: picks.length } });
 }
 
 async function latestReport(env, ownerEmail, siteHost, after) {
@@ -131,12 +296,13 @@ async function latestReport(env, ownerEmail, siteHost, after) {
 
 async function recordRun(env, settings, reportId, status, counts, detail) {
   const now = new Date().toISOString();
+  const id = crypto.randomUUID();
   await env.WAITLIST_DB.prepare(
     `INSERT INTO autopilot_runs (id, owner_email, site_host, report_id, application_id, status, applied, kept,
       rolled_back, detail_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
-      crypto.randomUUID(),
+      id,
       settings.owner_email,
       settings.site_host,
       reportId,
@@ -149,6 +315,25 @@ async function recordRun(env, settings, reportId, status, counts, detail) {
       now
     )
     .run();
+  return id;
+}
+
+/** @description Saves the picked fixes as one run waiting for the owner's yes, replacing any older staged run: a newer audit's fixes supersede it. Writes nothing to the CMS. */
+async function stageForApproval(env, settings, reportId, picks, skipped) {
+  await env.WAITLIST_DB.prepare(
+    `UPDATE autopilot_runs SET status = 'expired' WHERE owner_email = ? AND site_host = ? AND status = 'awaiting_approval'`
+  )
+    .bind(settings.owner_email, settings.site_host)
+    .run();
+  const staged = picks.map(({ pageUrl, key, before, value, issueIds }) => ({
+    pageUrl,
+    key,
+    before: before ?? null,
+    after: value,
+    issueIds
+  }));
+  await recordRun(env, settings, reportId, "awaiting_approval", {}, { staged, skipped });
+  return staged.length;
 }
 
 export async function runAutopilotSite(env, settings) {
@@ -209,6 +394,18 @@ export async function runAutopilotSite(env, settings) {
     await mark();
     return { status: "nothing" };
   }
+  if (settings.ask_first) {
+    const staged = await stageForApproval(env, settings, context.reportId, picks, skipped.length);
+    await mark();
+    await sendAutopilotEmail(env, settings, { staged, reportId: context.reportId });
+    return { status: "awaiting_approval", staged };
+  }
+  return applyPicks(env, settings, { context, connection, adapter, picks, skipped: skipped.length, mark, retryLater });
+}
+
+/** @description Writes the picked fixes, checks each on the live page, undoes what didn't show and reports back. Shared by a run that applies straight away and an approved staged run. */
+async function applyPicks(env, settings, { context, connection, adapter, picks, skipped, mark, retryLater }) {
+  const now = new Date().toISOString();
   const ops = picks.map(({ pageUrl, key, value, issueIds }) => ({ pageUrl, key, value, issueIds }));
   let applied;
   try {
@@ -231,7 +428,7 @@ export async function runAutopilotSite(env, settings) {
       { error: String(error?.message || error).slice(0, 300) }
     );
     await mark();
-    return { status: "failed" };
+    return { status: "failed", error: String(error?.message || error).slice(0, 300) };
   }
   const { result, applicationId } = applied;
   if (result.rateLimited && (result.rolledBack || !result.changes)) {
@@ -280,11 +477,18 @@ export async function runAutopilotSite(env, settings) {
       result.noop ? "nothing" : "failed",
       { applicationId },
       {
-        error: result.error || ""
+        error:
+          result.code === "CMS_CHANGED_SINCE_PREVIEW"
+            ? "A page changed in your CMS after Autopilot picked these fixes, so nothing was changed. The next audit picks fresh ones."
+            : result.error || ""
       }
     );
     await mark();
-    return { status: result.noop ? "nothing" : "failed" };
+    return {
+      status: result.noop ? "nothing" : "failed",
+      ...(result.code === "CMS_CHANGED_SINCE_PREVIEW" && { changedSince: true }),
+      ...(!result.noop && { error: result.error || "" })
+    };
   }
   const changes = result.changes || [];
   const verify = await verifyLive(fetchLiveHtml, changes, { redirectTarget: siteRedirectTarget });
@@ -364,7 +568,7 @@ export async function runAutopilotSite(env, settings) {
     rolledBack: undone.map(({ pageUrl, key, after }) => ({ pageUrl, key, after })),
     ...(leftChanged && { leftChanged: stillLive.map(({ pageUrl, key, after }) => ({ pageUrl, key, after })) }),
     ...(publishHeld && { publishHeld }),
-    skipped: skipped.length
+    skipped
   };
   await recordRun(env, settings, context.reportId, failed.length ? "partly_kept" : "kept", counts, detail);
   const pause = shouldPause({ ...counts, rolledBack: failed.length }) ? AUTOPILOT_PAUSED : null;

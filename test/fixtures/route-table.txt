@@ -771,6 +771,8 @@ POST /api/reports/:id/ai-fixes/review <- /* > /* > /* > /* > /* > /* > /* > /* >
 POST /api/reports/:id/ai-fixes/schema-from-url <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/reports/:id/ai-fixes/schema-from-url
 POST /api/reports/:id/amazon-search/check <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > /api/reports/:id/amazon-search/* > POST /api/reports/:id/amazon-search/check
 POST /api/reports/:id/assistant <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/reports/:id/assistant
+POST /api/reports/:id/autopilot/runs/:runId/approve <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/reports/:id/autopilot/runs/:runId/approve
+POST /api/reports/:id/autopilot/runs/:runId/dismiss <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/reports/:id/autopilot/runs/:runId/dismiss
 POST /api/reports/:id/backlink-depth <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > /api/reports/:id/backlink-depth > POST /api/reports/:id/backlink-depth
 POST /api/reports/:id/badge <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/reports/:id/badge
 POST /api/reports/:id/bing-ai-performance <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > /api/reports/:id/bing-ai-performance > POST /api/reports/:id/bing-ai-performance

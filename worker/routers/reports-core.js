@@ -85,7 +85,9 @@ const ROUTES = [
     lazy(load_repair_agent, "getRepairActionImplementationPack")
   ],
   ["get", "/api/reports/:id/autopilot", paramRoute, lazy(load_autopilot, "autopilotSettings")],
-  ["put", "/api/reports/:id/autopilot", paramRoute, lazy(load_autopilot, "autopilotSettings")]
+  ["put", "/api/reports/:id/autopilot", paramRoute, lazy(load_autopilot, "autopilotSettings")],
+  ["post", "/api/reports/:id/autopilot/runs/:runId/approve", paramRoute, lazy(load_autopilot, "approveAutopilotRun")],
+  ["post", "/api/reports/:id/autopilot/runs/:runId/dismiss", paramRoute, lazy(load_autopilot, "dismissAutopilotRun")]
 ];
 
 export function register(app) {

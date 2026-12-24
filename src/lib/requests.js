@@ -636,6 +636,15 @@ export const loadAutopilot = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/autopilot`, { fallbackError: "Autopilot settings didn’t load. Try again." });
 export const saveAutopilot = async (reportId, body) =>
   send("PUT", `/api/reports/${enc(reportId)}/autopilot`, body, "Autopilot didn’t save. Try again.");
+export const decideAutopilotRun = async (reportId, runId, decision) =>
+  send(
+    "POST",
+    `/api/reports/${enc(reportId)}/autopilot/runs/${enc(runId)}/${decision === "approve" ? "approve" : "dismiss"}`,
+    {},
+    decision === "approve"
+      ? "The fixes didn’t go through. Nothing was changed. Try again."
+      : "That didn’t save. Try again."
+  );
 export const loadAiFixes = async (reportId) =>
   apiFetch(`/api/reports/${enc(reportId)}/ai-fixes`, { fallbackError: "AI-written fixes didn’t load. Try again." });
 export const aiFixAction = async (reportId, action, body = {}) =>
