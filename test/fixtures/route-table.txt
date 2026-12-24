@@ -304,6 +304,7 @@ GET /check <- /* > /* > /* > /* > /* > /* > /* > /* > /check > /* > GET /check
 GET /checks <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /checks
 GET /checks.json <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /checks.json
 GET /checks.md <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /checks.md
+GET /contact <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /contact
 GET /dashboard <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /dashboard
 GET /de <- /* > /* > /* > /* > /* > /* > /* > /* > GET /de > /*
 GET /de/ <- /* > /* > /* > /* > /* > /* > /* > /* > GET /de/ > /*

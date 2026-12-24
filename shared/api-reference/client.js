@@ -2,6 +2,7 @@ import { LANGUAGES, requestFromCurl, requestSnippet } from "./snippets.js";
 
 const STORAGE_KEY = "seofixkit.api-language";
 const PHONE = "(max-width: 760px)";
+const CODE_BESIDE = "(min-width: 1200px)";
 
 const readLanguage = () => {
   try {
@@ -186,6 +187,17 @@ function followSections() {
   mark();
 }
 
+function examplesBeside() {
+  const folds = document.querySelectorAll("main details.api-examples");
+  if (!folds.length) return;
+  const wide = window.matchMedia(CODE_BESIDE);
+  const fit = () => {
+    for (const fold of folds) fold.open = wide.matches;
+  };
+  fit();
+  wide.addEventListener("change", fit);
+}
+
 function enhance() {
   const views = [];
   const known = new Set(LANGUAGES.map(({ id }) => id));
@@ -205,6 +217,7 @@ function enhance() {
   document.querySelectorAll("main .code-wrap").forEach(addCopyButton);
   if (window.matchMedia(PHONE).matches)
     for (const fold of document.querySelectorAll("main details.api-fold")) fold.open = false;
+  examplesBeside();
   followHash();
   followSections();
 }

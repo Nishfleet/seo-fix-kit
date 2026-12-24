@@ -62,11 +62,6 @@ const itemListLd = (origin, name, items) => ({
 const card = (origin, href, title, text, tag = "", tagClass = "") =>
   `<a class="card growth-card" href="${origin}${href}">${tag ? `<span class="growth-tag${tagClass}">${esc(tag)}</span>` : ""}<h3>${esc(title)}</h3><p>${esc(text)}</p></a>`;
 
-const matters = (term) => {
-  const words = shortTerm(term);
-  return / and /.test(words) || (/[a-z]s$/.test(words) && !/(ss|us|is)$/.test(words)) ? "matter" : "matters";
-};
-
 const list = (items) => items.map((item) => `<li>${esc(item)}</li>`).join("");
 
 const integrationRows = (origin, items) =>
@@ -297,11 +292,11 @@ export function glossaryTermHtml(origin, slug) {
     breadcrumbs: crumbs(origin, trail),
     body: `
       <section class="growth-section">
-        <h2>Why ${esc(lowerFirst(shortTerm(entry.term)))} ${matters(entry.term)}</h2>
+        <h2>Why it matters</h2>
         <p>${esc(entry.why)}</p>
       </section>
       <section class="growth-section">
-        <h2>How to get ${esc(lowerFirst(shortTerm(entry.term)))} right</h2>
+        <h2>How to get it right</h2>
         <p>${esc(`To get ${lowerFirst(shortTerm(entry.term))} right, ${lowerFirst(entry.fix)}`)}</p>
         <p>The <a href="${origin}/check">free page check</a> loads a page in a real browser and flags this and every related problem, with the fix.</p>
         ${checks.length ? `<p>${checks.map(([href, label]) => `<a class="link-arrow" href="${origin}${href}">${esc(label)}</a>`).join(" · ")}</p>` : ""}
