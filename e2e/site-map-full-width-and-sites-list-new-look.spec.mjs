@@ -95,7 +95,8 @@ test("a two-check site's Fix next shows points on every row and no trend notes, 
   await page.goto("/beta/sites/pair-gains.example");
   const rows = page.locator(".nl-site-fixes li");
   await expect(rows).toHaveCount(5);
-  for (const row of await rows.all()) await expect(row.locator(".nl-home-gain")).toHaveText(/^\+\d+ points$/);
+  for (const row of await rows.all())
+    await expect(row.locator(".nl-home-gain")).toHaveText(/^\+(1 point|\d{2,} points|[2-9] points)$/);
   await expect(page.locator(".nl-site-fixes .nl-zero")).toHaveCount(0);
   await expect(page.locator(".nl-site-overview .nl-chart")).toHaveCount(0);
   await expect(page.locator(".nl-site-overview .spark-notes-details")).toHaveCount(0);
