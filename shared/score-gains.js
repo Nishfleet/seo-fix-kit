@@ -17,6 +17,7 @@ export function withScoreGains(plan = [], findings = []) {
     counts.set(key, (counts.get(key) || 0) + 1);
     if (!byRule.has(scoreKey(finding))) byRule.set(scoreKey(finding), finding);
   }
+  /** @param {any} item */
   const titled = (item) =>
     findings.find((finding) => finding && finding.title === item.title && counts.has(scoreFindingKey(finding)));
   return plan.map((item) => {
@@ -26,6 +27,12 @@ export function withScoreGains(plan = [], findings = []) {
   });
 }
 
+/** @description The score after the top distinct fixes in the plan, when that beats the current score; otherwise null.
+ * @param {any[]} [plan]
+ * @param {any[]} [findings]
+ * @param {number} [score]
+ * @param {number} [limit]
+ */
 export function projectedScore(plan = [], findings = [], score = scoreFindings(findings), limit = 3) {
   const top = distinctFixes(plan, limit);
   const keys = new Set(top.map((item) => scoreKey(item)));
