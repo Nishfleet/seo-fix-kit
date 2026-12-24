@@ -12,7 +12,6 @@ import { formatDate, formatShortDate, hostKey, safeHostnameLabel } from "../../l
 import { auditScheduleDetail, expiryDetail, keyPageDetail, uptimeDetail } from "../../lib/labels.js";
 import { queryClient, queryKeys } from "../../lib/queries.js";
 import { fetchReport, fetchReportsPage } from "../../lib/requests.js";
-import { CrawlMap } from "./CrawlMap.jsx";
 import { scoreClass } from "../../lib/score-tone.js";
 import { SiteConnections } from "./SiteConnections.jsx";
 import { pagesOf } from "../../lib/crawl-map.js";
@@ -45,6 +44,7 @@ const SiteNoAuditNew = lazy(() => loadSitesNew().then((module) => ({ default: mo
 const SitesListNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SitesListNew })));
 const SiteOverviewNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteOverviewNew })));
 const StaleNoticeNew = lazy(() => loadSitesNew().then((module) => ({ default: module.StaleNotice })));
+const CrawlMap = lazy(() => import("./CrawlMap.jsx").then((module) => ({ default: module.CrawlMap })));
 const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
 const MicrosoftAdsCard = lazy(() =>
   import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
@@ -451,7 +451,11 @@ function SiteOverview({ entry, onRunAudit }) {
       <Suspense fallback={null}>
         <SiteOverviewNew
           crawlMap={
-            pagesNow.length ? <CrawlMap pages={pagesNow} previous={pagesBefore.length ? pagesBefore : null} /> : null
+            pagesNow.length ? (
+              <Suspense fallback={<SkeletonRows rows={3} label="Loading every page" />}>
+                <CrawlMap pages={pagesNow} previous={pagesBefore.length ? pagesBefore : null} />
+              </Suspense>
+            ) : null
           }
           latestPath={latestPath}
           loadingPages={latest.isLoading}
@@ -520,7 +524,9 @@ function SiteOverview({ entry, onRunAudit }) {
       {latest.isLoading ? (
         <SkeletonRows rows={3} label="Loading every page" />
       ) : pages.length ? (
-        <CrawlMap pages={pages} previous={before.length ? before : null} />
+        <Suspense fallback={<SkeletonRows rows={3} label="Loading every page" />}>
+          <CrawlMap pages={pages} previous={before.length ? before : null} />
+        </Suspense>
       ) : null}
     </>
   );
