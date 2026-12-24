@@ -651,6 +651,7 @@ POST /admin/discount-requests/:id/decline <- /* > /* > /* > /* > /* > /* > /* > 
 POST /admin/email-suppressions <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/email-suppressions
 POST /admin/feedback/:token/approve <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/feedback/:token/approve
 POST /admin/invites <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/invites
+POST /admin/ops/test-alert <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/ops/test-alert
 POST /admin/reviewer-access <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/reviewer-access
 POST /admin/roadmap <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/roadmap
 POST /admin/session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/session
