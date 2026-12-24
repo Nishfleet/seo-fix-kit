@@ -1,6 +1,7 @@
 import { escapeHtml } from "../html.js";
 import { DESCRIPTION_PLACEHOLDER, TITLE_PLACEHOLDER, suggestDescription, suggestTitle } from "../snippet-builders.js";
 import { withoutHash } from "../url.js";
+import { RESOURCE_LIMITS } from "./limits.js";
 
 export function landedAddress(page) {
   if (!page) return "";
@@ -111,4 +112,20 @@ export function pathLabel(url, startUrl) {
   const parsed = new URL(url);
   if (parsed.pathname === "/" && (!parsed.search || crawlKey(url) === crawlKey(startUrl))) return "home";
   return parsed.pathname || "page";
+}
+
+export function resourceErrorText(error) {
+  if (!error) return "no response";
+  return /timeout|timed out|aborted/i.test(String(error))
+    ? `no response within ${RESOURCE_LIMITS.timeoutMs / 1000} s`
+    : String(error);
+}
+
+export function formatResourceUrl(value = "") {
+  try {
+    const url = new URL(value);
+    return `${url.hostname}${url.pathname}${url.search}`.replace(/\/$/, url.pathname === "/" ? "/" : "");
+  } catch {
+    return String(value || "unknown");
+  }
 }
