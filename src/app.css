@@ -4054,7 +4054,7 @@
   gap: 12px;
 }
 
-.app-card .app-button:disabled {
+.app-card .app-button:is(:disabled, [aria-disabled="true"]) {
   cursor: not-allowed;
   opacity: 0.5;
 }
@@ -4418,6 +4418,11 @@
 
 .app-card .code-block {
   margin: 0;
+}
+
+/* Headings and status lines that take focus after an action are read out, not operated, so they show no ring. */
+:is(.report-header h1, .form-message)[tabindex="-1"]:focus {
+  outline: none;
 }
 
 .app-main:focus-visible {
@@ -4885,7 +4890,7 @@
   padding: 0 12px;
 }
 
-.report-layout .client-report-card-head button:disabled {
+.report-layout .client-report-card-head button:is(:disabled, [aria-disabled="true"]) {
   color: var(--ink-muted);
   cursor: not-allowed;
   opacity: 0.6;

@@ -22,6 +22,7 @@ const SITE_ROUTES = [
   ["GET", "/consensus"],
   ["GET", "/sentiment"],
   ["GET", "/cited-sources"],
+  ["GET", "/answers.csv"],
   ["POST", "/prompt-volumes", { prompts: ["Best trail shoes"] }],
   ["PATCH", "", { paused: true }],
   ["POST", "/run", {}],

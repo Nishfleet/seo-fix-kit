@@ -740,7 +740,7 @@ ENGINES[AI_MODE_ENGINE] = {
 };
 
 export function judgeEngine(env) {
-  const key = JUDGE_ORDER.find((name) => filled(env, ENGINES[name].keys));
+  const key = JUDGE_ORDER.find((name) => filled(env, ENGINES[name].keys) && !engineHealth.off.has(name));
   return key ? { key, model: cleanText(env[JUDGES[key].modelVar], 80) || JUDGES[key].defaultModel } : null;
 }
 
@@ -920,6 +920,23 @@ export function askEngine(env, engine, prompt, fetcher = safeFetch, context = {}
 
 const ENGINE_ALERT_MIN_FAILED = 5;
 const ENGINE_ALERT_SHARE = 0.25;
+
+/** @description One alert per switched-on engine whose latest AI visibility call failed for no credit or a bad key.
+ * It stays open until a call succeeds, unlike the 24-hour error share, which goes quiet between weekly checks.
+ * @param {any} env
+ * @param {number} [now]
+ * @returns {Promise<Array<{ key: string, line: string }>>} */
+export async function aiEngineUnpaidAlerts(env, now = Date.now()) {
+  resetEngineHealth();
+  const off = await refreshEngineHealth(env, now);
+  const on = new Set(configuredEngines(env, { withOptIn: true }).map((engine) => engine.key));
+  return [...off]
+    .filter(([key]) => on.has(key))
+    .map(([key, failure]) => ({
+      key: `ai-engine-unpaid:${key}`,
+      line: `AI visibility engine ${engineName(key)} can't answer: its last call${failure.at ? ` (${failure.at.slice(0, 10)})` : ""} got HTTP ${failure.status}, ${failure.status === 402 ? "the account is out of credit" : "the key was refused"}. It is left out of public copy, new sites and judging until a call succeeds. ${failure.status === 402 ? "Top up its credit" : "Replace its key"}.`
+    }));
+}
 
 /** @param {{ WAITLIST_DB: any }} env @param {number} [now] @returns {Promise<{ key: string, line: string }[]>} one
  * ops alert per engine whose answers failed on the provider's side for at least a quarter of the last day's questions */

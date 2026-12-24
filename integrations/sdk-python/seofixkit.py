@@ -208,6 +208,11 @@ class SeoFixKit:
         params = params or {}
         return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/topics", body=None, query=None)
 
+    def get_ai_visibility_answers_csv(self, params=None):
+        """Download every AI answer from the last 90 days. GET /v1/ai-visibility/sites/{id}/answers.csv"""
+        params = params or {}
+        return self.request("GET", f"/v1/ai-visibility/sites/{_need(params, 'id')}/answers.csv", body=None, query=None, text=True)
+
     def get_ai_visibility_cited_sources(self, params=None):
         """Sites AI answers cite, ranked by value for money. GET /v1/ai-visibility/sites/{id}/cited-sources"""
         params = params or {}

@@ -103,6 +103,15 @@ export async function linkProfile(env, targetUrl, competitorUrls = []) {
   }
 }
 
+const READY_TIMEOUT_MS = 800;
+
+/** @param {any} env */
+export async function linkGraphReady(env) {
+  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), READY_TIMEOUT_MS));
+  const found = await Promise.race([current(env).catch(() => null), timeout]);
+  return Boolean(found);
+}
+
 export function resetLinkGraphCache() {
   state = { at: 0, manifest: null, index: null, bucket: null };
   shards.clear();

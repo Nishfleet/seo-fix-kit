@@ -76,7 +76,7 @@ test("a remove that needs a second click puts focus on it, and Escape backs out"
   await page.goto("/beta/developers?look=new");
   await page.getByRole("button", { name: "Create API key" }).click();
   await page.getByRole("button", { name: "Create API key" }).click();
-  await expect(page.getByText("Copy this key now.")).toBeVisible();
+  await expect(page.getByText("Copy this API key now. You will not be able to see it again.")).toBeVisible();
   const keys = page.getByRole("table", { name: "API keys" });
   await keys.getByRole("button", { name: "Revoke" }).click();
   const confirm = keys.getByRole("button", { name: /Revoke/ }).first();
