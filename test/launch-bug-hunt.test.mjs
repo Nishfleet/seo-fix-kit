@@ -901,7 +901,8 @@ test("ASVS V3.4.3: a script tag that reaches a page from outside our templates n
 });
 
 test("ASVS V3.4.3: every inline script in our own templates carries the nonce placeholder", () => {
-  const files = ["index.html", ...fs.readdirSync("worker/routes").map((name) => `worker/routes/${name}`)];
+  const routes = fs.readdirSync("worker/routes", { recursive: true }).filter((name) => name.endsWith(".js"));
+  const files = ["index.html", ...routes.map((name) => `worker/routes/${name}`)];
   files.push("shared/white-label-report.js", "shared/public-check/client.js");
   for (const file of files.filter((name) => fs.existsSync(name))) {
     for (const [tag] of fs.readFileSync(file, "utf8").matchAll(/<script\b[^>]*>/gi)) {
