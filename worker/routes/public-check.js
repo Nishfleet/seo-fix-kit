@@ -1,3 +1,4 @@
+import { SIGN_UP_PATH } from "../../shared/site-nav.js";
 import { VERSION, normalizeUrl, publicAuditUrlStatus } from "../../shared/audit-basics.js";
 import { teaserReportsOn } from "../lib/plan-access.js";
 import { teaserSummary } from "../../shared/report-teaser.js";
@@ -606,7 +607,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       ${siteCtaBand(origin, {
         title: "After the check",
         text: "Create a free account to audit up to 1,000 pages and keep each report for 30 days. After you fix something, rerun the audit to confirm it worked.",
-        primary: { href: "/beta", label: "Create a free account" },
+        primary: { href: SIGN_UP_PATH, label: "Create a free account" },
         secondary: null
       })}
     </main>

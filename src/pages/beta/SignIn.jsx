@@ -34,6 +34,9 @@ export function SignIn({
       typeof window !== "undefined" && new URLSearchParams(window.location.search).get("code") === "1" && Boolean(email)
   );
   const [codeOnly, setCodeOnly] = useState(linkSent);
+  const [newAccount] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("new") === "1"
+  );
   const [resendAt, setResendAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [resent, setResent] = useState(false);
@@ -227,6 +230,8 @@ export function SignIn({
                 <>
                   Get your full report for <span translate="no">{checkedSite}</span>
                 </>
+              ) : newAccount ? (
+                "Create your free account"
               ) : (
                 "Sign in to SEO Fix Kit"
               )}
@@ -238,7 +243,9 @@ export function SignIn({
                   ? "We’ll email you a link that opens it."
                   : checkedSite
                     ? "Enter your email. If you’re new, we’ll create a free account, with no password or card, and start the audit as soon as you’re in."
-                    : "Enter your email. If you’re new, we’ll create a free account."}
+                    : newAccount
+                      ? "Enter your email and we’ll send a link that creates it. No password or card. If you already have an account, the link signs you in."
+                      : "Enter your email. If you’re new, we’ll create a free account."}
             </p>
             <form className="signin-form" onSubmit={submit}>
               <label htmlFor="beta-email">Email</label>
@@ -266,7 +273,15 @@ export function SignIn({
                 </>
               )}
               <button className="signin-submit" disabled={busy} type="submit">
-                {busy ? (useCode ? "Signing in…" : "Sending link…") : useCode ? "Sign in" : "Email me a sign-in link"}
+                {busy
+                  ? useCode
+                    ? "Signing in…"
+                    : "Sending link…"
+                  : useCode
+                    ? "Sign in"
+                    : newAccount
+                      ? "Email me a link"
+                      : "Email me a sign-in link"}
               </button>
               <p
                 className={`form-message ${passkey.message || codeState.status === "error" ? "error" : status}`}

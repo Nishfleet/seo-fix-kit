@@ -43,6 +43,9 @@ export const SITE_NAV = [
   { href: "/beta", label: "Sign in", kind: "sign-in" }
 ];
 
+/** @description Where every "Create a free account" link goes: the sign-in page, told to greet a new account. */
+export const SIGN_UP_PATH = "/beta?new=1";
+
 export const SITE_TAGLINE = "The SEO audit that checks its own work.";
 
 export const SITE_FOOTER = [

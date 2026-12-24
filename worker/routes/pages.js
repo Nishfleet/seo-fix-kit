@@ -1,5 +1,5 @@
 import { WEBHOOK_EVENTS } from "../../shared/webhook-events.js";
-import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
+import { SIGN_UP_PATH, SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
 import { SHOPIFY_AUDIT_SAMPLE } from "../../shared/shopify-audit-sample.js";
 import { escapeHtml } from "../../shared/html.js";
 import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
@@ -503,7 +503,7 @@ ${DEMO_REPORT_STYLE}
         title: "Get this report for your own site.",
         text: "Check one page free with no account, or create a free account to audit your whole site.",
         primary: { href: "/check", label: "Check your page free" },
-        secondary: { href: "/beta", label: "Create a free account" }
+        secondary: { href: SIGN_UP_PATH, label: "Create a free account" }
       })}
     </main>
     ${siteFooter(origin)}
