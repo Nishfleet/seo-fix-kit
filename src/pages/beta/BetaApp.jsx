@@ -14,7 +14,7 @@ import { GRID_SIZE, GRID_SPACING_KM } from "../../../shared/local-rank-grid.js";
 import { apiFetch, apiRequest, isAbortError, SIGNED_OUT_EVENT } from "../../api.js";
 import { storageGet, storageRemove, storageSet } from "../../storage.js";
 import { AppShell, PageHeader } from "../../components/AppShell.jsx";
-import { LoadingAuditState, ErrorAuditState } from "../../components/AuditStates.jsx";
+import { AuditFormShape, LoadingAuditState, ErrorAuditState } from "../../components/AuditStates.jsx";
 import { loadErrorText } from "../../lib/load-error.js";
 import { pageStartedAt, reportIdFromPath, readOrCreateFunnelKey } from "../../lib/browser.js";
 import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
@@ -101,6 +101,7 @@ const AiVisibilityPage = lazyRetry(() =>
 );
 
 const REPORT_VIEW_TITLES = { repair: "Repair board", insights: "Insights", share: "Share and white-label" };
+const CLIENT_TABS = ["Clients", "Prospects", "Proposals", "Lead widget"];
 
 const SECTION_TITLES = {
   overview: "Home",
@@ -890,12 +891,22 @@ export function BetaApp() {
 
   if (isBillingRoute)
     return shell(
-      <Suspense fallback={<LoadingAuditState page message="Loading settings…" />}>
+      <Suspense fallback={<LoadingAuditState page message="Loading settings…" shape={{ shape: "settings" }} />}>
         <BillingPortal ownerEmail={ownerEmail} onAccountDeleted={accountDeleted} onSignedOut={signedOutEverywhere} />
       </Suspense>
     );
 
   if (section === "report") {
+    const viewTitle = newLook ? REPORT_VIEW_TITLES[location.hash.slice(1)] : "";
+    const reportLoading = viewTitle ? (
+      <LoadingAuditState
+        page
+        message={`Loading ${viewTitle}…`}
+        shape={{ shape: "view", title: viewTitle, actions: location.hash === "#share" ? 2 : 0 }}
+      />
+    ) : (
+      <LoadingAuditState page message="Loading report…" shape={{ shape: "report" }} />
+    );
     return shell(
       <div className={newLookOn() ? "app-page nl-page" : "app-page"}>
         {!(reportQuery.isError && newLookOn()) && (
@@ -908,7 +919,7 @@ export function BetaApp() {
         )}
         <BreadcrumbSlot.Provider value={crumbSlot}>
           <section className="audit-stage">
-            {reportQuery.isPending && <LoadingAuditState page message="Loading report…" shape="report" />}
+            {reportQuery.isPending && reportLoading}
             {reportQuery.isError && newLookOn() && (
               <Suspense fallback={null}>
                 <ProblemPage
@@ -948,12 +959,12 @@ export function BetaApp() {
               </ErrorAuditState>
             )}
             {report?.teaser && (
-              <Suspense fallback={<LoadingAuditState page message="Loading report…" shape="report" />}>
+              <Suspense fallback={<LoadingAuditState page message="Loading report…" shape={{ shape: "report" }} />}>
                 <TeaserReport report={report} />
               </Suspense>
             )}
             {report && !report.teaser && (
-              <Suspense fallback={<LoadingAuditState page message="Loading report…" shape="report" />}>
+              <Suspense fallback={reportLoading}>
                 <ReportView
                   onRerun={(morePages) => rerunReport(report, morePages)}
                   onSchedule={() => createSchedule(report.url)}
@@ -1011,7 +1022,11 @@ export function BetaApp() {
 
   if (section === "aiVisibility") {
     return shell(
-      <Suspense fallback={<LoadingAuditState page message="Loading AI visibility…" />}>
+      <Suspense
+        fallback={
+          <LoadingAuditState page message="Loading AI visibility…" shape={{ shape: "cards", title: "AI visibility" }} />
+        }
+      >
         <AiVisibilityPage />
       </Suspense>
     );
@@ -1038,7 +1053,15 @@ export function BetaApp() {
 
   if (section === "agency") {
     return shell(
-      <Suspense fallback={<LoadingAuditState page message="Loading clients…" />}>
+      <Suspense
+        fallback={
+          <LoadingAuditState
+            page
+            message="Loading clients…"
+            shape={{ shape: "table", title: "Clients", described: true, tabs: CLIENT_TABS }}
+          />
+        }
+      >
         <AgencyPage />
       </Suspense>
     );
@@ -1086,7 +1109,7 @@ export function BetaApp() {
   const auditBusy = newLook && (auditStatus === "loading" || auditStatus === "done");
   const auditPanel = (
     <>
-      <Suspense fallback={<div className="audit-form-loading" />}>
+      <Suspense fallback={newLook ? <AuditFormShape hidden={auditBusy} /> : <div className="audit-form-loading" />}>
         <AuditForm
           busy={auditBusy}
           fields={{

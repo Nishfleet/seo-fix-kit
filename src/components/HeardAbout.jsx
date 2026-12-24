@@ -2,15 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { apiErrorMessage, apiRequest } from "../api.js";
 import StatusMessage from "../StatusMessage.jsx";
+import { heardAboutQuery } from "../lib/heard-about-query.js";
 import "./heard-about.css";
 
-const QUERY_KEY = ["heard-about"];
-
-async function fetchHeardAbout() {
-  const { response, payload } = await apiRequest("/api/account/heard-about", { credentials: "include" });
-  if (!response.ok) throw new Error(apiErrorMessage(payload, "Couldn't load this question.", ["error"]));
-  return payload;
-}
+const QUERY_KEY = heardAboutQuery.queryKey;
 
 async function saveHeardAbout(answer) {
   const { response, payload } = await apiRequest("/api/account/heard-about", {
@@ -27,7 +22,7 @@ export default function HeardAbout({ on }) {
   const queryClient = useQueryClient();
   const [source, setSource] = useState("");
   const [other, setOther] = useState("");
-  const query = useQuery({ queryKey: QUERY_KEY, queryFn: fetchHeardAbout, staleTime: Infinity, retry: false });
+  const query = useQuery(heardAboutQuery);
   const save = useMutation({
     mutationFn: saveHeardAbout,
     onSuccess: (payload) =>

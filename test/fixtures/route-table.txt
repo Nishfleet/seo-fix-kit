@@ -124,6 +124,7 @@ GET /api/agency/sender <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/
 GET /api/agency/widget <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/agency/widget
 GET /api/ai-visibility <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/ai-visibility
 GET /api/ai-visibility/sites/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/ai-visibility/sites/:id
+GET /api/ai-visibility/sites/:id/answers.csv <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/ai-visibility/sites/:id/answers.csv
 GET /api/ai-visibility/sites/:id/cited-sources <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/ai-visibility/sites/:id/cited-sources
 GET /api/ai-visibility/sites/:id/consensus <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/ai-visibility/sites/:id/consensus
 GET /api/ai-visibility/sites/:id/follow-ups <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/ai-visibility/sites/:id/follow-ups
@@ -518,6 +519,7 @@ GET /v1/agency/proposals <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/
 GET /v1/agency/prospects <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > GET /v1/agency/prospects
 GET /v1/ai-visibility/sites <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > GET /v1/ai-visibility/sites
 GET /v1/ai-visibility/sites/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > GET /v1/ai-visibility/sites/:id
+GET /v1/ai-visibility/sites/:id/answers.csv <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > GET /v1/ai-visibility/sites/:id/answers.csv
 GET /v1/ai-visibility/sites/:id/cited-sources <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > GET /v1/ai-visibility/sites/:id/cited-sources
 GET /v1/ai-visibility/sites/:id/consensus <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > GET /v1/ai-visibility/sites/:id/consensus
 GET /v1/ai-visibility/sites/:id/follow-ups <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > GET /v1/ai-visibility/sites/:id/follow-ups
@@ -660,6 +662,7 @@ POST /admin/account-deletions <- /* > /* > /* > /* > /* > /* > /* > /* > /* > PO
 POST /admin/agency-outreach <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/agency-outreach
 POST /admin/ai-visibility/compare-models <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/ai-visibility/compare-models
 POST /admin/beta-session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/beta-session
+POST /admin/data-feature-check <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/data-feature-check
 POST /admin/data-requests/erase <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/data-requests/erase
 POST /admin/discount-requests/:id/approve <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/discount-requests/:id/approve
 POST /admin/discount-requests/:id/decline <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/discount-requests/:id/decline

@@ -458,6 +458,13 @@ export const postAdminModelCompare = async (body) =>
     fallbackError: "The model comparison didn’t run. Try again."
   });
 
+export const postAdminDataFeatureCheck = async () =>
+  apiFetch("/admin/data-feature-check", {
+    method: "POST",
+    body: {},
+    fallbackError: "The live data check didn’t run. Try again."
+  });
+
 const adminAuthHeaders = (token) => (token ? { authorization: `Bearer ${token}` } : {});
 
 export const postAdminInvite = async (token, body) =>
