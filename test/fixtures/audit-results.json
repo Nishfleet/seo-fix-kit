@@ -3823,17 +3823,17 @@
         "penalty": 27.5,
         "repeated": [
           {
-            "key": "Social share image incomplete",
+            "key": "rule:social-share-image-incomplete",
             "count": 4,
             "penalty": 9.5
           },
           {
-            "key": "Apple touch icon missing",
+            "key": "rule:apple-touch-icon-missing",
             "count": 4,
             "penalty": 1.75
           },
           {
-            "key": "No customer proof",
+            "key": "rule:no-customer-proof",
             "count": 2,
             "penalty": 1.25
           }
