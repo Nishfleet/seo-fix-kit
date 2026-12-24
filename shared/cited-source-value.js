@@ -109,8 +109,8 @@ export function salePagePrice(text) {
   return best;
 }
 
-const PAID_SPOT_NOTE =
-  "A post labelled as sponsored is seldom the brand an answer names first, so an editorial mention on the same site is usually worth more";
+export const PAID_SPOT_NOTE =
+  "A post labelled as sponsored may carry less weight than an editorial mention, so ask the same site about an editorial mention first";
 
 /** @param {any} row a cited domain, after any page check
  * @returns {{ tier: string, label: string, costUsd: number, costSource: string, basis: string }} */
