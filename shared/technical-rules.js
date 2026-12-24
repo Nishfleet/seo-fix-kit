@@ -1,6 +1,13 @@
 import { frameworkFindings, hasSpeculationRules, hashRoutesIn } from "./framework-rules.js";
 import { siteSignalFacts } from "./site-signal-rules.js";
 
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").TechnicalFacts} TechnicalFacts */
+/** @typedef {{ desktop?: string, mobile?: string }} PerDevice */
+/** @typedef {{ title?: string, viewport?: string }} DeviceView */
+/** @typedef {{ url?: string, vary?: PerDevice, bytes?: { desktop?: number, mobile?: number }, desktop?: DeviceView, mobile?: DeviceView }} ParitySample */
+/** @typedef {{ url?: string, etag?: string, lastModified?: string, status?: number }} ConditionalProbe */
+
 const LIST = 4;
 const MAX_FRAGMENT_LINKS = 300;
 const MAX_IDS = 3000;
@@ -33,6 +40,7 @@ const AFFILIATE_PARAMS =
   /^(?:aff|affid|aff_id|affiliate|affiliate_id|affiliateid|irclickid|clickref|ranmid|ranEAID|awc)$/i;
 const PAGINATION_PARAMS = /^(?:page|p|pg|paged|pagina|seite|pagenum|page_number)$/i;
 
+/** @type {Record<string, string[]>} */
 const STOPWORDS = {
   en: "the and of to is in that for with it this are you on as be was have not from or by your we can will".split(" "),
   es: "el la de que y en los las del se por un una para con no es su al lo como más pero sus le ya o este".split(" "),
@@ -47,10 +55,12 @@ const STOPWORDS = {
   tr: "ve bir bu da de için ile çok daha olarak gibi ne var en ama değil olan kadar sonra mi".split(" "),
   id: "yang dan di ini itu dengan untuk dari tidak dalam akan pada juga ke ada kami anda bisa atau".split(" ")
 };
+/** @type {Map<string, string[]>} */
 const STOP_INDEX = new Map();
 for (const [code, words] of Object.entries(STOPWORDS)) {
   for (const word of words) STOP_INDEX.set(word, [...(STOP_INDEX.get(word) || []), code]);
 }
+/** @type {Record<string, string>} */
 const LANGUAGE_NAMES = {
   en: "English",
   es: "Spanish",
@@ -65,29 +75,41 @@ const LANGUAGE_NAMES = {
   tr: "Turkish",
   id: "Indonesian"
 };
+/** @type {Record<string, string>} */
 const SAME_LANGUAGE = { no: "da", nb: "da", nn: "da", ms: "id", in: "id" };
 
+/** @param {unknown[]} items */
 const listed = (items) => {
   const unique = [...new Set(items)];
   const shown = unique.slice(0, LIST).join(", ");
   return unique.length > LIST ? `${shown} and ${unique.length - LIST} more` : shown;
 };
+/** @param {string | undefined} url */
 const pathOf = (url) => {
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(String(url));
     return `${parsed.pathname}${parsed.search}` || "/";
   } catch {
     return String(url || "");
   }
 };
+/** @param {string} tag
+ * @param {string} name
+ * @returns {string | null}
+ */
 const quotedAttr = (tag, name) => {
   const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
   return match ? (match[1] ?? match[2] ?? match[3] ?? "") : null;
 };
+/** @param {Record<string, string> | null} headers
+ * @param {string} name
+ */
 const headerOf = (headers = {}, name) => {
-  const key = Object.keys(headers || {}).find((item) => item.toLowerCase() === name);
-  return key ? String(headers[key] || "") : "";
+  const all = headers || {};
+  const key = Object.keys(all).find((item) => item.toLowerCase() === name);
+  return key ? String(all[key] || "") : "";
 };
+/** @param {string} value */
 const decodeFragment = (value) => {
   try {
     return decodeURIComponent(value);
@@ -95,6 +117,7 @@ const decodeFragment = (value) => {
     return value;
   }
 };
+/** @param {string} value */
 const withoutHash = (value) => {
   try {
     const url = new URL(value);
@@ -104,13 +127,25 @@ const withoutHash = (value) => {
     return "";
   }
 };
+/** @param {number} count
+ * @param {string} word
+ */
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
+/** @param {"critical" | "warning" | "notice"} severity
+ * @param {string} title
+ * @param {string} why
+ * @param {string} evidence
+ * @param {string} fix
+ * @param {Record<string, unknown>} [extra]
+ */
 function finding(severity, title, why, evidence, fix, extra = {}) {
   return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
 }
 
+/** @param {string} [html] */
 export function jsonLdEscapeProblems(html = "") {
+  /** @type {string[]} */
   const problems = [];
   const blocks = [
     ...String(html).matchAll(/<script\b[^>]*type=["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/gi)
@@ -128,7 +163,9 @@ export function jsonLdEscapeProblems(html = "") {
     } catch {
       return;
     }
+    /** @type {string[]} */
     const strings = [];
+    /** @param {unknown} value */
     const visit = (value) => {
       if (strings.length > 2000) return;
       if (typeof value === "string") strings.push(value);
@@ -138,7 +175,7 @@ export function jsonLdEscapeProblems(html = "") {
     visit(parsed);
     const entity = strings.find((value) => ENTITY_IN_VALUE.test(value));
     if (entity) {
-      const shown = entity.match(ENTITY_IN_VALUE)[0];
+      const shown = entity.match(ENTITY_IN_VALUE)?.[0];
       problems.push(`${block} has the HTML entity ${shown} in "${entity.slice(0, 60)}"`);
       return;
     }
@@ -161,6 +198,10 @@ export function microdataTypes(markup = "") {
   ].slice(0, 30);
 }
 
+/** @param {string} markup
+ * @param {RegExp} pattern
+ * @returns {string[]}
+ */
 function elementRegions(markup, pattern) {
   const regions = [];
   const opener = /<([a-z][a-z0-9-]*)\b[^>]*>/gi;
@@ -202,8 +243,14 @@ export function isAffiliateLink(href = "") {
   return [...url.searchParams.keys()].some((key) => AFFILIATE_PARAMS.test(key));
 }
 
+/** @param {unknown} markup */
 const anchorsIn = (markup) => [...String(markup).matchAll(/<a\b[^>]*>/gi)].map((match) => match[0]);
 
+/** @param {string} tag
+ * @param {string} base
+ * @param {string} origin
+ * @returns {string}
+ */
 function externalHref(tag, base, origin) {
   const href = quotedAttr(tag, "href");
   if (!href) return "";
@@ -332,12 +379,17 @@ export function paginationOf(value = "") {
 
 const comparable = (value = "") => withoutHash(value).replace(/\/$/, "");
 
+/** @param {AuditPage} page
+ * @param {string} url
+ * @returns {string}
+ */
 function selfHreflang(page, url) {
   const tags = page.rendered?.hreflangs?.length ? page.rendered.hreflangs : page.static?.hreflangs || [];
   const own = comparable(url);
   return tags.find((tag) => comparable(tag.href) === own && tag.hreflang !== "x-default")?.hreflang || "";
 }
 
+/** @param {ParitySample[]} [samples] */
 export function dynamicServingWithoutVary(samples = []) {
   return samples.filter((sample) => {
     const vary = `${sample.vary?.desktop || ""},${sample.vary?.mobile || ""}`;
@@ -355,12 +407,19 @@ export function dynamicServingWithoutVary(samples = []) {
   });
 }
 
+/** @param {{ pages?: AuditPage[], conditionalProbe?: ConditionalProbe | null, parity?: ParitySample[] }} [input] */
 export function technicalFindings({ pages = [], conditionalProbe = null, parity = [] } = {}) {
   const findings = [];
   const html = pages.filter((page) => page.isHtml !== false && page.static);
+  /** @param {AuditPage} page */
   const label = (page) => pathOf(page.finalUrl || page.url);
+  /** @param {AuditPage[]} picked */
   const where = (picked) => listed(picked.map(label));
+  /** @param {AuditPage} page
+   * @returns {TechnicalFacts}
+   */
   const facts = (page) => page.static?.hygiene?.technical || {};
+  /** @param {AuditPage} page */
   const urlOf = (page) => page.rendered?.finalUrl || page.finalUrl || page.url || "";
 
   const escaped = html.filter((page) => facts(page).jsonLdEscaping?.length);
@@ -370,7 +429,7 @@ export function technicalFindings({ pages = [], conditionalProbe = null, parity 
         "warning",
         "Structured data is over-escaped",
         "JSON-LD is read as raw JSON, so HTML entities like &amp; or text escaped twice reach Google as literal characters. Names, prices and URLs then show wrongly in rich results, or the whole block fails to parse.",
-        `${listed(escaped.map((page) => `${label(page)}: ${facts(page).jsonLdEscaping[0]}`))}.`,
+        `${listed(escaped.map((page) => `${label(page)}: ${facts(page).jsonLdEscaping?.[0]}`))}.`,
         "Print JSON-LD with a JSON encoder (json_encode, JSON.stringify) and don't pass it through an HTML escaper as well. Inside the script tag an ampersand stays a plain &.",
         { source: "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data" }
       )
@@ -481,8 +540,8 @@ export function technicalFindings({ pages = [], conditionalProbe = null, parity 
       )
     );
 
-  const comments = html.filter((page) => facts(page).unmarkedCommentCount > 0);
-  const paid = html.filter((page) => facts(page).unmarkedPaidCount > 0);
+  const comments = html.filter((page) => (facts(page).unmarkedCommentCount || 0) > 0);
+  const paid = html.filter((page) => (facts(page).unmarkedPaidCount || 0) > 0);
   if (comments.length || paid.length)
     findings.push(
       finding(
@@ -492,15 +551,15 @@ export function technicalFindings({ pages = [], conditionalProbe = null, parity 
         [
           comments.length
             ? `${plural(
-                comments.reduce((sum, page) => sum + facts(page).unmarkedCommentCount, 0),
+                comments.reduce((sum, page) => sum + (facts(page).unmarkedCommentCount || 0), 0),
                 "comment link"
-              )} without rel=ugc on ${where(comments)}, e.g. ${facts(comments[0]).unmarkedComments[0]}`
+              )} without rel=ugc on ${where(comments)}, e.g. ${facts(comments[0]).unmarkedComments?.[0]}`
             : "",
           paid.length
             ? `${plural(
-                paid.reduce((sum, page) => sum + facts(page).unmarkedPaidCount, 0),
+                paid.reduce((sum, page) => sum + (facts(page).unmarkedPaidCount || 0), 0),
                 "affiliate link"
-              )} without rel=sponsored on ${where(paid)}, e.g. ${facts(paid[0]).unmarkedPaid[0]}`
+              )} without rel=sponsored on ${where(paid)}, e.g. ${facts(paid[0]).unmarkedPaid?.[0]}`
             : ""
         ]
           .filter(Boolean)
@@ -546,6 +605,7 @@ export function technicalFindings({ pages = [], conditionalProbe = null, parity 
   return findings;
 }
 
+/** @param {Record<string, string> | null} [headers] */
 export function conditionalRequestHeaders(headers = {}) {
   const etag = headerOf(headers, "etag");
   const lastModified = headerOf(headers, "last-modified");
@@ -554,6 +614,7 @@ export function conditionalRequestHeaders(headers = {}) {
   return { etag, lastModified, request: null };
 }
 
+/** @param {(AuditPage | null | undefined)[]} [pages] */
 export function compactTechnicalFacts(pages = []) {
   for (const page of pages) {
     const technical = page?.static?.hygiene?.technical;
