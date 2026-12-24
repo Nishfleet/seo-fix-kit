@@ -564,14 +564,22 @@ export function ReportView({
     .map((group) => pointsOf(group.finding));
   const topGain = topGains.reduce((sum, gain) => sum + gain, 0);
   const firstGain = firstGroups.reduce((sum, group) => sum + pointsOf(group.finding), 0);
-  const topSteps = topThree
+  const toStep = (group) => ({
+    gain: pointsOf(group.finding),
+    label: affectedUrls(group.finding, issues).length > 1 ? group.key : group.finding.title
+  });
+  const planSteps = topThree
     .map((fix) => allGroups.find((group) => group.key === issuePatternKey(fix.title)))
     .filter(Boolean)
-    .map((group) => ({
-      gain: pointsOf(group.finding),
-      label: affectedUrls(group.finding, issues).length > 1 ? group.key : group.finding.title
-    }))
+    .map(toStep)
     .filter((step) => step.gain > 0);
+  const topSteps = planSteps.length
+    ? planSteps
+    : allGroups
+        .map(toStep)
+        .filter((step) => step.gain > 0)
+        .sort((a, b) => b.gain - a.gain)
+        .slice(0, 3);
   const areaCounts = new Map();
   for (const group of allGroups) {
     const label = issueArea(group.finding);
@@ -975,6 +983,10 @@ export function ReportView({
           problems={allGroups.length}
           score={score}
           severityCounts={severityCounts}
+          onShare={() => {
+            tabsRef.current?.("share");
+            setClientLinkFocus((count) => count + 1);
+          }}
           steps={topSteps}
         />
       ) : (
@@ -1040,7 +1052,7 @@ export function ReportView({
 
       {fixKit?.unlockedBy === "grant" && !subView && (
         <StatusMessage tone="success">
-          {`This report is unlocked free for ${safeHostnameLabel(report.url)}. Connect WordPress below to apply the fixes, then check again to see the change.`}
+          {`This report is unlocked free for ${safeHostnameLabel(report.url)}. Apply the fixes through WordPress below, then check again to see the change.`}
         </StatusMessage>
       )}
 
@@ -1393,7 +1405,7 @@ export function ReportView({
             <div className="report-tab-panel" hidden={active !== "share"} {...tabPanelProps("share", newLook)}>
               {newLook ? (
                 <Suspense fallback={null}>
-                  <ShareTabNew report={report} />
+                  <ShareTabNew focusCreateLink={clientLinkFocus} report={report} />
                 </Suspense>
               ) : (
                 <>
@@ -1526,8 +1538,10 @@ function ReportTabs({
     const target = focusNext.current;
     if (!target || target !== active) return;
     focusNext.current = "";
-    if (view) viewRef.current?.focus();
-    else listRef.current?.querySelector(`#report-tab-${target}`)?.focus();
+    if (view) {
+      if (!document.getElementById(`report-panel-${target}`)?.contains(document.activeElement))
+        viewRef.current?.focus();
+    } else listRef.current?.querySelector(`#report-tab-${target}`)?.focus();
   });
 
   function select(key, focus = false) {

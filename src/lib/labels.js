@@ -112,7 +112,7 @@ export function checkoutMessage(status, checkoutReturned) {
     return "Your refund didn’t go through yet. Email support@seofixkit.com and we’ll make sure it reaches you.";
   if (status === "disputed") return "This payment is disputed and under review by support.";
   if (checkoutReturned) return "Back from checkout. Payment confirmation from Dodo Payments can take a minute.";
-  return "Checkout is open for this report.";
+  return "Checkout wasn’t finished, so nothing has been charged.";
 }
 
 export function statusLabel(status) {

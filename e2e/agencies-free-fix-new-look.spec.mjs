@@ -15,9 +15,11 @@ for (const width of [390, 1440]) {
       test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
       await page.goto("/agencies?look=new");
       const hero = page.locator("main .hero-actions .btn-primary");
-      await expect(hero).toHaveText(/Get one client site fixed free/);
-      await hero.click();
-      await expect(page).toHaveURL(/#free-fix$/);
+      if (width < 1024) {
+        await expect(hero).toHaveText(/Get one client site fixed free/);
+        await hero.click();
+        await expect(page).toHaveURL(/#free-fix$/);
+      }
       await expect(page.locator("#free-fix")).toBeInViewport();
 
       await fillRequest(page, { agency: "", client: "localhost", email: "sam@" });
@@ -47,6 +49,95 @@ for (const width of [390, 1440]) {
       await expect(page.locator(".free-fix-form")).toHaveCount(0);
       await expect(page.locator(".free-fix-mail a")).toHaveAttribute("href", /^mailto:support@seofixkit\.com/);
     });
+  });
+}
+
+test.describe("the agencies free fix request on the first screen", () => {
+  test.use({ allowFailedRequests: true });
+
+  test("sits beside the heading on a desktop, with its send button on the first screen and no second button", async ({
+    page
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/agencies?look=new");
+    await expect(page.locator("form.free-fix-form")).toHaveCount(1);
+    await expect(page.locator("#ff-agency")).toHaveCount(1);
+    await expect(page.locator(".free-fix-form .btn-primary")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("main .hero-actions")).toBeHidden();
+    const [copy, form] = await Promise.all([
+      page.locator("main h1").boundingBox(),
+      page.locator("#free-fix").boundingBox()
+    ]);
+    expect(form.x).toBeGreaterThan(copy.x + copy.width);
+    expect(form.y).toBeLessThan(copy.y + copy.height);
+  });
+
+  test("comes right after the opening on a phone, where the one hero button jumps to it", async ({
+    page
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/agencies?look=new");
+    const hero = page.locator("main .hero-actions .btn-primary");
+    await expect(hero).toBeInViewport();
+    await expect(page.locator("main .hero .btn-primary")).toHaveCount(2);
+    const [button, form, nextBand] = await Promise.all([
+      hero.boundingBox(),
+      page.locator("#free-fix").boundingBox(),
+      page.locator("main > .band").first().boundingBox()
+    ]);
+    expect(form.y).toBeGreaterThan(button.y);
+    expect(form.y).toBeLessThan(nextBand.y);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+});
+
+async function useUpTheHourlyLimit(page) {
+  for (let sent = 0; sent < 6; sent += 1) {
+    const response = await page.request.post("/agencies/free-fix", {
+      form: {
+        agencySite: "brightleaf.example.com",
+        clientSite: "fernway.example.com",
+        email: "limit@brightleaf.example.com",
+        note: "",
+        company: "",
+        started: String(Date.now() - 9000)
+      },
+      headers: { origin: new URL(page.url()).origin },
+      maxRedirects: 0
+    });
+    if (response.status() === 429) return;
+    expect(response.status()).toBe(303);
+  }
+}
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(`the agencies free fix request over the hourly limit with JavaScript ${javaScriptEnabled ? "on" : "off"}`, () => {
+    test.use({ javaScriptEnabled, allowFailedRequests: true });
+
+    for (const width of [390, 1440]) {
+      test(`lands on the error and focuses it at ${width}px`, async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name !== "desktop", "the width is set here, so one project is enough");
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto("/agencies?look=new");
+        await useUpTheHourlyLimit(page);
+        await fillRequest(page, {
+          agency: "brightleaf.example.com",
+          client: "fernway.example.com",
+          email: "limit@brightleaf.example.com"
+        });
+        await page.waitForTimeout(1600);
+        await page.locator(".free-fix-form .btn-primary").click();
+        await expect(page).toHaveURL(/\/agencies\/free-fix$/);
+        const error = page.locator("#free-fix-error");
+        await expect(error).toHaveText("Too many messages from this network. Email support@seofixkit.com instead.");
+        await expect(error).toBeInViewport();
+        await expect(error).toBeFocused();
+        await expect(page.locator("#ff-agency")).toHaveValue("brightleaf.example.com");
+      });
+    }
   });
 }
 

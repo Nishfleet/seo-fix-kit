@@ -149,6 +149,12 @@
   }
 
   toggle.addEventListener("click", () => setOpen(!panel || panel.hidden));
+  for (const link of document.querySelectorAll("[data-chat-open]")) link.setAttribute("aria-haspopup", "dialog");
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest?.("[data-chat-open]")) return;
+    event.preventDefault();
+    setOpen(true);
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && panel && !panel.hidden) setOpen(false);
   });

@@ -208,10 +208,10 @@ export default function AiFixesPanel({ reportId }) {
         <p className="beta-eyebrow">AI-written fixes</p>
         <h3>Titles, descriptions and alt text, written for you</h3>
         <p>
-          {data.pagesNeedingMeta} page{data.pagesNeedingMeta === 1 ? "" : "s"} need a better title or description and{" "}
-          {data.imagesNeedingAlt} image{data.imagesNeedingAlt === 1 ? " has" : "s have"} no alt text. We write each one
-          in your brand’s voice, inside Google’s pixel limits, from what the page actually says. Nothing changes on your
-          site until you approve it and apply it below.
+          {data.pagesNeedingMeta} page{data.pagesNeedingMeta === 1 ? " needs" : "s need"} a better title or description
+          and {data.imagesNeedingAlt} image{data.imagesNeedingAlt === 1 ? " has" : "s have"} no alt text. We write each
+          one in your brand’s voice, inside Google’s pixel limits, from what the page actually says. Nothing changes on
+          your site until you approve it and apply it below.
         </p>
       </div>
       {data.configured ? (

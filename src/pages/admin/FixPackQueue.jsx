@@ -95,7 +95,7 @@ export function FixPackQueue({ adminToken, emailConfigured, requests, opsHealth,
                     onChange={(event) => updateDraft(request.id, { status: event.target.value })}
                     value={draft.status}
                   >
-                    <option value="checkout_created">Checkout opened</option>
+                    <option value="checkout_created">Checkout not finished</option>
                     {request.status === "paid" && (
                       <option value="paid" disabled>
                         Dodo paid

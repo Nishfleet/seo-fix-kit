@@ -281,16 +281,18 @@ function freeFixField({ name, id, label, attrs }, values, errors, focus) {
 function freeFixForm(origin, { values = {}, errors = {}, error = "" } = {}, startedAt = Date.now()) {
   const firstInvalid = FREE_FIX_FIELDS.find((field) => errors[field.name])?.name;
   return `<form class="free-fix-form" method="post" action="${origin}/agencies/free-fix" novalidate>${
-    error ? `<p class="free-fix-error" role="alert">${escapeHtml(error)}</p>` : ""
+    error
+      ? `<p class="free-fix-error" id="free-fix-error" role="alert" tabindex="-1"${firstInvalid ? "" : " autofocus"}>${escapeHtml(error)}</p>`
+      : ""
   }${FREE_FIX_FIELDS.map((field) => freeFixField(field, values, errors, field.name === firstInvalid)).join("")}<div class="free-fix-field"><label for="ff-note">Anything we should know (optional)</label><textarea class="field" id="ff-note" name="note" rows="3" maxlength="1000">${escapeHtml(values.note || "")}</textarea></div><div class="free-fix-trap" aria-hidden="true"><label for="ff-company">Leave this empty</label><input id="ff-company" name="company" tabindex="-1" autocomplete="off" /></div><input type="hidden" name="started" value="${startedAt}" /><button class="btn btn-primary" type="submit">${FREE_FIX_ACTION}</button></form>`;
 }
 
 const freeFixSent = () =>
   `<div class="free-fix-sent" role="status"><p><strong>Request sent.</strong> We reply by email to the address you gave. ${SUPPORT_REPLY_PROMISE.general}</p><p>Next, create a free account and run a check on the client site. We unlock that report for you, with every problem it found, the evidence and the fix files.</p></div>`;
 
-function freeFixSection(origin, price, freeFix = {}) {
+function freeFixSection(origin, price, freeFix = {}, inHero = false) {
   return `
-      <section class="band free-fix" id="free-fix" aria-labelledby="free-fix-title">
+      <section class="${inHero ? "free-fix hero-aside" : "band free-fix"}" id="free-fix" aria-labelledby="free-fix-title">
         <h2 id="free-fix-title">One client site, fixed free</h2>
         <p class="free-fix-offer">For the first 10 agencies, we fix one client site free. ${price ? `Then Agency Workspace is ${price}, cancel any time.` : `Then it moves to the Agency Workspace plan on the <a href="${origin}/pricing#plans">pricing page</a>.`}</p>
         <ol class="free-fix-steps">
@@ -347,6 +349,7 @@ function agenciesHtml(origin, env = {}, prices = {}, { newLook = false, freeFix 
     softwareDescription:
       "SEO fix software for agencies: finds on-page problems on client sites, writes each fix, applies it in the client's SEO plugin, reruns to confirm it, and sends white-label client reports.",
     extraStyle: AGENCY_STYLE,
+    heroAside: newLook ? freeFixSection(origin, price, freeFix, true) : "",
     body: `
       <section class="band">
         <h2>The same fixes, on every client site, every month</h2>
@@ -357,7 +360,7 @@ function agenciesHtml(origin, env = {}, prices = {}, { newLook = false, freeFix 
           <li><strong>Structured data</strong> that is missing or broken.</li>
         </ul>
         <p>Finding them is the quick part. Writing each fix, putting it in place on every client site and showing the client it worked is what eats the retainer.</p>
-      </section>${agencyFixSteps(wordpressLive)}${freeFixSection(origin, price, freeFix)}${newLook ? `\n      ${CLIENT_REPORT}` : ""}
+      </section>${agencyFixSteps(wordpressLive)}${newLook ? "" : freeFixSection(origin, price, freeFix)}${newLook ? `\n      ${CLIENT_REPORT}` : ""}
       <details class="fold"><summary>White-label reports, client sites, team seats and the audit widget</summary>
       <section class="grid three" aria-label="What you get">
         <article class="panel proof"><strong>Your brand on every report</strong><p>Your logo, colours and domain on client reports, share links and PDFs, on up to ${limits.reportDomains} report domains.</p></article>
