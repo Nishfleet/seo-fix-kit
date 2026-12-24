@@ -240,12 +240,12 @@ const CLIENT_REPORT_FIXES = [
   ["Home: faster fonts and styles", "+2"]
 ];
 
-const CLIENT_REPORT = `<section class="client-report" aria-label="Example client report"><div class="client-report-top"><span class="client-logo">Your logo</span><span class="client-domain">reports.youragency.com</span></div><div class="client-score"><p class="check-example-label">fernwaysupply.example · rerun 18 Dec</p><p class="client-figure">71 → 82</p><p>Three fixes shipped and confirmed by a fresh audit of the live pages.</p></div><ul class="client-fixes">${CLIENT_REPORT_FIXES.map(
+const CLIENT_REPORT = `<section class="client-report" aria-label="Example client report"><div class="client-report-top"><span class="client-logo">Your logo</span><span class="client-domain">reports.youragency.com</span></div><div class="client-score"><p class="check-example-label">Example with made-up numbers · fernwaysupply.example · rerun 18 Dec</p><p class="client-figure">71 → 82</p><p>Three fixes shipped and confirmed by a fresh audit of the live pages.</p></div><ul class="client-fixes">${CLIENT_REPORT_FIXES.map(
   ([text, gain]) =>
     `<li><span class="client-fixed">Fixed</span><span>${text}</span><span class="client-gain">${gain}</span></li>`
 ).join(
   ""
-)}</ul><p class="check-example-note">Example report. Client reports, share links and PDFs carry your logo and colours.</p></section>`;
+)}</ul><p class="check-example-note">Example report with made-up numbers, not a real client. Client reports, share links and PDFs carry your logo and colours.</p></section>`;
 
 const FREE_FIX_FIELDS = [
   {
@@ -286,7 +286,7 @@ function freeFixForm(origin, { values = {}, errors = {}, error = "" } = {}, star
 }
 
 const freeFixSent = () =>
-  `<div class="free-fix-sent" role="status"><p><strong>Request sent.</strong> We reply by email to the address you gave. ${SUPPORT_REPLY_PROMISE.general}</p><p>Next, create a free account and run a check on the client site. We unlock that report for you.</p></div>`;
+  `<div class="free-fix-sent" role="status"><p><strong>Request sent.</strong> We reply by email to the address you gave. ${SUPPORT_REPLY_PROMISE.general}</p><p>Next, create a free account and run a check on the client site. We unlock that report for you, with every problem it found, the evidence and the fix files.</p></div>`;
 
 function freeFixSection(origin, price, freeFix = {}) {
   return `
@@ -297,7 +297,7 @@ function freeFixSection(origin, price, freeFix = {}) {
           <li>Tell us your agency and the client site.</li>
           <li>We reply by email.</li>
           <li>You create a free account and run a check on the client site.</li>
-          <li>We unlock that client site's report at no cost.</li>
+          <li>We unlock that client site's report at no cost: every problem it found, the evidence and the fix files.</li>
         </ol>
         ${freeFix.sent ? freeFixSent() : freeFixForm(origin, freeFix)}
         <p class="free-fix-mail">Prefer email? Write to <a href="mailto:support@seofixkit.com?subject=Free%20fix%20request">support@seofixkit.com</a> with your agency and the client site.</p>
@@ -386,7 +386,7 @@ function agenciesHtml(origin, env = {}, prices = {}, { newLook = false, freeFix 
     faq: [
       {
         q: "What does the free fix include?",
-        a: "For the first 10 agencies, we unlock the report for one client site at no cost. Send the request below and we reply by email. You create a free account and run a check on that site, and we unlock that report."
+        a: "For the first 10 agencies, we unlock the report for one client site at no cost. Send the request below and we reply by email. You create a free account and run a check on that site, and we unlock that report: every problem it found, the evidence and the fix files."
       },
       ...(wordpressLive
         ? [

@@ -140,7 +140,10 @@ test("after a free fix request the agencies page says what happens next in place
   assert.doesNotMatch(sentPage, /<form class="free-fix-form"/);
   const text = visibleText(sentPage);
   assert.match(text, /Request sent\. We reply by email to the address you gave\./);
-  assert.match(text, /create a free account and run a check on the client site\. We unlock that report for you\./);
+  assert.match(
+    text,
+    /create a free account and run a check on the client site\. We unlock that report for you, with every problem it found, the evidence and the fix files\./
+  );
   assert.doesNotMatch(text, /automatic/i);
   const fresh = await (await app.fetch(new Request(`${ORIGIN}/agencies`), env, ctx)).text();
   assert.match(
@@ -228,4 +231,18 @@ test("the agencies page title and description name agencies and fixes", () => {
     html,
     /<details class="fold"><summary>White-label reports, client sites, team seats and the audit widget<\/summary>/
   );
+});
+
+test("the agencies page says what the free unlock includes and labels the example report as made-up numbers", () => {
+  const html = agenciesHtml(ORIGIN, { FIX_APPLY_ENCRYPTION_KEY: FIX_KEY }, {}, { newLook: true });
+  const text = visibleText(html);
+  assert.match(
+    text,
+    /We unlock that client site's report at no cost: every problem it found, the evidence and the fix files\./
+  );
+  assert.doesNotMatch(text, /recheck/i);
+  const report = html.match(/<section class="client-report"[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.match(report, /class="client-figure">71 → 82/);
+  assert.match(visibleText(report), /^Your logo reports\.youragency\.com Example with made-up numbers/);
+  assert.match(visibleText(report), /Example report with made-up numbers, not a real client\./);
 });
