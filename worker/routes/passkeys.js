@@ -20,6 +20,7 @@ import {
   strongSignIn
 } from "../lib/workspace-security.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
+import { cancelPendingEmailChanges } from "../lib/email-change.js";
 import {
   passkeyBlockedMessage,
   passkeyChangeMessage,
@@ -53,7 +54,9 @@ const AssertionBody = body({
 });
 const RenameBody = body({ name: text(60) });
 const RevokeBody = body({ id: text(SESSION_ID_LENGTH) });
-const RevokeAllBody = body({ includeThisDevice: z.boolean().optional() });
+const RevokeAllBody = body({ includeThisDevice: z.boolean().optional(), keepApiKeys: z.boolean().optional() });
+
+const CONNECTED_APP_SQL = `(scopes_json LIKE '%"mcp:oauth"%' OR scopes_json = '["extension"]')`;
 
 const rpOf = (request) => {
   const url = new URL(request.url);
@@ -134,7 +137,7 @@ async function getAccountSecurity(request, env) {
   const access = await betaAccessStatus(request, env);
   if (!access.ok) return betaAccessResponse(access);
   const now = new Date().toISOString();
-  const [passkeys, sessions, allowlist, holds] = await Promise.all([
+  const [passkeys, sessions, allowlist, holds, tokens] = await Promise.all([
     env.WAITLIST_DB.prepare(
       `SELECT credential_id, name, created_at, last_used_at, held_until FROM passkeys WHERE owner_email = ?
         ORDER BY created_at`
@@ -148,11 +151,19 @@ async function getAccountSecurity(request, env) {
       .bind(access.ownerEmail, now)
       .all(),
     loadAllowlist(env, access.ownerEmail),
-    passkeyHoldsFor(env, access.ownerEmail).catch(() => new Map())
+    passkeyHoldsFor(env, access.ownerEmail).catch(() => new Map()),
+    env.WAITLIST_DB.prepare(
+      `SELECT SUM(CASE WHEN ${CONNECTED_APP_SQL} THEN 1 ELSE 0 END) AS apps, SUM(CASE WHEN ${CONNECTED_APP_SQL} THEN 0
+        ELSE 1 END) AS keys FROM api_tokens WHERE owner_email = ? AND status = 'active'`
+    )
+      .bind(access.ownerEmail)
+      .first()
   ]);
   return jsonNoStore({
     ok: true,
     allowedNetworks: allowlist.length,
+    connectedApps: Number(tokens?.apps || 0),
+    apiKeys: Number(tokens?.keys || 0),
     passkeys: passkeys.results.map((row) =>
       passkeyResponse({ ...row, held_until: holds.get(String(row.credential_id)) || null })
     ),
@@ -502,22 +513,48 @@ async function revokeAllSessions(request, env) {
   if (!access.ok) return betaAccessResponse(access);
   const parsed = await parseJsonBody(request, RevokeAllBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
-  const includeThisDevice = parsed.data.includeThisDevice !== false;
+  const everywhere = parsed.data.includeThisDevice !== false;
   const token = betaSessionTokenFromRequest(request);
-  const keep = includeThisDevice || !token ? "" : await sha256Hex(token);
+  const keep = everywhere || !token ? "" : await sha256Hex(token);
   const now = new Date().toISOString();
+  const userEmail = access.userEmail || access.ownerEmail;
   const update = await env.WAITLIST_DB.prepare(
     `UPDATE beta_sessions SET revoked_at = ? WHERE owner_email = ? AND revoked_at IS NULL AND token_hash != ?`
   )
-    .bind(now, access.ownerEmail, keep)
+    .bind(now, userEmail, keep)
     .run();
+  const ended = everywhere ? await endEveryOtherWayIn(env, userEmail, now, !parsed.data.keepApiKeys) : null;
   const response = jsonNoStore({
     ok: true,
     revoked: Number(update?.meta?.changes || 0),
-    signedOut: includeThisDevice
+    ...(ended || {}),
+    signedOut: everywhere
   });
-  if (includeThisDevice) for (const cookie of clearSessionCookies()) response.headers.append("set-cookie", cookie);
+  if (everywhere) for (const cookie of clearSessionCookies()) response.headers.append("set-cookie", cookie);
   return response;
+}
+
+/** @param {any} env worker env
+ * @param {string} email the signed-in person's own email
+ * @param {string} now ISO time
+ * @param {boolean} apiKeysToo also revoke API keys made by hand
+ * @returns {Promise<{ appsDisconnected: number, apiKeysRevoked: number, emailChangeCancelled: boolean }>} what ended */
+async function endEveryOtherWayIn(env, email, now, apiKeysToo) {
+  const revokeTokens = (where) =>
+    env.WAITLIST_DB.prepare(
+      `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ?, refresh_hash = NULL WHERE
+        owner_email = ? AND status = 'active' AND ${where}`
+    )
+      .bind(now, now, email)
+      .run();
+  const apps = await revokeTokens(CONNECTED_APP_SQL);
+  const keys = apiKeysToo ? await revokeTokens(`NOT ${CONNECTED_APP_SQL}`) : null;
+  const cancelled = await cancelPendingEmailChanges(env, email, now);
+  return {
+    appsDisconnected: Number(apps?.meta?.changes || 0),
+    apiKeysRevoked: Number(keys?.meta?.changes || 0),
+    emailChangeCancelled: cancelled > 0
+  };
 }
 
 export {

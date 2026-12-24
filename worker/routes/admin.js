@@ -36,6 +36,8 @@ import { supportSignInMessage } from "../lib/account-emails.js";
 import { fixPackPriceCheck } from "../lib/plan-pricing.js";
 import { keptFixPackSql } from "../lib/paid-features.js";
 import { searchSyncBehind } from "../lib/traffic-alerts.js";
+import { googleTokenOutcomes, sealingKeyMatches } from "../lib/google.js";
+import { googleConfigured } from "../lib/google-config.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
 import { countRows } from "../lib/db.js";
 import { latencyOverBudget, speedDigestLines } from "../lib/performance.js";
@@ -945,6 +947,24 @@ async function fixPackPriceAlerts(env, { now = new Date(), fetchImpl, cache } = 
 }
 
 const EARLY_BIRD_REMINDER_DAYS = 3;
+async function googleTokenAlerts(env) {
+  if (!googleConfigured(env)) return [];
+  const alerts = [];
+  const outcomes = await googleTokenOutcomes(env);
+  if (outcomes.invalid_client) {
+    alerts.push({
+      key: "google-invalid-client",
+      line: `Google refused our OAuth client ${outcomes.invalid_client} time(s) today (invalid_client), so customers' Google data isn't loading. Check GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET.`
+    });
+  }
+  if (outcomes.unreadable && !(await sealingKeyMatches(env))) {
+    alerts.push({
+      key: "google-token-key",
+      line: "Saved Google, Bing and other connection keys can't be opened with the current GOOGLE_TOKEN_KEY. Connections are not being marked broken; put back the previous key."
+    });
+  }
+  return alerts;
+}
 
 async function sendUrgentOpsAlerts(env) {
   const adminEmail = adminNotificationEmail(env);
@@ -1039,6 +1059,7 @@ async function sendUrgentOpsAlerts(env) {
       line: `${searchBehind} Search Console site(s) missed their daily traffic check. The sync is behind; raise SITES_PER_TICK or move it to the queue.`
     });
   }
+  conditions.push(...(await googleTokenAlerts(env).catch(() => [])));
   const slowApi = await latencyOverBudget(env);
   if (slowApi) conditions.push({ key: "latency-budget", line: slowApi });
   conditions.push(...(await toolOutcomeAlerts(env)));

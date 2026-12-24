@@ -93,8 +93,11 @@ the saved history.
    npx cf workers secrets update GOOGLE_OAUTH_CLIENT_SECRET --worker seo-fix-kit --text <client secret>
    npx cf workers secrets update GOOGLE_TOKEN_KEY --worker seo-fix-kit --text "$(openssl rand -base64 32)"
    ```
-   Keep `GOOGLE_TOKEN_KEY` stable: changing it makes every saved connection
-   ask to reconnect.
+   To change `GOOGLE_TOKEN_KEY`, first copy the current value to
+   `GOOGLE_TOKEN_KEY_PREVIOUS`, then set the new key. Saved Google tokens still
+   open with the previous key and are re-sealed with the new one on their next
+   use. A key change without the previous key raises the "GOOGLE_TOKEN_KEY"
+   ops alert and marks no connection broken.
 8. Publish the app and submit it for verification. Both Google scopes are
    "sensitive" (not "restricted"), so Google reviews the consent screen, a short
    demo video and why each scope is needed; no third-party security assessment.

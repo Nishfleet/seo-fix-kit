@@ -7,7 +7,7 @@ import { checkQuotaSet, sha256Hex } from "../lib/security.js";
 import { hourWindow, randomHex } from "../lib/text.js";
 import { plainPageHtml } from "../lib/plain-page.js";
 import { betaLogout } from "./access.js";
-import { insertApiToken } from "./developer-api.js";
+import { insertApiToken, randomApiTokenSecret } from "./developer-api.js";
 import { CMS_READ_SCOPE, CMS_WRITE_SCOPE } from "../../shared/cms-scopes.js";
 
 export const OAUTH_SCOPE = "seofixkit";
@@ -18,6 +18,9 @@ const PENDING_COOKIE = "sfk_mcp_oauth";
 const PENDING_TTL_SECONDS = 1800;
 const RESUME_PATH = "/beta/connect-ai";
 const MAX_OAUTH_KEYS = 10;
+const ACCESS_TOKEN_SECONDS = 60 * 60;
+const REFRESH_TOKEN_DAYS = 90;
+const EXTENSION_TOKEN_DAYS = 90;
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 const escapeHtml = (value) =>
@@ -98,7 +101,7 @@ export function authorizationServerMetadata(request) {
     scopes_supported: [OAUTH_SCOPE],
     response_types_supported: ["code"],
     response_modes_supported: ["query"],
-    grant_types_supported: ["authorization_code"],
+    grant_types_supported: ["authorization_code", "refresh_token"],
     token_endpoint_auth_methods_supported: ["none"],
     code_challenge_methods_supported: ["S256"],
     authorization_response_iss_parameter_supported: true,
@@ -205,7 +208,7 @@ export async function registerClient(request, env) {
       client_id_issued_at: Math.floor(now.getTime() / 1000),
       client_name: clientName,
       redirect_uris: uris,
-      grant_types: ["authorization_code"],
+      grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       token_endpoint_auth_method: "none",
       scope: OAUTH_SCOPE
@@ -431,10 +434,18 @@ ${paid ? "" : `<p class="small">You're not on a paid plan yet, so it gets previe
   return response;
 }
 
+/** @param {Request} request
+ * @param {URL} url the request's own URL
+ * @returns {boolean} true only when the browser says the form came from this origin: a matching Origin header, or, when a browser leaves Origin out, Sec-Fetch-Site same-origin */
+export function sentFromOwnPage(request, url) {
+  const origin = request.headers.get("origin");
+  if (origin) return origin === url.origin;
+  return request.headers.get("sec-fetch-site") === "same-origin";
+}
+
 export async function switchAuthorizeAccount(request, env) {
   const url = new URL(request.url);
-  const sourceOrigin = request.headers.get("origin");
-  if (sourceOrigin && sourceOrigin !== url.origin) return errorPage("This form must be sent from SEO Fix Kit.", 403);
+  if (!sentFromOwnPage(request, url)) return errorPage("This form must be sent from SEO Fix Kit.", 403);
   const params = authorizeParams(await readForm(request));
   const checked = await validateAuthorize(env, params, url.origin);
   if (checked.page) return checked.page;
@@ -466,8 +477,7 @@ export function resumeAuthorize(request) {
 
 export async function approveAuthorize(request, env) {
   const url = new URL(request.url);
-  const sourceOrigin = request.headers.get("origin");
-  if (sourceOrigin && sourceOrigin !== url.origin) return errorPage("This form must be sent from SEO Fix Kit.", 403);
+  if (!sentFromOwnPage(request, url)) return errorPage("This form must be sent from SEO Fix Kit.", 403);
   const form = await readForm(request);
   const params = authorizeParams(form);
   const checked = await validateAuthorize(env, params, url.origin);
@@ -495,10 +505,17 @@ export async function approveAuthorize(request, env) {
   return redirectWithParams(checked.redirectUri, { code, state: params.state, iss: url.origin });
 }
 
+/** @param {string | null | undefined} granted the scope saved on the code or refresh token */
+const mcpScopes = (granted) => (granted === CMS_READ_SCOPE ? [MCP_OAUTH_SCOPE] : [MCP_OAUTH_SCOPE, CMS_WRITE_SCOPE]);
+const refreshExpiry = () => new Date(Date.now() + REFRESH_TOKEN_DAYS * 86_400_000).toISOString();
+const accessExpiry = () => new Date(Date.now() + ACCESS_TOKEN_SECONDS * 1000).toISOString();
+const newRefreshToken = () => `sfk_refresh_${randomHex(32)}`;
+
 export async function exchangeToken(request, env) {
   const form = await readForm(request);
+  if (form.grant_type === "refresh_token") return refreshAccessToken(env, form);
   if (form.grant_type !== "authorization_code") {
-    return oauthError("unsupported_grant_type", "Only grant_type=authorization_code is supported.");
+    return oauthError("unsupported_grant_type", "Only authorization_code and refresh_token grants are supported.");
   }
   const code = String(form.code || "");
   const verifier = String(form.code_verifier || "");
@@ -530,15 +547,27 @@ export async function exchangeToken(request, env) {
   const tokenScope = extension ? EXTENSION_SCOPE : MCP_OAUTH_SCOPE;
   const label = `${client?.name || "MCP client"} (sign-in)`.slice(0, 80);
   const viaSso = Number(row.via_sso) === 1;
-  const { tokenSecret } = extension
-    ? await insertApiToken(env, row.owner_email, label, [EXTENSION_SCOPE], { only: true, viaSso })
-    : await insertApiToken(
-        env,
-        row.owner_email,
-        label,
-        row.scope === CMS_READ_SCOPE ? [MCP_OAUTH_SCOPE] : [MCP_OAUTH_SCOPE, CMS_WRITE_SCOPE],
-        { viaSso }
-      );
+  const issued = extension
+    ? await insertApiToken(env, row.owner_email, label, [EXTENSION_SCOPE], {
+        only: true,
+        viaSso,
+        expiresInDays: EXTENSION_TOKEN_DAYS
+      })
+    : await insertApiToken(env, row.owner_email, label, mcpScopes(row.scope), {
+        viaSso,
+        expiresInSeconds: ACCESS_TOKEN_SECONDS
+      });
+  const refreshToken = extension ? "" : newRefreshToken();
+  await env.WAITLIST_DB.prepare(
+    `UPDATE api_tokens SET oauth_client_id = ?, refresh_hash = ?, refresh_expires_at = ? WHERE id = ?`
+  )
+    .bind(
+      row.client_id,
+      refreshToken ? await sha256Hex(refreshToken) : null,
+      refreshToken ? refreshExpiry() : null,
+      issued.row.id
+    )
+    .run();
   await env.WAITLIST_DB.prepare(
     `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ? WHERE id IN (SELECT id FROM api_tokens
       WHERE owner_email = ? AND status = 'active' AND scopes_json LIKE '%"${tokenScope}"%' ORDER BY created_at
@@ -547,8 +576,67 @@ export async function exchangeToken(request, env) {
     .bind(now, now, row.owner_email)
     .run();
   return oauthJson({
-    access_token: tokenSecret,
+    access_token: issued.tokenSecret,
     token_type: "Bearer",
+    expires_in: extension ? EXTENSION_TOKEN_DAYS * 86_400 : ACCESS_TOKEN_SECONDS,
+    ...(refreshToken ? { refresh_token: refreshToken } : {}),
     scope: extension ? EXTENSION_SCOPE : OAUTH_SCOPE
+  });
+}
+
+/** @param {any} env worker env
+ * @param {Record<string, any>} form the token request: refresh_token, and client_id when the client sends it
+ * @returns {Promise<Response>} a new access token and a new refresh token; the one sent is spent, and sending a spent one again revokes the connection */
+async function refreshAccessToken(env, form) {
+  const presented = String(form.refresh_token || "");
+  if (!/^sfk_refresh_[a-f0-9]{64}$/.test(presented))
+    return oauthError("invalid_grant", "The refresh_token is missing or malformed.");
+  const presentedHash = await sha256Hex(presented);
+  const now = new Date().toISOString();
+  const row = await env.WAITLIST_DB.prepare(
+    `SELECT id, oauth_client_id, refresh_expires_at FROM api_tokens WHERE refresh_hash = ? AND status = 'active'
+      AND revoked_at IS NULL LIMIT 1`
+  )
+    .bind(presentedHash)
+    .first();
+  if (!row) {
+    await env.WAITLIST_DB.prepare(
+      `UPDATE api_tokens SET status = 'revoked', revoked_at = ?, updated_at = ?, refresh_hash = NULL WHERE
+        refresh_prev_hash = ? AND status = 'active'`
+    )
+      .bind(now, now, presentedHash)
+      .run();
+    return oauthError("invalid_grant", "This refresh token expired, was revoked or was already used. Sign in again.");
+  }
+  if (form.client_id && form.client_id !== row.oauth_client_id)
+    return oauthError("invalid_grant", "This refresh token belongs to a different client.");
+  if (!row.refresh_expires_at || row.refresh_expires_at <= now)
+    return oauthError("invalid_grant", "This refresh token expired. Sign in again.");
+  const accessToken = randomApiTokenSecret();
+  const refreshToken = newRefreshToken();
+  const rotated = await env.WAITLIST_DB.prepare(
+    `UPDATE api_tokens SET token_hash = ?, token_prefix = ?, expires_at = ?, refresh_hash = ?, refresh_prev_hash = ?,
+      refresh_expires_at = ?, updated_at = ? WHERE id = ? AND refresh_hash = ? AND status = 'active'`
+  )
+    .bind(
+      await sha256Hex(accessToken),
+      `${accessToken.slice(0, 12)}...${accessToken.slice(-4)}`,
+      accessExpiry(),
+      await sha256Hex(refreshToken),
+      presentedHash,
+      refreshExpiry(),
+      now,
+      row.id,
+      presentedHash
+    )
+    .run();
+  if (Number(rotated?.meta?.changes || 0) !== 1)
+    return oauthError("invalid_grant", "This refresh token was already used. Sign in again.");
+  return oauthJson({
+    access_token: accessToken,
+    token_type: "Bearer",
+    expires_in: ACCESS_TOKEN_SECONDS,
+    refresh_token: refreshToken,
+    scope: OAUTH_SCOPE
   });
 }

@@ -22,8 +22,10 @@ directory and OpenAI's ChatGPT app directory. Setup for users is in `docs/mcp-an
   as plain text (404 until it is set).
 - Privacy policy `https://seofixkit.com/privacy` (with a section on connected AI assistants), terms
   `https://seofixkit.com/terms`, support `https://seofixkit.com/support`, security `https://seofixkit.com/security`.
-- Not built, because neither directory requires it: refresh tokens (access tokens are revocable API keys with no
-  expiry), Client ID Metadata Documents (both clients fall back to dynamic registration), and ChatGPT UI widgets (the
+- Tokens: an AI assistant gets a one-hour access token and a rotating refresh token (`grant_type=refresh_token`, 90
+  days from its last use; sending a spent refresh token again revokes the connection). "Sign out everywhere" revokes
+  both. Tokens issued before refresh existed expire 90 days after migration 0265, and the assistant then signs in again.
+- Not built, because neither directory requires it: Client ID Metadata Documents (both clients fall back to dynamic registration), and ChatGPT UI widgets (the
   app returns text only, so no widget content security policy is needed).
 
 ## Listing

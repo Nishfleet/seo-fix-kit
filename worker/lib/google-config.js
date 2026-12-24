@@ -6,9 +6,9 @@ export function sealingConfigured(env) {
   return tokenKeyBytes(env).length >= 32;
 }
 
-export function tokenKeyBytes(env) {
+export function tokenKeyBytes(env, name = "GOOGLE_TOKEN_KEY") {
   try {
-    return base64UrlDecode(env.GOOGLE_TOKEN_KEY || "");
+    return base64UrlDecode(env[name] || "");
   } catch {
     return new Uint8Array();
   }

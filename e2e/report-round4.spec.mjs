@@ -91,9 +91,8 @@ test("the problem drawer shows one plain code block with a sentence-case label t
   const pre = block.locator("pre");
   await expect(pre).toHaveCSS("overflow-x", "auto");
   await expect(pre).toHaveCSS("white-space", "pre");
-  const fade = await pre.evaluate((element) => getComputedStyle(element).backgroundImage);
-  if (isMobile) expect(fade).toBe("none");
-  else expect(fade).toContain("gradient");
+  const fade = await pre.evaluate((element) => getComputedStyle(element).maskImage);
+  expect(fade).toContain("gradient");
   if (isMobile) expect(await pre.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
 });
 
@@ -514,21 +513,34 @@ test("Insights: a muted rules placeholder, Search Console links, Goals without a
   const rules = page.locator(".content-policy-panel textarea");
   await expect(rules).toBeVisible();
   await expect(rules).toHaveValue("");
-  const [placeholder, ink3] = await rules.evaluate((element) => {
-    const probe = document.createElement("span");
-    probe.style.color = "var(--ink-3)";
-    element.parentElement.append(probe);
-    const muted = getComputedStyle(probe).color;
-    probe.remove();
-    return [getComputedStyle(element, "::placeholder").color, muted];
+  const [placeholder, token, muted] = await rules.evaluate((element) => {
+    const colour = (value) => {
+      const probe = document.createElement("span");
+      probe.style.color = value;
+      element.parentElement.append(probe);
+      const computed = getComputedStyle(probe).color;
+      probe.remove();
+      return computed;
+    };
+    return [getComputedStyle(element, "::placeholder").color, colour("var(--ink-placeholder)"), colour("var(--ink-3)")];
   });
-  expect(placeholder).toBe(ink3);
+  expect(placeholder).toBe(token);
+  expect(placeholder).not.toBe(muted);
   const links = page.locator("#report-panel-insights").getByRole("link", { name: "Connect Search Console →" });
   await expect(links.first()).toBeVisible();
   for (const href of await links.evaluateAll((items) => items.map((item) => item.getAttribute("href"))))
     expect(href).toBe("/beta/sites/orbitbikes.example#connections");
   const goals = page.locator(".proof-goal-form");
   await expect(goals).toBeVisible();
+  const widest = async (selector) =>
+    Math.max(
+      ...(await page
+        .locator(selector)
+        .evaluateAll((fields) => fields.map((field) => Math.round(field.getBoundingClientRect().width))))
+    );
+  expect(await widest(".proof-goal-form :is(input, select)")).toBe(
+    await widest("#report-panel-insights .content-score-form :is(input, select, textarea)")
+  );
   await expect(goals).toHaveCSS("border-top-style", "none");
   await expect(goals).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const insights = page.locator("#report-panel-insights");

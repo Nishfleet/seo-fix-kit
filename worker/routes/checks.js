@@ -1,5 +1,6 @@
 import { escapeHtml } from "../../shared/html.js";
 import { CHECK_AREAS, CHECK_CATALOGUE, checkCatalogueSummary } from "../../shared/check-catalogue.js";
+import { filterBoxHtml } from "../lib/new-look.js";
 import { publicProductPageHtml } from "./pages.js";
 
 const STYLE = `
@@ -19,15 +20,15 @@ const STYLE = `
       .check-sev.warning { border-color: rgba(255, 200, 120, 0.5); }
       @media (max-width: 760px) { .check-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }`;
 
-const item = (check, origin) => {
+const item = (check, origin, newLook) => {
   const name = escapeHtml(check.title);
   return `
-            <li><span class="check-sev ${check.severity}">${check.severity}</span>${
+            <li${newLook ? " data-filter-item" : ""}><span class="check-sev ${check.severity}">${check.severity}</span>${
               check.issue ? `<a href="${origin}/issues/${check.issue}">${name}</a>` : `<span>${name}</span>`
             }</li>`;
 };
 
-export function checksIndexHtml(origin) {
+export function checksIndexHtml(origin, { newLook = false } = {}) {
   const summary = checkCatalogueSummary();
   return publicProductPageHtml({
     origin,
@@ -47,14 +48,19 @@ export function checksIndexHtml(origin) {
           <li><strong>${summary.notice}</strong><span>Notices</span></li>
         </ul>
         <p><a href="${origin}/checks.json">Download as JSON</a> · <a href="${origin}/checks.md">Markdown</a> · <a href="${origin}/issues">Issue library</a> · <a href="${origin}/seo-myths">SEO myths we don't flag</a></p>
-      </section>
+      </section>${
+        newLook
+          ? `
+      ${filterBoxHtml("Find a check")}`
+          : ""
+      }
       <section class="band">${summary.areas
         .map(
           (area) => `
-        <details class="check-area" id="${area.id}">
+        <details class="check-area" id="${area.id}"${newLook ? " data-filter-group" : ""}>
           <summary><h2>${escapeHtml(area.title)}</h2><span>${area.count} checks</span></summary>
           <ul class="check-list">${CHECK_CATALOGUE.filter((check) => check.area === area.id)
-            .map((check) => item(check, origin))
+            .map((check) => item(check, origin, newLook))
             .join("")}
           </ul>
         </details>`

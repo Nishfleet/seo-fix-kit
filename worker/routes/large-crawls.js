@@ -38,6 +38,7 @@ import { deliverApiWebhooks } from "../lib/webhooks.js";
 import { body, flag, number, parseJsonBody, text, z } from "../lib/validation.js";
 import { workerAuditEngine } from "./audits.js";
 import { filterVisible } from "../lib/team-sites.js";
+import { trustedAccessMode } from "../lib/founder-access.js";
 
 const LargeCrawlCreateBody = body(
   {
@@ -700,10 +701,8 @@ async function runDueLargeRenderedCrawlWorkers(env, deps = {}) {
 export const LARGE_CRAWL_PLAN_ENDED = "Stopped: large crawls need Pro or Agency Workspace, and this plan has ended.";
 
 async function runLargeCrawlJobWorker(env, row, { chunkSize, pageBudget, deadline, now, openRenderSession, sleep }) {
-  const billing = await largeCrawlBillingStatus(env, {
-    ownerEmail: row.owner_email,
-    accessMode: row.access_mode || "worker"
-  });
+  const storedMode = await trustedAccessMode(env, row.owner_email, row.access_mode || "worker");
+  const billing = await largeCrawlBillingStatus(env, { ownerEmail: row.owner_email, accessMode: storedMode });
   if (!billing.ok && billing.code === "LARGE_CRAWL_PLAN_REQUIRED") {
     const stamp = new Date().toISOString();
     await env.WAITLIST_DB.prepare(
@@ -727,7 +726,7 @@ async function runLargeCrawlJobWorker(env, row, { chunkSize, pageBudget, deadlin
   const access = {
     ok: true,
     ownerEmail: row.owner_email,
-    accessMode: row.access_mode || "worker",
+    accessMode: storedMode,
     sessionHash: row.owner_session_hash || "scheduled-large-crawl-worker",
     inviteId: row.owner_invite_id || ""
   };
