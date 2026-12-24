@@ -527,6 +527,153 @@
   color: var(--ink);
 }
 
+/* Help in the top bar: a panel anchored under its button, like the account menu. Search first (it filters a short list
+   of help articles, and "Search docs" opens the docs search), then Docs, Keyboard shortcuts and Status, then Contact us,
+   which opens the chat form in the same place. No scrim: a click outside closes it. */
+:root[data-look="new"] .nl-help {
+  position: relative;
+}
+
+:root[data-look="new"] .nl-help-menu {
+  background: var(--surface-card);
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 1px rgba(26, 43, 66, 0.08),
+    0 12px 32px -8px rgba(26, 43, 66, 0.24);
+  display: grid;
+  gap: 4px;
+  inset-inline-end: 0;
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  padding: 8px;
+  position: absolute;
+  top: calc(100% + 6px);
+  width: 340px;
+  z-index: var(--nl-z-menu);
+}
+
+:root[data-look="new"]:not([data-theme="light"]) .nl-help-menu {
+  box-shadow:
+    0 0 0 1px var(--line-1),
+    0 12px 32px -8px rgba(0, 0, 0, 0.6);
+}
+
+:root[data-look="new"] .nl-help-title {
+  border: 0;
+  clip: rect(0 0 0 0);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+:root[data-look="new"] .nl-help-search {
+  align-items: center;
+  background: var(--surface-well);
+  border-radius: 6px;
+  color: var(--ink-3);
+  display: flex;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 0 10px;
+}
+
+:root[data-look="new"] .nl-help-search input {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--ink);
+  flex: 1;
+  font: inherit;
+  font-size: 14px;
+  height: 36px;
+  min-height: 36px;
+  min-width: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .app-shell .nl-help-search input:focus-visible {
+  outline: none !important;
+}
+
+:root[data-look="new"] .nl-help-search:focus-within {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+:root[data-look="new"] .nl-help-label {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  margin: 4px 0 0;
+  padding: 0 8px;
+}
+
+:root[data-look="new"] .nl-help-docs {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .nl-help-item {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 14px;
+  gap: 8px;
+  min-height: 32px;
+  padding: 6px 8px;
+  text-align: start;
+  text-decoration: none;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-help-item:hover {
+  background: var(--surface-well);
+}
+
+:root[data-look="new"] .app-shell .nl-help-item:focus-visible {
+  outline-offset: -2px !important;
+}
+
+:root[data-look="new"] .nl-help-item svg {
+  color: var(--ink-3);
+  flex: none;
+}
+
+:root[data-look="new"] .nl-help-all {
+  color: var(--accent);
+}
+
+:root[data-look="new"] .nl-help-links {
+  border-block: 1px solid var(--line-2);
+  display: grid;
+  gap: 2px;
+  margin-block: 4px;
+  padding-block: 4px;
+}
+
+/* Contact us opens the chat form where Help was, under the top bar's Help button (AppShell sets the place). */
+@media (min-width: 861px) {
+  :root[data-look="new"] body:has(.nl-topbar) #sfk-chat[data-anchored] .sfk-chat-panel {
+    bottom: auto;
+    left: auto;
+    max-height: calc(100vh - var(--nl-help-top) - 16px);
+    position: fixed;
+    right: var(--nl-help-right);
+    top: var(--nl-help-top);
+  }
+}
+
 /* Page width and type. Pages built for the new look use .nl-page. */
 :root[data-look="new"] .app-page.nl-page {
   gap: 16px;
@@ -1276,6 +1423,54 @@
   background: var(--surface-well);
 }
 
+/* Long lists keep their column labels: on computers a list table's header row (and the report's Pages header) sticks
+   under the 60px top bar while its rows scroll, so a row opened from search still has its labels. Not inside dialogs or
+   drawers (they scroll on their own) and not on phones, where these lists are cards. A sideways-scrolling wrapper is a
+   scroll box of its own, where top: 60px would push the labels over the first rows, so the Sites, Reports and Clients
+   wrappers stop scrolling sideways once their tables fit (1100px and up) and their headers stick from there. The
+   report's Pages table clips sideways instead of scrolling for the same reason. */
+@media (min-width: 861px) {
+  :root[data-look="new"]
+    .app-main
+    .nl-table:not(dialog .nl-table, .nl-table-wrap .nl-table, .rl-scroll .nl-table, .agency-nl-scroll .nl-table)
+    thead
+    th,
+  :root[data-look="new"] .app-main .report-layout .page-table-head {
+    background: var(--nl-head-bg, var(--bg));
+    box-shadow: inset 0 -1px 0 var(--line-1);
+    position: sticky;
+    top: 60px;
+    z-index: 2;
+  }
+
+  :root[data-look="new"] .app-shell .report-layout .page-table-fit {
+    overflow: clip;
+  }
+}
+
+@media (min-width: 1100px) {
+  :root[data-look="new"] .app-main :is(.nl-table-wrap, .rl-scroll, .agency-nl-scroll) {
+    overflow: visible;
+  }
+
+  :root[data-look="new"]
+    .app-main
+    :is(.nl-table-wrap, .rl-scroll, .agency-nl-scroll)
+    .nl-table:not(dialog .nl-table)
+    thead
+    th {
+    background: var(--nl-head-bg, var(--bg));
+    box-shadow: inset 0 -1px 0 var(--line-1);
+    position: sticky;
+    top: 60px;
+    z-index: 2;
+  }
+}
+
+:root[data-look="new"] .app-main :is(.nl-card, .app-card) {
+  --nl-head-bg: var(--surface-card);
+}
+
 /* A row whose side panel is open stays marked behind it: pale fill and a 2px accent line on its left edge.
    Mark it with aria-current="true" (or aria-selected="true" in a grid). Works on table rows and list rows. */
 :root[data-look="new"] .app-shell :is(tr, .nl-row):is([aria-current="true"], [aria-selected="true"]) > :first-child {
@@ -1771,10 +1966,13 @@
   }
 }
 
-/* Phones: a tab row that doesn't fit scrolls sideways with its selected tab in view (src/lib/use-tab-strips.js), and
-   fades at each end that still hides tabs. No fade when every tab fits. */
+/* Phones: a tab row that doesn't fit scrolls sideways with its selected tab in view (src/lib/use-tab-strips.js marks
+   every .report-tabs / .nl-tabs / tablist row with data-more), and fades at each end that still hides tabs, so a cut
+   label reads as "more this way". No fade when every tab fits. This is the one fade for every tab row. */
 @media (max-width: 860px) {
   :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) {
+    --nl-tab-fade: 48px;
+    --nl-tab-dir: 90deg;
     -webkit-mask-image: none;
     mask-image: none;
     overflow-x: auto;
@@ -1783,34 +1981,40 @@
     scrollbar-width: none;
   }
 
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs):dir(rtl) {
+    --nl-tab-dir: 270deg;
+  }
+
   :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) :is(button, a) {
     flex: none;
     white-space: nowrap;
   }
 
   :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="end"] {
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+    -webkit-mask-image: linear-gradient(var(--nl-tab-dir), #000 calc(100% - var(--nl-tab-fade)), transparent);
+    mask-image: linear-gradient(var(--nl-tab-dir), #000 calc(100% - var(--nl-tab-fade)), transparent);
   }
 
   :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="start"] {
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px);
-    mask-image: linear-gradient(90deg, transparent, #000 32px);
+    -webkit-mask-image: linear-gradient(var(--nl-tab-dir), transparent, #000 var(--nl-tab-fade));
+    mask-image: linear-gradient(var(--nl-tab-dir), transparent, #000 var(--nl-tab-fade));
   }
 
   :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="start end"] {
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
-  }
-
-  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="end"]:dir(rtl) {
-    -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(270deg, #000 calc(100% - 32px), transparent);
-  }
-
-  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="start"]:dir(rtl) {
-    -webkit-mask-image: linear-gradient(270deg, transparent, #000 32px);
-    mask-image: linear-gradient(270deg, transparent, #000 32px);
+    -webkit-mask-image: linear-gradient(
+      var(--nl-tab-dir),
+      transparent,
+      #000 var(--nl-tab-fade),
+      #000 calc(100% - var(--nl-tab-fade)),
+      transparent
+    );
+    mask-image: linear-gradient(
+      var(--nl-tab-dir),
+      transparent,
+      #000 var(--nl-tab-fade),
+      #000 calc(100% - var(--nl-tab-fade)),
+      transparent
+    );
   }
 }
 
@@ -2448,10 +2652,20 @@
   background: var(--surface-well);
 }
 
-/* The account menu puts focus on its first item when it opens, even from a click, so that item shows the ring. */
-:root[data-look="new"] .app-shell .nl-account-menu :is(a, button, select):focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+/* Menus (the account menu, the report's "…" menu) focus their first item when they open (src/lib/menu-focus.js marks
+   the menu with data-opened-by). A keyboard open, or any key pressed in the menu, rings the focused item; a pointer
+   open tints it like a hover and draws no ring. */
+:root[data-look="new"] .app-shell [data-opened-by="keyboard"] :is(a, button, select):focus {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: -2px !important;
+}
+
+:root[data-look="new"] .app-shell [data-opened-by="pointer"] :is(a, button, select):focus {
+  outline: none !important;
+}
+
+:root[data-look="new"] .app-shell [data-opened-by="pointer"] :is(a, button):focus {
+  background: var(--surface-well);
 }
 
 /* The page map names its scale in a caption just above its key (not a key entry), like the report's "N pages a square". */

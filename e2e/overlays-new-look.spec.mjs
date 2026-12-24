@@ -30,7 +30,7 @@ async function luminance(page, clip) {
   }, shot.toString("base64"));
 }
 
-test("in the new look Chat has no floating button over the page, and Help opens it", async ({
+test("in the new look Chat has no floating button over the page, and Contact us in Help opens it", async ({
   page,
   request
 }, testInfo) => {
@@ -43,6 +43,7 @@ test("in the new look Chat has no floating button over the page, and Help opens 
   await expect(page.locator("#sfk-chat .sfk-chat-toggle")).toBeHidden();
   if (testInfo.project.name.includes("mobile")) return;
   await page.getByRole("button", { name: "Help" }).first().click();
+  await page.getByRole("dialog", { name: "Help" }).getByRole("button", { name: "Contact us" }).click();
   await expect(page.locator("#sfk-chat .sfk-chat-panel")).toBeVisible();
 });
 
