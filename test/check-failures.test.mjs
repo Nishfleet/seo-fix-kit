@@ -88,11 +88,14 @@ test("each way a check can throw gets its own code, copy and next step", () => {
   assert.equal(classifyCheckFailure("net::ERR_CERT_AUTHORITY_INVALID").siteFault, true);
 });
 
-test("the older audit routes get the same plain-language copy", () => {
-  assert.match(friendlyCheckError("net::ERR_NAME_NOT_RESOLVED"), /no DNS record.*Check the spelling/);
-  assert.match(friendlyCheckError("net::ERR_CERT_DATE_INVALID"), /certificate/);
-  assert.match(friendlyCheckError("net::ERR_CONNECTION_REFUSED"), /refused/);
-  assert.equal(friendlyCheckError("Something specific"), "Something specific");
+test("the older audit routes get the same plain-language copy", async (t) => {
+  t.mock.method(console, "error", () => {});
+  assert.match(await friendlyCheckError("net::ERR_NAME_NOT_RESOLVED"), /no DNS record.*Check the spelling/);
+  assert.match(await friendlyCheckError("net::ERR_CERT_DATE_INVALID"), /certificate/);
+  assert.match(await friendlyCheckError("net::ERR_CONNECTION_REFUSED"), /refused/);
+  const unknown = await friendlyCheckError("Something specific");
+  assert.doesNotMatch(unknown, /Something specific/);
+  assert.match(unknown, /quote reference [0-9a-f]{12}\.$/);
 });
 
 const pageFrom = (html, url, status = 200, headers = {}) => {

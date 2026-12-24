@@ -15,6 +15,7 @@ Check these first, in this order:
 | Free check says browsers are busy for more than 10 minutes | Browser Rendering limit reached, or a stuck crawl | Check Browser Rendering usage in Cloudflare. Pause large crawls by setting `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED=false`. |
 | Audits queued for more than 30 minutes (urgent alert email) | Queue consumer failing | Check the `AUDIT_QUEUE` consumer logs. Stale jobs are retried and failed automatically within 2 hours. |
 | Checkout button errors | Dodo key, product id or Dodo outage | Check [Dodo status](https://status.dodopayments.com) and the `DODO_SEOFIXKIT_*` secrets. Test mode vs live mode is `DODO_SEOFIXKIT_ENVIRONMENT`. |
+| "Dodo charges … for a Fix Pack, but the site advertises …" or "early-bird Fix Pack price ends" alert | The Dodo Fix Pack price was not changed on the day the early-bird ends (13 Jan 2027 for a 14 Dec launch), or was changed early | In Dodo, set the Fix Pack product to the price the alert names. The early-bird badge on /pricing and in reports shows only while Dodo still charges $99. |
 | Paid but nothing unlocked | Webhook not delivered or rejected | Dodo dashboard, Webhooks: resend the event. Errors are counted in the daily digest. |
 | Emails not arriving | Sender domain auth or binding | Cloudflare Email Service logs. Check SPF, DKIM and DMARC on seofixkit.com in Cloudflare DNS. |
 | Database wrong after a bad change | Bad migration or bulk update | `docs/restore-runbook.md` (D1 Time Travel, last 30 days). |
@@ -87,11 +88,27 @@ incidents" afterwards.
 1. Confirm: Cloudflare Email Service logs show bounces or rejections, the
    `notification-errors` alert, the synthetic `sign-in` check failing,
    customers reporting missing sign-in links.
+   `GET /admin/email-health` shows the last 24 hours of sends by status, the
+   suppression list by reason, today's bulk room and whether Cloudflare's daily
+   limit was hit.
 2. Contain: lifecycle and marketing emails can wait; sign-in links must keep
-   working.
+   working. Set `SEOFIXKIT_BULK_EMAIL_DAILY_CAP=0` to stop bulk mail (the launch
+   email, win-back, upsell, nudges, roadmap and blog) for the day. Sign-in,
+   receipts, billing notices and ops alerts are never held by the cap.
 3. Check SPF, DKIM and DMARC on seofixkit.com in Cloudflare DNS, the sender
-   in `SEOFIXKIT_EMAIL_FROM`, and blocklists (MXToolbox). Drop hard-bounced
-   addresses before resuming.
+   in `SEOFIXKIT_EMAIL_FROM`, and blocklists (MXToolbox).
+4. Hard bounces and complaints suppress the address automatically through the
+   `seofixkit-email-events` queue. Suppressed addresses get no lifecycle,
+   alert or client mail, but sign-in and payment emails are still attempted.
+   Add or lift one by hand with `POST /admin/email-suppressions`
+   (`{"email": "...", "action": "suppress" | "unsuppress"}`).
+
+Email limits: bulk mail stops at `SEOFIXKIT_BULK_EMAIL_DAILY_CAP` sends a day
+(default 150). When `SEOFIXKIT_EMAIL_DAILY_LIMIT` is set to Cloudflare's daily
+quota, bulk mail also stops at 60% of it. Once Cloudflare returns
+`E_DAILY_LIMIT_EXCEEDED`, bulk mail waits until the next UTC day. The send
+log (`email_sends`) keeps a SHA-256 of each address, never the address, for 30
+days.
 
 ### AI provider model retirement
 
@@ -212,12 +229,15 @@ and fails (GitHub emails the repo owner) when one fails again or the Worker
 refused the results, so a failure is seen even when the Worker can't alert. The weekly
 `d1-export.yml` reports its result to the same endpoint as a heartbeat.
 
-To prove an alert reaches a person, run the Synthetic checks workflow by
-hand with "Only send a test alert" ticked. It calls `POST /api/ops/test-alert`
-with the same token, and the Worker sends one test line the way every alert
-goes: push to `ALERT_NTFY_URL` and `SLACK_ALERT_WEBHOOK_URL`, and email to the
-admin address. The run fails, and says which way was skipped, when nothing
-carried it. Do this after changing any alert secret.
+To prove an alert reaches a person, open the admin page and press "Send test
+alert" (or run the Synthetic checks workflow by hand with "Only send a test
+alert" ticked, which calls `POST /api/ops/test-alert` with the ops token). The
+Worker sends one test line the way every alert goes: push to `ALERT_NTFY_URL`
+and `SLACK_ALERT_WEBHOOK_URL`, and email to the admin address. Ops alerts and
+the daily digest are emailed to our own inboxes too; `INTERNAL_EMAIL_TOKEN`
+only holds back the fix-pack and payment copies. The admin page lists the last
+10 alerts. An alert that nothing carried is shown as failed with the reason,
+and the next run tries it again. Do this after changing any alert secret.
 
 After every deploy, the deploy job runs `node server/smoke-production.mjs
 deploy`: every `/api/health` field true, `/api/deep-health` ready

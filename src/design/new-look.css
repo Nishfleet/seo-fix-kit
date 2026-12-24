@@ -191,17 +191,21 @@
   display: none;
 }
 
+/* Sidebar rows 30 apart with 18px icons (the glyph draws about 16), as in Stripe's. */
 :root[data-look="new"] .app-sidebar nav.app-nav a {
   border-radius: 6px;
   color: var(--ink-2);
   font-size: 14px;
   font-weight: 500;
-  height: 32px;
+  height: 30px;
   padding: 0 10px;
 }
 
 :root[data-look="new"] .app-sidebar nav.app-nav a svg {
   color: var(--ink-3);
+  flex: none;
+  height: 18px;
+  width: 18px;
 }
 
 :root[data-look="new"] .app-sidebar nav.app-nav a:hover {
@@ -441,6 +445,13 @@
   max-width: 1240px;
 }
 
+/* The report fills the same 1280 frame as every other page (it was 1240, from the old look's report width). */
+:root[data-look="new"] .nl-page > .audit-stage,
+:root[data-look="new"] .nl-page > .audit-stage > .report-layout {
+  max-width: none;
+  width: 100%;
+}
+
 :root[data-look="new"] .crawl-map-filter {
   background: transparent;
   border: 0;
@@ -545,10 +556,21 @@
   line-height: 1.2;
 }
 
-:root[data-look="new"] .nl-lede {
+/* The line under a page title: one size, colour and gap on every screen (Sites, Clients, AI visibility, the report). */
+:root[data-look="new"] :is(.nl-lede, .app-page-header h1 + p, .aiv-nl .aiv-head h1 + p),
+:root[data-look="new"] .report-layout .report-header h1 + .report-header-meta {
   color: var(--ink-2);
   font-size: 14px;
+  line-height: 20px;
   margin: 4px 0 0;
+}
+
+:root[data-look="new"] :is(.aiv-nl .aiv-head-text, .report-layout .report-header-main) {
+  row-gap: 0;
+}
+
+:root[data-look="new"] .aiv-nl .aiv-head-text > .aiv-site-switch {
+  margin-top: 12px;
 }
 
 :root[data-look="new"] .nl-section-head {
@@ -995,6 +1017,48 @@
   margin-top: 8px;
 }
 
+/* The line paints above the dashed scale lines, so a flat stretch that sits on a scale line (two checks at 60 on
+   the site chart) stays solid instead of reading as a dotted segment. The point markers stay above the line. */
+:root[data-look="new"] .nl-chart-plot svg {
+  position: relative;
+}
+
+:root[data-look="new"] .nl-chart-mark {
+  z-index: 1;
+}
+
+/* A chart with no scale (Home) names its lowest and highest values beside those points, in small grey figures. */
+:root[data-look="new"] .nl-chart-extreme {
+  color: var(--ink-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+  position: absolute;
+  transform: translate(-50%, 6px);
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .nl-chart-extreme-high {
+  transform: translate(-50%, calc(-100% - 6px));
+}
+
+:root[data-look="new"] .nl-chart-extreme-start {
+  transform: translate(0, 6px);
+}
+
+:root[data-look="new"] .nl-chart-extreme-end {
+  transform: translate(-100%, 6px);
+}
+
+:root[data-look="new"] .nl-chart-extreme-high.nl-chart-extreme-start {
+  transform: translate(0, calc(-100% - 6px));
+}
+
+:root[data-look="new"] .nl-chart-extreme-high.nl-chart-extreme-end {
+  transform: translate(-100%, calc(-100% - 6px));
+}
+
 /* Crawl-map band: a square per page (or per group of pages), one row per site. */
 :root[data-look="new"] .nl-bands {
   display: grid;
@@ -1364,9 +1428,11 @@
 }
 
 /* Tabs: always plain labels with an accent underline on the selected one. Never boxed tabs. Use .report-tabs
-   (existing screens) or .nl-tabs with role="tablist". */
+   (existing screens) or .nl-tabs with role="tablist". The row's hairline is an inset shadow and each tab's line
+   sits on top of it inside the row, so a row that scrolls sideways (overflow-x) never clips the selected line. */
 :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) {
-  border-bottom: 1px solid var(--line-1);
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--line-1);
   display: flex;
   gap: 24px;
 }
@@ -1380,7 +1446,7 @@
   color: var(--ink-2);
   font-size: 14px;
   font-weight: 500;
-  margin-bottom: -1px;
+  margin-bottom: 0;
   padding: 8px 0 10px;
   text-decoration: none;
 }
@@ -1773,12 +1839,6 @@
   margin-top: 2px;
 }
 
-@media (max-width: 720px) {
-  :root[data-look="new"] .app-page > .app-page-header:first-child {
-    margin-top: 24px;
-  }
-}
-
 :root[data-look="new"] .email-updates-row.is-off .app-switch:disabled {
   cursor: not-allowed;
   filter: none;
@@ -1845,10 +1905,14 @@
   }
 }
 
-/* Settings and Developers start at the same left edge as the other new-look pages; their rows stay 960 wide. */
+/* Settings and Developers use the same 1280 frame as every other page: the title, tab row and section lines run
+   the full width. Forms stay readable because each field keeps its own width inside the right-hand column. */
 :root[data-look="new"] .nl-page.settings-page > * {
-  max-width: 960px;
   width: 100%;
+}
+
+:root[data-look="new"] .settings-panel :is(.app-card-text, .plan-card-state) {
+  max-width: 72ch;
 }
 
 :root[data-look="new"] .security-lost-device {
@@ -1910,6 +1974,46 @@
   :root[data-look="new"] .settings-panel textarea {
     max-width: none;
   }
+}
+
+/* Billing, as Stripe lays it out: one action per block. The plan (with Compare plans and Manage billing), the
+   "how did you hear" question, and each checkout (the yearly choice, its button, the trial steps and the notes)
+   sit in blocks of their own split by a hairline with 20px either side. Notes under a button are plain small text
+   with a clear gap, not ruled lines. */
+:root[data-look="new"] .settings-panel > .app-card > .heard-about,
+:root[data-look="new"] .settings-panel > .app-card[aria-labelledby="plan-title"] > div:not([class]) {
+  border-top: 1px solid var(--line-2);
+  margin-top: 20px;
+  padding-top: 20px;
+}
+
+:root[data-look="new"]
+  .settings-panel
+  > .app-card:is([aria-labelledby="plan-title"], [aria-labelledby="agency-title"])
+  > div:not([class]) {
+  display: grid;
+  justify-items: start;
+}
+
+:root[data-look="new"] .settings-panel > .app-card > div:not([class]) > .app-checkbox {
+  margin: 0 0 12px;
+}
+
+:root[data-look="new"] .settings-panel > .app-card > div:not([class]) > .trial-timeline {
+  margin: 20px 0 0;
+}
+
+:root[data-look="new"] .settings-panel > .app-card > div:not([class]) > .app-footnote {
+  border-top: 0;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 20px;
+  margin-top: 12px;
+  padding-top: 0;
+}
+
+:root[data-look="new"] .settings-panel > .app-card > div:not([class]) > .app-footnote + .app-footnote {
+  margin-top: 4px;
 }
 
 :root[data-look="new"] .settings-panel .plan-card {

@@ -1,3 +1,5 @@
+import { robotsRuleMatches } from "../robots-match.js";
+
 const AVERAGE_WPM_READING = 238;
 const AVERAGE_WPM_SPEAKING = 150;
 
@@ -636,16 +638,6 @@ export function parseRobots(text) {
   return groups;
 }
 
-function ruleMatches(rulePath, path) {
-  if (!rulePath) return false;
-  const anchored = rulePath.endsWith("$");
-  const pattern = (anchored ? rulePath.slice(0, -1) : rulePath)
-    .split("*")
-    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
-    .join(".*");
-  return new RegExp(`^${pattern}${anchored ? "$" : ""}`).test(path);
-}
-
 function pathAndQuery(value) {
   try {
     const url = new URL(value);
@@ -677,7 +669,7 @@ export function robotsDecision(groups, agent, path) {
   }
   let winner = null;
   for (const rule of rules) {
-    if (!ruleMatches(rule.path, path)) continue;
+    if (!robotsRuleMatches(rule.path, path)) continue;
     const length = rule.path.length;
     if (!winner || length > winner.path.length || (length === winner.path.length && rule.type === "allow"))
       winner = rule;
@@ -864,6 +856,9 @@ function redirectPath(value) {
   return value;
 }
 
+const UNSAFE_REDIRECT_CHARS = /[\s;{}"'<>`\\]/;
+const safeRedirectTarget = (to) => (to.startsWith("/") || isAbsoluteUrl(to)) && !UNSAFE_REDIRECT_CHARS.test(to);
+
 export function parseRedirects(text, defaultStatus = "301") {
   return lines(text).map((line) => {
     const parts = line.split(/\s+|,|\t/).filter(Boolean);
@@ -878,10 +873,15 @@ export function redirects(values) {
   const notes = [];
   const sources = new Map(rules.map((rule) => [rule.from, rule.to]));
   const seen = new Set();
+  const valid = [];
   for (const rule of rules) {
+    const badTarget = !rule.to || !safeRedirectTarget(rule.to);
+    const badSource = !rule.from.startsWith("/") || UNSAFE_REDIRECT_CHARS.test(rule.from);
+    const repeated = seen.has(rule.from);
     if (!rule.to) notes.push(error(`"${rule.from}" has no destination. Write: /old-page /new-page`));
-    if (!rule.from.startsWith("/")) notes.push(error(`"${rule.from}" must be a path like /old-page.`));
-    if (seen.has(rule.from)) notes.push(error(`${rule.from} is redirected twice. Only the first rule will run.`));
+    else if (badTarget) notes.push(error(`"${rule.to}" must be a path like /new-page or a full https:// address.`));
+    if (badSource) notes.push(error(`"${rule.from}" must be a path like /old-page.`));
+    if (repeated) notes.push(error(`${rule.from} is redirected twice. Only the first rule will run.`));
     seen.add(rule.from);
     const target = redirectPath(rule.to);
     if (target === rule.from) notes.push(error(`${rule.from} redirects to itself.`));
@@ -895,9 +895,13 @@ export function redirects(values) {
       if (hops.includes(next)) notes.push(error(`Redirect loop: ${[...hops, next].join(" → ")}.`));
       else notes.push(warn(`Chain: ${[...hops, next].join(" → ")}. Point ${rule.from} straight at ${next}.`));
     }
+    if (!badTarget && !badSource && !repeated && target !== rule.from) valid.push(rule);
   }
   if (!rules.length) notes.push(info("Add one redirect per line: /old-page /new-page"));
-  const valid = rules.filter((rule) => rule.from && rule.to);
+  if (valid.length < rules.length)
+    notes.push(
+      warn(`Left out ${rules.length - valid.length} line(s) with errors, so the file holds only working rules.`)
+    );
   let code;
   let filename;
   let language = "text";

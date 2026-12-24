@@ -84,6 +84,16 @@ async function ownerReportRow(env, reportId, access) {
     .bind(reportId)
     .first();
   if (!row?.report_json) return null;
+  if (!row.owner_email || row.owner_email !== access.ownerEmail) return null;
+  if (
+    row.owner_invite_id &&
+    !access.memberEmail &&
+    access.accessMode !== "founder-override" &&
+    row.owner_invite_id !== access.inviteId
+  ) {
+    return null;
+  }
+  if (!canSeeHost(access.allowedHosts, row.target_host || row.url)) return null;
   if (row.expires_at && row.expires_at <= new Date().toISOString()) {
     if (await keepPaidPlanReport(env, reportId)) {
       const kept = await env.WAITLIST_DB.prepare("SELECT expires_at FROM audit_reports WHERE id = ?")
@@ -96,16 +106,6 @@ async function ownerReportRow(env, reportId, access) {
       row.expires_at = null;
     }
   }
-  if (row.owner_email && row.owner_email !== access.ownerEmail) return null;
-  if (
-    row.owner_invite_id &&
-    !access.memberEmail &&
-    access.accessMode !== "founder-override" &&
-    row.owner_invite_id !== access.inviteId
-  ) {
-    return null;
-  }
-  if (!canSeeHost(access.allowedHosts, row.target_host || row.url)) return null;
   const hydrated = await hydrateReportRow(env, row);
   if (!hydrated?.report_json) throw await reportDataUnavailable(env, row);
   return hydrated;
@@ -213,6 +213,20 @@ function safeHomeDigest(report, previousReport, reportDelta) {
   }
 }
 
+/** @description Inserts the saved report row, gated on the audit job still belonging to the owner when a job id is given. */
+async function insertAuditReportRow(env, columns, values, jobId, ownerEmail) {
+  return jobId
+    ? env.WAITLIST_DB.prepare(
+        `INSERT INTO audit_reports ${columns} SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1
+          FROM audit_jobs WHERE id = ? AND owner_email = ?)`
+      )
+        .bind(...values, jobId, ownerEmail)
+        .run()
+    : env.WAITLIST_DB.prepare(`INSERT INTO audit_reports ${columns} VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(...values)
+        .run();
+}
+
 async function saveAuditReportWithContext(report, env, access, origin, { jobId = "" } = {}) {
   const id = makePrivateReportId(report.url);
   const now = new Date().toISOString();
@@ -270,18 +284,13 @@ async function saveAuditReportWithContext(report, env, access, origin, { jobId =
   ];
   const columns =
     "(id, url, origin, score, summary_json, report_json, created_at, updated_at, owner_email, owner_session_hash, target_host, expires_at, owner_invite_id, served_error)";
-  const inserted = jobId
-    ? await env.WAITLIST_DB.prepare(
-        `INSERT INTO audit_reports ${columns} SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1
-          FROM audit_jobs WHERE id = ? AND owner_email = ?)`
-      )
-        .bind(...values, jobId, access.ownerEmail)
-        .run()
-    : await env.WAITLIST_DB.prepare(
-        `INSERT INTO audit_reports ${columns} VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-        .bind(...values)
-        .run();
+  let inserted;
+  try {
+    inserted = await insertAuditReportRow(env, columns, values, jobId, access.ownerEmail);
+  } catch (error) {
+    if (storedInR2) await deleteOrphanedReportBlob(env, id);
+    throw error;
+  }
   if (jobId && Number(inserted?.meta?.changes || 0) !== 1) {
     if (storedInR2) await deleteOrphanedReportBlob(env, id);
     return null;
