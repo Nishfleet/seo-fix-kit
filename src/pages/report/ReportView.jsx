@@ -533,8 +533,9 @@ export function ReportView({
     queryFn: () => loadFixKit(report.id),
     enabled: Boolean(report.id && !report.teaser)
   }).data;
-  const filesReady = Boolean(fixKit?.unlocked && fixKit.manifest);
-  const filesNeedFixPack = !filesReady && !fixPackBought && !report.teaser && topFixes.length > 0;
+  const fixesUnlocked = Boolean(fixKit?.unlocked);
+  const filesReady = Boolean(fixesUnlocked && fixKit.manifest);
+  const filesNeedFixPack = !fixesUnlocked && !fixPackBought && !report.teaser && topFixes.length > 0;
   const rerunButton = (className, close) => (
     <button
       className={className}
@@ -924,7 +925,7 @@ export function ReportView({
           }}
           offer={
             !fixPackBought &&
-            !filesReady &&
+            !fixesUnlocked &&
             topFixes.length > 0 && (
               <section className="fix-section rnl-offer" id="fix-pack" aria-label="Fix Pack">
                 <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
@@ -1033,9 +1034,9 @@ export function ReportView({
         <FixRequestStatusPanel fixRequest={report.fixRequest} checkoutReturned={checkoutReturned} />
       )}
 
-      {report.fixRequest && !subView && <FixKitDownload reportId={report.id} />}
+      {fixesUnlocked && !subView && <FixKitDownload reportId={report.id} />}
 
-      {report.fixRequest && !subView && (
+      {fixesUnlocked && !subView && (
         <Suspense fallback={null}>
           <CmsFixPanel
             agentFiles={{
@@ -1047,7 +1048,7 @@ export function ReportView({
           />
         </Suspense>
       )}
-      {report.fixRequest && !subView && (
+      {fixesUnlocked && !subView && (
         <Suspense fallback={null}>
           <ReportAssistant reportId={report.id} />
         </Suspense>
@@ -1187,7 +1188,7 @@ export function ReportView({
                 )}
               </section>
 
-              {!fixPackBought && !newLook && (
+              {!fixPackBought && !fixesUnlocked && !newLook && (
                 <section className="fix-section" id="fix-pack" aria-label="Fix Pack">
                   <FixQuotePanel compact report={report} hasPriorityFixes={topFixes.length > 0} />
                 </section>

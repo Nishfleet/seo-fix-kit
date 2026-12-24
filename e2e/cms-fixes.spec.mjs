@@ -51,3 +51,22 @@ test("an owner with a Fix Pack connects WordPress, previews, applies and undoes 
   await panel.getByRole("button", { name: "Undo" }).click();
   await expect(panel.getByText(/^Undone/)).toBeVisible();
 });
+
+test("an account whose fix files are unlocked without a Fix Pack order can connect WordPress, and isn't offered a Fix Pack", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "cms-unlocked");
+  await signIn(page, request, email);
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  const { id } = await (
+    await request.post("/__e2e/reports", { data: { ownerEmail: email, reportUrl: "https://client-one.wp.example/" } })
+  ).json();
+  for (const look of ["old", "new"]) {
+    await page.goto(`/beta/reports/${id}?look=${look}`);
+    const panel = page.getByRole("region", { name: "Apply fixes in your CMS" });
+    await expect(panel.getByRole("button", { name: "Connect WordPress" }), `${look} look`).toBeVisible();
+    await expect(page.getByRole("region", { name: "Fix files" }), `${look} look`).toBeVisible();
+    await expect(page.locator("#fix-pack"), `${look} look offers no Fix Pack`).toHaveCount(0);
+  }
+});
