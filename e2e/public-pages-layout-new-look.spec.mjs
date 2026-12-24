@@ -135,8 +135,12 @@ test("every line of the home crawl demo keeps readable contrast through its whol
       }
       return failing;
     });
+  await expect(async () => {
+    await page.clock.runFor(16);
+    await expect(demo).toHaveAttribute("data-stage", "open", { timeout: 100 });
+  }).toPass();
   for (const [stage, step] of [
-    ["open", 200],
+    ["open", 0],
     ["shipped", 1600],
     ["done", 2700]
   ]) {
