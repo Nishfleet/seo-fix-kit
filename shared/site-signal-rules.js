@@ -1,4 +1,18 @@
 import { hreflangCodeProblem } from "./iso-codes.js";
+
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").HreflangTag} HreflangTag */
+/** @typedef {import("./audit/types").PageOverlay} PageOverlay */
+/** @typedef {[RegExp, string][]} HostTable */
+/** @typedef {{ page?: string, amp?: string, status?: number | null, canonical?: string }} AmpProbe */
+/** @typedef {{ path?: string, status?: number | null, redirected?: boolean, body?: string }} AppLinkProbe */
+/** @typedef {{ status?: number, finalUrl?: string, lang?: string, title?: string }} LocaleProbe */
+/** @typedef {{ host?: string, status?: number, linksBack?: boolean, sitemap?: boolean }} DocsProbe */
+/** @typedef {{ amp?: AmpProbe[], appLinks?: AppLinkProbe[], locale?: LocaleProbe | null, docs?: DocsProbe[] }} SiteSignalProbes */
+/** @typedef {{ url: string, status: number, bytes: number, certain?: boolean, title?: string, tagged?: boolean, lang?: string }} PdfProbe */
+/** @typedef {{ green?: boolean, hostedBy?: string }} GreenHost */
+/** @typedef {{ pdfs?: PdfProbe[], greenHost?: GreenHost | null, sessions28?: number }} ExperienceProbes */
+
 const LIST = 4;
 const THIN_HOST_WORDS = 150;
 const MAX_DOCS_HOSTS = 2;
@@ -25,6 +39,7 @@ const HIDDEN_FRAME =
 const LAZY_SOURCE = /\sdata-(?:src|lazy-src|original|lazy|srcset|lazy-srcset)\s*=/i;
 const PLACEHOLDER_SRC =
   /^(?:data:|about:blank$)|(?:blank|placeholder|spacer|lazy|loading|pixel|transparent)\.(?:gif|png|svg|webp)(?:$|\?)/i;
+/** @type {HostTable} */
 const OVERLAY_WIDGETS = [
   [/(?:^|\.)(?:acsbapp\.com|accessibe\.com)$/i, "accessiBe"],
   [/(?:^|\.)userway\.org$/i, "UserWay"],
@@ -34,6 +49,7 @@ const OVERLAY_WIDGETS = [
   [/(?:^|\.)accessibilityplugin\.net$/i, "Accessibility Plugin"],
   [/(?:^|\.)(?:enable\.co\.il|user1st\.info)$/i, "User1st"]
 ];
+/** @type {HostTable} */
 const TRANSLATION_PROXIES = [
   [/(?:^|\.)weglot\.com$/i, "Weglot"],
   [/^translate\.google(?:apis)?\.com$/i, "Google Translate widget"],
@@ -46,23 +62,32 @@ const DOCS_TOOL_HOST =
 const DOCS_SUBDOMAIN = /^(?:docs|developers?|dev|help|support|api|kb|learn)\./i;
 const DOCS_VERSION = /\/(docs|api|reference|developers?|guides?)\/v(\d+)(?:\/|$)/i;
 
+/** @param {string} tag
+ * @param {string} name
+ * @returns {string | null}
+ */
 const quotedAttr = (tag, name) => {
   const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
   return match ? (match[1] ?? match[2] ?? match[3] ?? "") : null;
 };
+/** @param {unknown[]} items */
 const listed = (items) => {
   const unique = [...new Set(items)];
   const shown = unique.slice(0, LIST).join(", ");
   return unique.length > LIST ? `${shown} and ${unique.length - LIST} more` : shown;
 };
+/** @param {string | undefined} url */
 const pathOf = (url) => {
   try {
-    const parsed = new URL(url);
+    const parsed = new URL(String(url));
     return `${parsed.pathname}${parsed.search}` || "/";
   } catch {
     return String(url || "");
   }
 };
+/** @param {unknown} value
+ * @param {string} base
+ */
 const absolute = (value, base) => {
   try {
     return new URL(String(value || "").trim(), base).href;
@@ -70,9 +95,10 @@ const absolute = (value, base) => {
     return "";
   }
 };
+/** @param {string | undefined} value */
 const hostOf = (value) => {
   try {
-    return new URL(value).hostname.toLowerCase();
+    return new URL(String(value)).hostname.toLowerCase();
   } catch {
     return "";
   }
@@ -92,10 +118,20 @@ const comparable = (value = "") => {
     return "";
   }
 };
+/** @param {string[]} hosts
+ * @param {HostTable} table
+ */
 const named = (hosts, table) => [
   ...new Set(hosts.flatMap((host) => table.filter(([pattern]) => pattern.test(host)).map(([, name]) => name)))
 ];
 
+/** @param {"critical" | "warning" | "notice"} severity
+ * @param {string} title
+ * @param {string} why
+ * @param {string} evidence
+ * @param {string} fix
+ * @param {Record<string, unknown>} [extra]
+ */
 function finding(severity, title, why, evidence, fix, extra = {}) {
   return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
 }
@@ -222,10 +258,16 @@ export function canonicalHeader(value = "", base = "") {
     .filter(Boolean);
 }
 
+/** @param {HreflangTag[]} [tags] */
 function hreflangMap(tags = []) {
   return new Map(tags.map((tag) => [String(tag.hreflang).toLowerCase(), comparable(tag.href)]));
 }
 
+/** @param {HreflangTag[]} [htmlTags]
+ * @param {HreflangTag[]} [headerTags]
+ * @param {{ other?: string }} [options]
+ * @returns {string[]}
+ */
 export function hreflangConflicts(htmlTags = [], headerTags = [], { other = "the HTTP header" } = {}) {
   if (!htmlTags.length || !headerTags.length) return [];
   const html = hreflangMap(htmlTags);
@@ -239,21 +281,22 @@ export function hreflangConflicts(htmlTags = [], headerTags = [], { other = "the
   return conflicts;
 }
 
+/** @param {AuditPage[]} [pages] */
 export function docsVersionPages(pages = []) {
-  const versioned = pages
-    .map((page) => {
-      const url = page.finalUrl || page.url || "";
-      const match = pathOf(url).match(DOCS_VERSION);
-      return match
-        ? {
+  const versioned = pages.flatMap((page) => {
+    const url = page.finalUrl || page.url || "";
+    const match = pathOf(url).match(DOCS_VERSION);
+    return match
+      ? [
+          {
             page,
             url,
             version: Number(match[2]),
             section: `${pathOf(url).slice(0, match.index)}/${match[1].toLowerCase()}`
           }
-        : null;
-    })
-    .filter(Boolean);
+        ]
+      : [];
+  });
   const latest = new Map();
   for (const item of versioned) latest.set(item.section, Math.max(latest.get(item.section) || 0, item.version));
   return versioned
@@ -262,6 +305,9 @@ export function docsVersionPages(pages = []) {
     .map((item) => ({ ...item, latest: latest.get(item.section) }));
 }
 
+/** @param {AppLinkProbe | null} [probe]
+ * @returns {string}
+ */
 export function appLinkProblem(probe = {}) {
   if (!probe || probe.status === null || probe.status === undefined) return "";
   if (probe.status !== 200) return `returns HTTP ${probe.status}`;
@@ -274,13 +320,17 @@ export function appLinkProblem(probe = {}) {
   return "";
 }
 
+/** @param {AuditPage[]} [pages] */
 export function ampProbeTargets(pages = []) {
   return pages
     .filter((page) => page.static?.hygiene?.technical?.signals?.amphtml)
     .slice(0, MAX_AMP_PROBES)
-    .map((page) => ({ page: page.finalUrl || page.url, amp: page.static.hygiene.technical.signals.amphtml }));
+    .map((page) => ({ page: page.finalUrl || page.url, amp: page.static?.hygiene?.technical?.signals?.amphtml }));
 }
 
+/** @param {AuditPage[]} [pages]
+ * @returns {string[]}
+ */
 export function docsProbeHosts(pages = []) {
   return [...new Set(pages.flatMap((page) => page.static?.hygiene?.technical?.signals?.docsHosts || []))].slice(
     0,
@@ -288,11 +338,17 @@ export function docsProbeHosts(pages = []) {
   );
 }
 
+/** @param {{ pages?: AuditPage[], probes?: SiteSignalProbes, home?: AuditPage | null }} [input] */
 export function siteSignalFindings({ pages = [], probes = {}, home: siteHome = null } = {}) {
   const findings = [];
   const html = pages.filter((page) => page.isHtml !== false && page.static && !page.rawUnavailable);
+  /** @param {AuditPage} page
+   * @returns {Partial<import("./audit/types").SiteSignals>}
+   */
   const signals = (page) => page.static?.hygiene?.technical?.signals || {};
+  /** @param {AuditPage} page */
   const label = (page) => pathOf(page.finalUrl || page.url);
+  /** @param {AuditPage[]} picked */
   const where = (picked) => listed(picked.map(label));
   const home = siteHome?.static && !siteHome.rawUnavailable && siteHome.isHtml !== false ? siteHome : html[0];
 
@@ -328,7 +384,7 @@ export function siteSignalFindings({ pages = [], probes = {}, home: siteHome = n
         "warning",
         "Main content sits in an iframe from another site",
         "Google indexes framed content under the frame's own URL, not your page. A listings, booking or catalogue widget in a cross-site iframe leaves your page with almost no text of its own to rank for.",
-        `${listed(framed.map((page) => `${label(page)} (${hostOf(signals(page).iframes[0])})`))}.`,
+        `${listed(framed.map((page) => `${label(page)} (${hostOf(signals(page).iframes?.[0])})`))}.`,
         "Ask the provider for a version that renders on your own domain (an API, a server-side include or a subdomain/proxy option), or write real intro text, details and links on the page around the frame.",
         {
           effort: "1-3 hours",
@@ -337,14 +393,14 @@ export function siteSignalFindings({ pages = [], probes = {}, home: siteHome = n
       )
     );
 
-  const lazy = html.filter((page) => signals(page).lazyImageCount > 0);
+  const lazy = html.filter((page) => (signals(page).lazyImageCount || 0) > 0);
   if (lazy.length)
     findings.push(
       finding(
         "warning",
         "Lazy-loaded images have no real src",
         "These images keep their address in data-src and show a placeholder until a script swaps it in on scroll. Google doesn't scroll, so it may index the placeholder and miss the images, which also keeps them out of Google Images.",
-        `${lazy.reduce((sum, page) => sum + signals(page).lazyImageCount, 0)} images on ${where(lazy)}, e.g. ${listed(lazy.flatMap((page) => signals(page).lazyImages))}.`,
+        `${lazy.reduce((sum, page) => sum + (signals(page).lazyImageCount || 0), 0)} images on ${where(lazy)}, e.g. ${listed(lazy.flatMap((page) => signals(page).lazyImages || []))}.`,
         'Use native lazy loading: put the real URL in src and add loading="lazy". If the script must stay, add a <noscript> copy of each image, and list the images in an image sitemap.',
         { source: "https://developers.google.com/search/docs/crawling-indexing/javascript/lazy-loading" }
       )
@@ -405,7 +461,7 @@ export function siteSignalFindings({ pages = [], probes = {}, home: siteHome = n
     );
 
   const locale = probes.locale;
-  if (home && locale?.status >= 200 && locale.status < 300) {
+  if (home && locale && (locale.status ?? 0) >= 200 && (locale.status ?? 0) < 300) {
     const homeUrl = home.finalUrl || home.url;
     const homeLang = (home.static?.lang || "").toLowerCase();
     if (comparable(locale.finalUrl) !== comparable(homeUrl))
@@ -537,6 +593,7 @@ export function siteSignalFindings({ pages = [], probes = {}, home: siteHome = n
   return findings;
 }
 
+/** @param {Partial<PageOverlay>} [overlay] */
 export function overlayKind(overlay = {}) {
   const text = `${overlay.text || ""} ${overlay.label || ""}`;
   if (COOKIE_TEXT.test(text)) return "cookie";
@@ -584,6 +641,10 @@ export function pdfProbeLimit(pageCount = 0) {
   return Math.min(MAX_PDF_PROBES, Math.max(MIN_PDF_PROBES, Math.ceil((Number(pageCount) || 0) / PAGES_PER_PDF_PROBE)));
 }
 
+/** @param {AuditPage[]} [pages]
+ * @param {number} [limit]
+ * @returns {string[]}
+ */
 export function pdfProbeTargets(pages = [], limit = pdfProbeLimit(pages.length)) {
   const urls = new Set();
   for (const page of pages)
@@ -602,6 +663,7 @@ export function carbonPerView(bytes = 0) {
   return Math.round(((Number(bytes) || 0) / 1e9) * GRAMS_PER_GB * 1000) / 1000;
 }
 
+/** @type {[string, number][]} */
 export const CARBON_GRADES = [
   ["A+", 0.04],
   ["A", 0.079],
@@ -615,14 +677,15 @@ export function carbonGrade(grams = 0) {
   return CARBON_GRADES.find(([, limit]) => grams <= limit)?.[0] || "F";
 }
 
+/** @param {AuditPage[]} [pages]
+ * @param {{ sessions28?: number, previousAvg?: number | null }} [options]
+ */
 export function carbonSummary(pages = [], { sessions28 = 0, previousAvg = null } = {}) {
-  const measured = pages
-    .map((page) => ({
-      page,
-      summary: page.resourceWaterfall?.summary,
-      bytes: page.resourceWaterfall?.summary?.totalTransferBytes || 0
-    }))
-    .filter((entry) => entry.bytes > 0);
+  const measured = pages.flatMap((page) => {
+    const summary = page.resourceWaterfall?.summary;
+    const bytes = summary?.totalTransferBytes || 0;
+    return summary && bytes > 0 ? [{ page, summary, bytes }] : [];
+  });
   if (!measured.length) return null;
   const avgBytes = measured.reduce((sum, entry) => sum + entry.bytes, 0) / measured.length;
   const avgGrams = carbonPerView(avgBytes);
@@ -638,19 +701,20 @@ export function carbonSummary(pages = [], { sessions28 = 0, previousAvg = null }
   };
 }
 
+/** @param {{ pages?: AuditPage[], probes?: ExperienceProbes }} [input] */
 export function experienceFindings({ pages = [], probes = {} } = {}) {
   const findings = [];
   const rendered = pages.filter((page) => page.renderMode === "rendered" && page.rendered?.domHygiene?.overlays);
+  /** @param {AuditPage} page */
   const overlaysOf = (page) =>
-    page.rendered.domHygiene.overlays.map((overlay) => ({ ...overlay, kind: overlayKind(overlay) }));
+    (page.rendered?.domHygiene?.overlays || []).map((overlay) => ({ ...overlay, kind: overlayKind(overlay) }));
+  /** @param {AuditPage} page */
   const label = (page) => pathOf(page.finalUrl || page.url);
 
-  const popups = rendered
-    .map((page) => ({
-      page,
-      overlay: overlaysOf(page).find((item) => ["popup", "app"].includes(item.kind) && item.cover >= POPUP_COVER)
-    }))
-    .filter((item) => item.overlay);
+  const popups = rendered.flatMap((page) => {
+    const overlay = overlaysOf(page).find((item) => ["popup", "app"].includes(item.kind) && item.cover >= POPUP_COVER);
+    return overlay ? [{ page, overlay }] : [];
+  });
   if (popups.length)
     findings.push(
       finding(
@@ -663,12 +727,10 @@ export function experienceFindings({ pages = [], probes = {} } = {}) {
       )
     );
 
-  const cookies = rendered
-    .map((page) => ({
-      page,
-      overlay: overlaysOf(page).find((item) => item.kind === "cookie" && item.cover >= COOKIE_COVER)
-    }))
-    .filter((item) => item.overlay);
+  const cookies = rendered.flatMap((page) => {
+    const overlay = overlaysOf(page).find((item) => item.kind === "cookie" && item.cover >= COOKIE_COVER);
+    return overlay ? [{ page, overlay }] : [];
+  });
   if (cookies.length)
     findings.push(
       finding(
@@ -700,7 +762,7 @@ export function experienceFindings({ pages = [], probes = {} } = {}) {
           untitled.length ? `no title: ${listed(untitled.map((pdf) => pathOf(pdf.url)))}` : "",
           untagged.length ? `not tagged for accessibility: ${listed(untagged.map((pdf) => pathOf(pdf.url)))}` : "",
           fileTitle.length
-            ? `title is just the file name: ${listed(fileTitle.map((pdf) => `${pathOf(pdf.url)} (“${pdf.title.slice(0, 60)}”)`))}`
+            ? `title is just the file name: ${listed(fileTitle.map((pdf) => `${pathOf(pdf.url)} (“${String(pdf.title).slice(0, 60)}”)`))}`
             : "",
           noLang.length ? `no document language: ${listed(noLang.map((pdf) => pathOf(pdf.url)))}` : ""
         ]
@@ -711,7 +773,7 @@ export function experienceFindings({ pages = [], probes = {} } = {}) {
       )
     );
 
-  const carbon = carbonSummary(pages, { green: probes.greenHost, sessions28: probes.sessions28 });
+  const carbon = carbonSummary(pages, { sessions28: probes.sessions28 });
   if (carbon && carbon.avgGrams >= CARBON_NOTICE_GRAMS_SITE) {
     const heaviest = carbon.heaviest;
     const green = probes.greenHost;

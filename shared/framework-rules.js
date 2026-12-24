@@ -1,7 +1,6 @@
-/** @typedef {{ canonical?: string, openGraph?: { url?: string }, title?: string, h1s?: string[], wordCount?: number, bodyText?: string }} PageView */
-/** @typedef {{ hashRoutes?: string[], speculation?: boolean }} TechnicalFacts */
-/** @typedef {PageView & { hygiene?: { technical?: TechnicalFacts } }} StaticView */
-/** @typedef {{ url?: string, finalUrl?: string, isHtml?: boolean, status?: number, renderMode?: string, headers?: Record<string, string>, indexability?: { indexable?: boolean }, static?: StaticView, rendered?: PageView & { finalUrl?: string } }} FrameworkPage */
+/** @typedef {import("./audit/types").AuditPage} AuditPage */
+/** @typedef {import("./audit/types").PageView} PageView */
+/** @typedef {import("./audit/types").TechnicalFacts} TechnicalFacts */
 /** @typedef {{ target: string, kind: "http" | "preview" | "other" }} CrossHostHit */
 
 const LIST = 5;
@@ -104,23 +103,23 @@ function crossHostTarget(pageUrl, target) {
   return { target, kind: PREVIEW_HOST.test(targetHost) ? "preview" : "other" };
 }
 
-/** @param {{ pages?: FrameworkPage[] }} [input] */
+/** @param {{ pages?: AuditPage[] }} [input] */
 export function frameworkFindings({ pages = [] } = {}) {
   const findings = [];
   const html = pages.filter((page) => page.isHtml !== false && page.static);
-  /** @param {FrameworkPage} page */
+  /** @param {AuditPage} page */
   const urlOf = (page) => page.rendered?.finalUrl || page.finalUrl || page.url || "";
-  /** @param {FrameworkPage} page */
+  /** @param {AuditPage} page */
   const label = (page) => pathOf(urlOf(page));
-  /** @param {FrameworkPage} page
+  /** @param {AuditPage} page
    * @returns {TechnicalFacts}
    */
   const facts = (page) => page.static?.hygiene?.technical || {};
-  /** @param {FrameworkPage} page
+  /** @param {AuditPage} page
    * @returns {PageView}
    */
   const view = (page) => (page.rendered && page.renderMode !== "raw" ? page.rendered : page.static) || {};
-  /** @param {FrameworkPage} page */
+  /** @param {AuditPage} page */
   const indexable = (page) => page.indexability?.indexable !== false;
 
   const hashRoutes = [...new Set(html.flatMap((page) => facts(page).hashRoutes || []))];
