@@ -1,14 +1,13 @@
 /** @description Public entry point of the audit engine. The work lives in shared/audit/; this file only re-exports the names other code imports from here. */
 export {
-  brokenPageAssets,
   clampPageLimit,
   competitorUrlsKey,
   createAuditEngine,
   normalizeCompetitorUrlsList,
   pageIssueCounts,
-  parseAuditCompetitorUrls,
-  rawHtmlUnavailable
+  parseAuditCompetitorUrls
 } from "./audit/engine.js";
+export { brokenPageAssets, rawHtmlUnavailable } from "./audit/crawl-site.js";
 export { agenticBrowsingOf, pageSpeedOpportunityIds } from "./audit/pagespeed.js";
 export { buildRepairBrief } from "./audit/repair-brief.js";
 export { SITEMAP_PROBE_PATHS, readBytesLimited, readTextLimited, sectionSpread } from "./audit/crawl.js";
