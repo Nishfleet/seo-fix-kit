@@ -35,7 +35,11 @@ export async function fetchAccountSummaryEarly() {
   if (result === "late" || !result) throw new ApiError(SLOW, { status: 0, payload: {} });
   const { response, payload } = result;
   if (response.ok && payload.ok === true) return payload;
-  throw new ApiError(apiErrorMessage(payload, SUMMARY_ERROR), { status: response.status, payload });
+  throw new ApiError(apiErrorMessage(payload, SUMMARY_ERROR), {
+    status: response.status,
+    payload,
+    fallback: SUMMARY_ERROR
+  });
 }
 
 function readInlineSummary() {

@@ -254,7 +254,7 @@ test("the areas card keeps its own height instead of a half-empty card", async (
   expect(blank).toBeLessThan(48);
 });
 
-test("Insights › Goals uses hairline fields and takes a day-first date", async ({ page, request }, testInfo) => {
+test("the Insights Goals tab uses hairline fields and takes a day-first date", async ({ page, request }, testInfo) => {
   const email = await signIn(page, request, testInfo, "r5-goals");
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "proof_monitoring" } });
   const id = await seed(request, { ownerEmail: email, busy: true, reportUrl: "https://orbitbikes.example/" });
@@ -399,7 +399,7 @@ test("problem titles never carry a path, and the drawer shows the path once", as
   await expect(drawer.locator(".problem-panel-meta")).not.toContainText("/collections/");
 });
 
-test("Developers › Docs uses the problem drawer's code block", async ({ page, request }, testInfo) => {
+test("the Developers Docs tab uses the problem drawer's code block", async ({ page, request }, testInfo) => {
   await signIn(page, request, testInfo, "r5-docs");
   await page.goto("/beta/developers?look=new");
   await page.getByRole("tab", { name: "Docs" }).click();

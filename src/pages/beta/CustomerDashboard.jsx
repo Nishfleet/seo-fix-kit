@@ -328,6 +328,7 @@ export function EmailUpdatesCard() {
   });
   const pending = save.isPending ? save.variables || {} : {};
   const enabled = pending.auditEmails ?? Boolean(preferences.data?.auditEmails);
+  const marketingEnabled = pending.marketingEmails ?? Boolean(preferences.data?.marketingEmails);
   const dueEnabled = pending.teamDueEmails ?? Boolean(preferences.data?.teamDueEmails);
   const lostEnabled = pending.lostLinkEmails ?? Boolean(preferences.data?.lostLinkEmails);
   const newEnabled = pending.newLinkEmails ?? Boolean(preferences.data?.newLinkEmails);
@@ -339,16 +340,18 @@ export function EmailUpdatesCard() {
           <h2 id="email-updates-title">
             Email updates <HelpLink article="monitoring-and-alerts" label="Monitoring and alerts" />
           </h2>
-          <p className="app-card-subtle">Choose which emails we send you.</p>
+          <p className="app-card-subtle">
+            Choose which emails we send you. Sign-in links, receipts, billing notices and security emails always arrive.
+          </p>
         </div>
       </div>
       {preferences.isSuccess && preferences.data?.auditEmails !== null && (
         <div className="email-updates-row">
           <div>
-            <h3 id="email-updates-switch-title">All email updates</h3>
+            <h3 id="email-updates-switch-title">Site alerts and audit results</h3>
             <p className="app-card-subtle">
-              Audit results, weekly checks, Monday’s top three fixes, and alerts when a site goes down, a domain or
-              certificate is about to expire, traffic drops or a connection breaks.
+              Alerts when a site goes down, a domain or certificate is about to expire, traffic drops or a connection
+              breaks, plus audit results and weekly checks.
             </p>
           </div>
           <button
@@ -357,6 +360,28 @@ export function EmailUpdatesCard() {
             className={`app-switch${enabled ? " on" : ""}`}
             disabled={save.isPending}
             onClick={() => save.mutate({ auditEmails: !enabled })}
+            role="switch"
+            type="button"
+          >
+            <span aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {preferences.isSuccess && (
+        <div className="email-updates-row">
+          <div>
+            <h3 id="marketing-emails-title">Tips and offers</h3>
+            <p className="app-card-subtle">
+              Monday’s top three fixes, checkout reminders, plan offers, product news and the odd feedback ask. Turning
+              these off never stops site alerts.
+            </p>
+          </div>
+          <button
+            aria-checked={marketingEnabled}
+            aria-labelledby="marketing-emails-title"
+            className={`app-switch${marketingEnabled ? " on" : ""}`}
+            disabled={save.isPending}
+            onClick={() => save.mutate({ marketingEmails: !marketingEnabled })}
             role="switch"
             type="button"
           >
@@ -450,7 +475,7 @@ export function EmailUpdatesCard() {
         </div>
       )}
       {preferences.isPending && <SkeletonRows rows={1} label="Loading email settings" />}
-      {preferences.isError && <LoadError message={preferences.error.message} onRetry={() => preferences.refetch()} />}
+      {preferences.isError && <LoadError error={preferences.error} onRetry={() => preferences.refetch()} />}
       {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
     </section>
   );
@@ -634,6 +659,7 @@ export function DeveloperApiPanel({
   const tokens = developerData?.tokens || [];
   const [keyExpiry, setKeyExpiry] = useState("365");
   const [keyAccess, setKeyAccess] = useState("read_write");
+  const [keyCmsWrite, setKeyCmsWrite] = useState(false);
   const now = new Date().toISOString();
   const expired = (token) => Boolean(token.expiresAt) && token.expiresAt <= now;
   const liveKeys = tokens.filter((token) => !expired(token)).length;
@@ -730,7 +756,11 @@ export function DeveloperApiPanel({
                 className="settings-form developer-key-form"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  onApiTokenCreate(keyExpiry ? Number(keyExpiry) : null, keyAccess === "read_only");
+                  onApiTokenCreate(
+                    keyExpiry ? Number(keyExpiry) : null,
+                    keyAccess === "read_only",
+                    keyAccess === "read_write" && keyCmsWrite
+                  );
                   setCreating(false);
                 }}
               >
@@ -745,6 +775,19 @@ export function DeveloperApiPanel({
                   <option value="read_write">Read and write</option>
                   <option value="read_only">Read only (can never apply fixes or change anything)</option>
                 </select>
+                {keyAccess === "read_write" && (
+                  <label htmlFor="api-key-cms-write">
+                    <input
+                      checked={keyCmsWrite}
+                      disabled={busy || loading}
+                      id="api-key-cms-write"
+                      onChange={(event) => setKeyCmsWrite(event.target.checked)}
+                      type="checkbox"
+                    />{" "}
+                    Can change connected sites (cms:write): apply and undo fixes and redirects in your CMS. Leave it off
+                    for keys you paste into WordPress, Google Docs or anywhere shared.
+                  </label>
+                )}
                 <label htmlFor="api-key-expiry">Expires</label>
                 <select
                   disabled={busy || loading}
@@ -794,7 +837,14 @@ export function DeveloperApiPanel({
                   <div className="app-table-row app-table-row-keys" role="row" key={token.id}>
                     <span role="cell" className="app-table-primary">
                       {token.label || "API key"}
-                      <small className="app-table-muted"> {token.readOnly ? "Read only" : "Read and write"}</small>
+                      <small className="app-table-muted">
+                        {" "}
+                        {token.readOnly
+                          ? "Read only"
+                          : token.cmsWrite
+                            ? "Read and write, changes connected sites"
+                            : "Read and write"}
+                      </small>
                       {token.expiresAt && (
                         <small className="app-table-muted">
                           {" "}

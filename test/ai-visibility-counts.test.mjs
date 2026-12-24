@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { summarizeRun } from "../shared/ai-visibility.js";
-import { answerCounts, cellCounts, dotState, rowMissed, silentEngines } from "../src/lib/ai-visibility-counts.js";
+import {
+  answerCounts,
+  cellCounts,
+  dotState,
+  rowMissed,
+  silentEngines,
+  trimmedRunText
+} from "../src/lib/ai-visibility-counts.js";
 
 const site = { brand: { name: "Acme", host: "acme.com" }, competitors: [{ name: "Rival", host: "rival.com" }] };
 const sample = (provider, prompt, mentioned, extra = {}) => ({
@@ -73,4 +80,21 @@ test("an engine that sent nothing back for every question is named as silent", (
     ]
   };
   assert.deepEqual(silentEngines(summary), { silent: ["perplexity"], silentCells: 2 });
+});
+
+test("a check cut short by the data allowance says how many questions ran, why, and when the rest run", () => {
+  const day = (iso) => iso.slice(0, 10);
+  assert.equal(
+    trimmedRunText(
+      { planned: 20, asked: 8, reason: "allowance", limit: "month", resumesAt: "2027-01-01T00:00:00.000Z" },
+      day
+    ),
+    "8 of 20 questions ran this time, because this month's data allowance is nearly used. The rest run when it resets on 2027-01-01."
+  );
+  assert.match(
+    trimmedRunText({ planned: 5, asked: 2, reason: "allowance", limit: "day", resumesAt: "x" }, day),
+    /^2 of 5 questions ran this time, because today's paid data limit .* midnight UTC\.$/
+  );
+  assert.equal(trimmedRunText(undefined, day), "");
+  assert.equal(trimmedRunText({ planned: 5, asked: 5, reason: "allowance" }, day), "");
 });

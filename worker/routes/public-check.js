@@ -10,6 +10,8 @@ import { lookupHost } from "../../shared/url-safety.js";
 import { checkFailureFor, classifyCheckFailure, failureBody, servedPageFailure } from "../../shared/check-failures.js";
 import { BROWSER_LAUNCH_MESSAGE } from "../../shared/failure-modes.js";
 import { jsonNoStore } from "../lib/http.js";
+import { newReference } from "../lib/error-pages.js";
+import { logServerError } from "../lib/server-errors.js";
 import { opsTokenValid } from "../lib/reliability.js";
 import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestNetworkHash } from "../lib/security.js";
 import { quotaRules } from "../lib/quota-rules.js";
@@ -21,6 +23,7 @@ import { selfHosts } from "../lib/self-fetch.js";
 import { escapeHtml } from "../../shared/html.js";
 import { ogCardUrl } from "./og-cards.js";
 import {
+  checkExampleHtml,
   faqList,
   publicAssetHead,
   siteCtaBand,
@@ -57,20 +60,48 @@ const TEASER_NEXT_STEP_COPY =
 const BOUNDARY_COPY =
   "This check measured one public page at scan time. It is not a full site audit, and no report or URL is stored: only short-lived rate-limit counters are kept, under pseudonymous keys (a keyed hash of your network and a hash of the checked site), and they expire automatically. It does not guarantee rankings, traffic, indexing, revenue, AI citations, or live answer-engine visibility.";
 
-const INTERNAL_ERROR =
-  /\b(?:Cannot read propert|is not a function|is not defined|is not iterable|Unexpected token|Maximum call stack|D1_|SQLITE_|TypeError|ReferenceError|SyntaxError|RangeError)|support@seofixkit\.com/;
+const DEFAULT_CHECK_ERROR = "The check failed. Try another public URL.";
 
-export function friendlyCheckError(raw) {
-  const message = String(raw || "The check failed. Try another public URL.").slice(0, 260);
+/** @description Messages written for customers that may be shown exactly as thrown. Anything else is replaced with a reference. */
+const SAFE_CHECK_MESSAGES = new Set([
+  DEFAULT_CHECK_ERROR,
+  "The audit failed. Try another URL.",
+  BROWSER_LAUNCH_MESSAGE,
+  "Audit capacity is busy right now. Your audit stays queued and retries automatically.",
+  "The audit browser stopped responding, so the crawl stopped early.",
+  "That address didn't return a web page. Check the URL and try again.",
+  "This URL points at a private or internal address and cannot be audited.",
+  "Enter a valid public website URL.",
+  "Only public http and https URLs can be audited.",
+  "Use a public website URL, not a private or local address.",
+  "URLs with embedded credentials are not supported.",
+  "Redirect target must be a public website URL.",
+  "Too many redirects before reaching a public URL."
+]);
+
+const SAFE_CHECK_PATTERNS = [/^Unsupported URL scheme "[a-z][a-z0-9+.-]{0,30}"\.$/i];
+
+/** @description The wording a customer sees when a check fails for a reason not written for them. */
+export const unexpectedCheckErrorMessage = (reference) =>
+  `The check stopped because of a problem on our side. Try again in a minute. If it keeps happening, quote reference ${reference}.`;
+
+/** @description Turns a failed check into text that is safe to show a customer. Known messages pass through; anything
+ * else is logged with a reference and the customer sees only that reference.
+ * @param {unknown} raw the thrown error or its message
+ * @param {{ env?: any, where?: string, fallback?: string }} [options]
+ * @returns {Promise<string>}
+ */
+export async function friendlyCheckError(raw, { env = null, where = "check", fallback = DEFAULT_CHECK_ERROR } = {}) {
+  const thrown = raw && typeof raw === "object" ? /** @type {{ message?: unknown }} */ (raw).message : raw;
+  const message = String(thrown || fallback).slice(0, 260);
   const failure = classifyCheckFailure(message);
   if (failure.code !== "CHECK_FAILED") return `${failure.message} ${failure.nextStep}`;
   if (/ERR_ABORTED/i.test(message)) return "The page did not finish loading. Try again in a moment.";
   if (/net::ERR/i.test(message)) return "The page could not be loaded from that address. Check the URL and try again.";
-  if (INTERNAL_ERROR.test(message)) {
-    console.error("check failed", message);
-    return BROWSER_LAUNCH_MESSAGE;
-  }
-  return message;
+  if (SAFE_CHECK_MESSAGES.has(message) || SAFE_CHECK_PATTERNS.some((pattern) => pattern.test(message))) return message;
+  const reference = newReference();
+  await logServerError(env, `${where} (ref ${reference})`, raw || message);
+  return unexpectedCheckErrorMessage(reference);
 }
 
 export function validatePublicCheckUrl(input) {
@@ -396,10 +427,19 @@ export async function runPageCheck(
     if (!failure.siteFault || failure.code === "DOMAIN_NOT_FOUND") await giveBack();
     if (failure.code === "BROWSER_BUSY") return busyResponse();
     if (failure.code === "CHECK_FAILED")
-      return jsonNoStore(failureBody(failure, { error: friendlyCheckError(error?.message) }), 422);
+      return jsonNoStore(
+        failureBody(failure, { error: await friendlyCheckError(error, { env, where: "public-check" }) }),
+        422
+      );
     return jsonNoStore(failureBody(failure, { checkedUrl: validated.url }), 422);
   }
 }
+
+const CHECK_NOTE =
+  "One page per check. Rate-limited per network and per site to protect the service and the pages it checks. Check public pages only, and never use it to load-test a site.";
+const CHECK_NOTE_SHORT = "Public pages only, one at a time.";
+const CHECK_LIMITS_FAQ = { q: "Are there limits on how often I can check?", a: CHECK_NOTE };
+const URL_FIELD_ERROR = `<p class="field-error" id="url-field-error" role="alert" hidden></p>`;
 
 const checkFaq = (teaser) => [
   {
@@ -459,7 +499,7 @@ export function checkJsonLd(origin, { teaser = false } = {}) {
 
 const CHECK_TITLE = "Free SEO page check - SEO Fix Kit";
 
-export function checkHtml(origin, { teaser = false } = {}) {
+export function checkHtml(origin, { teaser = false, newLook = false } = {}) {
   const image = escapeHtml(ogCardUrl(origin, "/check", CHECK_TITLE, socialDescription(teaser)));
   return `<!doctype html>
 <html lang="en" data-theme="light">
@@ -495,7 +535,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       .check-form .row { display: flex; gap: 10px; }
       .check-form input { flex: 1; }
       .check-form button { min-height: 48px; padding: 0 20px; }
-      .check-form button:disabled { cursor: wait; opacity: .6; }
+      .check-form button:is(:disabled, [aria-disabled="true"]) { cursor: wait; opacity: .6; }
       .form-note { color: var(--ink-muted); font-size: 14px; line-height: 1.5; margin: 0; }
       .grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 32px 0; }
       .panel { display: grid; gap: 8px; }
@@ -512,7 +552,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       .error-box .error-retry { margin-top: 12px; min-height: 44px; padding: 0 18px; }
       .result-card { background: var(--card-bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-md); overflow: hidden; }
       .result-head { align-items: flex-start; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; padding: 22px 24px; }
-      .result-head h2 { font-size: clamp(22px, 3vw, 28px); margin: 0; overflow-wrap: anywhere; }
+      .result-head h2 { font-size: clamp(22px, 3vw, 28px); margin: 0; overflow-wrap: break-word; }
       .result-meta { color: var(--ink-muted); font-size: 14px; margin: 4px 0 0; overflow-wrap: anywhere; }
       .result-tally { display: flex; flex-wrap: wrap; gap: 8px; }
       .tally { border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; padding: 6px 12px; white-space: nowrap; }
@@ -529,13 +569,13 @@ export function checkHtml(origin, { teaser = false } = {}) {
       .crawler-note { color: var(--ink-muted); font-size: 14px; margin: 10px 0 0; }
       .crawler-summary { color: var(--ink); font-size: 15px; font-weight: 600; margin: 0 0 10px; }
       .result-head h2:focus { outline: none; }
-      .result-head h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+      .result-head h2:not([tabindex="-1"]):focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
       .compare-form { display: grid; gap: 8px; }
       .compare-form label { color: var(--ink); font-size: 14px; font-weight: 600; }
       .compare-form .row { display: flex; gap: 10px; }
       .compare-form input { flex: 1; min-width: 0; }
       .compare-form button { min-height: 44px; padding: 0 18px; }
-      .compare-form button:disabled { cursor: wait; opacity: .6; }
+      .compare-form button:is(:disabled, [aria-disabled="true"]) { cursor: wait; opacity: .6; }
       .compare-out { margin-top: 14px; }
       .compare-out:empty { display: none; }
       .compare-wait { color: var(--ink-muted); font-size: 14px; margin: 0; }
@@ -574,6 +614,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       .empty-note { background: var(--success-surface); border: 1px solid var(--line-accent); border-radius: var(--radius-lg); color: var(--success); font-size: 15px; margin: 0; padding: 14px 16px; }
       .result-next { align-items: center; background: var(--surface-sunken); border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 12px 16px; justify-content: space-between; padding: 16px 24px; }
       .result-next p { color: var(--ink); font-size: 16px; font-weight: 600; margin: 0; }
+      .result-next > * { min-width: 0; overflow-wrap: anywhere; }
       .result-foot { align-items: center; background: var(--accent-surface); border-top: 1px solid var(--line-accent); display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; padding: 20px 24px; }
       .result-foot p { margin: 0; }
       .result-foot strong { color: var(--ink); display: block; font-size: 17px; }
@@ -587,7 +628,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
       .box-min { min-width: 0; }
       .result-head { align-items: center; }
-      .result-title { flex: 1; }
+      .result-title { flex: 1 1 240px; min-width: 0; }
       .score { align-items: baseline; border: 1px solid var(--line); border-radius: 14px; display: inline-flex; flex: none; gap: 2px; padding: 10px 14px; }
       .score strong { font-size: 34px; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; line-height: 1; }
       .score span { color: var(--ink-muted); font-size: 14px; font-weight: 600; }
@@ -611,17 +652,17 @@ export function checkHtml(origin, { teaser = false } = {}) {
         <h1 class="box-min">Check any page the way a browser sees it.</h1>
         <p class="lead">Paste a public URL. We load it in a real browser, compare it with the raw HTML that simple crawlers read, and show ${teaser ? "your score and where the real problems are" : "what is actually wrong"}, plus the warnings that don’t apply. No account, no email, no stored report.</p>
       </section>
-      <form class="check-form" id="check-form" aria-label="One-page URL check">
+      <form class="check-form" id="check-form" aria-label="One-page URL check"${newLook ? ' data-inline="1" novalidate' : ""}>
         <label for="url-input">Public page URL</label>
         <div class="row">
           <input class="field" id="url-input" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://example.com/about" required />
           <button class="btn btn-primary" id="check-button" type="submit">Check this page</button>
-        </div>
-        <p class="form-note">One page per check. Rate-limited per network and per site to protect the service and the pages it checks. Check public pages only, and never use it to load-test a site.</p>
+        </div>${newLook ? URL_FIELD_ERROR : ""}
+        ${newLook ? `<p class="form-note" data-short="true">${CHECK_NOTE_SHORT}</p>` : `<p class="form-note">${CHECK_NOTE}</p>`}
       </form>
       <p class="sr-only" id="check-live" role="status" aria-live="polite"></p>
       <section class="result" id="result"></section>
-      <section class="grid" aria-label="What the check returns">
+      ${newLook ? checkExampleHtml() : ""}<section class="grid${newLook ? " check-facts" : ""}" aria-label="What the check returns">
         <article class="panel proof">
           <strong>What the browser sees</strong>
           <p>Measured facts from the loaded page: word count before and after JavaScript, the main heading, the title, and internal links.</p>
@@ -646,7 +687,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       <section class="band" aria-label="Frequently asked questions">
         <h2>Frequently asked questions</h2>
         <p>Questions people frequently ask about the free page check, each with a short answer.</p>
-        ${faqList(checkFaq(teaser))}
+        ${faqList(newLook ? [...checkFaq(teaser), CHECK_LIMITS_FAQ] : checkFaq(teaser))}
       </section>
       ${nextStepLinks(origin, "/check")}
       ${siteCtaBand(origin, {

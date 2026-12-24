@@ -94,24 +94,26 @@ const SUBJECTS = {
 
 const subjectOf = (entry) => SUBJECTS[entry.slug] || lowerFirst(entry.name);
 
-export function issueHtml(origin, slug) {
+export function issueHtml(origin, slug, { newLook = false } = {}) {
   const entry = issueEntry(slug);
   if (!entry) return null;
   const area = ISSUE_AREAS.find((item) => item.id === entry.area);
   const url = `${origin}/issues/${entry.slug}`;
   const related = ISSUE_LIBRARY.filter((item) => item.area === entry.area && item.slug !== entry.slug).slice(0, 4);
+  const crumb = `<a href="${origin}/issues">Issue library</a> · <a href="${origin}/issues#${entry.area}">${escapeHtml(area?.title || "")}</a>`;
   return publicProductPageHtml({
     origin,
     path: `/issues/${entry.slug}`,
     title: fitTitle(`${entry.name}: why it matters and how to fix it`, `${entry.name}: how to fix it`, entry.name),
     description: entry.summary || entry.why,
     eyebrow: area?.title || "Issue library",
+    ...(newLook ? { eyebrowHtml: `<p class="issue-crumb eyebrow hero-crumb">${crumb}</p>` } : {}),
     heading: entry.name,
     lead: entry.why,
     extraStyle: STYLE,
     body: `
       <section class="band issue-body">
-        <p class="issue-crumb"><a href="${origin}/issues">Issue library</a> · <a href="${origin}/issues#${entry.area}">${escapeHtml(area?.title || "")}</a></p>
+        ${newLook ? "" : `<p class="issue-crumb">${crumb}</p>`}
         <h2>How to fix ${escapeHtml(subjectOf(entry))}</h2>
         <p>${escapeHtml(`To fix ${subjectOf(entry)}, follow ${entry.fix.length === 1 ? "this step" : `these ${entry.fix.length} steps`}.`)}</p>
         <ol>${entry.fix.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>

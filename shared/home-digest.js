@@ -1,5 +1,6 @@
 import { fixNextList } from "./fix-order.js";
-import { countToFix, issuePatternKey, scoreFindingKey, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
+import { countToFix, issuePatternKey, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
+import { scoreKey } from "./rule-ids.js";
 
 const LIST_LIMIT = 5;
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
@@ -55,7 +56,7 @@ function tally(findings) {
   const groups = new Map();
   for (const finding of findings) {
     if (!SEVERITIES.includes(finding.severity)) continue;
-    const key = scoreFindingKey(finding);
+    const key = scoreKey(finding);
     const counts = groups.get(key) || { critical: 0, warning: 0, notice: 0 };
     counts[finding.severity] += 1;
     groups.set(key, counts);
@@ -67,7 +68,7 @@ function planGainsByProblem(report) {
   const gains = new Map();
   for (const item of report?.repairPlan || []) {
     const gain = Number(item?.scoreGain);
-    const key = issuePatternKey(String(item?.title || ""));
+    const key = item?.title ? scoreKey(item) : "";
     if (key && gain > 0 && !gains.has(key)) gains.set(key, gain);
   }
   return gains;
@@ -160,7 +161,9 @@ export function buildHomeDigest(report, previous = null, delta = null) {
   const earlier = previous?.id ? previous : null;
   return {
     toFix: countToFix(report),
-    fixNext: fixNextList(report),
+    toFixBefore: earlier ? countToFix(earlier) : null,
+    fixNext: fixNextList(report, Infinity),
+    fixNextComplete: true,
     gains: planGains(report),
     pageStates: pageStates(report, earlier),
     topLosers: topLosers(report),

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { ConfirmButton } from "../../components/ConfirmButton.jsx";
 import { hostKey } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import {
@@ -82,7 +83,7 @@ export function GoogleDataCard({ sites = [] }) {
       </div>
       {outcome && <StatusMessage tone={outcome[0]}>{outcome[1]}</StatusMessage>}
       {status.isPending && <SkeletonRows rows={1} label="Loading your Google connection" />}
-      {status.isError && <LoadError message={status.error.message} onRetry={() => status.refetch()} />}
+      {status.isError && <LoadError error={status.error} onRetry={() => status.refetch()} />}
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
       {connection && (
         <>
@@ -200,14 +201,12 @@ export function GoogleDataCard({ sites = [] }) {
             </p>
           )}
           <div className="google-data-actions">
-            <button
-              className="text-button"
+            <ConfirmButton
+              confirmLabel="Disconnect: audits stop reading Google, and your stored search history is kept"
               disabled={disconnect.isPending}
-              onClick={() => disconnect.mutate()}
-              type="button"
-            >
-              {disconnect.isPending ? "Disconnecting…" : "Disconnect and revoke access"}
-            </button>
+              label={disconnect.isPending ? "Disconnecting…" : "Disconnect and revoke access"}
+              onConfirm={() => disconnect.mutate()}
+            />
           </div>
         </>
       )}
@@ -286,9 +285,7 @@ function GoogleSiteRow({ host, link, onSaved }) {
         </p>
       )}
       {editing && properties.isPending && <SkeletonRows rows={1} label="Loading your Google properties" />}
-      {editing && properties.isError && (
-        <LoadError message={properties.error.message} onRetry={() => properties.refetch()} />
-      )}
+      {editing && properties.isError && <LoadError error={properties.error} onRetry={() => properties.refetch()} />}
       {editing && properties.isSuccess && (
         <form
           onSubmit={(event) => {
@@ -319,7 +316,11 @@ function GoogleSiteRow({ host, link, onSaved }) {
             {properties.data.properties.map((property) => (
               <option key={property.property} value={property.property}>
                 {property.displayName}
-                {property.hosts.length ? ` (${property.hosts.join(", ")})` : ""}
+                {property.hosts.length
+                  ? ` (${property.hosts.join(", ")})`
+                  : property.account
+                    ? ` (${property.account})`
+                    : ""}
               </option>
             ))}
           </select>

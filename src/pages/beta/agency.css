@@ -877,16 +877,6 @@
   white-space: nowrap;
 }
 
-:root[data-look="new"] .agency-nl-table td.agency-nl-client:has(.agency-nl-name-host),
-:root[data-look="new"] .agency-nl-open:has(.agency-nl-name-host) {
-  white-space: normal;
-}
-
-:root[data-look="new"] .agency-nl-open > .agency-nl-name-host {
-  overflow: visible;
-  overflow-wrap: anywhere;
-}
-
 :root[data-look="new"] .agency-nl-open {
   align-items: baseline;
   background: none;
@@ -929,10 +919,6 @@
 :root[data-look="new"] .agency-nl-host {
   color: var(--ink-3);
   margin-inline-start: 8px;
-}
-
-:root[data-look="new"] .agency-nl-open .agency-nl-host {
-  flex: 0 0 auto;
 }
 
 :root[data-look="new"] .agency-nl-flag {
@@ -1227,8 +1213,8 @@
 }
 
 :root[data-look="new"] .nl-num .agency-nl-sort-mark {
-  inset-inline-end: 100%;
-  margin-inline-end: 2px;
+  inset-inline-start: 100%;
+  margin-inline-start: 2px;
   position: absolute;
 }
 

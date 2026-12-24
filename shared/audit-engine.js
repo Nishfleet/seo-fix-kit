@@ -21,12 +21,13 @@ import {
   issuePatternKey,
   scoreBreakdown,
   scoreFindings,
-  scoreFindingKey,
   scoreFromPenalty,
+  SCORING_METHOD,
   severityPenalty
 } from "./fix-patterns.js";
 import { escapeHtml, stripRawTextBlocks } from "./html.js";
 import { VERSION, normalizeUrl, publicAuditUrlStatus } from "./audit-basics.js";
+import { RULES_VERSION, scoreKey, stampRuleIds } from "./rule-ids.js";
 import { ROOT_PUBLIC_LASTMODS, ROOT_PUBLIC_PATHS, ROOT_UNDATED_PATHS, rootSitemap } from "./root-sitemap.js";
 import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer-readiness.js";
 import { articleMeta, entityAliases, entityNames, schemaNodes } from "./aeo-signals.js";
@@ -103,6 +104,7 @@ import {
   robotsMetaNotes,
   robotsAllows,
   robotsRules,
+  robotsUnreachable,
   hreflangProbeTargets,
   siteRuleFindings,
   structuredDataProblems
@@ -199,6 +201,7 @@ import { agentHeadLinks, serviceDescUrl, webmcpPageTools } from "./agent-tool-qu
 import { agentFormFacts, agentSchemaSignals } from "./agent-jobs.js";
 import { orgSchemaFacts } from "./agent-desk.js";
 import { compactTechnicalFacts, conditionalRequestHeaders, technicalFindings } from "./technical-rules.js";
+import { createLinkPool, decodeCheckpoint, encodeCheckpoint, sharePageFacts } from "./crawl-checkpoint.js";
 import {
   ampProbeTargets,
   docsProbeHosts,
@@ -387,7 +390,8 @@ export function createAuditEngine({
           : null,
       () => null
     );
-    const resume = options.crawlResume || null;
+    const linkPool = createLinkPool();
+    const resume = decodeCheckpoint(options.crawlResume || null, linkPool);
     const stopAt = Number(options.crawlStopAt || 0);
     const startConsentProbe = () =>
       skipSiteProbes || options.consentProbe === false
@@ -407,7 +411,8 @@ export function createAuditEngine({
     const policyRules = parseContentPolicy(options.contentPolicy || "").rules;
     const crawlSettings = { ...EMPTY_CRAWL_SETTINGS, ...(options.crawlSettings || {}) };
     const scope = crawlScope(crawlSettings, startUrl);
-    const crawlPolicy = createCrawlPolicy(robotsPending);
+    const robotsAgent = CRAWL_USER_AGENTS[crawlSettings.userAgent]?.robotsAgent || CRAWLER_AGENT;
+    const crawlPolicy = createCrawlPolicy(robotsPending, robotsAgent);
     const robotsSkipped = new Set(resume?.robotsSkipped || []);
     const clientRedirects = [...(resume?.clientRedirects || [])];
     const robotsRedirects = [...(resume?.robotsRedirects || [])];
@@ -448,6 +453,7 @@ export function createAuditEngine({
         options.onFindings({ ...found });
       },
       resume,
+      linkPool,
       stopAt,
       checkUrl,
       crawlPolicy,
@@ -529,7 +535,7 @@ export function createAuditEngine({
       if (crawl.checkpoint) {
         const competitors = await competitorsPending;
         await browserReleased;
-        return { checkpoint: { ...crawl.checkpoint, competitors, startedAt, siteOrigin: origin } };
+        return { checkpoint: encodeCheckpoint({ ...crawl.checkpoint, competitors, startedAt, siteOrigin: origin }) };
       }
       ({ pages, validated } = crawl);
       failedPages = crawl.failed || null;
@@ -603,7 +609,7 @@ export function createAuditEngine({
       checkDeclaredImages(pages, checkUrl),
       validated
     ]);
-    let findings = buildFindings({
+    let findings = buildFindingsWithRules({
       pages,
       startUrl,
       robots,
@@ -656,11 +662,17 @@ export function createAuditEngine({
       repairBrief: "",
       fixPack
     };
-    if (robotsSkipped.size) {
+    if (robotsSkipped.size && robotsUnreachable(robots)) {
+      report.warnings.push({
+        title: "robots.txt could not be read, so this audit stopped at the start page",
+        body: `${robotsStatusText(robots)}, and a crawler must then treat the whole site as off-limits (RFC 9309, and Google for a 429), so we audited only the page you entered and left ${robotsSkipped.size} linked ${robotsSkipped.size === 1 ? "page" : "pages"} out. Google does the same and stops crawling the site.`,
+        detail: "Make /robots.txt answer 200 with your rules, or 404 if you have none, then run the audit again."
+      });
+    } else if (robotsSkipped.size) {
       report.warnings.push({
         title: "robots.txt kept some pages out of this audit",
         body: `${robotsSkipped.size} linked ${robotsSkipped.size === 1 ? "page is" : "pages are"} disallowed for our crawler by robots.txt, so ${robotsSkipped.size === 1 ? "it was" : "they were"} not audited.`,
-        detail: `To include them, add "User-agent: ${CRAWLER_AGENT}" followed by "Allow: /" to robots.txt.`
+        detail: `To include them, add "User-agent: ${robotsAgent}" followed by "Allow: /" to robots.txt.`
       });
     }
     if (robotsRedirects.length) {
@@ -948,11 +960,13 @@ export function createAuditEngine({
     if (siteFindings.length) {
       findings = [
         ...findings,
-        ...siteFindings.map((finding, position) => ({
-          id: `${finding.type}-${findings.length + position + 1}`,
-          confidence: "verified",
-          ...finding
-        }))
+        ...stampRuleIds(
+          siteFindings.map((finding, position) => ({
+            id: `${finding.type}-${findings.length + position + 1}`,
+            confidence: "verified",
+            ...finding
+          }))
+        )
       ];
       score = scoreFindings(findings);
       pageSummaries = buildPageSummaries(pages, findings, startUrl);
@@ -1107,6 +1121,7 @@ export function createAuditEngine({
     report.projectedScore = projectedScore(report.repairPlan, findings, score);
 
     report.repairBrief = buildRepairBrief(report);
+    stampRules(report);
 
     return report;
   }
@@ -1142,6 +1157,7 @@ export function createAuditEngine({
     onProgress = null,
     {
       resume = null,
+      linkPool = createLinkPool(),
       stopAt = 0,
       checkUrl,
       crawlPolicy,
@@ -1210,7 +1226,7 @@ export function createAuditEngine({
             : (target) => robotsKnown() && target.startsWith(crawlOrigin) && !allowedByRobots(target),
         onLinks: (links, finalUrl) => {
           if (!linkLists.length) startOrigin = safeOrigin(finalUrl) || origin;
-          linkLists.push(links);
+          linkLists.push(links.map(linkPool.share));
           loadAhead();
         }
       });
@@ -1219,7 +1235,7 @@ export function createAuditEngine({
       if (validateEarly && !speculative.has(key)) validateWhenLoaded(pending);
       pending
         .then((page) => {
-          if (page?.isHtml) linkLists.push(page.rendered.internalLinks || []);
+          if (page?.isHtml) linkLists.push((page.rendered.internalLinks || []).map(linkPool.share));
         })
         .catch(() => {})
         .finally(() => {
@@ -1332,7 +1348,7 @@ export function createAuditEngine({
           visited.add(finalKey);
           queued.add(finalKey);
         }
-        pages.push(page);
+        pages.push(sharePageFacts(page, linkPool));
         try {
           onProgress?.(pages.length, maxPages);
           onPage?.(page, pages);
@@ -2826,7 +2842,7 @@ function servedErrorReport({
   const page = pages[0];
   const failure = servedPageFailure(served);
   const landed = landedAddress(page) || page.url;
-  const findings = [
+  const findings = stampRuleIds([
     {
       id: "served-error-1",
       type: "served-error",
@@ -2841,7 +2857,7 @@ function servedErrorReport({
       fix: failure.nextStep,
       source: "https://developers.google.com/search/docs/crawling-indexing/http-network-errors"
     }
-  ];
+  ]);
   const report = {
     id: `${new URL(startUrl).hostname.replace(/[^a-z0-9]+/gi, "-")}-${startedAt.toString(36)}`,
     url: startUrl,
@@ -2884,6 +2900,19 @@ function servedErrorReport({
     projectedScore: null
   };
   report.repairBrief = buildRepairBrief(report);
+  return stampRules(report);
+}
+
+/** @description The page findings, each stamped with its rule id before anything scores them. @param {any} input */
+const buildFindingsWithRules = (input) => stampRuleIds(buildFindings(input));
+
+/** @description Stamps the report with the rule set and scoring method it was made with, and each finding with its
+ * rule id (shared/rule-ids.js), so its history, ignored issues and deltas hold when a check is reworded.
+ * @param {any} report */
+function stampRules(report) {
+  stampRuleIds(report.findings || []);
+  report.rulesVersion = RULES_VERSION;
+  report.scoringMethod = SCORING_METHOD;
   return report;
 }
 
@@ -2897,21 +2926,30 @@ function failedPagesWarning({ count, reason, browserLost }) {
   };
 }
 
-function createCrawlPolicy(robotsPending) {
+function robotsStatusText(robots) {
+  const status = Number(robots?.status) || 0;
+  return status ? `GET /robots.txt returned HTTP ${status}` : "GET /robots.txt got no response";
+}
+
+function createCrawlPolicy(robotsPending, agent = CRAWLER_AGENT) {
   let rules = null;
+  let unreachable = false;
   let known = false;
   let nextRequestAt = 0;
   const ready = Promise.resolve(robotsPending)
-    .then((robots) => (rules = robotsRules(robots)))
-    .catch(() => {})
+    .then((robots) => {
+      unreachable = robotsUnreachable(robots);
+      rules = robotsRules(robots);
+    })
+    .catch(() => (unreachable = true))
     .finally(() => (known = true));
   return {
     ready,
     known: () => known,
-    allows: (href) => !rules || rules.isAllowed(href, CRAWLER_AGENT) !== false,
+    allows: (href) => !unreachable && (!rules || rules.isAllowed(href, agent) !== false),
     async polite() {
       if (!known) await ready;
-      const delayMs = Math.min(Number(rules?.getCrawlDelay?.(CRAWLER_AGENT)) * 1000 || 0, MAX_CRAWL_DELAY_MS);
+      const delayMs = Math.min(Number(rules?.getCrawlDelay?.(agent)) * 1000 || 0, MAX_CRAWL_DELAY_MS);
       if (!(delayMs > 0)) return;
       const now = Date.now();
       const wait = Math.max(0, nextRequestAt - now);
@@ -5360,6 +5398,7 @@ function buildRepairPlan(findings) {
       priority: index + 1,
       severity: finding.severity,
       title: finding.title,
+      ...(finding.ruleId ? { ruleId: finding.ruleId } : {}),
       pageUrl: finding.pageUrl || null,
       pageLabel: finding.pageLabel || null,
       proof: finding.evidence,
@@ -6713,8 +6752,8 @@ function summarize(findings, pages, maxPages) {
 export function withScoreGains(plan = [], findings = [], score = scoreFindings(findings)) {
   const groups = new Map();
   for (const finding of findings) {
-    if (!finding || finding.severity === "good") continue;
-    const key = scoreFindingKey(finding);
+    if (!finding || finding.severity === "good" || finding.advisory) continue;
+    const key = scoreKey(finding);
     const group = groups.get(key) || { count: 0, penalty: 0, critical: 0, warning: 0, notice: 0 };
     group.count += 1;
     if (["critical", "warning", "notice"].includes(finding.severity)) group[finding.severity] += 1;
@@ -6728,7 +6767,7 @@ export function withScoreGains(plan = [], findings = [], score = scoreFindings(f
   }
   const gains = new Map();
   return plan.map((item) => {
-    const key = issuePatternKey(item.title);
+    const key = scoreKey(item);
     if (!gains.has(key)) {
       let penalty = 0;
       for (const [otherKey, group] of groups) if (otherKey !== key) penalty += group.penalty;
@@ -6742,8 +6781,8 @@ export function withScoreGains(plan = [], findings = [], score = scoreFindings(f
 
 export function projectedScore(plan = [], findings = [], score = scoreFindings(findings), limit = 3) {
   const top = distinctFixes(plan, limit);
-  const keys = new Set(top.map((item) => issuePatternKey(item.title)));
-  const after = scoreFindings(findings.filter((finding) => !keys.has(scoreFindingKey(finding))));
+  const keys = new Set(top.map((item) => scoreKey(item)));
+  const after = scoreFindings(findings.filter((finding) => !keys.has(scoreKey(finding))));
   return after > score ? { fixes: top.length, from: score, to: after } : null;
 }
 

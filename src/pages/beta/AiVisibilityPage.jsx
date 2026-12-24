@@ -36,7 +36,14 @@ import { Card, Columns, EmptyState, Panel, SectionHead } from "../../components/
 import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate as lookDate } from "../../lib/look-date.js";
-import { silentEngines, answerCounts, cellCounts, dotState, rowMissed } from "../../lib/ai-visibility-counts.js";
+import {
+  silentEngines,
+  answerCounts,
+  cellCounts,
+  dotState,
+  rowMissed,
+  trimmedRunText
+} from "../../lib/ai-visibility-counts.js";
 import "./ai-visibility-page.css";
 import Sentence from "../../components/Sentence.jsx";
 
@@ -153,7 +160,7 @@ export function AiVisibilityPage() {
       <div className="app-page nl-page aiv-page aiv-nl">
         <Head title="AI visibility" />
         {query.isPending && (newLook ? <AiLoading /> : <SkeletonRows rows={3} label="Loading AI visibility" />)}
-        {query.isError && <LoadError message={query.error.message} onRetry={() => query.refetch()} />}
+        {query.isError && <LoadError error={query.error} onRetry={() => query.refetch()} what="AI visibility" />}
       </div>
     );
   if (!data.plan.included) return <Locked />;
@@ -413,6 +420,7 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
         )}
       </Head>
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      <StatusMessage tone="info">{trimmedRunText(summary?.trimmed, dateText)}</StatusMessage>
       <section aria-label={`AI visibility for ${site.host}`} className="aiv-body">
         {newLook ? (
           summary ? (
@@ -1140,7 +1148,7 @@ function QuestionDetail({ row, site }) {
         ))}
       </ul>
       {query.isPending && <SkeletonRows rows={2} label="Loading answers" />}
-      {query.isError && <LoadError message={query.error.message} onRetry={() => query.refetch()} />}
+      {query.isError && <LoadError error={query.error} onRetry={() => query.refetch()} />}
       {answers.length > 0 && <h3 className="aiv-answers-title">What each engine answered</h3>}
       {answers.map((answer) => (
         <div className="aiv-answer-text" key={answer.index}>
@@ -1203,6 +1211,7 @@ function Moves({ moves }) {
         moveText(`${PROVIDER_LABELS[engine] || engine} ${MOVE_LABELS[metric].toLowerCase()}`, pair[metric])
       )
   );
+  const shifts = Object.values(moves || {}).find((move) => move?.modelChanged?.length)?.modelChanged || [];
   if (!rows.length && !engineRows.length) return null;
   return (
     <p className="app-card-subtle">
@@ -1214,6 +1223,13 @@ function Moves({ moves }) {
         </Fragment>
       ))}
       . AI answers vary from run to run, so a change inside both checks’ likely ranges is normal variation.
+      {shifts.map((shift) => (
+        <Fragment key={shift.provider}>
+          {" "}
+          {PROVIDER_LABELS[shift.provider] || shift.provider} answered with a different model this time ({shift.from} to{" "}
+          {shift.to}), so part of this change may come from the new model, not from your site.
+        </Fragment>
+      ))}
     </p>
   );
 }
@@ -1424,7 +1440,7 @@ function Cell({ cell, plain = false }) {
 function SiteDetail({ id }) {
   const query = useQuery({ queryKey: queryKeys.aiVisibilitySite(id), queryFn: () => fetchAiVisibilitySite(id) });
   if (query.isPending) return <SkeletonRows rows={3} label="Loading answers" />;
-  if (query.isError) return <LoadError message={query.error.message} onRetry={() => query.refetch()} />;
+  if (query.isError) return <LoadError error={query.error} onRetry={() => query.refetch()} />;
   const site = query.data.site;
   const summary = site.latest.summary;
   const engines = summary.engines || Object.keys(summary.byProvider);

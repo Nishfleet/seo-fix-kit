@@ -2,14 +2,13 @@ import { emailLayout } from "../../shared/email-layout.js";
 import { SUPPORT_EMAIL, emailHelpLine } from "../../shared/email-layout-text.js";
 import { languageDirection } from "../../shared/report-language.js";
 import { normalizeEmail } from "./text.js";
+import { canRetryNow, logEmailSend, recordSendFailure, screenRecipients } from "./email-guard.js";
 
 const EMAIL_PROVIDER = "cloudflare_email";
 const INTERNAL_EMAIL_TAGS = new Set([
   "fix-pack-delivery",
   "fix-pack-payment",
   "fix-pack-status",
-  "ops-alert",
-  "ops-digest",
   "repair-sprint-payment"
 ]);
 
@@ -79,9 +78,10 @@ async function sendWorkerEmail(
     headers["List-Unsubscribe"] = `<${unsubscribeUrl}>`;
     headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click";
   }
-  const result = await env.EMAIL.send({
+  const screened = await screenRecipients(env, { to, tag });
+  const send = env.EMAIL.send({
     from,
-    to,
+    to: screened.to,
     subject,
     html: emailLayout({
       preheader,
@@ -95,6 +95,14 @@ async function sendWorkerEmail(
     ...(replyTo ? { replyTo } : {}),
     ...(Object.keys(headers).length ? { headers } : {})
   });
+  let result;
+  try {
+    result = await send;
+  } catch (error) {
+    await recordSendFailure(env, { tag, hashes: screened.hashes, error });
+    throw error;
+  }
+  await logEmailSend(env, { tag, hashes: screened.hashes, status: "sent", messageId: result?.messageId || "" });
   return { messageId: result?.messageId || "" };
 }
 
@@ -108,6 +116,7 @@ async function sendWorkerEmailWithRetry(env, message, { delays = RETRY_DELAYS_MS
       return await sendWorkerEmail(env, message);
     } catch (error) {
       lastError = error;
+      if (!canRetryNow(error)) break;
     }
   }
   console.error(

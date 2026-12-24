@@ -8,6 +8,7 @@ import { ACCESSIBILITY_CHECK_LIST } from "../shared/site-audit-rules.js";
 
 const SHARED = new URL("../shared/", import.meta.url);
 export const CHECK_CATALOGUE_FILE = fileURLToPath(new URL("check-catalogue.json", SHARED));
+export const RULE_IDS_FILE = fileURLToPath(new URL("rule-ids.json", SHARED));
 
 const SKIP_FILES = new Set([
   "large-crawl-issues.js",
@@ -164,8 +165,79 @@ export async function scanChecks() {
   );
 }
 
+/** @description A rule id from a check's title when it is first registered: lower-case words joined by "-". The id is
+ * never derived again, so rewording the check keeps it. @param {string} title @param {Set<string>} taken */
+export function mintRuleId(title, taken) {
+  const base =
+    title
+      .toLowerCase()
+      .replace(/['’]/g, "")
+      .replace(/…/g, " ")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 64)
+      .replace(/-+$/, "") || "check";
+  let id = base;
+  for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+  taken.add(id);
+  return id;
+}
+
+/** @description Brings the rule registry in line with the catalogue. Every check keeps its id; a check that is new
+ * gets one, stamped with the next rules version; a check the code no longer raises moves to `retired`, where its id
+ * stays reserved. To reword a check without losing its history, pass `renames` (old title to new title): the id
+ * moves to the new title and the old one is kept as an alias, which old reports still match. A rule marked
+ * `manual` is a check the catalogue scan can't see (its title is built at run time); it is kept as written.
+ * @param {{ title: string }[]} checks
+ * @param {{ version: number, rules: { id: string, title: string, since: number, aliases?: string[], manual?: boolean }[], retired?: { id: string, title: string }[] }} registry
+ * @param {[string, string][]} [renames]
+ */
+export function syncRuleIds(checks, registry, renames = []) {
+  const key = (title) => String(title).toLowerCase();
+  const rules = registry.rules.map((rule) => ({ ...rule, aliases: [...(rule.aliases || [])] }));
+  const retired = [...(registry.retired || [])];
+  for (const [from, to] of renames) {
+    const rule = rules.find((item) => key(item.title) === key(from));
+    if (!rule) throw new Error(`No registered check is titled "${from}"`);
+    if (!rule.aliases.some((alias) => key(alias) === key(from))) rule.aliases.push(rule.title);
+    rule.title = to;
+  }
+  const wanted = new Map(checks.map((check) => [key(check.title), check.title]));
+  const stays = (rule) => rule.manual || wanted.has(key(rule.title));
+  const kept = rules.filter(stays);
+  for (const rule of rules)
+    if (!stays(rule) && !retired.some((item) => item.id === rule.id)) retired.push({ id: rule.id, title: rule.title });
+  const known = new Set(kept.map((rule) => key(rule.title)));
+  const taken = new Set([...rules.map((rule) => rule.id), ...retired.map((rule) => rule.id)]);
+  const first = !registry.rules.length;
+  const fresh = [...wanted].filter(([title]) => !known.has(title));
+  const version = first ? 1 : registry.version + (fresh.length ? 1 : 0);
+  const added = fresh.map(([, title]) => ({ id: mintRuleId(title, taken), title, since: version }));
+  return {
+    version,
+    rules: [...kept, ...added]
+      .map(({ aliases, ...rule }) => (aliases?.length ? { ...rule, aliases } : rule))
+      .sort((a, b) => a.id.localeCompare(b.id)),
+    retired: retired.sort((a, b) => a.id.localeCompare(b.id))
+  };
+}
+
+/** @description `--rename "Old title" "New title"` pairs from the command line. @param {string[]} args */
+function renamesFrom(args) {
+  const pairs = [];
+  for (let at = args.indexOf("--rename"); at !== -1; at = args.indexOf("--rename", at + 3))
+    pairs.push(/** @type {[string, string]} */ ([args[at + 1], args[at + 2]]));
+  return pairs;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const checks = await scanChecks();
   await writeFile(CHECK_CATALOGUE_FILE, `${JSON.stringify(checks, null, 2)}\n`);
   console.log(`Wrote ${checks.length} checks to shared/check-catalogue.json`);
+  const registry = await readFile(RULE_IDS_FILE, "utf8")
+    .then((text) => JSON.parse(text))
+    .catch(() => ({ version: 0, rules: [], retired: [] }));
+  const synced = syncRuleIds(checks, registry, renamesFrom(process.argv.slice(2)));
+  await writeFile(RULE_IDS_FILE, `${JSON.stringify(synced, null, 2)}\n`);
+  console.log(`Wrote ${synced.rules.length} rule ids (rules version ${synced.version}) to shared/rule-ids.json`);
 }

@@ -675,6 +675,7 @@ export function estimateMonthlyCost({
   return {
     runsPerMonth: Math.round(runs * 10) / 10,
     answersPerMonth: Math.round(prompts * providers.length * runs),
+    perAnswer: Object.fromEntries(providers.map((provider) => [provider, unitCosts[provider] || 0])),
     byProvider,
     total
   };

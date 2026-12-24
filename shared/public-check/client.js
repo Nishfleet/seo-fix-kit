@@ -465,6 +465,7 @@ function compareBlock(mine) {
   form.append(label, row);
   section.append(form, out);
   const run = async (url) => {
+    if (button.getAttribute?.("aria-disabled") === "true") return;
     const invalid = publicUrlError(url);
     if (invalid) {
       const box = el("div", invalid, "error-box");
@@ -476,7 +477,7 @@ function compareBlock(mine) {
     }
     input.removeAttribute?.("aria-invalid");
     input.removeAttribute?.("aria-describedby");
-    button.disabled = true;
+    button.setAttribute?.("aria-disabled", "true");
     button.textContent = "Checking…";
     const wait = el("p", `Opening ${url} in a real browser. This can take up to a minute.`, "compare-wait");
     out.replaceChildren(wait);
@@ -493,7 +494,7 @@ function compareBlock(mine) {
         : compareTable(mine, payload)
     );
     announce(failure ? failure.title : compareVerdict(mine, payload) || "Comparison ready.");
-    button.disabled = false;
+    button.removeAttribute?.("aria-disabled");
     button.textContent = "Compare";
   };
   form.addEventListener("submit", (event) => {
@@ -577,7 +578,7 @@ export function mount() {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const url = urlInput.value.trim();
-    if (!url) return;
+    if (!url || button.getAttribute?.("aria-disabled") === "true") return;
     result.classList.remove("show");
     result.replaceChildren();
     const validationError = publicUrlError(url);
@@ -592,7 +593,7 @@ export function mount() {
     }
     urlInput.removeAttribute?.("aria-invalid");
     urlInput.removeAttribute?.("aria-describedby");
-    button.disabled = true;
+    button.setAttribute?.("aria-disabled", "true");
     button.textContent = "Checking…";
     const loading = loadingCard(url);
     result.replaceChildren(loading);
@@ -610,7 +611,7 @@ export function mount() {
           })
         : renderResult(payload)
     );
-    button.disabled = false;
+    button.removeAttribute?.("aria-disabled");
     button.textContent = "Check this page";
     announce(failure ? failure.title : resultSummary(payload));
     revealResult(result);

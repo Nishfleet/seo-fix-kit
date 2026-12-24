@@ -11,6 +11,7 @@ import {
 } from "../../shared/amazon-search.js";
 import { storeProducts } from "../../shared/store-markup.js";
 import { amazonSearchResults, researchOn } from "./paid-research.js";
+import { readReport } from "./report-store.js";
 import { paidPlanKey } from "./spend-budget.js";
 import { parseJson } from "./text.js";
 
@@ -194,15 +195,10 @@ export async function runAmazonSearchTracking(env, { now = Date.now(), fetcher }
         .run();
       continue;
     }
-    const reportRow = tracking.report_id
-      ? await env.WAITLIST_DB.prepare(`SELECT report_json FROM audit_reports WHERE id = ? AND owner_email = ? LIMIT 1`)
-          .bind(tracking.report_id, tracking.owner_email)
-          .first()
-          .catch(() => null)
-      : null;
+    const report = await readReport(env, tracking.report_id, { ownerEmail: tracking.owner_email }).catch(() => null);
     const keywords = parseJson(tracking.keywords_json, []).slice(0, amazonKeywordLimit(tier));
     try {
-      await runAmazonChecks(env, who, tracking, parseJson(reportRow?.report_json, null), keywords, { now, fetcher });
+      await runAmazonChecks(env, who, tracking, report, keywords, { now, fetcher });
       checked += 1;
     } catch (error) {
       console.error("Amazon search check failed", tracking.site, error?.message || error);

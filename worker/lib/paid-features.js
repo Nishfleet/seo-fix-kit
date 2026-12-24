@@ -1,3 +1,4 @@
+import { FIX_REQUEST_PAID_LIKE } from "../../shared/billing-states.js";
 import { json } from "./http.js";
 
 export const PAID_FEATURE_MESSAGE =
@@ -97,12 +98,18 @@ export function wwwPair(host) {
   return [bare, `www.${bare}`];
 }
 
-export const FIX_KIT_UNLOCKED_STATUSES = ["paid", "in_progress", "delivered"];
+export const FIX_KIT_UNLOCKED_STATUSES = FIX_REQUEST_PAID_LIKE;
 
 export const DISPUTE_KEPT_EVENTS = ["dispute.won", "dispute.cancelled", "dispute.expired"];
 
 export const MONEY_KEPT_SQL = `refunded_at IS NULL
        AND (dispute_event IS NULL OR dispute_event = '' OR dispute_event IN (${DISPUTE_KEPT_EVENTS.map((event) => `'${event}'`).join(", ")}))`;
+
+export function keptFixPackSql({ includeTest = false } = {}) {
+  return `delivered_at IS NOT NULL AND ${includeTest ? "" : "is_test = 0 AND "}payment_amount > 0 AND ${MONEY_KEPT_SQL}`;
+}
+
+export const KEPT_FIX_PACK_SQL = keptFixPackSql();
 
 /** @param {Env} env
  * @param {string} ownerEmail

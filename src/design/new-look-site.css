@@ -114,7 +114,7 @@
   padding: 0 12px;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   :root[data-look="new"] .site-header-inner {
     gap: 12px;
   }
@@ -359,8 +359,14 @@
   }
 }
 
-/* Pricing, arranged by /new-look-site.js under the preview: the Pro trial steps sit under the cards,
-   the comparison rows are grouped, and phones pick one plan at a time. */
+/* The open phone menu is the whole screen; the chat pill must not sit on top of it. */
+:root[data-look="new"] body:has(#site-nav[data-open]) #sfk-chat {
+  display: none;
+}
+
+/* Pricing, as the server sends it under the preview: the Pro trial steps sit under the cards,
+   the comparison rows are grouped, and phones pick one plan at a time once the preview script has
+   wired the picker (is-wired). Until then every plan column shows and the picker stays hidden. */
 :root[data-look="new"] body:has(.site-header) .trial-strip {
   align-items: baseline;
   border-bottom: 1px solid var(--line-2);
@@ -444,7 +450,7 @@
 }
 
 @media (max-width: 600px) {
-  :root[data-look="new"] body:has(.site-header) .compare-picker {
+  :root[data-look="new"] body:has(.site-header) .compare-picker.is-wired {
     background: var(--surface-well);
     border-radius: 10px;
     display: grid;
@@ -473,7 +479,7 @@
     color: var(--ink);
   }
 
-  :root[data-look="new"] body:has(.site-header) .compare .compare-off {
+  :root[data-look="new"] body:has(.site-header) .compare-picker.is-wired + .compare .compare-off {
     display: none;
   }
 
@@ -558,6 +564,17 @@
   border-radius: 0;
   border-top: 1px solid var(--line-2);
   padding: 14px 0;
+}
+
+/* The whole row opens the check's issue page, as rows do on /issues and /docs. */
+:root[data-look="new"] body:has(.site-header) main .check-list li:has(> a) {
+  position: relative;
+}
+
+:root[data-look="new"] body:has(.site-header) main .check-list li > a::after {
+  content: "";
+  inset: 0;
+  position: absolute;
 }
 
 /* Sample report: severity as a small square and a word, as in the app; problems as rows, not boxes. */
@@ -1454,6 +1471,7 @@
   color: #fff;
 }
 
+:root[data-look="new"] body:has(.site-header) main :is(.list-filter, .group-chips):not(.is-wired),
 :root[data-look="new"] body:has(.site-header) main .growth-section.is-off,
 :root[data-look="new"] body:has(.site-header) main [data-filter-item][hidden],
 :root[data-look="new"] body:has(.site-header) main [data-filter-group][hidden] {
@@ -2329,7 +2347,7 @@
 }
 
 /* Phone menu: a full-height sheet that holds the page still and ends on the main action. */
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   :root[data-look="new"]:has(.site-nav[data-open]) {
     overflow: hidden;
   }
@@ -2354,7 +2372,7 @@
   display: none;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   :root[data-look="new"].js .site-nav .nav-cta {
     display: flex;
   }
@@ -2722,7 +2740,7 @@
   align-items: start;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) {
   :root[data-look="new"] body:has(.site-header) .site-foot nav {
     gap: 0;
   }
@@ -2767,15 +2785,16 @@
   }
 }
 
-/* The preview script rearranges server pages once the HTML is parsed. Until it has, everything under the hero
-   waits unseen, so nothing visible moves (no layout shift). If the script never runs, it all shows after 1.2s. */
+/* The preview script still rearranges some server pages once the HTML is parsed. Until it has, everything under
+   the hero waits unseen, so nothing visible moves (no layout shift). If the script never runs, it all shows after
+   1.2s. Pages the server already sends in their final shape carry data-look-final and show at once. */
 @keyframes nl-show {
   to {
     visibility: visible;
   }
 }
 
-:root[data-look="new"]:not(.nl-ready) body:has(.site-header):not(:has(.nh)) main > :not(.hero) {
+:root[data-look="new"]:not(.nl-ready):not([data-look-final]) body:has(.site-header):not(:has(.nh)) main > :not(.hero) {
   animation: nl-show 0s 1.2s forwards;
   visibility: hidden;
 }
@@ -2797,7 +2816,8 @@
   padding: 14px 16px;
 }
 
-@media (max-width: 760px) {
+/* Tap targets: on any touch screen, and on narrow windows. The header's phone menu starts at 960px, where the full nav stops fitting on one row. */
+@media (max-width: 960px), (pointer: coarse) {
   :root[data-look="new"] .site-header :is(.header-cta, .site-menu-button) {
     min-height: 40px;
   }
@@ -2816,7 +2836,9 @@
     align-items: center;
     min-height: 40px;
   }
+}
 
+@media (max-width: 760px) {
   :root[data-look="new"] body:has(.site-header) .site-foot {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2856,7 +2878,7 @@
   white-space: nowrap;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) {
   :root[data-look="new"] body:has(.site-header) main :is(.tool-code-actions, .tool-panel-head, .tool-field) .btn,
   :root[data-look="new"] body:has(.site-header) main .demo-chip {
     min-height: 40px;
@@ -3108,7 +3130,7 @@
   outline: 0;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   :root[data-look="new"] .site-header .brand {
     align-items: center;
     display: inline-flex;
@@ -3300,13 +3322,15 @@
 }
 
 /* Round 13. */
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   :root[data-look="new"].js .site-nav[data-open] {
     flex-wrap: nowrap;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+}
 
+@media (max-width: 760px) {
   :root[data-look="new"] body:has(.site-header) main .demo-tablist {
     mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
   }
@@ -3365,7 +3389,7 @@
   align-items: stretch;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (pointer: coarse) {
   :root[data-look="new"] body:has(.site-header) main :is(.growth-crumbs, .hero-crumb, .help-crumb, .issue-crumb) a {
     padding-block: 12px;
   }
@@ -3427,12 +3451,6 @@
   }
 }
 
-/* With the phone menu open, the header is solid, so the blur doesn't lay a grey haze over the menu. */
-:root[data-look="new"] body:has(.site-header) .site-header:has(.site-menu-button[aria-expanded="true"]) {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
 @media (max-width: 600px) {
   :root[data-look="new"] body:has(.site-header) main .group-chips {
     mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
@@ -3443,4 +3461,29 @@
 /* A FAQ that ends its band would draw a rule right above the next band's own rule: keep one. */
 :root[data-look="new"] body:has(.site-header) main .band:has(+ .band) > .faq:last-child > details:last-child {
   border-bottom: 0;
+}
+
+/* Touch screens wide enough for the full nav (a tablet held sideways) still get 40px targets. */
+@media (pointer: coarse) {
+  :root[data-look="new"] .site-nav > a,
+  :root[data-look="new"] .site-nav-trigger {
+    min-height: 40px;
+  }
+}
+
+/* Touch: every link a thumb is meant to hit is at least 40px tall. */
+@media (pointer: coarse) {
+  :root[data-look="new"] .site-header .brand {
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-nav :is(a, summary),
+  :root[data-look="new"] body:has(.site-header) main .check-area > summary {
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-nav li a {
+    align-items: center;
+    display: flex;
+  }
 }

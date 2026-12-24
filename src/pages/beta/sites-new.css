@@ -585,16 +585,7 @@
   width: fit-content;
 }
 
-/* Round 4b. A long host wraps at its dots (and anywhere inside a very long label) instead of being cut short, so the
-   whole name shows and nothing overflows; the full host stays in the link's tooltip. The trend shows "–" until there
-   are three checks. */
-:root[data-look="new"] .nl-sites-table .nl-sites-name > a {
-  overflow: visible;
-  overflow-wrap: anywhere;
-  text-overflow: clip;
-  white-space: normal;
-}
-
+/* The trend shows "–" until there are three checks. A long host follows the shared host cell rule (new-look.css). */
 :root[data-look="new"] .nl-sites-table td .nl-zero {
   color: var(--ink-3);
 }
@@ -643,4 +634,14 @@
   :root[data-look="new"] .nl-sites .sites-add .audit-row > button {
     justify-self: start;
   }
+}
+
+/* A site with fewer than three checks: no empty chart box. The score card shrinks to its figures and one line
+   saying when the trend line starts, instead of stretching to the Fix next card's height. */
+:root[data-look="new"] .nl-cols-main > .nl-panel.nl-site-notrend {
+  flex: none;
+}
+
+:root[data-look="new"] .nl-site-notrend .nl-trend-wait {
+  margin: 16px 0 0;
 }

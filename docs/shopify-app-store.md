@@ -35,6 +35,10 @@ the same prices as on seofixkit.com. Everyone else keeps paying through Dodo.
 - After the merchant approves, Shopify sends them to `/api/shopify/billing/return`.
   The Worker checks the charge with Shopify before it unlocks anything. Development
   stores get test charges, and those Fix Packs are marked as tests.
+- If the merchant approves and never comes back, `app_purchases_one_time/update`
+  unlocks the Fix Pack, Repair Sprint or add-on instead. A scheduled job also checks
+  unpaid Shopify orders from the last 3 days. Either way the charge is checked with
+  Shopify first, and an order is unlocked once.
 - `app_subscriptions/update` and `app/uninstalled` turn the plan off when a
   subscription is cancelled, declined, frozen or expired.
 - "Manage billing" opens the store's Shopify billing page.

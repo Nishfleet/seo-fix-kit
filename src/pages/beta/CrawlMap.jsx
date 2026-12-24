@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNewLook } from "../../lib/new-look.js";
 import { TONES, countBy, crawlMapSections, sectionSummary, squareText } from "../../lib/crawl-map.js";
 import { MAP_STATES } from "../../lib/map-states.js";
+import { PAGE_MAP_PER_SQUARE, perSquareLabel } from "../../lib/crawl-band.js";
 
 const TONE_RANK = { critical: 0, warning: 1, notice: 2, fixed: 3, clean: 4 };
 const HINT = "Point at, tap or tab to a square to see its page.";
@@ -115,6 +116,7 @@ export function CrawlMap({ pages, previous, onSection, selected = null }) {
           HINT
         )}
       </p>
+      {newLook && <p className="crawl-map-scale">{perSquareLabel(PAGE_MAP_PER_SQUARE)}</p>}
       <ul className="crawl-map-legend" aria-label="Key">
         {tones.map(([key, label]) => (
           <li key={key}>

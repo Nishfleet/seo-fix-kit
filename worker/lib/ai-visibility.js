@@ -65,7 +65,9 @@ import {
   collectAnswerTask,
   configuredEngines,
   judgeEngine,
+  answerUnitCosts,
   postAnswerTask,
+  recentAnswerCosts,
   scrapedEngine
 } from "./ai-answer-engines.js";
 import {
@@ -79,13 +81,21 @@ import {
 import { citedSourceDomains } from "../../shared/cited-source-value.js";
 import { runBounded } from "./bounded.js";
 import { hydrateReportRow } from "./report-data.js";
-import { aiBudgetLeftUsd, monthlyAllowance, paidPlanKey, recordSpend, refundSpend } from "./spend-budget.js";
+import {
+  monthlyAllowance,
+  notePausedOnce,
+  paidPlanKey,
+  recordSpend,
+  refundSpend,
+  scheduledAiPause
+} from "./spend-budget.js";
 import { TRIAL_AI_VISIBILITY_SITES, proTrialEndsAt } from "./pro-trial.js";
 import { parseJson } from "./text.js";
 import { siteMarket } from "./site-market.js";
 import { askMarket, sameMarket } from "../../shared/ai-visibility-market.js";
 import { autoTrackFollowUps, saveFollowUps } from "./ai-follow-ups.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { nextMonthStart, nextUtcMidnight } from "../../shared/spend-budget.js";
 
 const AI_VISIBILITY_OFFERS = Object.freeze({ proof_monitoring: 3, agency_workspace: 25 });
 const FOUNDER_SITE_LIMIT = 25;
@@ -97,10 +107,15 @@ const LOST_CLAIM_MINUTES = 30;
 const SAMPLE_RETENTION_DAYS = 180;
 const DAY_MS = 86_400_000;
 const SAMPLE_WINDOW_MS = 180_000;
+const TICK_BUDGET_MS = 8 * 60_000;
+const RUN_GIVE_UP_HOURS = 20;
 
 const OFFER_LIST = Object.keys(AI_VISIBILITY_OFFERS)
   .map((key) => `'${key}'`)
   .join(", ");
+
+const ownedBy = (alias, ownerEmail) => (ownerEmail ? ` AND ${alias}.owner_email = ?` : "");
+const ownerBinds = (ownerEmail) => (ownerEmail ? [ownerEmail] : []);
 
 const PLAN_SQL = (site) => `(${site}.access_mode = 'founder-override' OR EXISTS (
   SELECT 1 FROM offer_entitlements e
@@ -236,18 +251,65 @@ async function withinSiteLimit(env, row) {
   return Number(ahead?.n || 0) < Number(siteLimit || 0);
 }
 
-async function startDueRuns(env, engines, now, fetcher = undefined) {
+/** @param {Array<{ p: number, e: number }>} items the answers a run would ask, by question p and engine e
+ * @param {(item: { p: number, e: number }) => number} costOf what one answer is expected to cost
+ * @param {number} leftUsd what is left of the customer's data allowance
+ * @returns {{ items: Array<any>, planned: number, asked: number }} the run cut to whole questions, top questions
+ *   first, that fit what is left; every answer to a question is kept or dropped together */
+export function fitQuestionsToAllowance(items, costOf, leftUsd) {
+  const perQuestion = new Map();
+  for (const item of items) perQuestion.set(item.p, (perQuestion.get(item.p) || 0) + Math.max(0, costOf(item) || 0));
+  const questions = [...perQuestion.keys()].sort((a, b) => a - b);
+  const kept = new Set();
+  let spent = 0;
+  for (const question of questions) {
+    const cost = perQuestion.get(question);
+    if (spent + cost > leftUsd + 1e-9) break;
+    kept.add(question);
+    spent += cost;
+  }
+  return { items: items.filter((item) => kept.has(item.p)), planned: questions.length, asked: kept.size };
+}
+
+async function trimToAllowance(env, row, tier, siteEngines, items, now, costs) {
+  if (!items.length || !tier || tier === "founder") return { items, trim: null };
+  const allowance = await monthlyAllowance(env, row.owner_email, tier, Date.parse(now));
+  const unit = await costs();
+  const fitted = fitQuestionsToAllowance(items, (item) => unit[siteEngines[item.e]?.key] ?? 0, allowance.left);
+  if (fitted.asked === fitted.planned) return { items, trim: null };
+  const limit = allowance.tightest === "month" ? "month" : "day";
+  const at = Date.parse(now);
+  return {
+    items: fitted.items,
+    trim: {
+      planned: fitted.planned,
+      asked: fitted.asked,
+      reason: "allowance",
+      limit,
+      resumesAt: limit === "month" ? nextMonthStart(at) : nextUtcMidnight(at)
+    }
+  };
+}
+
+function answerCosts(env) {
+  let costs = null;
+  return async () => (costs ||= answerUnitCosts(env, { queued: true, measured: await recentAnswerCosts(env) }));
+}
+
+async function startDueRuns(env, engines, now, fetcher, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
   const due = await db
     .prepare(
       `SELECT * FROM ai_visibility_sites s WHERE s.status = 'active' AND s.next_run_at <= ? AND ${PLAN_SQL("s")} AND
-        NOT EXISTS (SELECT 1 FROM ai_visibility_runs r WHERE r.site_id = s.id AND r.status = 'running') ORDER BY
+        NOT EXISTS (SELECT 1 FROM ai_visibility_runs r WHERE r.site_id = s.id AND r.status = 'running')${ownedBy("s", ownerEmail)} ORDER BY
         s.next_run_at ASC LIMIT ?`
     )
-    .bind(now, STARTS_PER_TICK)
+    .bind(now, ...ownerBinds(ownerEmail), STARTS_PER_TICK)
     .all();
   let started = 0;
+  const costs = answerCosts(env);
   for (const row of due.results) {
+    if (!tick.open()) break;
     const site = siteFromRow(row);
     const { prompts, areas } = sitePrompts(site);
     const next = addDays(now, Math.max(1, Number(row.cadence_days) || 7));
@@ -280,11 +342,21 @@ async function startDueRuns(env, engines, now, fetcher = undefined) {
     const market = await siteMarket(env, row.owner_email, row.target_host);
     const coding = await codingAgentQuestions(env, row, site, report, tier, now, fetcher);
     const codingItems = codingAgentItems(siteEngines, prompts.length, coding.prompts.length);
-    const plan = runPlan(env, site, [...prompts, ...coding.prompts], siteEngines, [...items, ...codingItems], {
+    const fitted = await trimToAllowance(env, row, tier, siteEngines, [...items, ...codingItems], now, costs);
+    if (!fitted.items.length) {
+      await db
+        .prepare(`UPDATE ai_visibility_sites SET next_run_at = ?, updated_at = ? WHERE id = ? AND next_run_at = ?`)
+        .bind(fitted.trim?.resumesAt || next, now, row.id, next)
+        .run();
+      console.info(JSON.stringify({ aiVisibilityDeferred: { site: row.id, until: fitted.trim?.resumesAt || next } }));
+      continue;
+    }
+    const plan = runPlan(env, site, [...prompts, ...coding.prompts], siteEngines, fitted.items, {
       tier,
       areas,
       products,
       market,
+      ...(fitted.trim ? { trim: fitted.trim } : {}),
       ...(codingItems.length
         ? {
             codingAgent: {
@@ -307,24 +379,27 @@ async function startDueRuns(env, engines, now, fetcher = undefined) {
   return started;
 }
 
-async function startDailyRuns(env, engines, now) {
+async function startDailyRuns(env, engines, now, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
   const due = await db
     .prepare(
       `SELECT * FROM ai_visibility_sites s WHERE s.status = 'active' AND s.daily_top > 0 AND (s.daily_next_at IS NULL OR
         s.daily_next_at <= ?) AND s.next_run_at > ? AND ${PLAN_SQL("s")} AND NOT EXISTS (SELECT 1 FROM
-        ai_visibility_runs r WHERE r.site_id = s.id AND (r.status = 'running' OR (r.kind = 'full' AND r.started_at > ?)))
+        ai_visibility_runs r WHERE r.site_id = s.id AND (r.status = 'running' OR (r.kind = 'full' AND r.started_at > ?)))${ownedBy("s", ownerEmail)}
         ORDER BY s.daily_next_at ASC LIMIT ?`
     )
     .bind(
       now,
       addHours(now, DAILY_QUIET_HOURS.beforeFull),
       addHours(now, -DAILY_QUIET_HOURS.afterFull),
+      ...ownerBinds(ownerEmail),
       STARTS_PER_TICK
     )
     .all();
   let started = 0;
+  const costs = answerCosts(env);
   for (const row of due.results) {
+    if (!tick.open()) break;
     const site = siteFromRow(row);
     const moved = await db
       .prepare(
@@ -340,12 +415,21 @@ async function startDailyRuns(env, engines, now) {
     const areas = all.areas ? all.areas.slice(0, prompts.length) : null;
     if (!prompts.length) continue;
     const siteEngines = enginesForSite(engines, site.engines);
-    const items = dailyRunItems({
-      prompts: prompts.length,
-      engines: siteEngines,
-      cap: DAILY_ANSWER_CAP[tier] || 0,
-      day: Math.floor(Date.parse(now) / 86_400_000)
-    });
+    const fitted = await trimToAllowance(
+      env,
+      row,
+      tier,
+      siteEngines,
+      dailyRunItems({
+        prompts: prompts.length,
+        engines: siteEngines,
+        cap: DAILY_ANSWER_CAP[tier] || 0,
+        day: Math.floor(Date.parse(now) / 86_400_000)
+      }),
+      now,
+      costs
+    );
+    const items = fitted.items;
     if (!items.length) continue;
     await db
       .prepare(
@@ -360,6 +444,7 @@ async function startDailyRuns(env, engines, now) {
           runPlan(env, site, prompts, siteEngines, items, {
             tier,
             areas,
+            ...(fitted.trim ? { trim: fitted.trim } : {}),
             market: await siteMarket(env, row.owner_email, row.target_host)
           })
         ),
@@ -423,7 +508,7 @@ async function queueAnswer(env, run, plan, index, fetcher, now) {
   const { prompt, promptIndex, engine } = planItem(plan, index);
   if (!scrapedEngine(env, engine.key)) return false;
   const variant = plan.variants?.[promptIndex] || { persona: "", place: "" };
-  const allowance = await monthlyAllowance(env, run.owner_email, plan.tier || "");
+  const allowance = await monthlyAllowance(env, run.owner_email, plan.tier || "", Date.parse(now));
   if (!(await allowance.take(QUEUED_ANSWER_COST_USD))) return false;
   try {
     const taskId = await postAnswerTask(
@@ -443,7 +528,7 @@ async function queueAnswer(env, run, plan, index, fetcher, now) {
     allowance.refund(QUEUED_ANSWER_COST_USD);
     return false;
   } finally {
-    await recordSpend(env, run.owner_email, "dataforseo-ai-answers", allowance);
+    await recordSpend(env, run.owner_email, "dataforseo-ai-answers", allowance, Date.parse(now));
   }
 }
 
@@ -562,18 +647,38 @@ async function recordSample(env, run, plan, index, outcome, fetcher, now, allowa
   return error ? "error" : "ok";
 }
 
-async function sampleRuns(env, fetcher, now) {
+async function releaseUnasked(db, claims) {
+  const byRun = new Map();
+  for (const claim of claims) {
+    const range = byRun.get(claim.run.id) || { from: Infinity, to: claim.to };
+    if (!claim.started) range.from = Math.min(range.from, claim.index);
+    byRun.set(claim.run.id, range);
+  }
+  for (const [id, range] of byRun)
+    if (Number.isFinite(range.from))
+      await db
+        .prepare(`UPDATE ai_visibility_runs SET cursor = ? WHERE id = ? AND cursor = ? AND status = 'running'`)
+        .bind(range.from, id, range.to)
+        .run();
+}
+
+async function sampleRuns(env, fetcher, now, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
-  const stopAt = Date.now() + SAMPLE_WINDOW_MS;
+  const stopAt = Math.min(Date.now() + SAMPLE_WINDOW_MS, tick.deadline);
   let budget = SAMPLES_PER_TICK;
   let sampled = 0;
   while (budget > 0 && Date.now() < stopAt) {
-    if (!((await aiBudgetLeftUsd(env, "ai-visibility", now).catch(() => 0)) > 0)) break;
+    const paused = await scheduledAiPause(env, now);
+    if (paused) {
+      await notePausedOnce(env, "ai-visibility", paused, now).catch(() => false);
+      break;
+    }
     const runs = await db
       .prepare(
         `SELECT r.* FROM ai_visibility_runs r JOIN ai_visibility_sites s ON s.id = r.site_id WHERE r.status = 'running'
-          AND r.cursor < r.total AND ${PLAN_SQL("s")} ORDER BY r.started_at ASC LIMIT 4`
+          AND r.cursor < r.total AND ${PLAN_SQL("s")}${ownedBy("r", ownerEmail)} ORDER BY r.started_at ASC LIMIT 4`
       )
+      .bind(...ownerBinds(ownerEmail))
       .all();
     const claims = [];
     for (const run of runs.results) {
@@ -588,13 +693,20 @@ async function sampleRuns(env, fetcher, now) {
       if (!claimed.meta.changes) continue;
       budget -= take;
       const plan = parseJson(run.plan_json, null);
-      for (let index = run.cursor; index < run.cursor + take; index += 1) claims.push({ run, plan, index });
+      for (let index = run.cursor; index < run.cursor + take; index += 1)
+        claims.push({ run, plan, index, to: run.cursor + take, started: false });
     }
     if (!claims.length) break;
-    await runBounded(claims, SAMPLE_CONCURRENCY, (claim) =>
-      sampleOne(env, claim.run, claim.plan, claim.index, fetcher, now)
-    );
-    sampled += claims.length;
+    try {
+      await runBounded(claims, SAMPLE_CONCURRENCY, async (claim) => {
+        if (Date.now() >= stopAt) return;
+        claim.started = true;
+        await sampleOne(env, claim.run, claim.plan, claim.index, fetcher, now);
+      });
+    } finally {
+      await releaseUnasked(db, claims);
+    }
+    sampled += claims.filter((claim) => claim.started).length;
   }
   return sampled;
 }
@@ -603,7 +715,7 @@ const ANSWER_WAIT_MS = 60_000;
 const ANSWER_GIVE_UP_MS = 2 * 3_600_000;
 const ANSWER_COLLECT_LIMIT = 120;
 
-async function collectAnswers(env, fetcher, now) {
+async function collectAnswers(env, fetcher, now, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
   const rows =
     (
@@ -611,18 +723,23 @@ async function collectAnswers(env, fetcher, now) {
         .prepare(
           `SELECT t.task_id, t.run_id, t.item_index, t.provider, t.posted_at, r.owner_email, r.site_id, r.plan_json,
             r.status AS run_status FROM ai_answer_tasks t LEFT JOIN ai_visibility_runs r ON r.id = t.run_id WHERE
-            t.status = 'posted' AND t.posted_at <= ? ORDER BY t.posted_at ASC LIMIT ?`
+            t.status = 'posted' AND t.posted_at <= ?${ownedBy("r", ownerEmail)} ORDER BY t.posted_at ASC LIMIT ?`
         )
-        .bind(new Date(Date.parse(now) - ANSWER_WAIT_MS).toISOString(), ANSWER_COLLECT_LIMIT)
+        .bind(new Date(Date.parse(now) - ANSWER_WAIT_MS).toISOString(), ...ownerBinds(ownerEmail), ANSWER_COLLECT_LIMIT)
         .all()
     ).results || [];
   let collected = 0;
   await runBounded(rows, SAMPLE_CONCURRENCY, async (row) => {
+    if (!tick.open()) return;
     const live = row.run_status === "running";
     const outcome = live
       ? await collectAnswerTask(env, row.provider, row.task_id, fetcher)
       : { status: "failed", error: "" };
-    if (outcome.status === "posted" && Date.parse(now) - Date.parse(row.posted_at) <= ANSWER_GIVE_UP_MS) return;
+    if (
+      outcome.status === "posted" &&
+      (!tick.open() || Date.parse(now) - Date.parse(row.posted_at) <= ANSWER_GIVE_UP_MS)
+    )
+      return;
     const done = outcome.status === "done";
     const claimed = await db
       .prepare(`UPDATE ai_answer_tasks SET status = ?, done_at = ? WHERE task_id = ? AND status = 'posted'`)
@@ -650,7 +767,11 @@ async function collectAnswers(env, fetcher, now) {
     );
     collected += 1;
   });
-  await db.prepare(`DELETE FROM ai_answer_tasks WHERE status != 'posted' AND done_at < ?`).bind(addDays(now, -7)).run();
+  if (!ownerEmail)
+    await db
+      .prepare(`DELETE FROM ai_answer_tasks WHERE status != 'posted' AND done_at < ?`)
+      .bind(addDays(now, -7))
+      .run();
   return collected;
 }
 
@@ -693,18 +814,29 @@ async function draftForumReplies(env, plan, threads = [], fetcher) {
   return [...drafted, ...threads.slice(limit)];
 }
 
-async function finishRuns(env, now, pageFetcher = safeFetch, webhookOptions = {}, fetcher = undefined) {
+async function giveUpStalledRuns(env, now) {
+  await env.WAITLIST_DB.prepare(
+    `UPDATE ai_visibility_runs SET cursor = total, claimed_at = COALESCE(claimed_at, started_at) WHERE status =
+      'running' AND cursor < total AND started_at < ?`
+  )
+    .bind(addHours(now, -RUN_GIVE_UP_HOURS))
+    .run();
+}
+
+async function finishRuns(env, now, pageFetcher, webhookOptions, fetcher, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
   const lostBefore = new Date(Date.parse(now) - LOST_CLAIM_MINUTES * 60_000).toISOString();
   const ready = await db
     .prepare(
       `SELECT r.*, (SELECT COUNT(*) FROM ai_visibility_samples x WHERE x.run_id = r.id) AS answered FROM
         ai_visibility_runs r WHERE r.status = 'running' AND r.cursor >= r.total AND NOT EXISTS (SELECT 1 FROM
-        ai_answer_tasks t WHERE t.run_id = r.id AND t.status = 'posted') LIMIT 20`
+        ai_answer_tasks t WHERE t.run_id = r.id AND t.status = 'posted')${ownedBy("r", ownerEmail)} LIMIT 20`
     )
+    .bind(...ownerBinds(ownerEmail))
     .all();
   let finished = 0;
   for (const run of ready.results) {
+    if (!tick.open()) break;
     if (Number(run.answered) < run.total && !(run.claimed_at && run.claimed_at <= lostBefore)) continue;
     const plan = parseJson(run.plan_json, {});
     const asked = await runSamples(env, run.id, { withCoding: true });
@@ -718,6 +850,7 @@ async function finishRuns(env, now, pageFetcher = safeFetch, webhookOptions = {}
       );
     summary.engines = (plan.engines || []).map((engine) => engine.key);
     if (plan.market) summary.market = plan.market;
+    if (plan.trim) summary.trimmed = plan.trim;
     const daily = run.kind === "daily";
     const previous = daily ? {} : await previousSummary(env, run, plan.market);
     if (Array.isArray(plan.areas)) {
@@ -930,14 +1063,47 @@ const sampleFromRow = (row) => ({
   depth: row.sentiment ? { sentiment: row.sentiment, ...parseJson(row.analysis_json, {}) } : null
 });
 
-export async function runAiVisibility(env, { fetcher, pageFetcher, webhookOptions } = {}) {
+/** @param {number} deadline epoch ms after which the tick starts no new work and its vendor calls are cut off */
+function tickClock(deadline) {
+  return {
+    deadline,
+    signal: AbortSignal.timeout(Math.max(0, deadline - Date.now())),
+    open: () => Date.now() < deadline
+  };
+}
+
+/** @param {any} fetcher
+ * @param {AbortSignal} signal */
+function boundedFetcher(fetcher, signal) {
+  return (input, init = {}) =>
+    fetcher(input, { ...init, signal: init.signal ? AbortSignal.any([init.signal, signal]) : signal });
+}
+
+/** @param {any} env
+ * @param {{ fetcher?: any, pageFetcher?: any, webhookOptions?: any, stopAt?: number, ownerEmail?: string }} [options]
+ *   stopAt is the latest moment (epoch ms) the tick may run to, usually the cron lane's own deadline. The tick also
+ *   never runs longer than TICK_BUDGET_MS. Every phase stops starting work at that point and vendor calls still in
+ *   flight are cut off, so a hung vendor can't hold the lane; the rest waits for the next tick. `ownerEmail` limits
+ *   the tick to that owner's sites and runs and skips the global clean-up, and the cron leaves it out.
+ */
+export async function runAiVisibility(
+  env,
+  { fetcher, pageFetcher, webhookOptions = {}, stopAt, ownerEmail = "" } = {}
+) {
   const now = new Date().toISOString();
   const engines = configuredEngines(env, { withOptIn: true });
   if (!engines.length) return { started: 0, sampled: 0, finished: 0 };
-  const started = (await startDueRuns(env, engines, now, fetcher)) + (await startDailyRuns(env, engines, now));
-  const sampled = await sampleRuns(env, fetcher, now);
-  const collected = await collectAnswers(env, fetcher, now);
-  const finished = await finishRuns(env, now, pageFetcher, webhookOptions, fetcher);
+  const tick = tickClock(Math.min(Number(stopAt) || Infinity, Date.now() + TICK_BUDGET_MS));
+  const asks = boundedFetcher(fetcher || safeFetch, tick.signal);
+  const pages = boundedFetcher(pageFetcher || safeFetch, tick.signal);
+  const started =
+    (await startDueRuns(env, engines, now, asks, tick, ownerEmail)) +
+    (await startDailyRuns(env, engines, now, tick, ownerEmail));
+  const sampled = await sampleRuns(env, asks, now, tick, ownerEmail);
+  const collected = await collectAnswers(env, asks, now, tick, ownerEmail);
+  if (!ownerEmail) await giveUpStalledRuns(env, now);
+  const finished = await finishRuns(env, now, pages, webhookOptions, asks, tick, ownerEmail);
+  if (ownerEmail) return { started, sampled, collected, finished };
   await env.WAITLIST_DB.prepare(`DELETE FROM ai_visibility_samples WHERE created_at < ?`)
     .bind(addDays(now, -SAMPLE_RETENTION_DAYS))
     .run();

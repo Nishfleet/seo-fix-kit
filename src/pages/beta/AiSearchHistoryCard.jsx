@@ -246,7 +246,7 @@ export function AiSearchHistoryCard({ sites = [] }) {
       {history.isPending ? (
         <SkeletonRows rows={3} />
       ) : history.error ? (
-        <LoadError message={history.error.message} onRetry={() => history.refetch()} />
+        <LoadError error={history.error} onRetry={() => history.refetch()} />
       ) : (
         SOURCES.map((source) => (
           <SourceBlock history={history.data[source.key]} host={host} key={source.key} source={source} />

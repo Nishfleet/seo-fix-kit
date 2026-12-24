@@ -91,7 +91,7 @@ test("Home and the site page draw a score line only from three checks, and a fir
 
   await page.goto("/beta");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.getByText("Not enough checks for a trend yet. It starts at the third weekly check.")).toBeVisible();
+  await expect(page.getByText("Two checks so far. The trend line shows from the third check.")).toBeVisible();
   await expect(page.locator(".nl-home-focal .nl-chart")).toHaveCount(0);
   const firstRow = page.locator(".nl-band-row", { hasText: "first.example" });
   await expect(firstRow.locator(".nl-home-rowmeta > span").nth(1)).toHaveText(/–$/);
@@ -101,7 +101,7 @@ test("Home and the site page draw a score line only from three checks, and a fir
   await expect(gains).toHaveCount(await fixes.count());
 
   await page.goto("/beta/sites/two.example");
-  await expect(page.getByText("Two checks so far")).toBeVisible();
+  await expect(page.getByText("Two checks so far. The trend line shows from the third check.")).toBeVisible();
   await expect(page.locator(".nl-site-overview .nl-chart")).toHaveCount(0);
 
   await page.getByRole("tab", { name: /Reports/ }).click();

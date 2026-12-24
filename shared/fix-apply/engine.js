@@ -230,7 +230,7 @@ async function applyBatch(adapter, connection, ops, options) {
         pages.map((page) => page.target)
       )
     );
-    if (!check.ok) return { ok: false, status: 409, code: check.code, error: check.error };
+    if (!check.ok) return { ok: false, status: 409, code: check.code, error: check.error, publishHeld: true };
   }
   if (options.saveSnapshot) await options.saveSnapshot(changes);
 
@@ -312,12 +312,32 @@ async function restorePages(adapter, connection, pages, unfinished = null) {
   return { ok: errors.length === 0, errors };
 }
 
+/** @param {{ label: string, precheck?: Function }} adapter @param {object} connection @param {object[]} targets @returns {Promise<string>} */
+async function publishHoldReason(adapter, connection, targets) {
+  if (!adapter.precheck) return "";
+  try {
+    const check = await adapter.precheck(connection, { publish: true, publishAll: false }, targets);
+    if (check.ok) return "";
+  } catch {
+    return `Undone in ${adapter.label}, but not published: we couldn't check the site for other unpublished changes, so we held publishing back to protect your drafts. Publish from ${adapter.label} when you're ready.`;
+  }
+  return `Undone in ${adapter.label}, but not published: the site has other unpublished changes, and publishing now would have put them live too. Your drafts are untouched. Publish from ${adapter.label} when you're ready.`;
+}
+
 export async function rollbackFixes(adapter, connection, changes = [], options = {}) {
   const restored = [];
   const alreadyRestored = [];
   const changedSince = [];
   const failed = [];
   const groups = [...groupByPage(changes).values()];
+  const publishHeld =
+    options.publish && groups.length
+      ? await publishHoldReason(
+          adapter,
+          connection,
+          groups.map((pageChanges) => pageChanges[0].target)
+        )
+      : "";
   let waited = false;
   let rateLimited = false;
   const limitNote = `${adapter.label}'s API limit was reached, even after waiting.`;
@@ -368,10 +388,11 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
     }
   }
   let afterApply = null;
-  if (restored.length && adapter.afterApply) {
+  if (restored.length && publishHeld) afterApply = { ok: true, published: false, held: true };
+  else if (restored.length && adapter.afterApply) {
     try {
       afterApply = await adapter.afterApply(connection, [...new Set(restored.map((change) => change.target))], {
-        ...options,
+        publish: Boolean(options.publish),
         rollback: true
       });
     } catch (error) {
@@ -380,6 +401,7 @@ export async function rollbackFixes(adapter, connection, changes = [], options =
   }
   return {
     ok: failed.length === 0 && changedSince.length === 0,
+    ...(restored.length && publishHeld && { publishHeld }),
     ...(rateLimited && {
       rateLimited: true,
       error: `${limitNote} ${failed.length} change${failed.length === 1 ? " was" : "s were"} not undone yet. Wait a minute, then undo again.`

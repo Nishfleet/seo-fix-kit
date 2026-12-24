@@ -60,7 +60,7 @@ export function LargeCrawlCard({ sites = [] }) {
         )}
       </div>
       {list.isPending && <SkeletonRows rows={1} label="Loading your large crawls" />}
-      {list.isError && <LoadError message={list.error.message} onRetry={() => list.refetch()} />}
+      {list.isError && <LoadError error={list.error} onRetry={() => list.refetch()} />}
       {allowance?.included && (
         <p className="app-card-text">
           {allowance.planLabel ? <>{allowance.planLabel}: </> : ""}up to {number(allowance.pagesPerCrawl)} pages a crawl

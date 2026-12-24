@@ -55,15 +55,24 @@ export function distinctFixes(plan = [], limit = 3) {
   return picked;
 }
 
-/** @typedef {{ title?: unknown, severity?: unknown }} ScoredFinding
+/** @typedef {{ title?: unknown, severity?: unknown, ruleId?: unknown, advisory?: unknown }} ScoredFinding
  */
 
-/** @param {ScoredFinding} finding
+/** @description The score group a finding counts in: the rule id the engine stamps on it (shared/rule-ids.js), so one
+ * problem on many pages is one group and rewording a check doesn't move it. A finding or plan item from before rule
+ * ids has none and groups by its title without the page, as it always did, so old reports keep their scores. This
+ * module stays free of the rule registry because the signed-in app imports it.
+ * @param {ScoredFinding} finding
  * @returns {string}
  */
 export function scoreFindingKey(finding) {
-  return issuePatternKey(finding.title || "Unknown issue");
+  return typeof finding.ruleId === "string" && finding.ruleId
+    ? `rule:${finding.ruleId}`
+    : issuePatternKey(finding.title || "Unknown issue");
 }
+
+/** @description The name of the scoring method, stamped on every report as `scoringMethod`. */
+export const SCORING_METHOD = "deduped-template-penalty-v1";
 
 /** @param {(ScoredFinding | null | undefined)[]} findings
  * @returns {number}
@@ -85,7 +94,7 @@ export function scoreFromPenalty(penalty) {
 export function scoreBreakdown(findings = []) {
   const groups = new Map();
   for (const finding of findings) {
-    if (!finding || finding.severity === "good") continue;
+    if (!finding || finding.severity === "good" || finding.advisory) continue;
     const key = scoreFindingKey(finding);
     const group = groups.get(key) || { key, critical: 0, warning: 0, notice: 0 };
     if (finding.severity === "critical") group.critical += 1;
@@ -106,7 +115,7 @@ export function scoreBreakdown(findings = []) {
     if (count > 1) repeated.push({ key: group.key, count, penalty: Number(groupPenalty.toFixed(2)) });
   }
 
-  return { method: "deduped-template-penalty-v1", penalty: Number(penalty.toFixed(2)), repeated };
+  return { method: SCORING_METHOD, penalty: Number(penalty.toFixed(2)), repeated };
 }
 
 const SEVERITY_PENALTIES = {

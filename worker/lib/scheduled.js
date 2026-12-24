@@ -14,6 +14,7 @@ import {
   runDueAuditSchedules
 } from "../routes/audits.js";
 import { sendDailyOpsDigest, sendUrgentOpsAlerts } from "../routes/admin.js";
+import { settleUnpaidShopifyCharges } from "../routes/billing.js";
 import { recheckPendingSiteClaims } from "../routes/access.js";
 import { runDueLargeRenderedCrawlWorkers } from "../routes/large-crawls.js";
 import { runKeyPageWatch } from "./key-page-watch.js";
@@ -51,18 +52,22 @@ import { recheckDuePostStacks } from "./post-stack.js";
 import { runSocialLeadScans } from "./social-leads.js";
 import { SOCIAL_LEADS_ENABLED } from "../../shared/feature-switches.js";
 import { runSelfAudit } from "./self-audit.js";
+import { CRON_LANES, LANE_BUDGET_MS } from "../../shared/cron-lanes.js";
 
 const appOriginFor = (env) => String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
 
-const CRON_LANES = {
-  "*/15 * * * *": "audits",
-  "1,16,31,46 * * * *": "monitoring",
-  "2,17,32,47 * * * *": "crawls",
-  "3,18,33,48 * * * *": "messaging",
-  "4,19,34,49 * * * *": "data"
-};
+/** @description Share of a job's items that may fail before its heartbeat reads degraded instead of ok. */
+const ITEM_FAILURE_LIMIT = 0.2;
 
-const LANE_BUDGET_MS = 12 * 60_000;
+/** @description Turns a job's per-item outcomes into the counts a heartbeat records: every outcome is an item, and
+ * "error" outcomes are the failed ones.
+ * @param {unknown[]} outcomes
+ * @returns {{ processed: number, failed: number }}
+ */
+function itemCounts(outcomes = []) {
+  const list = Array.isArray(outcomes) ? outcomes : [];
+  return { processed: list.length, failed: list.filter((outcome) => outcome === "error").length };
+}
 
 function scheduledLanes(env, extra = {}) {
   return {
@@ -77,9 +82,9 @@ function scheduledLanes(env, extra = {}) {
       ["retryWebhookDeliveries", (scheduledEnv) => retryDueWebhookDeliveries(scheduledEnv)],
       ["sweepInterruptedFixApplications", (scheduledEnv) => sweepInterruptedFixApplications(scheduledEnv)],
       ["sweepStuckProspects", (scheduledEnv) => sweepStuckProspects(scheduledEnv)],
-      ["recheckPendingSiteClaims", recheckPendingSiteClaims],
+      ["recheckPendingSiteClaims", (scheduledEnv) => recheckPendingSiteClaims(scheduledEnv)],
       ["runDueAuditSchedules", runDueAuditSchedules],
-      ["rerunFixPackAudits", rerunFixPackAudits],
+      ["rerunFixPackAudits", (scheduledEnv) => rerunFixPackAudits(scheduledEnv)],
       ["runSelfAudit", (scheduledEnv) => runSelfAudit(scheduledEnv)],
       ["runAutopilot", (scheduledEnv) => runAutopilot(scheduledEnv)],
       ["recordStatusCheck", (scheduledEnv) => recordStatusCheck(scheduledEnv)],
@@ -87,9 +92,9 @@ function scheduledLanes(env, extra = {}) {
       ["sendUrgentOpsAlerts", sendUrgentOpsAlerts]
     ],
     monitoring: [
-      ["runUptimeChecks", (scheduledEnv) => runUptimeChecks(scheduledEnv)],
+      ["runUptimeChecks", async (scheduledEnv) => itemCounts(await runUptimeChecks(scheduledEnv))],
       ["runExpiryChecks", (scheduledEnv) => runExpiryChecks(scheduledEnv)],
-      ["runTrafficAlerts", (scheduledEnv) => runTrafficAlerts(scheduledEnv)],
+      ["runTrafficAlerts", async (scheduledEnv) => itemCounts(await runTrafficAlerts(scheduledEnv))],
       ["runSilentCrawlerAlerts", (scheduledEnv) => runSilentCrawlerAlerts(scheduledEnv)],
       ["runConnectionAlerts", (scheduledEnv) => runConnectionAlerts(scheduledEnv)],
       ["runReviewWatch", (scheduledEnv) => runReviewWatch(scheduledEnv)],
@@ -100,7 +105,7 @@ function scheduledLanes(env, extra = {}) {
     crawls: [
       ["runKeyPageWatch", (scheduledEnv) => runKeyPageWatch(scheduledEnv)],
       ...(String(env.SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED || "").toLowerCase() !== "false"
-        ? [["runDueLargeRenderedCrawlWorkers", runDueLargeRenderedCrawlWorkers]]
+        ? [["runDueLargeRenderedCrawlWorkers", (scheduledEnv) => runDueLargeRenderedCrawlWorkers(scheduledEnv)]]
         : []),
       [
         "runMetaTemplates",
@@ -115,6 +120,7 @@ function scheduledLanes(env, extra = {}) {
       ["ensureDodoProducts", (scheduledEnv) => ensureDodoProducts(scheduledEnv)],
       ["resumeDuePauses", (scheduledEnv) => resumeDuePauses(scheduledEnv)],
       ["expireShopifyTestPlans", (scheduledEnv) => expireShopifyTestPlans(scheduledEnv)],
+      ["settleUnpaidShopifyCharges", (scheduledEnv) => settleUnpaidShopifyCharges(scheduledEnv)],
       [
         "sendLifecycleEmails",
         (scheduledEnv) => sendLifecycleEmails(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
@@ -132,7 +138,6 @@ function scheduledLanes(env, extra = {}) {
     data: [
       ["cleanupExpiredRows", cleanupExpiredRows],
       ["ensureOwnBrandTracking", (scheduledEnv) => ensureOwnBrandTracking(scheduledEnv)],
-      ["runAiVisibility", runAiVisibility],
       ["recordSerpTurbulence", (scheduledEnv) => recordSerpTurbulence(scheduledEnv)],
       ["queueDailyRankChecks", (scheduledEnv) => queueDailyRankChecks(scheduledEnv)],
       ["collectRankTasks", (scheduledEnv) => collectRankTasks(scheduledEnv)],
@@ -140,10 +145,11 @@ function scheduledLanes(env, extra = {}) {
       ["runAmazonSearchTracking", (scheduledEnv) => runAmazonSearchTracking(scheduledEnv)],
       ["syncDueCallRail", (scheduledEnv) => syncDueCallRail(scheduledEnv)],
       ["syncDueClarity", (scheduledEnv) => syncDueClarity(scheduledEnv)],
-      ["runBigQueryExports", runBigQueryExports],
-      ["translateMissingUiStrings", translateMissingUiStrings],
+      ["runBigQueryExports", (scheduledEnv) => runBigQueryExports(scheduledEnv)],
+      ["translateMissingUiStrings", (scheduledEnv) => translateMissingUiStrings(scheduledEnv)],
       ["refreshGoogleUpdates", (scheduledEnv) => refreshGoogleUpdates(scheduledEnv)],
-      ...(extra.data || [])
+      ...(extra.data || []),
+      ["runAiVisibility", (scheduledEnv, lane) => runAiVisibility(scheduledEnv, { stopAt: lane?.stopAt })]
     ]
   };
 }
@@ -176,6 +182,13 @@ async function takeLease(db, lane, holder, now, until) {
   }
 }
 
+/** @description Runs one lane's jobs under the lane lease. The lane's heartbeat (`lane:<lane>`) is stamped when the run
+ * starts and again when it finishes, and each job's heartbeat is written as that job ends, so a run killed part-way
+ * still leaves the beats of the jobs it finished and an unfinished lane on record.
+ * @param {Record<string, any>} env
+ * @param {Array<[string, (env: Record<string, any>) => unknown]>} tasks
+ * @param {{ budgetMs?: number, clock?: () => number, lane?: string }} [options]
+ */
 async function runScheduledTasks(env, tasks, { budgetMs = LANE_BUDGET_MS, clock = Date.now, lane = "" } = {}) {
   const scheduledEnv = await withDodoProducts({ ...env, WAITLIST_DB: withD1Retry(env.WAITLIST_DB) });
   const holder = crypto.randomUUID();
@@ -193,36 +206,86 @@ async function runScheduledTasks(env, tasks, { budgetMs = LANE_BUDGET_MS, clock 
     console.warn(`Scheduled lane ${lane} skipped: the previous run of this lane is still going`);
     return;
   }
+  const laneBeat = (beat) =>
+    lane ? writeBeat(scheduledEnv, { name: `lane:${lane}`, ...beat }, clock) : Promise.resolve();
+  await laneBeat({ ok: false, state: "running" });
+  let outcome = null;
   try {
-    await runLaneTasks(scheduledEnv, tasks, started + budgetMs, clock);
+    outcome = await runLaneTasks(scheduledEnv, tasks, started + budgetMs, clock);
   } finally {
+    if (outcome) {
+      const failed = outcome.failures.length + outcome.degraded.length;
+      await laneBeat({
+        ok: true,
+        state: outcome.cut.length ? "cut_short" : failed ? "failed" : "ok",
+        processed: tasks.length - outcome.cut.length,
+        failed
+      });
+    }
     if (lane)
       await scheduledEnv.WAITLIST_DB.prepare(`UPDATE cron_leases SET until = ? WHERE lane = ? AND holder = ?`)
         .bind(new Date(0).toISOString(), lane, holder)
         .run()
         .catch((error) => console.error(`Cron lease release for ${lane} failed`, error));
   }
+  if (outcome.failures.length) throw new Error(`Scheduled tasks failed: ${outcome.failures.join(", ")}`);
+}
+
+/** @description Writes one heartbeat and never throws: a heartbeat that can't be stored must not stop the lane.
+ * @param {Record<string, any>} scheduledEnv
+ * @param {{ name: string, ok: boolean, state?: string, error?: string, processed?: number, failed?: number }} beat
+ * @param {() => number} clock
+ */
+async function writeBeat(scheduledEnv, beat, clock) {
+  await recordHeartbeats(scheduledEnv, [beat], clock()).catch((error) =>
+    console.error(`Heartbeat write for ${beat.name} failed`, error)
+  );
+}
+
+/** @description The heartbeat for a job that returned normally: degraded when more than ITEM_FAILURE_LIMIT of the
+ * items it reported failed, ok otherwise.
+ * @param {string} name
+ * @param {unknown} result
+ */
+function finishedBeat(name, result) {
+  const processed = Math.max(0, Math.floor(Number(/** @type {any} */ (result)?.processed) || 0));
+  const failed = Math.max(0, Math.floor(Number(/** @type {any} */ (result)?.failed) || 0));
+  const counts = { processed, failed };
+  if (failed > 0 && failed > ITEM_FAILURE_LIMIT * Math.max(processed, failed)) {
+    return {
+      name,
+      ok: false,
+      state: "degraded",
+      error: `${failed} of ${Math.max(processed, failed)} items failed`,
+      ...counts
+    };
+  }
+  return { name, ok: true, state: "ok", ...counts };
 }
 
 async function runLaneTasks(scheduledEnv, tasks, stopAt, clock) {
   const failures = [];
-  const beats = [];
+  const degraded = [];
+  const cut = [];
   for (const [name, task] of tasks) {
     if (clock() >= stopAt) {
-      console.warn(`Scheduled task ${name} skipped: this tick's time budget is used up`);
+      console.warn(`Scheduled task ${name} cut short: this tick's time budget is used up`);
+      cut.push(name);
+      await writeBeat(scheduledEnv, { name: `cron:${name}`, ok: false, state: "cut_short" }, clock);
       continue;
     }
+    let beat;
     try {
-      await task(scheduledEnv);
-      beats.push({ name: `cron:${name}`, ok: true });
+      beat = finishedBeat(`cron:${name}`, await task(scheduledEnv, { stopAt }));
+      if (beat.state === "degraded") degraded.push(name);
     } catch (error) {
       console.error(`Scheduled task ${name} failed`, error);
       failures.push(name);
-      beats.push({ name: `cron:${name}`, ok: false, error: String(error?.message || error) });
+      beat = { name: `cron:${name}`, ok: false, state: "failed", error: String(error?.message || error) };
     }
+    await writeBeat(scheduledEnv, beat, clock);
   }
-  await recordHeartbeats(scheduledEnv, beats).catch((error) => console.error("Heartbeat write failed", error));
-  if (failures.length) throw new Error(`Scheduled tasks failed: ${failures.join(", ")}`);
+  return { failures, degraded, cut };
 }
 
-export { CRON_LANES, runScheduledTasks, scheduledLanes, scheduledTasks, scheduledLane };
+export { CRON_LANES, ITEM_FAILURE_LIMIT, itemCounts, runScheduledTasks, scheduledLanes, scheduledTasks, scheduledLane };

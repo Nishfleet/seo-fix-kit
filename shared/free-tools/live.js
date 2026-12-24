@@ -4,6 +4,7 @@ import { agentDecision, parseRobots } from "./generators.js";
 const warn = (text) => ({ level: "warn", text });
 const error = (text) => ({ level: "error", text });
 const info = (text) => ({ level: "info", text });
+const didNotRun = (text) => ({ level: "fail", text });
 const result = ({ notes = [], preview = null, code = "", filename = "", language = "text", checked = true }) => ({
   checked,
   code,
@@ -22,7 +23,7 @@ const failed = (data) =>
       data.botWall
         ? { ...warn(data.wallText), href: data.wallHref }
         : data.server
-          ? error(data.error)
+          ? didNotRun(data.error)
           : info("See the note under the address.")
     ],
     checked: false

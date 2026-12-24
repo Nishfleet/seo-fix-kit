@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useNavigate } from "../lib/router-hooks.js";
 import { Icon } from "./Icon.jsx";
-import { OPEN_JUMP_EVENT, SEQUENCE_MS, nextIndex, resolveShortcut } from "../lib/shortcuts.js";
+import { OPEN_JUMP_EVENT, OPEN_SHORTCUTS_EVENT, SEQUENCE_MS, nextIndex, resolveShortcut } from "../lib/shortcuts.js";
 
 const CommandMenu = lazy(() => import("./CommandMenu.jsx"));
 
@@ -48,8 +48,13 @@ export function KeyboardShortcuts() {
 
   useEffect(() => {
     const open = () => setMenu("jump");
+    const openKeys = () => setMenu("help");
     window.addEventListener(OPEN_JUMP_EVENT, open);
-    return () => window.removeEventListener(OPEN_JUMP_EVENT, open);
+    window.addEventListener(OPEN_SHORTCUTS_EVENT, openKeys);
+    return () => {
+      window.removeEventListener(OPEN_JUMP_EVENT, open);
+      window.removeEventListener(OPEN_SHORTCUTS_EVENT, openKeys);
+    };
   }, []);
 
   useEffect(() => {

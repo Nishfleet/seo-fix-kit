@@ -15,11 +15,12 @@ import { fetchPublicUrl, resolvesToPrivateAddress } from "../../shared/url-safet
 import { safeBetaReturnPath } from "../../shared/public-check/check-handoff.js";
 import { dnsRecordCheck } from "../lib/dns.js";
 import { localizedAccessLinkMessage } from "../lib/account-emails.js";
-import { sendWorkerEmail } from "../lib/email.js";
+import { sendWorkerEmailWithRetry } from "../lib/email.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import {
   checkQuotaSet,
   constantTimeEqual,
+  releaseQuotaSet,
   randomToken,
   requestIpHash,
   sha256Hex,
@@ -40,7 +41,7 @@ import {
   normalizeEmail,
   workerAppHost
 } from "../lib/text.js";
-import { recordAccessEvent, isFunnelStep } from "../lib/access-events.js";
+import { recordAccessEvent, isBeaconStep } from "../lib/access-events.js";
 import { ssoRequiredForEmail } from "./sso.js";
 import { body, email, number, optionalEmail, parseJsonBody, text, z } from "../lib/validation.js";
 import { filterVisible } from "../lib/team-sites.js";
@@ -162,6 +163,8 @@ async function joinWaitlist(request, env) {
   return json({ ok: true, status: "joined" });
 }
 
+const ACCESS_EMAIL_FAILED = "We couldn't send the email. Try again in a minute, or sign in with Google.";
+
 async function requestAccessLink(request, env) {
   const parsed = await parseJsonBody(request, AccessLinkRequestBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
@@ -227,9 +230,18 @@ async function requestAccessLink(request, env) {
   const accessUrl = `${origin}${returnTo}${returnTo.includes("?") ? "&" : "?"}access=${encodeURIComponent(token)}&email=${encodeURIComponent(ownerEmail)}`;
   try {
     await sendAccessLinkEmail(env, { ownerEmail, accessUrl, code, uiLanguage: body.uiLanguage });
-  } catch (error) {
+  } catch {
     await env.WAITLIST_DB.prepare("DELETE FROM access_tokens WHERE token_hash = ?").bind(tokenHash).run();
-    return jsonNoStore({ error: error?.message || "Access email could not be sent." }, 503);
+    await releaseQuotaSet(env, quota.checks).catch(() => {});
+    await recordAccessEvent(env, {
+      step: "access_link_failed",
+      funnelKey,
+      ownerEmail,
+      source: "self-serve-access",
+      landingPath,
+      request
+    });
+    return jsonNoStore({ error: ACCESS_EMAIL_FAILED, code: "EMAIL_SEND_FAILED" }, 503);
   }
 
   await recordAccessEvent(env, {
@@ -415,7 +427,7 @@ async function accessCodeQuotaStatus(request, env, ownerEmail) {
 async function sendAccessLinkEmail(env, { ownerEmail, accessUrl, code, uiLanguage = "" }) {
   const expiresMinutes = Math.max(1, Math.round(ACCESS_LINK_TTL_SECONDS / 60));
   const message = await localizedAccessLinkMessage(env, { ownerEmail, accessUrl, code, expiresMinutes, uiLanguage });
-  return sendWorkerEmail(env, { to: ownerEmail, ...message });
+  return sendWorkerEmailWithRetry(env, { to: ownerEmail, ...message });
 }
 
 async function recordWaitlistLead(
@@ -932,6 +944,12 @@ async function loginQuotaStatus(request, env, ownerEmail = "", inviteCodeHash = 
 }
 
 async function accessLinkQuotaStatus(request, env, ownerEmail = "") {
+  const checks = await accessLinkQuotaChecks(request, env, ownerEmail);
+  const result = await checkQuotaSet(env, checks);
+  return result.ok ? { ...result, checks } : result;
+}
+
+async function accessLinkQuotaChecks(request, env, ownerEmail = "") {
   const hour = hourWindow(new Date());
   const ipHash = await requestNetworkHash(request, env);
   const checks = [
@@ -952,7 +970,7 @@ async function accessLinkQuotaStatus(request, env, ownerEmail = "") {
       error: "Too many sign-in links requested for this email. Use the latest link we sent, or try again in an hour."
     });
   }
-  return checkQuotaSet(env, checks);
+  return checks;
 }
 
 /** @type {string} admin_audit_log action for every sign-in with BETA_ACCESS_PASSWORD; success = 1 for a founder account, 0 when refused */
@@ -1020,7 +1038,7 @@ async function recordAccessBeacon(request, env) {
   if (parsed.error) return new Response(null, { status: 204 });
   const body = parsed.data;
   const step = body.step;
-  if (!isFunnelStep(step)) return new Response(null, { status: 204 });
+  if (!isBeaconStep(step)) return jsonNoStore({ error: "Unknown step." }, 400);
   const quota = await accessBeaconQuotaStatus(request, env);
   if (!quota.ok) return new Response(null, { status: 204 });
   const ownerEmail = body.email;

@@ -266,7 +266,9 @@ test("in the new look Clients draws a trend from three audits, shows a dash for 
   const [addAt, menuAt] = await Promise.all(
     [add, page.locator(`summary[aria-label="More client options"]`)].map((item) => item.boundingBox())
   );
-  expect(addAt.x, "the header buttons keep one order on every screen").toBeLessThan(menuAt.x);
+  expect(menuAt.x, "the … button sits left of the main button, as on AI visibility and the report").toBeLessThan(
+    addAt.x
+  );
   expect(await row.locator(".agency-nl-name").evaluate((name) => getComputedStyle(name).fontWeight)).toBe("500");
   await expect(
     page.locator(".agency-nl-row", { hasText: "harborpine.example" }).locator(".agency-nl-change")
@@ -274,12 +276,15 @@ test("in the new look Clients draws a trend from three audits, shows a dash for 
   if (testInfo.project.name.includes("mobile")) {
     const lede = page.locator(".app-page-header p").first();
     const add = page.getByRole("button", { name: "Add a client" });
-    const [titleBox, ledeBox, addBox] = await Promise.all([title, lede, add].map((item) => item.boundingBox()));
+    const menu = page.locator(`summary[aria-label="More client options"]`);
+    const [titleBox, ledeBox, addBox, menuBox] = await Promise.all(
+      [title, lede, add, menu].map((item) => item.boundingBox())
+    );
     expect(ledeBox.y, "the count line sits under the title").toBeGreaterThan(titleBox.y + titleBox.height - 1);
     expect(addBox.y, "the buttons sit under the count line, as on Sites").toBeGreaterThan(
       ledeBox.y + ledeBox.height - 1
     );
-    expect(Math.abs(addBox.x - titleBox.x), "the main button lines up with the title").toBeLessThan(2);
+    expect(Math.abs(menuBox.x - titleBox.x), "the first header button lines up with the title").toBeLessThan(2);
     await expect(row.locator(".agency-nl-change"), "a phone keeps the change and drops the date").toHaveText("−2");
     await expect(row.locator(".agency-nl-date")).toBeHidden();
   } else {
@@ -310,18 +315,23 @@ test("in the new look Clients draws a trend from three audits, shows a dash for 
   const named = page.locator(".agency-nl-row", { hasText: "Harbor & Pine" });
   const domain = named.locator(".agency-nl-host");
   await expect(domain).toHaveText("harborpine.example");
-  await expect(domain).toBeVisible();
+  await expect(domain).toHaveAttribute("title", "harborpine.example");
+  const name = named.locator(".agency-nl-name");
+  await expect(name).toHaveAttribute("title", longName);
   const cell = await named.locator("td.agency-nl-client").boundingBox();
-  const domainBox = await domain.boundingBox();
-  expect(await domain.evaluate((host) => host.scrollWidth <= host.clientWidth), "the domain is shown whole").toBe(true);
-  expect(domainBox.width, "the domain is not squeezed away").toBeGreaterThan(40);
-  expect(domainBox.x + domainBox.width, "the domain shows inside its cell").toBeLessThanOrEqual(
-    cell.x + cell.width + 1
-  );
+  const nameBox = await name.boundingBox();
+  expect(nameBox.x + nameBox.width, "the name stays inside its cell").toBeLessThanOrEqual(cell.x + cell.width + 1);
   expect(
-    await named.locator(".agency-nl-name").evaluate((name) => name.scrollWidth > name.clientWidth),
-    "the long name is the part cut short"
+    await name.evaluate(
+      (node) => getComputedStyle(node).textOverflow === "ellipsis" && node.scrollWidth > node.clientWidth
+    ),
+    "a name too long for the cell is cut at its end"
   ).toBe(true);
+  if (!testInfo.project.name.includes("mobile"))
+    expect(
+      await domain.evaluate((node) => node.clientWidth < node.scrollWidth),
+      "the grey domain gives way before the name is cut"
+    ).toBe(true);
 
   if (testInfo.project.name.includes("mobile")) await page.setViewportSize({ width: 390, height: 844 });
   await row.locator(".agency-nl-open").click();

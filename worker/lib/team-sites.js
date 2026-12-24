@@ -154,6 +154,8 @@ async function siteScopeBlock(request, env, allowedHosts) {
   }
   const fromQuery = candidatesFrom(url.searchParams, (params, key) => params.get(key));
   const body = await requestBody(request);
+  if (body?.allSites || url.searchParams.has("allSites"))
+    return { ok: false, status: 403, code: "TEAM_SITE", error: SITE_ERROR };
   const fromBody = body ? candidatesFrom(body, (value, key) => value[key]) : { hosts: [], reports: [] };
   hosts.push(...fromQuery.hosts, ...fromBody.hosts);
   for (const reportId of [...fromQuery.reports, ...fromBody.reports]) {

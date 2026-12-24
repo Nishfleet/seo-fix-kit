@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { LoadError } from "../../components/AppStates.jsx";
 import { SidePanel } from "../../components/SidePanel.jsx";
+import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
+import { useRefreshing } from "../../lib/use-refreshing.js";
 import { Card, Columns, Figure, LoadingState, Panel, SectionHead, Segmented } from "../../components/look/Look.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { SiteRows } from "../../components/look/SiteRows.jsx";
@@ -9,6 +11,7 @@ import { CrawlBandRows } from "../../components/look/CrawlBand.jsx";
 import { bandFromCounts, sitePagesPerSquare } from "../../lib/crawl-band.js";
 import { shortDate } from "../../lib/look-date.js";
 import { queryKeys } from "../../lib/queries.js";
+import { fetchAccountSummary } from "../../lib/requests.js";
 import {
   checkCount,
   fallingSites,
@@ -16,9 +19,14 @@ import {
   homeTitle,
   nextCheckLine,
   periodPhrase,
+  rankFixes,
   scoreSeries,
   sinceLastCheck,
+  toFixChange,
+  toFixChangeTotal,
   toFixOf,
+  TREND_CHECKS,
+  trendWait,
   weeklyAverage
 } from "../../lib/home-summary.js";
 import { issuePatternKey } from "../../../shared/fix-patterns.js";
@@ -76,6 +84,16 @@ function groupedChanges(progress) {
   return { broke, fixed, items: [...groups.values()] };
 }
 
+/** @param {number | null | undefined} change */
+function problemShift(change) {
+  if (change == null) return "";
+  if (change < 0)
+    return change === -1 ? "1 fewer problem to fix" : `${(-change).toLocaleString("en-GB")} fewer problems to fix`;
+  if (change > 0)
+    return change === 1 ? "1 more problem to fix" : `${change.toLocaleString("en-GB")} more problems to fix`;
+  return "Same number of problems to fix";
+}
+
 /** @param {{ progress: any[], lastCheck: string }} props */
 function SinceLastCheck({ progress, lastCheck }) {
   const known = progress.some((site) => site.changes);
@@ -126,25 +144,18 @@ function SinceLastCheck({ progress, lastCheck }) {
       </>
     );
   }
-  const changes = sinceLastCheck(progress).filter((change) => change.score !== 0 || (!known && change.problems !== 0));
+  const kinds = new Map(progress.map((site) => [site.host, toFixChange(site)]));
+  const changes = sinceLastCheck(progress).filter((change) => change.score !== 0 || Boolean(kinds.get(change.host)));
   if (!changes.length) return <p className="nl-caption">{`Nothing changed at the last check on ${lastCheck}.`}</p>;
-  const fixedTotal = known ? 0 : changes.reduce((sum, change) => sum + Math.max(0, -change.problems), 0);
-  const newTotal = known ? 0 : changes.reduce((sum, change) => sum + Math.max(0, change.problems), 0);
   const fell = changes.filter((change) => change.score < 0).length;
   const rose = changes.filter((change) => change.score > 0).length;
   const shown = progress.length > 1 ? changes.slice(0, 4) : [];
   return (
     <>
       <p className="nl-home-tally">
-        {[
-          fixedTotal ? `${fixedTotal.toLocaleString("en-GB")} fixed` : "",
-          newTotal ? `${newTotal.toLocaleString("en-GB")} new` : ""
-        ]
+        {[fell ? `${count(fell, "site")} fell` : "", rose ? `${count(rose, "site")} rose` : ""]
           .filter(Boolean)
-          .join(", ") ||
-          [fell ? `${count(fell, "site")} fell` : "", rose ? `${count(rose, "site")} rose` : ""]
-            .filter(Boolean)
-            .join(", ")}
+          .join(", ") || "No score changed"}
       </p>
       {shown.length > 0 && (
         <ul className="nl-home-changes">
@@ -154,15 +165,10 @@ function SinceLastCheck({ progress, lastCheck }) {
               <li key={change.host}>
                 <a href={site?.reportPath || `/beta/sites/${encodeURIComponent(change.host)}`}>
                   <span className={`nl-home-tag${change.score < 0 ? " nl-bad" : ""}`}>{signed(change.score)}</span>
-                  <span className="nl-home-change-title">{change.host}</span>
-                  <span className="nl-caption">
-                    {[
-                      change.problems < 0 ? `${count(-change.problems, "problem")} fixed` : "",
-                      change.problems > 0 ? count(change.problems, "new problem") : ""
-                    ]
-                      .filter(Boolean)
-                      .join(", ") || "Same problems"}
+                  <span className="nl-home-change-title nl-host-cell" title={change.host}>
+                    {change.host}
                   </span>
+                  <span className="nl-caption">{problemShift(kinds.get(change.host))}</span>
                 </a>
               </li>
             );
@@ -262,27 +268,7 @@ function Glance({ glance }) {
   );
 }
 
-const NO_RANK = 99;
-const TREND_CHECKS = 3;
 const MONTH_MS = 28 * 86_400_000;
-
-/** @param {Array<{ item: any, count: number, hosts: string[], rank?: number }>} fixes */
-function byProblem(fixes) {
-  const groups = new Map();
-  for (const fix of fixes) {
-    const key = fix.item.title ? issuePatternKey(fix.item.title) : fix.item.nextActionLabel || fix.item.id;
-    const group = groups.get(key);
-    if (!group) {
-      groups.set(key, { ...fix, hosts: [...fix.hosts], rank: fix.rank ?? NO_RANK });
-      continue;
-    }
-    group.count += fix.count;
-    group.rank = Math.min(group.rank, fix.rank ?? NO_RANK);
-    for (const host of fix.hosts) if (!group.hosts.includes(host)) group.hosts.push(host);
-    if ((Number(fix.item.points) || 0) > (Number(group.item.points) || 0)) group.item = fix.item;
-  }
-  return [...groups.values()];
-}
 
 function fixHref(item, hosts, fallback) {
   if (hosts.length > 1) return "/beta/reports";
@@ -324,19 +310,15 @@ export function HomeNew({
   const longerThanMonth = progress.some((site) =>
     (site.points || []).some((point) => now - Date.parse(point.createdAt) > MONTH_MS)
   );
-  const refreshing = useQuery({ queryKey: queryKeys.account, enabled: false }).isFetching && loaded;
+  const account = useQuery({ queryKey: queryKeys.account, queryFn: fetchAccountSummary, enabled: loaded });
+  const refreshing = useRefreshing(account.isFetching && loaded);
   const series = useMemo(() => scoreSeries(progress, { weeks, now }), [progress, weeks, now]);
   const before = useMemo(() => weeklyAverage(progress, { weeks, now, offsetWeeks: weeks }), [progress, weeks, now]);
-  const changes = useMemo(() => sinceLastCheck(progress), [progress]);
   const fixList = useMemo(() => fixNextFrom(progress, fixes), [progress, fixes]);
   const latest = series.at(-1)?.value ?? null;
   const first = series.length > 1 ? series[0].value : null;
   const problems = progress.reduce((sum, site) => sum + toFixOf(site), 0);
-  const changesKnown = progress.some((site) => site.changes);
-  const grouped = useMemo(() => groupedChanges(progress), [progress]);
-  const problemsChange = changesKnown
-    ? grouped.broke - grouped.fixed
-    : changes.reduce((sum, change) => sum + change.problems, 0);
+  const problemsChange = toFixChangeTotal(progress);
   const pagesKnown = progress.some((site) => site.pageStates && Number(site.pagesNow) > 0);
   const pagesWithProblems = progress.reduce(
     (sum, site) =>
@@ -420,7 +402,8 @@ export function HomeNew({
           }
         />
       )}
-      {status === "error" && <LoadError message={message} onRetry={onRetry} />}
+      {status === "error" && !loaded && <LoadError message={message} onRetry={onRetry} />}
+      {status === "error" && loaded && <StaleNotice at={account.dataUpdatedAt} onRetry={onRetry} />}
       {notice}
 
       {loaded && showAudit && hasReports && (
@@ -459,10 +442,18 @@ export function HomeNew({
                           value={latest == null ? "—" : Math.round(latest)}
                         />
                         <Figure
-                          bad={problemsChange > 0}
-                          change={changesKnown || changes.length ? signed(problemsChange) : ""}
+                          bad={problemsChange != null && problemsChange > 0}
+                          change={
+                            problemsChange == null ? (
+                              ""
+                            ) : problemsChange === 0 ? (
+                              <span className="nl-zero">0</span>
+                            ) : (
+                              signed(problemsChange)
+                            )
+                          }
                           label="To fix"
-                          note={changesKnown || changes.length ? "since the last check" : "problems"}
+                          note={problemsChange == null ? "problems" : "problems, since the last check"}
                           value={problems.toLocaleString("en-GB")}
                         />
                         {pagesKnown && (
@@ -481,19 +472,15 @@ export function HomeNew({
                       <ScoreChart
                         compare={compare.length > 1 ? compare : undefined}
                         compareLabel={`${RANGES.find((option) => option.value === range)?.label} before`}
+                        extremes
                         height={180}
+                        minSpan={20}
                         label={several ? "Average score by week" : "Score by week"}
                         points={points}
                         seriesLabel={several ? "Average score" : "Score"}
                       />
                     ) : (
-                      <p className="nl-caption nl-home-onecheck">
-                        {checks > 1
-                          ? "Not enough checks for a trend yet. It starts at the third weekly check."
-                          : nextCheck
-                            ? `One check so far. The trend starts with the next check (${nextCheck.replace(/^Next check /, "")}).`
-                            : "One check so far. Rerun the audit after a fix and the trend starts here."}
-                      </p>
+                      <p className="nl-caption nl-home-onecheck">{trendWait(checks)}</p>
                     )}
                     <SiteRows sites={progress} />
                   </Card>
@@ -511,10 +498,9 @@ export function HomeNew({
                 <Card action={fixesHref ? <a href={fixesHref}>All fixes</a> : null} fill title="Fix next">
                   {fixList.length ? (
                     <ol className="nl-home-fixes">
-                      {byProblem(fixList)
-                        .sort((a, b) => a.rank - b.rank || (Number(b.item.points) || 0) - (Number(a.item.points) || 0))
+                      {rankFixes(fixList, issuePatternKey)
                         .slice(0, 5)
-                        .map(({ item, hosts }) => (
+                        .map(({ item, hosts, low, high }) => (
                           <li key={item.id}>
                             <a className="nl-home-fix" href={fixHref(item, hosts, fixesHref)}>
                               <span
@@ -524,14 +510,20 @@ export function HomeNew({
                               <span>
                                 <strong>{item.title ? issuePatternKey(item.title) : item.nextActionLabel}</strong>
                                 <span className="nl-caption">
-                                  {hosts.length > 1 ? `${hosts.length} sites` : item.targetHost || "Saved report"}
+                                  <span className="nl-host-cell" title={hosts.length > 1 ? undefined : item.targetHost}>
+                                    {hosts.length > 1 ? `${hosts.length} sites` : item.targetHost || "Saved report"}
+                                  </span>
                                   <span className="nl-visually-hidden">, {item.severity || "notice"}</span>
                                 </span>
                               </span>
-                              {Number(item.points) > 0 ? (
+                              {high > 0 ? (
                                 <span className="nl-home-gain">
-                                  +{item.points}
-                                  <span className="nl-visually-hidden"> points</span>
+                                  {hosts.length > 1 && low > 0 && low < high ? `up to +${high}` : `+${high}`}
+                                  <span className="nl-visually-hidden">
+                                    {hosts.length > 1 && low > 0 && low < high
+                                      ? ` points, ${low} on some sites`
+                                      : " points"}
+                                  </span>
                                 </span>
                               ) : (
                                 <span className="nl-home-gain nl-zero">

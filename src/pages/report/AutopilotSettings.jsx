@@ -9,7 +9,8 @@ const RUN_LABELS = {
   failed: "Didn’t run",
   rate_limited: "CMS busy, trying again next run",
   left_changed: "Couldn’t finish, some pages changed",
-  waiting: "Waiting for the next audit"
+  waiting: "Waiting for the next audit",
+  publish_held: "Held back: your site has unpublished changes"
 };
 
 const when = (value) =>
@@ -32,7 +33,7 @@ export default function AutopilotSettings({ reportId, connectionId }) {
       saveAutopilot(reportId, { ...current, connectionId, ...changes }),
     onSuccess: (result) => queryClient.setQueryData(queryKey, result)
   });
-  if (autopilot.isError) return <LoadError message={autopilot.error?.message} onRetry={() => autopilot.refetch()} />;
+  if (autopilot.isError) return <LoadError error={autopilot.error} onRetry={() => autopilot.refetch()} />;
   if (!data) return reportId ? <SkeletonRows label="Loading Autopilot" rows={2} /> : null;
   if (data.included === false && !current.enabled)
     return (
@@ -96,6 +97,8 @@ export default function AutopilotSettings({ reportId, connectionId }) {
               {run.detail?.leftChanged?.length > 0 && (
                 <>, {run.detail.leftChanged.length} still changed in your CMS (use Try undo again on that change)</>
               )}
+              {run.status === "publish_held" && run.detail?.error && <>. {run.detail.error}</>}
+              {run.detail?.publishHeld && <>. {run.detail.publishHeld}</>}
             </li>
           ))}
         </ul>

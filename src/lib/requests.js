@@ -96,13 +96,15 @@ export const postAuditSchedule = async (url) =>
   );
 export const pauseAuditSchedule = async (scheduleId) =>
   send("DELETE", `/api/audit/schedules/${enc(scheduleId)}`, undefined, "Weekly checks didn’t pause. Try again.");
-export const postDeveloperToken = async (expiresInDays = null, readOnly = false) =>
+export const postDeveloperToken = async (expiresInDays = null, readOnly = false, cmsWrite = false) =>
   send(
     "POST",
     "/api/developer/tokens",
     readOnly
       ? { label: "Read-only key", expires_in_days: expiresInDays, access: "read_only" }
-      : { label: "Default API key", expires_in_days: expiresInDays },
+      : cmsWrite
+        ? { label: "Site-changing key", expires_in_days: expiresInDays, cms_write: true }
+        : { label: "Default API key", expires_in_days: expiresInDays },
     "The API key wasn’t created. Try again."
   );
 export const patchDeveloperTokenCap = async (tokenId, monthlyLimit) =>
@@ -423,6 +425,13 @@ export async function loadAdmin(token, setAdminData, setAdminStatus, setAdminMes
 export const fetchAdminRevenueMetrics = async () =>
   apiFetch("/admin/metrics/revenue", { fallbackError: "Revenue metrics didn’t load. Try again." });
 
+export const postAdminModelCompare = async (body) =>
+  apiFetch("/admin/ai-visibility/compare-models", {
+    method: "POST",
+    body,
+    fallbackError: "The model comparison didn’t run. Try again."
+  });
+
 const adminAuthHeaders = (token) => (token ? { authorization: `Bearer ${token}` } : {});
 
 export const postAdminInvite = async (token, body) =>
@@ -432,6 +441,16 @@ export const postAdminInvite = async (token, body) =>
     body,
     fallbackError: "Could not create invite."
   });
+
+/** @description Sends a test alert through the real alert path and returns what carried it, also when nothing did (503). */
+export async function postAdminTestAlert(token) {
+  const { payload, status } = await apiRequest("/admin/ops/test-alert", {
+    method: "POST",
+    headers: adminAuthHeaders(token)
+  });
+  if (payload && typeof payload.delivered === "boolean") return payload;
+  return { ok: false, delivered: false, error: payload?.error || `The test alert could not be sent (HTTP ${status}).` };
+}
 
 export const patchAdminFixRequest = async (token, id, body) =>
   sendOrFail(`/admin/fix-requests/${enc(id)}`, {

@@ -333,7 +333,7 @@ test("the due-tomorrow and overdue email goes out once a day per teammate", asyn
   const dueMails = () => sent.filter((message) => message.to === MATE && /overdue|due/.test(message.subject));
   const before = dueMails().length;
 
-  const first = await sendLifecycleEmails(env, { now, appOrigin: ORIGIN });
+  const { sent: first } = await sendLifecycleEmails(env, { now, appOrigin: ORIGIN });
   assert.ok(first.includes(`team-due:2026-12-05 ${MATE}`), first.join(", "));
   const mail = dueMails().at(-1);
   assert.equal(dueMails().length, before + 1);

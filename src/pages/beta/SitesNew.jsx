@@ -1,18 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "../../lib/router.jsx";
+import { useNavigate } from "../../lib/router-hooks.js";
 import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
+import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
+import { useRefreshing } from "../../lib/use-refreshing.js";
 import { Icon } from "../../components/Icon.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
-import { hostParts } from "../../lib/new-look.js";
 import { fixNextList, openFindings, problemGroups } from "../../../shared/fix-order.js";
-import { lastCheckChange, toFixOf } from "../../lib/home-summary.js";
+import { lastCheckChange, toFixOf, TREND_CHECKS, trendWait } from "../../lib/home-summary.js";
 import { shortDate } from "../../lib/look-date.js";
 import { sitePath } from "../../lib/site-paths.js";
 import { queryKeys } from "../../lib/queries.js";
+import { fetchAccountSummary } from "../../lib/requests.js";
 import "./home-new.css";
 import "./reports-new.css";
 import "./sites-new.css";
@@ -20,7 +23,6 @@ import "./sites-new.css";
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0");
 const PAGE_SIZE = 25;
 const count = (value) => Number(value || 0).toLocaleString("en-GB");
-const TREND_CHECKS = 3;
 
 /** @param {{ label: string, placeholder: string, value: string, onChange: (value: string) => void }} props */
 function ListSearch({ label, placeholder, value, onChange }) {
@@ -113,11 +115,14 @@ function shortStatus(entry, monitoringLocked, pausedHosts) {
 /** @param {{
  *   entries: any[], loaded: boolean, status: string, error: import("react").ReactNode, monitoringLocked: boolean,
  *   addButton: import("react").ReactNode, addPanel: import("react").ReactNode, notices: import("react").ReactNode,
- *   accounts: import("react").ReactNode, weeklyUsed: string, weeklyOver?: string[]
+ *   accounts: import("react").ReactNode, weeklyUsed: string, weeklyOver?: string[], stale?: boolean,
+ *   onRetry?: () => unknown
  * }} props
  */
 export function SitesListNew({
   entries,
+  stale = false,
+  onRetry,
   loaded,
   status,
   error,
@@ -130,7 +135,9 @@ export function SitesListNew({
   weeklyOver = []
 }) {
   const statusFor = (entry) => shortStatus(entry, monitoringLocked, weeklyOver);
-  const refreshing = useQuery({ queryKey: queryKeys.account, enabled: false }).isFetching && loaded;
+  const navigate = useNavigate();
+  const account = useQuery({ queryKey: queryKeys.account, queryFn: fetchAccountSummary, enabled: loaded });
+  const refreshing = useRefreshing(account.isFetching && loaded);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [sort, setSort] = useState(
@@ -185,6 +192,7 @@ export function SitesListNew({
         {addButton}
       </header>
       {error}
+      {stale && <StaleNotice at={account.dataUpdatedAt} onRetry={onRetry} />}
       {addPanel}
       {notices}
       {weeklyOver.length > 0 && (
@@ -265,15 +273,10 @@ export function SitesListNew({
                       </Link>
                     ) : null;
                     return (
-                      <tr key={entry.host}>
+                      <tr className="nl-click-row" key={entry.host} onClick={() => navigate(sitePath(entry.host))}>
                         <td className="nl-sites-name">
-                          <Link className="nl-home-site" title={entry.host} to={sitePath(entry.host)}>
-                            {hostParts(entry.host).map((part, index) => (
-                              <Fragment key={index}>
-                                {index > 0 && <wbr />}
-                                {part}
-                              </Fragment>
-                            ))}
+                          <Link className="nl-home-site nl-host-cell" title={entry.host} to={sitePath(entry.host)}>
+                            {entry.host}
                           </Link>
                           <span className="nl-caption nl-sites-sub">
                             {statusFor(entry)}
@@ -349,7 +352,9 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
   const pages = Number(progress.pagesNow) || 0;
   const change = lastCheckChange(progress);
   const toFix = report ? problemGroups(openFindings(report)).length : toFixOf(progress);
-  const top = (report ? fixNextList(report, 3) : progress.fixNext || []).slice(0, 3);
+  const listed = report ? fixNextList(report, Infinity) : progress.fixNext || [];
+  const scored = listed.filter((fix) => Number(fix.points) > 0);
+  const top = (scored.length ? scored : listed).slice(0, 3);
   const fixHref = (fix) =>
     latestPath && fix.issueId
       ? `${latestPath}?problem=${encodeURIComponent(fix.issueId)}`
@@ -359,7 +364,7 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
     <div className="nl-site-overview">
       <Columns
         main={
-          <Panel>
+          <Panel className={points.length >= TREND_CHECKS ? "" : "nl-site-notrend"}>
             <Card>
               <div className="nl-figures">
                 <Figure
@@ -375,11 +380,7 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
               {points.length >= TREND_CHECKS ? (
                 <ScoreChart height={180} label="Score at each check" points={points} scale />
               ) : (
-                <EmptyState
-                  minHeight={180}
-                  text="The trend starts with the third check."
-                  title={points.length > 1 ? "Two checks so far" : "One check so far"}
-                />
+                <p className="nl-caption nl-trend-wait">{trendWait(points.length)}</p>
               )}
             </Card>
           </Panel>
@@ -684,3 +685,5 @@ export function SitePagesNew({ pages, latestPath }) {
     </>
   );
 }
+
+export { StaleNotice };

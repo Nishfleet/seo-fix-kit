@@ -127,9 +127,9 @@ function prerenderHomepage() {
 // built chunks, so they stay right after every build.
 const WORKSPACE_ENTRY = "/src/pages/beta/BetaApp.jsx";
 
-function workspaceFiles(bundle) {
+function workspaceFiles(bundle, entry = WORKSPACE_ENTRY) {
   const chunks = Object.values(bundle).filter((item) => item.type === "chunk");
-  const start = chunks.find((chunk) => chunk.facadeModuleId?.endsWith(WORKSPACE_ENTRY));
+  const start = chunks.find((chunk) => chunk.facadeModuleId?.endsWith(entry));
   if (!start) return { scripts: [], styles: [] };
   const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
   const seen = new Set();
@@ -158,6 +158,33 @@ export function workspaceEarlyStartScript({ scripts, styles }) {
   return `<script nonce="__SFK_NONCE__">(function(){var p=location.pathname;if(!(p==="/beta"||p.indexOf("/beta/")===0)||p.indexOf("/beta/admin")===0||/[?&]access=/.test(location.search))return;function ask(){return fetch("/api/account/summary",{credentials:"same-origin",headers:{accept:"application/json"}})}try{window.__sfkAccountSummary=document.documentElement.getAttribute("data-summary")==="inline"?new Promise(function(done){window.__sfkSummaryLanded=function(){var j=null;try{j=JSON.parse(document.getElementById("sfk-account-summary").textContent)}catch(e){}done(j&&j.status>=200&&j.status<600?new Response(JSON.stringify(j.body||{}),{status:j.status,headers:{"content-type":"application/json"}}):ask())}}):ask()}catch(e){}var h=document.head;function add(r,f,a){var l=document.createElement("link");l.rel=r;l.href=f;if(a)l.as=a;l.crossOrigin="";h.appendChild(l)}${scriptJson(scripts)}.forEach(function(f){add("modulepreload",f)});${scriptJson(styles)}.forEach(function(f){add("preload",f,"style")})})()</script>`;
 }
 
+// The new-look home page is a lazy chunk. When the page's own boot script has
+// picked the new look (data-boot="new"), start its code and CSS with the main
+// bundle instead of after it.
+const NEW_HOME_ENTRY = "/src/pages/home/NewHomePage.jsx";
+
+export function newHomeEarlyStartScript({ scripts, styles }) {
+  return `<script nonce="__SFK_NONCE__">(function(){if(document.documentElement.getAttribute("data-boot")!=="new")return;var h=document.head;function add(r,f,a){var l=document.createElement("link");l.rel=r;l.href=f;if(a)l.as=a;l.crossOrigin="";h.appendChild(l)}${scriptJson(scripts)}.forEach(function(f){add("modulepreload",f)});${scriptJson(styles)}.forEach(function(f){add("preload",f,"style")})})()</script>`;
+}
+
+function newHomeEarlyStart() {
+  return {
+    name: "seofixkit-new-home-early-start",
+    apply: "build",
+    applyToEnvironment: isClient,
+    transformIndexHtml: {
+      order: "post",
+      handler(html, context) {
+        if (!context.bundle) return html;
+        const files = workspaceFiles(context.bundle, NEW_HOME_ENTRY);
+        if (!files.scripts.length) return html;
+        const script = newHomeEarlyStartScript(files);
+        return html.replace(/<meta property="og:title"/i, (meta) => `${script}\n    ${meta}`);
+      }
+    }
+  };
+}
+
 function workspaceEarlyStart() {
   return {
     name: "seofixkit-workspace-early-start",
@@ -184,6 +211,7 @@ export default defineConfig({
     workerPageScripts(),
     slimToolCatalog(),
     prerenderHomepage(),
-    workspaceEarlyStart()
+    workspaceEarlyStart(),
+    newHomeEarlyStart()
   ]
 });

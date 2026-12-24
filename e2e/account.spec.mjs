@@ -448,13 +448,21 @@ test("the overview shows each site's progress and the Alerts page switches audit
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
 
   await page.goto("/beta/settings/notifications");
-  const toggle = page.getByRole("switch", { name: "Email updates" });
+  const toggle = page.getByRole("switch", { name: "Site alerts and audit results" });
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect(page.getByRole("switch", { name: "Lost links" })).toBeDisabled();
+  const tips = page.getByRole("switch", { name: "Tips and offers" });
+  await expect(tips).toHaveAttribute("aria-checked", "true");
+  await tips.click();
+  await expect(tips).toHaveAttribute("aria-checked", "false");
   await page.reload();
-  await expect(page.getByRole("switch", { name: "Email updates" })).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("switch", { name: "Site alerts and audit results" })).toHaveAttribute(
+    "aria-checked",
+    "false"
+  );
+  await expect(page.getByRole("switch", { name: "Tips and offers" })).toHaveAttribute("aria-checked", "false");
 });
 
 test("an owner's dated note shows as a marker on the site's score trend with a readable list under it", async ({
@@ -899,6 +907,10 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
   await page.goto("/beta/sites");
   await page.getByText("Connected accounts").click();
   await card.getByRole("button", { name: "Disconnect and revoke access" }).click();
+  const confirm = card.getByRole("button", { name: /Disconnect: .*stored search history is kept/ });
+  await expect(confirm).toBeVisible();
+  await expect(card.getByText("Connected", { exact: true })).toBeVisible();
+  await confirm.click();
   await expect(card.getByRole("button", { name: "Connect Google" })).toBeVisible();
 });
 
@@ -1216,7 +1228,8 @@ test("a paid owner tracks a site in AI answers and sees share of voice, gaps and
   await page.getByRole("button", { name: "Start tracking" }).click();
   await expect(page.getByText(/First check starts within 15 minutes\./)).toBeVisible();
 
-  for (let tick = 0; tick < 4; tick += 1) await request.post("/__e2e/ai-visibility/tick");
+  for (let tick = 0; tick < 4; tick += 1)
+    await request.post("/__e2e/ai-visibility/tick", { data: { ownerEmail: email } });
   await page.reload();
   const results = page.getByRole("region", { name: "AI visibility for acme-widgets.example" });
   await expect(results.getByText(/AI assistants mention you in/)).toBeVisible();
