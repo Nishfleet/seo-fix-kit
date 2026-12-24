@@ -14,6 +14,19 @@ const GOAL_LABELS = {
   keyEvents: "Leads or sales a month",
   revenue: "Revenue a month"
 };
+const WORKED_IF_METRIC = { impressions: "times shown in Google", ctr: "click rate", clicks: "clicks" };
+
+/** @param {{ metric: string, result: string }} test */
+function workedIfLine(test) {
+  const metric = WORKED_IF_METRIC[test.metric] || "clicks";
+  if (test.result === "met") return `Worked: ${metric} up by at least 10%.`;
+  if (test.result === "not_met") return `Didn’t work yet: ${metric} not up by 10%.`;
+  if (test.result === "early_met") return `Early sign it worked: ${metric} up, but under 21 days of data.`;
+  if (test.result === "early_not_met") return `Too early to say: ${metric} not up yet, under 21 days of data.`;
+  if (test.result === "too_little_data") return `Too little search data to judge ${metric} yet.`;
+  return "";
+}
+
 const VERDICTS = {
   up: ["More clicks after the fix", "is-live"],
   down: ["Fewer clicks after the fix", "is-lost"],
@@ -293,7 +306,9 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
                 title={row.label}
                 detail={
                   row.status === "waiting" ? (
-                    <>Measuring until {row.readyOn}</>
+                    <>
+                      Measuring until {row.readyOn}.{row.workedIf ? <> {row.workedIf.text}</> : null}
+                    </>
                   ) : (
                     <>
                       {formatCount(row.before.clicks)} → {formatCount(row.after.clicks)} clicks (
@@ -304,6 +319,7 @@ export default function ProofPanel({ reportId, forecast, host = "" }) {
                 proof={
                   row.status === "measured" ? (
                     <>
+                      {row.workedIf ? <>{workedIfLine(row.workedIf)} </> : null}
                       {VERDICTS[row.verdict][0]}.
                       {data.hasAnalytics ? (
                         <>
