@@ -13,7 +13,10 @@ const headerNav = (html) => html.match(/<nav class="site-nav" id="site-nav"[\s\S
 const currentLinks = (html) =>
   [...headerNav(html).matchAll(/<a\b([^>]*)\saria-current="page"[^>]*>([\s\S]*?)<\/a>/g)].map(([, attrs, inner]) => [
     attrs.match(/href="https:\/\/seofixkit\.com([^"]*)"/)?.[1],
-    inner.replace(/<span>[\s\S]*?<\/span>/, "").replace(/<[^>]+>/g, "")
+    inner
+      .replace(/<span>[\s\S]*?<\/span>/, "")
+      .replace(/<[^>]+>/g, "")
+      .replace(/[<>]/g, "")
   ]);
 
 for (const [look, init] of LOOKS) {
