@@ -314,7 +314,7 @@ export function demoReportMain(origin, data = DEMO_REPORT) {
         <p class="lead">This is what a full SEO Fix Kit site report looks like, here for ${escapeHtml(site.name)}, a made-up software company. Its ${site.pages}-page website is a React app built with Vite, so the server sends an empty page and the browser fills it in. Every number, problem and fix below is real output from our audit engine, run on a copy of that site we built for this sample.</p>
         <div class="demo-cta">
           <a class="btn btn-primary btn-lg" href="${origin}/check">Check your own page free <span class="arrow" aria-hidden="true">→</span></a>
-          <a class="btn btn-secondary btn-lg" href="${origin}/beta">Create a free account</a>
+          <a class="btn btn-secondary btn-lg" href="${origin}/beta?signup=1">Create a free account</a>
         </div>
         <dl class="demo-meta">
           <div><dt>Site</dt><dd><code>${escapeHtml(hostOf(site.origin))}</code> (made up, not a real address)</dd></div>

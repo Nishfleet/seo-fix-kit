@@ -13,3 +13,8 @@ export function siteHostFromPath(pathname = "") {
     return "";
   }
 }
+
+/** @param {string} [search] the query string of a /beta address @returns {boolean} true when the visitor chose to create an account */
+export function wantsNewAccount(search = "") {
+  return new URLSearchParams(search).get("signup") === "1";
+}

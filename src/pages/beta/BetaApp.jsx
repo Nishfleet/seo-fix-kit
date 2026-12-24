@@ -47,7 +47,7 @@ import {
 import { DeveloperApiPanel, ReportsPage } from "./CustomerDashboard.jsx";
 import { Overview } from "./HomePage.jsx";
 import { SitesPage } from "./SitesPage.jsx";
-import { siteHostFromPath } from "../../lib/site-paths.js";
+import { siteHostFromPath, wantsNewAccount } from "../../lib/site-paths.js";
 import { SignIn } from "./SignIn.jsx";
 import "../../app.css";
 import "../../design/app-ledger.css";
@@ -329,10 +329,13 @@ export function BetaApp() {
   const refreshDeveloper = () => queryClient.invalidateQueries({ queryKey: queryKeys.developer });
 
   const section = sectionFromPath(location.pathname);
+  const signingUp = !reportId && wantsNewAccount(location.search);
   const pageTitle = isAdminRoute
     ? "Ops"
     : !isAuthed
-      ? "Sign in"
+      ? signingUp
+        ? "Create your free account"
+        : "Sign in"
       : section === "report"
         ? report?.url
           ? `${safeHostnameLabel(report.url)} report`
@@ -855,6 +858,7 @@ export function BetaApp() {
         onLinkRequest={requestGateAccess}
         onPasskeySignIn={setSignedIn}
         returningToReport={Boolean(reportId)}
+        signingUp={signingUp}
         status={signInStatus}
         verifying={Boolean(linkSigningIn)}
       />
