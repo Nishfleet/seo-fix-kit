@@ -88,6 +88,7 @@ ${HELP_ARTICLES.map((article) => `- [${origin}/docs/${article.slug}](https://seo
 
 ## Comparisons
 ${COMPARISONS.map((item) => `- [${origin}/vs/${item.slug}](https://seofixkit.com/vs/${item.slug}): SEO Fix Kit vs ${item.rival}.`).join("\n")}
+- [${origin}/best-seo-tools-for-agencies](https://seofixkit.com/best-seo-tools-for-agencies): The best SEO tools for agencies, with who each suits, its starting price and where it beats SEO Fix Kit.
 
 ## Blog
 ${BLOG_POSTS.map((post) => `- [${origin}/blog/${post.slug}](https://seofixkit.com/blog/${post.slug}): ${post.description}`).join("\n")}
