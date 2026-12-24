@@ -88,3 +88,48 @@ test("Share this win lands on the client report's Create link, with the score ba
   const badge = page.getByRole("heading", { name: "Show off your score" });
   await expect.poll(async () => (await top(badge)) - (await top(client))).toBeGreaterThan(0);
 });
+
+test("in the new look the score card offers Share this win after a gain, and it lands on Create link", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "share-win-new");
+  await signIn(page, request, email, { look: "new" });
+  const id = await seedReport(request, {
+    ownerEmail: email,
+    score: 48,
+    reportDelta: {
+      status: "ready",
+      summary: { scoreDelta: 28, issuesDelta: -2, fixedIssuesCount: 2, newIssuesCount: 0, persistentIssuesCount: 3 },
+      fixedIssues: [{ title: "Missing meta description", severity: "warning" }],
+      newIssues: []
+    }
+  });
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await page
+    .getByRole("region", { name: "Score and what to fix first" })
+    .getByRole("button", { name: "Share this win" })
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: "Share and white-label" })).toBeVisible();
+  await expect(page.locator("#report-panel-share").getByRole("button", { name: "Create link" })).toBeFocused();
+});
+
+test("the new-look score card names the fixes that move the score even when the saved plan lists none of the open problems", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "score-steps");
+  await signIn(page, request, email, { look: "new" });
+  const id = await seedReport(request, {
+    ownerEmail: email,
+    score: 48,
+    repairPlan: [{ priority: 1, severity: "critical", title: "A problem fixed since the plan was made", fix: "Done." }]
+  });
+  await page.goto(`/beta/reports/${id}?look=new`);
+  const card = page.getByRole("region", { name: "Score and what to fix first" });
+  await expect(card.getByText(/moves the score on its own/)).toHaveCount(0);
+  await expect(card.locator(".rnl-steps li").filter({ hasText: /^Fix 1/ })).toContainText(/\+\d+/);
+  await expect(
+    page.getByRole("region", { name: "Score and what to fix first" }).getByRole("button", { name: "Share this win" })
+  ).toHaveCount(0);
+});

@@ -93,7 +93,7 @@ function panelBody(key, report) {
   return <ScoreBadgePanel report={report} />;
 }
 
-export default function ShareTabNew({ report }) {
+export default function ShareTabNew({ report, focusCreateLink = 0 }) {
   const [open, setOpen] = useState("");
   const states = useRowStates(report);
   const row = ROWS.find((item) => item.key === open);
@@ -102,7 +102,7 @@ export default function ShareTabNew({ report }) {
       <section aria-labelledby="share-nl-send-title" className="share-nl-send">
         <h2 id="share-nl-send-title">Send this report to a client</h2>
         <p className="share-nl-lede">A link and PDF your client can open without an account.</p>
-        <ClientReportPanel report={report} view="send" />
+        <ClientReportPanel focusCreateLink={focusCreateLink} report={report} view="send" />
       </section>
       <section aria-labelledby="share-nl-more-title" className="share-nl-more">
         <h2 id="share-nl-more-title">More ways to share</h2>
