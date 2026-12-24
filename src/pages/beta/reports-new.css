@@ -123,7 +123,11 @@
 :root[data-look="new"] .rl-table .rl-date {
   padding-inline-start: 32px;
   white-space: nowrap;
-  width: 132px;
+  width: 168px;
+}
+
+:root[data-look="new"] .rl-table .rl-time {
+  color: var(--ink-3);
 }
 
 :root[data-look="new"] .rl-site {
@@ -299,6 +303,10 @@
   :root[data-look="new"] .rl-table .rl-date {
     padding-inline-start: 12px;
     width: 76px;
+  }
+
+  :root[data-look="new"] .rl-table .rl-time {
+    display: none;
   }
 
   :root[data-look="new"] .rl-table .rl-not-scored {
