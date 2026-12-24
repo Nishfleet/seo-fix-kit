@@ -99,6 +99,8 @@ const AiVisibilityPage = lazyRetry(() =>
   import("./AiVisibilityPage.jsx").then((module) => ({ default: module.AiVisibilityPage }))
 );
 
+const REPORT_VIEW_TITLES = { repair: "Repair board", insights: "Insights", share: "Share and white-label" };
+
 const SECTION_TITLES = {
   overview: "Home",
   reports: "Reports",
@@ -346,9 +348,13 @@ export function BetaApp() {
         ? "Create your free account"
         : "Sign in"
       : section === "report"
-        ? report?.url
-          ? `${safeHostnameLabel(report.url)} report`
-          : "Report"
+        ? newLook && REPORT_VIEW_TITLES[location.hash.slice(1)]
+          ? [REPORT_VIEW_TITLES[location.hash.slice(1)], report?.url ? safeHostnameLabel(report.url) : ""]
+              .filter(Boolean)
+              .join(" · ")
+          : report?.url
+            ? `${safeHostnameLabel(report.url)} report`
+            : "Report"
         : SECTION_TITLES[section] || "Home";
   useEffect(() => {
     document.title = `${pageTitle} · SEO Fix Kit`;

@@ -200,3 +200,28 @@ test("on a phone the Repair board filters start at the content edge and each row
   expect(layout.statusGap).toBeLessThanOrEqual(16);
   expect(layout.sameLine).toBe(true);
 });
+
+test("a report sub-view names the report and its check date, carries its own actions, and titles the tab after itself", async ({
+  page,
+  request
+}, testInfo) => {
+  await busyReport(page, request, testInfo, "sub-view-context");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openView(page, "Repair board");
+  const head = page.locator(".rr5-view-head");
+  await expect(head.locator(".rr5-view-meta")).toHaveText(/^orbitbikes\.example · Checked \S/);
+  await expect(page).toHaveTitle("Repair board · orbitbikes.example · SEO Fix Kit");
+  const filters = page.locator("#report-panel-repair .repair-filters");
+  const [headBox, filterBox, panelBox] = await Promise.all([
+    head.boundingBox(),
+    filters.boundingBox(),
+    page.locator("#report-panel-repair").boundingBox()
+  ]);
+  expect(filterBox.y - (headBox.y + headBox.height), "the filters sit right under the heading").toBeLessThan(40);
+  expect(filterBox.x - panelBox.x, "the filters start at the content edge").toBeLessThan(4);
+  await page.goBack();
+  await openView(page, "Share and white-label");
+  await expect(head.getByRole("button", { name: "Copy link" })).toBeVisible();
+  await expect(head.getByRole("link", { name: "Download PDF" })).toBeVisible();
+  await expect(page).toHaveTitle("Share and white-label · orbitbikes.example · SEO Fix Kit");
+});

@@ -9,6 +9,8 @@ import { PROPOSAL_CURRENCIES } from "../../../shared/agency-constants.js";
 import { proposalDefaultPicks, proposalPlan, proposalScore } from "../../../shared/proposal-scope.js";
 import { dayOf, defaultNextStepOn } from "../../../shared/proposal-follow-up.js";
 import { useNewLook } from "../../lib/new-look.js";
+import { queryKeys } from "../../lib/queries.js";
+import { fetchClientTools } from "./client-tools.js";
 import "../beta/agency.css";
 import "./agency-kit-new.css";
 import Sentence from "../../components/Sentence.jsx";
@@ -348,7 +350,13 @@ export function ProposalCard({ report, nl = false }) {
         fallbackError: "The proposal wasn’t created. Try again."
       })
   });
+  const tools = useQuery({
+    queryKey: queryKeys.clientTools(report.id),
+    queryFn: () => fetchClientTools(report.id),
+    enabled: Boolean(report.id)
+  });
   if (!plan.length) return null;
+  const agency = tools.isError ? true : tools.data?.agencyActive;
   const field = (name) => ({
     value: form[name],
     onChange: (event) => setForm((current) => ({ ...current, [name]: event.target.value }))
@@ -476,7 +484,11 @@ export function ProposalCard({ report, nl = false }) {
           </p>
         </div>
       </div>
-      {nl ? (
+      {agency === undefined ? null : !agency ? (
+        <p className="app-card-subtle">
+          Comes with Agency Workspace. <a href="/beta/billing">Choose it under Billing</a>
+        </p>
+      ) : nl ? (
         <div className="akit-nl-proposal">
           {proposalForm}
           <ProposalPreview form={form} picked={picked} plan={plan} report={report} />

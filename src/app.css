@@ -7006,6 +7006,36 @@
   font-weight: 600;
 }
 
+.cms-connect-wordpress {
+  display: grid;
+  gap: 14px;
+}
+
+.cms-connect-wordpress > .cms-connect {
+  grid-template-columns: minmax(0, 420px);
+}
+
+.cms-other-cms summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.cms-other-cms > .cms-connect {
+  margin-top: 14px;
+}
+
+.cms-apply-row,
+.cms-rerun-failed {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.cms-unticked {
+  color: var(--ink-soft);
+}
+
 .cms-edge-actions {
   display: flex;
   gap: 1rem;

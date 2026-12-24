@@ -1,0 +1,168 @@
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** @param {import("@playwright/test").TestInfo} testInfo
+ * @param {string} label
+ */
+function siteFor(testInfo, label) {
+  const email = uniqueEmail(testInfo, label);
+  const site = `https://${email
+    .split("@")[0]
+    .replace(/[^a-z0-9-]/g, "-")
+    .slice(-50)}.wp.example`;
+  return { email, site };
+}
+
+/** @param {import("@playwright/test").APIRequestContext} request
+ * @param {string} email
+ * @param {string} site
+ */
+async function seedWordPressReport(request, email, site) {
+  const { id } = await (
+    await request.post("/__e2e/reports", {
+      data: {
+        ownerEmail: email,
+        reportUrl: `${site}/`,
+        pages: [{ url: `${site}/`, static: { generator: "WordPress 6.5.2" } }]
+      }
+    })
+  ).json();
+  await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id, siteUrl: `${site}/` } });
+  return id;
+}
+
+/** @param {import("@playwright/test").Page} page
+ * @param {string} site
+ */
+async function fakeWordPressApproval(page, site) {
+  await page.route(`${site}/wp-admin/authorize-application.php*`, (route) => {
+    const success = new URL(new URL(route.request().url()).searchParams.get("success_url"));
+    success.searchParams.set("site_url", site);
+    success.searchParams.set("user_login", "editor");
+    success.searchParams.set("password", "abcd efgh ijkl");
+    const local = new URL(success.pathname + success.search, page.url());
+    return route.fulfill({ status: 302, headers: { location: local.href } });
+  });
+}
+
+for (const look of ["old", "new"]) {
+  const query = look === "new" ? "?look=new" : "";
+
+  test(`a WordPress site shows only the WordPress card with other CMSs folded (${look} look)`, async ({
+    page,
+    request
+  }, testInfo) => {
+    const { email, site } = siteFor(testInfo, `cms-wp-${look}`);
+    await signIn(page, request, email);
+    const id = await seedWordPressReport(request, email, site);
+
+    await page.goto(`/beta/reports/${id}${query}`);
+    const panel = page.getByRole("region", { name: "Apply fixes in your CMS" });
+    await expect(panel.getByRole("button", { name: "Connect WordPress" })).toBeVisible();
+    await expect(panel.getByText("This site runs on WordPress.")).toBeVisible();
+    const other = panel.locator("details.cms-other-cms");
+    await expect(other).not.toHaveAttribute("open", "");
+    await expect(panel.getByRole("heading", { name: "Ghost" })).toBeHidden();
+    await expect(panel.getByRole("button", { name: "Connect Contentful" })).toBeHidden();
+
+    await other.getByText("Other CMS", { exact: true }).click();
+    await expect(panel.getByRole("button", { name: "Connect Ghost" })).toBeVisible();
+  });
+
+  test(`after preview the apply count and the unticked count add up to the preview count (${look} look)`, async ({
+    page,
+    request,
+    isMobile
+  }, testInfo) => {
+    test.skip(isMobile, "the desktop run covers the counts");
+    const { email, site } = siteFor(testInfo, `cms-count-${look}`);
+    await signIn(page, request, email);
+    const id = await seedWordPressReport(request, email, site);
+    await fakeWordPressApproval(page, site);
+
+    await page.goto(`/beta/reports/${id}${query}`);
+    const panel = page.getByRole("region", { name: "Apply fixes in your CMS" });
+    await panel.getByRole("button", { name: "Connect WordPress" }).click();
+    await expect(panel.getByText(/Connected to WordPress/)).toBeVisible();
+
+    const previewButton = panel.getByRole("button", { name: /^Preview \d+ fix/ });
+    const previewCount = Number((await previewButton.textContent()).match(/\d+/)[0]);
+    await previewButton.click();
+    const applyButton = panel.getByRole("button", { name: /^Apply \d+ change/ });
+    await expect(applyButton).toBeVisible();
+    const applyCount = Number((await applyButton.textContent()).match(/\d+/)[0]);
+    const unticked = previewCount - applyCount;
+    expect(unticked).toBeGreaterThanOrEqual(0);
+    if (unticked) await expect(panel.getByText(`${unticked} left unticked`, { exact: true })).toBeVisible();
+    else await expect(panel.getByText(/left unticked/)).toHaveCount(0);
+
+    await panel.locator(".cms-rows").getByRole("checkbox", { checked: true }).first().click();
+    await expect(panel.getByText(`${unticked + 1} left unticked`, { exact: true })).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: `Apply ${applyCount - 1} change${applyCount === 2 ? "" : "s"}` })
+    ).toBeVisible();
+  });
+
+  test(`the applied line dates the change as day and short month (${look} look)`, async ({
+    page,
+    request,
+    isMobile
+  }, testInfo) => {
+    test.skip(isMobile, "the desktop run covers the date");
+    const { email, site } = siteFor(testInfo, `cms-date-${look}`);
+    await signIn(page, request, email);
+    const id = await seedWordPressReport(request, email, site);
+    await fakeWordPressApproval(page, site);
+
+    await page.goto(`/beta/reports/${id}${query}`);
+    const panel = page.getByRole("region", { name: "Apply fixes in your CMS" });
+    await panel.getByRole("button", { name: "Connect WordPress" }).click();
+    await panel.getByRole("button", { name: /^Preview \d+ fix/ }).click();
+    await panel.getByRole("button", { name: /^Apply \d+ change/ }).click();
+    const line = panel.locator(".cms-application > p").first();
+    await expect(line).toContainText(/^Applied/);
+    const now = new Date();
+    const today = `${now.getUTCDate()} ${MONTHS[now.getUTCMonth()]}`;
+    await expect(line).toHaveText(new RegExp(`in WordPress, ${today}$`));
+    await expect(line).not.toContainText(/\d{1,2}\/\d{1,2}\/\d{4}|AM|PM/);
+  });
+
+  test(`a re-audit that didn't finish says why and offers to run the check again (${look} look)`, async ({
+    page,
+    request
+  }, testInfo) => {
+    const { email, site } = siteFor(testInfo, `cms-rerun-${look}`);
+    await signIn(page, request, email);
+    const id = await seedWordPressReport(request, email, site);
+    await page.route(`**/api/reports/${id}/cms-fixes`, async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      const body = await response.json();
+      body.applications = [
+        {
+          id: "app-e2e-failed-rerun",
+          status: "applied",
+          provider: "wordpress",
+          createdAt: new Date().toISOString(),
+          changes: [{ pageUrl: `${site}/`, key: "description", issueIds: [] }],
+          verify: { ok: true, results: [{ ok: true }] },
+          rerun: { status: "failed", reportId: "", issues: [] }
+        }
+      ];
+      return route.fulfill({ response, json: body });
+    });
+    let auditUrl = "";
+    await page.route("**/api/audit", (route) => {
+      auditUrl = route.request().postDataJSON()?.url || "";
+      return route.fulfill({ json: { ok: true, reportPath: `/beta/reports/${id}` } });
+    });
+
+    await page.goto(`/beta/reports/${id}${query}`);
+    const panel = page.getByRole("region", { name: "Apply fixes in your CMS" });
+    await expect(panel.getByText("The re-audit didn’t finish, so it can’t confirm these fixes yet.")).toBeVisible();
+    await expect(panel.getByText(/Re-audit: failed/)).toHaveCount(0);
+    await panel.getByRole("button", { name: "Run the check again" }).click();
+    await expect.poll(() => auditUrl).toBe(`${site}/`);
+  });
+}

@@ -236,11 +236,57 @@
 /* Repair board, Insights and Share open as their own view: a heading and a way back, with the tab strip unchanged
    underneath the report rather than gaining a fifth tab. */
 :root[data-look="new"] .rr5-view-head {
+  align-items: end;
   border-bottom: 1px solid var(--line-1);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  justify-content: space-between;
+  padding-bottom: 12px;
+}
+
+:root[data-look="new"] .rr5-view-title {
   display: grid;
   gap: 4px;
   justify-items: start;
-  padding-bottom: 12px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .rr5-view-meta {
+  color: var(--ink-2);
+  font-size: 13px;
+  margin: 0;
+}
+
+:root[data-look="new"] .rr5-view-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Repair board's filters sit as a left-aligned toolbar under the view heading, with no rule or empty column of
+   their own. */
+:root[data-look="new"] .report-layout .team-repair-panel .queue-heading {
+  border-bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  justify-content: flex-start;
+  padding-bottom: 0;
+}
+
+:root[data-look="new"] .report-layout .team-repair-panel .queue-heading > div:first-child {
+  flex-basis: 100%;
+  order: 1;
+}
+
+:root[data-look="new"] .report-layout .team-repair-panel .queue-heading > div:empty {
+  display: none;
+}
+
+:root[data-look="new"] .report-layout .team-repair-panel .repair-filters {
+  justify-content: flex-start;
 }
 
 :root[data-look="new"] .rr5-view-head :is(h1, h2) {

@@ -898,7 +898,7 @@ export function ReportView({
                 }}
                 type="button"
               >
-                {newLook ? "Get the fix files" : "Download fix files"}
+                Get the fix files
               </button>
             ) : (
               onRerun && rerunButton("app-button", false)
@@ -1023,7 +1023,10 @@ export function ReportView({
           delta={reportDelta}
           score={score}
           onDetails={() => tabsRef.current?.("history")}
-          onShare={() => tabsRef.current?.("share")}
+          onShare={() => {
+            tabsRef.current?.("share");
+            focusWhenShown("client-link-create");
+          }}
         />
       )}
 
@@ -1066,6 +1069,28 @@ export function ReportView({
         reportLabel={report.url ? safeHostnameLabel(report.url) : "Report"}
         selectRef={tabsRef}
         tabs={tabs}
+        viewActions={(key) =>
+          key === "repair" && filesReady ? (
+            <div className="rr5-view-actions">
+              <DownloadLink className="app-button-secondary" href={fixKitDownloadUrl(report.id)}>
+                Download fix files
+              </DownloadLink>
+            </div>
+          ) : key === "share" ? (
+            <div className="rr5-view-actions">
+              <CopyButton className="app-button-secondary" label="Copy link" value={shareUrl} />
+              <DownloadLink className="app-button-secondary" href={`/api/reports/${report.id}/client.pdf`}>
+                Download PDF
+              </DownloadLink>
+            </div>
+          ) : null
+        }
+        viewMeta={[
+          report.url ? safeHostnameLabel(report.url) : "",
+          `Checked ${report.scannedAt ? shortDate(report.scannedAt) : "just now"}`
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       >
         {(active) => (
           <>
@@ -1370,11 +1395,11 @@ export function ReportView({
                 </Suspense>
               ) : (
                 <>
-                  <ScoreBadgePanel report={report} />
                   <ClientReportPanel report={report} />
                   <Suspense fallback={null}>
                     <AgencyKitPanel report={report} />
                   </Suspense>
+                  <ScoreBadgePanel report={report} />
                 </>
               )}
             </div>
@@ -1420,6 +1445,18 @@ const tabPanelProps = (key, view = false) => ({
   role: view ? "region" : "tabpanel",
   "aria-labelledby": view ? `report-view-${key}` : `report-tab-${key}`
 });
+
+/** @param {string} id @param {number} [tries] */
+function focusWhenShown(id, tries = 120) {
+  const element = document.getElementById(id);
+  const shown = element instanceof HTMLElement && element.getClientRects().length > 0;
+  if (shown && (!element.matches(":disabled") || tries === 0)) {
+    element.scrollIntoView({ behavior: "smooth", block: "center" });
+    element.focus({ preventScroll: true });
+    return;
+  }
+  if (tries > 0) requestAnimationFrame(() => focusWhenShown(id, tries - 1));
+}
 
 function ChangeSinceLastCheck({ delta, score, onDetails, onShare }) {
   const summary = delta.summary || {};
@@ -1467,7 +1504,16 @@ function ChangeSinceLastCheck({ delta, score, onDetails, onShare }) {
   );
 }
 
-function ReportTabs({ tabs, children, selectRef, aside, newLook = false, reportLabel = "Report" }) {
+function ReportTabs({
+  tabs,
+  children,
+  selectRef,
+  aside,
+  newLook = false,
+  reportLabel = "Report",
+  viewMeta = "",
+  viewActions = null
+}) {
   const crumbSlot = useContext(BreadcrumbSlot);
   const keys = tabs.map((tab) => tab.key);
   const location = useLocation();
@@ -1596,14 +1642,18 @@ function ReportTabs({ tabs, children, selectRef, aside, newLook = false, reportL
         )}
       {view && (
         <div className="rr5-view-head">
-          {!crumbSlot && (
-            <button className="rr5-view-back" onClick={leaveView} type="button">
-              <span aria-hidden="true">←</span> Back to report
-            </button>
-          )}
-          <ViewHeading id={`report-view-${view.key}`} ref={viewRef} tabIndex={-1}>
-            {view.title || view.label}
-          </ViewHeading>
+          <div className="rr5-view-title">
+            {!crumbSlot && (
+              <button className="rr5-view-back" onClick={leaveView} type="button">
+                <span aria-hidden="true">←</span> Back to report
+              </button>
+            )}
+            <ViewHeading id={`report-view-${view.key}`} ref={viewRef} tabIndex={-1}>
+              {view.title || view.label}
+            </ViewHeading>
+            {viewMeta && <p className="rr5-view-meta">{viewMeta}</p>}
+          </div>
+          {viewActions?.(view.key)}
         </div>
       )}
       {children(active)}
