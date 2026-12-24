@@ -49,8 +49,6 @@ const SEARCH_USD = Object.freeze({
 
 const PER_CALL_USD = Object.freeze({ brave: 0.005 });
 
-export const APP_PAID_AI_PROVIDERS = Object.freeze(new Set(Object.keys(PER_CALL_USD)));
-
 export const AI_PROVIDER_HOSTS = Object.freeze({
   "api.search.brave.com": "brave",
   "api.anthropic.com": "anthropic",
