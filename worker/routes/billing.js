@@ -4459,6 +4459,18 @@ async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = 
   });
   const limits = plan.limits();
   if (existing?.id) {
+    if (
+      PAUSED_PLAN_STATUSES.has(String(existing.status || "").toLowerCase()) &&
+      isOlderPeriod(subscription, existing)
+    ) {
+      return {
+        entitlementId: existing.id,
+        fromStatus: existing.status || "",
+        toStatus: existing.status || "",
+        ignored: true,
+        reason: "subscription_event_older_than_plan"
+      };
+    }
     if (existing.revoked_at && !["failed", "on_hold", "paused"].includes(String(existing.status || "").toLowerCase())) {
       return {
         entitlementId: existing.id,
@@ -4592,7 +4604,8 @@ async function revokePlanEntitlement(env, subscription, ownerEmail, nextStatus, 
   if (!existing?.id) {
     return { entitlementId: "", fromStatus: "", toStatus: nextStatus || "inactive" };
   }
-  if (PAUSED_PLAN_STATUSES.has(nextStatus) && existing.status === "active" && isOlderPeriod(subscription, existing)) {
+  const olderPeriod = isOlderPeriod(subscription, existing);
+  if (PAUSED_PLAN_STATUSES.has(nextStatus) && olderPeriod) {
     return {
       entitlementId: existing.id,
       fromStatus: existing.status,
@@ -4609,7 +4622,7 @@ async function revokePlanEntitlement(env, subscription, ownerEmail, nextStatus, 
          updated_at = ?
      WHERE id = ?`
   )
-    .bind(nextStatus || "inactive", now, subscription.currentPeriodEnd || "", now, existing.id)
+    .bind(nextStatus || "inactive", now, olderPeriod ? "" : subscription.currentPeriodEnd || "", now, existing.id)
     .run();
   return { entitlementId: existing.id, fromStatus: existing.status || "", toStatus: nextStatus || "inactive" };
 }
