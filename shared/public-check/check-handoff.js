@@ -31,11 +31,32 @@ function safeBetaPath(value) {
   return path;
 }
 
-export function betaReturnPath(pathname, checkedUrl = "") {
+const CHOSEN_PLANS = new Set(["proof_monitoring", "agency_workspace"]);
+const CHOSEN_INTERVALS = new Set(["month", "year"]);
+
+export function chosenPlan(search) {
+  const params = new URLSearchParams(String(search || ""));
+  const plans = params.getAll("plan");
+  if (plans.length !== 1 || !CHOSEN_PLANS.has(plans[0])) return null;
+  const intervals = params.getAll("interval");
+  return {
+    plan: plans[0],
+    interval: intervals.length === 1 && CHOSEN_INTERVALS.has(intervals[0]) ? intervals[0] : "month"
+  };
+}
+
+export function betaReturnPath(pathname, checkedUrl = "", search = "") {
   const url = checkedPageUrl(checkedUrl);
   const path = safeBetaPath(pathname);
-  return url ? `${path}?url=${encodeURIComponent(url)}` : path;
+  const chosen = chosenPlan(search);
+  const query = [
+    url ? `url=${encodeURIComponent(url)}` : "",
+    chosen ? `plan=${chosen.plan}&interval=${chosen.interval}` : ""
+  ].filter(Boolean);
+  return query.length ? `${path}?${query.join("&")}` : path;
 }
+
+const RETURN_KEYS = ["url", "plan", "interval"];
 
 export function safeBetaReturnPath(value) {
   const raw = String(value || "").trim();
@@ -43,6 +64,8 @@ export function safeBetaReturnPath(value) {
   const path = safeBetaPath(mark < 0 ? raw : raw.slice(0, mark));
   if (mark < 0) return path;
   const params = new URLSearchParams(raw.slice(mark + 1));
-  if ([...params.keys()].some((key) => key !== "url") || params.getAll("url").length !== 1) return path;
-  return betaReturnPath(path, params.get("url"));
+  const keys = [...params.keys()];
+  if (!keys.length || keys.some((key) => !RETURN_KEYS.includes(key))) return path;
+  if (RETURN_KEYS.some((key) => params.getAll(key).length > 1)) return path;
+  return betaReturnPath(path, params.get("url") || "", raw.slice(mark));
 }

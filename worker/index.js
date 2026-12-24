@@ -26,7 +26,14 @@ import * as support from "./routes/support.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce } from "./lib/http.js";
 import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
-import { shellWithSummary, STREAMED_PAGES, wantsInlineSummary, withPendingConnect } from "./lib/beta-shell.js";
+import {
+  isSignedOutShell,
+  shellWithSummary,
+  STREAMED_PAGES,
+  wantsInlineSummary,
+  withPendingConnect,
+  withSignedOutMark
+} from "./lib/beta-shell.js";
 import { isSafeUuid } from "./lib/text.js";
 import { apiRateLimits, rateLimitHeaders, refundApiKeyUnit, unitRefundedFor } from "./lib/api-key-caps.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
@@ -2357,16 +2364,23 @@ async function betaShell(c) {
   const connectingApp = await pendingConnectApp(c);
   const named = (html) => (connectingApp === null ? html : withPendingConnect(html, connectingApp));
   if (!wantsInlineSummary(c.req.raw)) {
+    const signedOut = isSignedOutShell(c.req.raw);
     const page = withPrivateHeaders(await shell);
     if (
-      connectingApp === null ||
+      (connectingApp === null && !signedOut) ||
       page.status !== 200 ||
       !(page.headers.get("content-type") || "").includes("text/html")
     )
       return page;
     const headers = new Headers(page.headers);
     headers.delete("content-length");
-    return new Response(named(await page.text()), { status: page.status, statusText: page.statusText, headers });
+    if (signedOut) headers.set("vary", "cookie");
+    const html = named(await page.text());
+    return new Response(signedOut ? withSignedOutMark(html) : html, {
+      status: page.status,
+      statusText: page.statusText,
+      headers
+    });
   }
   const summary = account
     .getAccountSummary(c.req.raw, c.env, executionContext(c))
