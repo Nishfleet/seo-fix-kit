@@ -1173,6 +1173,12 @@ export async function loadGoogleConnection(env, ownerEmail) {
 export async function saveGoogleConnection(env, ownerEmail, { refreshToken, scope, googleEmail }) {
   const now = new Date().toISOString();
   const sealed = await sealSecret(env, refreshToken, tokenContext(ownerEmail));
+  const previous = await loadGoogleConnection(env, ownerEmail);
+  if (previous?.google_email && googleEmail && previous.google_email.toLowerCase() !== googleEmail.toLowerCase()) {
+    await env.WAITLIST_DB.prepare(`DELETE FROM google_site_links WHERE owner_email = ? AND auto = 1`)
+      .bind(ownerEmail)
+      .run();
+  }
   await env.WAITLIST_DB.prepare(
     `INSERT INTO google_connections (owner_email, google_email, scopes, refresh_token_enc, status, last_error,
       created_at, updated_at) VALUES (?, ?, ?, ?, 'active', NULL, ?, ?) ON CONFLICT(owner_email) DO UPDATE SET
@@ -1185,13 +1191,19 @@ export async function saveGoogleConnection(env, ownerEmail, { refreshToken, scop
 
 async function markNeedsReconnect(env, ownerEmail, message) {
   await env.WAITLIST_DB.prepare(
-    `UPDATE google_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?`
+    `UPDATE google_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?
+      AND status = 'active'`
   )
     .bind(cleanText(message, 240), new Date().toISOString(), ownerEmail)
     .run();
 }
 
 export async function accessTokenFor(env, connection) {
+  if (connection.status && connection.status !== "active") {
+    throw new GoogleApiError("Reconnect Google to keep pulling Search Console and GA4 data.", {
+      code: "needs_reconnect"
+    });
+  }
   const refreshToken = await openSecret(env, connection.refresh_token_enc, tokenContext(connection.owner_email));
   let reason = "The saved Google sign-in can no longer be read. Reconnect.";
   if (refreshToken) {
