@@ -127,6 +127,18 @@ function wireTool(root, tool) {
       else input.removeAttribute(name);
   }
 
+  const fitHeight = (area) => {
+    area.style.height = "";
+    const border = area.offsetHeight - area.clientHeight;
+    if (area.scrollHeight > area.clientHeight) area.style.height = `${area.scrollHeight + border}px`;
+  };
+  const fitAll = () => form.querySelectorAll("textarea.is-prose").forEach(fitHeight);
+  form.addEventListener("input", (event) => {
+    if (event.target.matches?.("textarea.is-prose")) fitHeight(event.target);
+  });
+  window.addEventListener("resize", fitAll);
+  fitAll();
+
   form.addEventListener("input", () => {
     edited = true;
     clearTimeout(timer);
@@ -201,7 +213,7 @@ function wireTool(root, tool) {
     }
     if (limit.stopped()) liveData = { error: LIVE_CHECK_TOO_SLOW, server: 1 };
     liveFor = values.url;
-    showFieldError(liveData?.server || liveData?.limited ? "" : liveData?.error || "");
+    showFieldError(liveData?.invalid ? liveData.error || "" : "");
     busy = false;
     button.removeAttribute("aria-disabled");
     button.innerHTML = label;
@@ -226,6 +238,7 @@ function wireTool(root, tool) {
       const control = form.elements.namedItem(field.name);
       if (control && control.tagName !== "SELECT") control.value = "";
     }
+    fitAll();
     update();
     form.querySelector("input, textarea")?.focus();
   });
@@ -236,6 +249,7 @@ function wireTool(root, tool) {
       const control = form.elements.namedItem(field.name);
       if (control) control.value = values[field.name];
     }
+    fitAll();
     if (tool.live) {
       submitTool();
       return;

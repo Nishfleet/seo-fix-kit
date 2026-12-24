@@ -4,7 +4,7 @@ import { SiteFooter, SiteHeader } from "../../components/SiteChrome.jsx";
 import { usePaywallPlans } from "../../lib/paywall.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchPublicPlans } from "../../lib/requests.js";
-import { publicUrlError } from "../../../shared/public-check/url.js";
+import { INVALID_URL_MESSAGE, publicUrlError } from "../../../shared/public-check/url.js";
 import { AccessForm, HeroCheckForm, ProofTicker } from "../LandingPage.jsx";
 import { CrawlDemo, CrawlerExample, ProblemExample, ReportWindow } from "./home-demos.jsx";
 import "../../design/new-look-site.css";
@@ -84,10 +84,7 @@ export function NewHomePage() {
       const input = event.target;
       const copy = {
         email: ["Enter your email address to get a sign-in link.", "Enter a full email address, like you@company.com."],
-        "hero-url": [
-          "Enter the address of a public page, like example.com/about.",
-          "Enter a full address, like example.com/about."
-        ]
+        "hero-url": [publicUrlError(""), publicUrlError(input.value) || INVALID_URL_MESSAGE]
       }[input.id];
       if (!copy) return;
       event.preventDefault();

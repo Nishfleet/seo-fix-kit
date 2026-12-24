@@ -1039,7 +1039,7 @@ test.describe("new public look", () => {
     await expect(table).toContainText("Home page: Rendered canonical");
   });
 
-  test("the redirect checker says when it is waiting, checked, or why a URL failed, next to the field", async ({
+  test("the redirect checker says when it is waiting, checked, or why a URL failed, in the result panel", async ({
     page
   }) => {
     let reply = { error: "We could not fetch that URL." };
@@ -1049,8 +1049,9 @@ test.describe("new public look", () => {
     await expect(status).toHaveText("Ready to check");
     await page.getByLabel("Page URL").fill("https://shop.example/gone");
     await page.getByRole("button", { name: "Check", exact: true }).click();
-    await expect(page.locator(".tool-field-error")).toHaveText("We could not fetch that URL.");
-    await expect(page.getByLabel("Page URL")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("[data-tool-output] .note-text")).toHaveText("We could not fetch that URL.");
+    await expect(page.locator(".tool-field-error")).toBeHidden();
+    await expect(page.getByLabel("Page URL")).not.toHaveAttribute("aria-invalid", "true");
     let sent = 0;
     await page.unroute("**/api/tools/live");
     await page.route("**/api/tools/live", (route) => {
@@ -2260,7 +2261,7 @@ test.describe("new public look", () => {
     const field = page.locator("#hero-url");
     await field.fill("not a url");
     await field.press("Enter");
-    await expect(page.locator("#hero-url-error")).toHaveText("Enter a full address, like example.com/about.");
+    await expect(page.locator("#hero-url-error")).toHaveText("Enter a valid public website URL.");
     await expect(page).toHaveURL(/\/\?look=new$/);
     await expect(field).toBeFocused();
     await expect(field).toHaveAttribute("aria-invalid", "true");

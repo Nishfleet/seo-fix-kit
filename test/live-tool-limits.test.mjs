@@ -33,7 +33,7 @@ test("a target host that has had its live checks this hour is refused before any
   );
   assert.equal(response.status, 429);
   const body = await response.json();
-  assert.match(body.error, /^That site has already had many live checks this hour\. Try again in /);
+  assert.match(body.error, /^That site has had its live checks for this hour\. Try again in /);
   assert.ok(body.resetAt);
 });
 
@@ -42,7 +42,7 @@ test("a live-check limit says when it resets, relative to now, instead of a fixe
   const [hour, day, siteHour, siteDay] = await liveToolQuotaChecks("net", "shop.example", now);
   assert.equal(hour.error, "You’ve used this hour’s free live checks. Try again in about 15 minutes.");
   assert.equal(day.error, "You’ve used today’s free live checks. Try again in about 16 hours.");
-  assert.equal(siteHour.error, "That site has already had many live checks this hour. Try again in about 15 minutes.");
+  assert.equal(siteHour.error, "That site has had its live checks for this hour. Try again in about 15 minutes.");
   assert.equal(siteDay.error, "That site has had its live checks for today. Try again in about 16 hours.");
   assert.equal(tryAgainIn(new Date("2026-12-24T08:00:00Z"), new Date("2026-12-24T07:59:30Z")), "in a minute");
   assert.equal(tryAgainIn(new Date("2026-12-24T08:00:00Z"), new Date("2026-12-24T07:54:00Z")), "in 6 minutes");

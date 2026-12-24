@@ -3,7 +3,14 @@ import test from "node:test";
 import { LIVE_TOOL_LIMITS, runLiveTool } from "../worker/routes/live-tools.js";
 import { validatePublicCheckUrl } from "../worker/routes/public-check.js";
 import { parseJsonBody, z } from "../worker/lib/validation.js";
-import { PRIVATE_URL_MESSAGE, PUBLIC_URL_MAX_LENGTH, publicUrlError } from "../shared/public-check/url.js";
+import {
+  INVALID_URL_MESSAGE,
+  PRIVATE_URL_MESSAGE,
+  PUBLIC_URL_MAX_LENGTH,
+  URL_EMPTY_MESSAGE,
+  publicUrlError,
+  urlTooLongMessage
+} from "../shared/public-check/url.js";
 import { publicAuditUrlStatus } from "../shared/audit-basics.js";
 import { FREE_TOOLS, defaultValues } from "../shared/free-tools/catalog.js";
 import { createTestD1 } from "./support/d1.mjs";
@@ -163,7 +170,7 @@ test("the per-site hourly cap is counted as a quota outcome, not a failure", asy
       assert.equal((await call(check("https://shop.example/"), `198.51.100.${index + 1}`)).status, 200);
     const capped = await call(check("https://shop.example/"), "198.51.100.200");
     assert.equal(capped.status, 429);
-    assert.match(capped.body.error, /many live checks this hour/);
+    assert.match(capped.body.error, /had its live checks for this hour/);
   });
   assert.deepEqual(outcomes(), { ok: LIVE_TOOL_LIMITS.targetHour, quota: 1 });
 });
@@ -258,4 +265,20 @@ test("a private or local address is named as such on the live tools, the page ch
   assert.equal(publicUrlError("shop"), "Enter a valid public website URL.");
   assert.equal(publicUrlError("https://shop.example/"), "");
   assert.equal(quotaUsed(), 0);
+});
+
+test("every public URL field uses one message set for an empty, invalid, private or over-long address", async () => {
+  const { readFile } = await import("node:fs/promises");
+  assert.equal(publicUrlError(""), URL_EMPTY_MESSAGE);
+  assert.equal(publicUrlError("   "), URL_EMPTY_MESSAGE);
+  assert.equal(publicUrlError("not a url"), INVALID_URL_MESSAGE);
+  assert.equal(validatePublicCheckUrl("not a url").error, INVALID_URL_MESSAGE);
+  assert.equal(publicUrlError("http://192.168.1.1/"), PRIVATE_URL_MESSAGE);
+  assert.equal(publicUrlError(`https://shop.example/${"a".repeat(PUBLIC_URL_MAX_LENGTH)}`), urlTooLongMessage());
+  const script = await readFile(new URL("../public/new-look-site.js", import.meta.url), "utf8");
+  const quoted = [...script.matchAll(/"(Enter [^"]*)"/g)].map((match) => match[1]);
+  assert.ok(quoted.length > 0);
+  for (const text of quoted) assert.equal(text, URL_EMPTY_MESSAGE);
+  const home = await readFile(new URL("../src/pages/home/NewHomePage.jsx", import.meta.url), "utf8");
+  assert.doesNotMatch(home, /Enter a full address|Enter the address of a public page/);
 });
