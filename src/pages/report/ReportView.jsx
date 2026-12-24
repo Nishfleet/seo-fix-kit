@@ -1040,7 +1040,7 @@ export function ReportView({
 
       {fixKit?.unlockedBy === "grant" && !subView && (
         <StatusMessage tone="success">
-          {`This report is unlocked free for ${safeHostnameLabel(report.url)}. Connect WordPress below to apply the fixes, then check again to see the change.`}
+          {`This report is unlocked free for ${safeHostnameLabel(report.url)}. Apply the fixes through WordPress below, then check again to see the change.`}
         </StatusMessage>
       )}
 
