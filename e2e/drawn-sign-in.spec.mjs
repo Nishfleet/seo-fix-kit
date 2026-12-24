@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures.mjs";
+import { expect, signInLinkFor, test, uniqueEmail } from "./fixtures.mjs";
 
 test("signed-out /beta arrives with the sign-in form already in the page", async ({ request }) => {
   const html = await (await request.get("/beta")).text();
@@ -40,6 +40,27 @@ test("the app takes over the drawn form without a blank frame, keeping what was 
   await expect(email).toBeFocused();
   const frames = await page.evaluate(() => window.__frames);
   expect(frames.filter((heading) => heading !== "Sign in to SEO Fix Kit")).toEqual([]);
+});
+
+test("a person who types into the drawn form while the app loads gets their sign-in email", async ({
+  page,
+  request
+}, testInfo) => {
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const address = uniqueEmail(testInfo, "early-typist");
+  await page.goto("/beta", { waitUntil: "commit" });
+  const email = page.locator("#beta-email");
+  await email.fill(address);
+  await page.waitForTimeout(1_500);
+  release();
+  await expect(page.locator("[data-prerendered]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  expect(await signInLinkFor(request, address)).toContain("access=");
 });
 
 test("a visit with a query string still gets the app-drawn page", async ({ request }) => {

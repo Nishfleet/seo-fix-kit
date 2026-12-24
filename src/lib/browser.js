@@ -49,6 +49,11 @@ function storedFirstTouch() {
   }
 }
 
+export function pageStartedAt() {
+  const sinceStart = typeof performance === "undefined" ? 0 : performance.now();
+  return Date.now() - Math.round(sinceStart);
+}
+
 export function trackingPayload(formStartedAt) {
   const params = new URLSearchParams(window.location.search);
   const first = storedFirstTouch();

@@ -15,7 +15,7 @@ import { storageGet, storageRemove, storageSet } from "../../storage.js";
 import { AppShell, PageHeader } from "../../components/AppShell.jsx";
 import { LoadingAuditState, ErrorAuditState } from "../../components/AuditStates.jsx";
 import { loadErrorText } from "../../lib/load-error.js";
-import { reportIdFromPath, readOrCreateFunnelKey } from "../../lib/browser.js";
+import { pageStartedAt, reportIdFromPath, readOrCreateFunnelKey } from "../../lib/browser.js";
 import { betaReturnPath, handoffPageUrl } from "../../../shared/public-check/check-handoff.js";
 import { BETA_SESSION_KEY, BETA_EMAIL_KEY, CHECK_URL_KEY, FUNNEL_KEY } from "../../lib/constants.js";
 import { sectionFromPath } from "../../lib/app-sections.js";
@@ -283,7 +283,7 @@ export function BetaApp() {
   const [adminData, setAdminData] = useState(null);
   const [adminStatus, setAdminStatus] = useState("idle");
   const [adminMessage, setAdminMessage] = useState("");
-  const [accessFormStartedAt] = useState(() => Date.now());
+  const [accessFormStartedAt] = useState(pageStartedAt);
 
   const reportQuery = useQuery({
     queryKey: queryKeys.report(reportId),
