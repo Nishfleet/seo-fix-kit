@@ -60,8 +60,10 @@
   white-space: nowrap;
 }
 
-:root[data-look="new"] .nl-home-site:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-home-site:hover {
+    color: var(--accent);
+  }
 }
 
 :root[data-look="new"] .nl-home-changes li > span:nth-child(2) {
@@ -97,8 +99,10 @@
   font-weight: 500;
 }
 
-:root[data-look="new"] .nl-home-fixes a:hover strong {
-  color: var(--accent);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-home-fixes a:hover strong {
+    color: var(--accent);
+  }
 }
 
 :root[data-look="new"] .nl-home-sev {
@@ -191,12 +195,14 @@
   padding-inline: 0;
 }
 
-:root[data-look="new"] .nl-home-focal a.nl-band-row:hover {
-  background: none;
-}
+@media (hover: hover) {
+  :root[data-look="new"] .nl-home-focal a.nl-band-row:hover {
+    background: none;
+  }
 
-:root[data-look="new"] .nl-home-focal a.nl-band-row:hover .nl-band-name {
-  color: var(--accent);
+  :root[data-look="new"] .nl-home-focal a.nl-band-row:hover .nl-band-name {
+    color: var(--accent);
+  }
 }
 
 :root[data-look="new"] .nl-home-focal .nl-band-key {
@@ -244,8 +250,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .nl-home-changes a:hover .nl-home-change-title {
-  color: var(--accent);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-home-changes a:hover .nl-home-change-title {
+    color: var(--accent);
+  }
 }
 
 :root[data-look="new"] .nl-home-changes .nl-caption {
@@ -493,12 +501,14 @@
   color: var(--ink-2);
 }
 
-:root[data-look="new"]
-  .app-shell
-  .nl-home-actions
-  > .app-card
-  :is(.app-button, .app-button-secondary, .text-button):hover:not(:disabled) {
-  background: none;
+@media (hover: hover) {
+  :root[data-look="new"]
+    .app-shell
+    .nl-home-actions
+    > .app-card
+    :is(.app-button, .app-button-secondary, .text-button):hover:not(:disabled) {
+    background: none;
+  }
 }
 
 :root[data-look="new"] .app-shell .nl-home-actions > .app-card .form-message {
@@ -532,8 +542,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .nl-home-glance-item:hover {
-  background: var(--surface-hover, var(--surface-well));
+@media (hover: hover) {
+  :root[data-look="new"] .nl-home-glance-item:hover {
+    background: var(--surface-hover, var(--surface-well));
+  }
 }
 
 :root[data-look="new"] .nl-home .nl-table td.nl-wide-only:nth-last-child(2) {
@@ -711,12 +723,14 @@
   margin-inline-start: auto;
 }
 
-:root[data-look="new"]
-  .app-shell
-  :is(.nl-home, .nl-home .nl-cols-after)
-  > .heard-about
-  .text-button:hover:not(:disabled) {
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"]
+    .app-shell
+    :is(.nl-home, .nl-home .nl-cols-after)
+    > .heard-about
+    .text-button:hover:not(:disabled) {
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"] .app-shell :is(.nl-home, .nl-home .nl-cols-after) > .passkey-line p {
@@ -807,12 +821,14 @@
   padding-block: 0;
 }
 
-:root[data-look="new"] .nl-home-focal a.nl-band-row:hover {
-  background: var(--surface-well);
-}
+@media (hover: hover) {
+  :root[data-look="new"] .nl-home-focal a.nl-band-row:hover {
+    background: var(--surface-well);
+  }
 
-:root[data-look="new"] .nl-home-focal a.nl-band-row:hover .nl-band-name {
-  color: var(--ink);
+  :root[data-look="new"] .nl-home-focal a.nl-band-row:hover .nl-band-name {
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"] .nl-home-focal .nl-band-meta {

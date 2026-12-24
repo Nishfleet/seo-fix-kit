@@ -1049,9 +1049,11 @@
   flex: 0 0 auto;
 }
 
-:root[data-look="new"] .agency-nl-panel .agency-panel-actions .app-button:hover {
-  background: var(--accent-hover);
-  filter: none;
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-panel .agency-panel-actions .app-button:hover {
+    background: var(--accent-hover);
+    filter: none;
+  }
 }
 
 :root[data-look="new"] .agency-nl-panel :is(.agency-sections, .agency-section) {
@@ -1124,8 +1126,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .agency-nl-link:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-link:hover {
+    color: var(--accent);
+  }
 }
 
 :root[data-look="new"] .agency-nl-prospects .agency-nl-client {
@@ -1243,8 +1247,10 @@
   transition: opacity 150ms ease;
 }
 
-:root[data-look="new"] .agency-nl-hoverrow:is(:hover, :focus-within) .agency-nl-rowactions {
-  opacity: 1;
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-hoverrow:is(:hover, :focus-within) .agency-nl-rowactions {
+    opacity: 1;
+  }
 }
 
 :root[data-look="new"] .agency-nl-more {
@@ -1270,8 +1276,10 @@
   content: none;
 }
 
-:root[data-look="new"] .agency-nl-more summary:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-more summary:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .agency-nl-menu {
@@ -1299,8 +1307,10 @@
   width: 100%;
 }
 
-:root[data-look="new"] .agency-nl-menu button:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-menu button:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .agency-page .app-card {
@@ -1408,8 +1418,10 @@
   text-align: start;
 }
 
-:root[data-look="new"] .agency-nl-export .table-export-button:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-export .table-export-button:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .agency-nl-export .table-export-status:empty {
@@ -1441,8 +1453,10 @@
   padding: 0;
 }
 
-:root[data-look="new"] .agency-nl-sort:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-sort:hover {
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"] .agency-nl-sort-mark {
@@ -1450,9 +1464,14 @@
   width: 10px;
 }
 
-:root[data-look="new"] .agency-nl-sort:hover .agency-nl-sort-mark,
 :root[data-look="new"] .agency-nl-sort-on {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-sort:hover .agency-nl-sort-mark {
+    opacity: 1;
+  }
 }
 
 :root[data-look="new"] .agency-nl-file {

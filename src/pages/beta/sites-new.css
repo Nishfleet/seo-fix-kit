@@ -205,8 +205,10 @@
   color: var(--ink);
 }
 
-:root[data-look="new"] .nl-sites .sites-accounts .app-card .app-button:hover:not(:disabled) {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-sites .sites-accounts .app-card .app-button:hover:not(:disabled) {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .nl-sites .sites-accounts .app-card :is(input:not([type="checkbox"], [type="radio"]), select) {
@@ -468,8 +470,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .nl-sites-verify:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] .nl-sites-verify:hover {
+    text-decoration: underline;
+  }
 }
 
 :root[data-look="new"] .nl-sites .nl-trend polyline {
@@ -570,12 +574,19 @@
     width: 76px;
   }
 
+  /* Phone and narrow widths: each figure column is just wide enough for its label plus the sort arrow, which hangs
+     into the cell's end padding (reports-new.css), so the end padding stays as wide as the arrow. "Change" is the
+     longest label and gets the extra width; nothing scrolls sideways from 360px up. */
   :root[data-look="new"] .nl-sites-table .nl-sites-col-num {
-    width: 52px;
+    width: 56px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-change {
+    width: 64px;
   }
 
   :root[data-look="new"] :is(.nl-sites-table, .nl-site-reports, .nl-site-pages) :is(th, td).nl-num {
-    padding-inline: 8px 0;
+    padding-inline: 4px 12px;
   }
 
   :root[data-look="new"] .nl-list-search {
