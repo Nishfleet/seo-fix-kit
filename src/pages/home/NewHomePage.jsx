@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { SiteFooter, SiteHeader } from "../../components/SiteChrome.jsx";
+import { replayHeldTabs } from "../../lib/held-tab.js";
 import { usePaywallPlans } from "../../lib/paywall.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchPublicPlans } from "../../lib/requests.js";
@@ -76,13 +77,7 @@ export function NewHomePage() {
   const plans = useQuery({ queryKey: queryKeys.publicPlans, queryFn: fetchPublicPlans, staleTime: 300_000 });
   const shownPlans = usePaywallPlans(plans.data?.plans, "pricing");
   const extras = plans.data?.extras;
-  useEffect(() => {
-    const root = document.documentElement;
-    if (!root.hasAttribute("data-held-tab")) return;
-    root.removeAttribute("data-held-tab");
-    const skip = document.querySelector(".nh .site-skip");
-    if (document.activeElement === document.body && skip instanceof HTMLElement) skip.focus();
-  }, []);
+  useEffect(() => replayHeldTabs(), []);
   useEffect(() => {
     document.title = "SEO Fix Kit: Google and AI search audit that checks its work";
     const root = document.documentElement;

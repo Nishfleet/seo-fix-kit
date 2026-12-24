@@ -944,6 +944,81 @@
   }
 }
 
+/* Sample report on phones: "Points taken off, by problem" turns each row into a card. The problem name on top with its
+   points at the right, then the severity badge and how many were found. Words wrap whole, nothing scrolls sideways. */
+@media (max-width: 600px) {
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-breakdown,
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-breakdown :is(caption, tbody, tfoot) {
+    display: block;
+    width: 100%;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-breakdown thead {
+    display: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-breakdown tr {
+    align-items: center;
+    border-bottom: 1px solid var(--line-2);
+    display: grid;
+    gap: 6px 12px;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    padding: 12px 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-breakdown :is(th, td) {
+    border: 0;
+    display: block;
+    overflow-wrap: break-word;
+    padding: 0;
+    white-space: normal;
+    width: auto;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-breakdown :is(tbody, tfoot) th {
+    grid-column: 1 / 3;
+    grid-row: 1;
+  }
+
+  :root[data-look="new"]
+    body:has(.site-header)
+    .demo-scroll
+    .demo-table.demo-breakdown
+    :is(tbody, tfoot)
+    td:last-child {
+    grid-column: 3;
+    grid-row: 1;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-breakdown tbody td:nth-of-type(1) {
+    grid-column: 1;
+    grid-row: 2;
+    white-space: nowrap;
+    width: auto;
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-breakdown tbody td:nth-of-type(2) {
+    color: var(--ink-3);
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  :root[data-look="new"]
+    body:has(.site-header)
+    .demo-scroll
+    .demo-table.demo-breakdown
+    tbody
+    td:nth-of-type(2)::before {
+    content: "Found ";
+  }
+
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table.demo-breakdown tfoot tr:last-child {
+    border-bottom: 0;
+  }
+}
+
 /* Use-case pages: one example per page, right under the opening. */
 :root[data-look="new"] body:has(.site-header) main .check-example-scroll {
   overflow-x: auto;
@@ -1665,6 +1740,66 @@
 
 :root[data-look="new"] body:has(.site-header) main .post-row:first-child {
   border-top: 0;
+}
+
+/* Blog index on wider screens, as on Stripe's blog: the latest post as a featured panel across the top, then the rest
+   as cards in a grid. Each card opens its post from anywhere on it. Phones keep the single list. */
+@media (min-width: 761px) {
+  :root[data-look="new"] body:has(.site-header) main .post-grid {
+    display: grid;
+    gap: 24px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row {
+    align-content: start;
+    border: 1px solid var(--border-card);
+    border-radius: 8px;
+    gap: 10px;
+    max-width: none;
+    padding: 24px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:first-child {
+    border-radius: 12px;
+    grid-column: 1 / -1;
+    padding: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:first-child > a {
+    font-size: 32px;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    max-width: 24ch;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:first-child > span {
+    font-size: 17px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:first-child::before {
+    color: var(--accent-line);
+    content: "Latest";
+    font-size: 13px;
+    font-weight: var(--weight-semibold);
+    order: -1;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:first-child > time {
+    order: -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root[data-look="new"] body:has(.site-header) main .post-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (hover: hover) and (min-width: 761px) {
+  :root[data-look="new"] body:has(.site-header) main .post-grid > .post-row:hover {
+    border-color: var(--accent-line);
+  }
 }
 
 @media (max-width: 600px) {
@@ -2457,13 +2592,14 @@
     padding-block: 0;
   }
 
+  /* Menu sits after "Check a page" at the right edge, where the scripted Menu button is. */
   :root[data-look="new"]:not(.js) .site-menu-nojs {
     display: block;
-    margin-inline-start: auto;
+    order: 1;
   }
 
   :root[data-look="new"]:not(.js) .site-header-actions {
-    margin-inline-start: 0;
+    margin-inline-start: auto;
   }
 
   :root[data-look="new"]:not(.js) .site-menu-summary {
