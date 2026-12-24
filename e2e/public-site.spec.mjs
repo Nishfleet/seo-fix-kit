@@ -179,7 +179,9 @@ test.describe("free page check", () => {
     await page.goto("/check");
     await page.getByLabel("Public page URL").fill("localhost");
     await page.getByRole("button", { name: "Check this page" }).click();
-    await expect(page.getByText("Enter a valid public website URL.")).toBeVisible();
+    await expect(
+      page.getByText("Private and local addresses can’t be checked. Enter a public website address.")
+    ).toBeVisible();
     expect(sent).toBe(false);
   });
 
@@ -247,7 +249,7 @@ test.describe("free page check", () => {
     await expect(chatgpt).toBeVisible();
     await expect(chatgpt).toContainText("OAI-SearchBot, blocked");
     await expect(page.locator("#result")).toContainText(
-      "robots.txt blocks ChatGPT search, so those AI tools can't quote this page in answers."
+      "robots.txt blocks ChatGPT search, so those AI tools can’t quote this page in answers."
     );
     await expect(page.getByRole("heading", { name: "“Missing H1” is a false alarm" })).toBeVisible();
 
@@ -1396,7 +1398,7 @@ test.describe("new public look", () => {
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 800 });
         await page.goto("/check?look=new");
-        await page.locator("#url-input").fill("http://192.168.0.1");
+        await page.locator("#url-input").fill("http://intranet.example");
         await page.locator("#url-input").press("Enter");
         const error = page.locator("#url-field-error");
         await expect(error).toContainText("private or internal");
@@ -1542,7 +1544,7 @@ test.describe("new public look", () => {
         })
       );
       await page.goto("/check?look=new");
-      await page.locator("#url-input").fill("http://192.168.0.1");
+      await page.locator("#url-input").fill("http://intranet.example");
       await page.locator("#url-input").press("Enter");
       await expect(page.locator("#url-field-error")).toContainText("private");
       const text = await page.locator("#url-field-error").textContent();

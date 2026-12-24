@@ -10,11 +10,11 @@ test.describe("the real page check", () => {
     const answered = page.waitForResponse((response) => response.url().endsWith("/api/public-check"));
     await page.locator("#url-input").press("Enter");
     const response = await answered;
-    expect(response.status()).toBe(422);
+    expect(response.status()).toBe(503);
     expect((await response.json()).code).toBe("CHECK_FAILED");
     const error = page.locator("main .error-box");
     await expect(error).toBeVisible();
-    await expect(error).toContainText("The check couldn't run right now");
+    await expect(error).toContainText("The check couldn’t run right now");
     await expect(error).not.toContainText(/TypeError|Cannot read|acquire/);
   });
 });

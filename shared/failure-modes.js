@@ -21,7 +21,7 @@ function classifyBrowserLaunchError(error) {
   return status === 429 || BUSY_PATTERN.test(text) ? "busy" : "fatal";
 }
 
-const BROWSER_LAUNCH_MESSAGE = "The check couldn't run right now. Try again in a minute.";
+const BROWSER_LAUNCH_MESSAGE = "The check couldn’t run right now. Try again in a minute.";
 
 function browserLaunchError(error) {
   if (classifyBrowserLaunchError(error) === "busy") {

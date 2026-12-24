@@ -194,7 +194,7 @@ test("a free page check is counted by what happened: bad input, a site fault, ou
       const crashed = await check("https://shop.example/", async () => {
         throw new TypeError("Cannot read properties of undefined (reading 'acquire')");
       });
-      assert.equal(crashed.status, 422);
+      assert.equal(crashed.status, 503);
       assert.equal((await crashed.json()).code, "CHECK_FAILED");
       const gone = await check("https://shop.example/", async () => {
         throw new Error("net::ERR_CONNECTION_REFUSED");

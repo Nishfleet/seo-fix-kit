@@ -2,7 +2,7 @@ import { defaultValues, isFieldVisible, toolBySlug } from "./catalog.js";
 import { SERP_LIMITS, estimateTextWidth } from "./generators.js";
 import { renderOutput } from "./render.js";
 import { deadline } from "../deadline.js";
-import { PUBLIC_URL_MAX_LENGTH, urlTooLongMessage } from "../public-check/url.js";
+import { publicUrlError } from "../public-check/url.js";
 
 const STORAGE_KEY = "seofixkit.checklist.v1";
 export const LIVE_CHECK_WAIT_MS = 60_000;
@@ -104,11 +104,13 @@ function wireTool(root, tool) {
     const errors = result.notes.filter((note) => note.level === "error").length;
     const failedRun = result.notes.some((note) => note.level === "fail");
     if (edited)
-      live.textContent = failedRun
-        ? "The check didn’t run."
-        : errors
-          ? `Updated. ${errors} thing${errors === 1 ? "" : "s"} to fix.`
-          : "Updated.";
+      live.textContent = result.unreached
+        ? "Couldn’t check that address."
+        : failedRun
+          ? "The check didn’t run."
+          : errors
+            ? `Updated. ${errors} thing${errors === 1 ? "" : "s"} to fix.`
+            : "Updated.";
   }
 
   function showFieldError(text) {
@@ -148,12 +150,7 @@ function wireTool(root, tool) {
     const button = form.querySelector("[data-tool-run]");
     const values = readValues(form, tool);
     const address = String(values.url || "").trim();
-    const invalid =
-      address.length > PUBLIC_URL_MAX_LENGTH
-        ? urlTooLongMessage()
-        : !address.includes(".") || /\s/.test(address)
-          ? "Enter a valid public website URL."
-          : "";
+    const invalid = publicUrlError(address);
     if (invalid) {
       showFieldError(invalid);
       form.querySelector("input")?.focus();
@@ -186,6 +183,7 @@ function wireTool(root, tool) {
       if (!response.ok && !liveData?.error) liveData = { error: "The check didn’t run. Try again." };
       if (response.status > 499) liveData.server = 1;
       if (response.status === 429) liveData.limited = 1;
+      if (response.status === 400) liveData.invalid = 1;
     } catch {
       liveData = { error: "We could not reach SEO Fix Kit. Check your connection and try again.", server: 1 };
     }

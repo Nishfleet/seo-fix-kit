@@ -650,7 +650,7 @@ export const FREE_TOOLS = [
         "entries",
         "Language versions",
         "en-us | https://ridgeline.example/\nen-gb | https://ridgeline.example/uk/\nde | https://ridgeline.example/de/",
-        { help: "One per line: language code | URL. Add a region after a dash, like en-GB." }
+        { lines: true, help: "One per line: language code | URL. Add a region after a dash, like en-GB." }
       ),
       url("xDefault", "Default URL (x-default)", "https://ridgeline.example/"),
       select(
@@ -687,7 +687,11 @@ export const FREE_TOOLS = [
         "rules",
         "Redirects",
         "/shoes/trail-old /trail-shoes\n/blog/2019/fit-guide /guides/shoe-fitting\n/sale /offers 302",
-        { rows: 6, help: "One per line: /old-path /new-path. Add 302 at the end for a temporary redirect." }
+        {
+          rows: 6,
+          lines: true,
+          help: "One per line: /old-path /new-path. Add 302 at the end for a temporary redirect."
+        }
       ),
       select(
         "platform",
@@ -743,7 +747,7 @@ export const FREE_TOOLS = [
         "urls",
         "URLs",
         "https://ridgeline.example/\nhttps://ridgeline.example/trail-shoes\nhttps://ridgeline.example/road-shoes\nhttps://ridgeline.example/returns",
-        { rows: 7, help: "One full URL per line." }
+        { rows: 7, lines: true, help: "One full URL per line." }
       ),
       { name: "lastmod", label: "Last modified (optional)", type: "date", value: "" }
     ],
@@ -858,7 +862,7 @@ export const FREE_TOOLS = [
         "entries",
         "Links or domains",
         "spam-links.example\nhttps://paid-directory.example/listing/123\ndomain:cheap-seo.example",
-        { rows: 6, help: "One per line. Plain domains become domain: lines." }
+        { rows: 6, lines: true, help: "One per line. Plain domains become domain: lines." }
       ),
       select("mode", "Full URLs become", opts(["url", "Single URLs"], ["domain", "Whole domains"])),
       text("note", "Comment (optional)", "")
