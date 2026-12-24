@@ -33,6 +33,8 @@ import { eraseSubjectData, exportSubjectData } from "../lib/subject-data.js";
 import { adminAccessStatus, adminDeniedJson, createBetaSession, isFounderEmail, logAdminAction } from "../lib/auth.js";
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { supportSignInMessage } from "../lib/account-emails.js";
+import { fixPackPriceCheck } from "../lib/plan-pricing.js";
+import { keptFixPackSql } from "../lib/paid-features.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
 import { countRows } from "../lib/db.js";
 import { latencyOverBudget, speedDigestLines } from "../lib/performance.js";
@@ -741,7 +743,9 @@ async function buildOpsSnapshot(env, options = {}) {
     runningJobs,
     queuedJobs,
     failedJobs24h,
-    overdueSchedules
+    overdueSchedules,
+    customerEmailsFailed24h,
+    customerEmailsRetrying
   ] = await runBounded(
     [
       () => countRows(env, "fix_requests", openWhere),
@@ -764,15 +768,16 @@ async function buildOpsSnapshot(env, options = {}) {
       () => countRows(env, "audit_jobs", "status = 'running'"),
       () => countRows(env, "audit_jobs", "status = 'queued'"),
       () => countRows(env, "audit_jobs", "status = 'failed' AND completed_at >= ?", [dayAgo]),
-      () => countRows(env, "audit_schedules", "status = 'active' AND next_run_at < ?", [hourAgo])
+      () => countRows(env, "audit_schedules", "status = 'active' AND next_run_at < ?", [hourAgo]),
+      () => countRows(env, "lifecycle_emails", "status = 'failed' AND updated_at >= ?", [dayAgo]),
+      () => countRows(env, "lifecycle_emails", "status = 'retry'")
     ],
     DIGEST_QUERY_CONCURRENCY,
     (query) => query()
   );
   const weekAgo = isoSecondsFromNow(-7 * 24 * 60 * 60);
   const testAnd = fixWhere ? `${fixWhere} AND ` : "";
-  const keptWhere = `delivered_at IS NOT NULL AND ${testAnd}payment_amount > 0 AND refunded_at IS NULL AND
-    (dispute_event IS NULL OR dispute_event IN ('dispute.won', 'dispute.cancelled', 'dispute.expired'))`;
+  const keptWhere = keptFixPackSql({ includeTest: Boolean(options.includeTest) });
   const [
     signIns,
     auditsCompleted,
@@ -809,6 +814,7 @@ async function buildOpsSnapshot(env, options = {}) {
     queuedJobs,
     failedJobs24h,
     overdueSchedules,
+    customerEmails: { failed24h: customerEmailsFailed24h, retrying: customerEmailsRetrying },
     sales: {
       signIns,
       auditsCompleted,
@@ -911,28 +917,61 @@ async function alertDeliveryStatus(env) {
   };
 }
 
+async function fixPackPriceAlerts(env, { now = new Date(), fetchImpl, cache } = {}) {
+  const check = await fixPackPriceCheck(env, { now, fetchImpl, ...(cache === undefined ? {} : { cache }) });
+  const alerts = [];
+  if (check.status === "mismatch") {
+    alerts.push({
+      key: "fix-pack-price",
+      line: `Dodo charges ${check.listed.price} for a Fix Pack, but the site advertises ${check.scheduled.price} today. Change the Dodo price or SEOFIXKIT_LAUNCH_DATE so they agree.`
+    });
+  }
+  if (check.offer && check.endsInDays !== null && check.endsInDays <= EARLY_BIRD_REMINDER_DAYS) {
+    alerts.push({
+      key: "early-bird-ending",
+      line: `The ${check.offer.price} early-bird Fix Pack price ends after ${check.offer.endsLabel}. On ${check.offer.endsAt.slice(0, 10)} (UTC), change the Fix Pack price in Dodo to ${check.offer.regularPrice}.`
+    });
+  }
+  return alerts;
+}
+
+const EARLY_BIRD_REMINDER_DAYS = 3;
+
 async function sendUrgentOpsAlerts(env) {
   const adminEmail = adminNotificationEmail(env);
   const emailReady = Boolean(adminEmail && isEmailConfigured(env));
   if (!emailReady && !pushAlertTargets(env).length) return;
   const now = new Date().toISOString();
   const today = now.slice(0, 10);
-  const [webhookErrors24h, notificationErrors, failedJobsHour, overduePaid, stuckQueued, serverErrorsHour] =
-    await Promise.all([
-      countRows(env, "dodo_webhook_events", "status = 'error' AND last_received_at >= ?", [
-        isoSecondsFromNow(-24 * 60 * 60)
-      ]),
-      countRows(env, "fix_requests", "is_test = 0 AND notification_error != ''"),
-      countRows(env, "audit_jobs", "status = 'failed' AND completed_at >= ?", [isoSecondsFromNow(-60 * 60)]),
-      countRows(
-        env,
-        "fix_requests",
-        "is_test = 0 AND status IN ('paid', 'in_progress') AND due_at IS NOT NULL AND due_at < ?",
-        [now]
-      ),
-      countRows(env, "audit_jobs", "status = 'queued' AND created_at < ?", [isoSecondsFromNow(-30 * 60)]),
-      countRows(env, "server_errors", "created_at >= ?", [isoSecondsFromNow(-60 * 60)])
-    ]);
+  const [
+    webhookErrors24h,
+    notificationErrors,
+    failedJobsHour,
+    overduePaid,
+    stuckQueued,
+    serverErrorsHour,
+    lifecycleEmailsFailed
+  ] = await Promise.all([
+    countRows(env, "dodo_webhook_events", "status = 'error' AND last_received_at >= ?", [
+      isoSecondsFromNow(-24 * 60 * 60)
+    ]),
+    countRows(env, "fix_requests", "is_test = 0 AND notification_error != ''"),
+    countRows(env, "audit_jobs", "status = 'failed' AND completed_at >= ?", [isoSecondsFromNow(-60 * 60)]),
+    countRows(
+      env,
+      "fix_requests",
+      "is_test = 0 AND status IN ('paid', 'in_progress') AND due_at IS NOT NULL AND due_at < ?",
+      [now]
+    ),
+    countRows(env, "audit_jobs", "status = 'queued' AND created_at < ?", [isoSecondsFromNow(-30 * 60)]),
+    countRows(env, "server_errors", "created_at >= ?", [isoSecondsFromNow(-60 * 60)]),
+    countRows(
+      env,
+      "lifecycle_emails",
+      "status = 'failed' AND updated_at >= ? AND COALESCE(last_error, '') NOT LIKE 'E_RECIPIENT_SUPPRESSED%'",
+      [isoSecondsFromNow(-24 * 60 * 60)]
+    )
+  ]);
 
   const conditions = [];
   if (stuckQueued > 0) {
@@ -951,6 +990,12 @@ async function sendUrgentOpsAlerts(env) {
     conditions.push({
       key: "notification-errors",
       line: `${notificationErrors} paid request(s) have customer email notification errors.`
+    });
+  }
+  if (lifecycleEmailsFailed > 0) {
+    conditions.push({
+      key: "lifecycle-email-failures",
+      line: `${lifecycleEmailsFailed} customer email(s) (billing notices, lifecycle, activation or feedback) failed for good in the last 24 hours. See lifecycle_emails.last_error.`
     });
   }
   if (failedJobsHour >= 5) {
@@ -978,6 +1023,7 @@ async function sendUrgentOpsAlerts(env) {
       line: `${supportWaiting} support message(s) have waited more than 24 hours for a first reply. Open the support inbox in admin.`
     });
   }
+  conditions.push(...(await fixPackPriceAlerts(env)));
   const slowApi = await latencyOverBudget(env);
   if (slowApi) conditions.push({ key: "latency-budget", line: slowApi });
   conditions.push(
@@ -1138,6 +1184,7 @@ async function eraseSubjectAdmin(request, env) {
 
 export {
   eraseSubjectAdmin,
+  fixPackPriceAlerts,
   exportSubjectAdmin,
   createAdminBetaSession,
   deleteAccountAdmin,

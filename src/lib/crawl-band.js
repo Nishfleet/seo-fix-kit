@@ -15,6 +15,14 @@ export function sitePagesPerSquare(pages) {
   return pagesPerSquare(pages, SITE_SQUARES);
 }
 
+/** @type {number} the full page map (the site page's and the report's Pages tab) draws every page as its own square */
+export const PAGE_MAP_PER_SQUARE = 1;
+
+/** @param {number} per pages in each square @returns {string} the key's scale line, the same words on every screen */
+export function perSquareLabel(per) {
+  return per === 1 ? "1 page a square" : `${per} pages a square`;
+}
+
 /** @param {Array<"critical" | "warning" | "notice" | "fixed" | "fine">} pageStates
  * @param {number} per
  * @returns {Array<{ state: "critical" | "warning" | "notice" | "fixed" | "fine", pages: number }>}

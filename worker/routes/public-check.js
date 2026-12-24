@@ -20,6 +20,7 @@ import { selfHosts } from "../lib/self-fetch.js";
 import { escapeHtml } from "../../shared/html.js";
 import { ogCardUrl } from "./og-cards.js";
 import {
+  checkExampleHtml,
   faqList,
   publicAssetHead,
   siteCtaBand,
@@ -354,6 +355,12 @@ export async function runPageCheck(request, env, { teaser, quotaChecks, audit = 
   }
 }
 
+const CHECK_NOTE =
+  "One page per check. Rate-limited per network and per site to protect the service and the pages it checks. Check public pages only, and never use it to load-test a site.";
+const CHECK_NOTE_SHORT = "Public pages only, one at a time.";
+const CHECK_LIMITS_FAQ = { q: "Are there limits on how often I can check?", a: CHECK_NOTE };
+const URL_FIELD_ERROR = `<p class="field-error" id="url-field-error" role="alert" hidden></p>`;
+
 const checkFaq = (teaser) => [
   {
     q: "What does the one-page check measure?",
@@ -412,7 +419,7 @@ export function checkJsonLd(origin, { teaser = false } = {}) {
 
 const CHECK_TITLE = "Free SEO page check - SEO Fix Kit";
 
-export function checkHtml(origin, { teaser = false } = {}) {
+export function checkHtml(origin, { teaser = false, newLook = false } = {}) {
   const image = escapeHtml(ogCardUrl(origin, "/check", CHECK_TITLE, socialDescription(teaser)));
   return `<!doctype html>
 <html lang="en" data-theme="light">
@@ -448,7 +455,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       .check-form .row { display: flex; gap: 10px; }
       .check-form input { flex: 1; }
       .check-form button { min-height: 48px; padding: 0 20px; }
-      .check-form button:disabled { cursor: wait; opacity: .6; }
+      .check-form button:is(:disabled, [aria-disabled="true"]) { cursor: wait; opacity: .6; }
       .form-note { color: var(--ink-muted); font-size: 14px; line-height: 1.5; margin: 0; }
       .grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 32px 0; }
       .panel { display: grid; gap: 8px; }
@@ -488,7 +495,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       .compare-form .row { display: flex; gap: 10px; }
       .compare-form input { flex: 1; min-width: 0; }
       .compare-form button { min-height: 44px; padding: 0 18px; }
-      .compare-form button:disabled { cursor: wait; opacity: .6; }
+      .compare-form button:is(:disabled, [aria-disabled="true"]) { cursor: wait; opacity: .6; }
       .compare-out { margin-top: 14px; }
       .compare-out:empty { display: none; }
       .compare-wait { color: var(--ink-muted); font-size: 14px; margin: 0; }
@@ -565,17 +572,17 @@ export function checkHtml(origin, { teaser = false } = {}) {
         <h1 class="box-min">Check any page the way a browser sees it.</h1>
         <p class="lead">Paste a public URL. We load it in a real browser, compare it with the raw HTML that simple crawlers read, and show ${teaser ? "your score and where the real problems are" : "what is actually wrong"}, plus the warnings that don’t apply. No account, no email, no stored report.</p>
       </section>
-      <form class="check-form" id="check-form" aria-label="One-page URL check">
+      <form class="check-form" id="check-form" aria-label="One-page URL check"${newLook ? ' data-inline="1" novalidate' : ""}>
         <label for="url-input">Public page URL</label>
         <div class="row">
           <input class="field" id="url-input" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://example.com/about" required />
           <button class="btn btn-primary" id="check-button" type="submit">Check this page</button>
-        </div>
-        <p class="form-note">One page per check. Rate-limited per network and per site to protect the service and the pages it checks. Check public pages only, and never use it to load-test a site.</p>
+        </div>${newLook ? URL_FIELD_ERROR : ""}
+        ${newLook ? `<p class="form-note" data-short="true">${CHECK_NOTE_SHORT}</p>` : `<p class="form-note">${CHECK_NOTE}</p>`}
       </form>
       <p class="sr-only" id="check-live" role="status" aria-live="polite"></p>
       <section class="result" id="result"></section>
-      <section class="grid" aria-label="What the check returns">
+      ${newLook ? checkExampleHtml() : ""}<section class="grid${newLook ? " check-facts" : ""}" aria-label="What the check returns">
         <article class="panel proof">
           <strong>What the browser sees</strong>
           <p>Measured facts from the loaded page: word count before and after JavaScript, the main heading, the title, and internal links.</p>
@@ -600,7 +607,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       <section class="band" aria-label="Frequently asked questions">
         <h2>Frequently asked questions</h2>
         <p>Questions people frequently ask about the free page check, each with a short answer.</p>
-        ${faqList(checkFaq(teaser))}
+        ${faqList(newLook ? [...checkFaq(teaser), CHECK_LIMITS_FAQ] : checkFaq(teaser))}
       </section>
       ${nextStepLinks(origin, "/check")}
       ${siteCtaBand(origin, {

@@ -37,7 +37,7 @@ export default function ActivityCard() {
       {log.isPending ? (
         <SkeletonRows rows={3} label="Loading account activity" />
       ) : log.isError ? (
-        <LoadError message={log.error?.message} onRetry={() => log.refetch()} />
+        <LoadError error={log.error} onRetry={() => log.refetch()} />
       ) : events.length ? (
         <>
           <div className="app-table" role="table" aria-label="Account activity">
