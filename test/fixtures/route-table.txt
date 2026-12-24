@@ -662,6 +662,7 @@ POST /admin/reviewer-access <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST
 POST /admin/roadmap <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/roadmap
 POST /admin/session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/session
 POST /admin/shopify-refunds <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/shopify-refunds
+POST /agencies/free-fix <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /agencies/free-fix
 POST /api/access/request <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/access/request
 POST /api/access/track <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/access/track
 POST /api/access/verify <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/access/verify

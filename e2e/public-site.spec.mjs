@@ -491,7 +491,7 @@ test.describe("new public look", () => {
   test("each page type closes with its own next step", async ({ page }) => {
     for (const [path, title] of [
       ["/pricing", "Start free. Upgrade when it pays."],
-      ["/agencies", "Send your first client report."],
+      ["/agencies", "Get one client site fixed free."],
       ["/vs/screaming-frog", "Run both on your own site."],
       ["/issues/internal-links", "Check your site for this problem."],
       ["/security", "Questions about this page?"],

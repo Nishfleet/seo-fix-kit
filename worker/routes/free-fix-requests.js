@@ -1,0 +1,59 @@
+import { publicUrlStatus } from "../../shared/url-safety.js";
+import { body, email, text, z } from "../lib/validation.js";
+import { MIN_SUBMIT_MS, cleanMessageText, saveSupportMessage } from "./support.js";
+
+const FIELDS = ["agencySite", "clientSite", "email", "note", "company", "started"];
+
+const site = (missing) =>
+  z.unknown().transform((value, ctx) => {
+    const raw = String(value ?? "")
+      .trim()
+      .slice(0, 300);
+    const status = raw ? publicUrlStatus(raw) : null;
+    if (status?.ok && new URL(status.url).hostname.includes(".")) return status.url;
+    ctx.addIssue({ code: "custom", message: raw ? "Enter a public website address, like example.com." : missing });
+    return z.NEVER;
+  });
+
+const FreeFixBody = body({
+  agencySite: site("Enter your agency's website."),
+  clientSite: site("Enter the client site you want fixed."),
+  email: email("Enter a work email we can reply to."),
+  note: z
+    .unknown()
+    .optional()
+    .transform((value) => cleanMessageText(value, 1000)),
+  company: text(200),
+  started: text(20)
+});
+
+export function freeFixMessage({ agencySite, clientSite, note }) {
+  return ["Free fix request", `Agency site: ${agencySite}`, `Client site: ${clientSite}`, note ? `Note: ${note}` : ""]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export async function freeFixRequest(request, env, now = Date.now()) {
+  const form = await request.formData().catch(() => null);
+  const values = Object.fromEntries(FIELDS.map((key) => [key, String(form?.get(key) ?? "")]));
+  const parsed = FreeFixBody.safeParse(values);
+  if (!parsed.success) {
+    const errors = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] || "");
+      if (key && !errors[key]) errors[key] = issue.message;
+    }
+    return { status: 400, values, errors };
+  }
+  const input = parsed.data;
+  const started = Number(input.started);
+  if (input.company || !(started > 0 && now - started >= MIN_SUBMIT_MS)) return { status: 303, sent: true };
+  const saved = await saveSupportMessage(request, env, {
+    email: input.email,
+    message: freeFixMessage(input),
+    pagePath: "/agencies",
+    subject: `Free fix request: ${new URL(input.clientSite).hostname}`
+  });
+  if (!saved.ok) return { status: saved.status, values, errors: {}, error: saved.body.error };
+  return { status: 303, sent: true };
+}

@@ -1,0 +1,231 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { app } from "../worker/index.js";
+import { agenciesHtml } from "../worker/routes/company-pages.js";
+import { OFFER_KEYS } from "../shared/offers.js";
+import { createTestD1 } from "./support/d1.mjs";
+import { visibleText } from "./support/public-site.mjs";
+
+const ORIGIN = "https://seofixkit.com";
+const FIX_KEY = "a".repeat(43);
+const ctx = { waitUntil() {}, passThroughOnException() {} };
+const noAssets = { fetch: async () => new Response("", { status: 404 }) };
+
+function world() {
+  const sent = [];
+  const env = {
+    WAITLIST_DB: createTestD1(),
+    ASSETS: noAssets,
+    EMAIL: { send: async (message) => sent.push(message) },
+    SEOFIXKIT_EMAIL_FROM: "SEO Fix Kit <hello@seofixkit.com>",
+    FIX_APPLY_ENCRYPTION_KEY: FIX_KEY
+  };
+  const post = (fields, { ip = "203.0.113.40", headers = {}, cookie = "" } = {}) =>
+    app.fetch(
+      new Request(`${ORIGIN}/agencies/free-fix`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          "cf-connecting-ip": ip,
+          origin: ORIGIN,
+          ...(cookie ? { cookie } : {}),
+          ...headers
+        },
+        body: new URLSearchParams(fields).toString()
+      }),
+      env,
+      ctx
+    );
+  const rows = async () =>
+    (await env.WAITLIST_DB.prepare("SELECT email, message, page_path FROM support_messages").all()).results;
+  return { env, sent, post, rows };
+}
+
+const request = () => ({
+  agencySite: "brightleaf.example.com",
+  clientSite: "https://fernway.example.com/",
+  email: "Sam@Brightleaf.example.com",
+  note: "Yoast on this one.\nThanks",
+  company: "",
+  started: String(Date.now() - 9000)
+});
+
+const mainOf = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+
+test("a free fix request lands in the support queue and emails the team with the agency as reply-to", async () => {
+  const { sent, post, rows } = world();
+  const response = await post(request());
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("location"), "/agencies?request=sent#free-fix");
+  assert.deepEqual(await rows(), [
+    {
+      email: "sam@brightleaf.example.com",
+      message:
+        "Free fix request\nAgency site: https://brightleaf.example.com/\nClient site: https://fernway.example.com/\nNote: Yoast on this one.\nThanks",
+      page_path: "/agencies"
+    }
+  ]);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].to, "support@seofixkit.com");
+  assert.equal(sent[0].replyTo, "sam@brightleaf.example.com");
+  assert.equal(sent[0].subject, "Free fix request: fernway.example.com");
+  assert.match(sent[0].text, /Page: \/agencies/);
+});
+
+test("a free fix request with missing or wrong fields shows an error under each field and keeps what was typed", async () => {
+  const { sent, post, rows } = world();
+  const response = await post({ ...request(), agencySite: "", clientSite: "localhost", email: "sam@", note: "Hi" });
+  assert.equal(response.status, 400);
+  assert.match(response.headers.get("x-robots-tag"), /noindex/);
+  const html = await response.text();
+  assert.match(html, /id="ff-agency"[^>]*aria-invalid="true" aria-describedby="ff-agency-error" autofocus/);
+  assert.match(html, /<p class="field-error" id="ff-agency-error">Enter your agency&#39;s website\.<\/p>/);
+  assert.match(
+    html,
+    /<p class="field-error" id="ff-client-error">Enter a public website address, like example\.com\.<\/p>/
+  );
+  assert.match(html, /<p class="field-error" id="ff-email-error">Enter a work email we can reply to\.<\/p>/);
+  assert.match(html, /id="ff-client"[^>]*value="localhost"/);
+  assert.match(html, /id="ff-email"[^>]*value="sam@"/);
+  assert.match(html, /<textarea class="field" id="ff-note" name="note" rows="3" maxlength="1000">Hi<\/textarea>/);
+  assert.deepEqual(await rows(), []);
+  assert.equal(sent.length, 0);
+});
+
+test("a free fix request with errors in the new look comes back in the finished new-look page", async () => {
+  const { post } = world();
+  const html = await (await post({ ...request(), email: "" }, { cookie: "sfk_look=new" })).text();
+  assert.match(html, /<html data-look="new" data-look-final/);
+  assert.match(html, /id="ff-email-error"/);
+});
+
+test("free fix requests share the support limit of five an hour from one network", async () => {
+  const { post, rows } = world();
+  for (let index = 0; index < 5; index += 1) assert.equal((await post(request(), { ip: "198.51.100.7" })).status, 303);
+  const limited = await post(request(), { ip: "198.51.100.7" });
+  assert.equal(limited.status, 429);
+  assert.match(
+    await limited.text(),
+    /<p class="free-fix-error" role="alert">Too many messages from this network\. Email support@seofixkit\.com instead\.<\/p>/
+  );
+  assert.equal((await rows()).length, 5);
+});
+
+test("a free fix request that fills the hidden company field or comes back too fast is dropped but looks sent", async () => {
+  const { sent, post, rows } = world();
+  for (const fields of [
+    { ...request(), company: "Acme" },
+    { ...request(), started: String(Date.now() - 200) },
+    { ...request(), started: "" },
+    { ...request(), started: String(Date.now() + 60_000) }
+  ]) {
+    const response = await post(fields);
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.get("location"), "/agencies?request=sent#free-fix");
+  }
+  assert.deepEqual(await rows(), []);
+  assert.equal(sent.length, 0);
+});
+
+test("a free fix request posted from another site is refused", async () => {
+  const { post, rows } = world();
+  assert.equal((await post(request(), { headers: { origin: "https://evil.example" } })).status, 403);
+  assert.equal((await post(request(), { headers: { "sec-fetch-site": "cross-site" } })).status, 403);
+  assert.deepEqual(await rows(), []);
+});
+
+test("after a free fix request the agencies page says what happens next in place of the form", async () => {
+  const { env } = world();
+  const sentPage = await (await app.fetch(new Request(`${ORIGIN}/agencies?request=sent`), env, ctx)).text();
+  assert.doesNotMatch(sentPage, /<form class="free-fix-form"/);
+  const text = visibleText(sentPage);
+  assert.match(text, /Request sent\. We reply by email to the address you gave\./);
+  assert.match(text, /create a free account and run a check on the client site\. We unlock that report for you\./);
+  assert.doesNotMatch(text, /automatic/i);
+  const fresh = await (await app.fetch(new Request(`${ORIGIN}/agencies`), env, ctx)).text();
+  assert.match(
+    fresh,
+    /<form class="free-fix-form" method="post" action="https:\/\/seofixkit\.com\/agencies\/free-fix" novalidate>/
+  );
+  assert.match(fresh, /<input class="field" id="ff-agency" name="agencySite"/);
+  assert.match(fresh, /<input class="field" id="ff-client" name="clientSite"/);
+  assert.match(fresh, /<input class="field" id="ff-email" name="email" type="email"/);
+  assert.match(fresh, /<textarea class="field" id="ff-note" name="note"/);
+  assert.match(fresh, /<input id="ff-company" name="company" tabindex="-1" autocomplete="off" \/>/);
+  assert.match(
+    fresh,
+    /<a href="mailto:support@seofixkit\.com\?subject=Free%20fix%20request">support@seofixkit\.com<\/a>/
+  );
+});
+
+test("the agencies page has one main action, to get one client site fixed free, in both looks", async () => {
+  const { env } = world();
+  for (const cookie of ["", "sfk_look=new"]) {
+    const html = await (
+      await app.fetch(new Request(`${ORIGIN}/agencies`, { headers: cookie ? { cookie } : {} }), env, ctx)
+    ).text();
+    const main = mainOf(html);
+    const primaries = [...main.matchAll(/<(a|button) class="btn btn-primary[^"]*"([^>]*)>([^<]*)/g)];
+    assert.ok(primaries.length >= 3, cookie);
+    for (const [, tag, attrs, label] of primaries) {
+      assert.equal(label.trim(), "Get one client site fixed free", `${cookie} ${attrs}`);
+      if (tag === "a") assert.match(attrs, /href="https:\/\/seofixkit\.com\/agencies#free-fix"/);
+      else assert.match(attrs, /type="submit"/);
+    }
+    assert.doesNotMatch(main, /btn-secondary/, cookie);
+    assert.match(main, /<section class="band free-fix" id="free-fix"/);
+  }
+});
+
+test("the agencies page states the free fix offer and the Agency price from plan data", () => {
+  const priced = visibleText(agenciesHtml(ORIGIN, {}, { [OFFER_KEYS.AGENCY_WORKSPACE]: "$249/mo" }));
+  assert.match(
+    priced,
+    /For the first 10 agencies, we fix one client site free\. Then Agency Workspace is \$249\/mo, cancel any time\./
+  );
+  const unpriced = visibleText(agenciesHtml(ORIGIN, {}, {}));
+  assert.match(
+    unpriced,
+    /For the first 10 agencies, we fix one client site free\. Then it moves to the Agency Workspace plan/
+  );
+  assert.doesNotMatch(unpriced, /\$\d/);
+});
+
+test("the agencies page never says everything stays after the plugin is removed", () => {
+  for (const env of [{}, { FIX_APPLY_ENCRYPTION_KEY: FIX_KEY }]) {
+    const html = agenciesHtml(ORIGIN, env, {});
+    assert.doesNotMatch(visibleText(html), /everything stays|all (of )?(your|the) (fixes|changes) stay/i);
+    assert.doesNotMatch(html, /everything stays/i);
+  }
+  const live = visibleText(agenciesHtml(ORIGIN, { FIX_APPLY_ENCRYPTION_KEY: FIX_KEY }, {}));
+  assert.match(
+    live,
+    /Structured data, and fields on sites with no SEO plugin, are kept by our plugin and go with it\./
+  );
+});
+
+test("the agencies page names the SEO plugins it writes into only while WordPress fixes are switched on", () => {
+  const live = visibleText(agenciesHtml(ORIGIN, { FIX_APPLY_ENCRYPTION_KEY: FIX_KEY }, {}));
+  assert.match(
+    live,
+    /writes titles, meta descriptions, canonical URLs and social share tags into Yoast SEO, Rank Math, SEOPress or All in One SEO/
+  );
+  const off = visibleText(agenciesHtml(ORIGIN, {}, {}));
+  assert.doesNotMatch(off, /writes titles, meta descriptions/);
+  assert.doesNotMatch(off, /puts it into the client's own SEO plugin/);
+});
+
+test("the agencies page title and description name agencies and fixes", () => {
+  const html = agenciesHtml(ORIGIN, {}, {});
+  const title = html.match(/<title>([^<]*)<\/title>/)[1];
+  const description = html.match(/<meta name="description" content="([^"]*)"/)[1];
+  for (const text of [title, description]) {
+    assert.match(text, /agencies/i);
+    assert.match(text, /fix/i);
+  }
+  assert.match(html, /<h2>Why agencies use it<\/h2>/);
+  assert.match(
+    html,
+    /<details class="fold"><summary>White-label reports, client sites, team seats and the audit widget<\/summary>/
+  );
+});

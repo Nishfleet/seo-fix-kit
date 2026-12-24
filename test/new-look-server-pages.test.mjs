@@ -121,8 +121,12 @@ test("pages the server finishes in the preview are marked final and carry their 
 test("the same pages without the preview cookie keep their usual markup", async () => {
   for (const path of Object.keys(SERVED_PAGES)) {
     const html = await (await get(path)).text();
-    assert.doesNotMatch(html, PREVIEW_ONLY, path);
+    assert.doesNotMatch(path === "/agencies" ? html.replaceAll("hero-actions", "") : html, PREVIEW_ONLY, path);
   }
+  assert.match(
+    await (await get("/agencies")).text(),
+    /<div class="hero-actions">\s*<a class="btn btn-primary" href="[^"]+\/agencies#free-fix">/
+  );
   assert.match(await (await get("/vs")).text(), /<table class="view-compare">/);
   assert.match(await (await get("/status")).text(), />Checked \d{4}-\d\d-\d\d \d\d:\d\d UTC</);
 });

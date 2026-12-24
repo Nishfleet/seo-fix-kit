@@ -34,10 +34,15 @@ import {
   securityQuestionnaireCsv
 } from "../routes/company-pages.js";
 import { aiPromptsHtml } from "../routes/ai-prompts-page.js";
+import { crossSiteRefusal } from "../lib/same-site-forms.js";
+import { withServerLook } from "../lib/new-look.js";
+import { withLiveCmsClaims } from "../lib/integration-ready.js";
+import { withLiveReportDomainClaims } from "../lib/report-domain-claims.js";
 import { agentSkillsHtml } from "../routes/agent-skills-page.js";
 import { seoMythsHtml } from "../routes/seo-myths-page.js";
 
 const platformPages = () => import("../routes/platform-pages.js");
+const freeFixRequest = lazy(() => import("../routes/free-fix-requests.js"), "freeFixRequest");
 const apiReferenceRoutes = () => import("../routes/api-reference.js");
 const pricingWithExperiments = lazy(() => import("../routes/paywall.js"), "pricingWithExperiments");
 export function register(app) {
@@ -180,7 +185,36 @@ export function register(app) {
     );
   }
 
-  previewFinalRoute("/agencies", async (c, look) => agenciesHtml(originOf(c), c.env, await listedPrices(c.env), look));
+  previewFinalRoute("/agencies", async (c, look) =>
+    agenciesHtml(originOf(c), c.env, await listedPrices(c.env), {
+      ...look,
+      freeFix: { sent: c.req.query("request") === "sent" }
+    })
+  );
+  app.post("/agencies/free-fix", async (c) => {
+    const refused = crossSiteRefusal(c.req.raw, c.env);
+    if (refused) return refused;
+    const result = await freeFixRequest(c.req.raw, c.env);
+    if (result.sent)
+      return new Response(null, {
+        status: 303,
+        headers: secureHeaders({ Location: "/agencies?request=sent#free-fix", "cache-control": "no-store" })
+      });
+    const newLook = c.get("look") === "new";
+    const html = withLiveReportDomainClaims(
+      withLiveCmsClaims(
+        agenciesHtml(originOf(c), c.env, await listedPrices(c.env), { newLook, freeFix: result }),
+        c.env
+      ),
+      c.env
+    );
+    const response = textResponse(
+      newLook ? withServerLook(html, { final: true, origin: new URL(c.req.url).origin }) : html,
+      "text/html; charset=utf-8",
+      { "cache-control": "no-store", "x-robots-tag": "noindex" }
+    );
+    return new Response(response.body, { status: result.status, headers: response.headers });
+  });
   previewFinalRoute("/press", async (c, look) => pressHtml(originOf(c), await listedPrices(c.env), look));
   previewFinalRoute("/ai-prompts", (c, look) => aiPromptsHtml(originOf(c), look));
   previewFinalRoute("/agent-skills", (c) => agentSkillsHtml(originOf(c)));

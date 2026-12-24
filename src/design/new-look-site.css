@@ -4037,3 +4037,51 @@
     align-items: flex-start;
   }
 }
+
+/* Agencies: the free-fix request is one panel on a well, fields on white, errors under each field. */
+:root[data-look="new"] body:has(.site-header) main > .free-fix {
+  background: var(--surface-well);
+  border-radius: 12px;
+  border-top: 0;
+  margin: 8px 0 40px;
+  padding: 28px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix-offer {
+  color: var(--ink);
+  font-size: 18px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix-steps li {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix .field {
+  background: var(--surface-card);
+  width: 100%;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix-sent {
+  background: var(--surface-card);
+  border: 0;
+  border-radius: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix-sent p:last-child {
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix-mail {
+  color: var(--ink-2);
+  margin: 20px 0 0;
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main > .free-fix {
+    padding: 20px 16px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .free-fix-form .btn {
+    justify-self: stretch;
+  }
+}
