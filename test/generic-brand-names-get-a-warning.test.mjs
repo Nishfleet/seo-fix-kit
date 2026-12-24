@@ -4,8 +4,10 @@ import { brandNameRisk } from "../shared/brand-name-risk.js";
 import { brandFromHost } from "../shared/ai-visibility.js";
 
 test("a brand named after an everyday word or a short token is warned about", () => {
-  for (const host of ["seo.com", "best-shoes.com", "the-coffee-shop.co.uk", "abc.io"])
+  for (const host of ["seo.com", "best-shoes.com", "the-coffee-shop.co.uk"])
     assert.match(brandNameRisk({ name: brandFromHost(host), aliases: [] }), /everyday word/, host);
+  assert.match(brandNameRisk({ name: brandFromHost("abc.io"), aliases: [] }), /is short enough to stand for other/);
+  assert.doesNotMatch(brandNameRisk({ name: brandFromHost("abc.io"), aliases: [] }), /everyday word/);
 });
 
 test("a made-up or distinctive brand name gets no warning", () => {

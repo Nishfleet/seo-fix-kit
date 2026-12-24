@@ -28,7 +28,10 @@ export function brandNameRisk(brand) {
   const everyday = words.every((word) => EVERYDAY_WORDS.has(word));
   if (!short && !everyday) return "";
   const aliases = (brand?.aliases || []).filter((alias) => String(alias).trim());
+  const why = everyday
+    ? `"${name}" is also an everyday word, so an answer that only uses the word can count as a mention.`
+    : `"${name}" is short enough to stand for other things too, so an answer about something else can count as a mention.`;
   return aliases.length
-    ? `"${name}" is also an everyday word, so an answer that only uses the word can count as a mention. Your other names help, but a brand name that only you use counts most reliably.`
-    : `"${name}" is also an everyday word, so an answer that only uses the word can count as a mention. Use your full brand name, and add the other names people call you.`;
+    ? `${why} Your other names help, but a brand name that only you use counts most reliably.`
+    : `${why} Use your full brand name, and add the other names people call you.`;
 }
