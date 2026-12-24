@@ -27,6 +27,7 @@ import { latestReviewThemes } from "./review-themes.js";
 import { reportReviewThemes, reviewThemesHeadline } from "../../shared/review-themes.js";
 import { BROKEN_CONNECTIONS } from "./connection-alerts.js";
 import { deliverApiWebhooks } from "./webhooks.js";
+import { EMAIL_LOOK } from "../../shared/new-look-switch.js";
 
 export const CLIENT_RECIPIENT_LIMIT = 5;
 const SHARE_DAYS = 30;
@@ -103,7 +104,7 @@ export function buildClientReportEmail({
   aiTraffic = null,
   reviewThemes = null,
   summary = null,
-  look = ""
+  look = EMAIL_LOOK
 }) {
   const t = clientTranslator(language);
   const colon = clientColon(language);
@@ -287,7 +288,7 @@ export function summaryReviewMessage({
   reviewUrl,
   held = false,
   fallback = "send",
-  look = ""
+  look = EMAIL_LOOK
 }) {
   const who = clientName || host;
   const subject = held ? `Approve the report for ${who}` : `Review the client summary for ${who}`;
@@ -550,7 +551,15 @@ async function prepareClientReportEmails(env, { schedule, report, branding, host
   return { share, missingData, sender, brand, locale, aiVisibility, reviewThemes, aiTraffic };
 }
 
-export function clientReportFailedMessage({ clientName, host, failed, shareUrl, appOrigin, early = false, look = "" }) {
+export function clientReportFailedMessage({
+  clientName,
+  host,
+  failed,
+  shareUrl,
+  appOrigin,
+  early = false,
+  look = EMAIL_LOOK
+}) {
   const who = clientName || host;
   const subject = `Your report for ${who} didn’t reach ${failed.length === 1 ? failed[0] : `${failed.length} people`}`;
   const lead = early

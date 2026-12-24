@@ -10,7 +10,6 @@ import {
   executionContext,
   lazy,
   originOf,
-  paramRoute,
   route,
   textResponse,
   withAssetHeaders
@@ -98,14 +97,8 @@ const renderedFixture = lazy(load_audits, "renderedFixture");
 const load_large_crawls = () => import("./routes/large-crawls.js");
 const storeLargeCrawlFrontierChunk = lazy(load_large_crawls, "storeLargeCrawlFrontierChunk");
 
-const load_autopilot = () => import("./routes/autopilot.js");
-const autopilotSettings = lazy(load_autopilot, "autopilotSettings");
 const load_live_tools = () => import("./routes/live-tools.js");
 const runLiveTool = lazy(load_live_tools, "runLiveTool");
-const load_fan_out = () => import("./routes/fan-out.js");
-const runReportFanOut = lazy(load_fan_out, "runReportFanOut");
-const load_report_translation = () => import("./routes/report-translation.js");
-const runReportTranslation = lazy(load_report_translation, "runReportTranslation");
 const load_account = () => import("./routes/account.js");
 const account = {
   getAccountSummary: lazy(load_account, "getAccountSummary"),
@@ -119,18 +112,10 @@ const load_mcp_oauth = () => import("./routes/mcp-oauth.js");
 const mcpOAuth = {
   pendingAuthorize: lazy(load_mcp_oauth, "pendingAuthorize")
 };
-const load_repair_agent = () => import("./routes/repair-agent.js");
-const repairAgent = {
-  getRepairActionImplementationPack: lazy(load_repair_agent, "getRepairActionImplementationPack")
-};
 const load_shares = () => import("./routes/shares.js");
 const shares = {
-  revokeReportShare: lazy(load_shares, "revokeReportShare"),
   getReportDomainChallenge: lazy(load_shares, "getReportDomainChallenge")
 };
-
-const agentDeskRoutes = () => import("./routes/agent-desk.js");
-const agentDeskOwner = lazy(agentDeskRoutes, "agentDeskOwner");
 
 const TIMED_PATH = (pathname) => pathname === "/mcp" || API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
@@ -217,8 +202,10 @@ app.use("*", async (c, next) => {
       : text;
   const headers = new Headers(c.res.headers);
   headers.delete("content-length");
-  headers.set("cache-control", "private, no-cache");
-  headers.append("vary", "Cookie");
+  if (!preview.switchedOn || preview.cookie) {
+    headers.set("cache-control", "private, no-cache");
+    headers.append("vary", "Cookie");
+  }
   if (preview.cookie)
     headers.append("set-cookie", lookCookieHeader(preview.cookie, new URL(c.req.url).protocol === "https:"));
   const previewed = new Response(c.res.body ? html : null, {
@@ -436,27 +423,13 @@ for (const path of [
   app.use(path, requireFullReport);
 }
 
-app.delete("/api/report-shares/:id", route(shares.revokeReportShare));
 registerReportsCore(app);
 registerReportsContent(app);
 registerReportsAi(app);
-app.on(["GET", "POST", "DELETE"], "/api/reports/:id/agent-desk", route(agentDeskOwner));
 registerAgentDesk(app);
 registerVisitorSignals(app);
 registerReportsRank(app);
 registerPostPublish(app);
-app.post(
-  "/api/reports/:id/translations/:language",
-  route((request, env) => runReportTranslation(request, env))
-);
-app.post(
-  "/api/reports/:id/fan-out",
-  route((request, env) => runReportFanOut(request, env))
-);
-app.get(
-  "/api/reports/:id/repair-actions/:actionId/implementation.md",
-  route(repairAgent.getRepairActionImplementationPack)
-);
 
 registerMcp(app);
 
@@ -467,7 +440,6 @@ app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomain
 registerBadges(app);
 registerExtension(app);
 registerFixDelivery(app);
-app.on(["GET", "PUT"], "/api/reports/:id/autopilot", paramRoute(autopilotSettings));
 app.get("/og/card.png", async (c) => (await import("./routes/og-cards.js")).serveOgCard(c.req.raw, c.env, originOf(c)));
 registerSocial(app);
 

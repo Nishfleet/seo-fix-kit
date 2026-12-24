@@ -1,6 +1,7 @@
 import { emailButton, emailEyebrow, emailFootnote, emailHeading, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { dictionaryFor, localizeEmail, recipientLanguage, same } from "./email-language.js";
+import { EMAIL_LOOK } from "../../shared/new-look-switch.js";
 
 /** @param {string} sentence
  * @param {string} value
@@ -12,7 +13,7 @@ function strongIn(sentence, value, style = "font-weight:600") {
 }
 
 /** @param {{ ownerEmail: string, accessUrl: string, code: string, expiresMinutes: number, t?: (text: string) => string, look?: string }} options */
-export function accessLinkMessage({ ownerEmail, accessUrl, code, expiresMinutes, t = same, look = "" }) {
+export function accessLinkMessage({ ownerEmail, accessUrl, code, expiresMinutes, t = same, look = EMAIL_LOOK }) {
   const subject = t("Your sign-in link for SEO Fix Kit");
   const ask = t(`You asked to sign in to SEO Fix Kit as ${ownerEmail}. Open this link to sign in:`);
   const enter = t(`Or enter this code on the sign-in page: ${code}`);
@@ -58,7 +59,7 @@ export async function localizedAccessLinkMessage(env, options) {
   return {
     ...message,
     text: `${message.text}\n\n${english}`,
-    html: `${message.html}${emailText(english, { size: 14, tone: "muted", look: options.look })}`
+    html: `${message.html}${emailText(english, { size: 14, tone: "muted", look: options.look ?? EMAIL_LOOK })}`
   };
 }
 
