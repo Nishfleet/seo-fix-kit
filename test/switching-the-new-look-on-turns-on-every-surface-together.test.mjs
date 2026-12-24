@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { EMAIL_LOOK, NEW_LOOK_ON } from "../shared/new-look-switch.js";
 import { accessLinkMessage } from "../worker/lib/account-emails.js";
+import { emailLayout, emailText } from "../shared/email-layout.js";
 import { wantsDrawnSignIn } from "../worker/lib/beta-shell.js";
 import { homePage, signInPage } from "../server/prerender.mjs";
 import { NEW_LOOK_HEAD_SCRIPT, previewLook, withServerLook } from "../worker/lib/new-look.js";
@@ -57,7 +58,7 @@ test("once switched on, the pages drawn before the app loads are drawn in the ne
   assert.equal(wantsDrawnSignIn(request("/beta"), null), true);
 });
 
-test("emails take their look from the same switch", () => {
+test("every email, through the shared layout and its blocks, takes its look from the same switch", () => {
   assert.equal(EMAIL_LOOK, NEW_LOOK_ON ? "new" : "");
   const options = {
     ownerEmail: "dana@northlight.example",
@@ -66,6 +67,8 @@ test("emails take their look from the same switch", () => {
     expiresMinutes: 15
   };
   assert.equal(accessLinkMessage(options).html, accessLinkMessage({ ...options, look: EMAIL_LOOK }).html);
+  assert.equal(emailLayout({ body: "<p>Hi</p>" }), emailLayout({ body: "<p>Hi</p>", look: EMAIL_LOOK }));
+  assert.equal(emailText("Hi"), emailText("Hi", { look: EMAIL_LOOK }));
   assert.notEqual(
     accessLinkMessage({ ...options, look: "new" }).html,
     accessLinkMessage({ ...options, look: "" }).html
@@ -78,7 +81,12 @@ test("the app, the Worker and the emails all read the one switch, and nothing el
   for (const file of ["server/prerender.mjs", "src/entry-server.jsx"])
     assert.match(readFileSync(file, "utf8"), /from "\.\.\/shared\/new-look-switch\.js"/, file);
   assert.match(readFileSync("src/lib/new-look.js", "utf8"), /export const NEW_LOOK_ENABLED = NEW_LOOK_ON;/);
-  for (const file of ["worker/lib/account-emails.js", "worker/lib/audit-emails.js", "worker/lib/client-reports.js"]) {
+  for (const file of [
+    "shared/email-layout.js",
+    "worker/lib/account-emails.js",
+    "worker/lib/audit-emails.js",
+    "worker/lib/client-reports.js"
+  ]) {
     const source = readFileSync(file, "utf8");
     assert.doesNotMatch(source, /look = ""/, file);
     assert.match(source, /look = EMAIL_LOOK/, file);
