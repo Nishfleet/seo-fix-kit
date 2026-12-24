@@ -4,7 +4,7 @@ import { EarlyBird } from "../components/EarlyBird.jsx";
 import { Icon } from "../components/Icon.jsx";
 import { ProofField } from "../components/ProofField.jsx";
 import { SiteFooter, SiteHeader } from "../components/SiteChrome.jsx";
-import { readOrCreateFunnelKey, sendAccessBeacon } from "../lib/browser.js";
+import { pageStartedAt, readOrCreateFunnelKey, sendAccessBeacon } from "../lib/browser.js";
 import { usePaywallPlans } from "../lib/paywall.js";
 import { queryKeys } from "../lib/queries.js";
 import { fetchPublicPlans, postAccessRequest } from "../lib/public-requests.js";
@@ -468,7 +468,7 @@ export function AccessForm({ Sent = null } = {}) {
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
   const [codeEmail, setCodeEmail] = useState("");
-  const [formStartedAt] = useState(() => Date.now());
+  const [formStartedAt] = useState(pageStartedAt);
   const [funnelKey] = useState(() => readOrCreateFunnelKey());
   const [inputFired, setInputFired] = useState(false);
 

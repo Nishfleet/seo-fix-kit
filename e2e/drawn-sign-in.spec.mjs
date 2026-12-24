@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures.mjs";
+import { expect, signInLinkFor, test, uniqueEmail } from "./fixtures.mjs";
 
 test("signed-out /beta arrives with the sign-in form already in the page", async ({ request }) => {
   const html = await (await request.get("/beta")).text();
@@ -23,23 +23,63 @@ test("the app takes over the drawn form without a blank frame, keeping what was 
       if (root) window.__frames.push(root.querySelector("h1")?.textContent || "");
     }).observe(document, { childList: true, subtree: true });
   });
-  let loads = 0;
-  page.on("framenavigated", (frame) => frame === page.mainFrame() && (loads += 1));
   await page.goto("/beta", { waitUntil: "commit" });
   const email = page.locator("#beta-email");
   await expect(email).toBeVisible();
   await expect(page.locator("[data-prerendered]")).toHaveCount(1);
   await email.click();
   await email.pressSequentially("early@example.com");
-  await email.press("Enter");
-  await page.waitForTimeout(300);
-  expect(loads).toBe(1);
   release();
   await expect(page.locator("[data-prerendered]")).toHaveCount(0);
   await expect(email).toHaveValue("early@example.com");
   await expect(email).toBeFocused();
   const frames = await page.evaluate(() => window.__frames);
   expect(frames.filter((heading) => heading !== "Sign in to SEO Fix Kit")).toEqual([]);
+});
+
+test("a person who types into the drawn form while the app loads gets their sign-in email", async ({
+  page,
+  request
+}, testInfo) => {
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const address = uniqueEmail(testInfo, "early-typist");
+  await page.goto("/beta", { waitUntil: "commit" });
+  const email = page.locator("#beta-email");
+  await email.fill(address);
+  await page.waitForTimeout(1_500);
+  release();
+  await expect(page.locator("[data-prerendered]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  expect(await signInLinkFor(request, address)).toContain("access=");
+});
+
+test("pressing the button before the app has started still sends the sign-in link once it starts", async ({
+  page,
+  request
+}, testInfo) => {
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const address = uniqueEmail(testInfo, "early-click");
+  let loads = 0;
+  page.on("framenavigated", (frame) => frame === page.mainFrame() && (loads += 1));
+  await page.goto("/beta", { waitUntil: "commit" });
+  await page.locator("#beta-email").fill(address);
+  await page.waitForTimeout(1_300);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.waitForTimeout(300);
+  expect(loads, "the held press doesn't reload the page").toBe(1);
+  release();
+  await expect(page.locator("[data-prerendered]")).toHaveCount(0);
+  expect(await signInLinkFor(request, address)).toContain("access=");
 });
 
 test("a visit with a query string still gets the app-drawn page", async ({ request }) => {

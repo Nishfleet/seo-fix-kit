@@ -11,3 +11,9 @@ declare module "@tanstack/react-query" {
     defaultError: ApiError;
   }
 }
+
+declare global {
+  interface Window {
+    __sfkHeldSubmit?: boolean;
+  }
+}

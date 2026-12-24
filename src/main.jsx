@@ -38,8 +38,12 @@ function replacePrerendered(root) {
   const typed = root.querySelector("#beta-email")?.value.trim();
   const focused = root.contains(document.activeElement) ? document.activeElement.id : "";
   if (typed) storageSet(BETA_EMAIL_KEY, typed);
+  const held = Boolean(window.__sfkHeldSubmit);
+  delete window.__sfkHeldSubmit;
   flushSync(() => createRoot(root).render(app));
   if (focused) document.getElementById(focused)?.focus();
+  const form = document.getElementById("beta-email")?.closest("form");
+  if (held && typed && form) form.requestSubmit();
 }
 
 function start() {

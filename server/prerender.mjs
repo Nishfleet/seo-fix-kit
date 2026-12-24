@@ -9,9 +9,9 @@ const EMPTY_ROOT = '<div id="root"></div>';
 
 export const SIGN_IN_PAGE = "beta-signin.html";
 
-/** @description Hold back a form sent before the app has started, so pressing Enter in the prerendered sign-in form doesn't reload the page. The app's own handler runs once it has replaced the form. */
+/** @description Hold back a form sent before the app has started, so pressing Enter or the button in the prerendered sign-in form doesn't reload the page, and note it so the app sends it once it has replaced the form. */
 const HOLD_EARLY_SUBMIT =
-  '<script nonce="__SFK_NONCE__">document.addEventListener("submit",function(e){if(e.target.closest("[data-prerendered]"))e.preventDefault()},true)</script>';
+  '<script nonce="__SFK_NONCE__">document.addEventListener("submit",function(e){if(e.target.closest("[data-prerendered]")){e.preventDefault();window.__sfkHeldSubmit=true}},true)</script>';
 
 /** @param {string} template the built index.html, before the homepage fills its #root
  * @param {string} html the sign-in form's markup
