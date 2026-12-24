@@ -16,9 +16,9 @@ const AD_SCRIPTS =
 const tidy = (value, max = 80) =>
   String(value || "")
     .replace(/<[^>]*>/g, " ")
-    .replace(/&amp;/g, "&")
     .replace(/&#0?39;|&apos;|&rsquo;/g, "'")
-    .replace(/&[a-z]+;|&#\d+;/gi, " ")
+    .replace(/&(?!amp;)[a-z]+;|&#\d+;/gi, " ")
+    .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
@@ -85,7 +85,8 @@ function affiliateLinks(html, pageUrl) {
     const external = host !== own;
     if (AFFILIATE_HOSTS.test(host)) count += 1;
     else if (external && AFFILIATE_QUERY.test(url.search)) count += 1;
-    else if (external && host.endsWith("amazon.com") && url.searchParams.has("tag")) count += 1;
+    else if (external && (host === "amazon.com" || host.endsWith(".amazon.com")) && url.searchParams.has("tag"))
+      count += 1;
     else if (!external && AFFILIATE_PATH.test(url.pathname)) count += 1;
   }
   return count;
