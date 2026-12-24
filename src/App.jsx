@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
 import { useLocation, useNavigationType } from "./lib/router-hooks.js";
 import { reportIdFromPath } from "./lib/browser.js";
-import { useNewLook } from "./lib/new-look.js";
+import { NEW_LOOK_ENABLED, useNewLook } from "./lib/new-look.js";
 import { WaitlistPage } from "./pages/LandingPage.jsx";
 import { StartupFallback, StartupGuard } from "./components/StartupGuard.jsx";
 import { loadBetaApp, loadedBetaApp } from "./lib/workspace-loader.js";
@@ -9,13 +9,14 @@ import { loadBetaApp, loadedBetaApp } from "./lib/workspace-loader.js";
 const NewHomePage = lazy(() =>
   import("./pages/home/NewHomePage.jsx").then(
     (module) => {
+      if (typeof document === "undefined") return { default: module.NewHomePage };
       const root = document.documentElement;
       if (root.dataset.boot === "old") return { default: WaitlistPage };
       root.dataset.home = "new";
       return { default: module.NewHomePage };
     },
     () => {
-      document.documentElement.dataset.boot = "old";
+      if (typeof document !== "undefined") document.documentElement.dataset.boot = "old";
       return { default: WaitlistPage };
     }
   )
@@ -51,7 +52,7 @@ function PublicHome() {
   const hydrated = useSyncExternalStore(
     noSubscription,
     () => true,
-    () => false
+    () => NEW_LOOK_ENABLED
   );
   if (!newLook || !hydrated) return <WaitlistPage />;
   return (

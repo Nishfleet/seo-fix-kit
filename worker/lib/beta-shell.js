@@ -1,6 +1,5 @@
 import { escapeHtml } from "../../shared/html.js";
 import { nonceContentSecurityPolicy, SCRIPT_NONCE_PLACEHOLDER } from "./http.js";
-import { NEW_LOOK_ON } from "../../shared/new-look-switch.js";
 
 const SESSION_COOKIES = /(?:^|;\s*)(?:sfk_beta_session|__Host-sfk_session)=[^;]/;
 export const SUMMARY_ELEMENT_ID = "sfk-account-summary";
@@ -25,10 +24,9 @@ export function isSignedOutShell(request) {
 const LOOK_COOKIE = /(?:^|;\s*)sfk_look=new(?:;|$)/;
 
 /** @description Whether to send the page with the sign-in form already drawn (see server/prerender.mjs): a signed-out visit to plain /beta in the current look. A query string, a pending app connection or the new-look preview can change the form, so those get the empty shell and the app draws it. */
-export function wantsDrawnSignIn(request, connectingApp, on = NEW_LOOK_ON) {
+export function wantsDrawnSignIn(request, connectingApp) {
   const url = new URL(request.url);
   return (
-    !on &&
     url.pathname === "/beta" &&
     !url.search &&
     connectingApp === null &&
