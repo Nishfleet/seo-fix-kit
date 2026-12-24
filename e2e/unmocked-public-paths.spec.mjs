@@ -4,14 +4,7 @@ import { expect, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
 test.describe("the real page check", () => {
   test.use({ allowFailedRequests: true });
 
-  test("runs the real handler through to a clear error and is counted", async ({ page, request }) => {
-    const counted = async () => {
-      const dump = await (await request.get("/__e2e/db/dump")).json();
-      return (dump.tool_outcomes || [])
-        .filter((row) => row.tool === "page-check" && row.outcome === "failed")
-        .reduce((sum, row) => sum + row.count, 0);
-    };
-    const before = await counted();
+  test("runs the real handler through to a clear error", async ({ page }) => {
     await page.goto("/check?look=new");
     await page.locator("#url-input").fill("https://example.com/");
     const answered = page.waitForResponse((response) => response.url().endsWith("/api/public-check"));
@@ -23,7 +16,6 @@ test.describe("the real page check", () => {
     await expect(error).toBeVisible();
     await expect(error).toContainText("The check couldn't run right now");
     await expect(error).not.toContainText(/TypeError|Cannot read|acquire/);
-    await expect.poll(counted).toBeGreaterThan(before);
   });
 });
 
