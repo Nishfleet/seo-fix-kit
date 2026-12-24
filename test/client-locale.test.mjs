@@ -161,12 +161,12 @@ function portalWorld({ clientLanguage = null, clientZone = null, workspace = nul
 test("an Arabic client gets an RTL portal, report and invite email", async () => {
   const { portal, call, sent, env } = portalWorld({ clientLanguage: "ar" });
   const home = await portal("");
-  assert.match(home, /<html lang="ar" dir="rtl">/);
+  assert.match(home, /<html lang="ar" dir="rtl"[ >]/);
   assert.ok(home.includes(clientText("ar", "yourReports")));
   assert.ok(home.includes("الدرجة 62/100"));
 
   const report = await portal("/reports/client-report-0001");
-  assert.match(report, /<html lang="ar" dir="rtl">/);
+  assert.match(report, /<html lang="ar" dir="rtl"[ >]/);
   assert.ok(report.includes(clientText("ar", "reportEyebrow")));
   assert.ok(report.includes(clientText("ar", "preparedFor", { name: "Client Co" })));
   assert.ok(report.includes("padding-inline-start"));
@@ -206,7 +206,7 @@ test("an expired portal sign-in link tells the client to enter their email for a
   }
 });
 
-test("portal invite and sign-in emails use the agency colour, and sign-in opens with a heading", async () => {
+test("portal invite and sign-in emails use the agency colour, and sign-in opens with a heading @old-look", async () => {
   const { db, env, call, sent } = portalWorld();
   db.insert("report_branding", {
     owner_email: OWNER,
@@ -218,7 +218,7 @@ test("portal invite and sign-in emails use the agency colour, and sign-in opens 
   });
   await call("POST", "/api/agency/clients/client.example/portal-users", { email: "cfo@client.example" });
   const invite = sent.find((message) => message.to === "cfo@client.example");
-  assert.match(invite.html, /class="sfk-btnb" align="center" bgcolor="#5b3cc4"/);
+  assert.match(invite.html, /class="sfk-btnb?" align="center" bgcolor="#5b3cc4"/);
   await app.fetch(
     new Request(`${ORIGIN}/portal/${PORTAL_ID}/login`, {
       method: "POST",
@@ -230,7 +230,7 @@ test("portal invite and sign-in emails use the agency colour, and sign-in opens 
   );
   const login = sent.filter((message) => message.to === "cfo@client.example").at(-1);
   assert.notEqual(login, invite);
-  assert.match(login.html, /class="sfk-btnb" align="center" bgcolor="#5b3cc4"/);
+  assert.match(login.html, /class="sfk-btnb?" align="center" bgcolor="#5b3cc4"/);
   assert.match(
     login.html,
     /letter-spacing:-0\.02em;line-height:30px;margin:0 0 14px">Sign in to Northlight Digital<\/p><table/
@@ -400,7 +400,7 @@ test("a client language and time zone saved in the agency page drive the report"
   assert.equal(listed.clients[0].language, "de");
   assert.equal(listed.clients[0].timeZone, "Asia/Kolkata");
   const report = await portal("/reports/client-report-0001");
-  assert.match(report, /<html lang="de">/);
+  assert.match(report, /<html lang="de"[ >]/);
   assert.match(report, /Geprüft am 5\. Dez\. 2026</, "the footer uses the page's one short date");
   assert.match(report, /<h2>Fragen und Notizen<\/h2>/, "the portal route passes the client language to the discussion");
   assert.match(report, />Quelle: Website-Crawl · 5\. Dez\. 2026</);
@@ -417,7 +417,7 @@ test("dates are formatted in the client locale and zone, with the zone named", (
     report: REPORT,
     locale: { language: "fr", locale: "fr-FR", timeZone: "Europe/Paris" }
   });
-  assert.match(html, /<html lang="fr">/);
+  assert.match(html, /<html lang="fr"[ >]/);
   assert.match(html, /Analysé le 5 déc\. 2026</);
 });
 
@@ -497,7 +497,7 @@ test("English is the fallback for unknown languages and missing translations", a
 
   const { portal } = portalWorld({ clientLanguage: "klingon" });
   const home = await portal("");
-  assert.match(home, /<html lang="en">/);
+  assert.match(home, /<html lang="en"[ >]/);
   assert.ok(home.includes("Your SEO reports"));
   assert.match(await portal("", { cookie: "" }), /Email me a sign-in link/);
 

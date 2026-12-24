@@ -24,7 +24,7 @@ for (const path of ROOT_PUBLIC_PATHS) {
 }
 
 test.describe("homepage", () => {
-  test("ships its content in the HTML, so it reads without JavaScript", async ({ request, browser }) => {
+  test("ships its content in the HTML, so it reads without JavaScript @old-look", async ({ request, browser }) => {
     const html = await (await request.get("/")).text();
     expect(html).toContain("Can Google and AI answers read your site?");
     expect(html).toContain("What does the Fix Pack include?");
@@ -59,7 +59,7 @@ test.describe("homepage", () => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   });
 
-  test("the product tour switches between real screens", async ({ page }) => {
+  test("the product tour switches between real screens @old-look", async ({ page }) => {
     await page.goto("/");
     const tabs = page.getByRole("tablist", { name: "Product screens" });
     const panel = page.getByRole("tabpanel");
@@ -379,7 +379,7 @@ test.describe("sample report", () => {
 });
 
 test.describe("404", () => {
-  test("an unknown address answers 404 with a way back", async ({ page }) => {
+  test("an unknown address answers 404 with a way back @old-look", async ({ page }) => {
     const response = await page.goto("/this-page-does-not-exist");
     expect(response.status()).toBe(404);
     await expect(page.getByRole("heading", { level: 1, name: "Nothing to fix here." })).toBeVisible();
@@ -392,7 +392,7 @@ test.describe("404", () => {
 });
 
 test.describe("new public look", () => {
-  test("visitors and crawlers keep today's homepage", async ({ page, request }) => {
+  test("visitors and crawlers keep today's homepage @old-look", async ({ page, request }) => {
     const html = await (await request.get("/")).text();
     expect(html).toContain("Can Google and AI answers read your site?");
     await page.goto("/");
@@ -400,7 +400,9 @@ test.describe("new public look", () => {
     await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
   });
 
-  test("the preview shows the new homepage, kept out of search, until it is switched off", async ({ page }) => {
+  test("the preview shows the new homepage, kept out of search, until it is switched off @old-look", async ({
+    page
+  }) => {
     await page.goto("/?look=new");
     await expect(
       page.getByRole("heading", {
@@ -428,7 +430,7 @@ test.describe("new public look", () => {
     await expect(page.locator("html")).not.toHaveAttribute("data-look", "new");
   });
 
-  test("server pages load the new look only in the preview", async ({ page }) => {
+  test("server pages load the new look only in the preview @old-look", async ({ page }) => {
     await page.goto("/pricing");
     await expect(page.locator("html")).not.toHaveAttribute("data-look", "new");
     await expect(page.locator('link[href="/new-look-site.css"]')).toHaveCount(0);
@@ -850,7 +852,7 @@ test.describe("new public look", () => {
     await expect(page.locator(".check-example thead th").first()).toHaveText("What was checked");
   });
 
-  test("a comparison preview lists each tool's strengths side by side", async ({ page }) => {
+  test("a comparison preview lists each tool's strengths side by side @old-look", async ({ page }) => {
     await page.goto("/vs/screaming-frog?look=new");
     const lists = page.locator(".vs-strengths > div");
     await expect(lists).toHaveCount(2);
@@ -861,7 +863,7 @@ test.describe("new public look", () => {
     await expect(page.locator("table.view-compare tbody tr")).toHaveCount(8);
   });
 
-  test("the sample report opens on its score path in the preview and keeps the score maths folded", async ({
+  test("the sample report opens on its score path in the preview and keeps the score maths folded @old-look", async ({
     page
   }) => {
     await page.goto("/demo");
@@ -1226,7 +1228,7 @@ test.describe("new public look", () => {
     await expect(page.locator("#site-nav .nav-cta")).toBeHidden();
   });
 
-  test("the preview stylesheet is written into the page, so it blocks the first paint and pages don't jump", async ({
+  test("the preview stylesheet is written into the page, so it blocks the first paint and pages don't jump @old-look", async ({
     request
   }) => {
     const html = await (await request.get("/support")).text();
@@ -1946,7 +1948,7 @@ test.describe("new public look", () => {
   test.describe("round 15", () => {
     test.use({ allowFailedRequests: true });
 
-    test("the home page shows the server-rendered page if its script can't load", async ({ page }) => {
+    test("the home page shows the server-rendered page if its script can't load @old-look", async ({ page }) => {
       await page.route(/\/assets\/.*\.js$/, (route) => route.abort());
       await page.goto("/?look=new");
       await expect(page.locator("html")).not.toHaveAttribute("data-boot", "new");
@@ -2072,7 +2074,9 @@ test.describe("new public look", () => {
   test.describe("round 16", () => {
     test.use({ allowFailedRequests: true });
 
-    test("once the home page falls back to the old page, a late script doesn't swap it out", async ({ page }) => {
+    test("once the home page falls back to the old page, a late script doesn't swap it out @old-look", async ({
+      page
+    }) => {
       let release;
       const held = new Promise((resolve) => (release = resolve));
       await page.route(/\/assets\/NewHomePage-[^/]*\.js$/, async (route) => {
@@ -2231,7 +2235,7 @@ test.describe("new public look", () => {
   test.describe("slow first loads", () => {
     test.use({ allowFailedRequests: true });
 
-    test("a home page that fell back on a slow load keeps its look, the typed address and focus when the script arrives", async ({
+    test("a home page that fell back on a slow load keeps its look, the typed address and focus when the script arrives @old-look", async ({
       page
     }) => {
       let release;
@@ -2397,7 +2401,9 @@ test.describe("new public look", () => {
     for (const height of heights) expect(height).toBeGreaterThanOrEqual(40);
   });
 
-  test("the home headline paints without a fade, and the home code starts with the main bundle", async ({ page }) => {
+  test("the home headline paints without a fade, and the home code starts with the main bundle @old-look", async ({
+    page
+  }) => {
     await page.goto("/?look=new");
     const title = page.locator("h1.home-title");
     await expect(title).toBeVisible();

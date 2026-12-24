@@ -1,3 +1,4 @@
+import { listOwnerPitchHint } from "./list-page-owner.js";
 import { cleanPromptTags, promptSegments } from "./ai-prompt-tags.js";
 import { cleanLocal } from "./ai-visibility-local.js";
 import { recommendationStrength, recommendationSummary } from "./ai-recommendation.js";
@@ -448,8 +449,17 @@ export function aiVisibilityRecommendations(summary, site) {
       kind: "list_climb",
       title: `Move up on “${page.title || page.host}”`,
       detail: page.spotsNumbered
-        ? `This list puts ${brand} at #${page.yourSpot} and ${top.name} at #${top.spot}, and AI answers cited it for ${page.questions || 1} of your questions. Send its writer something new to judge by: current prices, a test login, or a number only you have.`
-        : `This list names ${top.name} before ${brand}, and AI answers cited it for ${page.questions || 1} of your questions. Send its writer something new to judge by: current prices, a test login, or a number only you have.`,
+        ? `This list puts ${brand} at #${page.yourSpot} and ${top.name} at #${top.spot}, and AI answers cited it for ${page.questions || 1} of your questions. Send its writer something new to judge by: current prices, a test login, or a number only you have.${listOwnerPitchHint(page)}`
+        : `This list names ${top.name} before ${brand}, and AI answers cited it for ${page.questions || 1} of your questions. Send its writer something new to judge by: current prices, a test login, or a number only you have.${listOwnerPitchHint(page)}`,
+      url: page.url
+    });
+  }
+  for (const page of (summary.listPages || []).filter((row) => row.oldPrice).slice(0, 2)) {
+    const money = (amounts) => amounts.map((amount) => amount.toLocaleString("en-US")).join(", ");
+    items.push({
+      kind: "list_price",
+      title: `“${page.title || page.host}” shows an old price for ${brand}`,
+      detail: `This list, which AI answers cite, gives ${money(page.oldPrice.stated)} next to ${brand}, but your own facts list ${money(page.oldPrice.current)}. Answers repeat what the pages they cite say, so ask its writer to update the price, and send the pricing page link.`,
       url: page.url
     });
   }
@@ -457,7 +467,7 @@ export function aiVisibilityRecommendations(summary, site) {
     items.push({
       kind: "list_gap",
       title: `Get added to “${page.title || page.host}”`,
-      detail: `AI answers cited this list ${page.count} time${page.count === 1 ? "" : "s"} and it leaves ${brand} out${page.rivals?.length ? ` while naming ${page.rivals.join(", ")}` : ""}. It is in your link opportunities: ask the author to review ${brand} for the next update.`,
+      detail: `AI answers cited this list ${page.count} time${page.count === 1 ? "" : "s"} and it leaves ${brand} out${page.rivals?.length ? ` while naming ${page.rivals.join(", ")}` : ""}. It is in your link opportunities: ask the author to review ${brand} for the next update.${listOwnerPitchHint(page)}`,
       url: page.url
     });
   }

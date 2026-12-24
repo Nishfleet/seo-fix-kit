@@ -26,6 +26,9 @@ import { signed } from "../../shared/text.js";
 import { reportServedError } from "../../shared/served-error.js";
 import { dictionaryFor, localizeEmail, same } from "./email-language.js";
 import { EMAIL_LOOK } from "../../shared/new-look-switch.js";
+import { siteKey } from "../../shared/chart-notes.js";
+import { whatMoved } from "../../shared/what-moved.js";
+import { siteNotes } from "./site-notes.js";
 
 const SEVERITY_RANK = { critical: 0, warning: 1, notice: 2 };
 const { ink: INK, muted: MUTED, accent: GOOD, bad: BAD, line: LINE, tint: TINT } = EMAIL_COLORS;
@@ -348,6 +351,7 @@ function buildAuditEmail({
   locked,
   overdueCount = 0,
   regional = {},
+  moved = [],
   t = same,
   look = EMAIL_LOOK
 }) {
@@ -468,7 +472,8 @@ function buildAuditEmail({
   const lists = [
     [t("Critical changes since last check"), criticalLines, "bad", "!"],
     [t("Fixed since last check"), fixedTitles, "accent", "✓"],
-    [t("New since last check"), newTitles, "bad", "!"]
+    [t("New since last check"), newTitles, "bad", "!"],
+    [t("What moved in Google this week"), moved, "accent", "•"]
   ];
 
   const fixBlock = fixes.length
@@ -656,6 +661,33 @@ function newLookAuditHtml({
   ].join("");
 }
 
+const MOVED_HISTORY_DAYS = 21;
+
+/** @description Search Console clicks for the site from stored history, with fixes, notes and Google updates, turned
+ * into a few "what moved and what probably caused it" lines. Empty when Search Console isn't connected or anything fails.
+ * @param {any} env @param {string} ownerEmail @param {string} host */
+async function weeklyMoved(env, ownerEmail, host) {
+  try {
+    const sites = await env.WAITLIST_DB.prepare(
+      `SELECT DISTINCT site FROM search_history WHERE owner_email = ? AND site LIKE ? LIMIT 20`
+    )
+      .bind(ownerEmail, `%${host.replace(/^www\./, "")}%`)
+      .all();
+    const site = (sites.results || []).map((row) => row.site).find((value) => siteKey(value) === siteKey(host));
+    if (!site) return [];
+    const rows = await env.WAITLIST_DB.prepare(
+      `SELECT day, clicks FROM search_history WHERE owner_email = ? AND site = ? ORDER BY day DESC LIMIT ?`
+    )
+      .bind(ownerEmail, site, MOVED_HISTORY_DAYS)
+      .all();
+    const notes = await siteNotes(env, ownerEmail, siteKey(host)).catch(() => []);
+    return whatMoved({ days: rows.results || [], notes, today: new Date().toISOString().slice(0, 10) });
+  } catch (error) {
+    console.error("Weekly what-moved lines failed", error);
+    return [];
+  }
+}
+
 async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrigin }) {
   try {
     if (!env.EMAIL || !emailSender(env)) return { sent: false, reason: "email-not-configured" };
@@ -670,9 +702,24 @@ async function sendAuditCompletedEmail(env, { job, report, autoSchedule, appOrig
       ? await overdueFixCount(env, job.owner_email, reportHost(report, job), zonedDay(new Date(), regional.timeZone))
       : 0;
     const language = regional.language || "en";
+    const moved =
+      job.schedule_id && !locked && language === "en"
+        ? await weeklyMoved(env, job.owner_email, reportHost(report, job))
+        : [];
     const message = await localizeEmail(
       (t) =>
-        buildAuditEmail({ report, job, autoSchedule, appOrigin, unsubscribeUrl, locked, overdueCount, regional, t }),
+        buildAuditEmail({
+          report,
+          job,
+          autoSchedule,
+          appOrigin,
+          unsubscribeUrl,
+          locked,
+          overdueCount,
+          regional,
+          moved,
+          t
+        }),
       await dictionaryFor(env, language),
       language,
       regional.locale

@@ -222,7 +222,7 @@ test("a paragraph of three or more links split by dots keeps each dot with the l
   assert.ok(html.includes(`<p><a href="/a">a</a> · <a href="/b">b</a></p>`));
 });
 
-test("the preview header carries the check-a-page link in the menu, on pages the script still reshapes too", async () => {
+test("the preview header carries the check-a-page link in the menu, on pages the script still reshapes too @old-look", async () => {
   for (const path of ["/pricing", "/security", "/docs/first-audit", "/docs/api"]) {
     const html = await preview(path);
     assert.match(html, /<a href="https:\/\/seofixkit\.com\/check" class="nav-cta">Check a page<\/a><\/nav>/, path);
@@ -460,7 +460,7 @@ test("a preview integration page lists the other integrations in its group as ro
   assert.match(integrationHtml(ORIGIN, "github"), /<div class="growth-grid">/);
 });
 
-test("the preview sends pricing, tools and integration pages in their final shape and other visitors get today's pages", async () => {
+test("the preview sends pricing, tools and integration pages in their final shape and other visitors get today's pages @old-look", async () => {
   for (const path of ["/pricing", "/tools", "/integrations", "/integrations/github"]) {
     const html = await preview(path);
     assert.match(html, /<html data-look="new" data-look-final/, path);
@@ -495,7 +495,7 @@ test("preview pricing leaves out rows that no plan on the page has, and the plan
   );
 });
 
-test("a live tool in the preview starts empty with an example address as its hint and is sent finished", async () => {
+test("a live tool in the preview starts empty with an example address as its hint and is sent finished @old-look", async () => {
   for (const tool of FREE_TOOLS) {
     const html = await preview(`/tools/${tool.slug}`);
     assert.match(html, /<html data-look="new" data-look-final/, tool.slug);
@@ -517,7 +517,7 @@ test("a live tool in the preview starts empty with an example address as its hin
   }
 });
 
-test("the not-found page in the preview is sent finished", async () => {
+test("the not-found page in the preview is sent finished @old-look", async () => {
   const response = await get("/no-such-page", "sfk_look=new");
   assert.equal(response.status, 404);
   assert.match(await response.text(), /<html data-look="new" data-look-final lang="en">/);
@@ -526,7 +526,7 @@ test("the not-found page in the preview is sent finished", async () => {
   else assert.doesNotMatch(plain, /data-look/);
 });
 
-test("the glossary and the check catalogue in the preview arrive with a search box over filterable rows", async () => {
+test("the glossary and the check catalogue in the preview arrive with a search box over filterable rows @old-look", async () => {
   for (const [path, label, group] of [
     ["/glossary", "Find a term", /<section class="growth-section" aria-labelledby="g-crawl" data-filter-group>/],
     ["/checks", "Find a check", /<details class="check-area" id="[^"]+" data-filter-group>/]
@@ -557,7 +557,7 @@ test("code blocks on preview pages can be reached by keyboard and carry a name t
   );
 });
 
-test("the home page is booted in the new look for a visitor with only the preview cookie, and others get it as before", async () => {
+test("the home page is booted in the new look for a visitor with only the preview cookie, and others get it as before @old-look", async () => {
   const shell = '<!doctype html><html lang="en"><head></head><body><div id="root"></div></body></html>';
   const home = (cookie) =>
     app.fetch(
@@ -625,7 +625,7 @@ test("the preview changelog lists each change of the week once, and every day ke
   for (const entry of CHANGELOG) assert.ok(ids.includes(entry.date), entry.date);
 });
 
-test("the skip link in the preview lands focus inside the page, and other visitors get today's markup", async () => {
+test("the skip link in the preview lands focus inside the page, and other visitors get today's markup @old-look", async () => {
   assert.match(await preview("/pricing"), /<main tabindex="-1" class="hero-light" id="main">/);
   assert.match(
     await forOthers("/pricing"),

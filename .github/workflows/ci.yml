@@ -92,8 +92,10 @@ jobs:
 
   e2e:
     # Playwright 1.60 has no browser for ubuntu-latest (26.04), run 41306471560.
+    # The full suite runs in the merge queue, on the exact tree that will land, and not on each pull request push:
+    # runners are the bottleneck, and a pull request already repeats its own new or changed tests in e2e-changed.
     needs: [queue-passed]
-    if: ${{ !cancelled() && needs.queue-passed.outputs.tested != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.queue-passed.outputs.tested != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -218,15 +220,19 @@ jobs:
     steps:
       - name: Every gate passed
         env:
-          RESULTS: ${{ needs.static.result }} ${{ needs.unit.result }} ${{ needs.e2e.result }} ${{ needs.perf.result }}
+          RESULTS: ${{ needs.static.result }} ${{ needs.unit.result }} ${{ needs.perf.result }}
           CHANGED: ${{ needs.e2e-changed.result }}
           QUEUE_PASSED: ${{ needs.queue-passed.outputs.tested }}
+          E2E: ${{ needs.e2e.result }}
+          EVENT: ${{ github.event_name }}
         run: |
-          echo "static unit e2e perf: $RESULTS; changed e2e tests repeated: $CHANGED; merge queue passed this commit: ${QUEUE_PASSED:-n/a}"
+          echo "static unit perf: $RESULTS; full e2e: $E2E; changed e2e tests repeated: $CHANGED; merge queue passed this commit: ${QUEUE_PASSED:-n/a}"
           # On main, gates skipped because the merge queue already passed this exact commit count as passed.
           for r in $RESULTS; do
             [ "$r" = success ] || { [ "$QUEUE_PASSED" = true ] && [ "$r" = skipped ]; } || { echo "::error::a gate did not pass ($r)"; exit 1; }
           done
+          # The full e2e suite runs in the merge queue and on main, not on pull requests.
+          [ "$E2E" = success ] || { [ "$E2E" = skipped ] && { [ "$QUEUE_PASSED" = true ] || [ "$EVENT" = pull_request ]; }; } || { echo "::error::the e2e suite did not pass ($E2E)"; exit 1; }
           # The repeat run is for pull requests only; the merge queue and main skip it.
           [ "$CHANGED" = success ] || [ "$CHANGED" = skipped ] || { echo "::error::a changed e2e test failed when repeated ($CHANGED)"; exit 1; }
 

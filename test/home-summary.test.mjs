@@ -5,6 +5,7 @@ import {
   fallingSites,
   fixNextFrom,
   homeTitle,
+  lastCheckFigure,
   nextCheckLine,
   periodPhrase,
   scoreSeries,
@@ -226,4 +227,17 @@ test("the period never claims more weeks than the checks behind it", () => {
   assert.equal(periodPhrase(twelveWeeks, 4, dayOf), "over 4 weeks");
   assert.equal(periodPhrase([{ at: NOW - 364 * 86400000 }, { at: NOW }], 52, dayOf), "over the year");
   assert.equal(periodPhrase([{ at: NOW }], 12, dayOf), "");
+});
+
+test("a figure that did not move since the last check reads Same as the last check with no change beside it", () => {
+  assert.deepEqual(lastCheckFigure(0, { first: "problems", since: "problems, since the last check" }), {
+    change: "",
+    note: "Same as the last check"
+  });
+  assert.deepEqual(lastCheckFigure(3, { first: "problems", since: "problems, since the last check" }), {
+    change: "+3",
+    note: "problems, since the last check"
+  });
+  assert.deepEqual(lastCheckFigure(-4, { first: "first check" }), { change: "−4", note: "since the last check" });
+  assert.deepEqual(lastCheckFigure(null, { first: "first check" }), { change: "", note: "first check" });
 });

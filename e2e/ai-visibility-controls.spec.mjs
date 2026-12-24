@@ -195,3 +195,38 @@ test("AI visibility: a check that asked each question once says so and offers th
   const drawer = page.getByRole("dialog", { name: "Questions and settings" });
   await expect(drawer.getByLabel("Times to ask each question per check")).toBeVisible();
 });
+
+test("AI visibility: settings show the question mix and pull questions out of pasted notes", async ({
+  page,
+  request
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-question-mix");
+  await page.getByRole("button", { name: "Add questions" }).click();
+  const settings = page.getByRole("dialog", { name: "Questions and settings" });
+  const questions = settings.getByLabel(/Questions to ask/);
+  await questions.fill("best trail running shoes\ntop trail shoes for beginners");
+  await expect(settings.getByTestId("question-mix")).toContainText("2 category, 0 problem, 0 comparison, 0 brand");
+  await expect(settings.getByTestId("question-mix")).toContainText("Biggest gap: 4 more problem questions");
+  await settings.getByRole("button", { name: "Find questions in call notes, tickets or reviews" }).click();
+  await settings
+    .getByLabel("Paste sales-call notes, support tickets or reviews")
+    .fill("Customer: Do these shoes work on wet rock?\nThanks for the call.");
+  await settings.getByRole("button", { name: "Find questions", exact: true }).click();
+  const found = settings.getByRole("list", { name: "Questions from your notes" });
+  await expect(found).toContainText("Do these shoes work on wet rock?");
+  await found.getByRole("button", { name: "Add" }).click();
+  await expect(questions).toHaveValue(/Do these shoes work on wet rock\?/);
+});
+
+test("AI visibility: settings show what the questions cost from the data allowance before saving", async ({
+  page,
+  request
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-allowance-line");
+  await page.getByRole("button", { name: "Add questions" }).click();
+  const settings = page.getByRole("dialog", { name: "Questions and settings" });
+  await settings.getByLabel(/Questions to ask/).fill("best trail running shoes\ntop trail shoes for beginners");
+  const line = settings.getByTestId("allowance-line");
+  await expect(line).toContainText(/These settings ask about \d+ answers a check, about \$\d+\.\d\d a month/);
+  await expect(line).toContainText(/monthly allowance, which covers about \d+ sites? set up like this/);
+});

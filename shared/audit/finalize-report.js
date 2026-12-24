@@ -1,7 +1,7 @@
 import { scoreBreakdown, scoreFindings } from "../fix-patterns.js";
 import { labelPlatformLimits } from "../platform-limits.js";
 import { projectedScore, withScoreGains } from "../score-gains.js";
-import { rankRepairPlanBySearchValue } from "../search-data.js";
+import { rankRepairPlanByBuyingPages, rankRepairPlanBySearchValue } from "../search-data.js";
 import { severityRank } from "../text.js";
 import { isBrokenResource, pathLabel } from "./page-helpers.js";
 
@@ -31,8 +31,8 @@ export function scoreReport(report, findings, { pages, startUrl, maxPages, extra
  */
 export function finalizeReport(report, findings, context) {
   scoreReport(report, findings, context);
-  report.repairPlan = rankRepairPlanBySearchValue(
-    withScoreGains(report.repairPlan, findings),
+  report.repairPlan = rankRepairPlanByBuyingPages(
+    rankRepairPlanBySearchValue(withScoreGains(report.repairPlan, findings), report.searchPerformance),
     report.searchPerformance
   );
   Object.assign(report, labelPlatformLimits(report));

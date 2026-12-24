@@ -151,7 +151,7 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div className="rl-scroll" onKeyDown={(event) => moveFocus(event, scope)} ref={scope}>
-      <table className="nl-table rl-table">
+      <table aria-label="Reports" className="nl-table rl-table">
         <thead>
           <tr>
             <th className="rl-site-col" scope="col">
