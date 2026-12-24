@@ -1,21 +1,17 @@
 /** @description The audit engine itself: createAuditEngine crawls, renders and inspects a site, then hands the facts to the rule families and finalizeReport. shared/audit-engine.js is its public entry point. */
-import { aBotCheck, BOT_CHALLENGE, isChallenged, looksLikeChallenge, wallFingerprint } from "../bot-walls.js";
 import { ownRobotsTxt } from "../ai-access-policy.js";
 import { presenceFindings } from "../presence-rules.js";
 import { skillpackFindings } from "../skillpack-rules.js";
-import { browserLaunchError } from "../failure-modes.js";
-import { carouselFacts, carouselFindings } from "../carousel-rules.js";
+import { carouselFindings } from "../carousel-rules.js";
 import { regionFindings } from "../region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "../cache-scroll-rules.js";
-import { emailObfuscationFindings, isEmailProtectionUrl } from "../cloudflare-rules.js";
+import { emailObfuscationFindings } from "../cloudflare-rules.js";
 import { buildPageSerpInsights } from "../serp-insights.js";
 import { SCORING_METHOD } from "../fix-patterns.js";
-import { stripRawTextBlocks } from "../html.js";
 import { normalizeUrl, publicAuditUrlStatus } from "../audit-basics.js";
 import { RULES_VERSION, stampRuleIds } from "../rule-ids.js";
 import { rootSitemap } from "../root-sitemap.js";
 import { buildAiAnswerReadiness } from "../ai-answer-readiness.js";
-import { articleMeta, entityAliases, entityNames, schemaNodes } from "../aeo-signals.js";
 import { buildBacklinkAudit } from "../backlink-audit.js";
 import { buildCompetitorBenchmark } from "../competitor-benchmark.js";
 import { crawlDepthSummary, normalizeCrawlLimit } from "../crawl-depth.js";
@@ -41,7 +37,7 @@ import { searchOpportunityRepairs, unseenCrawledPages } from "../search-opportun
 import { buildGeoReadinessAudit } from "../geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "../google-listing-rules.js";
 import { multiLocationAudit, storeLocatorFindings, uncrawledLocationUrls, urlKey } from "../multi-location.js";
-import { buildLocalDepth, localBusinessSchema, reviewGatingFindings, serviceAreaFindings } from "../local-depth.js";
+import { buildLocalDepth, reviewGatingFindings, serviceAreaFindings } from "../local-depth.js";
 import { reviewRequestKit } from "../review-requests.js";
 import { GOOGLE_UPDATES, updateImpact } from "../google-updates.js";
 import { categoryFindings, offerFindings, serviceCityAudit } from "../local-offers.js";
@@ -54,9 +50,8 @@ import { cruxHistoryFindings } from "../crux-history.js";
 import { buildPlatformSeoAudit } from "../platform-seo-audit.js";
 import { finalizeReport, mergeRepairPlans, scoreReport } from "./finalize-report.js";
 import { buildRenderedCrawlScalePlan } from "../rendered-crawl-scale.js";
-import { buildResourceWaterfall } from "../resource-waterfall.js";
-import { contentPolicyFindings, matchContentPolicy, parseContentPolicy } from "../content-policy.js";
-import { authorImageTargets, buildQualityAudit, qualitySchemaFacts } from "../quality-audit.js";
+import { contentPolicyFindings, parseContentPolicy } from "../content-policy.js";
+import { authorImageTargets, buildQualityAudit } from "../quality-audit.js";
 import { robotsAccess, rslLicenseOf } from "../robots-access.js";
 import {
   hostVariantProbes,
@@ -65,56 +60,45 @@ import {
   internalLinkScores,
   robotsRules,
   robotsUnreachable,
-  siteRuleFindings,
-  structuredDataProblems
+  siteRuleFindings
 } from "../site-audit-rules.js";
 import { platformFindings } from "../platform-rules.js";
 import { mediaAppFindings } from "../media-app-rules.js";
 import { AXE_MAX_PAGES, axeFindings } from "../axe-rules.js";
 import { navFindings } from "../nav-rules.js";
 import { securityFindings } from "../security-audit.js";
-import { findPersonalData, personalDataFindings } from "../personal-data.js";
+import { personalDataFindings } from "../personal-data.js";
 import { seoSpamFindings } from "../seo-spam-rules.js";
 import { pinterestClaimFindings } from "../pinterest.js";
 import { jsSecretFindings } from "../js-secrets.js";
 import { consentFindings, gpcFileStatus, probeConsent } from "../consent-audit.js";
-import { assetSummary, speedFindings } from "../speed-rules.js";
-import { coverageFindings, merchantListingGaps, organizationSameAs } from "../coverage-rules.js";
+import { speedFindings } from "../speed-rules.js";
+import { coverageFindings } from "../coverage-rules.js";
 import { searchForecast } from "../proof-forecast.js";
-import {
-  buildStoreMarkupAudit,
-  leftoverAppCode,
-  APP_ASSET,
-  storeLegalFacts,
-  storeMarkupFacts,
-  storeMarkupFindings
-} from "../store-markup.js";
+import { buildStoreMarkupAudit, storeMarkupFindings } from "../store-markup.js";
 import {
   buildVerticalAudit,
   discoverNewsFindings,
   imageProbeTargets,
   summarizeDiscoverNews,
-  verticalFacts,
   verticalFindings
 } from "../vertical-rules.js";
 import { buildVisualSearch } from "../visual-search.js";
 import { lookupBrandAuthority, siteKind } from "../brand-authority.js";
 import { entityFindings, webRiskFindings } from "../entity-rules.js";
-import { changedByJavaScript, createRenderPlan, renderCoverage } from "../render-sampling.js";
-import { hygieneFindings, retiredMarkup } from "../hygiene-rules.js";
+import { renderCoverage } from "../render-sampling.js";
+import { hygieneFindings } from "../hygiene-rules.js";
 import { servedErrorPage } from "../error-pages.js";
 import { servedPageFailure } from "../check-failures.js";
-import { brandMarkupFacts, logoProbeTargets, siteNameFindings } from "../site-name-rules.js";
+import { logoProbeTargets, siteNameFindings } from "../site-name-rules.js";
 import { buildSchemaSnippet, canonicalSnippet } from "../snippet-builders.js";
-import { schemaVocabFindings, schemaVocabProblems } from "../schema-vocab-rules.js";
+import { schemaVocabFindings } from "../schema-vocab-rules.js";
 import { complianceFindings } from "../compliance-rules.js";
-import { buildBuyingPsychology, buyingPageFacts } from "../buying-psychology.js";
+import { buildBuyingPsychology } from "../buying-psychology.js";
 import { aiActFindings } from "../ai-act-rules.js";
-import { agentSchemaSignals } from "../agent-jobs.js";
-import { orgSchemaFacts } from "../agent-desk.js";
 import { compactTechnicalFacts, technicalFindings } from "../technical-rules.js";
-import { createLinkPool, decodeCheckpoint, encodeCheckpoint, sharePageFacts } from "../crawl-checkpoint.js";
-import { canonicalHeader, carbonSummary, experienceFindings, siteSignalFindings } from "../site-signal-rules.js";
+import { createLinkPool, decodeCheckpoint, encodeCheckpoint } from "../crawl-checkpoint.js";
+import { carbonSummary, experienceFindings, siteSignalFindings } from "../site-signal-rules.js";
 import { sitemapFindings } from "../sitemap-rules.js";
 import { writingFindings } from "../writing-rules.js";
 import { parityFindings } from "../parity-rules.js";
@@ -122,13 +106,9 @@ import { isPrivateHost, safeFetch } from "../url-safety.js";
 import { backgroundImageFindings } from "../background-image-rules.js";
 import { severityRank } from "../text.js";
 import { safeOrigin, withoutHash } from "../url.js";
-import { DOCS } from "./limits.js";
+import { DOCS, RENDER_TABS } from "./limits.js";
 import {
   buildSocialSnippet,
-  crawlKey,
-  headerValue,
-  hrefOf,
-  isHtmlResponse,
   isLikelyHtmlUrl,
   isLocalhost,
   landedAddress,
@@ -148,23 +128,20 @@ import {
   discoverSitemap,
   pathSection,
   robotsBodyForFixes,
-  robotsStatusText,
-  sectionSpread
+  robotsStatusText
 } from "./crawl.js";
-import { SYSTEM_CLOCK, extractRenderedFacts, installRenderRequestGuard } from "./render-page.js";
+import { SYSTEM_CLOCK, installRenderRequestGuard } from "./render-page.js";
 import { createFetchers } from "./fetchers.js";
 import { createSiteProbes } from "./probes.js";
+import { createSiteCrawler } from "./crawl-site.js";
 import {
   PAGESPEED_TOP_PAGES,
   collectPerformanceInsights,
   collectTopPagePerformance,
   fetchPageSpeedInsights
 } from "./performance.js";
-import { checkDeclaredImages, isHttpResourceUrl, prefetchDeclaredImages, validatePageResources } from "./resources.js";
+import { checkDeclaredImages, isHttpResourceUrl } from "./resources.js";
 
-import { attr, decodeEntities, extractStaticFacts, stripTags, tagsNamed } from "./static-facts.js";
-
-const RENDER_TABS = 16;
 const FINDINGS_PREVIEW_MS = 2000;
 
 export function createAuditEngine({
@@ -225,6 +202,17 @@ export function createAuditEngine({
       clock
     });
   const { probeSite } = createSiteProbes({ fetchText, fetchBytes, fetchImpl, youtubeApiKey, allowLocalAudits });
+  const { crawlSite, inspectPage, launchAuditBrowser, openRenderSession } = createSiteCrawler({
+    launchBrowser,
+    fetchText,
+    canonicalNoindex,
+    urlGuard,
+    privateDnsGuard,
+    freshDnsGuard,
+    clock,
+    axeFor,
+    axeRuns
+  });
 
   async function auditUrl(inputUrl, options = {}, shared = {}) {
     if (!options.crawlResume) axeRuns.delete(originOrEmpty(inputUrl));
@@ -1022,473 +1010,6 @@ export function createAuditEngine({
     return report;
   }
 
-  async function launchAuditBrowser() {
-    try {
-      return await launchBrowser();
-    } catch (error) {
-      throw browserLaunchError(error);
-    }
-  }
-
-  async function openRenderSession({ tabs: tabCount = RENDER_TABS } = {}) {
-    const browser = await launchAuditBrowser();
-    const tabs = createTabPool(browser, Math.min(Math.max(Math.trunc(tabCount) || 1, 1), 8));
-    return {
-      concurrency: tabs.size,
-      async renderPage(inputUrl) {
-        const page = await inspectPage(withoutHash(normalizeUrl(inputUrl)), tabs);
-        if (!page.isHtml) throw new Error("No rendered page proof was returned.");
-        return page;
-      },
-      close: () => browser.close().catch(() => {})
-    };
-  }
-
-  async function crawlSite(
-    startUrl,
-    origin,
-    maxPages,
-    tabs,
-    extractionRules = [],
-    onProgress = null,
-    {
-      resume = null,
-      linkPool = createLinkPool(),
-      stopAt = 0,
-      checkUrl,
-      crawlPolicy,
-      robotsSkipped = new Set(),
-      robotsRedirects = [],
-      clientRedirects = [],
-      scope = crawlScope(),
-      renderAll = false,
-      onPage = null,
-      policyRules = []
-    } = {}
-  ) {
-    let crawlOrigin = resume?.crawlOrigin || origin;
-    let startOrigin = origin;
-    const pages = resume?.pages || [];
-    const failed = {
-      count: Number(resume?.failed?.count || 0),
-      reason: String(resume?.failed?.reason || ""),
-      errorPages: Number(resume?.failed?.errorPages || 0),
-      browserLost: false
-    };
-    const queue = resume?.queue || [...new Set([startUrl, ...scope.seeds])];
-    const queued = new Set(queue.map(crawlKey));
-    const seedKeys = new Set([startUrl, ...scope.seeds].map(crawlKey));
-    const visited = new Set(resume?.visited || []);
-    const loading = new Map();
-    const speculative = new Set();
-    const linkLists = [];
-    const lookahead = tabs.size * 2;
-    let inFlight = 0;
-    let finished = false;
-    let resourceValidationBudget = resume ? Number(resume.validationBudget || 0) : maxPages > 50 ? 10 : maxPages;
-    const validateEarly = resourceValidationBudget >= maxPages - pages.length;
-    const validations = [];
-    const validationFor = memoized((page) => {
-      prefetchDeclaredImages(page, checkUrl);
-      return validatePageResources(page.rendered, checkUrl, canonicalNoindex).then((resources) => {
-        page.linkChecks = resources.links;
-        page.imageChecks = resources.images;
-        page.canonicalCheck = resources.canonical;
-      });
-    });
-    const validateWhenLoaded = (pending) => pending.then((page) => page?.isHtml && validationFor(page)).catch(() => {});
-    let head = Number(resume?.head || 0);
-    const sections = sectionSpread(pages, queue, head);
-    const pagesAtStart = pages.length;
-    const startKey = crawlKey(startUrl);
-    const renderPlan = createRenderPlan({
-      renderAll: renderAll || extractionRules.length > 0,
-      startKey,
-      state: resume?.renderPlan
-    });
-    const { polite, allows: allowedByRobots, known: robotsKnown, ready: robotsReady } = crawlPolicy;
-
-    const load = (url) => {
-      inFlight += 1;
-      const key = crawlKey(url);
-      const pending = inspectPage(url, tabs, extractionRules, {
-        wanted: () => !finished,
-        renderPlan,
-        policyRules,
-        polite: key === startKey ? null : polite,
-        robotsStop:
-          key === startKey
-            ? null
-            : (target) => robotsKnown() && target.startsWith(crawlOrigin) && !allowedByRobots(target),
-        onLinks: (links, finalUrl) => {
-          if (!linkLists.length) startOrigin = safeOrigin(finalUrl) || origin;
-          linkLists.push(links.map(linkPool.share));
-          loadAhead();
-        }
-      });
-      const entry = { url, pending, settled: false };
-      loading.set(key, entry);
-      if (validateEarly && !speculative.has(key)) validateWhenLoaded(pending);
-      pending
-        .then((page) => {
-          if (page?.isHtml) linkLists.push((page.rendered.internalLinks || []).map(linkPool.share));
-        })
-        .catch(() => {})
-        .finally(() => {
-          entry.settled = true;
-          inFlight -= 1;
-          loadAhead();
-        });
-      return pending;
-    };
-    const loadAhead = () => {
-      if (finished) return;
-      for (let index = head; index < queue.length && inFlight < lookahead; index += 1) {
-        const url = withoutHash(queue[index]);
-        const key = crawlKey(url);
-        if (!visited.has(key) && !loading.has(key)) load(url);
-      }
-      if (!scope.followLinks) return;
-      for (const links of linkLists) {
-        for (const link of links) {
-          if (inFlight >= lookahead || visited.size + queue.length - head + speculative.size >= maxPages) return;
-          const href = scope.clean(withoutHash(link.href));
-          if (!href.startsWith(pages.length ? crawlOrigin : startOrigin) || !isLikelyHtmlUrl(href)) continue;
-          if (!scope.allows(href)) continue;
-          if (!robotsKnown() || !allowedByRobots(href)) continue;
-          const key = crawlKey(href);
-          if (visited.has(key) || loading.has(key)) continue;
-          speculative.add(key);
-          load(href);
-        }
-      }
-    };
-
-    try {
-      while (head < queue.length && pages.length < maxPages) {
-        if (stopAt && pages.length > pagesAtStart && clock.now() >= stopAt) {
-          await Promise.all(validations);
-          return {
-            pages,
-            checkpoint: {
-              pages,
-              queue,
-              head,
-              visited: [...visited],
-              crawlOrigin,
-              validationBudget: Math.max(0, resourceValidationBudget),
-              renderPlan: renderPlan.snapshot(),
-              axeUsed: Object.fromEntries(axeRuns),
-              robotsSkipped: [...robotsSkipped],
-              robotsRedirects,
-              clientRedirects,
-              failed: { count: failed.count, reason: failed.reason, errorPages: failed.errorPages }
-            }
-          };
-        }
-        const nextUrl = withoutHash(queue[head]);
-        const nextKey = crawlKey(nextUrl);
-        head += 1;
-        if (visited.has(nextKey)) continue;
-        visited.add(nextKey);
-
-        const loaded = loading.get(nextKey);
-        const pending = loaded?.url === nextUrl ? loaded.pending : load(nextUrl);
-        loading.delete(nextKey);
-        loadAhead();
-        let page;
-        try {
-          page = await pending;
-        } catch (error) {
-          if (!pages.length || error?.code === "BROWSER_BUSY") throw error;
-          failed.count += 1;
-          if (!failed.reason) failed.reason = failedPageReason(error);
-          if (error?.code === "BROWSER_GONE") {
-            failed.browserLost = true;
-            failed.reason = failedPageReason(error);
-            failed.count += Math.max(0, Math.min(queue.length - head, maxPages - pages.length - 1));
-            break;
-          }
-          continue;
-        }
-        if (!page?.isHtml) continue;
-        if (pages.length && Number(page.status) >= 400) continue;
-        if (pages.length && servedErrorPage(page)) {
-          failed.errorPages += 1;
-          continue;
-        }
-        const finalKey = page.rendered?.finalUrl ? crawlKey(withoutHash(page.rendered.finalUrl)) : nextKey;
-        const served = withoutHash(page.finalUrl || nextUrl);
-        const clientKind =
-          page.rendered?.finalUrl && hrefOf(withoutHash(page.rendered.finalUrl)) !== hrefOf(served)
-            ? clientRedirectKind(page, served)
-            : "";
-        if (clientKind) {
-          const hop = { from: served, to: withoutHash(page.rendered.finalUrl), kind: clientKind };
-          if (clientRedirects.length < 200) clientRedirects.push(hop);
-          page.clientRedirect = hop;
-        }
-        const landed = withoutHash(page.rendered?.finalUrl || page.finalUrl || nextUrl);
-        if (page.robotsStopped) {
-          visited.add(finalKey);
-          if (robotsRedirects.length < 50) robotsRedirects.push({ from: nextUrl, to: landed });
-          continue;
-        }
-        if (pages.length && finalKey !== nextKey && landed.startsWith(crawlOrigin) && !allowedByRobots(landed)) {
-          visited.add(finalKey);
-          if (robotsRedirects.length < 50) robotsRedirects.push({ from: nextUrl, to: landed });
-          continue;
-        }
-        if (finalKey !== nextKey) {
-          if (visited.has(finalKey)) continue;
-          visited.add(finalKey);
-          queued.add(finalKey);
-        }
-        pages.push(sharePageFacts(page, linkPool));
-        try {
-          onProgress?.(pages.length, maxPages);
-          onPage?.(page, pages);
-        } catch (error) {
-          console.error("Audit progress callback failed", error);
-        }
-        if (resourceValidationBudget-- > 0) validations.push(validationFor(page));
-        if (pages.length === 1 && page.rendered?.finalUrl) {
-          crawlOrigin = new URL(page.rendered.finalUrl).origin;
-        }
-
-        if (!robotsKnown()) await robotsReady;
-        for (const link of scope.followLinks ? page.rendered.internalLinks : []) {
-          const href = scope.clean(withoutHash(link.href));
-          const hrefKey = crawlKey(href);
-          if (!href.startsWith(crawlOrigin) || !scope.allows(href)) continue;
-          if (!allowedByRobots(href)) {
-            robotsSkipped.add(hrefKey);
-            continue;
-          }
-          if (!isLikelyHtmlUrl(href) || isEmailProtectionUrl(href) || visited.has(hrefKey) || queued.has(hrefKey))
-            continue;
-          if (queue.length - head + pages.length < maxPages) {
-            sections.add(href, queue.push(href) - 1);
-          } else {
-            const index = sections.swapIn(href, {
-              head,
-              queue,
-              replaceable: (url) => !seedKeys.has(crawlKey(url)) && loading.get(crawlKey(url))?.settled !== false
-            });
-            if (index < 0) continue;
-            queued.delete(crawlKey(queue[index]));
-            loading.delete(crawlKey(queue[index]));
-            queue[index] = href;
-          }
-          queued.add(hrefKey);
-          const loaded = speculative.delete(hrefKey) && loading.get(hrefKey);
-          if (loaded && validateEarly) validateWhenLoaded(loaded.pending);
-        }
-        loadAhead();
-      }
-    } finally {
-      finished = true;
-    }
-
-    return { pages, failed, validated: Promise.all(validations), checkpoint: null };
-  }
-
-  async function inspectPage(
-    url,
-    tabs,
-    extractionRules = [],
-    { wanted = () => true, onLinks = null, renderPlan = null, polite = null, policyRules = [], robotsStop = null } = {}
-  ) {
-    const renderAt = (target) =>
-      tabs.run(async (browser) => {
-        if (!wanted()) throw new Error("The crawl no longer needs this page.");
-        await polite?.();
-        if (freshDnsGuard && (await freshDnsGuard(new URL(target).hostname))) return null;
-        return extractRenderedFacts(browser, target, {
-          urlGuard,
-          privateDnsGuard,
-          clock,
-          extractionRules,
-          axeSource: axeFor(target)
-        });
-      });
-    const key = crawlKey(url);
-    const early =
-      !tabs.rawOnly && urlGuard(url).ok && isLikelyHtmlUrl(url) && (!renderPlan || renderPlan.early(url, key))
-        ? renderAt(url)
-        : null;
-    early?.catch(() => {});
-    await polite?.();
-    const staticFetch = await fetchText(url, robotsStop ? { stopRedirect: robotsStop } : {});
-    if (staticFetch.stoppedAt)
-      return {
-        url,
-        finalUrl: staticFetch.stoppedAt,
-        isHtml: true,
-        robotsStopped: true,
-        status: staticFetch.status,
-        rendered: { finalUrl: staticFetch.stoppedAt, internalLinks: [] }
-      };
-    const isHtml = isHtmlResponse(staticFetch, url);
-    const finalUrl = staticFetch.url || url;
-    const finalUrlCheck = urlGuard(finalUrl);
-    const staticFacts = extractStaticFacts(staticFetch.body, finalUrl, staticFetch);
-    if (isHtml) onLinks?.(staticFacts.internalLinks || [], finalUrl);
-    const decision = tabs.rawOnly
-      ? { render: false, reason: "raw-html-only" }
-      : isHtml && finalUrlCheck.ok && renderPlan
-        ? await renderPlan.decide({ key, finalUrl, html: staticFetch.body, staticFacts })
-        : { render: true };
-    const renderPending =
-      isHtml && finalUrlCheck.ok && decision.render ? (finalUrl === url && early) || renderAt(finalUrl) : null;
-    let renderedFacts = null;
-    try {
-      renderedFacts = renderPending ? await renderPending : null;
-    } finally {
-      decision.settle?.(
-        renderedFacts ? (changedByJavaScript(staticFacts, renderedFacts) ? "changed" : "same") : "failed"
-      );
-    }
-    const renderPrivateDnsBlocked = Boolean(renderPending) && !renderedFacts;
-    const safeToRender = finalUrlCheck.ok && !renderPrivateDnsBlocked;
-    const rendered = renderedFacts || staticFacts;
-    const rawUnavailable = rawHtmlUnavailable(staticFetch, staticFacts, renderedFacts);
-
-    const headerCanonical = rawUnavailable
-      ? ""
-      : canonicalHeader(headerValue(staticFetch.headers, "link"), finalUrl)[0];
-    if (headerCanonical)
-      for (const facts of new Set([staticFacts, renderedFacts].filter(Boolean)))
-        if (!facts.canonical) Object.assign(facts, { canonical: headerCanonical, canonicalFromHeader: true });
-    const pageStatic = rawUnavailable ? rawStandIn(renderedFacts) : staticFacts;
-    const resourceWaterfall = buildResourceWaterfall({ url, finalUrl, rendered });
-    const schemaProblems = structuredDataProblems([
-      ...(rendered.schemaJson || staticFacts.schemaJson || []),
-      ...(staticFacts.inlineSchemaJson || [])
-    ]);
-    const merchantGaps = merchantListingGaps(rendered.schemaJson || staticFacts.schemaJson || []);
-    const orgSameAs = organizationSameAs(rendered.schemaJson || staticFacts.schemaJson || []);
-    const storeFacts = storeMarkupFacts(rendered.schemaJson || staticFacts.schemaJson || []);
-    const pageVerticalFacts = isHtml
-      ? verticalFacts(rendered.schemaJson || staticFacts.schemaJson || [], {
-          html: staticFetch.body || "",
-          bodyText: rendered.bodyText || staticFacts.bodyText || ""
-        })
-      : null;
-    const policyHits =
-      isHtml && policyRules.length
-        ? matchContentPolicy(
-            policyRules,
-            `${decodeEntities(stripTags(stripRawTextBlocks(String(staticFetch.body || "").slice(0, 2_000_000))))} ${renderedFacts?.bodyText || ""}`.replace(
-              /\s+/g,
-              " "
-            ),
-            finalUrl
-          )
-        : null;
-    const personalData = isHtml
-      ? findPersonalData(
-          `${decodeEntities(stripTags(stripRawTextBlocks(String(staticFetch.body || "").slice(0, 2_000_000))))} ${renderedFacts?.bodyText || ""}`,
-          {
-            links: tagsNamed(staticFetch.body, "a")
-              .map((tag) => attr(tag, "href"))
-              .filter((href) => /^(?:mailto|tel):/i.test(href || ""))
-          }
-        )
-      : null;
-    const pageSchemaNodes = schemaNodes(rendered.schemaJson || staticFacts.schemaJson || []);
-    const schemaArticle = articleMeta(pageSchemaNodes);
-    const qualitySchema = qualitySchemaFacts(pageSchemaNodes);
-    const localSchema = localBusinessSchema(pageSchemaNodes);
-    const pageCarousel = isHtml ? carouselFacts(pageSchemaNodes) : null;
-    const rawSchema = rendered.schemaJson || staticFacts.schemaJson || [];
-    const agentSchema = { signals: agentSchemaSignals(rawSchema), org: orgSchemaFacts(rawSchema) };
-    const schemaFacts = isHtml
-      ? {
-          vocab: schemaVocabProblems(rawSchema),
-          entityNames: entityNames(pageSchemaNodes),
-          entityAliases: entityAliases(pageSchemaNodes),
-          brand: brandMarkupFacts(rawSchema, finalUrl),
-          retired: [...retiredMarkup(staticFacts.schemaJson || rendered.schemaJson || [])]
-        }
-      : null;
-    delete staticFacts.schemaJson;
-    delete staticFacts.inlineSchemaJson;
-    delete rendered.schemaJson;
-
-    const extraction = rendered.extraction || null;
-    delete rendered.extraction;
-    const assets = assetSummary(rendered, finalUrl);
-    const leftoverCode = leftoverAppCode(rendered);
-    const brokenAssets = brokenPageAssets(rendered);
-    const storeLegal = isHtml
-      ? storeLegalFacts({
-          html: staticFetch.body || "",
-          bodyText: rendered.bodyText || staticFacts.bodyText || "",
-          lang: rendered.lang || staticFacts.lang || "",
-          links: rendered.links || staticFacts.links || []
-        })
-      : null;
-    delete rendered.assetHeaders;
-    const builtByScript = renderedFacts && (renderedFacts.wordCount || 0) > (staticFacts.wordCount || 0) * 2 + 50;
-    const buyingHtml = renderedFacts?.buyingMarkup || (builtByScript ? "" : staticFetch.body || "");
-    const buying = isHtml && buyingHtml ? buyingPageFacts(buyingHtml, finalUrl, { now: clock.now() }) : null;
-    if (renderedFacts) delete renderedFacts.buyingMarkup;
-
-    return {
-      url,
-      finalUrl,
-      ...(extraction ? { extraction } : {}),
-      ...(assets ? { assetSummary: assets } : {}),
-      ...(merchantGaps.length ? { merchantGaps } : {}),
-      ...(orgSameAs ? { orgSameAs } : {}),
-      ...(localSchema ? { localSchema } : {}),
-      ...(agentSchema.signals.length || Object.keys(agentSchema.org).length ? { agentSchema } : {}),
-      ...(storeFacts ? { storeFacts } : {}),
-      ...(pageCarousel?.lists.length || pageCarousel?.entities.length ? { carouselFacts: pageCarousel } : {}),
-      ...(pageVerticalFacts ? { verticalFacts: pageVerticalFacts } : {}),
-      ...(leftoverCode ? { leftoverCode } : {}),
-      ...(brokenAssets.length ? { brokenAssets } : {}),
-      ...(schemaFacts ? { schemaFacts } : {}),
-      ...(storeLegal ? { storeLegal } : {}),
-      ...(buying ? { buying } : {}),
-      redirected: crawlKey(finalUrl) !== crawlKey(url),
-      renderMode: renderedFacts ? "rendered" : "raw",
-      ...(decision.reason ? { renderReason: decision.reason } : {}),
-      ...(decision.template && !decision.render ? { renderTemplate: decision.template } : {}),
-      renderSkippedReason:
-        isHtml && !safeToRender
-          ? renderPrivateDnsBlocked
-            ? "This URL points at a private or internal address and cannot be audited."
-            : finalUrlCheck.error || "Final URL left the audited origin."
-          : "",
-      status: rawUnavailable ? renderedFacts.status : staticFetch.status,
-      ok: rawUnavailable ? true : staticFetch.ok,
-      ...(rawUnavailable ? { rawUnavailable } : {}),
-      ...(/ bot check /.test(rawUnavailable) ? { plainWall: wallFingerprint(staticFetch) } : {}),
-      contentType: staticFetch.contentType,
-      headers: rawUnavailable ? {} : staticFetch.headers,
-      redirectChain: rawUnavailable ? [] : staticFetch.redirectChain,
-      responseTimeMs: staticFetch.responseTimeMs || null,
-      transferSize: rawUnavailable ? null : staticFetch.contentLength || byteLength(staticFetch.body),
-      htmlBytes: rawUnavailable ? null : staticFetch.htmlBytes || null,
-      isHtml,
-      static: pageStatic,
-      rendered,
-      linkChecks: [],
-      imageChecks: [],
-      canonicalCheck: null,
-      resourceWaterfall,
-      schemaProblems,
-      schemaArticle,
-      qualitySchema,
-      ...(policyHits ? { policyHits } : {}),
-      ...(personalData && (personalData.emails || personalData.phones || personalData.ids.length)
-        ? { personalData }
-        : {})
-    };
-  }
-
   async function auditCompetitorUrls(startUrl, options = {}, tabs) {
     if (options.skipCompetitors) return { reports: [], warnings: [] };
     const urls = normalizeCompetitorUrlsList(options.competitorUrls || options.competitors || [], startUrl, urlGuard);
@@ -1569,22 +1090,6 @@ function isSiteHomePage(page) {
   return status >= 200 && status < 300 && (isSiteHomeUrl(page.url) || isSiteHomeUrl(landedAddress(page)));
 }
 
-function clientRedirectKind(page, requested) {
-  if (page.static?.metaRefresh || page.rendered?.metaRefresh) return "meta refresh";
-  if (Object.keys(page.headers || {}).some((key) => key.toLowerCase() === "refresh")) return "Refresh header";
-  try {
-    const from = new URL(requested);
-    const to = new URL(page.rendered?.finalUrl || "");
-    const samePath = from.origin === to.origin && from.pathname === to.pathname;
-    const loads = page.rendered?.documentLoads;
-    if (Number.isFinite(loads)) return loads > 1 ? "JavaScript" : "";
-    const sameTitle = (page.static?.title || "").trim() === (page.rendered?.title || "").trim();
-    return samePath && sameTitle ? "" : "JavaScript";
-  } catch {
-    return "";
-  }
-}
-
 function clientRedirectFindings(hops = []) {
   if (!hops.length) return [];
   const shown = hops.slice(0, 5).map((hop) => `${hop.from} → ${hop.to} (${hop.kind})`);
@@ -1611,15 +1116,6 @@ const RAW_HTML_TABS = Object.freeze({
   run: () => Promise.reject(Object.assign(new Error("This audit reads raw HTML only."), { code: "RAW_HTML_ONLY" })),
   close: async () => {}
 });
-
-function failedPageReason(error) {
-  if (error?.code === "BROWSER_GONE") return "the audit browser stopped responding partway through the crawl";
-  const message = String(error?.message || "")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (/timeout|timed out/i.test(message)) return "the pages took too long to load";
-  return message ? message.slice(0, 160).replace(/\.$/, "") : "the pages did not load";
-}
 
 function servedErrorReport({
   served,
@@ -1797,36 +1293,6 @@ function likelyTopPages(home) {
     if (picked.length === PAGESPEED_TOP_PAGES) break;
   }
   return picked;
-}
-
-export function brokenPageAssets(rendered = {}) {
-  const seen = new Set();
-  return (rendered.assetHeaders || [])
-    .filter((asset) => ["script", "stylesheet"].includes(asset.type) && Number(asset.status) >= 400)
-    .filter((asset) => asset.url && !APP_ASSET.test(asset.url) && !seen.has(asset.url) && seen.add(asset.url))
-    .slice(0, 10)
-    .map(({ url, type, status }) => ({ url, type, status: Number(status) }));
-}
-
-export function rawHtmlUnavailable(staticFetch = {}, staticFacts = {}, rendered = null) {
-  const renderedStatus = Number(rendered?.status || 0);
-  if (!rendered || renderedStatus < 200 || renderedStatus >= 400) return "";
-  if (!staticFetch.status) return `the plain request failed${staticFetch.error ? `: ${staticFetch.error}` : ""}`;
-  if (isChallenged(staticFetch))
-    return `the plain request got ${aBotCheck(staticFetch)} (HTTP ${staticFetch.status}) instead of the page`;
-  if (staticFetch.status >= 400) return `the server refused the plain request with HTTP ${staticFetch.status}`;
-  const thinRaw = Number(staticFacts.wordCount || 0) < 50;
-  const sample = String(staticFetch.body || "").slice(0, 20_000);
-  if (thinRaw && looksLikeChallenge(sample) && !BOT_CHALLENGE.test(String(rendered.title || "")))
-    return `the plain request got ${aBotCheck(staticFetch)} instead of the page`;
-  return "";
-}
-
-function rawStandIn(rendered) {
-  const facts = { ...rendered, source: "raw-unavailable" };
-  delete facts.extraction;
-  delete facts.schemaJson;
-  return facts;
 }
 
 function serpPageInput(page) {
