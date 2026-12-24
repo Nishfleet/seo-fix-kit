@@ -9,6 +9,7 @@ import { ssoProviders } from "../lib/sso.js";
 import { liveCmsNames } from "../lib/integration-ready.js";
 import { metaAdsOn, tiktokAdsOn } from "../lib/ad-libraries.js";
 import { reportDomainsOn } from "../lib/report-domain-claims.js";
+import { filterEmptyHtml } from "../lib/new-look.js";
 
 const inline = (text, origin) =>
   escapeHtml(text)
@@ -191,12 +192,28 @@ const searchScript = (newLook) => `
           }
           const sorted = words.length ? [...bands].sort((a, b) => best.get(b) - best.get(a)) : bands;
           for (const band of sorted) band.parentElement.insertBefore(band, tail);
-          count.textContent = words.length ? (shown ? plural(shown, "article", "articles") : "No articles match. Try fewer words, or email support@seofixkit.com.") : "";
+          count.textContent = words.length ? (shown ? plural(shown, "article", "articles") : ${newLook ? '"Nothing matches"' : '"No articles match. Try fewer words, or email support@seofixkit.com."'}) : "";${
+            newLook
+              ? `
+          empty.hidden = !words.length || shown > 0;`
+              : ""
+          }
         };
         input.addEventListener("input", () => {
           run();
           load().then(run);
-        });
+        });${
+          newLook
+            ? `
+        const empty = document.querySelector(".help-search .filter-empty");
+        empty.querySelector("[data-filter-clear]").addEventListener("click", (event) => {
+          event.preventDefault();
+          input.value = "";
+          run();
+          input.focus();
+        });`
+            : ""
+        }
         input.addEventListener("focus", load, { once: true });
         if (input.value) load().then(run);${
           newLook
@@ -311,11 +328,20 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
     heading: "How can we help?",
     lead: `${listed.length} short articles, from your first audit to proven fixes. Every article is also plain Markdown for AI assistants.`,
     extraStyle: HELP_STYLE,
+    ...(newLook ? { mainClass: "nl-reading", closing: "light" } : {}),
     body: `
       <form class="help-search" role="search" action="${origin}/docs" method="get" toolname="search_help_center" tooldescription="Search the SEO Fix Kit help center articles. Use it when someone asks how to do something in SEO Fix Kit, such as verifying a site or getting a refund. Returns matching help articles. Example: verify">
         <label for="help-q">Search the help center</label>
         <input id="help-q" name="q" type="search" value="${escapeHtml(q)}" placeholder="Search help" autocomplete="off" toolparamdescription="Words to search for, like verify, refund or webhook" />
-        <p class="help-count" id="help-count" aria-live="polite">${q ? (shown.length ? `${shown.length} ${shown.length === 1 ? "article" : "articles"}` : "No articles match. Try fewer words, or email support@seofixkit.com.") : ""}</p>
+        <p class="help-count" id="help-count" aria-live="polite">${q ? (shown.length ? `${shown.length} ${shown.length === 1 ? "article" : "articles"}` : newLook ? "Nothing matches" : "No articles match. Try fewer words, or email support@seofixkit.com.") : ""}</p>${
+          newLook
+            ? filterEmptyHtml({
+                shown: Boolean(q) && !shown.length,
+                also: ', or email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>',
+                clearHref: `${origin}/docs`
+              })
+            : ""
+        }
       </form>
       ${categories}
       <section class="band">
@@ -501,6 +527,7 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
     lead: article.summary,
     extraStyle: ARTICLE_STYLE,
     structuredData,
+    ...(newLook ? { mainClass: "nl-reading", closing: "light" } : {}),
     ...(newLook ? { eyebrowHtml: `<p class="help-crumb eyebrow hero-crumb">${crumbLinks}</p>` } : {}),
     body: newLook
       ? `

@@ -129,7 +129,7 @@ export function register(app) {
     growth.integrationHtml(originOf(c), c.req.param("slug"), c.env, look)
   );
   previewFinalRoute("/glossary", (c, look) => growth.glossaryIndexHtml(originOf(c), look));
-  previewFinalRoute("/glossary/:slug", (c) => growth.glossaryTermHtml(originOf(c), c.req.param("slug")));
+  previewFinalRoute("/glossary/:slug", (c, look) => growth.glossaryTermHtml(originOf(c), c.req.param("slug"), look));
   previewFinalRoute("/templates", (c) => growth.templatesIndexHtml(originOf(c)));
   previewFinalRoute("/templates/:slug", (c, look) => growth.templateHtml(originOf(c), c.req.param("slug"), look));
   app.get("/templates/:slug/:file", (c) => {
