@@ -44,10 +44,20 @@ test("the extension reads a live page and lists what to fix, worst first", async
   }
 });
 
-test("the extension asks only for the active tab, sign-in and storage, and links to a prefilled full audit", () => {
+test("the extension asks only for the active tab, sign-in, storage and its side panel, and links to a prefilled full audit", () => {
   const manifest = JSON.parse(readFileSync(new URL("../extension/manifest.json", import.meta.url), "utf8"));
   assert.equal(manifest.manifest_version, 3);
-  assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "identity", "storage"]);
+  assert.deepEqual(manifest.permissions, ["activeTab", "scripting", "identity", "storage", "sidePanel"]);
+  assert.deepEqual(manifest.side_panel, { default_path: "sidepanel.html" });
+  const popup = readFileSync(new URL("../extension/popup.html", import.meta.url), "utf8");
+  const panel = readFileSync(new URL("../extension/sidepanel.html", import.meta.url), "utf8");
+  assert.equal(
+    panel,
+    popup
+      .replace("<body>", '<body data-surface="panel">')
+      .replace(">Keep beside the page</button>", ">Check again</button>"),
+    "the side panel is the popup's markup, marked as the panel"
+  );
   assert.equal(manifest.host_permissions, undefined);
   assert.ok(
     manifest.description.length <= 132,

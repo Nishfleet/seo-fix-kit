@@ -4102,6 +4102,13 @@
     "issue": "product-markup"
   },
   {
+    "title": "Product markup price doesn't match the price shown",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
     "title": "Product prices have expired in the markup",
     "severity": "warning",
     "area": "stores",
@@ -4156,6 +4163,13 @@
     "area": "stores",
     "source": "platform-seo-audit.js",
     "issue": "page-weight"
+  },
+  {
+    "title": "Clothing products leave out size, colour or who they're for",
+    "severity": "notice",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": ""
   },
   {
     "title": "Ecommerce pages lack BreadcrumbList schema",

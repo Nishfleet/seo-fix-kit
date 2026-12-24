@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark light" />
+    <title>SEO Fix Kit</title>
+    <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body data-surface="panel">
+    <header class="bar">
+      <img class="logo" src="icons/icon-48.png" alt="" width="24" height="24" />
+      <strong class="brand">SEO Fix Kit</strong>
+      <span id="host" class="host"></span>
+      <button id="dock" class="button secondary small dock" type="button" hidden>Check again</button>
+    </header>
+
+    <main id="view" class="view" data-state="loading" aria-busy="true">
+      <section class="summary" aria-labelledby="status">
+        <span class="summary-icon" aria-hidden="true"></span>
+        <div class="summary-text">
+          <p id="status" class="summary-title" role="status" aria-live="polite">Checking this page</p>
+          <p id="summary-detail" class="summary-detail"></p>
+        </div>
+      </section>
+
+      <div id="skeleton" class="skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+
+      <div id="checks" class="groups"></div>
+
+      <section id="account" class="account" aria-labelledby="account-title" hidden>
+        <h2 id="account-title" class="group-title">Your account</h2>
+        <div id="account-body" class="account-card"></div>
+      </section>
+    </main>
+
+    <footer id="footer" class="footer" hidden>
+      <a id="main-action" class="button primary" target="_blank" rel="noopener">
+        <span id="main-label">Run a full audit</span>
+        <span class="button-arrow" aria-hidden="true"></span>
+      </a>
+      <p id="footer-note" class="note"></p>
+    </footer>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

@@ -93,7 +93,7 @@
     },
     {
       "name": "seofixkit-rank-on-ai",
-      "description": "Get a brand recommended and cited by AI answers (ChatGPT, Claude, Perplexity, Gemini, Grok, Google AI Overviews and AI Mode), through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): run buyer prompts across engines, see who gets mentioned and cited, track the trend, and fix what keeps the site out. Use for \"rank on ChatGPT\", AI visibility, GEO or LLM share of voice.",
+      "description": "Get a brand named and cited more often in AI answers, through SEO Fix Kit's hosted MCP (https://seofixkit.com/mcp): run buyer prompts across the AI answer engines SEO Fix Kit has switched on, see who gets mentioned and cited, track the trend, and fix what keeps the site out. Nothing can promise a spot in an AI answer. Use for \"rank on ChatGPT\", AI visibility, GEO or LLM share of voice.",
       "files": [
         "SKILL.md"
       ]

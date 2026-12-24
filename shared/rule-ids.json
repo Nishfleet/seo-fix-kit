@@ -940,6 +940,11 @@
       "since": 1
     },
     {
+      "id": "clothing-products-leave-out-size-colour-or-who-theyre-for",
+      "title": "Clothing products leave out size, colour or who they're for",
+      "since": 2
+    },
+    {
       "id": "cloudflare-error-came-back",
       "title": "Cloudflare error … came back",
       "since": 1,
@@ -2261,6 +2266,11 @@
       "id": "product-markup-currency-doesnt-match-the-price-shown",
       "title": "Product markup currency doesn't match the price shown",
       "since": 1
+    },
+    {
+      "id": "product-markup-price-doesnt-match-the-price-shown",
+      "title": "Product markup price doesn't match the price shown",
+      "since": 2
     },
     {
       "id": "product-prices-have-expired-in-the-markup",

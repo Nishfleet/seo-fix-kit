@@ -143,6 +143,14 @@ function productFacts(node, inGroup) {
       200
     ),
     adultLabel: offer.adultLabel || hasSexualContentLabel(node.hasAdultConsideration),
+    wear: {
+      color: present(node.color),
+      size: present(node.size),
+      gender: asList(node.audience).some((item) => present(item?.suggestedGender)),
+      age: asList(node.audience).some(
+        (item) => present(item?.suggestedAge) || present(item?.suggestedMinAge) || present(item?.suggestedMaxAge)
+      )
+    },
     inGroup
   };
 }
@@ -593,10 +601,60 @@ export function storeMarkupFindings({
     ...reviewVerificationFindings(pages, label),
     ...ebookAccessibilityFindings(pages, label),
     ...model3dFindings(pages, label),
+    ...apparelFindings(pages, label),
     ...localePriceFindings(pages, label),
+    ...markupPriceFindings(pages, label),
     ...leftoverCodeFindings(pages, label)
   );
   return findings;
+}
+
+const APPAREL_CATEGORY = /\b(apparel|clothing|clothes|shoes|footwear)\b/i;
+const APPAREL_NAME =
+  /\b(t-?shirts?|tees?|shirts?|blouses?|dress(?:es)?|jeans|trousers|pants|shorts|skirts?|leggings|jackets?|coats?|hoodies?|sweaters?|jumpers?|cardigans?|sweatshirts?|socks|shoes|sneakers|trainers|boots|sandals|heels|loafers|swimsuits?|bikinis?|bras?|underwear)\b/i;
+const WEAR_FIELDS = Object.freeze([
+  ["color", "color"],
+  ["size", "size"],
+  ["gender", "audience with suggestedGender"],
+  ["age", "audience with an age"]
+]);
+
+/** @param {{ name?: string, category?: string }} product @returns {boolean} */
+export function looksLikeApparel(product = {}) {
+  return APPAREL_CATEGORY.test(product.category || "") || APPAREL_NAME.test(product.name || "");
+}
+
+/** @param {any[]} pages @param {(page: any) => string} label */
+function apparelFindings(pages, label) {
+  const missing = new Map(WEAR_FIELDS.map(([key]) => [key, []]));
+  let checked = 0;
+  for (const page of pages) {
+    const products = (page.storeFacts?.products || []).filter((product) => product.hasOffer || product.inGroup);
+    if (!products.some(looksLikeApparel)) continue;
+    checked += 1;
+    const variesBy = (page.storeFacts?.groups || []).flatMap((group) => group.variesBy || []).join(" ");
+    for (const [key] of WEAR_FIELDS) {
+      const inGroup = (key === "color" && /color/i.test(variesBy)) || (key === "size" && /size/i.test(variesBy));
+      if (!inGroup && !products.some((product) => product.wear?.[key])) missing.get(key)?.push(label(page));
+    }
+  }
+  const gaps = WEAR_FIELDS.filter(([key]) => missing.get(key)?.length);
+  if (!checked || !gaps.length) return [];
+  return [
+    finding(
+      "notice",
+      "Clothing products leave out size, colour or who they're for",
+      "Google's Shopping results, virtual try-on and AI shopping answers filter clothes and shoes by size, colour, gender and age group. Merchant Center needs these attributes for apparel in many countries, and product markup is where Google can read them from the page.",
+      `${gaps
+        .map(([key, field]) => `${field} missing on ${plural(missing.get(key)?.length || 0, "clothing page")}`)
+        .join("; ")}, such as ${listed([...new Set(gaps.flatMap(([key]) => missing.get(key) || []))])}.`,
+      "Add color and size to each Product (or to each variant in a ProductGroup, with variesBy), and an audience of type PeopleAudience with suggestedGender and suggestedAge (or suggestedMinAge) on the product or its group.",
+      {
+        source: "https://developers.google.com/search/docs/appearance/structured-data/merchant-listing",
+        effort: "30-90 min"
+      }
+    )
+  ];
 }
 
 const ADULT_PRODUCT =
@@ -753,6 +811,72 @@ function localePriceFindings(pages, label) {
       {
         source: "https://developers.google.com/search/docs/appearance/structured-data/merchant-listing",
         effort: "30-90 min"
+      }
+    )
+  ];
+}
+
+const PRICE_SYMBOLS = Object.freeze({
+  USD: "US\\$|USD|\\$",
+  CAD: "C\\$|CA\\$|CAD|\\$",
+  AUD: "A\\$|AU\\$|AUD|\\$",
+  NZD: "NZ\\$|NZD|\\$",
+  GBP: "£|GBP",
+  EUR: "€|EUR",
+  INR: "₹|INR|Rs\\.?",
+  JPY: "¥|JPY|円"
+});
+
+/** @param {string} raw @returns {number} "1,299.00", "1.299,00", "12,99" or "29" as a number */
+export function priceNumber(raw) {
+  const value = String(raw || "").trim();
+  if (/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(value)) return Number(value.replace(/,/g, ""));
+  if (/^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(value)) return Number(value.replace(/\./g, "").replace(",", "."));
+  if (/^\d+,\d{1,2}$/.test(value)) return Number(value.replace(",", "."));
+  return Number(value.replace(/,/g, ""));
+}
+
+/** @param {string} text the page's visible text @param {string} currency an ISO code from the markup
+ * @returns {number[]} the amounts shown next to that currency's symbol or code */
+export function shownPrices(text, currency) {
+  const symbol = PRICE_SYMBOLS[currency];
+  if (!symbol) return [];
+  const amount = "(\\d[\\d.,]*\\d|\\d)";
+  const pattern = new RegExp(`(?:${symbol})\\s?${amount}|${amount}\\s?(?:${symbol})(?![A-Za-z])`, "g");
+  const out = [];
+  for (const match of String(text || "").matchAll(pattern)) {
+    const value = priceNumber(match[1] || match[2]);
+    if (Number.isFinite(value) && value > 0) out.push(value);
+  }
+  return out;
+}
+
+function markupPriceFindings(pages, label) {
+  const mismatched = [];
+  for (const page of pages) {
+    const products = page.storeFacts?.products?.filter((product) => product.hasOffer) || [];
+    if (products.length !== 1) continue;
+    const [product] = products;
+    if (product.inGroup || product.offerCount > 1 || !product.currency) continue;
+    const price = Number(String(product.price).replace(/[^\d.]/g, ""));
+    if (!(price > 0)) continue;
+    const shown = shownPrices(page.rendered?.bodyText || "", product.currency);
+    if (shown.length < 1 || shown.some((value) => Math.abs(value - price) < 0.01)) continue;
+    mismatched.push(
+      `${label(page)} (markup ${product.currency} ${price}, page shows ${shown.slice(0, 2).join(" and ")})`
+    );
+  }
+  if (!mismatched.length) return [];
+  return [
+    finding(
+      "warning",
+      "Product markup price doesn't match the price shown",
+      "Google reads the price in Product markup for rich results, price-drop alerts and Shopping, and checks it against the page. When the markup says one price and the page shows another, Google drops the price or flags the product, and price alerts go out with the wrong number.",
+      `${listed(mismatched)}.`,
+      "Output the Offer price from the same value the page shows, including any sale price, so both change together. Check it after a sale starts or ends.",
+      {
+        source: "https://developers.google.com/search/docs/appearance/structured-data/merchant-listing",
+        effort: "30-60 min"
       }
     )
   ];
