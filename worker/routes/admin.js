@@ -34,6 +34,7 @@ import { adminAccessStatus, adminDeniedJson, createBetaSession, isFounderEmail, 
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { supportSignInMessage } from "../lib/account-emails.js";
 import { fixPackPriceCheck } from "../lib/plan-pricing.js";
+import { keptFixPackSql } from "../lib/paid-features.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
 import { countRows } from "../lib/db.js";
 import { latencyOverBudget, speedDigestLines } from "../lib/performance.js";
@@ -776,8 +777,7 @@ async function buildOpsSnapshot(env, options = {}) {
   );
   const weekAgo = isoSecondsFromNow(-7 * 24 * 60 * 60);
   const testAnd = fixWhere ? `${fixWhere} AND ` : "";
-  const keptWhere = `delivered_at IS NOT NULL AND ${testAnd}payment_amount > 0 AND refunded_at IS NULL AND
-    (dispute_event IS NULL OR dispute_event IN ('dispute.won', 'dispute.cancelled', 'dispute.expired'))`;
+  const keptWhere = keptFixPackSql({ includeTest: Boolean(options.includeTest) });
   const [
     signIns,
     auditsCompleted,

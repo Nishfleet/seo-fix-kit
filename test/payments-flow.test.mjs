@@ -30,7 +30,10 @@ function createWorld(envOverrides = {}) {
   return { db, env };
 }
 
-async function withDodo(callback, { checkoutUrl = DODO_CHECKOUT_URL, sessionId = "cs_test_1" } = {}) {
+async function withDodo(
+  callback,
+  { checkoutUrl = DODO_CHECKOUT_URL, sessionId = "cs_test_1", checkoutResponse = null } = {}
+) {
   const calls = [];
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input, options = {}) => {
@@ -46,6 +49,7 @@ async function withDodo(callback, { checkoutUrl = DODO_CHECKOUT_URL, sessionId =
       return Response.json({ display_price: "$99.00", currency: "USD", total_amount: 9900 });
     }
     if (url === "https://test.dodopayments.com/checkouts") {
+      if (checkoutResponse) return checkoutResponse();
       return Response.json({ checkout_url: checkoutUrl, session_id: sessionId });
     }
     return new Response("unexpected outgoing request", { status: 599 });
@@ -325,6 +329,63 @@ test("logged-in owner starts Fix Pack checkout from a saved report", async () =>
     fixRequest.id
   );
   assert.deepEqual(events, [{ event: "created", to_status: "new" }]);
+});
+
+test("a Dodo checkout error shows the customer a plain message and its code, never Dodo's own wording", async () => {
+  const world = createWorld();
+  const token = await arrangeOwnerSession(world.db);
+  arrangeSavedReport(world.db);
+  const logged = [];
+  const originalError = console.error;
+  console.error = (...args) => logged.push(args.join(" "));
+  let response;
+  try {
+    response = await withDodo(
+      () =>
+        send(world.env, apiRequest("/api/beta/fix-request", { method: "POST", token, body: { reportId: REPORT_ID } })),
+      {
+        checkoutResponse: () =>
+          Response.json(
+            { code: "INVALID_REQUEST", message: "product pdt_fix_pack is archived for brand-1" },
+            { status: 422 }
+          )
+      }
+    );
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(response.status, 503);
+  assert.equal(response.body.code, "INVALID_REQUEST");
+  assert.equal(response.body.error, "Checkout could not be started. Try again in a minute.");
+  assert.doesNotMatch(JSON.stringify(response.body), /archived|brand-1/);
+  assert.ok(
+    logged.some((line) => line.includes("product pdt_fix_pack is archived")),
+    "the provider message is logged"
+  );
+});
+
+test("a Dodo checkout that fails with an empty body still logs its status for support", async () => {
+  const world = createWorld();
+  const token = await arrangeOwnerSession(world.db);
+  arrangeSavedReport(world.db);
+  const logged = [];
+  const originalError = console.error;
+  console.error = (...args) => logged.push(args.join(" "));
+  let response;
+  try {
+    response = await withDodo(
+      () =>
+        send(world.env, apiRequest("/api/beta/fix-request", { method: "POST", token, body: { reportId: REPORT_ID } })),
+      { checkoutResponse: () => new Response("", { status: 502 }) }
+    );
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(response.body.error, "Checkout could not be started. Try again in a minute.");
+  assert.ok(
+    logged.some((line) => line.startsWith("Dodo request failed 502")),
+    "the status is logged even without a provider message"
+  );
 });
 
 test("signed payment.succeeded marks the fix request paid, and a replay is deduped", async () => {

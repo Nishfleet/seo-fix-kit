@@ -105,6 +105,12 @@ export const DISPUTE_KEPT_EVENTS = ["dispute.won", "dispute.cancelled", "dispute
 export const MONEY_KEPT_SQL = `refunded_at IS NULL
        AND (dispute_event IS NULL OR dispute_event = '' OR dispute_event IN (${DISPUTE_KEPT_EVENTS.map((event) => `'${event}'`).join(", ")}))`;
 
+export function keptFixPackSql({ includeTest = false } = {}) {
+  return `delivered_at IS NOT NULL AND ${includeTest ? "" : "is_test = 0 AND "}payment_amount > 0 AND ${MONEY_KEPT_SQL}`;
+}
+
+export const KEPT_FIX_PACK_SQL = keptFixPackSql();
+
 /** @param {Env} env
  * @param {string} ownerEmail
  * @param {string} reportId

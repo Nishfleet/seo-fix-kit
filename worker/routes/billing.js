@@ -1309,10 +1309,7 @@ async function createDodoPlanCheckout(request, env, access, plan, interval = "mo
     body: JSON.stringify(body)
   });
   if (!response.ok) {
-    throw Object.assign(new Error(payload?.message || "Dodo checkout could not be created."), {
-      status: response.status,
-      code: payload?.code || ""
-    });
+    throw dodoProviderError(response, payload, "Checkout could not be started. Try again in a minute.");
   }
   const rawCheckoutUrl = payload.checkout_url || payload.payment_link || "";
   const checkoutUrl = safeDodoCheckoutUrl(rawCheckoutUrl, env);
@@ -2827,10 +2824,12 @@ async function previewDodoFixPackPricing(request, env, access) {
     body: JSON.stringify(body)
   });
   if (!response.ok) {
-    throw Object.assign(new Error(payload?.message || "Dodo pricing preview failed."), {
-      status: response.status,
-      code: payload?.code || "DODO_PRICING_PREVIEW_ERROR"
-    });
+    throw dodoProviderError(
+      response,
+      payload,
+      "Dodo Payments did not return a price. Try again in a minute.",
+      "DODO_PRICING_PREVIEW_ERROR"
+    );
   }
 
   const pricing = parseDodoPricingPreview(payload);
@@ -2852,17 +2851,7 @@ async function previewDodoFixPackPricing(request, env, access) {
 async function createDodoCheckout(
   request,
   env,
-  {
-    productId,
-    tier = "",
-    returnPath,
-    returnParams,
-    email,
-    metadata,
-    label,
-    discountCodes = [],
-    subscriptionData = null
-  }
+  { productId, tier = "", returnPath, returnParams, email, metadata, discountCodes = [], subscriptionData = null }
 ) {
   const returnUrl = new URL(request.url);
   returnUrl.pathname = returnPath;
@@ -2898,11 +2887,15 @@ async function createDodoCheckout(
   );
   if (!response.ok && discountCodes.length) ({ response, payload } = await postCheckout(body));
   if (!response.ok) {
-    const message =
-      payload?.code === "MERCHANT_NOT_LIVE"
-        ? "Dodo live payments are not enabled for this merchant yet."
-        : payload?.message || `Dodo ${label}checkout could not be created.`;
-    return Promise.reject(Object.assign(new Error(message), { status: response.status, code: payload?.code || "" }));
+    return Promise.reject(
+      dodoProviderError(
+        response,
+        payload,
+        payload?.code === "MERCHANT_NOT_LIVE"
+          ? "Dodo live payments are not enabled for this merchant yet."
+          : "Checkout could not be started. Try again in a minute."
+      )
+    );
   }
 
   const rawCheckoutUrl = payload.checkout_url || payload.payment_link || "";
@@ -2929,7 +2922,6 @@ async function createDodoFixPackCheckout(request, env, reportRow, fixRequest, ac
     returnPath: `/beta/reports/${reportRow.id}`,
     returnParams: { checkout: "return", fixRequestId: fixRequest.id },
     email: access.ownerEmail,
-    label: "",
     metadata: {
       product_key: FIX_PACK_OFFER.productKey,
       fix_request_id: fixRequest.id,
@@ -2968,7 +2960,6 @@ function createDodoRepairSprintCheckout(request, env, reportRow, fixRequest, acc
     returnPath: `/beta/reports/${reportRow.id}`,
     returnParams: { checkout: "repair-sprint-return", fixRequestId: fixRequest.id },
     email: access.ownerEmail,
-    label: "Repair Sprint ",
     metadata: {
       product_key: REPAIR_SPRINT_OFFER.productKey,
       offer_key: OFFER_KEYS.REPAIR_SPRINT,
@@ -2997,7 +2988,6 @@ async function createDodoMonitoringCheckout(request, env, access, context, inter
     returnPath: "/beta/billing",
     returnParams: { checkout: "monitoring-return", host: context.targetHost || "" },
     email: access.ownerEmail,
-    label: "monitoring ",
     metadata: {
       product_key: MONITORING_OFFER.productKey,
       offer_key: OFFER_KEYS.MONITORING,
@@ -3035,6 +3025,11 @@ async function fetchDodoJson(url, options) {
   });
   const payload = await response.json().catch(() => ({}));
   return { response, payload };
+}
+
+function dodoProviderError(response, payload, customerMessage, fallbackCode = "") {
+  console.error("Dodo request failed", response.status, payload?.code || fallbackCode, payload?.message || "");
+  return Object.assign(new Error(customerMessage), { status: response.status, code: payload?.code || fallbackCode });
 }
 
 function safeDodoCheckoutUrl(value = "", env = {}) {
