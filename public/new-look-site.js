@@ -31,6 +31,13 @@
       }
       for (const group of document.querySelectorAll("main [data-filter-group]")) {
         group.hidden = ![...group.querySelectorAll("[data-filter-item]")].some((item) => !item.hidden);
+        if (group.tagName !== "DETAILS") continue;
+        if (query && !("filterOpen" in group.dataset)) group.dataset.filterOpen = String(group.open);
+        if (query) group.open = true;
+        else if ("filterOpen" in group.dataset) {
+          group.open = group.dataset.filterOpen === "true";
+          delete group.dataset.filterOpen;
+        }
       }
       empty.hidden = shown > 0;
       live.textContent = !query ? "" : shown ? `${shown} ${shown === 1 ? "match" : "matches"}` : "Nothing matches";
@@ -334,7 +341,6 @@
     if (location.pathname === "/docs/api") apiPage();
     roundFive();
     roundSix();
-    if (/^\/(support|roadmap|docs)(\/|$)/.test(location.pathname)) document.body.dataset.chatPhone = "";
     requestAnimationFrame(() => {
       for (const node of document.querySelectorAll("main.hero-light > :is(section, .band, .grid, .panel)")) {
         if (node.getBoundingClientRect().top < innerHeight) node.setAttribute("data-seen", "");

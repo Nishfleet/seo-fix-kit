@@ -223,8 +223,18 @@ function toolsIndexHtml(origin, { newLook = false } = {}) {
   });
 }
 
-function toolPageHtml(origin, tool) {
-  const values = defaultValues(tool);
+const LIVE_PLACEHOLDER = "https://example.com/page";
+
+const placeholderFields = (tool) => ({
+  ...tool,
+  fields: tool.fields.map((field) =>
+    field.name === "url" ? { ...field, value: "", placeholder: LIVE_PLACEHOLDER } : field
+  )
+});
+
+function toolPageHtml(origin, tool, { newLook = false } = {}) {
+  const shown = newLook && tool.live ? placeholderFields(tool) : tool;
+  const values = defaultValues(shown);
   const related = tool.related.map(toolBySlug).filter(Boolean);
   const workspace = tool.checklist
     ? renderChecklist(tool.checklist)
@@ -238,7 +248,7 @@ function toolPageHtml(origin, tool) {
             </div>
           </div>
           <form class="tool-form" data-tool-form novalidate ${webmcpFormAttributes(tool)}>
-        ${renderFields(tool, values)}${tool.live ? `\n            <div class="tool-field tool-field-wide"><button class="btn btn-primary" type="submit" data-tool-run>Check</button></div>` : ""}
+        ${renderFields(shown, values)}${tool.live ? `\n            <div class="tool-field tool-field-wide"><button class="btn btn-primary" type="submit" data-tool-run>Check</button></div>` : ""}
           </form>
         </section>
         <section class="tool-panel tool-output-panel" aria-labelledby="tool-output-title">

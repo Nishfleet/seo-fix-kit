@@ -128,7 +128,7 @@ export function issueHtml(origin, slug, { newLook = false } = {}) {
           ? `
       <section class="band">
         <h2>Related checks</h2>
-        <p>${escapeHtml(`Related checks in ${area?.title ? lowerFirst(area.title) : "this area"} often turn up next to ${subjectOf(entry)}.`)}</p>
+        <p>${escapeHtml(`${area?.title ? `In ${lowerFirst(area.title)}, these checks` : "These checks"} often turn up next to ${subjectOf(entry)}.`)}</p>
         <ul class="issue-cards">${related.map((item) => card(item, origin)).join("")}
         </ul>
       </section>`

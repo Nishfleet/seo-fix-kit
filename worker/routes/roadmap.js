@@ -201,7 +201,7 @@ export function roadmapHtml(origin, items, { signedIn = false, newLook = false }
       .roadmap-empty { color: var(--ink-muted); font-size: 14px; margin: 0; }
       @media (max-width: 860px) { .roadmap { grid-template-columns: 1fr; } }`
   });
-  return newLook ? html.replace("<body>", '<body data-chat-phone="">') : html;
+  return html;
 }
 
 const htmlResponse = (html) =>

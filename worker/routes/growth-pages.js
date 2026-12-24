@@ -183,7 +183,6 @@ export function integrationHtml(origin, slug, env = {}, { newLook = false } = {}
     body: `
       <section class="growth-section">
         <h2>What the ${esc(item.name)} integration does</h2>
-        <p>${esc(`What the ${item.name} integration ${item.status === "soon" ? "will do once it switches on" : "does"}:`)}</p>
         <ul class="check-list">${list(item.does)}</ul>
         ${item.plan ? `<p class="growth-note">${esc(item.plan)}</p>` : ""}
       </section>
@@ -226,15 +225,17 @@ const firstSentence = (text) => String(text).split(/(?<=[.!?])\s+/)[0];
 
 const glossaryLink = (origin, entry) => `<a href="${origin}/glossary/${entry.slug}">${esc(entry.term)}</a>`;
 
-export function glossaryIndexHtml(origin) {
+export function glossaryIndexHtml(origin, { newLook = false } = {}) {
+  const group = newLook ? " data-filter-group" : "";
+  const item = newLook ? " data-filter-item" : "";
   const sections = GLOSSARY_CATEGORIES.map((category) => {
     const terms = GLOSSARY.filter((entry) => entry.category === category.id).sort((a, b) =>
       a.term.localeCompare(b.term)
     );
     return `
-      <section class="growth-section" aria-labelledby="g-${category.id}">
+      <section class="growth-section" aria-labelledby="g-${category.id}"${group}>
         <h2 id="g-${category.id}">${esc(category.label)}</h2>
-        <ul class="growth-terms">${terms.map((entry) => `<li>${glossaryLink(origin, entry)}<span>${esc(firstSentence(entry.definition))}</span></li>`).join("")}</ul>
+        <ul class="growth-terms">${terms.map((entry) => `<li${item}>${glossaryLink(origin, entry)}<span>${esc(firstSentence(entry.definition))}</span></li>`).join("")}</ul>
       </section>`;
   }).join("");
   return publicProductPageHtml({
@@ -245,7 +246,10 @@ export function glossaryIndexHtml(origin) {
     eyebrow: "Glossary",
     heading: "SEO terms, explained plainly.",
     lead: `${GLOSSARY.length} terms from technical SEO and AI search. Each one says what it is, why it matters and how to check or fix it.`,
-    body: sections,
+    body: newLook
+      ? `
+      ${filterBoxHtml("Find a term")}${sections}`
+      : sections,
     structuredData: [
       {
         "@context": "https://schema.org",
@@ -294,7 +298,7 @@ export function glossaryTermHtml(origin, slug) {
     body: `
       <section class="growth-section">
         <h2>Why ${esc(lowerFirst(shortTerm(entry.term)))} ${matters(entry.term)}</h2>
-        <p>${esc(`${shortTerm(entry.term)} ${matters(entry.term)} because ${lowerFirst(entry.why)}`)}</p>
+        <p>${esc(entry.why)}</p>
       </section>
       <section class="growth-section">
         <h2>How to get ${esc(lowerFirst(shortTerm(entry.term)))} right</h2>

@@ -80,6 +80,7 @@ function wireTool(root, tool) {
 
   let liveData = null;
   let liveFor = "";
+  let busy = false;
 
   function update() {
     const values = readValues(form, tool);
@@ -148,9 +149,16 @@ function wireTool(root, tool) {
       form.querySelector("input")?.focus();
       return "Enter a valid public website URL.";
     }
+    if (busy) return "A check is already running.";
+    busy = true;
     const label = button.innerHTML;
-    button.disabled = true;
+    button.setAttribute("aria-disabled", "true");
     button.textContent = live.textContent = "Checking…";
+    const status = output.querySelector(".tool-status");
+    if (status) {
+      status.className = "tool-status is-waiting is-running";
+      status.textContent = "Checking…";
+    }
     try {
       const response = await fetch("/api/tools/live", {
         method: "POST",
@@ -165,7 +173,8 @@ function wireTool(root, tool) {
     }
     liveFor = values.url;
     showFieldError(liveData?.server ? "" : liveData?.error || "");
-    button.disabled = false;
+    busy = false;
+    button.removeAttribute("aria-disabled");
     button.innerHTML = label;
     if (document.activeElement === document.body) button.focus();
     edited = true;
@@ -192,6 +201,7 @@ function wireTool(root, tool) {
     form.querySelector("input, textarea")?.focus();
   });
   root.querySelector("[data-tool-example]")?.addEventListener("click", () => {
+    if (busy) return;
     const values = defaultValues(tool);
     for (const field of tool.fields) {
       const control = form.elements.namedItem(field.name);

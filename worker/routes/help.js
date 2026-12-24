@@ -126,7 +126,7 @@ const SWITCHED_ARTICLES = { referrals: "referrals", "report-domains": "reportDom
 const listedArticles = (installs = {}) =>
   HELP_ARTICLES.filter((article) => installs.features?.[SWITCHED_ARTICLES[article.slug]] !== false);
 
-export function helpIndexHtml(origin, query = "", installs = {}, { newLook = false } = {}) {
+export function helpIndexHtml(origin, query = "", installs = {}) {
   const q = String(query || "")
     .trim()
     .slice(0, 80);
@@ -178,7 +178,7 @@ export function helpIndexHtml(origin, query = "", installs = {}, { newLook = fal
     ],
     scripts: SEARCH_SCRIPT
   });
-  return newLook ? html.replace("<body>", '<body data-chat-phone="">') : html;
+  return html;
 }
 
 const videoBlock = (video) =>
@@ -312,7 +312,6 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
       ? `
       <section class="band">
         <h2>Related help articles</h2>
-        <p>${escapeHtml(`Related help articles pick up where “${article.title}” leaves off.`)}</p>
         <ul class="${listClass}">${related.map((item) => articleCard(item, origin)).join("")}
         </ul>
       </section>`
@@ -337,7 +336,7 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
       </div>`
       : `${articleBody(true)}${relatedBand("help-cards")}`
   });
-  return newLook ? html.replace("<body>", '<body data-chat-phone="">') : html;
+  return html;
 }
 
 export function helpMarkdown(origin, slug, installs = {}) {
