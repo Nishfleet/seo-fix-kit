@@ -401,7 +401,7 @@ export function demoReportMain(origin, data = DEMO_REPORT, { newLook = false } =
         }
         <div class="demo-cta">
           <a class="btn btn-primary btn-lg" href="${origin}/check">Check your own page free <span class="arrow" aria-hidden="true">→</span></a>
-          <a class="btn btn-secondary btn-lg" href="${origin}/beta">Create a free account</a>
+          <a class="btn btn-secondary btn-lg" href="${origin}/beta?signup=1">Create a free account</a>
         </div>${
           newLook
             ? `

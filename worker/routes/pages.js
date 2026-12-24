@@ -518,7 +518,7 @@ ${DEMO_REPORT_STYLE}
         title: "Get this report for your own site.",
         text: "Check one page free with no account, or create a free account to audit your whole site.",
         primary: { href: "/check", label: "Check your page free" },
-        secondary: { href: "/beta", label: "Create a free account" }
+        secondary: { href: "/beta?signup=1", label: "Create a free account" }
       })}
     </main>
     ${siteFooter(origin)}

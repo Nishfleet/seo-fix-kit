@@ -771,7 +771,7 @@ export function checkHtml(origin, { teaser = false, newLook = false } = {}) {
       ${siteCtaBand(origin, {
         title: "After the check",
         text: "Create a free account to audit up to 1,000 pages and keep each report for 30 days. After you fix something, rerun the audit to confirm it worked.",
-        primary: { href: "/beta", label: "Create a free account" },
+        primary: { href: "/beta?signup=1", label: "Create a free account" },
         secondary: null
       })}
     </main>

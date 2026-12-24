@@ -108,3 +108,16 @@ test("in the new look the sign-in page reads clearly in dark mode", async ({ pag
     .analyze();
   expect(violations.flatMap((violation) => violation.nodes.map((node) => node.target.join(" ")))).toEqual([]);
 });
+
+test("a visitor who chose to create an account sees a page that says so, and a plain visit still says sign in", async ({
+  page
+}) => {
+  await page.goto("/beta?signup=1");
+  await expect(page.getByRole("heading", { level: 1, name: "Create your free account" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create my account" })).toBeVisible();
+  await expect(page.getByText("Already have an account? The same link signs you in.")).toBeVisible();
+  await expect(page).toHaveTitle("Create your free account · SEO Fix Kit");
+  await page.goto("/beta");
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in to SEO Fix Kit" })).toBeVisible();
+  await expect(page).toHaveTitle("Sign in · SEO Fix Kit");
+});
