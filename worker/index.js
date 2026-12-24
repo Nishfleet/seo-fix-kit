@@ -17,8 +17,10 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerWorkspace } from "./routers/workspace.js";
 import { register as registerSupport } from "./routers/support.js";
 import { register as registerBadges } from "./routers/badges.js";
+import { register as registerVisitorSignals } from "./routers/visitor-signals.js";
 import { register as registerExtension } from "./routers/extension.js";
 import { register as registerFixDelivery } from "./routers/fix-delivery.js";
 import { register as registerAccess } from "./routers/access.js";
@@ -104,58 +106,18 @@ const load_fan_out = () => import("./routes/fan-out.js");
 const runReportFanOut = lazy(load_fan_out, "runReportFanOut");
 const load_report_translation = () => import("./routes/report-translation.js");
 const runReportTranslation = lazy(load_report_translation, "runReportTranslation");
-const load_ui_translation = () => import("./routes/ui-translation.js");
-const getUiTranslation = lazy(load_ui_translation, "getUiTranslation");
-const listUiLanguages = lazy(load_ui_translation, "listUiLanguages");
 const load_account = () => import("./routes/account.js");
 const account = {
   getAccountSummary: lazy(load_account, "getAccountSummary"),
   listReports: lazy(load_account, "listReports")
 };
-const load_cms_fixes = () => import("./routes/cms-fixes.js");
-const cmsFixes = {
-  downloadWordPressPlugin: lazy(load_cms_fixes, "downloadWordPressPlugin"),
-  wordPressPluginUpdateInfo: lazy(load_cms_fixes, "wordPressPluginUpdateInfo")
-};
-const load_wordpress_site = () => import("./routes/wordpress-site.js");
-const wordpressSite = {
-  getWordPressDashboard: lazy(load_wordpress_site, "getWordPressDashboard")
-};
 const load_agency = () => import("./routes/agency.js");
 const agency = {
   processProspect: lazy(load_agency, "processProspect")
 };
-const load_tours = () => import("./routes/tours.js");
-const tours = { listTours: lazy(load_tours, "listTours"), markTourSeen: lazy(load_tours, "markTourSeen") };
 const load_mcp_oauth = () => import("./routes/mcp-oauth.js");
 const mcpOAuth = {
   pendingAuthorize: lazy(load_mcp_oauth, "pendingAuthorize")
-};
-const load_crawler_hits = () => import("./routes/crawler-hits.js");
-const crawlerHits = {
-  ingestCrawlerHits: lazy(load_crawler_hits, "ingestCrawlerHits")
-};
-const load_real_visitors = () => import("./routes/real-visitors.js");
-const realVisitors = {
-  ingestRealVisitor: lazy(load_real_visitors, "ingestRealVisitor"),
-  rumPreflight: lazy(load_real_visitors, "rumPreflight"),
-  rumScript: lazy(load_real_visitors, "rumScript")
-};
-const load_page_search = () => import("./routes/page-search.js");
-const pageSearch = { searchPages: lazy(load_page_search, "searchPages") };
-const load_integrations = () => import("./routes/integrations.js");
-const integrations = {
-  serveReportFeed: lazy(load_integrations, "serveReportFeed")
-};
-const load_deploy_hooks = () => import("./routes/deploy-hooks.js");
-const deployHooks = {
-  receiveDeployHook: lazy(load_deploy_hooks, "receiveDeployHook")
-};
-const load_review_requests = () => import("./routes/review-requests.js");
-const reviewRequests = {
-  saveSmsSender: lazy(load_review_requests, "saveSmsSender"),
-  removeSmsSender: lazy(load_review_requests, "removeSmsSender"),
-  followReviewLink: lazy(load_review_requests, "followReviewLink")
 };
 const load_repair_agent = () => import("./routes/repair-agent.js");
 const repairAgent = {
@@ -163,8 +125,6 @@ const repairAgent = {
 };
 const load_shares = () => import("./routes/shares.js");
 const shares = {
-  getReportBranding: lazy(load_shares, "getReportBranding"),
-  saveReportBranding: lazy(load_shares, "saveReportBranding"),
   revokeReportShare: lazy(load_shares, "revokeReportShare"),
   getReportDomainChallenge: lazy(load_shares, "getReportDomainChallenge")
 };
@@ -368,12 +328,10 @@ registerPlatform(app);
 
 registerAccess(app);
 registerSupport(app);
-app.get("/api/search/pages", route(pageSearch.searchPages));
+registerWorkspace(app);
 registerSites(app);
 registerIntegrations(app);
 registerOutreach(app);
-app.put("/api/review-requests/sms", route(reviewRequests.saveSmsSender));
-app.delete("/api/review-requests/sms", route(reviewRequests.removeSmsSender));
 
 registerBilling(app);
 registerWebhooks(app);
@@ -381,10 +339,6 @@ registerWebhooks(app);
 app.get("/api/reports", route(account.listReports));
 registerDeveloperApi(app);
 registerAgency(app);
-app.get("/api/branding", route(shares.getReportBranding));
-app.post("/api/branding", route(shares.saveReportBranding));
-
-app.get("/rv/:token", route(reviewRequests.followReviewLink));
 
 registerAiVisibility(app);
 registerDeveloperApiRead(app);
@@ -484,20 +438,13 @@ for (const path of [
 
 app.delete("/api/report-shares/:id", route(shares.revokeReportShare));
 registerReportsCore(app);
-app.get("/api/tours", route(tours.listTours));
-app.post("/api/tours/:tour/seen", route(tours.markTourSeen));
 registerReportsContent(app);
 registerReportsAi(app);
 app.on(["GET", "POST", "DELETE"], "/api/reports/:id/agent-desk", route(agentDeskOwner));
 registerAgentDesk(app);
-app.post("/api/crawler-hits", route(crawlerHits.ingestCrawlerHits));
-app.post("/api/rum", route(realVisitors.ingestRealVisitor));
-app.options("/api/rum", realVisitors.rumPreflight);
-app.get("/rum.js", realVisitors.rumScript);
+registerVisitorSignals(app);
 registerReportsRank(app);
 registerPostPublish(app);
-app.get("/api/ui-translations", route(listUiLanguages));
-app.get("/api/ui-translations/:language", route(getUiTranslation));
 app.post(
   "/api/reports/:id/translations/:language",
   route((request, env) => runReportTranslation(request, env))
@@ -520,12 +467,7 @@ app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomain
 registerBadges(app);
 registerExtension(app);
 registerFixDelivery(app);
-app.get("/downloads/seo-fix-kit-connector.zip", route(cmsFixes.downloadWordPressPlugin));
-app.get("/downloads/seo-fix-kit-connector.json", route(cmsFixes.wordPressPluginUpdateInfo));
 app.on(["GET", "PUT"], "/api/reports/:id/autopilot", paramRoute(autopilotSettings));
-app.get("/api/wordpress/dashboard", (c) => wordpressSite.getWordPressDashboard(c.req.raw, c.env));
-app.get("/api/feeds/:token/:view", paramRoute(integrations.serveReportFeed));
-app.post("/api/hooks/deploy/:token", paramRoute(deployHooks.receiveDeployHook));
 app.get("/og/card.png", async (c) => (await import("./routes/og-cards.js")).serveOgCard(c.req.raw, c.env, originOf(c)));
 registerSocial(app);
 
