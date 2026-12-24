@@ -451,6 +451,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM fix_request_events WHERE fix_request_id IN (${unpaidFixRequests})`, e, now),
     run(`DELETE FROM fix_request_notifications WHERE fix_request_id IN (${unpaidFixRequests})`, e, now),
     run(`DELETE FROM dodo_webhook_events WHERE fix_request_id IN (${unpaidFixRequests})`, e, now),
+    run(`DELETE FROM payment_reconcile_checks WHERE fix_request_id IN (${unpaidFixRequests})`, e, now),
     run(`DELETE FROM fix_requests WHERE owner_email = ? AND ${DELETABLE_FIX_REQUEST} AND created_at <= ?`, e, now),
     run(
       `UPDATE fix_request_events SET actor_email = NULL, detail_json = NULL, reason = NULL WHERE fix_request_id IN

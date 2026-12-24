@@ -364,8 +364,9 @@
   display: none;
 }
 
-/* Pricing, arranged by /new-look-site.js under the preview: the Pro trial steps sit under the cards,
-   the comparison rows are grouped, and phones pick one plan at a time. */
+/* Pricing, as the server sends it under the preview: the Pro trial steps sit under the cards,
+   the comparison rows are grouped, and phones pick one plan at a time once the preview script has
+   wired the picker (is-wired). Until then every plan column shows and the picker stays hidden. */
 :root[data-look="new"] body:has(.site-header) .trial-strip {
   align-items: baseline;
   border-bottom: 1px solid var(--line-2);
@@ -449,7 +450,7 @@
 }
 
 @media (max-width: 600px) {
-  :root[data-look="new"] body:has(.site-header) .compare-picker {
+  :root[data-look="new"] body:has(.site-header) .compare-picker.is-wired {
     background: var(--surface-well);
     border-radius: 10px;
     display: grid;
@@ -478,7 +479,7 @@
     color: var(--ink);
   }
 
-  :root[data-look="new"] body:has(.site-header) .compare .compare-off {
+  :root[data-look="new"] body:has(.site-header) .compare-picker.is-wired + .compare .compare-off {
     display: none;
   }
 
@@ -1470,6 +1471,7 @@
   color: #fff;
 }
 
+:root[data-look="new"] body:has(.site-header) main :is(.list-filter, .group-chips):not(.is-wired),
 :root[data-look="new"] body:has(.site-header) main .growth-section.is-off,
 :root[data-look="new"] body:has(.site-header) main [data-filter-item][hidden],
 :root[data-look="new"] body:has(.site-header) main [data-filter-group][hidden] {
@@ -2783,15 +2785,16 @@
   }
 }
 
-/* The preview script rearranges server pages once the HTML is parsed. Until it has, everything under the hero
-   waits unseen, so nothing visible moves (no layout shift). If the script never runs, it all shows after 1.2s. */
+/* The preview script still rearranges some server pages once the HTML is parsed. Until it has, everything under
+   the hero waits unseen, so nothing visible moves (no layout shift). If the script never runs, it all shows after
+   1.2s. Pages the server already sends in their final shape carry data-look-final and show at once. */
 @keyframes nl-show {
   to {
     visibility: visible;
   }
 }
 
-:root[data-look="new"]:not(.nl-ready) body:has(.site-header):not(:has(.nh)) main > :not(.hero) {
+:root[data-look="new"]:not(.nl-ready):not([data-look-final]) body:has(.site-header):not(:has(.nh)) main > :not(.hero) {
   animation: nl-show 0s 1.2s forwards;
   visibility: hidden;
 }

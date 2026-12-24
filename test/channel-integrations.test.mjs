@@ -693,6 +693,32 @@ test("disconnecting Google and connecting again keeps search history older than 
   );
 });
 
+test("connecting a different Google account drops the automatic property picks and keeps the ones chosen by hand", async () => {
+  const { saveGoogleConnection } = await import("../worker/lib/google.js");
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db, FIX_APPLY_ENCRYPTION_KEY: KEY, ...GOOGLE_ENV };
+  const connectAs = (googleEmail) =>
+    saveGoogleConnection(env, OWNER, { refreshToken: "refresh", scope: GOOGLE_SCOPE, googleEmail });
+  await connectAs("first@gmail.example");
+  for (const [host, auto] of [
+    ["auto.example", 1],
+    ["chosen.example", 0]
+  ])
+    db.insert("google_site_links", {
+      owner_email: OWNER,
+      target_host: host,
+      gsc_site_url: `sc-domain:${host}`,
+      auto,
+      updated_at: iso(0)
+    });
+  const hosts = () =>
+    db.rows("SELECT target_host FROM google_site_links ORDER BY target_host").map((row) => row.target_host);
+  await connectAs("FIRST@gmail.example");
+  assert.deepEqual(hosts(), ["auto.example", "chosen.example"], "the same account, reconnected, keeps every pick");
+  await connectAs("second@gmail.example");
+  assert.deepEqual(hosts(), ["chosen.example"]);
+});
+
 test("an account with 60 GA4 properties over two pages can link property 40, and it is auto-matched", async () => {
   const { siteLinkFor, saveGoogleConnection } = await import("../worker/lib/google.js");
   const db = createTestD1();

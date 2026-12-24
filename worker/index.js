@@ -29,6 +29,7 @@ import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./li
 import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { listedPlanPrice, loadPublicPlans } from "./lib/plan-pricing.js";
 import { ownRobotsTxt } from "../shared/ai-access-policy.js";
+import { hasLookSwitch, lookCookieHeader, previewLook, withServerLook } from "./lib/new-look.js";
 import { OFFER_KEYS } from "../shared/offers.js";
 import { approvedQuotes } from "./lib/customer-quotes.js";
 import { LOCALES, LOCALIZED_PATHS, localizedPath, parseLocalizedPath } from "../shared/localized-pages.js";
@@ -62,7 +63,14 @@ import * as access from "./routes/access.js";
 import { pingIndexingApi } from "./lib/verticals.js";
 import { checksIndexHtml, checksJson, checksMarkdown } from "./routes/checks.js";
 import { issueHtml, issueMarkdownText, issuesIndexHtml } from "./routes/issues.js";
-import { helpArticleHtml, helpIndexHtml, helpInstallLinks, helpMarkdown, llmsFullText } from "./routes/help.js";
+import {
+  helpArticleHtml,
+  helpArticleLookFinal,
+  helpIndexHtml,
+  helpInstallLinks,
+  helpMarkdown,
+  llmsFullText
+} from "./routes/help.js";
 import {
   accessibilityHtml,
   agenciesHtml,
@@ -284,6 +292,7 @@ const requestMonitoringCheckout = lazy(load_billing, "requestMonitoringCheckout"
 const requestRepairSprintCheckout = lazy(load_billing, "requestRepairSprintCheckout");
 const load_answer_model_compare = () => import("./routes/answer-model-compare.js");
 const compareModelsAdmin = lazy(load_answer_model_compare, "compareModelsAdmin");
+const checkFixPackPayment = lazy(() => import("./lib/payment-reconcile.js"), "checkFixPackPayment");
 const load_admin = () => import("./routes/admin.js");
 const admin = {
   createAdminBetaSession: lazy(load_admin, "createAdminBetaSession"),
@@ -732,6 +741,8 @@ const aiSearchPerformance = {
   apiPostAiSearchPerformance: lazy(load_ai_search_performance, "apiPostAiSearchPerformance"),
   apiDeleteAiSearchPerformance: lazy(load_ai_search_performance, "apiDeleteAiSearchPerformance")
 };
+const load_page_search = () => import("./routes/page-search.js");
+const pageSearch = { searchPages: lazy(load_page_search, "searchPages") };
 const load_site_notes = () => import("./routes/site-notes.js");
 const siteNotes = {
   getSiteNotes: lazy(load_site_notes, "getSiteNotes"),
@@ -1163,6 +1174,34 @@ app.use("*", async (c, next) => {
 });
 
 app.use("*", async (c, next) => {
+  const preview = previewLook(c.req.raw);
+  c.set("look", preview.look);
+  await next();
+  if (preview.look !== "new" && !preview.cookie) return;
+  if (c.req.method !== "GET" || !c.res || !(c.res.headers.get("content-type") || "").startsWith("text/html")) return;
+  const text = c.res.body ? await c.res.clone().text() : "";
+  const switchable = hasLookSwitch(text);
+  if (!switchable && !preview.cookie) return;
+  const html =
+    preview.look === "new"
+      ? withServerLook(text, { final: c.get("lookFinal") === true, origin: new URL(c.req.url).origin })
+      : text;
+  const headers = new Headers(c.res.headers);
+  headers.delete("content-length");
+  headers.set("cache-control", "private, no-cache");
+  headers.append("vary", "Cookie");
+  if (preview.cookie)
+    headers.append("set-cookie", lookCookieHeader(preview.cookie, new URL(c.req.url).protocol === "https:"));
+  const previewed = new Response(c.res.body ? html : null, {
+    status: c.res.status,
+    statusText: c.res.statusText,
+    headers
+  });
+  c.res = undefined;
+  c.res = previewed;
+});
+
+app.use("*", async (c, next) => {
   const url = new URL(c.req.url);
   if (url.hostname.toLowerCase() === `www.${CANONICAL_HOST}`) {
     return new Response(null, {
@@ -1281,14 +1320,20 @@ app.use("*", async (c, next) => {
 });
 
 app.get("/api/health", (c) =>
-  json({
+  jsonNoStore({
     ok: true,
     service: "seo-fix-kit",
     runtime: "cloudflare-worker",
     browserRun: Boolean(c.env.BROWSER),
     waitlistDb: Boolean(c.env.WAITLIST_DB),
     emailNotifications: isEmailConfigured(c.env),
-    version: VERSION
+    maintenance: maintenanceOn(c.env),
+    version: VERSION,
+    build: {
+      sha: c.env.BUILD_SHA || "unknown",
+      time: c.env.BUILD_TIME || "",
+      versionId: c.env.VERSION_METADATA?.id || ""
+    }
   })
 );
 /** @description What the Worker sees of a request (never the IP itself), so a front door in front of it can be
@@ -1342,6 +1387,7 @@ app.put("/api/account/ip-allowlist", route(ipAllowlist.saveIpAllowlist));
 app.get("/api/account/team-sign-in", route(workspaceSecurity.getTeamSignIn));
 app.put("/api/account/team-sign-in", route(workspaceSecurity.saveTeamSignIn));
 app.post("/api/account/team-sign-in/passkeys/:id", route(workspaceSecurity.decideHeldPasskey));
+app.get("/api/search/pages", route(pageSearch.searchPages));
 app.get("/api/sites", route(access.listSiteClaims));
 app.post("/api/sites/claim", route(access.createSiteClaim));
 app.post("/api/sites/claim-bulk", route(access.createSiteClaimsBulk));
@@ -1395,6 +1441,7 @@ app.post("/api/outreach/do-not-contact", route(doNotContact.addToDoNotContact));
 app.delete("/api/outreach/do-not-contact/:entry", route(doNotContact.removeFromDoNotContact));
 
 app.post("/api/beta/fix-request", route(requestFixPack));
+app.post("/api/beta/fix-request/check-payment", route(checkFixPackPayment));
 app.post("/api/beta/monitoring-checkout", route(requestMonitoringCheckout));
 app.post("/api/beta/agency-checkout", route(requestAgencyCheckout));
 app.post("/api/beta/repair-sprint-checkout", route(requestRepairSprintCheckout));
@@ -2042,7 +2089,11 @@ app.get("/admin/roadmap", route(roadmap.listRoadmapAdmin));
 app.post("/admin/roadmap", route(roadmap.createRoadmapItem));
 app.patch("/admin/roadmap/:id", paramRoute(roadmap.updateRoadmapItem));
 app.delete("/admin/roadmap/:id", paramRoute(roadmap.deleteRoadmapItem));
-app.get("/roadmap", route(roadmap.showRoadmap));
+app.get("/roadmap", (c) => {
+  const look = { newLook: c.get("look") === "new" };
+  if (look.newLook) c.set("lookFinal", true);
+  return roadmap.showRoadmap(c.req.raw, c.env, look);
+});
 app.post("/roadmap/:id/vote", paramRoute(roadmap.voteRoadmap));
 app.get("/api/sso/:provider/start", paramRoute(sso.startSso));
 app.get("/api/sso/:provider/callback", paramRoute(sso.finishSso));
@@ -2297,10 +2348,18 @@ app.get("/sitemap.xml", async (c) => {
 app.get("/llms.txt", (c) => textResponse(pages.llmsText(originOf(c), c.env), "text/plain; charset=utf-8"));
 app.get("/llms-full.txt", (c) => textResponse(llmsFullText(originOf(c), c.env), "text/plain; charset=utf-8"));
 
-app.get("/privacy", htmlPage(pages.privacyHtml));
-app.get("/support", (c) => textResponse(pages.supportHtml(originOf(c), c.env), "text/html; charset=utf-8"));
-app.get("/terms", (c) => textResponse(pages.termsHtml(originOf(c), c.env), "text/html; charset=utf-8"));
-app.get("/dpa", htmlPage(pages.dpaHtml));
+const previewFinalRoute = (path, render, headers) =>
+  app.get(path, async (c) => {
+    const look = { newLook: c.get("look") === "new" };
+    const html = await render(c, look);
+    if (!html) return c.notFound();
+    if (look.newLook) c.set("lookFinal", true);
+    return textResponse(html, "text/html; charset=utf-8", headers);
+  });
+previewFinalRoute("/privacy", (c, look) => pages.privacyHtml(originOf(c), look));
+previewFinalRoute("/support", (c, look) => pages.supportHtml(originOf(c), c.env, look));
+previewFinalRoute("/terms", (c, look) => pages.termsHtml(originOf(c), c.env, look));
+previewFinalRoute("/dpa", (c, look) => pages.dpaHtml(originOf(c), look));
 for (const path of ["/.well-known/security.txt", "/security.txt"]) {
   app.get(path, (c) => textResponse(pages.securityTxt(originOf(c)), "text/plain; charset=utf-8"));
 }
@@ -2317,26 +2376,26 @@ app.get("/openapi.json", async (c) =>
     }
   )
 );
-app.get("/docs", (c) =>
-  textResponse(helpIndexHtml(originOf(c), c.req.query("q"), helpInstallLinks(c.env)), "text/html; charset=utf-8")
-);
+previewFinalRoute("/docs", (c, look) => helpIndexHtml(originOf(c), c.req.query("q"), helpInstallLinks(c.env), look));
 app.get("/docs/:slug", (c) => {
   const slug = c.req.param("slug");
   if (slug.endsWith(".md")) {
     const markdown = helpMarkdown(originOf(c), slug.slice(0, -3), helpInstallLinks(c.env));
     return markdown ? textResponse(markdown, "text/markdown; charset=utf-8") : c.notFound();
   }
-  const html = helpArticleHtml(originOf(c), slug, helpInstallLinks(c.env));
+  const newLook = c.get("look") === "new";
+  const html = helpArticleHtml(originOf(c), slug, helpInstallLinks(c.env), { newLook });
+  if (html && newLook) c.set("lookFinal", helpArticleLookFinal(slug));
   return html
     ? textResponse(html, "text/html; charset=utf-8", {
         link: `${LLMS_LINK}, </docs/${slug}.md>; rel="alternate"; type="text/markdown"`
       })
     : c.notFound();
 });
-app.get("/changelog", htmlPage(pages.changelogHtml));
-app.get("/issues", htmlPage(issuesIndexHtml));
-app.get("/checks", htmlPage(checksIndexHtml));
-app.get("/seo-myths", htmlPage(seoMythsHtml));
+previewFinalRoute("/changelog", (c, look) => pages.changelogHtml(originOf(c), look));
+previewFinalRoute("/issues", (c) => issuesIndexHtml(originOf(c)));
+previewFinalRoute("/checks", (c) => checksIndexHtml(originOf(c)));
+previewFinalRoute("/seo-myths", (c) => seoMythsHtml(originOf(c)));
 app.get("/checks.md", (c) => textResponse(checksMarkdown(originOf(c)), "text/markdown; charset=utf-8"));
 app.get("/checks.json", () => textResponse(JSON.stringify(checksJson()), "application/json; charset=utf-8"));
 app.get("/issues/:slug", (c) => {
@@ -2345,36 +2404,28 @@ app.get("/issues/:slug", (c) => {
     const markdown = issueMarkdownText(originOf(c), slug.slice(0, -3));
     return markdown ? textResponse(markdown, "text/markdown; charset=utf-8") : c.notFound();
   }
-  const html = issueHtml(originOf(c), slug);
+  const newLook = c.get("look") === "new";
+  const html = issueHtml(originOf(c), slug, { newLook });
+  if (html && newLook) c.set("lookFinal", true);
   return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
 });
-app.get("/blog", htmlPage(pages.blogIndexHtml));
+previewFinalRoute("/blog", (c, look) => pages.blogIndexHtml(originOf(c), look));
 app.get("/blog/feed.xml", (c) => textResponse(pages.blogFeed(originOf(c)), "application/rss+xml; charset=utf-8"));
-app.get("/blog/:slug", (c) => {
-  const html = pages.blogPostHtml(originOf(c), c.req.param("slug"));
-  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
-});
-app.get("/vs/:slug", (c) => {
-  const html = pages.comparisonHtml(originOf(c), c.req.param("slug"));
-  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
-});
-const optionalPage = (render) => (c) => {
-  const html = render(originOf(c), c.req.param("slug"), c.env);
-  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
-};
-app.get("/vs", htmlPage(growth.comparisonsIndexHtml));
+previewFinalRoute("/blog/:slug", (c, look) => pages.blogPostHtml(originOf(c), c.req.param("slug"), look));
+previewFinalRoute("/vs/:slug", (c, look) => pages.comparisonHtml(originOf(c), c.req.param("slug"), look));
+previewFinalRoute("/vs", (c, look) => growth.comparisonsIndexHtml(originOf(c), look));
 app.get("/alternatives/:slug", (c) => {
   const target = MOVED_PATHS[`/alternatives/${c.req.param("slug")}`];
   return target ? c.redirect(`${target}#switching`, 301) : c.notFound();
 });
-app.get("/integrations", (c) =>
-  textResponse(growth.integrationsIndexHtml(originOf(c), c.env), "text/html; charset=utf-8")
+previewFinalRoute("/integrations", (c, look) => growth.integrationsIndexHtml(originOf(c), c.env, look));
+previewFinalRoute("/integrations/:slug", (c, look) =>
+  growth.integrationHtml(originOf(c), c.req.param("slug"), c.env, look)
 );
-app.get("/integrations/:slug", optionalPage(growth.integrationHtml));
-app.get("/glossary", htmlPage(growth.glossaryIndexHtml));
-app.get("/glossary/:slug", optionalPage(growth.glossaryTermHtml));
-app.get("/templates", htmlPage(growth.templatesIndexHtml));
-app.get("/templates/:slug", optionalPage(growth.templateHtml));
+previewFinalRoute("/glossary", (c) => growth.glossaryIndexHtml(originOf(c)));
+previewFinalRoute("/glossary/:slug", (c) => growth.glossaryTermHtml(originOf(c), c.req.param("slug")));
+previewFinalRoute("/templates", (c) => growth.templatesIndexHtml(originOf(c)));
+previewFinalRoute("/templates/:slug", (c, look) => growth.templateHtml(originOf(c), c.req.param("slug"), look));
 app.get("/templates/:slug/:file", (c) => {
   const file = growth.templateDownload(c.req.param("slug"), c.req.param("file"));
   if (!file) return c.notFound();
@@ -2383,13 +2434,12 @@ app.get("/templates/:slug/:file", (c) => {
     "x-robots-tag": "noindex"
   });
 });
-app.get("/demo", htmlPage(pages.demoHtml));
-app.get("/check", (c) =>
-  textResponse(checkHtml(originOf(c), { teaser: teaserReportsOn(c.env) }), "text/html; charset=utf-8")
-);
-app.get("/methodology", (c) => textResponse(pages.methodologyHtml(originOf(c), c.env), "text/html; charset=utf-8"));
-app.get("/pricing", async (c) =>
-  textResponse(
+previewFinalRoute("/demo", (c, look) => pages.demoHtml(originOf(c), look));
+previewFinalRoute("/check", (c, look) => checkHtml(originOf(c), { teaser: teaserReportsOn(c.env), ...look }));
+previewFinalRoute("/methodology", (c, look) => pages.methodologyHtml(originOf(c), c.env, look));
+previewFinalRoute(
+  "/pricing",
+  async (c, look) =>
     pages.pricingHtml(
       originOf(c),
       ...(await Promise.all([
@@ -2397,40 +2447,35 @@ app.get("/pricing", async (c) =>
           pricingWithExperiments(c.req.raw, c.env, pricing)
         ),
         approvedQuotes(c.env)
-      ]))
+      ])),
+      look
     ),
-    "text/html; charset=utf-8",
-    { "cache-control": "private, max-age=300", vary: "cf-ipcountry" }
-  )
+  { "cache-control": "private, max-age=300", vary: "cf-ipcountry" }
 );
-app.get("/small-business-seo-audit", htmlPage(pages.smallBusinessSeoAuditHtml));
-app.get("/wordpress-seo-audit", async (c) =>
-  textResponse((await platformPages()).wordpressSeoAuditHtml(originOf(c), c.env), "text/html; charset=utf-8")
+previewFinalRoute("/small-business-seo-audit", (c, look) => pages.smallBusinessSeoAuditHtml(originOf(c), look));
+previewFinalRoute("/wordpress-seo-audit", async (c) =>
+  (await platformPages()).wordpressSeoAuditHtml(originOf(c), c.env)
 );
-app.get("/webflow-seo-audit", async (c) =>
-  textResponse((await platformPages()).webflowSeoAuditHtml(originOf(c), c.env), "text/html; charset=utf-8")
-);
+previewFinalRoute("/webflow-seo-audit", async (c) => (await platformPages()).webflowSeoAuditHtml(originOf(c), c.env));
 app.get("/refunds", (c) => c.redirect("/terms#refunds", 301));
 app.get("/bot", (c) => c.redirect("/docs/crawler", 301));
 for (const path of ["/help", "/help/", "/faq"]) app.get(path, (c) => c.redirect("/docs", 301));
 app.get("/help/:slug", (c) => c.redirect(`/docs/${encodeURIComponent(c.req.param("slug"))}`, 301));
 app.get("/report/:id", (c) => c.redirect(`/beta/reports/${encodeURIComponent(c.req.param("id"))}`, 301));
 app.get("/refund-policy", (c) => c.redirect("/terms#refunds", 301));
-app.get("/rendered-vs-static-seo-audit", htmlPage(pages.renderedVsStaticAuditHtml));
-app.get("/ai-answer-readiness", (c) =>
-  textResponse(pages.aiAnswerReadinessHtml(originOf(c), c.env), "text/html; charset=utf-8")
-);
-app.get("/shopify-seo-audit", htmlPage(pages.shopifySeoAuditHtml));
-app.get("/tools", htmlPage(toolsIndexHtml));
-app.get("/about", htmlPage(pages.aboutHtml));
-app.get("/security", htmlPage(securityHtml));
+previewFinalRoute("/rendered-vs-static-seo-audit", (c, look) => pages.renderedVsStaticAuditHtml(originOf(c), look));
+previewFinalRoute("/ai-answer-readiness", (c, look) => pages.aiAnswerReadinessHtml(originOf(c), c.env, look));
+previewFinalRoute("/shopify-seo-audit", (c, look) => pages.shopifySeoAuditHtml(originOf(c), look));
+previewFinalRoute("/tools", (c, look) => toolsIndexHtml(originOf(c), look));
+previewFinalRoute("/about", (c, look) => pages.aboutHtml(originOf(c), look));
+previewFinalRoute("/security", (c, look) => securityHtml(originOf(c), look));
 app.get("/security/questionnaire.csv", () =>
   textResponse(securityQuestionnaireCsv(), "text/csv; charset=utf-8", {
     "content-disposition": 'attachment; filename="seo-fix-kit-security-questionnaire.csv"'
   })
 );
 for (const path of ["/trust", "/trust-center"]) app.get(path, (c) => c.redirect("/security", 301));
-app.get("/accessibility", htmlPage(accessibilityHtml));
+previewFinalRoute("/accessibility", (c, look) => accessibilityHtml(originOf(c), look));
 async function listedPrices(env) {
   const keys = [OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE];
   const listed = await Promise.all(keys.map((key) => listedPlanPrice(env, key).catch(() => null)));
@@ -2439,19 +2484,11 @@ async function listedPrices(env) {
   );
 }
 
-app.get("/agencies", async (c) =>
-  textResponse(agenciesHtml(originOf(c), c.env, await listedPrices(c.env)), "text/html; charset=utf-8")
-);
-app.get("/press", async (c) =>
-  textResponse(pressHtml(originOf(c), await listedPrices(c.env)), "text/html; charset=utf-8")
-);
-app.get("/ai-prompts", htmlPage(aiPromptsHtml));
-app.get("/agent-skills", htmlPage(agentSkillsHtml));
-app.get("/status", async (c) =>
-  textResponse(await status.statusPage(originOf(c), c.env), "text/html; charset=utf-8", {
-    "cache-control": "no-store"
-  })
-);
+previewFinalRoute("/agencies", async (c, look) => agenciesHtml(originOf(c), c.env, await listedPrices(c.env), look));
+previewFinalRoute("/press", async (c, look) => pressHtml(originOf(c), await listedPrices(c.env), look));
+previewFinalRoute("/ai-prompts", (c, look) => aiPromptsHtml(originOf(c), look));
+previewFinalRoute("/agent-skills", (c) => agentSkillsHtml(originOf(c)));
+previewFinalRoute("/status", (c, look) => status.statusPage(originOf(c), c.env, look), { "cache-control": "no-store" });
 app.get("/status/feed.xml", async (c) =>
   textResponse(
     status.statusFeed(originOf(c), await status.statusHistory(c.env)),
@@ -2469,12 +2506,14 @@ for (const tool of FREE_TOOLS) {
 }
 
 async function proofPage(c) {
+  const look = { newLook: c.get("look") === "new" };
   const acceptsMarkdown =
     new URL(c.req.url).pathname === "/proof.md" || (c.req.header("accept") || "").includes("text/markdown");
+  if (look.newLook && !acceptsMarkdown) c.set("lookFinal", true);
   return acceptsMarkdown
     ? textResponse(pages.proofCaseMarkdown(originOf(c)), "text/markdown; charset=utf-8")
     : textResponse(
-        pages.proofCaseHtml(originOf(c), await ownSiteSpeed(c.env), await approvedQuotes(c.env)),
+        pages.proofCaseHtml(originOf(c), await ownSiteSpeed(c.env), await approvedQuotes(c.env), look),
         "text/html; charset=utf-8",
         {
           "cache-control": "public, max-age=900"

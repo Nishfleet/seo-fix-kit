@@ -1,0 +1,65 @@
+import { cookieValue } from "./http.js";
+import { escapeHtml } from "../../shared/html.js";
+import { typesetPreviewMain } from "./new-look-text.js";
+
+export const LOOK_COOKIE = "sfk_look";
+const LOOK_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
+
+export const NEW_LOOK_HEAD_SCRIPT = `try{var q=new URLSearchParams(location.search).get("look"),k="seofixkit-look";if(q==="new")localStorage.setItem(k,"new");if(q==="old")localStorage.removeItem(k);if(localStorage.getItem(k)==="new"){var d=document,h=d.head,m=d.createElement("meta");d.documentElement.dataset.look="new";d.querySelectorAll('meta[name="theme-color"]').forEach(function(t){t.content="#ffffff"});d.write('<link rel="stylesheet" href="/new-look-site.css">');m.name="robots";m.content="noindex, nofollow";h.appendChild(m);var j=d.createElement("script");j.src="/new-look-site.js";h.appendChild(j)}}catch(e){}`;
+
+const SERVER_LOOK_SCRIPT = `try{localStorage.setItem("seofixkit-look","new")}catch(e){}`;
+
+const SERVER_LOOK_HEAD = `
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" href="/new-look-site.css" />
+    <script src="/new-look-site.js" defer></script>`;
+
+export function previewLook(request) {
+  const asked = new URL(request.url).searchParams.get("look");
+  const stored = cookieValue(request, LOOK_COOKIE);
+  if (asked === "new") return { look: "new", cookie: stored === "new" ? null : "new" };
+  if (asked === "old") return { look: "old", cookie: stored ? "clear" : null };
+  return { look: stored === "new" ? "new" : "old", cookie: null };
+}
+
+export function lookCookieHeader(value, secure) {
+  const flags = `Path=/; SameSite=Lax${secure ? "; Secure" : ""}`;
+  return value === "new"
+    ? `${LOOK_COOKIE}=new; Max-Age=${LOOK_COOKIE_MAX_AGE}; ${flags}`
+    : `${LOOK_COOKIE}=; Max-Age=0; ${flags}`;
+}
+
+export function hasLookSwitch(html) {
+  return html.includes(NEW_LOOK_HEAD_SCRIPT);
+}
+
+const HEADER_NAV_END =
+  /(<nav class="site-nav" id="site-nav"[\s\S]*?)(<\/nav>\s*<div class="site-header-actions">\s*<a class="btn btn-primary btn-sm header-cta" href="([^"]*)">([^<]*)<\/a>)/;
+
+const withNavCta = (html, origin) =>
+  html.replace(
+    HEADER_NAV_END,
+    (whole, nav, rest, href, label) =>
+      `${nav}<a href="${origin ? new URL(href, origin).href : href}" class="nav-cta">${label.trim()}</a>${rest}`
+  );
+
+export function withServerLook(html, { final = false, origin = "" } = {}) {
+  if (!hasLookSwitch(html)) return html;
+  const robots = /<meta name="robots" content="[^"]*noindex/.test(html);
+  const head = robots ? SERVER_LOOK_HEAD.replace(/\n {4}<meta name="robots"[^>]*>/, "") : SERVER_LOOK_HEAD;
+  return withNavCta(final ? typesetPreviewMain(html) : html, origin)
+    .replace(/<html\b/, `<html data-look="new"${final ? " data-look-final" : ""}`)
+    .replace(/(<meta name="theme-color" content=")[^"]*"/g, '$1#ffffff"')
+    .replace(`${NEW_LOOK_HEAD_SCRIPT}</script>`, () => `${SERVER_LOOK_SCRIPT}</script>${head}`);
+}
+
+export const rowListHtml = (rows) =>
+  `<ul class="row-list">${rows
+    .map(
+      ({ href, name, line, label }) =>
+        `<li data-filter-item><a href="${href}"><strong>${escapeHtml(name)}</strong><span>${escapeHtml(line)}</span>${label ? `<em>${escapeHtml(label)}</em>` : ""}</a></li>`
+    )
+    .join("")}</ul>`;
+
+export const filterBoxHtml = (label) =>
+  `<div class="list-filter"><input type="search" placeholder="${escapeHtml(label)}" class="field" aria-label="${escapeHtml(label)}"><p class="list-filter-empty" hidden>Nothing matches. Try another word.</p><p class="sr-only" role="status"></p></div>`;

@@ -10,6 +10,8 @@ interface EnvVars {
   DODO_SEOFIXKIT_ENVIRONMENT: string;
   DODO_SEOFIXKIT_ADAPTIVE_CURRENCY_FEES_INCLUSIVE: string;
   INTERNAL_EMAIL_DOMAINS: string;
+  BUILD_SHA?: string;
+  BUILD_TIME?: string;
   ACCOUNT_ID: string;
   DATABASE_ID: string;
   SEOFIXKIT_TEASER_REPORTS?: string;
@@ -121,6 +123,9 @@ interface EnvSecrets {
   DATAFORSEO_PASSWORD?: string;
   DATA_SPEND_DAILY_USD?: string;
   AI_SPEND_DAILY_USD?: string;
+  FREE_CHECK_BROWSER_DAILY_USD?: string;
+  PUBLIC_CHECK_HOURLY_CAP?: string;
+  PUBLIC_CHECK_DAILY_CAP?: string;
   SYNTHETIC_CHECK_TOKEN?: string;
   ALERT_NTFY_URL?: string;
   SLACK_ALERT_WEBHOOK_URL?: string;

@@ -523,7 +523,7 @@ async function queueAnswer(env, run, plan, index, fetcher, now) {
   const { prompt, promptIndex, engine } = planItem(plan, index);
   if (!scrapedEngine(env, engine.key)) return false;
   const variant = plan.variants?.[promptIndex] || { persona: "", place: "" };
-  const allowance = await monthlyAllowance(env, run.owner_email, plan.tier || "");
+  const allowance = await monthlyAllowance(env, run.owner_email, plan.tier || "", Date.parse(now));
   if (!(await allowance.take(QUEUED_ANSWER_COST_USD))) return false;
   try {
     const taskId = await postAnswerTask(
@@ -543,7 +543,7 @@ async function queueAnswer(env, run, plan, index, fetcher, now) {
     allowance.refund(QUEUED_ANSWER_COST_USD);
     return false;
   } finally {
-    await recordSpend(env, run.owner_email, "dataforseo-ai-answers", allowance);
+    await recordSpend(env, run.owner_email, "dataforseo-ai-answers", allowance, Date.parse(now));
   }
 }
 

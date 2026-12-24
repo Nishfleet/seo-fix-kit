@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatCount, formatLoadMs } from "../../lib/format.js";
 import { scoreClass } from "../../lib/score-tone.js";
 import { TableExportMenu } from "./TableExportMenu.jsx";
@@ -69,6 +69,23 @@ const COLUMNS = [
 ];
 
 const PAGE_SIZE = 25;
+
+function linkedPagePath() {
+  try {
+    return new URLSearchParams(window.location.search).get("page") || "";
+  } catch {
+    return "";
+  }
+}
+
+function pagePathOf(page) {
+  try {
+    const url = new URL(page.url);
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return "";
+  }
+}
 const SORTABLE = new Set(["score", "problems"]);
 const FIRST_DIR = { score: "asc", problems: "desc" };
 const ORDER_NOTE = {
@@ -131,8 +148,14 @@ function cell(key, page, problems) {
 
 export function PageSummaryTable({ pages, problemsByPage = null }) {
   const [picked, setPicked] = useState(() => new Set(COLUMNS.filter((column) => column.shown).map((c) => c.key)));
-  const [start, setStart] = useState(0);
+  const [start, setStart] = useState(null);
   const [sort, setSort] = useState({ key: "score", dir: "asc" });
+  const [linked] = useState(linkedPagePath);
+  useEffect(() => {
+    if (!linked) return;
+    const shown = [...document.querySelectorAll("[data-linked-page]")].find((node) => node.getClientRects().length);
+    shown?.scrollIntoView({ block: "center" });
+  }, [linked]);
   if (!pages?.length) return <p className="quiet-note">No page details were saved for this audit.</p>;
   const problemsOf = (page) =>
     problemsByPage ? problemsByPage.get(page.url) || 0 : page.critical + page.warnings + page.notices;
@@ -147,9 +170,12 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
     });
   const template = { gridTemplateColumns: visible.map((column) => column.width).join(" ") };
   const paged = newLookOn() && pages.length > PAGE_SIZE;
-  const first = paged ? Math.min(start, Math.floor((pages.length - 1) / PAGE_SIZE) * PAGE_SIZE) : 0;
   const sortable = newLookOn();
   const sorted = sortable ? sortPages(pages, sort, problemsOf, sortable) : pages;
+  const linkedIndex = linked ? sorted.findIndex((page) => pagePathOf(page) === linked) : -1;
+  const begin = start ?? (linkedIndex > 0 ? Math.floor(linkedIndex / PAGE_SIZE) * PAGE_SIZE : 0);
+  const first = paged ? Math.min(begin, Math.floor((pages.length - 1) / PAGE_SIZE) * PAGE_SIZE) : 0;
+  const isLinked = (page) => linkedIndex >= 0 && pagePathOf(page) === linked;
   const sortBy = (key) => {
     setSort((current) =>
       current.key === key ? { key, dir: current.dir === "asc" ? "desc" : "asc" } : { key, dir: FIRST_DIR[key] }
@@ -254,7 +280,14 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
           })}
         </div>
         {rows.map((page) => (
-          <div className="page-table-row" role="row" key={page.url} style={template}>
+          <div
+            aria-current={isLinked(page) ? "true" : undefined}
+            className="page-table-row"
+            data-linked-page={isLinked(page) ? "" : undefined}
+            key={page.url}
+            role="row"
+            style={template}
+          >
             {visible.map((column) => (
               <span
                 className={NUMERIC.has(column.key) ? "page-table-cell page-table-num" : "page-table-cell"}
@@ -269,7 +302,12 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
       </div>
       <div className="page-card-list" aria-label="Crawled pages mobile summary">
         {rows.map((page) => (
-          <article className="page-summary-card" key={`card-${page.url}`}>
+          <article
+            aria-current={isLinked(page) ? "true" : undefined}
+            className="page-summary-card"
+            data-linked-page={isLinked(page) ? "" : undefined}
+            key={`card-${page.url}`}
+          >
             <div>
               <span>{pathOf(page)}</span>
               {scored(page) ? (

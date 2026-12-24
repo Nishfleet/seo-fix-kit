@@ -59,8 +59,8 @@ test("role policy keeps billing with the owner and blocks viewer writes", () => 
   assert.equal(teamAccessDecision({ path: "/api/billing/portal", method: "GET", role: "admin" }).ok, false);
   assert.equal(teamAccessDecision({ path: "/api/passkeys", method: "POST", role: "admin" }).ok, false);
   assert.equal(teamAccessDecision({ path: "/api/reports", method: "GET", role: "viewer" }).ok, true);
-  assert.equal(teamAccessDecision({ path: "/api/audits", method: "POST", role: "viewer" }).ok, false);
-  assert.equal(teamAccessDecision({ path: "/api/audits", method: "POST", role: "editor" }).ok, true);
+  assert.equal(teamAccessDecision({ path: "/api/audit", method: "POST", role: "viewer" }).ok, false);
+  assert.equal(teamAccessDecision({ path: "/api/audit", method: "POST", role: "editor" }).ok, true);
   assert.equal(teamAccessDecision({ path: "/api/team/members", method: "POST", role: "editor" }).ok, false);
   assert.equal(teamAccessDecision({ path: "/api/team/members", method: "POST", role: "admin" }).ok, true);
   assert.equal(teamAccessDecision({ path: "/api/team/workspace", method: "POST", role: "viewer" }).ok, true);

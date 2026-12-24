@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { app } from "../worker/index.js";
+import { KEPT_FIX_PACK_SQL } from "../worker/lib/paid-features.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ctx = { waitUntil() {}, passThroughOnException() {} };
@@ -241,6 +242,28 @@ function seedOrder(db, id, extra = {}) {
     ...extra
   });
 }
+
+test("the AGENTS.md kept-Fix-Pack query is the rule the digest and revenue metrics use, blank dispute field included", async () => {
+  const where = KEPT_METRIC_SQL.replace(/^SELECT COUNT\(\*\) FROM fix_requests WHERE /, "");
+  const squash = (sql) => sql.replace(/\s+/g, " ").trim();
+  assert.equal(squash(where), squash(KEPT_FIX_PACK_SQL));
+
+  const { db, call } = world();
+  db.seed("waitlist_leads", {
+    email: "buyer@example.com",
+    utm_source: "launch",
+    created_at: ago(2),
+    updated_at: ago(2)
+  });
+  seedOrder(db, "kept");
+  seedOrder(db, "blank-dispute", { dispute_event: "" });
+  seedOrder(db, "lost", { dispute_event: "dispute.lost" });
+  assert.equal(keptCount(db), 2);
+  const sales = (await (await call("GET", "/admin/summary")).json()).opsHealth.sales;
+  assert.equal(sales.fixPacksKeptAllTime, 2);
+  const revenue = await (await call("GET", "/admin/metrics/revenue")).json();
+  assert.equal(revenue.channels.find((row) => row.channel === "launch").fixPackMinor, 2 * 9900);
+});
 
 test("an empty PATCH leaves the AGENTS.md kept-Fix-Pack count unchanged and timestamps NULL", async () => {
   assert.match(KEPT_METRIC_SQL, /^SELECT COUNT\(\*\) FROM fix_requests WHERE delivered_at IS NOT NULL/);
