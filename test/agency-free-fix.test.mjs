@@ -133,7 +133,7 @@ test("a free fix request that comes back too fast is asked to send again, keepin
     const html = await response.text();
     assert.match(
       html,
-      /<p class="free-fix-error" role="alert">That was quick\. Check the details, then press the button again\.<\/p>/
+      /<p class="free-fix-error" id="free-fix-error" role="alert" tabindex="-1" autofocus>That was quick\. Check the details, then press the button again\.<\/p>/
     );
     assert.match(html, /fernway\.example\.com/);
   }
