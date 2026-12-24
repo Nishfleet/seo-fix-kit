@@ -50,10 +50,10 @@ const focusableCode = (html) => {
   if (start < 0 || end < start) return html;
   const main = html
     .slice(start, end)
-    .replace(/<pre\b([^>]*)>/g, (whole, attrs) =>
-      /\stabindex=/.test(attrs)
-        ? whole
-        : `<pre${attrs} tabindex="0"${/\saria-label(ledby)?=/.test(attrs) ? "" : ' aria-label="Code example"'}>`
+    .replace(
+      /<pre\b([^>]*)>/g,
+      (whole, attrs) =>
+        `<pre${attrs}${/\stabindex=/.test(attrs) ? "" : ' tabindex="0"'}${/\saria-label(ledby)?=/.test(attrs) ? "" : ' aria-label="Code example"'}${/\srole=/.test(attrs) ? "" : ' role="group"'}>`
     );
   return html.slice(0, start) + main + html.slice(end);
 };

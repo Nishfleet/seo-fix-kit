@@ -803,7 +803,7 @@ function caseStudyBandHtml(origin, { newLook = false } = {}) {
       </section>`;
 }
 
-function customerQuotesHtml(quotes = []) {
+function customerQuotesHtml(quotes = [], more = "") {
   if (!quotes.length) return "";
   return `
       <section class="band" aria-labelledby="quotes-title">
@@ -822,7 +822,7 @@ function customerQuotesHtml(quotes = []) {
           )
           .join("")}
         </div>
-        <p class="plan-note">Real answers from customers who agreed to be quoted, shown unedited after a rerun confirmed their fixes.</p>
+        <p class="plan-note">Real answers from customers who agreed to be quoted, shown unedited after a rerun confirmed their fixes.</p>${more}
       </section>`;
 }
 
@@ -1062,8 +1062,18 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
             </tbody>
           </table>`
         }
-      </section>${quotes.length ? customerQuotesHtml(quotes) : caseStudyBandHtml(origin, { newLook })}
+      </section>${
+        quotes.length
+          ? customerQuotesHtml(
+              quotes,
+              newLook
+                ? `\n        <p><a href="${origin}${PROOF_LINK.href}">${escapeHtml(PROOF_LINK.label)}</a></p>`
+                : ""
+            )
+          : caseStudyBandHtml(origin, { newLook })
+      }
     `,
+    nextSteps: !newLook,
     faq: [
       {
         q: "When do I pay?",
@@ -1726,7 +1736,8 @@ function publicProductPageHtml({
   headLinks = "",
   mainClass = "",
   withHeroActions = false,
-  afterHero = ""
+  afterHero = "",
+  nextSteps = true
 }) {
   const extraLd = structuredData.map(ldBlock);
   if (softwareDescription) {
@@ -1823,7 +1834,7 @@ ${extraLd.join("\n")}
       </section>${afterHero}
       ${body}
       ${faqSection}
-      ${nextStepLinks(origin, path)}
+      ${nextSteps ? nextStepLinks(origin, path) : ""}
       ${siteCtaBand(origin, closingCta(path, body))}
     </main>
     ${siteFooter(origin)}${scripts}
@@ -2425,6 +2436,18 @@ const blogIndexHtml = (origin, { newLook = false } = {}) =>
       <p><a href="${origin}/blog/feed.xml">RSS feed</a></p></section>`
   });
 
+const READING_WORDS_PER_MINUTE = 230;
+
+export const readingMinutes = (post) => {
+  const text = [
+    post.title,
+    post.description,
+    ...post.sections.flatMap((section) => [section.heading, ...section.paragraphs])
+  ];
+  const words = text.join(" ").split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / READING_WORDS_PER_MINUTE));
+};
+
 const blogPostHtml = (origin, slug, { newLook = false } = {}) => {
   const post = BLOG_POSTS.find((item) => item.slug === slug);
   if (!post) return null;
@@ -2439,7 +2462,9 @@ const blogPostHtml = (origin, slug, { newLook = false } = {}) => {
     eyebrow: "Blog",
     heading: post.title,
     lead: post.description,
-    byline: `Published <time datetime="${post.date}">${longDate(post.date)}</time> by the SEO Fix Kit team`,
+    byline: newLook
+      ? `Published <time datetime="${post.date}">${longDate(post.date)}</time> by the <span class="nowrap">SEO Fix Kit</span> team · ${readingMinutes(post)} min read`
+      : `Published <time datetime="${post.date}">${longDate(post.date)}</time> by the SEO Fix Kit team`,
     body: `${post.sections
       .map(
         (section) => `

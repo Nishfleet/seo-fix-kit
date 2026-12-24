@@ -65,7 +65,9 @@ test.describe("API reference endpoint list in the new look", () => {
   test("the request language tabs inside a folded endpoint still follow the arrow keys", async ({ page }) => {
     await page.goto("/docs/api?look=new");
     const endpoint = page.locator("article.api-op").first();
-    await endpoint.locator("> details.api-more > summary").click();
+    const examples = endpoint.locator("> details.api-examples");
+    await expect(examples).toBeAttached();
+    if (!(await examples.evaluate((node) => node.open))) await examples.locator("> summary").click();
     const tabs = endpoint.getByRole("tablist", { name: "Request language" });
     const curl = tabs.getByRole("tab", { name: "curl" });
     await expect(curl).toHaveAttribute("aria-selected", "true");

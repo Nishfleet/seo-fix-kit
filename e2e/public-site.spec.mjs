@@ -1283,6 +1283,7 @@ test.describe("new public look", () => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/docs?look=new");
     expect((await page.locator(".site-header .brand").boundingBox()).height).toBeGreaterThanOrEqual(40);
+    await page.locator("main details.help-group > summary").first().click();
     const card = page.locator(".help-cards:not(.related-list) > li").first();
     const box = await card.boundingBox();
     await page.mouse.click(box.x + box.width - 12, box.y + box.height - 12);
@@ -2299,9 +2300,7 @@ test.describe("new public look", () => {
     const lastFaq = page.locator("main .band:has(+ .next-step) > .faq > details").last();
     expect(await lastFaq.evaluate((node) => getComputedStyle(node).borderBottomWidth)).toBe("0px");
     await page.goto("/pricing?look=new");
-    const lone = page.locator("main .next-step .next-links a");
-    await expect(lone).toHaveCount(1);
-    expect((await lone.boundingBox()).width).toBeGreaterThan(500);
+    await expect(page.locator("main .next-step")).toHaveCount(0);
   });
 
   test("the chat panel's close button is a full tap target and its fields don't zoom phones", async ({ page }) => {
