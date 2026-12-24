@@ -256,14 +256,18 @@ class AdminSet {
       record(model, this.raceWith);
     }
     const row = theOrder(real);
-    if (result.status === 200 && this.change === "in_progress" && !this.raceWith) {
-      assert.ok(
-        before.status === "in_progress" || ADMIN_FIX_REQUEST_MOVES.get(before.status)?.has("in_progress"),
-        `the admin moved ${before.status} to in_progress`
+    if (result.status === 200 && this.change === "in_progress") {
+      const [write] = real.db.rows(
+        "SELECT from_status FROM fix_request_events WHERE event = 'admin_status_update' ORDER BY rowid DESC LIMIT 1"
       );
+      const from = write?.from_status || "";
+      if (!this.raceWith) assert.equal(from, before.status, `${this} wrote over ${from}, not ${before.status}`);
+      assert.ok(
+        from === "in_progress" || ADMIN_FIX_REQUEST_MOVES.get(from)?.has("in_progress"),
+        `the admin moved ${from} to in_progress`
+      );
+      assert.ok(!FIX_REQUEST_MONEY_RETURNED.includes(from), `the admin started work on a ${from} order`);
     }
-    if (FIX_REQUEST_MONEY_RETURNED.includes(before.status) && this.change === "in_progress")
-      assert.notEqual(result.status, 200, `the admin started work on a ${before.status} order`);
     if (!this.raceWith && result.status !== 200)
       assert.deepEqual(row, before.row, `a refused ${this} changed the order`);
     await holdsInvariants(model, real, String(this), before, this.raceWith ? 2 : 1);
@@ -410,3 +414,28 @@ for (const [early, status] of [
       assert.equal(paid.body.paymentNotification, undefined);
       assert.equal(await order.unlocked(), false);
     }));
+
+const adminStartsWork = (order) =>
+  send(
+    { ...order.env, ADMIN_EXPORT_TOKEN: ADMIN_TOKEN },
+    new Request(`${ORIGIN}/admin/fix-requests/${order.order.id}`, {
+      method: "PATCH",
+      headers: { authorization: `Bearer ${ADMIN_TOKEN}`, "content-type": "application/json" },
+      body: JSON.stringify({ status: "in_progress" })
+    })
+  );
+
+test("an admin can't start work on a disputed order, and can once the dispute expires and the order is paid again", () =>
+  withDodo(async () => {
+    const order = await freshOrder();
+    await order.deliver("paid");
+    await order.deliver("disputeChallenged");
+    const refused = await adminStartsWork(order);
+    assert.notEqual(refused.status, 200);
+    assert.equal(order.row().status, "disputed");
+    await order.deliver("disputeExpired");
+    assert.equal(order.row().status, "paid");
+    const started = await adminStartsWork(order);
+    assert.equal(started.status, 200);
+    assert.equal(order.row().status, "in_progress");
+  }));
