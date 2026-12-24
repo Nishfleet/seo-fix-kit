@@ -282,6 +282,11 @@ proves the new path. Every alert is also written to `ops_digest_runs` as
 alert, the page shows "Watchdog has no alert target that worked" with the
 reason, and an undelivered down alert is retried on the next run.
 
+To see whether its alerts went out without opening the admin page, run the
+`watchdog-check` workflow by hand. It prints the status and reason of the last
+five `alert:watchdog-*` rows (no alert text) and fails when the newest
+"Watchdog is on" row is missing or did not send.
+
 ## Synthetic checks
 
 The 15-minute user journeys run inside the Worker, from the first job of the
