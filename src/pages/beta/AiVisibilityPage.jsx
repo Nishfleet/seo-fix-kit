@@ -48,6 +48,7 @@ import {
 } from "../../lib/ai-visibility-counts.js";
 import "./ai-visibility-page.css";
 import Sentence from "../../components/Sentence.jsx";
+import { NotesToQuestions, QuestionMix } from "./AiQuestionMix.jsx";
 
 const AiVisibilityTrendChart = lazy(() => import("./AiVisibilityTrendChart.jsx"));
 const AiSentimentAspects = lazy(() => import("./AiSentimentAspects.jsx"));
@@ -1643,7 +1644,17 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [], foc
         rows={10}
         value={prompts}
       />
+      <QuestionMix
+        brand={{ name: brand, aliases: lines(aliases.replaceAll(",", "\n")), host: site.host }}
+        rivals={lines(competitors).map((value) => value.replace(/^(https?:\/\/)?(www\.)?/i, "").split(/[./]/)[0])}
+        texts={[...new Map(lines(prompts).map((text) => [text.toLowerCase(), text])).values()].slice(0, 25)}
+      />
       <PromptIdeas
+        chosen={chosen}
+        id={site.id}
+        onAdd={(text) => setPrompts((value) => `${value.trim()}\n${text}`.trim())}
+      />
+      <NotesToQuestions
         chosen={chosen}
         id={site.id}
         onAdd={(text) => setPrompts((value) => `${value.trim()}\n${text}`.trim())}
