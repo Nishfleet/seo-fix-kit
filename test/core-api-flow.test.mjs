@@ -424,6 +424,12 @@ test("an agent can connect with only the toolsets it needs, and every tool belon
     [],
     "toolsets name only tools the server has"
   );
+  const summary = await (await call(world, "/api/developer", { session: signIn(world, OWNER) })).json();
+  assert.deepEqual(
+    [...summary.mcp.tools].sort(),
+    [...all].sort(),
+    "Alerts & API lists every tool the server has, and only those"
+  );
   const names = async (query) =>
     (await mcpCall(world, key, "tools/list", {}, `/mcp${query}`)).body.result.tools.map((tool) => tool.name);
   const core = await names("?toolsets=core");
