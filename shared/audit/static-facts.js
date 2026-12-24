@@ -49,7 +49,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       rel: attr(match[1], "rel") || "",
       position: regions.find((region) => match.index >= region.start && match.index < region.end)?.position || "content"
     }))
-    .filter((link) => link.href?.startsWith("http"));
+    .filter((link) => link.href?.startsWith("http") && URL.canParse(link.href));
   const images = [...staticMarkup.matchAll(/<img\b[^>]*>/gi)].map((match) => {
     const alt = attr(match[0], "alt");
     return {

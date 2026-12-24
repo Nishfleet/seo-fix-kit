@@ -4,6 +4,13 @@
  * @returns {object} The rendered facts read from the live DOM. */
 export function pageFacts() {
   /** @param {string | null | undefined} value */
+  const parses = (value) => {
+    try {
+      return Boolean(new URL(value));
+    } catch {
+      return false;
+    }
+  };
   const absolute = (value) => {
     try {
       return value ? new URL(value, document.baseURI || location.href).href : null;
@@ -65,7 +72,7 @@ export function pageFacts() {
               ? "sidebar"
               : "content"
     }))
-    .filter((link) => link.href && link.href.startsWith("http"));
+    .filter((link) => link.href && link.href.startsWith("http") && parses(link.href));
   const images = deepQueryAll("img").map((node) => {
     const alt = node.getAttribute("alt");
     return {
