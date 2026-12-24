@@ -29,6 +29,7 @@ import { HelpLink } from "../../components/HelpLink.jsx";
 import DataAllowanceMeter from "../../components/DataAllowanceMeter.jsx";
 import { PromptTags, QuestionTypes, SegmentedMetrics } from "./AiPromptSegments.jsx";
 import { savedTagChoices, withTagChoices } from "../../../shared/ai-prompt-tags.js";
+import { brandNameRisk } from "../../../shared/brand-name-risk.js";
 import { TableExport } from "../../components/TableExport.jsx";
 import { countryName } from "../../lib/countries.js";
 import { CodingAgentPanel } from "./CodingAgentPanel.jsx";
@@ -424,6 +425,14 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
       </Head>
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
       <StatusMessage tone="info">{trimmedRunText(summary?.trimmed, dateText)}</StatusMessage>
+      {brandNameRisk(site.brand) && (
+        <p className="form-message info aiv-brand-risk" role="note">
+          {brandNameRisk(site.brand)}{" "}
+          <button className="text-button" onClick={() => open("settings")} type="button">
+            Edit names
+          </button>
+        </p>
+      )}
       <section aria-label={`AI visibility for ${site.host}`} className="aiv-body">
         {newLook ? (
           summary ? (
@@ -1521,6 +1530,7 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [], foc
   const queryClient = useQueryClient();
   const [brand, setBrand] = useState(site.brand.name);
   const [aliases, setAliases] = useState(site.brand.aliases.join(", "));
+  const nameRisk = brandNameRisk({ name: brand, aliases: lines(aliases.replaceAll(",", "\n")) });
   const [competitors, setCompetitors] = useState(
     site.competitors.map((entity) => entity.host || entity.name).join("\n")
   );
@@ -1580,7 +1590,17 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [], foc
       }}
     >
       <label htmlFor={`aiv-brand-${site.id}`}>Brand name</label>
-      <input id={`aiv-brand-${site.id}`} onChange={(event) => setBrand(event.target.value)} value={brand} />
+      <input
+        aria-describedby={nameRisk ? `aiv-brand-risk-${site.id}` : undefined}
+        id={`aiv-brand-${site.id}`}
+        onChange={(event) => setBrand(event.target.value)}
+        value={brand}
+      />
+      {nameRisk && (
+        <p className="aiv-field-note" id={`aiv-brand-risk-${site.id}`}>
+          {nameRisk}
+        </p>
+      )}
       <label htmlFor={`aiv-aliases-${site.id}`}>Other names for it (comma separated)</label>
       <input id={`aiv-aliases-${site.id}`} onChange={(event) => setAliases(event.target.value)} value={aliases} />
       <label htmlFor={`aiv-rivals-${site.id}`}>Competitors (one per line, up to 5)</label>
