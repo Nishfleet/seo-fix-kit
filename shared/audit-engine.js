@@ -153,7 +153,13 @@ import { schemaVocabFindings, schemaVocabProblems } from "./schema-vocab-rules.j
 import { complianceFindings } from "./compliance-rules.js";
 import { buildBuyingPsychology, buyingPageFacts } from "./buying-psychology.js";
 import { aiActFindings } from "./ai-act-rules.js";
-import { AGENT_DISCOVERY_FILES, MARKDOWN_ACCEPT, summariseAgentProbes, poppyManifest } from "./agent-readiness.js";
+import {
+  AGENT_DISCOVERY_FILES,
+  MARKDOWN_ACCEPT,
+  markdownAlternateUrl,
+  summariseAgentProbes,
+  poppyManifest
+} from "./agent-readiness.js";
 import { serviceDescUrl } from "./agent-tool-quality.js";
 import { agentSchemaSignals } from "./agent-jobs.js";
 import { orgSchemaFacts } from "./agent-desk.js";
@@ -1912,10 +1918,18 @@ export function createAuditEngine({
       return [file.key, await fetchText(`${origin}${file.alt}`, { headers: { accept: "application/json" } })];
     };
     const productPage = pages.find((page) => page.storeFacts?.products?.some((product) => product.hasOffer));
-    const [subdomainRobots, probes, markdown, agentFiles, productProbe] = await Promise.all([
+    const alternateUrl = markdownAlternateUrl({
+      headLink: home?.static?.agent?.head?.markdownAlternate,
+      linkHeader: home?.headers?.link,
+      base: homeUrl
+    });
+    const [subdomainRobots, probes, markdown, markdownAlternate, agentFiles, productProbe] = await Promise.all([
       Promise.all(contentSubdomains(startUrl, hrefs).map((origin) => fetchText(`${origin}/robots.txt`))),
       Promise.all(AI_PROBE_AGENTS.map(({ userAgent }) => fetchText(homeUrl, { userAgent }))),
       fetchText(homeUrl, { headers: { accept: MARKDOWN_ACCEPT } }),
+      alternateUrl && alternateUrl !== homeUrl
+        ? fetchText(alternateUrl, { headers: { accept: MARKDOWN_ACCEPT }, anyType: true })
+        : null,
       Promise.all(AGENT_DISCOVERY_FILES.map(discoveryFile)),
       productPage
         ? fetchText(productPage.finalUrl || productPage.url, {
@@ -1939,6 +1953,7 @@ export function createAuditEngine({
       homeUrl,
       homeHeaders: home?.headers || {},
       markdown,
+      markdownAlternate,
       files,
       openapi,
       productProbe
