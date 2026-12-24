@@ -810,8 +810,10 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                       request.nextUpdateAt && `Next update ${formatDay(request.nextUpdateAt)}`,
                       request.deliveredAt && `Delivered ${formatDay(request.deliveredAt)}`
                     ].filter(Boolean);
-                    const waiting = readiness.status && readiness.status !== "delivered" && !readiness.readyForDelivery;
-                    const preparing = newLook && request.status !== "delivered" && !request.deliveryUrl;
+                    const paid = Boolean(request.paidAt);
+                    const waiting =
+                      paid && readiness.status && readiness.status !== "delivered" && !readiness.readyForDelivery;
+                    const preparing = paid && newLook && request.status !== "delivered" && !request.deliveryUrl;
                     return (
                       <li className="site-row" key={request.id}>
                         <div className="site-row-main">
@@ -822,7 +824,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                             </Badge>
                           </div>
                           {facts.length > 0 && <p>{facts.join(" · ")}</p>}
-                          {readiness.status && !preparing && (
+                          {paid && readiness.status && !preparing && (
                             <p className="site-row-note">
                               {waiting ? (
                                 <>

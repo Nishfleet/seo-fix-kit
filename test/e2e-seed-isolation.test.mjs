@@ -17,6 +17,7 @@ const GLOBAL_READ_ALLOWLIST = {
 const SEED_SAMPLES = {
   "POST /__e2e/site": { host: "isolation.example" },
   "POST /__e2e/paid-fix-pack": { withPayment: true },
+  "POST /__e2e/report-grant": { reportId: "seed-report", targetHost: "client.example" },
   "POST /__e2e/ai-visibility/subscribe": {},
   "POST /__e2e/plan": { offerKey: "proof_monitoring", subscription: true },
   "POST /__e2e/reports": {

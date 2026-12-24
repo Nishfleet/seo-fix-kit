@@ -70,3 +70,28 @@ test("an account whose fix files are unlocked without a Fix Pack order can conne
     await expect(page.locator("#fix-pack"), `${look} look offers no Fix Pack`).toHaveCount(0);
   }
 });
+
+test("a report unlocked free says so, offers WordPress and the fix files, and no Fix Pack", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "cms-granted");
+  await signIn(page, request, email);
+  const { id } = await (
+    await request.post("/__e2e/reports", { data: { ownerEmail: email, reportUrl: "https://client-two.wp.example/" } })
+  ).json();
+  await request.post("/__e2e/report-grant", {
+    data: { ownerEmail: email, reportId: id, targetHost: "client-two.wp.example" }
+  });
+  for (const look of ["old", "new"]) {
+    await page.goto(`/beta/reports/${id}?look=${look}`);
+    await expect(
+      page.getByText("This report is unlocked free for client-two.wp.example."),
+      `${look} look`
+    ).toBeVisible();
+    const panel = page.getByRole("region", { name: "Apply fixes in your CMS" });
+    await expect(panel.getByRole("button", { name: "Connect WordPress" }), `${look} look`).toBeVisible();
+    await expect(page.getByRole("region", { name: "Fix files" }), `${look} look`).toBeVisible();
+    await expect(page.locator("#fix-pack"), `${look} look offers no Fix Pack`).toHaveCount(0);
+  }
+});
