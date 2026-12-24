@@ -1162,6 +1162,11 @@
       "since": 1
     },
     {
+      "id": "furniture-and-shoes-have-no-3d-model-to-show-in-google",
+      "title": "Furniture and shoes have no 3D model to show in Google",
+      "since": 2
+    },
+    {
       "id": "ga4-misses-search-visits-because-its-tag-is-missing-on-some-page",
       "title": "GA4 misses search visits because its tag is missing on some pages",
       "since": 1

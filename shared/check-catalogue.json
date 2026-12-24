@@ -4186,6 +4186,13 @@
     "issue": ""
   },
   {
+    "title": "Furniture and shoes have no 3D model to show in Google",
+    "severity": "notice",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": ""
+  },
+  {
     "title": "Loyalty program is not marked up",
     "severity": "notice",
     "area": "stores",
