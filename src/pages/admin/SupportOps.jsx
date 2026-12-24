@@ -360,8 +360,8 @@ function FreeReportUnlocks() {
         </div>
       </div>
       <p className="quiet-note">
-        Unlocks the account&apos;s newest report for one site, with its fixes, at no charge. No order, plan or trial
-        starts. Undo locks it again.
+        Unlocks the account&apos;s newest report for one site, with its fixes, and its reruns of that site for 60 days,
+        at no charge. No order, plan or trial starts. Undo locks it again.
       </p>
       <StatusMessage tone="error">{error}</StatusMessage>
       <StatusMessage tone="success">{done}</StatusMessage>

@@ -10,7 +10,7 @@ import { dodoAgencyAnnualProductId, dodoMonitoringAnnualProductId } from "../../
 import { articleFor, CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
 import { GLOSSARY } from "../../shared/glossary.js";
 import { VAT_INVOICE_LINE } from "../../shared/pricing-flags.js";
-import { OFFER_KEYS, PAID_AGENCY_LIMITS } from "../../shared/offers.js";
+import { OFFER_KEYS, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "../../shared/offers.js";
 import { trialTimeline } from "../../shared/trial-timeline.js";
 import {
   AI_ANSWER_PROVIDER_NAMES,
@@ -2297,7 +2297,39 @@ const listItems = (items) => items.map((item) => `<li>${escapeHtml(item)}</li>`)
 const strengthBox = (tool, items, ours) =>
   `<div class="${ours ? "vs-ours" : ""}"><h3>${escapeHtml(tool)} is stronger at</h3><ul>${listItems(items)}</ul></div>`;
 
-const comparisonHtml = (origin, slug, { newLook = false } = {}) => {
+const externalLink = (href, text) =>
+  `<a href="${escapeHtml(href)}" rel="nofollow noopener" target="_blank">${escapeHtml(text)}</a>`;
+
+const comparisonSources = (page) => {
+  const links = page.sources.map((source) => externalLink(source.url, source.label));
+  const checked = [...new Set(page.sources.map((source) => source.checked))]
+    .map((date) => `<time datetime="${date}">${longDate(date)}</time>`)
+    .join(" and ");
+  const named = links.length > 1 ? `${links.slice(0, -1).join(", ")} and ${links.at(-1)}` : links[0];
+  return `Facts about ${escapeHtml(page.rival)} come from its own ${named}, checked on ${checked}; check them for current prices.`;
+};
+
+const ourPlanCosts = (prices) => {
+  const pro = prices[OFFER_KEYS.MONITORING];
+  const agency = prices[OFFER_KEYS.AGENCY_WORKSPACE];
+  const sites = `up to ${PAID_AGENCY_LIMITS.clientSites} client sites and ${PAID_AGENCY_LIMITS.teamSeats} team seats`;
+  const proSites = `up to ${PAID_MONITOR_LIMIT} monitored sites`;
+  return pro && agency
+    ? `SEO Fix Kit's Agency Workspace is ${agency} for ${sites}, and Pro is ${pro} for ${proSites}.`
+    : `SEO Fix Kit's Agency Workspace covers ${sites}, and Pro covers ${proSites}; both prices are on the pricing page and at checkout.`;
+};
+
+const comparisonCosts = (origin, page, prices) =>
+  page.costs
+    ? `
+      <section class="band">
+        <h2>What each costs</h2>
+        <p>${escapeHtml(page.costs)}</p>
+        <p>${ourPlanCosts(prices)} A one-time Fix Pack unlocks a single report. See <a href="${origin}/pricing#plans">pricing</a>.</p>
+      </section>`
+    : "";
+
+const comparisonHtml = (origin, slug, { newLook = false } = {}, prices = {}) => {
   const page = COMPARISONS.find((item) => item.slug === slug);
   if (!page) return null;
   const strengths = newLook
@@ -2330,11 +2362,11 @@ const comparisonHtml = (origin, slug, { newLook = false } = {}) => {
       <section class="band" id="switching">
         <h2>Why teams look for ${articleFor(page.rival)} ${escapeHtml(page.rival)} alternative</h2>
         <ul class="check-list">${listItems(page.whySwitch)}</ul>
-      </section>
+      </section>${comparisonCosts(origin, page, prices)}
       <section class="band">
         <h2>Which to pick</h2>
         <p>${escapeHtml(page.bestFor)}</p>
-        <p>Facts about ${escapeHtml(page.rival)} come from <a href="${escapeHtml(page.rivalUrl)}" rel="nofollow noopener">its own site</a> as of December 2026; check it for current prices. <a href="${origin}/check">Check a page free</a> to see SEO Fix Kit's evidence for yourself.</p>
+        <p>${page.sources ? comparisonSources(page) : `Facts about ${escapeHtml(page.rival)} come from <a href="${escapeHtml(page.rivalUrl)}" rel="nofollow noopener">its own site</a> as of December 2026; check it for current prices.`} <a href="${origin}/check">Check a page free</a> to see SEO Fix Kit's evidence for yourself.</p>
         <p>Other comparisons: ${COMPARISONS.filter((item) => item.slug !== page.slug)
           .map((item) => `<a href="${origin}/vs/${item.slug}">vs ${escapeHtml(item.rival)}</a>`)
           .join(" · ")}.</p>

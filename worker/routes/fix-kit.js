@@ -3,17 +3,23 @@ import { zipFiles } from "../../shared/zip.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore } from "../lib/http.js";
 import { offerEntitlementsForOwner } from "../lib/offers.js";
-import { FIX_KIT_UNLOCKED_STATUSES, hasReportUnlock } from "../lib/paid-features.js";
+import { FIX_KIT_UNLOCKED_STATUSES, hasActiveReportGrant, hasPaidFixPackForReport } from "../lib/paid-features.js";
 import { ownerReportRow } from "../lib/report-data.js";
 import { hasFixFileSubscription } from "../../shared/offers.js";
 import { parseJson } from "../lib/text.js";
 
 export { FIX_KIT_UNLOCKED_STATUSES };
 
+/** @returns {Promise<"" | "founder" | "fix_pack" | "grant" | "plan">} what unlocks this report's fixes, or "" */
+export async function reportUnlockSource(env, access, reportId) {
+  if (access.accessMode === "founder-override") return "founder";
+  if (await hasPaidFixPackForReport(env, access.ownerEmail, reportId)) return "fix_pack";
+  if (await hasActiveReportGrant(env, access.ownerEmail, reportId)) return "grant";
+  return hasFixFileSubscription(await offerEntitlementsForOwner(env, access.ownerEmail)) ? "plan" : "";
+}
+
 export async function reportFixesUnlocked(env, access, reportId) {
-  if (access.accessMode === "founder-override") return true;
-  if (await hasReportUnlock(env, access.ownerEmail, reportId)) return true;
-  return hasFixFileSubscription(await offerEntitlementsForOwner(env, access.ownerEmail));
+  return Boolean(await reportUnlockSource(env, access, reportId));
 }
 
 export async function fixKitContext(request, env, params) {
@@ -22,13 +28,19 @@ export async function fixKitContext(request, env, params) {
   const row = await ownerReportRow(env, params.id, access);
   const report = row ? parseJson(row.report_json, null) : null;
   if (!report) return { response: json({ error: "Report not found." }, 404) };
-  return { access, report, unlocked: await reportFixesUnlocked(env, access, params.id) };
+  const unlockedBy = await reportUnlockSource(env, access, params.id);
+  return { access, report, unlocked: Boolean(unlockedBy), unlockedBy };
 }
 
 export async function getFixKit(request, env, params) {
   const context = await fixKitContext(request, env, params);
   if (context.response) return context.response;
-  return jsonNoStore({ ok: true, unlocked: context.unlocked, manifest: fixKitManifest(context.report) });
+  return jsonNoStore({
+    ok: true,
+    unlocked: context.unlocked,
+    unlockedBy: context.unlockedBy,
+    manifest: fixKitManifest(context.report)
+  });
 }
 
 export async function downloadFixKit(request, env, params) {

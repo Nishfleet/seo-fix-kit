@@ -18,6 +18,7 @@ import { referralsOn } from "../lib/referrals.js";
 const MESSAGES_PER_HOUR = 5;
 const EMAILED_MESSAGES_PER_DAY = 200;
 export const MIN_SUBMIT_MS = 1500;
+export const TOO_QUICK = "That was quick. Check your message, then press Send again.";
 
 export function cleanMessageText(input, maxLength = 4000) {
   return String(input ?? "")
@@ -81,9 +82,8 @@ export async function postSupportMessage(request, env) {
   const parsed = await parseJsonBody(request, SupportMessageBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const input = parsed.data;
-  if (input.company || !(input.timeToSubmitMs >= MIN_SUBMIT_MS)) {
-    return jsonNoStore({ ok: true });
-  }
+  if (input.company) return jsonNoStore({ ok: true });
+  if (!(input.timeToSubmitMs >= MIN_SUBMIT_MS)) return jsonNoStore({ error: TOO_QUICK, code: "too_quick" }, 400);
   const saved = await saveSupportMessage(request, env, input);
   return saved.ok ? jsonNoStore({ ok: true }) : jsonNoStore(saved.body, saved.status);
 }
