@@ -7,6 +7,7 @@ import {
   pickListing,
   reviewSummary
 } from "../shared/google-listing-rules.js";
+import { performanceRanges, summarizePerformance } from "../shared/gbp-performance.js";
 import { authorizationUrl, grantedScopes, GOOGLE_SCOPES } from "../worker/lib/google.js";
 
 const shop = {
@@ -2532,4 +2533,28 @@ test("the local markup check reads each page's text once, so a site-wide store l
   const { user, system } = process.cpuUsage(started);
   const ms = Math.round((user + system) / 1000);
   assert.ok(ms < 1500, `300 pages took ${ms} ms of CPU`);
+});
+
+test("Business Profile performance compares the last three full months with the same months a year before", () => {
+  const ranges = performanceRanges(Date.parse("2026-12-06T12:00:00Z"));
+  const point = (year, month, value) => ({ date: { year, month, day: 10 }, value: String(value) });
+  const series = {
+    multiDailyMetricTimeSeries: [
+      {
+        dailyMetricTimeSeries: [
+          {
+            dailyMetric: "CALL_CLICKS",
+            timeSeries: { datedValues: [point(2026, 10, 11), point(2025, 10, 8), point(2025, 6, 99)] }
+          },
+          { dailyMetric: "WEBSITE_CLICKS", timeSeries: { datedValues: [point(2026, 9, 20), point(2025, 9, 25)] } }
+        ]
+      }
+    ]
+  };
+  const { yearOverYear } = summarizePerformance(series, null, ranges);
+  assert.equal(yearOverYear.months, "Sep–Nov 2026");
+  assert.equal(yearOverYear.priorMonths, "Sep–Nov 2025");
+  assert.deepEqual(yearOverYear.current, { calls: 11, websiteClicks: 20, directions: 0 });
+  assert.deepEqual(yearOverYear.previous, { calls: 8, websiteClicks: 25, directions: 0 });
+  assert.equal(yearOverYear.change.calls, 37.5);
 });

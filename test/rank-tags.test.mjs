@@ -9,7 +9,7 @@ import {
   tagRuleRows,
   tagRuleTest
 } from "../shared/rank-tag-rules.js";
-import { keywordGroups } from "../shared/serp-insights.js";
+import { keywordGroups, tagHistory } from "../shared/serp-insights.js";
 import { readTagRules, saveTagRule, saveTags, serpInsightsFor } from "../worker/lib/serp-snapshots.js";
 import { importRankHistory } from "../worker/routes/rank-import.js";
 import { taggedKeywords } from "../worker/routes/rank-keywords.js";
@@ -243,4 +243,27 @@ test("importing a file with a Tags column saves the groups", async () => {
   );
   assert.equal(done.import.tagged, 2);
   assert.deepEqual(tagsOf(db), ["crm pricing:Core", "crm pricing:Money"]);
+});
+
+test("tag history gives each group's weekly position, top 3, top 10 and share from stored checks", () => {
+  const row = (keyword, checkedAt, position) => ({ keyword, checkedAt, position, results: [] });
+  const history = [
+    row("emergency plumber", "2026-11-30T09:00:00Z", 8),
+    row("boiler repair", "2026-11-30T09:00:00Z", 0),
+    row("emergency plumber", "2026-12-07T09:00:00Z", 3),
+    row("boiler repair", "2026-12-07T09:00:00Z", 9)
+  ];
+  const tags = [
+    { keyword: "emergency plumber", tag: "Emergency" },
+    { keyword: "boiler repair", tag: "Emergency" }
+  ];
+  const [group] = tagHistory(history, tags, { domain: "plumb.example" });
+  assert.equal(group.tag, "Emergency");
+  assert.deepEqual(
+    group.points.map((point) => [point.week, point.top3, point.top10, point.averagePosition]),
+    [
+      ["2026-11-30", 0, 1, 8],
+      ["2026-12-07", 1, 2, 6]
+    ]
+  );
 });

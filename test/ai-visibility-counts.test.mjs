@@ -98,3 +98,12 @@ test("a check cut short by the data allowance says how many questions ran, why, 
   assert.equal(trimmedRunText(undefined, day), "");
   assert.equal(trimmedRunText({ planned: 5, asked: 5, reason: "allowance" }, day), "");
 });
+
+test("an engine that didn't answer never counts a question as missed", () => {
+  const rows = Array.from({ length: 20 }, (_, index) => ({
+    prompt: `q${index}`,
+    providers: { openai: { mentioned: index < 5 }, perplexity: { error: "timeout" } }
+  }));
+  assert.equal(rows.filter(rowMissed).length, 15);
+  assert.equal(rowMissed({ providers: { perplexity: { error: "timeout" } } }), false);
+});

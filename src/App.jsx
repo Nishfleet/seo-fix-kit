@@ -7,9 +7,18 @@ import { StartupFallback, StartupGuard } from "./components/StartupGuard.jsx";
 import { loadBetaApp, loadedBetaApp } from "./lib/workspace-loader.js";
 
 const NewHomePage = lazy(() =>
-  import("./pages/home/NewHomePage.jsx").then((module) => ({
-    default: document.documentElement.dataset.boot === "old" ? WaitlistPage : module.NewHomePage
-  }))
+  import("./pages/home/NewHomePage.jsx").then(
+    (module) => {
+      const root = document.documentElement;
+      if (root.dataset.boot === "old") return { default: WaitlistPage };
+      root.dataset.home = "new";
+      return { default: module.NewHomePage };
+    },
+    () => {
+      document.documentElement.dataset.boot = "old";
+      return { default: WaitlistPage };
+    }
+  )
 );
 const SharedBrief = lazy(() => import("./pages/brief/SharedBrief.jsx"));
 const BetaApp = lazy(() => {
