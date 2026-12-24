@@ -13,7 +13,10 @@ function fitPanel(panel, summary) {
   panel.style.removeProperty("overflow-y");
   panel.style.removeProperty("top");
   panel.style.removeProperty("bottom");
+  panel.style.removeProperty("translate");
+  panel.style.removeProperty("max-width");
   if (getComputedStyle(panel).position !== "absolute") return;
+  fitAcross(panel);
   const trigger = summary.getBoundingClientRect();
   const offset = panel.getBoundingClientRect().top - trigger.bottom;
   const below = window.innerHeight - trigger.bottom - offset - EDGE;
@@ -27,6 +30,15 @@ function fitPanel(panel, summary) {
   }
   panel.style.maxHeight = `${Math.max(120, Math.floor(up ? above : below))}px`;
   panel.style.overflowY = "auto";
+}
+
+/** @param {HTMLElement} panel */
+function fitAcross(panel) {
+  const room = document.documentElement.clientWidth;
+  if (panel.getBoundingClientRect().width > room - EDGE * 2) panel.style.maxWidth = `${room - EDGE * 2}px`;
+  const box = panel.getBoundingClientRect();
+  const shift = box.right > room - EDGE ? room - EDGE - box.right : box.left < EDGE ? EDGE - box.left : 0;
+  if (shift) panel.style.translate = `${Math.round(shift)}px 0`;
 }
 
 export function ReportMenu({

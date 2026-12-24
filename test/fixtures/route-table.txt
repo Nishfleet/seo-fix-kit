@@ -3,6 +3,7 @@ ALL /api/deep-health <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* 
 ALL /mcp <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /mcp
 ALL /portal <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /portal > /portal/*
 ALL /portal/* <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /portal/*
+DELETE /admin/agency-outreach/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/agency-outreach/:id
 DELETE /admin/report-grants/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/report-grants/:id
 DELETE /admin/reviewer-access <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/reviewer-access
 DELETE /admin/roadmap/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/roadmap/:id
@@ -87,6 +88,7 @@ GET /accessibility <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /accessib
 GET /account <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /account
 GET /account/email-change <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /account/email-change
 GET /account/email-change/cancel <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /account/email-change/cancel
+GET /admin/agency-outreach <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/agency-outreach
 GET /admin/data-requests <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/data-requests
 GET /admin/discount-requests <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/discount-requests
 GET /admin/email-health <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/email-health
@@ -624,6 +626,7 @@ OPTIONS /api/rum <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /*
 OPTIONS /ask <- /* > /* > /* > /* > /* > /* > /* > /* > /* > OPTIONS /ask
 OPTIONS /oauth/register <- /* > /* > /* > /* > /* > /* > /* > /* > /* > OPTIONS /oauth/register
 OPTIONS /oauth/token <- /* > /* > /* > /* > /* > /* > /* > /* > /* > OPTIONS /oauth/token
+PATCH /admin/agency-outreach/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > PATCH /admin/agency-outreach/:id
 PATCH /admin/fix-requests/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > PATCH /admin/fix-requests/:id
 PATCH /admin/roadmap/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > PATCH /admin/roadmap/:id
 PATCH /admin/support/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > PATCH /admin/support/:id
@@ -654,6 +657,7 @@ POST /a2a <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /a2a
 POST /account/email-change <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /account/email-change
 POST /account/email-change/cancel <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /account/email-change/cancel
 POST /admin/account-deletions <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/account-deletions
+POST /admin/agency-outreach <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/agency-outreach
 POST /admin/ai-visibility/compare-models <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/ai-visibility/compare-models
 POST /admin/beta-session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/beta-session
 POST /admin/data-requests/erase <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/data-requests/erase

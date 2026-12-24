@@ -20,7 +20,8 @@ import { queryKeys } from "../../lib/queries.js";
 import { loadRepairQueue, requestFixQuote, patchRepairProposalApproval } from "../../lib/requests.js";
 import Sentence from "../../components/Sentence.jsx";
 
-export function FixRequestStatusPanel({ fixRequest, checkoutReturned }) {
+/** @param {{ fixRequest?: Record<string, any> | null, checkoutReturned?: boolean, action?: import("react").ReactNode }} props */
+export function FixRequestStatusPanel({ fixRequest, checkoutReturned, action = null }) {
   const status = fixRequest?.status || (checkoutReturned ? "checkout_created" : "new");
   const label = checkoutHeading(status, checkoutReturned, fixRequest?.statusLabel);
   const message = checkoutMessage(status, checkoutReturned);
@@ -31,6 +32,7 @@ export function FixRequestStatusPanel({ fixRequest, checkoutReturned }) {
         <p className="beta-eyebrow">Fix Pack</p>
         <h2>{label}</h2>
         <p>{message}</p>
+        {action}
       </div>
       {fixRequest && (
         <dl>

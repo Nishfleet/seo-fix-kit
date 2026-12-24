@@ -2217,3 +2217,114 @@
   color: var(--ink-2);
   margin: 0;
 }
+
+/* Fix Pack strip: one column, its dates as a quiet line, no inset cards. */
+:root[data-look="new"] .report-layout .fix-status-panel {
+  display: block;
+}
+
+:root[data-look="new"] .report-layout .fix-status-panel dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 8px 0 0;
+}
+
+:root[data-look="new"] .report-layout .fix-status-panel dl div {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  display: flex;
+  gap: 6px;
+  padding: 0;
+}
+
+:root[data-look="new"] .report-layout .fix-status-panel dt {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 400;
+  text-transform: none;
+}
+
+:root[data-look="new"] .report-layout .fix-status-panel dd {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+:root[data-look="new"] .report-layout .fix-status-panel .text-button {
+  margin-top: 8px;
+}
+
+/* Proposed fixes on the Repair board: hairline cards, sentence-case labels, no inset boxes. */
+:root[data-look="new"] .report-layout .repair-proposal-panel {
+  gap: 16px;
+}
+
+:root[data-look="new"] .report-layout .proposal-summary span {
+  border: 0;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 400;
+  padding: 0;
+  text-transform: none;
+}
+
+:root[data-look="new"] .report-layout .repair-sprint-strip {
+  background: none;
+  border: 1px solid var(--line-1);
+}
+
+:root[data-look="new"] .report-layout .repair-sprint-strip strong {
+  color: var(--ink);
+}
+
+:root[data-look="new"] .report-layout .repair-proposal-card {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+  box-shadow: none;
+}
+
+:root[data-look="new"] .report-layout .repair-proposal-card.approved {
+  border-left: 2px solid var(--accent);
+}
+
+:root[data-look="new"] .report-layout :is(.repair-proposal-card, .repair-sprint-strip) .status-pill {
+  background: var(--surface-well);
+  border: 0;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:root[data-look="new"] .report-layout .proposal-card-main h3 {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+:root[data-look="new"] .report-layout .proposal-proof div {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .report-layout .proposal-proof dt {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+}
+
+/* Apply panels on the Repair board: the headings carry the meaning, so nested eyebrows go, and the question chips wrap. */
+:root[data-look="new"] .report-layout .report-tab-panel :is(.cms-fix-panel, .assistant-panel) .beta-eyebrow {
+  display: none;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .assistant-panel .severity-filter {
+  flex-wrap: wrap;
+  max-width: 100%;
+  overflow: visible;
+}

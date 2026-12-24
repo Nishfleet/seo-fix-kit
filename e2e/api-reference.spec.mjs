@@ -2,6 +2,10 @@ import { expect, test } from "./fixtures.mjs";
 
 const firstOp = (page) => page.locator("article.api-op").first();
 
+const PHONE_WIDTH = 760;
+
+const servedNewLook = async (page) => (await page.locator("html").getAttribute("data-look")) === "new";
+
 test("request language tabs follow the arrow keys and the chosen language holds across the page", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/docs/api");
@@ -44,17 +48,37 @@ test("request language tabs follow the arrow keys and the chosen language holds 
 test.describe("without scripts", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("each request shows its curl command and every fold stays open", async ({ page }) => {
-    await page.goto("/docs/api");
-    await expect(page.getByRole("tablist")).toHaveCount(0);
-    await expect(firstOp(page).locator("pre.api-code").first()).toContainText(
-      '-H "Authorization: Bearer $SEOFIXKIT_KEY"'
-    );
-    const closed = await page
-      .locator("details.api-fold")
-      .evaluateAll((folds) => folds.filter((fold) => !fold.open).length);
-    expect(closed).toBe(0);
-  });
+  for (const look of ["", "?look=new"]) {
+    test(`each request shows its curl command and no fold keeps its content out of reach${look ? " in the new look" : ""}`, async ({
+      page
+    }) => {
+      await page.goto(`/docs/api${look}`);
+      await expect(page.getByRole("tablist")).toHaveCount(0);
+      await expect(firstOp(page).locator("pre.api-code").first()).toContainText(
+        '-H "Authorization: Bearer $SEOFIXKIT_KEY"'
+      );
+      const closed = page.locator("details.api-fold:not([open])");
+      if (!(await servedNewLook(page))) {
+        expect(await closed.count()).toBe(0);
+        return;
+      }
+      const phone = page.viewportSize().width <= PHONE_WIDTH;
+      const shut = await closed.evaluateAll((folds) => folds.map((fold) => fold.className));
+      expect(shut.length).toBeGreaterThan(100);
+      expect(shut.filter((name) => !/\bapi-(response|more)\b/.test(name))).toEqual([]);
+      const params = page.locator("#getAudit table.api-params");
+      if (phone) {
+        await expect(params).toBeHidden();
+        await page.locator("#getAudit details.api-more > summary").click();
+      }
+      await expect(params).toBeVisible();
+      await expect(params.getByText("audit_id", { exact: true })).toBeVisible();
+      const response = page.locator("#getAudit details.api-response");
+      await expect(response.locator("pre.api-code")).toBeHidden();
+      await response.locator("> summary").click();
+      await expect(response.locator("pre.api-code")).toBeVisible();
+    });
+  }
 });
 
 for (const look of ["", "?look=new"]) {
@@ -74,11 +98,12 @@ for (const look of ["", "?look=new"]) {
     await params.locator("> summary").click();
     await expect(params.locator("table")).toBeVisible();
     await expect(params.getByText("audit_id", { exact: true })).toBeVisible();
-    const response = look
+    const newLook = await servedNewLook(page);
+    const response = newLook
       ? page.locator("#getAudit details.api-examples")
       : page.locator("#getAudit details.api-fold", { hasText: "Response" });
     await response.locator("> summary").click();
-    if (look) await response.locator("details.api-response > summary").click();
+    if (newLook) await response.locator("details.api-response > summary").click();
     await expect(response.locator("pre.api-code").last()).toBeVisible();
     const folded = await page.evaluate(() => document.documentElement.scrollHeight);
     const unfolded = await folds.evaluateAll((items) => {
@@ -89,9 +114,30 @@ for (const look of ["", "?look=new"]) {
   });
 }
 
-test("on a wide screen the folds start open", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/docs/api");
-  await expect(page.locator("#getAudit table.api-params")).toBeVisible();
-  await expect(page.locator("#getAudit details.api-fold", { hasText: "Response" }).locator("pre")).toBeVisible();
-});
+for (const look of ["", "?look=new"]) {
+  for (const width of [800, 1280]) {
+    test(`on a ${width}px screen each operation's parameters start open${look ? " in the new look" : ""}`, async ({
+      page
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/docs/api${look}`);
+      await expect(firstOp(page).getByRole("tablist", { includeHidden: true })).toBeAttached();
+      const params = page.locator("#getAudit table.api-params");
+      await expect(params).toBeVisible();
+      await expect(params.getByText("audit_id", { exact: true })).toBeVisible();
+      if (!(await servedNewLook(page))) {
+        await expect(page.locator("#getAudit details.api-fold", { hasText: "Response" }).locator("pre")).toBeVisible();
+        return;
+      }
+      await expect(page.locator("#getAudit details.api-more > summary")).toBeHidden();
+      await expect(page.locator("#getAudit .api-sdk")).toBeVisible();
+      const response = page.locator("#getAudit details.api-response");
+      await expect(response).not.toHaveAttribute("open", "");
+      if (width >= 1200) {
+        await expect(page.locator("#getAudit details.api-examples pre.api-code").first()).toBeVisible();
+        await response.locator("> summary").click();
+        await expect(response.locator("pre.api-code")).toBeVisible();
+      }
+    });
+  }
+}

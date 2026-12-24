@@ -258,3 +258,24 @@ export function isLikelyHtmlUrl(value) {
     return false;
   }
 }
+
+/** @description Whether a URL is a site root with no query string.
+ * @param {string | undefined} value
+ */
+export function isSiteHomeUrl(value) {
+  try {
+    const url = new URL(String(value));
+    return url.pathname === "/" && !url.search;
+  } catch {
+    return false;
+  }
+}
+
+/** @description Whether a fetched page is a working site home page.
+ * @param {(import("./types").AuditPage & { robotsStopped?: boolean }) | null | undefined} page
+ */
+export function isSiteHomePage(page) {
+  if (!page || page.isHtml === false || page.robotsStopped) return false;
+  const status = Number(page.rendered?.status || page.status || 0);
+  return status >= 200 && status < 300 && (isSiteHomeUrl(page.url) || isSiteHomeUrl(landedAddress(page)));
+}

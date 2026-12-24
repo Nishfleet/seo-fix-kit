@@ -4,16 +4,23 @@ export const EXTRACTION_VALUE_CHARS = 300;
 export const EXTRACTION_HTML_CHARS = 1_000_000;
 export const EXTRACTION_TIMEOUT_MS = 5_000;
 
+/** @typedef {{ name: string; type: "regex"; pattern: string; flags: string } | { name: string; type: "css"; selector: string; attribute: string }} ExtractionRule */
+/** @typedef {{ count: number; values: string[]; error?: string }} ExtractionResult */
+/** @typedef {{ matches: number; valueChars: number; htmlChars: number; countCap: number }} ExtractionLimits */
+/** @typedef {{ type?: string; name?: string; pattern?: string; flags?: string; selector?: string; attribute?: string }} RuleInput */
+
 const PATTERN_CHARS = 300;
 const NAME_CHARS = 60;
 const ATTRIBUTE_NAME = /^[A-Za-z_:][-A-Za-z0-9_:.]*$/;
 const REGEX_LITERAL = /^\/(.+)\/([a-z]*)$/s;
 
+/** @param {unknown} input @returns {unknown[]} */
 function ruleLines(input) {
   if (Array.isArray(input)) return input;
   return String(input ?? "").split(/\r?\n/);
 }
 
+/** @param {unknown} line */
 function ruleFromLine(line) {
   const raw = String(line ?? "").trim();
   if (!raw || raw.startsWith("#")) return null;
@@ -23,6 +30,7 @@ function ruleFromLine(line) {
   return { name, body };
 }
 
+/** @param {RuleInput} item */
 function ruleFromObject(item) {
   const type = String(item.type || "").toLowerCase();
   const name = String(item.name ?? "").trim();
@@ -34,6 +42,7 @@ function ruleFromObject(item) {
   return { name, body: `${String(item.selector ?? "").trim()}${attribute ? ` @${attribute}` : ""}` };
 }
 
+/** @param {{ name: string; body: string }} source @param {number} position @returns {{ rule: ExtractionRule; error?: undefined } | { error: string; rule?: undefined }} */
 function parseRule({ name, body }, position) {
   if (!body)
     return { error: `Rule ${position} is empty. Write a CSS selector like .price or a regex like /G-[A-Z0-9]+/.` };
@@ -59,46 +68,63 @@ function parseRule({ name, body }, position) {
   return { rule: { name: label, type: "css", selector, attribute } };
 }
 
+/** @description Parses extraction rules, one per line or as objects: a CSS selector with an optional @attribute, or a /regex/ with i, m or s flags.
+ * @param {unknown} input
+ * @returns {{ ok: boolean; error?: string; rules: ExtractionRule[] }}
+ */
 export function parseExtractionRules(input) {
   const items = ruleLines(input)
     .map((item) => (item && typeof item === "object" ? ruleFromObject(item) : ruleFromLine(item)))
-    .filter(Boolean);
+    .filter((item) => item !== null);
   if (items.length > EXTRACTION_RULE_LIMIT) {
     return { ok: false, error: `Add up to ${EXTRACTION_RULE_LIMIT} extraction rules per audit.`, rules: [] };
   }
   const rules = [];
   for (const [index, item] of items.entries()) {
     const parsed = parseRule(item, index + 1);
-    if (parsed.error) return { ok: false, error: parsed.error, rules: [] };
+    if (!parsed.rule) return { ok: false, error: parsed.error, rules: [] };
     rules.push(parsed.rule);
   }
   return { ok: true, rules };
 }
 
+/** @description A stable key for a rule list, for spotting when two audits used the same rules.
+ * @param {unknown} [rules]
+ */
 export function extractionRulesKey(rules = []) {
   return JSON.stringify(parseExtractionRules(rules).rules);
 }
 
+/** @description How a rule reads back to the user: the /regex/ or the selector with its @attribute.
+ * @param {Partial<RuleInput>} [rule]
+ */
 export function extractionRuleLabel(rule = {}) {
   if (rule.type === "regex") return `/${rule.pattern}/${rule.flags || ""}`;
   return `${rule.selector}${rule.attribute ? ` @${rule.attribute}` : ""}`;
 }
 
+/** @description Runs in the page: applies each rule to the live document and returns its match count and first values.
+ * @param {{ rules: ExtractionRule[]; limits: ExtractionLimits }} input
+ * @returns {ExtractionResult[]}
+ */
 export function extractInDocument({ rules, limits }) {
-  const doc = globalThis.document;
+  const doc = /** @type {any} */ (globalThis).document;
+  /** @param {unknown} value */
   const clean = (value) =>
     String(value ?? "")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, limits.valueChars);
+  /** @type {string | null} */
   let html = null;
   return rules.map((rule) => {
     try {
       if (rule.type === "regex") {
         if (html === null) html = (doc.documentElement?.outerHTML || "").slice(0, limits.htmlChars);
+        /** @type {string[]} */
         const values = [];
         let count = 0;
-        for (const match of html.matchAll(new RegExp(rule.pattern, `${rule.flags || ""}g`))) {
+        for (const match of (html ?? "").matchAll(new RegExp(rule.pattern, `${rule.flags || ""}g`))) {
           count += 1;
           if (count > limits.countCap) break;
           const value = clean(match[1] ?? match[0]);
@@ -106,7 +132,9 @@ export function extractInDocument({ rules, limits }) {
         }
         return { count: Math.min(count, limits.countCap), values };
       }
+      /** @type {any[]} */
       const nodes = [...doc.querySelectorAll(rule.selector)];
+      /** @type {string[]} */
       const values = [];
       for (const node of nodes) {
         const value = clean(rule.attribute ? node.getAttribute(rule.attribute) : node.textContent);
@@ -115,7 +143,7 @@ export function extractInDocument({ rules, limits }) {
       }
       return { count: nodes.length, values };
     } catch (error) {
-      return { count: 0, values: [], error: String(error?.message || error).slice(0, 200) };
+      return { count: 0, values: [], error: String(/** @type {any} */ (error)?.message || error).slice(0, 200) };
     }
   });
 }
@@ -127,9 +155,17 @@ export const EXTRACTION_LIMITS = {
   countCap: 10_000
 };
 
+/** @description Runs the rules in a rendered page, giving up after the timeout, and returns one result per rule, with an error on each when the page could not be read.
+ * @param {{ evaluate: (fn: any, arg?: any) => Promise<any> }} page
+ * @param {ExtractionRule[] | null | undefined} rules
+ * @param {number} [timeoutMs]
+ * @returns {Promise<ExtractionResult[] | null>}
+ */
 export async function runPageExtraction(page, rules, timeoutMs = EXTRACTION_TIMEOUT_MS) {
   if (!rules?.length) return null;
-  let timer;
+  /** @type {number | null} */
+  let timer = null;
+  /** @type {Promise<null>} */
   const timedOut = new Promise((resolve) => {
     timer = setTimeout(() => resolve(null), timeoutMs);
   });
@@ -146,6 +182,10 @@ export async function runPageExtraction(page, rules, timeoutMs = EXTRACTION_TIME
   }
 }
 
+/** @description The report section for custom extraction: each rule with how many pages matched, and each page's results.
+ * @param {ExtractionRule[]} [rules]
+ * @param {{ url?: string; finalUrl?: string; extraction?: Partial<ExtractionResult>[] }[]} [pages]
+ */
 export function buildCustomExtraction(rules = [], pages = []) {
   if (!rules.length) return null;
   const rows = pages
@@ -153,7 +193,7 @@ export function buildCustomExtraction(rules = [], pages = []) {
     .map((page) => ({
       url: page.finalUrl || page.url,
       results: rules.map((_, index) => {
-        const result = page.extraction[index] || {};
+        const result = page.extraction?.[index] || {};
         return {
           count: Number(result.count || 0),
           values: Array.isArray(result.values) ? result.values.map(String) : [],
@@ -172,6 +212,9 @@ export function buildCustomExtraction(rules = [], pages = []) {
   };
 }
 
+/** @description The extraction section as CSV rows: a header, then one row per page with each rule's values and match count.
+ * @param {ReturnType<typeof buildCustomExtraction> | null | undefined} extraction
+ */
 export function extractionCsvRows(extraction) {
   if (!extraction?.rules?.length || !extraction.pages?.length) return [];
   return [

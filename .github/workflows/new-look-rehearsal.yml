@@ -1,0 +1,74 @@
+# Nightly switch-on rehearsal: the unit and e2e suites with shared/new-look-switch.js flipped on, while no one is
+# waiting on runners. It stays red until every test written for the old look has moved to the new one. Each run's
+# summary lists the tests that still fail, so the list can only shrink before the switch is flipped for real.
+name: New look rehearsal
+
+on:
+  schedule:
+    - cron: "30 23 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Switch the new look on
+        run: |
+          sed -i 's/^export const NEW_LOOK_ON = false;$/export const NEW_LOOK_ON = true;/' shared/new-look-switch.js
+          grep -q '^export const NEW_LOOK_ON = true;$' shared/new-look-switch.js
+      - name: Unit tests with the switch on
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee "$RUNNER_TEMP/unit.txt"
+      - name: Tests that still fail
+        if: failure()
+        run: |
+          {
+            echo "### Unit tests that fail with the new look switched on"
+            grep -E '^\s*✖ ' "$RUNNER_TEMP/unit.txt" | sed -E 's/^\s*✖ /- /; s/ \([0-9.]+ms\)$//' | sort -u
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium
+      - name: Switch the new look on
+        run: |
+          sed -i 's/^export const NEW_LOOK_ON = false;$/export const NEW_LOOK_ON = true;/' shared/new-look-switch.js
+          grep -q '^export const NEW_LOOK_ON = true;$' shared/new-look-switch.js
+      - run: npm run build
+      - run: npx playwright test --shard=${{ matrix.shard }}/4 --reporter=list,json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/e2e.json
+      - name: Tests that still fail
+        if: failure()
+        run: |
+          {
+            echo "### e2e tests that fail with the new look switched on (shard ${{ matrix.shard }})"
+            jq -r '.. | objects | select(has("specs")) | .specs[] | select(.ok == false) | "- \(.file): \(.title)"' "$RUNNER_TEMP/e2e.json" | sort -u
+          } >> "$GITHUB_STEP_SUMMARY"

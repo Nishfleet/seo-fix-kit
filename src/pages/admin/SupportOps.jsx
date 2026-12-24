@@ -431,6 +431,254 @@ function FreeReportUnlocks() {
   );
 }
 
+const OUTREACH_CHANNELS = [
+  ["email", "Email"],
+  ["form", "Contact form"],
+  ["linkedin", "LinkedIn"],
+  ["other", "Other"]
+];
+
+const AGENCY_STEP_LABELS = {
+  requested: "Asked for a free fix",
+  unlocked: "Report unlocked",
+  wordpressConnected: "WordPress connected",
+  fixApplied: "Fix applied",
+  rerunConfirmed: "Rerun confirmed",
+  paid: "Paid"
+};
+
+/** @param {{ item: Record<string, string>, reasons: Record<string, string>, busy: boolean, onSave: (body: Record<string, string>) => void }} props */
+function OutreachOutcome({ item, reasons, busy, onSave }) {
+  const [outcome, setOutcome] = useState(item.outcome || "");
+  const [passReason, setPassReason] = useState(item.passReason || "");
+  const [usesInstead, setUsesInstead] = useState(item.usesInstead || "");
+  return (
+    <form
+      aria-label={`What came of the message to ${item.agencySite}`}
+      className="queue-links"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave({ outcome, passReason, usesInstead });
+      }}
+    >
+      <label>
+        Answer
+        <select onChange={(event) => setOutcome(event.target.value)} value={outcome}>
+          <option value="">No answer yet</option>
+          <option value="replied">Replied</option>
+          <option value="passed">Passed</option>
+        </select>
+      </label>
+      {outcome === "passed" && (
+        <>
+          <label>
+            Why
+            <select onChange={(event) => setPassReason(event.target.value)} required value={passReason}>
+              <option value="">Pick a reason</option>
+              {Object.entries(reasons).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Uses instead
+            <input
+              onChange={(event) => setUsesInstead(event.target.value)}
+              placeholder="Tool or way they do it now"
+              value={usesInstead}
+            />
+          </label>
+        </>
+      )}
+      <button className="action-link" disabled={busy} type="submit">
+        Save answer
+      </button>
+    </form>
+  );
+}
+
+function AgencyOutreach() {
+  const { data, error, load, setError } = useAdminList("/admin/agency-outreach");
+  const [form, setForm] = useState({ agencySite: "", contact: "", channel: "email", sentOn: "", note: "" });
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState("");
+  const rows = data?.outreach || [];
+  const funnel = data?.funnel;
+  const field = (key) => (event) => setForm({ ...form, [key]: event.target.value });
+
+  async function send(path, method, body, message) {
+    setBusy(true);
+    setDone("");
+    try {
+      await apiFetch(path, { method, body, fallbackError: "Could not save." });
+      setDone(message);
+      await load();
+      return true;
+    } catch (failure) {
+      setError(failure.message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function logSent(event) {
+    event.preventDefault();
+    const sentAt = form.sentOn;
+    const saved = await send(
+      "/admin/agency-outreach",
+      "POST",
+      { agencySite: form.agencySite, contact: form.contact, channel: form.channel, sentAt, note: form.note },
+      `Logged the message to ${form.agencySite}.`
+    );
+    if (saved) setForm({ ...form, agencySite: "", contact: "", note: "" });
+  }
+
+  return (
+    <section className="admin-panel fix-queue-panel" aria-labelledby="agency-outreach-title" id="agency-outreach">
+      <div className="section-heading queue-heading">
+        <div>
+          <p className="beta-eyebrow">Sales</p>
+          <h2 id="agency-outreach-title">Agency outreach</h2>
+        </div>
+      </div>
+      <p className="quiet-note">
+        Log each message sent to an agency outside the app, such as from Gmail, a contact form or LinkedIn, so the
+        funnel starts at how many agencies saw the offer.
+      </p>
+      {funnel && (
+        <ol className="queue-links" aria-label={`Agency funnel, last ${funnel.windowDays} days`}>
+          <li>
+            Saw the offer: <strong>{funnel.contacted}</strong>
+          </li>
+          <li>
+            Of those, asked for a free fix: <strong>{funnel.contactedAsked}</strong> (
+            {percentText(funnel.askedOfContacted)})
+          </li>
+          <li>
+            Passed: <strong>{funnel.passed}</strong>
+            {funnel.passReasons?.length > 0 &&
+              ` (${funnel.passReasons.map((reason) => `${reason.label}: ${reason.count}`).join(", ")})`}
+          </li>
+          {funnel.usesInstead?.length > 0 && (
+            <li>Use instead: {funnel.usesInstead.map((tool) => `${tool.label} (${tool.count})`).join(", ")}</li>
+          )}
+          {funnel.order.map((key) => (
+            <li key={key}>
+              {AGENCY_STEP_LABELS[key] || key}: <strong>{funnel.steps[key]}</strong>
+              {key !== "requested" && ` (${percentText(funnel.ofRequested[key])} of those who asked)`}
+            </li>
+          ))}
+        </ol>
+      )}
+      <StatusMessage tone="error">{error}</StatusMessage>
+      <StatusMessage tone="success">{done}</StatusMessage>
+      <form className="queue-links" onSubmit={logSent}>
+        <label>
+          Agency site
+          <input onChange={field("agencySite")} placeholder="agency.com" required value={form.agencySite} />
+        </label>
+        <label>
+          Sent to
+          <input onChange={field("contact")} placeholder="name@agency.com or form page" value={form.contact} />
+        </label>
+        <label>
+          Sent by
+          <select onChange={field("channel")} value={form.channel}>
+            {OUTREACH_CHANNELS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Sent on
+          <input onChange={field("sentOn")} type="date" value={form.sentOn} />
+        </label>
+        <label>
+          Note
+          <input onChange={field("note")} value={form.note} />
+        </label>
+        <button className="action-link" disabled={busy} type="submit">
+          Log message
+        </button>
+      </form>
+      <div className="fix-queue-list">
+        {rows.map((item) => (
+          <article className="fix-queue-card" key={item.id}>
+            <div className="fix-queue-main">
+              <div>
+                <span className="status-pill">{item.channelLabel}</span>
+                <h3>{item.agencySite}</h3>
+                <p>
+                  {item.contact ? `${item.contact} · ` : ""}sent {formatDate(item.sentAt)} · logged by {item.loggedBy}
+                </p>
+                {item.note && <p className="quiet-note">{item.note}</p>}
+                {item.outcome === "passed" && (
+                  <p className="quiet-note">
+                    Passed: {item.passReasonLabel}
+                    {item.usesInstead ? `, uses ${item.usesInstead}` : ""}
+                  </p>
+                )}
+                <OutreachOutcome
+                  busy={busy}
+                  item={item}
+                  key={`${item.id}${item.outcomeAt}`}
+                  onSave={(body) =>
+                    send(
+                      `/admin/agency-outreach/${enc(item.id)}`,
+                      "PATCH",
+                      body,
+                      `Saved the answer from ${item.agencySite}.`
+                    )
+                  }
+                  reasons={data?.passReasons || {}}
+                />
+                {item.outcome === "passed" && (
+                  <p className="quiet-note">
+                    Passed: {item.passReasonLabel}
+                    {item.usesInstead ? `, uses ${item.usesInstead}` : ""}
+                  </p>
+                )}
+                <OutreachOutcome
+                  busy={busy}
+                  item={item}
+                  key={`${item.id}${item.outcomeAt}`}
+                  onSave={(body) =>
+                    send(
+                      `/admin/agency-outreach/${enc(item.id)}`,
+                      "PATCH",
+                      body,
+                      `Saved the answer from ${item.agencySite}.`
+                    )
+                  }
+                  reasons={data?.passReasons || {}}
+                />
+              </div>
+              <div className="queue-links">
+                <button
+                  className="action-link"
+                  disabled={busy}
+                  onClick={() =>
+                    send(`/admin/agency-outreach/${enc(item.id)}`, "DELETE", undefined, `Removed ${item.agencySite}.`)
+                  }
+                  type="button"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          </article>
+        ))}
+        {data && !rows.length && <p className="quiet-note">No messages logged yet.</p>}
+      </div>
+    </section>
+  );
+}
+
 function RoadmapManager() {
   const { data, error, load, setError } = useAdminList("/admin/roadmap");
   const [title, setTitle] = useState("");
@@ -544,6 +792,7 @@ export function SupportOps() {
       <DiscountRequests />
       <ShopifyRefunds />
       <FreeReportUnlocks />
+      <AgencyOutreach />
       <RoadmapManager />
     </>
   );

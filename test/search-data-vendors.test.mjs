@@ -12,6 +12,7 @@ import {
 } from "../shared/subprocessors.js";
 import { app } from "../worker/index.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { mcpToolFiles, mcpToolSource } from "./support/mcp-source.mjs";
 
 const NOT_GOOGLE_DATA = {
   "worker/lib/google-ads.js": "talks only to the customer's own Google Ads account",
@@ -127,10 +128,10 @@ test("/dpa, /security, llms.txt and the agent tools say an added Search Console 
     assert.doesNotMatch(page, /only when the owner adds/, `${name} has no "only when added" claim`);
   }
   assert.ok(privacy.includes("run the AI follow-up search check on a report"));
-  for (const file of ["shared/openapi.js", "worker/routes/mcp.js"]) {
+  for (const file of ["shared/openapi.js", ...mcpToolFiles()]) {
     assert.doesNotMatch(fs.readFileSync(file, "utf8"), /simulated (?:from the latest report|follow-ups)/, file);
   }
-  const mcp = fs.readFileSync("worker/routes/mcp.js", "utf8");
+  const mcp = mcpToolSource();
   assert.match(mcp, /Add the ones the owner picks with update_ai_visibility\. \$\{AI_VISIBILITY_SEARCH_IDEA_NOTE\}/);
   assert.match(fs.readFileSync("shared/openapi.js", "utf8"), /AI_VISIBILITY_SEARCH_IDEA_NOTE,/);
 });
