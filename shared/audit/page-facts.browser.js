@@ -587,7 +587,18 @@ export function pageFacts() {
       description: metaByName("twitter:description"),
       image: absolute(metaByName("twitter:image"))
     },
-    favicon: absolute(document.querySelector('link[rel~="icon"]')?.getAttribute("href")),
+    favicon: absolute(
+      [...document.querySelectorAll('link[rel~="icon" i][href]')]
+        .map((node, order) => {
+          const href = node.getAttribute("href") || "";
+          const sizes = node.getAttribute("sizes") || "";
+          const widths = [...sizes.matchAll(/(\d+)x\d+/gi)].map((m) => Number(m[1]));
+          const vector =
+            /svg/i.test(node.getAttribute("type") || "") || /\.svg(?:[?#]|$)/i.test(href) || /\bany\b/i.test(sizes);
+          return { href, size: vector ? Infinity : widths.length ? Math.max(...widths) : 0, order };
+        })
+        .sort((a, b) => b.size - a.size || a.order - b.order)[0]?.href
+    ),
     appleTouchIcon: absolute(document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute("href")),
     schemaTypes: schemaResults.flatMap((item) => item.types || []),
     schemaErrors: schemaResults
