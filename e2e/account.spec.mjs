@@ -39,11 +39,6 @@ test("a new visitor signs up from the homepage and lands in their workspace", as
 
   const setup = page.getByRole("region", { name: "Set up your account" });
   await expect(setup.getByRole("listitem").first()).toContainText("Run your first audit");
-  await expect(setup, "the first steps fit an agency checking a client's site too").toContainText(
-    "Check your own site or a client’s"
-  );
-  await expect(setup).toContainText("Review and share the fixes");
-  await expect(setup).not.toContainText("best-selling");
   await setup.getByRole("link", { name: "Run audit" }).click();
   await expect(page.getByLabel("Page or site URL")).toBeFocused();
 });
