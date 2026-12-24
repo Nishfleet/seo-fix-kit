@@ -14,9 +14,10 @@ const currentLinks = (html) =>
   [...headerNav(html).matchAll(/<a\b([^>]*)\saria-current="page"[^>]*>([\s\S]*?)<\/a>/g)].map(([, attrs, inner]) => [
     attrs.match(/href="https:\/\/seofixkit\.com([^"]*)"/)?.[1],
     inner
-      .replace(/<span>[\s\S]*?<\/span>/, "")
-      .replace(/<[^>]+>/g, "")
-      .replace(/[<>]/g, "")
+      .split(/<span>[\s\S]*?<\/span>/)
+      .join("")
+      .split(/<[^>]*>/)
+      .join("")
   ]);
 
 for (const [look, init] of LOOKS) {
