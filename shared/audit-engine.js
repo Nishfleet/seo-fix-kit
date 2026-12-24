@@ -20,10 +20,10 @@ import { escapeHtml, stripRawTextBlocks } from "./html.js";
 import { VERSION, normalizeUrl, publicAuditUrlStatus } from "./audit-basics.js";
 import { RULES_VERSION, stampRuleIds } from "./rule-ids.js";
 import { ROOT_PUBLIC_LASTMODS, ROOT_PUBLIC_PATHS, ROOT_UNDATED_PATHS, rootSitemap } from "./root-sitemap.js";
-import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer-readiness.js";
+import { buildAiAnswerReadiness } from "./ai-answer-readiness.js";
 import { articleMeta, entityAliases, entityNames, schemaNodes } from "./aeo-signals.js";
-import { backlinkAuditBriefLines, buildBacklinkAudit } from "./backlink-audit.js";
-import { buildCompetitorBenchmark, competitorBenchmarkBriefLines } from "./competitor-benchmark.js";
+import { buildBacklinkAudit } from "./backlink-audit.js";
+import { buildCompetitorBenchmark } from "./competitor-benchmark.js";
 import { crawlDepthSummary, normalizeCrawlLimit } from "./crawl-depth.js";
 import {
   CRAWL_USER_AGENTS,
@@ -35,18 +35,16 @@ import {
   requestProfile
 } from "./crawl-settings.js";
 import { buildCustomExtraction, parseExtractionRules } from "./custom-extraction.js";
-import { buildCrawlIntelligence, crawlIntelligenceBriefLines } from "./crawl-intelligence.js";
-import { buildCrawlInventory, crawlInventoryBriefLines } from "./crawl-inventory.js";
-import { buildCompetitorPlaybook, competitorPlaybookBriefLines } from "./competitor-playbook.js";
+import { buildCrawlIntelligence } from "./crawl-intelligence.js";
+import { buildCrawlInventory } from "./crawl-inventory.js";
+import { buildCompetitorPlaybook } from "./competitor-playbook.js";
 import { fetchCompetitorSitemapPages } from "./competitor-sitemaps.js";
-import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growth-opportunities.js";
-import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-rank-audit.js";
-import { keywordVolumeBriefLines } from "./keyword-volume.js";
-import { searchPerformanceBriefLines } from "./search-data.js";
+import { buildGrowthOpportunities } from "./growth-opportunities.js";
+import { buildKeywordRankAudit } from "./keyword-rank-audit.js";
 import { buildContentRefresh, contentRefreshRepairs } from "./content-refresh.js";
 import { gateGoldenPages } from "./golden-pages.js";
-import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
-import { buildGeoReadinessAudit, geoReadinessBriefLines } from "./geo-readiness.js";
+import { searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
+import { buildGeoReadinessAudit } from "./geo-readiness.js";
 import { googleListingFindings, localSeoFromListing, pickListing } from "./google-listing-rules.js";
 import { multiLocationAudit, storeLocatorFindings, uncrawledLocationUrls, urlKey } from "./multi-location.js";
 import { buildLocalDepth, localBusinessSchema, reviewGatingFindings, serviceAreaFindings } from "./local-depth.js";
@@ -55,14 +53,14 @@ import { GOOGLE_UPDATES, updateImpact } from "./google-updates.js";
 import { categoryFindings, offerFindings, serviceCityAudit } from "./local-offers.js";
 import { authorityTarget, authorityTargetFindings } from "./authority-target.js";
 import { buildConsentGap, consentCrawlSignals } from "./consent-gap.js";
-import { buildPaidAds, clickIdProbeUrls, paidAdsBriefLines, paidAdsFindings } from "./paid-ads.js";
-import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.js";
+import { buildPaidAds, clickIdProbeUrls, paidAdsFindings } from "./paid-ads.js";
+import { buildLocalSeoAudit } from "./local-seo-audit.js";
 import { buildLocalSeoPack } from "./local-seo-pack.js";
 import { cruxHistoryFindings } from "./crux-history.js";
-import { buildPlatformSeoAudit, platformSeoAuditBriefLines } from "./platform-seo-audit.js";
+import { buildPlatformSeoAudit } from "./platform-seo-audit.js";
 import { finalizeReport, mergeRepairPlans, scoreReport } from "./audit/finalize-report.js";
-import { buildRenderedCrawlScalePlan, renderedCrawlScaleBriefLines } from "./rendered-crawl-scale.js";
-import { buildResourceWaterfall, resourceWaterfallBriefLines } from "./resource-waterfall.js";
+import { buildRenderedCrawlScalePlan } from "./rendered-crawl-scale.js";
+import { buildResourceWaterfall } from "./resource-waterfall.js";
 import { contentPolicyFindings, matchContentPolicy, parseContentPolicy } from "./content-policy.js";
 import { authorImageTargets, buildQualityAudit, qualitySchemaFacts } from "./quality-audit.js";
 import {
@@ -179,7 +177,7 @@ import { writingFindings } from "./writing-rules.js";
 import { PARITY_AGENTS, parityFindings, paritySample } from "./parity-rules.js";
 import { fetchPublicUrl, isPrivateHost, safeFetch } from "./url-safety.js";
 import { backgroundImageFindings } from "./background-image-rules.js";
-import { clipAtWord, markdownLineBreaks, plural, severityRank } from "./text.js";
+import { severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
 import { hreflangSlip } from "./iso-codes.js";
 import { DOCS, GOOGLEBOT_HTML_BYTES, PERFORMANCE_LIMITS, RESOURCE_LIMITS } from "./audit/limits.js";
@@ -188,15 +186,15 @@ import {
   crawlKey,
   formatBytes,
   headerValue,
-  isBrokenResource,
   isLocalhost,
   isSameSiteOrigin,
   landedAddress,
   pathLabel,
-  performanceOpportunityEvidence,
   sitemapLooksHtml
 } from "./audit/page-helpers.js";
 import { buildFindings } from "./audit/rules/index.js";
+import { buildRepairBrief } from "./audit/repair-brief.js";
+export { buildRepairBrief } from "./audit/repair-brief.js";
 import {
   CRAWLER_AGENT,
   byteLength,
@@ -2759,199 +2757,6 @@ function failedPagesWarning({ count, reason, browserLost }) {
       ? "This report is partial. Run the audit again to cover the rest of the site."
       : "Run the audit again later. If the same pages keep failing, check that they load in a normal browser."
   };
-}
-
-function renderCoverageBriefLines(pages = []) {
-  const coverage = renderCoverage(pages);
-  if (!coverage.raw) return [];
-  const templates = coverage.rawTemplates.map((item) => `${item.template} (${item.pages})`).join(", ");
-  return [
-    `- Browser-rendered pages: ${coverage.rendered}; checked from raw HTML only: ${coverage.raw}, because their template's rendered samples showed no JavaScript changes: ${templates}`
-  ];
-}
-
-const BRIEF_SEVERITY = { critical: "Critical", warning: "Warning", notice: "Notice" };
-const BRIEF_MAX_FIXES = 30;
-const BRIEF_MAX_GUARDED = 20;
-const BRIEF_PROOF_CHARS = 200;
-
-function briefDate(value) {
-  const date = new Date(value || "");
-  return Number.isNaN(date.getTime())
-    ? ""
-    : new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
-        date
-      );
-}
-
-/** @param {any[]} findings @param {any[]} repairPlan @returns {string[]} a line that counts the open problems the fix order leaves out and says where they are, or none */
-function briefLeftOutLines(findings = [], repairPlan = []) {
-  const planned = new Set(repairPlan.map((item) => `${item.title}\n${item.pageUrl || ""}`));
-  const left = findings.filter(
-    (finding) =>
-      Object.hasOwn(BRIEF_SEVERITY, finding?.severity) && !planned.has(`${finding.title}\n${finding.pageUrl || ""}`)
-  );
-  if (!left.length) return [];
-  const counts = [
-    ["critical", "critical", "critical"],
-    ["warning", "warning", "warnings"],
-    ["notice", "notice", "notices"]
-  ]
-    .map(([severity, one, many]) => [left.filter((finding) => finding.severity === severity).length, one, many])
-    .filter(([count]) => count)
-    .map(([count, one, many]) => plural(Number(count), String(one), String(many)));
-  const phrase = counts.length > 1 ? `${counts.slice(0, -1).join(", ")} and ${counts.at(-1)}` : counts[0];
-  const names = [...new Set(left.map((finding) => issuePatternKey(finding.title)))];
-  const named = `${names.slice(0, 5).join("; ")}${names.length > 5 ? `; and ${names.length - 5} more` : ""}`;
-  return [
-    `Not in the fix order: ${phrase} (${named}). ${left.length === 1 ? "It is" : "They are"} on the report's To fix list and in its Excel download.`,
-    ""
-  ];
-}
-
-export function buildRepairBrief(report) {
-  const { url: startUrl, score, summary, pages, findings, repairPlan, performance } = report;
-  const lines = [
-    "# SEO Fix Kit repair brief",
-    "",
-    `- Site: ${startUrl}`,
-    ...(briefDate(report.scannedAt) ? [`- Checked: ${briefDate(report.scannedAt)}`] : []),
-    `- Scanned pages: ${summary.pagesScanned}`,
-    ...renderCoverageBriefLines(pages),
-    `- Score: ${score}/100`,
-    `- Issues: ${summary.critical} critical, ${summary.warnings} ${summary.warnings === 1 ? "warning" : "warnings"}, ${summary.notices} ${summary.notices === 1 ? "notice" : "notices"}`,
-    ""
-  ];
-
-  if (!repairPlan.length) {
-    lines.push("## Fix order", "", "No critical repairs found in this scan.", "");
-  } else {
-    lines.push("## Fix order", "");
-    const problems = new Set(repairPlan.map((item) => issuePatternKey(item.title))).size;
-    const across = problems < repairPlan.length ? ` across ${plural(problems, "problem")}` : "";
-    const same = problems === 1 ? "the same problem" : `the same ${problems} problems once each`;
-    lines.push(
-      repairPlan.length > BRIEF_MAX_FIXES
-        ? `The top ${BRIEF_MAX_FIXES} of ${repairPlan.length} fixes${across}, most important first. The other ${repairPlan.length - BRIEF_MAX_FIXES} are in fixes.csv in the fix kit and on the report's To fix list.`
-        : `${repairPlan.length === 1 ? "1 fix" : `${repairPlan.length} fixes${across}, most important first`}. FIXES.md in the fix kit lists ${same}.`,
-      ""
-    );
-    const shown = repairPlan.slice(0, BRIEF_MAX_FIXES);
-    shown.forEach((item, index) => {
-      const number = index + 1;
-      const indent = " ".repeat(`${number}. `.length);
-      lines.push(
-        `${number}. [${BRIEF_SEVERITY[item.severity] || item.severity}] ${item.title}`,
-        `${indent}- Proof: ${item.proof}`,
-        `${indent}- Fix: ${item.fix}`,
-        ...(item.acceptance ? [`${indent}- Done when: ${item.acceptance}`] : [])
-      );
-      if (item.snippet) {
-        const snippet = String(item.snippet || "").replaceAll("```", "` ` `");
-        const language = /^\s*</.test(snippet) ? "html" : /^\s*[{["]/.test(snippet) ? "json" : "text";
-        lines.push(
-          "",
-          `${indent}\`\`\`${language}`,
-          ...snippet.split("\n").map((line) => (line ? `${indent}${line}` : "")),
-          `${indent}\`\`\``,
-          ""
-        );
-      } else {
-        const key = issuePatternKey(item.title);
-        const pattern = shown.findIndex(
-          (other, at) => at < index && other.snippet && issuePatternKey(other.title) === key
-        );
-        if (pattern >= 0) {
-          lines.push(
-            `${indent}- Code: none is ready for this page. Use the code in item ${pattern + 1} as the pattern and write this page's own text; don't paste the same text on every page.`
-          );
-        }
-      }
-    });
-    if (lines.at(-1)) lines.push("");
-  }
-  lines.push(...briefLeftOutLines(findings, repairPlan));
-
-  if (pages[0]?.rendered) {
-    const facts = pages[0].rendered;
-    lines.push(
-      "## Rendered proof snapshot",
-      "",
-      `- Rendered title: ${facts.title || "missing"}`,
-      `- Rendered description: ${facts.description || "missing"}`,
-      `- Rendered H1s: ${facts.h1s?.join(" | ") || "none"}`,
-      `- Rendered word count: ${facts.wordCount ?? "unknown"}`,
-      `- Rendered internal links: ${facts.internalLinks?.length ?? 0}`,
-      `- Broken rendered links: ${pages[0].linkChecks?.filter(isBrokenResource).length ?? 0}`,
-      `- Broken rendered images: ${pages[0].imageChecks?.filter(isBrokenResource).length ?? 0}`,
-      `- Rendered load time: ${facts.loadDurationMs ?? "unknown"}ms${facts.loadSettled === false ? " (network never went almost idle; snapshot taken at the audit's 10s ceiling)" : ""}`,
-      `- Rendered schema types: ${facts.schemaTypes?.join(", ") || "none"}`,
-      ""
-    );
-  }
-
-  if (performance && performance.status !== "skipped") {
-    lines.push("## Performance proof snapshot", "");
-    lines.push(`- Source: ${performance.source || "rendered-lab"}`);
-    if (Number.isFinite(performance.performanceScore)) {
-      lines.push(`- Mobile PageSpeed score: ${performance.performanceScore}/100`);
-    }
-    const metrics = performance.labMetrics || {};
-    if (metrics.largestContentfulPaint?.display) lines.push(`- LCP: ${metrics.largestContentfulPaint.display}`);
-    if (metrics.totalBlockingTime?.display) lines.push(`- TBT: ${metrics.totalBlockingTime.display}`);
-    if (metrics.cumulativeLayoutShift?.display) lines.push(`- CLS: ${metrics.cumulativeLayoutShift.display}`);
-    if (metrics.speedIndex?.display) lines.push(`- Speed Index: ${metrics.speedIndex.display}`);
-    if (performance.fieldData?.overallCategory) {
-      lines.push(`- Field data category: ${performance.fieldData.overallCategory}`);
-    }
-    if (performance.opportunities?.length) {
-      lines.push(
-        `- Top opportunity: ${performance.opportunities[0].title} (${performanceOpportunityEvidence(performance.opportunities[0])})`
-      );
-    }
-    if (performance.reason) lines.push(`- Note: ${performance.reason}`);
-    lines.push("");
-  }
-
-  lines.push(...resourceWaterfallBriefLines(pages[0]?.resourceWaterfall));
-  for (const [key, briefLines] of [
-    ["competitorBenchmark", competitorBenchmarkBriefLines],
-    ["competitorPlaybook", competitorPlaybookBriefLines],
-    ["crawlInventory", crawlInventoryBriefLines],
-    ["renderedCrawlScale", renderedCrawlScaleBriefLines],
-    ["crawlIntelligence", crawlIntelligenceBriefLines],
-    ["backlinkAudit", backlinkAuditBriefLines],
-    ["localSeoAudit", localSeoAuditBriefLines],
-    ["searchPerformance", searchPerformanceBriefLines],
-    ["searchOpportunities", searchOpportunityBriefLines],
-    ["keywordRankAudit", keywordRankAuditBriefLines],
-    ["keywordVolumes", keywordVolumeBriefLines],
-    ["paidAds", paidAdsBriefLines],
-    ["platformSeoAudit", platformSeoAuditBriefLines],
-    ["aiAnswerReadiness", aiAnswerReadinessBriefLines],
-    ["growthOpportunities", growthOpportunitiesBriefLines],
-    ["geoReadiness", geoReadinessBriefLines]
-  ])
-    lines.push(...briefLines(report[key]));
-
-  const guarded = findings.filter((finding) => finding.severity === "good");
-  if (guarded.length) {
-    lines.push(
-      "## Appendix: do not fix these",
-      "",
-      "These looked like problems but are not, so leave them as they are.",
-      ""
-    );
-    for (const finding of guarded.slice(0, BRIEF_MAX_GUARDED)) {
-      lines.push(`- ${finding.title}${finding.evidence ? `: ${clipAtWord(finding.evidence, BRIEF_PROOF_CHARS)}` : ""}`);
-    }
-    if (guarded.length > BRIEF_MAX_GUARDED)
-      lines.push(`- and ${guarded.length - BRIEF_MAX_GUARDED} more in the report`);
-    lines.push("");
-  }
-
-  lines.push("Re-run SEO Fix Kit after shipping changes and keep only fixes that match visible page content.");
-  return `${markdownLineBreaks(lines).join("\n")}\n`;
 }
 
 function buildFixPack(page, origin, findings = [], declaredImages = []) {
