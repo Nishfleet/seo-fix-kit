@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import { app } from "../worker/index.js";
+import { hasActiveReportGrant } from "../worker/lib/paid-features.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const AGENCY = "agency@example.com";
@@ -193,6 +194,11 @@ test("a grant also unlocks the agency's reruns of that site for 60 days, and und
   assert.equal(await fixKit("client-rerun-day-61"), false, "a rerun after 60 days stays locked");
   assert.equal(await fixKit("other-rerun-day-10"), false, "a rerun of another site stays locked");
   assert.equal(await fixKit("client-old-report"), false, "a report from before the grant stays locked");
+  assert.equal(
+    await hasActiveReportGrant({ WAITLIST_DB: db }, AGENCY, "someone-else-rerun"),
+    false,
+    "another account's report of the same site isn't covered by the agency's grant"
+  );
   assert.deepEqual(db.rows("SELECT * FROM fix_requests"), [], "reruns create no order either");
 
   assert.equal((await call(`/admin/report-grants/${grant.id}`, { method: "DELETE", admin: true })).status, 200);
