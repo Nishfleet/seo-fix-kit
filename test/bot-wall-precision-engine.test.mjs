@@ -245,8 +245,8 @@ test("our user agents link to a /bot page that lists them with a Cloudflare skip
     assert.ok(page.includes(`<code>${token}</code>`), token);
   assert.ok(page.includes("(http.user_agent contains &quot;SEOFixKit&quot;)"));
   const ownAgents = [
-    "shared/audit/engine.js",
     "shared/audit/fetchers.js",
+    "shared/audit/performance.js",
     "worker/lib/uptime.js",
     "worker/lib/expiry.js",
     "worker/lib/key-page-watch.js",
