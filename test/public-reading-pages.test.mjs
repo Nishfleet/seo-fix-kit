@@ -3,7 +3,7 @@ import test from "node:test";
 import { app } from "../worker/index.js";
 import { blogPostHtml, pricingHtml, readingMinutes } from "../worker/routes/pages.js";
 import { glossaryTermHtml } from "../worker/routes/growth-pages.js";
-import { helpIndexHtml } from "../worker/routes/help.js";
+import { helpIndexHtml, helpSearchIndex } from "../worker/routes/help.js";
 import { demoReportMain } from "../worker/routes/demo-report.js";
 import { publicPlans } from "../worker/lib/plan-pricing.js";
 import { HELP_ARTICLES } from "../shared/help-articles.js";
@@ -77,6 +77,46 @@ test("the help center in the new look folds each group's cards, opens them for a
   const searched = helpIndexHtml(ORIGIN, "refund", {}, { newLook: true });
   assert.match(searched, /<details class="help-group" open><summary>/);
   assert.doesNotMatch(helpIndexHtml(ORIGIN), /help-group/);
+});
+
+const helpCards = (html) => [...html.matchAll(/data-help-card data-slug="([^"]+)"/g)].map((match) => match[1]);
+
+test("help center search finds words in an article's text, not only its title and summary", () => {
+  const found = helpCards(helpIndexHtml(ORIGIN, "sitemap"));
+  for (const slug of ["fix-files", "site-migration", "index-now"]) assert.ok(found.includes(slug), slug);
+  assert.deepEqual(helpCards(helpIndexHtml(ORIGIN, "zzqxsitemap")), []);
+});
+
+test("help center search ranks articles whose title matches above ones that only mention the words", () => {
+  const html = helpIndexHtml(ORIGIN, "api key", {}, { newLook: true });
+  assert.equal(helpCards(html)[0], "api-keys");
+  const firstGroup = html.indexOf('<section class="band help-category"');
+  assert.ok(html.indexOf('data-slug="api-keys"') > firstGroup);
+  assert.ok(html.indexOf('data-slug="api-keys"') < html.indexOf('<section class="band help-category"', firstGroup + 1));
+});
+
+test("help center search labels each group with its number of matches, not the group's size", () => {
+  const html = helpIndexHtml(ORIGIN, "sitemap", {}, { newLook: true });
+  const groups = [
+    ...html.matchAll(/<details class="help-group" open><summary>([^<]+)<\/summary>([\s\S]*?)<\/details>/g)
+  ];
+  assert.ok(groups.length > 0);
+  for (const [, label, cards] of groups) {
+    const count = (cards.match(/data-help-card/g) || []).length;
+    assert.equal(label, `${count} ${count === 1 ? "match" : "matches"}`);
+  }
+});
+
+test("the help index for the help center's own search carries each article's body words only when asked", async () => {
+  const plain = helpSearchIndex();
+  assert.ok(plain.every((entry) => !("text" in entry)));
+  const withBody = helpSearchIndex({}, { withBody: true });
+  const migration = withBody.find((entry) => entry.path === "/docs/site-migration");
+  assert.match(migration.text, /(^| )sitemaps?( |$)/);
+  const served = await (
+    await app.fetch(new Request(`${ORIGIN}/help-index.json?body=1`), {}, { waitUntil() {} })
+  ).json();
+  assert.ok(served.find((entry) => entry.path === "/docs/index-now").text.includes("sitemap"));
 });
 
 test("the sample report's lead in the new look keeps one sentence above the buttons and folds the rest after them", () => {

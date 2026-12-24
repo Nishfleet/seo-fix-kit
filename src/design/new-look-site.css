@@ -131,6 +131,20 @@
   max-width: 1180px;
 }
 
+/* From tablets up the side margin grows with the window (20px to 72px), so an iPad does not run text edge to edge. The
+   column stays 1136px wide at most, so wide screens look as before. Header, footer, home and pages share the values. */
+@media (min-width: 768px) {
+  :root[data-look="new"] body:has(.site-header) {
+    --gutter: clamp(20px, 5vw, 72px);
+    --container: calc(1136px + 2 * var(--gutter));
+  }
+
+  :root[data-look="new"] body:has(.site-header):not(:has(.nh)) main {
+    max-width: var(--container);
+    padding-inline: var(--gutter);
+  }
+}
+
 :root[data-look="new"] body:has(.site-header) .hero-light::before,
 :root[data-look="new"] body:has(.site-header) .hero-light::after {
   display: none;
@@ -1283,8 +1297,9 @@
   }
 }
 
-/* Legal pages: narrow reading column with a contents list at the side. */
-:root[data-look="new"] body:has(.site-header) main.legal-page {
+/* Legal pages: narrow reading column with a contents list at the side. Long pages built from bands (security) wrap
+   their bands in .legal-layout under the hero, for the same column and list. */
+:root[data-look="new"] body:has(.site-header) :is(main.legal-page, main .legal-layout) {
   align-items: start;
   display: grid;
   gap: 56px;
@@ -1609,7 +1624,7 @@
 }
 
 @media (max-width: 900px) {
-  :root[data-look="new"] body:has(.site-header) main.legal-page {
+  :root[data-look="new"] body:has(.site-header) :is(main.legal-page, main .legal-layout) {
     display: block;
   }
 
@@ -2252,6 +2267,11 @@
   margin-top: 8px;
 }
 
+/* The section's own top padding already spaces the first heading from the hero, so it adds no margin of its own. */
+:root[data-look="new"] body:has(.site-header) main .issue-body > h2:first-child {
+  margin-top: 0;
+}
+
 :root[data-look="new"] body:has(.site-header) main .issue-example {
   background: var(--surface-well);
   border-color: transparent;
@@ -2424,36 +2444,133 @@
   }
 }
 
-/* Phones with JavaScript off have no Menu button: the nav stays one row between the brand and the main action and
-   scrolls sideways, so the header keeps its height. The row is not positioned, so the dropdowns, which open on focus,
-   hang from the header and are not cut off by the scrolling row. */
+/* Phones with JavaScript off: a Menu that opens with no script (details/summary, added by the server in the new look
+   only) shows the nav as a sheet under the header, with every group open. "Check a page" stays in the header row, so
+   the header keeps its height at 320px and nothing scrolls sideways. With JavaScript the usual Menu button runs it. */
+:root[data-look="new"] .site-menu-nojs {
+  display: none;
+}
+
 @media (max-width: 960px) {
   :root[data-look="new"]:not(.js) .site-header-inner {
     flex-wrap: nowrap;
     padding-block: 0;
   }
 
-  :root[data-look="new"]:not(.js) .site-nav {
-    flex: 1 1 auto;
-    flex-wrap: nowrap;
+  :root[data-look="new"]:not(.js) .site-menu-nojs {
+    display: block;
+    margin-inline-start: auto;
+  }
+
+  :root[data-look="new"]:not(.js) .site-header-actions {
     margin-inline-start: 0;
-    background:
-      linear-gradient(#fff, #fff) right / 12px 100% no-repeat local,
-      linear-gradient(to left, rgb(15 23 42 / 14%), transparent) right / 12px 100% no-repeat scroll;
-    order: 0;
-    overflow-x: auto;
-    padding: 4px;
-    position: static;
-    scrollbar-width: none;
+  }
+
+  :root[data-look="new"]:not(.js) .site-menu-summary {
+    align-items: center;
+    border: 1px solid var(--border-card);
+    border-radius: 8px;
+    color: var(--ink);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: var(--text-14);
+    font-weight: var(--weight-medium);
+    gap: 8px;
+    list-style: none;
+    min-height: 40px;
+    padding: 0 12px;
+  }
+
+  :root[data-look="new"]:not(.js) .site-menu-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  :root[data-look="new"]:not(.js) .site-menu-summary svg {
+    height: 16px;
+    width: 16px;
+  }
+
+  :root[data-look="new"]:not(.js) .site-nav {
+    display: none;
+  }
+
+  :root[data-look="new"]:not(.js) .site-header:has(.site-menu-nojs[open]) .site-nav {
+    align-items: stretch;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0;
+    left: 0;
+    margin: 0;
+    max-height: calc(100dvh - var(--header-height));
+    overflow-y: auto;
+    padding: 8px var(--gutter) 16px;
+    position: absolute;
+    right: 0;
+    top: 100%;
     width: auto;
   }
 
-  :root[data-look="new"]:not(.js) .site-nav > * {
-    flex: none;
+  :root[data-look="new"]:not(.js) .site-nav :is(a, .site-nav-trigger) {
+    border-radius: 0;
+    font-size: var(--text-16);
+    justify-content: space-between;
+    padding: 12px 0;
+    width: 100%;
   }
 
   :root[data-look="new"]:not(.js) .site-nav .site-nav-sign-in {
     margin-inline-start: 0;
+  }
+
+  :root[data-look="new"]:not(.js) .site-nav-trigger svg {
+    display: none;
+  }
+
+  :root[data-look="new"]:not(.js) .site-nav .site-nav-menu {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    opacity: 1;
+    padding: 0 0 8px;
+    position: static;
+    transform: none;
+    visibility: visible;
+  }
+
+  :root[data-look="new"]:not(.js) .site-nav .site-nav-menu::before,
+  :root[data-look="new"]:not(.js) .site-nav .site-nav-menu::after {
+    content: none;
+  }
+
+  :root[data-look="new"]:not(.js) .site-nav .site-nav-menu a {
+    padding: 8px 0 8px 12px;
+  }
+}
+
+@media (max-width: 400px) {
+  :root[data-look="new"]:not(.js) .site-header-inner {
+    gap: 8px;
+  }
+
+  :root[data-look="new"]:not(.js) .site-header .header-cta {
+    display: inline-flex;
+    padding: 0 10px;
+  }
+
+  :root[data-look="new"]:not(.js) .site-menu-summary {
+    gap: 0;
+    padding: 0 10px;
+  }
+
+  :root[data-look="new"]:not(.js) .site-menu-summary span {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
   }
 }
 
@@ -2973,6 +3090,20 @@
     display: inline-block;
     padding-block: 10px;
   }
+}
+
+/* Sample report: inside a severity group the heading already names the severity, so each row's badge is left to
+   screen readers. */
+:root[data-look="new"] body:has(.site-header) main .demo-group .demo-issue > summary .demo-sev {
+  border: 0;
+  clip-path: inset(50%);
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
 
 :root[data-look="new"] body:has(.site-header) main .demo-page-table thead th {

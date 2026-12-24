@@ -42,10 +42,12 @@ for (const width of [390, 1440]) {
       });
       await page.waitForTimeout(1600);
       await page.locator(".free-fix-form .btn-primary").click();
-      await expect(page).toHaveURL(/\/agencies\?request=sent#free-fix$/);
+      await expect(page).toHaveURL(/\/agencies\?request=sent$/);
       await expect(page.locator(".free-fix-sent")).toContainText(
         "Request sent. We reply by email to the address you gave."
       );
+      await expect(page.locator(".free-fix-sent")).toBeFocused();
+      await expect(page.locator(".free-fix-sent")).toBeInViewport();
       await expect(page.locator(".free-fix-form")).toHaveCount(0);
       await expect(page.locator(".free-fix-mail a")).toHaveAttribute("href", /^mailto:support@seofixkit\.com/);
     });
@@ -155,9 +157,11 @@ test.describe("the agencies free fix request without JavaScript", () => {
     await page.getByLabel("The client site to fix").fill("fernway.example.com");
     await page.waitForTimeout(1600);
     await page.locator(".free-fix-form .btn-primary").click();
-    await expect(page).toHaveURL(/\/agencies\?request=sent#free-fix$/);
+    await expect(page).toHaveURL(/\/agencies\?request=sent$/);
     await expect(page.locator(".free-fix-sent")).toContainText(
       "We unlock that report for you, with every problem it found, the evidence and the fix files."
     );
+    await expect(page.locator(".free-fix-sent")).toBeFocused();
+    await expect(page.locator(".free-fix-sent")).toBeInViewport();
   });
 });

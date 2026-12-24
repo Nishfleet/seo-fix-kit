@@ -738,7 +738,7 @@ export function checkHtml(origin, { teaser = false, newLook = false } = {}) {
           <button class="btn btn-primary" id="check-button" type="submit">Check this page</button>
         </div>
         ${newLook ? `<p class="form-note" data-short="true">${CHECK_NOTE_SHORT}</p>` : `<p class="form-note">${CHECK_NOTE}</p>`}
-        <noscript><p class="form-note no-script-note">The check runs in your browser, so it needs JavaScript. Turn JavaScript on, then press Check this page.</p></noscript>
+        <noscript><p class="form-note no-script-note">The check runs on our servers, but this form needs JavaScript to start it and show the result. Turn JavaScript on, then press Check this page.</p></noscript>
       </form>
       <p class="sr-only" id="check-live" role="status" aria-live="polite"></p>
       <section class="result" id="result"></section>

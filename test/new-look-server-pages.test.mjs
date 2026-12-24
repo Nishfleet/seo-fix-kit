@@ -105,12 +105,12 @@ const SERVED_PAGES = {
   "/glossary/noindex": [],
   "/templates": [],
   "/agent-skills": [],
-  "/wordpress-seo-audit": [],
-  "/webflow-seo-audit": []
+  "/wordpress-seo-audit": [/<p class="lead">[^<]*<\/p><div class="hero-actions">\s*<a class="btn btn-primary" href=/],
+  "/webflow-seo-audit": [/<p class="lead">[^<]*<\/p><div class="hero-actions">\s*<a class="btn btn-primary" href=/]
 };
 
 const PREVIEW_ONLY =
-  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|check-field|nl-prose|nav-cta|data-chat-phone/;
+  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|check-field|nl-prose|nav-cta|data-chat-phone|site-menu-nojs/;
 
 test("pages the server finishes in the preview are marked final and carry their preview markup", async () => {
   for (const [path, patterns] of Object.entries(SERVED_PAGES)) {
@@ -154,14 +154,20 @@ test("the privacy policy groups what it stores under headings that the contents 
   assert.doesNotMatch(mainOf(html), /<p>Last updated:/);
 });
 
-test("the sample report shows the score after the first fixes from the report's own numbers", async () => {
+test("the sample report shows the score after the first fixes from the report's own numbers and says which is projected and which the rerun measured", async () => {
   const html = await preview("/demo");
   const { audit, rerun } = DEMO_REPORT;
   assert.match(
     html,
     new RegExp(`aria-label="Score ${audit.score} now, about ${audit.projected.to} after these fixes"`)
   );
-  assert.match(html, new RegExp(`the rerun scored ${rerun.score}\\.`));
+  assert.match(
+    html,
+    new RegExp(
+      `${audit.projected.to} is the engine’s projection for these \\d+ fixes\\. After all ${rerun.changes.length} changes on the rerun list shipped, the rerun measured ${rerun.score}\\.`
+    )
+  );
+  assert.doesNotMatch(html, /the rerun scored/);
   assert.match(html, new RegExp(`<span class="demo-focal-now" style="width: ${audit.score}%;">`));
   assert.match(html, /All \d+ pages in \d+ sections<\/a>/);
   assert.match(html, /<span class="demo-band" role="img" aria-label="[^"]+: \d+ pages?, lowest page score \d+">/);
@@ -598,4 +604,12 @@ test("a page's closing band doesn't repeat the reply promise the page already ma
     assert.equal(text.split(SUPPORT_REPLY_PROMISE.general).length - 1, 1, cookie || "today's look");
   }
   assert.match(await (await get("/security")).text(), new RegExp(SUPPORT_REPLY_PROMISE.general));
+});
+
+test("without JavaScript the page check's note says the check runs on our servers, not in the browser", async () => {
+  for (const html of [await preview("/check"), await (await get("/check")).text()]) {
+    const note = html.match(/<noscript><p class="form-note no-script-note">([^<]*)<\/p><\/noscript>/)?.[1] || "";
+    assert.match(note, /^The check runs on our servers, but this form needs JavaScript/);
+    assert.doesNotMatch(note, /runs in your browser/);
+  }
 });

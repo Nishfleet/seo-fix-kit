@@ -44,6 +44,11 @@ const withNavCta = (html, origin) =>
       `${nav}<a href="${origin ? new URL(href, origin).href : href}" class="nav-cta">${label.trim()}</a>${rest}`
   );
 
+const NO_SCRIPT_MENU = `<details class="site-menu-nojs"><summary class="site-menu-summary"><span>Menu</span><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 5h11M2.5 11h11" /></svg></summary></details>`;
+
+const withNoScriptMenu = (html) =>
+  html.replace(/<nav class="site-nav" id="site-nav"/, (nav) => `${NO_SCRIPT_MENU}${nav}`);
+
 const focusableCode = (html) => {
   const start = html.search(/<main\b/);
   const end = html.lastIndexOf("</main>");
@@ -64,7 +69,7 @@ export function withServerLook(html, { final = false, origin = "" } = {}) {
   if (!hasLookSwitch(html)) return html;
   const robots = /<meta name="robots" content="[^"]*noindex/.test(html);
   const head = robots ? SERVER_LOOK_HEAD.replace(/\n {4}<meta name="robots"[^>]*>/, "") : SERVER_LOOK_HEAD;
-  return withNavCta(focusableMain(focusableCode(final ? typesetPreviewMain(html) : html)), origin)
+  return withNoScriptMenu(withNavCta(focusableMain(focusableCode(final ? typesetPreviewMain(html) : html)), origin))
     .replace(/<html\b/, `<html data-look="new"${final ? " data-look-final" : ""}`)
     .replace(/(<meta name="theme-color" content=")[^"]*"/g, '$1#ffffff"')
     .replace(`${NEW_LOOK_HEAD_SCRIPT}</script>`, () => `${SERVER_LOOK_SCRIPT}</script>${head}`);

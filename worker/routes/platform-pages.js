@@ -18,10 +18,11 @@ const wordpressFaq = (live) => [
   }
 ];
 
-function wordpressSeoAuditHtml(origin, env = {}) {
+function wordpressSeoAuditHtml(origin, env = {}, { newLook = false } = {}) {
   const live = providerAvailability(env).wordpress;
   return publicProductPageHtml({
     origin,
+    withHeroActions: newLook,
     path: "/wordpress-seo-audit",
     title: "WordPress SEO Audit",
     description:
@@ -72,10 +73,11 @@ function wordpressSeoAuditHtml(origin, env = {}) {
   });
 }
 
-function webflowSeoAuditHtml(origin, env = {}) {
+function webflowSeoAuditHtml(origin, env = {}, { newLook = false } = {}) {
   const live = providerAvailability(env).webflow;
   return publicProductPageHtml({
     origin,
+    withHeroActions: newLook,
     path: "/webflow-seo-audit",
     title: "Webflow SEO Audit",
     description:

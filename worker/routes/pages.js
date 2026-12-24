@@ -1735,6 +1735,7 @@ function publicProductPageHtml({
   breadcrumbs = "",
   headLinks = "",
   mainClass = "",
+  withContents = false,
   withHeroActions = false,
   afterHero = "",
   heroAside = "",
@@ -1833,7 +1834,7 @@ ${extraLd.join("\n")}
             : ""
         }${withHeroActions ? heroActions(origin, pageCta(path)) : ""}${heroAside ? `</div>${heroAside}` : ""}
       </section>${afterHero}
-      ${body}
+      ${withContents ? contentsLayout(body) : body}
       ${faqSection}
       ${nextSteps ? nextStepLinks(origin, path) : ""}
       ${siteCtaBand(origin, closingCta(path, body))}
@@ -2676,6 +2677,13 @@ const legalContents = (body) => {
     body: numbered,
     toc: `<nav class="legal-toc" aria-label="On this page"><p>On this page</p><ol>${entries.join("")}</ol></nav>`
   };
+};
+
+const contentsLayout = (body) => {
+  const contents = legalContents(body);
+  return contents.toc
+    ? `<div class="legal-layout"><div class="legal-body">${contents.body}</div>${contents.toc}</div>`
+    : body;
 };
 
 const policyPreviewMain = ({ title, body, eyebrow = "Legal", top = "", legal = true }) => {
