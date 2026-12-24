@@ -21,6 +21,20 @@ export function isSignedOutShell(request) {
   return isAccountPage(request) && !hasSessionCookie(request);
 }
 
+const LOOK_COOKIE = /(?:^|;\s*)sfk_look=new(?:;|$)/;
+
+/** @description Whether to send the page with the sign-in form already drawn (see server/prerender.mjs): a signed-out visit to plain /beta in the current look. A query string, a pending app connection or the new-look preview can change the form, so those get the empty shell and the app draws it. */
+export function wantsDrawnSignIn(request, connectingApp) {
+  const url = new URL(request.url);
+  return (
+    url.pathname === "/beta" &&
+    !url.search &&
+    connectingApp === null &&
+    isSignedOutShell(request) &&
+    !LOOK_COOKIE.test(request.headers.get("cookie") || "")
+  );
+}
+
 export const withSignedOutMark = (html) => html.replace(/<html\b/, '<html data-session="none"');
 
 function compactJson(text) {

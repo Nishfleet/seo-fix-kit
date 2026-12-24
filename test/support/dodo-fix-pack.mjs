@@ -16,10 +16,13 @@ const ENV = {
   DODO_SEOFIXKIT_ENVIRONMENT: "test",
   DODO_SEOFIXKIT_WEBHOOK_SECRET: SECRET
 };
-export function stubDodo() {
+/** @param {(url: string) => Response | null} [answer] lets a test answer other Dodo calls, such as a payment lookup */
+export function stubDodo(answer = () => null) {
   const original = globalThis.fetch;
   globalThis.fetch = async (input) => {
     const url = String(input instanceof Request ? input.url : input);
+    const answered = answer(url);
+    if (answered) return answered;
     if (url === "https://test.dodopayments.com/checkouts/preview") {
       return Response.json({ display_price: "$99.00", currency: "USD", total_amount: 9900 });
     }
@@ -112,7 +115,7 @@ export async function boughtFixPack() {
   assert.equal(started.body?.mode, "checkout", JSON.stringify(started.body));
   const [order] = db.rows("SELECT * FROM fix_requests");
   const [item] = db.rows("SELECT * FROM repair_queue_items WHERE report_id = ?", REPORT_ID);
-  return { db, env, order, item };
+  return { db, env, order, item, token };
 }
 
 export function dodoEvents(order, item) {
