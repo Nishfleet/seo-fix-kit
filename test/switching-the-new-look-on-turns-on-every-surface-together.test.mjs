@@ -4,6 +4,7 @@ import test from "node:test";
 import { EMAIL_LOOK, NEW_LOOK_ON } from "../shared/new-look-switch.js";
 import { accessLinkMessage } from "../worker/lib/account-emails.js";
 import { wantsDrawnSignIn } from "../worker/lib/beta-shell.js";
+import { homePage, signInPage } from "../server/prerender.mjs";
 import { NEW_LOOK_HEAD_SCRIPT, previewLook, withServerLook } from "../worker/lib/new-look.js";
 
 const request = (path, cookie = "") =>
@@ -34,9 +35,26 @@ test("a switched-on page can be indexed, while the preview stays out of search",
   assert.ok(preview.includes(NOINDEX));
 });
 
-test("once switched on, /beta no longer sends the sign-in form drawn in the old look", () => {
-  assert.equal(wantsDrawnSignIn(request("/beta"), null, false), true);
-  assert.equal(wantsDrawnSignIn(request("/beta"), null, true), false);
+test("once switched on, the pages drawn before the app loads are drawn in the new look", () => {
+  const template =
+    '<!doctype html><html lang="en"><head><title>SEO Fix Kit</title></head><body><div id="root"></div></body></html>';
+  const home = homePage(template, '<main class="nh">New home</main>', {
+    newLook: true,
+    homeStyles: ["/assets/NewHomePage-1.css"]
+  });
+  assert.match(home, /<html lang="en" data-theme="light" data-home="new">/);
+  assert.ok(home.includes('<link rel="stylesheet" crossorigin href="/assets/NewHomePage-1.css"></head>'));
+  assert.ok(home.includes('<div id="root"><main class="nh">New home</main></div>'));
+
+  const oldHome = homePage(template, '<div class="landing">Old home</div>', {
+    homeStyles: ["/assets/NewHomePage-1.css"]
+  });
+  assert.match(oldHome, /<html lang="en" data-theme="light">/);
+  assert.ok(!oldHome.includes("NewHomePage-1.css"));
+
+  assert.match(signInPage(template, "<form></form>", [], { newLook: true }), /<html lang="en" data-look="new">/);
+  assert.doesNotMatch(signInPage(template, "<form></form>"), /data-look/);
+  assert.equal(wantsDrawnSignIn(request("/beta"), null), true);
 });
 
 test("emails take their look from the same switch", () => {
@@ -55,8 +73,10 @@ test("emails take their look from the same switch", () => {
 });
 
 test("the app, the Worker and the emails all read the one switch, and nothing else sets the look for everyone", () => {
-  for (const file of ["src/lib/new-look.js", "worker/lib/new-look.js", "worker/lib/beta-shell.js"])
+  for (const file of ["src/lib/new-look.js", "worker/lib/new-look.js"])
     assert.match(readFileSync(file, "utf8"), /from "\.\.\/\.\.\/shared\/new-look-switch\.js"/, file);
+  for (const file of ["server/prerender.mjs", "src/entry-server.jsx"])
+    assert.match(readFileSync(file, "utf8"), /from "\.\.\/shared\/new-look-switch\.js"/, file);
   assert.match(readFileSync("src/lib/new-look.js", "utf8"), /export const NEW_LOOK_ENABLED = NEW_LOOK_ON;/);
   for (const file of ["worker/lib/account-emails.js", "worker/lib/audit-emails.js", "worker/lib/client-reports.js"]) {
     const source = readFileSync(file, "utf8");
