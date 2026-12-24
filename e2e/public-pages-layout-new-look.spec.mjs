@@ -69,7 +69,7 @@ test("on a wide screen the API reference keeps its endpoint list open beside the
   await context.close();
 });
 
-test("a link to the home sign-up form never scrolls to the old page's form before the new home lands", async ({
+test("a link to the home sign-up form never scrolls to the old page's form before the new home lands @old-look", async ({
   page
 }) => {
   const release = await holdScript(page, /\/assets\/NewHomePage-[^/]*\.js$/);

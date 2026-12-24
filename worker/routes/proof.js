@@ -9,6 +9,7 @@ import {
   splitTestResult
 } from "../../shared/proof-forecast.js";
 import { impactCalls } from "../../shared/callrail.js";
+import { workedIfFor, workedIfResult } from "../../shared/fix-worked-if.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { callRailRows } from "../lib/callrail.js";
 import { proofSearchData } from "../lib/google.js";
@@ -72,7 +73,8 @@ async function applications(env, ownerEmail, host) {
       source: row.provider,
       label: `${PROVIDER_LABELS[row.provider] || row.provider}: ${fields.join(", ") || "fixes"} on ${pages.length} page${pages.length === 1 ? "" : "s"}`,
       appliedAt: row.applied_at,
-      pages
+      pages,
+      fields
     };
   });
 }
@@ -133,7 +135,10 @@ export async function getProof(request, env, params) {
     connected: data.connected,
     hasAnalytics: Boolean(data.hasAnalytics),
     hasCalls: calls.length > 0,
-    impact: impactCalls(fixImpact(applied, data.daily, { now }), applied, calls, loaded.host),
+    impact: impactCalls(fixImpact(applied, data.daily, { now }), applied, calls, loaded.host).map((row) => {
+      const test = workedIfFor(applied.find((item) => item.id === row.id)?.fields || []);
+      return { ...row, workedIf: { ...test, result: workedIfResult(test, row) } };
+    }),
     splitTests: tests.map((test) => ({
       id: test.id,
       name: test.name,

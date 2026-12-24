@@ -9,6 +9,7 @@ export const TOUR_STEPS = [
   {
     target: "#report-tab-problems",
     title: "Problems, worst first",
+    placement: "above",
     text: "Start with the numbered fixes. Open any problem for the evidence, the exact fix and code you can paste."
   },
   {
@@ -28,11 +29,15 @@ export function visibleTarget(selector) {
   return node && node.getClientRects().length ? node : null;
 }
 
-export function placeCard(target, card, viewport) {
+/** @param {"below" | "above"} [placement] */
+export function placeCard(target, card, viewport, placement = "below") {
   const below = target.bottom + GAP;
+  const above = target.top - GAP - card.height;
   const fitsBelow = below + card.height + MARGIN <= viewport.height;
-  const top = fitsBelow ? below : Math.max(MARGIN, target.top - GAP - card.height);
+  const fitsAbove = above >= MARGIN;
+  const goBelow = placement === "above" ? !fitsAbove && fitsBelow : fitsBelow;
+  const top = goBelow ? below : Math.max(MARGIN, above);
   const centered = target.left + target.width / 2 - card.width / 2;
   const left = Math.min(Math.max(MARGIN, centered), Math.max(MARGIN, viewport.width - card.width - MARGIN));
-  return { top: Math.round(top), left: Math.round(left), side: fitsBelow ? "below" : "above" };
+  return { top: Math.round(top), left: Math.round(left), side: goBelow ? "below" : "above" };
 }

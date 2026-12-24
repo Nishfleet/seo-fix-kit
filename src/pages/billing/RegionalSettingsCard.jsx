@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { apiFetch } from "../../api.js";
 import StatusMessage from "../../StatusMessage.jsx";
 import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
@@ -10,6 +10,8 @@ import { SettingsHint } from "./SettingsHint.jsx";
 import { currentUiLanguage } from "../../lib/ui-language.js";
 import { useNewLook } from "../../lib/new-look.js";
 import Sentence from "../../components/Sentence.jsx";
+import { BusyButton } from "../../components/BusyButton.jsx";
+import { useFocusResult } from "../../lib/use-focus-result.js";
 
 const KEY = ["regional-settings"];
 
@@ -45,6 +47,8 @@ function RegionalForm({ settings }) {
       setSavedNote(true);
     }
   });
+  const saveButton = useRef(null);
+  const savedStatus = useFocusResult(savedNote && !dirty, saveButton);
   const update = (field) => (value) => {
     setSavedNote(false);
     setDraft((current) => ({ ...current, [field]: value }));
@@ -55,7 +59,7 @@ function RegionalForm({ settings }) {
       className="regional-form"
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate();
+        if (dirty && !save.isPending) save.mutate();
       }}
     >
       <div className="regional-grid">
@@ -111,14 +115,16 @@ function RegionalForm({ settings }) {
         </p>
       )}
       <div className="regional-actions">
-        <button className="app-button" disabled={!dirty || save.isPending} type="submit">
+        <BusyButton busy={save.isPending} className="app-button" disabled={!dirty} ref={saveButton} type="submit">
           {save.isPending ? "Saving…" : newLook ? "Save language and region" : "Save"}
-        </button>
+        </BusyButton>
         {prefilled && <span className="app-card-subtle">Filled in from this browser. Save to use it.</span>}
       </div>
       {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
       {savedNote && !dirty && (
-        <StatusMessage tone="success">Saved. Scheduled emails now follow this time zone.</StatusMessage>
+        <StatusMessage ref={savedStatus} tone="success">
+          Saved. Scheduled emails now follow this time zone.
+        </StatusMessage>
       )}
     </form>
   );

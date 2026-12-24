@@ -10,7 +10,7 @@ test("the page starts the account summary itself, before the app code asks for i
   expect(head).toMatch(/"\/assets\/BetaApp-[\w-]+\.js"/);
 });
 
-test("Home shows the last visit's data at once, refreshes it, and forgets it on sign-out", async ({
+test("Home shows the last visit's data at once, refreshes it, and forgets it on sign-out @old-look", async ({
   page,
   request,
   isMobile
@@ -60,7 +60,10 @@ test("a slow start shows a way to retry instead of a blank page", async ({ page 
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
-test("Home counts a site's problems the way the report's To fix list does", async ({ page, request }, testInfo) => {
+test("Home counts a site's problems the way the report's To fix list does @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "home-counts");
   await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 72 } })).json();
@@ -73,7 +76,7 @@ test("Home counts a site's problems the way the report's To fix list does", asyn
   expect(Number((await tab.innerText()).match(/\d+/)?.[0])).toBe(homeCount);
 });
 
-test("a signed-in page carries the account summary itself, so Home needs no second request", async ({
+test("a signed-in page carries the account summary itself, so Home needs no second request @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -92,7 +95,10 @@ test("a signed-in page carries the account summary itself, so Home needs no seco
   expect(asked).toEqual([]);
 });
 
-test("a slow account summary doesn't hold back the saved copy of Home", async ({ page, request }, testInfo) => {
+test("a slow account summary doesn't hold back the saved copy of Home @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   test.setTimeout(90_000);
   const email = uniqueEmail(testInfo, "home-slow-inline");
   await signIn(page, request, email);

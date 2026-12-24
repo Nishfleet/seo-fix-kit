@@ -164,8 +164,8 @@ export function SidePanel({
         dialog.showModal();
       }
     }
-    if (dialog && !dialog.open) {
-      dialog.showModal();
+    if (dialog && (!dialog.open || stop)) {
+      if (!dialog.open) dialog.showModal();
       const first = dialog.querySelector("[data-autofocus]") || (focusSelf ? dialog : closeRef.current);
       if (first instanceof HTMLElement) first.focus();
     }

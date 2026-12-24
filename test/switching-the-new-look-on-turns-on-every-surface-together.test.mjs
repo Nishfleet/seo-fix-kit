@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { EMAIL_LOOK, NEW_LOOK_ON } from "../shared/new-look-switch.js";
 import { accessLinkMessage } from "../worker/lib/account-emails.js";
@@ -91,4 +91,12 @@ test("the app, the Worker and the emails all read the one switch, and nothing el
     assert.doesNotMatch(source, /look = ""/, file);
     assert.match(source, /look = EMAIL_LOOK/, file);
   }
+});
+
+test("old-look tests run on every pull request and sit out only the switched-on rehearsal", () => {
+  const rehearsal = readFileSync(".github/workflows/new-look-rehearsal.yml", "utf8");
+  assert.match(rehearsal, /npx playwright test [^\n]*--grep-invert @old-look/);
+  assert.match(rehearsal, /node [^\n]*--test [^\n]*--test-skip-pattern=@old-look/);
+  for (const file of readdirSync(".github/workflows").filter((name) => name !== "new-look-rehearsal.yml"))
+    assert.doesNotMatch(readFileSync(`.github/workflows/${file}`, "utf8"), /@old-look/, file);
 });

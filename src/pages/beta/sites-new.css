@@ -675,7 +675,7 @@
 
 /* Round 6. A long host: the title breaks only between its dot-separated parts (each part is one unit, and only a part
    wider than the screen wraps inside itself), and on desktop "Run an audit" stays on the title row. */
-:root[data-look="new"] .nl-site-host > span {
+:root[data-look="new"] .nl-site-host > [aria-hidden="true"] > span {
   display: inline-block;
   max-width: 100%;
 }
@@ -736,4 +736,10 @@
   :root[data-look="new"] .nl-site-notrend .nl-trend-wait {
     margin: 0;
   }
+}
+
+/* The site page's heading takes focus when a new site opens, so keyboard and screen-reader users start there. It is
+   not a control, so it shows no ring (the app-wide ring for [tabindex] is !important). */
+:root[data-look="new"] .app-shell .app-site .app-page-header h1:focus-visible {
+  outline: none !important;
 }

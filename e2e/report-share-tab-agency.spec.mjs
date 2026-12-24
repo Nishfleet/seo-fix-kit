@@ -17,7 +17,7 @@ test("a locked report's header button says Get the fix files, not Download, unti
   await expect(page.getByRole("button", { name: "Download fix files" })).toHaveCount(0);
 });
 
-test("without Agency Workspace the Share tab says branding and proposals come with it, with no proposal form", async ({
+test("without Agency Workspace the Share tab says branding and proposals come with it, with no proposal form @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -43,7 +43,7 @@ test("without Agency Workspace the Share tab says branding and proposals come wi
   await expect(proposal.getByRole("button", { name: "Create proposal" })).toHaveCount(0);
 });
 
-test("with Agency Workspace the Share tab offers the proposal form and drops the branding pitch", async ({
+test("with Agency Workspace the Share tab offers the proposal form and drops the branding pitch @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -58,7 +58,7 @@ test("with Agency Workspace the Share tab offers the proposal form and drops the
   await expect(page.locator(".client-report-locked")).toHaveCount(0);
 });
 
-test("Share this win lands on the client report's Create link, with the score badge below the client section", async ({
+test("Share this win lands on the client report's Create link, with the score badge below the client section @old-look", async ({
   page,
   request
 }, testInfo) => {

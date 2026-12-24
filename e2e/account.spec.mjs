@@ -25,7 +25,10 @@ async function checkAgain(page) {
   else await reportMenu(page, "Check again");
 }
 
-test("a new visitor signs up from the homepage and lands in their workspace", async ({ page, request }, testInfo) => {
+test("a new visitor signs up from the homepage and lands in their workspace @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "signup");
   await page.goto("/");
   await page.getByLabel("Email").fill(email);
@@ -43,7 +46,7 @@ test("a new visitor signs up from the homepage and lands in their workspace", as
   await expect(page.getByLabel("Page or site URL")).toBeFocused();
 });
 
-test("Home shows a loading shape, not the first-audit welcome, until the dashboard loads", async ({
+test("Home shows a loading shape, not the first-audit welcome, until the dashboard loads @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -72,7 +75,11 @@ test("Home shows a loading shape, not the first-audit welcome, until the dashboa
   await expect(page.getByRole("region", { name: "Loading your sites" })).toHaveCount(0);
 });
 
-test("a returning user signs in, visits every section and signs out", async ({ page, request, isMobile }, testInfo) => {
+test("a returning user signs in, visits every section and signs out @old-look", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "returning");
   await page.goto("/beta");
   await page.getByLabel("Email").fill(email);
@@ -169,7 +176,7 @@ test("a used sign-in link cannot sign anyone in again", async ({ page, request, 
   await stranger.close();
 });
 
-test("a report lists every problem and jumps from the top fixes to the proof", async ({
+test("a report lists every problem and jumps from the top fixes to the proof @old-look", async ({
   page,
   request,
   isMobile
@@ -241,7 +248,7 @@ test("a report lists every problem and jumps from the top fixes to the proof", a
   await expect(rows).toHaveCount(5);
 });
 
-test("a report shows what each fix is worth and hands over ready-to-paste AI fix prompts", async ({
+test("a report shows what each fix is worth and hands over ready-to-paste AI fix prompts @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -282,7 +289,10 @@ test("a report shows what each fix is worth and hands over ready-to-paste AI fix
   expect(copied[1]).toContain("What the audit found:");
 });
 
-test("an owner turns on a live score badge and its public score page", async ({ page, request }, testInfo) => {
+test("an owner turns on a live score badge and its public score page @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "badge");
   await signIn(page, request, email);
   await page.route("**/api/pricing-preview", (route) =>
@@ -308,7 +318,10 @@ test("an owner turns on a live score badge and its public score page", async ({ 
   await expect(page.getByRole("link", { name: "Check your site free" })).toBeVisible();
 });
 
-test("an agency with no logo saves its branding and sees link dates as a day", async ({ page, request }, testInfo) => {
+test("an agency with no logo saves its branding and sees link dates as a day @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "branding");
   await signIn(page, request, email);
   await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
@@ -326,7 +339,10 @@ test("an agency with no logo saves its branding and sees link dates as a day", a
   await expect(clientPanel.locator(".client-share-row")).toContainText(/Expires \d{1,2} [A-Z][a-z]{2} \d{4}/);
 });
 
-test("an agency pastes a list of client sites and gets a result for each", async ({ page, request }, testInfo) => {
+test("an agency pastes a list of client sites and gets a result for each @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "bulk");
   await signIn(page, request, email);
 
@@ -423,7 +439,7 @@ test("the check-your-inbox screen opens the right webmail and resends the link a
     .toBe(2);
 });
 
-test("the overview shows each site's progress and the Alerts page switches audit emails", async ({
+test("the overview shows each site's progress and the Alerts page switches audit emails @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -463,7 +479,7 @@ test("the overview shows each site's progress and the Alerts page switches audit
   await expect(page.getByRole("switch", { name: "Tips and offers" })).toHaveAttribute("aria-checked", "false");
 });
 
-test("an owner's dated note shows as a marker on the site's score trend with a readable list under it", async ({
+test("an owner's dated note shows as a marker on the site's score trend with a readable list under it @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -496,7 +512,7 @@ test("an owner's dated note shows as a marker on the site's score trend with a r
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
 });
 
-test("Check again reruns a report and leads with what changed", async ({ page, request }, testInfo) => {
+test("Check again reruns a report and leads with what changed @old-look", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "rerun");
   await page.goto("/beta");
   await page.getByLabel("Email").fill(email);
@@ -554,7 +570,7 @@ test("Check again reruns a report and leads with what changed", async ({ page, r
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
 });
 
-test("leaving a report while Check again is still queued stops polling the audit job", async ({
+test("leaving a report while Check again is still queued stops polling the audit job @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -594,7 +610,7 @@ test("leaving a report while Check again is still queued stops polling the audit
   expect(polls).toBe(pollsWhenLeft);
 });
 
-test("the next person to sign in on a shared browser never sees the last person's reports while theirs load or fail", async ({
+test("the next person to sign in on a shared browser never sees the last person's reports while theirs load or fail @old-look", async ({
   page,
   request,
   isMobile
@@ -647,7 +663,7 @@ test("the next person to sign in on a shared browser never sees the last person'
   await expect(firstPersonsReport).toHaveCount(0);
 });
 
-test("an owner deletes their account from Billing and their reports go with it", async ({
+test("an owner deletes their account from Billing and their reports go with it @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -839,7 +855,7 @@ const SEARCH_PERFORMANCE = {
   ]
 };
 
-test("a paying owner connects Search Console and GA4, picks properties and sees fixes ranked by conversions", async ({
+test("a paying owner connects Search Console and GA4, picks properties and sees fixes ranked by conversions @old-look", async ({
   page,
   request,
   isMobile
@@ -912,7 +928,7 @@ test("a paying owner connects Search Console and GA4, picks properties and sees 
   await expect(card.getByRole("button", { name: "Connect Google" })).toBeVisible();
 });
 
-test("the AI answers panel shows the AEO fixes: JavaScript-only text, blocked sections and article trust", async ({
+test("the AI answers panel shows the AEO fixes: JavaScript-only text, blocked sections and article trust @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -1038,7 +1054,7 @@ test("a paid report shows monthly Google searches with ranges and confidence", a
   }
 });
 
-test("a report shows each keyword's ranking trend and compares periods", async ({
+test("a report shows each keyword's ranking trend and compares periods @old-look", async ({
   page,
   request,
   isMobile
@@ -1206,7 +1222,7 @@ test("an owner charts years of search demand for tracked keywords, Trends style"
   }
 });
 
-test("a paid owner tracks a site in AI answers and sees share of voice, gaps and sources", async ({
+test("a paid owner tracks a site in AI answers and sees share of voice, gaps and sources @old-look", async ({
   page,
   request,
   isMobile
@@ -1369,7 +1385,7 @@ test("the admin opens the revenue and product panel from beta ops", async ({ pag
   await page.screenshot({ path: testInfo.outputPath("revenue-product.png"), fullPage: true });
 });
 
-test("an owner opens a site from the Sites list and sees its score, every page and its settings", async ({
+test("an owner opens a site from the Sites list and sees its score, every page and its settings @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -1418,7 +1434,7 @@ test("an owner opens a site from the Sites list and sees its score, every page a
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
 });
 
-test("an agency sees clients needing attention first and opens one in a side panel", async ({
+test("an agency sees clients needing attention first and opens one in a side panel @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -1568,7 +1584,7 @@ test("the busy report in the new look keeps the list in view and counts history 
   await expect(checks.getByRole("heading", { name: /^Fixed|^New/ }).first()).toBeVisible();
 });
 
-test("a new account answers how it heard about us once, on Home, and Billing stops asking", async ({
+test("a new account answers how it heard about us once, on Home, and Billing stops asking @old-look", async ({
   page,
   request
 }, testInfo) => {

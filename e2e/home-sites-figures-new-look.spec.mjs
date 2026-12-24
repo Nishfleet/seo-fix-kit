@@ -194,3 +194,22 @@ test("Home tells a fall once: a short two-weight title, grey lines, and a chart 
     expect(stroke, "a falling site's line is grey, as on Sites and Clients").toBe(grey);
   }
 });
+
+test("a figure whose count did not move since the last check reads Same as the last check, not 0", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "same-as-last");
+  await signIn(page, request, email, { look: "new" });
+  await seedSite(request, email, "steady.example", [64, 64]);
+
+  await page.goto("/beta");
+  const toFix = page.locator(".nl-figure", { hasText: "To fix" });
+  await expect(toFix.locator(".nl-figure-note")).toHaveText("Same as the last check");
+  await expect(toFix.locator(".nl-figure-change")).toHaveCount(0);
+
+  await page.goto("/beta/sites/steady.example");
+  const score = page.locator(".nl-figure", { hasText: "Score" });
+  await expect(score.locator(".nl-figure-note")).toHaveText("Same as the last check");
+  await expect(score.locator(".nl-figure-change")).toHaveCount(0);
+});

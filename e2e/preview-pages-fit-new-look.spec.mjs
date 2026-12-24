@@ -12,7 +12,7 @@ async function shortTargets(page, selector) {
     );
 }
 
-test("a first visit with only the preview cookie opens the new home page and remembers the look", async ({
+test("a first visit with only the preview cookie opens the new home page and remembers the look @old-look", async ({
   browser,
   baseURL
 }) => {

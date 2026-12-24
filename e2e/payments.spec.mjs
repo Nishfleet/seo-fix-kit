@@ -1,6 +1,9 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
-test("an owner buys a Fix Pack from a report and sees the payment confirmed", async ({ page, request }, testInfo) => {
+test("an owner buys a Fix Pack from a report and sees the payment confirmed @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "buyer");
   await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
@@ -42,7 +45,10 @@ test("an owner buys a Fix Pack from a report and sees the payment confirmed", as
   await expect(fixPacks.getByText("Payment confirmed").first()).toBeVisible();
 });
 
-test("a Fix Pack owner connects GitHub and gets the fixes as a pull request", async ({ page, request }, testInfo) => {
+test("a Fix Pack owner connects GitHub and gets the fixes as a pull request @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "github");
   await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
@@ -86,7 +92,42 @@ test("a Fix Pack owner connects GitHub and gets the fixes as a pull request", as
   expect(home.content).toContain("<title>Acme Widgets</title>");
 });
 
-test("in teaser mode a buyer sees a locked report, pays once, and gets every fix", async ({
+test("in the new look a Fix Pack owner connects GitHub from the Repair board and gets the fixes as a pull request", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "github-nl");
+  await signIn(page, request, email);
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id } });
+  await page.route("https://github.com/apps/seo-fix-kit-e2e/installations/new?**", (route) => {
+    const state = new URL(route.request().url()).searchParams.get("state");
+    return route.fulfill({
+      status: 302,
+      headers: {
+        location: `${new URL(page.url()).origin}/api/github/callback?code=e2e-code&state=${state}&setup_action=install`
+      }
+    });
+  });
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await page.locator(".report-header").getByLabel("More actions").click();
+  await page.locator(".report-menu-panel").getByRole("button", { name: "Repair board", exact: true }).click();
+  const section = page.getByRole("region", { name: "Get the fixes as a pull request" });
+  await section.getByRole("button", { name: "Connect GitHub" }).click();
+  await expect(page).toHaveURL(new RegExp(`/beta/reports/${id}\\?github=connected`));
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Repair board" }),
+    "the return lands back on the board"
+  ).toBeVisible();
+  await expect(section.getByText("GitHub is connected.")).toBeVisible();
+  await section.getByRole("button", { name: "Open pull request" }).click();
+  await expect(section.getByText(/^Pull request #\d+ is open on acme\/widgets-site\./)).toBeVisible();
+  await expect(section.getByRole("link", { name: /^acme\/widgets-site #\d+$/ })).toBeVisible();
+  const [pull] = await (await request.get(`/__e2e/github/pulls?report=${encodeURIComponent(id)}`)).json();
+  expect(pull.base).toBe("main");
+});
+
+test("in teaser mode a buyer sees a locked report, pays once, and gets every fix @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -133,7 +174,7 @@ test("in teaser mode a buyer sees a locked report, pays once, and gets every fix
   await expect(page.getByRole("button", { name: /^Unlock (all \d+ fixes|the fix)$/ })).toHaveCount(0);
 });
 
-test("a Pro customer sees their plan payments in Billing and downloads a receipt", async ({
+test("a Pro customer sees their plan payments in Billing and downloads a receipt @old-look", async ({
   page,
   request
 }, testInfo) => {
