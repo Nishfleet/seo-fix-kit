@@ -5,6 +5,7 @@ import { app } from "../worker/index.js";
 import { sha256Hex } from "../worker/lib/security.js";
 import { sendLifecycleEmails } from "../worker/lib/lifecycle-emails.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { mcpToolSource } from "./support/mcp-source.mjs";
 
 const ctx = { waitUntil() {}, passThroughOnException() {} };
 const OWNER = "keys@acme.dev";
@@ -169,7 +170,6 @@ test("a read-only key reads and looks things up but is refused every write over 
 });
 
 test("a read-only key's MCP server lists only tools the key may call, says so, and usage names the access", async () => {
-  const { readFileSync } = await import("node:fs");
   const { READ_ONLY_KEY_TOOLS, READ_ONLY_KEY_VARIANTS, readOnlyKeyAllows } =
     await import("../shared/read-only-keys.js");
   const { OPENAPI } = await import("../shared/openapi.js");
@@ -255,7 +255,7 @@ test("a read-only key's MCP server lists only tools the key may call, says so, a
   assert.ok(!checked.error, "do_not_contact check is a known tool");
   assert.doesNotMatch(JSON.stringify(checked), /not found|READ_ONLY_KEY/);
 
-  const source = readFileSync(new URL("../worker/routes/mcp.js", import.meta.url), "utf8");
+  const source = mcpToolSource();
   const starts = [...source.matchAll(/registerTool\(\s*"([a-z_]+)"/g)];
   starts.forEach((match, index) => {
     if (!names.includes(match[1]) || match[1] in READ_ONLY_KEY_VARIANTS) return;
