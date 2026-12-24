@@ -306,7 +306,7 @@ from `server.json` at the repo root. Pushing a change to
 `server.json` on `main`, or running the **Publish to MCP Registry** workflow by hand,
 publishes that version through GitHub OIDC with no stored secret. The registry rejects a
 version it already holds, so the run fails if the version was not bumped. Keep
-`server.json`'s `version` equal to `VERSION` in `shared/audit-engine.js`; a test checks
+`server.json`'s `version` equal to `VERSION` in `shared/audit-basics.js`; a test checks
 this. `/.well-known/mcp/server-card.json` is built from the live tool list for Smithery
 and other directories.
 

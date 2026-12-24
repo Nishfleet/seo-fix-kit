@@ -6,7 +6,7 @@ import globals from "globals";
 import * as browserCode from "../shared/audit/page-facts.browser.js";
 
 const ROOT = new URL("../", import.meta.url);
-const ENGINE = "shared/audit-engine.js";
+const ENGINE = "shared/audit/engine.js";
 const BROWSER_MODULE = "shared/audit/page-facts.browser.js";
 const DOM_ONLY = ["document", "window", "getComputedStyle", "MutationObserver", "HTMLElement", "Element"];
 
@@ -17,7 +17,7 @@ async function globalsFor(file) {
 }
 
 describe("the audit engine keeps browser code in its own module", () => {
-  test("ESLint gives shared/audit-engine.js no DOM globals, so a stray document or window in Worker code fails lint", async () => {
+  test("ESLint gives the audit engine no DOM globals, so a stray document or window in Worker code fails lint", async () => {
     const engineGlobals = await globalsFor(ENGINE);
     assert.deepEqual(
       DOM_ONLY.filter((name) => name in engineGlobals),
