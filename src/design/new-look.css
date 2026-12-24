@@ -527,9 +527,10 @@
   color: var(--ink);
 }
 
-/* Help in the top bar: a panel anchored under its button, like the account menu. Search first (it filters a short list
-   of help articles, and "Search docs" opens the docs search), then Docs, Keyboard shortcuts and Status, then Contact us,
-   which opens the chat form in the same place. No scrim: a click outside closes it. */
+/* Help in the top bar: a panel anchored under its button, like the account menu. Search first (it searches the docs,
+   issue library and glossary, loaded when Help opens, and "Search docs" opens the docs search; with no match it says so
+   and offers Contact us), then Docs, Keyboard shortcuts and Status, then Contact us, which opens the chat form in the
+   same place. No scrim: a click outside closes it. On phones the same panel opens from More as a sheet. */
 :root[data-look="new"] .nl-help {
   position: relative;
 }
@@ -662,6 +663,32 @@
   padding-block: 4px;
 }
 
+:root[data-look="new"] .nl-help-empty {
+  color: var(--ink-2);
+  font-size: 13px;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  padding: 0 8px;
+}
+
+:root[data-look="new"] .nl-help-menu.nl-help-sheet {
+  inset: auto;
+  max-height: 80vh;
+  padding: 8px 12px calc(12px + env(safe-area-inset-bottom));
+  position: relative;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-help-sheet .nl-help-search input {
+  font-size: 16px;
+  height: 44px;
+}
+
+:root[data-look="new"] .nl-help-sheet .nl-help-item {
+  font-size: 16px;
+  min-height: 44px;
+}
+
 /* Contact us opens the chat form where Help was, under the top bar's Help button (AppShell sets the place). */
 @media (min-width: 861px) {
   :root[data-look="new"] body:has(.nl-topbar) #sfk-chat[data-anchored] .sfk-chat-panel {
@@ -675,8 +702,11 @@
 }
 
 /* Page width and type. Pages built for the new look use .nl-page. */
+/* One column that never grows past the main column: a wide child (a list table at mid widths) scrolls or drops
+   columns inside its own box instead of pushing the page, and its header button, past the window's right edge. */
 :root[data-look="new"] .app-page.nl-page {
   gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
   max-width: 1280px;
 }
 
@@ -1502,7 +1532,8 @@
    drawers (they scroll on their own) and not on phones, where these lists are cards. A sideways-scrolling wrapper is a
    scroll box of its own, where top: 60px would push the labels over the first rows, so the Sites, Reports and Clients
    wrappers stop scrolling sideways once their tables fit (1100px and up) and their headers stick from there. The
-   report's Pages table clips sideways instead of scrolling for the same reason. */
+   report's Pages table clips sideways instead of scrolling for the same reason, and drops its least useful columns
+   (Words first, then H1 and the like; PageTable.jsx) until it fits, so nothing is cut off. */
 @media (min-width: 861px) {
   :root[data-look="new"]
     .app-main
@@ -2578,7 +2609,7 @@
   }
 }
 
-/* Chat in the signed-in app opens from Help in the top bar (and Chat in the More sheet on phones), so there is no
+/* Chat in the signed-in app opens from Help in the top bar (and Contact us in the Help sheet on phones), so there is no
    floating button to cover a cell, a chevron or a row. The open panel sits with the menus, under every dialog scrim. */
 :root[data-look="new"] body:has(.app-shell) #sfk-chat .sfk-chat-toggle {
   display: none !important;
