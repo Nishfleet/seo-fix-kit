@@ -15,6 +15,7 @@ import { fetchAccountSummary } from "../../lib/requests.js";
 import {
   checkCount,
   fallingSites,
+  FIX_NEXT_ROWS,
   fixNextFrom,
   homeTitle,
   nextCheckLine,
@@ -428,6 +429,60 @@ export function HomeNew({
       {loaded && hasReports && (
         <>
           <Columns
+            after={
+              <>
+                {losers.length > 0 && (
+                  <>
+                    <SectionHead title="Pages worth the most points" />
+                    <p className="nl-caption nl-home-losers-note">
+                      {`Points the score gains once every problem on that page is fixed. Fix next counts one problem on every page that has it.`}
+                    </p>
+                    <div className="nl-table-wrap">
+                      <table className="nl-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">Page</th>
+                            {losers.some((page) => page.problem) && (
+                              <th className="nl-wide-only" scope="col" style={{ width: "34%" }}>
+                                Worst problem
+                              </th>
+                            )}
+                            <th className="nl-wide-only" scope="col" style={{ width: 220 }}>
+                              Site
+                            </th>
+                            <th className="nl-num" scope="col" style={{ width: 120 }}>
+                              Points back
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {losers.map((page) => (
+                            <tr key={page.url}>
+                              <td className="nl-home-url">
+                                {pathOf(page.url)}
+                                <small className="nl-home-loser-sub">
+                                  {[page.host, page.problem].filter(Boolean).join(" · ")}
+                                </small>
+                              </td>
+                              {losers.some((entry) => entry.problem) && (
+                                <td className="nl-wide-only">{page.problem || "—"}</td>
+                              )}
+                              <td className="nl-wide-only">{page.host}</td>
+                              <td className="nl-num nl-home-gain-cell">
+                                +{page.points}
+                                <span className="nl-visually-hidden"> points</span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+                {footer}
+              </>
+            }
+            flow
             main={
               <>
                 <Panel className="nl-home-panel">
@@ -499,7 +554,7 @@ export function HomeNew({
                   {fixList.length ? (
                     <ol className="nl-home-fixes">
                       {rankFixes(fixList, issuePatternKey)
-                        .slice(0, 5)
+                        .slice(0, FIX_NEXT_ROWS)
                         .map(({ item, hosts, low, high }) => (
                           <li key={item.id}>
                             <a className="nl-home-fix" href={fixHref(item, hosts, fixesHref)}>
@@ -542,58 +597,9 @@ export function HomeNew({
               </>
             }
           />
-
-          {losers.length > 0 && (
-            <>
-              <SectionHead title="Pages worth the most points" />
-              <p className="nl-caption nl-home-losers-note">
-                {`Points the score gains once every problem on that page is fixed. Fix next counts one problem on every page that has it.`}
-              </p>
-              <div className="nl-table-wrap">
-                <table className="nl-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Page</th>
-                      {losers.some((page) => page.problem) && (
-                        <th className="nl-wide-only" scope="col" style={{ width: "34%" }}>
-                          Worst problem
-                        </th>
-                      )}
-                      <th className="nl-wide-only" scope="col" style={{ width: 220 }}>
-                        Site
-                      </th>
-                      <th className="nl-num" scope="col" style={{ width: 120 }}>
-                        Points back
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {losers.map((page) => (
-                      <tr key={page.url}>
-                        <td className="nl-home-url">
-                          {pathOf(page.url)}
-                          <small className="nl-home-loser-sub">
-                            {[page.host, page.problem].filter(Boolean).join(" · ")}
-                          </small>
-                        </td>
-                        {losers.some((entry) => entry.problem) && (
-                          <td className="nl-wide-only">{page.problem || "—"}</td>
-                        )}
-                        <td className="nl-wide-only">{page.host}</td>
-                        <td className="nl-num nl-home-gain-cell">
-                          +{page.points}
-                          <span className="nl-visually-hidden"> points</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
         </>
       )}
-      {footer}
+      {!(loaded && hasReports) && footer}
     </div>
   );
 }

@@ -11,6 +11,6 @@ test("in the new look the site page's Every page grid names its scale, like the 
   await page.goto("/beta/sites/scale.example");
   const key = page.getByRole("list", { name: "Key" });
   await expect(key).toBeVisible();
-  await expect(page.locator(".crawl-map > .crawl-map-scale")).toHaveText("1 page a square");
-  await expect(key, "the scale is a caption, not a key entry").not.toContainText("a square");
+  await expect(page.locator(".crawl-map .nl-map-key-scale")).toHaveText("1 page a square");
+  await expect(key, "the scale leads the key, not a key entry").not.toContainText("a square");
 });
