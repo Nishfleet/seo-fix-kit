@@ -3669,3 +3669,16 @@
     position: static;
   }
 }
+
+/* The /check address error sits under the input, as on the tool forms. */
+:root[data-look="new"] body:has(.site-header) main .check-form .check-field {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+@media (min-width: 761px) {
+  :root[data-look="new"] body:has(.site-header) main .check-form .row {
+    align-items: flex-start;
+  }
+}

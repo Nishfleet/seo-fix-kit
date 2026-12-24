@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { LIVE_TOOL_LIMITS, runLiveTool } from "../worker/routes/live-tools.js";
+import { validatePublicCheckUrl } from "../worker/routes/public-check.js";
+import { parseJsonBody, z } from "../worker/lib/validation.js";
+import { PUBLIC_URL_MAX_LENGTH, publicUrlError } from "../shared/public-check/url.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const PRIVATE_HOSTS = new Set(["intranet.example"]);
@@ -161,4 +164,34 @@ test("the per-site hourly cap is counted as a quota outcome, not a failure", asy
     assert.match(capped.body.error, /many live checks this hour/);
   });
   assert.deepEqual(outcomes(), { ok: LIVE_TOOL_LIMITS.targetHour, quota: 1 });
+});
+
+test("an over-long address gets a plain message with the real limit on the live tools and the page check", async () => {
+  const message = "That address is too long. Use a URL of 2,048 characters or fewer.";
+  const long = `https://shop.example/${"a".repeat(PUBLIC_URL_MAX_LENGTH)}`;
+  const { call, quotaUsed } = harness();
+  const answer = await call(check(long));
+  assert.equal(answer.status, 400);
+  assert.equal(answer.body.error, message);
+  assert.equal(quotaUsed(), 0);
+  assert.deepEqual(validatePublicCheckUrl(long), { ok: false, error: message });
+  assert.equal(publicUrlError(long), message);
+  assert.equal(publicUrlError(long.slice(0, PUBLIC_URL_MAX_LENGTH)), "");
+});
+
+test("other over-long fields name the limit instead of saying too long or too large", async () => {
+  const parse = (shape, value) =>
+    parseJsonBody(new Request("https://x.example/", { method: "POST", body: JSON.stringify(value) }), z.object(shape));
+  assert.equal(
+    (await parse({ note: z.string().max(5) }, { note: "abcdefg" })).error.error,
+    "note is too long. Use 5 characters or fewer."
+  );
+  assert.equal(
+    (await parse({ ids: z.array(z.number()).max(1) }, { ids: [1, 2] })).error.error,
+    "ids has too many items. Use 1 or fewer."
+  );
+  assert.equal(
+    (await parse({ pageUrl: z.string().max(10) }, { pageUrl: "https://a.example/b" })).error.error,
+    "That address is too long. Use a URL of 10 characters or fewer."
+  );
 });

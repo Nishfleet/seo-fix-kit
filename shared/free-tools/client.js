@@ -2,6 +2,7 @@ import { defaultValues, isFieldVisible, toolBySlug } from "./catalog.js";
 import { SERP_LIMITS, estimateTextWidth } from "./generators.js";
 import { renderOutput } from "./render.js";
 import { deadline } from "../deadline.js";
+import { PUBLIC_URL_MAX_LENGTH, urlTooLongMessage } from "../public-check/url.js";
 
 const STORAGE_KEY = "seofixkit.checklist.v1";
 export const LIVE_CHECK_WAIT_MS = 60_000;
@@ -147,10 +148,16 @@ function wireTool(root, tool) {
     const button = form.querySelector("[data-tool-run]");
     const values = readValues(form, tool);
     const address = String(values.url || "").trim();
-    if (!address.includes(".") || /\s/.test(address)) {
-      showFieldError("Enter a valid public website URL.");
+    const invalid =
+      address.length > PUBLIC_URL_MAX_LENGTH
+        ? urlTooLongMessage()
+        : !address.includes(".") || /\s/.test(address)
+          ? "Enter a valid public website URL."
+          : "";
+    if (invalid) {
+      showFieldError(invalid);
       form.querySelector("input")?.focus();
-      return "Enter a valid public website URL.";
+      return invalid;
     }
     if (busy) return "A check is already running.";
     busy = true;

@@ -4,7 +4,7 @@ import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import { LIVE_TOOL_SLUGS } from "../shared/free-tools/live-slugs.js";
 import { renderOutput } from "../shared/free-tools/render.js";
 import { isBotWall, wallFingerprint } from "../shared/bot-walls.js";
-import { aiCrawlerCheck } from "../shared/free-tools/live.js";
+import { aiCrawlerCheck, vitalsCheck } from "../shared/free-tools/live.js";
 import { inspectUrl, readPage } from "../worker/routes/live-tools.js";
 
 const PAGE = `<!doctype html><html><head><title>Shoes</title>
@@ -412,4 +412,33 @@ test("behind a Cloudflare wall the AI crawler checker still shows each bot's res
 
   const plainError = aiCrawlerCheck({}, null, { botWall: true, wallText: "A bot check answered", wallHref: "/bot#x" });
   assert.equal(plainError.preview, null, "an older answer without bot results still shows only the wall");
+});
+
+test("the AI crawler checker says the raw HTML has no words, rather than only 0", () => {
+  const data = { finalUrl: "https://shop.example/", status: 200, robotsTxt: "", page: { rawWords: 0 } };
+  const texts = aiCrawlerCheck({}, null, data).notes.map((note) => note.text);
+  assert.ok(
+    texts.includes(
+      "The raw HTML has no words. Most AI crawlers skip JavaScript, so content added by scripts is invisible to them."
+    )
+  );
+  assert.ok(!texts.some((text) => /only 0/.test(text)));
+  const one = aiCrawlerCheck({}, null, { ...data, page: { rawWords: 1 } }).notes.map((note) => note.text);
+  assert.ok(one.some((text) => text.startsWith("The raw HTML has only 1 word.")));
+});
+
+test("the Core Web Vitals checker says it didn't run when real-user lookups are switched off", async () => {
+  const fetcher = fakeWeb({ "https://shop.example/": { body: PAGE, headers: { "content-type": "text/html" } } });
+  const data = await inspectUrl({}, "https://shop.example/", "core-web-vitals", fetcher);
+  const html = renderOutput(vitalsCheck({}, null, data));
+  assert.match(html, /<p class="tool-status is-failed">The check didn’t run<\/p>/);
+  assert.match(
+    html,
+    /<span class="note-tag">Didn’t run<\/span><span class="note-text">Real-user data lookups are switched off/
+  );
+  assert.doesNotMatch(html, />Checked<|data-tool-retry/);
+  const none = renderOutput(
+    vitalsCheck({}, null, { finalUrl: "https://shop.example/", crux: { reason: "Chrome has no real-user data." } })
+  );
+  assert.match(none, /<p class="tool-status">Checked<\/p>/);
 });
