@@ -77,6 +77,7 @@ export async function collectPageFacts() {
     internalLinks: internal.length,
     nofollowInternal: internal.filter((link) => /nofollow/i.test(link.rel)).length,
     images: images.length,
-    imagesWithoutAlt: images.filter((image) => !image.hasAttribute("alt")).length
+    imagesWithoutAlt: images.filter((image) => !image.hasAttribute("alt")).length,
+    mainText: (main.innerText || main.textContent || "").replace(/\s+/g, " ").trim().slice(0, 12000)
   };
 }

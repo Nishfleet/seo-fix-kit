@@ -4,6 +4,15 @@ The extension in `extension/` checks the page in the current tab (title, meta de
 noindex, H1s, viewport, lang, structured data, image alt text, nofollow internal links, Open Graph, word count,
 hreflang) and links to a full audit at `/beta?url=<page>`.
 
+## What Chrome's own AI takes from the page
+
+Where Chrome's built-in Summarizer API is available (Chrome 138 and later, on computers that can run its on-device
+model), the popup and the side panel show **Summarise with Chrome's AI** (or **Download Chrome's AI and summarise**,
+because Chrome needs a click to download the model). It summarises the page's main text (first 12,000 characters) into
+a few key points on the person's computer, next to what the page says it's about (its meta description, or else its
+title and H1). If the two differ, the page's main point isn't clear to AI. Nothing is sent to seofixkit.com, and the
+section stays hidden where the API isn't there. Code: `extension/chrome-ai.js`.
+
 ## Connect account (optional)
 
 Signed-in users press **Connect account** in the popup. The background worker (`extension/background.js`) runs the
