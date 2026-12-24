@@ -158,3 +158,21 @@ test("an unverified site shows only the tabs it can use", async ({ page, request
   await row.getByRole("link", { name: "Verify" }).filter({ visible: true }).click();
   await expect(page).toHaveURL(/\/beta\/sites\/newshop\.example/);
 });
+
+test("a site page's title names the host exactly, with no space after a dot, and still breaks only between its parts", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signIn(page, request, testInfo, "site-title-name");
+  await request.post("/__e2e/site", { data: { ownerEmail: email, host: LONG } });
+  await request.post("/__e2e/reports", { data: { ownerEmail: email, reportUrl: `https://${LONG}/` } });
+
+  await page.goto(`/beta/sites/${LONG}?look=new`);
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveAccessibleName(LONG);
+  const parts = await title
+    .locator(".nl-site-host [aria-hidden='true'] > span")
+    .evaluateAll((spans) => spans.map((span) => getComputedStyle(span).display));
+  expect(parts.length).toBeGreaterThan(1);
+  expect(new Set(parts)).toEqual(new Set(["inline-block"]));
+});

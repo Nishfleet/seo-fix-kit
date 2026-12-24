@@ -783,12 +783,15 @@ function SitePage({ host, ...props }) {
         title={
           newLook ? (
             <span className="nl-site-host">
-              {hostParts(entry?.host || host).map((part, index) => (
-                <Fragment key={index}>
-                  {index > 0 && <wbr />}
-                  <span>{part}</span>
-                </Fragment>
-              ))}
+              <span className="nl-visually-hidden">{entry?.host || host}</span>
+              <span aria-hidden="true">
+                {hostParts(entry?.host || host).map((part, index) => (
+                  <Fragment key={index}>
+                    {index > 0 && <wbr />}
+                    <span>{part}</span>
+                  </Fragment>
+                ))}
+              </span>
             </span>
           ) : (
             entry?.host || host
