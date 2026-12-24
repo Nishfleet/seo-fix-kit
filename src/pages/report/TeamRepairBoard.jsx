@@ -54,10 +54,8 @@ const NEW_MEMBER = { email: "", name: "", role: "editor", all: true, hosts: [] }
 
 const fixes = (count) => `${formatCount(count)} ${count === 1 ? "page fix" : "page fixes"}`;
 
-function boardCountLine(shown, listed, held, inReport) {
-  const lead = shown < listed ? `Showing ${formatCount(shown)} of ${fixes(listed)}` : fixes(listed);
-  const from = held < inReport ? ` from the ${formatCount(inReport)} in this report` : "";
-  return `${lead}${from}.${shown < listed ? ` Export has all ${formatCount(listed)}.` : ""}`;
+function boardCountLine(shown, listed) {
+  return shown < listed ? `Showing 1–${formatCount(shown)} of ${fixes(listed)}` : fixes(listed);
 }
 
 function titleWithoutPath(issue) {
@@ -610,9 +608,7 @@ export function TeamRepairBoard({ report }) {
         <div className="issue-board-column">
           {!newLook && exportControl}
           {newLook && visibleIssues.length > 0 && (
-            <p className="team-board-count">
-              {boardCountLine(shownIssues.length, visibleIssues.length, boardCounts.total, reportCounts.pageFixes)}
-            </p>
+            <p className="team-board-count">{boardCountLine(shownIssues.length, visibleIssues.length)}</p>
           )}
           <div className="issue-board-list">
             {shownIssues.length > 1 && (

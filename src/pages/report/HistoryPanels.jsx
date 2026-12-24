@@ -147,7 +147,8 @@ export function ReportDeltaPanel({ delta: latestDelta, reportId = "" }) {
   );
 }
 
-export function RemediationBriefPanel({ brief, developerBrief, reportId }) {
+/** @param {{ brief: any, developerBrief?: string, reportId?: string, proofHistory?: boolean }} props */
+export function RemediationBriefPanel({ brief, developerBrief, reportId, proofHistory = true }) {
   const queue = brief.priorityQueue || [];
   const history = brief.proofHistory || {};
   return (
@@ -166,11 +167,13 @@ export function RemediationBriefPanel({ brief, developerBrief, reportId }) {
             ))}
           </ol>
         </div>
-        <div className="remediation-proof-history">
-          <Metric label="Fixed" value={history.fixedIssues || 0} />
-          <Metric label="New" value={history.newIssues || 0} />
-          <Metric label="Still open" value={history.persistentIssues || 0} />
-        </div>
+        {proofHistory && (
+          <div className="remediation-proof-history">
+            <Metric label="Fixed" value={history.fixedIssues || 0} />
+            <Metric label="New" value={history.newIssues || 0} />
+            <Metric label="Still open" value={history.persistentIssues || 0} />
+          </div>
+        )}
       </div>
       {!queue.length && <p className="quiet-note">Nothing queued. Rerun the audit after you change the site.</p>}
       <div className="remediation-brief-actions">

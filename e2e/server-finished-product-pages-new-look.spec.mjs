@@ -57,7 +57,7 @@ test.describe("landing and product pages the server finishes in the new look", (
 
   test("keep the menu link to the free check on a page the script still reshapes", async ({ page }) => {
     await page.route("**/new-look-site.js", (route) => route.abort());
-    await page.goto("/docs/api?look=new");
+    await page.goto("/account/email-change?look=new");
     await expect(page.locator("#site-nav .nav-cta")).toHaveAttribute("href", /\/check$/);
     await expect(page.locator("html")).not.toHaveAttribute("data-look-final", "");
   });
