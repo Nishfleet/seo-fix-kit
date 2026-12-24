@@ -1567,7 +1567,7 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [], foc
   const [category, setCategory] = useState(site.local?.category || "");
   const [business, setBusiness] = useState(site.local?.business || "");
   const [areas, setAreas] = useState((site.local?.areas || []).join("\n"));
-  const standard = engines.filter((engine) => !engine.optIn).map((engine) => engine.key);
+  const standard = engines.filter((engine) => !engine.optIn && !engine.unpaid).map((engine) => engine.key);
   const [picked, setPicked] = useState(() => {
     const saved = (site.engines || []).filter((key) => engines.some((engine) => engine.key === key));
     return new Set(saved.length ? saved : standard);
@@ -1719,6 +1719,12 @@ function EditForm({ site, onSaved, repeatLimit, dailyTopLimit, engines = [], foc
             <label key={engine.key}>
               <input checked={picked.has(engine.key)} onChange={() => togglePicked(engine.key)} type="checkbox" />
               {PROVIDER_LABELS[engine.key] || engine.key}
+              {engine.unpaid && (
+                <span className="app-card-subtle">
+                  {" "}
+                  · paused on our side, asked one question a check until it's back
+                </span>
+              )}
               {engine.optIn && <span className="app-card-subtle"> · pay per check, from your data allowance</span>}
               {engine.scraped && (
                 <span className="app-card-subtle">
