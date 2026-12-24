@@ -88,5 +88,5 @@ test("the audit email leads with critical changes, and a locked account sees onl
   assert.match(open.text, /Critical changes since last check:\n- \/a now says noindex/);
   const locked = buildAuditEmail({ ...args, locked: true });
   assert.doesNotMatch(locked.text, /\/a now says noindex/);
-  assert.match(locked.html.replace(/<[^>]+>/g, ""), /1 page on shop\.example changed/);
+  assert.match(locked.html, /1 page on (?:<span style="white-space:nowrap">)?shop\.example(?:<\/span>)? changed/);
 });
