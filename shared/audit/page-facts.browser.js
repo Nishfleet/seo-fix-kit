@@ -1,4 +1,4 @@
-/** @description Reads the rendered facts of the page it runs in, for extractRenderedFacts in shared/audit-engine.js.
+/** @description Reads the rendered facts of the page it runs in, for extractRenderedFacts in shared/audit/render-page.js.
  * The engine passes this function itself to page.evaluate, and Playwright sends only its source to the browser, so it
  * must stay self-contained: browser globals and its own locals only, nothing imported and nothing from module scope.
  * @returns {object} The rendered facts read from the live DOM. */
@@ -863,7 +863,7 @@ export function pageFacts() {
 }
 
 /** @description Resolves once the page's DOM has had no mutation for quietMs, or after maxMs at most, for
- * waitForDomQuiet in shared/audit-engine.js. Like pageFacts, it runs in the page and must stay self-contained.
+ * waitForDomQuiet in shared/audit/render-page.js. Like pageFacts, it runs in the page and must stay self-contained.
  * @param {{ quietMs: number, maxMs: number }} limits The quiet window and the ceiling, in milliseconds.
  * @returns {Promise<boolean>} Always true once the wait ends. */
 export function waitForQuietDom({ quietMs, maxMs }) {

@@ -246,7 +246,7 @@ test("our user agents link to a /bot page that lists them with a Cloudflare skip
   assert.ok(page.includes("(http.user_agent contains &quot;SEOFixKit&quot;)"));
   const sources = await Promise.all(
     [
-      "shared/audit-engine.js",
+      "shared/audit/engine.js",
       "shared/link-check.js",
       "worker/lib/uptime.js",
       "worker/lib/expiry.js",
