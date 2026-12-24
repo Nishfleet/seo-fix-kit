@@ -6,6 +6,7 @@ import { lazyRetry } from "../../lib/lazy-retry.js";
 import { guardRepeatSubmits } from "../../lib/submit-guard.js";
 import { OfflineNotice } from "../../components/OfflineNotice.jsx";
 import { Toaster } from "../../components/Toaster.jsx";
+import { toast } from "../../lib/toast.js";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import { DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-depth.js";
@@ -49,7 +50,7 @@ import {
 import { DeveloperApiPanel, ReportsPage } from "./CustomerDashboard.jsx";
 import { Overview } from "./HomePage.jsx";
 import { SitesPage } from "./SitesPage.jsx";
-import { siteHostFromPath, wantsNewAccount } from "../../lib/site-paths.js";
+import { siteHostFromPath, sitePath, wantsNewAccount } from "../../lib/site-paths.js";
 import { SignIn } from "./SignIn.jsx";
 import "../../app.css";
 import "../../design/app-ledger.css";
@@ -464,10 +465,13 @@ export function BetaApp() {
     setSiteMessage("Adding site…");
     try {
       const payload = await postSiteClaim(siteHost);
-      setSiteStatus("success");
-      setSiteMessage(`${payload.site?.host || siteHost} added. Add the DNS record or file below, then click Verify.`);
+      const host = payload.site?.host || siteHost;
+      setSiteStatus("idle");
+      setSiteMessage("");
       setSiteHost("");
       await refreshAccount();
+      navigate(sitePath(host), { state: { focusHeading: true } });
+      toast(`${host} added`);
     } catch (error) {
       setSiteStatus("error");
       setSiteMessage(error.message || "Couldn’t add this site. Check the domain and try again.");
