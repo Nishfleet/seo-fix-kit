@@ -24,7 +24,9 @@ import { loadSearchHistory, saveSearchHistory } from "./search-history.js";
 import { parseJson } from "./text.js";
 import { deliverApiWebhooks } from "./webhooks.js";
 
-const SITES_PER_TICK = 12;
+const SITES_PER_TICK = 60;
+const PARALLEL_SITES = 4;
+const TICK_BUDGET_MS = 120_000;
 const FETCH_DAYS = 70;
 const EXPECTED_LAG_DAYS = 4;
 const BREAKDOWN_ROWS = 1000;
@@ -336,45 +338,58 @@ export async function searchSyncBehind(env, now = Date.now()) {
   return Number(row?.behind || 0);
 }
 
-export async function runTrafficAlerts(env, now = Date.now()) {
+/** @param {any} env @param {number} [now] @param {{ budgetMs?: number }} [options] @returns {Promise<string[]>} one
+ * outcome per site checked. Up to 60 due sites a tick, 4 at a time, and no new site starts once the tick has run
+ * for two minutes, so a slow Google day leaves the rest for the next tick instead of overrunning it */
+export async function runTrafficAlerts(env, now = Date.now(), { budgetMs = TICK_BUDGET_MS } = {}) {
   if (!googleConfigured(env)) return [];
   const appOrigin = env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com";
   const today = pacificDate(now);
   const sites = await dueSites(env, today);
   const owners = new Map();
   const outcomes = [];
-  for (const site of sites) {
-    if (!owners.has(site.owner_email)) {
+  const startedAt = Date.now();
+  const tokenFor = (ownerEmail) => {
+    if (!owners.has(ownerEmail)) {
       owners.set(
-        site.owner_email,
+        ownerEmail,
         (async () => {
-          if (!(await hasSubscriptionPlan(env, site.owner_email).catch(() => false))) return null;
+          if (!(await hasSubscriptionPlan(env, ownerEmail).catch(() => false))) return null;
           const connection = await env.WAITLIST_DB.prepare(
             `SELECT * FROM google_connections WHERE owner_email = ? AND status = 'active' LIMIT 1`
           )
-            .bind(site.owner_email)
+            .bind(ownerEmail)
             .first();
           if (!connection || !grantedScopes(connection.scopes).searchConsole) return null;
           return accessTokenFor(env, connection).catch(() => null);
         })()
       );
     }
-    const accessToken = await owners.get(site.owner_email);
+    return owners.get(ownerEmail);
+  };
+  const checkOne = async (site) => {
+    const accessToken = await tokenFor(site.owner_email);
     if (!accessToken) {
       await saveState(env, site, { checkedOn: today });
-      outcomes.push("skipped");
-      continue;
+      return "skipped";
     }
     await syncGenerativeAiDays(env, site, accessToken, now).catch((error) =>
       console.error("Generative AI pull failed", site.gsc_site_url, error)
     );
-    outcomes.push(
-      await checkSite(env, site, accessToken, now, appOrigin).catch(async (error) => {
-        console.error("Traffic check failed", site.gsc_site_url, error);
-        await saveState(env, site, { checkedOn: today }).catch(() => {});
-        return "error";
-      })
-    );
-  }
+    return checkSite(env, site, accessToken, now, appOrigin).catch(async (error) => {
+      console.error("Traffic check failed", site.gsc_site_url, error);
+      await saveState(env, site, { checkedOn: today }).catch(() => {});
+      return "error";
+    });
+  };
+  let next = 0;
+  const lane = async () => {
+    while (next < sites.length && Date.now() - startedAt < budgetMs) {
+      const site = sites[next];
+      next += 1;
+      outcomes.push(await checkOne(site));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PARALLEL_SITES, sites.length) }, lane));
   return outcomes;
 }
