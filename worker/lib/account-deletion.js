@@ -49,6 +49,7 @@ const REPORT_CHILD_TABLES = [
 
 const OWNER_TABLES = [
   "heard_about",
+  "report_grants",
   "agency_clients",
   "agency_client_access",
   "agency_work_log",

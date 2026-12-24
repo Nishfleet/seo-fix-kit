@@ -1,7 +1,7 @@
 import { hasFixFileSubscription } from "../../shared/offers.js";
 import { json } from "./http.js";
 import { offerEntitlementsForOwner } from "./offers.js";
-import { hasPaidFixPackForReport } from "./paid-features.js";
+import { hasReportUnlock } from "./paid-features.js";
 import { readOnlyGraceCovers } from "./retention.js";
 
 export const PLAN_REQUIRED_MESSAGE =
@@ -16,7 +16,7 @@ export async function hasFullReportAccess(env, access, reportId = "") {
   if (access?.accessMode === "founder-override") return true;
   const ownerEmail = access?.ownerEmail || "";
   if (!ownerEmail) return false;
-  if (await hasPaidFixPackForReport(env, ownerEmail, reportId)) return true;
+  if (await hasReportUnlock(env, ownerEmail, reportId)) return true;
   if (hasFixFileSubscription(await offerEntitlementsForOwner(env, ownerEmail))) return true;
   return readOnlyGraceCovers(env, ownerEmail, reportId);
 }

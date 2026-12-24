@@ -9,6 +9,7 @@ const load_email_health = () => import("../routes/email-health.js");
 const load_feedback = () => import("../routes/feedback.js");
 const load_packaging = () => import("../routes/packaging.js");
 const load_reviewer_access = () => import("../routes/reviewer-access.js");
+const load_report_grants = () => import("../routes/report-grants.js");
 const load_roadmap = () => import("../routes/roadmap.js");
 const load_shopify_refunds = () => import("../routes/shopify-refunds.js");
 
@@ -27,6 +28,9 @@ const ROUTES = [
   ["post", "/admin/ai-visibility/compare-models", route, (request, env) => compareModelsAdmin(request, env)],
   ["post", "/admin/reviewer-access", route, lazy(load_reviewer_access, "grantReviewerAccess")],
   ["delete", "/admin/reviewer-access", route, lazy(load_reviewer_access, "revokeReviewerAccess")],
+  ["get", "/admin/report-grants", route, lazy(load_report_grants, "listReportGrants")],
+  ["post", "/admin/report-grants", route, lazy(load_report_grants, "createReportGrant")],
+  ["delete", "/admin/report-grants/:id", paramRoute, lazy(load_report_grants, "revokeReportGrant")],
   ["patch", "/admin/fix-requests/:id", route, lazy(load_admin, "updateFixRequestAdmin")],
   ["post", "/admin/account-deletions", route, lazy(load_admin, "deleteAccountAdmin")],
   ["get", "/admin/data-requests", route, lazy(load_admin, "exportSubjectAdmin")],
