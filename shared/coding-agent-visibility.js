@@ -432,7 +432,9 @@ export function codingAgentReadiness({ report = {}, pages = [], packages = [], m
       label: "Docs come as Markdown",
       passed: Boolean(markdown.served),
       detail: markdown.served
-        ? "Pages answer Accept: text/markdown with Markdown."
+        ? markdown.via === "alternate"
+          ? "Pages link a Markdown copy that returns Markdown."
+          : "Pages answer Accept: text/markdown with Markdown."
         : "Asking for text/markdown still returns HTML.",
       fix: "Serve a Markdown version of each docs page when the request asks for text/markdown, or at the same URL ending in .md, so agents read the code samples without the page chrome."
     },

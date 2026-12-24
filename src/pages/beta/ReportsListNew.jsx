@@ -71,7 +71,12 @@ function ReportDate({ value }) {
   return (
     <time dateTime={new Date(value).toISOString()} title={stamp}>
       {day}
-      {time && <span className="rl-time">{`, ${time}`}</span>}
+      {time && (
+        <span className="rl-time">
+          <span className="rl-sep">, </span>
+          {time}
+        </span>
+      )}
     </time>
   );
 }

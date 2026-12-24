@@ -49,7 +49,7 @@ test("in the new look focus coming back from a client's panel rings the whole ro
     .toBe("none");
 });
 
-test("in the new look the Reports list shows each report's time on wide screens, so same-day rows read in order", async ({
+test("in the new look the Reports list shows each report's time, under the day on phones, so same-day rows read in order", async ({
   page,
   request,
   isMobile
@@ -64,8 +64,14 @@ test("in the new look the Reports list shows each report's time on wide screens,
   for (const date of await dates.all()) {
     await expect(date).toHaveAttribute("title", /, \d\d:\d\d$/);
     await expect(date.locator(".rl-time")).toHaveCount(1);
-    if (isMobile) await expect(date.locator(".rl-time")).toBeHidden();
-    else await expect(date.locator(".rl-time")).toHaveText(/^, \d\d:\d\d$/);
+    await expect(date.locator(".rl-time")).toBeVisible();
+    await expect(date.locator(".rl-time")).toHaveText(/^, \d\d:\d\d$/);
+    if (isMobile) {
+      await expect(date).toHaveText(/^\d{1,2} \w{3}, \d\d:\d\d$/);
+      await expect(date.locator(".rl-sep")).toBeHidden();
+      const [day, time] = await Promise.all([date.boundingBox(), date.locator(".rl-time").boundingBox()]);
+      expect(time.y).toBeGreaterThan(day.y);
+    }
   }
   await expect(page.locator(".rl-table tbody tr").first()).toContainText("beta.example");
 });

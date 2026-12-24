@@ -1,4 +1,5 @@
 import { Component, useEffect, useState } from "react";
+import { startedSlow } from "../lib/slow-start.js";
 
 export const SLOW_START_MS = 8000;
 
@@ -34,7 +35,7 @@ function StartupProblem({ title, detail }) {
 
 /** @param {{ label?: string }} props */
 export function StartupFallback({ label = "Loading SEO Fix Kit" }) {
-  const [slow, setSlow] = useState(false);
+  const [slow, setSlow] = useState(startedSlow);
   useEffect(() => {
     const timer = window.setTimeout(() => setSlow(true), SLOW_START_MS);
     return () => window.clearTimeout(timer);

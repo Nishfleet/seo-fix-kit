@@ -14,8 +14,14 @@ stateDiagram-v2
   new --> paid
   checkout_created --> payment_failed
   checkout_created --> paid
+  checkout_created --> refunded
+  checkout_created --> refund_failed
+  checkout_created --> disputed
   payment_failed --> checkout_created
   payment_failed --> paid
+  payment_failed --> refunded
+  payment_failed --> refund_failed
+  payment_failed --> disputed
   paid --> in_progress
   paid --> delivered
   paid --> refunded

@@ -1,9 +1,11 @@
 const PLAN_ENDS = ["cancelled", "canceled", "expired", "declined", "inactive", "plan_changed", "refunded", "disputed"];
 
+const SETTLED_ON_PAYMENT = ["refunded", "refund_failed", "disputed"];
+
 const FIX_REQUEST_TABLE = {
   new: ["checkout_created", "payment_failed", "paid"],
-  checkout_created: ["checkout_created", "payment_failed", "paid"],
-  payment_failed: ["checkout_created", "paid"],
+  checkout_created: ["checkout_created", "payment_failed", "paid", ...SETTLED_ON_PAYMENT],
+  payment_failed: ["checkout_created", "paid", ...SETTLED_ON_PAYMENT],
   paid: ["in_progress", "delivered", "refunded", "refund_failed", "disputed"],
   in_progress: ["delivered", "refunded", "refund_failed", "disputed"],
   delivered: ["refunded", "refund_failed"],
