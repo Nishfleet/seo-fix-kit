@@ -1074,14 +1074,14 @@
     "title": "Page answers with HTTP …",
     "severity": "critical",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-delivery.js",
     "issue": ""
   },
   {
     "title": "Page shows content but answers with HTTP …",
     "severity": "critical",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-delivery.js",
     "issue": ""
   },
   {
@@ -1564,7 +1564,7 @@
     "title": "Large HTML response",
     "severity": "notice",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-delivery.js",
     "issue": ""
   },
   {
@@ -1669,7 +1669,7 @@
     "title": "Plain requests can't read this page",
     "severity": "notice",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-delivery.js",
     "issue": ""
   },
   {
@@ -3874,7 +3874,7 @@
     "title": "HTML is over Google's 2 MB limit",
     "severity": "warning",
     "area": "speed",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-delivery.js",
     "issue": ""
   },
   {
@@ -3930,7 +3930,7 @@
     "title": "Slow rendered load",
     "severity": "warning",
     "area": "speed",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-delivery.js",
     "issue": ""
   },
   {
