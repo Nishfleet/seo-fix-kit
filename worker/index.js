@@ -18,6 +18,7 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerAgency } from "./routers/agency.js";
 import { register as registerBilling } from "./routers/billing.js";
 import {
   register as registerPublicPages,
@@ -395,26 +396,11 @@ const auditWidget = {
 };
 const load_agency = () => import("./routes/agency.js");
 const agency = {
-  listAgencyClients: lazy(load_agency, "listAgencyClients"),
-  updateAgencyClient: lazy(load_agency, "updateAgencyClient"),
-  getAgencyWorkLog: lazy(load_agency, "getAgencyWorkLog"),
-  addAgencyWorkNote: lazy(load_agency, "addAgencyWorkNote"),
-  addPortalUser: lazy(load_agency, "addPortalUser"),
-  removePortalUser: lazy(load_agency, "removePortalUser"),
-  listProspects: lazy(load_agency, "listProspects"),
-  startProspects: lazy(load_agency, "startProspects"),
-  listProposals: lazy(load_agency, "listProposals"),
-  revokeProposal: lazy(load_agency, "revokeProposal"),
-  answerProposal: lazy(load_agency, "answerProposal"),
-  getWidgetSettings: lazy(load_agency, "getWidgetSettings"),
-  saveWidgetSettings: lazy(load_agency, "saveWidgetSettings"),
   createProposal: lazy(load_agency, "createProposal"),
   getClientSummary: lazy(load_agency, "getClientSummary"),
   runClientSummary: lazy(load_agency, "runClientSummary"),
   updateClientSummary: lazy(load_agency, "updateClientSummary"),
   sendReportToClientsNow: lazy(load_agency, "sendReportToClientsNow"),
-  showProposal: lazy(load_agency, "showProposal"),
-  clientPortal: lazy(load_agency, "clientPortal"),
   processProspect: lazy(load_agency, "processProspect")
 };
 const load_agency_api = () => import("./routes/agency-api.js");
@@ -442,8 +428,6 @@ const agencyApi = {
   apiEditClientSummary: lazy(load_agency_api, "apiEditClientSummary"),
   apiSendToClients: lazy(load_agency_api, "apiSendToClients")
 };
-const load_agency_leads = () => import("./routes/agency-leads.js");
-const agencyLeads = { findLeads: lazy(load_agency_leads, "findLeads") };
 const load_social_leads = () => import("./routes/social-leads.js");
 const socialLeads = lazy(load_social_leads, "socialLeads");
 const load_bulk = () => import("./routes/bulk.js");
@@ -463,22 +447,9 @@ const comments = {
 };
 const load_tours = () => import("./routes/tours.js");
 const tours = { listTours: lazy(load_tours, "listTours"), markTourSeen: lazy(load_tours, "markTourSeen") };
-const load_saved_views = () => import("./routes/saved-views.js");
-const savedViews = {
-  listSavedViews: lazy(load_saved_views, "listSavedViews"),
-  createSavedView: lazy(load_saved_views, "createSavedView"),
-  deleteSavedView: lazy(load_saved_views, "deleteSavedView")
-};
 const load_agency_onboarding = () => import("./routes/agency-onboarding.js");
 const onboarding = {
-  setClientAccess: lazy(load_agency_onboarding, "setClientAccess"),
-  createIntakeLink: lazy(load_agency_onboarding, "createIntakeLink"),
-  dismissIntake: lazy(load_agency_onboarding, "dismissIntake"),
-  getSenderSettings: lazy(load_agency_onboarding, "getSenderSettings"),
-  saveSenderSettings: lazy(load_agency_onboarding, "saveSenderSettings"),
-  verifySender: lazy(load_agency_onboarding, "verifySender"),
-  getPeerBenchmark: lazy(load_agency_onboarding, "getPeerBenchmark"),
-  intakePage: lazy(load_agency_onboarding, "intakePage")
+  getPeerBenchmark: lazy(load_agency_onboarding, "getPeerBenchmark")
 };
 const load_mcp_oauth = () => import("./routes/mcp-oauth.js");
 const mcpOAuth = {
@@ -558,14 +529,6 @@ const sso = {
 };
 const load_reports = () => import("./routes/reports.js");
 const reports = {
-  getTeamMembers: lazy(load_reports, "getTeamMembers"),
-  createTeamMember: lazy(load_reports, "createTeamMember"),
-  updateTeamMember: lazy(load_reports, "updateTeamMember"),
-  revokeTeamMember: lazy(load_reports, "revokeTeamMember"),
-  listMyFixes: lazy(load_reports, "listMyFixes"),
-  listWorkspaces: lazy(load_reports, "listWorkspaces"),
-  switchWorkspace: lazy(load_reports, "switchWorkspace"),
-  answerTeamInvite: lazy(load_reports, "answerTeamInvite"),
   getReportCollaboration: lazy(load_reports, "getReportCollaboration"),
   compareReports: lazy(load_reports, "compareReports"),
   saveReportCollaboration: lazy(load_reports, "saveReportCollaboration"),
@@ -929,18 +892,11 @@ const load_shares = () => import("./routes/shares.js");
 const shares = {
   getReportBranding: lazy(load_shares, "getReportBranding"),
   saveReportBranding: lazy(load_shares, "saveReportBranding"),
-  listReportDomains: lazy(load_shares, "listReportDomains"),
-  createReportDomain: lazy(load_shares, "createReportDomain"),
-  verifyReportDomain: lazy(load_shares, "verifyReportDomain"),
-  revokeReportDomain: lazy(load_shares, "revokeReportDomain"),
   revokeReportShare: lazy(load_shares, "revokeReportShare"),
   listReportShares: lazy(load_shares, "listReportShares"),
   createReportShare: lazy(load_shares, "createReportShare"),
   getPrivateReportPdf: lazy(load_shares, "getPrivateReportPdf"),
-  getReportDomainChallenge: lazy(load_shares, "getReportDomainChallenge"),
-  unlockClientReport: lazy(load_shares, "unlockClientReport"),
-  getClientReportPdf: lazy(load_shares, "getClientReportPdf"),
-  getClientReport: lazy(load_shares, "getClientReport")
+  getReportDomainChallenge: lazy(load_shares, "getReportDomainChallenge")
 };
 const load_content_briefs = () => import("./routes/content-briefs.js");
 const contentBriefs = {
@@ -951,11 +907,7 @@ const contentBriefs = {
   deleteSiteBrief: lazy(load_content_briefs, "deleteSiteBrief"),
   saveSiteBriefDraft: lazy(load_content_briefs, "saveSiteBriefDraft"),
   getSiteBriefDrafts: lazy(load_content_briefs, "getSiteBriefDrafts"),
-  shareSiteBrief: lazy(load_content_briefs, "shareSiteBrief"),
-  getSharedBrief: lazy(load_content_briefs, "getSharedBrief"),
-  saveSharedBriefDraft: lazy(load_content_briefs, "saveSharedBriefDraft"),
-  getSharedBriefDrafts: lazy(load_content_briefs, "getSharedBriefDrafts"),
-  scoreSharedBrief: lazy(load_content_briefs, "scoreSharedBrief")
+  shareSiteBrief: lazy(load_content_briefs, "shareSiteBrief")
 };
 const load_feedback = () => import("./routes/feedback.js");
 const feedback = {
@@ -1290,28 +1242,14 @@ app.post(
   paramRoute(webhookDeliveries.appRedeliverWebhookEvent)
 );
 app.post("/api/developer/webhooks/:id/test", paramRoute(webhookDeliveries.appSendWebhookTestEvent));
-app.get("/api/team", route(reports.getTeamMembers));
-app.post("/api/team/members", route(reports.createTeamMember));
-app.patch("/api/team/members/:id", route(reports.updateTeamMember));
-app.delete("/api/team/members/:id", route(reports.revokeTeamMember));
-app.get("/api/team/my-fixes", route(reports.listMyFixes));
-app.get("/api/team/workspaces", route(reports.listWorkspaces));
-app.post("/api/team/workspace", route(reports.switchWorkspace));
-app.post("/api/team/invites", route(reports.answerTeamInvite));
+registerAgency(app);
 app.get("/api/branding", route(shares.getReportBranding));
 app.post("/api/branding", route(shares.saveReportBranding));
-app.get("/api/report-domains", route(shares.listReportDomains));
-app.post("/api/report-domains", route(shares.createReportDomain));
-app.post("/api/report-domains/:id/verify", route(shares.verifyReportDomain));
-app.delete("/api/report-domains/:id", route(shares.revokeReportDomain));
 
 app.get("/api/push", route(push.getPushSettings));
 app.post("/api/push/subscriptions", route(push.savePushSubscription));
 app.post("/api/push/subscriptions/delete", route(push.deletePushSubscription));
 app.post("/api/push/test", route(push.testPush));
-app.get("/api/saved-views", route(savedViews.listSavedViews));
-app.post("/api/saved-views", route(savedViews.createSavedView));
-app.delete("/api/saved-views/:id", route(savedViews.deleteSavedView));
 app.get("/api/account/email-preferences", route(emailPreferences.getEmailPreferences));
 app.post("/api/account/email-preferences", route(emailPreferences.saveEmailPreferences));
 app.get("/email/unsubscribe/:token/marketing", route(emailPreferences.showMarketingUnsubscribe));
@@ -1512,10 +1450,6 @@ app.put("/api/reports/:id/content-briefs/:briefId/draft", route(contentBriefs.sa
 app.get("/api/reports/:id/content-briefs/:briefId/drafts", route(contentBriefs.getSiteBriefDrafts));
 app.post("/api/reports/:id/content-briefs/:briefId/share", route(contentBriefs.shareSiteBrief));
 app.delete("/api/reports/:id/content-briefs/:briefId/share", route(contentBriefs.shareSiteBrief));
-app.get("/api/brief-shares/:token", route(contentBriefs.getSharedBrief));
-app.put("/api/brief-shares/:token/draft", route(contentBriefs.saveSharedBriefDraft));
-app.get("/api/brief-shares/:token/drafts", route(contentBriefs.getSharedBriefDrafts));
-app.post("/api/brief-shares/:token/score", route(contentBriefs.scoreSharedBrief));
 app.get("/api/reports/:id/content-ai-visibility", route(editorAiVisibility.getEditorAiVisibility));
 app.post("/api/reports/:id/migration", route(buildSiteMigration));
 app.post("/api/reports/:id/migration/shopify", route(pushShopifyRedirects));
@@ -1798,9 +1732,6 @@ app.post("/admin/data-requests/erase", route(admin.eraseSubjectAdmin));
 app.get("/admin/feedback", route(feedback.listFeedback));
 
 app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomainChallenge));
-app.post("/r/:id/unlock", route(shares.unlockClientReport));
-app.get("/r/:file{.+\\.pdf}", route(shares.getClientReportPdf));
-app.get("/r/:id", route(shares.getClientReport));
 
 app.get("/api/reports/:id/badge", badgeRoute(badges.getScoreBadgeForReport));
 app.get("/api/reports/:id/fix-kit", badgeRoute(getFixKit));
@@ -2012,37 +1943,12 @@ app.get("/v1/audits/:id/client-summary", badgeRoute(agencyApi.apiGetClientSummar
 app.post("/v1/audits/:id/client-summary", badgeRoute(agencyApi.apiDraftClientSummary));
 app.put("/v1/audits/:id/client-summary", badgeRoute(agencyApi.apiEditClientSummary));
 app.post("/v1/audits/:id/send-to-clients", badgeRoute(agencyApi.apiSendToClients));
-app.get("/api/agency/clients", badgeRoute(agency.listAgencyClients));
-app.patch("/api/agency/clients/:host", badgeRoute(agency.updateAgencyClient));
-app.get("/api/agency/clients/:host/log", badgeRoute(agency.getAgencyWorkLog));
-app.post("/api/agency/clients/:host/log", badgeRoute(agency.addAgencyWorkNote));
-app.post("/api/agency/clients/:host/portal-users", badgeRoute(agency.addPortalUser));
-app.delete("/api/agency/portal-users/:id", badgeRoute(agency.removePortalUser));
-app.get("/api/agency/prospects", badgeRoute(agency.listProspects));
-app.post("/api/agency/leads", badgeRoute(agencyLeads.findLeads));
-app.post("/api/agency/prospects", badgeRoute(agency.startProspects));
-app.get("/api/agency/proposals", badgeRoute(agency.listProposals));
-app.delete("/api/agency/proposals/:id", badgeRoute(agency.revokeProposal));
-app.put("/api/agency/proposals/:id/answer", badgeRoute(agency.answerProposal));
-app.get("/api/agency/widget", badgeRoute(agency.getWidgetSettings));
-app.put("/api/agency/widget", badgeRoute(agency.saveWidgetSettings));
 app.post("/api/reports/:id/proposals", badgeRoute(agency.createProposal));
 app.get("/api/reports/:id/client-summary", badgeRoute(agency.getClientSummary));
 app.post("/api/reports/:id/client-summary", badgeRoute(agency.runClientSummary));
 app.put("/api/reports/:id/client-summary", badgeRoute(agency.updateClientSummary));
 app.post("/api/reports/:id/send-to-clients", badgeRoute(agency.sendReportToClientsNow));
-app.get("/p/:id", badgeRoute(agency.showProposal));
-app.all("/portal", badgeRoute(agency.clientPortal));
-app.all("/portal/*", badgeRoute(agency.clientPortal));
-app.put("/api/agency/clients/:host/access", badgeRoute(onboarding.setClientAccess));
-app.post("/api/agency/intake-links", badgeRoute(onboarding.createIntakeLink));
-app.delete("/api/agency/intake/:id", badgeRoute(onboarding.dismissIntake));
-app.get("/api/agency/sender", badgeRoute(onboarding.getSenderSettings));
-app.put("/api/agency/sender", badgeRoute(onboarding.saveSenderSettings));
-app.post("/api/agency/sender/verify", badgeRoute(onboarding.verifySender));
 app.get("/api/reports/:id/peer-benchmark", badgeRoute(onboarding.getPeerBenchmark));
-app.get("/intake/:id", badgeRoute(onboarding.intakePage));
-app.post("/intake/:id", badgeRoute(onboarding.intakePage));
 
 app.get("/fixture/rendered-page", async (c) =>
   textResponse(await renderedFixture(originOf(c)), "text/html; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
