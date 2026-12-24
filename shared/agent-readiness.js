@@ -358,6 +358,29 @@ export function agentLinkHeader(value = "") {
     );
 }
 
+/** @param {{ headLink?: string, linkHeader?: string, base?: string }} [input]
+ * @returns {string} the page's own Markdown copy, named by <link rel="alternate" type="text/markdown"> in the head or the same in a Link header, or "" */
+export function markdownAlternateUrl({ headLink = "", linkHeader = "", base = "" } = {}) {
+  const fromHeader =
+    String(linkHeader || "")
+      .split(/,(?=\s*<)/)
+      .find((part) => /rel="?[^";,]*\balternate\b/i.test(part) && /type="?text\/markdown/i.test(part))
+      ?.match(/<([^>]+)>/)?.[1] || "";
+  const href = headLink || fromHeader;
+  if (!href) return "";
+  try {
+    return new URL(href, base || undefined).href;
+  } catch {
+    return "";
+  }
+}
+
+const servesMarkdown = (result) =>
+  Boolean(result?.ok) &&
+  String(result?.contentType || "")
+    .toLowerCase()
+    .includes("text/markdown");
+
 const looksLikeJson = (result) => {
   if (!result?.ok || result.status !== 200) return false;
   const type = String(result.contentType || "").toLowerCase();
@@ -414,11 +437,12 @@ export function nlwebAnswer(result) {
   };
 }
 
-/** @param {{ homeUrl?: string, homeHeaders?: { vary?: string, link?: string }, markdown?: any, files?: Record<string, any>, openapi?: any, productProbe?: any }} [input] */
+/** @param {{ homeUrl?: string, homeHeaders?: { vary?: string, link?: string }, markdown?: any, markdownAlternate?: any, files?: Record<string, any>, openapi?: any, productProbe?: any }} [input] */
 export function summariseAgentProbes({
   homeUrl = "",
   homeHeaders = { vary: "", link: "" },
   markdown = null,
+  markdownAlternate = null,
   files = {},
   openapi = null,
   productProbe = null
@@ -435,15 +459,21 @@ export function summariseAgentProbes({
     };
   });
   const markdownType = String(markdown?.contentType || "").toLowerCase();
+  const byAccept = servesMarkdown(markdown);
+  const byAlternate = !byAccept && servesMarkdown(markdownAlternate);
+  const served = byAccept ? markdown : byAlternate ? markdownAlternate : null;
   return {
     homeUrl,
     cloudflare: servedByCloudflare(homeHeaders),
     markdown: {
-      checked: Boolean(markdown),
-      served: Boolean(markdown?.ok) && markdownType.includes("text/markdown"),
+      checked: Boolean(markdown || markdownAlternate),
+      served: byAccept || byAlternate,
+      via: byAccept ? "accept" : byAlternate ? "alternate" : "",
+      alternateUrl: markdownAlternate?.url || "",
+      alternateStatus: markdownAlternate ? (markdownAlternate.status ?? null) : null,
       status: markdown?.status ?? null,
       contentType: markdownType.split(";")[0] || "",
-      tokens: markdown?.ok && markdownType.includes("text/markdown") ? estimateTokens(markdown.body) : null,
+      tokens: served ? estimateTokens(served.body) : null,
       vary: String(homeHeaders.vary || markdown?.headers?.vary || "")
     },
     linkHeader: agentLinkHeader(homeHeaders.link),
@@ -616,12 +646,12 @@ export function addAgentReadinessRepairs(check = {}, add) {
       severity: "notice",
       title: "AI Answer Readiness: AI agents can't ask for Markdown",
       affectedPages: [{ url: check.markdown.url || "", label: "home" }],
-      proof: `A request for the homepage with "Accept: text/markdown" got ${check.markdown.contentType || "no content type"} (status ${check.markdown.status ?? "none"}).${sample ? ` As Markdown the page would be about ${sample.markdownTokens.toLocaleString("en-US")} tokens instead of ${sample.htmlTokens.toLocaleString("en-US")}.` : ""} Across checked pages that is ${check.tokenSavingsPercent}% fewer tokens.`,
+      proof: `A request for the homepage with "Accept: text/markdown" got ${check.markdown.contentType || "no content type"} (status ${check.markdown.status ?? "none"}).${check.markdown.alternateUrl ? ` The page's Markdown link, ${check.markdown.alternateUrl}, didn't return Markdown either (status ${check.markdown.alternateStatus ?? "none"}).` : ""}${sample ? ` As Markdown the page would be about ${sample.markdownTokens.toLocaleString("en-US")} tokens instead of ${sample.htmlTokens.toLocaleString("en-US")}.` : ""} Across checked pages that is ${check.tokenSavingsPercent}% fewer tokens.`,
       why: "AI agents increasingly ask for Markdown, which carries the same text in a fraction of the tokens, so more of your page fits in their answer. Cloudflare found about 4% of sites serve it.",
-      fix: "Turn on Markdown for Agents in Cloudflare (AI Crawl Control), or use the edge Worker in this report, which answers Accept: text/markdown with your page as Markdown and adds Vary: Accept. Keep the Markdown the same content as the page.",
+      fix: 'Turn on Markdown for Agents in Cloudflare (AI Crawl Control), or use the edge Worker in this report, which answers Accept: text/markdown with your page as Markdown and adds Vary: Accept. Or publish a Markdown copy at its own address and link it from the page with <link rel="alternate" type="text/markdown" href="...">. Keep the Markdown the same content as the page.',
       snippet: `curl -sI -H 'Accept: text/markdown' ${check.markdown.url || check.homeUrl || "/"} | grep -i -E 'content-type|vary'`,
       acceptance:
-        'GET / with "Accept: text/markdown" returns content-type text/markdown, and the response carries Vary: Accept.',
+        'GET / with "Accept: text/markdown" returns content-type text/markdown with Vary: Accept, or the page links its own Markdown copy with <link rel="alternate" type="text/markdown"> and that URL returns content-type text/markdown.',
       estimatedEffort: "15-30 min",
       workType: "config",
       docsUrl: DOCS.markdown
