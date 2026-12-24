@@ -142,6 +142,32 @@ export function scoreGains(findings = []) {
   return new Map([...groups.values()].map((group) => [group.key, scoreFromPenalty(total - group.penalty) - score]));
 }
 
+/** @param {{ findings?: any[], servedError?: unknown } | null | undefined} report
+ * @returns {(item: { title?: unknown, ruleId?: unknown } | null | undefined) => number} a problem's points: how much
+ * the report's score rises once every finding in its score group is fixed (scoreGains over the report's findings).
+ * The one source of points for every screen and for the repair plan's stored scoreGain (withScoreGains), so a
+ * problem the plan leaves out shows the same points as one it lists. The lookup takes a finding, or a plan item that
+ * names one by title. A report whose site served an error has no score to raise, so nothing on it has points.
+ */
+export function problemPoints(report) {
+  const findings = Array.isArray(report?.findings) ? report.findings : [];
+  const gains = report?.servedError ? new Map() : scoreGains(findings);
+  /** @param {any} item @returns {number | undefined} */
+  const named = (item) => {
+    const title = String(item.title || "");
+    const key = issuePatternKey(title);
+    const finding =
+      findings.find((entry) => entry && entry.title === title) ||
+      findings.find((entry) => entry && issuePatternKey(entry.title) === key);
+    return finding ? gains.get(scoreFindingKey(finding)) : undefined;
+  };
+  return (item) => {
+    if (!item || !gains.size) return 0;
+    const gain = gains.get(scoreFindingKey(item)) ?? named(item) ?? 0;
+    return gain > 0 ? gain : 0;
+  };
+}
+
 const SEVERITY_PENALTIES = {
   critical: { first: 12, repeat: 4, cap: 28 },
   warning: { first: 5, repeat: 1.5, cap: 10 },

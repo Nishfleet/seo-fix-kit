@@ -84,10 +84,13 @@ export function patternPageCounts(issues = []) {
   return new Map([...pages].map(([key, set]) => [key, set.size]));
 }
 
-/** @param {any[]} issues @param {{ query?: string, category?: string, severity?: string, sort?: string, plan?: any[] }} [options] */
+/** @typedef {(finding: any) => number} PointsOf a problem's points, from problemPoints(report) */
+
+/** @param {any[]} issues
+ * @param {{ query?: string, category?: string, severity?: string, sort?: string, points?: PointsOf }} [options] */
 export function visibleIssueList(
   issues = [],
-  { query = "", category = "all", severity = "all", sort = "priority", plan = [] } = {}
+  { query = "", category = "all", severity = "all", sort = "priority", points = NO_POINTS } = {}
 ) {
   const words = String(query).toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (issue) => {
@@ -101,12 +104,11 @@ export function visibleIssueList(
   if (sort === "priority") return filtered;
   const order = new Map(issues.map((issue, index) => [issue, index]));
   const counts = patternPageCounts(issues);
-  const points = new Map(plan.map((item) => [item.title, Number(item.scoreGain || 0)]));
   const tie = (a, b) => order.get(a) - order.get(b);
   const by = {
     severity: (a, b) => (SEVERITY_RANK[a.severity] ?? 3) - (SEVERITY_RANK[b.severity] ?? 3),
     pages: (a, b) => (counts.get(issuePatternKey(b.title)) || 0) - (counts.get(issuePatternKey(a.title)) || 0),
-    points: (a, b) => (points.get(b.title) || 0) - (points.get(a.title) || 0),
+    points: (a, b) => points(b) - points(a),
     title: (a, b) => String(a.title || "").localeCompare(String(b.title || ""))
   }[sort];
   return by ? [...filtered].sort((a, b) => by(a, b) || tie(a, b)) : filtered;
@@ -125,33 +127,19 @@ const SEVERITY_LABEL = { critical: "Critical", warning: "Warning", notice: "Noti
 
 export const severityLabel = (severity) => SEVERITY_LABEL[severity] || severity || "";
 
-export function pointsValue(value) {
-  if (value === null || value === undefined || value === "") return "";
-  const number = Number(value);
-  return Number.isFinite(number) ? number : value;
-}
-
 export const POINTS_HEADER = "Points if fixed (whole problem)";
 
-function pointsByProblem(plan = []) {
-  const points = new Map();
-  for (const item of plan) {
-    const key = issuePatternKey(item.title);
-    const value = pointsValue(item.scoreGain);
-    const number = typeof value === "number" ? value : 0;
-    points.set(key, Math.max(points.get(key) ?? 0, number));
-  }
-  return points;
-}
+const NO_POINTS = () => 0;
 
-function firstRowPoints(plan = []) {
-  const points = pointsByProblem(plan);
+/** @param {PointsOf} points @returns {(issue: any) => number | ""} each problem's points on its first row only, so
+ * the column never adds up past what fixing everything could give. */
+function firstRowPoints(points) {
   const seen = new Set();
   return (issue) => {
     const key = issuePatternKey(issue.title);
-    if (seen.has(key) || !points.has(key)) return "";
+    if (seen.has(key)) return "";
     seen.add(key);
-    return points.get(key);
+    return points(issue) || "";
   };
 }
 
@@ -164,8 +152,9 @@ export function bySeverity(issues = []) {
     .map(({ issue }) => issue);
 }
 
-export function issueRows(issues = [], plan = []) {
-  const points = firstRowPoints(plan);
+/** @param {any[]} [issues] @param {PointsOf} [pointsOf] */
+export function issueRows(issues = [], pointsOf = NO_POINTS) {
+  const points = firstRowPoints(pointsOf);
   const categories = new Map(ISSUE_CATEGORIES.map((item) => [item.key, item.label]));
   return [
     ["Severity", "Category", "Problem", "Page", "Evidence", "Fix", POINTS_HEADER, "Guidance"],
@@ -182,11 +171,13 @@ export function issueRows(issues = [], plan = []) {
   ];
 }
 
-export function issuesCsv(issues = [], plan = []) {
-  return tableCsv(issueRows(issues, plan));
+/** @param {any[]} [issues] @param {PointsOf} [points] */
+export function issuesCsv(issues = [], points = NO_POINTS) {
+  return tableCsv(issueRows(issues, points));
 }
 
-export function issueSheets(issues = [], plan = [], { maxSheets = 150 } = {}) {
+/** @param {any[]} [issues] @param {PointsOf} [points] @param {{ maxSheets?: number }} [options] */
+export function issueSheets(issues = [], points = NO_POINTS, { maxSheets = 150 } = {}) {
   const ordered = bySeverity(issues);
   const groups = new Map();
   for (const issue of ordered) {
@@ -195,9 +186,9 @@ export function issueSheets(issues = [], plan = [], { maxSheets = 150 } = {}) {
     groups.get(key).push(issue);
   }
   return [
-    { name: "Problems", rows: issueRows(ordered, plan) },
+    { name: "Problems", rows: issueRows(ordered, points) },
     ...[...groups.entries()].slice(0, maxSheets).map(([key, group]) => {
-      const points = firstRowPoints(plan);
+      const pointsOn = firstRowPoints(points);
       return {
         name: key || group[0].title,
         rows: [
@@ -207,7 +198,7 @@ export function issueSheets(issues = [], plan = [], { maxSheets = 150 } = {}) {
             pageOf(issue),
             issue.evidence,
             issue.fix,
-            points(issue)
+            pointsOn(issue)
           ])
         ]
       };

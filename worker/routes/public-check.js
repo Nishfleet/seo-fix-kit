@@ -3,7 +3,7 @@ import { teaserReportsOn } from "../lib/plan-access.js";
 import { teaserSummary } from "../../shared/report-teaser.js";
 import { reportFixPrompt } from "../../shared/ai-fix-prompt.js";
 import { projectedScore } from "../../shared/audit-engine.js";
-import { distinctFixes } from "../../shared/fix-patterns.js";
+import { distinctFixes, problemPoints } from "../../shared/fix-patterns.js";
 import { severityRank } from "../../shared/text.js";
 import { servedErrorPage } from "../../shared/error-pages.js";
 import { lookupHost, webPortError } from "../../shared/url-safety.js";
@@ -251,7 +251,7 @@ export function worstFirst(findings = []) {
 
 export function buildPublicCheckResponse(report, { teaser = false } = {}) {
   const page = report?.pages?.[0];
-  const plan = report?.repairPlan || [];
+  const points = problemPoints(report);
   const guards = (report?.findings || [])
     .filter((finding) => finding?.severity === "good")
     .slice(0, 3)
@@ -272,7 +272,7 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
         evidence: finding.evidence,
         fix: finding.fix,
         proposedMarkup: finding.snippet || "",
-        scoreGain: plan.find((item) => item.title === finding.title)?.scoreGain || 0
+        scoreGain: points(finding)
       }))
   ).slice(0, 5);
   return {

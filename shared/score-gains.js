@@ -1,33 +1,28 @@
-import { distinctFixes, scoreFindings, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
+import { distinctFixes, problemPoints, scoreFindingKey, scoreFindings } from "./fix-patterns.js";
 import { scoreKey } from "./rule-ids.js";
 
-export function withScoreGains(plan = [], findings = [], score = scoreFindings(findings)) {
-  const groups = new Map();
+/** @param {any[]} [plan]
+ * @param {any[]} [findings]
+ * @returns {any[]} the plan with each item's scoreGain and sameIssueCount, from problemPoints over the findings, so
+ * the stored plan and every screen that reads points give the same number. An item matches its findings by rule id,
+ * by the rule its title resolves to, or by the finding it names; an item no open finding backs gets neither field.
+ */
+export function withScoreGains(plan = [], findings = []) {
+  const points = problemPoints({ findings });
+  const counts = new Map();
+  const byRule = new Map();
   for (const finding of findings) {
     if (!finding || finding.severity === "good" || finding.advisory) continue;
-    const key = scoreKey(finding);
-    const group = groups.get(key) || { count: 0, penalty: 0, critical: 0, warning: 0, notice: 0 };
-    group.count += 1;
-    if (["critical", "warning", "notice"].includes(finding.severity)) group[finding.severity] += 1;
-    groups.set(key, group);
+    const key = scoreFindingKey(finding);
+    counts.set(key, (counts.get(key) || 0) + 1);
+    if (!byRule.has(scoreKey(finding))) byRule.set(scoreKey(finding), finding);
   }
-  for (const group of groups.values()) {
-    group.penalty =
-      severityPenalty(group.critical, "critical") +
-      severityPenalty(group.warning, "warning") +
-      severityPenalty(group.notice, "notice");
-  }
-  const gains = new Map();
+  const titled = (item) =>
+    findings.find((finding) => finding && finding.title === item.title && counts.has(scoreFindingKey(finding)));
   return plan.map((item) => {
-    const key = scoreKey(item);
-    if (!gains.has(key)) {
-      let penalty = 0;
-      for (const [otherKey, group] of groups) if (otherKey !== key) penalty += group.penalty;
-      const count = groups.get(key)?.count || 0;
-      gains.set(key, { count, gain: count ? scoreFromPenalty(penalty) - score : 0 });
-    }
-    const { count, gain } = gains.get(key);
-    return count ? { ...item, scoreGain: gain, sameIssueCount: count } : item;
+    const finding = counts.has(scoreFindingKey(item)) ? item : byRule.get(scoreKey(item)) || titled(item);
+    const count = finding ? counts.get(scoreFindingKey(finding)) || 0 : 0;
+    return count ? { ...item, scoreGain: points(finding), sameIssueCount: count } : item;
   });
 }
 

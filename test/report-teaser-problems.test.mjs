@@ -27,7 +27,7 @@ test("locked problems group the same problem across pages, so the count matches 
     [
       ["critical", 2, 16],
       ["critical", 1, 12],
-      ["notice", 1, 0]
+      ["notice", 1, 1]
     ]
   );
 });

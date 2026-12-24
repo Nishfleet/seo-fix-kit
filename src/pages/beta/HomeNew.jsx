@@ -470,7 +470,9 @@ export function HomeNew({
                               <td className="nl-wide-only">{page.host}</td>
                               <td className="nl-num nl-home-gain-cell">
                                 +{page.points}
-                                <span className="nl-visually-hidden"> points</span>
+                                <span className="nl-visually-hidden">
+                                  {Number(page.points) === 1 ? " point" : " points"}
+                                </span>
                               </td>
                             </tr>
                           ))}
@@ -577,7 +579,9 @@ export function HomeNew({
                                   <span className="nl-visually-hidden">
                                     {hosts.length > 1 && low > 0 && low < high
                                       ? ` points, ${low} on some sites`
-                                      : " points"}
+                                      : high === 1
+                                        ? " point"
+                                        : " points"}
                                   </span>
                                 </span>
                               ) : (

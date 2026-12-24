@@ -10,7 +10,7 @@ import { CRAWL_DEPTH_TIERS, DEFAULT_CRAWL_PAGES } from "../../../shared/crawl-de
 import { languageDirection, translateReport } from "../../../shared/report-language.js";
 import { useUrlFilters } from "../../lib/use-url-filters.js";
 import { SavedViews } from "./SavedViews.jsx";
-import { issuePatternKey } from "../../../shared/fix-patterns.js";
+import { issuePatternKey, problemPoints } from "../../../shared/fix-patterns.js";
 import { fixFirst, issueArea, openFindings, problemGroups } from "../../../shared/fix-order.js";
 import { reportExportFilename } from "../../../shared/table-csv.js";
 import {
@@ -168,6 +168,7 @@ export function ReportView({
   const [translation, setTranslation] = useState({ language: "en", dictionary: null });
   const report = useMemo(() => translateReport(original, translation.dictionary), [original, translation.dictionary]);
   const issues = useMemo(() => openFindings(report), [report]);
+  const pointsOf = useMemo(() => problemPoints(report), [report]);
   const guarded = useMemo(() => (report.findings || []).filter((finding) => finding.severity === "good"), [report]);
   const topFixes = report.repairPlan || [];
   const [problemFilters, setProblemFilters] = useUrlFilters("problems");
@@ -199,9 +200,9 @@ export function ReportView({
         category: issueCategoryFilter,
         severity: severityFilter,
         sort: issueSort,
-        plan: report.repairPlan || []
+        points: pointsOf
       }),
-    [issues, issueQuery, issueCategoryFilter, severityFilter, issueSort, report.repairPlan]
+    [issues, issueQuery, issueCategoryFilter, severityFilter, issueSort, pointsOf]
   );
   const [section, setSection] = useState(/** @type {string | null} */ (null));
   const mapPages = useMemo(() => pagesOf(report), [report]);
@@ -558,14 +559,14 @@ export function ReportView({
   const topGains = topThree
     .map((fix) => allGroups.find((group) => group.key === issuePatternKey(fix.title)))
     .filter(Boolean)
-    .map((group) => Number(planFor(group.finding)?.scoreGain || 0));
+    .map((group) => pointsOf(group.finding));
   const topGain = topGains.reduce((sum, gain) => sum + gain, 0);
-  const firstGain = firstGroups.reduce((sum, group) => sum + Number(planFor(group.finding)?.scoreGain || 0), 0);
+  const firstGain = firstGroups.reduce((sum, group) => sum + pointsOf(group.finding), 0);
   const topSteps = topThree
     .map((fix) => allGroups.find((group) => group.key === issuePatternKey(fix.title)))
     .filter(Boolean)
     .map((group) => ({
-      gain: Number(planFor(group.finding)?.scoreGain || 0),
+      gain: pointsOf(group.finding),
       label: affectedUrls(group.finding, issues).length > 1 ? group.key : group.finding.title
     }))
     .filter((step) => step.gain > 0);
@@ -727,6 +728,7 @@ export function ReportView({
       finding: group.finding,
       number,
       plan: planFor(group.finding),
+      points: pointsOf(group.finding),
       title: newLook || affected.length > 1 ? group.key : group.finding.title
     };
   };
@@ -863,7 +865,7 @@ export function ReportView({
                 })}
                 label="problems"
                 names={LIST_EXPORT_NAMES}
-                rows={issueRows(shownIssues, report.repairPlan || [])}
+                rows={issueRows(shownIssues, pointsOf)}
                 title="This list"
               />
             )}
