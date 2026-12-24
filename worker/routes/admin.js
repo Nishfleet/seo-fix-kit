@@ -54,14 +54,10 @@ import { paymentReconcileAlerts, paymentReconcileSnapshot } from "../lib/payment
 import { DEFAULT_INVITE_TTL_DAYS, randomInviteCode } from "./access.js";
 import { summarizeIssuePatterns } from "./reports.js";
 import { syncAlertEpisodes } from "../lib/ops-alerts.js";
-import {
-  FIX_PACK_OFFER,
-  dodoConfigMissing,
-  isAllowedAdminStatusTransition,
-  logFixRequestEvent,
-  notifyFixRequestStatus,
-  validateFinalReportForFixRequest
-} from "./billing.js";
+import { FIX_PACK_OFFER } from "./billing/catalog.js";
+import { dodoConfigMissing } from "./billing/dodo-client.js";
+import { logFixRequestEvent, notifyFixRequestStatus } from "./billing/fix-request-notifications.js";
+import { isAllowedAdminStatusTransition, validateFinalReportForFixRequest } from "./billing/fix-requests.js";
 
 const blankToUndefined = (value) => (value === "" || value === null ? undefined : value);
 

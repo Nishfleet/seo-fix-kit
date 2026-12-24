@@ -36,7 +36,7 @@ import {
 } from "../worker/lib/account-emails.js";
 import { buildPaymentNotificationEmail, buildStatusNotificationEmail } from "../shared/fulfillment.js";
 import { sendWorkerEmail } from "../worker/lib/email.js";
-import { notifyPaymentSucceeded } from "../worker/routes/billing.js";
+import { notifyPaymentSucceeded } from "../worker/routes/billing/fix-request-notifications.js";
 import { sendTeamEmail } from "../worker/lib/team-emails.js";
 import { requestEmailChange, sendEmailChangeCode } from "../worker/lib/email-change.js";
 import { buildAuditEmail, sendAuditCompletedEmail } from "../worker/lib/audit-emails.js";

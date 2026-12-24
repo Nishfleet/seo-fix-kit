@@ -70,7 +70,11 @@ import { hmacSha256Base64, hmacSha256Hex, signState, timingSafeEqualText, verify
 import { isSafeUuid, parseJson } from "../lib/text.js";
 import { body, parseJsonBody, text, z } from "../lib/validation.js";
 import { createAuditJob, enqueueAuditJob, activeAuditJobForTarget } from "./audits.js";
-import { endShopifyPlansForShop, shopifyOneTimePurchaseUpdated, shopifySubscriptionUpdated } from "./billing.js";
+import {
+  endShopifyPlansForShop,
+  shopifyOneTimePurchaseUpdated,
+  shopifySubscriptionUpdated
+} from "./billing/shopify-charges.js";
 import { reportFixesUnlocked } from "./fix-kit.js";
 import { filterVisible } from "../lib/team-sites.js";
 import { reportServedError } from "../../shared/served-error.js";

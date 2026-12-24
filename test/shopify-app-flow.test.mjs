@@ -973,7 +973,7 @@ test("a Fix Pack the merchant approves without coming back unlocks from Shopify'
 
 test("unpaid Shopify Fix Packs are checked on a schedule, so a lost update still unlocks the order", async (t) => {
   const { env, chargeId, charge, order, paidEvents } = await shopifyFixPackCheckout(t);
-  const { settleUnpaidShopifyCharges } = await import("../worker/routes/billing.js");
+  const { settleUnpaidShopifyCharges } = await import("../worker/routes/billing/shopify-charges.js");
 
   assert.deepEqual(await settleUnpaidShopifyCharges(env), { checked: 1, paid: 0, held: 0 });
   assert.equal(order().status, "checkout_created", "a charge the merchant hasn't approved stays unpaid");
