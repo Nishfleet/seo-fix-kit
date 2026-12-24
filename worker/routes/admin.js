@@ -1,3 +1,4 @@
+import { agencyFunnel } from "../lib/agency-funnel.js";
 import { aiEngineErrorAlerts } from "../lib/ai-answer-engines.js";
 import { cancelReasonCounts } from "./feedback.js";
 import { supportStats } from "./support.js";
@@ -395,6 +396,7 @@ async function getFunnelSummary(request, env) {
     );
   }
   const summary = await summarizeAccessEvents(env, { windowMs: windowDays * 24 * 60 * 60 * 1000 });
+  const sinceIso = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000).toISOString();
 
   return jsonNoStore({
     ok: true,
@@ -403,7 +405,8 @@ async function getFunnelSummary(request, env) {
     conversionPct: summary.conversionPct || {},
     totals: summary.totals || {},
     order: summary.order || [],
-    sources: await salesBySource(env, new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000).toISOString()),
+    sources: await salesBySource(env, sinceIso),
+    agencies: await agencyFunnel(env, sinceIso),
     health: await accountHealth(env)
   });
 }
