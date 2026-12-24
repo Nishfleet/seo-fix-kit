@@ -30,9 +30,7 @@ test("the Repair board shows each fix once and starts with one page of every pro
   await page.locator(".report-menu-panel").getByRole("button", { name: "Repair board", exact: true }).click();
   const rows = page.locator(".team-repair-panel .issue-board-title");
   await expect(rows.first()).toBeVisible();
-  await expect(page.locator(".team-board-count")).toHaveText(
-    /^Showing 12 of 100 page fixes from the [\d,]+ in this report\. Export has all 100\.$/
-  );
+  await expect(page.locator(".team-board-count")).toHaveText("Showing 1–12 of 100 page fixes");
   const shown = await rows.evaluateAll((items) =>
     items.map((item) => `${item.querySelector("h3").textContent}|${item.querySelector("small").textContent}`)
   );

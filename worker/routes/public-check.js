@@ -6,7 +6,7 @@ import { projectedScore } from "../../shared/audit-engine.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
 import { severityRank } from "../../shared/text.js";
 import { servedErrorPage } from "../../shared/error-pages.js";
-import { lookupHost } from "../../shared/url-safety.js";
+import { lookupHost, webPortError } from "../../shared/url-safety.js";
 import {
   checkFailureFor,
   classifyCheckFailure,
@@ -121,6 +121,8 @@ export function validatePublicCheckUrl(input) {
   }
   const check = publicAuditUrlStatus(url);
   if (!check.ok) return { ok: false, error: check.error };
+  const portError = webPortError(new URL(url).port);
+  if (portError) return { ok: false, error: portError };
   return { ok: true, url };
 }
 
@@ -311,6 +313,7 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
 
 const BUSY_SERVER_WAITS_MS = [3000, 6000];
 const BUSY_CLIENT_RETRY_SECONDS = 15;
+const DNS_RETRY_SECONDS = 30;
 
 export async function auditWhenBrowserFrees(run, waits = BUSY_SERVER_WAITS_MS) {
   for (let attempt = 0; ; attempt += 1) {
@@ -385,6 +388,18 @@ async function pageCheck(
 
   const hostname = new URL(validated.url).hostname;
   const dns = await lookupHost(hostname);
+  if (dns.lookupFailed) {
+    const response = jsonNoStore(
+      failureBody(classifyCheckFailure("CHECK_FAILED"), {
+        error: "We couldn't look up that address just now, so the check didn't run.",
+        retryAfterSeconds: DNS_RETRY_SECONDS,
+        checkedUrl: validated.url
+      }),
+      503
+    );
+    response.headers.set("retry-after", String(DNS_RETRY_SECONDS));
+    return { response, outcome: "failed", host: hostname, detail: "dns-lookup" };
+  }
   if (dns.private) {
     return {
       response: jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400),

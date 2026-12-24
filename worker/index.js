@@ -18,6 +18,7 @@ import {
   withAssetHeaders
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
+import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
 import { isOwnPrivatePath } from "../shared/user-pages.js";
 import { noindexPaths } from "../shared/root-sitemap.js";
 import { MOVED_PATHS } from "../shared/growth-paths.js";
@@ -25,7 +26,14 @@ import * as support from "./routes/support.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce } from "./lib/http.js";
 import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
-import { shellWithSummary, STREAMED_PAGES, wantsInlineSummary, withPendingConnect } from "./lib/beta-shell.js";
+import {
+  isSignedOutShell,
+  shellWithSummary,
+  STREAMED_PAGES,
+  wantsInlineSummary,
+  withPendingConnect,
+  withSignedOutMark
+} from "./lib/beta-shell.js";
 import { isSafeUuid } from "./lib/text.js";
 import { apiRateLimits, rateLimitHeaders, refundApiKeyUnit, unitRefundedFor } from "./lib/api-key-caps.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
@@ -203,7 +211,6 @@ const getBillingSummary = lazy(load_billing, "getBillingSummary");
 const finishShopifyCharge = lazy(load_billing, "finishShopifyCharge");
 const getFixPackPricingPreview = lazy(load_billing, "getFixPackPricingPreview");
 const getPublicPlanPricing = lazy(load_billing, "getPublicPlanPricing");
-const handleDodoWebhook = lazy(load_billing, "handleDodoWebhook");
 const openBillingPortal = lazy(load_billing, "openBillingPortal");
 const requestFixPack = lazy(load_billing, "requestFixPack");
 const requestAgencyCheckout = lazy(load_billing, "requestAgencyCheckout");
@@ -403,7 +410,6 @@ const cmsFixes = {
   finishShopifyConnection: lazy(load_cms_fixes, "finishShopifyConnection"),
   startWebflowConnection: lazy(load_cms_fixes, "startWebflowConnection"),
   finishWebflowConnection: lazy(load_cms_fixes, "finishWebflowConnection"),
-  shopifyWebhook: lazy(load_cms_fixes, "shopifyWebhook"),
   downloadWordPressPlugin: lazy(load_cms_fixes, "downloadWordPressPlugin"),
   wordPressPluginUpdateInfo: lazy(load_cms_fixes, "wordPressPluginUpdateInfo"),
   getCmsFixes: lazy(load_cms_fixes, "getCmsFixes"),
@@ -743,8 +749,7 @@ const highLevel = {
   listHighLevelPipelines: lazy(load_gohighlevel, "listHighLevelPipelines"),
   saveHighLevelLocation: lazy(load_gohighlevel, "saveHighLevelLocation"),
   pushHighLevelSummary: lazy(load_gohighlevel, "pushHighLevelSummary"),
-  deleteHighLevelLocation: lazy(load_gohighlevel, "deleteHighLevelLocation"),
-  highLevelWebhook: lazy(load_gohighlevel, "highLevelWebhook")
+  deleteHighLevelLocation: lazy(load_gohighlevel, "deleteHighLevelLocation")
 };
 const load_link_opportunities = () => import("./routes/link-opportunities.js");
 const linkOpportunities = {
@@ -1239,9 +1244,7 @@ app.use("*", async (c, next) => {
   if (
     JSON_BODY_METHODS.has(c.req.method) &&
     API_PREFIXES.some((prefix) => pathname.startsWith(prefix)) &&
-    pathname !== "/api/webhooks/dodo" &&
-    pathname !== "/api/webhooks/shopify" &&
-    pathname !== "/api/webhooks/gohighlevel" &&
+    !WEBHOOK_PATHS.includes(pathname) &&
     (c.req.header("content-type") || "").toLowerCase().includes("application/json")
   ) {
     const text = await c.req.raw.clone().text();
@@ -1363,7 +1366,7 @@ app.post("/api/billing/cancel", route(retention.cancelPlan));
 app.post("/api/billing/save", route(retention.acceptSaveOffer));
 app.post("/api/billing/keep", route(retention.keepPlan));
 app.post("/api/billing/resume", route(retention.resumePlan));
-app.post("/api/webhooks/dodo", route(handleDodoWebhook));
+registerWebhooks(app);
 
 app.get("/api/account/summary", route(account.getAccountSummary));
 app.post("/api/account/delete", route(account.deleteOwnAccount));
@@ -1964,7 +1967,6 @@ app.get("/api/fix-connections/hubspot/callback", route(cmsConnectMore.finishHubS
 app.post("/api/fix-connections/wix/start", route(cmsConnectMore.startWixConnection));
 app.get("/api/fix-connections/wix/callback", route(cmsConnectMore.finishWixConnection));
 app.post("/api/fix-connections/:provider/token", paramRoute(cmsConnectMore.connectWithToken));
-app.post("/api/webhooks/shopify", route(cmsFixes.shopifyWebhook));
 app.get("/shopify", route(launchShopifyApp));
 app.get("/api/shopify/callback", route(finishShopifyInstall));
 app.get("/api/shopify/billing/return", route(finishShopifyCharge));
@@ -1999,7 +2001,6 @@ app.get("/api/gohighlevel/locations/:locationId/pipelines", paramRoute(highLevel
 app.put("/api/gohighlevel/locations/:locationId", paramRoute(highLevel.saveHighLevelLocation));
 app.post("/api/gohighlevel/locations/:locationId/summary", paramRoute(highLevel.pushHighLevelSummary));
 app.delete("/api/gohighlevel/locations/:locationId", paramRoute(highLevel.deleteHighLevelLocation));
-app.post("/api/webhooks/gohighlevel", route(highLevel.highLevelWebhook));
 app.get("/api/trackers", route(integrations.listTrackers));
 app.post("/api/trackers", route(integrations.saveTracker));
 app.delete("/api/trackers/:provider", paramRoute(integrations.deleteTracker));
@@ -2182,9 +2183,7 @@ previewFinalRoute("/dpa", (c, look) => pages.dpaHtml(originOf(c), look));
 for (const path of ["/.well-known/security.txt", "/security.txt"]) {
   app.get(path, (c) => textResponse(pages.securityTxt(originOf(c)), "text/plain; charset=utf-8"));
 }
-app.get("/docs/api", async (c) =>
-  textResponse((await apiReferenceRoutes()).apiReferenceHtml(originOf(c)), "text/html; charset=utf-8")
-);
+previewFinalRoute("/docs/api", async (c, look) => (await apiReferenceRoutes()).apiReferenceHtml(originOf(c), look));
 app.get("/openapi.json", async (c) =>
   textResponse(
     JSON.stringify((await apiReferenceRoutes()).openApiDocument(originOf(c)), null, 2),
@@ -2365,16 +2364,23 @@ async function betaShell(c) {
   const connectingApp = await pendingConnectApp(c);
   const named = (html) => (connectingApp === null ? html : withPendingConnect(html, connectingApp));
   if (!wantsInlineSummary(c.req.raw)) {
+    const signedOut = isSignedOutShell(c.req.raw);
     const page = withPrivateHeaders(await shell);
     if (
-      connectingApp === null ||
+      (connectingApp === null && !signedOut) ||
       page.status !== 200 ||
       !(page.headers.get("content-type") || "").includes("text/html")
     )
       return page;
     const headers = new Headers(page.headers);
     headers.delete("content-length");
-    return new Response(named(await page.text()), { status: page.status, statusText: page.statusText, headers });
+    if (signedOut) headers.set("vary", "cookie");
+    const html = named(await page.text());
+    return new Response(signedOut ? withSignedOutMark(html) : html, {
+      status: page.status,
+      statusText: page.statusText,
+      headers
+    });
   }
   const summary = account
     .getAccountSummary(c.req.raw, c.env, executionContext(c))
