@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, lazy, useState } from "react";
+import { shortDate } from "../../lib/look-date.js";
 import { queryKeys } from "../../lib/queries.js";
 import { cmsFixAction, disconnectCms, loadCmsFixes, startCmsConnection } from "../../lib/requests.js";
 import { EdgeFixes } from "./EdgeFixes.jsx";
@@ -56,7 +57,23 @@ function returnMessage() {
   return null;
 }
 
-function ConnectForm({ reportId, siteHost, providers }) {
+/** @returns {boolean} whether the report's own "Check again" rerun started */
+function startReportRerun() {
+  if (typeof document === "undefined") return false;
+  const button = [...document.querySelectorAll(".report-header-actions button")].find(
+    (item) => item.textContent?.trim() === "Check again"
+  );
+  if (!(button instanceof HTMLButtonElement) || button.disabled) return false;
+  button.click();
+  return true;
+}
+
+const RERUN_WAITING = {
+  queued: "waiting to start.",
+  running: "running now."
+};
+
+function ConnectForm({ reportId, siteHost, providers, platform }) {
   const [shop, setShop] = useState("");
   const [error, setError] = useState("");
   const start = useMutation({
@@ -67,29 +84,30 @@ function ConnectForm({ reportId, siteHost, providers }) {
   });
   const available = Object.keys(PROVIDERS).filter((provider) => providers?.[provider]);
   if (!available.length) return <p className="cms-note">One-click fixes in your CMS are switching on soon.</p>;
-  return (
-    <div className="cms-connect">
-      {available.includes("wordpress") && (
-        <div className="cms-connect-option">
-          <h3>WordPress</h3>
-          <p>
-            Install the free{" "}
-            <a href="/downloads/seo-fix-kit-connector.zip" download>
-              SEO Fix Kit Connector plugin
-            </a>{" "}
-            (Plugins, Add New, Upload), then approve access on your site. Works with Yoast, Rank Math, SEOPress and All
-            in One SEO.
-          </p>
-          <button
-            className="app-button"
-            disabled={start.isPending}
-            onClick={() => start.mutate({ provider: "wordpress", body: { siteUrl: `https://${siteHost}` } })}
-            type="button"
-          >
-            Connect WordPress
-          </button>
-        </div>
-      )}
+  const wordpressFirst = platform === "wordpress" && available.includes("wordpress");
+  const wordpressCard = available.includes("wordpress") && (
+    <div className="cms-connect-option">
+      <h3>WordPress</h3>
+      <p>
+        Install the free{" "}
+        <a href="/downloads/seo-fix-kit-connector.zip" download>
+          SEO Fix Kit Connector plugin
+        </a>{" "}
+        (Plugins, Add New, Upload), then approve access on your site. Works with Yoast, Rank Math, SEOPress and All in
+        One SEO.
+      </p>
+      <button
+        className="app-button"
+        disabled={start.isPending}
+        onClick={() => start.mutate({ provider: "wordpress", body: { siteUrl: `https://${siteHost}` } })}
+        type="button"
+      >
+        Connect WordPress
+      </button>
+    </div>
+  );
+  const otherCards = (
+    <>
       {available.includes("shopify") && (
         <form
           className="cms-connect-option"
@@ -139,6 +157,28 @@ function ConnectForm({ reportId, siteHost, providers }) {
       <Suspense fallback={null}>
         <MoreCmsConnect providers={providers} reportId={reportId} />
       </Suspense>
+    </>
+  );
+  if (wordpressFirst)
+    return (
+      <div className="cms-connect-wordpress">
+        <p className="cms-note">This site runs on WordPress.</p>
+        <div className="cms-connect">{wordpressCard}</div>
+        <details className="cms-other-cms">
+          <summary>Other CMS</summary>
+          <div className="cms-connect">{otherCards}</div>
+        </details>
+        {error && (
+          <p className="cms-note cms-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  return (
+    <div className="cms-connect">
+      {wordpressCard}
+      {otherCards}
       {error && (
         <p className="cms-note cms-error" role="alert">
           {error}
@@ -218,6 +258,7 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged }) {
       else next.add(key);
       return next;
     });
+  const unticked = preview.rows.length - selected.size;
   return (
     <div className="cms-preview">
       {preview.rows.length === 0 && <p className="cms-note">No fixes in this report can be applied through the CMS.</p>}
@@ -314,20 +355,23 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged }) {
         </p>
       )}
       {preview.rows.length > 0 && (
-        <button
-          className="app-button"
-          disabled={!selected.size || apply.isPending}
-          onClick={() => apply.mutate()}
-          type="button"
-        >
-          {apply.isPending ? (
-            "Applying…"
-          ) : (
-            <>
-              Apply {selected.size} change{selected.size === 1 ? "" : "s"}
-            </>
-          )}
-        </button>
+        <div className="cms-apply-row">
+          <button
+            className="app-button"
+            disabled={!selected.size || apply.isPending}
+            onClick={() => apply.mutate()}
+            type="button"
+          >
+            {apply.isPending ? (
+              "Applying…"
+            ) : (
+              <>
+                Apply {selected.size} change{selected.size === 1 ? "" : "s"}
+              </>
+            )}
+          </button>
+          {unticked > 0 && <span className="cms-unticked">{`${unticked} left unticked`}</span>}
+        </div>
       )}
     </div>
   );
@@ -335,6 +379,16 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged }) {
 
 function Application({ reportId, application, onChange }) {
   const [error, setError] = useState("");
+  const rerunAgain = () => {
+    setError("");
+    if (!startReportRerun()) setError("Open the report menu and choose Check again.");
+  };
+  const rerunStatus = application.rerun?.status || "";
+  const rerunFailed =
+    Boolean(application.rerun) &&
+    !application.rerun.servedError &&
+    rerunStatus !== "completed" &&
+    !RERUN_WAITING[rerunStatus];
   const act = useMutation({
     mutationFn: (/** @type {string} */ action) => cmsFixAction(reportId, `${application.id}/${action}`),
     onSuccess: onChange,
@@ -346,7 +400,7 @@ function Application({ reportId, application, onChange }) {
       <p>
         <strong>{STATUS_LABELS[application.status] || application.status}</strong>: {application.changes.length} change
         {application.changes.length === 1 ? "" : "s"} in {PROVIDERS[application.provider]},{" "}
-        {new Date(application.createdAt).toLocaleString()}
+        {shortDate(application.createdAt)}
       </p>
       {application.verify && (
         <p className="cms-note">
@@ -355,7 +409,17 @@ function Application({ reportId, application, onChange }) {
           {!application.verify.ok && " Caching can delay this. Check again in a few minutes."}
         </p>
       )}
-      {application.rerun && (
+      {rerunFailed && (
+        <div className="cms-rerun-failed">
+          <p className="cms-note" role="status">
+            The re-audit didn&rsquo;t finish, so it can&rsquo;t confirm these fixes yet.
+          </p>
+          <button className="app-button-secondary" onClick={rerunAgain} type="button">
+            Run the check again
+          </button>
+        </div>
+      )}
+      {application.rerun && !rerunFailed && (
         <p className="cms-note">
           Re-audit:{" "}
           {application.rerun.servedError ? (
@@ -363,12 +427,12 @@ function Application({ reportId, application, onChange }) {
               not scored. It got an error page instead of the site ({application.rerun.servedError.title}), so it
               can&rsquo;t confirm these fixes. Rerun it once the site loads.
             </>
-          ) : application.rerun.status === "completed" ? (
+          ) : rerunStatus === "completed" ? (
             <>
               {fixed} of {application.rerun.issues.length} problems fixed
             </>
           ) : (
-            application.rerun.status
+            RERUN_WAITING[rerunStatus]
           )}
           {application.rerun.reportId && (
             <>
@@ -464,7 +528,9 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
         <AiFixesPanel reportId={reportId} />
         <MetaTemplates connectionId={connection?.id || ""} reportId={reportId} />
       </Suspense>
-      {!connection && <ConnectForm providers={data.providers} reportId={reportId} siteHost={data.siteHost} />}
+      {!connection && (
+        <ConnectForm platform={data.platform} providers={data.providers} reportId={reportId} siteHost={data.siteHost} />
+      )}
       {connection && (
         <div className="cms-connected">
           <p>
