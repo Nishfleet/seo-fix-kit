@@ -63,7 +63,7 @@ test("every in-page link on the preview points at an element on the page", () =>
   assert.deepEqual([...new Set(missing)], []);
 });
 
-test("in the preview each endpoint shows its heading and first sentence, its details in a closed fold and its request and response in an open fold of their own", () => {
+test("in the preview each endpoint shows its heading and first sentence, its details in a closed fold, its request in an open fold and its response folded inside that", () => {
   const html = preview();
   const ops = articles(html);
   assert.equal(ops.length, apiOperations().length);
@@ -82,7 +82,16 @@ test("in the preview each endpoint shows its heading and first sentence, its det
       /^<details class="api-fold api-examples" open><summary>Examples?<\/summary><h4>Request<\/h4><div class="code-wrap" data-request/,
       id
     );
-    assert.equal((body.match(/<details/g) || []).length, 2, id);
+    const response = examples.match(/<details class="api-fold api-response">[\s\S]*?<\/details>/g) || [];
+    assert.ok(response.length <= 1, id);
+    if (response.length)
+      assert.match(
+        response[0],
+        /^<details class="api-fold api-response"><summary><span>Response <code>\d{3}<\/code><\/span><\/summary><div class="code-wrap">/,
+        id
+      );
+    assert.doesNotMatch(body, /<h4>Response/, id);
+    assert.equal((body.match(/<details/g) || []).length, 2 + response.length, id);
   }
   assert.doesNotMatch(html, /class="api-nav"/);
 });
