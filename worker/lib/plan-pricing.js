@@ -17,7 +17,7 @@ import { GRID_KEYWORD_CAPS, GRID_SIZES } from "../../shared/local-rank-grid.js";
 import { MONTHLY_DATA_BUDGET_USD } from "../../shared/spend-budget.js";
 import { RANK_TRACKING_CAPS } from "../../shared/rank-tracking.js";
 import { RANK_ADDON_DAILY, rankPlan } from "../../shared/rank-plan.js";
-import { configuredEngines, trackedEnginesText } from "./ai-answer-engines.js";
+import { answeringEngines, refreshEngineHealth, trackedEnginesText } from "./ai-answer-engines.js";
 import { githubAppConfigured } from "./github-app.js";
 import { googleConfigured } from "./google-config.js";
 import { bingConfigured } from "./bing-webmaster.js";
@@ -135,7 +135,7 @@ const KEYED_FEATURES = [
   },
   {
     key: "aiVisibility",
-    on: (env) => configuredEngines(env).length > 0,
+    on: (env) => answeringEngines(env).length > 0,
     label: "AI answer tracking: whether AI assistants cite you",
     engines: trackedEnginesText,
     values: { proof_monitoring: "3 sites", agency_workspace: "25 sites" }
@@ -320,8 +320,25 @@ export function publicPlans(env = {}, { now = new Date(), products = {}, tiers =
       ...pricingPackaging(env),
       dataCredits: configuredAddons(env).some((addon) => addon.kind === "data_credits")
     },
-    region: adjusted ? { country, name: countryName(country) } : null
+    region: adjusted ? { country, name: countryName(country) } : null,
+    pricesUpdatedOn: pricesUpdatedOn(products)
   };
+}
+
+/** @param {unknown} value @returns {boolean} whether it is a timestamp Date can read */
+const validDay = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
+
+/** @description The day the newest of the shown plans was last edited in Dodo, so the pricing page can say when its
+ * prices were last updated. Empty when Dodo didn't say.
+ * @param {Record<string, any>} products
+ * @returns {string} YYYY-MM-DD, or "" */
+export function pricesUpdatedOn(products = {}) {
+  const days = Object.values(products)
+    .map((product) => product?.updatedAt)
+    .filter(validDay)
+    .map((value) => new Date(value).toISOString().slice(0, 10))
+    .sort();
+  return days.at(-1) || "";
 }
 
 async function dodoProduct(env, productId, { fetchImpl = safeFetch, cache }) {
@@ -343,7 +360,10 @@ async function dodoProduct(env, productId, { fetchImpl = safeFetch, cache }) {
       headers: { authorization: `Bearer ${apiKey}` },
       signal: AbortSignal.timeout(5_000)
     });
-    const product = response.ok ? { price: (await response.json())?.price } : null;
+    const body = response.ok ? await response.json() : null;
+    const product = body
+      ? { price: body.price, ...(validDay(body.updated_at) ? { updatedAt: body.updated_at } : {}) }
+      : null;
     if (!product || !dodoProductPrice(product)) {
       await remember({ missing: true }, PRODUCT_MISS_SECONDS);
       return null;
@@ -360,6 +380,7 @@ export async function loadPublicPlans(
   env = {},
   { now = new Date(), fetchImpl, cache = globalThis.caches?.default, country = "" } = {}
 ) {
+  await refreshEngineHealth(env);
   const configured = PAID_PLANS.flatMap((plan) => [
     [plan.key, regionalProduct(env, plan.envName, country)],
     [`${plan.key}:year`, plan.annualEnvName ? regionalProduct(env, plan.annualEnvName, country) : { productId: "" }]

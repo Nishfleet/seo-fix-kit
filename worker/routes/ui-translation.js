@@ -86,8 +86,52 @@ function batchesFor(missing, failures, language) {
   return batches;
 }
 
+const RUN_KEY = "ui-translations/run.json";
+const retiredKey = (language) => `ui-translations/retired/${language}.json`;
+const RETIRED_KEEP_DAYS = 180;
+const utcDay = (now) => new Date(now).toISOString().slice(0, 10);
+
+async function readJsonObject(env, key) {
+  const object = await env.REPORTS.get(key).catch(() => null);
+  const saved = object ? parseJson(await object.text(), {}) : {};
+  return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+}
+
+const putJson = (env, key, value) =>
+  env.REPORTS.put(key, JSON.stringify(value), { httpMetadata: { contentType: "application/json" } });
+
+async function sortRetired(env, language, overlay, wanted, now) {
+  const retired = await readJsonObject(env, retiredKey(language));
+  const at = new Date(now).toISOString();
+  const kept = {};
+  let changed = false;
+  for (const [source, text] of Object.entries(overlay)) {
+    if (wanted.has(source)) kept[source] = text;
+    else {
+      retired[source] = { t: text, at };
+      changed = true;
+    }
+  }
+  for (const source of wanted) {
+    const saved = retired[source];
+    if (!saved) continue;
+    if (!Object.hasOwn(kept, source) && typeof saved.t === "string") kept[source] = saved.t;
+    delete retired[source];
+    changed = true;
+  }
+  for (const [source, saved] of Object.entries(retired)) {
+    if (now - Date.parse(saved?.at) < RETIRED_KEEP_DAYS * DAY_MS) continue;
+    delete retired[source];
+    changed = true;
+  }
+  if (changed) await putJson(env, retiredKey(language), retired);
+  return kept;
+}
+
 export async function translateMissingUiStrings(env, { fetcher = safeFetch, strings = null, now = Date.now() } = {}) {
   if (!translatorConfigured(env) || !env.REPORTS) return { translated: 0 };
+  const lastRun = await readJsonObject(env, RUN_KEY);
+  if (lastRun.day === utcDay(now) && lastRun.complete) return { translated: 0, doneToday: true };
   if (!((await aiBudgetLeftUsd(env, "ui-translation", now).catch(() => 0)) > 0)) {
     return { translated: 0, paused: true };
   }
@@ -95,6 +139,7 @@ export async function translateMissingUiStrings(env, { fetcher = safeFetch, stri
   let translated = 0;
   let room = RUN_STRING_LIMIT;
   let paused = false;
+  let unfinished = false;
   let failuresChanged = false;
   const failures = await readFailures(env);
   const ready = [];
@@ -102,18 +147,23 @@ export async function translateMissingUiStrings(env, { fetcher = safeFetch, stri
   const share = (dictionary) => strings.length && 1 - missingStrings(strings, dictionary).length / strings.length;
   for (const [language, name] of Object.entries(UI_LANGUAGE_NAMES_EN)) {
     const [base, overlay] = await Promise.all([readStatic(env, language), readOverlay(env, language)]);
-    const kept = Object.fromEntries(Object.entries(overlay).filter(([source]) => wanted.has(source)));
+    const kept = await sortRetired(env, language, overlay, wanted, now);
     const missing = paused
       ? []
       : missingStrings(strings, { ...base, ...kept }).filter(
           (text) => !restingAfterFailures(failures, language, text, now)
         );
     const batches = batchesFor(missing.slice(0, Math.min(PER_RUN, room)), failures, language);
-    if (!batches.length && Object.keys(kept).length === Object.keys(overlay).length) {
+    const asked = batches.reduce((sum, batch) => sum + batch.length, 0);
+    if (missing.length > asked) unfinished = true;
+    const unchanged =
+      Object.keys(kept).length === Object.keys(overlay).length &&
+      Object.keys(kept).every((source) => kept[source] === overlay[source]);
+    if (!batches.length && unchanged) {
       if (share({ ...base, ...kept }) >= READY_SHARE) ready.push(language);
       continue;
     }
-    room -= batches.reduce((sum, batch) => sum + batch.length, 0);
+    room -= asked;
     const pairs = await runBounded(batches, 2, async (batch) => {
       if (paused) return [];
       try {
@@ -125,6 +175,7 @@ export async function translateMissingUiStrings(env, { fetcher = safeFetch, stri
         }
         return done;
       } catch (error) {
+        unfinished = true;
         if (isAiBudgetError(error)) {
           paused = true;
           return [];
@@ -140,19 +191,17 @@ export async function translateMissingUiStrings(env, { fetcher = safeFetch, stri
     });
     const added = Object.fromEntries(pairs.flat());
     translated += Object.keys(added).length;
-    await env.REPORTS.put(overlayKey(language), JSON.stringify({ ...kept, ...added }), {
-      httpMetadata: { contentType: "application/json" }
-    });
+    await putJson(env, overlayKey(language), { ...kept, ...added });
     if (share({ ...base, ...kept, ...added }) >= READY_SHARE) ready.push(language);
   }
   if (failuresChanged) {
     const live = Object.fromEntries(
       Object.entries(failures).filter(([key]) => wanted.has(key.slice(key.indexOf("\u0000") + 1)))
     );
-    await env.REPORTS.put(FAILURES_KEY, JSON.stringify(live), { httpMetadata: { contentType: "application/json" } });
+    await putJson(env, FAILURES_KEY, live);
   }
-  await env.REPORTS.put(AVAILABLE_KEY, JSON.stringify({ languages: ready, updated_at: new Date(now).toISOString() }), {
-    httpMetadata: { contentType: "application/json" }
-  });
-  return { translated, ready, paused };
+  await putJson(env, AVAILABLE_KEY, { languages: ready, updated_at: new Date(now).toISOString() });
+  const complete = !paused && !unfinished;
+  await putJson(env, RUN_KEY, { day: utcDay(now), complete, updated_at: new Date(now).toISOString() });
+  return { translated, ready, paused, complete };
 }

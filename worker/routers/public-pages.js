@@ -1,6 +1,7 @@
 import { COMPARISONS } from "../../shared/acquisition-pages.js";
 import { MOVED_PATHS } from "../../shared/growth-paths.js";
 import { dodoCountryFromRequest } from "../../shared/dodo.js";
+import { refreshEngineHealth } from "../lib/ai-answer-engines.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
 import { LOCALES, LOCALIZED_PATHS, localizedPath } from "../../shared/localized-pages.js";
 import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
@@ -50,6 +51,7 @@ export function register(app) {
   const previewFinalRoute = (path, render, headers) =>
     app.get(path, async (c) => {
       const look = { newLook: c.get("look") === "new" };
+      await refreshEngineHealth(c.env);
       const html = await render(c, look);
       if (!html) return c.notFound();
       if (look.newLook) c.set("lookFinal", true);

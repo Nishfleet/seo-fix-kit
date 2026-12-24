@@ -56,11 +56,15 @@ test("public integration readiness agrees with the checks each integration reall
   }
 });
 
-const page = async (path, env) => {
-  const response = await app.fetch(new Request(`https://seofixkit.com${path}`), env, {
-    waitUntil() {},
-    passThroughOnException() {}
-  });
+const page = async (path, env, cookie = "") => {
+  const response = await app.fetch(
+    new Request(`https://seofixkit.com${path}`, { headers: cookie ? { cookie } : {} }),
+    env,
+    {
+      waitUntil() {},
+      passThroughOnException() {}
+    }
+  );
   assert.equal(response.status, 200, path);
   return response.text();
 };
@@ -80,8 +84,18 @@ test("integration pages sell an integration only while its production keys are s
   const fewer = count(await page("/integrations", {}));
   const more = count(await page("/integrations", PARTS));
   assert.equal(more - fewer, 12, "the twelve keyed integrations count as live only with their keys");
-  assert.match(
-    await page("/integrations", {}),
-    /<span class="growth-tag soon">Switching on soon<\/span><h3>Google Search Console<\/h3>/
-  );
+  for (const cookie of ["", "sfk_look=new"]) {
+    const index = (env) => page("/integrations", env, cookie);
+    const off = await index({});
+    const on = await index(PARTS);
+    if (/<html data-look="new"/.test(off)) {
+      const row = (html) => html.match(/<strong>Google Search Console<\/strong><span>[^<]*<\/span>(<em>[^<]*<\/em>)?/);
+      assert.equal(row(off)?.[1], "<em>Coming soon</em>", cookie);
+      assert.ok(row(on), cookie);
+      assert.equal(row(on)[1], undefined, cookie);
+    } else {
+      assert.match(off, /<span class="growth-tag soon">Switching on soon<\/span><h3>Google Search Console<\/h3>/);
+      assert.match(on, /<a class="card growth-card" href="[^"]*"><h3>Google Search Console<\/h3>/);
+    }
+  }
 });

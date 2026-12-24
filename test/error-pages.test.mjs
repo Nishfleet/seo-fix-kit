@@ -3,6 +3,7 @@ import test from "node:test";
 import { app } from "../worker/index.js";
 import { isPageRequest, maintenanceRetryAfter, openDuringMaintenance } from "../worker/lib/error-pages.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 
 const ORIGIN = "https://seofixkit.com";
 const BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";
@@ -105,11 +106,26 @@ test("error pages colour the phone's toolbar to match the page, light or dark @o
     '<meta name="theme-color" content="#070908" media="(prefers-color-scheme: dark)" />'
   ];
   const metas = (html) => [...html.matchAll(/<meta name="theme-color"[^>]*>/g)].map(([tag]) => tag);
+  const newLookPair = [
+    '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />',
+    '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: dark)" />'
+  ];
+  const expected = (html, label) => {
+    if (!/<html data-look="new"/.test(html)) return pair;
+    assert.match(html, /<html data-look="new"[^>]* data-theme="light">/, `${label}: the new look keeps the page light`);
+    assert.match(html, /if\(!document\.documentElement\.dataset\.look&&matchMedia/, `${label}: no dark switch`);
+    return newLookPair;
+  };
   const { notFoundHtml } = await import("../worker/routes/pages.js");
   assert.deepEqual(metas(notFoundHtml(ORIGIN)), pair, "404");
-  assert.deepEqual(metas(await (await call("/pricing-old")).text()), pair, "500");
-  const down = await call("/pricing", { env: { MAINTENANCE_MODE: "true" } });
-  assert.deepEqual(metas(await down.text()), pair, "503");
+  for (const cookie of ["", "sfk_look=new"]) {
+    const headers = cookie ? { cookie } : {};
+    const failed = await (await call("/pricing-old", { headers })).text();
+    assert.equal(/<html data-look="new"/.test(failed), Boolean(cookie) || NEW_LOOK_ON, `500 ${cookie}`);
+    assert.deepEqual(metas(failed), expected(failed, "500"), `500 ${cookie}`);
+    const down = await (await call("/pricing", { env: { MAINTENANCE_MODE: "true" }, headers })).text();
+    assert.deepEqual(metas(down), expected(down, "503"), `503 ${cookie}`);
+  }
 });
 
 test("only browser page loads count as page requests", () => {

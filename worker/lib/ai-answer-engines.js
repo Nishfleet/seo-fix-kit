@@ -836,12 +836,71 @@ export function configuredEngines(env, { withOptIn = false } = {}) {
 
 const ENGINE_NAMES = { ...PROVIDER_LABELS, brave: "Brave Search" };
 
+/** @description Statuses that mean the engine can't answer until someone acts: a bad or revoked key (401, 403) or an account
+ * out of credit (402). Rate limits and outages pass on their own, so they don't take an engine off. */
+const UNPAID_STATUSES = new Set([401, 402, 403]);
+const HEALTH_TTL_MS = 10 * 60_000;
+const HEALTH_LOOKBACK_DAYS = 14;
+const HEALTH_TIMEOUT_MS = 800;
+let engineHealth = { at: 0, off: new Map() };
+
+/** @description Reads, at most every ten minutes per isolate, which engines' latest AI visibility call failed for a
+ * bad key or no credit, so public copy and new sites leave them out until a call succeeds again.
+ * @param {any} env
+ * @param {number} [now]
+ * @returns {Promise<Map<string, { status: number, at: string }>>} engine key to its failing call */
+export async function refreshEngineHealth(env, now = Date.now()) {
+  if (now - engineHealth.at < HEALTH_TTL_MS || !env?.WAITLIST_DB) return engineHealth.off;
+  const since = new Date(now - HEALTH_LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 10);
+  let timer;
+  const rows = await Promise.race([
+    Promise.resolve()
+      .then(() =>
+        env.WAITLIST_DB.prepare(
+          `SELECT provider, status, at FROM ai_call_log WHERE id IN (SELECT MAX(id) FROM ai_call_log WHERE feature =
+            'ai-visibility' AND day >= ? GROUP BY provider)`
+        )
+          .bind(since)
+          .all()
+      )
+      .catch(() => null),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), HEALTH_TIMEOUT_MS);
+    })
+  ]);
+  clearTimeout(timer);
+  if (!rows) {
+    engineHealth = { at: now, off: engineHealth.off };
+    return engineHealth.off;
+  }
+  const off = new Map();
+  for (const row of rows.results || [])
+    if (UNPAID_STATUSES.has(Number(row.status)))
+      off.set(String(row.provider), { status: Number(row.status), at: String(row.at || "") });
+  engineHealth = { at: now, off };
+  return off;
+}
+
+/** @returns {Map<string, { status: number, at: string }>} the engines last seen failing for a key or credit */
+export const enginesOff = () => engineHealth.off;
+
+/** @param {any} env @returns {Array<{ key: string, model: string, optIn?: boolean }>} the switched-on engines whose
+ * last call didn't fail for a bad key or no credit */
+export function answeringEngines(env, options = {}) {
+  return configuredEngines(env, options).filter((engine) => !engineHealth.off.has(engine.key));
+}
+
+/** @description For tests: forget what refreshEngineHealth read. */
+export function resetEngineHealth() {
+  engineHealth = { at: 0, off: new Map() };
+}
+
 export const engineName = (key) => ENGINE_NAMES[key] || key;
 
 /** @returns {string} the engines AI visibility tracking asks right now, like "ChatGPT, Claude and Gemini"; empty
  * while no engine key is set, so public copy never names an engine that is off. */
 export function trackedEnginesText(env) {
-  const names = configuredEngines(env).map((engine) => engineName(engine.key));
+  const names = answeringEngines(env).map((engine) => engineName(engine.key));
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
