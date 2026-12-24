@@ -2,13 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { readOnlyKeyAllows } from "../worker/lib/auth.js";
+import { mcpToolSource } from "./support/mcp-source.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const toolNames = new Set(
-  [...read("worker/routes/mcp.js").matchAll(/(?:registerTool|[a-z]+Tool)\(\s*"([a-z]+_[a-z_]+)"/g)].map(
-    (match) => match[1]
-  )
+  [...mcpToolSource().matchAll(/(?:registerTool|[a-z]+Tool)\(\s*"([a-z]+_[a-z_]+)"/g)].map((match) => match[1])
 );
 for (const file of readdirSync(new URL("worker/lib/", root))) {
   for (const match of read(`worker/lib/${file}`).matchAll(/(?:registerTool|[a-z]+Tool)\(\s*"([a-z]+_[a-z_]+)"/g))
@@ -98,7 +97,7 @@ test("the Claude Code plugin isn't pinned to a version, so plugin updates pick u
 });
 
 test("the scheduled loop templates name every MCP tool they allow, and each works with a read-only key", () => {
-  const mcp = read("worker/routes/mcp.js");
+  const mcp = mcpToolSource();
   const readOnly = new Set();
   const destructive = new Set();
   const starts = [...mcp.matchAll(/(?:registerTool|[a-z]+Tool)\(\s*"([a-z]+_[a-z_]+)"/g)];
