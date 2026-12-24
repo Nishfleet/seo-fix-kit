@@ -61,7 +61,7 @@ async function openApplyFixes(page, id, look) {
 }
 
 for (const look of ["old", "new"]) {
-  test(`a WordPress site shows only the WordPress card with other CMSs folded (${look} look)`, async ({
+  test(`a WordPress site shows only the WordPress card with other CMSs folded (${look} look)${look === "old" ? " @old-look" : ""}`, async ({
     page,
     request
   }, testInfo) => {
@@ -81,7 +81,7 @@ for (const look of ["old", "new"]) {
     await expect(panel.getByRole("button", { name: "Connect Ghost" })).toBeVisible();
   });
 
-  test(`once WordPress is connected the panel fits a phone, long schema lines included (${look} look)`, async ({
+  test(`once WordPress is connected the panel fits a phone, long schema lines included (${look} look)${look === "old" ? " @old-look" : ""}`, async ({
     page,
     request,
     isMobile
@@ -102,7 +102,7 @@ for (const look of ["old", "new"]) {
     ).toBeLessThanOrEqual(1);
   });
 
-  test(`after preview the apply count and the unticked count add up to the preview count (${look} look)`, async ({
+  test(`after preview the apply count and the unticked count add up to the preview count (${look} look)${look === "old" ? " @old-look" : ""}`, async ({
     page,
     request,
     isMobile
@@ -135,7 +135,7 @@ for (const look of ["old", "new"]) {
     ).toBeVisible();
   });
 
-  test(`the applied line dates the change as day and short month (${look} look)`, async ({
+  test(`the applied line dates the change as day and short month (${look} look)${look === "old" ? " @old-look" : ""}`, async ({
     page,
     request,
     isMobile
@@ -158,7 +158,7 @@ for (const look of ["old", "new"]) {
     await expect(line).not.toContainText(/\d{1,2}\/\d{1,2}\/\d{4}|AM|PM/);
   });
 
-  test(`a re-audit that didn't finish says why and offers to run the check again (${look} look)`, async ({
+  test(`a re-audit that didn't finish says why and offers to run the check again (${look} look)${look === "old" ? " @old-look" : ""}`, async ({
     page,
     request
   }, testInfo) => {

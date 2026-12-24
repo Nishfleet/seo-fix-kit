@@ -25,6 +25,7 @@ const SCHEMA = {
 export const translatorConfigured = (env) => Boolean(env.AI_VISIBILITY_ANTHROPIC_API_KEY);
 
 const REPORT_AUDIENCE = "for the owner of a website reading an SEO audit.";
+export const UI_TRANSLATION_MODEL = "claude-sonnet-5-6";
 export const UI_AUDIENCE =
   "for the buttons, labels and messages of an SEO audit web app. Some strings are pieces of one sentence split around a number or a name (they may start or end with a space or comma); translate each piece so the sentence still reads naturally when the pieces are joined back in order. Placeholders such as {0} and {1} stand for a number or a name: keep each one exactly as written, once, and move it where the language needs it.";
 
@@ -46,8 +47,11 @@ function paidFailure(message) {
 }
 
 export async function translateBatch(env, language, strings, fetcher, audience = REPORT_AUDIENCE) {
-  const model = cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
-  const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-5)/.test(model);
+  const model =
+    audience === UI_AUDIENCE
+      ? cleanText(env.AI_TRANSLATION_MODEL || "", 80) || UI_TRANSLATION_MODEL
+      : cleanText(env.AI_VISIBILITY_ANTHROPIC_MODEL || "", 80) || "claude-opus-5-5";
+  const fallbacks = /^claude-(opus-5|fable-5|sonnet-5-[56])/.test(model);
   const metered = meteredAiFetch(env, audience === REPORT_AUDIENCE ? "report-translation" : "ui-translation", fetcher);
   const response = await metered("https://api.anthropic.com/v1/messages", {
     method: "POST",

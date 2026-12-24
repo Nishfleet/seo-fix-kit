@@ -276,6 +276,14 @@ export function buildRunItems({ prompts, engines, repeats = 1, cap = Infinity })
   return items;
 }
 
+/** @param {Array<{ p: number, e: number, r: number }>} items @param {Array<{ key: string }>} engines
+ * @param {{ has: (key: string) => boolean }} off engines last seen out of credit or with a refused key
+ * @returns {Array<{ p: number, e: number, r: number }>} the items, with an engine that is off asked only the first
+ *   question once: enough to see it's back, without a column of failed answers */
+export function probeEnginesOff(items, engines, off) {
+  return items.filter((item) => !off.has(engines[item.e]?.key) || (item.p === 0 && item.r === 0));
+}
+
 export function dailyRunItems({ prompts, engines, cap = 0, day = 0 }) {
   const count = engines.length;
   const fit = Math.min(count, Math.floor(cap / Math.max(1, prompts)));

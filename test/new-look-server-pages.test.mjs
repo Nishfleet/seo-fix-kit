@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { CHANGELOG } from "../shared/acquisition-pages.js";
 import { SUPPORT_REPLY_PROMISE } from "../shared/support-promise.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 
 const ORIGIN = "https://seofixkit.com";
 const NOT_FOUND_PAGE = `<!doctype html><html lang="en"><head><script>${NEW_LOOK_HEAD_SCRIPT}</script></head><body><main>Not found</main></body></html>`;
@@ -33,6 +34,9 @@ const get = (path, cookie = "") =>
   );
 
 const preview = async (path) => (await get(path, "sfk_look=new")).text();
+const forOthers = async (path) => (await get(path)).text();
+const othersGetFinished = (html, path) =>
+  assert.match(html, /<html data-look="new" data-look-final/, `${path}: once switched on, every visitor gets it`);
 const mainOf = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
 
 const SERVED_PAGES = {
@@ -120,9 +124,17 @@ test("pages the server finishes in the preview are marked final and carry their 
   }
 });
 
-test("the same pages without the preview cookie keep their usual markup", async () => {
+test("the same pages without the preview cookie keep their usual markup, or their finished markup once switched on", async () => {
+  if (NEW_LOOK_ON) {
+    for (const [path, patterns] of Object.entries(SERVED_PAGES)) {
+      const html = await forOthers(path);
+      othersGetFinished(html, path);
+      for (const pattern of patterns) assert.match(html, pattern, `${path} ${pattern}`);
+    }
+    return;
+  }
   for (const path of Object.keys(SERVED_PAGES)) {
-    const html = await (await get(path)).text();
+    const html = await forOthers(path);
     assert.doesNotMatch(path === "/agencies" ? html.replaceAll("hero-actions", "") : html, PREVIEW_ONLY, path);
   }
   assert.match(
@@ -210,11 +222,14 @@ test("a paragraph of three or more links split by dots keeps each dot with the l
   assert.ok(html.includes(`<p><a href="/a">a</a> · <a href="/b">b</a></p>`));
 });
 
-test("the preview header carries the check-a-page link in the menu, on pages the script still reshapes too", async () => {
+test("the preview header carries the check-a-page link in the menu, on pages the script still reshapes too @old-look", async () => {
   for (const path of ["/pricing", "/security", "/docs/first-audit", "/docs/api"]) {
     const html = await preview(path);
     assert.match(html, /<a href="https:\/\/seofixkit\.com\/check" class="nav-cta">Check a page<\/a><\/nav>/, path);
-    assert.doesNotMatch(await (await get(path)).text(), /nav-cta/, path);
+    const plain = await forOthers(path);
+    if (NEW_LOOK_ON)
+      assert.match(plain, /<a href="https:\/\/seofixkit\.com\/check" class="nav-cta">Check a page<\/a><\/nav>/, path);
+    else assert.doesNotMatch(plain, /nav-cta/, path);
   }
   const page = `<script>${NEW_LOOK_HEAD_SCRIPT}</script><header class="site-header"><nav class="site-nav" id="site-nav" aria-label="Main"><a href="/docs">Help</a>
         </nav>
@@ -249,8 +264,10 @@ test("the Shopify page charts the eight most common problems from the counts it 
   assert.match(html, new RegExp(`<h3>Faceted, filtered and variant URLs are crawlable: \\d+ of ${stores} stores</h3>`));
   assert.match(html, /On 12 Nov 2026 we audited/);
   assert.match(
-    await (await get("/shopify-seo-audit")).text(),
-    /<h3>Faceted, filtered and variant URLs are crawlable — /
+    await forOthers("/shopify-seo-audit"),
+    NEW_LOOK_ON
+      ? /<h3>Faceted, filtered and variant URLs are crawlable: \d+ of \d+ stores<\/h3>/
+      : /<h3>Faceted, filtered and variant URLs are crawlable — \d+ of \d+ stores<\/h3>/
   );
 });
 
@@ -443,14 +460,15 @@ test("a preview integration page lists the other integrations in its group as ro
   assert.match(integrationHtml(ORIGIN, "github"), /<div class="growth-grid">/);
 });
 
-test("the preview sends pricing, tools and integration pages in their final shape and other visitors get today's pages", async () => {
+test("the preview sends pricing, tools and integration pages in their final shape and other visitors get today's pages @old-look", async () => {
   for (const path of ["/pricing", "/tools", "/integrations", "/integrations/github"]) {
     const html = await preview(path);
     assert.match(html, /<html data-look="new" data-look-final/, path);
     assert.doesNotMatch(html, /<h1>[^<]*SEO Fix Kit/, path);
     assert.ok(html.includes('class="nav-cta"'), path);
-    const plain = await (await get(path)).text();
-    assert.doesNotMatch(plain, /data-look|nav-cta|row-list|compare-picker/, path);
+    const plain = await forOthers(path);
+    if (NEW_LOOK_ON) othersGetFinished(plain, path);
+    else assert.doesNotMatch(plain, /data-look|nav-cta|row-list|compare-picker/, path);
   }
   const missing = await get("/integrations/no-such-tool", "sfk_look=new");
   assert.equal(missing.status, 404);
@@ -477,7 +495,7 @@ test("preview pricing leaves out rows that no plan on the page has, and the plan
   );
 });
 
-test("a live tool in the preview starts empty with an example address as its hint and is sent finished", async () => {
+test("a live tool in the preview starts empty with an example address as its hint and is sent finished @old-look", async () => {
   for (const tool of FREE_TOOLS) {
     const html = await preview(`/tools/${tool.slug}`);
     assert.match(html, /<html data-look="new" data-look-final/, tool.slug);
@@ -489,19 +507,26 @@ test("a live tool in the preview starts empty with an example address as its hin
     );
     assert.doesNotMatch(mainOf(html), /value="https?:\/\/seofixkit\.com/, tool.slug);
   }
-  const plain = await (await get("/tools/redirect-checker")).text();
-  assert.match(plain, /value="http:\/\/seofixkit\.com\/"/);
-  assert.doesNotMatch(plain, /data-look/);
+  const plain = await forOthers("/tools/redirect-checker");
+  if (NEW_LOOK_ON) {
+    othersGetFinished(plain, "/tools/redirect-checker");
+    assert.match(plain, /id="tool-url" name="url" [^>]*placeholder="https:\/\/example\.com\/page" value=""/);
+  } else {
+    assert.match(plain, /value="http:\/\/seofixkit\.com\/"/);
+    assert.doesNotMatch(plain, /data-look/);
+  }
 });
 
-test("the not-found page in the preview is sent finished", async () => {
+test("the not-found page in the preview is sent finished @old-look", async () => {
   const response = await get("/no-such-page", "sfk_look=new");
   assert.equal(response.status, 404);
   assert.match(await response.text(), /<html data-look="new" data-look-final lang="en">/);
-  assert.doesNotMatch(await (await get("/no-such-page")).text(), /data-look/);
+  const plain = await forOthers("/no-such-page");
+  if (NEW_LOOK_ON) othersGetFinished(plain, "/no-such-page");
+  else assert.doesNotMatch(plain, /data-look/);
 });
 
-test("the glossary and the check catalogue in the preview arrive with a search box over filterable rows", async () => {
+test("the glossary and the check catalogue in the preview arrive with a search box over filterable rows @old-look", async () => {
   for (const [path, label, group] of [
     ["/glossary", "Find a term", /<section class="growth-section" aria-labelledby="g-crawl" data-filter-group>/],
     ["/checks", "Find a check", /<details class="check-area" id="[^"]+" data-filter-group>/]
@@ -510,8 +535,10 @@ test("the glossary and the check catalogue in the preview arrive with a search b
     assert.ok(html.includes(`<div class="list-filter"><input type="search" placeholder="${label}"`), path);
     assert.match(html, group, path);
     assert.ok(count(html, /<li data-filter-item>/g) > 50, path);
-    const plain = await (await get(path)).text();
-    assert.doesNotMatch(plain, /list-filter|data-filter/, path);
+    const plain = await forOthers(path);
+    if (NEW_LOOK_ON)
+      assert.ok(plain.includes(`<div class="list-filter"><input type="search" placeholder="${label}"`), path);
+    else assert.doesNotMatch(plain, /list-filter|data-filter/, path);
   }
 });
 
@@ -530,7 +557,7 @@ test("code blocks on preview pages can be reached by keyboard and carry a name t
   );
 });
 
-test("the home page is booted in the new look for a visitor with only the preview cookie, and others get it as before", async () => {
+test("the home page is booted in the new look for a visitor with only the preview cookie, and others get it as before @old-look", async () => {
   const shell = '<!doctype html><html lang="en"><head></head><body><div id="root"></div></body></html>';
   const home = (cookie) =>
     app.fetch(
@@ -598,9 +625,12 @@ test("the preview changelog lists each change of the week once, and every day ke
   for (const entry of CHANGELOG) assert.ok(ids.includes(entry.date), entry.date);
 });
 
-test("the skip link in the preview lands focus inside the page, and other visitors get today's markup", async () => {
+test("the skip link in the preview lands focus inside the page, and other visitors get today's markup @old-look", async () => {
   assert.match(await preview("/pricing"), /<main tabindex="-1" class="hero-light" id="main">/);
-  assert.match(await (await get("/pricing")).text(), /<main class="hero-light" id="main">/);
+  assert.match(
+    await forOthers("/pricing"),
+    NEW_LOOK_ON ? /<main tabindex="-1" class="hero-light" id="main">/ : /<main class="hero-light" id="main">/
+  );
 });
 
 test("a page's closing band doesn't repeat the reply promise the page already makes", async () => {

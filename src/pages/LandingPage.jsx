@@ -462,7 +462,7 @@ export const HeroCheckForm = () => (
   </form>
 );
 
-export function AccessForm({ Sent = null } = {}) {
+export function AccessForm({ Sent = null, focusOnArrival = true } = {}) {
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
   const [status, setStatus] = useState("idle");
@@ -473,6 +473,7 @@ export function AccessForm({ Sent = null } = {}) {
   const [inputFired, setInputFired] = useState(false);
 
   useEffect(() => {
+    if (!focusOnArrival) return undefined;
     const arrive = () => {
       if (location.hash !== "#get-started") return;
       requestAnimationFrame(() => document.getElementById("email")?.focus());
@@ -480,7 +481,7 @@ export function AccessForm({ Sent = null } = {}) {
     arrive();
     window.addEventListener("hashchange", arrive);
     return () => window.removeEventListener("hashchange", arrive);
-  }, []);
+  }, [focusOnArrival]);
 
   useEffect(() => {
     sendAccessBeacon("beta_view", {

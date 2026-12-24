@@ -1,3 +1,4 @@
+import { listPageOwner } from "../../shared/list-page-owner.js";
 import { logServerError } from "./server-errors.js";
 import robotsParser from "robots-parser";
 import { listPageMentions, pageText } from "../../shared/ai-visibility-depth.js";
@@ -80,7 +81,8 @@ export async function checkListPages(
         response.body?.cancel?.().catch?.(() => {});
         return { ...page, includesYou: null, rivals: [] };
       }
-      return { ...page, ...listPageMentions(await readCapped(response, LIST_BYTES), names, plan.competitors || []) };
+      const html = await readCapped(response, LIST_BYTES);
+      return { ...page, ...listPageMentions(html, names, plan.competitors || []), ...listPageOwner(html, page.url) };
     } catch {
       return { ...page, includesYou: null, rivals: [] };
     }

@@ -16,7 +16,7 @@ async function expectFixFiles(page, look) {
   else await expect(page.getByRole("link", { name: "Download fix files" }).first()).toBeVisible();
 }
 
-test("an owner with a Fix Pack connects WordPress, previews, applies and undoes a fix", async ({
+test("an owner with a Fix Pack connects WordPress, previews, applies and undoes a fix @old-look", async ({
   page,
   request,
   isMobile
@@ -68,7 +68,7 @@ test("an owner with a Fix Pack connects WordPress, previews, applies and undoes 
   await expect(panel.getByText(/^Undone/)).toBeVisible();
 });
 
-test("an account whose fix files are unlocked without a Fix Pack order can connect WordPress, and isn't offered a Fix Pack", async ({
+test("an account whose fix files are unlocked without a Fix Pack order can connect WordPress, and isn't offered a Fix Pack @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -100,7 +100,7 @@ test("an account whose fix files are unlocked without a Fix Pack order can conne
   }
 });
 
-test("a report unlocked free says so, offers WordPress and the fix files, and no Fix Pack", async ({
+test("a report unlocked free says so, offers WordPress and the fix files, and no Fix Pack @old-look", async ({
   page,
   request
 }, testInfo) => {

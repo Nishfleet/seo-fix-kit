@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { SiteFooter, SiteHeader } from "../../components/SiteChrome.jsx";
 import { replayHeldTabs } from "../../lib/held-tab.js";
 import { usePaywallPlans } from "../../lib/paywall.js";
@@ -73,10 +73,25 @@ function planNote(plan) {
   return notes.filter(Boolean).join(" ");
 }
 
+const hashAnchor = () =>
+  location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+
+const landOn = (anchor, scroll = true) => {
+  const form = anchor.id === "get-started";
+  if (scroll) (form ? document.getElementById("final-title") || anchor : anchor).scrollIntoView();
+  const field = form && document.getElementById("email");
+  const box = field && field.getBoundingClientRect();
+  if (box && box.bottom > 0 && box.top < window.innerHeight) field.focus({ preventScroll: true });
+};
+
 export function NewHomePage() {
   const plans = useQuery({ queryKey: queryKeys.publicPlans, queryFn: fetchPublicPlans, staleTime: 300_000 });
   const shownPlans = usePaywallPlans(plans.data?.plans, "pricing");
   const extras = plans.data?.extras;
+  useLayoutEffect(() => {
+    const anchor = hashAnchor();
+    if (anchor) landOn(anchor, window.scrollY === 0);
+  }, []);
   useEffect(() => replayHeldTabs(), []);
   useEffect(() => {
     document.title = "SEO Fix Kit: Google and AI search audit that checks its work";
@@ -122,14 +137,10 @@ export function NewHomePage() {
       invalid({ target: input, preventDefault() {} });
     };
     document.addEventListener("submit", checkUrl, true);
-    const land = (event) => {
-      const anchor = location.hash.length > 1 && document.getElementById(decodeURIComponent(location.hash.slice(1)));
-      if (!anchor) return;
-      const form = anchor.id === "get-started";
-      if (event && !form) return;
-      requestAnimationFrame(() => (form ? document.getElementById("final-title") || anchor : anchor).scrollIntoView());
+    const land = () => {
+      const anchor = hashAnchor();
+      if (anchor?.id === "get-started") requestAnimationFrame(() => landOn(anchor));
     };
-    land();
     window.addEventListener("hashchange", land);
     return () => {
       window.removeEventListener("hashchange", land);
@@ -291,7 +302,7 @@ export function NewHomePage() {
             <p className="home-copy">
               Create a free account to audit up to 1,000 pages, keep reports for 30 days and track your score.
             </p>
-            <AccessForm Sent={AccessSent} />
+            <AccessForm Sent={AccessSent} focusOnArrival={false} />
           </div>
         </section>
       </main>

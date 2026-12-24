@@ -267,15 +267,18 @@ function openChat() {
  *   eyebrow?: import("react").ReactNode,
  *   title: import("react").ReactNode,
  *   description?: import("react").ReactNode,
- *   actions?: import("react").ReactNode
+ *   actions?: import("react").ReactNode,
+ *   headingRef?: import("react").Ref<HTMLHeadingElement>
  * }} props
  */
-export function PageHeader({ eyebrow, title, description, actions }) {
+export function PageHeader({ eyebrow, title, description, actions, headingRef }) {
   return (
     <header className="app-page-header">
       <div>
         {eyebrow && <p className="app-page-eyebrow">{eyebrow}</p>}
-        <h1>{title}</h1>
+        <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+          {title}
+        </h1>
         {description && <p>{description}</p>}
       </div>
       {actions && <div className="app-page-actions">{actions}</div>}

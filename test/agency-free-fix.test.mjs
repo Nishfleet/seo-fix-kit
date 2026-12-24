@@ -80,7 +80,12 @@ test("a free fix request with missing or wrong fields shows an error under each 
   assert.match(response.headers.get("x-robots-tag"), /noindex/);
   const html = await response.text();
   assert.match(html, /id="ff-agency"[^>]*aria-invalid="true" aria-describedby="ff-agency-error" autofocus/);
-  assert.match(html, /<p class="field-error" id="ff-agency-error">Enter your agency&#39;s website\.<\/p>/);
+  assert.match(
+    html,
+    /<html data-look="new"/.test(html)
+      ? /<p class="field-error" id="ff-agency-error">Enter your agency\u2019s website\.<\/p>/
+      : /<p class="field-error" id="ff-agency-error">Enter your agency&#39;s website\.<\/p>/
+  );
   assert.match(
     html,
     /<p class="field-error" id="ff-client-error">Enter a public website address, like example\.com\.<\/p>/
@@ -279,7 +284,7 @@ test("the agencies page has one main action, to get one client site fixed free, 
     assert.equal(main.match(/id="ff-agency"/g).length, 1, cookie);
     assert.match(
       main,
-      cookie
+      /<html data-look="new"/.test(html)
         ? /<section class="hero enter hero-split"><div class="hero-copy">[\s\S]*<\/div>\s*<section class="free-fix hero-aside" id="free-fix"/
         : /<section class="band free-fix" id="free-fix"/
     );

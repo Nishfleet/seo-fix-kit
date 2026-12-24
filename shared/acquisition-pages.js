@@ -14,7 +14,7 @@ export const COMPARISONS = [
       "Every audited page is loaded in Chromium and compared with its raw HTML, so JavaScript sites don't get false alarms and AI-crawler blind spots show up.",
       "Each problem comes with its fix: code to paste, a GitHub pull request, or a previewed WordPress, Shopify or Webflow change you can undo.",
       "A rerun proves what got fixed, with a before-and-after record.",
-      "AI answer readiness checks, plus citation tracking across ChatGPT, Claude, Gemini and Perplexity on Pro.",
+      "AI answer readiness checks, plus weekly AI citation tracking on Pro in the answer engines we have switched on.",
       "A one-time Fix Pack for a single report, with no subscription needed."
     ],
     bestFor:
@@ -66,7 +66,7 @@ export const COMPARISONS = [
       "Nothing to install: audits run in the cloud and keep running on a schedule.",
       "Plain-language findings with evidence, ranked by the traffic behind each page when Search Console is connected.",
       "Fixes as code, a GitHub pull request or a previewed CMS change, and a rerun that proves them.",
-      "AI answer readiness, AI citation tracking, backlinks and keyword data in the same report.",
+      "AI answer readiness, AI citation tracking and Search Console keyword data in the same report.",
       "White-label client reports and an audit widget on Agency Workspace."
     ],
     bestFor:
@@ -92,7 +92,7 @@ export const COMPARISONS = [
       "Fixes shipped for you: code to paste, a GitHub pull request, or a previewed WordPress, Shopify or Webflow change you can undo.",
       "A rerun that marks each fix confirmed only when the live page proves it.",
       "Your own Search Console and GA4 data rank fixes by the clicks and sales behind each page.",
-      "AI answer readiness checks and AI citation tracking across ChatGPT, Claude, Gemini and Perplexity.",
+      "AI answer readiness checks, and weekly AI citation tracking in the answer engines we have switched on.",
       "A one-time Fix Pack for a single report, with no licence or subscription."
     ],
     bestFor:
@@ -497,7 +497,7 @@ export const CHANGELOG = [
     items: [
       "One-click CMS fixes for WordPress, Shopify and Webflow, previewed first and undoable.",
       "Search Console, GA4 and Bing Webmaster Tools connections that rank fixes by traffic.",
-      "AI visibility tracking across ChatGPT, Claude, Gemini and Perplexity."
+      "AI visibility tracking: weekly checks of whether AI answer engines name and cite you."
     ]
   }
 ];
