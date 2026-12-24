@@ -74,8 +74,10 @@ for (const look of ["", "?look=new"]) {
     await params.locator("> summary").click();
     await expect(params.locator("table")).toBeVisible();
     await expect(params.getByText("audit_id", { exact: true })).toBeVisible();
-    const response = look ? params : page.locator("#getAudit details.api-fold", { hasText: "Response" });
-    if (!look) await response.locator("summary").click();
+    const response = look
+      ? page.locator("#getAudit details.api-examples")
+      : page.locator("#getAudit details.api-fold", { hasText: "Response" });
+    await response.locator("summary").click();
     await expect(response.locator("pre.api-code").last()).toBeVisible();
     const folded = await page.evaluate(() => document.documentElement.scrollHeight);
     const unfolded = await folds.evaluateAll((items) => {

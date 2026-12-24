@@ -1284,7 +1284,7 @@
   align-items: start;
   display: grid;
   gap: 56px;
-  grid-template-columns: minmax(0, 68ch) 220px;
+  grid-template-columns: minmax(0, 68ch) 280px;
 }
 
 :root[data-look="new"] body:has(.site-header) main .legal-toc {
@@ -3583,13 +3583,13 @@
     body:has(.site-header)
     main
     :is(.api-tabs button, .api-fold > summary, .side-api .list-filter input) {
-    min-height: 40px;
+    min-height: 44px;
   }
 
   :root[data-look="new"] .site-skip {
     align-items: center;
     display: inline-flex;
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 
@@ -3668,6 +3668,339 @@
     padding: 0 0 8px;
     position: static;
   }
+}
+
+/* API reference: each endpoint's request and response sit in a sticky code column beside its text on a wide screen.
+   Narrower screens keep them in a fold under the text. */
+:root[data-look="new"] body:has(.site-header) main .api-examples h4 {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  margin: 16px 0 4px;
+}
+
+@media (max-width: 1199.98px) {
+  :root[data-look="new"] body:has(.site-header) main .api-op > details.api-fold:not([open]) {
+    display: inline-block;
+    margin-top: 0;
+    vertical-align: top;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-op > details.api-more:not([open]) {
+    margin-right: 20px;
+  }
+}
+
+@media (min-width: 1200px) {
+  :root[data-look="new"] body:has(.site-header) main .side-layout:has(> .side-api) {
+    column-gap: 40px;
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-op {
+    align-items: start;
+    column-gap: 32px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-rows: auto auto 1fr;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-op > :not(.api-examples) {
+    grid-column: 1;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-examples {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    margin: 0;
+    position: sticky;
+    top: calc(var(--header-height) + 16px);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-examples > summary {
+    display: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-examples h4:first-of-type {
+    float: left;
+    line-height: 36px;
+    margin: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-examples .api-tabs {
+    justify-content: flex-end;
+    margin: 0 0 6px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-examples .code-wrap {
+    clear: both;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-examples pre.api-code {
+    margin: 0 0 4px;
+    max-height: min(264px, calc(100vh - var(--header-height) - 240px));
+  }
+}
+
+/* Help articles: below the sidebar's width, a closed "All help articles" menu at the top of the article lists the
+   same groups as the sidebar. It is a plain details element, so it works without scripts. */
+:root[data-look="new"] body:has(.site-header) main .help-jump {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 0 0 24px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-jump > summary {
+  align-items: center;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font-size: 15px;
+  font-weight: var(--weight-semibold);
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-jump > summary span {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: var(--weight-regular);
+  margin-left: auto;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-jump > summary::after {
+  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  content: "";
+  flex: none;
+  height: 6px;
+  transform: translateY(-2px) rotate(45deg);
+  width: 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-jump > summary:not(:has(span))::after {
+  margin-left: auto;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-jump[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-jump nav {
+  border-top: 1px solid var(--line-2);
+  padding: 8px 14px 14px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-jump ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-jump nav > ul > li > span {
+  color: var(--ink-3);
+  display: block;
+  font-size: 12px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  margin: 14px 0 2px;
+  text-transform: uppercase;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-jump a {
+  align-items: center;
+  color: var(--ink-2);
+  display: flex;
+  font-size: 15px;
+  line-height: 1.35;
+  min-height: 40px;
+  padding: 4px 0;
+  text-decoration: none;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-jump a[aria-current] {
+  color: var(--accent);
+  font-weight: var(--weight-semibold);
+}
+
+@media (min-width: 1001px) {
+  :root[data-look="new"] body:has(.site-header) main .help-jump {
+    display: none;
+  }
+}
+
+/* Help center: on a phone each group shows its heading and a count, and opens on a tap. Wider screens show every
+   group's articles whether the fold is open or not, and hide the toggle. */
+:root[data-look="new"] body:has(.site-header) main .help-group > summary {
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font-size: 15px;
+  font-weight: var(--weight-semibold);
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-group > summary::after {
+  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  content: "";
+  height: 6px;
+  transform: translateY(-2px) rotate(45deg);
+  width: 6px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-group[open] > summary {
+  margin-bottom: 12px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .help-group[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main .help-category {
+    padding-block: 20px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .help-category h2 {
+    margin-bottom: 4px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .help-category > p {
+    font-size: 15px;
+    margin: 0 0 12px;
+  }
+}
+
+@media (min-width: 761px) {
+  :root[data-look="new"] body:has(.site-header) main .help-group > summary {
+    display: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .help-group::details-content {
+    content-visibility: visible;
+    display: contents;
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-body > .help-jump + .band {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Touch: nav links, buttons, folds and tabs are at least 44px tall, the size phone platforms ask for. */
+@media (pointer: coarse) {
+  :root[data-look="new"] .site-header :is(.brand, .header-cta, .site-menu-button),
+  :root[data-look="new"] :is(.site-nav > a, .site-nav-trigger, .site-skip),
+  :root[data-look="new"] body:has(.site-header) :is(.site-foot nav > a, .site-foot a.brand, .site-footer a.brand),
+  :root[data-look="new"] body:has(.site-header) main :is(.btn, .btn-sm, .code-copy, .prompt-copy, .demo-chip),
+  :root[data-look="new"] body:has(.site-header) main :is(.group-chips button, .roadmap-more, .compare-picker button),
+  :root[data-look="new"] body:has(.site-header) main :is(.api-tabs button, .demo-tabs a, [role="tab"]),
+  :root[data-look="new"] body:has(.site-header) main :is(details > summary, .side-nav :is(a, summary)) {
+    min-height: 44px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-fold > summary {
+    align-items: center;
+    display: flex;
+  }
+}
+
+/* Inputs: a resting border that stands out from white and the well at 3:1, and the same 2px focus ring as buttons. */
+:root[data-look="new"]
+  body:has(.site-header)
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="submit"], [type="button"]),
+    textarea,
+    select
+  ):not([aria-invalid="true"]) {
+  border-color: #7d8a9c;
+}
+
+:root[data-look="new"]
+  body:has(.site-header)
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="submit"], [type="button"]),
+    textarea,
+    select
+  ):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:root[data-look="new"]
+  body:has(.site-header)
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="submit"], [type="button"]),
+    textarea,
+    select
+  ):not([aria-invalid="true"]):focus-visible {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
+/* Reading measure: prose on help articles and the security page stops at about 70 characters a line. */
+:root[data-look="new"] body:has(.site-header) main.nl-prose :is(.band, .hero) :is(p, li),
+:root[data-look="new"] body:has(.site-header) main:has(.help-article) .hero .lead,
+:root[data-look="new"] body:has(.site-header) main .help-article.band :is(p, li) {
+  max-width: 60ch;
+}
+
+/* Changelog: on a wide screen each week's date sits in a left rail beside its changes. */
+@media (min-width: 1000px) {
+  :root[data-look="new"] body:has(.site-header) main .changelog-week {
+    align-items: start;
+    column-gap: 48px;
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .changelog-week > h2 {
+    font-size: 20px;
+    grid-column: 1;
+    line-height: 1.35;
+    margin: 4px 0 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .changelog-week > :not(h2) {
+    grid-column: 2;
+    max-width: 68ch;
+  }
+}
+
+/* Compare: no line under 14px once the three columns stack. */
+@media (max-width: 900px) {
+  :root[data-look="new"] body:has(.site-header) main .compare-blocks dt {
+    font-size: 14px;
+  }
+}
+
+/* Blog: the brand name in the byline never breaks across lines. */
+:root[data-look="new"] body:has(.site-header) main .byline .nowrap {
+  white-space: nowrap;
+}
+
+/* Legal pages: contents entries keep the list's own 14px rather than the page's 17px body size, so they fit on one
+   line in the wider column. */
+:root[data-look="new"] body:has(.site-header) main .legal-toc li {
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+:root[data-look="new"] body:has(.site-header) main .legal-toc ol {
+  padding-left: 12px;
+}
+
+/* Sample report: the lead stops after one sentence so the buttons sit high; the rest of it is one tap away. */
+:root[data-look="new"] body:has(.site-header) main .demo-lead-more {
+  margin: 16px 0 0;
+  max-width: 760px;
 }
 
 /* The /check address error sits under the input, as on the tool forms. */

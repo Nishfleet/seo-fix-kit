@@ -72,7 +72,7 @@ export function register(app) {
       "cache-control": "public, max-age=3600"
     })
   );
-  previewFinalRoute("/docs", (c) => helpIndexHtml(originOf(c), c.req.query("q"), helpInstallLinks(c.env)));
+  previewFinalRoute("/docs", (c, look) => helpIndexHtml(originOf(c), c.req.query("q"), helpInstallLinks(c.env), look));
   app.get("/docs/:slug", (c) => {
     const slug = c.req.param("slug");
     if (slug.endsWith(".md")) {
@@ -215,6 +215,7 @@ export function register(app) {
     };
   }
   app.get("/packages", redirectTo("/pricing", 301));
+  app.get("/contact", redirectTo("/support", 301));
   for (const path of [
     "/login",
     "/signin",

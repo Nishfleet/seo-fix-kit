@@ -96,7 +96,7 @@ const ARTICLE_STYLE = `
       .help-meta { color: var(--ink-muted); font-size: 14px; }
       .help-crumb { font-size: 14px; margin: 0 0 12px; }`;
 
-const SEARCH_SCRIPT = `
+const searchScript = (newLook) => `
     <script nonce="__SFK_NONCE__">
       (() => {
         const input = document.getElementById("help-q");
@@ -111,12 +111,27 @@ const SEARCH_SCRIPT = `
             if (hit) shown += 1;
           }
           for (const band of document.querySelectorAll(".help-category")) {
-            band.hidden = !band.querySelector("[data-help-card]:not([hidden])");
+            band.hidden = !band.querySelector("[data-help-card]:not([hidden])");${
+              newLook
+                ? `
+            band.querySelector(".help-group").open = words.length > 0;`
+                : ""
+            }
           }
           count.textContent = words.length ? (shown ? shown + (shown === 1 ? " article" : " articles") : "No articles match. Try fewer words, or email support@seofixkit.com.") : "";
         };
         input.addEventListener("input", run);
-        if (input.value) run();
+        if (input.value) run();${
+          newLook
+            ? `
+        const openTarget = () => {
+          const group = document.getElementById(location.hash.slice(1))?.querySelector(".help-group");
+          if (group) group.open = true;
+        };
+        addEventListener("hashchange", openTarget);
+        openTarget();`
+            : ""
+        }
       })();
     </script>`;
 
@@ -127,6 +142,16 @@ const SWITCHED_ARTICLES = { referrals: "referrals", "report-domains": "reportDom
  */
 const listedArticles = (installs = {}) =>
   HELP_ARTICLES.filter((article) => installs.features?.[SWITCHED_ARTICLES[article.slug]] !== false);
+
+const articleCount = (count) => `${count} ${count === 1 ? "article" : "articles"}`;
+
+const categoryCards = (articles, origin, newLook, open) => {
+  const cards = `<ul class="help-cards">${articles.map((article) => articleCard(article, origin)).join("")}
+        </ul>`;
+  return newLook
+    ? `<details class="help-group"${open ? " open" : ""}><summary>${articleCount(articles.length)}</summary>${cards}</details>`
+    : cards;
+};
 
 const INDEX_PAGES = [
   { title: "Help center", path: "/docs", words: "docs help articles support" },
@@ -163,7 +188,7 @@ export function helpSearchIndex(installs = {}) {
   ];
 }
 
-export function helpIndexHtml(origin, query = "", installs = {}) {
+export function helpIndexHtml(origin, query = "", installs = {}, { newLook = false } = {}) {
   const q = String(query || "")
     .trim()
     .slice(0, 80);
@@ -175,8 +200,7 @@ export function helpIndexHtml(origin, query = "", installs = {}) {
       <section class="band help-category" id="${category.id}"${articles.length ? "" : " hidden"}>
         <h2>${escapeHtml(category.title)}</h2>
         <p>${escapeHtml(category.description)}</p>
-        <ul class="help-cards">${articles.map((article) => articleCard(article, origin)).join("")}
-        </ul>
+        ${categoryCards(articles, origin, newLook, Boolean(q))}
       </section>`;
   }).join("");
   const html = publicProductPageHtml({
@@ -213,7 +237,7 @@ export function helpIndexHtml(origin, query = "", installs = {}) {
         }))
       }
     ],
-    scripts: SEARCH_SCRIPT
+    scripts: searchScript(newLook)
   });
   return html;
 }
@@ -288,6 +312,22 @@ const helpSideNav = (origin, current, installs) => {
   return `<nav class="side-nav side-help" aria-label="Help center">
           <a class="side-title side-home" href="${origin}/docs">Help center</a>${groups}
         </nav>`;
+};
+
+const helpJumpNav = (origin, current, installs) => {
+  const listed = listedArticles(installs);
+  const category = HELP_CATEGORIES.find((item) => item.id === current.category);
+  const groups = HELP_CATEGORIES.map((group) => {
+    const articles = listed.filter((item) => item.category === group.id);
+    if (!articles.length) return "";
+    return `<li><span>${escapeHtml(group.title)}</span><ul>${articles
+      .map(
+        (item) =>
+          `<li><a href="${origin}/docs/${item.slug}"${item.slug === current.slug ? ' aria-current="page"' : ""}>${escapeHtml(item.title)}</a></li>`
+      )
+      .join("")}</ul></li>`;
+  }).join("");
+  return `<details class="help-jump"><summary>All help articles${category ? `<span>In ${escapeHtml(category.title)}</span>` : ""}</summary><nav aria-label="Help center"><ul><li><a href="${origin}/docs">Help center home</a></li>${groups}</ul></nav></details>`;
 };
 
 export function helpArticleHtml(origin, slug, installs = {}, { newLook = false } = {}) {
@@ -368,7 +408,7 @@ export function helpArticleHtml(origin, slug, installs = {}, { newLook = false }
       ? `
       <div class="side-layout">
         ${helpSideNav(origin, article, installs)}
-        <div class="side-body">${articleBody(false)}${relatedBand("help-cards related-list")}
+        <div class="side-body">${helpJumpNav(origin, article, installs)}${articleBody(false)}${relatedBand("help-cards related-list")}
         </div>
       </div>`
       : `${articleBody(true)}${relatedBand("help-cards")}`

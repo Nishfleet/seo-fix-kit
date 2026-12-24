@@ -1,6 +1,7 @@
 import { EMPTY_CRAWL_FORM, crawlFormChanged, crawlSettingsPayload } from "../../lib/crawl-form.js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { BreadcrumbSlot } from "../../lib/breadcrumb-slot.js";
 import { lazyRetry } from "../../lib/lazy-retry.js";
 import { guardRepeatSubmits } from "../../lib/submit-guard.js";
 import { OfflineNotice } from "../../components/OfflineNotice.jsx";
@@ -147,6 +148,7 @@ export function BetaApp() {
   const accessToken = inviteParams.get("access") || "";
   const hasInviteParam = inviteParams.has("invite");
   const queryClient = useQueryClient();
+  const [crumbSlot, setCrumbSlot] = useState(/** @type {HTMLElement | null} */ (null));
   const [loginEmail, setLoginEmail] = useState(() => inviteParams.get("email") || storageGet(BETA_EMAIL_KEY) || "");
   const [inviteCode, setInviteCode] = useState(inviteParams.get("invite") || "");
   const [loginStatus, setLoginStatus] = useState("idle");
@@ -887,71 +889,74 @@ export function BetaApp() {
             <Link to="/beta/reports">Reports</Link>
             <span aria-hidden="true">/</span>
             <span>{report?.url ? safeHostnameLabel(report.url) : "Report"}</span>
+            <span className="app-breadcrumb-tail" ref={setCrumbSlot} />
           </nav>
         )}
-        <section className="audit-stage">
-          {reportQuery.isPending && <LoadingAuditState page message="Loading report…" shape="report" />}
-          {reportQuery.isError && newLookOn() && (
-            <Suspense fallback={null}>
-              <ProblemPage
-                back={{ to: "/beta/reports", label: "Back to reports" }}
-                detail={reportQuery.error?.message || ""}
-                kind={
-                  reportQuery.error?.status === 403
-                    ? "noAccess"
-                    : reportQuery.error?.status === 404
-                      ? "reportMissing"
-                      : "error"
+        <BreadcrumbSlot.Provider value={crumbSlot}>
+          <section className="audit-stage">
+            {reportQuery.isPending && <LoadingAuditState page message="Loading report…" shape="report" />}
+            {reportQuery.isError && newLookOn() && (
+              <Suspense fallback={null}>
+                <ProblemPage
+                  back={{ to: "/beta/reports", label: "Back to reports" }}
+                  detail={reportQuery.error?.message || ""}
+                  kind={
+                    reportQuery.error?.status === 403
+                      ? "noAccess"
+                      : reportQuery.error?.status === 404
+                        ? "reportMissing"
+                        : "error"
+                  }
+                  onRetry={[403, 404].includes(reportQuery.error?.status) ? null : () => reportQuery.refetch()}
+                />
+              </Suspense>
+            )}
+            {reportQuery.isError && !newLookOn() && (
+              <ErrorAuditState
+                hint={
+                  reportQuery.error?.status === 503
+                    ? "This is usually a brief hiccup on our side. Your report is safe."
+                    : reportQuery.error?.status === 409
+                      ? "Your report wasn’t deleted. We’ve logged the problem so support can look into it."
+                      : "It may have expired, or it belongs to another account."
                 }
-                onRetry={[403, 404].includes(reportQuery.error?.status) ? null : () => reportQuery.refetch()}
-              />
-            </Suspense>
-          )}
-          {reportQuery.isError && !newLookOn() && (
-            <ErrorAuditState
-              hint={
-                reportQuery.error?.status === 503
-                  ? "This is usually a brief hiccup on our side. Your report is safe."
-                  : reportQuery.error?.status === 409
-                    ? "Your report wasn’t deleted. We’ve logged the problem so support can look into it."
-                    : "It may have expired, or it belongs to another account."
-              }
-              message={reportQuery.error?.message || "This report didn’t load."}
-              title="Report unavailable"
-            >
-              {reportQuery.error?.status === 503 && (
-                <button className="app-button-secondary" onClick={() => reportQuery.refetch()} type="button">
-                  Try again
-                </button>
-              )}
-              <Link className="app-button-secondary" to="/beta/reports">
-                Back to reports
-              </Link>
-            </ErrorAuditState>
-          )}
-          {report?.teaser && (
-            <Suspense fallback={<LoadingAuditState page message="Loading report…" shape="report" />}>
-              <TeaserReport report={report} />
-            </Suspense>
-          )}
-          {report && !report.teaser && (
-            <Suspense fallback={<LoadingAuditState page message="Loading report…" shape="report" />}>
-              <ReportView
-                onRerun={(morePages) => rerunReport(report, morePages)}
-                onSchedule={() => createSchedule(report.url)}
-                report={report}
-                scheduled={(accountData?.schedules || []).some(
-                  (schedule) =>
-                    safeHostnameLabel(schedule.targetHost || schedule.targetUrl) === safeHostnameLabel(report.url)
+                message={reportQuery.error?.message || "This report didn’t load."}
+                title="Report unavailable"
+              >
+                {reportQuery.error?.status === 503 && (
+                  <button className="app-button-secondary" onClick={() => reportQuery.refetch()} type="button">
+                    Try again
+                  </button>
                 )}
-                scheduleMessage={[].concat(scheduleMessage).join(" ")}
-                scheduleStatus={scheduleStatus}
-                rerunMessage={rerunMessage}
-                rerunStatus={rerunStatus}
-              />
-            </Suspense>
-          )}
-        </section>
+                <Link className="app-button-secondary" to="/beta/reports">
+                  Back to reports
+                </Link>
+              </ErrorAuditState>
+            )}
+            {report?.teaser && (
+              <Suspense fallback={<LoadingAuditState page message="Loading report…" shape="report" />}>
+                <TeaserReport report={report} />
+              </Suspense>
+            )}
+            {report && !report.teaser && (
+              <Suspense fallback={<LoadingAuditState page message="Loading report…" shape="report" />}>
+                <ReportView
+                  onRerun={(morePages) => rerunReport(report, morePages)}
+                  onSchedule={() => createSchedule(report.url)}
+                  report={report}
+                  scheduled={(accountData?.schedules || []).some(
+                    (schedule) =>
+                      safeHostnameLabel(schedule.targetHost || schedule.targetUrl) === safeHostnameLabel(report.url)
+                  )}
+                  scheduleMessage={[].concat(scheduleMessage).join(" ")}
+                  scheduleStatus={scheduleStatus}
+                  rerunMessage={rerunMessage}
+                  rerunStatus={rerunStatus}
+                />
+              </Suspense>
+            )}
+          </section>
+        </BreadcrumbSlot.Provider>
       </div>
     );
   }

@@ -183,7 +183,7 @@ function focalCard(data) {
     )
     .join("");
   return `
-      <section class="demo-focal" aria-labelledby="demo-focal-title"><div class="demo-focal-head"><h2 id="demo-focal-title">Score after the first ${steps.length === 1 ? "fix" : `${steps.length} fixes`}</h2><a href="#rerun">Rerun proof</a></div><p class="demo-focal-figure" aria-label="Score ${score} now, about ${projected.to} after these fixes"><span>${score}</span><span class="demo-focal-arrow" aria-hidden="true">→</span><strong>${projected.to}</strong></p><p class="demo-focal-facts"><strong>${open.toLocaleString("en-US")}</strong> open problems: ${counts}<span class="demo-focal-ruled">${audit.counts.guarded} false alarms ruled out</span></p><div class="demo-focal-bar" aria-hidden="true"><span class="demo-focal-now" style="width: ${score}%;"></span>${bar}</div><ol class="demo-focal-steps"><li class="demo-step-now">${score} now</li>${legend}</ol>${rerun ? `<p class="demo-focal-proof">After the fixes shipped, the rerun scored ${rerun.score}.</p>` : ""}${audit.pages.length > 1 ? focalBands(audit.pages) : ""}</section>`;
+      <section class="demo-focal" aria-labelledby="demo-focal-title"><div class="demo-focal-head"><h2 id="demo-focal-title">Score after the first ${steps.length === 1 ? "fix" : `${steps.length} fixes`}</h2><a href="#rerun">Rerun proof</a></div><p class="demo-focal-figure" role="img" aria-label="Score ${score} now, about ${projected.to} after these fixes"><span>${score}</span><span class="demo-focal-arrow" aria-hidden="true">→</span><strong>${projected.to}</strong></p><p class="demo-focal-facts"><strong>${open.toLocaleString("en-US")}</strong> open problems: ${counts}<span class="demo-focal-ruled">${audit.counts.guarded} false alarms ruled out</span></p><div class="demo-focal-bar" aria-hidden="true"><span class="demo-focal-now" style="width: ${score}%;"></span>${bar}</div><ol class="demo-focal-steps"><li class="demo-step-now">${score} now</li>${legend}</ol>${rerun ? `<p class="demo-focal-proof">After the fixes shipped, the rerun scored ${rerun.score}.</p>` : ""}${audit.pages.length > 1 ? focalBands(audit.pages) : ""}</section>`;
 }
 
 function scoreSection(data, newLook = false) {
@@ -381,6 +381,12 @@ const TABS = [
   ["rerun", "Rerun proof"]
 ];
 
+const leadIntro = (site) =>
+  `This is what a full SEO Fix Kit site report looks like, here for ${escapeHtml(site.name)}, a made-up software company.`;
+
+const leadDetail = (site) =>
+  `Its ${site.pages}-page website is a React app built with Vite, so the server sends an empty page and the browser fills it in. Every number, problem and fix below is real output from our audit engine, run on a copy of that site we built for this sample.`;
+
 /** @param {string} origin
  * @param {typeof DEMO_REPORT} [data] */
 export function demoReportMain(origin, data = DEMO_REPORT, { newLook = false } = {}) {
@@ -388,11 +394,20 @@ export function demoReportMain(origin, data = DEMO_REPORT, { newLook = false } =
   return `<section class="enter demo-hero">
         <p class="eyebrow">Sample report · made-up company</p>
         <h1>See a full SEO Fix Kit report before you sign up</h1>
-        <p class="lead">This is what a full SEO Fix Kit site report looks like, here for ${escapeHtml(site.name)}, a made-up software company. Its ${site.pages}-page website is a React app built with Vite, so the server sends an empty page and the browser fills it in. Every number, problem and fix below is real output from our audit engine, run on a copy of that site we built for this sample.</p>
+        ${
+          newLook
+            ? `<p class="lead">${leadIntro(site)}</p>`
+            : `<p class="lead">${leadIntro(site)} ${leadDetail(site)}</p>`
+        }
         <div class="demo-cta">
           <a class="btn btn-primary btn-lg" href="${origin}/check">Check your own page free <span class="arrow" aria-hidden="true">→</span></a>
           <a class="btn btn-secondary btn-lg" href="${origin}/beta">Create a free account</a>
-        </div>
+        </div>${
+          newLook
+            ? `
+        <details class="fold demo-lead-more"><summary>About this sample</summary><p>${leadDetail(site)}</p></details>`
+            : ""
+        }
         <dl class="demo-meta">
           <div><dt>Site</dt><dd><code>${escapeHtml(hostOf(site.origin))}</code> (made up, not a real address)</dd></div>
           <div><dt>Built with</dt><dd>${escapeHtml(site.stack)}</dd></div>

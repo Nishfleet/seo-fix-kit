@@ -215,7 +215,7 @@ const responsesHtml = (operation, common) => {
 };
 
 const codeBlock = (label, code, attributes = "") =>
-  `<div class="code-wrap"${attributes}><pre class="api-code" tabindex="0" aria-label="${escapeHtml(label)}"><code>${text(code)}</code></pre></div>`;
+  `<div class="code-wrap"${attributes}><pre class="api-code" tabindex="0" role="group" aria-label="${escapeHtml(label)}"><code>${text(code)}</code></pre></div>`;
 
 const fold = (summary, content) => `<details class="api-fold" open><summary>${summary}</summary>${content}</details>`;
 
@@ -234,11 +234,7 @@ export function splitDescription(value = "") {
 
 const countLabel = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
-const foldLabel = (count, response) => {
-  const parts = [...(count ? [countLabel(count, "parameter")] : []), "request", ...(response ? ["response"] : [])];
-  const label = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
-  return label.charAt(0).toUpperCase() + label.slice(1);
-};
+const foldLabel = (count) => (count ? `Details · ${countLabel(count, "parameter")}` : "Details");
 
 const sdkLine = (operation) =>
   `<p class="api-sdk"><code>seo.${operation.operationId}(…)</code> · <code>seo.${operation.operationId.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}(…)</code></p>`;
@@ -281,13 +277,13 @@ const foldedOperationHtml = (operation, origin, common) => {
   const response = responseExample(operation);
   const [lead, rest] = splitDescription(operation.description);
   return `
-<article class="api-op" id="${operation.operationId}">${operationHeading(operation)}<p><strong>${text(operation.summary)}.</strong> ${prose(lead)}</p><details class="api-fold api-more"><summary>${foldLabel(count, response)}</summary>${
+<article class="api-op" id="${operation.operationId}">${operationHeading(operation)}<p><strong>${text(operation.summary)}.</strong> ${prose(lead)}</p><details class="api-fold api-more"><summary>${foldLabel(count)}</summary>${
     rest ? `<p>${prose(rest)}</p>` : ""
-  }${rows ? `<h4>Parameters</h4>${paramsTable(rows)}` : ""}<h4>Request</h4>${requestBlock(operation, request)}${
+  }${rows ? `<h4>Parameters</h4>${paramsTable(rows)}` : ""}${responsesHtml(operation, common)}${sdkLine(operation)}</details><details class="api-fold api-examples" open><summary>${response ? "Examples" : "Example"}</summary><h4>Request</h4>${requestBlock(operation, request)}${
     response
       ? `<h4>Response <code>${response.status}</code></h4>${codeBlock(`${operation.summary} response example`, exampleJson(response.example))}`
       : ""
-  }${responsesHtml(operation, common)}${sdkLine(operation)}</details></article>`;
+  }</details></article>`;
 };
 
 export function apiSideNavHtml(groups) {

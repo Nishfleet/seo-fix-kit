@@ -252,6 +252,16 @@
   outline: none;
 }
 
+/* A report sub-view extends the page's breadcrumb trail with the report itself, which is the one way back. */
+:root[data-look="new"] .app-shell .app-breadcrumb > .app-breadcrumb-tail {
+  display: contents;
+}
+
+:root[data-look="new"] .app-shell .app-breadcrumb-sep {
+  color: var(--ink-3);
+  margin-inline: 6px;
+}
+
 :root[data-look="new"] .rr5-view-back {
   align-items: center;
   background: none;
