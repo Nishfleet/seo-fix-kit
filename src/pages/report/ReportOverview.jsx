@@ -100,7 +100,8 @@ function medianScore(pages) {
  *   onSection?: (label: string | null) => void,
  *   offer?: import("react").ReactNode,
  *   keep?: import("react").ReactNode,
- *   onTab: (key: string) => void
+ *   onTab: (key: string) => void,
+ *   onShare?: () => void
  * }} props
  */
 export function ReportOverview({
@@ -115,7 +116,8 @@ export function ReportOverview({
   onSection,
   offer = null,
   keep = null,
-  onTab
+  onTab,
+  onShare
 }) {
   const ready = delta?.status === "ready";
   const change = ready ? Number(delta.summary?.scoreDelta || 0) : 0;
@@ -160,6 +162,11 @@ export function ReportOverview({
                   <button className="text-button rnl-link" onClick={() => onTab("history")} type="button">
                     History
                   </button>
+                  {onShare && change > 0 && (
+                    <button className="text-button rnl-link" onClick={onShare} type="button">
+                      Share this win
+                    </button>
+                  )}
                 </div>
               </div>
               <p

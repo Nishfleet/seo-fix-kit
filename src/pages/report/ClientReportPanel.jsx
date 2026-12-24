@@ -389,7 +389,7 @@ export function ClientReportPanel({ report, view = "all", focusCreateLink = 0 })
           <label htmlFor="client-name">Client name</label>
           <input id="client-name" onChange={(event) => setClientName(event.target.value)} required value={clientName} />
         </div>
-        <button className="app-button" disabled={status === "loading"} type="submit">
+        <button className="app-button" disabled={status === "loading"} ref={createLinkRef} type="submit">
           Create link
         </button>
       </div>
