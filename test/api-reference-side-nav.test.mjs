@@ -18,10 +18,16 @@ test("the preview's endpoint list names every operation once, under the group it
       .map((operation) => operation.operationId)
       .sort()
   );
+  const sections = new Map(
+    [...html.matchAll(/<section class="band" id="([^"]+)">([\s\S]*?)<\/section>/g)].map(([, id, body]) => [
+      id,
+      articles(body).map((match) => match[1])
+    ])
+  );
   for (const group of nav.matchAll(/<details data-filter-group data-group="([^"]+)">([\s\S]*?)<\/details>/g)) {
     const [, slug, inner] = group;
-    const section = html.slice(html.indexOf(`<section class="band" id="${slug}">`));
-    const ids = articles(section.slice(0, section.indexOf("</section>"))).map((match) => match[1]);
+    const ids = sections.get(slug) || [];
+    assert.ok(ids.length > 0, slug);
     const listed = [...inner.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]);
     assert.deepEqual(listed, ids, slug);
     assert.match(inner, new RegExp(`<span class="side-count">${ids.length}</span>`), slug);
