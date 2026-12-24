@@ -13,10 +13,13 @@
     "types": ["@cloudflare/workers-types"]
   },
   "include": [
+    "shared/audit/limits.js",
     "shared/dodo.js",
     "shared/email-layout.js",
     "shared/fix-patterns.js",
+    "shared/framework-rules.js",
     "shared/html.js",
+    "shared/iso-codes.js",
     "shared/offers.js",
     "shared/url-safety.js",
     "worker/lib/bounded.js",
