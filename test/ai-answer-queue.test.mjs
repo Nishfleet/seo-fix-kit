@@ -245,7 +245,8 @@ test("a live scraper answer is charged to the daily data ceiling and stops once 
   assert.deepEqual(spend(db, "*"), { usd: 0.004, calls: 1 }, "a refused task isn't billed, so it isn't charged");
 });
 
-test("a queued answer the scraper rejects gives its charge back", async () => {
+test("a queued answer the scraper rejects gives its charge back", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-10T12:00:00.000Z") });
   const db = createTestD1();
   trackedSite(db, ["openai"]);
   const { fetcher } = scraperFetcher(() => ({ tasks: [{ status_code: 40501, status_message: "Invalid field" }] }));
