@@ -42,7 +42,7 @@ export const DEFAULT_TEMPLATES = Object.freeze([
     id: "ai-cited-list",
     name: "Your list is cited by AI answers",
     subject: "A suggestion for your {topic} list",
-    body: "Hi {first_name},\n\nAI answers quote your list on {topic}, so it's clearly the one people trust. We'd love to be considered for it: {my_page}.\n\nHappy to send anything that helps you judge it.\n\n{my_name}\n{my_site}"
+    body: "Hi {first_name},\n\nAI answers quote your list on {topic}, so it's clearly the one people trust. We'd love to be considered for it: {my_page}.\n\n{proof_lines}\n\n{my_name}\n{my_site}"
   }
 ]);
 
@@ -60,7 +60,24 @@ export function templateFor(opportunity = {}) {
   return template("ranks-for-keyword");
 }
 
-export function pitchVariables(opportunity = {}, { site = "", myName = "", contactName = "" } = {}) {
+export const PROOF_FALLBACK = "Happy to send anything that helps you judge it.";
+
+/** @param {{ testLogin?: string, pricing?: string, number?: string }} [proof] what a list writer needs to judge a
+ * product without asking: a login to try it, today's pricing and one number nobody else has
+ * @returns {string} */
+export function proofLines(proof = {}) {
+  const login = cleanText(proof.testLogin || "", 300);
+  const pricing = cleanText(proof.pricing || "", 300);
+  const number = cleanText(proof.number || "", 300);
+  const lines = [
+    ...(login ? [`To try it yourself: ${login}`] : []),
+    ...(pricing ? [`Current pricing: ${pricing}`] : []),
+    ...(number ? [`One number you won't find elsewhere: ${number}`] : [])
+  ];
+  return lines.length ? `So you can judge it without asking:\n${lines.join("\n")}` : PROOF_FALLBACK;
+}
+
+export function pitchVariables(opportunity = {}, { site = "", myName = "", contactName = "", proof = {} } = {}) {
   const topic = opportunity.keywords?.[0]?.keyword || opportunity.prompts?.[0] || "this topic";
   const broken = opportunity.brokenLink?.deadUrl ? opportunity.brokenLink : null;
   const myPage = opportunity.pitchUrl || (broken ? "" : site ? `https://${site}/` : "");
@@ -79,6 +96,7 @@ export function pitchVariables(opportunity = {}, { site = "", myName = "", conta
         }
       : {}),
     angle: "a worked example and current numbers",
+    proof_lines: proofLines(proof),
     my_site: site,
     ...(cleanText(myName, 80) ? { my_name: cleanText(myName, 80) } : {})
   };
