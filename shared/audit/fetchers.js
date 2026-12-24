@@ -1,10 +1,15 @@
 /** @description The audit's network layer: every request the engine makes for pages, resources, files and image headers goes through these fetchers, which apply the URL guard, the private-address check, the crawler user agent, timeouts and read limits in one place. */
 import { looksLikeChallenge, isBotWall } from "../bot-walls.js";
 import { VERSION } from "../audit-basics.js";
+import { hasNoindex } from "../robots-directives.js";
 import { fetchPublicUrl } from "../url-safety.js";
 import { IMAGE_PROBE_BYTES, readImageMetadata } from "../vertical-rules.js";
 import { byteLength, readBytesLimited, readTextLimited } from "./crawl.js";
 import { GOOGLEBOT_HTML_BYTES, RESOURCE_LIMITS } from "./limits.js";
+import { memoized } from "./page-helpers.js";
+import { extractStaticFacts } from "./static-facts.js";
+
+const CANONICAL_HEAD_BYTES = 65_536;
 
 export const AUDIT_USER_AGENT = `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)`;
 
@@ -261,5 +266,38 @@ export function createFetchers({ fetchImpl, urlGuard, allowLocalAudits = false, 
     }
   }
 
-  return { fetchText, fetchResourceResult, fetchBytes, probeImageMetadata, siteOriginFor };
+  const canonicalNoindex = memoized(async (url) => {
+    try {
+      if (!urlGuard(url).ok) return false;
+      const { response } = await fetchPublicUrl(
+        fetchImpl,
+        url,
+        {
+          headers: { "user-agent": AUDIT_USER_AGENT },
+          signal: AbortSignal.timeout(RESOURCE_LIMITS.timeoutMs)
+        },
+        { allowPrivate: allowLocalAudits, privateAddressResolver: privateDnsGuard, maxRedirects: 0 }
+      );
+      const header = response.headers.get("x-robots-tag") || "";
+      if (hasNoindex(header) || !/text\/html/i.test(response.headers.get("content-type") || "")) {
+        await response.body?.cancel().catch(() => {});
+        return hasNoindex(header);
+      }
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let html = "";
+      while (reader && html.length < CANONICAL_HEAD_BYTES) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        html += decoder.decode(value, { stream: true });
+      }
+      await reader?.cancel().catch(() => {});
+      const facts = extractStaticFacts(html, url);
+      return hasNoindex(facts.robots) || hasNoindex(facts.botRobots?.googlebot);
+    } catch {
+      return false;
+    }
+  });
+
+  return { canonicalNoindex, fetchText, fetchResourceResult, fetchBytes, probeImageMetadata, siteOriginFor };
 }

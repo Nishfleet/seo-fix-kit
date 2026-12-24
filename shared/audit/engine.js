@@ -180,18 +180,18 @@ import {
 import { sitemapFindings } from "../sitemap-rules.js";
 import { writingFindings } from "../writing-rules.js";
 import { PARITY_AGENTS, parityFindings, paritySample } from "../parity-rules.js";
-import { fetchPublicUrl, isPrivateHost, safeFetch } from "../url-safety.js";
+import { isPrivateHost, safeFetch } from "../url-safety.js";
 import { backgroundImageFindings } from "../background-image-rules.js";
 import { severityRank } from "../text.js";
 import { safeOrigin, withoutHash } from "../url.js";
-import { DOCS, RESOURCE_LIMITS } from "./limits.js";
+import { DOCS } from "./limits.js";
 import {
   buildSocialSnippet,
   crawlKey,
   headerValue,
   isLocalhost,
-  isSameSiteOrigin,
   landedAddress,
+  memoized,
   pathLabel,
   sitemapLooksHtml
 } from "./page-helpers.js";
@@ -212,6 +212,7 @@ import {
 } from "./crawl.js";
 import { SYSTEM_CLOCK, extractRenderedFacts, installRenderRequestGuard } from "./render-page.js";
 import { createFetchers } from "./fetchers.js";
+import { checkDeclaredImages, isHttpResourceUrl, prefetchDeclaredImages, validatePageResources } from "./resources.js";
 
 import { attr, decodeEntities, extractStaticFacts, stripTags, tagsNamed } from "./static-facts.js";
 
@@ -267,13 +268,14 @@ export function createAuditEngine({
   const freshDnsGuard =
     allowLocalAudits || typeof privateAddressResolver !== "function" ? null : privateAddressResolver;
   const privateDnsGuard = freshDnsGuard ? cachedHostCheck(freshDnsGuard, 10_000) : null;
-  const { fetchText, fetchResourceResult, fetchBytes, probeImageMetadata, siteOriginFor } = createFetchers({
-    fetchImpl,
-    urlGuard,
-    allowLocalAudits,
-    privateDnsGuard,
-    clock
-  });
+  const { canonicalNoindex, fetchText, fetchResourceResult, fetchBytes, probeImageMetadata, siteOriginFor } =
+    createFetchers({
+      fetchImpl,
+      urlGuard,
+      allowLocalAudits,
+      privateDnsGuard,
+      clock
+    });
 
   async function auditUrl(inputUrl, options = {}, shared = {}) {
     if (!options.crawlResume) axeRuns.delete(originOrEmpty(inputUrl));
@@ -1139,7 +1141,7 @@ export function createAuditEngine({
     const validations = [];
     const validationFor = memoized((page) => {
       prefetchDeclaredImages(page, checkUrl);
-      return validatePageResources(page.rendered, checkUrl).then((resources) => {
+      return validatePageResources(page.rendered, checkUrl, canonicalNoindex).then((resources) => {
         page.linkChecks = resources.links;
         page.imageChecks = resources.images;
         page.canonicalCheck = resources.canonical;
@@ -2130,163 +2132,6 @@ export function createAuditEngine({
     return response.json();
   }
 
-  async function validatePageResources(rendered = {}, checkUrl = fetchResourceResult) {
-    const pageUrl = rendered.finalUrl || "";
-    const pageOrigin = pageUrl ? new URL(pageUrl).origin : "";
-    const links = uniqueResources(rendered.links || [], "href")
-      .slice(0, RESOURCE_LIMITS.linksPerPage)
-      .map((link) => ({
-        url: link.href,
-        label: link.text || link.rawHref || link.href,
-        kind: link.href && new URL(link.href).origin === pageOrigin ? "internal" : "external"
-      }));
-    const images = uniqueResources(
-      (rendered.images || []).filter((image) => isHttpResourceUrl(image.src)),
-      "src"
-    )
-      .slice(0, RESOURCE_LIMITS.imagesPerPage)
-      .map((image) => ({
-        url: image.src,
-        label: image.alt || image.src,
-        kind: "image"
-      }));
-
-    const canonicalOrigin = rendered.canonical ? safeOrigin(rendered.canonical) : "";
-    const canonicalKind =
-      canonicalOrigin && pageOrigin && isSameSiteOrigin(canonicalOrigin, pageOrigin) ? "internal" : "canonical";
-
-    const checkResource = async (resource) => {
-      const result = await checkUrl(resource.url);
-      return result ? withResult(resource, result) : null;
-    };
-    const [linkChecks, imageChecks, canonicalCheck] = await Promise.all([
-      Promise.all(links.map(checkResource)),
-      Promise.all(images.map(checkResource)),
-      rendered.canonical
-        ? checkResource({ url: rendered.canonical, label: "canonical", kind: canonicalKind })
-        : Promise.resolve(null)
-    ]);
-    if (
-      canonicalCheck?.ok &&
-      !canonicalCheck.redirected &&
-      canonicalKind === "internal" &&
-      withoutHash(rendered.canonical) !== withoutHash(pageUrl)
-    )
-      canonicalCheck.noindex = await canonicalNoindex(rendered.canonical);
-
-    return {
-      links: linkChecks.filter(Boolean),
-      images: imageChecks.filter(Boolean),
-      canonical: canonicalCheck
-    };
-  }
-
-  function withResult(resource, result) {
-    return {
-      ...resource,
-      ...result,
-      redirected: result.redirectChain.length > 0
-    };
-  }
-
-  const canonicalNoindex = memoized(async (url) => {
-    try {
-      if (!urlGuard(url).ok) return false;
-      const { response } = await fetchPublicUrl(
-        fetchImpl,
-        url,
-        {
-          headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)` },
-          signal: AbortSignal.timeout(RESOURCE_LIMITS.timeoutMs)
-        },
-        { allowPrivate: allowLocalAudits, privateAddressResolver: privateDnsGuard, maxRedirects: 0 }
-      );
-      const header = response.headers.get("x-robots-tag") || "";
-      if (hasNoindex(header) || !/text\/html/i.test(response.headers.get("content-type") || "")) {
-        await response.body?.cancel().catch(() => {});
-        return hasNoindex(header);
-      }
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder();
-      let html = "";
-      while (reader && html.length < CANONICAL_HEAD_BYTES) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        html += decoder.decode(value, { stream: true });
-      }
-      await reader?.cancel().catch(() => {});
-      const facts = extractStaticFacts(html, url);
-      return hasNoindex(facts.robots) || hasNoindex(facts.botRobots?.googlebot);
-    } catch {
-      return false;
-    }
-  });
-
-  function prefetchDeclaredImages({ url, rendered }, checkUrl) {
-    for (const image of [rendered.openGraph?.image, rendered.twitter?.image, rendered.appleTouchIcon]) {
-      if (image) checkUrl(image);
-    }
-    if (!rendered.appleTouchIcon && safeOrigin(url)) checkUrl(`${safeOrigin(url)}/apple-touch-icon.png`);
-  }
-
-  async function checkDeclaredImages(pages, fetchOnce) {
-    const results = [];
-    const seen = new Set();
-    const probedOrigins = new Set();
-    for (const page of pages) prefetchDeclaredImages(page, fetchOnce);
-
-    const checkCandidate = async (page, candidate) => {
-      if (!candidate.url || seen.has(candidate.url)) return null;
-      seen.add(candidate.url);
-      const fetched = await fetchOnce(candidate.url);
-      if (!fetched) return null;
-      const checked = withResult({ url: candidate.url, label: candidate.key, kind: "image" }, fetched);
-      const contentType = checked.contentType.toLowerCase();
-      const isImage =
-        contentType.includes("image/") ||
-        (!contentType && /\.(png|jpe?g|gif|webp|avif|svg)$/.test(new URL(candidate.url).pathname));
-      const result = {
-        pageUrl: page.url,
-        key: candidate.key,
-        url: candidate.url,
-        ok: Boolean(checked.ok) && isImage,
-        status: checked.status,
-        contentType: checked.contentType,
-        error: checked.error || "",
-        redirected: checked.redirected
-      };
-      results.push(result);
-      return result;
-    };
-
-    for (const page of pages) {
-      const { rendered } = page;
-      await checkCandidate(page, { key: "og", url: rendered.openGraph?.image });
-      await checkCandidate(page, { key: "twitter", url: rendered.twitter?.image });
-      const declaredIcon = await checkCandidate(page, {
-        key: "apple-touch-icon",
-        url: rendered.appleTouchIcon
-      });
-      const iconAlreadyOk =
-        declaredIcon?.ok ||
-        results.some((check) => check.key === "apple-touch-icon" && check.ok && check.url === rendered.appleTouchIcon);
-      if (iconAlreadyOk) continue;
-      let pageOrigin;
-      try {
-        pageOrigin = new URL(page.url).origin;
-      } catch {
-        continue;
-      }
-      if (probedOrigins.has(pageOrigin)) continue;
-      probedOrigins.add(pageOrigin);
-      await checkCandidate(page, {
-        key: "apple-touch-icon-probe",
-        url: `${pageOrigin}/apple-touch-icon.png`
-      });
-    }
-    return results;
-  }
-
   async function scanPublicDocuments(urls = []) {
     const results = await Promise.all(
       urls.map(async (url) => {
@@ -2331,8 +2176,6 @@ function discoveryFileSummary(file = {}) {
 function localAuditUrlStatus(value) {
   return isHttpResourceUrl(value) && isLocalhost(new URL(value).hostname) ? { ok: true } : publicAuditUrlStatus(value);
 }
-
-const CANONICAL_HEAD_BYTES = 65_536;
 
 function isSiteHomeUrl(value) {
   try {
@@ -2390,14 +2233,6 @@ function clientRedirectFindings(hops = []) {
       workType: "technical"
     }
   ];
-}
-
-function memoized(compute) {
-  const results = new Map();
-  return (key) => {
-    if (!results.has(key)) results.set(key, compute(key));
-    return results.get(key);
-  };
 }
 
 const RAW_HTML_TABS = Object.freeze({
@@ -2596,14 +2431,6 @@ function likelyTopPages(home) {
   return picked;
 }
 
-function isHttpResourceUrl(value = "") {
-  try {
-    return ["http:", "https:"].includes(new URL(value).protocol);
-  } catch {
-    return false;
-  }
-}
-
 export function brokenPageAssets(rendered = {}) {
   const seen = new Set();
   return (rendered.assetHeaders || [])
@@ -2611,16 +2438,6 @@ export function brokenPageAssets(rendered = {}) {
     .filter((asset) => asset.url && !APP_ASSET.test(asset.url) && !seen.has(asset.url) && seen.add(asset.url))
     .slice(0, 10)
     .map(({ url, type, status }) => ({ url, type, status: Number(status) }));
-}
-
-function uniqueResources(items = [], key) {
-  const seen = new Set();
-  return items.filter((item) => {
-    const value = item?.[key];
-    if (!value || seen.has(value)) return false;
-    seen.add(value);
-    return true;
-  });
 }
 
 export function rawHtmlUnavailable(staticFetch = {}, staticFacts = {}, rendered = null) {
