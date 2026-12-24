@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { inboxFor } from "../../lib/inbox.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { passkeysSupported } from "../../lib/passkeys-support.js";
@@ -11,6 +11,16 @@ import "./sign-in.css";
 const SsoButtons = lazy(() => import("./SsoButtons.jsx").then((module) => ({ default: module.SsoButtons })));
 
 const RESEND_WAIT_SECONDS = 30;
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** @param {string} email
+ * @returns {string} what is wrong with the email, in the page's own words, or "" when it looks like an address */
+function emailProblem(email) {
+  const value = String(email || "").trim();
+  if (!value) return "Enter your email.";
+  if (!EMAIL_SHAPE.test(value)) return "Enter a full email address, like you@company.com.";
+  return "";
+}
 
 export function SignIn({
   checkedSite = "",
@@ -41,6 +51,11 @@ export function SignIn({
   const [code, setCode] = useState("");
   const [codeChoices, setCodeChoices] = useState(false);
   const [codeState, setCodeState] = useState({ status: "idle", message: "" });
+  const [emailError, setEmailError] = useState("");
+  const [inviteError, setInviteError] = useState("");
+  const [refused, setRefused] = useState({ count: 0, field: "" });
+  const sentHeading = useRef(/** @type {HTMLHeadingElement | null} */ (null));
+  const moveFocusToSent = useRef(false);
   const busy = status === "submitting" || passkey.status === "working";
   const canUsePasskey = passkeysSupported();
   const inbox = inboxFor(email);
@@ -55,12 +70,36 @@ export function SignIn({
     return () => clearInterval(timer);
   }, [waiting]);
 
+  useEffect(() => {
+    if (!linkSent || !moveFocusToSent.current) return;
+    moveFocusToSent.current = false;
+    sentHeading.current?.focus();
+  }, [linkSent]);
+
+  useEffect(() => {
+    if (refused.field) document.getElementById(refused.field)?.focus();
+  }, [refused]);
+
+  function showSent() {
+    moveFocusToSent.current = true;
+    setLinkSent(true);
+  }
+
   function startResendWait() {
     setNow(Date.now());
     setResendAt(Date.now() + RESEND_WAIT_SECONDS * 1000);
   }
 
   async function submit(event) {
+    const problem = emailProblem(email);
+    const missingInvite = useCode && !String(inviteCode || "").trim() ? "Enter your invite code." : "";
+    setEmailError(problem);
+    setInviteError(missingInvite);
+    if (problem || missingInvite) {
+      event.preventDefault();
+      setRefused((last) => ({ count: last.count + 1, field: problem ? "beta-email" : "beta-password" }));
+      return;
+    }
     if (useCode) {
       onCodeSubmit(event);
       return;
@@ -68,7 +107,7 @@ export function SignIn({
     event.preventDefault();
     const sent = await onLinkRequest();
     if (sent) {
-      setLinkSent(true);
+      showSent();
       startResendWait();
     }
   }
@@ -128,7 +167,9 @@ export function SignIn({
           </div>
         ) : linkSent ? (
           <div className="signin-sent">
-            <h1 id="beta-title">{codeOnly ? "Enter your code" : "Check your inbox"}</h1>
+            <h1 id="beta-title" ref={sentHeading} tabIndex={-1}>
+              {codeOnly ? "Enter your code" : "Check your inbox"}
+            </h1>
             <p>
               {codeOnly ? (
                 <>
@@ -240,29 +281,49 @@ export function SignIn({
                     ? "Enter your email. If you’re new, we’ll create a free account, with no password or card, and start the audit as soon as you’re in."
                     : "Enter your email. If you’re new, we’ll create a free account."}
             </p>
-            <form className="signin-form" onSubmit={submit}>
+            <form className="signin-form" noValidate onSubmit={submit}>
               <label htmlFor="beta-email">Email</label>
               <input
+                aria-describedby={emailError ? "beta-email-error" : undefined}
+                aria-invalid={emailError ? "true" : undefined}
                 autoComplete="email"
                 id="beta-email"
                 inputMode="email"
-                onChange={(event) => onEmailChange(event.target.value)}
+                onChange={(event) => {
+                  onEmailChange(event.target.value);
+                  if (emailError) setEmailError(emailProblem(event.target.value));
+                }}
                 placeholder="you@company.com"
                 required
                 type="email"
                 value={email}
               />
+              {emailError && (
+                <p className="form-message error signin-field-error" id="beta-email-error" role="alert">
+                  {emailError}
+                </p>
+              )}
               {useCode && (
                 <>
                   <label htmlFor="beta-password">Invite code</label>
                   <input
+                    aria-describedby={inviteError ? "beta-password-error" : undefined}
+                    aria-invalid={inviteError ? "true" : undefined}
                     autoComplete="current-password"
                     id="beta-password"
-                    onChange={(event) => onInviteCodeChange(event.target.value)}
+                    onChange={(event) => {
+                      onInviteCodeChange(event.target.value);
+                      if (inviteError) setInviteError("");
+                    }}
                     required
                     type="password"
                     value={inviteCode}
                   />
+                  {inviteError && (
+                    <p className="form-message error signin-field-error" id="beta-password-error" role="alert">
+                      {inviteError}
+                    </p>
+                  )}
                 </>
               )}
               <button className="signin-submit" disabled={busy} type="submit">
@@ -322,15 +383,15 @@ export function SignIn({
                       <button
                         className="text-button"
                         onClick={() => {
-                          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-                            setCodeState({ status: "error", message: "Enter your email first, then the code." });
-                            document.getElementById("beta-email")?.focus();
+                          if (emailProblem(email)) {
+                            setEmailError("Enter your email first, then the code.");
+                            setRefused((last) => ({ count: last.count + 1, field: "beta-email" }));
                             return;
                           }
                           setCodeState({ status: "idle", message: "" });
                           setUseCode(false);
                           setCodeOnly(true);
-                          setLinkSent(true);
+                          showSent();
                         }}
                         type="button"
                       >
