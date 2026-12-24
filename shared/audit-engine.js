@@ -2770,6 +2770,7 @@ function failedPagesWarning({ count, reason, browserLost }) {
   };
 }
 
+// upstream: https://developer.chrome.com/docs/web-platform/long-animation-frames — Long Animation Frame entries (buffered) attribute main-thread script time to each script's source URL.
 async function scriptMainThreadTime(page) {
   const rows = await page
     .evaluate(

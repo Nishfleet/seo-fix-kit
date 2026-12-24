@@ -167,8 +167,6 @@ export function cachedHostCheck(check, ttlMs) {
   };
 }
 
-// upstream: https://developer.chrome.com/docs/web-platform/long-animation-frames — Long Animation Frame entries (buffered) attribute main-thread script time to each script's source URL.
-
 const SPREAD_SCAN = 32;
 
 export function sectionSpread(pages = [], queue = [], head = 0) {
