@@ -257,7 +257,7 @@ function toolPageHtml(origin, tool, { newLook = false } = {}) {
             </div>
           </div>
           <form class="tool-form" data-tool-form novalidate ${webmcpFormAttributes(tool)}>
-        ${renderFields(shown, values)}${tool.live ? `\n            <div class="tool-field tool-field-wide tool-run"><button class="btn btn-primary" type="submit" data-tool-run>Check</button> <button class="btn btn-secondary" type="button" data-tool-cancel hidden>Cancel</button><noscript><p class="tool-help no-script-note">This check runs in your browser, so it needs JavaScript. Turn JavaScript on, then press Check.</p></noscript></div>` : `\n            <noscript><p class="tool-field tool-field-wide tool-help no-script-note">This tool runs in your browser, so it needs JavaScript. Turn JavaScript on, then edit a field to update the result.</p></noscript>`}
+        ${renderFields(shown, values)}${tool.live ? `\n            <div class="tool-field tool-field-wide tool-run"><button class="btn btn-primary" type="submit" data-tool-run>Check</button> <button class="btn btn-secondary" type="button" data-tool-cancel hidden>Cancel</button><noscript><p class="tool-help no-script-note">The check runs on our servers, but this form needs JavaScript to start it and show the result. Turn JavaScript on, then press Check.</p></noscript></div>` : `\n            <noscript><p class="tool-field tool-field-wide tool-help no-script-note">This tool runs in your browser, so it needs JavaScript. Turn JavaScript on, then edit a field to update the result.</p></noscript>`}
           </form>
         </section>
         <section class="tool-panel tool-output-panel" aria-labelledby="tool-output-title">

@@ -55,9 +55,23 @@
             if (document.querySelector(".nh")) return;
             boot.setAttribute("data-boot", "old");
             if (boot.hasAttribute("data-held-tab")) {
+              var steps = parseInt(boot.getAttribute("data-held-tab"), 10) || 0;
               boot.removeAttribute("data-held-tab");
-              var skip = document.querySelector("#root .site-skip");
-              if (skip) skip.focus();
+              var items = [].filter.call(
+                document.querySelectorAll(
+                  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                ),
+                function (element) {
+                  return element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
+                }
+              );
+              var target =
+                steps > 0
+                  ? items[Math.min(steps, items.length) - 1]
+                  : steps < 0
+                    ? items[Math.max(items.length + steps, 0)]
+                    : null;
+              if (target && document.activeElement === document.body) target.focus();
             }
           };
           addEventListener(
@@ -71,7 +85,10 @@
                 (!active || active === document.body)
               ) {
                 event.preventDefault();
-                boot.setAttribute("data-held-tab", "");
+                boot.setAttribute(
+                  "data-held-tab",
+                  String((parseInt(boot.getAttribute("data-held-tab"), 10) || 0) + (event.shiftKey ? -1 : 1))
+                );
               }
             },
             true

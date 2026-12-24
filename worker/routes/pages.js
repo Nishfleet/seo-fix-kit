@@ -2460,7 +2460,7 @@ const blogIndexHtml = (origin, { newLook = false } = {}) =>
     heading: "Guides to fixing what search engines and AI see",
     lead: "The SEO Fix Kit blog has short, practical guides to the problems our audits find most often, and how to fix them.",
     body: `
-      <section class="band"><ul class="check-list">${BLOG_POSTS.map((post) =>
+      <section class="band"><ul class="check-list${newLook ? " post-grid" : ""}">${BLOG_POSTS.map((post) =>
         newLook
           ? `
         <li class="post-row"><time datetime="${post.date}">${longDate(post.date)}</time><a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><span>${escapeHtml(post.description)}</span> </li>`

@@ -11,7 +11,7 @@ const openPage = async (browser, baseURL, width) => {
 };
 
 for (const width of [320, 390]) {
-  test(`without JavaScript the phone header at ${width}px keeps Check a page in view and opens a menu that reaches every nav link`, async ({
+  test(`without JavaScript the phone header at ${width}px keeps Check a page in view, puts Menu at the right edge like the scripted header, and opens a menu that reaches every nav link`, async ({
     browser,
     baseURL
   }, testInfo) => {
@@ -29,6 +29,10 @@ for (const width of [320, 390]) {
       expect(box.y + box.height, selector).toBeLessThanOrEqual(header.y + header.height);
     }
     await expect(page.locator(".site-header .header-cta")).toHaveText("Check a page");
+    const cta = await page.locator(".site-header .header-cta").boundingBox();
+    const summary = await page.locator(".site-menu-summary").boundingBox();
+    expect(summary.x).toBeGreaterThanOrEqual(cta.x + cta.width);
+    expect(width - (summary.x + summary.width)).toBeLessThanOrEqual(24);
     await expect(page.locator(".site-nav")).toBeHidden();
     await page.locator(".site-menu-summary").focus();
     await page.keyboard.press("Enter");

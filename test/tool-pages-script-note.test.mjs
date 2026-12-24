@@ -21,11 +21,18 @@ test("every free tool that works in the browser says once that it needs JavaScri
   }
 });
 
-test("live tools keep their own note beside the Check button, and the checklist needs none", () => {
-  for (const tool of FREE_TOOLS.filter((item) => item.live)) {
-    const found = notes(toolPageHtml(ORIGIN, tool, { newLook: true }));
-    assert.equal(found.length, 1, tool.slug);
-    assert.match(found[0][1], /^This check runs in your browser, so it needs JavaScript\./);
+test("live tools say beside the Check button that the check runs on our servers, in both looks, and the checklist needs none", () => {
+  const live = FREE_TOOLS.filter((item) => item.live);
+  assert.equal(live.length, 6);
+  for (const tool of live) {
+    for (const newLook of [false, true]) {
+      const found = notes(toolPageHtml(ORIGIN, tool, { newLook }));
+      assert.equal(found.length, 1, `${tool.slug} ${newLook}`);
+      assert.equal(
+        found[0][1],
+        "The check runs on our servers, but this form needs JavaScript to start it and show the result. Turn JavaScript on, then press Check."
+      );
+    }
   }
   for (const tool of FREE_TOOLS.filter((item) => item.checklist)) {
     assert.equal(notes(toolPageHtml(ORIGIN, tool, { newLook: true })).length, 0, tool.slug);
