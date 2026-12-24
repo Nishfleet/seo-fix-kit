@@ -11,7 +11,7 @@ import {
   thinPaths,
   uniqueWordCounts
 } from "../shared/thin-pages.js";
-import { ORIGIN, renderPublic } from "./support/public-site.mjs";
+import { ORIGIN, renderPublic, visibleText } from "./support/public-site.mjs";
 
 const rendered = await renderPublicPages();
 const counts = uniqueWordCounts(rendered);
@@ -68,15 +68,23 @@ test("thin pages stay reachable and linked, but are noindex, follow and out of t
 });
 
 test("each alternatives page is folded into its comparison, which keeps its reasons to switch", async () => {
+  const newLookComparisons = new Map();
+  for (const item of COMPARISONS) {
+    const page = await renderPublic(`/vs/${item.slug}`, {}, { headers: { cookie: "sfk_look=new" } });
+    assert.match(page.html, /<html data-look="new"/);
+    newLookComparisons.set(item.slug, page.html);
+  }
   assert.ok(!ROOT_PUBLIC_PATHS.some((path) => path.startsWith("/alternatives/")));
   for (const item of COMPARISONS) {
     const moved = await renderPublic(`/alternatives/${item.slug}`);
     assert.equal(moved.status, 301, item.slug);
     assert.equal(moved.headers.get("location"), `/vs/${item.slug}#switching`);
-    const html = rendered.get(`/vs/${item.slug}`);
-    assert.match(html, /<section class="band" id="switching">/);
-    for (const reason of item.whySwitch) assert.ok(html.includes(reason.replace(/'/g, "&#39;")), reason);
-    assert.doesNotMatch(html, /\/alternatives\//);
+    for (const html of [rendered.get(`/vs/${item.slug}`), newLookComparisons.get(item.slug)]) {
+      const switching = html.match(/<section class="band" id="switching">[\s\S]*?<\/section>/)?.[0] || "";
+      const text = visibleText(switching).replace(/[\u2018\u2019]/g, "'");
+      for (const reason of item.whySwitch) assert.ok(text.includes(reason), reason);
+      assert.doesNotMatch(html, /\/alternatives\//);
+    }
   }
   assert.equal((await renderPublic("/alternatives/nobody")).status, 404);
   assert.doesNotMatch(rendered.get("/vs"), new RegExp(`${ORIGIN}/alternatives/`));

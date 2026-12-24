@@ -93,13 +93,13 @@ test("when the spend counter can't be read, AI calls are refused rather than run
   assert.equal(await aiBudgetLeftUsd(broken).catch(() => 0), 0);
 });
 
-test("the app translation backfill gets only its share of the day, and other features keep working", async () => {
-  const { env, sent } = aiEnv({ AI_SPEND_DAILY_USD: "1" });
+test("app translation stops at its own $2 a day by default, and other features keep working", async () => {
+  const { env, sent } = aiEnv({ AI_SPEND_DAILY_USD: "10" });
   const cost = estimateAiCostUsd("anthropic", MODEL, usagePayload(0, 2_000));
   const provider = async () => Response.json(usagePayload(0, 2_000));
   const translate = meteredAiFetch(env, "ui-translation", provider);
   let done = 0;
-  for (let index = 0; index < 20; index += 1) {
+  for (let index = 0; index < 80; index += 1) {
     const ok = await translate(URL_ANTHROPIC, { method: "POST", body: BODY }).then(
       () => true,
       (error) => {
@@ -110,8 +110,8 @@ test("the app translation backfill gets only its share of the day, and other fea
     if (!ok) break;
     done += 1;
   }
-  assert.equal(done, Math.floor((0.3 - RESERVE) / cost) + 1);
-  assert.ok(spent(env) <= 0.3 + 1e-9);
+  assert.equal(done, Math.floor((2 - RESERVE) / cost) + 1);
+  assert.ok(spent(env) <= 2 + 1e-9);
   assert.equal((await aiBudgetLeftUsd(env, "ui-translation")) <= RESERVE, true);
   await meteredAiFetch(env, "post-stack", provider)(URL_ANTHROPIC, { method: "POST", body: BODY });
   assert.equal(sent.length, 0, "the whole day's ceiling wasn't reached, so no alert");
@@ -252,12 +252,12 @@ test("the app translator makes no calls while the AI budget is used up, and stop
   assert.equal(asked.length, 0);
 
   const strings = Array.from({ length: 120 }, (_, index) => `String ${index}`);
-  const tight = translatorEnv({ AI_SPEND_DAILY_USD: "25", AI_TRANSLATION_DAILY_USD: "0.5" });
+  const tight = translatorEnv({ AI_SPEND_DAILY_USD: "25", AI_TRANSLATION_DAILY_USD: "0.2" });
   const tightAsked = [];
   const run = await translateMissingUiStrings(tight.env, { fetcher: translator(tightAsked), strings });
   assert.equal(run.paused, true, "the translation share ran out part-way");
   assert.ok(tightAsked.length >= 1 && tightAsked.length < 18 * 2, `${tightAsked.length} calls`);
-  assert.ok(spent(tight.env) <= 0.5 + 1e-9);
+  assert.ok(spent(tight.env) <= 0.2 + 1e-9);
   const saved = JSON.parse(tight.objects.get(`ui-translations/${"es"}.json`) || "{}");
   assert.ok(Object.keys(saved).length <= strings.length);
   assert.ok(run.translated > 0, "what was translated before the pause is kept");

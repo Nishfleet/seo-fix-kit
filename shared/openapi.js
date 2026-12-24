@@ -152,7 +152,7 @@ export const OPENAPI = {
     {
       name: "AI visibility",
       description:
-        "How ChatGPT, Claude, Perplexity, Gemini, Grok and Brave answer buyer questions about your sites. Pro and Agency Workspace; pay-per-call engines inside plan caps."
+        "How the AI answer engines that are switched on (from ChatGPT, Claude, Perplexity, Gemini, Grok and Brave) answer buyer questions about your sites. Pro and Agency Workspace; pay-per-call engines inside plan caps."
     },
     { name: "Content", description: "Content briefs from the pages that rank, and live scores for drafts." },
     {

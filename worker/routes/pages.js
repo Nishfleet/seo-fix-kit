@@ -1042,7 +1042,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
       <section class="plans" id="plans" aria-label="Plans">${cards}
       </section>${trialStripHtml(trialPlan)}
       ${fixPack && plans.some((plan) => plan.key === "proof_monitoring") ? `<p class="plan-note plan-chooser">Fixing one site once? A Fix Pack unlocks that report for good, with no subscription. Auditing again after every change? Pro unlocks every report you run.</p>` : ""}
-      <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.</p>
+      <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.${pricing.pricesUpdatedOn ? ` Plans last updated on ${escapeHtml(longDate(pricing.pricesUpdatedOn))}.` : ""}</p>
       <p class="plan-note">${SUPPORT_REPLY_PROMISE.general}</p>
       ${!newLook || plans.some((plan) => SUBSCRIPTION_KEYS.includes(plan.key)) ? `<p class="plan-note">Your first plan payment is refundable in full within 14 days. Cancel any time under Billing.</p>` : ""}
       ${packaging.dataCredits ? `<p class="plan-note">Need more rank checks, AI answers, research, competitor ads or AI drafts this month? Top up paid data from Billing. It’s a one-time payment, not a subscription.</p>` : ""}
@@ -1434,7 +1434,7 @@ const aiAnswerReadinessHtml = (origin, env = {}, { newLook = false } = {}) => {
     eyebrow: "AI Answer Readiness",
     heading: "Check whether AI engines can use your pages.",
     lead: newLook
-      ? "AI answers start with pages an engine can read. SEO Fix Kit checks your rendered pages, schema, links and sitemap, and ranks the problems by the traffic behind them."
+      ? `AI answers start with pages an engine can read. SEO Fix Kit checks your rendered pages, schema, links and sitemap, and ranks the problems by the traffic behind them.${engines ? ` Pro and Agency Workspace also track what ${engines} say about you.` : ""}`
       : `AI answers start with pages an engine can read. SEO Fix Kit works out AI Answer Readiness from your rendered pages, schema, links, sitemap and optional llms.txt. Connect Search Console, or import its rows, and the problems are ranked by the traffic behind them.${engines ? ` Pro and Agency Workspace also track what ${engines} say about you.` : " AI visibility tracking, which asks answer engines what they say about you, is switching on soon for Pro and Agency Workspace."}`,
     softwareDescription:
       "SEO audit software with AI Answer Readiness checks built from rendered content, schema, canonical and internal-link clarity, sitemap context, and optional llms.txt reachability. Search Console data ranks the problems by clicks and impressions on the affected pages.",
