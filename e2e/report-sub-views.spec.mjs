@@ -63,8 +63,11 @@ for (const [item, heading] of [
   }, testInfo) => {
     await busyReport(page, request, testInfo, `sub-view-${item.toLowerCase().replace(/\W+/g, "-")}`);
     await openView(page, item);
-    const title = page.getByRole("heading", { level: 2, name: heading, exact: true });
+    const title = page.getByRole("heading", { level: 1, name: heading, exact: true });
     await expect(title).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 }), "the view's name is the only page title").toHaveCount(1);
+    await expect(page.locator(".report-header"), "the report's own header stays behind").toHaveCount(0);
+    await expect(page.getByText("Assign, draft and track each fix")).toHaveCount(0);
     await expect(page.locator(".rnl-bands .nl-map-key")).toHaveCount(0);
     await expect(page.getByRole("tablist", { name: "Report sections" })).toBeHidden();
     const crumbs = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link");
@@ -76,6 +79,7 @@ for (const [item, heading] of [
     await expect(page.locator(".rnl-bands .nl-map-key")).toBeVisible();
     await expect(page.getByRole("tab", { name: /To fix/, selected: true })).toBeVisible();
     await expect(crumbs).toHaveText(["Reports"]);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^orbitbikes\.example/);
   });
 }
 
@@ -129,13 +133,13 @@ test("Back from a report sub-view returns to the report, and its own Back link d
   const toFix = tabs.getByRole("tab", { name: /^To fix/ });
   await expect(toFix).toHaveAttribute("aria-selected", "true");
   await openView(page, "Repair board");
-  await expect(page.getByRole("heading", { level: 2, name: "Repair board", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Repair board", exact: true })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/beta/reports/${id}\\?look=new#repair$`));
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`/beta/reports/${id}\\?look=new$`));
   await expect(tabs).toBeVisible();
   await expect(toFix).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("heading", { level: 2, name: "Repair board", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Repair board", exact: true })).toHaveCount(0);
 
   await openView(page, "Insights");
   await page.evaluate(() => {
@@ -146,7 +150,7 @@ test("Back from a report sub-view returns to the report, and its own Back link d
   await expect(page).toHaveURL(new RegExp(`/beta/reports/${id}\\?look=new$`));
   await expect(toFix).toBeFocused();
   await page.goForward();
-  await expect(page.getByRole("heading", { level: 2, name: "Insights", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Insights", exact: true })).toBeVisible();
 });
 
 test("a hash change from a link opens that report view or tab in full, never a half state", async ({
@@ -156,14 +160,14 @@ test("a hash change from a link opens that report view or tab in full, never a h
   await busyReport(page, request, testInfo, "subview-hash");
   const tabs = page.getByRole("tablist", { name: "Report sections" });
   await page.evaluate(() => (window.location.hash = "#share"));
-  await expect(page.getByRole("heading", { level: 2, name: "Share and white-label", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Share and white-label", exact: true })).toBeVisible();
   await expect(tabs).toBeHidden();
   await page.evaluate(() => (window.location.hash = "#pages"));
   await expect(tabs).toBeVisible();
   await expect(tabs.getByRole("tab", { selected: true })).toHaveText(/^Pages/);
   await expect(page.locator("#report-panel-pages")).toBeVisible();
   await page.evaluate(() => (window.location.hash = "#repair"));
-  await expect(page.getByRole("heading", { level: 2, name: "Repair board", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Repair board", exact: true })).toBeVisible();
   await expect(tabs).toBeHidden();
   await page.goBack();
   await expect(tabs.getByRole("tab", { selected: true })).toHaveText(/^Pages/);
@@ -180,7 +184,7 @@ test("on a phone the Repair board filters start at the content edge and each row
   const panel = page.locator("#report-panel-repair");
   await expect(panel.locator(".issue-board-row").first()).toBeVisible();
   const layout = await panel.evaluate((element) => {
-    const heading = element.querySelector(".team-repair-panel h2").getBoundingClientRect();
+    const heading = element.querySelector(".team-repair-panel .queue-heading").getBoundingClientRect();
     const filter = element.querySelector(".repair-filters .repair-filter").getBoundingClientRect();
     const summary = element.querySelector(".issue-board-summary");
     const severity = summary.querySelector(":scope > .status-pill").getBoundingClientRect();

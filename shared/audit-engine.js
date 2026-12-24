@@ -6,7 +6,6 @@ import { skillpackFindings } from "./skillpack-rules.js";
 import {
   PAGESPEED_REASONS,
   browserLaunchError,
-  browserLooksDead,
   pageSpeedFailureReason,
   retryOnceOnTransient
 } from "./failure-modes.js";
@@ -37,7 +36,7 @@ import {
 } from "./crawl-settings.js";
 import { buildCustomExtraction, parseExtractionRules, runPageExtraction } from "./custom-extraction.js";
 import { buildCrawlIntelligence, crawlIntelligenceBriefLines } from "./crawl-intelligence.js";
-import { buildCrawlInventory, crawlInventoryBriefLines, sitemapLocationsFromRobots } from "./crawl-inventory.js";
+import { buildCrawlInventory, crawlInventoryBriefLines } from "./crawl-inventory.js";
 import { buildCompetitorPlaybook, competitorPlaybookBriefLines } from "./competitor-playbook.js";
 import { fetchCompetitorSitemapPages } from "./competitor-sitemaps.js";
 import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growth-opportunities.js";
@@ -206,6 +205,21 @@ import {
   sitemapLooksHtml
 } from "./audit/page-helpers.js";
 import { buildFindings } from "./audit/rules/index.js";
+import {
+  CRAWLER_AGENT,
+  byteLength,
+  cachedHostCheck,
+  createCrawlPolicy,
+  createTabPool,
+  discoverSitemap,
+  pathSection,
+  readBytesLimited,
+  readTextLimited,
+  robotsBodyForFixes,
+  robotsStatusText,
+  sectionSpread
+} from "./audit/crawl.js";
+export { SITEMAP_PROBE_PATHS, readBytesLimited, readTextLimited, sectionSpread } from "./audit/crawl.js";
 
 export { GOOGLEBOT_HTML_BYTES, ROBOTS_MAX_BYTES } from "./audit/limits.js";
 export { isSameOriginInfraFailure, isThrottledResource } from "./audit/page-helpers.js";
@@ -228,8 +242,6 @@ export { decodeHtmlBytes, extractStaticFacts, tagAttributes };
 const RENDER_TABS = 16;
 const FINDINGS_PREVIEW_MS = 2000;
 
-const CRAWLER_AGENT = "SEOFixKit";
-const MAX_CRAWL_DELAY_MS = 10_000;
 const NETWORK_QUIET_MS = 500;
 
 export function createAuditEngine({
@@ -2649,74 +2661,6 @@ const RAW_HTML_TABS = Object.freeze({
   close: async () => {}
 });
 
-function createTabPool(browser, size, { relaunch = null } = {}) {
-  let active = 0;
-  const waiting = [];
-  let current = Promise.resolve(browser);
-  const launched = [current];
-  let relaunched = false;
-  let lost = null;
-  const goneError = (cause) =>
-    Object.assign(new Error("The audit browser stopped responding, so the crawl stopped early."), {
-      code: "BROWSER_GONE",
-      cause
-    });
-  const handled = new Set();
-  const recover = async (deadBrowser, cause) => {
-    if (lost) return false;
-    if (handled.has(deadBrowser)) {
-      await current.catch(() => null);
-      return !lost;
-    }
-    handled.add(deadBrowser);
-    if (relaunched || typeof relaunch !== "function") {
-      lost = cause;
-      return false;
-    }
-    relaunched = true;
-    Promise.resolve(deadBrowser?.close?.()).catch(() => {});
-    current = Promise.resolve().then(relaunch);
-    launched.push(current);
-    try {
-      await current;
-      return true;
-    } catch (error) {
-      lost = error;
-      return false;
-    }
-  };
-  const attempt = async (task, retried) => {
-    if (lost) throw goneError(lost);
-    const opened = await current;
-    try {
-      return await task(opened);
-    } catch (error) {
-      if (!browserLooksDead(opened, error)) throw error;
-      if (!retried && (await recover(opened, error))) return attempt(task, true);
-      throw goneError(lost || error);
-    }
-  };
-  return {
-    size,
-    get lost() {
-      return Boolean(lost);
-    },
-    async run(task) {
-      if (active < size) active += 1;
-      else await new Promise((resolve) => waiting.push(resolve));
-      try {
-        return await attempt(task, false);
-      } finally {
-        const next = waiting.shift();
-        if (next) next();
-        else active -= 1;
-      }
-    },
-    close: () =>
-      Promise.allSettled(launched.map((pending) => pending.then((opened) => opened?.close?.()))).then(() => {})
-  };
-}
-
 function failedPageReason(error) {
   if (error?.code === "BROWSER_GONE") return "the audit browser stopped responding partway through the crawl";
   const message = String(error?.message || "")
@@ -2724,43 +2668,6 @@ function failedPageReason(error) {
     .trim();
   if (/timeout|timed out/i.test(message)) return "the pages took too long to load";
   return message ? message.slice(0, 160).replace(/\.$/, "") : "the pages did not load";
-}
-
-const ROBOTS_BODY_LIMIT = 64_000;
-
-function robotsBodyForFixes(robots) {
-  if (!robots?.ok || typeof robots.body !== "string" || robots.body.length > ROBOTS_BODY_LIMIT) return null;
-  if (isBotWall(robots) || /^\s*</.test(robots.body)) return null;
-  return { url: robots.url || "", body: robots.body };
-}
-
-export const SITEMAP_PROBE_PATHS = [
-  "/sitemap.xml",
-  "/sitemap_index.xml",
-  "/sitemap-index.xml",
-  "/wp-sitemap.xml",
-  "/sitemap-0.xml"
-];
-
-const isSitemapResponse = (response) =>
-  Boolean(response?.ok) && /<(?:urlset|sitemapindex)\b/i.test(String(response.body || "").slice(0, 20_000));
-
-async function discoverSitemap(origin, robotsPending, fetchText) {
-  const first = await fetchText(`${origin}/sitemap.xml`);
-  if (first.ok && !sitemapLooksHtml(first)) return first;
-  const robots = await Promise.resolve(robotsPending).catch(() => null);
-  const listed = sitemapLocationsFromRobots(robots?.ok ? robots.body : "").filter((url) => safeOrigin(url) === origin);
-  const candidates = [...new Set([...listed, ...SITEMAP_PROBE_PATHS.slice(1).map((path) => `${origin}${path}`)])].slice(
-    0,
-    8
-  );
-  const probed = [`${origin}/sitemap.xml`];
-  for (const url of candidates) {
-    probed.push(url);
-    const response = await fetchText(url);
-    if (isSitemapResponse(response)) return { ...response, url: response.url || url, probed };
-  }
-  return { ...first, probed };
 }
 
 function servedErrorReport({
@@ -2860,57 +2767,6 @@ function failedPagesWarning({ count, reason, browserLost }) {
     detail: browserLost
       ? "This report is partial. Run the audit again to cover the rest of the site."
       : "Run the audit again later. If the same pages keep failing, check that they load in a normal browser."
-  };
-}
-
-function robotsStatusText(robots) {
-  const status = Number(robots?.status) || 0;
-  return status ? `GET /robots.txt returned HTTP ${status}` : "GET /robots.txt got no response";
-}
-
-function createCrawlPolicy(robotsPending, agent = CRAWLER_AGENT) {
-  let rules = null;
-  let unreachable = false;
-  let known = false;
-  let nextRequestAt = 0;
-  const ready = Promise.resolve(robotsPending)
-    .then((robots) => {
-      unreachable = robotsUnreachable(robots);
-      rules = robotsRules(robots);
-    })
-    .catch(() => (unreachable = true))
-    .finally(() => (known = true));
-  return {
-    ready,
-    known: () => known,
-    allows: (href) => !unreachable && (!rules || rules.isAllowed(href, agent) !== false),
-    async polite() {
-      if (!known) await ready;
-      const delayMs = Math.min(Number(rules?.getCrawlDelay?.(agent)) * 1000 || 0, MAX_CRAWL_DELAY_MS);
-      if (!(delayMs > 0)) return;
-      const now = Date.now();
-      const wait = Math.max(0, nextRequestAt - now);
-      nextRequestAt = Math.max(now, nextRequestAt) + delayMs;
-      if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
-    }
-  };
-}
-
-function cachedHostCheck(check, ttlMs) {
-  const answers = new Map();
-  return (hostname) => {
-    const key = String(hostname || "").toLowerCase();
-    const now = Date.now();
-    const cached = answers.get(key);
-    if (cached && cached.expiresAt > now) return cached.answer;
-    const answer = Promise.resolve()
-      .then(() => check(hostname))
-      .catch((error) => {
-        answers.delete(key);
-        throw error;
-      });
-    answers.set(key, { answer, expiresAt: now + ttlMs });
-    return answer;
   };
 }
 
@@ -3420,74 +3276,6 @@ function likelyTopPages(home) {
   return picked;
 }
 
-const SPREAD_SCAN = 32;
-
-export function sectionSpread(pages = [], queue = [], head = 0) {
-  const counts = new Map();
-  const waiting = new Map();
-  let biggest = "";
-  const bump = (section, by) => {
-    const count = (counts.get(section) || 0) + by;
-    counts.set(section, count);
-    if (by > 0 && count > (counts.get(biggest) || 0)) biggest = section;
-  };
-  const add = (url, index) => {
-    const section = pathSection(url);
-    bump(section, 1);
-    if (index >= head) {
-      if (!waiting.has(section)) waiting.set(section, []);
-      waiting.get(section).push({ index, url });
-    }
-  };
-  for (const page of pages) bump(pathSection(page.url || page.finalUrl), 1);
-  queue.forEach((url, index) => index >= head && add(url, index));
-  const freeSlot = (section, { head: from, queue: list, replaceable }) => {
-    const slots = waiting.get(section) || [];
-    for (let at = slots.length - 1; at >= 0 && at >= slots.length - SPREAD_SCAN; at -= 1) {
-      const slot = slots[at];
-      if (slot.index < from || list[slot.index] !== slot.url) {
-        slots.splice(at, 1);
-        continue;
-      }
-      if (replaceable(slot.url)) return { ...slot, at };
-    }
-    return null;
-  };
-  const swapIn = (url, crawl) => {
-    const section = pathSection(url);
-    const own = counts.get(section) || 0;
-    if (own + 1 >= (counts.get(biggest) || 0)) return -1;
-    let victim = "";
-    let slot = freeSlot(biggest, crawl);
-    if (slot) victim = biggest;
-    else
-      for (const [name, count] of counts) {
-        if (count <= own + 1 || (victim && count <= (counts.get(victim) || 0))) continue;
-        const free = freeSlot(name, crawl);
-        if (free) {
-          victim = name;
-          slot = free;
-        }
-      }
-    if (!slot) return -1;
-    waiting.get(victim).splice(slot.at, 1);
-    bump(victim, -1);
-    if (victim === biggest) for (const [name, count] of counts) if (count > (counts.get(biggest) || 0)) biggest = name;
-    add(url, slot.index);
-    return slot.index;
-  };
-  return { add, swapIn, counts };
-}
-
-const pathSection = (url = "") => {
-  try {
-    const segments = new URL(url).pathname.split("/").filter(Boolean);
-    return segments.length > 1 ? segments[0] : `/${segments[0] || ""}`;
-  } catch {
-    return url;
-  }
-};
-
 function shouldRunPageSpeed(startUrl, options = {}) {
   if (options.pageSpeed === false || options.disabled) return false;
   if (options.pageSpeed === true) return true;
@@ -3738,10 +3526,6 @@ function headersToObject(headers) {
   return output;
 }
 
-function byteLength(value) {
-  return new TextEncoder().encode(String(value || "")).length;
-}
-
 export function rawHtmlUnavailable(staticFetch = {}, staticFacts = {}, rendered = null) {
   const renderedStatus = Number(rendered?.status || 0);
   if (!rendered || renderedStatus < 200 || renderedStatus >= 400) return "";
@@ -3785,57 +3569,6 @@ function isLikelyHtmlUrl(value) {
   } catch {
     return false;
   }
-}
-
-/** @param {Response} response a binary response
- * @param {number} maxBytes how much of its start to keep
- * @returns {Promise<{ text: string, bytes: number, head: Uint8Array }>} its first bytes; the rest is not downloaded
- */
-export async function readBytesLimited(response, maxBytes) {
-  if (!response.body) return { text: "", bytes: 0, head: new Uint8Array(0) };
-  const reader = response.body.getReader();
-  const head = new Uint8Array(maxBytes);
-  let kept = 0;
-  while (kept < maxBytes) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    const take = value.subarray(0, maxBytes - kept);
-    head.set(take, kept);
-    kept += take.byteLength;
-  }
-  if (kept >= maxBytes) await reader.cancel("enough bytes").catch(() => {});
-  return { text: "", bytes: kept, head: head.subarray(0, kept) };
-}
-
-export async function readTextLimited(response, maxBytes, countUpTo = maxBytes) {
-  if (!response.body) return { text: "", bytes: 0 };
-  const reader = response.body.getReader();
-  const chunks = [];
-  let total = 0;
-  let kept = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (kept < maxBytes) {
-      chunks.push(value);
-      kept += value.byteLength;
-    }
-    if (total > countUpTo) {
-      await reader.cancel("HTML byte limit exceeded");
-      break;
-    }
-  }
-
-  const merged = new Uint8Array(Math.min(kept, maxBytes));
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk.slice(0, Math.max(0, merged.length - offset)), offset);
-    offset += chunk.byteLength;
-    if (offset >= merged.length) break;
-  }
-  return { text: decodeHtmlBytes(merged, response.headers?.get?.("content-type") || ""), bytes: total };
 }
 
 function serpPageInput(page) {

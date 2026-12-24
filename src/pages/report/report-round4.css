@@ -243,14 +243,26 @@
   padding-bottom: 12px;
 }
 
-:root[data-look="new"] .rr5-view-head h2 {
+:root[data-look="new"] .rr5-view-head :is(h1, h2) {
   color: var(--ink);
   font-size: 20px;
   font-weight: 700;
   margin: 0;
 }
 
-:root[data-look="new"] .rr5-view-head h2:focus {
+:root[data-look="new"] .rr5-view-head h1 {
+  font-size: 28px;
+  letter-spacing: -0.01em;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 720px) {
+  :root[data-look="new"] .rr5-view-head h1 {
+    font-size: 24px;
+  }
+}
+
+:root[data-look="new"] .rr5-view-head :is(h1, h2):focus {
   outline: none;
 }
 
