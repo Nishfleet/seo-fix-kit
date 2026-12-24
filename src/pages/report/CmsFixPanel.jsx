@@ -73,8 +73,8 @@ function ConnectForm({ reportId, siteHost, providers, platform }) {
   });
   const available = Object.keys(PROVIDERS).filter((provider) => providers?.[provider]);
   if (!available.length) return <p className="cms-note">One-click fixes in your CMS are switching on soon.</p>;
-  const onOtherCms = platform !== "wordpress" && available.includes(platform);
-  const wordpressFirst = available.includes("wordpress") && !onOtherCms;
+  const detected = available.includes(platform) ? platform : "";
+  const primary = detected || (available.includes("wordpress") ? "wordpress" : "");
   const wordpressCard = available.includes("wordpress") && (
     <div className="cms-connect-option">
       <h3>WordPress</h3>
@@ -96,79 +96,71 @@ function ConnectForm({ reportId, siteHost, providers, platform }) {
       </button>
     </div>
   );
-  const otherCards = (
-    <>
-      {available.includes("shopify") && (
-        <form
-          className="cms-connect-option"
-          onSubmit={(event) => {
-            event.preventDefault();
-            start.mutate({ provider: "shopify", body: { shop } });
-          }}
+  const shopifyCard = available.includes("shopify") && (
+    <form
+      className="cms-connect-option"
+      onSubmit={(event) => {
+        event.preventDefault();
+        start.mutate({ provider: "shopify", body: { shop } });
+      }}
+    >
+      <h3>Shopify</h3>
+      <label htmlFor="cms-shop">Your store’s .myshopify.com address</label>
+      <input
+        id="cms-shop"
+        onChange={(event) => setShop(event.target.value)}
+        placeholder="your-store.myshopify.com"
+        required
+        value={shop}
+      />
+      <button className="app-button" disabled={start.isPending} type="submit">
+        Connect Shopify
+      </button>
+    </form>
+  );
+  const webflowCard = available.includes("webflow") && (
+    <div className="cms-connect-option">
+      <h3>Webflow</h3>
+      <p>Approve the site published at {siteHost}.</p>
+      <button
+        className="app-button"
+        disabled={start.isPending}
+        onClick={() => start.mutate({ provider: "webflow", body: {} })}
+        type="button"
+      >
+        Connect Webflow
+      </button>
+      {providers?.webflowEu && (
+        <button
+          className="app-button app-button-secondary"
+          disabled={start.isPending}
+          onClick={() => start.mutate({ provider: "webflow", body: { region: "eu" } })}
+          type="button"
         >
-          <h3>Shopify</h3>
-          <label htmlFor="cms-shop">Your store’s .myshopify.com address</label>
-          <input
-            id="cms-shop"
-            onChange={(event) => setShop(event.target.value)}
-            placeholder="your-store.myshopify.com"
-            required
-            value={shop}
-          />
-          <button className="app-button" disabled={start.isPending} type="submit">
-            Connect Shopify
-          </button>
-        </form>
+          Connect a site on Webflow EU hosting
+        </button>
       )}
-      {available.includes("webflow") && (
-        <div className="cms-connect-option">
-          <h3>Webflow</h3>
-          <p>Approve the site published at {siteHost}.</p>
-          <button
-            className="app-button"
-            disabled={start.isPending}
-            onClick={() => start.mutate({ provider: "webflow", body: {} })}
-            type="button"
-          >
-            Connect Webflow
-          </button>
-          {providers?.webflowEu && (
-            <button
-              className="app-button app-button-secondary"
-              disabled={start.isPending}
-              onClick={() => start.mutate({ provider: "webflow", body: { region: "eu" } })}
-              type="button"
-            >
-              Connect a site on Webflow EU hosting
-            </button>
-          )}
-        </div>
-      )}
+    </div>
+  );
+  /** @param {(provider: string) => boolean} pick */
+  const cards = (pick) => (
+    <>
+      {pick("wordpress") && wordpressCard}
+      {pick("shopify") && shopifyCard}
+      {pick("webflow") && webflowCard}
       <Suspense fallback={null}>
-        <MoreCmsConnect providers={providers} reportId={reportId} />
+        <MoreCmsConnect pick={pick} providers={providers} reportId={reportId} />
       </Suspense>
     </>
   );
-  if (wordpressFirst)
-    return (
-      <div className="cms-connect-wordpress">
-        {platform === "wordpress" && <p className="cms-note">This site runs on WordPress.</p>}
-        <div className="cms-connect">{wordpressCard}</div>
-        <details className="cms-other-cms">
-          <summary>Other CMS</summary>
-          <div className="cms-connect">{otherCards}</div>
-        </details>
-        {error && (
-          <p className="cms-note cms-error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
-    );
   return (
-    <div className="cms-connect">
-      {wordpressCard}
-      {otherCards}
+    <div className="cms-connect-wordpress">
+      {detected && <p className="cms-note">{`This site runs on ${PROVIDERS[detected]}.`}</p>}
+      <div className="cms-connect">{cards((provider) => provider === primary)}</div>
+      <details className="cms-other-cms">
+        <summary>Other CMS</summary>
+        <div className="cms-connect">{cards((provider) => provider !== primary)}</div>
+      </details>
       {error && (
         <p className="cms-note cms-error" role="alert">
           {error}

@@ -15,14 +15,14 @@ import { monitoringCheckoutErrorOutcome, monitoringCheckoutOutcome } from "../..
 import { usePricingPreview } from "../../hooks/usePricingPreview.js";
 import { FixKitIncludes } from "./FixKitPanel.jsx";
 import { beforeAfterText, formatDate } from "../../lib/format.js";
-import { proposalStatusLabel, checkoutMessage, statusLabel } from "../../lib/labels.js";
+import { proposalStatusLabel, checkoutHeading, checkoutMessage } from "../../lib/labels.js";
 import { queryKeys } from "../../lib/queries.js";
 import { loadRepairQueue, requestFixQuote, patchRepairProposalApproval } from "../../lib/requests.js";
 import Sentence from "../../components/Sentence.jsx";
 
 export function FixRequestStatusPanel({ fixRequest, checkoutReturned }) {
   const status = fixRequest?.status || (checkoutReturned ? "checkout_created" : "new");
-  const label = fixRequest?.statusLabel || statusLabel(status);
+  const label = checkoutHeading(status, checkoutReturned, fixRequest?.statusLabel);
   const message = checkoutMessage(status, checkoutReturned);
 
   return (

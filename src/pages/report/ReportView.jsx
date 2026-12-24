@@ -1333,7 +1333,6 @@ export function ReportView({
             </div>
 
             <div className="report-tab-panel" hidden={active !== "repair"} {...tabPanelProps("repair", newLook)}>
-              {newLook && fixesUnlocked && applyFixes}
               {report.repairProposals?.length > 0 &&
                 (report.repairSprint?.checkoutReady || report.repairSprint?.hasPaidRequest) && (
                   <RepairProposalPanel
@@ -1343,6 +1342,7 @@ export function ReportView({
                   />
                 )}
               <TeamRepairBoard report={report} />
+              {newLook && fixesUnlocked && applyFixes}
               {remediationBrief && (
                 <RemediationBriefPanel
                   proofHistory={!newLook}

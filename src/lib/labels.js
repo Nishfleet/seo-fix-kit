@@ -103,7 +103,7 @@ export function checkoutReturnNotice(
 
 export function checkoutMessage(status, checkoutReturned) {
   if (status === "paid")
-    return "Payment confirmed. Apply the fixes below. We re-check your site every 3 days and email you the before-and-after once they land.";
+    return "Payment confirmed. Every fix on this report is unlocked. We re-check your site every 3 days and email you the before-and-after once they land.";
   if (status === "in_progress") return "The repair pass is in progress. Delivery notes will appear here.";
   if (status === "delivered") return "Your repair pass is done. Open the delivery and rerun links below.";
   if (status === "payment_failed") return "Payment didn’t go through. You can open checkout again from this report.";
@@ -113,6 +113,16 @@ export function checkoutMessage(status, checkoutReturned) {
   if (status === "disputed") return "This payment is disputed and under review by support.";
   if (checkoutReturned) return "Back from checkout. Payment confirmation from Dodo Payments can take a minute.";
   return "Checkout wasn’t finished, so nothing has been charged.";
+}
+
+/** @param {string} status
+ * @param {boolean} checkoutReturned
+ * @param {string} [serverLabel]
+ * @returns {string} the Fix Pack panel's heading; a buyer just back from checkout is waiting on the payment, not unfinished
+ */
+export function checkoutHeading(status, checkoutReturned, serverLabel) {
+  if (checkoutReturned && ["new", "checkout_created"].includes(status)) return "Confirming payment";
+  return serverLabel || statusLabel(status);
 }
 
 export function statusLabel(status) {

@@ -174,3 +174,29 @@ for (const look of ["old", "new"]) {
     await expect.poll(() => auditUrl).toBe(`${site}/`);
   });
 }
+
+test("a site known to run another CMS shows that CMS first and folds the rest, WordPress included", async ({
+  page,
+  request
+}, testInfo) => {
+  const { email, site } = siteFor(testInfo, "cms-ghost");
+  await signIn(page, request, email);
+  const { id } = await (
+    await request.post("/__e2e/reports", {
+      data: {
+        ownerEmail: email,
+        reportUrl: `${site}/`,
+        pages: [{ url: `${site}/`, static: { generator: "Ghost 5.80" } }]
+      }
+    })
+  ).json();
+  await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id, siteUrl: `${site}/` } });
+  const panel = await openApplyFixes(page, id, "new");
+  await expect(panel.getByText("This site runs on Ghost.")).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Ghost" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Connect WordPress" })).toBeHidden();
+  await expect(panel.locator("details.cms-other-cms")).not.toHaveAttribute("open", "");
+  await panel.locator("details.cms-other-cms").getByText("Other CMS", { exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Connect WordPress" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Ghost" })).toHaveCount(1);
+});

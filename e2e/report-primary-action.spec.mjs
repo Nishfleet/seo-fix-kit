@@ -50,6 +50,9 @@ test("a report with the Fix Pack bought shows one primary button in each view, n
   await expect(page.locator(".team-repair-panel .issue-board-title").first()).toBeVisible();
   await expect(page.locator(".report-header"), "the report's header and download stay with the report").toHaveCount(0);
   await expect(page.locator("#report-panel-repair .cms-fix-panel")).toBeVisible();
+  const queueTop = (await page.locator(".team-repair-panel").first().boundingBox()).y;
+  const applyTop = (await page.locator("#report-panel-repair .cms-fix-panel").boundingBox()).y;
+  expect(queueTop, "the repair queue comes before applying the fixes").toBeLessThan(applyTop);
   await expect(page.locator("#report-panel-repair .assistant-panel")).toBeVisible();
   await expect(page.locator(".fix-kit-download"), "the view's own Download fix files is the only download").toHaveCount(
     0
