@@ -176,3 +176,37 @@ test("a site page's title names the host exactly, with no space after a dot, and
   expect(parts.length).toBeGreaterThan(1);
   expect(new Set(parts)).toEqual(new Set(["inline-block"]));
 });
+
+test("a site's score line in the new look marks each dated note, and a marker shows its note on focus", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signIn(page, request, testInfo, "site-note-markers");
+  for (const [score, daysAgo] of [
+    [40, 30],
+    [48, 20],
+    [55, 0]
+  ])
+    await request.post("/__e2e/reports", { data: { ownerEmail: email, score, daysAgo } });
+  const day = new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
+  const saved = await page.request.post("/api/sites/acme-widgets.example/notes", {
+    data: { day, text: "Launched the new homepage" }
+  });
+  expect(saved.status()).toBe(201);
+
+  await page.goto("/beta/sites/acme-widgets.example?look=new");
+  const chart = page.locator(".nl-chart");
+  await expect(chart.getByRole("slider", { name: "Score at each check" })).toBeVisible();
+  const marker = chart.getByRole("button", { name: /Launched the new homepage/ });
+  await expect(marker).toHaveAccessibleName(/^[A-Z][a-z]{2} \d{1,2}, \d{4}: Launched the new homepage$/);
+  await marker.focus();
+  await expect(marker).toBeFocused();
+  await expect(chart.getByRole("tooltip").filter({ hasText: "Launched the new homepage" })).toBeVisible();
+  const plot = await chart.getByRole("slider").boundingBox();
+  const mark = await marker.boundingBox();
+  const middle = (mark?.x || 0) + (mark?.width || 0) / 2;
+  expect(middle).toBeGreaterThan((plot?.x || 0) + (plot?.width || 0) * 0.55);
+  expect(middle).toBeLessThan((plot?.x || 0) + (plot?.width || 0) * 0.95);
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(page.viewportSize()?.width || 0);
+});

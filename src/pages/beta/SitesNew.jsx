@@ -409,7 +409,8 @@ function SitePageMap({ pages, previous, pagesNow, loading }) {
 }
 
 /** @param {{ progress: any, latestPath: string, report?: any, mapPages: any[], mapPrevious: any[] | null,
- *   loadingPages: boolean, notes: import("react").ReactNode, onRunAudit?: () => void }} props
+ *   loadingPages: boolean, notes: import("react").ReactNode, markers?: import("react").ReactNode,
+ *   onRunAudit?: () => void }} props
  * With a trend line the score card and Fix next sit side by side (flow columns, so the card fills beside a taller
  * Fix next). Before the third check the card is only figures and a line, so it and Fix next stack full width instead
  * of leaving a hole beside the short card. The page map always runs the full width under both.
@@ -422,6 +423,7 @@ export function SiteOverviewNew({
   mapPrevious,
   loadingPages,
   notes,
+  markers = null,
   onRunAudit
 }) {
   if (!progress) return <SiteNoAuditNew onRunAudit={onRunAudit} />;
@@ -455,7 +457,7 @@ export function SiteOverviewNew({
           {pages > 0 && <Figure label="Pages" value={count(pages)} />}
         </div>
         {trend ? (
-          <ScoreChart height={180} label="Score at each check" points={points} scale />
+          <ScoreChart height={180} label="Score at each check" overlay={markers} points={points} scale />
         ) : (
           <p className="nl-caption nl-trend-wait">{trendWait(points.length)}</p>
         )}

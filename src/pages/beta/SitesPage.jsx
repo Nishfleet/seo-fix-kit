@@ -55,6 +55,7 @@ const OpenaiAdsCard = lazy(() => import("./OpenaiAdsCard.jsx").then((module) => 
 const loadSparkNotes = () => import("./SparkNotes.jsx");
 const SparkNotes = lazy(loadSparkNotes);
 const SparkNotesList = lazy(() => loadSparkNotes().then((module) => ({ default: module.SparkNotesList })));
+const TrendNoteMarkers = lazy(() => loadSparkNotes().then((module) => ({ default: module.TrendNoteMarkers })));
 
 const TABS = [
   ["overview", "Overview"],
@@ -458,6 +459,13 @@ function SiteOverview({ entry, onRunAudit }) {
           loadingPages={latest.isLoading}
           onRunAudit={onRunAudit}
           report={latest.data}
+          markers={
+            progress?.notes?.length > 0 ? (
+              <Suspense fallback={null}>
+                <TrendNoteMarkers notes={progress.notes} points={points} step={0.04} />
+              </Suspense>
+            ) : null
+          }
           notes={
             progress?.notes?.length > 0 ? (
               <Suspense fallback={null}>
