@@ -5,13 +5,8 @@ const MAX_REDIRECTS = 10;
 const WEB_PORTS = ["", "80", "443", "8080", "8443"];
 const WEB_PORTS_TEXT = "80, 443, 8080 or 8443";
 
-/** @param {URL} url
- * @returns {string}
- */
-export function webPortError(url) {
-  return WEB_PORTS.includes(url.port)
-    ? ""
-    : `Use a website on a standard web port (${WEB_PORTS_TEXT}), not port ${url.port}.`;
+export function webPortError(port = "") {
+  return WEB_PORTS.includes(port) ? "" : `Use a website on a standard web port (${WEB_PORTS_TEXT}), not port ${port}.`;
 }
 
 /** @param {unknown} [input]
@@ -49,7 +44,7 @@ function httpUrlStatus(value = "", options = {}) {
   if (!options.allowPrivate && isPrivateHostname(url.hostname)) {
     return { ok: false, error: "Use a public website URL, not a private or local address." };
   }
-  const portError = options.allowPrivate ? "" : webPortError(url);
+  const portError = options.allowPrivate ? "" : webPortError(url.port);
   if (portError) return { ok: false, error: portError, port: url.port };
   return { ok: true, url: normalized };
 }

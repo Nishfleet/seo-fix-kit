@@ -121,7 +121,7 @@ export function validatePublicCheckUrl(input) {
   }
   const check = publicAuditUrlStatus(url);
   if (!check.ok) return { ok: false, error: check.error };
-  const portError = webPortError(new URL(url));
+  const portError = webPortError(new URL(url).port);
   if (portError) return { ok: false, error: portError };
   return { ok: true, url };
 }
