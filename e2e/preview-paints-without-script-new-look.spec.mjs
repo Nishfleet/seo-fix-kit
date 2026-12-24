@@ -13,7 +13,7 @@ const holdScript = async (page, pattern) => {
 test.describe("the preview paints from its HTML", () => {
   test.use({ allowFailedRequests: true });
 
-  test("the home preview shows today's page with scripts off", async ({ browser, baseURL }) => {
+  test("the home preview shows today's page with scripts off @old-look", async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
     await context.addCookies([{ name: "sfk_look", value: "new", url: baseURL }]);
     const page = await context.newPage();
@@ -23,7 +23,7 @@ test.describe("the preview paints from its HTML", () => {
     await context.close();
   });
 
-  test("the home preview falls back to today's page when the new home can't load", async ({ page }) => {
+  test("the home preview falls back to today's page when the new home can't load @old-look", async ({ page }) => {
     await page.route(/\/assets\/NewHomePage-[^/]*\.js$/, (route) =>
       route.fulfill({ status: 404, contentType: "text/javascript", body: "" })
     );
@@ -33,7 +33,9 @@ test.describe("the preview paints from its HTML", () => {
     await expect(page.locator(".nh")).toHaveCount(0);
   });
 
-  test("the home preview falls back to today's page soon after load when its app never starts", async ({ page }) => {
+  test("the home preview falls back to today's page soon after load when its app never starts @old-look", async ({
+    page
+  }) => {
     await page.route(/\/assets\/index-[^/]*\.js$/, (route) =>
       route.fulfill({ status: 200, contentType: "text/javascript", body: "export {};" })
     );

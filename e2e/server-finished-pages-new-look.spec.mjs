@@ -66,7 +66,7 @@ test.describe("pages the server finishes in the new look", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("createHmac");
   });
 
-  test("are sent as before without the preview", async ({ page }) => {
+  test("are sent as before without the preview @old-look", async ({ page }) => {
     await page.goto("/vs?look=old");
     await expect(page.locator("html")).not.toHaveAttribute("data-look", "new");
     await expect(page.locator("main table.view-compare")).toBeVisible();

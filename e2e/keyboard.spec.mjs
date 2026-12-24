@@ -8,7 +8,7 @@ async function signInOwner(page, request, testInfo) {
   return email;
 }
 
-test("Cmd+K jumps to a report, ? shows the shortcuts, and j, k and g move around a report", async ({
+test("Cmd+K jumps to a report, ? shows the shortcuts, and j, k and g move around a report @old-look", async ({
   page,
   request
 }, testInfo) => {

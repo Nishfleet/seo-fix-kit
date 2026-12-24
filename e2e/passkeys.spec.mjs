@@ -3,7 +3,7 @@ import { expect, finishSignIn, test, typeLikeAPerson, uniqueEmail } from "./fixt
 const PORT = Number(process.env.E2E_PORT || 4321);
 const HOST = `http://localhost:${PORT}`;
 
-test("an owner adds a passkey, signs in with it, then signs out everywhere", async ({
+test("an owner adds a passkey, signs in with it, then signs out everywhere @old-look", async ({
   page,
   request,
   isMobile

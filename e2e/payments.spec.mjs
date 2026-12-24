@@ -1,6 +1,9 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
-test("an owner buys a Fix Pack from a report and sees the payment confirmed", async ({ page, request }, testInfo) => {
+test("an owner buys a Fix Pack from a report and sees the payment confirmed @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "buyer");
   await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
@@ -42,7 +45,10 @@ test("an owner buys a Fix Pack from a report and sees the payment confirmed", as
   await expect(fixPacks.getByText("Payment confirmed").first()).toBeVisible();
 });
 
-test("a Fix Pack owner connects GitHub and gets the fixes as a pull request", async ({ page, request }, testInfo) => {
+test("a Fix Pack owner connects GitHub and gets the fixes as a pull request @old-look", async ({
+  page,
+  request
+}, testInfo) => {
   const email = uniqueEmail(testInfo, "github");
   await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
@@ -121,7 +127,7 @@ test("in the new look a Fix Pack owner connects GitHub from the Repair board and
   expect(pull.base).toBe("main");
 });
 
-test("in teaser mode a buyer sees a locked report, pays once, and gets every fix", async ({
+test("in teaser mode a buyer sees a locked report, pays once, and gets every fix @old-look", async ({
   page,
   request
 }, testInfo) => {
@@ -168,7 +174,7 @@ test("in teaser mode a buyer sees a locked report, pays once, and gets every fix
   await expect(page.getByRole("button", { name: /^Unlock (all \d+ fixes|the fix)$/ })).toHaveCount(0);
 });
 
-test("a Pro customer sees their plan payments in Billing and downloads a receipt", async ({
+test("a Pro customer sees their plan payments in Billing and downloads a receipt @old-look", async ({
   page,
   request
 }, testInfo) => {
