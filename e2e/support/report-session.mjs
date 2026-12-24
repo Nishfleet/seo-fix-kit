@@ -1,0 +1,56 @@
+import { expect, signInLinkFor, typeLikeAPerson, uniqueEmail } from "../fixtures.mjs";
+
+/**
+ * Signs a fresh account in through the new look and waits for Home.
+ * @param {import("@playwright/test").Page} page
+ * @param {import("@playwright/test").APIRequestContext} request
+ * @param {import("@playwright/test").TestInfo} testInfo
+ * @param {string} label
+ * @returns {Promise<string>} the account's email
+ */
+export async function signIn(page, request, testInfo, label) {
+  const email = uniqueEmail(testInfo, label);
+  await page.goto("/beta?look=new");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  return email;
+}
+
+/**
+ * Stores a report through the e2e server.
+ * @param {import("@playwright/test").APIRequestContext} request
+ * @param {object} data
+ * @returns {Promise<string>} the report id
+ */
+export async function seed(request, data) {
+  return (await (await request.post("/__e2e/reports", { data })).json()).id;
+}
+
+/**
+ * Signs in, stores the busy fixture report and opens it in the new look.
+ * @param {import("@playwright/test").Page} page
+ * @param {import("@playwright/test").APIRequestContext} request
+ * @param {import("@playwright/test").TestInfo} testInfo
+ * @param {string} label
+ * @returns {Promise<string>} the report id
+ */
+export async function busyReport(page, request, testInfo, label) {
+  const email = await signIn(page, request, testInfo, label);
+  const id = await seed(request, { ownerEmail: email, busy: true, reportUrl: "https://orbitbikes.example/" });
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await expect(page.locator(".rnl-bands .nl-map-key")).toBeVisible();
+  return id;
+}
+
+/**
+ * Picks an item from the report header's More actions menu.
+ * @param {import("@playwright/test").Page} page
+ * @param {string} item
+ */
+export async function reportMenu(page, item) {
+  await page.locator(".report-header").getByLabel("More actions").click();
+  await page.locator(".report-menu-panel").getByRole("button", { name: item, exact: true }).click();
+}
