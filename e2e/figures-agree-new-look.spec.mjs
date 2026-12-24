@@ -184,7 +184,7 @@ test("one problem shows the same points on Home's Fix next, the site page, the r
   }
 });
 
-test("before the third check the score card and Fix next sit side by side and end level, with no hole under the score card and no stretched rows", async ({
+test("before the third check Fix next takes the main column and the figures sit beside it as a rail, one a row, with no blank card", async ({
   page,
   request,
   isMobile
@@ -205,7 +205,8 @@ test("before the third check the score card and Fix next sit side by side and en
     page.evaluate(() => {
       const box = (element) => element?.getBoundingClientRect();
       const card = box(document.querySelector(".nl-site-notrend .nl-card"));
-      const fixes = box(document.querySelector(".nl-site-overview .nl-side .nl-card"));
+      const fixes = box(document.querySelector(".nl-site-fixes")?.closest(".nl-card"));
+      const figures = [...document.querySelectorAll(".nl-site-notrend .nl-figure")].map((figure) => box(figure));
       const content = document.querySelector(".nl-site-notrend .nl-card");
       const last = content?.lastElementChild ? box(content.lastElementChild) : null;
       const rows = [...document.querySelectorAll(".nl-site-fixes li")].map((row) => box(row).width);
@@ -216,7 +217,8 @@ test("before the third check the score card and Fix next sit side by side and en
             cardLeft: Math.round(card.left),
             fixesLeft: Math.round(fixes.left),
             cardSlack: Math.round(card.bottom - last.bottom),
-            hole: Math.round(fixes.bottom - card.bottom),
+            cardWidth: Math.round(card.width),
+            figureLefts: [...new Set(figures.map((figure) => Math.round(figure.left)))].length,
             widest: Math.round(Math.max(...rows)),
             viewport: window.innerWidth
           }
@@ -232,7 +234,7 @@ test("before the third check the score card and Fix next sit side by side and en
       await expect
         .poll(async () => {
           const shape = await geometry();
-          return shape && shape.fixesTop > shape.cardTop && shape.widest <= shape.viewport;
+          return shape && shape.fixesTop > shape.cardTop && shape.widest <= shape.viewport && shape.figureLefts > 1;
         })
         .toBe(true);
       continue;
@@ -243,10 +245,10 @@ test("before the third check the score card and Fix next sit side by side and en
           const shape = await geometry();
           if (!shape) return "not drawn";
           if (shape.cardTop !== shape.fixesTop) return `tops ${shape.cardTop} / ${shape.fixesTop}`;
-          if (shape.fixesLeft <= shape.cardLeft) return "Fix next is not beside the score card";
-          if (shape.widest > 360) return `rows ${shape.widest}px wide`;
-          if (shape.cardSlack > 32) return `score card ${shape.cardSlack}px of empty space under its content`;
-          if (Math.abs(shape.hole) > 1) return `the cards end ${shape.hole}px apart`;
+          if (shape.cardLeft <= shape.fixesLeft) return "the figures are not in the side column";
+          if (shape.cardWidth !== 360) return `the figures rail is ${shape.cardWidth}px wide`;
+          if (shape.figureLefts !== 1) return "the figures are not one a row";
+          if (shape.cardSlack > 32) return `the rail has ${shape.cardSlack}px of empty space under its content`;
           return "ok";
         },
         { message: `at ${width}px` }
