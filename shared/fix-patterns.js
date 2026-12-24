@@ -72,7 +72,7 @@ export function scoreFindingKey(finding) {
 }
 
 /** @description The name of the scoring method, stamped on every report as `scoringMethod`. */
-export const SCORING_METHOD = "deduped-template-penalty-v1";
+export const SCORING_METHOD = "deduped-template-penalty-v2";
 
 /** @param {(ScoredFinding | null | undefined)[]} findings
  * @returns {number}
@@ -88,9 +88,59 @@ export function scoreFromPenalty(penalty) {
   return Math.max(0, Math.min(100, Math.round(100 - Number(penalty.toFixed(2)))));
 }
 
+/** @typedef {{ critical?: number, warning?: number, notice?: number }} SeverityCounts
+ */
+
+/** @param {SeverityCounts} group
+ * @returns {number} what one problem costs before the severity totals are discounted: its first finding of each
+ * severity costs most, repeats a little more, up to that severity's cap for one problem
+ */
+export function groupPenalty(group) {
+  return (
+    severityPenalty(group.critical || 0, "critical") +
+    severityPenalty(group.warning || 0, "warning") +
+    severityPenalty(group.notice || 0, "notice")
+  );
+}
+
+/** @param {Iterable<SeverityCounts>} groups
+ * @returns {number} the points a report loses: every problem's penalty, added up by severity. Critical points count in
+ * full. Warning and notice points count in full up to one step (SEVERITY_STEPS), and each further step counts half as
+ * much as the step before, so all warnings together stay under twice their step and all notices under twice theirs.
+ * Every score, score gain and projection goes through this one function.
+ */
+export function totalPenalty(groups) {
+  const totals = { critical: 0, warning: 0, notice: 0 };
+  for (const group of groups) {
+    totals.critical += severityPenalty(group.critical || 0, "critical");
+    totals.warning += severityPenalty(group.warning || 0, "warning");
+    totals.notice += severityPenalty(group.notice || 0, "notice");
+  }
+  const penalty =
+    totals.critical +
+    diminishing(totals.warning, SEVERITY_STEPS.warning) +
+    diminishing(totals.notice, SEVERITY_STEPS.notice);
+  return Number(penalty.toFixed(2));
+}
+
+/** @param {number} points
+ * @param {number} step
+ * @returns {number} the points with each step after the first worth half the one before. Halving keeps every value an
+ * exact binary fraction, so the result is the same on every run and every JavaScript engine.
+ */
+export function diminishing(points, step) {
+  let total = 0;
+  let weight = 1;
+  for (let left = points; left > 0 && weight >= 1 / 2 ** 20; left -= step, weight /= 2) {
+    total += Math.min(step, left) * weight;
+  }
+  return total;
+}
+
 /** @param {(ScoredFinding | null | undefined)[]} findings
- * @returns {Map<string, { key: string, count: number, penalty: number }>} each score group's findings and penalty */
-function groupPenalties(findings) {
+ * @returns {Map<string, { key: string, critical: number, warning: number, notice: number }>} each score group's
+ * findings by severity */
+function scoreGroups(findings) {
   const groups = new Map();
   for (const finding of findings) {
     if (!finding || finding.severity === "good" || finding.advisory) continue;
@@ -101,45 +151,35 @@ function groupPenalties(findings) {
     if (finding.severity === "notice") group.notice += 1;
     groups.set(key, group);
   }
-  return new Map(
-    [...groups.values()].map((group) => [
-      group.key,
-      {
-        key: group.key,
-        count: group.critical + group.warning + group.notice,
-        penalty:
-          severityPenalty(group.critical, "critical") +
-          severityPenalty(group.warning, "warning") +
-          severityPenalty(group.notice, "notice")
-      }
-    ])
-  );
+  return groups;
 }
 
 /** @param {(ScoredFinding | null | undefined)[]} [findings]
  * @returns {{ method: string, penalty: number, repeated: { key: string, count: number, penalty: number }[] }}
  */
 export function scoreBreakdown(findings = []) {
-  let penalty = 0;
+  const groups = scoreGroups(findings);
   const repeated = [];
-  for (const group of groupPenalties(findings).values()) {
-    penalty += group.penalty;
-    if (group.count > 1)
-      repeated.push({ key: group.key, count: group.count, penalty: Number(group.penalty.toFixed(2)) });
+  for (const group of groups.values()) {
+    const count = group.critical + group.warning + group.notice;
+    if (count > 1) repeated.push({ key: group.key, count, penalty: Number(groupPenalty(group).toFixed(2)) });
   }
-
-  return { method: SCORING_METHOD, penalty: Number(penalty.toFixed(2)), repeated };
+  return { method: SCORING_METHOD, penalty: totalPenalty(groups.values()), repeated };
 }
 
 /** @param {(ScoredFinding | null | undefined)[]} [findings]
  * @returns {Map<string, number>} for each score group (scoreFindingKey), the points the score rises by once every
- * finding in it is fixed: the same sum scoreFindings makes, without that group.
+ * finding in it is fixed: the same total scoreFindings makes, without that group.
  */
 export function scoreGains(findings = []) {
-  const groups = groupPenalties(findings);
-  const total = [...groups.values()].reduce((sum, group) => sum + group.penalty, 0);
-  const score = scoreFromPenalty(total);
-  return new Map([...groups.values()].map((group) => [group.key, scoreFromPenalty(total - group.penalty) - score]));
+  const groups = scoreGroups(findings);
+  const score = scoreFromPenalty(totalPenalty(groups.values()));
+  return new Map(
+    [...groups.values()].map((group) => [
+      group.key,
+      scoreFromPenalty(totalPenalty([...groups.values()].filter((other) => other !== group))) - score
+    ])
+  );
 }
 
 /** @param {{ findings?: any[], servedError?: unknown } | null | undefined} report
@@ -167,6 +207,9 @@ export function problemPoints(report) {
     return gain > 0 ? gain : 0;
   };
 }
+
+/** @description How many warning or notice points count in full before each further batch counts half as much. */
+export const SEVERITY_STEPS = Object.freeze({ warning: 15, notice: 5 });
 
 const SEVERITY_PENALTIES = {
   critical: { first: 12, repeat: 4, cap: 28 },

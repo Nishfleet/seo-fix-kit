@@ -5,7 +5,7 @@ import { app } from "../worker/index.js";
 import { buildDemoReport } from "../server/demo-report.js";
 import { DEMO_SITE_ORIGIN, DEMO_SITE_PATHS, demoSiteFetch } from "../server/demo-site.js";
 import { DEMO_REPORT, demoReportMain, severityRule } from "../worker/routes/demo-report.js";
-import { scoreFromPenalty } from "../shared/fix-patterns.js";
+import { SEVERITY_STEPS, diminishing, scoreFromPenalty } from "../shared/fix-patterns.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ctx = { waitUntil() {}, passThroughOnException() {} };
@@ -40,8 +40,13 @@ test("the sample score adds up from the problems shown", () => {
   const { audit, rerun, site } = DEMO_REPORT;
   assert.equal(site.pages, DEMO_SITE_PATHS.length);
   assert.equal(audit.pages.length, site.pages);
-  const total = audit.issues.reduce((sum, issue) => sum + issue.penalty, 0);
-  assert.ok(Math.abs(total - audit.penalty) < 1e-9);
+  const bySeverity = { critical: 0, warning: 0, notice: 0 };
+  for (const issue of audit.issues) bySeverity[issue.severity] += issue.penalty;
+  const counted =
+    bySeverity.critical +
+    diminishing(bySeverity.warning, SEVERITY_STEPS.warning) +
+    diminishing(bySeverity.notice, SEVERITY_STEPS.notice);
+  assert.equal(Number(counted.toFixed(2)), audit.penalty);
   assert.equal(audit.score, scoreFromPenalty(audit.penalty));
   assert.ok(audit.score < rerun.score, "the rerun improves the score");
   assert.ok(audit.issues.some((issue) => issue.severity === "critical"));
