@@ -1,7 +1,11 @@
 import { discountCodesOn } from "../../shared/pricing-flags.js";
+
 import { hasFullReportAccess } from "../lib/plan-access.js";
+
 import { changeDodoPlan, matchingProductId, moneyLabel, previewDodoPlanChange } from "../lib/retention.js";
+
 import { proTrialDays, proTrialEligible, proTrialEndsAt, trialDaysLeft } from "../lib/pro-trial.js";
+
 import {
   dodoAdaptiveCurrencyFeesInclusive,
   dodoApiKey,
@@ -15,40 +19,32 @@ import {
   hasDodoCheckoutConfig,
   hasDodoMonitoringCheckoutConfig
 } from "../../shared/dodo.js";
+
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+
 import { json, jsonNoStore } from "../lib/http.js";
+
 import { monitoringAccessForOwner } from "../lib/offers.js";
+
 import {
   SHOPIFY_BILLING_PROVIDER,
   createShopifyOneTimeCharge,
   shopifyBilledConnection
 } from "../lib/shopify-billing.js";
+
 import { reportJsonForRow } from "../lib/report-data.js";
+
 import { checkQuotaSet } from "../lib/security.js";
+
 import { fixRequestResponse } from "../lib/serializers.js";
+
 import { OFFER_KEYS, repairSprintEligibilityFromProposals } from "../../shared/offers.js";
+
 import { hourWindow, isSafeReportId, isoSecondsFromNow, normalizeEmail, parseJson } from "../lib/text.js";
+
 import { body, flag, parseJsonBody, text, z } from "../lib/validation.js";
-import {
-  fetchDodoJson,
-  dodoProviderError,
-  safeDodoCheckoutUrl,
-  parseDodoPricingPreview,
-  dodoConfigMissing,
-  objectValue,
-  textValue,
-  numberOrNull,
-  normalizeCurrencyCode
-} from "./billing/dodo-client.js";
-import {
-  notifyPaymentSucceeded,
-  fixRequestNotificationRecipients,
-  notifyFixRequestStatus,
-  hasSentFixRequestNotification,
-  logFixRequestNotification,
-  logFixRequestEvent,
-  reportForNotification
-} from "./billing/fix-request-notifications.js";
+
+import { fetchDodoJson, dodoProviderError, safeDodoCheckoutUrl, dodoConfigMissing } from "./billing/dodo-client.js";
 import {
   FIX_PACK_OFFER,
   MONITORING_OFFER,
@@ -59,8 +55,6 @@ import {
   withCheckoutCountry,
   annualUnavailableResponse,
   REPAIR_SPRINT_OFFER,
-  FIX_PACK_DUE_DAYS,
-  FIX_PACK_NEXT_UPDATE_DAYS,
   PAID_LIKE_FIX_REQUEST_STATUSES,
   REBUY_BLOCKED_FIX_REQUEST_STATUSES,
   REPAIR_SPRINT_BLOCKED_FIX_REQUEST_STATUSES,
@@ -81,58 +75,28 @@ import {
   attachRepairSprintProposalsToFixRequest,
   repairSprintCheckoutErrorResponse,
   seedRepairProposalsForFixRequest,
-  fixRequestWithProposalSummary,
-  jsonForStorage,
-  billingPaymentResponse,
-  isAllowedAdminStatusTransition,
-  validateFinalReportForFixRequest
+  fixRequestWithProposalSummary
 } from "./billing/fix-requests.js";
 import {
   previewDodoFixPackPricing,
-  createDodoCheckout,
   createDodoFixPackCheckout,
   createDodoRepairSprintCheckout,
   createDodoMonitoringCheckout
 } from "./billing/dodo-checkout.js";
-import {
-  fixRequestById,
-  findFixRequestForPayment,
-  dodoPaymentIdentityStatus,
-  markDodoWebhookProcessed
-} from "./billing/payment-identity.js";
+import { fixRequestById } from "./billing/payment-identity.js";
 import {
   monitoringEntitlementSchemaStatus,
-  dodoSubscriptionIdentityStatus,
-  monitoringSubscriptionNextStatus,
   findPlanEntitlement,
   logOfferEntitlementEvent
 } from "./billing/plan-entitlements.js";
-import { isPartialRefund } from "./billing/payment-records.js";
 import {
   shopifyPlanPrice,
   shopifyReturnUrl,
   shopifyNonprofitDiscount,
   createShopifyPlanCharge,
-  shopifyOneTimePurchaseUpdated,
-  finishShopifyCharge,
-  endShopifyPlansForShop,
-  shopifySubscriptionUpdated,
-  createShopifyRepairSprintCharge,
-  settleUnpaidShopifyCharges
+  createShopifyRepairSprintCharge
 } from "./billing/shopify-charges.js";
 import {
-  handleDodoWebhook,
-  applyDodoEvent,
-  reserveDodoWebhookEvent,
-  processDodoPaymentWebhook,
-  processDodoSubscriptionWebhook
-} from "./billing/dodo-webhooks.js";
-import {
-  getPublicPlanPricing,
-  getFixPackPricingPreview,
-  getBillingSummary,
-  openBillingPortal,
-  billingPricingState,
   monitoringCheckoutContext,
   monitoringCheckoutTargetResponse,
   monitoringCheckoutErrorResponse
@@ -1175,70 +1139,11 @@ async function claimMonitoringCheckout(env, ownerEmail, targetHost, interval = "
 }
 
 export {
-  settleUnpaidShopifyCharges,
-  shopifyReturnUrl,
-  applyDodoEvent,
-  isPartialRefund,
-  AGENCY_OFFER,
-  openBillingPortal,
-  CHECKOUT_URL_TTL_HOURS,
-  FIX_PACK_DUE_DAYS,
-  FIX_PACK_NEXT_UPDATE_DAYS,
-  FIX_PACK_OFFER,
-  MONITORING_OFFER,
-  PAID_LIKE_FIX_REQUEST_STATUSES,
-  REBUY_BLOCKED_FIX_REQUEST_STATUSES,
-  billingPaymentResponse,
-  billingPricingState,
   checkoutQuotaResponse,
-  createDodoCheckout,
-  createDodoFixPackCheckout,
-  createDodoMonitoringCheckout,
-  dodoConfigMissing,
-  dodoPaymentIdentityStatus,
-  dodoSubscriptionIdentityStatus,
-  endShopifyPlansForShop,
-  shopifyOneTimePurchaseUpdated,
-  fetchDodoJson,
-  finishShopifyCharge,
-  findFixRequestForPayment,
-  findPlanEntitlement as findMonitoringEntitlement,
-  fixRequestNotificationRecipients,
-  getBillingSummary,
-  getFixPackPricingPreview,
-  getOrCreateFixRequest,
-  getPublicPlanPricing,
-  handleDodoWebhook,
-  hasSentFixRequestNotification,
-  isAllowedAdminStatusTransition,
-  jsonForStorage,
-  logFixRequestEvent,
-  logOfferEntitlementEvent,
-  logFixRequestNotification,
-  markDodoWebhookProcessed,
-  monitoringCheckoutContext,
-  monitoringEntitlementSchemaStatus,
-  monitoringSubscriptionNextStatus,
-  normalizeCurrencyCode,
-  notifyFixRequestStatus,
-  notifyPaymentSucceeded,
-  numberOrNull,
-  objectValue,
-  parseDodoPricingPreview,
-  previewDodoFixPackPricing,
-  processDodoPaymentWebhook,
-  processDodoSubscriptionWebhook,
-  reportForNotification,
   requestFixPack,
   requestAgencyCheckout,
   requestMonitoringCheckout,
-  requestRepairSprintCheckout,
-  reserveDodoWebhookEvent,
-  safeDodoCheckoutUrl,
-  seedRepairProposalsForFixRequest,
-  shopifySubscriptionUpdated,
-  textValue,
-  validateFinalReportForFixRequest
+  requestRepairSprintCheckout
 };
 
 function lockedRepairSummary(selectedRepair = null) {
