@@ -180,6 +180,84 @@ test("in the new look a row clicked while a drawer slides out opens that row's d
   await expect(page.locator("dialog.side-panel:not([data-closing]) h2")).not.toHaveText(first);
 });
 
+test("in the new look the problem drawer steps from its header with J, K and the arrows, like the client panel", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signedIn(page, request, testInfo, "drawer-step");
+  const id = await busyReport(request, email);
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await page.locator(".rnl-row .finding-row-button").first().click();
+  const drawer = page.locator("dialog.problem-panel");
+  const head = drawer.locator(".side-panel-head");
+  const title = head.locator("h2");
+  await expect(head.getByText(/^1 of \d+$/)).toBeVisible();
+  await expect(head.getByRole("button", { name: "Previous problem" })).toBeDisabled();
+  await expect(drawer.locator(".side-panel-foot")).toHaveCount(0);
+  const [next, close] = await Promise.all(
+    [head.getByRole("button", { name: "Next problem" }), head.getByRole("button", { name: "Close" })].map(
+      async (button) => (await button.boundingBox()).y
+    )
+  );
+  expect(Math.abs(next - close)).toBeLessThan(2);
+  const first = await title.innerText();
+  await page.keyboard.press("j");
+  await expect(head.getByText(/^2 of \d+$/)).toBeVisible();
+  await expect(title).not.toHaveText(first);
+  await page.keyboard.press("k");
+  await expect(head.getByText(/^1 of \d+$/)).toBeVisible();
+  await expect(title).toHaveText(first);
+  await page.keyboard.press("ArrowDown");
+  await expect(head.getByText(/^2 of \d+$/)).toBeVisible();
+  await head.getByRole("button", { name: "Previous problem" }).click();
+  await expect(title).toHaveText(first);
+});
+
+test("in the new look a drawer slides out on its own surface while only the scrim fades, with no focus ring", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signedIn(page, request, testInfo, "drawer-slide");
+  const id = await busyReport(request, email);
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await page.locator(".rnl-row .finding-row-button").first().click();
+  const drawer = page.locator("dialog.side-panel");
+  await expect(drawer).toBeVisible();
+  await page.addStyleTag({
+    content:
+      ':root[data-look="new"] .side-panel[open][data-closing], :root[data-look="new"] .side-panel-scrim { animation-duration: 3s !important; }'
+  });
+  await page.evaluate(() => {
+    const element = document.querySelector("dialog.side-panel");
+    window.drawerFrames = new Promise((resolve) => {
+      const frames = [];
+      const sample = () => {
+        if (!element.isConnected || frames.length > 600) return resolve(frames);
+        if (element.hasAttribute("data-closing")) {
+          const scrim = document.querySelector(".side-panel-scrim");
+          frames.push({
+            count: document.querySelectorAll("dialog.side-panel").length,
+            opacity: getComputedStyle(element).opacity,
+            moved: new window.DOMMatrix(getComputedStyle(element).transform).m41 > 0,
+            focusInside: element.contains(document.activeElement),
+            scrim: scrim ? Number(getComputedStyle(scrim).opacity) : null
+          });
+        }
+        window.requestAnimationFrame(sample);
+      };
+      window.requestAnimationFrame(sample);
+    });
+  });
+  await page.keyboard.press("Escape");
+  const frames = await page.evaluate(() => window.drawerFrames);
+  const moving = frames.filter((frame) => frame.moved);
+  expect(moving.length).toBeGreaterThan(0);
+  for (const frame of frames) expect(frame).toMatchObject({ count: 1, opacity: "1", focusInside: false });
+  expect(moving.some((frame) => frame.scrim > 0 && frame.scrim < 1)).toBe(true);
+  await expect(drawer).toHaveCount(0, { timeout: 7500 });
+  await expect(page.locator(".side-panel-scrim")).toHaveCount(0);
+});
+
 test("in the new look with reduced motion a drawer closes on Esc at once", async ({ page, request }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const email = await signedIn(page, request, testInfo, "drawer-still");

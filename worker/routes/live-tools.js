@@ -1,8 +1,17 @@
+import {
+  FOLLOW_UP_MAX_REDIRECTS,
+  LIVE_FETCH_TIMEOUT_MS,
+  LIVE_FETCH_UA,
+  PAGE_ACCEPT,
+  PAGE_BODY_MAX_BYTES,
+  PROBE_BODY_MAX_BYTES,
+  ROBOTS_TXT_MAX_CHARS,
+  SHOWN_CHAIN_MAX_REDIRECTS
+} from "../../shared/free-tools/live-config.js";
 import { LIVE_HEADERS, LIVE_TOOL_SLUGS } from "../../shared/free-tools/live-slugs.js";
 import { isBotWall, wallFingerprint, wallHelpAnchor, wallVendor } from "../../shared/bot-walls.js";
-import { lowerAscii, nextOpenTag, openTagPattern, stripTags } from "../../shared/html-scan.js";
+import { readPage } from "../../shared/read-page.js";
 import { AI_PROBE_AGENTS, firewallBlocked, probeDropped, probeRedirectedAway } from "../../shared/robots-access.js";
-import { describeSchemaProblem, structuredDataProblems } from "../../shared/site-audit-rules.js";
 import { fetchPublicUrl, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { cruxKey } from "../lib/crux-history.js";
 import { jsonNoStore } from "../lib/http.js";
@@ -13,147 +22,29 @@ import { recordToolOutcome } from "../lib/tool-outcomes.js";
 import { validatePublicCheckUrl } from "./public-check.js";
 
 export const LIVE_TOOL_LIMITS = { ipHour: 40, ipDay: 150, targetHour: 20, targetDay: 60 };
-const MAX_HTML_BYTES = 1_500_000;
-const TIMEOUT_MS = 12_000;
-const UA = "Mozilla/5.0 (compatible; SEOFixKitTools/1.0; +https://seofixkit.com/bot)";
+
+export { readPage };
 
 const Body = z.object({ url: z.string().max(2048), tool: z.enum(LIVE_TOOL_SLUGS) });
 
-const decode = (value = "") =>
-  value
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&");
-
-function attr(tag, name) {
-  const match = tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"));
-  return decode((match?.[1] ?? match?.[2] ?? match?.[3] ?? "").trim());
-}
-
-const typesOf = (node) =>
-  !node || typeof node !== "object"
-    ? []
-    : Array.isArray(node)
-      ? node.flatMap(typesOf)
-      : [
-          ...[node["@type"]].flat().filter(Boolean).map(String),
-          ...(Array.isArray(node["@graph"]) ? node["@graph"].flatMap(typesOf) : [])
-        ];
-
-const META_OR_LINK = openTagPattern("meta", "link");
-const SCRIPT = openTagPattern("script");
-const HEAD = openTagPattern("head");
-const HIDDEN_BLOCK = openTagPattern("script", "style", "noscript", "template");
-const LD_JSON_TYPE = /type\s*=\s*["']?application\/ld\+json/i;
-
-function metaAndLinkTags(head, lower) {
-  const tags = [];
-  let tag = nextOpenTag(META_OR_LINK, lower);
-  while (tag) {
-    const end = lower.indexOf(">", tag.at + 5);
-    if (end === -1) break;
-    tags.push(head.slice(tag.at, end + 1));
-    tag = nextOpenTag(META_OR_LINK, lower, end + 1);
-  }
-  return tags;
-}
-
-function titleText(head, lower) {
-  const at = lower.indexOf("<title");
-  const open = at === -1 ? -1 : lower.indexOf(">", at + 6);
-  const close = open === -1 ? -1 : lower.indexOf("</title>", open + 1);
-  return close === -1 ? "" : head.slice(open + 1, close);
-}
-
-function jsonLdTexts(html, lower, limit) {
-  const texts = [];
-  let tag = nextOpenTag(SCRIPT, lower);
-  while (tag && texts.length < limit) {
-    const open = lower.indexOf(">", tag.at + 7);
-    if (open === -1) break;
-    if (LD_JSON_TYPE.test(html.slice(tag.at + 7, open))) {
-      const close = lower.indexOf("</script>", open + 1);
-      if (close === -1) break;
-      texts.push(html.slice(open + 1, close));
-      tag = nextOpenTag(SCRIPT, lower, close + 9);
-    } else tag = nextOpenTag(SCRIPT, lower, open + 1);
-  }
-  return texts;
-}
-
-function withoutHead(html, lower) {
-  const tag = nextOpenTag(HEAD, lower);
-  const close = tag ? lower.indexOf("</head>", tag.at + 5) : -1;
-  return close === -1 ? html : `${html.slice(0, tag.at)} ${html.slice(close + 7)}`;
-}
-
-function withoutHiddenBlocks(html) {
-  const lower = lowerAscii(html);
-  const unclosed = new Set();
-  let out = "";
-  let from = 0;
-  let tag = nextOpenTag(HIDDEN_BLOCK, lower);
-  while (tag) {
-    const close = unclosed.has(tag.name) ? -1 : lower.indexOf(`</${tag.name}>`, tag.at + tag.name.length + 1);
-    if (close === -1) {
-      unclosed.add(tag.name);
-      tag = nextOpenTag(HIDDEN_BLOCK, lower, tag.at + 1);
-    } else {
-      out += `${html.slice(from, tag.at)} `;
-      from = close + tag.name.length + 3;
-      tag = nextOpenTag(HIDDEN_BLOCK, lower, from);
-    }
-  }
-  return out + html.slice(from);
-}
-
-export function readPage(html, baseUrl) {
-  const head = html.slice(0, 400_000);
-  const lowerHtml = lowerAscii(html);
-  const lowerHead = lowerHtml.slice(0, 400_000);
-  const tags = metaAndLinkTags(head, lowerHead);
-  const canonicals = tags.filter((tag) => /^<link/i.test(tag) && /\brel\s*=\s*["']?canonical\b/i.test(tag));
-  const resolve = (href) => {
-    try {
-      return new URL(href, baseUrl).href;
-    } catch {
-      return href;
-    }
-  };
-  const metaRobots = tags
-    .filter((tag) => /^<meta/i.test(tag) && /^(robots|googlebot)$/i.test(attr(tag, "name")))
-    .map((tag) => attr(tag, "content"))
-    .join(", ");
-  const jsonLd = jsonLdTexts(html, lowerHtml, 20).map((block) => {
-    const text = block.trim();
-    try {
-      return { text, types: typesOf(JSON.parse(text)) };
-    } catch {
-      return { text, types: [], invalid: true };
-    }
-  });
-  const problems = structuredDataProblems(jsonLd.filter((block) => !block.invalid).map((block) => block.text)).map(
-    (problem) => `${describeSchemaProblem(problem)} (see ${problem.doc}).`
+export function fetchAs(
+  fetcher,
+  url,
+  userAgent,
+  { maxRedirects = FOLLOW_UP_MAX_REDIRECTS, accept = PAGE_ACCEPT } = {}
+) {
+  return fetchPublicUrl(
+    fetcher,
+    url,
+    {
+      headers: accept ? { "user-agent": userAgent, accept } : { "user-agent": userAgent },
+      signal: AbortSignal.timeout(LIVE_FETCH_TIMEOUT_MS)
+    },
+    { maxRedirects, privateAddressResolver: (host) => resolvesToPrivateAddress(host, fetcher) }
   );
-  jsonLd.forEach((block, index) => {
-    if (block.invalid) problems.unshift(`JSON-LD block ${index + 1} is not valid JSON, so search engines ignore it.`);
-  });
-  const text = stripTags(withoutHiddenBlocks(withoutHead(html, lowerHtml))).replace(/&[a-z#0-9]+;/gi, " ");
-  return {
-    title: decode(titleText(head, lowerHead).trim()),
-    canonical: canonicals[0] ? resolve(attr(canonicals[0], "href")) : "",
-    canonicalCount: canonicals.length,
-    metaRobots,
-    rawWords: (text.match(/[\p{L}\p{N}]+/gu) || []).length,
-    jsonLd: jsonLd.map(({ text: blockText, types }) => ({ text: blockText.slice(0, 20_000), types })),
-    jsonLdProblems: problems,
-    microdata: /\sitemscope\b/i.test(html)
-  };
 }
 
-async function readBody(response, limit = MAX_HTML_BYTES) {
+async function readBody(response, limit = PAGE_BODY_MAX_BYTES) {
   const reader = response.body?.getReader();
   if (!reader) return "";
   const chunks = [];
@@ -178,17 +69,9 @@ async function readBody(response, limit = MAX_HTML_BYTES) {
 
 async function aiProbe(fetcher, url, { agent, userAgent }, baseline) {
   try {
-    const { response, finalUrl } = await fetchPublicUrl(
-      fetcher,
-      url,
-      {
-        headers: { "user-agent": userAgent, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" },
-        signal: AbortSignal.timeout(TIMEOUT_MS)
-      },
-      { maxRedirects: 5, privateAddressResolver: (host) => resolvesToPrivateAddress(host, fetcher) }
-    );
+    const { response, finalUrl } = await fetchAs(fetcher, url, userAgent);
     const headers = Object.fromEntries(response.headers.entries());
-    const body = /html/i.test(headers["content-type"] || "") ? await readBody(response, 20_000) : "";
+    const body = /html/i.test(headers["content-type"] || "") ? await readBody(response, PROBE_BODY_MAX_BYTES) : "";
     if (!body) await response.body?.cancel().catch(() => {});
     const probe = { status: response.status, headers, body, url: finalUrl };
     const blocked = firewallBlocked(baseline, probe);
@@ -236,17 +119,9 @@ export function aiFirewall(probes) {
 
 async function browserWall(fetcher, url) {
   try {
-    const { response, finalUrl } = await fetchPublicUrl(
-      fetcher,
-      url,
-      {
-        headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" },
-        signal: AbortSignal.timeout(TIMEOUT_MS)
-      },
-      { maxRedirects: 5, privateAddressResolver: (host) => resolvesToPrivateAddress(host, fetcher) }
-    );
+    const { response, finalUrl } = await fetchAs(fetcher, url, LIVE_FETCH_UA);
     const headers = Object.fromEntries(response.headers.entries());
-    const body = /html/i.test(headers["content-type"] || "") ? await readBody(response, 20_000) : "";
+    const body = /html/i.test(headers["content-type"] || "") ? await readBody(response, PROBE_BODY_MAX_BYTES) : "";
     if (!body) await response.body?.cancel().catch(() => {});
     const result = { status: response.status, headers, body, url: finalUrl };
     return isBotWall(result) ? wallFingerprint(result) : "";
@@ -279,14 +154,9 @@ export function wallFirewall(probes, plain, stricter) {
 
 async function robotsTxtFor(fetcher, url) {
   try {
-    const { response } = await fetchPublicUrl(
-      fetcher,
-      new URL("/robots.txt", url).href,
-      { headers: { "user-agent": UA }, signal: AbortSignal.timeout(TIMEOUT_MS) },
-      { maxRedirects: 5, privateAddressResolver: (host) => resolvesToPrivateAddress(host, fetcher) }
-    );
+    const { response } = await fetchAs(fetcher, new URL("/robots.txt", url).href, LIVE_FETCH_UA, { accept: "" });
     if (response.status !== 200) return "";
-    return (await readBody(response)).slice(0, 500_000);
+    return (await readBody(response)).slice(0, ROBOTS_TXT_MAX_CHARS);
   } catch {
     return "";
   }
@@ -310,7 +180,7 @@ async function cruxFor(env, fetcher, url) {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(TIMEOUT_MS)
+        signal: AbortSignal.timeout(LIVE_FETCH_TIMEOUT_MS)
       }
     ).catch(() => null);
     if (!response?.ok) continue;
@@ -322,15 +192,9 @@ async function cruxFor(env, fetcher, url) {
 }
 
 export async function inspectUrl(env, url, tool, fetcher = safeFetch) {
-  const { response, finalUrl, redirectChain } = await fetchPublicUrl(
-    fetcher,
-    url,
-    {
-      headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" },
-      signal: AbortSignal.timeout(TIMEOUT_MS)
-    },
-    { maxRedirects: 10, privateAddressResolver: (host) => resolvesToPrivateAddress(host, fetcher) }
-  );
+  const { response, finalUrl, redirectChain } = await fetchAs(fetcher, url, LIVE_FETCH_UA, {
+    maxRedirects: SHOWN_CHAIN_MAX_REDIRECTS
+  });
   const headers = Object.fromEntries(
     LIVE_HEADERS.map((name) => [name, response.headers.get(name)]).filter(([, value]) => value)
   );

@@ -93,6 +93,7 @@ test("new look Home, first check: neither column stretches into an empty block",
   await page.goto("/beta?look=new");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Your first check is done.");
   if (isMobile) return;
+  await expect(page.locator(".nl-cols-after .heard-about"), "the next section moves up beside Fix next").toBeVisible();
   const gaps = await page.evaluate(() =>
     [".nl-home .nl-home-focal", ".nl-home .nl-side > :last-child"].map((selector) => {
       const card = document.querySelector(selector);

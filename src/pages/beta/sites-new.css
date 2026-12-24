@@ -4,7 +4,12 @@
 }
 
 :root[data-look="new"] .nl-site-overview .crawl-map {
-  margin-top: 32px;
+  margin-top: 0;
+}
+
+/* The trend's notes sit with the chart, under it in the score card. */
+:root[data-look="new"] .nl-site-overview .nl-cols-main .spark-notes-details {
+  margin: 0;
 }
 
 :root[data-look="new"] .app-site .site-crumbs {
@@ -636,11 +641,8 @@
   }
 }
 
-/* A site with fewer than three checks: no empty chart box. The score card shrinks to its figures and one line
-   saying when the trend line starts, instead of stretching to the Fix next card's height. */
-:root[data-look="new"] .nl-cols-main > .nl-panel.nl-site-notrend {
-  flex: none;
-}
+/* A site with fewer than three checks: no empty chart box. The score card keeps to its figures and one line saying
+   when the trend line starts, and the page map moves up under it (the flow columns' next section). */
 
 :root[data-look="new"] .nl-site-notrend .nl-trend-wait {
   margin: 16px 0 0;

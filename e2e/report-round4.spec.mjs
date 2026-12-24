@@ -19,7 +19,7 @@ async function busyReport(page, request, testInfo, label) {
   const email = await signIn(page, request, testInfo, label);
   const id = await seed(request, { ownerEmail: email, busy: true, reportUrl: "https://orbitbikes.example/" });
   await page.goto(`/beta/reports/${id}?look=new`);
-  await expect(page.locator(".rnl-band-key")).toBeVisible();
+  await expect(page.locator(".rnl-bands .nl-map-key")).toBeVisible();
   return id;
 }
 
@@ -101,7 +101,9 @@ test("the report and site legends use the same keys and show Fixed only when a p
   request
 }, testInfo) => {
   await busyReport(page, request, testInfo, "r4-legend");
-  const keys = (await page.locator(".rnl-band-key > span:has(i)").allInnerTexts()).map((text) => text.trim());
+  const keys = (await page.locator(".rnl-bands .nl-map-key-list li").allInnerTexts()).map((text) =>
+    text.replace(/\s*[\d,]+$/, "").trim()
+  );
   expect(keys).toEqual(["Critical", "Warning", "Notices only", "No problems"]);
   const other = page.locator(".rnl-band-name", { hasText: /^Other$/ });
   const path = page.locator(".rnl-band-name", { hasText: /^\// }).first();
@@ -109,7 +111,7 @@ test("the report and site legends use the same keys and show Fixed only when a p
   if (await other.count()) expect(await font(other.first())).not.toBe(await font(path));
 
   await page.goto("/beta/sites/orbitbikes.example?look=new");
-  const legend = page.locator(".crawl-map-legend li");
+  const legend = page.locator(".crawl-map .nl-map-key-list li");
   await expect(legend.first()).toBeVisible();
   const siteKeys = (await legend.allInnerTexts()).map((text) => text.replace(/\s*[\d,]+$/, "").trim());
   const fixed = await page.locator(".crawl-map-squares .crawl-map-square.fixed").count();
@@ -118,7 +120,7 @@ test("the report and site legends use the same keys and show Fixed only when a p
       ? ["Critical", "Warning", "Notices only", "Fixed", "No problems"]
       : ["Critical", "Warning", "Notices only", "No problems"]
   );
-  await expect(page.locator(".crawl-map-legend")).not.toContainText(/Fixed\s+0\b/);
+  await expect(page.locator(".crawl-map .nl-map-key-list")).not.toContainText(/Fixed\s+0\b/);
 });
 
 test("the Fixed tab's empty state starts at the left like the other empty states", async ({
@@ -601,6 +603,7 @@ test("the problem drawer speaks of one page when the problem is on one page", as
   await expect(drawer.locator(".finding-fix")).toContainText("the live URL of the page.");
   await expect(drawer).not.toContainText(/these pages|each page/);
   await drawer.getByRole("button", { name: "Close" }).click();
+  await expect(drawer).toBeHidden();
   await page.locator(".rnl-row .finding-row-button", { hasText: "Hreflang" }).click();
   await expect(drawer.locator(".finding-why")).toContainText("instead of these pages.");
   await expect(drawer.locator(".finding-fix")).toContainText("the live URL of each page.");

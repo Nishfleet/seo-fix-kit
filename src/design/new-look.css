@@ -942,6 +942,64 @@
   flex: 1;
 }
 
+/* Flow columns (Home, a site's overview): no hole under a short left card. The left column fills to the side
+   column's height (its last card grows), while the side keeps its own height, so a short Fix next never stretches
+   into an empty block. With a next section (after), that section moves up under the main cards instead, so
+   neither column's card stretches. */
+@media (min-width: 1101px) {
+  :root[data-look="new"] .nl-cols-flow {
+    align-items: start;
+  }
+
+  :root[data-look="new"] .nl-cols-flow > .nl-cols-main {
+    align-self: stretch;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  :root[data-look="new"] .nl-cols-flow > .nl-side {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  :root[data-look="new"] .nl-cols-flow:has(> .nl-cols-after:not(:empty)) {
+    grid-template-rows: auto 1fr;
+  }
+
+  :root[data-look="new"] .nl-cols-flow:has(> .nl-cols-after:not(:empty)) > .nl-cols-main {
+    align-self: start;
+  }
+
+  :root[data-look="new"] .nl-cols-flow:has(> .nl-cols-after:not(:empty)) > .nl-side {
+    grid-row: 1 / span 2;
+  }
+
+  :root[data-look="new"] .nl-cols-flow > .nl-cols-after {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+:root[data-look="new"] .nl-cols-after {
+  align-content: start;
+  align-self: start;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-cols-after:empty {
+  display: none;
+}
+
+:root[data-look="new"] .nl-cols-after > .nl-section-head {
+  margin: 24px 0 0;
+}
+
+:root[data-look="new"] .nl-cols-after > .nl-section-head:first-child {
+  margin-top: 0;
+}
+
 @media (max-width: 1100px) {
   :root[data-look="new"] .nl-cols {
     grid-template-columns: minmax(0, 1fr);
@@ -1219,13 +1277,29 @@
   padding: 0;
 }
 
+/* The name takes the free width; the middle column is only as wide as what it draws: page squares share the row
+   with the name (2 : 1), a sparkline gets a fixed 96 (its column label fits), and with neither it is empty. The
+   figures keep their natural width (--band-figures, set per screen). */
+:root[data-look="new"] .nl-bands {
+  --band-figures: minmax(96px, auto);
+  --band-visual: 0px;
+}
+
+:root[data-look="new"] .nl-bands:has(.nl-band-row > .nl-trend) {
+  --band-visual: 96px;
+}
+
+:root[data-look="new"] .nl-bands:has(.nl-band-row > .nl-band) {
+  --band-visual: minmax(0, 2fr);
+}
+
 :root[data-look="new"] .nl-band-row {
   align-items: center;
   border-radius: 6px;
   color: var(--ink);
   display: grid;
   gap: 16px;
-  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) minmax(96px, auto);
+  grid-template-columns: minmax(120px, 1fr) var(--band-visual) var(--band-figures);
   min-height: 40px;
   padding: 6px 8px;
   text-decoration: none;
@@ -1679,7 +1753,8 @@
 :root[data-look="new"] .crawl-map-head {
   align-items: baseline;
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   justify-content: space-between;
 }
 
@@ -1752,26 +1827,59 @@
   background: var(--square-fixed);
 }
 
-:root[data-look="new"] .crawl-map-legend {
-  color: var(--ink-soft);
+/* One page-map key everywhere (the report's section squares and the page map on the site page and the report's
+   Pages tab): inline at the right of the heading, the scale first, then each state's square, name and count. */
+:root[data-look="new"] .nl-map-key {
+  align-items: baseline;
+  color: var(--ink-3);
   display: flex;
   flex-wrap: wrap;
-  font-size: 13px;
-  gap: 8px 20px;
+  font-size: 12px;
+  gap: 4px 12px;
+}
+
+:root[data-look="new"] .nl-map-key-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-:root[data-look="new"] .crawl-map-legend li {
+:root[data-look="new"] .nl-map-key-list li {
   align-items: center;
   display: inline-flex;
   gap: 6px;
 }
 
-:root[data-look="new"] .crawl-map-count {
-  color: var(--ink-muted);
+:root[data-look="new"] .nl-map-key-count {
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
+}
+
+:root[data-look="new"] .nl-map-key i {
+  background: var(--square-fine);
+  border-radius: 1.5px;
+  display: inline-block;
+  height: 8px;
+  width: 8px;
+}
+
+:root[data-look="new"] .nl-map-key i[data-tone="critical"] {
+  background: var(--square-critical);
+}
+
+:root[data-look="new"] .nl-map-key i[data-tone="warning"] {
+  background: var(--square-warning);
+}
+
+:root[data-look="new"] .nl-map-key i[data-tone="notice"] {
+  background: var(--square-notice);
+}
+
+:root[data-look="new"] .nl-map-key i[data-tone="fixed"] {
+  background: var(--square-fixed);
 }
 
 :root[data-look="new"] .crawl-map-squares {
@@ -2666,13 +2774,6 @@
 
 :root[data-look="new"] .app-shell [data-opened-by="pointer"] :is(a, button):focus {
   background: var(--surface-well);
-}
-
-/* The page map names its scale in a caption just above its key (not a key entry), like the report's "N pages a square". */
-:root[data-look="new"] .crawl-map > .crawl-map-scale {
-  color: var(--ink-3);
-  font-size: 13px;
-  margin: 0 0 -6px;
 }
 
 /* Loading shapes. The report draws its title, the score and areas cards, the tab row and table rows; Billing draws
