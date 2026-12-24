@@ -1840,6 +1840,65 @@ JS;
 		return isset($_GET['markdown']); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a read-only view of a published post.
 	}
 
+	// The home page when it lists the latest posts: it has no post of its own, so its Markdown is an index of the public posts and pages.
+	private static function is_posts_home() {
+		return is_front_page() && is_home();
+	}
+
+	private static function page_markdown_url() {
+		if (self::is_posts_home()) {
+			return add_query_arg('markdown', '1', home_url('/'));
+		}
+		return is_singular() ? self::markdown_url(get_queried_object_id()) : '';
+	}
+
+	private static function plain($html) {
+		return trim(preg_replace('/\s+/', ' ', html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES, 'UTF-8')));
+	}
+
+	private static function markdown_line($post) {
+		$excerpt = trim(preg_replace('/\s*\[(?:&hellip;|…|\.\.\.)\]\s*$/u', '…', self::plain(get_the_excerpt($post))));
+		$line = '- [' . self::plain(get_the_title($post)) . '](' . esc_url_raw(get_permalink($post)) . ')';
+		return '' === $excerpt ? $line : $line . ': ' . $excerpt;
+	}
+
+	private static function home_markdown() {
+		$query = array(
+			'post_status' => 'publish',
+			'has_password' => false,
+			'orderby' => 'date',
+			'order' => 'DESC',
+			'suppress_filters' => false,
+		);
+		$posts = get_posts(array_merge($query, array('post_type' => 'post', 'numberposts' => 20)));
+		$pages = get_posts(array_merge($query, array('post_type' => 'page', 'numberposts' => 50, 'orderby' => 'menu_order title', 'order' => 'ASC')));
+		$markdown = '# ' . self::plain(get_bloginfo('name')) . "\n";
+		$tagline = self::plain(get_bloginfo('description'));
+		if ('' !== $tagline) {
+			$markdown .= "\n" . $tagline . "\n";
+		}
+		if ($posts) {
+			$markdown .= "\n## Latest posts\n\n" . implode("\n", array_map(array(__CLASS__, 'markdown_line'), $posts)) . "\n";
+		}
+		if ($pages) {
+			$markdown .= "\n## Pages\n\n" . implode("\n", array_map(array(__CLASS__, 'markdown_line'), $pages)) . "\n";
+		}
+		return $markdown;
+	}
+
+	private static function send_markdown($markdown, $canonical) {
+		status_header(200);
+		header('Content-Type: text/markdown; charset=utf-8');
+		header('Link: <' . esc_url_raw($canonical) . '>; rel="canonical"', false);
+		header('X-Robots-Tag: noindex');
+		header('X-Markdown-Tokens: ' . (int) ceil(strlen($markdown) / 4));
+		if ('' !== self::content_signal()) {
+			header('Content-Signal: ' . self::content_signal());
+		}
+		echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain Markdown body, tags stripped above.
+		exit;
+	}
+
 	private static function markdown_url($id) {
 		$post = get_post($id);
 		if (!$post || 'publish' !== get_post_status($post) || post_password_required($post)) {
@@ -1871,7 +1930,7 @@ JS;
 		if ('' !== $signal) {
 			header('Content-Signal: ' . $signal);
 		}
-		$markdown = is_singular() && !self::wants_markdown() ? self::markdown_url(get_queried_object_id()) : '';
+		$markdown = self::wants_markdown() ? '' : self::page_markdown_url();
 		if ('' !== $markdown) {
 			header('Link: <' . esc_url_raw($markdown) . '>; rel="alternate"; type="text/markdown"', false);
 		}
@@ -1885,7 +1944,13 @@ JS;
 
 	// Serve a post or page as Markdown at its own URL (?markdown=1), named by the Link header and the head tag.
 	public static function markdown() {
-		if (!self::wants_markdown() || !is_singular()) {
+		if (!self::wants_markdown()) {
+			return;
+		}
+		if (self::is_posts_home()) {
+			self::send_markdown(self::home_markdown(), home_url('/'));
+		}
+		if (!is_singular()) {
 			return;
 		}
 		$post = get_queried_object();
@@ -1905,20 +1970,13 @@ JS;
 		$html = preg_replace('#</?(p|div|ul|ol|br|tr|table|blockquote|section)\b[^>]*>#i', "\n", $html);
 		$text = html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES, 'UTF-8');
 		$text = trim(preg_replace("/\n{3,}/", "\n\n", preg_replace('/[ \t]+/', ' ', $text)));
-		$markdown = '# ' . get_the_title($post) . "\n\n" . $text . "\n";
-		status_header(200);
-		header('Content-Type: text/markdown; charset=utf-8');
-		header('Link: <' . esc_url_raw(get_permalink($post)) . '>; rel="canonical"', false);
-		header('X-Robots-Tag: noindex');
-		header('X-Markdown-Tokens: ' . (int) ceil(strlen($markdown) / 4));
-		if ('' !== self::content_signal()) {
-			header('Content-Signal: ' . self::content_signal());
-		}
-		echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain Markdown body, tags stripped above.
-		exit;
+		self::send_markdown('# ' . get_the_title($post) . "\n\n" . $text . "\n", get_permalink($post));
 	}
 
 	public static function head() {
+		if (self::is_posts_home()) {
+			echo '<link rel="alternate" type="text/markdown" href="' . esc_url(self::page_markdown_url()) . '" />' . "\n";
+		}
 		if (!is_singular() && !is_front_page()) {
 			return;
 		}
@@ -2040,6 +2098,7 @@ Only your home page address, and only when you press the button. See External se
 * Fix: when SEO Fix Kit can't be reached, you see "SEO Fix Kit didn't answer. Try again in a minute." instead of a technical error.
 * Fix: the content score sidebar is split into sections, shows when it is scoring, lets you remove your API key, and explains what to try when something fails.
 * Fix: the Markdown copy for AI agents now has its own address (?markdown=1), linked from each page, so a page cache or CDN can never show it to visitors instead of the page.
+* New: when your home page lists your latest posts, AI agents get a Markdown index of your public posts and pages at the home page's ?markdown=1.
 * Readme: tested up to WordPress 7.2, names The SEO Framework among the supported SEO plugins, and lists each external service once.
 
 = 1.13.0 =
