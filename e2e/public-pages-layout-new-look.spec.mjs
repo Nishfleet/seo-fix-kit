@@ -84,9 +84,11 @@ test("a link to the home sign-up form never scrolls to the old page's form befor
 });
 
 test("every line of the home crawl demo keeps readable contrast through its whole loop", async ({ page }) => {
+  await page.clock.install();
   await page.goto("/?look=new");
   const demo = page.locator(".nh .crawl-demo");
   await demo.scrollIntoViewIfNeeded();
+  await page.clock.pauseAt(Date.now() + 5_000);
   const lowContrast = () =>
     demo.evaluate((root) => {
       const rgba = (value) => {
@@ -134,12 +136,10 @@ test("every line of the home crawl demo keeps readable contrast through its whol
       }
       return failing;
     });
-  for (const [stage, step] of [
-    ["open", 200],
-    ["shipped", 1600],
-    ["done", 2700]
-  ]) {
-    await page.clock.runFor(step);
+  for (const stage of ["open", "shipped", "done"]) {
+    for (let ran = 0; ran < 9_400 && (await demo.getAttribute("data-stage")) !== stage; ran += 100) {
+      await page.clock.runFor(100);
+    }
     await expect(demo).toHaveAttribute("data-stage", stage);
     await page.waitForTimeout(900);
     expect(await lowContrast(), stage).toEqual([]);
