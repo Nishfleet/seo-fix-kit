@@ -292,6 +292,7 @@ const requestMonitoringCheckout = lazy(load_billing, "requestMonitoringCheckout"
 const requestRepairSprintCheckout = lazy(load_billing, "requestRepairSprintCheckout");
 const load_answer_model_compare = () => import("./routes/answer-model-compare.js");
 const compareModelsAdmin = lazy(load_answer_model_compare, "compareModelsAdmin");
+const checkFixPackPayment = lazy(() => import("./lib/payment-reconcile.js"), "checkFixPackPayment");
 const load_admin = () => import("./routes/admin.js");
 const admin = {
   createAdminBetaSession: lazy(load_admin, "createAdminBetaSession"),
@@ -1429,6 +1430,7 @@ app.post("/api/outreach/do-not-contact", route(doNotContact.addToDoNotContact));
 app.delete("/api/outreach/do-not-contact/:entry", route(doNotContact.removeFromDoNotContact));
 
 app.post("/api/beta/fix-request", route(requestFixPack));
+app.post("/api/beta/fix-request/check-payment", route(checkFixPackPayment));
 app.post("/api/beta/monitoring-checkout", route(requestMonitoringCheckout));
 app.post("/api/beta/agency-checkout", route(requestAgencyCheckout));
 app.post("/api/beta/repair-sprint-checkout", route(requestRepairSprintCheckout));

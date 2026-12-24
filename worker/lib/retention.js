@@ -218,7 +218,7 @@ export function addMonths(iso, months) {
   return date.toISOString();
 }
 
-async function dodoCall(env, path, { method = "GET", body, fetchImpl = safeFetch } = {}) {
+export async function dodoCall(env, path, { method = "GET", body, fetchImpl = safeFetch } = {}) {
   const response = await fetchImpl(`${dodoBaseUrl(env)}${path}`, {
     method,
     headers: {

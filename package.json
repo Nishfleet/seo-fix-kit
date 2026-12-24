@@ -22,6 +22,7 @@
     "test": "node --import ./test/cloudflare-workers-hooks.mjs --test --test-concurrency=8 --test-reporter=spec \"**/*.test.{js,mjs}\"",
     "page-facts-snapshot": "node --import ./test/cloudflare-workers-hooks.mjs test/support/write-page-facts-snapshot.mjs && prettier --write test/fixtures/page-facts.json",
     "test:budget": "node --test test/build-budget.mjs",
+    "audit-snapshot": "node --import ./test/cloudflare-workers-hooks.mjs test/support/write-audit-snapshot.mjs && prettier --write test/fixtures/audit-results.json",
     "bench:accuracy": "node --import ./test/cloudflare-workers-hooks.mjs test/support/bench-accuracy.mjs",
     "bench:fixes": "node --import ./test/cloudflare-workers-hooks.mjs test/fix-eval/run.mjs",
     "check": "npm test && npm run build && npm run test:budget",

@@ -188,6 +188,16 @@ function aiEngineLines(engines = []) {
 /** @param {{ failed24h?: number, retrying?: number }} counts lifecycle, activation and feedback emails */
 const customerEmailsLine = ({ failed24h = 0, retrying = 0 }) =>
   `${failed24h} failed in 24h, ${retrying} waiting to retry`;
+/** @param {{ unlocked24h?: number, rejectedWebhooks24h?: number, failing?: number, apiReady?: boolean, waiting?: number }} checks */
+function paymentCheckLine(checks) {
+  const parts = [
+    `${checks.unlocked24h || 0} unlocked by reconciliation`,
+    `${checks.rejectedWebhooks24h || 0} webhooks rejected`,
+    `${checks.failing || 0} checks failing`
+  ];
+  if (checks.apiReady === false && checks.waiting) parts.push(`${checks.waiting} waiting on the Dodo API key`);
+  return `${parts.join(", ")} in 24h`;
+}
 
 export function buildOpsDigestEmail({ appOrigin, snapshot }) {
   const failingEngines = (snapshot.aiEngines || []).filter((engine) => engine.failing).length;
@@ -209,6 +219,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
     `Delivered today: ${snapshot.deliveredToday}`,
     `Overdue: ${snapshot.overdue}`,
     `Webhook errors: ${snapshot.webhookErrors}`,
+    snapshot.paymentReconcile ? `Payment checks: ${paymentCheckLine(snapshot.paymentReconcile)}` : "",
     `Email errors: ${snapshot.emailErrors}`,
     `Audits: ${snapshot.runningJobs ?? 0} running, ${snapshot.queuedJobs ?? 0} queued, ${snapshot.failedJobs24h ?? 0} failed in 24h`,
     `Monitors overdue: ${snapshot.overdueSchedules ?? 0}`,
@@ -238,6 +249,7 @@ export function buildOpsDigestEmail({ appOrigin, snapshot }) {
       ["Delivered today", String(snapshot.deliveredToday)],
       ["Overdue", String(snapshot.overdue)],
       ["Webhook errors", String(snapshot.webhookErrors)],
+      ...(snapshot.paymentReconcile ? [["Payment checks", paymentCheckLine(snapshot.paymentReconcile)]] : []),
       ["Email errors", String(snapshot.emailErrors)],
       [
         "Audits",

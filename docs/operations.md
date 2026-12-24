@@ -66,7 +66,16 @@ incidents" afterwards.
    `webhook-errors` alert, the "Dodo webhook unlocks within 5 minutes" SLO
    burn alert.
 2. Contain: nothing to switch off. Checkout fails closed (no payment, no
-   unlock); paid-but-locked buyers are the risk.
+   unlock); paid-but-locked buyers are the risk. Payment reconciliation
+   (`worker/lib/payment-reconcile.js`) covers lost webhooks: every 15 minutes
+   it asks Dodo about checkouts open for 10 minutes to 48 hours, and the
+   checkout return page asks at once. A confirmed payment goes through the
+   webhook's own fulfilment path under the ledger id `reconcile:<payment_id>`.
+   The `payment-reconciled` alert means an order was unlocked this way; the
+   `webhook-rejected` alert means 3 or more webhooks failed their signature
+   in an hour (check `DODO_SEOFIXKIT_WEBHOOK_SECRET`; counts by reason are in
+   `dodo_webhook_rejections`). The "finish your checkout" email is held for
+   any order that reconciliation has not found unpaid in the last 90 minutes.
 3. When Dodo recovers: Dodo dashboard, Webhooks, resend every failed event
    from the window. Then
    `SELECT webhook_id, status, error FROM dodo_webhook_events WHERE status NOT IN ('processed', 'ignored') ORDER BY first_received_at DESC LIMIT 50`

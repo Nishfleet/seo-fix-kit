@@ -1,3 +1,4 @@
+import { clearConnectionBroken, markConnectionBroken } from "./connection-alerts.js";
 import { aiAssistantOf } from "../../shared/ai-assistants.js";
 import { paidDataCovers } from "./spend-budget.js";
 import { hostKey } from "../../shared/search-data.js";
@@ -559,6 +560,7 @@ export async function listAnalyticsSources(env, ownerEmail) {
 
 export async function saveAnalyticsSource(env, ownerEmail, host, provider, config) {
   const key = hostKey(host);
+  await clearConnectionBroken(env, ownerEmail, "analytics", key);
   const label = sourceLabel(provider, config);
   await env.WAITLIST_DB.prepare(
     `INSERT INTO analytics_sources (owner_email, target_host, provider, config_sealed, label, created_at) VALUES (?, ?,
@@ -578,6 +580,7 @@ export async function saveAnalyticsSource(env, ownerEmail, host, provider, confi
 }
 
 export async function deleteAnalyticsSource(env, ownerEmail, host) {
+  await clearConnectionBroken(env, ownerEmail, "analytics", hostKey(host));
   const result = await env.WAITLIST_DB.prepare(
     `DELETE FROM analytics_sources WHERE owner_email = ? AND target_host = ?`
   )
@@ -597,10 +600,12 @@ export async function trafficSourceForAudit(env, { ownerEmail, host, accessMode,
   if (!row || !ANALYTICS_SOURCES[row.provider]) return null;
   if (!(await paidDataCovers(env, ownerEmail, { accessMode }, { host: key }))) return null;
   const label = ANALYTICS_SOURCES[row.provider].label;
+  const broken = (reason) => markConnectionBroken(env, ownerEmail, "analytics", key, { label, reason, site: key });
   let config;
   try {
     config = await openJson(env, row.config_sealed, sealContext(ownerEmail, key));
   } catch {
+    await broken("The saved key can no longer be read.");
     return {
       provider: row.provider,
       label,
@@ -609,9 +614,12 @@ export async function trafficSourceForAudit(env, { ownerEmail, host, accessMode,
     };
   }
   try {
-    return { provider: row.provider, label, traffic: await fetchSourceTraffic(row.provider, config, range, options) };
+    const traffic = await fetchSourceTraffic(row.provider, config, range, options);
+    await clearConnectionBroken(env, ownerEmail, "analytics", key);
+    return { provider: row.provider, label, traffic };
   } catch (error) {
     const message = error instanceof AnalyticsSourceError ? error.message : `${label} did not answer.`;
+    if (error instanceof AnalyticsSourceError && [401, 403].includes(error.status)) await broken(message);
     return { provider: row.provider, label, traffic: null, warning: `${label} data could not be read: ${message}` };
   }
 }
