@@ -78,6 +78,7 @@ export const TEAM_ROUTE_GROUPS = [
     /^\/api\/audit(\/|$)/,
     /^\/api\/ai-visibility(\/|$)/,
     /^\/api\/large-crawls(\/|$)/,
+    /^\/api\/search\/pages$/,
     /^\/api\/agency\/(clients|intake-links|intake|leads|proposals|prospects)(\/|$)/,
     /^\/api\/outreach\/(do-not-contact|templates)(\/|$)/,
     /^\/api\/(badges|report-shares)\/[^/]+$/,

@@ -739,6 +739,8 @@ const aiSearchPerformance = {
   apiPostAiSearchPerformance: lazy(load_ai_search_performance, "apiPostAiSearchPerformance"),
   apiDeleteAiSearchPerformance: lazy(load_ai_search_performance, "apiDeleteAiSearchPerformance")
 };
+const load_page_search = () => import("./routes/page-search.js");
+const pageSearch = { searchPages: lazy(load_page_search, "searchPages") };
 const load_site_notes = () => import("./routes/site-notes.js");
 const siteNotes = {
   getSiteNotes: lazy(load_site_notes, "getSiteNotes"),
@@ -1377,6 +1379,7 @@ app.put("/api/account/ip-allowlist", route(ipAllowlist.saveIpAllowlist));
 app.get("/api/account/team-sign-in", route(workspaceSecurity.getTeamSignIn));
 app.put("/api/account/team-sign-in", route(workspaceSecurity.saveTeamSignIn));
 app.post("/api/account/team-sign-in/passkeys/:id", route(workspaceSecurity.decideHeldPasskey));
+app.get("/api/search/pages", route(pageSearch.searchPages));
 app.get("/api/sites", route(access.listSiteClaims));
 app.post("/api/sites/claim", route(access.createSiteClaim));
 app.post("/api/sites/claim-bulk", route(access.createSiteClaimsBulk));
