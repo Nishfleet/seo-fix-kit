@@ -1,3 +1,11 @@
+/** @param {string} lang
+ * @param {string} one
+ * @param {string} other
+ * @returns {(vars: { points: number | string }) => string} a score gain such as "+1 point" or "+5 points"
+ */
+const gain = (lang, one, other) => (vars) =>
+  `+${vars.points} ${new Intl.PluralRules(lang).select(Number(vars.points)) === "one" ? one : other}`;
+
 export const PAGE_EN = {
   ogReportTitle: "SEO audit report for {host}",
   ogReportDescription: "Score {score}/100 · checked {date}",
@@ -13,7 +21,7 @@ export const PAGE_EN = {
   site: "Site",
   scopeEyebrow: "Scope",
   weWillFix: "What we will fix",
-  points: "+{points} points",
+  points: gain("en", "point", "points"),
   investment: "Investment",
   price: "Price",
   billing_once: "one-time",
@@ -108,7 +116,7 @@ export const PAGE_STRINGS = {
     site: "Sitio",
     scopeEyebrow: "Alcance",
     weWillFix: "Qué vamos a corregir",
-    points: "+{points} puntos",
+    points: gain("es", "punto", "puntos"),
     investment: "Inversión",
     price: "Precio",
     billing_once: "pago único",
@@ -201,7 +209,7 @@ export const PAGE_STRINGS = {
     site: "Website",
     scopeEyebrow: "Umfang",
     weWillFix: "Was wir beheben",
-    points: "+{points} Punkte",
+    points: gain("de", "Punkt", "Punkte"),
     investment: "Investition",
     price: "Preis",
     billing_once: "einmalig",
@@ -296,7 +304,7 @@ export const PAGE_STRINGS = {
     site: "Site",
     scopeEyebrow: "Périmètre",
     weWillFix: "Ce que nous allons corriger",
-    points: "+{points} points",
+    points: gain("fr", "point", "points"),
     investment: "Investissement",
     price: "Prix",
     billing_once: "paiement unique",
@@ -390,7 +398,7 @@ export const PAGE_STRINGS = {
     site: "Site",
     scopeEyebrow: "Escopo",
     weWillFix: "O que vamos corrigir",
-    points: "+{points} pontos",
+    points: gain("pt", "ponto", "pontos"),
     investment: "Investimento",
     price: "Preço",
     billing_once: "pagamento único",
@@ -483,7 +491,7 @@ export const PAGE_STRINGS = {
     site: "Sito",
     scopeEyebrow: "Ambito",
     weWillFix: "Cosa correggeremo",
-    points: "+{points} punti",
+    points: gain("it", "punto", "punti"),
     investment: "Investimento",
     price: "Prezzo",
     billing_once: "una tantum",
@@ -576,7 +584,7 @@ export const PAGE_STRINGS = {
     site: "Site",
     scopeEyebrow: "Omvang",
     weWillFix: "Wat we oplossen",
-    points: "+{points} punten",
+    points: gain("nl", "punt", "punten"),
     investment: "Investering",
     price: "Prijs",
     billing_once: "eenmalig",
