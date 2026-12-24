@@ -966,7 +966,7 @@
 
 .nh .rw-table th {
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: var(--weight-medium);
   padding: 10px 8px;
   text-align: left;
@@ -999,7 +999,7 @@
 
 .nh .rw-group td {
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: 12px;
   height: 30px;
 }
 
@@ -1008,7 +1008,7 @@
   border-radius: 4px;
   color: var(--ink-2);
   display: inline-block;
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
   width: 20px;
 }
