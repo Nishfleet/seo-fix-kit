@@ -39,11 +39,19 @@ function replacePrerendered(root) {
   const focused = root.contains(document.activeElement) ? document.activeElement.id : "";
   if (typed) storageSet(BETA_EMAIL_KEY, typed);
   const held = Boolean(window.__sfkHeldSubmit);
+  const heldClick = window.__sfkHeldClick || "";
   delete window.__sfkHeldSubmit;
+  delete window.__sfkHeldClick;
   flushSync(() => createRoot(root).render(app));
   if (focused) document.getElementById(focused)?.focus();
   const form = document.getElementById("beta-email")?.closest("form");
   if (held && typed && form) form.requestSubmit();
+  else if (heldClick) {
+    const buttons = [...root.querySelectorAll('button[type="button"]')];
+    /** @type {HTMLButtonElement | undefined} */ (
+      buttons.find((button) => button.textContent?.trim() === heldClick)
+    )?.click();
+  }
 }
 
 function start() {

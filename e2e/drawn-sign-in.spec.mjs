@@ -82,6 +82,24 @@ test("pressing the button before the app has started still sends the sign-in lin
   expect(await signInLinkFor(request, address)).toContain("access=");
 });
 
+test("pressing Have a code? before the app has started still opens the code choices once it starts", async ({
+  page
+}) => {
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(/\/assets\/index-[^/]+\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/beta", { waitUntil: "commit" });
+  await expect(page.locator("[data-prerendered]")).toHaveCount(1);
+  await page.getByRole("button", { name: "Have a code?" }).click();
+  release();
+  await expect(page.locator("[data-prerendered]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Have a code?" })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("button", { name: "Code from my sign-in email" })).toBeVisible();
+});
+
 test("a visit with a query string still gets the app-drawn page", async ({ request }) => {
   const html = await (await request.get("/beta?plan=pro")).text();
   expect(html).not.toContain("data-prerendered");
