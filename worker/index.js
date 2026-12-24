@@ -18,6 +18,7 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerAccess } from "./routers/access.js";
 import { register as registerDeveloperApi } from "./routers/developer-api.js";
 import { register as registerDeveloperApiRead } from "./routers/developer-api-read.js";
 import { register as registerReportsCore } from "./routers/reports-core.js";
@@ -68,7 +69,6 @@ import { routePath } from "hono/route";
 import * as pages from "./routes/pages.js";
 import { runPublicCheck } from "./routes/public-check.js";
 import { registerSelfFetch } from "./lib/self-fetch.js";
-import * as access from "./routes/access.js";
 
 import { withDodoProducts } from "./lib/dodo-products.js";
 import { SOCIAL_LEADS_ENABLED } from "../shared/feature-switches.js";
@@ -110,46 +110,10 @@ const getUiTranslation = lazy(load_ui_translation, "getUiTranslation");
 const listUiLanguages = lazy(load_ui_translation, "listUiLanguages");
 const load_billing = () => import("./routes/billing.js");
 const finishShopifyCharge = lazy(load_billing, "finishShopifyCharge");
-const load_heard_about = () => import("./routes/heard-about.js");
-const heardAbout = {
-  getHeardAbout: lazy(load_heard_about, "getHeardAbout"),
-  saveHeardAbout: lazy(load_heard_about, "saveHeardAbout")
-};
 const load_account = () => import("./routes/account.js");
 const account = {
   getAccountSummary: lazy(load_account, "getAccountSummary"),
-  deleteOwnAccount: lazy(load_account, "deleteOwnAccount"),
-  exportOwnAccount: lazy(load_account, "exportOwnAccount"),
-  getAuditLog: lazy(load_account, "getAuditLog"),
-  getRegionalSettings: lazy(load_account, "getRegionalSettings"),
-  saveRegionalSettings: lazy(load_account, "saveRegionalSettings"),
-  saveEmailLanguage: lazy(load_account, "saveEmailLanguage"),
-  getSearchTermSharing: lazy(load_account, "getSearchTermSharing"),
-  saveSearchTermSharing: lazy(load_account, "saveSearchTermSharing"),
   listReports: lazy(load_account, "listReports")
-};
-const load_email_preferences = () => import("./routes/email-preferences.js");
-const emailPreferences = {
-  getEmailPreferences: lazy(load_email_preferences, "getEmailPreferences"),
-  saveEmailPreferences: lazy(load_email_preferences, "saveEmailPreferences"),
-  showMarketingUnsubscribe: lazy(load_email_preferences, "showMarketingUnsubscribe"),
-  confirmMarketingUnsubscribe: lazy(load_email_preferences, "confirmMarketingUnsubscribe"),
-  showTeamDueUnsubscribe: lazy(load_email_preferences, "showTeamDueUnsubscribe"),
-  confirmTeamDueUnsubscribe: lazy(load_email_preferences, "confirmTeamDueUnsubscribe"),
-  showUnsubscribe: lazy(load_email_preferences, "showUnsubscribe"),
-  confirmUnsubscribe: lazy(load_email_preferences, "confirmUnsubscribe"),
-  showClientUnsubscribe: lazy(load_email_preferences, "showClientUnsubscribe"),
-  confirmClientUnsubscribe: lazy(load_email_preferences, "confirmClientUnsubscribe"),
-  showReviewUnsubscribe: lazy(load_email_preferences, "showReviewUnsubscribe"),
-  confirmReviewUnsubscribe: lazy(load_email_preferences, "confirmReviewUnsubscribe")
-};
-const load_email_change = () => import("./routes/email-change.js");
-const emailChange = {
-  startEmailChange: lazy(load_email_change, "startEmailChange"),
-  showEmailChange: lazy(load_email_change, "showEmailChange"),
-  finishEmailChange: lazy(load_email_change, "finishEmailChange"),
-  showEmailChangeCancel: lazy(load_email_change, "showEmailChangeCancel"),
-  finishEmailChangeCancel: lazy(load_email_change, "finishEmailChangeCancel")
 };
 const load_badges = () => import("./routes/badges.js");
 const badges = {
@@ -223,38 +187,6 @@ const extensionApi = {
   getExtensionPage: lazy(load_extension, "getExtensionPage"),
   reviewExtensionFix: lazy(load_extension, "reviewExtensionFix"),
   recheckExtensionPage: lazy(load_extension, "recheckExtensionPage")
-};
-const load_passkeys = () => import("./routes/passkeys.js");
-const passkeys = {
-  passkeyLoginOptions: lazy(load_passkeys, "passkeyLoginOptions"),
-  passkeyLogin: lazy(load_passkeys, "passkeyLogin"),
-  passkeyRegisterOptions: lazy(load_passkeys, "passkeyRegisterOptions"),
-  registerPasskey: lazy(load_passkeys, "registerPasskey"),
-  renamePasskey: lazy(load_passkeys, "renamePasskey"),
-  deletePasskey: lazy(load_passkeys, "deletePasskey"),
-  getAccountSecurity: lazy(load_passkeys, "getAccountSecurity"),
-  revokeSession: lazy(load_passkeys, "revokeSession"),
-  revokeAllSessions: lazy(load_passkeys, "revokeAllSessions")
-};
-const load_ip_allowlist = () => import("./routes/ip-allowlist.js");
-const ipAllowlist = {
-  getIpAllowlist: lazy(load_ip_allowlist, "getIpAllowlist"),
-  saveIpAllowlist: lazy(load_ip_allowlist, "saveIpAllowlist")
-};
-const load_workspace_security = () => import("./routes/workspace-security.js");
-const workspaceSecurity = {
-  getTeamSignIn: lazy(load_workspace_security, "getTeamSignIn"),
-  saveTeamSignIn: lazy(load_workspace_security, "saveTeamSignIn"),
-  decideHeldPasskey: lazy(load_workspace_security, "decideHeldPasskey")
-};
-const load_sso = () => import("./routes/sso.js");
-const sso = {
-  getSsoProviders: lazy(load_sso, "getSsoProviders"),
-  getSsoSettings: lazy(load_sso, "getSsoSettings"),
-  saveSsoSettings: lazy(load_sso, "saveSsoSettings"),
-  verifySsoDomain: lazy(load_sso, "verifySsoDomain"),
-  startSso: lazy(load_sso, "startSso"),
-  finishSso: lazy(load_sso, "finishSso")
 };
 const load_crawler_hits = () => import("./routes/crawler-hits.js");
 const crawlerHits = {
@@ -502,37 +434,12 @@ app.use("*", async (c, next) => {
 
 registerPlatform(app);
 
-app.post("/api/waitlist", route(access.joinWaitlist));
+registerAccess(app);
 app.get("/api/support/answers", route(support.getSupportAnswers));
 app.post("/api/support/messages", route(support.postSupportMessage));
 app.post("/api/support/answers/shown", route(support.postAnswersShown));
 app.get("/support/csat/:token", route(support.showSupportCsat));
 app.post("/support/csat/:token", route(support.saveSupportCsat));
-app.post("/api/access/request", route(access.requestAccessLink));
-app.post("/api/access/verify", route(access.verifyAccessLink));
-app.post("/api/access/verify-code", route(access.verifyAccessCode));
-app.get("/api/sso/providers", route(sso.getSsoProviders));
-app.get("/api/sso/settings", route(sso.getSsoSettings));
-app.post("/api/sso/settings", route(sso.saveSsoSettings));
-app.post("/api/sso/verify", route(sso.verifySsoDomain));
-app.post("/api/access/track", route(access.recordAccessBeacon));
-app.post("/api/beta/login", route(access.betaLogin));
-app.get("/api/beta/session", route(access.betaSession));
-app.post("/api/beta/logout", route(access.betaLogout));
-app.post("/api/passkeys/login/options", route(passkeys.passkeyLoginOptions));
-app.post("/api/passkeys/login", route(passkeys.passkeyLogin));
-app.post("/api/passkeys/register/options", route(passkeys.passkeyRegisterOptions));
-app.post("/api/passkeys/register", route(passkeys.registerPasskey));
-app.patch("/api/passkeys/:id", route(passkeys.renamePasskey));
-app.delete("/api/passkeys/:id", route(passkeys.deletePasskey));
-app.get("/api/account/security", route(passkeys.getAccountSecurity));
-app.post("/api/account/sessions/revoke", route(passkeys.revokeSession));
-app.post("/api/account/sessions/revoke-all", route(passkeys.revokeAllSessions));
-app.get("/api/account/ip-allowlist", route(ipAllowlist.getIpAllowlist));
-app.put("/api/account/ip-allowlist", route(ipAllowlist.saveIpAllowlist));
-app.get("/api/account/team-sign-in", route(workspaceSecurity.getTeamSignIn));
-app.put("/api/account/team-sign-in", route(workspaceSecurity.saveTeamSignIn));
-app.post("/api/account/team-sign-in/passkeys/:id", route(workspaceSecurity.decideHeldPasskey));
 app.get("/api/search/pages", route(pageSearch.searchPages));
 registerSites(app);
 registerIntegrations(app);
@@ -543,40 +450,12 @@ app.delete("/api/review-requests/sms", route(reviewRequests.removeSmsSender));
 registerBilling(app);
 registerWebhooks(app);
 
-app.get("/api/account/summary", route(account.getAccountSummary));
-app.post("/api/account/delete", route(account.deleteOwnAccount));
-app.post("/api/account/email", route(emailChange.startEmailChange));
-app.get("/account/email-change", route(emailChange.showEmailChange));
-app.post("/account/email-change", route(emailChange.finishEmailChange));
-app.get("/account/email-change/cancel", route(emailChange.showEmailChangeCancel));
-app.post("/account/email-change/cancel", route(emailChange.finishEmailChangeCancel));
-app.get("/api/account/export", route(account.exportOwnAccount));
-app.get("/api/account/heard-about", route(heardAbout.getHeardAbout));
-app.post("/api/account/heard-about", route(heardAbout.saveHeardAbout));
-app.get("/api/account/audit-log", route(account.getAuditLog));
-app.get("/api/account/regional", route(account.getRegionalSettings));
-app.post("/api/account/regional", route(account.saveRegionalSettings));
-app.post("/api/account/email-language", route(account.saveEmailLanguage));
-app.get("/api/account/search-term-sharing", route(account.getSearchTermSharing));
-app.post("/api/account/search-term-sharing", route(account.saveSearchTermSharing));
 app.get("/api/reports", route(account.listReports));
 registerDeveloperApi(app);
 registerAgency(app);
 app.get("/api/branding", route(shares.getReportBranding));
 app.post("/api/branding", route(shares.saveReportBranding));
 
-app.get("/api/account/email-preferences", route(emailPreferences.getEmailPreferences));
-app.post("/api/account/email-preferences", route(emailPreferences.saveEmailPreferences));
-app.get("/email/unsubscribe/:token/marketing", route(emailPreferences.showMarketingUnsubscribe));
-app.post("/email/unsubscribe/:token/marketing", route(emailPreferences.confirmMarketingUnsubscribe));
-app.get("/email/unsubscribe/:token/team-due", route(emailPreferences.showTeamDueUnsubscribe));
-app.post("/email/unsubscribe/:token/team-due", route(emailPreferences.confirmTeamDueUnsubscribe));
-app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));
-app.post("/email/unsubscribe/:token", route(emailPreferences.confirmUnsubscribe));
-app.get("/email/client-unsubscribe/:token", route(emailPreferences.showClientUnsubscribe));
-app.post("/email/client-unsubscribe/:token", route(emailPreferences.confirmClientUnsubscribe));
-app.get("/email/review-unsubscribe/:token", route(emailPreferences.showReviewUnsubscribe));
-app.post("/email/review-unsubscribe/:token", route(emailPreferences.confirmReviewUnsubscribe));
 app.get("/rv/:token", route(reviewRequests.followReviewLink));
 app.get("/feedback/:token", route(feedback.showFeedback));
 app.post("/feedback/:token", route(feedback.saveFeedback));
@@ -727,8 +606,6 @@ app.get("/roadmap", (c) => {
   return roadmap.showRoadmap(c.req.raw, c.env, look);
 });
 app.post("/roadmap/:id/vote", paramRoute(roadmap.voteRoadmap));
-app.get("/api/sso/:provider/start", paramRoute(sso.startSso));
-app.get("/api/sso/:provider/callback", paramRoute(sso.finishSso));
 app.get("/api/fix-connections", route(cmsFixes.listFixConnections));
 app.delete("/api/fix-connections/:id", paramRoute(cmsFixes.deleteFixConnection));
 app.get("/api/fix-connections/:id/uninstall-check", paramRoute(cmsFixes.getUninstallCheck));
