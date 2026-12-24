@@ -1,0 +1,179 @@
+import {
+  DODO_DISPUTE_EVENTS,
+  DODO_DISPUTE_RESOLVED_EVENTS,
+  DODO_REFUND_FAILURE_EVENTS,
+  DODO_REFUND_SUCCESS_EVENTS,
+  dodoAgencyAnnualProductId,
+  dodoAgencyProductId,
+  dodoCountryFromRequest,
+  dodoMonitoringAnnualProductId,
+  dodoMonitoringProductId,
+  dodoProductMatchesAny
+} from "../../../shared/dodo.js";
+import { FIX_REQUEST_MONEY_RETURNED, FIX_REQUEST_PAID_LIKE, sqlList } from "../../../shared/billing-states.js";
+import { OFFER_KEYS, PAID_AGENCY_LIMITS, PAID_MONITOR_LIMIT } from "../../../shared/offers.js";
+import { jsonNoStore } from "../../lib/http.js";
+import { planProductIds, regionalProduct } from "../../../shared/regional-pricing.js";
+
+export const FIX_PACK_OFFER = {
+  name: "SEO Fix Pack",
+  productKey: "seofixkit_fix_pack",
+  description: "One proof-backed repair pass for this report plus one rerun after fixes."
+};
+
+export const MONITORING_OFFER = {
+  name: "Pro",
+  productKey: "seofixkit_proof_monitoring",
+  offerKey: OFFER_KEYS.MONITORING,
+  description: "Weekly proof monitoring, report deltas, and change alerts for verified sites."
+};
+
+export const AGENCY_OFFER = {
+  name: "Agency Workspace",
+  productKey: "seofixkit_agency_workspace",
+  offerKey: OFFER_KEYS.AGENCY_WORKSPACE,
+  description: "Branded client reports, the audit widget, team seats and fix files for every report."
+};
+
+export const SUBSCRIPTION_PLANS = {
+  [MONITORING_OFFER.productKey]: {
+    ...MONITORING_OFFER,
+    productId: dodoMonitoringProductId,
+    annualProductId: dodoMonitoringAnnualProductId,
+    envName: "DODO_SEOFIXKIT_PRODUCT_MONITORING_ID",
+    annualEnvName: "DODO_SEOFIXKIT_PRODUCT_MONITORING_ANNUAL_ID",
+    limits: () => ({ monitoredSites: PAID_MONITOR_LIMIT, cadenceDays: 7 }),
+    notConfiguredReason: "monitoring_product_not_configured"
+  },
+  [AGENCY_OFFER.productKey]: {
+    ...AGENCY_OFFER,
+    productId: dodoAgencyProductId,
+    annualProductId: dodoAgencyAnnualProductId,
+    envName: "DODO_SEOFIXKIT_PRODUCT_AGENCY_ID",
+    annualEnvName: "DODO_SEOFIXKIT_PRODUCT_AGENCY_ANNUAL_ID",
+    limits: () => ({ ...PAID_AGENCY_LIMITS }),
+    notConfiguredReason: "agency_product_not_configured"
+  }
+};
+
+export const MONITORING_PLAN = SUBSCRIPTION_PLANS[MONITORING_OFFER.productKey];
+
+export const FIX_PACK_ENV = "DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID";
+
+export function planProductFor(request, env, plan, interval) {
+  return regionalProduct(env, interval === "year" ? plan.annualEnvName : plan.envName, dodoCountryFromRequest(request));
+}
+
+export function fixPackProductFor(request, env) {
+  return regionalProduct(env, FIX_PACK_ENV, dodoCountryFromRequest(request));
+}
+
+function dodoCheckoutCountryFields(request, product) {
+  const country = dodoCountryFromRequest(request);
+  if (!country) return {};
+  return {
+    billing_address: { country },
+    ...(product?.tier ? { feature_flags: { allow_customer_editing_country: false } } : {})
+  };
+}
+
+export function withCheckoutCountry(body, request, product) {
+  const fields = dodoCheckoutCountryFields(request, product);
+  return {
+    ...body,
+    ...fields,
+    feature_flags: { ...(body.feature_flags || {}), ...(fields.feature_flags || {}) }
+  };
+}
+
+export function annualUnavailableResponse(offer, reason) {
+  return jsonNoStore(
+    {
+      error:
+        reason === "shopify"
+          ? "Yearly billing isn't available through Shopify. Choose monthly, or email support@seofixkit.com."
+          : "Yearly billing isn't open yet. Choose monthly. You have not been charged.",
+      code: "ANNUAL_BILLING_UNAVAILABLE",
+      offer
+    },
+    409
+  );
+}
+
+/** @param {Partial<Env>} env
+ * @param {{ productIds?: string[] }} subscription
+ */
+
+export function subscriptionPlanFromProduct(env, subscription = {}) {
+  if (!env || !subscription.productIds?.length) return null;
+  return (
+    Object.values(SUBSCRIPTION_PLANS).find((plan) =>
+      dodoProductMatchesAny(subscription, [
+        ...planProductIds(env, plan.envName),
+        ...planProductIds(env, plan.annualEnvName)
+      ])
+    ) || null
+  );
+}
+
+/** @param {{ metadataProductKey?: string }} [subscription] */
+
+export function subscriptionPlanFor(subscription = {}) {
+  return Object.hasOwn(SUBSCRIPTION_PLANS, subscription.metadataProductKey || "")
+    ? SUBSCRIPTION_PLANS[subscription.metadataProductKey]
+    : null;
+}
+
+export const REPAIR_SPRINT_OFFER = {
+  name: "Repair Sprint",
+  productKey: "seofixkit_repair_sprint",
+  offerKey: OFFER_KEYS.REPAIR_SPRINT,
+  description: "A scoped repair queue, owner approval, delivery notes, and final rerun proof."
+};
+
+export const FIX_PACK_DUE_DAYS = 5;
+
+export const FIX_PACK_NEXT_UPDATE_DAYS = 2;
+
+export const PAID_LIKE_FIX_REQUEST_STATUSES = new Set(FIX_REQUEST_PAID_LIKE);
+
+export const REBUY_BLOCKED_FIX_REQUEST_STATUSES = new Set(FIX_REQUEST_MONEY_RETURNED);
+
+export const KEEP_STATUS_ON_PAYMENT = new Set(["in_progress", "delivered", ...FIX_REQUEST_MONEY_RETURNED]);
+
+export const KEEP_STATUS_ON_PAYMENT_SQL = sqlList([...KEEP_STATUS_ON_PAYMENT]);
+
+export const MONEY_RETURNED_SQL = sqlList(FIX_REQUEST_MONEY_RETURNED);
+
+export const FORFEITED_DISPUTE_EVENTS = ["dispute.lost", "dispute.accepted"];
+
+export const REPAIR_SPRINT_BLOCKED_FIX_REQUEST_STATUSES = new Set(REBUY_BLOCKED_FIX_REQUEST_STATUSES);
+
+export const CHECKOUT_URL_TTL_HOURS = 24;
+
+export const UNATTRIBUTABLE_PAYMENT_IDENTITY_REASONS = new Set([
+  "checkout_product_mismatch",
+  "repair_sprint_checkout_target_missing",
+  "customer_email_mismatch",
+  "product_mismatch",
+  "missing_product_cart",
+  "product_quantity_mismatch"
+]);
+
+export const MIN_EXPECTED_AMOUNT_RATIO = 0.5;
+
+export function isRefundOrDisputeEvent(eventType) {
+  return (
+    DODO_REFUND_SUCCESS_EVENTS.has(eventType) ||
+    DODO_REFUND_FAILURE_EVENTS.has(eventType) ||
+    DODO_DISPUTE_EVENTS.has(eventType) ||
+    DODO_DISPUTE_RESOLVED_EVENTS.has(eventType)
+  );
+}
+
+export const STILL_UNPAID_SQL = `paid_at IS NULL AND status NOT IN (${[
+  ...PAID_LIKE_FIX_REQUEST_STATUSES,
+  ...REBUY_BLOCKED_FIX_REQUEST_STATUSES
+]
+  .map((status) => `'${status}'`)
+  .join(", ")})`;
