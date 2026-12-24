@@ -4,6 +4,7 @@ const load_billing = () => import("../routes/billing.js");
 const load_cms_connect_more = () => import("../routes/cms-connect-more.js");
 const load_cms_fixes = () => import("../routes/cms-fixes.js");
 const load_deploy_hooks = () => import("../routes/deploy-hooks.js");
+const load_integrations = () => import("../routes/integrations.js");
 const load_shopify_app = () => import("../routes/shopify-app.js");
 const load_wordpress_site = () => import("../routes/wordpress-site.js");
 
@@ -43,7 +44,12 @@ const ROUTES = [
   ["post", "/api/reports/:id/cms-fixes/preview", paramRoute, lazy(load_cms_fixes, "previewCmsFixes")],
   ["post", "/api/reports/:id/cms-fixes/apply", paramRoute, lazy(load_cms_fixes, "applyCmsFixes")],
   ["post", "/api/reports/:id/cms-fixes/:applicationId/rollback", paramRoute, lazy(load_cms_fixes, "rollbackCmsFix")],
-  ["post", "/api/reports/:id/cms-fixes/:applicationId/verify", paramRoute, lazy(load_cms_fixes, "verifyCmsFix")]
+  ["post", "/api/reports/:id/cms-fixes/:applicationId/verify", paramRoute, lazy(load_cms_fixes, "verifyCmsFix")],
+  ["get", "/downloads/seo-fix-kit-connector.zip", route, lazy(load_cms_fixes, "downloadWordPressPlugin")],
+  ["get", "/downloads/seo-fix-kit-connector.json", route, lazy(load_cms_fixes, "wordPressPluginUpdateInfo")],
+  ["get", "/api/wordpress/dashboard", route, lazy(load_wordpress_site, "getWordPressDashboard")],
+  ["get", "/api/feeds/:token/:view", paramRoute, lazy(load_integrations, "serveReportFeed")],
+  ["post", "/api/hooks/deploy/:token", paramRoute, lazy(load_deploy_hooks, "receiveDeployHook")]
 ];
 
 export function register(app) {

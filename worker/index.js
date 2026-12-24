@@ -111,15 +111,6 @@ const account = {
   getAccountSummary: lazy(load_account, "getAccountSummary"),
   listReports: lazy(load_account, "listReports")
 };
-const load_cms_fixes = () => import("./routes/cms-fixes.js");
-const cmsFixes = {
-  downloadWordPressPlugin: lazy(load_cms_fixes, "downloadWordPressPlugin"),
-  wordPressPluginUpdateInfo: lazy(load_cms_fixes, "wordPressPluginUpdateInfo")
-};
-const load_wordpress_site = () => import("./routes/wordpress-site.js");
-const wordpressSite = {
-  getWordPressDashboard: lazy(load_wordpress_site, "getWordPressDashboard")
-};
 const load_agency = () => import("./routes/agency.js");
 const agency = {
   processProspect: lazy(load_agency, "processProspect")
@@ -127,14 +118,6 @@ const agency = {
 const load_mcp_oauth = () => import("./routes/mcp-oauth.js");
 const mcpOAuth = {
   pendingAuthorize: lazy(load_mcp_oauth, "pendingAuthorize")
-};
-const load_integrations = () => import("./routes/integrations.js");
-const integrations = {
-  serveReportFeed: lazy(load_integrations, "serveReportFeed")
-};
-const load_deploy_hooks = () => import("./routes/deploy-hooks.js");
-const deployHooks = {
-  receiveDeployHook: lazy(load_deploy_hooks, "receiveDeployHook")
 };
 const load_repair_agent = () => import("./routes/repair-agent.js");
 const repairAgent = {
@@ -484,12 +467,7 @@ app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomain
 registerBadges(app);
 registerExtension(app);
 registerFixDelivery(app);
-app.get("/downloads/seo-fix-kit-connector.zip", route(cmsFixes.downloadWordPressPlugin));
-app.get("/downloads/seo-fix-kit-connector.json", route(cmsFixes.wordPressPluginUpdateInfo));
 app.on(["GET", "PUT"], "/api/reports/:id/autopilot", paramRoute(autopilotSettings));
-app.get("/api/wordpress/dashboard", (c) => wordpressSite.getWordPressDashboard(c.req.raw, c.env));
-app.get("/api/feeds/:token/:view", paramRoute(integrations.serveReportFeed));
-app.post("/api/hooks/deploy/:token", paramRoute(deployHooks.receiveDeployHook));
 app.get("/og/card.png", async (c) => (await import("./routes/og-cards.js")).serveOgCard(c.req.raw, c.env, originOf(c)));
 registerSocial(app);
 
