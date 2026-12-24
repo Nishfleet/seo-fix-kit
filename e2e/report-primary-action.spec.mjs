@@ -44,6 +44,10 @@ test("a report with the Fix Pack bought shows one primary button in each view, n
     page.locator(".fix-kit-download, .cms-fix-panel, .assistant-panel").locator("visible=true"),
     "applying the fixes lives on the Repair board, so the report stays the problem list"
   ).toHaveCount(0);
+  await expect(
+    page.locator(".fix-status-panel").getByRole("button", { name: "Open the Repair board" }),
+    "the paid strip points to where the fixes are applied"
+  ).toBeVisible();
   const green = await header.evaluate((element) => getComputedStyle(element).backgroundColor);
   await expect.poll(() => primaries(page, green)).toEqual(["Download fix files"]);
   await openView(page, "Repair board");
@@ -53,6 +57,14 @@ test("a report with the Fix Pack bought shows one primary button in each view, n
   const queueTop = (await page.locator(".team-repair-panel").first().boundingBox()).y;
   const applyTop = (await page.locator("#report-panel-repair .cms-fix-panel").boundingBox()).y;
   expect(queueTop, "the repair queue comes before applying the fixes").toBeLessThan(applyTop);
+  const proposals = page.locator("#report-panel-repair .repair-proposal-panel");
+  await expect(proposals).toBeVisible();
+  expect(queueTop, "the repair queue comes before the proposed fixes").toBeLessThan((await proposals.boundingBox()).y);
+  const chips = page.locator("#report-panel-repair .assistant-panel .severity-filter");
+  expect(
+    await chips.evaluate((element) => element.scrollWidth - element.clientWidth),
+    "the suggested questions wrap instead of running off the side"
+  ).toBeLessThanOrEqual(1);
   await expect(page.locator("#report-panel-repair .assistant-panel")).toBeVisible();
   await expect(page.locator(".fix-kit-download"), "the view's own Download fix files is the only download").toHaveCount(
     0

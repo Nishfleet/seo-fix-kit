@@ -86,9 +86,12 @@ export default function FirstReportTour() {
     };
   }, [step, measure]);
 
+  const focusedStep = useRef(null);
   useEffect(() => {
-    if (step) next.current?.focus({ preventScroll: true });
-  }, [step]);
+    if (!step || !box || focusedStep.current === step) return;
+    focusedStep.current = step;
+    next.current?.focus({ preventScroll: true });
+  }, [step, box]);
 
   useEffect(() => {
     if (!step) return undefined;

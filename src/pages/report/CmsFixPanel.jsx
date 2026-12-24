@@ -513,13 +513,13 @@ export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
           {notice.text}
         </p>
       )}
+      {!connection && (
+        <ConnectForm platform={data.platform} providers={data.providers} reportId={reportId} siteHost={data.siteHost} />
+      )}
       <Suspense fallback={null}>
         <AiFixesPanel reportId={reportId} />
         <MetaTemplates connectionId={connection?.id || ""} reportId={reportId} />
       </Suspense>
-      {!connection && (
-        <ConnectForm platform={data.platform} providers={data.providers} reportId={reportId} siteHost={data.siteHost} />
-      )}
       {connection && (
         <div className="cms-connected">
           <p>

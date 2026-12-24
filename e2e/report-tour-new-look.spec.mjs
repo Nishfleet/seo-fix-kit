@@ -64,6 +64,7 @@ test("the report tour stays in view when the page grows under it, and Esc closes
   await page.goto(`/beta/reports/${id}?look=new`);
   const card = page.locator(".coach-card");
   await expect(card).toBeVisible();
+  await expect(card.getByRole("button", { name: "Next" }), "the first step takes focus").toBeFocused();
   await page.evaluate(() => {
     const filler = document.createElement("div");
     filler.style.height = "2400px";
