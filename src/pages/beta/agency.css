@@ -859,6 +859,27 @@
   white-space: nowrap;
 }
 
+/* Below 1100px windows (where PR 1670's list tables stop fitting) the client list drops the Trend sparkline, its least
+   useful column, so it fits its column: no sideways scroll with Portal cut off, no "Last audit" label overflowing. */
+@media (max-width: 1099px) {
+  :root[data-look="new"] .agency-nl-clients {
+    min-width: 0;
+  }
+
+  :root[data-look="new"] .agency-nl-clients .agency-nl-trend {
+    display: none;
+  }
+
+  :root[data-look="new"] .agency-nl-clients .agency-nl-client {
+    width: 34%;
+  }
+
+  :root[data-look="new"] .agency-nl-clients .agency-nl-date {
+    padding-inline-start: 16px;
+    width: 112px;
+  }
+}
+
 :root[data-look="new"] .agency-nl-table .agency-nl-portal {
   white-space: nowrap;
 }

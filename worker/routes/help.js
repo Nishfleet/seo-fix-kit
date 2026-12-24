@@ -1,5 +1,7 @@
 import { escapeHtml } from "../../shared/html.js";
 import { HELP_ARTICLES, HELP_CATEGORIES, helpArticle, helpArticleMarkdown } from "../../shared/help-articles.js";
+import { ISSUE_AREAS, ISSUE_LIBRARY } from "../../shared/issue-library.js";
+import { GLOSSARY } from "../../shared/glossary.js";
 import { llmsText, publicProductPageHtml } from "./pages.js";
 import { sitemapScopeReady } from "../lib/google.js";
 import { referralsOn } from "../lib/referrals.js";
@@ -125,6 +127,41 @@ const SWITCHED_ARTICLES = { referrals: "referrals", "report-domains": "reportDom
  */
 const listedArticles = (installs = {}) =>
   HELP_ARTICLES.filter((article) => installs.features?.[SWITCHED_ARTICLES[article.slug]] !== false);
+
+const INDEX_PAGES = [
+  { title: "Help center", path: "/docs", words: "docs help articles support" },
+  { title: "API reference", path: "/docs/api", words: "api rest endpoints openapi developer" },
+  { title: "SEO issue library", path: "/issues", words: "issues problems checks explained fix" },
+  { title: "SEO glossary", path: "/glossary", words: "glossary terms definitions" },
+  { title: "Every check we run", path: "/checks", words: "checks rules audit list" },
+  { title: "How we score", path: "/methodology", words: "score methodology points weights" },
+  { title: "SEO myths", path: "/seo-myths", words: "myths facts" },
+  { title: "Changelog", path: "/changelog", words: "changelog new release updates" },
+  { title: "Support", path: "/support", words: "support contact email chat" }
+];
+
+/** @param {{ features?: Record<string, boolean> }} [installs]
+ * @returns {{ title: string, path: string, words: string }[]} every help article, issue explanation, glossary term and
+ * docs page, as the title, the path and extra words to match, for the app's Help search. Switched-off features stay out.
+ */
+export function helpSearchIndex(installs = {}) {
+  const area = Object.fromEntries(ISSUE_AREAS.map((item) => [item.id, item.title]));
+  const category = Object.fromEntries(HELP_CATEGORIES.map((item) => [item.id, item.title]));
+  return [
+    ...listedArticles(installs).map((article) => ({
+      title: article.title,
+      path: `/docs/${article.slug}`,
+      words: [category[article.category], ...(article.keywords || [])].filter(Boolean).join(" ")
+    })),
+    ...ISSUE_LIBRARY.map((entry) => ({
+      title: entry.name,
+      path: `/issues/${entry.slug}`,
+      words: area[entry.area] || ""
+    })),
+    ...GLOSSARY.map((entry) => ({ title: entry.term, path: `/glossary/${entry.slug}`, words: "glossary definition" })),
+    ...INDEX_PAGES
+  ];
+}
 
 export function helpIndexHtml(origin, query = "", installs = {}) {
   const q = String(query || "")

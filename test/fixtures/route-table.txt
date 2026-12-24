@@ -356,6 +356,7 @@ GET /he/docs <- /* > /* > /* > /* > /* > /* > /* > /* > GET /he/docs > /*
 GET /he/pricing <- /* > /* > /* > /* > /* > /* > /* > /* > GET /he/pricing > /*
 GET /he/tools <- /* > /* > /* > /* > /* > /* > /* > /* > GET /he/tools > /*
 GET /help <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /help
+GET /help-index.json <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /help-index.json
 GET /help/ <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /help/
 GET /help/:slug <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /help/:slug
 GET /hi <- /* > /* > /* > /* > /* > /* > /* > /* > GET /hi > /*
