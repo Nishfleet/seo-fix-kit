@@ -2,6 +2,8 @@ import { publicUrlStatus } from "../../shared/url-safety.js";
 import { body, email, text, z } from "../lib/validation.js";
 import { MIN_SUBMIT_MS, cleanMessageText, saveSupportMessage } from "./support.js";
 
+const TOO_QUICK = "That was quick. Check the details, then press the button again.";
+
 const FIELDS = ["agencySite", "clientSite", "email", "note", "company", "started"];
 
 const site = (missing) =>
@@ -47,7 +49,8 @@ export async function freeFixRequest(request, env, now = Date.now()) {
   }
   const input = parsed.data;
   const started = Number(input.started);
-  if (input.company || !(started > 0 && now - started >= MIN_SUBMIT_MS)) return { status: 303, sent: true };
+  if (input.company) return { status: 303, sent: true };
+  if (!(started > 0 && now - started >= MIN_SUBMIT_MS)) return { status: 400, values, errors: {}, error: TOO_QUICK };
   const saved = await saveSupportMessage(request, env, {
     email: input.email,
     message: freeFixMessage(input),

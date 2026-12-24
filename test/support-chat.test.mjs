@@ -50,7 +50,9 @@ test("a chat message is stored and emailed to support with the visitor as reply-
 test("bots and floods are turned away without sending email", async () => {
   const { env, sent, post } = world();
   assert.equal((await post({ ...message, company: "Acme" })).status, 200);
-  assert.equal((await post({ ...message, timeToSubmitMs: 300 })).status, 200);
+  const quick = await post({ ...message, timeToSubmitMs: 300 });
+  assert.equal(quick.status, 400, "a quick send is asked to try again, never told it was sent");
+  assert.equal((await quick.json()).code, "too_quick");
   assert.equal((await post({ ...message, email: "nope" })).status, 400);
   assert.equal(sent.length, 0);
   for (let index = 0; index < 5; index += 1) assert.equal((await post(message, "198.51.100.4")).status, 200);
@@ -83,18 +85,22 @@ test("a chat message keeps its line breaks in the stored message and the support
   assert.doesNotMatch(sent[0].subject, /\n/);
 });
 
-test("a chat message that leaves out how long the form took is treated as a bot", async () => {
+test("a chat message that leaves out how long the form took is asked to send again, not silently dropped", async () => {
   const { env, sent, post } = world();
   const { timeToSubmitMs, ...withoutTiming } = message;
   assert.equal(timeToSubmitMs, 9000);
-  assert.equal((await post(withoutTiming)).status, 200);
-  assert.equal((await post({ ...message, timeToSubmitMs: 0 })).status, 200);
-  assert.equal((await post({ ...message, timeToSubmitMs: -5 })).status, 200);
+  for (const body of [withoutTiming, { ...message, timeToSubmitMs: 0 }, { ...message, timeToSubmitMs: -5 }]) {
+    const response = await post(body);
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), {
+      error: "That was quick. Check your message, then press Send again.",
+      code: "too_quick"
+    });
+  }
   const { count } = await env.WAITLIST_DB.prepare("SELECT COUNT(*) AS count FROM support_messages").first();
   assert.equal(count, 0);
   assert.equal(sent.length, 0);
 });
-
 test("past the daily support email cap a chat message is still saved, support gets no email and one flood alert", async () => {
   const { env, sent, post } = world();
   const day = new Date().toISOString().slice(0, 10);

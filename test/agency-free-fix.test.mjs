@@ -111,22 +111,35 @@ test("free fix requests share the support limit of five an hour from one network
   assert.equal((await rows()).length, 5);
 });
 
-test("a free fix request that fills the hidden company field or comes back too fast is dropped but looks sent", async () => {
+test("a free fix request that fills the hidden company field is dropped but looks sent", async () => {
+  const { sent, post, rows } = world();
+  const response = await post({ ...request(), company: "Acme" });
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("location"), "/agencies?request=sent#free-fix");
+  assert.deepEqual(await rows(), []);
+  assert.equal(sent.length, 0);
+});
+
+test("a free fix request that comes back too fast is asked to send again, keeping what was typed, never told it was sent", async () => {
   const { sent, post, rows } = world();
   for (const fields of [
-    { ...request(), company: "Acme" },
     { ...request(), started: String(Date.now() - 200) },
     { ...request(), started: "" },
     { ...request(), started: String(Date.now() + 60_000) }
   ]) {
     const response = await post(fields);
-    assert.equal(response.status, 303);
-    assert.equal(response.headers.get("location"), "/agencies?request=sent#free-fix");
+    assert.equal(response.status, 400);
+    assert.equal(response.headers.get("location"), null);
+    const html = await response.text();
+    assert.match(
+      html,
+      /<p class="free-fix-error" role="alert">That was quick\. Check the details, then press the button again\.<\/p>/
+    );
+    assert.match(html, /fernway\.example\.com/);
   }
   assert.deepEqual(await rows(), []);
   assert.equal(sent.length, 0);
 });
-
 test("a free fix request posted from another site is refused", async () => {
   const { post, rows } = world();
   assert.equal((await post(request(), { headers: { origin: "https://evil.example" } })).status, 403);
