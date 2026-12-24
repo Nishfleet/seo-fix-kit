@@ -5,6 +5,7 @@ import { createAdminSession, revokeAdminSession } from "../lib/auth.js";
 const load_admin = () => import("../routes/admin.js");
 const load_answer_model_compare = () => import("../routes/answer-model-compare.js");
 const load_admin_metrics = () => import("../routes/admin-metrics.js");
+const load_agency_outreach = () => import("../routes/agency-outreach.js");
 const load_email_health = () => import("../routes/email-health.js");
 const load_feedback = () => import("../routes/feedback.js");
 const load_packaging = () => import("../routes/packaging.js");
@@ -31,6 +32,9 @@ const ROUTES = [
   ["get", "/admin/report-grants", route, lazy(load_report_grants, "listReportGrants")],
   ["post", "/admin/report-grants", route, lazy(load_report_grants, "createReportGrant")],
   ["delete", "/admin/report-grants/:id", paramRoute, lazy(load_report_grants, "revokeReportGrant")],
+  ["get", "/admin/agency-outreach", route, lazy(load_agency_outreach, "listAgencyOutreach")],
+  ["post", "/admin/agency-outreach", route, lazy(load_agency_outreach, "logAgencyOutreach")],
+  ["delete", "/admin/agency-outreach/:id", paramRoute, lazy(load_agency_outreach, "deleteAgencyOutreach")],
   ["patch", "/admin/fix-requests/:id", route, lazy(load_admin, "updateFixRequestAdmin")],
   ["post", "/admin/account-deletions", route, lazy(load_admin, "deleteAccountAdmin")],
   ["get", "/admin/data-requests", route, lazy(load_admin, "exportSubjectAdmin")],

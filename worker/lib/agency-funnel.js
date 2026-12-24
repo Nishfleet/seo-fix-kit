@@ -10,6 +10,9 @@ export const AGENCY_FUNNEL_ORDER = [
 ];
 
 export const AGENCY_FUNNEL_DEFINITIONS = {
+  contacted: "Agency sites we sent a message to in the window, by any channel, as logged on the admin page.",
+  contactedAsked:
+    "Of those, agencies that then sent a free fix request naming their site, or from an address on their domain.",
   requested: 'Accounts that sent a support message starting "Free fix request" in the window.',
   unlocked: "Of those, accounts with a free report unlock that hasn't been undone.",
   wordpressConnected: "Of those who asked, accounts with a WordPress connection.",
@@ -41,8 +44,20 @@ const AGENCY_FUNNEL_SQL = `WITH req AS (
                    AND e.status = 'active' AND e.revoked_at IS NULL)), 0) AS paid
   FROM req`;
 
+const CONTACTED_SQL = `SELECT COUNT(*) AS contacted,
+    COALESCE(SUM(EXISTS (
+      SELECT 1 FROM support_messages m
+       WHERE m.created_at >= o.first_sent AND ltrim(m.message) LIKE 'Free fix request%'
+         AND (instr(lower(m.message), o.agency_site) > 0
+              OR lower(COALESCE(NULLIF(m.owner_email, ''), m.email)) LIKE '%@' || o.agency_site
+              OR lower(COALESCE(NULLIF(m.owner_email, ''), m.email)) LIKE '%.' || o.agency_site))), 0) AS contactedAsked
+  FROM (SELECT agency_site, MIN(sent_at) AS first_sent FROM agency_outreach WHERE sent_at >= ?1 GROUP BY agency_site) o`;
+
 export async function agencyFunnel(env, sinceIso) {
-  const row = (await env.WAITLIST_DB.prepare(AGENCY_FUNNEL_SQL).bind(sinceIso).first()) || {};
+  const [row = {}, sent = {}] = await Promise.all([
+    env.WAITLIST_DB.prepare(AGENCY_FUNNEL_SQL).bind(sinceIso).first(),
+    env.WAITLIST_DB.prepare(CONTACTED_SQL).bind(sinceIso).first()
+  ]).then((rows) => rows.map((value) => value || {}));
   const steps = Object.fromEntries(AGENCY_FUNNEL_ORDER.map((key) => [key, Number(row[key]) || 0]));
   const ofRequested = Object.fromEntries(
     AGENCY_FUNNEL_ORDER.map((key) => [
@@ -50,5 +65,15 @@ export async function agencyFunnel(env, sinceIso) {
       steps.requested ? Math.round((steps[key] / steps.requested) * 1000) / 10 : null
     ])
   );
-  return { order: AGENCY_FUNNEL_ORDER, steps, ofRequested, definitions: AGENCY_FUNNEL_DEFINITIONS };
+  const contacted = Number(sent.contacted) || 0;
+  const contactedAsked = Number(sent.contactedAsked) || 0;
+  return {
+    order: AGENCY_FUNNEL_ORDER,
+    contacted,
+    contactedAsked,
+    askedOfContacted: contacted ? Math.round((contactedAsked / contacted) * 1000) / 10 : null,
+    steps,
+    ofRequested,
+    definitions: AGENCY_FUNNEL_DEFINITIONS
+  };
 }
