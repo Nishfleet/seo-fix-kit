@@ -54,6 +54,7 @@
     status = panel.querySelector(".sfk-chat-status");
     suggestions = panel.querySelector(".sfk-chat-answers");
     panel.querySelector(".sfk-chat-close").addEventListener("click", () => setOpen(false));
+    panel.addEventListener("keydown", trapTab);
     message.addEventListener("input", showAnswers);
     form.addEventListener("input", (event) => fieldError(event.target, ""));
     form.addEventListener("submit", submit);
@@ -72,12 +73,48 @@
   }
 
   let opener = null;
+  const covering = window.matchMedia("(max-width: 560px)");
+  const shut = new Set();
+
+  function setModal() {
+    const modal = Boolean(panel && !panel.hidden && covering.matches);
+    if (modal) panel.setAttribute("aria-modal", "true");
+    else panel?.removeAttribute("aria-modal");
+    for (const node of document.body.children) {
+      if (!modal || node === root || node.inert) continue;
+      node.inert = true;
+      shut.add(node);
+    }
+    if (modal) return;
+    for (const node of shut) node.inert = false;
+    shut.clear();
+  }
+
+  function tabStops() {
+    return [...panel.querySelectorAll("a[href], button, input, textarea, select")].filter(
+      (node) => node.tabIndex >= 0 && !node.disabled && node.getClientRects().length
+    );
+  }
+
+  function trapTab(event) {
+    if (event.key !== "Tab" || panel.getAttribute("aria-modal") !== "true") return;
+    const stops = tabStops();
+    const edge = event.shiftKey ? stops[0] : stops.at(-1);
+    if (stops.length && document.activeElement !== edge && panel.contains(document.activeElement)) return;
+    event.preventDefault();
+    (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
+  }
+
+  covering.addEventListener?.("change", () => {
+    if (panel) setModal();
+  });
 
   function setOpen(open) {
     if (!panel) buildPanel();
     if (open && panel.hidden && document.activeElement !== document.body) opener = document.activeElement;
     toggle.setAttribute("aria-expanded", String(open));
     panel.hidden = !open;
+    setModal();
     if (open) {
       message.focus();
       loadAnswers();
