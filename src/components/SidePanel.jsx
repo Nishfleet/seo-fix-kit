@@ -6,7 +6,9 @@ import "./side-panel.css";
 const CLOSE_ANIMATION = "side-panel-out";
 const CLOSE_FALLBACK_MS = 400;
 
-/** @param {HTMLDialogElement} dialog @param {() => void} done @returns {(() => void) | null} */
+/** @description Plays the slide-out on a drawer that is no longer modal: it leaves the top layer first, so the page
+ * behind takes clicks at once and a click on a row while the drawer slides away opens that row.
+ * @param {HTMLDialogElement} dialog @param {() => void} done @returns {(() => void) | null} */
 function slideOut(dialog, done) {
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
     done();
@@ -17,6 +19,8 @@ function slideOut(dialog, done) {
     done();
     return null;
   }
+  dialog.close();
+  dialog.show();
   let timer = 0;
   const stop = () => {
     dialog.removeEventListener("animationend", finish);
@@ -66,6 +70,8 @@ export function SidePanel({
   const bodyRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const closeRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const closing = useRef(/** @type {null | true | (() => void)} */ (null));
+  const closedHere = useRef(false);
+  const onCloseRef = useRef(onClose);
   const titleId = useId();
 
   const requestClose = useCallback(() => {
@@ -75,7 +81,11 @@ export function SidePanel({
     const stop = slideOut(dialog, () => {
       closing.current = null;
       dialog.removeAttribute("data-closing");
-      if (dialog.open) dialog.close();
+      if (dialog.open) {
+        closedHere.current = true;
+        dialog.close();
+      }
+      onCloseRef.current();
     });
     if (stop && closing.current) closing.current = stop;
   }, []);
@@ -98,6 +108,21 @@ export function SidePanel({
   }, [requestClose, focusSelf]);
 
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    const stop = closing.current;
+    if (dialog && stop) {
+      closing.current = null;
+      if (typeof stop === "function") stop();
+      dialog.removeAttribute("data-closing");
+      if (dialog.open && !dialog.matches(":modal")) {
+        dialog.close();
+        dialog.showModal();
+      }
+    }
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [title]);
 
@@ -112,6 +137,11 @@ export function SidePanel({
         requestClose();
       }}
       onClose={(event) => {
+        if (event.currentTarget.open) return;
+        if (closedHere.current) {
+          closedHere.current = false;
+          return;
+        }
         event.currentTarget.removeAttribute("data-closing");
         onClose();
       }}
