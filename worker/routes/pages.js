@@ -30,6 +30,7 @@ import { RUM_WINDOW_DAYS, ownRumAttribute } from "../../shared/real-visitors.js"
 import { formatSpeedValue } from "../lib/performance.js";
 import { HELP_ARTICLES } from "../../shared/help-articles.js";
 import { ogCardUrl } from "./og-cards.js";
+import { NEW_LOOK_HEAD_SCRIPT } from "../lib/new-look.js";
 
 const SOCIAL_IMAGE_PATH = "/og-image.png";
 const SOCIAL_IMAGE_WIDTH = 1200;
@@ -222,8 +223,6 @@ const serviceLd = (origin, description, offers = null) => ({
 const ldBlock = (value) =>
   `<script type="application/ld+json">${JSON.stringify(value).replace(/</g, "\\u003c")}</script>`;
 
-const NEW_LOOK_HEAD_SCRIPT = `try{var q=new URLSearchParams(location.search).get("look"),k="seofixkit-look";if(q==="new")localStorage.setItem(k,"new");if(q==="old")localStorage.removeItem(k);if(localStorage.getItem(k)==="new"){var d=document,h=d.head,m=d.createElement("meta");d.documentElement.dataset.look="new";d.querySelectorAll('meta[name="theme-color"]').forEach(function(t){t.content="#ffffff"});d.write('<link rel="stylesheet" href="/new-look-site.css">');m.name="robots";m.content="noindex, nofollow";h.appendChild(m);var j=d.createElement("script");j.src="/new-look-site.js";h.appendChild(j)}}catch(e){}`;
-
 const LIGHT_PAGE_COLOR = "#fbfaf7";
 const DARK_PAGE_COLOR = "#070908";
 
@@ -287,21 +286,28 @@ function siteHeader(origin, currentPath = "") {
     </header>`;
 }
 
+const CTA_PRIMARY = { href: "/check", label: "Check a page" };
+const CTA_SECONDARY = { href: "/#get-started", label: "Create an account" };
+
+const ctaActionLinks = (origin, { primary = CTA_PRIMARY, secondary = CTA_SECONDARY } = {}, size = " btn-lg") => `
+          <a class="btn btn-primary${size}" href="${origin}${primary.href}">${escapeHtml(primary.label)} <span class="arrow" aria-hidden="true">→</span></a>
+          ${secondary ? `<a class="btn btn-secondary${size}" href="${origin}${secondary.href}">${escapeHtml(secondary.label)}</a>` : ""}
+        `;
+
+const heroActions = (origin, cta) => `<div class="hero-actions">${ctaActionLinks(origin, cta, "")}</div>`;
+
 const siteCtaBand = (
   origin,
   {
     title = "See what’s wrong with your site.",
     text = "SEO Fix Kit shows what’s wrong with your site and how to fix it. Check one page free with no account, or audit the whole site and fix what it finds.",
-    primary = { href: "/check", label: "Check a page" },
-    secondary = { href: "/#get-started", label: "Create an account" }
+    primary = CTA_PRIMARY,
+    secondary = CTA_SECONDARY
   } = {}
 ) => `<section class="site-cta" data-theme="dark" aria-labelledby="site-cta-title">
         <h2 id="site-cta-title">${escapeHtml(title)}</h2>
         <p>${escapeHtml(text)}</p>
-        <div class="site-cta-actions">
-          <a class="btn btn-primary btn-lg" href="${origin}${primary.href}">${escapeHtml(primary.label)} <span class="arrow" aria-hidden="true">→</span></a>
-          ${secondary ? `<a class="btn btn-secondary btn-lg" href="${origin}${secondary.href}">${escapeHtml(secondary.label)}</a>` : ""}
-        </div>
+        <div class="site-cta-actions">${ctaActionLinks(origin, { primary, secondary })}</div>
       </section>`;
 
 const CHECK = { href: "/check", label: "Check a page free" };
@@ -481,7 +487,7 @@ const DEMO_TITLE = "Sample SEO audit report - SEO Fix Kit";
 const DEMO_DESCRIPTION =
   "A full sample SEO Fix Kit report for a made-up 46-page React app: score, problems with raw vs rendered evidence, fixes, AI prompts, repair queue and rerun.";
 
-const demoHtml = (origin) => `<!doctype html>
+const demoHtml = (origin, { newLook = false } = {}) => `<!doctype html>
 <html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
@@ -498,7 +504,7 @@ ${DEMO_REPORT_STYLE}
   <body>
     ${siteHeader(origin)}
     <main class="hero-light demo" id="main">
-      ${demoReportMain(origin)}
+      ${demoReportMain(origin, undefined, { newLook })}
       ${siteCtaBand(origin, {
         title: "Get this report for your own site.",
         text: "Check one page free with no account, or create a free account to audit your whole site.",
@@ -511,68 +517,37 @@ ${DEMO_REPORT_STYLE}
   </body>
 </html>`;
 
-function methodologyHtml(origin, env = {}) {
-  const engines = trackedEnginesText(env);
-  const ext = (href, text) => `<a href="${href}" rel="nofollow noopener" target="_blank">${text}</a>`;
-  return publicProductPageHtml({
-    origin,
-    path: "/methodology",
-    title: "How SEO Fix Kit works",
-    description:
-      "How SEO Fix Kit audits a site: real-browser rendering, a repair queue of confirmed problems, and reruns that mark each one fixed. Plus what it does not do.",
-    eyebrow: "How it works",
-    heading: "How SEO Fix Kit works",
-    lead: "Every audit loads your pages in a real browser, keeps only the problems it has evidence for, and runs the same checks again after you ship a fix. It changes your site only when you approve a fix.",
-    body: `
-      <section class="band">
-        <h2>The audit loop</h2>
-        <div class="grid three">
-          <article class="panel proof"><strong>1. Render</strong><p>We fetch the raw HTML and load the page in Chromium. If the rendered page already has what the raw HTML seems to be missing, the warning is dropped.</p></article>
-          <article class="panel proof"><strong>2. Queue</strong><p>Each confirmed problem goes into the repair queue with its severity, the evidence, a suggested fix and a check you can rerun.</p></article>
-          <article class="panel proof"><strong>3. Rerun</strong><p>Reruns and weekly monitoring set the status of every item: fixed, still open, new or regressed.</p></article>
-        </div>
-      </section>
-      <section class="band">
-        <h2>What it checks today</h2>
-        <ul class="check-list">
-          <li>One-page checks with the <a href="${origin}/check">free page check</a>, with no account and nothing stored. You get the rendered evidence, the false alarms that were ruled out, and the real problems with fixes.</li>
-          <li>Site audits of up to 1,000 pages for sites you have verified. Before verification, you can run a one-page audit.</li>
-          <li>Rendered page checks, a sitemap inventory of up to 50,000 URLs, internal links and duplicate content, page load waterfalls, WordPress and online store checks, AI Answer Readiness, draft-only growth briefs, competitor homepage comparisons, and imports of your backlink, local and keyword data.</li>
-          <li>A repair queue on every report: evidence, status, draft actions, approvals, implementation notes for your developer, confirmation after each rerun, and teammate assignment. Reports with real problems offer the Fix Pack.</li>
-          <li>A developer API and webhooks for audits, reports and the repair queue.</li>
-        </ul>
-        <p><a class="cta" href="${origin}/check">Check a page</a></p>
-      </section>
-      <section class="band" id="ai">
-        <h2>Where we use AI</h2>
-        <ul class="check-list">
-          <li><strong>Not for findings.</strong> Every audit problem comes from a fixed, published check run against your rendered pages, with the evidence attached. No AI decides what is wrong.</li>
-          <li><strong>Writing you approve.</strong> Ad drafts and other suggested text are written by an AI model (Anthropic's Claude). They are labelled AI-generated in the app and inside downloaded files, and nothing reaches your site or ad account until you review and approve it.</li>
-          <li><strong>Translation.</strong> Translated screens and reports are machine-translated, and say so. Evidence, URLs and code stay exactly as they are on your site.</li>
-          <li><strong>AI answer tracking.</strong> ${engines ? `AI visibility asks ${engines} your questions` : "AI visibility asks AI answer engines your questions"} and shows their answers as they gave them, so you can see what they say about you.</li>
-          <li><strong>People, not bots, answer support.</strong> The support chat is answered by a person.</li>
-          <li><strong>Your data stays yours.</strong> We never train AI on your data. ${AI_GOOGLE_DATA_SHORT}, and never for training.</li>
-        </ul>
-      </section>
-      <section class="band">
-        <h2>What it does not do</h2>
-        <div class="grid two">
-          <article class="panel"><strong>Readiness is not a citation promise</strong><p>AI Answer Readiness is worked out from your rendered pages, schema, canonicals, links, sitemap and optional llms.txt. AI visibility tracking on Pro and Agency Workspace shows what engines say today; neither promises a citation.</p></article>
-          <article class="panel"><strong>No hidden site writes</strong><p>Nothing changes on your site unless you ask. CMS fixes are previewed before you apply them and can be undone, and GitHub fixes arrive as a pull request you review and merge.</p></article>
-          <article class="panel"><strong>No backlink index of our own</strong><p>Backlink data comes from DataForSEO, the rows you import or your own Bing Webmaster Tools data. SEO Fix Kit does not crawl the web for links and does not replace Ahrefs, Semrush or other backlink databases.</p></article>
-          <article class="panel"><strong>Large crawls are early access</strong><p>50,000-page rendered crawls run in stages over days or weeks. We do not call one complete until every batch has page-level evidence.</p></article>
-        </div>
-      </section>
-      <section class="band">
-        <h2>When a fix counts as done</h2>
-        <p>A problem is closed only when the report names it, shows the evidence, gives a concrete fix, and a rerun passes the same check. Rankings, traffic, indexing, citations and revenue are never guaranteed.</p>
-      </section>
-      <section class="band">
-        <h2>Why there is a repair queue</h2>
-        <p>Most SEO audits end at a long list. Every item is marked high priority, nobody owns it after delivery, and the fixes never ship. Free tools now render pages and compare raw HTML with the rendered page too, so finding problems is no longer the hard part.</p>
-        <p>The repair queue keeps each confirmed problem, who owns it, whether it is approved, and whether a rerun confirmed the fix. It carries over from one report to the next, so the list does not reset every time you scan.</p>
-      </section>
-      <section class="band">
+const loopSquare = (index, step) => {
+  const row = Math.floor(index / 18);
+  let state = (index * 7) % 5 === 0 ? "warn" : (index * 11) % 6 === 0 ? "notice" : "fine";
+  if (row === 0) state = step === 3 ? "fixed" : "bad";
+  if (row === 1 && index % 4 === 0) state = step === 3 ? "fixed" : "bad";
+  if (step === 2 && row !== 0) state = "dim";
+  return `<i class="sq-${state}"></i>`;
+};
+
+const loopMap = (step, newLook) =>
+  newLook
+    ? `<div class="loop-map" aria-hidden="true">${Array.from({ length: 72 }, (_, index) => loopSquare(index, step)).join("")}</div>`
+    : "";
+
+const CHECK_GROUPS = [
+  ["Free check", "One public page in a real browser. No account, nothing stored."],
+  ["Site audits", "Up to 1,000 pages on a site you have verified, with a sitemap of up to 50,000 addresses."],
+  [
+    "What is checked",
+    "Rendered pages, links, duplicates, load times, WordPress and online stores, and AI answer readiness."
+  ],
+  [
+    "Repair queue and API",
+    "Every problem with its evidence, a fix, an approval step and a rerun, with an API and webhooks for all of it."
+  ]
+];
+
+const previewFold = (newLook, summary, content) =>
+  newLook ? `<details class="fold"><summary>${summary}</summary>${content}</details>` : content;
+
+const METHODOLOGY_COMPARISONS = (origin, ext) => `      <section class="band">
         <h2>Compared with other tools</h2>
         <p>The tools below are good at what they do. Each summary uses the tool's own published claims and prices, checked in December 2026, so check its site for what is current. Our limits apply to every comparison: no ranking or citation guarantees.</p>
       </section>
@@ -610,7 +585,94 @@ function methodologyHtml(origin, env = {}) {
         <h2>Compared with free AI SEO agent skills</h2>
         <p>Free SEO skills you install in an AI agent are useful for quick one-page checks: read a page, spot a missing title, draft a fix. Open-source SEO tooling is good at that, and you should keep using it. Those skills run one prompt at a time and keep nothing between runs.</p>
         <p>SEO Fix Kit handles what needs a server: audits of up to 1,000 pages, a sitemap inventory of up to 50,000 URLs, staged large crawls, a repair queue that keeps approvals and rerun results, implementation notes, and the Fix Pack. For one page, the <a href="${origin}/check">page check</a> is free with no account. For a whole site, see <a href="${origin}/pricing">pricing</a>.</p>
+      </section>`;
+
+function methodologyHtml(origin, env = {}, { newLook = false } = {}) {
+  const engines = trackedEnginesText(env);
+  const ext = (href, text) => `<a href="${href}" rel="nofollow noopener" target="_blank">${text}</a>`;
+  const comparisons = METHODOLOGY_COMPARISONS(origin, ext);
+  const comparisonCount = (comparisons.match(/<h2>Compared with /g) || []).length;
+  return publicProductPageHtml({
+    origin,
+    path: "/methodology",
+    title: "How SEO Fix Kit works",
+    description:
+      "How SEO Fix Kit audits a site: real-browser rendering, a repair queue of confirmed problems, and reruns that mark each one fixed. Plus what it does not do.",
+    eyebrow: "How it works",
+    heading: "How SEO Fix Kit works",
+    lead: "Every audit loads your pages in a real browser, keeps only the problems it has evidence for, and runs the same checks again after you ship a fix. It changes your site only when you approve a fix.",
+    body: `
+      <section class="band${newLook ? " loop-band" : ""}">
+        <h2>The audit loop</h2>
+        <div class="grid three">
+          <article class="panel proof">${loopMap(1, newLook)}<strong>1. Render</strong><p>We fetch the raw HTML and load the page in Chromium. If the rendered page already has what the raw HTML seems to be missing, the warning is dropped.</p></article>
+          <article class="panel proof">${loopMap(2, newLook)}<strong>2. Queue</strong><p>Each confirmed problem goes into the repair queue with its severity, the evidence, a suggested fix and a check you can rerun.</p></article>
+          <article class="panel proof">${loopMap(3, newLook)}<strong>3. Rerun</strong><p>Reruns and weekly monitoring set the status of every item: fixed, still open, new or regressed.</p></article>
+        </div>
       </section>
+      <section class="band">
+        <h2>What it checks today</h2>${
+          newLook
+            ? `
+        <dl class="check-groups">${CHECK_GROUPS.map(([name, text]) => `<div><dt>${name}</dt><dd>${text}</dd></div>`).join("")}</dl>`
+            : ""
+        }
+        ${previewFold(
+          newLook,
+          "The full list",
+          `<ul class="check-list">
+          <li>One-page checks with the <a href="${origin}/check">free page check</a>, with no account and nothing stored. You get the rendered evidence, the false alarms that were ruled out, and the real problems with fixes.</li>
+          <li>Site audits of up to 1,000 pages for sites you have verified. Before verification, you can run a one-page audit.</li>
+          <li>Rendered page checks, a sitemap inventory of up to 50,000 URLs, internal links and duplicate content, page load waterfalls, WordPress and online store checks, AI Answer Readiness, draft-only growth briefs, competitor homepage comparisons, and imports of your backlink, local and keyword data.</li>
+          <li>A repair queue on every report: evidence, status, draft actions, approvals, implementation notes for your developer, confirmation after each rerun, and teammate assignment. Reports with real problems offer the Fix Pack.</li>
+          <li>A developer API and webhooks for audits, reports and the repair queue.</li>
+        </ul>`
+        )}
+        <p><a class="cta" href="${origin}/check">Check a page</a></p>
+      </section>
+      <section class="band" id="ai">
+        <h2>Where we use AI</h2>${
+          newLook
+            ? `
+        <p class="ai-lede"><strong>No AI decides what is wrong. </strong>Every problem comes from a fixed, published check run on your rendered pages, with the evidence attached.</p>`
+            : ""
+        }
+        ${previewFold(
+          newLook,
+          "Where else we use AI",
+          `<ul class="check-list">
+          <li><strong>Not for findings.</strong> Every audit problem comes from a fixed, published check run against your rendered pages, with the evidence attached. No AI decides what is wrong.</li>
+          <li><strong>Writing you approve.</strong> Ad drafts and other suggested text are written by an AI model (Anthropic's Claude). They are labelled AI-generated in the app and inside downloaded files, and nothing reaches your site or ad account until you review and approve it.</li>
+          <li><strong>Translation.</strong> Translated screens and reports are machine-translated, and say so. Evidence, URLs and code stay exactly as they are on your site.</li>
+          <li><strong>AI answer tracking.</strong> ${engines ? `AI visibility asks ${engines} your questions` : "AI visibility asks AI answer engines your questions"} and shows their answers as they gave them, so you can see what they say about you.</li>
+          <li><strong>People, not bots, answer support.</strong> The support chat is answered by a person.</li>
+          <li><strong>Your data stays yours.</strong> We never train AI on your data. ${AI_GOOGLE_DATA_SHORT}, and never for training.</li>
+        </ul>`
+        )}
+      </section>
+      <section class="band">
+        <h2>What it does not do</h2>
+        <div class="grid two">
+          <article class="panel"><strong>Readiness is not a citation promise</strong><p>AI Answer Readiness is worked out from your rendered pages, schema, canonicals, links, sitemap and optional llms.txt. AI visibility tracking on Pro and Agency Workspace shows what engines say today; neither promises a citation.</p></article>
+          <article class="panel"><strong>No hidden site writes</strong><p>Nothing changes on your site unless you ask. CMS fixes are previewed before you apply them and can be undone, and GitHub fixes arrive as a pull request you review and merge.</p></article>
+          <article class="panel"><strong>No backlink index of our own</strong><p>Backlink data comes from DataForSEO, the rows you import or your own Bing Webmaster Tools data. SEO Fix Kit does not crawl the web for links and does not replace Ahrefs, Semrush or other backlink databases.</p></article>
+          <article class="panel"><strong>Large crawls are early access</strong><p>50,000-page rendered crawls run in stages over days or weeks. We do not call one complete until every batch has page-level evidence.</p></article>
+        </div>
+      </section>
+      <section class="band">
+        <h2>When a fix counts as done</h2>
+        <p>A problem is closed only when the report names it, shows the evidence, gives a concrete fix, and a rerun passes the same check. Rankings, traffic, indexing, citations and revenue are never guaranteed.</p>
+      </section>
+      <section class="band">
+        <h2>Why there is a repair queue</h2>
+        <p>Most SEO audits end at a long list. Every item is marked high priority, nobody owns it after delivery, and the fixes never ship. Free tools now render pages and compare raw HTML with the rendered page too, so finding problems is no longer the hard part.</p>
+        <p>The repair queue keeps each confirmed problem, who owns it, whether it is approved, and whether a rerun confirmed the fix. It carries over from one report to the next, so the list does not reset every time you scan.</p>
+      </section>
+${
+  newLook
+    ? `<details class="fold"><summary>How SEO Fix Kit compares with other tools (${comparisonCount - 1})</summary>${comparisons}<p class="fold-link"><a href="/vs">All comparisons with other SEO tools</a></p></details>`
+    : comparisons
+}
     `
   });
 }
@@ -716,9 +778,14 @@ const QUOTES_STYLE = `
       .quote footer { color: var(--ink-muted); display: flex; flex-wrap: wrap; font-size: 14px; gap: 4px 12px; justify-content: space-between; }
       .quote-score { color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }`;
 
-function caseStudyBandHtml(origin) {
+function caseStudyBandHtml(origin, { newLook = false } = {}) {
   return `
-      <section class="band" aria-labelledby="case-title">
+      <section class="band${newLook ? " case-band" : ""}" aria-labelledby="case-title">${
+        newLook
+          ? `
+        <p class="case-figure" aria-hidden="true"><span>${PROOF_CASE.before.score}</span><span class="case-arrow">→</span><span>${PROOF_CASE.after.score}</span></p>`
+          : ""
+      }
         <h2 id="case-title">Case study: ${PROOF_CASE.before.score} to ${PROOF_CASE.after.score} in two fixes</h2>
         <p>A portfolio site had ${PROOF_CASE.before.findings} problems. Two small, owner-approved changes fixed all of them, and the same audit ran before and after each one.</p>
         <p><a href="${origin}/proof">Read the case study</a></p>
@@ -748,12 +815,66 @@ function customerQuotesHtml(quotes = []) {
       </section>`;
 }
 
+const trialLabel = (plan) => `How the ${plan.trialDays}-day free trial works`;
+
 function trialTimelineHtml(plan) {
   const steps = trialTimeline({ days: plan.trialDays, price: plan.price, cadence: plan.cadence });
-  return `<ol class="trial-timeline" aria-label="How the ${plan.trialDays}-day free trial works">${steps
+  return `<ol class="trial-timeline" aria-label="${trialLabel(plan)}">${steps
     .map((step) => `<li><strong>${escapeHtml(step.when)}</strong> <span>${escapeHtml(step.what)}</span></li>`)
     .join("")}</ol>
           <p class="plan-annual">Card required. One trial per account, for accounts that haven’t had a plan before.</p>`;
+}
+
+const trialStripHtml = (plan) =>
+  plan
+    ? `
+      <section class="trial-strip" aria-label="${trialLabel(plan)}"><p class="trial-strip-title">${trialLabel(plan)}</p>${trialTimelineHtml(plan)}</section>`
+    : "";
+
+const COMPARE_GROUPS = [
+  [
+    "Audits and reports",
+    [
+      "Pages per standard audit",
+      "Score and problem counts",
+      "Every problem with its page",
+      "How long reports are kept",
+      "Real-browser audit",
+      "Compare any two kept reports",
+      "Score trend",
+      "Sites you can add",
+      "Large rendered crawls"
+    ]
+  ],
+  ["Fixes", ["Fix files", "Guided repair pass", "One-click fixes", "Fixes opened as a GitHub pull request"]],
+  ["Monitoring", ["Weekly reruns", "Downtime alerts", "Alerts in Slack"]],
+  ["AI and keywords", ["AI answer tracking", "Daily keywords", "Backlinks"]],
+  ["Agency", ["Your logo", "Lead-capture audit widget", "Custom report domains", "Teammates"]],
+  ["Connections", ["Search Console", "Bing Webmaster Tools", "API, MCP server", "Webhooks"]]
+];
+
+function groupedFeatures(features) {
+  const used = new Set();
+  const groups = COMPARE_GROUPS.map(([title, prefixes]) => [
+    title,
+    prefixes.flatMap((prefix) => {
+      const feature = features.find((item) => !used.has(item) && item.label.trim().startsWith(prefix));
+      if (!feature) return [];
+      used.add(feature);
+      return [feature];
+    })
+  ]);
+  groups.push(["More", features.filter((feature) => !used.has(feature))]);
+  return groups.filter(([, picked]) => picked.length);
+}
+
+function pricedHeading(plan) {
+  const price = String(plan.price ?? "").trim();
+  if (!/\d/.test(price)) return plan.price;
+  if (/month/i.test(plan.cadence)) return `${price} a month`;
+  if (/one-time|once/i.test(plan.cadence)) return `${price} once`;
+  if (/year/i.test(plan.cadence)) return `${price} a year`;
+  return plan.price;
 }
 
 function planPackagingLines(key, packaging) {
@@ -770,7 +891,7 @@ function planPackagingLines(key, packaging) {
   return lines.map((line) => `<p class="plan-annual">${escapeHtml(line)}</p>`).join("");
 }
 
-function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
+function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = false } = {}) {
   const { teaser, plans } = pricing;
   const packaging = pricing.packaging || {};
   const features = [
@@ -791,9 +912,19 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
   ];
   const fixPack = plans.find((plan) => plan.key === "fix_pack");
   const yearlyOn = plans.some((plan) => plan.annual);
+  const featuredAt = plans.findIndex((plan) => plan.featured);
+  const primaryAt =
+    !newLook || featuredAt >= 0
+      ? -1
+      : Math.max(
+          0,
+          plans.findIndex((plan) => plan.badge)
+        );
+  const trialPlan = newLook ? plans.find((plan) => plan.trialDays) : null;
+  const ctaLabel = (label) => (newLook && label.trim() === "Choose Agency Workspace" ? "Choose Agency" : label);
   const cards = plans
     .map(
-      (plan) => `
+      (plan, index) => `
         <article class="plan${plan.featured ? " featured" : ""}">
           ${plan.badge ? `<p class="plan-badge">${escapeHtml(plan.badge)}</p>` : ""}
           <h2>${escapeHtml(plan.name)}</h2>
@@ -802,8 +933,8 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
           ${plan.annual ? `<p class="plan-annual">Or ${escapeHtml(plan.annual.price)} a year${plan.annual.perMonth ? ` (${escapeHtml(plan.annual.perMonth)} a month)` : ""}${plan.annual.savePct ? `, ${plan.annual.savePct}% less than monthly` : ""}.</p>` : ""}
           <p class="plan-summary">${escapeHtml(plan.summary)}</p>
           ${planPackagingLines(plan.key, packaging)}
-          <a class="btn ${plan.featured ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(plan.cta.label)}</a>
-          ${plan.trialDays ? trialTimelineHtml(plan) : ""}
+          <a class="btn ${plan.featured || index === primaryAt ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(ctaLabel(plan.cta.label))}</a>
+          ${plan.trialDays && plan !== trialPlan ? trialTimelineHtml(plan) : ""}
           <p class="plan-includes">${plan.key === "free" ? "Includes:" : "Adds to the free audit:"}</p>
           <ul>
             ${features
@@ -820,15 +951,40 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
         </article>`
     )
     .join("");
-  const rows = features
-    .map(
-      (feature) => `
+  const shownAt = featuredAt >= 0 ? featuredAt : 0;
+  const off = (index) => (newLook && index !== shownAt ? ' class="compare-off"' : "");
+  const row = (feature) => `
             <tr>
               <th scope="row">${escapeHtml(feature.label)}</th>
-              ${plans.map((plan) => `<td>${pricingCheck(featureValue(feature, plan.key, teaser))}</td>`).join("")}
-            </tr>`
-    )
-    .join("");
+              ${plans.map((plan, index) => `<td${off(index)}>${pricingCheck(featureValue(feature, plan.key, teaser))}</td>`).join("")}
+            </tr>`;
+  const rows = newLook ? "" : features.map(row).join("");
+  const groupedRows = newLook
+    ? groupedFeatures(features)
+        .map(
+          ([title, picked]) => `
+            <tbody class="compare-group">
+            <tr><th scope="colgroup" colspan="${plans.length + 1}">${escapeHtml(title)}</th></tr>${picked.map(row).join("")}
+            </tbody>`
+        )
+        .join("")
+    : "";
+  const compareTable = newLook
+    ? `<div class="compare-picker" role="group" aria-label="Show one plan">${plans
+        .map(
+          (plan, index) =>
+            `<button type="button" aria-pressed="${index === shownAt}">${escapeHtml(String(plan.name).trim())}</button>`
+        )
+        .join("")}</div>
+        <table class="compare" data-grouped="true">
+            <thead>
+              <tr>
+                <th scope="col"><span class="sr-only">Feature</span></th>
+                ${plans.map((plan, index) => `<th scope="col"${off(index)}>${escapeHtml(plan.name)}<span>${escapeHtml(pricedHeading(plan))}</span></th>`).join("")}
+              </tr>
+            </thead>${groupedRows}
+          </table>`
+    : "";
   const fixPackLine = fixPack?.price ? `Fixes are ${fixPack.price} per report.` : "";
   const region = pricing.region || null;
   const offers = (region ? [] : plans).flatMap((plan) => {
@@ -867,7 +1023,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
       : "Check a page or audit up to 1,000 pages free. When a report finds real problems, the Fix Pack gives you every fix as ready-to-ship files, a guided repair pass and the rerun that confirms it.",
     body: `
       <section class="plans" id="plans" aria-label="Plans">${cards}
-      </section>
+      </section>${trialStripHtml(trialPlan)}
       ${fixPack && plans.some((plan) => plan.key === "proof_monitoring") ? `<p class="plan-note plan-chooser">Fixing one site once? A Fix Pack unlocks that report for good, with no subscription. Auditing again after every change? Pro unlocks every report you run.</p>` : ""}
       <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.</p>
       <p class="plan-note">${SUPPORT_REPLY_PROMISE.general}</p>
@@ -876,7 +1032,9 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
       ${packaging.nonprofit ? `<p class="plan-note">Students, schools and nonprofits can ask for a discount on Pro. Sign in and ask under Billing.</p>` : ""}
       <section class="band">
         <h2>Compare plans</h2>
-        <table class="compare">
+        ${
+          compareTable ||
+          `<table class="compare">
             <thead>
               <tr>
                 <th scope="col"><span class="sr-only">Feature</span></th>
@@ -885,8 +1043,9 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
             </thead>
             <tbody>${rows}
             </tbody>
-          </table>
-      </section>${quotes.length ? customerQuotesHtml(quotes) : caseStudyBandHtml(origin)}
+          </table>`
+        }
+      </section>${quotes.length ? customerQuotesHtml(quotes) : caseStudyBandHtml(origin, { newLook })}
     `,
     faq: [
       {
@@ -975,9 +1134,81 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = []) {
   });
 }
 
-const smallBusinessSeoAuditHtml = (origin) =>
+const nextLinkItem = (attrs, label) =>
+  `<li><a${attrs}>${label}<span class="next-arrow" aria-hidden="true">→</span></a></li>`;
+
+const startBand = (origin, label, newLook) =>
+  newLook
+    ? `
+      <section class="band">
+        <h2>Start with one page</h2>
+        <ul class="next-links">${nextLinkItem(` class="cta" href="${origin}/check"`, label)}${nextLinkItem(` href="${origin}/demo"`, "See a sample report")}${nextLinkItem(` href="${origin}/methodology"`, "How it works")}${nextLinkItem(` href="${origin}/pricing"`, "Pricing")}</ul>
+      </section>`
+    : `
+      <section class="band">
+        <h2>Start with one page</h2>
+        <p><a class="cta" href="${origin}/check">${label}</a></p>
+        <p><a href="${origin}/demo">See a sample report</a> · <a href="${origin}/methodology">How it works</a> · <a href="${origin}/pricing">Pricing</a></p>
+      </section>`;
+
+const verdictClass = (verdict) =>
+  `verdict verdict-${verdict === "Real problem" ? "bad" : verdict === "False alarm" ? "alarm" : "ok"}`;
+
+const exampleCardCell = (text, index, cells, verdict, heads) => {
+  const last = index === cells.length - 1;
+  const muted = !last && cells.length > 1 && text !== cells[cells.length - 1];
+  const tone = last && verdict === "Real problem" ? "is-bad" : muted ? "is-raw" : "";
+  return `<td class="${tone}" data-head="${escapeHtml(heads[index])}">${escapeHtml(text)}</td>`;
+};
+
+const exampleCardHtml = ({ label, title, heads, rows, note }) => {
+  const body = rows
+    .map(([name, ...rest]) => {
+      const cells = rest.slice(0, -1);
+      const verdict = rest[rest.length - 1];
+      return `<tr><th scope="row">${escapeHtml(name)}</th>${cells
+        .map((text, index) => exampleCardCell(text, index, cells, verdict, heads))
+        .join("")}<td class="${verdictClass(verdict)}">${escapeHtml(verdict)}</td></tr>`;
+    })
+    .join("");
+  const headCells = heads.map((text) => `<th scope="col">${escapeHtml(text)}</th>`).join("");
+  return `<section class="check-example" aria-label="Example result"><p class="check-example-label">${escapeHtml(label)}</p><h2>${escapeHtml(title)}</h2><div class="check-example-scroll"><table><thead><tr><th scope="col"><span class="sr-only">What was checked</span></th>${headCells}</tr></thead><tbody>${body}</tbody></table></div><p class="check-example-note">${escapeHtml(note)}</p></section>`;
+};
+
+const CHECK_EXAMPLE = {
+  label: "Example result · a product page built with JavaScript",
+  title: "What a simple crawler reads, next to what the browser shows",
+  heads: ["Raw HTML", "Real browser", "Verdict"],
+  rows: [
+    ["Main heading", "Missing", "Present", "False alarm"],
+    ["Words on the page", "41", "1,284", "False alarm"],
+    ["Internal links", "3", "48", "False alarm"],
+    ["Title", "Present", "Present", "No problem"],
+    ["Price in the schema", "Missing", "Missing", "Real problem"]
+  ],
+  note: "A raw-HTML scanner would raise three warnings here: no heading, too few words and too few links. The real browser shows all three are false alarms. One real problem is left: the price is missing from the schema, and the check gives the markup to add."
+};
+
+const checkExampleHtml = () => exampleCardHtml(CHECK_EXAMPLE);
+
+const SMALL_BUSINESS_EXAMPLE = {
+  label: "Example result · a small furniture shop",
+  title: "A checklist says fix it. The page says otherwise.",
+  heads: ["A checklist says", "The loaded page shows", "Verdict"],
+  rows: [
+    ["Home page", "Add a main heading", "“Handmade oak tables”", "False alarm"],
+    ["Shop page", "Add more text", "1,284 words", "False alarm"],
+    ["Contact page", "Add your opening hours", "Hours shown", "False alarm"],
+    ["6 product pages", "Write a meta description", "Missing", "Real problem"]
+  ],
+  note: "Three of the four items a generic checklist would hand you are already fine once the page loads. The one real problem goes into your report with the pages it affects, a fix and a rerun to confirm it."
+};
+
+const smallBusinessSeoAuditHtml = (origin, { newLook = false } = {}) =>
   publicProductPageHtml({
     origin,
+    withHeroActions: newLook,
+    afterHero: newLook ? exampleCardHtml(SMALL_BUSINESS_EXAMPLE) : "",
     path: "/small-business-seo-audit",
     title: "Small Business SEO Audit",
     description:
@@ -1009,12 +1240,7 @@ const smallBusinessSeoAuditHtml = (origin) =>
       <section class="band">
         <h2>What this page does not claim</h2>
         <p>The page does not claim to audit your site: it describes the product. The free check covers one public page at one moment. Full site audits need an account. SEO Fix Kit does not replace Ahrefs or Semrush, and never guarantees rankings, traffic, indexing or revenue.</p>
-      </section>
-      <section class="band">
-        <h2>Start with one page</h2>
-        <p><a class="cta" href="${origin}/check">Check a page</a></p>
-        <p><a href="${origin}/demo">See a sample report</a> · <a href="${origin}/methodology">How it works</a> · <a href="${origin}/pricing">Pricing</a></p>
-      </section>
+      </section>${startBand(origin, "Check a page", newLook)}
     `,
     faq: [
       {
@@ -1036,20 +1262,34 @@ const smallBusinessSeoAuditHtml = (origin) =>
     ]
   });
 
-const renderedVsStaticAuditHtml = (origin) =>
+const SPLIT_VIEW = `<section class="split-view" aria-label="The same page, read two ways"><figure class="split-pane split-raw"><p class="split-title">Raw HTML, what a scanner and most AI crawlers read</p><pre>&lt;body&gt;
+  &lt;div id="root"&gt;
+    Loading…
+  &lt;/div&gt;
+  &lt;script src="/app.js"&gt;&lt;/script&gt;
+&lt;/body&gt;</pre><figcaption>No H1. No internal links. Thin content.</figcaption><p class="split-verdict verdict verdict-bad">Most AI crawlers: nothing to read or quote</p></figure><figure class="split-pane split-real"><p class="split-title">Real browser, what a visitor and Googlebot see</p><div class="split-page" aria-hidden="true"><span class="split-nav"></span><strong>Handmade oak tables</strong><span class="split-line"></span><span class="split-line"></span><span class="split-line short"></span><span class="split-links"></span></div><figcaption>One H1, normal internal links, and the full page content.</figcaption><p class="split-verdict verdict verdict-ok">Google and visitors: fine</p></figure><p class="split-note">So the scanner’s three warnings are false alarms for Google, and the page stays invisible to most AI crawlers until its content is in the raw HTML. The repair queue gets that one real problem.</p></section>`;
+
+const RENDERED_VIEW_HEADS = ["Signal", "Raw HTML (no JavaScript)", "Real browser (rendered)"];
+
+const stackHead = (newLook, index) => (newLook ? ` data-head="${RENDERED_VIEW_HEADS[index]}"` : "");
+
+const renderedVsStaticAuditHtml = (origin, { newLook = false } = {}) =>
   publicProductPageHtml({
     origin,
+    withHeroActions: newLook,
     path: "/rendered-vs-static-seo-audit",
     title: "Rendered vs Static SEO Audit",
     description:
       "AI crawlers like GPTBot read raw HTML and skip JavaScript. Compare the raw HTML with the rendered page to see what they miss, without false alarms.",
     eyebrow: "JavaScript sites and AI crawlers",
     heading: "Rendered vs static: see your page the way a crawler sees it.",
-    lead: "Scanners that read only raw HTML flag problems on JavaScript sites that are not really there. AI crawlers read that same raw HTML and never run JavaScript. SEO Fix Kit loads the page in a real browser, compares it with the raw HTML, shows what a crawler without JavaScript can see, and only queues a fix when the page a visitor sees is actually wrong.",
+    lead: newLook
+      ? "Raw-HTML scanners flag problems on JavaScript sites that aren’t there, and most AI crawlers read that same raw HTML. SEO Fix Kit compares it with the page a real browser shows, and queues a fix only when something is actually wrong."
+      : "Scanners that read only raw HTML flag problems on JavaScript sites that are not really there. AI crawlers read that same raw HTML and never run JavaScript. SEO Fix Kit loads the page in a real browser, compares it with the raw HTML, shows what a crawler without JavaScript can see, and only queues a fix when the page a visitor sees is actually wrong.",
     softwareDescription:
       "SEO audit software that loads pages in a real browser and compares them with the raw HTML, to show what crawlers that skip JavaScript can read and to filter out false alarms.",
     body: `
-      <section class="grid three" aria-label="Raw HTML scanner compared with a real browser">
+      ${newLook ? SPLIT_VIEW : ""}<section class="grid three" aria-label="Raw HTML scanner compared with a real browser"${newLook ? ' style="display: none;"' : ""}>
         <article class="panel"><strong>Raw HTML scanner</strong><p>No H1. No internal links. Thin content.</p></article>
         <article class="panel proof"><strong>Real browser</strong><p>One H1, normal internal links, and the full page content.</p></article>
         <article class="panel"><strong>Repair queue</strong><p>Nothing to fix for those three. Rerun after the content changes.</p></article>
@@ -1057,17 +1297,17 @@ const renderedVsStaticAuditHtml = (origin) =>
       <section class="band">
         <h2>What each view sees on a JavaScript page</h2>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Raw HTML and rendered page compared">
-          <table class="view-compare">
+          <table class="view-compare${newLook ? " stack-table" : ""}">
             <caption>The same JavaScript-built page, read two ways</caption>
             <thead>
               <tr><th scope="col">Signal</th><th scope="col">Raw HTML (no JavaScript)</th><th scope="col">Real browser (rendered)</th></tr>
             </thead>
             <tbody>
-              <tr><th scope="row">Main heading (H1)</th><td>Missing</td><td>Present</td></tr>
-              <tr><th scope="row">Internal links</th><td>None</td><td>Normal navigation links</td></tr>
-              <tr><th scope="row">Body text</th><td>A loading message</td><td>The full page content</td></tr>
-              <tr><th scope="row">Structured data added by JavaScript</th><td>Not seen</td><td>Seen</td></tr>
-              <tr><th scope="row">Who reads it this way</th><td>GPTBot, ClaudeBot, PerplexityBot, CCBot</td><td>Googlebot, visitors</td></tr>
+              <tr><th scope="row">Main heading (H1)</th><td${stackHead(newLook, 1)}>Missing</td><td${stackHead(newLook, 2)}>Present</td></tr>
+              <tr><th scope="row">Internal links</th><td${stackHead(newLook, 1)}>None</td><td${stackHead(newLook, 2)}>Normal navigation links</td></tr>
+              <tr><th scope="row">Body text</th><td${stackHead(newLook, 1)}>A loading message</td><td${stackHead(newLook, 2)}>The full page content</td></tr>
+              <tr><th scope="row">Structured data added by JavaScript</th><td${stackHead(newLook, 1)}>Not seen</td><td${stackHead(newLook, 2)}>Seen</td></tr>
+              <tr><th scope="row">Who reads it this way</th><td${stackHead(newLook, 1)}>GPTBot, ClaudeBot, PerplexityBot, CCBot</td><td${stackHead(newLook, 2)}>Googlebot, visitors</td></tr>
               <tr><th scope="row">Fix queued by SEO Fix Kit</th><td colspan="2">Only when the rendered page is wrong, or when content AI crawlers need is missing from the raw HTML</td></tr>
             </tbody>
           </table>
@@ -1081,7 +1321,10 @@ const renderedVsStaticAuditHtml = (origin) =>
         <h2>Why this matters for fixes</h2>
         <p>An agent that trusts a raw-HTML scan can make a site worse. If the scanner says “add an H1” when the rendered page already has one, the fix is a duplicate heading. Comparing both views separates a crawler limitation from a real problem, so the repair queue only gets confirmed problems. It also shows which pages stay invisible to AI crawlers until the content is in the raw HTML.</p>
       </section>
-      <section class="band">
+      ${previewFold(
+        newLook,
+        "How it compares with free static-vs-rendered checkers",
+        `<section class="band">
         <h2>Compared with free static-vs-rendered checkers</h2>
         <p>Three free tools already compare raw HTML with the rendered page or test crawlers that skip JavaScript.</p>
         <ul class="check-list">
@@ -1090,7 +1333,8 @@ const renderedVsStaticAuditHtml = (origin) =>
           <li><a href="https://github.com/abouchard11/geo-crawl-audit" rel="nofollow noopener" target="_blank">geo-crawl-audit</a> is a Python and curl script with no dependencies. It fetches with a browser user agent, then with about 12 real AI crawler user agents, and reports TTFB, differences between bots, and a raw-HTML class of SSR_FULL / SSR_THIN / CSR_SHELL without running JavaScript. A free single-domain scan is at <a href="https://readablebyai.com" rel="nofollow noopener" target="_blank">readablebyai.com</a>.</li>
         </ul>
         <p>If you only need that one-page comparison, any of them is a fair choice. SEO Fix Kit uses the comparison to filter false alarms, so its persistent repair queue only receives proven findings, and each rerun marks them fixed, still-open, new, or regressed. Audits cover up to 1,000 pages, with a sitemap inventory of up to 50,000 URLs and staged large crawls. No ranking or citation guarantees.</p>
-      </section>
+      </section>`
+      )}
       <section class="band">
         <h2>See it on a real page</h2>
         <ul class="check-list">
@@ -1102,12 +1346,7 @@ const renderedVsStaticAuditHtml = (origin) =>
       <section class="band">
         <h2>What this page does not claim</h2>
         <p>The page does not claim a full site audit: the one-page check covers a single public URL. Full site audits need an account. “What AI crawlers can read” here means what a fetcher that does not run JavaScript gets from your raw HTML, based on public reporting about those crawlers. It is not live sampling of ChatGPT, Perplexity or any other answer engine; that is AI visibility tracking, on Pro and Agency Workspace. SEO Fix Kit never guarantees rankings, traffic, indexing, revenue or AI citations.</p>
-      </section>
-      <section class="band">
-        <h2>Start with one page</h2>
-        <p><a class="cta" href="${origin}/check">Check a page</a></p>
-        <p><a href="${origin}/demo">See a sample report</a> · <a href="${origin}/methodology">How it works</a> · <a href="${origin}/pricing">Pricing</a></p>
-      </section>
+      </section>${startBand(origin, "Check a page", newLook)}
     `,
     faq: [
       {
@@ -1141,17 +1380,35 @@ const renderedVsStaticAuditHtml = (origin) =>
     ]
   });
 
-const aiAnswerReadinessHtml = (origin, env = {}) => {
+const AI_READINESS_EXAMPLE = {
+  label: "Example result · a product page",
+  title: "Can an answer engine use this page?",
+  heads: ["What the page has", "Verdict"],
+  rows: [
+    ["Content depth", "1,284 words after loading", "No problem"],
+    ["Schema", "Product, no Organization", "Real problem"],
+    ["Canonical and links", "One canonical, 48 links", "No problem"],
+    ["Structure", "One heading, clear sections", "No problem"],
+    ["Sitemap and llms.txt", "In the sitemap, no llms.txt", "No problem"]
+  ],
+  note: "Readiness is worked out from the rendered page. llms.txt is optional, so its absence is not a problem. With Search Console connected, problems on pages with more clicks come first."
+};
+
+const aiAnswerReadinessHtml = (origin, env = {}, { newLook = false } = {}) => {
   const engines = trackedEnginesText(env);
   return publicProductPageHtml({
     origin,
+    withHeroActions: newLook,
+    afterHero: newLook ? exampleCardHtml(AI_READINESS_EXAMPLE) : "",
     path: "/ai-answer-readiness",
     title: "AI Answer Readiness Check",
     description:
       "Check whether AI answer engines can read and use your pages: rendered content, schema, links and sitemap. Rank problems by your Search Console traffic.",
     eyebrow: "AI Answer Readiness",
     heading: "Check whether AI engines can use your pages.",
-    lead: `AI answers start with pages an engine can read. SEO Fix Kit works out AI Answer Readiness from your rendered pages, schema, links, sitemap and optional llms.txt. Connect Search Console, or import its rows, and the problems are ranked by the traffic behind them.${engines ? ` Pro and Agency Workspace also track what ${engines} say about you.` : " AI visibility tracking, which asks answer engines what they say about you, is switching on soon for Pro and Agency Workspace."}`,
+    lead: newLook
+      ? "AI answers start with pages an engine can read. SEO Fix Kit checks your rendered pages, schema, links and sitemap, and ranks the problems by the traffic behind them."
+      : `AI answers start with pages an engine can read. SEO Fix Kit works out AI Answer Readiness from your rendered pages, schema, links, sitemap and optional llms.txt. Connect Search Console, or import its rows, and the problems are ranked by the traffic behind them.${engines ? ` Pro and Agency Workspace also track what ${engines} say about you.` : " AI visibility tracking, which asks answer engines what they say about you, is switching on soon for Pro and Agency Workspace."}`,
     softwareDescription:
       "SEO audit software with AI Answer Readiness checks built from rendered content, schema, canonical and internal-link clarity, sitemap context, and optional llms.txt reachability. Search Console data ranks the problems by clicks and impressions on the affected pages.",
     body: `
@@ -1166,7 +1423,10 @@ const aiAnswerReadinessHtml = (origin, env = {}) => {
           <li>Traffic ranking: connect Search Console and GA4, or import rank tracker rows, and problems on pages with more clicks and impressions come first.</li>
         </ul>
       </section>
-      <section class="band">
+      ${previewFold(
+        newLook,
+        "How it compares with other AI tools and studies",
+        `<section class="band">
         <h2>Compared with CrawlRaven</h2>
         <p>CrawlRaven describes AI search readiness auditors as tools that find the technical reasons you are not cited. It sells a one-time readiness audit that connects Search Console and GA4 so problems are ranked by the traffic behind them. SEO Fix Kit's AI Answer Readiness does the same job: show why a rendered page is hard for an answer engine to use.</p>
         <ul class="check-list">
@@ -1197,7 +1457,8 @@ const aiAnswerReadinessHtml = (origin, env = {}) => {
           <li>“Not enough on its own” is different from “predicts nothing.” The vendor's own finding that low-scoring established brands are cited 38.8% of the time points to domain authority, not to technical faults being irrelevant.</li>
         </ul>
         <p>SEO Fix Kit never claims to predict citations. Readiness is a diagnostic, not a citation guarantee. Content relevance is the citation driver; technical health is the hygiene floor that keeps content readable at all. We agree with getaisearchscore.com on both.</p>
-      </section>
+      </section>`
+      )}
       <section class="grid two" aria-label="Limits of the readiness check">
         <article class="panel"><strong>Readiness is site-proof</strong><p>The readiness check reads your own pages. Asking ${engines || "answer engines"} what they say about you is AI visibility tracking, ${engines ? "on" : "switching on soon for"} Pro and Agency Workspace.</p></article>
         <article class="panel"><strong>No citation guarantee</strong><p>Tracking shows which engines cite you today. It does not promise they will cite you tomorrow.</p></article>
@@ -1215,12 +1476,7 @@ const aiAnswerReadinessHtml = (origin, env = {}) => {
       <section class="band">
         <h2>What this page does not claim</h2>
         <p>The page does not claim to be a readiness report for your site: it describes the check. SEO Fix Kit does not guarantee rankings, traffic, AI citations or revenue.</p>
-      </section>
-      <section class="band">
-        <h2>Start with one page</h2>
-        <p><a class="cta" href="${origin}/check">Check a page</a></p>
-        <p><a href="${origin}/demo">See a sample report</a> · <a href="${origin}/methodology">How it works</a> · <a href="${origin}/pricing">Pricing</a></p>
-      </section>
+      </section>${startBand(origin, "Check a page", newLook)}
     `,
     faq: [
       {
@@ -1247,24 +1503,53 @@ const aiAnswerReadinessHtml = (origin, env = {}) => {
   });
 };
 
-function shopifySeoAuditHtml(origin) {
+const STORE_COUNT_HEADING = /<h3>([^<]*)<\/h3>|<(?:p|li)><strong>([^<]*)<\/strong>/g;
+
+const storeCountPattern = (stores) => new RegExp(`^(.*?)(?:\\s+—|:)\\s+(\\d+) of ${stores}`);
+
+const storeCounts = (body, stores) => {
+  const found = [];
+  for (const [, heading, strong] of body.matchAll(STORE_COUNT_HEADING)) {
+    const match = (heading ?? strong).trim().match(storeCountPattern(stores));
+    if (match) found.push([match[1].trim(), Number(match[2])]);
+  }
+  return found;
+};
+
+const storeChartBody = (body, stores) =>
+  body.replace(STORE_COUNT_HEADING, (whole, heading, strong) => {
+    const text = heading ?? strong;
+    return storeCountPattern(stores).test(text.trim()) ? whole.replace(text, text.trim().replace(" — ", ": ")) : whole;
+  });
+
+const storeChartLead = (lead) =>
+  lead
+    .replace("On 2026-11-12", "On 12 Nov 2026")
+    .replace(" and the fix — no store is named,", " and the fix. No store is named,");
+
+const storeChart = (body, stores) => {
+  const found = storeCounts(body, stores);
+  if (found.length < 4) return "";
+  const rows = found
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(
+      ([name, count]) =>
+        `<li><span class="store-name">${name}</span><span class="store-squares" aria-hidden="true">${Array.from(
+          { length: stores },
+          (_, index) => `<i class="${index < count ? "on" : ""}"></i>`
+        ).join("")}</span><span class="store-count">${count} of ${stores}</span></li>`
+    )
+    .join("");
+  return `<section class="store-chart" aria-label="How many of ${stores} stores had each problem"><p class="check-example-label">${stores} public Shopify stores, audited 12 Nov 2026</p><h2>How many stores had each problem</h2><ol>${rows}</ol><p class="check-example-note">One square per store. Each count, with the evidence and the fix, is further down this page.</p></section>`;
+};
+
+function shopifySeoAuditHtml(origin, { newLook = false } = {}) {
   const s = SHOPIFY_AUDIT_SAMPLE;
-  return publicProductPageHtml({
-    origin,
-    path: "/shopify-seo-audit",
-    title: "SEO Audit for Shopify Stores",
-    description:
-      `What an SEO audit finds on real Shopify stores: problem counts from ${s.completed} public stores, ` +
-      "each with its evidence and fix. Check one page of your store free.",
-    eyebrow: "Shopify SEO audit",
-    heading: "An SEO audit built from real Shopify stores.",
-    lead:
-      `On ${s.auditDate} we audited ${s.completed} public Shopify stores with SEO Fix Kit and counted what the audit found. ` +
-      `This page lists the problems that came up most often, each with the evidence the audit recorded and the fix — no store is named, and the free check is one paste away.`,
-    softwareDescription:
-      "SEO audit software for Shopify stores that loads pages in a real browser, lists confirmed problems with fixes, and reruns the audit to confirm repairs. The Shopify page reports problem counts from a " +
-      `${s.completed}-store sample of public Shopify sites.`,
-    body: `
+  const lead =
+    `On ${s.auditDate} we audited ${s.completed} public Shopify stores with SEO Fix Kit and counted what the audit found. ` +
+    `This page lists the problems that came up most often, each with the evidence the audit recorded and the fix — no store is named, and the free check is one paste away.`;
+  const body = `
       <section class="grid three" aria-label="How to start">
         <article class="panel proof"><strong>Free one-page check</strong><p>Paste a product, collection or home page into the <a href="${origin}/check">free page check</a>. You get the rendered evidence, the false alarms ruled out, and real problems with fixes. No account, no email, nothing stored.</p></article>
         <article class="panel"><strong>Audit the whole store</strong><p>Sign in with an emailed link to run audits. Once you verify the site, each audit can cover up to 1,000 pages — every product, collection and content page.</p></article>
@@ -1320,13 +1605,25 @@ function shopifySeoAuditHtml(origin) {
       <section class="band">
         <h2>What this page does not claim</h2>
         <p>The page does not claim to predict your store: the counts come from ${s.completed} public Shopify stores at one moment (${s.auditDate}), ${s.pagesAudited} pages in total. They are not a prediction for any particular store: a store that audited cleanly on most checks can still fail a check not in this list, and a store with none of these problems still isn’t guaranteed anything. The sample is small, and every store is treated anonymously. The audit reads public pages and files only: it does not log into Shopify admin, does not change themes, apps or settings, and does not guarantee rankings, traffic, indexing or revenue. Results are evidence at the time of the audit.</p>
-      </section>
-      <section class="band">
-        <h2>Start with one page</h2>
-        <p><a class="cta" href="${origin}/check">Check a Shopify page</a></p>
-        <p><a href="${origin}/demo">See a sample report</a> · <a href="${origin}/methodology">How it works</a> · <a href="${origin}/pricing">Pricing</a></p>
-      </section>
-    `,
+      </section>${startBand(origin, "Check a Shopify page", newLook)}
+    `;
+  const chart = newLook ? storeChart(body, s.completed) : "";
+  return publicProductPageHtml({
+    origin,
+    withHeroActions: newLook,
+    afterHero: chart,
+    path: "/shopify-seo-audit",
+    title: "SEO Audit for Shopify Stores",
+    description:
+      `What an SEO audit finds on real Shopify stores: problem counts from ${s.completed} public stores, ` +
+      "each with its evidence and fix. Check one page of your store free.",
+    eyebrow: "Shopify SEO audit",
+    heading: "An SEO audit built from real Shopify stores.",
+    lead: chart ? storeChartLead(lead) : lead,
+    softwareDescription:
+      "SEO audit software for Shopify stores that loads pages in a real browser, lists confirmed problems with fixes, and reruns the audit to confirm repairs. The Shopify page reports problem counts from a " +
+      `${s.completed}-store sample of public Shopify sites.`,
+    body: chart ? storeChartBody(body, s.completed) : body,
     faq: [
       {
         q: "How many stores were audited, and how?",
@@ -1356,7 +1653,10 @@ function shopifySeoAuditHtml(origin) {
   });
 }
 
-const aboutHtml = (origin) =>
+const ABOUT_PROOF = `
+      <section class="about-proof" aria-label="Our first repair"><p class="check-example-label">tinystudio.in · the first site we fixed</p><p class="client-figure"><span>85</span><span class="about-step"> → 99 → </span><span>100</span></p><p>Our first repair was on our founder’s own site: 7 problems to 0 in two fixes, each confirmed by a rerun of the same audit. <a href="/proof">Read the case study</a></p></section>`;
+
+const aboutHtml = (origin, { newLook = false } = {}) =>
   publicProductPageHtml({
     origin,
     path: "/about",
@@ -1366,7 +1666,7 @@ const aboutHtml = (origin) =>
     eyebrow: "About",
     heading: "We built the SEO audit we wanted to trust.",
     lead: "Most audit tools read raw HTML, flag hundreds of warnings and leave you to work out which are real. SEO Fix Kit loads each page in a real browser, reports only what it can prove, and reruns after you ship to show each fix worked.",
-    body: `
+    body: `${newLook ? ABOUT_PROOF : ""}
       <section class="grid two" aria-labelledby="how-we-work">
         <h2 class="sr-only" id="how-we-work">How we work</h2>
         <article class="panel"><strong>Evidence over scores</strong><h3>Every problem shows its proof.</h3><p>Each finding comes with what the browser saw on your page, so you can check it yourself before you spend time on it.</p></article>
@@ -1395,6 +1695,7 @@ function publicProductPageHtml({
   title,
   description,
   eyebrow,
+  eyebrowHtml = "",
   heading,
   lead,
   byline = "",
@@ -1405,7 +1706,10 @@ function publicProductPageHtml({
   structuredData = [],
   scripts = "",
   breadcrumbs = "",
-  headLinks = ""
+  headLinks = "",
+  mainClass = "",
+  withHeroActions = false,
+  afterHero = ""
 }) {
   const extraLd = structuredData.map(ldBlock);
   if (softwareDescription) {
@@ -1488,18 +1792,18 @@ ${extraLd.join("\n")}
   </head>
   <body>
     ${siteHeader(origin)}
-    <main class="hero-light" id="main">
+    <main class="hero-light${mainClass ? ` ${mainClass}` : ""}" id="main">
       <section class="hero enter">
         ${breadcrumbs}
-        <p class="eyebrow">${escapeHtml(eyebrow)}</p>
+        ${eyebrowHtml || `<p class="eyebrow">${escapeHtml(eyebrow)}</p>`}
         <h1>${escapeHtml(heading)}</h1>
         <p class="lead">${escapeHtml(lead)}</p>${
           byline
             ? `
         <p class="byline">${byline}</p>`
             : ""
-        }
-      </section>
+        }${withHeroActions ? heroActions(origin, pageCta(path)) : ""}
+      </section>${afterHero}
       ${body}
       ${faqSection}
       ${nextStepLinks(origin, path)}
@@ -1563,7 +1867,54 @@ ${Object.entries(SPEED_LABELS)
       </section>`
     : "";
 
-function proofCaseHtml(origin, speed = null, quotes = []) {
+const PROOF_STEP_CHANGES = [
+  `The first audit found ${PROOF_CASE.before.findings} problems.`,
+  "Fix 1: faster fonts and styles, clearer headings, and contact details search engines can read.",
+  "Fix 2: a security header that tells browsers to always use the secure address."
+];
+
+const stepChange = (newLook, index) => (newLook ? `<p class="step-change">${PROOF_STEP_CHANGES[index]}</p>` : "");
+
+const proofReceipt = () => `      <section class="receipt" aria-label="Case details">
+        <h2>Details</h2>
+        <dl>
+          <dt>Site</dt><dd>${escapeHtml(PROOF_CASE.siteLabel)} (${escapeHtml(PROOF_CASE.site)})</dd>
+          <dt>Owner</dt><dd>${escapeHtml(PROOF_CASE.owner)}</dd>
+          <dt>Case date</dt><dd>${PROOF_CASE.caseDate}</dd>
+          <dt>Audit</dt><dd>SEO Fix Kit production audit of <code>https://${PROOF_CASE.site}/</code></dd>
+          <dt>Reruns</dt><dd>After fix 1: ${PROOF_CASE.intermediate.score}/100, ${PROOF_CASE.intermediate.findings} problems. After fix 2: ${PROOF_CASE.after.score}/100, ${PROOF_CASE.after.findings} problems.</dd>
+          <dt>Approval</dt><dd>Owner-approved implementation pack; merged PRs ${PROOF_CASE.changes.map((change) => change.label).join(" and ")}</dd>
+          <dt>Result</dt><dd>${PROOF_CASE.before.findings} problems to ${PROOF_CASE.after.findings}; score ${PROOF_CASE.before.score} &rarr; ${PROOF_CASE.after.score}/100</dd>
+        </dl>
+      </section>
+`;
+
+const proofChanges = (hidden) => `      <section>
+        <h2${hidden ? " hidden" : ""}>What changed</h2>
+        <ul>
+${PROOF_CASE.changes.map((change) => `          <li><strong>${escapeHtml(change.label)}</strong>: ${escapeHtml(change.summary)}</li>`).join("\n")}
+        </ul>
+      </section>
+`;
+
+const proofBoundary = (hidden) => `      <section class="boundary">
+        <h2${hidden ? " hidden" : ""}>What this case study does not claim</h2>
+        <p>The case study does not claim more than one site, one audit and one set of fixes can show.</p>
+        <ul>
+          <li>No ranking, traffic, indexing, citation, or revenue promise is made for ${escapeHtml(PROOF_CASE.site)} or any other site.</li>
+          <li>SEO Fix Kit did not publish CMS changes, open GitHub pull requests, merge code, or call provider admin APIs. The owner applied and merged both PRs.</li>
+          <li>Published with the founder’s consent, with internal details removed. It is not a paid Fix Pack delivery.</li>
+          <li>Another site will start from different numbers and end at different ones. This result applies to this site only.</li>
+        </ul>
+      </section>
+`;
+
+const proofDetails = (newLook) =>
+  newLook
+    ? `<details class="fold"><summary>What each fix changed, in technical terms</summary>${proofChanges(true).trim()}</details><details class="fold"><summary>Case details</summary>${proofReceipt().trim()}</details><details class="fold"><summary>What this case study does not claim</summary>${proofBoundary(true).trim()}</details>`
+    : `${proofReceipt()}${proofChanges(false)}${proofBoundary(false)}`;
+
+function proofCaseHtml(origin, speed = null, quotes = [], { newLook = false } = {}) {
   const description = `Case study: a portfolio site went from ${PROOF_CASE.before.score}/100 with ${PROOF_CASE.before.findings} problems to ${PROOF_CASE.after.score}/100 with ${PROOF_CASE.after.findings} after two owner-approved fixes, measured by the same audit each time.`;
   const title = "Case Study: 85 to 100 in Two Fixes - SEO Fix Kit";
   return `<!doctype html>
@@ -1621,57 +1972,29 @@ ${ldBlock(
         <p class="kicker">Case study</p>
         <h1>85 to 100 in two fixes.</h1>
         <p>The first repair done with SEO Fix Kit was on our founder’s own portfolio site, Tiny Studio, published here with consent. The owner shipped two changes using an SEO Fix Kit implementation pack, and the same audit ran on the same host before and after each one.</p>
-        <p><a class="cta" href="${origin}/proof.md">Download as Markdown</a></p>
+        <p><a class="cta" href="${origin}/proof.md">Download as Markdown</a></p>${newLook ? heroActions(origin) : ""}
       </section>
-      <section class="grid" aria-label="Audit scores before and after each fix">
+      <section class="grid${newLook ? " score-steps" : ""}" aria-label="Audit scores before and after each fix">
         <article class="panel before score" style="--score: ${PROOF_CASE.before.score}">
           <strong>Before</strong>
           <p>Score <strong>${PROOF_CASE.before.score}</strong>/100 &middot; ${PROOF_CASE.before.findings} problems</p>
-        </article>
+        ${stepChange(newLook, 0)}</article>
         <article class="panel intermediate score" style="--score: ${PROOF_CASE.intermediate.score}">
           <strong>After fix 1</strong>
           <p>Score <strong>${PROOF_CASE.intermediate.score}</strong>/100 &middot; ${PROOF_CASE.intermediate.findings} problems</p>
-        </article>
+        ${stepChange(newLook, 1)}</article>
         <article class="panel after score" style="--score: ${PROOF_CASE.after.score}">
           <strong>After fix 2</strong>
           <p>Score <strong>${PROOF_CASE.after.score}</strong>/100 &middot; ${PROOF_CASE.after.findings} problems</p>
-        </article>
+        ${stepChange(newLook, 2)}</article>
       </section>
-      <section class="receipt" aria-label="Case details">
-        <h2>Details</h2>
-        <dl>
-          <dt>Site</dt><dd>${escapeHtml(PROOF_CASE.siteLabel)} (${escapeHtml(PROOF_CASE.site)})</dd>
-          <dt>Owner</dt><dd>${escapeHtml(PROOF_CASE.owner)}</dd>
-          <dt>Case date</dt><dd>${PROOF_CASE.caseDate}</dd>
-          <dt>Audit</dt><dd>SEO Fix Kit production audit of <code>https://${PROOF_CASE.site}/</code></dd>
-          <dt>Reruns</dt><dd>After fix 1: ${PROOF_CASE.intermediate.score}/100, ${PROOF_CASE.intermediate.findings} problems. After fix 2: ${PROOF_CASE.after.score}/100, ${PROOF_CASE.after.findings} problems.</dd>
-          <dt>Approval</dt><dd>Owner-approved implementation pack; merged PRs ${PROOF_CASE.changes.map((change) => change.label).join(" and ")}</dd>
-          <dt>Result</dt><dd>${PROOF_CASE.before.findings} problems to ${PROOF_CASE.after.findings}; score ${PROOF_CASE.before.score} &rarr; ${PROOF_CASE.after.score}/100</dd>
-        </dl>
-      </section>
-      <section>
-        <h2>What changed</h2>
-        <ul>
-${PROOF_CASE.changes.map((change) => `          <li><strong>${escapeHtml(change.label)}</strong>: ${escapeHtml(change.summary)}</li>`).join("\n")}
-        </ul>
-      </section>
-      <section class="boundary">
-        <h2>What this case study does not claim</h2>
-        <p>The case study does not claim more than one site, one audit and one set of fixes can show.</p>
-        <ul>
-          <li>No ranking, traffic, indexing, citation, or revenue promise is made for ${escapeHtml(PROOF_CASE.site)} or any other site.</li>
-          <li>SEO Fix Kit did not publish CMS changes, open GitHub pull requests, merge code, or call provider admin APIs. The owner applied and merged both PRs.</li>
-          <li>Published with the founder’s consent, with internal details removed. It is not a paid Fix Pack delivery.</li>
-          <li>Another site will start from different numbers and end at different ones. This result applies to this site only.</li>
-        </ul>
-      </section>
-${ownSpeedSection(speed)}${customerQuotesHtml(quotes)}
+${newLook ? "" : proofDetails(false)}${ownSpeedSection(speed)}${customerQuotesHtml(quotes)}
       <section>
         <h2>How to read this page</h2>
         <p>The same audit ran three times on the same host: before the repair, after the first merge and after the second. The scores, problem counts and the changes in each pull request are all here, so anyone can audit <code>https://${PROOF_CASE.site}/</code> again and compare. This is not a prediction of your results. It shows real problems, the fixes that closed them, and the reruns that confirmed it.</p>
         <p><a href="${origin}/check">Check a page on your site</a>, read <a href="${origin}/methodology">how the audit works</a>, or see <a href="${origin}/pricing">pricing</a>.</p>
       </section>
-      ${siteCtaBand(origin)}
+      ${newLook ? proofDetails(true) : ""}${siteCtaBand(origin)}
     </main>
     ${siteFooter(origin)}
   </body>
@@ -1720,25 +2043,50 @@ The same audit ran three times on the same host: before the repair, after the fi
 - Pricing: ${origin}/pricing
 `;
 
-const privacyHtml = (origin) =>
-  policyPageHtml({
-    origin,
-    title: "Privacy policy: what we collect and why",
-    path: "/privacy",
-    description: "What SEO Fix Kit collects, why, who processes it, how long we keep it, and how to have it deleted.",
-    body: `<p>SEO Fix Kit ("we") collects only what we need to sign you in, run your audits, take payment, and send you repair updates. We are the data controller for this information. Contact us at <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>
-      <ul>
-        <li>We store your email address, signup source, UTM fields, landing path, referrer, browser user agent, country code when Cloudflare provides it, signup timestamps, and short-lived access-link records.</li>
-        <li>Private audits store the website URL, rendered-page audit findings, screenshots or extracted page facts when available, report owner, session reference, target host, and report expiry timestamp.</li>
-        <li>Fix Pack records store checkout status, Dodo payment identifiers, payment amount and currency, fulfillment notes, final rerun report links, delivery notifications, and admin audit events. We never see or store your card details; Dodo Payments processes payment as merchant of record under its own privacy policy.</li>
-        <li>Audit widgets and score badges: when you check a site through an audit widget on someone else's website, we store the email and site address you enter, the score and problem count, and pass them to that widget's owner, who decides how to contact you. Public score badges and score pages show only a site's score, problem count and trend, never the problems themselves. Widget leads are deleted after 12 months.</li>
-        <li>Cookies and local browser storage: we set only essential, HttpOnly session cookies (sign-in, admin login, and report-unlock state), and the dashboard may keep your access email and dashboard state in sessionStorage on your device. For the length of a browser tab, sessionStorage also keeps the campaign tag (utm or ref) and the site that linked you here; if you sign in, we save that with your email so we know which channels bring customers. No advertising, analytics, or cross-site tracking cookies are set. We measure how fast our own pages load with the same cookieless speed script our customers use: it sends the page path, phone or desktop, the referring site and timing numbers, with no cookies or identifiers.</li>
-        <li>Processors we use to run the service: Cloudflare (hosting, database, file storage, email delivery and browser rendering; data may be processed anywhere on Cloudflare's network) and Dodo Payments (checkout and payment webhooks as merchant of record). When you install from the Shopify App Store, Shopify bills you instead of Dodo. If you sign in with Google or Microsoft (including company single sign-on), we ask only for your email address and a verified sign-in token (<code>openid email</code>) and receive nothing else from your account. When the service hits an error, the request method, path (without its query string) and error message are written to Cloudflare's Workers logs and kept in our database for 7 days, so we can find and fix faults.</li>
-        <li>AI assistants you connect: when you connect Claude, ChatGPT or another MCP client, signing in creates an API key for that assistant, which you can revoke under Developer API. We receive only the tool requests it sends (like a site address or an audit ID), never your conversation, and send the results back to that assistant only. That includes Search Console results when you ask for them, which then fall under that assistant's own privacy terms.</li>
-        <li>AI answer checks: on Pro and Agency Workspace, AI visibility sends the questions you track, plus your brand, site and competitor names, to ${AI_ANSWER_PROVIDER_NAMES}, and stores the answers they return. ChatGPT and Gemini questions can be asked in their public apps through DataForSEO, the way a signed-out visitor would ask, and Google AI Mode questions go through DataForSEO too. When we hold no Perplexity key, Perplexity questions go to its API through DataForSEO. Those apps follow their own consumer terms, which can let the provider use questions to improve its models. The other providers get questions through their APIs, whose terms say they do not train models on API traffic. Either way we send only the questions and those names, never personal data or email addresses. A Search Console query reaches them only if you add it as a question or run the AI follow-up search check on a report, as the <a href="#google-user-data">Google user data</a> section explains.</li>
-        <li>AI drafts you ask for: when you ask for ${AI_DRAFT_USES}, we send the text that draft needs to Anthropic (Claude) through its API and keep only the draft it returns. That text can hold personal data you give us: a review's text (we leave out the reviewer's name), or the contact name you enter for an outreach email. We send nothing to Anthropic for a draft you don't ask for or turn on. Its API terms say it does not train models on API traffic.</li>
-        <li>Public data we read: audits fetch the pages you ask us to check, Google PageSpeed Insights for speed data, public DNS records over Cloudflare DNS, Common Crawl's public web graph for backlinks, Wikidata to see whether your site has an entity record, and Tranco's public top-sites list and Cloudflare Radar's domain rankings, which receive only a domain name, to estimate a site's traffic. On paid plans, we send your home page address to Google Web Risk to check whether Google lists the site as unsafe. Search results, keyword volumes and keyword research come from DataForSEO, Serper and Litescrape, and from our own Google Ads and Microsoft Advertising accounts, which receive the keywords and locations each lookup needs. The <a href="#google-user-data">Google user data</a> section says which of your Search Console queries go to them. To show a competitor's ads, we look up its domain or brand name in Google's Ads Transparency Center (through DataForSEO) and in the Meta and TikTok ad libraries (through ScrapeCreators), and to see ads in ChatGPT answers we send your tracked keywords to ChatGPT through DataForSEO. None of these lookups carry personal data.</li>
-        <li>Accounts you connect: you choose each one, and nothing is connected by default.
+const PRIVACY_DATA_ITEMS = [
+  [
+    "What we store",
+    `<li>We store your email address, signup source, UTM fields, landing path, referrer, browser user agent, country code when Cloudflare provides it, signup timestamps, and short-lived access-link records.</li>`
+  ],
+  [
+    null,
+    `<li>Private audits store the website URL, rendered-page audit findings, screenshots or extracted page facts when available, report owner, session reference, target host, and report expiry timestamp.</li>`
+  ],
+  [
+    null,
+    `<li>Fix Pack records store checkout status, Dodo payment identifiers, payment amount and currency, fulfillment notes, final rerun report links, delivery notifications, and admin audit events. We never see or store your card details; Dodo Payments processes payment as merchant of record under its own privacy policy.</li>`
+  ],
+  [
+    null,
+    `<li>Audit widgets and score badges: when you check a site through an audit widget on someone else's website, we store the email and site address you enter, the score and problem count, and pass them to that widget's owner, who decides how to contact you. Public score badges and score pages show only a site's score, problem count and trend, never the problems themselves. Widget leads are deleted after 12 months.</li>`
+  ],
+  [
+    "Cookies and browser storage",
+    `<li>Cookies and local browser storage: we set only essential, HttpOnly session cookies (sign-in, admin login, and report-unlock state), and the dashboard may keep your access email and dashboard state in sessionStorage on your device. For the length of a browser tab, sessionStorage also keeps the campaign tag (utm or ref) and the site that linked you here; if you sign in, we save that with your email so we know which channels bring customers. No advertising, analytics, or cross-site tracking cookies are set. We measure how fast our own pages load with the same cookieless speed script our customers use: it sends the page path, phone or desktop, the referring site and timing numbers, with no cookies or identifiers.</li>`
+  ],
+  [
+    "Processors and AI",
+    `<li>Processors we use to run the service: Cloudflare (hosting, database, file storage, email delivery and browser rendering; data may be processed anywhere on Cloudflare's network) and Dodo Payments (checkout and payment webhooks as merchant of record). When you install from the Shopify App Store, Shopify bills you instead of Dodo. If you sign in with Google or Microsoft (including company single sign-on), we ask only for your email address and a verified sign-in token (<code>openid email</code>) and receive nothing else from your account. When the service hits an error, the request method, path (without its query string) and error message are written to Cloudflare's Workers logs and kept in our database for 7 days, so we can find and fix faults.</li>`
+  ],
+  [
+    null,
+    `<li>AI assistants you connect: when you connect Claude, ChatGPT or another MCP client, signing in creates an API key for that assistant, which you can revoke under Developer API. We receive only the tool requests it sends (like a site address or an audit ID), never your conversation, and send the results back to that assistant only. That includes Search Console results when you ask for them, which then fall under that assistant's own privacy terms.</li>`
+  ],
+  [
+    null,
+    `<li>AI answer checks: on Pro and Agency Workspace, AI visibility sends the questions you track, plus your brand, site and competitor names, to ${AI_ANSWER_PROVIDER_NAMES}, and stores the answers they return. ChatGPT and Gemini questions can be asked in their public apps through DataForSEO, the way a signed-out visitor would ask, and Google AI Mode questions go through DataForSEO too. When we hold no Perplexity key, Perplexity questions go to its API through DataForSEO. Those apps follow their own consumer terms, which can let the provider use questions to improve its models. The other providers get questions through their APIs, whose terms say they do not train models on API traffic. Either way we send only the questions and those names, never personal data or email addresses. A Search Console query reaches them only if you add it as a question or run the AI follow-up search check on a report, as the <a href="#google-user-data">Google user data</a> section explains.</li>`
+  ],
+  [
+    null,
+    `<li>AI drafts you ask for: when you ask for ${AI_DRAFT_USES}, we send the text that draft needs to Anthropic (Claude) through its API and keep only the draft it returns. That text can hold personal data you give us: a review's text (we leave out the reviewer's name), or the contact name you enter for an outreach email. We send nothing to Anthropic for a draft you don't ask for or turn on. Its API terms say it does not train models on API traffic.</li>`
+  ],
+  [
+    "Data we read and accounts you connect",
+    `<li>Public data we read: audits fetch the pages you ask us to check, Google PageSpeed Insights for speed data, public DNS records over Cloudflare DNS, Common Crawl's public web graph for backlinks, Wikidata to see whether your site has an entity record, and Tranco's public top-sites list and Cloudflare Radar's domain rankings, which receive only a domain name, to estimate a site's traffic. On paid plans, we send your home page address to Google Web Risk to check whether Google lists the site as unsafe. Search results, keyword volumes and keyword research come from DataForSEO, Serper and Litescrape, and from our own Google Ads and Microsoft Advertising accounts, which receive the keywords and locations each lookup needs. The <a href="#google-user-data">Google user data</a> section says which of your Search Console queries go to them. To show a competitor's ads, we look up its domain or brand name in Google's Ads Transparency Center (through DataForSEO) and in the Meta and TikTok ad libraries (through ScrapeCreators), and to see ads in ChatGPT answers we send your tracked keywords to ChatGPT through DataForSEO. None of these lookups carry personal data.</li>`
+  ],
+  [
+    null,
+    `<li>Accounts you connect: you choose each one, and nothing is connected by default.
           <ul>
             <li>Google: Search Console and Google Analytics (read-only), and if you add them, Google Business Profile, Merchant Center, Google Ads, the Indexing API and YouTube. You can also allow sitemap submission, which uses Search Console's write scope. The <a href="#google-user-data">Google user data</a> section below lists every scope.</li>
             <li>Bing Webmaster Tools (reading search data and submitting sitemaps you ask us to) and Microsoft Advertising (we read the last 30 days of campaign, search term and keyword performance, and make only the changes you approve, such as negative keywords, paused keywords, budget changes or new ads added paused; never sent to AI providers).</li>
@@ -1752,8 +2100,39 @@ const privacyHtml = (origin) =>
             <li>Google BigQuery: with a service-account key you give us, we write your report data into tables in your own project. We don't read anything else there.</li>
             <li>Slack, for alerts you set up, and Vercel or Netlify deploy notifications, which start an audit when your site deploys. For deploy hooks we keep only the signing secret, not an access token.</li>
           </ul>
-          We keep each access token or key encrypted (AES-GCM), use it only for the site you connected, and delete it when you disconnect or delete your account. Disconnecting Google also revokes our access at Google.</li>
-      </ul>
+          We keep each access token or key encrypted (AES-GCM), use it only for the site you connected, and delete it when you disconnect or delete your account. Disconnecting Google also revokes our access at Google.</li>`
+  ]
+];
+
+const privacyDataList = (newLook) => {
+  if (!newLook)
+    return `<ul>
+        ${PRIVACY_DATA_ITEMS.map(([, item]) => item).join("\n        ")}
+      </ul>`;
+  const groups = [];
+  for (const [heading, item] of PRIVACY_DATA_ITEMS) {
+    if (heading || !groups.length) groups.push({ heading: heading || "", items: [] });
+    groups.at(-1).items.push(item);
+  }
+  return groups
+    .map(
+      (group) => `<h2 class="legal-subhead">${group.heading}</h2>
+      <ul>
+        ${group.items.join("\n        ")}
+      </ul>`
+    )
+    .join("\n      ");
+};
+
+const privacyHtml = (origin, { newLook = false } = {}) =>
+  policyPageHtml({
+    preview: newLook ? {} : null,
+    origin,
+    title: "Privacy policy: what we collect and why",
+    path: "/privacy",
+    description: "What SEO Fix Kit collects, why, who processes it, how long we keep it, and how to have it deleted.",
+    body: `<p>SEO Fix Kit ("we") collects only what we need to sign you in, run your audits, take payment, and send you repair updates. We are the data controller for this information. Contact us at <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>.</p>
+      ${privacyDataList(newLook)}
       <h2 id="google-user-data">Google user data</h2>
       <p>When you connect Google, we ask for read-only access to Search Console (<code>webmasters.readonly</code>) and Google Analytics (<code>analytics.readonly</code>), plus your email address to match the connection to your account. If you choose to add them, we also read your Google Business Profile, Merchant Center and Google Ads accounts; Google only offers edit-level permissions for these (<code>business.manage</code>, <code>content</code>, <code>adwords</code>), and we only read them, except that you can approve specific Google Ads changes (adding negative keywords, pausing keywords, changing a budget or adding a paused ad) for us to make. Other optional scopes, each asked for only when you turn on the feature that needs it:</p>
       <ul>
@@ -1785,15 +2164,29 @@ const privacyHtml = (origin) =>
       <p>Last updated: December 8, 2026.</p>`
   });
 
-const supportHtml = (origin, env = {}) =>
+const SUPPORT_LINKS = [
+  ["Billing", "Change plan, card or invoices", "/docs/billing"],
+  ["Refunds", "What can be refunded, and how", "/docs/refunds"],
+  ["An email didn’t arrive", "Sign-in links and codes", "/docs/sign-in"],
+  ["Delete my account", "And download your data first", "/docs/delete-account"]
+];
+
+const SUPPORT_TOP = `<section class="support-top" aria-label="Contact and common questions"><div class="support-contact"><p class="check-example-label">Contact us</p><a class="support-mail" href="mailto:support@seofixkit.com">support@seofixkit.com</a><p class="support-intro">A person replies within one business day, and the same business day on paid plans. You can also reply to any SEO Fix Kit email.</p></div><ul class="support-links">${SUPPORT_LINKS.map(
+  ([name, line, href]) => `<li><a href="${href}"><strong>${name}</strong><span>${line}</span></a></li>`
+).join("")}</ul></section>`;
+
+const SUPPORT_CLOSER = `<section class="site-cta support-closer" data-theme="dark" aria-labelledby="support-closer-title"><h2 id="support-closer-title">Still need a hand?</h2><p>A person replies within one business day, and the same business day on paid plans.</p><div class="site-cta-actions"><a class="btn btn-primary btn-lg" href="mailto:support@seofixkit.com">Email support</a><a class="btn btn-secondary btn-lg" href="/docs">Browse help articles</a></div></section>`;
+
+const supportHtml = (origin, env = {}, { newLook = false } = {}) =>
   policyPageHtml({
+    preview: newLook ? { eyebrow: "Support", top: SUPPORT_TOP, legal: false, chatPhone: true } : null,
     origin,
     title: "Support: help with audits, billing and fixes",
     path: "/support",
     description:
       "Email support@seofixkit.com for help with audits, the Fix Pack, billing, refunds or security reports.",
     body: `
-      <p>Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> with any question or problem, including an email you expected that never arrived. You can also reply to any SEO Fix Kit email; we use that thread to confirm the account is yours. ${SUPPORT_REPLY_PROMISE.general}</p>
+      <p${newLook ? " hidden" : ""}>Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a> with any question or problem, including an email you expected that never arrived. You can also reply to any SEO Fix Kit email; we use that thread to confirm the account is yours. ${SUPPORT_REPLY_PROMISE.general}</p>
 
       <h2>What to include</h2>
       <p>Include your account email, the site, the report link or ID, your checkout email if it is different, and the repair-queue item you are asking about. For a rerun question, say what changed on the site and when it shipped. For billing, include the receipt email, the payment date, and the plan.</p>
@@ -1814,12 +2207,13 @@ const supportHtml = (origin, env = {}) =>
 
       <h2>Ownership and deletion</h2>
       <p>SEO Fix Kit is for sites you own or are authorized to audit. We may pause audits, delete reports or revoke access when ownership is unclear, the target looks abusive, or a crawl could overload someone else’s site. To delete your account and its data, use Delete account under Billing in your account. To get a copy of your data, use Download my data in the same place, or email us from your account address.</p>
-      <p>Last updated: December 4, 2026.</p>
+      <p>Last updated: December 4, 2026.</p>${newLook ? SUPPORT_CLOSER : ""}
     `
   });
 
-const dpaHtml = (origin) =>
+const dpaHtml = (origin, { newLook = false } = {}) =>
   policyPageHtml({
+    preview: newLook ? {} : null,
     origin,
     title: "Data processing agreement",
     path: "/dpa",
@@ -1871,9 +2265,26 @@ Canonical: ${origin}/.well-known/security.txt
 
 const listItems = (items) => items.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
 
-const comparisonHtml = (origin, slug) => {
+const strengthBox = (tool, items, ours) =>
+  `<div class="${ours ? "vs-ours" : ""}"><h3>${escapeHtml(tool)} is stronger at</h3><ul>${listItems(items)}</ul></div>`;
+
+const comparisonHtml = (origin, slug, { newLook = false } = {}) => {
   const page = COMPARISONS.find((item) => item.slug === slug);
   if (!page) return null;
+  const strengths = newLook
+    ? `<div class="vs-strengths">${strengthBox(page.rival, page.theyWin, false)}${strengthBox("SEO Fix Kit", page.weWin, true)}</div>`
+    : `<div class="table-scroll" tabindex="0" role="region" aria-label="Strengths compared">
+          <table class="view-compare">
+            <caption>Strengths of ${escapeHtml(page.rival)} and SEO Fix Kit</caption>
+            <thead><tr><th scope="col">Strength</th><th scope="col">Stronger tool</th></tr></thead>
+            <tbody>${[
+              ...page.theyWin.map((item) => [item, page.rival]),
+              ...page.weWin.map((item) => [item, "SEO Fix Kit"])
+            ]
+              .map(([item, tool]) => `<tr><td>${escapeHtml(item)}</td><td>${escapeHtml(tool)}</td></tr>`)
+              .join("")}</tbody>
+          </table>
+        </div>`;
   return publicProductPageHtml({
     origin,
     path: `/vs/${page.slug}`,
@@ -1885,18 +2296,7 @@ const comparisonHtml = (origin, slug) => {
     body: `
       <section class="band">
         <h2>Where each tool is stronger</h2>
-        <div class="table-scroll" tabindex="0" role="region" aria-label="Strengths compared">
-          <table class="view-compare">
-            <caption>Strengths of ${escapeHtml(page.rival)} and SEO Fix Kit</caption>
-            <thead><tr><th scope="col">Strength</th><th scope="col">Stronger tool</th></tr></thead>
-            <tbody>${[
-              ...page.theyWin.map((item) => [item, page.rival]),
-              ...page.weWin.map((item) => [item, "SEO Fix Kit"])
-            ]
-              .map(([item, tool]) => `<tr><td>${escapeHtml(item)}</td><td>${escapeHtml(tool)}</td></tr>`)
-              .join("")}</tbody>
-          </table>
-        </div>
+        ${strengths}
       </section>
       <section class="band" id="switching">
         <h2>Why teams look for ${articleFor(page.rival)} ${escapeHtml(page.rival)} alternative</h2>
@@ -1914,7 +2314,24 @@ const comparisonHtml = (origin, slug) => {
   });
 };
 
-const changelogHtml = (origin) =>
+const changelogFold = (week) => {
+  const total = week.entries.reduce((sum, entry) => sum + entry.items.length, 0);
+  return `
+        <ul class="week-top">${listItems(week.entries[0].items.slice(0, 3))}</ul>
+        <details class="fold"><summary>All changes this week (${total})</summary>${changelogDays(week)}
+        </details>`;
+};
+
+const changelogDays = (week) =>
+  week.entries
+    .map(
+      (entry) => `
+        <h3 id="${entry.date}"><time datetime="${entry.date}">${longDate(entry.date)}</time></h3>
+        <ul class="check-list">${listItems(entry.items)}</ul>`
+    )
+    .join("");
+
+const changelogHtml = (origin, { newLook = false } = {}) =>
   publicProductPageHtml({
     origin,
     path: "/changelog",
@@ -1927,13 +2344,7 @@ const changelogHtml = (origin) =>
       .map(
         (week) => `
       <section class="band changelog-week" id="week-${week.start}">
-        <h2>Week of <time datetime="${week.start}">${longDate(week.start)}</time></h2>${week.entries
-          .map(
-            (entry) => `
-        <h3 id="${entry.date}"><time datetime="${entry.date}">${longDate(entry.date)}</time></h3>
-        <ul class="check-list">${listItems(entry.items)}</ul>`
-          )
-          .join("")}
+        <h2>Week of <time datetime="${week.start}">${longDate(week.start)}</time></h2>${newLook && week.entries[0]?.items.length ? changelogFold(week) : changelogDays(week)}
       </section>`
       )
       .join("")
@@ -1966,7 +2377,7 @@ const longDate = (date) =>
 const blogFeedLink = (origin) =>
   `<link rel="alternate" type="application/rss+xml" title="SEO Fix Kit blog" href="${origin}/blog/feed.xml" />`;
 
-const blogIndexHtml = (origin) =>
+const blogIndexHtml = (origin, { newLook = false } = {}) =>
   publicProductPageHtml({
     origin,
     path: "/blog",
@@ -1977,19 +2388,23 @@ const blogIndexHtml = (origin) =>
     heading: "Guides to fixing what search engines and AI see",
     lead: "The SEO Fix Kit blog has short, practical guides to the problems our audits find most often, and how to fix them.",
     body: `
-      <section class="band"><ul class="check-list">${BLOG_POSTS.map(
-        (post) => `
+      <section class="band"><ul class="check-list">${BLOG_POSTS.map((post) =>
+        newLook
+          ? `
+        <li class="post-row"><time datetime="${post.date}">${longDate(post.date)}</time><a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><span>${escapeHtml(post.description)}</span> </li>`
+          : `
         <li><a href="${origin}/blog/${post.slug}">${escapeHtml(post.title)}</a><br /><span>${escapeHtml(post.description)}</span> <time datetime="${post.date}">${longDate(post.date)}</time></li>`
       ).join("")}</ul>
       <p><a href="${origin}/blog/feed.xml">RSS feed</a></p></section>`
   });
 
-const blogPostHtml = (origin, slug) => {
+const blogPostHtml = (origin, slug, { newLook = false } = {}) => {
   const post = BLOG_POSTS.find((item) => item.slug === slug);
   if (!post) return null;
   const url = `${origin}/blog/${post.slug}`;
   return publicProductPageHtml({
     origin,
+    mainClass: newLook ? "nl-article" : "",
     path: `/blog/${post.slug}`,
     headLinks: blogFeedLink(origin),
     title: post.title,
@@ -2007,7 +2422,11 @@ const blogPostHtml = (origin, slug) => {
       </section>`
       )
       .join("")}
-      <section class="band"><p><a href="${origin}/check">Check one page free</a> or <a href="${origin}/blog">read more guides</a>.</p></section>`,
+      ${
+        newLook
+          ? `<section class="band post-end"><p class="post-back"><a href="${origin}/blog" class="link-arrow">All guides <span class="arrow" aria-hidden="true">→</span></a></p></section>`
+          : `<section class="band"><p><a href="${origin}/check">Check one page free</a> or <a href="${origin}/blog">read more guides</a>.</p></section>`
+      }`,
     structuredData: [
       {
         "@context": "https://schema.org",
@@ -2048,8 +2467,9 @@ ${BLOG_POSTS.map(
 </rss>
 `;
 
-const termsHtml = (origin, env = {}) =>
+const termsHtml = (origin, env = {}, { newLook = false } = {}) =>
   policyPageHtml({
+    preview: newLook ? {} : null,
     origin,
     title: "Terms of service for audits and subscriptions",
     path: "/terms",
@@ -2145,7 +2565,42 @@ export function fitDescription(description) {
   return `${text.slice(0, DESCRIPTION_MAX - 1).replace(/[\s,;:]+\S*$/, "")}…`;
 }
 
-const policyPageHtml = ({ origin, title, description, body, path = "/" }) => `<!doctype html>
+const LAST_UPDATED = /\n\s*<p>(Last updated: [^<]*)<\/p>/;
+
+const legalContents = (body) => {
+  let index = 0;
+  const entries = [];
+  const numbered = body.replace(/<h2((?:\s[a-z-]+="[^"]*")*)>([\s\S]*?)<\/h2>/g, (whole, attrs, text) => {
+    index += 1;
+    const id = /\sid="([^"]*)"/.exec(attrs)?.[1] || `section-${index}`;
+    entries.push(`<li><a href="#${id}">${text.trim()}</a></li>`);
+    return /\sid="/.test(attrs) ? whole : `<h2${attrs} id="${id}">${text}</h2>`;
+  });
+  if (entries.length < 3) return { body: numbered, toc: "" };
+  return {
+    body: numbered,
+    toc: `<nav class="legal-toc" aria-label="On this page"><p>On this page</p><ol>${entries.join("")}</ol></nav>`
+  };
+};
+
+const policyPreviewMain = ({ title, body, eyebrow = "Legal", top = "", legal = true }) => {
+  const updated = LAST_UPDATED.exec(body)?.[1];
+  const rest = body.replace(LAST_UPDATED, "");
+  const head = `<p class="eyebrow">${eyebrow}</p>
+      <h1>${escapeHtml(title)}</h1>${updated ? `<p class="byline">${updated}</p>` : ""}${top}`;
+  if (!legal)
+    return `<main class="hero-light nl-prose" id="main">
+      ${head}
+      ${rest}
+    </main>`;
+  const contents = legalContents(rest);
+  return `<main class="hero-light legal-page nl-prose" id="main"><div class="legal-body">
+      ${head}
+      ${contents.body}
+    </div>${contents.toc}</main>`;
+};
+
+const policyPageHtml = ({ origin, title, description, body, path = "/", preview = null }) => `<!doctype html>
 <html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
@@ -2164,12 +2619,16 @@ ${pageSocialHead({ origin, title: brandedTitle(title), description: fitDescripti
       @media (max-width: 760px) { main { padding-top: 32px; } }
     </style>
   </head>
-  <body>
+  <body${preview?.chatPhone ? ' data-chat-phone=""' : ""}>
     ${siteHeader(origin)}
-    <main class="hero-light" id="main">
+    ${
+      preview
+        ? policyPreviewMain({ title, body, ...preview })
+        : `<main class="hero-light" id="main">
       <h1>${escapeHtml(title)}</h1>
       ${body}
-    </main>
+    </main>`
+    }
     ${siteFooter(origin)}
   </body>
 </html>`;
@@ -2419,6 +2878,7 @@ export {
   blogIndexHtml,
   blogPostHtml,
   blogFeed,
+  checkExampleHtml,
   proofCaseHtml,
   proofCaseMarkdown,
   publicAssetHead,

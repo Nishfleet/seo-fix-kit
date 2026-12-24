@@ -461,7 +461,16 @@ function historyHtml(origin, history) {
       </section>`;
 }
 
-export function statusHtml(origin, status, history = null, upstream = []) {
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const checkedLabel = (iso, newLook) => {
+  const when = new Date(iso);
+  if (!newLook || Number.isNaN(when.getTime())) return `${iso.replace("T", " ").slice(0, 16)} UTC`;
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${when.getUTCDate()} ${SHORT_MONTHS[when.getUTCMonth()]}, ${pad(when.getUTCHours())}:${pad(when.getUTCMinutes())} UTC`;
+};
+
+export function statusHtml(origin, status, history = null, upstream = [], { newLook = false } = {}) {
   const rows = status.components
     .map(
       (component) => `<li class="status-row">
@@ -502,7 +511,7 @@ export function statusHtml(origin, status, history = null, upstream = []) {
         <div class="status-head ${status.ok ? "up" : "down"}">
           <span class="status-dot ${status.ok ? "up" : "down"}" aria-hidden="true"></span>
           <strong>${esc(status.summary)}</strong>
-          <time datetime="${esc(status.checkedAt)}">Checked ${esc(status.checkedAt.replace("T", " ").slice(0, 16))} UTC</time>
+          <time datetime="${esc(status.checkedAt)}">Checked ${esc(checkedLabel(status.checkedAt, newLook))}</time>
         </div>
         <ul class="status-list">
           ${rows}
@@ -565,30 +574,36 @@ export function statusHtml(origin, status, history = null, upstream = []) {
  * @param {Record<string, any>} env the live check, history and upstream feeds; if any of them throws, the page still
  * loads and says the live check did not run rather than failing.
  */
-export async function statusPage(origin, env = {}) {
+export async function statusPage(origin, env = {}, look = {}) {
   try {
     const [current, history, upstream] = await Promise.all([
       serviceStatus(env),
       statusHistory(env),
       beforeDeadline(readUpstreamStatus(env)).catch(() => [])
     ]);
-    return statusHtml(origin, current, history, upstream);
+    return statusHtml(origin, current, history, upstream, look);
   } catch {
-    return statusHtml(origin, {
-      ok: false,
-      status: "degraded",
-      summary: "The live check didn’t finish",
-      checkedAt: new Date().toISOString(),
-      components: [
-        { key: "website", name: "Website and API", status: "operational", detail: "Serving this page." },
-        {
-          key: "checks",
-          name: "Live status check",
-          status: "down",
-          detail: "It didn’t finish just now. Reload in a minute, or read /api/status."
-        }
-      ],
-      integrations: []
-    });
+    return statusHtml(
+      origin,
+      {
+        ok: false,
+        status: "degraded",
+        summary: "The live check didn’t finish",
+        checkedAt: new Date().toISOString(),
+        components: [
+          { key: "website", name: "Website and API", status: "operational", detail: "Serving this page." },
+          {
+            key: "checks",
+            name: "Live status check",
+            status: "down",
+            detail: "It didn’t finish just now. Reload in a minute, or read /api/status."
+          }
+        ],
+        integrations: []
+      },
+      null,
+      [],
+      look
+    );
   }
 }

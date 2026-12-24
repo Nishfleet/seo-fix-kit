@@ -8,6 +8,7 @@ import {
 } from "../../shared/free-tools/render.js";
 import { publicProductPageHtml } from "./pages.js";
 import { lowerFirst } from "../../shared/acquisition-pages.js";
+import { filterBoxHtml, rowListHtml } from "../lib/new-look.js";
 
 const TOOLS_STYLE = `
       .tools-start { margin-bottom: 40px; }
@@ -134,9 +135,33 @@ const toolCard = (origin, tool) => `<a class="card tool-card" href="${origin}/to
 
 const toolCount = FREE_TOOLS.length;
 
-function toolsIndexHtml(origin) {
-  const categories = TOOL_CATEGORIES.map((category) => {
+const START_TOOLS = ["meta-tags", "robots-txt"];
+
+const toolRows = (origin, tools) =>
+  rowListHtml(tools.map((tool) => ({ href: `${origin}/tools/${tool.slug}`, name: tool.name, line: tool.short })));
+
+const TOOLS_CHECK = `
+      <form class="tools-check" action="/check" method="get">
+        <label for="tools-check-url">Free page check: see a page the way a browser does</label>
+        <div class="tools-check-row"><input id="tools-check-url" name="url" type="text" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="url" class="field" placeholder="example.com/about"><button class="btn btn-primary" type="submit">Check this page</button></div>
+        <p class="field-error" id="tools-check-error" role="alert" hidden></p>
+      </form>
+      ${filterBoxHtml("Find a tool")}`;
+
+function toolsIndexHtml(origin, { newLook = false } = {}) {
+  const listed = new Set(
+    TOOL_CATEGORIES.flatMap((category) => FREE_TOOLS.filter((tool) => tool.category === category.id))
+  );
+  const unlisted = START_TOOLS.map(toolBySlug).filter((tool) => tool && !listed.has(tool));
+  const categories = TOOL_CATEGORIES.map((category, index) => {
     const tools = FREE_TOOLS.filter((tool) => tool.category === category.id);
+    if (newLook)
+      return `
+      <section class="tools-category" aria-labelledby="cat-${category.id}" data-filter-group>
+        <h2 id="cat-${category.id}">${esc(category.title)}</h2>
+        <p>${esc(category.text)}</p>
+        ${toolRows(origin, tools)}${index === 0 && unlisted.length ? toolRows(origin, unlisted) : ""}
+      </section>`;
     return `
       <section class="tools-category" aria-labelledby="cat-${category.id}">
         <h2 id="cat-${category.id}">${esc(category.title)}</h2>
@@ -154,7 +179,10 @@ function toolsIndexHtml(origin) {
     eyebrow: "Free tools",
     heading: "Free SEO tools that check your work as you type.",
     lead: `${toolCount} tools for the everyday SEO jobs. Each one flags mistakes before you publish. Live checks fetch the address you enter from our server; the rest run in your browser and send nothing to us. None need an account.`,
-    body: `
+    body: newLook
+      ? `
+      <h2 class="sr-only" id="tools-start">Start here</h2>${TOOLS_CHECK}${categories}`
+      : `
       <h2 class="sr-only" id="tools-start">Start here</h2>
       <section class="tool-grid tools-start" aria-labelledby="tools-start">
         <a class="card tool-card featured" href="${origin}/check">
@@ -162,8 +190,7 @@ function toolsIndexHtml(origin) {
           <h3>Free page check</h3>
           <p>Load any public page in a real browser and get its real problems with fixes.</p>
         </a>
-        ${toolCard(origin, toolBySlug("meta-tags"))}
-        ${toolCard(origin, toolBySlug("robots-txt"))}
+        ${START_TOOLS.map((slug) => toolCard(origin, toolBySlug(slug))).join("\n        ")}
       </section>${categories}`,
     structuredData: [
       {

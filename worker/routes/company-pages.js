@@ -95,9 +95,10 @@ function securityQuestionnaireCsv() {
   return `${rows.map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
 }
 
-function securityHtml(origin) {
+function securityHtml(origin, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,
+    mainClass: newLook ? "nl-prose" : "",
     path: "/security",
     title: "Security and trust",
     description:
@@ -180,9 +181,10 @@ function securityHtml(origin) {
   });
 }
 
-function accessibilityHtml(origin) {
+function accessibilityHtml(origin, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,
+    mainClass: newLook ? "nl-prose" : "",
     path: "/accessibility",
     title: "Accessibility statement",
     description:
@@ -215,12 +217,27 @@ function accessibilityHtml(origin) {
   });
 }
 
-function agenciesHtml(origin, env = {}, prices = {}) {
+const CLIENT_REPORT_FIXES = [
+  ["Product pages: price added to the schema", "+5"],
+  ["Collections: one main heading per page", "+4"],
+  ["Home: faster fonts and styles", "+2"]
+];
+
+const CLIENT_REPORT = `<section class="client-report" aria-label="Example client report"><div class="client-report-top"><span class="client-logo">Your logo</span><span class="client-domain">reports.youragency.com</span></div><div class="client-score"><p class="check-example-label">fernwaysupply.example · rerun 18 Dec</p><p class="client-figure">71 → 82</p><p>Three fixes shipped and confirmed by a fresh audit of the live pages.</p></div><ul class="client-fixes">${CLIENT_REPORT_FIXES.map(
+  ([text, gain]) =>
+    `<li><span class="client-fixed">Fixed</span><span>${text}</span><span class="client-gain">${gain}</span></li>`
+).join(
+  ""
+)}</ul><p class="check-example-note">Example report. Client reports, share links and PDFs carry your logo and colours.</p></section>`;
+
+function agenciesHtml(origin, env = {}, prices = {}, { newLook = false } = {}) {
   const limits = agencyLimits();
   const invoiceEmail = invoiceBillingEmail(env);
   const price = priceOf(OFFER_KEYS.AGENCY_WORKSPACE, prices);
   return publicProductPageHtml({
     origin,
+    withHeroActions: newLook,
+    afterHero: newLook ? CLIENT_REPORT : "",
     path: "/agencies",
     title: "SEO Audits for Agencies",
     description: `White-label SEO audits with proof: your logo and domain on client reports, ${limits.clientSites} client sites, ${limits.teamSeats} team seats and a lead-capture audit widget${price ? `, for ${price}` : ""}.`,
@@ -266,7 +283,22 @@ function agenciesHtml(origin, env = {}, prices = {}) {
   });
 }
 
-function pressHtml(origin, prices = {}) {
+const BRAND_FILES = [
+  ["/brand/logo.svg", "Logo (SVG)"],
+  ["/brand/logo-dark.svg", "Logo for dark backgrounds"],
+  ["/brand/mark.svg", "Mark (SVG)"],
+  ["/brand/mark-mono.svg", "One-colour mark"],
+  ["/brand/app-icon-512.png", "App icon (PNG, 512 px)"],
+  ["/og-image.png", "Product image (PNG)"]
+];
+
+const brandPreviews = (origin) =>
+  `<ul class="brand-previews">${BRAND_FILES.map(
+    ([path, label]) =>
+      `<li><a href="${origin}${path}" class="${/dark/.test(path) ? "on-dark" : ""}"><img src="${origin}${path}" alt="" loading="lazy">${label}</a></li>`
+  ).join("")}</ul>`;
+
+function pressHtml(origin, prices = {}, { newLook = false } = {}) {
   return publicProductPageHtml({
     origin,
     path: "/press",
@@ -287,11 +319,11 @@ function pressHtml(origin, prices = {}) {
       </section>
       <section class="band">
         <h2>Logos</h2>
-        <ul class="check-list">
+        <ul class="check-list"${newLook ? " hidden" : ""}>
           <li><a href="${origin}/brand/logo.svg">Logo (SVG)</a> and <a href="${origin}/brand/logo-dark.svg">logo for dark backgrounds</a></li>
           <li><a href="${origin}/brand/mark.svg">Mark (SVG)</a>, <a href="${origin}/brand/mark-mono.svg">one-colour mark</a> and <a href="${origin}/brand/app-icon-512.png">app icon (PNG, 512 px)</a></li>
           <li><a href="${origin}/og-image.png">Product image (PNG)</a></li>
-        </ul>
+        </ul>${newLook ? brandPreviews(origin) : ""}
         <p>Please don't change the logo's colours or proportions.</p>
       </section>
       <section class="band">
