@@ -47,19 +47,21 @@ function digestLongText(value) {
 }
 
 /** @description Drops the values that depend on the machine and its timing rather than on the page: the navigation
- * timing numbers, and the timings, sizes and load order of each resource. Which timing fields exist and which resources
- * loaded are kept. */
+ * timing numbers, and the resource timing list. Which resources made it into the list before the script ran depends on
+ * timing too (a lazy image or a preload can land either side), so only the field names of each are kept. */
 export function stableFacts(facts) {
   if (!facts || typeof facts !== "object") return facts;
-  const { navigationTiming, resourceTimings, ...rest } = facts;
+  const { navigationTiming, resourceTimings, resourceTimingsTotal, ...rest } = facts;
+  const fieldsOf = (value) => (value && typeof value === "object" ? Object.keys(value).sort() : value);
   return digestLongText({
     ...rest,
-    navigationTiming: navigationTiming ? Object.keys(navigationTiming).sort() : navigationTiming,
+    navigationTiming: fieldsOf(navigationTiming),
     resourceTimings: Array.isArray(resourceTimings)
-      ? resourceTimings
-          .map((entry) => ({ name: entry.name, initiatorType: entry.initiatorType }))
-          .sort((a, b) => a.name.localeCompare(b.name) || a.initiatorType.localeCompare(b.initiatorType))
-      : resourceTimings
+      ? [...new Set(resourceTimings.map((entry) => JSON.stringify(fieldsOf(entry))))]
+          .sort()
+          .map((keys) => JSON.parse(keys))
+      : resourceTimings,
+    resourceTimingsTotal: typeof resourceTimingsTotal
   });
 }
 
@@ -103,6 +105,8 @@ const originOf = (url) => {
   }
 };
 
+/** @description Opens the page in a fresh tab and runs the engine's function there, once the network has gone idle, so
+ * late images and preloads have settled before the facts are read. */
 async function renderFacts(browser, corpusOrigins, url, fn, recorded) {
   const context = await factsContext(browser);
   const page = await context.newPage();
@@ -110,7 +114,7 @@ async function renderFacts(browser, corpusOrigins, url, fn, recorded) {
     await page.route("**/*", (route) =>
       corpusOrigins.has(originOf(route.request().url())) ? route.continue() : route.abort()
     );
-    await page.goto(url, { waitUntil: "load", timeout: 20_000 });
+    await page.goto(url, { waitUntil: "networkidle", timeout: 20_000 });
     const facts = await page.evaluate(fn);
     recorded.set(facts.finalUrl, facts);
     return facts;

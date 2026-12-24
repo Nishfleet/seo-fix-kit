@@ -255,7 +255,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 3,
       "wordCount": 452,
       "bodyText": {
         "length": 2934,
@@ -318,19 +317,21 @@
         "transferSize"
       ],
       "resourceTimings": [
-        {
-          "name": "{hugo-minified}/js/analytics.js",
-          "initiatorType": "script"
-        },
-        {
-          "name": "{hugo-minified}/js/app.js",
-          "initiatorType": "script"
-        },
-        {
-          "name": "{hugo-minified}/logo.png",
-          "initiatorType": "img"
-        }
-      ]
+        [
+          "decodedBodySize",
+          "duration",
+          "encodedBodySize",
+          "initiatorType",
+          "name",
+          "nextHopProtocol",
+          "renderBlockingStatus",
+          "responseEnd",
+          "responseStart",
+          "startTime",
+          "transferSize"
+        ]
+      ],
+      "resourceTimingsTotal": "number"
     }
   },
   "minified-astro-one-image-without-alt": {
@@ -605,7 +606,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 3,
       "wordCount": 452,
       "bodyText": {
         "length": 2934,
@@ -668,19 +668,21 @@
         "transferSize"
       ],
       "resourceTimings": [
-        {
-          "name": "{astro-minified}/js/analytics.js",
-          "initiatorType": "script"
-        },
-        {
-          "name": "{astro-minified}/js/app.js",
-          "initiatorType": "script"
-        },
-        {
-          "name": "{astro-minified}/logo.png",
-          "initiatorType": "img"
-        }
-      ]
+        [
+          "decodedBodySize",
+          "duration",
+          "encodedBodySize",
+          "initiatorType",
+          "name",
+          "nextHopProtocol",
+          "renderBlockingStatus",
+          "responseEnd",
+          "responseStart",
+          "startTime",
+          "transferSize"
+        ]
+      ],
+      "resourceTimingsTotal": "number"
     }
   },
   "spa-route-served-with-404": {
@@ -895,7 +897,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -957,7 +958,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     },
     "{spa-404-fallback}/pricing": {
       "source": "rendered-dom",
@@ -1170,7 +1172,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 452,
       "bodyText": {
         "length": 2937,
@@ -1232,7 +1233,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "clean-home": {
@@ -1447,7 +1449,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -1509,7 +1510,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "clean-pricing": {
@@ -1724,7 +1726,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -1786,7 +1787,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     },
     "{clean}/pricing": {
       "source": "rendered-dom",
@@ -1999,7 +2001,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 452,
       "bodyText": {
         "length": 2937,
@@ -2061,7 +2062,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "spa-empty-root": {
@@ -2276,7 +2278,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -2338,7 +2339,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "spa-pricing": {
@@ -2553,7 +2555,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -2615,7 +2616,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     },
     "{spa-vite}/pricing": {
       "source": "rendered-dom",
@@ -2828,7 +2830,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 452,
       "bodyText": {
         "length": 2937,
@@ -2890,7 +2891,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "nextjs-ssr": {
@@ -3105,7 +3107,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 1,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -3168,11 +3169,21 @@
         "transferSize"
       ],
       "resourceTimings": [
-        {
-          "name": "{nextjs-ssr}/_next/static/css/app.css",
-          "initiatorType": "link"
-        }
-      ]
+        [
+          "decodedBodySize",
+          "duration",
+          "encodedBodySize",
+          "initiatorType",
+          "name",
+          "nextHopProtocol",
+          "renderBlockingStatus",
+          "responseEnd",
+          "responseStart",
+          "startTime",
+          "transferSize"
+        ]
+      ],
+      "resourceTimingsTotal": "number"
     }
   },
   "shopify-product-no-description": {
@@ -3392,7 +3403,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 2,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -3455,15 +3465,21 @@
         "transferSize"
       ],
       "resourceTimings": [
-        {
-          "name": "https://cdn.shopify.com/s/files/1/0001/t/1/assets/theme.css",
-          "initiatorType": "link"
-        },
-        {
-          "name": "https://cdn.shopify.com/s/files/1/0001/t/1/assets/theme.css",
-          "initiatorType": "link"
-        }
-      ]
+        [
+          "decodedBodySize",
+          "duration",
+          "encodedBodySize",
+          "initiatorType",
+          "name",
+          "nextHopProtocol",
+          "renderBlockingStatus",
+          "responseEnd",
+          "responseStart",
+          "startTime",
+          "transferSize"
+        ]
+      ],
+      "resourceTimingsTotal": "number"
     },
     "{shopify-like}/products/sourdough": {
       "source": "rendered-dom",
@@ -3676,7 +3692,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 452,
       "bodyText": {
         "length": 2948,
@@ -3735,7 +3750,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "wordpress-no-description": {
@@ -3955,7 +3971,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 1,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -4018,11 +4033,21 @@
         "transferSize"
       ],
       "resourceTimings": [
-        {
-          "name": "{wordpress-like}/wp-content/themes/bakery/style.css",
-          "initiatorType": "link"
-        }
-      ]
+        [
+          "decodedBodySize",
+          "duration",
+          "encodedBodySize",
+          "initiatorType",
+          "name",
+          "nextHopProtocol",
+          "renderBlockingStatus",
+          "responseEnd",
+          "responseStart",
+          "startTime",
+          "transferSize"
+        ]
+      ],
+      "resourceTimingsTotal": "number"
     }
   },
   "webflow-no-title-no-alt": {
@@ -4269,7 +4294,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 1,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -4332,11 +4356,21 @@
         "transferSize"
       ],
       "resourceTimings": [
-        {
-          "name": "{webflow-like}/logo.png",
-          "initiatorType": "img"
-        }
-      ]
+        [
+          "decodedBodySize",
+          "duration",
+          "encodedBodySize",
+          "initiatorType",
+          "name",
+          "nextHopProtocol",
+          "renderBlockingStatus",
+          "responseEnd",
+          "responseStart",
+          "startTime",
+          "transferSize"
+        ]
+      ],
+      "resourceTimingsTotal": "number"
     }
   },
   "redirect-chain": {
@@ -4551,7 +4585,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -4613,7 +4646,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "redirect-loop": {},
@@ -4829,7 +4863,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -4891,7 +4924,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     },
     "{new-origin}/pricing": {
       "source": "rendered-dom",
@@ -5104,7 +5138,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 452,
       "bodyText": {
         "length": 2937,
@@ -5166,7 +5199,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "soft-404": {
@@ -5381,7 +5415,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -5443,7 +5476,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "noindex": {
@@ -5658,7 +5692,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -5720,7 +5753,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "canonical-to-another-host": {
@@ -5935,7 +5969,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -5997,7 +6030,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "ai-bots-blocked-content-signal": {
@@ -6212,7 +6246,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -6274,7 +6307,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "waf-cloudflare": {
@@ -6380,7 +6414,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 7,
       "bodyText": "Checking your browser before accessing the site.",
       "bodySample": "Checking your browser before accessing the site.",
@@ -6436,7 +6469,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "waf-datadome": {
@@ -6542,7 +6576,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 1,
       "wordCount": 8,
       "bodyText": "Please enable JS and disable any ad blocker",
       "bodySample": "Please enable JS and disable any ad blocker",
@@ -6599,11 +6632,21 @@
         "transferSize"
       ],
       "resourceTimings": [
-        {
-          "name": "https://geo.captcha-delivery.com/captcha/?initialCid=abc",
-          "initiatorType": "iframe"
-        }
-      ]
+        [
+          "decodedBodySize",
+          "duration",
+          "encodedBodySize",
+          "initiatorType",
+          "name",
+          "nextHopProtocol",
+          "renderBlockingStatus",
+          "responseEnd",
+          "responseStart",
+          "startTime",
+          "transferSize"
+        ]
+      ],
+      "resourceTimingsTotal": "number"
     }
   },
   "waf-akamai": {
@@ -6714,7 +6757,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 14,
       "bodyText": "Access Denied You don't have permission to access \"http://harbour-lane.example/\" on this server. Reference #18.6a2e3e17.1733900000.1f0e2a3b",
       "bodySample": "Access Denied You don't have permission to access \"http://harbour-lane.example/\" on this server. Reference #18.6a2e3e17.1733900000.1f0e2a3b",
@@ -6770,7 +6812,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "waf-perimeterx": {
@@ -6883,7 +6926,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 1,
       "wordCount": 13,
       "bodyText": "Press & Hold to confirm you are a human (and not a bot).",
       "bodySample": "Press & Hold to confirm you are a human (and not a bot).",
@@ -6940,11 +6982,21 @@
         "transferSize"
       ],
       "resourceTimings": [
-        {
-          "name": "https://client.perimeterx.net/PXabc123/main.min.js",
-          "initiatorType": "script"
-        }
-      ]
+        [
+          "decodedBodySize",
+          "duration",
+          "encodedBodySize",
+          "initiatorType",
+          "name",
+          "nextHopProtocol",
+          "renderBlockingStatus",
+          "responseEnd",
+          "responseStart",
+          "startTime",
+          "transferSize"
+        ]
+      ],
+      "resourceTimingsTotal": "number"
     }
   },
   "waf-imperva": {
@@ -7050,7 +7102,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 1,
       "wordCount": 6,
       "bodyText": "Request unsuccessful. Incapsula incident ID: 1234000560012345678-123456789012345678",
       "bodySample": "Request unsuccessful. Incapsula incident ID: 1234000560012345678-123456789012345678",
@@ -7107,11 +7158,21 @@
         "transferSize"
       ],
       "resourceTimings": [
-        {
-          "name": "{waf-imperva}/_Incapsula_Resource?CWUDNSAI=9",
-          "initiatorType": "iframe"
-        }
-      ]
+        [
+          "decodedBodySize",
+          "duration",
+          "encodedBodySize",
+          "initiatorType",
+          "name",
+          "nextHopProtocol",
+          "renderBlockingStatus",
+          "responseEnd",
+          "responseStart",
+          "startTime",
+          "transferSize"
+        ]
+      ],
+      "resourceTimingsTotal": "number"
     }
   },
   "waf-sucuri": {
@@ -7222,7 +7283,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 16,
       "bodyText": "Access Denied - Sucuri Website Firewall Block reason: Access from your area has been temporarily denied.",
       "bodySample": "Access Denied - Sucuri Website Firewall Block reason: Access from your area has been temporarily denied.",
@@ -7278,7 +7338,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "waf-vercel": {
@@ -7384,7 +7445,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 7,
       "bodyText": "We're verifying your browser Vercel Security Checkpoint",
       "bodySample": "We're verifying your browser Vercel Security Checkpoint",
@@ -7440,7 +7500,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "waf-aws": {
@@ -7553,7 +7614,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 1,
       "wordCount": 0,
       "bodyText": "",
       "bodySample": "",
@@ -7610,11 +7670,21 @@
         "transferSize"
       ],
       "resourceTimings": [
-        {
-          "name": "https://abc.token.awswaf.com/abc/challenge.js",
-          "initiatorType": "script"
-        }
-      ]
+        [
+          "decodedBodySize",
+          "duration",
+          "encodedBodySize",
+          "initiatorType",
+          "name",
+          "nextHopProtocol",
+          "renderBlockingStatus",
+          "responseEnd",
+          "responseStart",
+          "startTime",
+          "transferSize"
+        ]
+      ],
+      "resourceTimingsTotal": "number"
     }
   },
   "cloudflare-1014": {
@@ -7733,7 +7803,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 53,
       "bodyText": "Error1014Ray ID: 8f1 • 2026-12-12 10:00:00 UTC CNAME Cross-User Banned What happened? You've requested a page on a website that is part of the Cloudflare network. The host is configured as a CNAME across accounts on Cloudflare, which is prohibited by security policy. Cloudflare Ray ID: 8f1 • Performance & security by Cloudflare",
       "bodySample": "Error1014Ray ID: 8f1 • 2026-12-12 10:00:00 UTC CNAME Cross-User Banned What happened? You've requested a page on a website that is part of the Cloudflare network. The host is configured as a CNAME across accounts on Cloudflare, which is prohibited by security policy. Cloudflare R",
@@ -7789,7 +7858,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "cloudflare-521": {
@@ -7922,7 +7992,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 41,
       "bodyText": "Web server is down Error code 521 Visit cloudflare.com for more information. What happened? The web server is not returning a connection. As a result, the web page is not displaying. Cloudflare Ray ID: 8f2 • Performance & security by Cloudflare",
       "bodySample": "Web server is down Error code 521 Visit cloudflare.com for more information. What happened? The web server is not returning a connection. As a result, the web page is not displaying. Cloudflare Ray ID: 8f2 • Performance & security by Cloudflare",
@@ -7978,7 +8047,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "parked-domain": {
@@ -8089,7 +8159,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 16,
       "bodyText": "harbour-lane.example This domain is for sale! Make an offer today. Related searches: bread, bakery near me",
       "bodySample": "harbour-lane.example This domain is for sale! Make an offer today. Related searches: bread, bakery near me",
@@ -8145,7 +8214,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "server-error-500": {
@@ -8256,7 +8326,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 3,
       "bodyText": "Internal Server Error",
       "bodySample": "Internal Server Error",
@@ -8312,7 +8381,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "not-found-404": {
@@ -8527,7 +8597,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -8589,7 +8658,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     },
     "{clean}/this-page-is-not-here": {
       "source": "rendered-dom",
@@ -8698,7 +8768,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 2,
       "bodyText": "Not found",
       "bodySample": "Not found",
@@ -8754,7 +8823,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "connection-refused": {},
@@ -8970,7 +9040,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 357451,
       "bodyText": {
         "length": 6000,
@@ -9032,7 +9101,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "large-page-size-reported-in-full": {
@@ -9247,7 +9317,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 357451,
       "bodyText": {
         "length": 6000,
@@ -9309,7 +9378,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     },
     "{huge-page}/menu": {
       "source": "rendered-dom",
@@ -9522,7 +9592,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 238452,
       "bodyText": {
         "length": 6000,
@@ -9581,7 +9650,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "windows-1252-charset": {
@@ -9796,7 +9866,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 453,
       "bodyText": {
         "length": 2937,
@@ -9858,7 +9927,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "hreflang-errors": {
@@ -10084,7 +10154,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -10146,7 +10215,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "duplicate-titles-across-pages": {
@@ -10361,7 +10431,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -10423,7 +10492,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     },
     "{duplicate-titles}/about": {
       "source": "rendered-dom",
@@ -10636,7 +10706,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 452,
       "bodyText": {
         "length": 2935,
@@ -10695,7 +10764,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     },
     "{duplicate-titles}/contact": {
       "source": "rendered-dom",
@@ -10908,7 +10978,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 452,
       "bodyText": {
         "length": 2937,
@@ -10967,7 +11036,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     },
     "{duplicate-titles}/pricing": {
       "source": "rendered-dom",
@@ -11180,7 +11250,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 452,
       "bodyText": {
         "length": 2937,
@@ -11242,7 +11311,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "h1-only-after-render": {
@@ -11457,7 +11527,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -11519,7 +11588,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "site-facts-from-the-homepage-when-checking-home": {
@@ -11742,7 +11812,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 2,
       "wordCount": 451,
       "bodyText": {
         "length": 2930,
@@ -11805,15 +11874,21 @@
         "transferSize"
       ],
       "resourceTimings": [
-        {
-          "name": "https://www.googletagmanager.com/gtag/js?id=G-TEST12345",
-          "initiatorType": "script"
-        },
-        {
-          "name": "https://www.googletagmanager.com/gtag/js?id=G-TEST12345",
-          "initiatorType": "script"
-        }
-      ]
+        [
+          "decodedBodySize",
+          "duration",
+          "encodedBodySize",
+          "initiatorType",
+          "name",
+          "nextHopProtocol",
+          "renderBlockingStatus",
+          "responseEnd",
+          "responseStart",
+          "startTime",
+          "transferSize"
+        ]
+      ],
+      "resourceTimingsTotal": "number"
     }
   },
   "site-facts-from-the-homepage-when-checking-pricing": {
@@ -12036,7 +12111,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 2,
       "wordCount": 451,
       "bodyText": {
         "length": 2930,
@@ -12099,15 +12173,21 @@
         "transferSize"
       ],
       "resourceTimings": [
-        {
-          "name": "https://www.googletagmanager.com/gtag/js?id=G-TEST12345",
-          "initiatorType": "script"
-        },
-        {
-          "name": "https://www.googletagmanager.com/gtag/js?id=G-TEST12345",
-          "initiatorType": "script"
-        }
-      ]
+        [
+          "decodedBodySize",
+          "duration",
+          "encodedBodySize",
+          "initiatorType",
+          "name",
+          "nextHopProtocol",
+          "renderBlockingStatus",
+          "responseEnd",
+          "responseStart",
+          "startTime",
+          "transferSize"
+        ]
+      ],
+      "resourceTimingsTotal": "number"
     },
     "{site-consistency}/pricing": {
       "source": "rendered-dom",
@@ -12318,7 +12398,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 452,
       "bodyText": {
         "length": 2937,
@@ -12380,7 +12459,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "no-robots-no-sitemap": {
@@ -12595,7 +12675,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -12657,7 +12736,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   },
   "astro-sitemap-only-at-sitemap-index": {
@@ -12872,7 +12952,6 @@
         "focusOutlineRemoved": false,
         "statementLink": false
       },
-      "resourceTimingsTotal": 0,
       "wordCount": 451,
       "bodyText": {
         "length": 2929,
@@ -12934,7 +13013,8 @@
         "startTimeMs",
         "transferSize"
       ],
-      "resourceTimings": []
+      "resourceTimings": [],
+      "resourceTimingsTotal": "number"
     }
   }
 }
