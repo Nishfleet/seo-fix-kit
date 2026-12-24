@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { readOnlyKeyAllows } from "../worker/lib/auth.js";
-import { mcpToolSource } from "./support/mcp-source.mjs";
+import { mcpToolBlocks, mcpToolSource } from "./support/mcp-source.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
@@ -97,20 +97,17 @@ test("the Claude Code plugin isn't pinned to a version, so plugin updates pick u
 });
 
 test("the scheduled loop templates name every MCP tool they allow, and each works with a read-only key", () => {
-  const mcp = mcpToolSource();
+  const blocks = mcpToolBlocks();
   const readOnly = new Set();
   const destructive = new Set();
-  const starts = [...mcp.matchAll(/(?:registerTool|[a-z]+Tool)\(\s*"([a-z]+_[a-z_]+)"/g)];
-  starts.forEach((match, index) => {
-    const body = mcp.slice(match.index, starts[index + 1]?.index ?? mcp.length);
+  blocks.forEach(({ name, body }) => {
     const annotations = body.match(/annotations:\s*(\{[^}]*\})/)?.[1] || "";
-    if (/\.\.\.READ_ONLY(_WEB)?\b|readOnlyHint:\s*true/.test(annotations)) readOnly.add(match[1]);
-    if (/destructiveHint:\s*true/.test(annotations)) destructive.add(match[1]);
+    if (/\.\.\.READ_ONLY(_WEB)?\b|readOnlyHint:\s*true/.test(annotations)) readOnly.add(name);
+    if (/destructiveHint:\s*true/.test(annotations)) destructive.add(name);
   });
   assert.ok(readOnly.has("gsc_query") && readOnly.has("list_sites"));
   const toolRoutes = new Map(
-    starts.map((match, index) => {
-      const body = mcp.slice(match.index, starts[index + 1]?.index ?? mcp.length);
+    blocks.map(({ name, body }) => {
       const calls = [...body.matchAll(/call\(\s*[`"]([^`"]+)[`"]/g)];
       const routes = calls.map((call, at) => {
         const tail = body.slice(call.index, calls[at + 1]?.index ?? call.index + 400).slice(0, 400);
@@ -119,7 +116,7 @@ test("the scheduled loop templates name every MCP tool they allow, and each work
           method: tail.match(/method:\s*"([A-Z]+)"/)?.[1] || "GET"
         };
       });
-      return [match[1], routes];
+      return [name, routes];
     })
   );
   assert.ok(toolRoutes.get("serp_results").some((route) => route.method === "POST"));

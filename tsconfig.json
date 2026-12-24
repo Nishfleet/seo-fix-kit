@@ -22,6 +22,8 @@
     "shared/search-data.js",
     "shared/axe-rules.js",
     "shared/custom-extraction.js",
+    "shared/audit-basics.js",
+    "shared/audit/render-page.js",
     "shared/dodo.js",
     "shared/email-layout.js",
     "shared/fix-patterns.js",

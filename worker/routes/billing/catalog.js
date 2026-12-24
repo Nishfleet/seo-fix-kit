@@ -103,7 +103,6 @@ export function annualUnavailableResponse(offer, reason) {
 /** @param {Partial<Env>} env
  * @param {{ productIds?: string[] }} subscription
  */
-
 export function subscriptionPlanFromProduct(env, subscription = {}) {
   if (!env || !subscription.productIds?.length) return null;
   return (
@@ -117,7 +116,6 @@ export function subscriptionPlanFromProduct(env, subscription = {}) {
 }
 
 /** @param {{ metadataProductKey?: string }} [subscription] */
-
 export function subscriptionPlanFor(subscription = {}) {
   return Object.hasOwn(SUBSCRIPTION_PLANS, subscription.metadataProductKey || "")
     ? SUBSCRIPTION_PLANS[subscription.metadataProductKey]

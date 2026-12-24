@@ -3,6 +3,7 @@
  * must stay self-contained: browser globals and its own locals only, nothing imported and nothing from module scope.
  * @returns {object} The rendered facts read from the live DOM. */
 export function pageFacts() {
+  /** @param {string | null | undefined} value */
   const absolute = (value) => {
     try {
       return value ? new URL(value, document.baseURI || location.href).href : null;
@@ -10,16 +11,22 @@ export function pageFacts() {
       return value || null;
     }
   };
+  /** @param {string} name */
   const metaByName = (name) => document.querySelector(`meta[name="${name}" i]`)?.getAttribute("content") || null;
+  /** @param {string} name */
   const metaAllByName = (name) =>
     [...document.querySelectorAll(`meta[name="${name}" i]`)]
       .map((node) => (node.getAttribute("content") || "").trim())
       .filter(Boolean)
       .join(", ") || null;
+  /** @param {string} property */
   const metaByProperty = (property) =>
     document.querySelector(`meta[property="${property}" i]`)?.getAttribute("content") || null;
+  /** @param {Node | null | undefined} node */
   const text = (node) => (node?.textContent || "").trim().replace(/\s+/g, " ");
+  /** @type {ShadowRoot[]} */
   const shadowRoots = [];
+  /** @param {Document | ShadowRoot} root */
   const collectShadowRoots = (root) => {
     for (const node of root.querySelectorAll("*")) {
       if (!node.shadowRoot || shadowRoots.length >= 500) continue;
@@ -28,6 +35,7 @@ export function pageFacts() {
     }
   };
   collectShadowRoots(document);
+  /** @param {string} selector @returns {Element[]} */
   const deepQueryAll = (selector) => [
     ...document.querySelectorAll(selector),
     ...shadowRoots.flatMap((root) => [...root.querySelectorAll(selector)])
@@ -71,7 +79,7 @@ export function pageFacts() {
       loading: (node.getAttribute("loading") || "").toLowerCase(),
       fetchpriority: (node.getAttribute("fetchpriority") || "").toLowerCase(),
       responsive: node.hasAttribute("srcset") || Boolean(node.closest("picture")),
-      naturalWidth: node.naturalWidth || 0,
+      naturalWidth: /** @type {HTMLImageElement} */ (node).naturalWidth || 0,
       displayWidth: Math.round(node.getBoundingClientRect().width) || 0,
       top: Math.round(node.getBoundingClientRect().top + window.scrollY)
     };
@@ -86,8 +94,11 @@ export function pageFacts() {
     href: absolute(node.getAttribute("href")),
     media: node.getAttribute("media") || ""
   }));
+  /** @param {unknown} value */
   const schemaTypesFor = (value) => {
+    /** @type {string[]} */
     const types = [];
+    /** @param {any} item */
     const visit = (item) => {
       if (!item || typeof item !== "object") return;
       const type = item["@type"];
@@ -130,7 +141,9 @@ export function pageFacts() {
       };
     }
   });
+  /** @param {Element} node */
   const inHead = (node) => Boolean(node.closest("head"));
+  /** @param {Element} node */
   const outsideSvg = (node) => !node.closest("svg");
   const canonicalNodes = [...document.querySelectorAll('link[rel~="canonical" i]')];
   const titleNodes = [...document.querySelectorAll("title")].filter(outsideSvg);
@@ -152,6 +165,7 @@ export function pageFacts() {
   const schemaJson = deepQueryAll('script[type="application/ld+json"]')
     .slice(0, 20)
     .map((node) => (node.textContent || "").slice(0, 50_000));
+  /** @param {Element} node */
   const accessibleName = (node) =>
     (
       node.getAttribute("aria-label") ||
@@ -166,6 +180,7 @@ export function pageFacts() {
       node.getAttribute("title") ||
       ""
     ).trim();
+  /** @param {Element} node */
   const visible = (node) => {
     const style = getComputedStyle(node);
     if (style.display === "none" || style.visibility === "hidden" || node.closest("[hidden], [aria-hidden=true]"))
@@ -173,12 +188,14 @@ export function pageFacts() {
     const box = node.getBoundingClientRect();
     return box.width > 0 && box.height > 0;
   };
+  /** @param {Element} node */
   const describe = (node) => (node.outerHTML || "").replace(/\s+/g, " ").slice(0, 120);
   const labelledIds = new Set(
     [...document.querySelectorAll("label[for]")]
       .filter((label) => text(label))
       .map((label) => label.getAttribute("for"))
   );
+  /** @param {Element} node */
   const controlLabel = (node) =>
     accessibleName(node) ||
     (node.id && labelledIds.has(node.id) ? "label" : "") ||
@@ -199,6 +216,7 @@ export function pageFacts() {
     .filter(visible)
     .filter((node) => !accessibleName(node) && !(node.getAttribute("value") || "").trim())
     .map(describe);
+  /** @param {string} selector */
   const unnamed = (selector) =>
     [...document.querySelectorAll(selector)]
       .filter(visible)
@@ -211,6 +229,7 @@ export function pageFacts() {
   const maxScale = Number((viewportContent.match(/maximum-scale\s*=\s*([\d.]+)/) || [])[1]);
   const zoomBlocked =
     /user-scalable\s*=\s*(no|0)\b/.test(viewportContent) || (Number.isFinite(maxScale) && maxScale < 2);
+  /** @param {unknown} value */
   const parseColor = (value) => {
     const match = String(value).match(/rgba?\(([^)]+)\)/);
     if (!match) return null;
@@ -220,15 +239,18 @@ export function pageFacts() {
       .map(Number);
     return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 ? parts[3] : 1 };
   };
+  /** @param {{ r: number; g: number; b: number }} color */
   const luminance = ({ r, g, b }) => {
+    /** @param {number} value */
     const channel = (value) => {
       const v = value / 255;
       return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
     };
     return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
   };
+  /** @param {Element} node */
   const backgroundOf = (node) => {
-    for (let current = node; current; current = current.parentElement) {
+    for (let current = /** @type {Element | null} */ (node); current; current = current.parentElement) {
       const style = getComputedStyle(current);
       if (style.backgroundImage && style.backgroundImage !== "none") return null;
       const media =
@@ -268,11 +290,13 @@ export function pageFacts() {
       lowContrast.push({ text: ownText.slice(0, 60), ratio: Math.round(ratio * 100) / 100, needed });
     }
   }
+  /** @template T @param {T[]} list */
   const sample = (list) => ({ count: list.length, examples: list.slice(0, 5) });
   const targets = [...document.querySelectorAll("a[href], button, input:not([type=hidden]), select, [role=button]")]
     .filter(visible)
     .map((node) => ({ node, box: node.getBoundingClientRect() }))
     .filter(({ box }) => box.width && box.height);
+  /** @param {{ box: DOMRect }} target */
   const centre = ({ box }) => [box.left + box.width / 2, box.top + box.height / 2];
   const smallTargets = targets
     .filter((target) => target.box.width < 24 || target.box.height < 24)
@@ -287,6 +311,7 @@ export function pageFacts() {
     .map(({ node }) => describe(node));
   let focusOutlineRemoved = false;
   for (const sheet of document.styleSheets) {
+    /** @type {any} */
     let rules;
     try {
       rules = sheet.cssRules || [];
@@ -304,6 +329,7 @@ export function pageFacts() {
       )
         focusOutlineRemoved = true;
   }
+  /** @param {Element} node */
   const shortTag = (node) =>
     `<${node.tagName.toLowerCase()}${node.id ? `#${node.id}` : ""}${
       typeof node.className === "string" && node.className.trim()
@@ -312,6 +338,7 @@ export function pageFacts() {
     }>`;
   const viewWidth = window.innerWidth;
   const viewHeight = window.innerHeight;
+  /** @type {Element[]} */
   const fixedBars = [];
   let barsChecked = 0;
   for (const node of document.body ? document.body.querySelectorAll("*") : []) {
@@ -333,6 +360,7 @@ export function pageFacts() {
         "a[href], button, input:not([type=hidden]), select, textarea, [tabindex]:not([tabindex='-1'])"
       )
     ].filter((node) => !fixedBars.some((bar) => bar.contains(node)) && visible(node));
+    /** @param {Element} node */
     const hiddenBehind = (node) => {
       const box = node.getBoundingClientRect();
       const points = [
@@ -354,8 +382,8 @@ export function pageFacts() {
     const step = Math.max(1, Math.floor(focusables.length / 12));
     for (let index = 0; index < focusables.length && focusObscured.length < 5; index += step) {
       const node = focusables[index];
-      for (const block of ["start", "end"]) {
-        node.scrollIntoView({ block, inline: "nearest", behavior: "instant" });
+      for (const block of /** @type {const} */ (["start", "end"])) {
+        node.scrollIntoView({ block, inline: "nearest", behavior: /** @type {ScrollBehavior} */ ("instant") });
         const bar = hiddenBehind(node);
         if (bar) {
           focusObscured.push(`${describe(node).slice(0, 80)} hides behind ${shortTag(bar)}`);
@@ -371,9 +399,9 @@ export function pageFacts() {
   )) {
     if (pasteBlocked.length >= 5) break;
     const signIn =
-      field.type === "password" ||
+      /** @type {HTMLInputElement} */ (field).type === "password" ||
       /one-time-code/.test(field.getAttribute("autocomplete") || "") ||
-      Boolean(field.form?.querySelector("input[type=password]"));
+      Boolean(/** @type {HTMLInputElement} */ (field).form?.querySelector("input[type=password]"));
     if (!signIn || !visible(field)) continue;
     let blocked = /return\s+false|preventDefault/.test(field.getAttribute("onpaste") || "");
     if (!blocked) {
@@ -442,7 +470,10 @@ export function pageFacts() {
   const shadowText = shadowRoots
     .flatMap((root) => [...root.children])
     .filter((node) => !/^(?:SLOT|STYLE|SCRIPT|TEMPLATE)$/.test(node.tagName))
-    .map((node) => (typeof node.innerText === "string" ? node.innerText : text(node)))
+    .map((node) => {
+      const shown = /** @type {HTMLElement} */ (node).innerText;
+      return typeof shown === "string" ? shown : text(node);
+    })
     .join(" ");
   const bodyLines = `${
     typeof document.body?.innerText === "string" ? document.body.innerText : text(document.body)
@@ -458,11 +489,14 @@ export function pageFacts() {
       .map(text)
       .find((value) => value.split(" ").length >= 8) || "";
   const origin = location.origin;
+  /** @param {unknown} value */
   const number = (value) => {
     const parsed = Number(value);
     return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 0;
   };
-  const navigation = performance.getEntriesByType("navigation")[0] || null;
+  const navigation = /** @type {PerformanceNavigationTiming | null} */ (
+    performance.getEntriesByType("navigation")[0] || null
+  );
   const navigationTiming = navigation
     ? {
         startTimeMs: number(navigation.startTime),
@@ -480,7 +514,7 @@ export function pageFacts() {
     : {};
   const allResourceTimings = performance
     .getEntriesByType("resource")
-    .map((entry) => ({
+    .map((/** @type {any} */ entry) => ({
       name: entry.name,
       initiatorType: entry.initiatorType || "",
       startTime: number(entry.startTime),
@@ -525,8 +559,8 @@ export function pageFacts() {
           .map((href) => href.slice(4, 44))
       )
     ].slice(0, 10),
-    internalLinks: links.filter((link) => new URL(link.href).origin === origin),
-    externalLinks: links.filter((link) => new URL(link.href).origin !== origin),
+    internalLinks: links.filter((link) => new URL(/** @type {string} */ (link.href)).origin === origin),
+    externalLinks: links.filter((link) => new URL(/** @type {string} */ (link.href)).origin !== origin),
     images,
     imagesMissingAlt: images.filter((image) => !image.hasAlt),
     scripts,
@@ -585,14 +619,18 @@ export function pageFacts() {
         : "",
     firstScreen: (() => {
       const fold = window.innerHeight || 800;
+      /** @param {Element} node */
       const shown = (node) => {
         const box = node.getBoundingClientRect();
         const style = getComputedStyle(node);
         return box.width > 0 && box.height > 0 && style.visibility !== "hidden" && style.display !== "none";
       };
+      /** @param {Element} node */
       const above = (node) => node.getBoundingClientRect().top + window.scrollY < fold;
       const chrome = 'nav, footer, [role="navigation"], [class*="cookie" i], [id*="cookie" i], [class*="consent" i]';
-      const label = (node) => (node.textContent || node.value || "").trim().replace(/\s+/g, " ");
+      /** @param {Element} node */
+      const label = (node) =>
+        (node.textContent || /** @type {HTMLInputElement} */ (node).value || "").trim().replace(/\s+/g, " ");
       const ctas = [
         ...document.querySelectorAll(
           'button, input[type="submit"], a[role="button"], a[class*="btn" i], a[class*="button" i], a[class*="cta" i]'
@@ -602,9 +640,10 @@ export function pageFacts() {
           shown(node) && above(node) && label(node) && !node.closest(chrome) && !node.closest("form[role=search]")
       );
       const h1 = document.querySelector("h1");
+      /** @param {HTMLFormElement} form */
       const fieldsOf = (form) =>
         [...form.elements].filter(
-          (field) =>
+          (/** @type {any} */ field) =>
             /^(INPUT|SELECT|TEXTAREA)$/.test(field.tagName) &&
             !/^(hidden|submit|button|image|reset)$/i.test(field.type || "") &&
             shown(field)
@@ -649,7 +688,7 @@ export function pageFacts() {
         domNodes: document.getElementsByTagName("*").length,
         duplicateIds: [...referenced].filter((id) => (counts.get(id) || 0) > 1).slice(0, 5),
         autoplaySound: [...document.querySelectorAll("video[autoplay], audio[autoplay]")].filter(
-          (node) => !node.muted && !node.hasAttribute("muted")
+          (node) => !(/** @type {HTMLMediaElement} */ (node).muted) && !node.hasAttribute("muted")
         ).length,
         overlays: (() => {
           const width = window.innerWidth || 0;
@@ -678,7 +717,10 @@ export function pageFacts() {
                   if (style.visibility !== "hidden" && Number(style.opacity) > 0.1)
                     found.push({
                       cover: Math.round((100 * area) / (width * height)),
-                      text: (node.innerText || "").replace(/\s+/g, " ").trim().slice(0, 160),
+                      text: String(/** @type {HTMLElement} */ (node).innerText || "")
+                        .replace(/\s+/g, " ")
+                        .trim()
+                        .slice(0, 160),
                       label: `${node.id || ""} ${String(node.className || "")}`.trim().slice(0, 80)
                     });
                 }
@@ -715,7 +757,7 @@ export function pageFacts() {
                 Math.max(0, Math.min(box.bottom, height) - Math.max(box.top, 0)),
             0
           );
-          const mainWords = String(main?.innerText || "")
+          const mainWords = String(/** @type {HTMLElement | null} */ (main)?.innerText || "")
             .split(/\s+/)
             .filter(Boolean).length;
           return {
@@ -744,12 +786,12 @@ export function pageFacts() {
         ["X (Twitter) Pixel", /twq\(\s*['"](config|init)['"]/],
         ["Reddit Pixel", /rdt\(\s*['"]init['"]/]
       ]
-        .filter(([, pattern]) => pattern.test(inline))
+        .filter(([, pattern]) => /** @type {RegExp} */ (pattern).test(inline))
         .map(([name]) => name);
       let consentCommands = 0;
       let consentV2Live = false;
       try {
-        for (const entry of Array.from(window.dataLayer || []))
+        for (const entry of Array.from(/** @type {any} */ (window).dataLayer || []))
           if (entry && entry[0] === "consent") {
             consentCommands += 1;
             if (entry[2] && typeof entry[2] === "object" && "ad_user_data" in entry[2]) consentV2Live = true;
@@ -759,7 +801,7 @@ export function pageFacts() {
       }
       const consentState = (() => {
         try {
-          return Boolean(Object.keys(window.google_tag_data?.ics?.entries || {}).length);
+          return Boolean(Object.keys(/** @type {any} */ (window).google_tag_data?.ics?.entries || {}).length);
         } catch {
           return false;
         }
@@ -778,7 +820,7 @@ export function pageFacts() {
         consentCommands,
         consentState,
         globals: ["fbq", "uetq", "ttq", "lintrk", "pintrk", "twq", "rdt"].filter(
-          (name) => typeof window[name] !== "undefined"
+          (name) => typeof (/** @type {any} */ (window)[name]) !== "undefined"
         ),
         forms: [...document.querySelectorAll("form")].filter((form) =>
           form.querySelector('input:not([type="hidden"]):not([type="search"]), textarea, select')
@@ -799,17 +841,22 @@ export function pageFacts() {
       };
     })(),
     libraries: (() => {
+      /** @type {{ name: string; version: string }[]} */
       const found = [];
+      /** @param {string} name @param {unknown} version */
       const add = (name, version) => typeof version === "string" && version && found.push({ name, version });
       try {
-        const $ = window.jQuery;
+        const $ = /** @type {any} */ (window).jQuery;
         add("jQuery", $?.fn?.jquery);
         add("jQuery UI", $?.ui?.version);
-        add("Bootstrap", window.bootstrap?.Tooltip?.VERSION || $?.fn?.tooltip?.Constructor?.VERSION);
-        add("AngularJS", window.angular?.version?.full);
-        const _ = window._;
+        add(
+          "Bootstrap",
+          /** @type {any} */ (window).bootstrap?.Tooltip?.VERSION || $?.fn?.tooltip?.Constructor?.VERSION
+        );
+        add("AngularJS", /** @type {any} */ (window).angular?.version?.full);
+        const _ = /** @type {any} */ (window)._;
         if (_?.VERSION) add(typeof _.cloneDeep === "function" ? "Lodash" : "Underscore", _.VERSION);
-        add("Moment.js", window.moment?.version);
+        add("Moment.js", /** @type {any} */ (window).moment?.version);
       } catch {
         return found;
       }
@@ -819,6 +866,7 @@ export function pageFacts() {
     fontsWithoutDisplay: (() => {
       const families = new Set();
       for (const sheet of document.styleSheets) {
+        /** @type {any} */
         let rules;
         try {
           rules = sheet.cssRules || [];
@@ -841,6 +889,7 @@ export function pageFacts() {
       const imgSources = new Set(
         [...document.images].flatMap((node) => [node.currentSrc, node.src].filter(Boolean).map(absolute))
       );
+      /** @type {{ url: string; width: number; height: number }[]} */
       const found = [];
       const fold = (window.innerHeight || 800) * 1.5;
       for (const node of document.body ? document.body.querySelectorAll("*") : []) {
@@ -868,6 +917,7 @@ export function pageFacts() {
  * @returns {Promise<boolean>} Always true once the wait ends. */
 export function waitForQuietDom({ quietMs, maxMs }) {
   return new Promise((resolve) => {
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
     let quiet;
     const done = () => {
       observer.disconnect();

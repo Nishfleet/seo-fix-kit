@@ -117,7 +117,8 @@ function prerenderHomepage() {
     async writeBundle({ dir }, bundle) {
       const html = await prerender({
         dist: pathToFileURL(`${dir}/`),
-        workspaceStyles: workspaceFiles(bundle).styles
+        workspaceStyles: workspaceFiles(bundle).styles,
+        homeStyles: workspaceFiles(bundle, NEW_HOME_ENTRY).styles
       });
       this.info(`prerendered / (${html.length} bytes of HTML)`);
     }
