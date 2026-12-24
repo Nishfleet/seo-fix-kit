@@ -45,10 +45,10 @@
   font-size: 16px;
 }
 
-/* The app's mark: a dark three by three grid with a green centre. */
+/* The product mark: the green tile, as in the app, the favicon and the emails. */
 :root[data-look="new"] .site-header .brand::before,
 :root[data-look="new"] .site-foot .brand::before {
-  background-image: url("/brand/mark-grid.svg");
+  background-image: url("/brand/app-icon.svg");
   height: 20px;
   width: 20px;
 }

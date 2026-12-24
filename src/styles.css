@@ -372,3 +372,9 @@ a {
 :root:not([data-look="new"]) .app-startup-mark {
   display: none;
 }
+
+/* The product mark (components/BrandTile.jsx): its size comes from the img's own width and height. */
+.brand-tile {
+  display: block;
+  flex: none;
+}
