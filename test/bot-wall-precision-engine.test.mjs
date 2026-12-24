@@ -244,22 +244,24 @@ test("our user agents link to a /bot page that lists them with a Cloudflare skip
   for (const token of ["SEOFixKit", "SEOFixKitTools", "SEOFixKitBot", "SEOFixKitVerifier", "SEOFixKitUptime"])
     assert.ok(page.includes(`<code>${token}</code>`), token);
   assert.ok(page.includes("(http.user_agent contains &quot;SEOFixKit&quot;)"));
-  const sources = await Promise.all(
-    [
-      "shared/audit/engine.js",
-      "shared/link-check.js",
-      "worker/lib/uptime.js",
-      "worker/lib/expiry.js",
-      "worker/lib/key-page-watch.js",
-      "worker/routes/live-tools.js",
-      "worker/routes/agency-leads.js",
-      "worker/routes/content-score.js",
-      "worker/routes/site-migration.js"
-    ].map((file) => readFile(new URL(`../${file}`, import.meta.url), "utf8"))
+  const ownAgents = [
+    "shared/audit/engine.js",
+    "shared/audit/fetchers.js",
+    "worker/lib/uptime.js",
+    "worker/lib/expiry.js",
+    "worker/lib/key-page-watch.js",
+    "worker/routes/agency-leads.js",
+    "worker/routes/content-score.js",
+    "worker/routes/site-migration.js"
+  ];
+  const files = [...ownAgents, "shared/link-check.js", "worker/routes/live-tools.js"];
+  const sources = await Promise.all(files.map((file) => readFile(new URL(`../${file}`, import.meta.url), "utf8")));
+  const linksIn = (text) => [...text.matchAll(/SEOFixKit[\w-]*\/[\w.${}]+[^"`]*?\(\+([^;) ]+)/g)].map((m) => m[1]);
+  assert.deepEqual(
+    ownAgents.filter((file) => !linksIn(sources[files.indexOf(file)]).length),
+    [],
+    "every file that writes its own crawler user agent names the /bot page in it"
   );
-  const links = sources.flatMap((text) =>
-    [...text.matchAll(/SEOFixKit[\w-]*\/[\w.${}]+[^"`]*?\(\+([^;) ]+)/g)].map((m) => m[1])
-  );
-  assert.ok(links.length >= 9);
+  const links = sources.flatMap(linksIn);
   assert.deepEqual([...new Set(links)], ["https://seofixkit.com/bot"]);
 });

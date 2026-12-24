@@ -135,11 +135,9 @@ import {
   storeMarkupFindings
 } from "../store-markup.js";
 import {
-  IMAGE_PROBE_BYTES,
   buildVerticalAudit,
   discoverNewsFindings,
   imageProbeTargets,
-  readImageMetadata,
   summarizeDiscoverNews,
   verticalFacts,
   verticalFindings
@@ -186,7 +184,7 @@ import { fetchPublicUrl, isPrivateHost, safeFetch } from "../url-safety.js";
 import { backgroundImageFindings } from "../background-image-rules.js";
 import { severityRank } from "../text.js";
 import { safeOrigin, withoutHash } from "../url.js";
-import { DOCS, GOOGLEBOT_HTML_BYTES, RESOURCE_LIMITS } from "./limits.js";
+import { DOCS, RESOURCE_LIMITS } from "./limits.js";
 import {
   buildSocialSnippet,
   crawlKey,
@@ -208,13 +206,12 @@ import {
   createTabPool,
   discoverSitemap,
   pathSection,
-  readBytesLimited,
-  readTextLimited,
   robotsBodyForFixes,
   robotsStatusText,
   sectionSpread
 } from "./crawl.js";
 import { SYSTEM_CLOCK, extractRenderedFacts, installRenderRequestGuard } from "./render-page.js";
+import { createFetchers } from "./fetchers.js";
 
 import { attr, decodeEntities, extractStaticFacts, stripTags, tagsNamed } from "./static-facts.js";
 
@@ -270,6 +267,13 @@ export function createAuditEngine({
   const freshDnsGuard =
     allowLocalAudits || typeof privateAddressResolver !== "function" ? null : privateAddressResolver;
   const privateDnsGuard = freshDnsGuard ? cachedHostCheck(freshDnsGuard, 10_000) : null;
+  const { fetchText, fetchResourceResult, fetchBytes, probeImageMetadata, siteOriginFor } = createFetchers({
+    fetchImpl,
+    urlGuard,
+    allowLocalAudits,
+    privateDnsGuard,
+    clock
+  });
 
   async function auditUrl(inputUrl, options = {}, shared = {}) {
     if (!options.crawlResume) axeRuns.delete(originOrEmpty(inputUrl));
@@ -2218,11 +2222,6 @@ export function createAuditEngine({
     }
   });
 
-  async function fetchResourceResult(url) {
-    const checked = await fetchResource(url, "HEAD");
-    return checked.status === 403 || checked.status === 405 ? fetchResource(url, "GET") : checked;
-  }
-
   function prefetchDeclaredImages({ url, rendered }, checkUrl) {
     for (const image of [rendered.openGraph?.image, rendered.twitter?.image, rendered.appleTouchIcon]) {
       if (image) checkUrl(image);
@@ -2288,89 +2287,6 @@ export function createAuditEngine({
     return results;
   }
 
-  async function fetchResource(url, method) {
-    const failed = {
-      ok: false,
-      status: null,
-      finalUrl: url,
-      contentType: "",
-      contentLength: 0,
-      headers: {},
-      redirectChain: []
-    };
-    try {
-      const result = urlGuard(url);
-      if (!result.ok) return { ...failed, guarded: true, error: result.error };
-
-      const { response, finalUrl, redirectChain } = await fetchPublicUrl(
-        fetchImpl,
-        url,
-        {
-          method,
-          headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)` },
-          signal: AbortSignal.timeout(RESOURCE_LIMITS.timeoutMs)
-        },
-        {
-          allowPrivate: allowLocalAudits,
-          privateAddressResolver: privateDnsGuard,
-          maxRedirects: RESOURCE_LIMITS.maxRedirects
-        }
-      );
-
-      const blocked = method !== "HEAD" && [202, 403, 405, 429, 503].includes(response.status);
-      const body = blocked ? await readBlockedSample(response) : "";
-      return {
-        ok: response.ok,
-        status: response.status,
-        finalUrl,
-        contentType: response.headers.get("content-type") || "",
-        contentLength: Number(response.headers.get("content-length")) || 0,
-        headers: headersToObject(response.headers),
-        redirectChain,
-        ...(body && looksLikeChallenge(body) ? { challengeBody: true } : {}),
-        error: ""
-      };
-    } catch (error) {
-      return { ...failed, error: error.message };
-    }
-  }
-
-  async function fetchBytes(url, maxBytes) {
-    if (!urlGuard(url).ok) return null;
-    const { response } = await fetchPublicUrl(
-      fetchImpl,
-      url,
-      {
-        headers: { "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)` },
-        signal: AbortSignal.timeout(15_000)
-      },
-      { allowPrivate: allowLocalAudits, privateAddressResolver: privateDnsGuard }
-    );
-    if (!response.ok || /text\/html/i.test(response.headers.get("content-type") || "")) {
-      await response.body?.cancel().catch(() => {});
-      return null;
-    }
-    const reader = response.body?.getReader();
-    const chunks = [];
-    let size = 0;
-    while (reader && size < maxBytes) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      size += value.length;
-    }
-    await reader?.cancel().catch(() => {});
-    const bytes = new Uint8Array(Math.min(size, maxBytes));
-    let offset = 0;
-    for (const chunk of chunks) {
-      const part = chunk.subarray(0, bytes.length - offset);
-      bytes.set(part, offset);
-      offset += part.length;
-      if (offset >= bytes.length) break;
-    }
-    return bytes;
-  }
-
   async function scanPublicDocuments(urls = []) {
     const results = await Promise.all(
       urls.map(async (url) => {
@@ -2385,152 +2301,6 @@ export function createAuditEngine({
       })
     );
     return results.filter(Boolean);
-  }
-
-  async function probeImageMetadata(targets = []) {
-    return Promise.all(
-      targets.map(async (target) => {
-        try {
-          if (!urlGuard(target.url).ok) return null;
-          const { response } = await fetchPublicUrl(
-            fetchImpl,
-            target.url,
-            {
-              headers: {
-                range: `bytes=0-${IMAGE_PROBE_BYTES - 1}`,
-                "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)`
-              },
-              signal: AbortSignal.timeout(8000)
-            },
-            { allowPrivate: allowLocalAudits, privateAddressResolver: privateDnsGuard }
-          );
-          if (!response.ok || !/^image\//i.test(response.headers.get("content-type") || "")) {
-            await response.body?.cancel().catch(() => {});
-            return target.kind === "logo" ? { ...target, ok: false } : null;
-          }
-          const reader = response.body?.getReader();
-          const chunks = [];
-          let size = 0;
-          while (reader && size < IMAGE_PROBE_BYTES) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            chunks.push(value);
-            size += value.length;
-          }
-          await reader?.cancel().catch(() => {});
-          const bytes = new Uint8Array(Math.min(size, IMAGE_PROBE_BYTES));
-          let offset = 0;
-          for (const chunk of chunks) {
-            const part = chunk.subarray(0, bytes.length - offset);
-            bytes.set(part, offset);
-            offset += part.length;
-            if (offset >= bytes.length) break;
-          }
-          return { ...target, ok: true, meta: readImageMetadata(bytes) };
-        } catch {
-          return null;
-        }
-      })
-    );
-  }
-
-  async function siteOriginFor(url) {
-    const start = new URL(url).origin;
-    const usable = (target) => {
-      try {
-        return Boolean(target) && (allowLocalAudits || urlGuard(target).ok) ? new URL(target).origin : "";
-      } catch {
-        return "";
-      }
-    };
-    let lastHop = "";
-    const home = await fetchText(url, {
-      stopRedirect: (target) => {
-        lastHop = target;
-        return false;
-      }
-    });
-    if (home.status == null && /timed? ?out|abort/i.test(home.error || "")) return usable(lastHop) || start;
-    if (!home.ok || isBotWall(home)) return start;
-    return usable(home.url || url) || start;
-  }
-
-  async function fetchText(
-    url,
-    { userAgent = "", headers = null, anyType = false, stopRedirect = null, headBytes = 0 } = {}
-  ) {
-    const failed = (error, responseTimeMs = null) => ({
-      ok: false,
-      status: null,
-      url,
-      contentType: "",
-      body: "",
-      headers: {},
-      redirectChain: [],
-      responseTimeMs,
-      contentLength: 0,
-      error
-    });
-    try {
-      const started = clock.now();
-      const status = urlGuard(url);
-      if (!status.ok) return failed(status.error, clock.now() - started);
-      const { response, finalUrl, redirectChain, stoppedAt } = await fetchPublicUrl(
-        fetchImpl,
-        url,
-        {
-          headers: {
-            ...headers,
-            "user-agent": userAgent || `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; evidence-backed SEO audit)`
-          },
-          signal: AbortSignal.timeout(15_000)
-        },
-        { allowPrivate: allowLocalAudits, privateAddressResolver: privateDnsGuard, stopRedirect }
-      );
-      if (stoppedAt) {
-        await response.body?.cancel().catch(() => {});
-        return {
-          ok: false,
-          status: response.status,
-          url: finalUrl,
-          stoppedAt,
-          contentType: "",
-          body: "",
-          headers: {},
-          redirectChain,
-          responseTimeMs: 0,
-          contentLength: 0
-        };
-      }
-
-      const contentType = response.headers.get("content-type") || "";
-      const read =
-        anyType ||
-        contentType.includes("text") ||
-        contentType.includes("html") ||
-        contentType.includes("xml") ||
-        contentType.includes("json")
-          ? await readTextLimited(response, 1_000_000, GOOGLEBOT_HTML_BYTES + 1)
-          : headBytes > 0
-            ? await readBytesLimited(response, headBytes)
-            : { text: "", bytes: 0 };
-      const body = read.text;
-      return {
-        ok: response.ok,
-        status: response.status,
-        url: finalUrl,
-        contentType,
-        body,
-        headers: headersToObject(response.headers),
-        redirectChain,
-        responseTimeMs: clock.now() - started,
-        contentLength: Number(response.headers.get("content-length")) || read.bytes || byteLength(body),
-        htmlBytes: read.bytes,
-        ...(read.head ? { head: read.head } : {})
-      };
-    } catch (error) {
-      return failed(error.message);
-    }
   }
 
   return { auditUrl, openRenderSession };
@@ -2843,24 +2613,6 @@ export function brokenPageAssets(rendered = {}) {
     .map(({ url, type, status }) => ({ url, type, status: Number(status) }));
 }
 
-async function readBlockedSample(response) {
-  try {
-    const reader = response.body?.getReader?.();
-    if (!reader) return "";
-    const decoder = new TextDecoder();
-    let text = "";
-    while (text.length < 8192) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      text += decoder.decode(value, { stream: true });
-    }
-    await reader.cancel().catch(() => {});
-    return text.slice(0, 8192);
-  } catch {
-    return "";
-  }
-}
-
 function uniqueResources(items = [], key) {
   const seen = new Set();
   return items.filter((item) => {
@@ -2869,17 +2621,6 @@ function uniqueResources(items = [], key) {
     seen.add(value);
     return true;
   });
-}
-
-function headersToObject(headers) {
-  const output = {};
-  headers?.forEach?.((value, key) => {
-    output[key.toLowerCase()] = value;
-  });
-  const cookies = headers?.getSetCookie?.() || [];
-  if (cookies.length) output["set-cookie"] = cookies.map((cookie) => cookie.replace(/=[^;]*/, "=…")).join("\n");
-  else if (output["set-cookie"]) output["set-cookie"] = output["set-cookie"].replace(/=[^;,]*/g, "=…");
-  return output;
 }
 
 export function rawHtmlUnavailable(staticFetch = {}, staticFacts = {}, rendered = null) {
