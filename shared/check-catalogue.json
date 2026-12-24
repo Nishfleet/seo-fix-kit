@@ -1256,7 +1256,7 @@
     "title": "Hidden instructions aimed at AI assistants",
     "severity": "warning",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-signals.js",
     "issue": ""
   },
   {
@@ -1844,7 +1844,7 @@
     "title": "Canonical conflicts with noindex",
     "severity": "critical",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-signals.js",
     "issue": "missing-canonical"
   },
   {
@@ -1956,7 +1956,7 @@
     "title": "Canonical URL is not reachable",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-signals.js",
     "issue": ""
   },
   {
@@ -2285,7 +2285,7 @@
     "title": "Canonical and og:url disagree",
     "severity": "notice",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-signals.js",
     "issue": "missing-canonical"
   },
   {
@@ -2306,7 +2306,7 @@
     "title": "Canonical URL redirects",
     "severity": "notice",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-signals.js",
     "issue": ""
   },
   {
@@ -2957,7 +2957,7 @@
     "title": "Summarize-with-AI links carry biasing prompts",
     "severity": "warning",
     "area": "links",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-signals.js",
     "issue": ""
   },
   {
