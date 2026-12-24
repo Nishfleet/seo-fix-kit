@@ -114,7 +114,7 @@ test("only admins can read or log agency outreach", async () => {
   assert.ok([401, 403].includes(response.status));
 });
 
-test("a message logged with today's date is accepted at any hour, and a later day is refused", async () => {
+test("a message logged with today's date is accepted at any hour, and a day that hasn't begun anywhere is refused", async () => {
   const db = createTestD1();
   const today = new Date().toISOString().slice(0, 10);
   const logged = await call(db, "POST", "/admin/agency-outreach", {
@@ -132,13 +132,15 @@ test("a message logged with today's date is accepted at any hour, and a later da
     sentAt: yesterday
   });
   assert.equal(back.body.outreach.sentAt, `${yesterday}T12:00:00.000Z`);
-  const tomorrow = new Date(Date.now() + DAY).toISOString().slice(0, 10);
+  const twoDaysOn = new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10);
   const ahead = await call(db, "POST", "/admin/agency-outreach", {
     agencySite: "ahead.example",
     channel: "form",
-    sentAt: tomorrow
+    sentAt: twoDaysOn
   });
   assert.equal(ahead.status, 400);
+});
+
 test("an agency that passes is counted once, with why and what it uses instead", async () => {
   const db = createTestD1();
   const log = async (agencySite, sentAt) =>
@@ -182,4 +184,22 @@ test("an agency that passes is counted once, with why and what it uses instead",
   assert.equal(cleared.body.outreach.outcome, "");
   assert.equal(cleared.body.outreach.usesInstead, "", "no answer keeps no reason");
   assert.equal((await call(db, "GET", "/admin/agency-outreach")).body.funnel.passed, 2);
+});
+
+test("today picked just after midnight east of UTC is logged as now, not refused", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-24T20:00:00.000Z") });
+  const db = createTestD1();
+  const ist = await call(db, "POST", "/admin/agency-outreach", {
+    agencySite: "early.example",
+    channel: "email",
+    sentAt: "2026-12-25"
+  });
+  assert.equal(ist.status, 200, "01:30 on the 25th in India is 20:00 on the 24th in UTC");
+  assert.equal(ist.body.outreach.sentAt, "2026-12-24T20:00:00.000Z");
+  const later = await call(db, "POST", "/admin/agency-outreach", {
+    agencySite: "late.example",
+    channel: "email",
+    sentAt: "2026-12-26"
+  });
+  assert.equal(later.status, 400);
 });

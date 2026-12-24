@@ -47,13 +47,16 @@ function outreachView(row) {
   };
 }
 
+/** @description The furthest a local day runs ahead of UTC (UTC+14), so "today" picked just after local midnight in the east isn't read as the future. */
+const AHEAD_OF_UTC_MS = 14 * 3_600_000;
+
 /** @description A day picked on the form is stored at noon UTC so it shows as that day; today, before noon, is stored as now. */
 function sentAtFrom(value, now) {
   if (!value) return now;
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
     const noon = Date.parse(`${value}T12:00:00.000Z`);
     if (!Number.isFinite(noon)) return "";
-    if (String(value) === now.slice(0, 10) && noon > Date.parse(now)) return now;
+    if (noon > Date.parse(now) && Date.parse(`${value}T00:00:00.000Z`) - Date.parse(now) <= AHEAD_OF_UTC_MS) return now;
     value = new Date(noon).toISOString();
   }
   const time = Date.parse(String(value));
