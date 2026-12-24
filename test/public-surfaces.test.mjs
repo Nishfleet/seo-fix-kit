@@ -19,6 +19,7 @@ import { friendlyCheckError } from "../worker/routes/public-check.js";
 import { plainPageHtml } from "../worker/lib/plain-page.js";
 import { withPendingConnect } from "../worker/lib/beta-shell.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 
 const ORIGIN = "https://seofixkit.com";
 const OWNER = "agency@example.com";
@@ -436,19 +437,23 @@ test("after a server or network error the widget puts focus back on its button",
 });
 
 test("server-rendered public pages give the phone toolbar their light page colour", async () => {
-  const response = await app.fetch(
-    new Request(`${ORIGIN}/pricing`, { headers: { accept: BROWSER_ACCEPT } }),
-    { WAITLIST_DB: createTestD1() },
-    ctx
-  );
-  assert.equal(response.status, 200);
-  const html = await response.text();
-  assert.deepEqual(
-    [...html.matchAll(/<meta name="theme-color"[^>]*>/g)].map(([tag]) => tag),
-    ['<meta name="theme-color" content="#fbfaf7" />'],
-    "these pages are light-only, so one light colour"
-  );
-  assert.match(html, /meta\[name="theme-color"\]'\)\.forEach\(function\(t\)\{t\.content="#ffffff"\}\)/);
+  for (const cookie of ["", "sfk_look=new"]) {
+    const response = await app.fetch(
+      new Request(`${ORIGIN}/pricing`, { headers: { accept: BROWSER_ACCEPT, ...(cookie ? { cookie } : {}) } }),
+      { WAITLIST_DB: createTestD1() },
+      ctx
+    );
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    const newLook = /<html data-look="new"/.test(html);
+    assert.equal(newLook, Boolean(cookie) || NEW_LOOK_ON, cookie);
+    assert.deepEqual(
+      [...html.matchAll(/<meta name="theme-color"[^>]*>/g)].map(([tag]) => tag),
+      [`<meta name="theme-color" content="${newLook ? "#ffffff" : "#fbfaf7"}" />`],
+      "these pages are light-only, so one light colour"
+    );
+    if (!newLook) assert.match(html, /meta\[name="theme-color"\]'\)\.forEach\(function\(t\)\{t\.content="#ffffff"\}\)/);
+  }
 });
 
 test("the phone status bar starts in the page's own colour: light by default, dark only for a dark page", async () => {

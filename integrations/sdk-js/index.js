@@ -189,6 +189,12 @@ export class SeoFixKit {
     return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/topics`);
   }
 
+  getAiVisibilityAnswersCsv(params = {}) {
+    return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/answers.csv`, {
+      text: true
+    });
+  }
+
   getAiVisibilityCitedSources(params = {}) {
     return this.request("GET", `/v1/ai-visibility/sites/${encodeURIComponent(need(params, "id"))}/cited-sources`);
   }
