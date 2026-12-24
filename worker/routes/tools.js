@@ -36,7 +36,7 @@ const TOOLS_STYLE = `
       .tool-field label { color: var(--ink); font-size: 14px; font-weight: 500; }
       .tool-field .field { width: 100%; }
       .tool-textarea { font-family: var(--font-mono); font-size: 14px; line-height: 1.55; min-height: 0; padding: 12px 14px; resize: vertical; }
-      .tool-textarea.is-prose { font-family: inherit; font-size: 16px; }
+      .tool-textarea.is-prose { font-family: inherit; font-size: 16px; max-height: 32em; }
       @media (pointer: coarse) { .tool-textarea { font-size: 16px; } }
       .tool-textarea.is-lines { overflow-x: auto; overflow-wrap: normal; white-space: pre; }
       :root:not(.js) .tool-panel-head .actions { display: none; }
@@ -91,6 +91,8 @@ const TOOLS_STYLE = `
       .og-card small { color: #606770; font-size: 12px; }
       .og-card strong { font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
       .og-card span { color: #606770; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+      .og-card figcaption > :is(strong, span) { -webkit-box-orient: vertical; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+      .og-card-small figcaption > span { -webkit-line-clamp: 1; line-clamp: 1; }
       .og-card-small { display: grid; grid-template-columns: 120px 1fr; }
       .og-card-small .og-image { aspect-ratio: 1; }
       .verdict { border-radius: var(--radius-lg); padding: 16px; }
@@ -104,7 +106,7 @@ const TOOLS_STYLE = `
       .tool-stats div { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
       .tool-stats dt { color: var(--ink-muted); font-size: 12px; }
       .tool-stats dd { color: var(--ink); font-size: 20px; font-weight: 600; margin: 4px 0 0; overflow-wrap: anywhere; }
-      .tool-summary { color: var(--ink); font-weight: 500; }
+      .tool-summary { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
       .tool-tables { display: grid; gap: 16px; margin: 0 0 16px; }
       .tool-tables h3 { font-size: 14px; margin: 0 0 6px; }
       .tool-table { border-collapse: collapse; font-size: 14px; width: 100%; }

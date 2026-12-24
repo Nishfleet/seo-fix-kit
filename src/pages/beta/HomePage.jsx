@@ -256,21 +256,23 @@ export function Overview({ accountData, auditPanel, auditRun, message, status, o
       detail:
         runState === "loading"
           ? "In progress. The audit keeps running if you leave this page."
-          : "Start with your homepage, pricing page or best-selling product page.",
+          : "Check your own site or a client’s. Start with the homepage, pricing page or a top product page.",
       to: "#new-audit",
       cta: newLook ? "Run an audit" : "Run audit"
     },
     {
       done: Number(metrics.repairItems || 0) > 0,
-      title: "Review your fixes",
-      detail: "Open a report to see each problem, its evidence and the fix.",
+      title: "Review and share the fixes",
+      detail:
+        "Open the report to see each problem and its fix. Connect the site’s WordPress there to apply fixes, and share the report with your client.",
       to: reports[0]?.reportPath || "/beta/reports",
       cta: "Open report"
     },
     {
       done: verifiedCount > 0,
-      title: "Add and verify your site",
-      detail: "Add a DNS record or a small file to show you own it. Until then you can audit your homepage.",
+      title: "Add and verify the site",
+      detail:
+        "Add a DNS record or a small file to show you or your client own it. Until then you can audit its homepage.",
       to: "/beta/sites",
       cta: "Add site"
     },

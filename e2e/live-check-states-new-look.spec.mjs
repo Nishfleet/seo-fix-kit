@@ -25,8 +25,9 @@ test("a live tool keeps focus on Check while it runs and its result panel says w
   await expect(status).toHaveText("Checking…");
   await page.keyboard.press("Enter");
   answer();
-  await expect(page.locator(".tool-field-error")).toHaveText("We could not reach that URL. Check the address.");
   await expect(status).toHaveText("Couldn’t check that address");
+  await expect(page.locator(".tool-field-error")).toBeHidden();
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
   await expect(status).toHaveClass(/is-failed/);
   await expect(button).not.toHaveAttribute("aria-disabled", "true");
   await expect(button).toBeFocused();

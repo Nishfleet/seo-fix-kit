@@ -216,3 +216,38 @@ export function memoized(compute) {
     return /** @type {V} */ (results.get(key));
   };
 }
+
+/** @description The URL as an absolute href, or the value as text when it does not parse. */
+export function hrefOf(url) {
+  try {
+    return new URL(url).href;
+  } catch {
+    return String(url || "");
+  }
+}
+
+/** @description Whether a fetch result is an HTML page, from its content type, or from the address when the type is missing or generic. */
+export function isHtmlResponse(fetchResult, url) {
+  const contentType = (fetchResult.contentType || "").toLowerCase();
+  if (contentType.includes("text/html") || contentType.includes("application/xhtml+xml")) return true;
+  if (
+    isLikelyHtmlUrl(url) &&
+    (contentType.includes("application/octet-stream") ||
+      contentType.includes("binary/octet-stream") ||
+      contentType.includes("text/plain"))
+  ) {
+    return true;
+  }
+  if (contentType) return false;
+  return isLikelyHtmlUrl(url);
+}
+
+/** @description Whether an address looks like a page rather than a file such as an image, feed or script. */
+export function isLikelyHtmlUrl(value) {
+  try {
+    const pathname = new URL(value).pathname.toLowerCase();
+    return !/\.(txt|xml|json|csv|pdf|png|jpe?g|gif|webp|svg|ico|css|js|map|zip)$/i.test(pathname);
+  } catch {
+    return false;
+  }
+}
