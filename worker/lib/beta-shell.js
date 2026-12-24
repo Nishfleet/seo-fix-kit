@@ -6,13 +6,24 @@ export const SUMMARY_ELEMENT_ID = "sfk-account-summary";
 
 /** @returns {boolean} true when the page can carry the account summary: a signed-in workspace page that isn't the
  * ops page or a sign-in link. */
-export function wantsInlineSummary(request) {
+function isAccountPage(request) {
   const url = new URL(request.url);
   const path = url.pathname;
   if (!(path === "/beta" || path.startsWith("/beta/")) || path.startsWith("/beta/admin")) return false;
-  if (path.startsWith("/beta/brief/") || url.searchParams.has("access")) return false;
-  return SESSION_COOKIES.test(request.headers.get("cookie") || "");
+  return !path.startsWith("/beta/brief/") && !url.searchParams.has("access");
 }
+
+const hasSessionCookie = (request) => SESSION_COOKIES.test(request.headers.get("cookie") || "");
+
+export function wantsInlineSummary(request) {
+  return isAccountPage(request) && hasSessionCookie(request);
+}
+
+export function isSignedOutShell(request) {
+  return isAccountPage(request) && !hasSessionCookie(request);
+}
+
+export const withSignedOutMark = (html) => html.replace(/<html\b/, '<html data-session="none"');
 
 function compactJson(text) {
   try {
