@@ -6,13 +6,19 @@ test("an owner with a Fix Pack connects WordPress, previews, applies and undoes 
   isMobile
 }, testInfo) => {
   const email = uniqueEmail(testInfo, "cms");
+  const site = `https://${email
+    .split("@")[0]
+    .replace(/[^a-z0-9-]/g, "-")
+    .slice(-50)}.wp.example`;
   await signIn(page, request, email);
-  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
-  await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id } });
+  const { id } = await (
+    await request.post("/__e2e/reports", { data: { ownerEmail: email, reportUrl: `${site}/` } })
+  ).json();
+  await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id, siteUrl: `${site}/` } });
 
-  await page.route("https://acme-widgets.example/wp-admin/authorize-application.php*", (route) => {
+  await page.route(`${site}/wp-admin/authorize-application.php*`, (route) => {
     const success = new URL(new URL(route.request().url()).searchParams.get("success_url"));
-    success.searchParams.set("site_url", "https://acme-widgets.example");
+    success.searchParams.set("site_url", site);
     success.searchParams.set("user_login", "editor");
     success.searchParams.set("password", "abcd efgh ijkl");
     const local = new URL(success.pathname + success.search, page.url());

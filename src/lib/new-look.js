@@ -16,9 +16,10 @@ export function resolveLook(search, stored) {
 
 function readPreview() {
   try {
-    const look = resolveLook(window.location.search, window.localStorage.getItem(PREVIEW_KEY));
-    if (look === "new") window.localStorage.setItem(PREVIEW_KEY, "new");
-    else window.localStorage.removeItem(PREVIEW_KEY);
+    const stored = window.localStorage.getItem(PREVIEW_KEY);
+    const look = resolveLook(window.location.search, stored);
+    if (look === "new" && stored !== "new") window.localStorage.setItem(PREVIEW_KEY, "new");
+    else if (look !== "new" && stored !== null) window.localStorage.removeItem(PREVIEW_KEY);
     return look === "new";
   } catch {
     return false;

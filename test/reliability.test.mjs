@@ -6,6 +6,7 @@ import { statusHtml } from "../worker/routes/status.js";
 import {
   heartbeatProblems,
   recordHeartbeats,
+  reliabilityAlerts,
   scheduledJobsSummary,
   sliCounts,
   syntheticFailureStreaks
@@ -577,4 +578,30 @@ test("the synthetic run fails when a cron lane is stale or missing, and passes w
     }),
     /HTTP 503/
   );
+});
+
+test("an AI visibility check still running after 24 hours raises an ops alert, a younger one does not", async () => {
+  const db = createTestD1();
+  const now = Date.parse("2026-12-20T12:00:00Z");
+  const run = (id, hoursAgo) =>
+    db.insert("ai_visibility_runs", {
+      id,
+      site_id: "s1",
+      owner_email: "pro@trailco.dev",
+      status: "running",
+      plan_json: "{}",
+      total: 4,
+      cursor: 0,
+      started_at: iso(now - hoursAgo * 60 * MINUTE)
+    });
+  run("young", 23);
+  assert.deepEqual(
+    (await reliabilityAlerts({ WAITLIST_DB: db }, now)).filter((alert) => alert.key === "ai-visibility-stuck"),
+    []
+  );
+  run("stuck", 25);
+  const [alert] = (await reliabilityAlerts({ WAITLIST_DB: db }, now)).filter(
+    (item) => item.key === "ai-visibility-stuck"
+  );
+  assert.match(alert.line, /^1 AI visibility check\(s\) have been running for more than 24 hours/);
 });

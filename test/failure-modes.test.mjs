@@ -515,3 +515,16 @@ test("a launch error that is not about capacity fails at once with a clear messa
     (error) => error.code === "BROWSER_BUSY"
   );
 });
+
+test("AI visibility runs last in the data lane and is handed the lane's deadline", async () => {
+  const data = scheduledLanes({}, { data: [["extra", () => {}]] }).data.map(([name]) => name);
+  assert.equal(data.at(-1), "runAiVisibility", "a slow AI vendor can't push rank checks or exports out of the tick");
+  assert.ok(data.indexOf("queueDailyRankChecks") < data.indexOf("runAiVisibility"));
+  assert.ok(data.indexOf("runBigQueryExports") < data.indexOf("runAiVisibility"));
+  const seen = [];
+  await runScheduledTasks({ WAITLIST_DB: createTestD1() }, [["task", (_env, lane) => void seen.push(lane?.stopAt)]], {
+    budgetMs: 60_000,
+    clock: () => 1_000
+  });
+  assert.deepEqual(seen, [61_000]);
+});
