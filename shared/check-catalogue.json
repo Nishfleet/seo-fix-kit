@@ -3804,7 +3804,7 @@
     "title": "Basic security headers missing",
     "severity": "notice",
     "area": "security",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-security.js",
     "issue": "security-headers"
   },
   {
@@ -3818,7 +3818,7 @@
     "title": "HSTS security header missing",
     "severity": "notice",
     "area": "security",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-security.js",
     "issue": ""
   },
   {
