@@ -3,6 +3,14 @@
  * must stay self-contained: browser globals and its own locals only, nothing imported and nothing from module scope.
  * @returns {object} The rendered facts read from the live DOM. */
 export function pageFacts() {
+  /** @param {string} value */
+  const parses = (value) => {
+    try {
+      return Boolean(new URL(value));
+    } catch {
+      return false;
+    }
+  };
   /** @param {string | null | undefined} value */
   const absolute = (value) => {
     try {
@@ -65,7 +73,7 @@ export function pageFacts() {
               ? "sidebar"
               : "content"
     }))
-    .filter((link) => link.href && link.href.startsWith("http"));
+    .filter((link) => link.href && link.href.startsWith("http") && parses(link.href));
   const images = deepQueryAll("img").map((node) => {
     const alt = node.getAttribute("alt");
     return {
