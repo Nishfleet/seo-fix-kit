@@ -3,6 +3,13 @@ import { DESCRIPTION_PLACEHOLDER, TITLE_PLACEHOLDER, suggestDescription, suggest
 import { withoutHash } from "../url.js";
 import { RESOURCE_LIMITS } from "./limits.js";
 
+/** @typedef {import("./types").AuditPage} AuditPage */
+/** @typedef {import("./types").ResourceCheck} ResourceCheck */
+/** @typedef {import("./types").SnippetFacts} SnippetFacts */
+
+/** @param {AuditPage | null | undefined} page
+ * @returns {string}
+ */
 export function landedAddress(page) {
   if (!page) return "";
   const served = page.finalUrl || page.url || "";
@@ -11,6 +18,9 @@ export function landedAddress(page) {
   return served;
 }
 
+/** @param {string} url
+ * @returns {string}
+ */
 function originOf(url) {
   try {
     return new URL(url).origin;
@@ -19,6 +29,9 @@ function originOf(url) {
   }
 }
 
+/** @param {import("./types").FetchedText} [sitemap]
+ * @returns {boolean}
+ */
 export function sitemapLooksHtml(sitemap = {}) {
   return (
     Boolean(sitemap.ok) &&
@@ -28,6 +41,11 @@ export function sitemapLooksHtml(sitemap = {}) {
   );
 }
 
+/** @param {string} url
+ * @param {SnippetFacts} facts
+ * @param {ResourceCheck[]} [declaredImages]
+ * @returns {string}
+ */
 export function buildSocialSnippet(url, facts, declaredImages = []) {
   const title = escapeHtml(facts.title || suggestTitle(facts) || TITLE_PLACEHOLDER);
   const description = escapeHtml(facts.description || suggestDescription(facts) || DESCRIPTION_PLACEHOLDER);
@@ -52,6 +70,9 @@ export function buildSocialSnippet(url, facts, declaredImages = []) {
     .replace(/^/, placeholderNote);
 }
 
+/** @param {import("./types").PageSpeedOpportunity} opportunity
+ * @returns {string}
+ */
 export function performanceOpportunityEvidence(opportunity) {
   const savings = [];
   if (opportunity.savingsMs) savings.push(`${Math.round(opportunity.savingsMs)}ms potential savings`);
@@ -65,6 +86,7 @@ export function isSameSiteOrigin(originA = "", originB = "") {
   if (!originA || !originB) return false;
   if (originA === originB) return true;
   try {
+    /** @param {string} value */
     const host = (value) => new URL(value).hostname.toLowerCase().replace(/^www\./, "");
     return host(originA) === host(originB);
   } catch {
@@ -72,22 +94,35 @@ export function isSameSiteOrigin(originA = "", originB = "") {
   }
 }
 
+/** @param {ResourceCheck | null | undefined} check
+ * @returns {boolean}
+ */
 export function isThrottledResource(check) {
   return Boolean(check && check.status && [408, 425, 429, 503].includes(check.status));
 }
 
+/** @param {ResourceCheck | null | undefined} check
+ * @returns {boolean}
+ */
 export function isSameOriginInfraFailure(check) {
   return Boolean(
     check && check.kind === "internal" && check.status && [520, 521, 522, 523, 524, 525, 526].includes(check.status)
   );
 }
 
+/** @param {ResourceCheck | null | undefined} check
+ * @returns {boolean}
+ */
 export function isBrokenResource(check) {
   if (isThrottledResource(check)) return false;
   if (isSameOriginInfraFailure(check)) return false;
   return !check || !check.ok || !check.status || check.status >= 400;
 }
 
+/** @param {Record<string, string>} headers
+ * @param {string} name
+ * @returns {string}
+ */
 export function headerValue(headers = {}, name) {
   return headers[String(name).toLowerCase()] || "";
 }
@@ -103,17 +138,27 @@ export function isLocalhost(hostname = "") {
   return ["localhost", "127.0.0.1", "::1"].includes(hostname) || hostname.endsWith(".local");
 }
 
+/** @param {string} value
+ * @returns {string}
+ */
 export function crawlKey(value) {
   const href = withoutHash(value);
   return new URL(href).pathname === "/" ? href : href.replace(/\/$/, "");
 }
 
+/** @param {string} url
+ * @param {string} startUrl
+ * @returns {string}
+ */
 export function pathLabel(url, startUrl) {
   const parsed = new URL(url);
   if (parsed.pathname === "/" && (!parsed.search || crawlKey(url) === crawlKey(startUrl))) return "home";
   return parsed.pathname || "page";
 }
 
+/** @param {unknown} error
+ * @returns {string}
+ */
 export function resourceErrorText(error) {
   if (!error) return "no response";
   return /timeout|timed out|aborted/i.test(String(error))
@@ -130,6 +175,9 @@ export function formatResourceUrl(value = "") {
   }
 }
 
+/** @param {ResourceCheck[]} [resources]
+ * @returns {string}
+ */
 export function formatResourceEvidence(resources = []) {
   const shown = resources.slice(0, 5).map((resource) => {
     const status = resource.status || resourceErrorText(resource.error);
