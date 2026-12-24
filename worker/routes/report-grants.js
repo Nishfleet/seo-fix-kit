@@ -1,5 +1,6 @@
 import { adminAccessStatus, adminDeniedJson, logAdminAction } from "../lib/auth.js";
 import { jsonNoStore } from "../lib/http.js";
+import { sendReportUnlockedEmail } from "../lib/report-grant-email.js";
 import { bareHostSql } from "../lib/paid-features.js";
 import {
   REPORT_RETENTION_DAYS,
@@ -34,7 +35,9 @@ function grantView(row) {
     grantedBy: row.granted_by,
     grantedAt: row.granted_at,
     revokedBy: row.revoked_by || null,
-    revokedAt: row.revoked_at || null
+    revokedAt: row.revoked_at || null,
+    emailSentAt: row.email_sent_at || null,
+    emailError: row.email_error || null
   };
 }
 
@@ -61,6 +64,20 @@ async function reportToGrant(db, ownerEmail, { reportId, host }) {
     )
     .bind(ownerEmail, host)
     .first();
+}
+
+async function emailTheUnlock(request, env, { id, ownerEmail, report }) {
+  const origin = new URL(request.url).origin;
+  const outcome = await sendReportUnlockedEmail(env, {
+    to: ownerEmail,
+    host: bareHost(`https://${report.target_host}`) || report.target_host,
+    reportUrl: `${origin}/beta/reports/${encodeURIComponent(report.id)}`
+  });
+  await env.WAITLIST_DB.prepare(
+    `UPDATE report_grants SET email_sent_at = ?, email_error = ? WHERE id = ? AND email_sent_at IS NULL`
+  )
+    .bind(outcome.sent ? new Date().toISOString() : null, outcome.sent ? null : outcome.error, id)
+    .run();
 }
 
 export async function listReportGrants(request, env) {
@@ -112,6 +129,7 @@ export async function createReportGrant(request, env) {
   }
   await preserveReportIds(env, [report.id]);
   await logAdminAction(request, env, "grant-report", true, admin.actorEmail, `${ownerEmail} ${report.id}`);
+  await emailTheUnlock(request, env, { id, ownerEmail, report });
   const row = await db.prepare(`SELECT * FROM report_grants WHERE id = ?`).bind(id).first();
   return jsonNoStore({ ok: true, grant: grantView(row) });
 }
