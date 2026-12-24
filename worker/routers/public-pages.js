@@ -1,3 +1,4 @@
+import { COMPARISONS } from "../../shared/acquisition-pages.js";
 import { MOVED_PATHS } from "../../shared/growth-paths.js";
 import { dodoCountryFromRequest } from "../../shared/dodo.js";
 import { OFFER_KEYS } from "../../shared/offers.js";
@@ -108,7 +109,6 @@ export function register(app) {
   previewFinalRoute("/blog", (c, look) => pages.blogIndexHtml(originOf(c), look));
   app.get("/blog/feed.xml", (c) => textResponse(pages.blogFeed(originOf(c)), "application/rss+xml; charset=utf-8"));
   previewFinalRoute("/blog/:slug", (c, look) => pages.blogPostHtml(originOf(c), c.req.param("slug"), look));
-  previewFinalRoute("/vs/:slug", (c, look) => pages.comparisonHtml(originOf(c), c.req.param("slug"), look));
   previewFinalRoute("/vs", (c, look) => growth.comparisonsIndexHtml(originOf(c), look));
   app.get("/alternatives/:slug", (c) => {
     const target = MOVED_PATHS[`/alternatives/${c.req.param("slug")}`];
@@ -180,6 +180,11 @@ export function register(app) {
     );
   }
 
+  previewFinalRoute("/vs/:slug", async (c, look) => {
+    const slug = c.req.param("slug");
+    const priced = COMPARISONS.some((item) => item.slug === slug && item.costs);
+    return pages.comparisonHtml(originOf(c), slug, look, priced ? await listedPrices(c.env) : {});
+  });
   previewFinalRoute("/agencies", async (c, look) => agenciesHtml(originOf(c), c.env, await listedPrices(c.env), look));
   previewFinalRoute("/press", async (c, look) => pressHtml(originOf(c), await listedPrices(c.env), look));
   previewFinalRoute("/ai-prompts", (c, look) => aiPromptsHtml(originOf(c), look));
