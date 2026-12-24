@@ -54,8 +54,8 @@ test("a saved dashboard from an ended session is forgotten when the visitor come
     .toBe(true);
 
   await page.context().clearCookies();
+  await page.reload({ waitUntil: "commit" });
   const seen = watch(page);
-  await page.reload();
   await expect(page.getByRole("button", { name: "Email me a sign-in link" })).toBeVisible();
   await expect(page.getByText("acme-widgets.example")).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("seofixkit_account_summary"))).toBeNull();

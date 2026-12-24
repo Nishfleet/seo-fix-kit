@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
 import { useLocation, useNavigationType } from "./lib/router-hooks.js";
 import { reportIdFromPath } from "./lib/browser.js";
 import { useNewLook } from "./lib/new-look.js";
@@ -44,9 +44,16 @@ function AppRoute() {
   return pathname === "/beta" || pathname.startsWith("/beta/") ? <BetaRoute /> : <PublicHome />;
 }
 
+const noSubscription = () => () => {};
+
 function PublicHome() {
   const newLook = useNewLook();
-  if (!newLook) return <WaitlistPage />;
+  const hydrated = useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false
+  );
+  if (!newLook || !hydrated) return <WaitlistPage />;
   return (
     <Suspense fallback={<WaitlistPage />}>
       <NewHomePage />
