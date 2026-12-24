@@ -111,7 +111,7 @@ test("the Reports footer names how long reports are kept only when no listed rep
   assert.equal(reportsKeptFor([], now), "");
 });
 
-test("checking the look on every row of a long table never writes to storage once the choice is saved", () => {
+test("checking the look on every row of a long table never writes to storage once the choice is saved @old-look", () => {
   const writes = [];
   const store = new Map([["seofixkit-look", "new"]]);
   const previous = globalThis.window;

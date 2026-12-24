@@ -12,6 +12,7 @@ import { platformSeoSummaryCopy } from "./platform-seo-audit.js";
 import { publicUrlStatus } from "./url-safety.js";
 import { cleanText, signed } from "./text.js";
 import { bareHost } from "./url.js";
+import { NEW_LOOK_ON } from "./new-look-switch.js";
 import { CLIENT_LOOK_CSS, CLIENT_LOOK_SCRIPT, darkReadable } from "./client-look.js";
 import { clientReportTopHtml, shortClientDate } from "./client-look-blocks.js";
 import { rankTrend } from "./rank-trend.js";
@@ -378,7 +379,7 @@ function fullHtml({ title, branding, body, language = "en", social = "", scheme 
   const brand = normalizeBrandingInput(branding);
   const auto = scheme === "auto";
   return `<!doctype html>
-<html ${htmlLangAttributes(language)}${auto ? ' data-scheme="auto"' : ""}>
+<html ${htmlLangAttributes(language)}${NEW_LOOK_ON ? ' data-look="new"' : ""}${auto ? ' data-scheme="auto"' : ""}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

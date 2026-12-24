@@ -86,7 +86,7 @@ test("every sitemap page shares a description of whole sentences that fits a lin
 test("every internal link on a sitemap page resolves", async () => {
   const targets = new Map();
   for (const [path, { html }] of pages) {
-    for (const [, raw] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    for (const [, raw] of html.replace(/<pre\b[\s\S]*?<\/pre>/g, "").matchAll(/(?:href|src)="([^"]+)"/g)) {
       const href = raw.replace(/&amp;/g, "&").replace(ORIGIN, "");
       if (!href.startsWith("/") || href.startsWith("//")) continue;
       const target = href.split("#")[0].split("?")[0] || "/";

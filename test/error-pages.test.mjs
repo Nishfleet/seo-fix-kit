@@ -99,7 +99,7 @@ test("API, machine and non-browser callers get a JSON 500 with a reference to qu
   assert.equal((await rayed.json()).reference, "8f3c2a1b9c0d1e2f-SIN");
 });
 
-test("error pages colour the phone's toolbar to match the page, light or dark", async () => {
+test("error pages colour the phone's toolbar to match the page, light or dark @old-look", async () => {
   const pair = [
     '<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)" />',
     '<meta name="theme-color" content="#070908" media="(prefers-color-scheme: dark)" />'

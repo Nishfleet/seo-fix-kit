@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures.mjs";
 test.describe("help article sidebar in the new look", () => {
   test.use({ allowFailedRequests: true });
 
-  test("shows from the server with the preview script blocked and never fetches the help index", async ({
+  test("shows from the server with the preview script blocked and never fetches the help index @old-look", async ({
     page,
     isMobile
   }) => {

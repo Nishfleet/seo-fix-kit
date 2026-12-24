@@ -1,6 +1,6 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
-test("an owner creates an API key from its own tab and finds webhooks and docs one click away", async ({
+test("an owner creates an API key from its own tab and finds webhooks and docs one click away @old-look", async ({
   page,
   request
 }, testInfo) => {

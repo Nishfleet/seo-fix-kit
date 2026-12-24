@@ -435,7 +435,7 @@ test("after a server or network error the widget puts focus back on its button",
   }
 });
 
-test("server-rendered public pages give the phone toolbar their light page colour", async () => {
+test("server-rendered public pages give the phone toolbar their light page colour @old-look", async () => {
   const response = await app.fetch(
     new Request(`${ORIGIN}/pricing`, { headers: { accept: BROWSER_ACCEPT } }),
     { WAITLIST_DB: createTestD1() },

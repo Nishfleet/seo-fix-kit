@@ -15,7 +15,7 @@ const STYLESHEET = '<link rel="stylesheet" href="/new-look-site.css" />';
 const NOINDEX = '<meta name="robots" content="noindex, nofollow" />';
 const withoutNonce = (html) => html.replace(/nonce="[^"]+"/g, 'nonce=""');
 
-test("a server page with the preview cookie is sent in the new look, kept out of search and out of shared caches", async () => {
+test("a server page with the preview cookie is sent in the new look, kept out of search and out of shared caches @old-look", async () => {
   const response = await get("/pricing", "sfk_look=new");
   const html = await response.text();
   assert.match(html, /<html data-look="new"/);
@@ -29,7 +29,7 @@ test("a server page with the preview cookie is sent in the new look, kept out of
   assert.equal(response.headers.get("set-cookie"), null);
 });
 
-test("a server page without the preview cookie keeps today's markup and caching headers", async () => {
+test("a server page without the preview cookie keeps today's markup and caching headers @old-look", async () => {
   for (const path of ["/pricing", "/docs/first-audit"]) {
     const plain = await get(path);
     const html = await plain.text();
@@ -47,7 +47,7 @@ test("a server page without the preview cookie keeps today's markup and caching 
   assert.equal((await get("/docs/first-audit")).headers.get("cache-control"), MARKETING_HTML_CACHE);
 });
 
-test("?look=new turns the preview on with a cookie and ?look=old turns it off", async () => {
+test("?look=new turns the preview on with a cookie and ?look=old turns it off @old-look", async () => {
   const on = await get("/pricing?look=new");
   assert.equal(on.headers.get("set-cookie"), "sfk_look=new; Max-Age=2592000; Path=/; SameSite=Lax; Secure");
   assert.match(await on.text(), /<html data-look="new"/);
@@ -61,7 +61,7 @@ test("?look=new turns the preview on with a cookie and ?look=old turns it off", 
   assert.equal(already.headers.get("set-cookie"), null);
 });
 
-test("a help article in the preview carries its help center sidebar from the server", async () => {
+test("a help article in the preview carries its help center sidebar from the server @old-look", async () => {
   const html = await (await get("/docs/first-audit", "sfk_look=new")).text();
   assert.match(html, /<html data-look="new" data-look-final/);
   const nav = html.match(/<nav class="side-nav side-help" aria-label="Help center">([\s\S]*?)<\/nav>/)?.[1] || "";
