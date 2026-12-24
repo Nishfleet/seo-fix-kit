@@ -18,6 +18,7 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerMcp, registerAgentDesk } from "./routers/mcp.js";
 import { register as registerPostPublish } from "./routers/post-publish.js";
 import { register as registerSocial } from "./routers/social.js";
 import { register as registerOutreach } from "./routers/outreach.js";
@@ -396,17 +397,7 @@ const onboarding = {
 };
 const load_mcp_oauth = () => import("./routes/mcp-oauth.js");
 const mcpOAuth = {
-  protectedResourceMetadata: lazy(load_mcp_oauth, "protectedResourceMetadata"),
-  authorizationServerMetadata: lazy(load_mcp_oauth, "authorizationServerMetadata"),
-  openAiAppsChallenge: lazy(load_mcp_oauth, "openAiAppsChallenge"),
-  oauthPreflight: lazy(load_mcp_oauth, "oauthPreflight"),
-  registerClient: lazy(load_mcp_oauth, "registerClient"),
-  exchangeToken: lazy(load_mcp_oauth, "exchangeToken"),
-  authorizePage: lazy(load_mcp_oauth, "authorizePage"),
-  approveAuthorize: lazy(load_mcp_oauth, "approveAuthorize"),
-  resumeAuthorize: lazy(load_mcp_oauth, "resumeAuthorize"),
-  pendingAuthorize: lazy(load_mcp_oauth, "pendingAuthorize"),
-  switchAuthorizeAccount: lazy(load_mcp_oauth, "switchAuthorizeAccount")
+  pendingAuthorize: lazy(load_mcp_oauth, "pendingAuthorize")
 };
 const load_extension = () => import("./routes/extension.js");
 const extensionApi = {
@@ -804,14 +795,9 @@ const feedback = {
   approveFeedback: lazy(load_feedback, "approveFeedback")
 };
 
-const mcpRoutes = () => import("./routes/mcp.js");
 const agentDeskRoutes = () => import("./routes/agent-desk.js");
-const mcpEndpoint = lazy(mcpRoutes, "mcpEndpoint");
-const mcpServerCard = lazy(mcpRoutes, "mcpServerCard");
 const agentDeskOwner = lazy(agentDeskRoutes, "agentDeskOwner");
-const agentDeskPublic = lazy(agentDeskRoutes, "agentDeskPublic");
 const apiGetAgentDesk = lazy(agentDeskRoutes, "apiGetAgentDesk");
-const ownAgentDesk = lazy(agentDeskRoutes, "ownAgentDesk");
 
 const TIMED_PATH = (pathname) => pathname === "/mcp" || API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
@@ -1239,10 +1225,7 @@ app.post("/api/reports/:id/log-analysis", route(analyzeReportLogs));
 app.post("/api/reports/:id/crawler-beacon", route(crawlerHits.createCrawlerBeacon));
 app.get("/api/reports/:id/crawler-hits", route(crawlerHits.getCrawlerHits));
 app.on(["GET", "POST", "DELETE"], "/api/reports/:id/agent-desk", route(agentDeskOwner));
-app.all("/agent-desk/*", route(agentDeskPublic));
-for (const path of ["/ask", "/a2a", "/.well-known/agent-card.json", "/.well-known/agent.json"]) {
-  app.on(["GET", "POST", "OPTIONS"], path, route(ownAgentDesk));
-}
+registerAgentDesk(app);
 app.post("/api/reports/:id/bing-ai-performance", route(crawlerHits.analyzeBingAiExport));
 app.post("/api/crawler-hits", route(crawlerHits.ingestCrawlerHits));
 app.post("/api/reports/:id/rum-key", route(realVisitors.createRumKey));
@@ -1358,28 +1341,7 @@ app.get("/api/reports/:id/remediation-brief.json", route(reports.getSavedReport)
 app.get("/api/reports/:id/issues.xlsx", route(reports.getSavedReport));
 app.get("/api/reports/:id", route(reports.getSavedReport));
 
-app.all("/mcp", route(mcpEndpoint));
-app.get("/.well-known/mcp/server-card.json", route(mcpServerCard));
-for (const path of ["/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"]) {
-  app.get(path, route(mcpOAuth.protectedResourceMetadata));
-}
-app.get("/.well-known/oauth-authorization-server", route(mcpOAuth.authorizationServerMetadata));
-app.get("/.well-known/openai-apps-challenge", route(mcpOAuth.openAiAppsChallenge));
-for (const path of [
-  "/.well-known/oauth-protected-resource",
-  "/.well-known/oauth-authorization-server",
-  "/oauth/register",
-  "/oauth/token"
-]) {
-  app.options(path, mcpOAuth.oauthPreflight);
-}
-app.post("/oauth/register", route(mcpOAuth.registerClient));
-app.post("/oauth/token", route(mcpOAuth.exchangeToken));
-app.get("/oauth/authorize", route(mcpOAuth.authorizePage));
-app.post("/oauth/authorize", route(mcpOAuth.approveAuthorize));
-app.get("/oauth/authorize/resume", route(mcpOAuth.resumeAuthorize));
-app.get("/oauth/authorize/pending", route(mcpOAuth.pendingAuthorize));
-app.post("/oauth/authorize/switch-account", route(mcpOAuth.switchAuthorizeAccount));
+registerMcp(app);
 app.get("/v1/search-console/properties", route(searchConsoleApi.apiGscProperties));
 app.get("/v1/search-console/sitemaps", route(searchConsoleApi.apiGscSitemaps));
 app.get("/v1/search-console/opportunities", route(searchConsoleApi.apiGscOpportunities));
