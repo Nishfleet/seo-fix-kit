@@ -97,7 +97,8 @@ async function attemptDelivery(env, webhook, eventType, data, body, options) {
   try {
     const chat = chatWebhookKind(webhook.url);
     const deliveryBody = chat
-      ? JSON.stringify(chatMessage(chat, eventType, data, env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"))
+      ? options.chatBody ||
+        JSON.stringify(chatMessage(chat, eventType, data, env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com"))
       : body;
     return await deliverApiWebhook(env, webhook, eventType, deliveryBody, deliveryOptions(env, options, chat));
   } catch (error) {
@@ -346,6 +347,62 @@ async function retryDueWebhookDeliveries(env, options = {}) {
   );
 }
 
+/** @description Sends one event to one webhook now, once, and records it in the delivery log. Used for a test event and for a
+ * redelivery the owner asks for. A failed manual send is not retried on a schedule: the owner can send it again.
+ * @param {any} env
+ * @param {Record<string, any>} webhook the api_webhooks row
+ * @param {{ id: string, event: string, created_at: string, data?: Record<string, any> }} payload
+ * @param {{ body?: string, auditJobId?: string | null, reportId?: string | null }} [extra]
+ * @returns {Promise<{ id: string, status: string, httpStatus: number | null, error: string | null }>}
+ */
+async function sendWebhookEventNow(env, webhook, payload, extra = {}, options = {}) {
+  const body = extra.body || JSON.stringify(payload);
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const storedBody =
+    body.length > WEBHOOK_EVENT_LOG_MAX_CHARS
+      ? JSON.stringify({
+          id: payload.id,
+          event: payload.event,
+          created_at: payload.created_at,
+          truncated: true,
+          bytes: body.length
+        })
+      : body;
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO api_webhook_events (id, webhook_id, owner_email, event_type, audit_job_id, report_id, status,
+      http_status, error, payload_json, created_at, delivered_at, attempts, next_attempt_at) VALUES (?, ?, ?, ?, ?, ?,
+      'pending', NULL, NULL, ?, ?, NULL, 0, NULL)`
+  )
+    .bind(
+      id,
+      webhook.id,
+      webhook.owner_email,
+      payload.event,
+      extra.auditJobId || null,
+      extra.reportId || null,
+      storedBody,
+      now
+    )
+    .run();
+  const delivery = await attemptDelivery(env, webhook, payload.event, payload.data || {}, body, {
+    ...options,
+    maxAttempts: 1
+  });
+  await recordDeliveryOutcome(env, {
+    eventId: id,
+    webhookId: webhook.id,
+    delivery: { ...delivery, retryable: false },
+    attempts: 0
+  });
+  return {
+    id,
+    status: delivery.status === "delivered" ? "delivered" : "failed",
+    httpStatus: delivery.httpStatus || null,
+    error: delivery.error ? cleanText(delivery.error, 500) : null
+  };
+}
+
 async function deliverApiWebhook(env, webhook, eventType, body, options = {}) {
   const maxAttempts = Math.max(Number(options.maxAttempts || WEBHOOK_DELIVERY_MAX_ATTEMPTS), 1);
   const timeoutMs = Math.max(Number(options.timeoutMs || WEBHOOK_DELIVERY_TIMEOUT_MS), 1000);
@@ -476,5 +533,7 @@ export {
   webhookCoversSite,
   webhookLimitFor,
   retryDueWebhookDeliveries,
+  retryPayloadBody,
+  sendWebhookEventNow,
   webhookRetryPlan
 };

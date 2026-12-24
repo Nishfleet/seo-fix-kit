@@ -352,9 +352,11 @@
   }
 }
 
-/* Phones: the chat pill would sit over the page's text and buttons; support stays one tap away in the footer. */
-@media (max-width: 720px) {
-  :root[data-look="new"] body:has(.site-header):not([data-chat-phone]) #sfk-chat .sfk-chat-toggle {
+/* Public pages show the chat launcher only where it fits in the margin beside the content: from 1260px, where the
+   40px round icon clears the 1180px column. Narrower, on tablets and phones alike, it would cover text, tables and
+   buttons, so it stays hidden and the footer's Support link, on every page, is the way to reach a person. */
+@media (max-width: 1259px) {
+  :root[data-look="new"] body:has(.site-header) #sfk-chat .sfk-chat-toggle {
     display: none;
   }
 }
@@ -364,8 +366,9 @@
   display: none;
 }
 
-/* Pricing, arranged by /new-look-site.js under the preview: the Pro trial steps sit under the cards,
-   the comparison rows are grouped, and phones pick one plan at a time. */
+/* Pricing, as the server sends it under the preview: the Pro trial steps sit under the cards,
+   the comparison rows are grouped, and phones pick one plan at a time once the preview script has
+   wired the picker (is-wired). Until then every plan column shows and the picker stays hidden. */
 :root[data-look="new"] body:has(.site-header) .trial-strip {
   align-items: baseline;
   border-bottom: 1px solid var(--line-2);
@@ -449,7 +452,7 @@
 }
 
 @media (max-width: 600px) {
-  :root[data-look="new"] body:has(.site-header) .compare-picker {
+  :root[data-look="new"] body:has(.site-header) .compare-picker.is-wired {
     background: var(--surface-well);
     border-radius: 10px;
     display: grid;
@@ -478,7 +481,7 @@
     color: var(--ink);
   }
 
-  :root[data-look="new"] body:has(.site-header) .compare .compare-off {
+  :root[data-look="new"] body:has(.site-header) .compare-picker.is-wired + .compare .compare-off {
     display: none;
   }
 
@@ -1470,6 +1473,7 @@
   color: #fff;
 }
 
+:root[data-look="new"] body:has(.site-header) main :is(.list-filter, .group-chips):not(.is-wired),
 :root[data-look="new"] body:has(.site-header) main .growth-section.is-off,
 :root[data-look="new"] body:has(.site-header) main [data-filter-item][hidden],
 :root[data-look="new"] body:has(.site-header) main [data-filter-group][hidden] {
@@ -2374,6 +2378,11 @@
   :root[data-look="new"].js .site-nav .nav-cta {
     display: flex;
   }
+
+  /* The open menu ends on the same action, so the header button steps aside and it shows once. */
+  :root[data-look="new"].js .site-header:has(.site-nav[data-open] .nav-cta) .header-cta {
+    visibility: hidden;
+  }
 }
 
 /* Tool forms sit in a half-width panel: one field per row, so long options and URLs are never cut. */
@@ -2783,15 +2792,16 @@
   }
 }
 
-/* The preview script rearranges server pages once the HTML is parsed. Until it has, everything under the hero
-   waits unseen, so nothing visible moves (no layout shift). If the script never runs, it all shows after 1.2s. */
+/* The preview script still rearranges some server pages once the HTML is parsed. Until it has, everything under
+   the hero waits unseen, so nothing visible moves (no layout shift). If the script never runs, it all shows after
+   1.2s. Pages the server already sends in their final shape carry data-look-final and show at once. */
 @keyframes nl-show {
   to {
     visibility: visible;
   }
 }
 
-:root[data-look="new"]:not(.nl-ready) body:has(.site-header):not(:has(.nh)) main > :not(.hero) {
+:root[data-look="new"]:not(.nl-ready):not([data-look-final]) body:has(.site-header):not(:has(.nh)) main > :not(.hero) {
   animation: nl-show 0s 1.2s forwards;
   visibility: hidden;
 }
@@ -3482,5 +3492,38 @@
   :root[data-look="new"] body:has(.site-header) main .side-nav li a {
     align-items: center;
     display: flex;
+  }
+}
+
+/* Touch: list rows and links that stand on their own get a hit area of at least 40px. Rows grow to 40px; a link in
+   a line of text keeps the line and only pads its hit area, so nothing around it moves. */
+@media (pointer: coarse) {
+  :root[data-look="new"] body:has(.site-header) main :is(.help-cards, .issue-cards) > li > a {
+    align-items: center;
+    display: flex;
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.check-list, .myth-checks, .myth-sources) li > a,
+  :root[data-look="new"] body:has(.site-header) main .roadmap-item > a {
+    align-items: center;
+    display: inline-flex;
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main p > a:only-child:not(.btn, .link-arrow),
+  :root[data-look="new"] body:has(.site-header) main .checklist-item a {
+    padding-block: 12px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .checklist-item {
+    margin-inline-start: -9px;
+    padding-inline-start: 9px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .checklist-item input {
+    height: 22px;
+    margin-top: 1px;
+    width: 22px;
   }
 }

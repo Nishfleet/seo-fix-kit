@@ -1,5 +1,6 @@
 import { checkHandoffHref } from "./check-handoff.js";
 import { publicUrlError } from "./url.js";
+import { runWithin } from "../deadline.js";
 
 export { publicUrlError };
 
@@ -282,17 +283,22 @@ const OFFLINE = {
   retryable: true
 };
 
+const OUR_SIDE = {
+  code: "CHECK_FAILED",
+  title: "The check failed on our side",
+  message: "The check couldn’t run right now.",
+  nextStep: "Try again in a minute."
+};
+
 export function checkFailure(payload = {}, status = 0) {
-  const message = String(
-    payload.error ||
-      (status >= 500 ? "Something went wrong while checking the page." : "The check failed. Try another public URL.")
-  );
+  const retryable = payload.retryable !== false && status !== 400 && status !== 429;
+  if (status >= 500 && !payload.title) return { ...OUR_SIDE, retryable };
   return {
     code: payload.code || (status >= 500 ? "CHECK_FAILED" : "INVALID"),
-    title: payload.title || (status >= 500 ? "The check failed on our side" : "We couldn't check that page"),
-    message,
+    title: payload.title || (status >= 500 ? OUR_SIDE.title : "We couldn't check that page"),
+    message: String(payload.error || "The check failed. Try another public URL."),
     nextStep: payload.nextStep || "",
-    retryable: payload.retryable !== false && status !== 400 && status !== 429
+    retryable
   };
 }
 
@@ -313,20 +319,33 @@ function failureCard(failure, retry) {
   return box;
 }
 
-async function requestCheck(url, onBusy = () => {}) {
+export const CHECK_WAIT_MS = 90_000;
+const TOO_SLOW = {
+  code: "CLIENT_TIMEOUT",
+  title: "The check took too long",
+  message: `We stopped waiting after ${CHECK_WAIT_MS / 1000} seconds without an answer.`,
+  nextStep: "Try again. If it keeps happening, make sure the page opens in a normal browser.",
+  retryable: true
+};
+
+export async function requestCheck(url, onBusy = () => {}, { waitMs = CHECK_WAIT_MS } = {}) {
   for (let attempt = 0; ; attempt += 1) {
-    let response;
-    let payload;
+    let run;
     try {
-      response = await fetch("/api/public-check", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url })
-      });
-      payload = await response.json().catch(() => ({}));
+      run = await runWithin(async (signal) => {
+        const answer = await fetch("/api/public-check", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ url }),
+          signal
+        });
+        return { response: answer, payload: await answer.json().catch(() => ({})) };
+      }, waitMs);
     } catch {
       return { failure: OFFLINE };
     }
+    if (run.stopped) return { failure: TOO_SLOW };
+    const { response, payload } = run.value;
     if (response.status === 503 && payload.code === "BROWSER_BUSY" && attempt < BUSY_RETRIES) {
       const seconds = Math.min(Math.max(Number(payload.retryAfterSeconds) || 15, 5), 60);
       for (let left = seconds; left > 0; left -= 1) {

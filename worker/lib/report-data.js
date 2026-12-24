@@ -473,6 +473,7 @@ const reportDerivedBlobKeys = (reportId) => [
 const REPORT_SCOPED_TABLES = [
   "report_translations",
   "report_client_summaries",
+  "client_report_sends",
   "issue_comments",
   "issue_collaboration",
   "report_fan_outs",

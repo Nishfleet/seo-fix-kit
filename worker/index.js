@@ -1,8 +1,22 @@
 import { Hono } from "hono";
-import { aiPausedResponse, installAiFetchGuard, isAiBudgetError } from "./lib/ai-spend-guard.js";
+import { installAiFetchGuard } from "./lib/ai-spend-guard.js";
 import { coverageResponse } from "./lib/answer-coverage.js";
 import { useShopifyEgress } from "./lib/shopify-egress.js";
 import { EMAIL_EVENTS_QUEUE, handleEmailEvents } from "./lib/email-guard.js";
+import {
+  API_PREFIXES,
+  badgeRoute,
+  CANONICAL_HOST,
+  CANONICAL_ORIGIN,
+  executionContext,
+  lazy,
+  LLMS_LINK,
+  originOf,
+  paramRoute,
+  route,
+  textResponse,
+  withAssetHeaders
+} from "./lib/route-kit.js";
 import { isOwnPrivatePath } from "../shared/user-pages.js";
 import { isEmailConfigured } from "../shared/fulfillment.js";
 import { VERSION } from "../shared/audit-basics.js";
@@ -11,24 +25,18 @@ import { MOVED_PATHS } from "../shared/growth-paths.js";
 import { referralsOn } from "./lib/referrals.js";
 import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.js";
 import * as support from "./routes/support.js";
-import {
-  json,
-  jsonNoStore,
-  secureHeaders,
-  withPrivateHeaders,
-  withScriptNonce,
-  withSecurityHeaders
-} from "./lib/http.js";
+import { json, jsonNoStore, secureHeaders, withPrivateHeaders, withScriptNonce } from "./lib/http.js";
 import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
 import { shellWithSummary, STREAMED_PAGES, wantsInlineSummary, withPendingConnect } from "./lib/beta-shell.js";
 import { isSafeUuid } from "./lib/text.js";
-import { apiRateLimits, rateLimitHeaders } from "./lib/api-key-caps.js";
+import { apiRateLimits, rateLimitHeaders, refundApiKeyUnit, unitRefundedFor } from "./lib/api-key-caps.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { listedPlanPrice, loadPublicPlans } from "./lib/plan-pricing.js";
 import { ownRobotsTxt } from "../shared/ai-access-policy.js";
+import { hasLookSwitch, lookCookieHeader, previewLook, withNewHomeBoot, withServerLook } from "./lib/new-look.js";
 import { OFFER_KEYS } from "../shared/offers.js";
 import { approvedQuotes } from "./lib/customer-quotes.js";
 import { LOCALES, LOCALIZED_PATHS, localizedPath, parseLocalizedPath } from "../shared/localized-pages.js";
@@ -50,19 +58,27 @@ import {
   trackDbTime
 } from "./lib/performance.js";
 import { AUDITED_ROUTES, auditRouteResponse } from "./lib/audit-log.js";
+import { sameSiteFormRefusal } from "./lib/same-site-forms.js";
 import { routePath } from "hono/route";
 import * as pages from "./routes/pages.js";
 import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { registerSelfFetch } from "./lib/self-fetch.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import * as status from "./routes/status.js";
-import { getCronHealth, recordOpsReport } from "./lib/reliability.js";
+import { getCronHealth, getSyntheticHealth, recordOpsReport } from "./lib/reliability.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import { pingIndexingApi } from "./lib/verticals.js";
 import { checksIndexHtml, checksJson, checksMarkdown } from "./routes/checks.js";
 import { issueHtml, issueMarkdownText, issuesIndexHtml } from "./routes/issues.js";
-import { helpArticleHtml, helpIndexHtml, helpInstallLinks, helpMarkdown, llmsFullText } from "./routes/help.js";
+import {
+  helpArticleHtml,
+  helpArticleLookFinal,
+  helpIndexHtml,
+  helpInstallLinks,
+  helpMarkdown,
+  llmsFullText
+} from "./routes/help.js";
 import {
   accessibilityHtml,
   agenciesHtml,
@@ -89,79 +105,7 @@ import {
   wantsJsonNotFound
 } from "./lib/error-pages.js";
 
-const CANONICAL_HOST = "seofixkit.com";
-const CANONICAL_ORIGIN = `https://${CANONICAL_HOST}`;
-
-const API_PREFIXES = ["/api/", "/v1/", "/admin/"];
-
-function executionContext(c) {
-  try {
-    return c.executionCtx;
-  } catch {
-    return undefined;
-  }
-}
-
 installAiFetchGuard();
-
-function route(handler) {
-  return async (c) => {
-    try {
-      return await handler(c.req.raw, c.env, executionContext(c));
-    } catch (error) {
-      if (isAiBudgetError(error)) return aiPausedResponse();
-      throw error;
-    }
-  };
-}
-
-function originOf(c) {
-  const url = new URL(c.req.url);
-  const hostname = url.hostname.toLowerCase();
-  return hostname === CANONICAL_HOST || hostname === `www.${CANONICAL_HOST}` ? CANONICAL_ORIGIN : url.origin;
-}
-
-const LLMS_LINK = '</llms.txt>; rel="describedby"; type="text/plain"';
-
-export const MARKETING_HTML_CACHE = "private, max-age=60, stale-while-revalidate=86400";
-
-function textResponse(body, contentType, extraHeaders = {}) {
-  const html = contentType.startsWith("text/html");
-  const defaults = html ? { link: LLMS_LINK, "cache-control": MARKETING_HTML_CACHE } : {};
-  return new Response(body, { headers: secureHeaders({ "content-type": contentType, ...defaults, ...extraHeaders }) });
-}
-
-function htmlPage(render) {
-  return (c) => textResponse(render(originOf(c)), "text/html; charset=utf-8");
-}
-
-const IMMUTABLE_ASSET = /^\/assets\//;
-const LONG_LIVED_ASSET = /^\/fonts\/|\.(?:png|webp|jpe?g|svg|ico|avif|woff2)$/;
-const SHORT_LIVED_ASSET = /\.(?:css|js|txt|xml|json|webmanifest)$/;
-
-function withAssetHeaders(response, pathname) {
-  const headers = new Headers(response.headers);
-  if (response.ok || response.status === 304) {
-    if (IMMUTABLE_ASSET.test(pathname)) headers.set("cache-control", "public, max-age=31536000, immutable");
-    else if (LONG_LIVED_ASSET.test(pathname))
-      headers.set("cache-control", "public, max-age=2592000, stale-while-revalidate=86400");
-    else if (SHORT_LIVED_ASSET.test(pathname))
-      headers.set("cache-control", "public, max-age=3600, stale-while-revalidate=86400");
-  }
-  const type = headers.get("content-type") || "";
-  if (type.startsWith("text/html") && !(headers.get("link") || "").includes("/llms.txt"))
-    headers.set("link", [headers.get("link"), LLMS_LINK].filter(Boolean).join(", "));
-  if (/^text\/(html|css|plain)|javascript/.test(type) && !/charset/i.test(type)) {
-    headers.set("content-type", `${type}; charset=utf-8`);
-  }
-  return withSecurityHeaders(
-    new Response(response.body, { status: response.status, statusText: response.statusText, headers })
-  );
-}
-
-function lazy(load, name) {
-  return async (...args) => (await load())[name](...args);
-}
 
 const siteFeatures = (env) => ({ referrals: referralsOn(env) });
 
@@ -284,6 +228,7 @@ const requestMonitoringCheckout = lazy(load_billing, "requestMonitoringCheckout"
 const requestRepairSprintCheckout = lazy(load_billing, "requestRepairSprintCheckout");
 const load_answer_model_compare = () => import("./routes/answer-model-compare.js");
 const compareModelsAdmin = lazy(load_answer_model_compare, "compareModelsAdmin");
+const checkFixPackPayment = lazy(() => import("./lib/payment-reconcile.js"), "checkFixPackPayment");
 const load_admin = () => import("./routes/admin.js");
 const admin = {
   createAdminBetaSession: lazy(load_admin, "createAdminBetaSession"),
@@ -357,7 +302,9 @@ const load_email_change = () => import("./routes/email-change.js");
 const emailChange = {
   startEmailChange: lazy(load_email_change, "startEmailChange"),
   showEmailChange: lazy(load_email_change, "showEmailChange"),
-  finishEmailChange: lazy(load_email_change, "finishEmailChange")
+  finishEmailChange: lazy(load_email_change, "finishEmailChange"),
+  showEmailChangeCancel: lazy(load_email_change, "showEmailChangeCancel"),
+  finishEmailChangeCancel: lazy(load_email_change, "finishEmailChangeCancel")
 };
 const load_badges = () => import("./routes/badges.js");
 const badges = {
@@ -730,6 +677,8 @@ const aiSearchPerformance = {
   apiPostAiSearchPerformance: lazy(load_ai_search_performance, "apiPostAiSearchPerformance"),
   apiDeleteAiSearchPerformance: lazy(load_ai_search_performance, "apiDeleteAiSearchPerformance")
 };
+const load_page_search = () => import("./routes/page-search.js");
+const pageSearch = { searchPages: lazy(load_page_search, "searchPages") };
 const load_site_notes = () => import("./routes/site-notes.js");
 const siteNotes = {
   getSiteNotes: lazy(load_site_notes, "getSiteNotes"),
@@ -983,6 +932,17 @@ const repairAgent = {
   updateRepairAction: lazy(load_repair_agent, "updateRepairAction")
 };
 const load_developer_api = () => import("./routes/developer-api.js");
+const load_webhook_deliveries = () => import("./routes/webhook-deliveries.js");
+const webhookDeliveries = Object.fromEntries(
+  [
+    "appListWebhookDeliveries",
+    "apiListWebhookDeliveries",
+    "appRedeliverWebhookEvent",
+    "apiRedeliverWebhookEvent",
+    "appSendWebhookTestEvent",
+    "apiSendWebhookTestEvent"
+  ].map((name) => [name, lazy(load_webhook_deliveries, name)])
+);
 const developerApi = {
   getDeveloperApiSummary: lazy(load_developer_api, "getDeveloperApiSummary"),
   createDeveloperApiToken: lazy(load_developer_api, "createDeveloperApiToken"),
@@ -1161,6 +1121,36 @@ app.use("*", async (c, next) => {
 });
 
 app.use("*", async (c, next) => {
+  const preview = previewLook(c.req.raw);
+  c.set("look", preview.look);
+  await next();
+  if (preview.look !== "new" && !preview.cookie) return;
+  if (c.req.method !== "GET" || !c.res || !(c.res.headers.get("content-type") || "").startsWith("text/html")) return;
+  const text = c.res.body ? await c.res.clone().text() : "";
+  const switchable = hasLookSwitch(text);
+  const bootsNewHome = preview.look === "new" && c.get("lookBoot") === true;
+  if (!switchable && !preview.cookie && !bootsNewHome) return;
+  const html = bootsNewHome
+    ? withNewHomeBoot(text)
+    : preview.look === "new"
+      ? withServerLook(text, { final: c.get("lookFinal") === true, origin: new URL(c.req.url).origin })
+      : text;
+  const headers = new Headers(c.res.headers);
+  headers.delete("content-length");
+  headers.set("cache-control", "private, no-cache");
+  headers.append("vary", "Cookie");
+  if (preview.cookie)
+    headers.append("set-cookie", lookCookieHeader(preview.cookie, new URL(c.req.url).protocol === "https:"));
+  const previewed = new Response(c.res.body ? html : null, {
+    status: c.res.status,
+    statusText: c.res.statusText,
+    headers
+  });
+  c.res = undefined;
+  c.res = previewed;
+});
+
+app.use("*", async (c, next) => {
   const url = new URL(c.req.url);
   if (url.hostname.toLowerCase() === `www.${CANONICAL_HOST}`) {
     return new Response(null, {
@@ -1224,6 +1214,10 @@ const JSON_BODY_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 app.use("/v1/*", async (c, next) => {
   await next();
   const spent = apiRateLimits.get(c.req.raw);
+  if (spent && unitRefundedFor(c.res.status)) {
+    await refundApiKeyUnit(c.env, spent);
+    if (spent.used) spent.used -= 1;
+  }
   if (!spent?.limit || c.res.status === 101) return;
   const headers = new Headers(c.res.headers);
   for (const [name, value] of Object.entries(rateLimitHeaders(spent))) headers.set(name, value);
@@ -1256,6 +1250,8 @@ app.use("/api/*", async (c, next) => {
   await auditRouteResponse(c.env, c.req.raw, key, params, c.res);
 });
 
+app.use("/api/*", async (c, next) => sameSiteFormRefusal(c.req.raw, c.env) || next());
+
 app.use("*", async (c, next) => {
   const { pathname } = new URL(c.req.url);
   if (
@@ -1279,14 +1275,20 @@ app.use("*", async (c, next) => {
 });
 
 app.get("/api/health", (c) =>
-  json({
+  jsonNoStore({
     ok: true,
     service: "seo-fix-kit",
     runtime: "cloudflare-worker",
     browserRun: Boolean(c.env.BROWSER),
     waitlistDb: Boolean(c.env.WAITLIST_DB),
     emailNotifications: isEmailConfigured(c.env),
-    version: VERSION
+    maintenance: maintenanceOn(c.env),
+    version: VERSION,
+    build: {
+      sha: c.env.BUILD_SHA || "unknown",
+      time: c.env.BUILD_TIME || "",
+      versionId: c.env.VERSION_METADATA?.id || ""
+    }
   })
 );
 /** @description What the Worker sees of a request (never the IP itself), so a front door in front of it can be
@@ -1305,6 +1307,7 @@ app.get("/api/edge-check", (c) => {
 });
 app.get("/api/status", route(status.getStatusJson));
 app.all("/api/deep-health", route(getDeepHealth));
+app.get("/api/health/synthetic", route(getSyntheticHealth));
 app.get("/api/health/cron", route(getCronHealth));
 app.post("/api/ops/report", route(recordOpsReport));
 app.post("/api/ops/test-alert", route(admin.sendTestOpsAlert));
@@ -1340,6 +1343,7 @@ app.put("/api/account/ip-allowlist", route(ipAllowlist.saveIpAllowlist));
 app.get("/api/account/team-sign-in", route(workspaceSecurity.getTeamSignIn));
 app.put("/api/account/team-sign-in", route(workspaceSecurity.saveTeamSignIn));
 app.post("/api/account/team-sign-in/passkeys/:id", route(workspaceSecurity.decideHeldPasskey));
+app.get("/api/search/pages", route(pageSearch.searchPages));
 app.get("/api/sites", route(access.listSiteClaims));
 app.post("/api/sites/claim", route(access.createSiteClaim));
 app.post("/api/sites/claim-bulk", route(access.createSiteClaimsBulk));
@@ -1393,6 +1397,7 @@ app.post("/api/outreach/do-not-contact", route(doNotContact.addToDoNotContact));
 app.delete("/api/outreach/do-not-contact/:entry", route(doNotContact.removeFromDoNotContact));
 
 app.post("/api/beta/fix-request", route(requestFixPack));
+app.post("/api/beta/fix-request/check-payment", route(checkFixPackPayment));
 app.post("/api/beta/monitoring-checkout", route(requestMonitoringCheckout));
 app.post("/api/beta/agency-checkout", route(requestAgencyCheckout));
 app.post("/api/beta/repair-sprint-checkout", route(requestRepairSprintCheckout));
@@ -1419,6 +1424,8 @@ app.post("/api/account/delete", route(account.deleteOwnAccount));
 app.post("/api/account/email", route(emailChange.startEmailChange));
 app.get("/account/email-change", route(emailChange.showEmailChange));
 app.post("/account/email-change", route(emailChange.finishEmailChange));
+app.get("/account/email-change/cancel", route(emailChange.showEmailChangeCancel));
+app.post("/account/email-change/cancel", route(emailChange.finishEmailChangeCancel));
 app.get("/api/account/export", route(account.exportOwnAccount));
 app.get("/api/account/heard-about", route(heardAbout.getHeardAbout));
 app.post("/api/account/heard-about", route(heardAbout.saveHeardAbout));
@@ -1439,6 +1446,12 @@ app.delete("/api/developer/webhooks/:id", route(developerApi.revokeDeveloperWebh
 app.post("/api/developer/webhooks/:id/rotate", (c) =>
   developerApi.rotateDeveloperWebhookSecret(c.req.raw, c.env, c.req.param())
 );
+app.get("/api/developer/webhooks/:id/deliveries", paramRoute(webhookDeliveries.appListWebhookDeliveries));
+app.post(
+  "/api/developer/webhooks/:id/deliveries/:deliveryId/redeliver",
+  paramRoute(webhookDeliveries.appRedeliverWebhookEvent)
+);
+app.post("/api/developer/webhooks/:id/test", paramRoute(webhookDeliveries.appSendWebhookTestEvent));
 app.get("/api/team", route(reports.getTeamMembers));
 app.post("/api/team/members", route(reports.createTeamMember));
 app.patch("/api/team/members/:id", route(reports.updateTeamMember));
@@ -1922,6 +1935,9 @@ app.get("/v1/looker/review-themes", route(developerApi.apiLookerReviewThemes));
 app.post("/v1/webhooks", route(developerApi.apiCreateWebhook));
 app.patch("/v1/webhooks/:id", route(developerApi.apiUpdateWebhook));
 app.delete("/v1/webhooks/:id", route(developerApi.apiRevokeWebhook));
+app.get("/v1/webhooks/:id/deliveries", paramRoute(webhookDeliveries.apiListWebhookDeliveries));
+app.post("/v1/webhooks/:id/deliveries/:deliveryId/redeliver", paramRoute(webhookDeliveries.apiRedeliverWebhookEvent));
+app.post("/v1/webhooks/:id/test", paramRoute(webhookDeliveries.apiSendWebhookTestEvent));
 app.post("/v1/audits", route(developerApi.apiCreateAudit));
 app.get("/v1/audits/:id", route(developerApi.apiGetAudit));
 app.delete("/v1/audits/:id", route(developerApi.apiDeleteAudit));
@@ -2012,7 +2028,6 @@ app.post("/r/:id/unlock", route(shares.unlockClientReport));
 app.get("/r/:file{.+\\.pdf}", route(shares.getClientReportPdf));
 app.get("/r/:id", route(shares.getClientReport));
 
-const badgeRoute = (handler) => (c) => handler(c.req.raw, c.env, c.req.param(), originOf(c), executionContext(c));
 app.get("/api/reports/:id/badge", badgeRoute(badges.getScoreBadgeForReport));
 app.get("/api/reports/:id/fix-kit", badgeRoute(getFixKit));
 app.get("/api/reports/:id/fix-kit.zip", badgeRoute(downloadFixKit));
@@ -2024,7 +2039,6 @@ app.get("/api/github/callback", route(github.finishGitHubConnect));
 app.delete("/api/github", route(github.disconnectGitHub));
 app.post("/api/reports/:id/badge", badgeRoute(badges.createScoreBadge));
 app.delete("/api/badges/:id", badgeRoute(badges.revokeScoreBadge));
-const paramRoute = (handler) => (c) => handler(c.req.raw, c.env, c.req.param(), executionContext(c));
 for (const path of ["/api/extension/page", "/api/extension/fixes/:id", "/api/extension/recheck"]) {
   app.options(path, extensionApi.extensionPreflight);
 }
@@ -2038,7 +2052,11 @@ app.get("/admin/roadmap", route(roadmap.listRoadmapAdmin));
 app.post("/admin/roadmap", route(roadmap.createRoadmapItem));
 app.patch("/admin/roadmap/:id", paramRoute(roadmap.updateRoadmapItem));
 app.delete("/admin/roadmap/:id", paramRoute(roadmap.deleteRoadmapItem));
-app.get("/roadmap", route(roadmap.showRoadmap));
+app.get("/roadmap", (c) => {
+  const look = { newLook: c.get("look") === "new" };
+  if (look.newLook) c.set("lookFinal", true);
+  return roadmap.showRoadmap(c.req.raw, c.env, look);
+});
 app.post("/roadmap/:id/vote", paramRoute(roadmap.voteRoadmap));
 app.get("/api/sso/:provider/start", paramRoute(sso.startSso));
 app.get("/api/sso/:provider/callback", paramRoute(sso.finishSso));
@@ -2293,10 +2311,18 @@ app.get("/sitemap.xml", async (c) => {
 app.get("/llms.txt", (c) => textResponse(pages.llmsText(originOf(c), c.env), "text/plain; charset=utf-8"));
 app.get("/llms-full.txt", (c) => textResponse(llmsFullText(originOf(c), c.env), "text/plain; charset=utf-8"));
 
-app.get("/privacy", htmlPage(pages.privacyHtml));
-app.get("/support", (c) => textResponse(pages.supportHtml(originOf(c), c.env), "text/html; charset=utf-8"));
-app.get("/terms", (c) => textResponse(pages.termsHtml(originOf(c), c.env), "text/html; charset=utf-8"));
-app.get("/dpa", htmlPage(pages.dpaHtml));
+const previewFinalRoute = (path, render, headers) =>
+  app.get(path, async (c) => {
+    const look = { newLook: c.get("look") === "new" };
+    const html = await render(c, look);
+    if (!html) return c.notFound();
+    if (look.newLook) c.set("lookFinal", true);
+    return textResponse(html, "text/html; charset=utf-8", headers);
+  });
+previewFinalRoute("/privacy", (c, look) => pages.privacyHtml(originOf(c), look));
+previewFinalRoute("/support", (c, look) => pages.supportHtml(originOf(c), c.env, look));
+previewFinalRoute("/terms", (c, look) => pages.termsHtml(originOf(c), c.env, look));
+previewFinalRoute("/dpa", (c, look) => pages.dpaHtml(originOf(c), look));
 for (const path of ["/.well-known/security.txt", "/security.txt"]) {
   app.get(path, (c) => textResponse(pages.securityTxt(originOf(c)), "text/plain; charset=utf-8"));
 }
@@ -2313,26 +2339,26 @@ app.get("/openapi.json", async (c) =>
     }
   )
 );
-app.get("/docs", (c) =>
-  textResponse(helpIndexHtml(originOf(c), c.req.query("q"), helpInstallLinks(c.env)), "text/html; charset=utf-8")
-);
+previewFinalRoute("/docs", (c) => helpIndexHtml(originOf(c), c.req.query("q"), helpInstallLinks(c.env)));
 app.get("/docs/:slug", (c) => {
   const slug = c.req.param("slug");
   if (slug.endsWith(".md")) {
     const markdown = helpMarkdown(originOf(c), slug.slice(0, -3), helpInstallLinks(c.env));
     return markdown ? textResponse(markdown, "text/markdown; charset=utf-8") : c.notFound();
   }
-  const html = helpArticleHtml(originOf(c), slug, helpInstallLinks(c.env));
+  const newLook = c.get("look") === "new";
+  const html = helpArticleHtml(originOf(c), slug, helpInstallLinks(c.env), { newLook });
+  if (html && newLook) c.set("lookFinal", helpArticleLookFinal(slug));
   return html
     ? textResponse(html, "text/html; charset=utf-8", {
         link: `${LLMS_LINK}, </docs/${slug}.md>; rel="alternate"; type="text/markdown"`
       })
     : c.notFound();
 });
-app.get("/changelog", htmlPage(pages.changelogHtml));
-app.get("/issues", htmlPage(issuesIndexHtml));
-app.get("/checks", htmlPage(checksIndexHtml));
-app.get("/seo-myths", htmlPage(seoMythsHtml));
+previewFinalRoute("/changelog", (c, look) => pages.changelogHtml(originOf(c), look));
+previewFinalRoute("/issues", (c) => issuesIndexHtml(originOf(c)));
+previewFinalRoute("/checks", (c, look) => checksIndexHtml(originOf(c), look));
+previewFinalRoute("/seo-myths", (c) => seoMythsHtml(originOf(c)));
 app.get("/checks.md", (c) => textResponse(checksMarkdown(originOf(c)), "text/markdown; charset=utf-8"));
 app.get("/checks.json", () => textResponse(JSON.stringify(checksJson()), "application/json; charset=utf-8"));
 app.get("/issues/:slug", (c) => {
@@ -2341,36 +2367,28 @@ app.get("/issues/:slug", (c) => {
     const markdown = issueMarkdownText(originOf(c), slug.slice(0, -3));
     return markdown ? textResponse(markdown, "text/markdown; charset=utf-8") : c.notFound();
   }
-  const html = issueHtml(originOf(c), slug);
+  const newLook = c.get("look") === "new";
+  const html = issueHtml(originOf(c), slug, { newLook });
+  if (html && newLook) c.set("lookFinal", true);
   return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
 });
-app.get("/blog", htmlPage(pages.blogIndexHtml));
+previewFinalRoute("/blog", (c, look) => pages.blogIndexHtml(originOf(c), look));
 app.get("/blog/feed.xml", (c) => textResponse(pages.blogFeed(originOf(c)), "application/rss+xml; charset=utf-8"));
-app.get("/blog/:slug", (c) => {
-  const html = pages.blogPostHtml(originOf(c), c.req.param("slug"));
-  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
-});
-app.get("/vs/:slug", (c) => {
-  const html = pages.comparisonHtml(originOf(c), c.req.param("slug"));
-  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
-});
-const optionalPage = (render) => (c) => {
-  const html = render(originOf(c), c.req.param("slug"), c.env);
-  return html ? textResponse(html, "text/html; charset=utf-8") : c.notFound();
-};
-app.get("/vs", htmlPage(growth.comparisonsIndexHtml));
+previewFinalRoute("/blog/:slug", (c, look) => pages.blogPostHtml(originOf(c), c.req.param("slug"), look));
+previewFinalRoute("/vs/:slug", (c, look) => pages.comparisonHtml(originOf(c), c.req.param("slug"), look));
+previewFinalRoute("/vs", (c, look) => growth.comparisonsIndexHtml(originOf(c), look));
 app.get("/alternatives/:slug", (c) => {
   const target = MOVED_PATHS[`/alternatives/${c.req.param("slug")}`];
   return target ? c.redirect(`${target}#switching`, 301) : c.notFound();
 });
-app.get("/integrations", (c) =>
-  textResponse(growth.integrationsIndexHtml(originOf(c), c.env), "text/html; charset=utf-8")
+previewFinalRoute("/integrations", (c, look) => growth.integrationsIndexHtml(originOf(c), c.env, look));
+previewFinalRoute("/integrations/:slug", (c, look) =>
+  growth.integrationHtml(originOf(c), c.req.param("slug"), c.env, look)
 );
-app.get("/integrations/:slug", optionalPage(growth.integrationHtml));
-app.get("/glossary", htmlPage(growth.glossaryIndexHtml));
-app.get("/glossary/:slug", optionalPage(growth.glossaryTermHtml));
-app.get("/templates", htmlPage(growth.templatesIndexHtml));
-app.get("/templates/:slug", optionalPage(growth.templateHtml));
+previewFinalRoute("/glossary", (c, look) => growth.glossaryIndexHtml(originOf(c), look));
+previewFinalRoute("/glossary/:slug", (c) => growth.glossaryTermHtml(originOf(c), c.req.param("slug")));
+previewFinalRoute("/templates", (c) => growth.templatesIndexHtml(originOf(c)));
+previewFinalRoute("/templates/:slug", (c, look) => growth.templateHtml(originOf(c), c.req.param("slug"), look));
 app.get("/templates/:slug/:file", (c) => {
   const file = growth.templateDownload(c.req.param("slug"), c.req.param("file"));
   if (!file) return c.notFound();
@@ -2379,13 +2397,12 @@ app.get("/templates/:slug/:file", (c) => {
     "x-robots-tag": "noindex"
   });
 });
-app.get("/demo", htmlPage(pages.demoHtml));
-app.get("/check", (c) =>
-  textResponse(checkHtml(originOf(c), { teaser: teaserReportsOn(c.env) }), "text/html; charset=utf-8")
-);
-app.get("/methodology", (c) => textResponse(pages.methodologyHtml(originOf(c), c.env), "text/html; charset=utf-8"));
-app.get("/pricing", async (c) =>
-  textResponse(
+previewFinalRoute("/demo", (c, look) => pages.demoHtml(originOf(c), look));
+previewFinalRoute("/check", (c, look) => checkHtml(originOf(c), { teaser: teaserReportsOn(c.env), ...look }));
+previewFinalRoute("/methodology", (c, look) => pages.methodologyHtml(originOf(c), c.env, look));
+previewFinalRoute(
+  "/pricing",
+  async (c, look) =>
     pages.pricingHtml(
       originOf(c),
       ...(await Promise.all([
@@ -2393,40 +2410,35 @@ app.get("/pricing", async (c) =>
           pricingWithExperiments(c.req.raw, c.env, pricing)
         ),
         approvedQuotes(c.env)
-      ]))
+      ])),
+      look
     ),
-    "text/html; charset=utf-8",
-    { "cache-control": "private, max-age=300", vary: "cf-ipcountry" }
-  )
+  { "cache-control": "private, max-age=300", vary: "cf-ipcountry" }
 );
-app.get("/small-business-seo-audit", htmlPage(pages.smallBusinessSeoAuditHtml));
-app.get("/wordpress-seo-audit", async (c) =>
-  textResponse((await platformPages()).wordpressSeoAuditHtml(originOf(c), c.env), "text/html; charset=utf-8")
+previewFinalRoute("/small-business-seo-audit", (c, look) => pages.smallBusinessSeoAuditHtml(originOf(c), look));
+previewFinalRoute("/wordpress-seo-audit", async (c) =>
+  (await platformPages()).wordpressSeoAuditHtml(originOf(c), c.env)
 );
-app.get("/webflow-seo-audit", async (c) =>
-  textResponse((await platformPages()).webflowSeoAuditHtml(originOf(c), c.env), "text/html; charset=utf-8")
-);
+previewFinalRoute("/webflow-seo-audit", async (c) => (await platformPages()).webflowSeoAuditHtml(originOf(c), c.env));
 app.get("/refunds", (c) => c.redirect("/terms#refunds", 301));
 app.get("/bot", (c) => c.redirect("/docs/crawler", 301));
 for (const path of ["/help", "/help/", "/faq"]) app.get(path, (c) => c.redirect("/docs", 301));
 app.get("/help/:slug", (c) => c.redirect(`/docs/${encodeURIComponent(c.req.param("slug"))}`, 301));
 app.get("/report/:id", (c) => c.redirect(`/beta/reports/${encodeURIComponent(c.req.param("id"))}`, 301));
 app.get("/refund-policy", (c) => c.redirect("/terms#refunds", 301));
-app.get("/rendered-vs-static-seo-audit", htmlPage(pages.renderedVsStaticAuditHtml));
-app.get("/ai-answer-readiness", (c) =>
-  textResponse(pages.aiAnswerReadinessHtml(originOf(c), c.env), "text/html; charset=utf-8")
-);
-app.get("/shopify-seo-audit", htmlPage(pages.shopifySeoAuditHtml));
-app.get("/tools", htmlPage(toolsIndexHtml));
-app.get("/about", htmlPage(pages.aboutHtml));
-app.get("/security", htmlPage(securityHtml));
+previewFinalRoute("/rendered-vs-static-seo-audit", (c, look) => pages.renderedVsStaticAuditHtml(originOf(c), look));
+previewFinalRoute("/ai-answer-readiness", (c, look) => pages.aiAnswerReadinessHtml(originOf(c), c.env, look));
+previewFinalRoute("/shopify-seo-audit", (c, look) => pages.shopifySeoAuditHtml(originOf(c), look));
+previewFinalRoute("/tools", (c, look) => toolsIndexHtml(originOf(c), look));
+previewFinalRoute("/about", (c, look) => pages.aboutHtml(originOf(c), look));
+previewFinalRoute("/security", (c, look) => securityHtml(originOf(c), look));
 app.get("/security/questionnaire.csv", () =>
   textResponse(securityQuestionnaireCsv(), "text/csv; charset=utf-8", {
     "content-disposition": 'attachment; filename="seo-fix-kit-security-questionnaire.csv"'
   })
 );
 for (const path of ["/trust", "/trust-center"]) app.get(path, (c) => c.redirect("/security", 301));
-app.get("/accessibility", htmlPage(accessibilityHtml));
+previewFinalRoute("/accessibility", (c, look) => accessibilityHtml(originOf(c), look));
 async function listedPrices(env) {
   const keys = [OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE];
   const listed = await Promise.all(keys.map((key) => listedPlanPrice(env, key).catch(() => null)));
@@ -2435,19 +2447,11 @@ async function listedPrices(env) {
   );
 }
 
-app.get("/agencies", async (c) =>
-  textResponse(agenciesHtml(originOf(c), c.env, await listedPrices(c.env)), "text/html; charset=utf-8")
-);
-app.get("/press", async (c) =>
-  textResponse(pressHtml(originOf(c), await listedPrices(c.env)), "text/html; charset=utf-8")
-);
-app.get("/ai-prompts", htmlPage(aiPromptsHtml));
-app.get("/agent-skills", htmlPage(agentSkillsHtml));
-app.get("/status", async (c) =>
-  textResponse(await status.statusPage(originOf(c), c.env), "text/html; charset=utf-8", {
-    "cache-control": "no-store"
-  })
-);
+previewFinalRoute("/agencies", async (c, look) => agenciesHtml(originOf(c), c.env, await listedPrices(c.env), look));
+previewFinalRoute("/press", async (c, look) => pressHtml(originOf(c), await listedPrices(c.env), look));
+previewFinalRoute("/ai-prompts", (c, look) => aiPromptsHtml(originOf(c), look));
+previewFinalRoute("/agent-skills", (c) => agentSkillsHtml(originOf(c)));
+previewFinalRoute("/status", (c, look) => status.statusPage(originOf(c), c.env, look), { "cache-control": "no-store" });
 app.get("/status/feed.xml", async (c) =>
   textResponse(
     status.statusFeed(originOf(c), await status.statusHistory(c.env)),
@@ -2457,20 +2461,18 @@ app.get("/status/feed.xml", async (c) =>
     }
   )
 );
-for (const tool of FREE_TOOLS) {
-  app.get(
-    `/tools/${tool.slug}`,
-    htmlPage((origin) => toolPageHtml(origin, tool))
-  );
-}
+for (const tool of FREE_TOOLS)
+  previewFinalRoute(`/tools/${tool.slug}`, (c, look) => toolPageHtml(originOf(c), tool, look));
 
 async function proofPage(c) {
+  const look = { newLook: c.get("look") === "new" };
   const acceptsMarkdown =
     new URL(c.req.url).pathname === "/proof.md" || (c.req.header("accept") || "").includes("text/markdown");
+  if (look.newLook && !acceptsMarkdown) c.set("lookFinal", true);
   return acceptsMarkdown
     ? textResponse(pages.proofCaseMarkdown(originOf(c)), "text/markdown; charset=utf-8")
     : textResponse(
-        pages.proofCaseHtml(originOf(c), await ownSiteSpeed(c.env), await approvedQuotes(c.env)),
+        pages.proofCaseHtml(originOf(c), await ownSiteSpeed(c.env), await approvedQuotes(c.env), look),
         "text/html; charset=utf-8",
         {
           "cache-control": "public, max-age=900"
@@ -2543,6 +2545,7 @@ app.get("/", async (c) => {
   if ((c.req.header("accept") || "").includes("text/markdown")) {
     return textResponse(pages.homeMarkdown(originOf(c)), "text/markdown; charset=utf-8");
   }
+  c.set("lookBoot", true);
   return withAssetHeaders(await c.env.ASSETS.fetch(c.req.raw), "/");
 });
 
@@ -2554,6 +2557,7 @@ app.notFound(async (c) => {
   if (asset.status === 404 && slashlessTarget(c.req.raw)) return c.redirect(slashlessTarget(c.req.raw), 301);
   if (asset.status === 404 && wantsJsonNotFound(c.req.raw))
     return jsonErrorResponse(c.req.raw, { error: "Not found.", code: "NOT_FOUND" }, 404);
+  if (asset.status === 404 && c.get("look") === "new") c.set("lookFinal", true);
   return withAssetHeaders(asset, pathname);
 });
 
@@ -2609,6 +2613,7 @@ function recordServerError(c, path, error) {
 }
 
 export { app };
+export { MARKETING_HTML_CACHE } from "./lib/route-kit.js";
 export { D1BackupWorkflow } from "./d1-backup-workflow.js";
 export { ShopifyEgress } from "./shopify-egress-object.js";
 

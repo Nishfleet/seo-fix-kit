@@ -455,7 +455,7 @@ export const HELP_ARTICLES = [
           "**/** searches the problem list.",
           "**J** and **K** move to the next or previous problem, and **Enter** opens it.",
           "**X** selects the problem you're on for bulk changes, **A** picks an assignee, **S** sets the status and **I** ignores it.",
-          "**G** then a letter goes somewhere: **G H** Overview, **G L** Reports, **G S** Sites, **G R** the repair board, **G P** problems."
+          "**G** then the first letter of a place goes there: **G H** Home, **G R** Reports, **G S** Sites, **G A** AI visibility, **G C** Clients, **G D** Developers and **G ,** Settings (the comma, as in most apps). On a report, **G F** opens To fix, **G B** the repair board, **G P** Pages and **G I** Insights."
         ]
       },
       "Shortcuts never fire while you're typing in a field. Press **Esc** to leave the field first."
@@ -1768,7 +1768,7 @@ export const HELP_ARTICLES = [
       'Add sites with `POST /v1/projects` or `POST /v1/projects/bulk`. Then `GET /v1/sites/{host}/settings` shows verification, the weekly check, uptime and page segments, and `PATCH` the same path changes them, for example `{"weekly_check":{"enabled":true,"interval_days":7}}`. Every endpoint is listed at `/docs/api`.',
       { heading: "Limits" },
       "API audits share your account's audit limits. Page checks: 60 an hour and 500 a day per key. Search Console: 300 queries an hour, 500 URL inspections and 40 opportunity reports a day.",
-      "To keep a client or script within budget, choose Set cap next to a key under Alerts & API. Each API call and each MCP tool call uses one unit. Once a key reaches its monthly cap it gets a 429 with code `API_KEY_MONTHLY_LIMIT` until the 1st of next month (UTC), with a Retry-After header. Your other keys keep working. Capped keys also get `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` headers on every response, and `GET /v1/usage` (or the `get_usage` MCP tool) shows any key's units used this month and how much of your data allowance is left.",
+      "To keep a client or script within budget, choose Set cap next to a key under Alerts & API. Each API call and each MCP tool call uses one unit. Once a key reaches its monthly cap it gets a 429 with code `API_KEY_MONTHLY_LIMIT` until the 1st of next month (UTC), with a Retry-After header. Your other keys keep working. Every key can send up to 300 requests a minute; past that it gets a 429 with code `API_KEY_RATE_LIMIT` and a Retry-After of a few seconds. A request refused for its input (a 400 or 404, for example) doesn't use a unit. Capped keys also get `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` headers on every response, and `GET /v1/usage` (or the `get_usage` MCP tool) shows any key's units used this month and how much of your data allowance is left.",
       "When you create a key, choose when it expires: 30 days, 90 days, 1 year or never. The expiry date shows next to the key, and we email you a week before it stops working. An expired key gets a 401 with code `API_KEY_EXPIRED`. Create a new key and swap it in.",
       { heading: "Read-only keys" },
       "Choose **Read only** before you click **Create API key** to make a key that can read everything and run lookups (fix previews, keyword and backlink research, page and draft checks, Search Console queries) but can never change anything. Applying or rolling back fixes, starting audits, changing sites, posting and sending all get a 403 with code `READ_ONLY_KEY`, over the REST API and MCP alike. Use one for scheduled agents and dashboards, so a prompt injection in a page an agent reads can't publish anything.",
@@ -1785,7 +1785,17 @@ export const HELP_ARTICLES = [
     category: "api",
     title: "Webhooks",
     summary: "Get a signed POST when an audit finishes, a page breaks, or a fix is confirmed or regresses.",
-    keywords: ["webhook", "events", "signature", "hmac", "zapier", "callback", "audit.completed"],
+    keywords: [
+      "webhook",
+      "events",
+      "signature",
+      "hmac",
+      "zapier",
+      "callback",
+      "audit.completed",
+      "redeliver",
+      "test event"
+    ],
     body: [
       "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`.",
       { heading: "Only for some sites" },
@@ -1801,7 +1811,9 @@ export const HELP_ARTICLES = [
         code: 'import crypto from "node:crypto";\n\nfunction verify(header, rawBody, secret) {\n  const { t, v1 } = Object.fromEntries(header.split(",").map((part) => part.split("=")));\n  const expected = crypto.createHmac("sha256", secret).update(`${t}.${rawBody}`).digest("hex");\n  const fresh = Math.abs(Date.now() / 1000 - Number(t)) < 300;\n  return fresh && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(v1));\n}'
       },
       { heading: "Delivery" },
-      "Respond with a 2xx within 5 seconds. A timeout, 408, 429 or 5xx is retried once. Redirects are not followed.",
+      "Respond with a 2xx within 5 seconds. A timeout, 408, 429 or 5xx is retried once right away, then again after 1, 5, 30, 120 and 720 minutes. Redirects are not followed.",
+      { heading: "Test, history and redelivery" },
+      "`POST /v1/webhooks/{id}/test` sends a signed `webhook.test` event now, so you can check your endpoint and your signature check before a real event arrives. `GET /v1/webhooks/{id}/deliveries` lists the last 30 days of deliveries, newest first, with the status your endpoint answered and the error. `POST /v1/webhooks/{id}/deliveries/{delivery_id}/redeliver` sends a delivery again with the same event `id`, so an endpoint that skips events it has seen skips it too. Tests and redeliveries are sent once and are limited to 20 an hour for each endpoint.",
       "Slack, Teams, Discord and Google Chat URLs get a formatted message instead. See [Weekly checks, uptime and alerts](/docs/monitoring-and-alerts)."
     ],
     related: ["api-keys", "monitoring-and-alerts"]

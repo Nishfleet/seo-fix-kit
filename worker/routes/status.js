@@ -10,6 +10,9 @@ import { aiEngineHealth } from "../lib/attribution.js";
 import { readyIntegrations } from "../lib/integration-ready.js";
 import { openaiAdsConfigured } from "../lib/openai-ads.js";
 import { metaAdsOn, tiktokAdsOn } from "../lib/ad-libraries.js";
+import { syntheticFailureStreaks } from "../lib/reliability.js";
+import { mostlyFailing, toolOutcomeTotals } from "../lib/tool-outcomes.js";
+import { LIVE_TOOL_SLUGS } from "../../shared/free-tools/live-slugs.js";
 
 const CHECK_BUCKET_MS = 15 * 60_000;
 const HISTORY_DAYS = 90;
@@ -53,6 +56,54 @@ async function databaseCheck(env, now = Date.now()) {
   } catch {
     return { ok: false, lastAuditAt: null, auditsFailing: false, signInEmailsFailing: false };
   }
+}
+
+const SYNTHETIC_PARTS = Object.freeze({
+  mcp: { key: "website", detail: "The MCP server for AI agents failed our last two checks. We’re looking into it." },
+  "public-check": {
+    key: "audits",
+    detail: "The free page check failed our last two checks. We’re looking into it."
+  },
+  "sign-in": { key: "sign-in", detail: "A test sign-in email failed our last two checks. We’re looking into it." },
+  "dodo-checkout": {
+    key: "payments",
+    detail: "A test checkout failed our last two checks. We’re looking into it."
+  }
+});
+const PAGE_CHECK_FAILING_MIN = 3;
+const LIVE_TOOLS_FAILING_MIN = 5;
+
+/** @description What really happened in the last hour: the checks people ran (tool_outcomes) and the
+ * 15-minute synthetic runs (synthetic_checks). A part whose recent runs mostly failed, or whose synthetic
+ * check failed twice in a row, is not working, whatever its bindings say. */
+async function recentOutcomes(env, now = Date.now()) {
+  const since = now - 60 * 60_000;
+  const [tools, synthetic] = await Promise.all([
+    beforeDeadline(toolOutcomeTotals(env, since)).catch(() => ({})),
+    (async () =>
+      (
+        await beforeDeadline(
+          env.WAITLIST_DB.prepare(
+            `SELECT check_name, ok, detail, created_at FROM synthetic_checks WHERE created_at >= ?`
+          )
+            .bind(new Date(since).toISOString())
+            .all()
+        )
+      ).results || [])().catch(() => [])
+  ]);
+  const live = LIVE_TOOL_SLUGS.reduce(
+    (sum, slug) => ({ ok: sum.ok + (tools[slug]?.ok || 0), failed: sum.failed + (tools[slug]?.failed || 0) }),
+    { ok: 0, failed: 0 }
+  );
+  return {
+    pageChecksFailing: mostlyFailing(tools["page-check"] || { ok: 0, failed: 0 }, PAGE_CHECK_FAILING_MIN),
+    liveToolsFailing: mostlyFailing(live, LIVE_TOOLS_FAILING_MIN),
+    syntheticDown: new Map(
+      syntheticFailureStreaks(synthetic)
+        .filter((streak) => SYNTHETIC_PARTS[streak.name])
+        .map((streak) => [SYNTHETIC_PARTS[streak.name].key, SYNTHETIC_PARTS[streak.name].detail])
+    )
+  };
 }
 
 async function ownSiteAudit(env) {
@@ -211,10 +262,11 @@ export async function integrationStatus(env = {}, now = Date.now()) {
 
 export async function serviceStatus(env = {}) {
   const bindings = bindingStatus(env);
-  const [database, integrations, selfAudit] = await Promise.all([
+  const [database, integrations, selfAudit, recent] = await Promise.all([
     databaseCheck(env),
     integrationStatus(env),
-    ownSiteAudit(env)
+    ownSiteAudit(env),
+    recentOutcomes(env)
   ]);
   const dodo = dodoCheckoutConfigStatus(env);
   const components = [
@@ -222,10 +274,25 @@ export async function serviceStatus(env = {}) {
     {
       key: "audits",
       name: "Page checks and site audits",
-      ok: bindings.browserRun && bindings.auditQueue && database.ok && !database.auditsFailing,
+      ok:
+        bindings.browserRun &&
+        bindings.auditQueue &&
+        database.ok &&
+        !database.auditsFailing &&
+        !recent.pageChecksFailing,
       detail: database.auditsFailing
         ? "Most audits in the last hour failed. We’re looking into it."
-        : "Real-browser rendering, the audit queue and the database."
+        : recent.pageChecksFailing
+          ? "Most free page checks in the last hour failed on our side. We’re looking into it."
+          : "Real-browser rendering, the audit queue and the database."
+    },
+    {
+      key: "tools",
+      name: "Free SEO tools",
+      ok: !recent.liveToolsFailing,
+      detail: recent.liveToolsFailing
+        ? "Most live checks in the free tools failed in the last hour. We’re looking into it."
+        : "Live checks in the free tools: redirects, headers, indexability, AI crawlers, structured data and Core Web Vitals."
     },
     {
       key: "reports",
@@ -247,7 +314,11 @@ export async function serviceStatus(env = {}) {
       ok: Boolean(dodo.checkoutReady && dodo.webhookSecret),
       detail: "Checkout and payment confirmation through Dodo Payments."
     }
-  ];
+  ].map((component) =>
+    recent.syntheticDown.has(component.key)
+      ? { ...component, ok: false, detail: recent.syntheticDown.get(component.key) }
+      : component
+  );
   const down = components.filter((component) => !component.ok);
   return {
     ok: down.length === 0,
@@ -461,7 +532,16 @@ function historyHtml(origin, history) {
       </section>`;
 }
 
-export function statusHtml(origin, status, history = null, upstream = []) {
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const checkedLabel = (iso, newLook) => {
+  const when = new Date(iso);
+  if (!newLook || Number.isNaN(when.getTime())) return `${iso.replace("T", " ").slice(0, 16)} UTC`;
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${when.getUTCDate()} ${SHORT_MONTHS[when.getUTCMonth()]}, ${pad(when.getUTCHours())}:${pad(when.getUTCMinutes())} UTC`;
+};
+
+export function statusHtml(origin, status, history = null, upstream = [], { newLook = false } = {}) {
   const rows = status.components
     .map(
       (component) => `<li class="status-row">
@@ -491,7 +571,7 @@ export function statusHtml(origin, status, history = null, upstream = []) {
     path: "/status",
     title: "Service status and uptime",
     description:
-      "Live status of SEO Fix Kit: page checks, site audits, reports, sign-in emails, checkout and each integration, checked when you load the page.",
+      "Live status of SEO Fix Kit: page checks, site audits, free tools, reports, sign-in emails, checkout and each integration, checked when you load the page.",
     eyebrow: "Status",
     heading: status.ok ? "Service status: all systems working." : "Service status: some things aren’t working.",
     lead: status.ok
@@ -502,7 +582,7 @@ export function statusHtml(origin, status, history = null, upstream = []) {
         <div class="status-head ${status.ok ? "up" : "down"}">
           <span class="status-dot ${status.ok ? "up" : "down"}" aria-hidden="true"></span>
           <strong>${esc(status.summary)}</strong>
-          <time datetime="${esc(status.checkedAt)}">Checked ${esc(status.checkedAt.replace("T", " ").slice(0, 16))} UTC</time>
+          <time datetime="${esc(status.checkedAt)}">Checked ${esc(checkedLabel(status.checkedAt, newLook))}</time>
         </div>
         <ul class="status-list">
           ${rows}
@@ -523,7 +603,7 @@ export function statusHtml(origin, status, history = null, upstream = []) {
       }${upstreamHtml(upstream)}${historyHtml(origin, history)}
       <section class="band">
         <h2>About this page</h2>
-        <p>Each part is checked live when you load this page: the services it depends on are connected and the database answers.${
+        <p>Each part is checked live when you load this page: the services it depends on are connected, the database answers, and the checks people ran in the last hour and our own test runs every 15 minutes mostly worked.${
           lastAudit ? ` The last site audit finished ${esc(lastAudit)}.` : ""
         } ${history?.days?.some((day) => day.checks) ? "The history above comes from the same check, run every 15 minutes." : "The same check runs every 15 minutes, and its history appears here once there is some."}</p>
         <p>Something not working that shows as working here? Email <a href="mailto:support@seofixkit.com">support@seofixkit.com</a>. Developers can read the same data as JSON at <a href="${origin}/api/status"><code>/api/status</code></a>.</p>
@@ -565,30 +645,36 @@ export function statusHtml(origin, status, history = null, upstream = []) {
  * @param {Record<string, any>} env the live check, history and upstream feeds; if any of them throws, the page still
  * loads and says the live check did not run rather than failing.
  */
-export async function statusPage(origin, env = {}) {
+export async function statusPage(origin, env = {}, look = {}) {
   try {
     const [current, history, upstream] = await Promise.all([
       serviceStatus(env),
       statusHistory(env),
       beforeDeadline(readUpstreamStatus(env)).catch(() => [])
     ]);
-    return statusHtml(origin, current, history, upstream);
+    return statusHtml(origin, current, history, upstream, look);
   } catch {
-    return statusHtml(origin, {
-      ok: false,
-      status: "degraded",
-      summary: "The live check didn’t finish",
-      checkedAt: new Date().toISOString(),
-      components: [
-        { key: "website", name: "Website and API", status: "operational", detail: "Serving this page." },
-        {
-          key: "checks",
-          name: "Live status check",
-          status: "down",
-          detail: "It didn’t finish just now. Reload in a minute, or read /api/status."
-        }
-      ],
-      integrations: []
-    });
+    return statusHtml(
+      origin,
+      {
+        ok: false,
+        status: "degraded",
+        summary: "The live check didn’t finish",
+        checkedAt: new Date().toISOString(),
+        components: [
+          { key: "website", name: "Website and API", status: "operational", detail: "Serving this page." },
+          {
+            key: "checks",
+            name: "Live status check",
+            status: "down",
+            detail: "It didn’t finish just now. Reload in a minute, or read /api/status."
+          }
+        ],
+        integrations: []
+      },
+      null,
+      [],
+      look
+    );
   }
 }

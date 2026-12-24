@@ -44,6 +44,9 @@ function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
   const consumedPlanKeys = new Set();
   const repairPlan = Array.isArray(report.repairPlan) ? report.repairPlan : [];
   const planByKey = new Map(repairPlan.map((item, index) => [repairPlanKey(item), { item, index }]));
+  const pagelessPlan = new Map(
+    repairPlan.filter((item) => !planPage(item)).map((item) => [issuePatternKey(item.title || ""), item])
+  );
   const rank = toFixRank(report);
   const problemRank = (item) => rank.get(issuePatternKey(item.title)) ?? rank.size;
 
@@ -52,8 +55,10 @@ function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
     if (seen.has(issueId)) continue;
     seen.add(issueId);
     const key = repairPlanKey(finding);
-    const plan = planByKey.get(key)?.item || {};
+    const pattern = issuePatternKey(finding.title || "");
+    const plan = planByKey.get(key)?.item || pagelessPlan.get(pattern) || {};
     if (planByKey.has(key)) consumedPlanKeys.add(key);
+    consumedPlanKeys.add(`${pattern.toLowerCase()}|`);
     items.push(
       queueItemResponse(
         { ...queueSnapshotFromFinding(finding, plan), issue_id: issueId, source_kind: "finding" },
@@ -78,9 +83,10 @@ function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
     );
   });
 
+  const listedKeys = new Set(items.map((item) => repairPlanKey(item)));
   for (const row of savedRows || []) {
     const issueId = cleanId(row.issue_id || row.issueId);
-    if (!issueId || seen.has(issueId)) continue;
+    if (!issueId || seen.has(issueId) || staleDuplicate(row, listedKeys, actionsByIssue.get(issueId))) continue;
     seen.add(issueId);
     items.push(
       queueItemResponse(
@@ -100,10 +106,28 @@ function deriveRepairQueueItems(report = {}, savedRows = [], actionRows = []) {
         (problemRank(a) === rank.size ? severityRank(a.severity) - severityRank(b.severity) : 0) ||
         order.get(a) - order.get(b)
     );
-  return keepEveryProblem(ranked, (item) => issuePatternKey(item.title)).map((item, index) => ({
+  return leadsFirst(keepEveryProblem(ranked, (item) => issuePatternKey(item.title))).map((item, index) => ({
     ...item,
     priority: index + 1
   }));
+}
+
+function leadsFirst(list) {
+  const seen = new Set();
+  const leads = [];
+  const rest = [];
+  for (const item of list) {
+    const key = issuePatternKey(item.title);
+    (seen.has(key) ? rest : leads).push(item);
+    seen.add(key);
+  }
+  return [...leads, ...rest];
+}
+
+function staleDuplicate(row = {}, listedKeys = new Set(), actions = []) {
+  if ((row.source_kind || row.sourceKind) !== "repair_plan" || actions?.length) return false;
+  if (cleanQueueStatus(row.status) !== "open") return false;
+  return listedKeys.has(repairPlanKey(row));
 }
 
 function queueItemResponse(snapshot = {}, saved = {}, actions = []) {
@@ -302,14 +326,24 @@ function keepEveryProblem(list, keyOf, limit = REPAIR_QUEUE_ITEM_LIMIT) {
   return list.filter((_, at) => kept.has(at));
 }
 
+function planPage(item = {}) {
+  const url = String(item.pageUrl || item.page_url || "").trim();
+  const label = String(item.pageLabel || item.page_label || "").trim();
+  if (url) {
+    try {
+      return new URL(url).pathname.replace(/(.)\/$/, "$1").toLowerCase();
+    } catch {
+      return url.toLowerCase();
+    }
+  }
+  if (label.toLowerCase() === "home") return "/";
+  return label.replace(/(.)\/$/, "$1").toLowerCase();
+}
+
 const repairPlanKey = (item = {}) =>
-  [issuePatternKey(item.title || ""), item.pageUrl || item.page_url || "", item.pageLabel || item.page_label || ""]
-    .map((value) =>
-      String(value || "")
-        .trim()
-        .toLowerCase()
-    )
-    .join("|");
+  `${issuePatternKey(item.title || "")
+    .trim()
+    .toLowerCase()}|${planPage(item)}`;
 
 const fallbackIssueId = (item = {}, index = 0, prefix = "issue") =>
   `${prefix}-${index + 1}-${slug(issuePatternKey(item.title || item.fix || "repair"), "repair")}`.slice(0, 120);

@@ -110,14 +110,90 @@ function issueItem(issue) {
         </details>`;
 }
 
-function scoreSection(data) {
+const FOCAL_SECTIONS = 6;
+const pageTone = (score) => (score >= 95 ? "fine" : score >= 90 ? "notice" : "warning");
+const pagesLabel = (count) => `${count} ${count === 1 ? "page" : "pages"}`;
+const countText = (severity, count) => `${count} ${count === 1 ? severity : SEVERITY_PLURAL[severity]}`;
+
+const breakable = (html) =>
+  html.replace(/(<[^>]*>)|([^<]+)/g, (whole, tag, text) =>
+    tag ? tag : text.split(/(?<=[/.\-_])(?=\S)/).join("<wbr>")
+  );
+
+function focalBands(pages) {
+  const sorted = pages.map((page) => page.score).sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const sections = new Map();
+  for (const page of pages) {
+    const name = page.path === "/" ? "Home" : `/${page.path.split("/")[1]}`;
+    sections.set(name, [...(sections.get(name) || []), page]);
+  }
+  const ordered = [...sections].sort(
+    ([, a], [, b]) =>
+      Math.min(...a.map((page) => page.score)) - Math.min(...b.map((page) => page.score)) || b.length - a.length
+  );
+  const key = [
+    ["warning", "Below 90"],
+    ["notice", "90 to 94"],
+    ["fine", "95 and up"]
+  ]
+    .map(([tone, text]) => `<span><i data-tone="${tone}" aria-hidden="true"></i>${text}</span>`)
+    .join("");
+  const rows = ordered
+    .slice(0, FOCAL_SECTIONS)
+    .map(([name, items]) => {
+      const lowest = Math.min(...items.map((page) => page.score));
+      const squares = items
+        .map(
+          (page) => `<i data-tone="${pageTone(page.score)}" title="${escapeHtml(`${page.path} · ${page.score}`)}"></i>`
+        )
+        .join("");
+      return `<li><span class="demo-band-name">${escapeHtml(name)}</span><span class="demo-band" role="img" aria-label="${escapeHtml(`${name}: ${pagesLabel(items.length)}, lowest page score ${lowest}`)}">${squares}</span><span class="demo-band-meta">${pagesLabel(items.length)}</span></li>`;
+    })
+    .join("");
+  const all =
+    ordered.length > FOCAL_SECTIONS
+      ? `<a class="demo-band-all" href="#pages">All ${pages.length} pages in ${ordered.length} sections</a>`
+      : "";
+  return `<p class="demo-focal-why">The site score counts every problem on every page, so it sits below most page scores (the middle page scores ${median}).</p><div class="demo-bands"><div class="demo-bands-head"><h3>Page scores by section</h3><p class="demo-band-key"><span>Each square is a page</span>${key}</p></div><ul class="demo-band-list">${rows}</ul>${all}</div>`;
+}
+
+function focalCard(data) {
+  const { audit, rerun } = data;
+  const projected = audit.projected;
+  if (!projected) return "";
+  const steps = audit.queue
+    .slice(0, projected.fixes)
+    .filter((item) => item.gain && points(item.gain) !== "1")
+    .map((item) => ({ label: item.key, gain: Number(points(item.gain)) }));
+  if (!steps.length) return "";
+  const score = audit.score;
+  const open = SEVERITIES.reduce((sum, severity) => sum + audit.counts[severity], 0);
+  const counts = SEVERITIES.map((severity) => countText(severity, audit.counts[severity])).join(" · ");
+  const bar = steps
+    .map(
+      (step, index) =>
+        `<span class="demo-focal-step demo-step-${index + 1}" style="width: ${Math.max(0, Math.min(step.gain, 100 - score))}%;"></span>`
+    )
+    .join("");
+  const legend = steps
+    .map(
+      (step, index) =>
+        `<li class="demo-step-${index + 1}" title="${escapeHtml(step.label)}"><span>${escapeHtml(step.label)}</span> <strong>+${step.gain}</strong></li>`
+    )
+    .join("");
+  return `
+      <section class="demo-focal" aria-labelledby="demo-focal-title"><div class="demo-focal-head"><h2 id="demo-focal-title">Score after the first ${steps.length === 1 ? "fix" : `${steps.length} fixes`}</h2><a href="#rerun">Rerun proof</a></div><p class="demo-focal-figure" aria-label="Score ${score} now, about ${projected.to} after these fixes"><span>${score}</span><span class="demo-focal-arrow" aria-hidden="true">→</span><strong>${projected.to}</strong></p><p class="demo-focal-facts"><strong>${open.toLocaleString("en-US")}</strong> open problems: ${counts}<span class="demo-focal-ruled">${audit.counts.guarded} false alarms ruled out</span></p><div class="demo-focal-bar" aria-hidden="true"><span class="demo-focal-now" style="width: ${score}%;"></span>${bar}</div><ol class="demo-focal-steps"><li class="demo-step-now">${score} now</li>${legend}</ol>${rerun ? `<p class="demo-focal-proof">After the fixes shipped, the rerun scored ${rerun.score}.</p>` : ""}${audit.pages.length > 1 ? focalBands(audit.pages) : ""}</section>`;
+}
+
+function scoreSection(data, newLook = false) {
   const { audit } = data;
   const total = audit.issues.reduce((sum, issue) => sum + issue.penalty, 0);
   const rules = SEVERITIES.map((severity) => {
     const { first, repeat, cap } = severityRule(severity);
     return `<li>${badge(severity)} ${plural(first, "point")} for the first, ${points(repeat)} for each repeat, at most ${cap}.</li>`;
   }).join("\n            ");
-  return `<section class="demo-score" aria-labelledby="demo-score-title">
+  return `<section class="demo-score${newLook ? " demo-score-folded" : ""}" aria-labelledby="demo-score-title">
         <div class="demo-score-head">
           <div class="demo-score-figure">
             <h2 id="demo-score-title"><span class="sr-only">Score: </span><span class="demo-score-number">${audit.score}</span><span class="demo-score-of">/100</span></h2>
@@ -128,7 +204,7 @@ function scoreSection(data) {
             <li class="demo-count-good"><strong>${audit.counts.guarded}</strong> false alarms ruled out</li>
           </ul>
         </div>
-        <h3>How the score adds up</h3>
+        ${newLook ? `<details class="demo-score-fold"><summary>How the score adds up</summary>` : "<h3>How the score adds up</h3>"}
         <p>Every audit starts at 100. Each type of problem takes points off once, then a little more each time it repeats, up to a cap. So one template bug copied onto 40 pages costs a few points, not 40 times as many.</p>
         <ul class="demo-rules">
             ${rules}
@@ -152,11 +228,12 @@ function scoreSection(data) {
           audit.projected
             ? `<p>The engine’s projection: fixing the top ${audit.projected.fixes} items in the repair queue takes the score from ${audit.projected.from} to ${audit.projected.to}.</p>`
             : ""
-        }
+        }${newLook ? "</details>" : ""}
       </section>`;
 }
 
-function problemsPanel(data) {
+function problemsPanel(data, newLook = false) {
+  const guardCell = (html) => (newLook ? breakable(html) : html);
   const { audit } = data;
   const groups = SEVERITIES.map((severity) => {
     const issues = audit.issues.filter((issue) => issue.severity === severity);
@@ -189,7 +266,7 @@ function problemsPanel(data) {
               ${audit.guards
                 .map(
                   (guard) =>
-                    `<tr><th scope="row">${escapeHtml(guard.key.charAt(0).toUpperCase() + guard.key.slice(1))}</th><td>${guard.count}</td><td>${guard.example.path === "/" ? "Home page" : `<code>${escapeHtml(guard.example.path)}</code>`}: ${escapeHtml(guard.example.evidence)}</td></tr>`
+                    `<tr><th scope="row">${escapeHtml(guard.key.charAt(0).toUpperCase() + guard.key.slice(1))}</th><td>${guardCell(String(guard.count))}</td><td>${guardCell(`${guard.example.path === "/" ? "Home page" : `<code>${escapeHtml(guard.example.path)}</code>`}: ${escapeHtml(guard.example.evidence)}`)}</td></tr>`
                 )
                 .join("\n              ")}
             </tbody>
@@ -306,7 +383,7 @@ const TABS = [
 
 /** @param {string} origin
  * @param {typeof DEMO_REPORT} [data] */
-export function demoReportMain(origin, data = DEMO_REPORT) {
+export function demoReportMain(origin, data = DEMO_REPORT, { newLook = false } = {}) {
   const { site, audit } = data;
   return `<section class="enter demo-hero">
         <p class="eyebrow">Sample report · made-up company</p>
@@ -322,14 +399,14 @@ export function demoReportMain(origin, data = DEMO_REPORT) {
           <div><dt>Pages crawled</dt><dd>${site.pages}</dd></div>
           <div><dt>Audited</dt><dd>${demoDate(audit.scannedAt)}, engine v${escapeHtml(data.engineVersion)}</dd></div>
         </dl>
-      </section>
-      ${scoreSection(data)}
+      </section>${newLook ? focalCard(data) : ""}
+      ${scoreSection(data, newLook)}
       <nav class="demo-tabs" aria-label="Report sections">
         <div class="demo-tablist" data-tabs>
           ${TABS.map(([id, label]) => `<a href="#${id}" id="tab-${id}" data-tab="${id}">${label}</a>`).join("\n          ")}
         </div>
       </nav>
-      ${problemsPanel(data)}
+      ${problemsPanel(data, newLook)}
       ${pagesPanel(data)}
       ${queuePanel(data)}
       ${promptPanel(data)}

@@ -147,7 +147,8 @@ export async function deleteOpenaiAdsConnection(env, ownerEmail) {
 
 async function markNeedsNewKey(env, ownerEmail, message) {
   await env.WAITLIST_DB.prepare(
-    `UPDATE openai_ads_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?`
+    `UPDATE openai_ads_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?
+      AND status = 'active'`
   )
     .bind(cleanText(message, 240), new Date().toISOString(), ownerEmail)
     .run();

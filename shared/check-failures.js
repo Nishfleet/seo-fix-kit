@@ -20,6 +20,8 @@ const VENDOR_LABEL = { HUMAN: "HUMAN (PerimeterX)" };
 
 export const vendorLabel = (vendor = "") => VENDOR_LABEL[vendor] || vendor;
 
+const CHECKS_KEPT = "This didn't use up any of your checks.";
+
 /** @param {string} code @param {Partial<CheckFailure>} [extra] @returns {CheckFailure} */
 function failure(code, extra = {}) {
   return { code, ...COPY[code], ...extra };
@@ -126,20 +128,31 @@ const COPY = {
   BROWSER_BUSY: {
     title: "Every check browser is busy",
     message: "Lots of people are checking pages right now.",
-    nextStep: "Try again in a few seconds. This didn't use up any of your checks.",
+    nextStep: `Try again in a few seconds. ${CHECKS_KEPT}`,
     retryable: true,
+    siteFault: false
+  },
+  CHECKS_PAUSED: {
+    title: "Free checks are paused for now",
+    message: "So many pages are being checked that free checks are paused for a while.",
+    nextStep: "Try again later. This didn't use up any of your checks.",
+    retryable: false,
     siteFault: false
   },
   CHECK_FAILED: {
     title: "The check failed on our side",
     message: "Something went wrong on our side while checking the page.",
-    nextStep: "Try again in a moment. This didn't use up any of your checks.",
+    nextStep: `Try again in a moment. ${CHECKS_KEPT}`,
     retryable: true,
     siteFault: false
   }
 };
 
+export const ourSideFailure = (message) => failure("CHECK_FAILED", { message, nextStep: CHECKS_KEPT });
+
 export const CHECK_FAILURE_CODES = Object.freeze(Object.keys(COPY));
+
+export const checkFailureFor = failure;
 
 const errorText = (error) => {
   if (!error) return "";

@@ -3,6 +3,7 @@ import { AUDIT_KEEP_DAYS } from "./audit-log.js";
 import { isoSecondsFromNow } from "./text.js";
 import { CRAWLER_HITS_KEEP_DAYS, RUM_KEEP_DAYS } from "../../shared/real-visitors.js";
 import { CLARITY_KEEP_DAYS } from "../../shared/clarity.js";
+import { OUTCOME_KEEP_DAYS } from "./tool-outcomes.js";
 import { SEND_LOG_KEEP_DAYS } from "./email-guard.js";
 
 async function runD1BatchChunks(env, statements = [], chunkSize = 100) {
@@ -47,6 +48,7 @@ async function cleanupExpiredRows(env) {
     ["admin_sessions", "expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)", [now, isoSecondsFromNow(-day)]],
     ["workspace_audit_log", "created_at < ?", [isoSecondsFromNow(-AUDIT_KEEP_DAYS * day)]],
     ["sso_states", "expires_at < ?", [now]],
+    ["email_change_codes", "created_at < ?", [isoSecondsFromNow(-7 * day)]],
     ["audit_usage", "updated_at < ?", [isoSecondsFromNow(-7 * day)]],
     ["rank_tasks", "status != 'posted' AND posted_at < ?", [isoSecondsFromNow(-14 * day)]],
     ["support_answer_views", "created_at < ?", [isoSecondsFromNow(-180 * day)]],
@@ -59,12 +61,26 @@ async function cleanupExpiredRows(env) {
       [isoSecondsFromNow(-RUM_KEEP_DAYS * day).slice(0, 10)]
     ]),
     ["score_history", "created_at < ?", [isoSecondsFromNow(-SCORE_HISTORY_DAYS * day)]],
+    ["dodo_webhook_rejections", "last_at < ?", [isoSecondsFromNow(-90 * day)]],
+    ["payment_reconcile_checks", "checked_at < ?", [isoSecondsFromNow(-180 * day)]],
+    ["google_token_outcomes", "day < ?", [isoSecondsFromNow(-90 * day).slice(0, 10)]],
     ["widget_leads", "created_at < ?", [isoSecondsFromNow(-SCORE_HISTORY_DAYS * day)]],
     ["server_errors", "created_at < ?", [isoSecondsFromNow(-7 * day)]],
     ["email_sends", "created_at < ?", [isoSecondsFromNow(-SEND_LOG_KEEP_DAYS * day)]],
+    [
+      "api_webhook_events",
+      "status IN ('delivered', 'failed') AND created_at < ?",
+      [isoSecondsFromNow(-WEBHOOK_EVENT_KEEP_DAYS * day)]
+    ],
+    [
+      "api_webhook_events",
+      "created_at < ? AND webhook_id NOT IN (SELECT id FROM api_webhooks WHERE status = 'active' AND revoked_at IS NULL)",
+      [isoSecondsFromNow(-day)]
+    ],
     ["search_term_pool", "updated_at < ?", [isoSecondsFromNow(-90 * day)]],
     ["keyword_facts", "updated_at < ?", [isoSecondsFromNow(-365 * day)]],
     ["api_latency", "hour < ?", [isoSecondsFromNow(-35 * day).slice(0, 13)]],
+    ["tool_outcomes", "bucket < ?", [isoSecondsFromNow(-OUTCOME_KEEP_DAYS * day).slice(0, 16)]],
     ["callrail_daily_calls", "day < ?", [isoSecondsFromNow(-CALLRAIL_KEEP_DAYS * day).slice(0, 10)]],
     ...["clarity_pages", "clarity_channels"].map((table) => [
       table,
@@ -98,6 +114,7 @@ async function cleanupExpiredRows(env) {
 const CLEANUP_BATCH_ROWS = 2000;
 const CALLRAIL_KEEP_DAYS = 800;
 const OUTREACH_KEEP_DAYS = 365;
+const WEBHOOK_EVENT_KEEP_DAYS = 30;
 const CLEANUP_BATCHES_PER_TABLE = 5;
 
 async function deleteInBatches(

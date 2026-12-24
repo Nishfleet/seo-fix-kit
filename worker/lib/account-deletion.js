@@ -2,6 +2,7 @@ import { emailEyebrow, emailFootnote, emailHeading, emailLink, emailText } from 
 import { escapeHtml } from "../../shared/html.js";
 import { forgetApprovedQuotes } from "./customer-quotes.js";
 import { deleteOwnerBriefs } from "./content-briefs.js";
+import { deleteBingOrganicCache } from "./bing-webmaster.js";
 import { isEmailConfigured } from "../../shared/fulfillment.js";
 import { CHECKOUT_URL_TTL_HOURS } from "../routes/billing.js";
 import { recordReportBlobDeletionFailure } from "./report-data.js";
@@ -57,6 +58,7 @@ const OWNER_TABLES = [
   "agency_intake_submissions",
   "agency_intake_links",
   "agency_sender_settings",
+  "client_report_sends",
   "client_report_suppressions",
   "client_report_tokens",
   "microsoft_ads_connections",
@@ -291,6 +293,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM push_subscriptions WHERE user_email = ?`, e),
     run(`DELETE FROM user_tours WHERE user_email = ?`, e),
     run(`DELETE FROM email_change_requests WHERE user_email = ? OR new_email = ?`, e, e),
+    run(`DELETE FROM email_change_codes WHERE user_email = ? OR new_email = ?`, e, e),
     run(`DELETE FROM account_email_moves WHERE old_email = ? OR new_email = ?`, e, e),
     run(`DELETE FROM support_messages WHERE owner_email = ? OR email = ?`, e, e),
     run(`DELETE FROM referral_codes WHERE owner_email = ?`, e),
@@ -450,6 +453,7 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM fix_request_events WHERE fix_request_id IN (${unpaidFixRequests})`, e, now),
     run(`DELETE FROM fix_request_notifications WHERE fix_request_id IN (${unpaidFixRequests})`, e, now),
     run(`DELETE FROM dodo_webhook_events WHERE fix_request_id IN (${unpaidFixRequests})`, e, now),
+    run(`DELETE FROM payment_reconcile_checks WHERE fix_request_id IN (${unpaidFixRequests})`, e, now),
     run(`DELETE FROM fix_requests WHERE owner_email = ? AND ${DELETABLE_FIX_REQUEST} AND created_at <= ?`, e, now),
     run(
       `UPDATE fix_request_events SET actor_email = NULL, detail_json = NULL, reason = NULL WHERE fix_request_id IN
@@ -728,7 +732,11 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
     console.error("Deleting content briefs on account deletion failed", error?.message || "");
     return 0;
   });
-  blobs = { ...blobs, deleted: blobs.deleted + briefFiles };
+  const bingFiles = await deleteBingOrganicCache(env, ownerEmail).catch((error) => {
+    console.error("Deleting the Bing organic cache on account deletion failed", error?.message || "");
+    return 0;
+  });
+  blobs = { ...blobs, deleted: blobs.deleted + briefFiles + bingFiles };
   const kept = await env.WAITLIST_DB.prepare(
     `SELECT (SELECT COUNT(*) FROM fix_requests WHERE owner_email = ?) + (SELECT COUNT(*) FROM offer_entitlements WHERE
       owner_email = ?) AS count`

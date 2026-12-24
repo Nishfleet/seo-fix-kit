@@ -59,6 +59,20 @@ const call = async (env, path, init = {}) => {
   };
 };
 
+const codeFrom = (message) => String(message.text).match(/\b(\d{6})\b/)?.[1] || "";
+
+async function askWithCode(env, sent, token, newEmail) {
+  const post = (body) =>
+    call(env, "/api/account/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-beta-session": token },
+      body: JSON.stringify(body)
+    });
+  const first = await post({ newEmail });
+  if (first.status !== 200 || first.body?.step !== "code") return first;
+  return post({ newEmail, code: codeFrom(sent.at(-1)) });
+}
+
 const linkToken = (message) => String(message.text).match(/token=([a-f0-9]{64})/)?.[1] || "";
 
 test("changing the sign-in email moves the account, its teammates and its sealed connections", async () => {
@@ -97,17 +111,14 @@ test("changing the sign-in email moves the account, its teammates and its sealed
     updated_at: now
   });
 
-  const asked = await call(env, "/api/account/email", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-beta-session": token },
-    body: JSON.stringify({ newEmail: "New@Acme.dev" })
-  });
+  const asked = await askWithCode(env, sent, token, "New@Acme.dev");
   assert.equal(asked.status, 200, asked.text);
   assert.deepEqual(
     sent.map((m) => m.to),
-    [NEW, OLD],
-    "link to the new address, notice to the old one"
+    [OLD, NEW, OLD],
+    "a code to the current address, then the link to the new address and a notice to the old one"
   );
+  sent.shift();
   assert.equal(db.rows("SELECT owner_email FROM site_claims")[0].owner_email, OLD, "nothing moves before confirming");
 
   const link = linkToken(sent[0]);

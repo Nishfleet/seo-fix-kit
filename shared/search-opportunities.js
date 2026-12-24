@@ -426,9 +426,12 @@ export function buildSearchOpportunities(input) {
   const long = queryPageRows(input.longQueries || [], host);
   const totalImpressions = current.reduce((sum, row) => sum + row.impressions, 0);
   const small = totalImpressions < SMALL_SITE_IMPRESSIONS;
-  const { breakouts, fanOut } = breakoutQueries(current, previous, {
-    previousComplete: (input.previousQueries || []).length < SEARCH_CONSOLE_ROW_LIMIT
-  });
+  const compared = input.previousQueries != null;
+  const { breakouts, fanOut } = compared
+    ? breakoutQueries(current, previous, {
+        previousComplete: input.previousQueries.length < SEARCH_CONSOLE_ROW_LIMIT
+      })
+    : { breakouts: [], fanOut: [] };
   const inspected = (input.inspections || []).map((entry) => classifyInspection(entry.url, entry.result));
   const report = {
     status: "ready",
@@ -448,7 +451,7 @@ export function buildSearchOpportunities(input) {
     cannibalization: cannibalization(long.length ? long : current),
     comparisons: comparisonQueries(current, { brand }),
     questions: questionQueries(current, { brand }),
-    vanishedPages: vanishedPages(input.gscPages, input.gscPagesPrevious, host),
+    vanishedPages: input.gscPagesPrevious === null ? [] : vanishedPages(input.gscPages, input.gscPagesPrevious, host),
     index: {
       inspected: inspected.length,
       notIndexed: inspected.filter((entry) => !entry.indexed || entry.problems.length),

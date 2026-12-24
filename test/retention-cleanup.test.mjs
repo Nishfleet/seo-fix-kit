@@ -50,3 +50,53 @@ test("old call rows are pruned and old outreach mail loses its body and address"
     { id: "old", to_email: "", body: "" }
   ]);
 });
+
+test("webhook deliveries are kept 30 days once settled, and a removed webhook's events go after a day", async () => {
+  const db = createTestD1();
+  const now = Date.now();
+  const hook = (id, status, revokedAt = null) =>
+    db.insert("api_webhooks", {
+      id,
+      owner_email: OWNER,
+      url: `https://hooks.example/${id}`,
+      status,
+      created_at: iso(now - 90 * DAY),
+      updated_at: iso(now - 90 * DAY),
+      revoked_at: revokedAt
+    });
+  hook("live", "active");
+  hook("gone", "revoked", iso(now - 5 * DAY));
+  const event = (id, webhookId, status, ageDays) =>
+    db.insert("api_webhook_events", {
+      id,
+      webhook_id: webhookId,
+      owner_email: OWNER,
+      event_type: "audit.completed",
+      status,
+      payload_json: "{}",
+      created_at: iso(now - ageDays * DAY)
+    });
+  event("old-delivered", "live", "delivered", 31);
+  event("old-failed", "live", "failed", 31);
+  event("old-retrying", "live", "retrying", 31);
+  event("recent-delivered", "live", "delivered", 29);
+  event("gone-recent", "gone", "retrying", 2);
+  event("gone-today", "gone", "delivered", 0);
+  await cleanupExpiredRows({ WAITLIST_DB: db });
+  assert.deepEqual(
+    db.rows("SELECT id FROM api_webhook_events ORDER BY id").map((row) => row.id),
+    ["gone-today", "old-retrying", "recent-delivered"]
+  );
+});
+
+test("daily Google token refresh counts are kept 90 days", async () => {
+  const db = createTestD1();
+  const now = Date.now();
+  db.insert("google_token_outcomes", { day: iso(now - 120 * DAY).slice(0, 10), outcome: "ok", count: 5 });
+  db.insert("google_token_outcomes", { day: iso(now - 10 * DAY).slice(0, 10), outcome: "ok", count: 7 });
+  await cleanupExpiredRows({ WAITLIST_DB: db });
+  assert.deepEqual(
+    db.rows("SELECT count FROM google_token_outcomes").map((row) => row.count),
+    [7]
+  );
+});

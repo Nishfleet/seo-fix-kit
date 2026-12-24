@@ -139,22 +139,29 @@ function itemHtml(origin, item, signedIn) {
           </li>`;
 }
 
-export function roadmapHtml(origin, items, { signedIn = false } = {}) {
+const SHOWN_PER_COLUMN = 4;
+
+export function roadmapHtml(origin, items, { signedIn = false, newLook = false } = {}) {
   const columns = ROADMAP_COLUMNS.map((column) => {
     const entries = items.filter((item) => item.status === column.status);
+    const folded = newLook && entries.length > SHOWN_PER_COLUMN;
+    const itemMarkup = (item, index) => {
+      const html = itemHtml(origin, item, signedIn);
+      return folded && index >= SHOWN_PER_COLUMN ? html.replace(/^<li class="roadmap-item"[^>]*/, "$& hidden") : html;
+    };
     return `
         <section class="roadmap-column" aria-labelledby="roadmap-${column.status}">
           <h2 id="roadmap-${column.status}">${column.label}<span>${entries.length}</span></h2>
           ${
             entries.length
               ? `<ul class="roadmap-list">
-          ${entries.map((item) => itemHtml(origin, item, signedIn)).join("\n          ")}
+          ${entries.map(itemMarkup).join("\n          ")}
           </ul>`
               : `<p class="roadmap-empty">${column.empty}</p>`
           }
-        </section>`;
+        ${folded ? `<button type="button" class="roadmap-more">Show all ${entries.length}</button>` : ""}</section>`;
   }).join("");
-  return publicProductPageHtml({
+  const html = publicProductPageHtml({
     origin,
     path: "/roadmap",
     title: "Product roadmap: what we are building next",
@@ -194,6 +201,7 @@ export function roadmapHtml(origin, items, { signedIn = false } = {}) {
       .roadmap-empty { color: var(--ink-muted); font-size: 14px; margin: 0; }
       @media (max-width: 860px) { .roadmap { grid-template-columns: 1fr; } }`
   });
+  return html;
 }
 
 const htmlResponse = (html) =>
@@ -206,11 +214,13 @@ async function signedInEmail(request, env) {
   return access.ok ? access.ownerEmail : "";
 }
 
-export async function showRoadmap(request, env) {
+export async function showRoadmap(request, env, look = {}) {
   const origin = new URL(request.url).origin;
   const ownerEmail = await signedInEmail(request, env);
   const items = await roadmapItems(env, ownerEmail).catch(() => []);
-  return htmlResponse(roadmapHtml(origin, withProductRoadmap(items, env), { signedIn: Boolean(ownerEmail) }));
+  return htmlResponse(
+    roadmapHtml(origin, withProductRoadmap(items, env), { signedIn: Boolean(ownerEmail), newLook: look.newLook })
+  );
 }
 
 const redirect = (location) => new Response(null, { status: 303, headers: secureHeaders({ location }) });

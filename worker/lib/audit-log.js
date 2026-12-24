@@ -26,6 +26,7 @@ const AUDIT_ACTIONS = Object.freeze({
   "monitoring.stopped": "Weekly check turned off",
   "google.connected": "Google connected",
   "google.disconnected": "Google disconnected",
+  "google.property_linked": "Google property chosen for a site",
   "bing.connected": "Bing Webmaster Tools connected",
   "bing.disconnected": "Bing Webmaster Tools disconnected",
   "microsoft_ads.connected": "Microsoft Ads connected",
@@ -59,6 +60,9 @@ const AUDIT_ACTIONS = Object.freeze({
   "session.revoked_all": "Signed out everywhere",
   "session.access_password": "Signed in with the access password",
   "support.signed_in": "SEO Fix Kit support signed in",
+  "email_change.requested": "Sign-in email change asked for",
+  "email_change.cancelled": "Sign-in email change cancelled",
+  "email_change.completed": "Sign-in email changed",
   "issues.bulk_updated": "Problems updated in bulk",
   "comment.added": "Comment added",
   "comment.deleted": "Comment deleted",
@@ -102,6 +106,7 @@ const AUDITED_ROUTES = new Map(
     "POST /api/audit/schedules": ["monitoring.started", (json) => json?.schedule?.targetHost],
     "DELETE /api/audit/schedules/:id": ["monitoring.stopped"],
     "DELETE /api/google": ["google.disconnected"],
+    "PUT /api/google/sites": ["google.property_linked", (json) => json?.host],
     "PUT /api/bing-webmaster": ["bing.connected"],
     "DELETE /api/bing-webmaster": ["bing.disconnected"],
     "DELETE /api/microsoft-ads": ["microsoft_ads.disconnected"],
@@ -128,7 +133,13 @@ const AUDITED_ROUTES = new Map(
     "POST /api/passkeys/register": ["passkey.added", (json) => json?.passkey?.name],
     "DELETE /api/passkeys/:id": ["passkey.removed"],
     "POST /api/account/sessions/revoke": ["session.revoked"],
-    "POST /api/account/sessions/revoke-all": ["session.revoked_all"],
+    "POST /api/account/sessions/revoke-all": [
+      "session.revoked_all",
+      (json) =>
+        json?.signedOut
+          ? `${json.revoked} sessions, ${json.appsDisconnected || 0} connected apps, ${json.apiKeysRevoked || 0} API keys`
+          : `${json?.revoked || 0} other sessions`
+    ],
     "PUT /api/account/ip-allowlist": [
       "ip_allowlist.changed",
       (json) =>

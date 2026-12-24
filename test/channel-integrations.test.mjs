@@ -693,6 +693,73 @@ test("disconnecting Google and connecting again keeps search history older than 
   );
 });
 
+test("connecting a different Google account drops the automatic property picks and keeps the ones chosen by hand", async () => {
+  const { saveGoogleConnection } = await import("../worker/lib/google.js");
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db, FIX_APPLY_ENCRYPTION_KEY: KEY, ...GOOGLE_ENV };
+  const connectAs = (googleEmail) =>
+    saveGoogleConnection(env, OWNER, { refreshToken: "refresh", scope: GOOGLE_SCOPE, googleEmail });
+  await connectAs("first@gmail.example");
+  for (const [host, auto] of [
+    ["auto.example", 1],
+    ["chosen.example", 0]
+  ])
+    db.insert("google_site_links", {
+      owner_email: OWNER,
+      target_host: host,
+      gsc_site_url: `sc-domain:${host}`,
+      auto,
+      updated_at: iso(0)
+    });
+  const hosts = () =>
+    db.rows("SELECT target_host FROM google_site_links ORDER BY target_host").map((row) => row.target_host);
+  await connectAs("FIRST@gmail.example");
+  assert.deepEqual(hosts(), ["auto.example", "chosen.example"], "the same account, reconnected, keeps every pick");
+  await connectAs("second@gmail.example");
+  assert.deepEqual(hosts(), ["chosen.example"]);
+});
+
+test("when Google's revoke fails, disconnect says so and the revoke is retried until Google accepts it", async () => {
+  const { retryPendingGoogleRevokes, saveGoogleConnection } = await import("../worker/lib/google.js");
+  const db = createTestD1();
+  const session = signIn(db);
+  seed(db);
+  const env = { WAITLIST_DB: db, FIX_APPLY_ENCRYPTION_KEY: KEY, ...GOOGLE_ENV };
+  await saveGoogleConnection(env, OWNER, {
+    refreshToken: "refresh",
+    scope: GOOGLE_SCOPE,
+    googleEmail: "o@gmail.example"
+  });
+  let googleUp = false;
+  const revoked = [];
+  const google = async (url, init = {}) => {
+    if (!String(url).startsWith("https://oauth2.googleapis.com/revoke")) return reply({});
+    if (!googleUp) return new Response("unavailable", { status: 503 });
+    revoked.push(String(init.body));
+    return reply({});
+  };
+  const response = await withFetch(google, () =>
+    call(db, "/api/google", { session, method: "DELETE", env: GOOGLE_ENV })
+  );
+  assert.deepEqual(await response.json(), { ok: true, revokedAtGoogle: false, revokeRetrying: true });
+  assert.equal(db.rows("SELECT * FROM google_connections").length, 0);
+  const [pending] = db.rows("SELECT * FROM google_pending_revokes");
+  assert.ok(pending, "the token is kept, sealed, only to revoke it later");
+  assert.doesNotMatch(pending.token_enc, /refresh/);
+
+  const later = new Date(Date.now() + 2 * 60 * 60 * 1000);
+  await withFetch(google, () => retryPendingGoogleRevokes(env, later));
+  assert.equal(
+    db.rows("SELECT attempts FROM google_pending_revokes")[0].attempts,
+    1,
+    "Google still down: try again later"
+  );
+  googleUp = true;
+  await withFetch(google, () => retryPendingGoogleRevokes(env, new Date(later.getTime() + 3 * 60 * 60 * 1000)));
+  assert.deepEqual(revoked, ["token=refresh"]);
+  assert.equal(db.rows("SELECT * FROM google_pending_revokes").length, 0);
+});
+
 test("an account with 60 GA4 properties over two pages can link property 40, and it is auto-matched", async () => {
   const { siteLinkFor, saveGoogleConnection } = await import("../worker/lib/google.js");
   const db = createTestD1();

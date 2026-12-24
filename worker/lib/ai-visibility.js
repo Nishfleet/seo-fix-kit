@@ -95,6 +95,7 @@ import { siteMarket } from "./site-market.js";
 import { askMarket, sameMarket } from "../../shared/ai-visibility-market.js";
 import { autoTrackFollowUps, saveFollowUps } from "./ai-follow-ups.js";
 import { safeFetch } from "../../shared/url-safety.js";
+import { founderOwnersSql, trustedAccessMode } from "./founder-access.js";
 import { nextMonthStart, nextUtcMidnight } from "../../shared/spend-budget.js";
 
 const AI_VISIBILITY_OFFERS = Object.freeze({ proof_monitoring: 3, agency_workspace: 25 });
@@ -117,7 +118,10 @@ const OFFER_LIST = Object.keys(AI_VISIBILITY_OFFERS)
 const ownedBy = (alias, ownerEmail) => (ownerEmail ? ` AND ${alias}.owner_email = ?` : "");
 const ownerBinds = (ownerEmail) => (ownerEmail ? [ownerEmail] : []);
 
-const PLAN_SQL = (site) => `(${site}.access_mode = 'founder-override' OR EXISTS (
+const PLAN_SQL = (
+  site,
+  founders
+) => `((${site}.access_mode = 'founder-override' AND ${site}.owner_email IN ${founders}) OR EXISTS (
   SELECT 1 FROM offer_entitlements e
   WHERE e.owner_email = ${site}.owner_email AND e.offer_key IN (${OFFER_LIST})
     AND e.status = 'active' AND e.revoked_at IS NULL))`;
@@ -241,7 +245,8 @@ const codingItem = (plan, promptIndex) =>
   Boolean(plan?.codingAgent) && promptIndex >= Number(plan.codingAgent.from ?? Infinity);
 
 async function withinSiteLimit(env, row) {
-  const { siteLimit } = await aiVisibilityPlan(env, { ownerEmail: row.owner_email, accessMode: row.access_mode });
+  const accessMode = await trustedAccessMode(env, row.owner_email, row.access_mode);
+  const { siteLimit } = await aiVisibilityPlan(env, { ownerEmail: row.owner_email, accessMode });
   const ahead = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS n FROM ai_visibility_sites WHERE owner_email = ? AND (created_at < ? OR (created_at = ? AND
       id < ?))`
@@ -298,9 +303,10 @@ function answerCosts(env) {
 
 async function startDueRuns(env, engines, now, fetcher, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
+  const founders = await founderOwnersSql(env, "ai_visibility_sites");
   const due = await db
     .prepare(
-      `SELECT * FROM ai_visibility_sites s WHERE s.status = 'active' AND s.next_run_at <= ? AND ${PLAN_SQL("s")} AND
+      `SELECT * FROM ai_visibility_sites s WHERE s.status = 'active' AND s.next_run_at <= ? AND ${PLAN_SQL("s", founders)} AND
         NOT EXISTS (SELECT 1 FROM ai_visibility_runs r WHERE r.site_id = s.id AND r.status = 'running')${ownedBy("s", ownerEmail)} ORDER BY
         s.next_run_at ASC LIMIT ?`
     )
@@ -329,7 +335,11 @@ async function startDueRuns(env, engines, now, fetcher, tick, ownerEmail = "") {
       .bind(next, prompts.length ? id : row.last_run_id, now, row.id, row.next_run_at)
       .run();
     if (!moved.meta.changes || !prompts.length) continue;
-    const tier = await paidPlanKey(env, row.owner_email, row.access_mode);
+    const tier = await paidPlanKey(
+      env,
+      row.owner_email,
+      await trustedAccessMode(env, row.owner_email, row.access_mode)
+    );
     const siteEngines = enginesForSite(engines, site.engines);
     const items = buildRunItems({
       prompts: prompts.length,
@@ -381,10 +391,11 @@ async function startDueRuns(env, engines, now, fetcher, tick, ownerEmail = "") {
 
 async function startDailyRuns(env, engines, now, tick, ownerEmail = "") {
   const db = env.WAITLIST_DB;
+  const founders = await founderOwnersSql(env, "ai_visibility_sites");
   const due = await db
     .prepare(
       `SELECT * FROM ai_visibility_sites s WHERE s.status = 'active' AND s.daily_top > 0 AND (s.daily_next_at IS NULL OR
-        s.daily_next_at <= ?) AND s.next_run_at > ? AND ${PLAN_SQL("s")} AND NOT EXISTS (SELECT 1 FROM
+        s.daily_next_at <= ?) AND s.next_run_at > ? AND ${PLAN_SQL("s", founders)} AND NOT EXISTS (SELECT 1 FROM
         ai_visibility_runs r WHERE r.site_id = s.id AND (r.status = 'running' OR (r.kind = 'full' AND r.started_at > ?)))${ownedBy("s", ownerEmail)}
         ORDER BY s.daily_next_at ASC LIMIT ?`
     )
@@ -409,7 +420,11 @@ async function startDailyRuns(env, engines, now, tick, ownerEmail = "") {
       .bind(addDays(now, 1), now, row.id, row.daily_next_at ?? null)
       .run();
     if (!moved.meta.changes || !(await withinSiteLimit(env, row))) continue;
-    const tier = await paidPlanKey(env, row.owner_email, row.access_mode);
+    const tier = await paidPlanKey(
+      env,
+      row.owner_email,
+      await trustedAccessMode(env, row.owner_email, row.access_mode)
+    );
     const all = sitePrompts(site);
     const prompts = all.prompts.slice(0, dailyTopFor(site.dailyTop, tier, all.prompts.length));
     const areas = all.areas ? all.areas.slice(0, prompts.length) : null;
@@ -508,7 +523,7 @@ async function queueAnswer(env, run, plan, index, fetcher, now) {
   const { prompt, promptIndex, engine } = planItem(plan, index);
   if (!scrapedEngine(env, engine.key)) return false;
   const variant = plan.variants?.[promptIndex] || { persona: "", place: "" };
-  const allowance = await monthlyAllowance(env, run.owner_email, plan.tier || "");
+  const allowance = await monthlyAllowance(env, run.owner_email, plan.tier || "", Date.parse(now));
   if (!(await allowance.take(QUEUED_ANSWER_COST_USD))) return false;
   try {
     const taskId = await postAnswerTask(
@@ -528,7 +543,7 @@ async function queueAnswer(env, run, plan, index, fetcher, now) {
     allowance.refund(QUEUED_ANSWER_COST_USD);
     return false;
   } finally {
-    await recordSpend(env, run.owner_email, "dataforseo-ai-answers", allowance);
+    await recordSpend(env, run.owner_email, "dataforseo-ai-answers", allowance, Date.parse(now));
   }
 }
 
@@ -667,6 +682,7 @@ async function sampleRuns(env, fetcher, now, tick, ownerEmail = "") {
   const stopAt = Math.min(Date.now() + SAMPLE_WINDOW_MS, tick.deadline);
   let budget = SAMPLES_PER_TICK;
   let sampled = 0;
+  const founders = await founderOwnersSql(env, "ai_visibility_sites");
   while (budget > 0 && Date.now() < stopAt) {
     const paused = await scheduledAiPause(env, now);
     if (paused) {
@@ -676,7 +692,7 @@ async function sampleRuns(env, fetcher, now, tick, ownerEmail = "") {
     const runs = await db
       .prepare(
         `SELECT r.* FROM ai_visibility_runs r JOIN ai_visibility_sites s ON s.id = r.site_id WHERE r.status = 'running'
-          AND r.cursor < r.total AND ${PLAN_SQL("s")}${ownedBy("r", ownerEmail)} ORDER BY r.started_at ASC LIMIT 4`
+          AND r.cursor < r.total AND ${PLAN_SQL("s", founders)}${ownedBy("r", ownerEmail)} ORDER BY r.started_at ASC LIMIT 4`
       )
       .bind(...ownerBinds(ownerEmail))
       .all();

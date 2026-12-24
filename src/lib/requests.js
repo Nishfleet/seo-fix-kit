@@ -336,6 +336,27 @@ export async function requestFixQuote(reportId, selectedRepair) {
   }
 }
 
+const PAYMENT_CHECK_GAP_MS = 15_000;
+const paymentCheckedAt = new Map();
+
+/** @param {string} reportId the report whose Fix Pack checkout the customer came back from; the server asks Dodo, at most once per 15 seconds a report
+ * @returns {Promise<boolean>} true once Dodo confirms the payment and the order is unlocked
+ */
+export async function checkFixPackPayment(reportId) {
+  const now = Date.now();
+  if (now - (paymentCheckedAt.get(reportId) || 0) < PAYMENT_CHECK_GAP_MS) return false;
+  paymentCheckedAt.set(reportId, now);
+  try {
+    const { response, payload } = await apiRequest("/api/beta/fix-request/check-payment", {
+      method: "POST",
+      body: { reportId }
+    });
+    return response.ok && payload?.paid === true;
+  } catch {
+    return false;
+  }
+}
+
 export const patchRepairProposalApproval = async (reportId, proposalId, body) =>
   sendOrFail(`/api/reports/${enc(reportId)}/repair-proposals/${enc(proposalId)}`, {
     method: "PATCH",
@@ -351,8 +372,13 @@ export const deleteOwnAccount = async (confirmEmail) =>
     "Your account could not be deleted. Try again, or email support@seofixkit.com."
   );
 
-export const requestEmailChange = async (newEmail) =>
-  send("POST", "/api/account/email", { newEmail }, "The confirmation email didn’t send. Try again.");
+export const requestEmailChange = async ({ newEmail, code = "" }) =>
+  send(
+    "POST",
+    "/api/account/email",
+    code ? { newEmail, code } : { newEmail },
+    "The confirmation email didn’t send. Try again."
+  );
 
 export const fetchAuditLog = async (before = "") =>
   apiFetch(`/api/account/audit-log${before ? `?before=${encodeURIComponent(before)}` : ""}`, {
@@ -379,11 +405,11 @@ export const removePasskey = async (id) =>
 export const revokeSession = async (id) =>
   send("POST", "/api/account/sessions/revoke", { id }, "That device wasn’t signed out. Try again.");
 
-export const revokeAllSessions = async (includeThisDevice) =>
+export const revokeAllSessions = async ({ includeThisDevice, keepApiKeys = false }) =>
   send(
     "POST",
     "/api/account/sessions/revoke-all",
-    { includeThisDevice },
+    { includeThisDevice, keepApiKeys },
     "We couldn’t sign out your devices. Try again."
   );
 

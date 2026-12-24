@@ -2,13 +2,18 @@ import { escapeHtml } from "../../shared/html.js";
 import { PROMPT_LIBRARY } from "../../shared/mcp-prompts.js";
 import { publicProductPageHtml } from "./pages.js";
 
-export function aiPromptsHtml(origin) {
+const promptItem = (example, newLook) =>
+  newLook
+    ? `<li><span>${escapeHtml(example)}</span><button type="button" class="prompt-copy" aria-label="Copy: ${escapeHtml(example)}">Copy</button></li>`
+    : `<li>${escapeHtml(example)}</li>`;
+
+export function aiPromptsHtml(origin, { newLook = false } = {}) {
   const sections = PROMPT_LIBRARY.map(
     (prompt) => `
       <section class="band" id="${prompt.name}">
         <h2>${escapeHtml(prompt.title)}</h2>
         <p>${escapeHtml(prompt.description)} In clients that list MCP prompts, pick <code>${prompt.name}</code>.</p>
-        <ul class="check-list">${prompt.examples.map((example) => `<li>${escapeHtml(example)}</li>`).join("")}</ul>
+        <ul class="check-list${newLook ? " prompt-list" : ""}">${prompt.examples.map((example) => promptItem(example, newLook)).join("")}</ul>
       </section>`
   ).join("");
   return publicProductPageHtml({

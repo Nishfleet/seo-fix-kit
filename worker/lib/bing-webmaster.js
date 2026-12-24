@@ -49,8 +49,7 @@ export async function bingGet(method, params, apiKey) {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const message = cleanText(payload?.Message || payload?.message || "", 200);
-    const invalidKey =
-      response.status === 401 || response.status === 403 || /api ?key|not authori[sz]ed|unauthori[sz]ed/i.test(message);
+    const invalidKey = response.status === 401 || response.status === 403 || /\bInvalidApiKey\b/.test(message);
     throw new BingApiError(
       invalidKey
         ? "Bing Webmaster Tools rejected the saved API key. Paste a new one on the Sites page."
@@ -172,6 +171,7 @@ export async function saveBingConnection(env, ownerEmail, apiKey) {
 }
 
 export async function deleteBingConnection(env, ownerEmail) {
+  await deleteBingOrganicCache(env, ownerEmail);
   await env.WAITLIST_DB.batch([
     env.WAITLIST_DB.prepare(`DELETE FROM bing_search_history WHERE owner_email = ?`).bind(ownerEmail),
     env.WAITLIST_DB.prepare(`DELETE FROM bing_webmaster_connections WHERE owner_email = ?`).bind(ownerEmail)
@@ -180,7 +180,8 @@ export async function deleteBingConnection(env, ownerEmail) {
 
 export async function markNeedsNewKey(env, ownerEmail, message) {
   await env.WAITLIST_DB.prepare(
-    `UPDATE bing_webmaster_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?`
+    `UPDATE bing_webmaster_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?
+      AND status = 'active'`
   )
     .bind(cleanText(message, 240), new Date().toISOString(), ownerEmail)
     .run();
@@ -300,10 +301,49 @@ export async function submitUrlsToBing(env, ownerEmail, accessMode, host, urlLis
 const BING_ORGANIC_CACHE_MS = 6 * 60 * 60 * 1000;
 const BING_HISTORY_TABLE = { table: "bing_search_history" };
 
-async function bingOrganicCacheKey(ownerEmail, siteUrl) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${ownerEmail}|${siteUrl}`));
-  const hex = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  return `bing-organic/${hex}.json`;
+const BING_ORGANIC_PREFIX = "bing-organic/";
+const BING_ORGANIC_KEEP_MS = 2 * 24 * 60 * 60 * 1000;
+const BING_ORGANIC_PRUNE_PAGES = 5;
+
+async function sha256HexOf(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function bingOrganicOwnerPrefix(ownerEmail) {
+  return `${BING_ORGANIC_PREFIX}${await sha256HexOf(`owner|${ownerEmail}`)}/`;
+}
+
+export async function bingOrganicCacheKey(ownerEmail, siteUrl) {
+  return `${await bingOrganicOwnerPrefix(ownerEmail)}${await sha256HexOf(`${ownerEmail}|${siteUrl}`)}.json`;
+}
+
+async function deleteListed(env, prefix, keep = () => false, maxPages = Infinity) {
+  if (!env.REPORTS?.list) return 0;
+  let cursor;
+  let deleted = 0;
+  for (let page = 0; page < maxPages; page += 1) {
+    const listed = await env.REPORTS.list({ prefix, cursor });
+    const keys = (listed.objects || []).filter((object) => !keep(object)).map((object) => object.key);
+    if (keys.length) await env.REPORTS.delete(keys);
+    deleted += keys.length;
+    if (!listed.truncated) break;
+    cursor = listed.cursor;
+  }
+  return deleted;
+}
+
+export async function deleteBingOrganicCache(env, ownerEmail) {
+  return deleteListed(env, await bingOrganicOwnerPrefix(ownerEmail));
+}
+
+export async function pruneBingOrganicCache(env, now = Date.now()) {
+  return deleteListed(
+    env,
+    BING_ORGANIC_PREFIX,
+    (object) => now - new Date(object.uploaded).getTime() < BING_ORGANIC_KEEP_MS,
+    BING_ORGANIC_PRUNE_PAGES
+  );
 }
 
 async function readBingOrganicCache(env, key, now) {

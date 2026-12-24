@@ -34,17 +34,24 @@ import { adminAccessStatus, adminDeniedJson, createBetaSession, isFounderEmail, 
 import { recordWorkspaceEvent } from "../lib/audit-log.js";
 import { supportSignInMessage } from "../lib/account-emails.js";
 import { fixPackPriceCheck } from "../lib/plan-pricing.js";
+import { keptFixPackSql } from "../lib/paid-features.js";
+import { searchSyncBehind } from "../lib/traffic-alerts.js";
+import { googleTokenOutcomes, sealingKeyMatches } from "../lib/google.js";
+import { googleConfigured } from "../lib/google-config.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
 import { countRows } from "../lib/db.js";
 import { latencyOverBudget, speedDigestLines } from "../lib/performance.js";
+import { toolOutcomeAlerts, toolOutcomeSummary } from "../lib/tool-outcomes.js";
 import { summarizeAccessEvents } from "../lib/access-events.js";
 import { PRESERVED_FIX_REQUEST_STATUSES, hydrateReportRow, preserveFixRequestReports } from "../lib/report-data.js";
 import { repairProposalSummaryForFixRequest } from "../lib/repair-proposal-summary.js";
 import { fixRequestResponse } from "../lib/serializers.js";
 import { pushAlertTargets, sendPushAlert } from "../lib/push-alerts.js";
 import { opsTokenValid, reliabilityAlerts, reliabilityDigest, scheduledJobsSummary } from "../lib/reliability.js";
+import { paymentReconcileAlerts, paymentReconcileSnapshot } from "../lib/payment-reconcile.js";
 import { DEFAULT_INVITE_TTL_DAYS, randomInviteCode } from "./access.js";
 import { summarizeIssuePatterns } from "./reports.js";
+import { syncAlertEpisodes } from "../lib/ops-alerts.js";
 import {
   FIX_PACK_OFFER,
   dodoConfigMissing,
@@ -776,8 +783,7 @@ async function buildOpsSnapshot(env, options = {}) {
   );
   const weekAgo = isoSecondsFromNow(-7 * 24 * 60 * 60);
   const testAnd = fixWhere ? `${fixWhere} AND ` : "";
-  const keptWhere = `delivered_at IS NOT NULL AND ${testAnd}payment_amount > 0 AND refunded_at IS NULL AND
-    (dispute_event IS NULL OR dispute_event IN ('dispute.won', 'dispute.cancelled', 'dispute.expired'))`;
+  const keptWhere = keptFixPackSql({ includeTest: Boolean(options.includeTest) });
   const [
     signIns,
     auditsCompleted,
@@ -830,7 +836,12 @@ async function buildOpsSnapshot(env, options = {}) {
     health: await accountHealth(env),
     cancelReasons: await cancelReasonCounts(env, new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()),
     aiEngines: await aiEngineHealth(env, new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
-    support: await supportStats(env)
+    support: await supportStats(env),
+    freeTools: await toolOutcomeSummary(env),
+    paymentReconcile: await paymentReconcileSnapshot(env).catch((error) => {
+      console.error("Payment reconcile snapshot failed", error);
+      return null;
+    })
   };
 }
 
@@ -936,13 +947,30 @@ async function fixPackPriceAlerts(env, { now = new Date(), fetchImpl, cache } = 
 }
 
 const EARLY_BIRD_REMINDER_DAYS = 3;
+async function googleTokenAlerts(env) {
+  if (!googleConfigured(env)) return [];
+  const alerts = [];
+  const outcomes = await googleTokenOutcomes(env);
+  if (outcomes.invalid_client) {
+    alerts.push({
+      key: "google-invalid-client",
+      line: `Google refused our OAuth client ${outcomes.invalid_client} time(s) today (invalid_client), so customers' Google data isn't loading. Check GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET.`
+    });
+  }
+  if (outcomes.unreadable && !(await sealingKeyMatches(env))) {
+    alerts.push({
+      key: "google-token-key",
+      line: "Saved Google, Bing and other connection keys can't be opened with the current GOOGLE_TOKEN_KEY. Connections are not being marked broken; put back the previous key."
+    });
+  }
+  return alerts;
+}
 
 async function sendUrgentOpsAlerts(env) {
   const adminEmail = adminNotificationEmail(env);
   const emailReady = Boolean(adminEmail && isEmailConfigured(env));
   if (!emailReady && !pushAlertTargets(env).length) return;
   const now = new Date().toISOString();
-  const today = now.slice(0, 10);
   const [
     webhookErrors24h,
     notificationErrors,
@@ -1024,49 +1052,32 @@ async function sendUrgentOpsAlerts(env) {
     });
   }
   conditions.push(...(await fixPackPriceAlerts(env)));
+  const searchBehind = await searchSyncBehind(env).catch(() => 0);
+  if (searchBehind > 0) {
+    conditions.push({
+      key: "search-sync-behind",
+      line: `${searchBehind} Search Console site(s) missed their daily traffic check. The sync is behind; raise SITES_PER_TICK or move it to the queue.`
+    });
+  }
+  conditions.push(...(await googleTokenAlerts(env).catch(() => [])));
   const slowApi = await latencyOverBudget(env);
   if (slowApi) conditions.push({ key: "latency-budget", line: slowApi });
+  conditions.push(...(await toolOutcomeAlerts(env)));
   conditions.push(
     ...(await reliabilityAlerts(env).catch((error) => {
       console.error("Reliability alerts failed", error);
       return [];
+    })),
+    ...(await paymentReconcileAlerts(env).catch((error) => {
+      console.error("Payment reconcile alerts failed", error);
+      return [];
     }))
   );
 
-  for (const condition of conditions) {
-    const alertKey = `alert:${condition.key}:${today}`;
-    const inserted = await env.WAITLIST_DB.prepare(
-      `INSERT INTO ops_digest_runs (digest_key, status, summary_json, sent_at, error, created_at, updated_at)
-        VALUES (?, 'running', '', '', '', ?, ?)
-        ON CONFLICT(digest_key) DO UPDATE SET status = 'running', error = '', updated_at = excluded.updated_at
-        WHERE ops_digest_runs.status = 'error'`
-    )
-      .bind(alertKey, now, now)
-      .run();
-    if (inserted?.meta?.changes === 0) continue;
-    try {
-      const result = await deliverOpsAlert(env, condition.line);
-      if (!result.delivered) {
-        await env.WAITLIST_DB.prepare(
-          `UPDATE ops_digest_runs SET status = 'error', error = ?, updated_at = ? WHERE digest_key = ?`
-        )
-          .bind(undeliveredReason(result), new Date().toISOString(), alertKey)
-          .run();
-        continue;
-      }
-      await env.WAITLIST_DB.prepare(
-        `UPDATE ops_digest_runs SET status = 'sent', sent_at = ?, updated_at = ? WHERE digest_key = ?`
-      )
-        .bind(new Date().toISOString(), new Date().toISOString(), alertKey)
-        .run();
-    } catch (error) {
-      await env.WAITLIST_DB.prepare(
-        `UPDATE ops_digest_runs SET status = 'error', error = ?, updated_at = ? WHERE digest_key = ?`
-      )
-        .bind(String(error?.message || "Alert failed.").slice(0, 1000), new Date().toISOString(), alertKey)
-        .run();
-    }
-  }
+  await syncAlertEpisodes(env, conditions, async (line) => {
+    const result = await deliverOpsAlert(env, line);
+    return { delivered: result.delivered, error: result.delivered ? "" : undeliveredReason(result) };
+  });
 }
 
 async function sendDailyOpsDigest(env) {

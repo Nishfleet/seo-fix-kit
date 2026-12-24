@@ -94,6 +94,7 @@ import { pushGhlSummaryForHost } from "../lib/gohighlevel.js";
 import { filterVisible } from "../lib/team-sites.js";
 import { logServerError, runIsolatedSteps } from "../lib/server-errors.js";
 import { selfAwareFetch } from "../lib/self-fetch.js";
+import { hasFounderAccess, trustedAccessMode } from "../lib/founder-access.js";
 
 const scalarInput = z.union([z.string(), z.number()]).nullish();
 const listInput = z.union([z.string(), z.array(z.unknown())]).nullish();
@@ -848,7 +849,7 @@ export const SCHEDULE_PLAN_PAUSED =
   "Paused: this site is over your plan's weekly check limit. Upgrade or turn off weekly checks on another site.";
 
 async function scheduleWithinPlan(env, schedule) {
-  if (schedule.access_mode === "founder-override") return true;
+  if (await hasFounderAccess(env, schedule.owner_email, schedule.access_mode)) return true;
   const monitoring = await monitoringAccessForOwner(env, schedule.owner_email);
   const ahead = await env.WAITLIST_DB.prepare(
     `SELECT COUNT(*) AS count FROM audit_schedules WHERE owner_email = ? AND status = 'active' AND
@@ -874,7 +875,7 @@ async function runAuditSchedule(env, schedule, { tick = null } = {}) {
     ownerEmail: schedule.owner_email,
     sessionHash: schedule.owner_session_hash || "",
     inviteId: schedule.owner_invite_id || "",
-    accessMode: schedule.access_mode || "schedule"
+    accessMode: await trustedAccessMode(env, schedule.owner_email, schedule.access_mode || "schedule")
   };
 
   const lastRules = await env.WAITLIST_DB.prepare(
@@ -1701,10 +1702,16 @@ async function getAuditJob(request, env) {
   });
 }
 
-function workerAuditEngine(env) {
+function workerAuditEngine(env, signal) {
   return createAuditEngine({
-    launchBrowser: async () =>
-      timedBrowser(env, await (await import("@cloudflare/puppeteer")).default.launch(env.BROWSER)),
+    launchBrowser: async () => {
+      signal?.throwIfAborted();
+      const browser = timedBrowser(env, await (await import("@cloudflare/puppeteer")).default.launch(env.BROWSER));
+      const close = () => browser.close().catch(() => {});
+      if (signal?.aborted) await close();
+      else signal?.addEventListener("abort", close, { once: true });
+      return browser;
+    },
     fetchImpl: selfAwareFetch(env),
     pagespeedApiKey: env.GOOGLE_PAGESPEED_API_KEY || env.PAGESPEED_API_KEY || "",
     pagespeedDisabled: env.SEOFIXKIT_PAGESPEED_DISABLED === "1",
@@ -1715,7 +1722,8 @@ function workerAuditEngine(env) {
 }
 
 async function auditUrl(inputUrl, env, options = {}) {
-  return workerAuditEngine(env).auditUrl(inputUrl, options);
+  const { signal, ...rest } = options;
+  return workerAuditEngine(env, signal).auditUrl(inputUrl, rest);
 }
 
 async function auditQuotaStatus(request, env, access, targetUrl, { lite = false } = {}) {

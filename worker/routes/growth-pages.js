@@ -5,6 +5,7 @@ import { INTEGRATIONS, INTEGRATION_CATEGORIES, integrationAsServed } from "../..
 import { readyIntegrations } from "../lib/integration-ready.js";
 import { TEMPLATES, TEMPLATE_TYPES } from "../../shared/templates.js";
 import { fitTitle, publicProductPageHtml } from "./pages.js";
+import { filterBoxHtml, rowListHtml } from "../lib/new-look.js";
 
 const esc = escapeHtml;
 
@@ -68,16 +69,37 @@ const matters = (term) => {
 
 const list = (items) => items.map((item) => `<li>${esc(item)}</li>`).join("");
 
+const integrationRows = (origin, items) =>
+  rowListHtml(
+    items.map((item) => ({
+      href: `${origin}/integrations/${item.slug}`,
+      name: item.name,
+      line: item.summary,
+      label:
+        item.status === "soon"
+          ? item.soonLabel === "Switching on soon"
+            ? "Coming soon"
+            : item.soonLabel || "Coming soon"
+          : ""
+    }))
+  );
+
 const servedIntegrations = (env) => {
   const ready = readyIntegrations(env);
   return INTEGRATIONS.map((item) => integrationAsServed(item, ready));
 };
 
-export function integrationsIndexHtml(origin, env = {}) {
+export function integrationsIndexHtml(origin, env = {}, { newLook = false } = {}) {
   const integrations = servedIntegrations(env);
   const live = integrations.filter((item) => item.status === "live").length;
-  const sections = INTEGRATION_CATEGORIES.map((category) => {
+  const sections = INTEGRATION_CATEGORIES.map((category, index) => {
     const items = integrations.filter((item) => item.category === category.id);
+    if (newLook)
+      return `
+      <section class="growth-section" aria-labelledby="int-${category.id}" data-filter-group id="group-${index + 1}">
+        <h2 id="int-${category.id}">${esc(category.label)}</h2>
+        ${integrationRows(origin, items)}
+      </section>`;
     return `
       <section class="growth-section" aria-labelledby="int-${category.id}">
         <h2 id="int-${category.id}">${esc(category.label)}</h2>
@@ -105,7 +127,14 @@ export function integrationsIndexHtml(origin, env = {}) {
     eyebrow: "Integrations",
     heading: "Integrations for the tools you already use.",
     lead: "Bring in your own search data to rank fixes by traffic, ship fixes straight to your site, and send problems to the place your team already works.",
-    body: sections,
+    withHeroActions: newLook,
+    body: newLook
+      ? `
+      <div class="list-tools">${filterBoxHtml("Find a tool you use")}<div class="group-chips" role="group" aria-label="Show a group"><button type="button" data-target="" aria-pressed="true">All</button>${INTEGRATION_CATEGORIES.map(
+        (category, index) =>
+          `<button type="button" data-target="group-${index + 1}" aria-pressed="false">${esc(category.label)}</button>`
+      ).join("")}</div></div>${sections}`
+      : sections,
     structuredData: [
       itemListLd(
         origin,
@@ -131,7 +160,7 @@ export function integrationsIndexHtml(origin, env = {}) {
   });
 }
 
-export function integrationHtml(origin, slug, env = {}) {
+export function integrationHtml(origin, slug, env = {}, { newLook = false } = {}) {
   const integrations = servedIntegrations(env);
   const item = integrations.find((entry) => entry.slug === slug);
   if (!item) return null;
@@ -150,10 +179,10 @@ export function integrationHtml(origin, slug, env = {}) {
     heading: `SEO Fix Kit + ${item.name}`,
     lead: `The ${item.name} integration ${item.status === "soon" ? "will let" : "lets"} you ${lowerFirst(item.summary)}`,
     breadcrumbs: crumbs(origin, trail),
+    withHeroActions: newLook,
     body: `
       <section class="growth-section">
         <h2>What the ${esc(item.name)} integration does</h2>
-        <p>${esc(`What the ${item.name} integration ${item.status === "soon" ? "will do once it switches on" : "does"}:`)}</p>
         <ul class="check-list">${list(item.does)}</ul>
         ${item.plan ? `<p class="growth-note">${esc(item.plan)}</p>` : ""}
       </section>
@@ -167,18 +196,22 @@ export function integrationHtml(origin, slug, env = {}) {
         siblings.length
           ? `<section class="growth-section">
         <h2>More ${esc(category.label.toLowerCase())}</h2>
-        <div class="growth-grid">${siblings
-          .map((entry) =>
-            card(
-              origin,
-              `/integrations/${entry.slug}`,
-              entry.name,
-              entry.summary,
-              entry.status === "soon" ? entry.soonLabel || "Coming soon" : "",
-              " soon"
-            )
-          )
-          .join("")}</div>
+        ${
+          newLook
+            ? integrationRows(origin, siblings)
+            : `<div class="growth-grid">${siblings
+                .map((entry) =>
+                  card(
+                    origin,
+                    `/integrations/${entry.slug}`,
+                    entry.name,
+                    entry.summary,
+                    entry.status === "soon" ? entry.soonLabel || "Coming soon" : "",
+                    " soon"
+                  )
+                )
+                .join("")}</div>`
+        }
         <p class="growth-note"><a href="${origin}/integrations">All integrations</a></p>
       </section>`
           : ""
@@ -192,15 +225,17 @@ const firstSentence = (text) => String(text).split(/(?<=[.!?])\s+/)[0];
 
 const glossaryLink = (origin, entry) => `<a href="${origin}/glossary/${entry.slug}">${esc(entry.term)}</a>`;
 
-export function glossaryIndexHtml(origin) {
+export function glossaryIndexHtml(origin, { newLook = false } = {}) {
+  const group = newLook ? " data-filter-group" : "";
+  const item = newLook ? " data-filter-item" : "";
   const sections = GLOSSARY_CATEGORIES.map((category) => {
     const terms = GLOSSARY.filter((entry) => entry.category === category.id).sort((a, b) =>
       a.term.localeCompare(b.term)
     );
     return `
-      <section class="growth-section" aria-labelledby="g-${category.id}">
+      <section class="growth-section" aria-labelledby="g-${category.id}"${group}>
         <h2 id="g-${category.id}">${esc(category.label)}</h2>
-        <ul class="growth-terms">${terms.map((entry) => `<li>${glossaryLink(origin, entry)}<span>${esc(firstSentence(entry.definition))}</span></li>`).join("")}</ul>
+        <ul class="growth-terms">${terms.map((entry) => `<li${item}>${glossaryLink(origin, entry)}<span>${esc(firstSentence(entry.definition))}</span></li>`).join("")}</ul>
       </section>`;
   }).join("");
   return publicProductPageHtml({
@@ -211,7 +246,10 @@ export function glossaryIndexHtml(origin) {
     eyebrow: "Glossary",
     heading: "SEO terms, explained plainly.",
     lead: `${GLOSSARY.length} terms from technical SEO and AI search. Each one says what it is, why it matters and how to check or fix it.`,
-    body: sections,
+    body: newLook
+      ? `
+      ${filterBoxHtml("Find a term")}${sections}`
+      : sections,
     structuredData: [
       {
         "@context": "https://schema.org",
@@ -260,7 +298,7 @@ export function glossaryTermHtml(origin, slug) {
     body: `
       <section class="growth-section">
         <h2>Why ${esc(lowerFirst(shortTerm(entry.term)))} ${matters(entry.term)}</h2>
-        <p>${esc(`${shortTerm(entry.term)} ${matters(entry.term)} because ${lowerFirst(entry.why)}`)}</p>
+        <p>${esc(entry.why)}</p>
       </section>
       <section class="growth-section">
         <h2>How to get ${esc(lowerFirst(shortTerm(entry.term)))} right</h2>
@@ -333,7 +371,44 @@ export function templatesIndexHtml(origin) {
 
 export const templateDownloadPath = (item) => `/templates/${item.slug}/${item.filename}`;
 
-export function templateHtml(origin, slug) {
+const CSV_PREVIEW_ROWS = 13;
+
+const csvCells = (line) =>
+  [...line.matchAll(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)].map((match) =>
+    match[1].replace(/^"|"$/g, "").replace(/""/g, '"')
+  );
+
+const csvPreview = (content) => {
+  const text = content.replace(/^\n/, "");
+  if (!/,/.test(text.split("\n")[0])) return "";
+  const lines = text.trim().split("\n");
+  const rows = lines.slice(0, CSV_PREVIEW_ROWS).map(csvCells);
+  if (!rows.every((row) => row.length === rows[0].length)) return "";
+  const blank = rows[0].map((cell, index) => rows.slice(1).every((row) => !row[index]?.trim()));
+  const names = rows[0].filter((cell, index) => blank[index]).map((cell) => cell.trim());
+  const trim = names.length && names.length < rows[0].length;
+  const kept = (row) => (trim ? row.filter((cell, index) => !blank[index]) : row);
+  const total = lines.length - 1;
+  const notes = [
+    total > rows.length - 1 ? `First ${rows.length - 1} of ${total} rows. The download has all of them.` : "",
+    trim ? `Blank columns to fill in: ${names.join(", ")}.` : ""
+  ].filter(Boolean);
+  const head = kept(rows[0])
+    .map((cell) => `<th scope="col">${esc(cell)}</th>`)
+    .join("");
+  const body = rows
+    .slice(1)
+    .map(
+      (row) =>
+        `<tr>${kept(row)
+          .map((cell) => `<td>${esc(cell)}</td>`)
+          .join("")}</tr>`
+    )
+    .join("");
+  return `<div class="table-scroll csv-wrap"><table class="csv-table" data-trimmed="1"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${notes.length ? `<p class="csv-note">${notes.join(" ")}</p>` : ""}`;
+};
+
+export function templateHtml(origin, slug, { newLook = false } = {}) {
   const item = TEMPLATES.find((entry) => entry.slug === slug);
   if (!item) return null;
   const trail = [
@@ -341,6 +416,7 @@ export function templateHtml(origin, slug) {
     [`/templates/${item.slug}`, item.title]
   ];
   const others = TEMPLATES.filter((entry) => entry.slug !== item.slug).slice(0, 3);
+  const csv = newLook ? csvPreview(item.content) : "";
   return publicProductPageHtml({
     origin,
     path: `/templates/${item.slug}`,
@@ -361,7 +437,7 @@ export function templateHtml(origin, slug) {
       </section>
       <section class="growth-section">
         <h2>Preview</h2>
-        <pre class="code-block growth-preview" tabindex="0" aria-label="${esc(item.filename)} preview">${esc(item.content)}</pre>
+        <pre class="code-block growth-preview" tabindex="0" aria-label="${esc(item.filename)} preview"${csv ? " hidden" : ""}>${esc(item.content)}</pre>${csv}
       </section>
       <section class="growth-section">
         <h2>More templates</h2>
@@ -383,7 +459,18 @@ export function templateDownload(slug, filename) {
   };
 }
 
-export function comparisonsIndexHtml(origin) {
+const compareBlock = (origin, item) => {
+  const href = `${origin}/vs/${item.slug}`;
+  return `<li><div class="compare-block-head"><h3><a href="${href}">${esc(item.rival)}</a></h3><p>${esc(item.bestFor)}</p></div><dl><div><dt>${esc(item.rival)} is stronger at</dt><dd>${esc(item.theyWin[0])}</dd></div><div><dt>SEO Fix Kit is stronger at</dt><dd>${esc(item.weWin[0])}</dd></div></dl><p class="compare-block-links"><a href="${href}">Full comparison</a> · <a href="${href}#switching">Why teams switch</a></p></li>`;
+};
+
+const switchLinks = (origin, newLook) =>
+  newLook
+    ? `<ul class="next-links">${COMPARISONS.map((item) => `<li><a href="${origin}/vs/${item.slug}#switching">Why teams switch from ${esc(item.rival)}<span class="next-arrow" aria-hidden="true">→</span></a></li>`).join("")}</ul>`
+    : `<p>${COMPARISONS.map((item) => `<a href="${origin}/vs/${item.slug}#switching">Why teams switch from ${esc(item.rival)}</a>`).join(" · ")}</p>`;
+
+export function comparisonsIndexHtml(origin, { newLook = false } = {}) {
+  const covered = newLook ? " hidden" : "";
   return publicProductPageHtml({
     origin,
     path: "/vs",
@@ -393,7 +480,12 @@ export function comparisonsIndexHtml(origin) {
     heading: "How SEO Fix Kit compares.",
     lead: `SEO Fix Kit is an SEO audit that fixes what it finds and proves each fix with a rerun. Here it is next to ${COMPARISONS.length} other tools, including Ahrefs, Semrush and Screaming Frog, with where each one is stronger.`,
     body: `
-      <section class="growth-section">
+      <section class="growth-section">${
+        newLook
+          ? `
+        <h2>Tool by tool</h2>
+        <ol class="compare-blocks">${COMPARISONS.map((item) => compareBlock(origin, item)).join("")}</ol>`
+          : `
         <h2>At a glance</h2>
         <div class="table-scroll">
           <table class="view-compare">
@@ -403,17 +495,18 @@ export function comparisonsIndexHtml(origin) {
               ${COMPARISONS.map((item) => `<tr><th scope="row"><a href="${origin}/vs/${item.slug}">${esc(item.rival)}</a></th><td>${esc(item.theyWin[0])}</td><td>${esc(item.weWin[0])}</td></tr>`).join("\n              ")}
             </tbody>
           </table>
-        </div>
+        </div>`
+      }
       </section>
-      <section class="growth-section">
+      <section class="growth-section"${covered}>
         <h2>Every comparison</h2>
         <div class="growth-grid">
           ${COMPARISONS.map((item) => card(origin, `/vs/${item.slug}`, `vs ${item.rival}`, item.bestFor)).join("\n          ")}
         </div>
       </section>
-      <section class="growth-section">
+      <section class="growth-section"${covered}>
         <h2>Looking to switch?</h2>
-        <p>${COMPARISONS.map((item) => `<a href="${origin}/vs/${item.slug}#switching">Why teams switch from ${esc(item.rival)}</a>`).join(" · ")}</p>
+        ${switchLinks(origin, newLook)}
       </section>`,
     structuredData: [
       itemListLd(

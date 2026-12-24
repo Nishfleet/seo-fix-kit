@@ -7,19 +7,31 @@ import { distinctFixes } from "../../shared/fix-patterns.js";
 import { severityRank } from "../../shared/text.js";
 import { servedErrorPage } from "../../shared/error-pages.js";
 import { lookupHost } from "../../shared/url-safety.js";
-import { classifyCheckFailure, failureBody, servedPageFailure } from "../../shared/check-failures.js";
+import {
+  checkFailureFor,
+  classifyCheckFailure,
+  failureBody,
+  ourSideFailure,
+  servedPageFailure
+} from "../../shared/check-failures.js";
 import { BROWSER_LAUNCH_MESSAGE } from "../../shared/failure-modes.js";
 import { jsonNoStore } from "../lib/http.js";
 import { newReference } from "../lib/error-pages.js";
 import { logServerError } from "../lib/server-errors.js";
 import { opsTokenValid } from "../lib/reliability.js";
+import { isInProcessProbe } from "../lib/in-process-probe.js";
 import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestNetworkHash } from "../lib/security.js";
-import { dayWindow, hourWindow } from "../lib/text.js";
+import { quotaRules } from "../lib/quota-rules.js";
+import { freeCheckCapacity, freeCheckCaps } from "../lib/free-check-capacity.js";
+import { alertFreeChecksPausedOnce } from "../lib/spend-budget.js";
+import { runWithin } from "../../shared/deadline.js";
 import { body, parseJsonBody, z } from "../lib/validation.js";
 import { selfHosts } from "../lib/self-fetch.js";
+import { recordToolOutcome } from "../lib/tool-outcomes.js";
 import { escapeHtml } from "../../shared/html.js";
 import { ogCardUrl } from "./og-cards.js";
 import {
+  checkExampleHtml,
   faqList,
   publicAssetHead,
   siteCtaBand,
@@ -31,7 +43,21 @@ import {
 
 const PublicCheckBody = body({ url: z.string().nullish() });
 
-export const PUBLIC_CHECK_LIMITS = { ipHour: 6, ipDay: 15, targetHour: 3, targetDay: 10 };
+export const PUBLIC_CHECK_LIMITS = { ipHour: 6, ipDay: 15, ipTargetDay: 5, targetHour: 20, targetDay: 60 };
+
+export const PUBLIC_CHECK_DEADLINE_MS = 60_000;
+
+const PAUSED_COPY = {
+  hour: "So many pages are being checked right now that free checks are paused until the top of the hour.",
+  day: "Free checks have reached today's overall limit, so they are paused until midnight UTC.",
+  spend: "Free checks have used today's share of our check browsers, so they are paused until midnight UTC."
+};
+
+const PAUSED_NEXT_STEP = {
+  hour: "Try again in an hour. This didn't use up any of your checks.",
+  day: "Try again tomorrow. This didn't use up any of your checks.",
+  spend: "Try again tomorrow. This didn't use up any of your checks."
+};
 
 export const PAID_API_CHECK_LIMITS = { keyHour: 60, keyDay: 500, keyTargetHour: 20 };
 
@@ -98,74 +124,96 @@ export function validatePublicCheckUrl(input) {
   return { ok: true, url };
 }
 
-export async function publicCheckQuotaChecks(ipHash, targetHost) {
-  const now = new Date();
-  const hour = hourWindow(now);
-  const day = dayWindow(now);
+export async function publicCheckQuotaChecks(ipHash, targetHost, now = new Date()) {
   const targetKey = await quotaTargetKey(targetHost);
-  return [
-    {
-      bucket: `check:ip-hour:${hour.key}:${ipHash}`,
-      limit: PUBLIC_CHECK_LIMITS.ipHour,
-      windowStart: hour.key,
-      resetAt: hour.resetAt,
-      error: "You have reached this hour's page check limit for your network. Try again in an hour."
-    },
-    {
-      bucket: `check:ip-day:${day.key}:${ipHash}`,
-      limit: PUBLIC_CHECK_LIMITS.ipDay,
-      windowStart: day.key,
-      resetAt: day.resetAt,
-      error: "Daily one-page check limit reached for your network. Try again tomorrow."
-    },
-    {
-      bucket: `check:target-hour:${hour.key}:${targetKey}`,
-      perSite: true,
-      limit: PUBLIC_CHECK_LIMITS.targetHour,
-      windowStart: hour.key,
-      resetAt: hour.resetAt,
-      error: "That site has already been checked several times this hour. Try again in an hour."
-    },
-    {
-      bucket: `check:target-day:${day.key}:${targetKey}`,
-      perSite: true,
-      limit: PUBLIC_CHECK_LIMITS.targetDay,
-      windowStart: day.key,
-      resetAt: day.resetAt,
-      error: "That site has reached its daily check limit. Try again tomorrow."
-    }
-  ];
+  return quotaRules(
+    "check",
+    [
+      {
+        name: "ip-hour",
+        per: "hour",
+        key: ipHash,
+        limit: PUBLIC_CHECK_LIMITS.ipHour,
+        error: "You have reached this hour's page check limit for your network. Try again in an hour."
+      },
+      {
+        name: "ip-day",
+        per: "day",
+        key: ipHash,
+        limit: PUBLIC_CHECK_LIMITS.ipDay,
+        error: "Daily one-page check limit reached for your network. Try again tomorrow."
+      },
+      {
+        name: "ip-target-day",
+        per: "day",
+        key: [ipHash, targetKey],
+        perSite: true,
+        limit: PUBLIC_CHECK_LIMITS.ipTargetDay,
+        error: "You have checked that site several times today. Try again tomorrow, or check another site."
+      },
+      {
+        name: "target-hour",
+        per: "hour",
+        key: targetKey,
+        perSite: true,
+        limit: PUBLIC_CHECK_LIMITS.targetHour,
+        error: "That site has already been checked many times this hour. Try again in an hour."
+      },
+      {
+        name: "target-day",
+        per: "day",
+        key: targetKey,
+        perSite: true,
+        limit: PUBLIC_CHECK_LIMITS.targetDay,
+        error: "That site has reached its daily check limit. Try again tomorrow."
+      }
+    ],
+    now
+  );
 }
 
-export async function paidApiCheckQuotaChecks(tokenId, targetHost) {
-  const now = new Date();
-  const hour = hourWindow(now);
-  const day = dayWindow(now);
+export function freeCheckOverallChecks(env, now = new Date()) {
+  const caps = freeCheckCaps(env);
+  return quotaRules(
+    "check",
+    [
+      { name: "all-hour", per: "hour", limit: caps.hourly, pause: "hour", error: PAUSED_COPY.hour },
+      { name: "all-day", per: "day", limit: caps.daily, pause: "day", error: PAUSED_COPY.day }
+    ],
+    now
+  );
+}
+
+export async function paidApiCheckQuotaChecks(tokenId, targetHost, now = new Date()) {
   const targetKey = await quotaTargetKey(targetHost);
-  return [
-    {
-      bucket: `check:key-hour:${hour.key}:${tokenId}`,
-      limit: PAID_API_CHECK_LIMITS.keyHour,
-      windowStart: hour.key,
-      resetAt: hour.resetAt,
-      error: "This API key has reached this hour's page check limit. Try again in an hour."
-    },
-    {
-      bucket: `check:key-day:${day.key}:${tokenId}`,
-      limit: PAID_API_CHECK_LIMITS.keyDay,
-      windowStart: day.key,
-      resetAt: day.resetAt,
-      error: "This API key has reached today's page check limit. Try again tomorrow."
-    },
-    {
-      bucket: `check:key-target-hour:${hour.key}:${tokenId}:${targetKey}`,
-      perSite: true,
-      limit: PAID_API_CHECK_LIMITS.keyTargetHour,
-      windowStart: hour.key,
-      resetAt: hour.resetAt,
-      error: "That site has already been checked many times this hour with this key. Try again in an hour."
-    }
-  ];
+  return quotaRules(
+    "check",
+    [
+      {
+        name: "key-hour",
+        per: "hour",
+        key: tokenId,
+        limit: PAID_API_CHECK_LIMITS.keyHour,
+        error: "This API key has reached this hour's page check limit. Try again in an hour."
+      },
+      {
+        name: "key-day",
+        per: "day",
+        key: tokenId,
+        limit: PAID_API_CHECK_LIMITS.keyDay,
+        error: "This API key has reached today's page check limit. Try again tomorrow."
+      },
+      {
+        name: "key-target-hour",
+        per: "hour",
+        key: [tokenId, targetKey],
+        perSite: true,
+        limit: PAID_API_CHECK_LIMITS.keyTargetHour,
+        error: "That site has already been checked many times this hour with this key. Try again in an hour."
+      }
+    ],
+    now
+  );
 }
 
 function crawlerSummary(access) {
@@ -285,7 +333,7 @@ export function teaserFor(env, hostname, teaser) {
 }
 
 export function runPublicCheck(request, env) {
-  const synthetic = opsTokenValid(request, env);
+  const synthetic = opsTokenValid(request, env) || isInProcessProbe(request);
   return runPageCheck(request, env, {
     teaser: teaserReportsOn(env),
     ...(synthetic ? { quotaChecks: async () => [] } : {})
@@ -294,65 +342,163 @@ export function runPublicCheck(request, env) {
 
 const engineAudit = (url, env, options) => import("./audits.js").then(({ auditUrl }) => auditUrl(url, env, options));
 
-export async function runPageCheck(request, env, { teaser, quotaChecks, audit = engineAudit }) {
+function busyResponse() {
+  const response = jsonNoStore(
+    failureBody(checkFailureFor("BROWSER_BUSY"), {
+      error: "Lots of people are checking pages right now. We'll keep trying for you.",
+      retryAfterSeconds: BUSY_CLIENT_RETRY_SECONDS
+    }),
+    503
+  );
+  response.headers.set("retry-after", String(BUSY_CLIENT_RETRY_SECONDS));
+  return response;
+}
+
+function pausedResponse(reason, resetAt = "") {
+  return jsonNoStore(
+    failureBody(
+      checkFailureFor("CHECKS_PAUSED", { message: PAUSED_COPY[reason], nextStep: PAUSED_NEXT_STEP[reason] }),
+      {
+        ...(resetAt ? { resetAt } : {})
+      }
+    ),
+    503
+  );
+}
+
+export async function runPageCheck(request, env, options) {
+  const started = Date.now();
+  const { response, outcome, host = "", detail = "" } = await pageCheck(request, env, options);
+  await recordToolOutcome(env, { tool: "page-check", outcome, ms: Date.now() - started, host, detail });
+  return response;
+}
+
+async function pageCheck(
+  request,
+  env,
+  { teaser, quotaChecks, audit = engineAudit, capacity = freeCheckCapacity, deadlineMs = PUBLIC_CHECK_DEADLINE_MS }
+) {
   const parsed = await parseJsonBody(request, PublicCheckBody);
-  if (parsed.error) return jsonNoStore(parsed.error, 400);
+  if (parsed.error) return { response: jsonNoStore(parsed.error, 400), outcome: "invalid" };
   const validated = validatePublicCheckUrl(parsed.data.url || "");
-  if (!validated.ok) return jsonNoStore({ error: validated.error }, 400);
+  if (!validated.ok) return { response: jsonNoStore({ error: validated.error }, 400), outcome: "invalid" };
 
   const hostname = new URL(validated.url).hostname;
   const dns = await lookupHost(hostname);
   if (dns.private) {
-    return jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400);
+    return {
+      response: jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400),
+      outcome: "private",
+      host: hostname
+    };
   }
 
   if (dns.missing)
-    return jsonNoStore(failureBody(classifyCheckFailure("ERR_NAME_NOT_RESOLVED"), { checkedUrl: validated.url }), 422);
+    return {
+      response: jsonNoStore(
+        failureBody(classifyCheckFailure("ERR_NAME_NOT_RESOLVED"), { checkedUrl: validated.url }),
+        422
+      ),
+      outcome: "site",
+      host: hostname
+    };
+
+  const free = !quotaChecks;
 
   const checks = quotaChecks
     ? await quotaChecks(hostname)
-    : await publicCheckQuotaChecks(await requestNetworkHash(request, env), hostname);
+    : [
+        ...(await publicCheckQuotaChecks(await requestNetworkHash(request, env), hostname)),
+        ...freeCheckOverallChecks(env)
+      ];
   const quota = await checkQuotaSet(env, checks);
-  if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
+  if (!quota.ok) {
+    const overall = checks.find((check) => check.pause && check.bucket === quota.bucket);
+    if (!overall)
+      return {
+        response: jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429),
+        outcome: "quota",
+        host: hostname
+      };
+    await alertFreeChecksPausedOnce(env, overall.pause, { limit: overall.limit });
+    return {
+      response: pausedResponse(overall.pause, quota.resetAt),
+      outcome: "paused",
+      host: hostname,
+      detail: overall.pause
+    };
+  }
+  const giveBack = (given = checks) =>
+    releaseQuotaSet(env, given).catch((releaseError) => console.error("check quota release failed", releaseError));
+
+  if (free) {
+    const room = await capacity(env);
+    if (!room.ok) {
+      await giveBack();
+      return room.reason === "spend"
+        ? { response: pausedResponse("spend"), outcome: "paused", host: hostname, detail: "spend" }
+        : { response: busyResponse(), outcome: "busy", host: hostname, detail: room.reason || "capacity" };
+    }
+  }
 
   try {
-    const report = await auditWhenBrowserFrees(() =>
-      audit(validated.url, env, { maxPages: 1, appOrigin: new URL(request.url).origin })
+    const run = await runWithin(
+      (signal) =>
+        auditWhenBrowserFrees(() =>
+          audit(validated.url, env, { maxPages: 1, appOrigin: new URL(request.url).origin, signal })
+        ),
+      deadlineMs
     );
+    if (run.stopped) {
+      await giveBack();
+      return {
+        response: jsonNoStore(failureBody(checkFailureFor("TIMEOUT"), { checkedUrl: validated.url }), 504),
+        outcome: "timeout",
+        host: hostname,
+        detail: `deadline ${deadlineMs}ms`
+      };
+    }
+    const report = run.value;
     const served = servedErrorPage(report?.pages?.[0]);
     if (served) {
-      await releaseQuotaSet(
-        env,
-        checks.filter((check) => check.perSite)
-      ).catch((releaseError) => console.error("check quota release failed", releaseError));
-      return jsonNoStore(errorPageResponse(report, served), 422);
+      await giveBack(checks.filter((check) => check.perSite));
+      return { response: jsonNoStore(errorPageResponse(report, served), 422), outcome: "site", host: hostname };
     }
-    return jsonNoStore(buildPublicCheckResponse(report, { teaser: teaserFor(env, hostname, teaser) }));
+    return {
+      response: jsonNoStore(buildPublicCheckResponse(report, { teaser: teaserFor(env, hostname, teaser) })),
+      outcome: "ok",
+      host: hostname
+    };
   } catch (error) {
     const failure = classifyCheckFailure(error);
-    if (!failure.siteFault || failure.code === "DOMAIN_NOT_FOUND")
-      await releaseQuotaSet(env, checks).catch((releaseError) =>
-        console.error("check quota release failed", releaseError)
-      );
-    if (failure.code === "BROWSER_BUSY") {
-      const response = jsonNoStore(
-        failureBody(failure, {
-          error: "Lots of people are checking pages right now. We'll keep trying for you.",
-          retryAfterSeconds: BUSY_CLIENT_RETRY_SECONDS
-        }),
-        503
-      );
-      response.headers.set("retry-after", String(BUSY_CLIENT_RETRY_SECONDS));
-      return response;
-    }
+    const detail = `${failure.code}: ${String(error?.message || "").slice(0, 160)}`;
+    if (!failure.siteFault || failure.code === "DOMAIN_NOT_FOUND") await giveBack();
+    if (failure.code === "BROWSER_BUSY") return { response: busyResponse(), outcome: "busy", host: hostname, detail };
+    const outcome = failure.siteFault ? "site" : "failed";
     if (failure.code === "CHECK_FAILED")
-      return jsonNoStore(
-        failureBody(failure, { error: await friendlyCheckError(error, { env, where: "public-check" }) }),
-        422
-      );
-    return jsonNoStore(failureBody(failure, { checkedUrl: validated.url }), 422);
+      return {
+        response: jsonNoStore(
+          failureBody(ourSideFailure(await friendlyCheckError(error, { env, where: "public-check" }))),
+          422
+        ),
+        outcome,
+        host: hostname,
+        detail
+      };
+    return {
+      response: jsonNoStore(failureBody(failure, { checkedUrl: validated.url }), 422),
+      outcome,
+      host: hostname,
+      detail
+    };
   }
 }
+
+const CHECK_NOTE =
+  "One page per check. Rate-limited per network and per site to protect the service and the pages it checks. Check public pages only, and never use it to load-test a site.";
+const CHECK_NOTE_SHORT = "Public pages only, one at a time.";
+const CHECK_LIMITS_FAQ = { q: "Are there limits on how often I can check?", a: CHECK_NOTE };
+const URL_FIELD_ERROR = `<p class="field-error" id="url-field-error" role="alert" hidden></p>`;
 
 const checkFaq = (teaser) => [
   {
@@ -412,7 +558,7 @@ export function checkJsonLd(origin, { teaser = false } = {}) {
 
 const CHECK_TITLE = "Free SEO page check - SEO Fix Kit";
 
-export function checkHtml(origin, { teaser = false } = {}) {
+export function checkHtml(origin, { teaser = false, newLook = false } = {}) {
   const image = escapeHtml(ogCardUrl(origin, "/check", CHECK_TITLE, socialDescription(teaser)));
   return `<!doctype html>
 <html lang="en" data-theme="light">
@@ -565,17 +711,17 @@ export function checkHtml(origin, { teaser = false } = {}) {
         <h1 class="box-min">Check any page the way a browser sees it.</h1>
         <p class="lead">Paste a public URL. We load it in a real browser, compare it with the raw HTML that simple crawlers read, and show ${teaser ? "your score and where the real problems are" : "what is actually wrong"}, plus the warnings that don’t apply. No account, no email, no stored report.</p>
       </section>
-      <form class="check-form" id="check-form" aria-label="One-page URL check">
+      <form class="check-form" id="check-form" aria-label="One-page URL check"${newLook ? ' data-inline="1" novalidate' : ""}>
         <label for="url-input">Public page URL</label>
         <div class="row">
           <input class="field" id="url-input" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://example.com/about" required />
           <button class="btn btn-primary" id="check-button" type="submit">Check this page</button>
-        </div>
-        <p class="form-note">One page per check. Rate-limited per network and per site to protect the service and the pages it checks. Check public pages only, and never use it to load-test a site.</p>
+        </div>${newLook ? URL_FIELD_ERROR : ""}
+        ${newLook ? `<p class="form-note" data-short="true">${CHECK_NOTE_SHORT}</p>` : `<p class="form-note">${CHECK_NOTE}</p>`}
       </form>
       <p class="sr-only" id="check-live" role="status" aria-live="polite"></p>
       <section class="result" id="result"></section>
-      <section class="grid" aria-label="What the check returns">
+      ${newLook ? checkExampleHtml() : ""}<section class="grid${newLook ? " check-facts" : ""}" aria-label="What the check returns">
         <article class="panel proof">
           <strong>What the browser sees</strong>
           <p>Measured facts from the loaded page: word count before and after JavaScript, the main heading, the title, and internal links.</p>
@@ -600,7 +746,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       <section class="band" aria-label="Frequently asked questions">
         <h2>Frequently asked questions</h2>
         <p>Questions people frequently ask about the free page check, each with a short answer.</p>
-        ${faqList(checkFaq(teaser))}
+        ${faqList(newLook ? [...checkFaq(teaser), CHECK_LIMITS_FAQ] : checkFaq(teaser))}
       </section>
       ${nextStepLinks(origin, "/check")}
       ${siteCtaBand(origin, {

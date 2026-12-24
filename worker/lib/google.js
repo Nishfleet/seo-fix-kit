@@ -113,15 +113,36 @@ function base64Url(bytes) {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-async function aesKey(env) {
-  const base = await crypto.subtle.importKey("raw", tokenKeyBytes(env), "HKDF", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: KEY_INFO },
-    base,
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["encrypt", "decrypt"]
-  );
+const aesKeyCache = new Map();
+
+async function aesKeyFrom(bytes) {
+  const cacheKey = base64Url(bytes);
+  if (!aesKeyCache.has(cacheKey)) {
+    aesKeyCache.set(
+      cacheKey,
+      crypto.subtle
+        .importKey("raw", bytes, "HKDF", false, ["deriveKey"])
+        .then((base) =>
+          crypto.subtle.deriveKey(
+            { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: KEY_INFO },
+            base,
+            { name: "AES-GCM", length: 256 },
+            false,
+            ["encrypt", "decrypt"]
+          )
+        )
+    );
+  }
+  return aesKeyCache.get(cacheKey);
+}
+
+function aesKey(env) {
+  return aesKeyFrom(tokenKeyBytes(env));
+}
+
+function previousAesKey(env) {
+  const bytes = tokenKeyBytes(env, "GOOGLE_TOKEN_KEY_PREVIOUS");
+  return bytes.length >= 32 ? aesKeyFrom(bytes) : null;
 }
 
 export async function sealSecret(env, plaintext, context) {
@@ -134,19 +155,31 @@ export async function sealSecret(env, plaintext, context) {
   return `v1.${base64Url(iv)}.${base64Url(new Uint8Array(sealed))}`;
 }
 
-export async function openSecret(env, sealed, context) {
-  const parts = String(sealed || "").split(".");
-  if (parts.length !== 3 || parts[0] !== "v1") return null;
+async function openWith(key, parts, context) {
   try {
     const plain = await crypto.subtle.decrypt(
       { name: "AES-GCM", iv: base64UrlDecode(parts[1]), additionalData: new TextEncoder().encode(context) },
-      await aesKey(env),
+      await key,
       base64UrlDecode(parts[2])
     );
     return new TextDecoder().decode(plain);
   } catch {
     return null;
   }
+}
+
+export async function openSecretWithKey(env, sealed, context) {
+  const parts = String(sealed || "").split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") return { plain: null, previousKey: false };
+  const plain = await openWith(aesKey(env), parts, context);
+  if (plain !== null) return { plain, previousKey: false };
+  const previous = previousAesKey(env);
+  const old = previous ? await openWith(previous, parts, context) : null;
+  return { plain: old, previousKey: old !== null };
+}
+
+export async function openSecret(env, sealed, context) {
+  return (await openSecretWithKey(env, sealed, context)).plain;
 }
 
 export const tokenContext = (ownerEmail) => `google-refresh-token:${ownerEmail.toLowerCase()}`;
@@ -1173,6 +1206,13 @@ export async function loadGoogleConnection(env, ownerEmail) {
 export async function saveGoogleConnection(env, ownerEmail, { refreshToken, scope, googleEmail }) {
   const now = new Date().toISOString();
   const sealed = await sealSecret(env, refreshToken, tokenContext(ownerEmail));
+  const previous = await loadGoogleConnection(env, ownerEmail);
+  if (previous?.google_email && googleEmail && previous.google_email.toLowerCase() !== googleEmail.toLowerCase()) {
+    await env.WAITLIST_DB.prepare(`DELETE FROM google_site_links WHERE owner_email = ? AND auto = 1`)
+      .bind(ownerEmail)
+      .run();
+  }
+  await sealingKeyMatches(env);
   await env.WAITLIST_DB.prepare(
     `INSERT INTO google_connections (owner_email, google_email, scopes, refresh_token_enc, status, last_error,
       created_at, updated_at) VALUES (?, ?, ?, ?, 'active', NULL, ?, ?) ON CONFLICT(owner_email) DO UPDATE SET
@@ -1185,14 +1225,73 @@ export async function saveGoogleConnection(env, ownerEmail, { refreshToken, scop
 
 async function markNeedsReconnect(env, ownerEmail, message) {
   await env.WAITLIST_DB.prepare(
-    `UPDATE google_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?`
+    `UPDATE google_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?
+      AND status = 'active'`
   )
     .bind(cleanText(message, 240), new Date().toISOString(), ownerEmail)
     .run();
 }
 
+const CANARY_NAME = "google-token-key";
+const CANARY_CONTEXT = "sealing-canary";
+const CANARY_TEXT = "seo-fix-kit sealing canary";
+
+export async function sealingKeyMatches(env) {
+  const row = await env.WAITLIST_DB.prepare(`SELECT sealed FROM sealing_canaries WHERE name = ?`)
+    .bind(CANARY_NAME)
+    .first()
+    .catch(() => null);
+  if (row) {
+    const { plain, previousKey } = await openSecretWithKey(env, row.sealed, CANARY_CONTEXT);
+    if (plain !== CANARY_TEXT) return false;
+    if (previousKey) {
+      await env.WAITLIST_DB.prepare(`UPDATE sealing_canaries SET sealed = ? WHERE name = ?`)
+        .bind(await sealSecret(env, CANARY_TEXT, CANARY_CONTEXT), CANARY_NAME)
+        .run()
+        .catch(() => {});
+    }
+    return true;
+  }
+  await env.WAITLIST_DB.prepare(`INSERT OR IGNORE INTO sealing_canaries (name, sealed, created_at) VALUES (?, ?, ?)`)
+    .bind(CANARY_NAME, await sealSecret(env, CANARY_TEXT, CANARY_CONTEXT), new Date().toISOString())
+    .run()
+    .catch(() => {});
+  return true;
+}
+
+async function recordTokenOutcome(env, outcome) {
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO google_token_outcomes (day, outcome, count) VALUES (?, ?, 1)
+      ON CONFLICT (day, outcome) DO UPDATE SET count = count + 1`
+  )
+    .bind(new Date().toISOString().slice(0, 10), outcome)
+    .run()
+    .catch(() => {});
+}
+
+export async function googleTokenOutcomes(env, day = new Date().toISOString().slice(0, 10)) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT outcome, count FROM google_token_outcomes WHERE day = ?`
+  )
+    .bind(day)
+    .all();
+  return Object.fromEntries(results.map((row) => [row.outcome, Number(row.count || 0)]));
+}
+
 export async function accessTokenFor(env, connection) {
-  const refreshToken = await openSecret(env, connection.refresh_token_enc, tokenContext(connection.owner_email));
+  if (connection.status && connection.status !== "active") {
+    throw new GoogleApiError("Reconnect Google to keep pulling Search Console and GA4 data.", {
+      code: "needs_reconnect"
+    });
+  }
+  const context = tokenContext(connection.owner_email);
+  const { plain: refreshToken, previousKey } = await openSecretWithKey(env, connection.refresh_token_enc, context);
+  if (previousKey) {
+    await env.WAITLIST_DB.prepare(`UPDATE google_connections SET refresh_token_enc = ? WHERE owner_email = ?`)
+      .bind(await sealSecret(env, refreshToken, context), connection.owner_email)
+      .run()
+      .catch((error) => console.error("Google token re-seal failed", error?.message));
+  }
   let reason = "The saved Google sign-in can no longer be read. Reconnect.";
   if (refreshToken) {
     try {
@@ -1200,10 +1299,21 @@ export async function accessTokenFor(env, connection) {
       await env.WAITLIST_DB.prepare(`UPDATE google_connections SET last_used_at = ? WHERE owner_email = ?`)
         .bind(new Date().toISOString(), connection.owner_email)
         .run();
+      await recordTokenOutcome(env, "ok");
+      await sealingKeyMatches(env);
       return String(payload.access_token || "");
     } catch (error) {
-      if (!(error instanceof GoogleApiError && error.code === "invalid_grant")) throw error;
+      const code = error instanceof GoogleApiError ? error.code : "";
+      await recordTokenOutcome(env, ["invalid_grant", "invalid_client"].includes(code) ? code : "network");
+      if (code !== "invalid_grant") throw error;
       reason = "Google access was revoked or expired. Reconnect.";
+    }
+  } else {
+    await recordTokenOutcome(env, "unreadable");
+    if (!(await sealingKeyMatches(env))) {
+      throw new GoogleApiError("Google data is unavailable for a moment. Try again later.", {
+        code: "sealing_key_changed"
+      });
     }
   }
   await markNeedsReconnect(env, connection.owner_email, reason);
@@ -1212,24 +1322,70 @@ export async function accessTokenFor(env, connection) {
   });
 }
 
+const PENDING_REVOKE_CONTEXT = "google-pending-revoke";
+const PENDING_REVOKE_MAX_ATTEMPTS = 6;
+const PENDING_REVOKE_BATCH = 20;
+
+function revokeAtGoogle(refreshToken) {
+  return googleFetch(REVOKE_URL, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ token: refreshToken }).toString()
+  }).then(
+    (response) => response.ok || response.status === 400,
+    () => false
+  );
+}
+
 export async function disconnectGoogle(env, ownerEmail) {
   const connection = await loadGoogleConnection(env, ownerEmail);
   const refreshToken = connection && (await openSecret(env, connection.refresh_token_enc, tokenContext(ownerEmail)));
-  const revokedAtGoogle = refreshToken
-    ? await googleFetch(REVOKE_URL, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ token: refreshToken }).toString()
-      }).then(
-        (response) => response.ok || response.status === 400,
-        () => false
-      )
-    : false;
+  const revokedAtGoogle = refreshToken ? await revokeAtGoogle(refreshToken) : false;
+  const now = new Date();
+  const pending =
+    refreshToken && !revokedAtGoogle
+      ? [
+          env.WAITLIST_DB.prepare(
+            `INSERT INTO google_pending_revokes (id, token_enc, attempts, next_attempt_at, created_at)
+              VALUES (?, ?, 0, ?, ?)`
+          ).bind(
+            crypto.randomUUID(),
+            await sealSecret(env, refreshToken, PENDING_REVOKE_CONTEXT),
+            new Date(now.getTime() + 60 * 60 * 1000).toISOString(),
+            now.toISOString()
+          )
+        ]
+      : [];
   await env.WAITLIST_DB.batch([
+    ...pending,
     env.WAITLIST_DB.prepare(`DELETE FROM google_site_links WHERE owner_email = ?`).bind(ownerEmail),
     env.WAITLIST_DB.prepare(`DELETE FROM google_connections WHERE owner_email = ?`).bind(ownerEmail)
   ]);
-  return { revokedAtGoogle };
+  return { revokedAtGoogle, revokeRetrying: pending.length > 0 };
+}
+
+export async function retryPendingGoogleRevokes(env, now = new Date()) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT id, token_enc, attempts FROM google_pending_revokes WHERE next_attempt_at <= ? ORDER BY next_attempt_at
+      LIMIT ${PENDING_REVOKE_BATCH}`
+  )
+    .bind(now.toISOString())
+    .all();
+  let revoked = 0;
+  for (const row of results) {
+    const refreshToken = await openSecret(env, row.token_enc, PENDING_REVOKE_CONTEXT);
+    const done = refreshToken ? await revokeAtGoogle(refreshToken) : false;
+    const attempts = Number(row.attempts || 0) + 1;
+    if (done) revoked += 1;
+    if (done || !refreshToken || attempts >= PENDING_REVOKE_MAX_ATTEMPTS) {
+      await env.WAITLIST_DB.prepare(`DELETE FROM google_pending_revokes WHERE id = ?`).bind(row.id).run();
+      continue;
+    }
+    await env.WAITLIST_DB.prepare(`UPDATE google_pending_revokes SET attempts = ?, next_attempt_at = ? WHERE id = ?`)
+      .bind(attempts, new Date(now.getTime() + 2 ** attempts * 60 * 60 * 1000).toISOString(), row.id)
+      .run();
+  }
+  return { checked: results.length, revoked };
 }
 
 export async function siteLinksFor(env, ownerEmail) {
@@ -1310,11 +1466,11 @@ export function brandSplitFromSearchConsole(current, previous) {
   };
   const now = sum(current);
   if (!now.branded.impressions && !now.nonBranded.impressions) return null;
-  const before = sum(previous);
+  const before = previous == null ? null : sum(previous);
   return {
     source: "search-console-branded-filter",
-    branded: { ...now.branded, previousClicks: before.branded.clicks },
-    nonBranded: { ...now.nonBranded, previousClicks: before.nonBranded.clicks }
+    branded: { ...now.branded, previousClicks: before ? before.branded.clicks : null },
+    nonBranded: { ...now.nonBranded, previousClicks: before ? before.nonBranded.clicks : null }
   };
 }
 
@@ -1332,11 +1488,11 @@ export function brandSplitFromQueries(current, previous, host) {
   };
   const now = sum(current);
   if (!now.branded.impressions && !now.nonBranded.impressions) return null;
-  const before = sum(previous);
+  const before = previous == null ? null : sum(previous);
   return {
     source: "brand-name-match",
-    branded: { ...now.branded, previousClicks: before.branded.clicks },
-    nonBranded: { ...now.nonBranded, previousClicks: before.nonBranded.clicks }
+    branded: { ...now.branded, previousClicks: before ? before.branded.clicks : null },
+    nonBranded: { ...now.nonBranded, previousClicks: before ? before.nonBranded.clicks : null }
   };
 }
 
@@ -1353,6 +1509,9 @@ const privacyAnalyticsSource = (source) => ({
   provider: source.provider,
   label: source.label
 });
+
+const COMPARISON_MISSING_WARNING =
+  "Search Console didn't return the previous 28 days, so this report shows no change figures. The next audit tries again.";
 
 export async function searchDataForAudit(env, job) {
   const now = Date.now();
@@ -1401,7 +1560,12 @@ export async function searchDataForAudit(env, job) {
   };
   if (!googleConfigured(env)) return privacyOnly();
   const connection = await loadGoogleConnection(env, ownerEmail);
-  if (!connection || connection.status !== "active") return privacyOnly();
+  if (!connection) return privacyOnly();
+  if (connection.status !== "active") {
+    return privacyOnly([
+      "Google needs reconnecting on the Sites page, so this audit has no Search Console or GA4 data."
+    ]);
+  }
   if (!(await paidDataCovers(env, ownerEmail, { accessMode: job.access_mode }, jobScope(job)))) return none;
   try {
     const accessToken = await accessTokenFor(env, connection);
@@ -1438,6 +1602,12 @@ export async function searchDataForAudit(env, job) {
     const settle = (promise, label) =>
       promise.catch((error) => {
         warnings.push(`${label} data could not be read: ${cleanText(error?.message || "Google error.", 200)}`);
+        return null;
+      });
+    let comparisonMissing = false;
+    const comparison = (promise) =>
+      promise.catch(() => {
+        comparisonMissing = true;
         return null;
       });
     const gsc = link.gscSiteUrl && scopes.searchConsole;
@@ -1483,9 +1653,9 @@ export async function searchDataForAudit(env, job) {
       gsc
         ? settle(searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["query", "page"]), "Search Console")
         : null,
-      gsc ? searchAnalytics(accessToken, link.gscSiteUrl, ranges.previous, ["query", "page"]).catch(() => []) : null,
+      gsc ? comparison(searchAnalytics(accessToken, link.gscSiteUrl, ranges.previous, ["query", "page"])) : null,
       gsc ? settle(searchAnalytics(accessToken, link.gscSiteUrl, ranges.current, ["page"]), "Search Console") : null,
-      gsc ? searchAnalytics(accessToken, link.gscSiteUrl, ranges.previous, ["page"]).catch(() => []) : null,
+      gsc ? comparison(searchAnalytics(accessToken, link.gscSiteUrl, ranges.previous, ["page"])) : null,
       ga4 ? settle(analyticsLandingPages(accessToken, link.ga4PropertyId, ranges.current, host), "GA4") : null,
       gsc ? searchAnalytics(accessToken, link.gscSiteUrl, longRange, ["query", "page"]).catch(() => []) : null,
       gsc ? listSitemaps(accessToken, link.gscSiteUrl).catch(() => null) : null,
@@ -1514,9 +1684,11 @@ export async function searchDataForAudit(env, job) {
       gsc ? generativeAiPageRows(accessToken, link.gscSiteUrl, ranges.current) : null,
       gsc ? generativeAiPageRows(accessToken, link.gscSiteUrl, ranges.previous) : null
     ]);
+    if (comparisonMissing) warnings.push(COMPARISON_MISSING_WARNING);
     const searchPerformance = buildSearchPerformance({
       host,
       ranges,
+      comparison: !comparisonMissing,
       searchConsoleSite: gscPages ? link.gscSiteUrl : "",
       analyticsProperty: privacy
         ? privacyAnalyticsSource(privacy)
@@ -1534,7 +1706,7 @@ export async function searchDataForAudit(env, job) {
       searchPerformance.aiReferrals = { ...privacy.traffic.aiReferrals, keyEvents: 0, previousSessions: null };
     const brandSplit =
       brandSplitFromSearchConsole(brandedCurrent, brandedPrevious) ||
-      brandSplitFromQueries(queries, previousQueries, host);
+      brandSplitFromQueries(queries, comparisonMissing ? null : previousQueries, host);
     if (brandSplit) searchPerformance.brandSplit = brandSplit;
     const aiSearch = aiPages
       ? aiSearchPages({
@@ -1591,10 +1763,10 @@ export async function searchDataForAudit(env, job) {
         host,
         range: ranges.current,
         queries,
-        previousQueries: previousQueries || [],
+        previousQueries: comparisonMissing ? null : previousQueries || [],
         longQueries: longQueries || [],
         gscPages,
-        gscPagesPrevious: gscPagesPrevious || [],
+        gscPagesPrevious: comparisonMissing ? null : gscPagesPrevious || [],
         inspections,
         sitemaps,
         now
@@ -1614,7 +1786,7 @@ export async function searchDataForAudit(env, job) {
       discoverNews: await discoverNewsPending,
       visualSearch: await visualSearchPending,
       searchQualityPages: longPages ? searchQuality : null,
-      keywordRows: keywordRowsFromSearchConsole(queries || [], previousQueries || [], host),
+      keywordRows: keywordRowsFromSearchConsole(queries || [], comparisonMissing ? null : previousQueries || [], host),
       searchPerformance: searchPerformance.status === "ready" ? searchPerformance : null,
       searchOpportunities: searchOpportunities?.status === "ready" ? searchOpportunities : null,
       searchConsolePageKeys: gscPages && gscPages.length < SEARCH_CONSOLE_ROW_LIMIT ? searchConsolePageKeys : null,

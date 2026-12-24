@@ -8,6 +8,7 @@ const GROUPS = [
   ["report-list", "Reports"],
   ["site", "Sites"],
   ["page", "Pages"],
+  ["section", "Go to"],
   ["help", "Help"]
 ];
 
@@ -17,29 +18,68 @@ export function itemKind(item) {
   if (id === "new-audit" || id.startsWith("audit-")) return "action";
   if (id.startsWith("client-")) return "client";
   if (id.startsWith("report-")) return "report-list";
-  if (id.startsWith("site-pages-")) return "page";
+  if (id.startsWith("page-")) return "page";
   if (id.startsWith("site-")) return "site";
-  if (id.startsWith("section-")) return "page";
+  if (id.startsWith("section-")) return "section";
   return "help";
 }
 
 const CAP = 5;
+const PAGE_CAP = 8;
 
-function latestOnly(items) {
-  const labels = new Set();
-  const paths = new Set();
-  return items.filter((item) => {
-    const kind = itemKind(item);
-    if (kind === "report-list") {
-      if (labels.has(item.label)) return false;
-      labels.add(item.label);
+const OBJECT_KINDS = new Set(["client", "report-list", "site"]);
+
+const hostOf = (item) =>
+  String(item.host || item.label || "")
+    .toLowerCase()
+    .replace(/^www\./, "");
+
+function siteObjects(items, matched) {
+  const hosts = [];
+  for (const item of matched) {
+    if (!OBJECT_KINDS.has(itemKind(item))) continue;
+    const host = hostOf(item);
+    if (host && !hosts.includes(host)) hosts.push(host);
+  }
+  const firstFor = (host, kind) => items.find((item) => itemKind(item) === kind && hostOf(item) === host);
+  return hosts.slice(0, CAP).flatMap((host) => {
+    const site = firstFor(host, "site");
+    const report = firstFor(host, "report-list");
+    const client = firstFor(host, "client");
+    const primary = site || report || client;
+    const rows = [{ ...primary, ariaLabel: `${primary.label}, ${primary.hint}` }];
+    if (report && report !== primary) {
+      const hint = String(report.hint || "").replace(/^Report · /, "");
+      rows.push({ ...report, label: "Latest report", hint, sub: host, ariaLabel: `${host}, latest report, ${hint}` });
     }
-    if ((kind === "report-list" || kind === "site") && item.path) {
-      if (paths.has(item.path)) return false;
-      paths.add(item.path);
+    if (client && client !== primary) {
+      const named = client.label && hostOf(client) !== client.label.toLowerCase() ? client.label : "";
+      const hint = String(client.hint || "")
+        .split(" · ")
+        .filter((part) => part && part !== "Client" && !part.startsWith("score "))
+        .join(" · ");
+      rows.push({
+        ...client,
+        label: named ? `Client · ${named}` : "Client",
+        hint,
+        sub: host,
+        ariaLabel: [`${host}, client`, named, hint].filter(Boolean).join(", ")
+      });
     }
-    return true;
+    return rows.map((item) => ({ item, kind: "site" }));
   });
+}
+
+/** @param {{ host: string, path: string, title?: string, score?: number | null, reportId: string, reportPath: string }[]} pages */
+export function pageItems(pages = []) {
+  return (Array.isArray(pages) ? pages : []).slice(0, PAGE_CAP).map((page) => ({
+    id: `page-${page.reportId}-${page.path}`,
+    label: page.path,
+    hint: [page.host, Number.isFinite(page.score) ? `score ${page.score}` : ""].filter(Boolean).join(" · "),
+    host: page.host,
+    ariaLabel: `${page.path} on ${page.host}`,
+    path: `${page.reportPath}?page=${encodeURIComponent(page.path)}#pages`
+  }));
 }
 
 const DOMAIN = /^(?:https?:\/\/)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)(?:\/\S*)?$/i;
@@ -60,12 +100,17 @@ function seeAll(items) {
   ];
 }
 
-export function groupJumpResults(items, query, recent = []) {
+export function groupJumpResults(items, query, recent = [], pages = []) {
   const typed = String(query || "").trim();
   const known = new Map(items.map((item) => [item.id, item]));
   let picked;
   if (typed) {
-    picked = latestOnly(filterJumpItems(items, typed, 14)).map((item) => ({ item, kind: itemKind(item) }));
+    const matched = filterJumpItems(items, typed, 14);
+    picked = [
+      ...siteObjects(items, matched),
+      ...matched.filter((item) => !OBJECT_KINDS.has(itemKind(item))).map((item) => ({ item, kind: itemKind(item) })),
+      ...pageItems(pages).map((item) => ({ item, kind: "page" }))
+    ];
     const target = auditTarget(typed);
     if (target)
       picked.push({
@@ -90,7 +135,6 @@ export function groupJumpResults(items, query, recent = []) {
       for (const item of items) {
         if (chosen.length >= count) break;
         if (itemKind(item) !== kind || seen.has(item.id) || shown.has(item.label)) continue;
-        if (item.id.startsWith("site-pages-")) continue;
         chosen.push(item);
         shown.add(item.label);
       }
@@ -103,7 +147,7 @@ export function groupJumpResults(items, query, recent = []) {
       ...firstOf("client", CAP),
       ...seeAll(items),
       ...firstOf("report-list", 3),
-      ...firstOf("page", CAP)
+      ...firstOf("section", CAP)
     ];
   }
   return GROUPS.map(([kind, title]) => ({

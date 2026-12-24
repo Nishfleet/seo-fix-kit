@@ -5,6 +5,7 @@ import { constantTimeEqual } from "./security.js";
 import { AI_SPEND_OWNER, BROWSER_SPEND_OWNER, aiCallBreakdown, aiDailyCeiling } from "./spend-budget.js";
 import { body, parseJsonBody, z } from "./validation.js";
 import { readUpstreamStatus, upstreamDigestLines } from "./upstream-status.js";
+import { IN_PROCESS_CHECK_NAMES } from "../../shared/synthetic-checks.js";
 import { laneAges, laneStaleReason } from "../../shared/cron-lanes.js";
 
 const MINUTE_MS = 60_000;
@@ -105,24 +106,67 @@ const OpsReportBody = body({
   heartbeat: z.object({ name: NAME, ok: z.boolean(), error: z.string().max(300).optional() }).optional()
 });
 
+/** @description Stores one synthetic run, one row per check, in synthetic_checks (where syntheticFailureStreaks and the
+ * check SLO read them) and drops rows older than SYNTHETIC_KEEP_DAYS. Used by POST /api/ops/report and by the cron's
+ * in-process probes, so both land in the same place.
+ * @param {{ WAITLIST_DB: any }} env
+ * @param {Array<{ name: string, ok: boolean, durationMs?: number, detail?: string }>} checks
+ * @param {number} [now]
+ */
+export async function recordSyntheticChecks(env, checks, now = Date.now()) {
+  if (!checks.length) return;
+  await env.WAITLIST_DB.batch([
+    ...checks.map((check) =>
+      env.WAITLIST_DB.prepare(
+        `INSERT INTO synthetic_checks (check_name, ok, duration_ms, detail, created_at) VALUES (?, ?, ?, ?, ?)`
+      ).bind(
+        check.name,
+        check.ok ? 1 : 0,
+        Math.max(0, Math.floor(check.durationMs || 0)),
+        String(check.detail || "").slice(0, 300),
+        iso(now)
+      )
+    ),
+    env.WAITLIST_DB.prepare(`DELETE FROM synthetic_checks WHERE created_at < ?`).bind(
+      iso(now - SYNTHETIC_KEEP_DAYS * DAY_MS)
+    )
+  ]);
+}
+
+/** @description GET /api/health/synthetic: minutes since the cron's in-process probes last recorded a run, nothing
+ * else (no check names, results or details), so the outside watchdog can fail when they stop. Public like
+ * /api/health; 503 when the table can't be read, so the watchdog fails closed. The staleness limit lives in the
+ * watchdog (shared/synthetic-checks.js), not here.
+ * @param {Request} _request
+ * @param {{ WAITLIST_DB?: any }} env
+ */
+export async function getSyntheticHealth(_request, env) {
+  if (!env?.WAITLIST_DB) return jsonNoStore({ ok: false, lastRunMinutesAgo: null }, 503);
+  const now = Date.now();
+  try {
+    const row = await env.WAITLIST_DB.prepare(
+      `SELECT MAX(created_at) AS at FROM synthetic_checks WHERE check_name IN (${IN_PROCESS_CHECK_NAMES.map(() => "?").join(", ")})
+        AND created_at >= ?`
+    )
+      .bind(...IN_PROCESS_CHECK_NAMES, iso(now - 2 * DAY_MS))
+      .first();
+    const at = Date.parse(row?.at || "");
+    return jsonNoStore({
+      ok: true,
+      lastRunMinutesAgo: Number.isFinite(at) ? Math.max(0, Math.floor((now - at) / MINUTE_MS)) : null
+    });
+  } catch {
+    return jsonNoStore({ ok: false, lastRunMinutesAgo: null }, 503);
+  }
+}
+
 export async function recordOpsReport(request, env) {
   if (!opsTokenValid(request, env)) return jsonNoStore({ error: "Not found." }, 404);
   const parsed = await parseJsonBody(request, OpsReportBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const now = Date.now();
   const checks = parsed.data.checks || [];
-  if (checks.length) {
-    await env.WAITLIST_DB.batch([
-      ...checks.map((check) =>
-        env.WAITLIST_DB.prepare(
-          `INSERT INTO synthetic_checks (check_name, ok, duration_ms, detail, created_at) VALUES (?, ?, ?, ?, ?)`
-        ).bind(check.name, check.ok ? 1 : 0, check.durationMs || 0, check.detail || "", iso(now))
-      ),
-      env.WAITLIST_DB.prepare(`DELETE FROM synthetic_checks WHERE created_at < ?`).bind(
-        iso(now - SYNTHETIC_KEEP_DAYS * DAY_MS)
-      )
-    ]);
-  }
+  await recordSyntheticChecks(env, checks, now);
   if (parsed.data.heartbeat) {
     const { name, ok, error } = parsed.data.heartbeat;
     await recordHeartbeats(env, [{ name: `gh:${name}`, ok, error: error || "" }], now);
@@ -224,18 +268,7 @@ export function heartbeatProblems(rows = [], now = Date.now()) {
       problems.push({ key: `job-stalled-${job}`, line: `Scheduled job ${job} ${trouble}.`.slice(0, 300) });
     }
   }
-  const backup = rows.find((row) => row.name === "gh:d1-export");
-  if (backup) {
-    const lastOk = Date.parse(backup.last_ok_at || "") || 0;
-    if (backup.last_error_at && backup.last_error_at > (backup.last_ok_at || "")) {
-      problems.push({
-        key: "backup-failing",
-        line: `The weekly D1 backup workflow failed${backup.error ? `: ${backup.error}` : ""}.`.slice(0, 300)
-      });
-    } else if (lastOk && lastOk < now - 8 * DAY_MS) {
-      problems.push({ key: "backup-stale", line: `The weekly D1 backup last succeeded ${backup.last_ok_at}.` });
-    }
-  }
+  problems.push(...exportBackupProblems(rows, now));
   return problems;
 }
 
@@ -295,14 +328,69 @@ export async function scheduledJobsSummary(env, now = Date.now()) {
 }
 
 export async function latestR2Backup(env) {
-  if (!env?.BACKUP_BUCKET?.list) return null;
+  if (!env?.BACKUP_BUCKET?.list) return { state: "unbound", at: "" };
+  let newest = 0;
   try {
-    const listed = await env.BACKUP_BUCKET.list({ prefix: "d1/", limit: 1000 });
-    const times = (listed?.objects || []).map((object) => new Date(object.uploaded).getTime()).filter(Number.isFinite);
-    return times.length ? iso(Math.max(...times)) : "";
+    let cursor;
+    for (let page = 0; page < R2_LIST_MAX_PAGES; page += 1) {
+      const listed = await env.BACKUP_BUCKET.list({ prefix: "d1/", limit: 1000, ...(cursor ? { cursor } : {}) });
+      for (const object of listed?.objects || []) {
+        const time = new Date(object.uploaded).getTime();
+        if (Number.isFinite(time) && time > newest) newest = time;
+      }
+      if (!listed?.truncated || !listed.cursor) break;
+      cursor = listed.cursor;
+    }
   } catch {
-    return null;
+    return { state: "unreadable", at: "" };
   }
+  return newest ? { state: "ok", at: iso(newest) } : { state: "none", at: "" };
+}
+
+const R2_BACKUP_MAX_AGE_MS = 36 * HOUR_MS;
+const EXPORT_BACKUP_MAX_AGE_MS = 8 * DAY_MS;
+const R2_LIST_MAX_PAGES = 50;
+
+/** @param {Array<Record<string, any>>} rows @param {number} now */
+export function exportBackupProblems(rows, now) {
+  const backup = rows.find((row) => row.name === "gh:d1-export");
+  if (!backup) return [];
+  const lastOk = Date.parse(backup.last_ok_at || "") || 0;
+  if (backup.last_error_at && backup.last_error_at > (backup.last_ok_at || "")) {
+    return [
+      {
+        key: "backup-failing",
+        line: `The weekly D1 backup workflow failed${backup.error ? `: ${backup.error}` : ""}.`.slice(0, 300)
+      }
+    ];
+  }
+  if (!lastOk) {
+    return [{ key: "backup-missing", line: "The weekly D1 backup workflow reports in but has never succeeded." }];
+  }
+  if (lastOk < now - EXPORT_BACKUP_MAX_AGE_MS) {
+    return [{ key: "backup-stale", line: `The weekly D1 backup last succeeded ${backup.last_ok_at}.` }];
+  }
+  return [];
+}
+
+const BACKUP_TOKEN_CAUSE =
+  " The export can't start: the D1_REST_API_TOKEN Worker secret isn't set (docs/restore-runbook.md, the stock Workflows D1 backup).";
+
+/** @param {{ state: string, at: string }} backup @param {number} now @param {Record<string, unknown>} [env] */
+export function r2BackupProblems(backup, now, env = {}) {
+  const cause = env.D1_REST_API_TOKEN ? "" : BACKUP_TOKEN_CAUSE;
+  if (backup.state === "unreadable") {
+    return [
+      { key: "backup-r2-unreadable", line: "The D1 backups in R2 could not be listed, so their age is unknown." }
+    ];
+  }
+  if (backup.state === "none") {
+    return [{ key: "backup-r2-missing", line: `No daily D1 backup has ever been written to R2.${cause}` }];
+  }
+  if (backup.state === "ok" && Date.parse(backup.at) < now - R2_BACKUP_MAX_AGE_MS) {
+    return [{ key: "backup-r2-stale", line: `The daily D1 backup to R2 last ran ${backup.at}.${cause}` }];
+  }
+  return [];
 }
 
 const count = async (env, sql, bindings = []) =>
@@ -371,9 +459,7 @@ export async function reliabilityAlerts(env, now = Date.now()) {
   }
   conditions.push(...heartbeatProblems(await readHeartbeats(env), now));
   const r2Backup = await latestR2Backup(env);
-  if (r2Backup && Date.parse(r2Backup) < now - 36 * HOUR_MS) {
-    conditions.push({ key: "backup-r2-stale", line: `The daily D1 backup to R2 last ran ${r2Backup}.` });
-  }
+  conditions.push(...r2BackupProblems(r2Backup, now, env));
   return conditions;
 }
 
@@ -412,7 +498,7 @@ export async function reliabilityDigest(env, now = Date.now()) {
             `AI spend by feature, ${part.vendor}: $${part.usd.toFixed(2)} in ${part.calls} call(s), ${String(part.firstAt).slice(11, 16)} to ${String(part.lastAt).slice(11, 16)} UTC.`
         ),
       `Browser Rendering ${yesterday}: ${browser.calls} session(s), about ${minutes} minute(s).`,
-      r2Backup === null ? "" : `Latest D1 backup in R2: ${r2Backup || "none yet"}.`
+      ["ok", "none"].includes(r2Backup.state) ? `Latest D1 backup in R2: ${r2Backup.at || "none yet"}.` : ""
     ].filter(Boolean)
   };
 }

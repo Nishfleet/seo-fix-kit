@@ -712,6 +712,11 @@ test("review mode holds the client email until the agency approves and sends it,
   const sendNow = await call("POST", "/api/reports/client-report-0001/send-to-clients", {});
   assert.equal(sendNow.status, 200);
   assert.equal(sent.length, 1, "send now goes to the schedule's client");
+  const again = await call("POST", "/api/reports/client-report-0001/send-to-clients", {});
+  assert.equal(again.status, 409, "a second press right away doesn't email the client twice");
+  assert.equal((await again.json()).code, "CLIENT_REPORT_JUST_SENT");
+  assert.equal(sent.length, 1);
+  db.rows("UPDATE client_report_sends SET sent_at = ?", new Date(Date.now() - 11 * 60_000).toISOString());
   sent.length = 0;
 
   await holdClientReport(env, schedule, "client-report-0001", now());
@@ -748,6 +753,10 @@ test("review mode holds the client email until the agency approves and sends it,
   assert.equal(sent.length, 0, "skip drops the held report");
   await holdClientReport(env, schedule, "client-report-0001", new Date(Date.now() - 73 * 3_600_000).toISOString());
   db.rows("UPDATE audit_schedules SET client_summary_fallback = 'send'");
+  assert.deepEqual(await releaseHeldClientReports(env), { checked: 1, sent: 0 });
+  assert.equal(sent.length, 0, "the 3-day rule never re-sends a report the client already has");
+  db.rows("DELETE FROM client_report_sends");
+  await holdClientReport(env, schedule, "client-report-0001", new Date(Date.now() - 73 * 3_600_000).toISOString());
   assert.deepEqual(await releaseHeldClientReports(env), { checked: 1, sent: 1 });
   assert.equal(sent.length, 1);
   assert.deepEqual(await releaseHeldClientReports(env), { checked: 0, sent: 0 });
@@ -1263,6 +1272,72 @@ test("portal fixes name the home page instead of a bare slash, and the reject bu
   assert.doesNotMatch(german, /flex: 1 1 260px/);
 });
 
+test("the repair queue lists a fix once when the repair plan names the same problem and page as a finding", async () => {
+  const { deriveRepairQueueItems } = await import("../shared/repair-queue.js");
+  const page = (path) => `https://orbit.example${path}`;
+  const report = {
+    url: "https://orbit.example/",
+    findings: [
+      {
+        id: "c1",
+        severity: "critical",
+        title: "Canonical tag points to the staging site on /collections/oak",
+        pageUrl: page("/collections/oak"),
+        pageLabel: "/collections/oak"
+      },
+      {
+        id: "c2",
+        severity: "critical",
+        title: "Canonical tag points to the staging site on /collections/ash",
+        pageUrl: page("/collections/ash"),
+        pageLabel: "/collections/ash"
+      },
+      { id: "m1", severity: "notice", title: "Missing meta description on home", pageUrl: page("/"), pageLabel: "home" }
+    ],
+    repairPlan: [
+      {
+        severity: "critical",
+        title: "Canonical tag points to the staging site on /collections/oak",
+        pageUrl: page("/collections/oak"),
+        acceptance: "The canonical points at the live URL.",
+        scoreGain: 16
+      },
+      { severity: "notice", title: "Missing meta description", scoreGain: 3 }
+    ]
+  };
+  const saved = [
+    {
+      id: "q-old",
+      issue_id: "repair-1-canonical-tag-points-to-the-staging-site",
+      title: "Canonical tag points to the staging site on /collections/oak",
+      page_url: page("/collections/oak"),
+      source_kind: "repair_plan",
+      status: "open"
+    }
+  ];
+  const queue = deriveRepairQueueItems(report, saved);
+  assert.deepEqual(
+    queue.map((item) => item.issueId),
+    ["c1", "m1", "c2"]
+  );
+  assert.equal(queue[0].acceptance, "The canonical points at the live URL.");
+});
+
+test("the repair queue puts each problem's first page in To fix order before the rest of its pages", async () => {
+  const { buildBusyReport } = await import("../e2e/fixtures/busy-report.mjs");
+  const { deriveRepairQueueItems } = await import("../shared/repair-queue.js");
+  const { toFixList } = await import("../shared/fix-order.js");
+  const { issuePatternKey } = await import("../shared/fix-patterns.js");
+  const report = buildBusyReport();
+  const order = toFixList(report).map((item) => String(item.key));
+  const firstTwelve = deriveRepairQueueItems(report)
+    .slice(0, 12)
+    .map((item) => issuePatternKey(item.title));
+  assert.deepEqual(firstTwelve.slice(0, order.length), order);
+  assert.ok(firstTwelve.includes("Hero image is lazy-loaded, so it paints late"));
+  assert.equal(new Set(deriveRepairQueueItems(report).map((item) => item.title)).size, 100);
+});
+
 test("the repair queue follows the To fix order and keeps every problem when one problem has 100+ pages", async () => {
   const { deriveRepairQueueItems, REPAIR_QUEUE_ITEM_LIMIT } = await import("../shared/repair-queue.js");
   const page = (path) => `https://orbit.example${path}`;
@@ -1291,9 +1366,39 @@ test("the repair queue follows the To fix order and keeps every problem when one
   assert.equal(queue.length, REPAIR_QUEUE_ITEM_LIMIT);
   assert.equal(queue[0].issueId, "canonical");
   assert.match(queue[1].title, /^Product schema has no price/);
-  assert.match(queue.at(-1).title, /^Images missing alt attributes/);
+  assert.match(queue[2].title, /^Images missing alt attributes/);
+  assert.match(queue.at(-1).title, /^Product schema has no price/);
   assert.deepEqual(
     queue.map((item) => item.priority),
     queue.map((_, index) => index + 1)
+  );
+});
+
+test("two overlapping releases of a held report email the client once", async () => {
+  const { db, env, sent } = world();
+  const { mergeRecipients } = await import("../worker/lib/client-reports.js");
+  const { holdClientReport, releaseHeldClientReports } = await import("../worker/lib/client-send.js");
+  const schedule = {
+    id: crypto.randomUUID(),
+    owner_email: OWNER,
+    target_url: REPORT.url,
+    target_host: "client.example",
+    status: "active",
+    interval_days: 7,
+    max_pages: 10,
+    next_run_at: later(7),
+    client_emails_json: JSON.stringify(mergeRecipients([], ["owner@client.example"])),
+    client_name: "Client Co",
+    client_summary_mode: "review",
+    created_at: now(),
+    updated_at: now()
+  };
+  db.insert("audit_schedules", schedule);
+  await holdClientReport(env, schedule, "client-report-0001", new Date(Date.now() - 73 * 3_600_000).toISOString());
+  const runs = await Promise.all([releaseHeldClientReports(env), releaseHeldClientReports(env)]);
+  assert.equal(runs[0].sent + runs[1].sent, 1);
+  assert.deepEqual(
+    sent.map((message) => message.to),
+    ["owner@client.example"]
   );
 });

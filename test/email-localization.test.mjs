@@ -38,7 +38,7 @@ import { buildPaymentNotificationEmail, buildStatusNotificationEmail } from "../
 import { sendWorkerEmail } from "../worker/lib/email.js";
 import { notifyPaymentSucceeded } from "../worker/routes/billing.js";
 import { sendTeamEmail } from "../worker/lib/team-emails.js";
-import { requestEmailChange } from "../worker/lib/email-change.js";
+import { requestEmailChange, sendEmailChangeCode } from "../worker/lib/email-change.js";
 import { buildAuditEmail, sendAuditCompletedEmail } from "../worker/lib/audit-emails.js";
 import { buildFirstAuditNudge } from "../worker/lib/activation-emails.js";
 import { AUTOPILOT_PAUSED, buildAutopilotEmail } from "../worker/lib/autopilot-emails.js";
@@ -548,13 +548,21 @@ test("team, email-change and sign-in emails to an Arabic account are right-to-le
     true
   );
   const change = senderEnv("ar", ARABIC);
-  const result = await requestEmailChange(change.env, {
-    userEmail: "sam@acme.dev",
-    newEmail: "new@acme.dev",
-    origin: ORIGIN
+  const changeDb = createTestD1();
+  const at = new Date().toISOString();
+  changeDb.insert("workspace_settings", {
+    owner_email: "sam@acme.dev",
+    language: "ar",
+    created_at: at,
+    updated_at: at
   });
+  change.env.WAITLIST_DB = changeDb;
+  const asked = { userEmail: "sam@acme.dev", newEmail: "new@acme.dev", sessionHash: "session-1" };
+  assert.equal((await sendEmailChangeCode(change.env, asked)).ok, true);
+  const code = String(change.sent[0].text).match(/\b(\d{6})\b/)?.[1];
+  const result = await requestEmailChange(change.env, { ...asked, code, origin: ORIGIN });
   assert.equal(result.ok, true);
-  assert.equal(change.sent.length, 2);
+  assert.equal(change.sent.length, 3);
   const signIn = senderEnv("ar", ARABIC);
   const message = await localizedAccessLinkMessage(signIn.env, {
     ownerEmail: "sam@acme.dev",

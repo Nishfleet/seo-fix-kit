@@ -152,8 +152,14 @@ export default [
     }
   },
   {
+    /** @description Functions the audit engine hands to page.evaluate. Playwright serializes each one and runs it inside the audited page, so these modules alone get browser globals and the engine itself does not. */
+    files: ["shared/audit/*.browser.js"],
+    languageOptions: {
+      globals: { ...globals.browser }
+    }
+  },
+  {
     files: [
-      "shared/audit-engine.js",
       "shared/consent-audit.js",
       "shared/public-page-fingerprints.js",
       "server/**/*.js",

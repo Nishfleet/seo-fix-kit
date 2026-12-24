@@ -35,11 +35,21 @@
       } catch (error) {}
       try {
         var look = new URLSearchParams(location.search).get("look");
+        var boot = document.documentElement;
+        var lookCookie = look !== "old" && /(?:^|;\s*)sfk_look=new(?:;|$)/.test(document.cookie);
+        if (lookCookie) {
+          try {
+            localStorage.setItem("seofixkit-look", "new");
+          } catch (error) {}
+        }
         if (
           location.pathname === "/" &&
-          (look === "new" || (look !== "old" && localStorage.getItem("seofixkit-look") === "new"))
+          (look === "new" ||
+            (look !== "old" &&
+              (lookCookie ||
+                boot.getAttribute("data-boot") === "new" ||
+                localStorage.getItem("seofixkit-look") === "new")))
         ) {
-          var boot = document.documentElement;
           boot.setAttribute("data-boot", "new");
           var unboot = function () {
             if (!document.querySelector(".nh")) boot.setAttribute("data-boot", "old");

@@ -1,12 +1,15 @@
-import { releaseHeldClientReports } from "./client-send.js";
+import { releaseHeldClientReports, retryClientReportSends } from "./client-send.js";
 import { sendFirstAuditNudges } from "./activation-emails.js";
 import { sendLifecycleEmails } from "./lifecycle-emails.js";
+import { runPaymentReconcile } from "./payment-reconcile.js";
 import { resumeDuePauses } from "./retention.js";
 import { expireShopifyTestPlans } from "./shopify-billing.js";
 import { sendFeedbackAsks } from "../routes/feedback.js";
 import { withD1Retry } from "./d1-retry.js";
 import { ensureDodoProducts, withDodoProducts } from "./dodo-products.js";
 import { cleanupExpiredRows } from "./db.js";
+import { retryPendingGoogleRevokes } from "./google.js";
+import { pruneBingOrganicCache } from "./bing-webmaster.js";
 import {
   failStaleRunningAuditJobs,
   rerunFixPackAudits,
@@ -52,6 +55,7 @@ import { recheckDuePostStacks } from "./post-stack.js";
 import { runSocialLeadScans } from "./social-leads.js";
 import { SOCIAL_LEADS_ENABLED } from "../../shared/feature-switches.js";
 import { runSelfAudit } from "./self-audit.js";
+import { runSyntheticProbes } from "./synthetic-probes.js";
 import { CRON_LANES, LANE_BUDGET_MS } from "../../shared/cron-lanes.js";
 
 const appOriginFor = (env) => String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
@@ -92,6 +96,13 @@ function scheduledLanes(env, extra = {}) {
       ["sendUrgentOpsAlerts", sendUrgentOpsAlerts]
     ],
     monitoring: [
+      [
+        "runSyntheticProbes",
+        async (scheduledEnv) => ({
+          processed: Number((await runSyntheticProbes(scheduledEnv))?.recorded) || 0,
+          failed: 0
+        })
+      ],
       ["runUptimeChecks", async (scheduledEnv) => itemCounts(await runUptimeChecks(scheduledEnv))],
       ["runExpiryChecks", (scheduledEnv) => runExpiryChecks(scheduledEnv)],
       ["runTrafficAlerts", async (scheduledEnv) => itemCounts(await runTrafficAlerts(scheduledEnv))],
@@ -121,6 +132,7 @@ function scheduledLanes(env, extra = {}) {
       ["resumeDuePauses", (scheduledEnv) => resumeDuePauses(scheduledEnv)],
       ["expireShopifyTestPlans", (scheduledEnv) => expireShopifyTestPlans(scheduledEnv)],
       ["settleUnpaidShopifyCharges", (scheduledEnv) => settleUnpaidShopifyCharges(scheduledEnv)],
+      ["runPaymentReconcile", (scheduledEnv) => runPaymentReconcile(scheduledEnv)],
       [
         "sendLifecycleEmails",
         (scheduledEnv) => sendLifecycleEmails(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
@@ -133,10 +145,16 @@ function scheduledLanes(env, extra = {}) {
       [
         "releaseHeldClientReports",
         (scheduledEnv) => releaseHeldClientReports(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
+      ],
+      [
+        "retryClientReportSends",
+        (scheduledEnv) => retryClientReportSends(scheduledEnv, { appOrigin: appOriginFor(scheduledEnv) })
       ]
     ],
     data: [
       ["cleanupExpiredRows", cleanupExpiredRows],
+      ["retryPendingGoogleRevokes", (scheduledEnv) => retryPendingGoogleRevokes(scheduledEnv)],
+      ["pruneBingOrganicCache", (scheduledEnv) => pruneBingOrganicCache(scheduledEnv)],
       ["ensureOwnBrandTracking", (scheduledEnv) => ensureOwnBrandTracking(scheduledEnv)],
       ["recordSerpTurbulence", (scheduledEnv) => recordSerpTurbulence(scheduledEnv)],
       ["queueDailyRankChecks", (scheduledEnv) => queueDailyRankChecks(scheduledEnv)],

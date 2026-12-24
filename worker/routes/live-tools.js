@@ -6,12 +6,13 @@ import { describeSchemaProblem, structuredDataProblems } from "../../shared/site
 import { fetchPublicUrl, resolvesToPrivateAddress, safeFetch } from "../../shared/url-safety.js";
 import { cruxKey } from "../lib/crux-history.js";
 import { jsonNoStore } from "../lib/http.js";
-import { checkQuotaSet, requestNetworkHash } from "../lib/security.js";
-import { dayWindow, hourWindow } from "../lib/text.js";
+import { quotaRules } from "../lib/quota-rules.js";
+import { checkQuotaSet, quotaTargetKey, requestNetworkHash } from "../lib/security.js";
 import { parseJsonBody, z } from "../lib/validation.js";
+import { recordToolOutcome } from "../lib/tool-outcomes.js";
 import { validatePublicCheckUrl } from "./public-check.js";
 
-export const LIVE_TOOL_LIMITS = { ipHour: 40, ipDay: 150 };
+export const LIVE_TOOL_LIMITS = { ipHour: 40, ipDay: 150, targetHour: 20, targetDay: 60 };
 const MAX_HTML_BYTES = 1_500_000;
 const TIMEOUT_MS = 12_000;
 const UA = "Mozilla/5.0 (compatible; SEOFixKitTools/1.0; +https://seofixkit.com/bot)";
@@ -389,51 +390,90 @@ export async function inspectUrl(env, url, tool, fetcher = safeFetch) {
   return data;
 }
 
-function quotaChecks(ipHash) {
-  const now = new Date();
-  const hour = hourWindow(now);
-  const day = dayWindow(now);
-  return [
-    {
-      bucket: `tools:ip-hour:${hour.key}:${ipHash}`,
-      limit: LIVE_TOOL_LIMITS.ipHour,
-      windowStart: hour.key,
-      resetAt: hour.resetAt,
-      error: "You have used this hour's free live checks. Try again in an hour."
-    },
-    {
-      bucket: `tools:ip-day:${day.key}:${ipHash}`,
-      limit: LIVE_TOOL_LIMITS.ipDay,
-      windowStart: day.key,
-      resetAt: day.resetAt,
-      error: "You have used today's free live checks. Try again tomorrow."
-    }
-  ];
+export async function liveToolQuotaChecks(ipHash, targetHost, now = new Date()) {
+  const targetKey = await quotaTargetKey(targetHost);
+  return quotaRules(
+    "tools",
+    [
+      {
+        name: "ip-hour",
+        per: "hour",
+        key: ipHash,
+        limit: LIVE_TOOL_LIMITS.ipHour,
+        error: "You have used this hour's free live checks. Try again in an hour."
+      },
+      {
+        name: "ip-day",
+        per: "day",
+        key: ipHash,
+        limit: LIVE_TOOL_LIMITS.ipDay,
+        error: "You have used today's free live checks. Try again tomorrow."
+      },
+      {
+        name: "target-hour",
+        per: "hour",
+        key: targetKey,
+        limit: LIVE_TOOL_LIMITS.targetHour,
+        error: "That site has already had many live checks this hour. Try again in an hour."
+      },
+      {
+        name: "target-day",
+        per: "day",
+        key: targetKey,
+        limit: LIVE_TOOL_LIMITS.targetDay,
+        error: "That site has had its live checks for today. Try again tomorrow."
+      }
+    ],
+    now
+  );
 }
 
 export async function runLiveTool(request, env) {
+  const started = Date.now();
   const parsed = await parseJsonBody(request, Body);
+  const tool = parsed.error ? "" : parsed.data.tool;
+  const done = async (response, outcome, host = "", detail = "") => {
+    if (tool) await recordToolOutcome(env, { tool, outcome, ms: Date.now() - started, host, detail });
+    return response;
+  };
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const validated = validatePublicCheckUrl(parsed.data.url);
-  if (!validated.ok) return jsonNoStore({ error: validated.error }, 400);
-  if (await resolvesToPrivateAddress(new URL(validated.url).hostname))
-    return jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400);
-  const quota = await checkQuotaSet(env, quotaChecks(await requestNetworkHash(request, env)));
-  if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
+  if (!validated.ok) return done(jsonNoStore({ error: validated.error }, 400), "invalid");
+  const host = new URL(validated.url).hostname;
+  if (await resolvesToPrivateAddress(host))
+    return done(
+      jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400),
+      "private",
+      host
+    );
+  const quota = await checkQuotaSet(env, await liveToolQuotaChecks(await requestNetworkHash(request, env), host));
+  if (!quota.ok)
+    return done(
+      jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429),
+      "quota",
+      host,
+      String(quota.bucket).split(":").slice(0, 2).join(":")
+    );
   try {
-    return jsonNoStore(await inspectUrl(env, validated.url, parsed.data.tool));
+    return done(jsonNoStore(await inspectUrl(env, validated.url, tool)), "ok", host);
   } catch (error) {
     const message = String(error?.message || "");
-    return jsonNoStore(
-      {
-        error:
-          error?.name === "TimeoutError"
+    const timedOut = error?.name === "TimeoutError";
+    const refused = message.length < 200 && /redirect|private|public|loop/i.test(message);
+    return done(
+      jsonNoStore(
+        {
+          error: timedOut
             ? "That site took too long to answer. Try again, or check that it loads in a browser."
-            : message.length < 200 && /redirect|private|public|loop/i.test(message)
+            : refused
               ? message
               : "We could not reach that URL. Check the address and that the site is up."
-      },
-      422
+        },
+        422
+      ),
+      timedOut ? "timeout" : refused ? (/private/i.test(message) ? "private" : "site") : "unreachable",
+      host,
+      message
     );
   }
 }

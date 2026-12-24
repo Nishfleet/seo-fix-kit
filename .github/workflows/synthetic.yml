@@ -1,17 +1,20 @@
 name: Synthetic checks
 
-# Runs the key user journeys against production every 15 minutes
-# (server/smoke-production.mjs synthetic): cron freshness (every cron lane
-# started and finished recently, from GET /api/health/cron), the free page
-# check on the site's own fixture page, an hourly sign-in link to a canary
-# inbox, MCP, and a Dodo test-mode checkout when its secrets exist, and
-# live-lag (merged work on main that hasn't gone live within 15 minutes).
-# Results go to the Worker (POST /api/ops/report), which alerts after two
-# failures in a row (docs/operations.md, Synthetic checks). The job then fails,
-# so GitHub emails the owner, when a check fails again on a second try or the
-# Worker refuses the results: that path works even when the Worker's own cron,
-# which sends its alerts, has stopped. Each optional step is skipped while its
-# secret is unset.
+# The outside watchdog. The 15-minute user journeys (free page check, MCP,
+# hourly sign-in link, Dodo test checkout) run inside the Worker's own cron
+# (worker/lib/synthetic-probes.js), which records them in D1 and alerts after
+# two failures in a row. A Worker can't report its own outage, so this run
+# (server/smoke-production.mjs synthetic) checks, with no secrets, that the
+# site answers through the real edge (/api/health and the /check page), that
+# the Worker's last in-process run is under 45 minutes old
+# (GET /api/health/synthetic), that every cron lane started and finished
+# recently (GET /api/health/cron), and live-lag (merged work on main that hasn't
+# gone live within 15 minutes). Each check gets one retry 30 seconds later;
+# any failure turns the run red, and GitHub emails the repo owner. GitHub runs
+# this schedule late (34 runs from 16 to 23 Dec, every 3 to 7 hours), so this
+# catches a whole-Worker outage within about 7 hours; the Worker's own probes
+# alert on a broken journey within about 30 minutes (docs/operations.md,
+# Synthetic checks).
 on:
   schedule:
     - cron: "*/15 * * * *"
@@ -47,15 +50,9 @@ jobs:
         env:
           SYNTHETIC_CHECK_TOKEN: ${{ secrets.SYNTHETIC_CHECK_TOKEN }}
         run: node server/smoke-production.mjs test-alert
-      - name: Run the synthetic checks
+      - name: Run the outside watchdog
         if: ${{ !inputs.test_alert }}
         env:
-          SYNTHETIC_CHECK_TOKEN: ${{ secrets.SYNTHETIC_CHECK_TOKEN }}
-          SYNTHETIC_CANARY_EMAIL: ${{ secrets.SYNTHETIC_CANARY_EMAIL }}
-          SMOKE_MCP_TOKEN: ${{ secrets.SMOKE_MCP_TOKEN }}
-          DODO_SYNTHETIC_TEST_API_KEY: ${{ secrets.DODO_SYNTHETIC_TEST_API_KEY }}
-          DODO_SYNTHETIC_TEST_PRODUCT_ID: ${{ vars.DODO_SYNTHETIC_TEST_PRODUCT_ID }}
-          SYNTHETIC_FORCE_ALL: ${{ github.event_name == 'workflow_dispatch' }}
           # live-lag compares the newest successful production deployment with main (read-only token).
           GITHUB_TOKEN: ${{ github.token }}
         run: node server/smoke-production.mjs synthetic

@@ -4,6 +4,7 @@ import { extractStaticFacts } from "../shared/audit-engine.js";
 import { CHECK_FAILURE_CODES, classifyCheckFailure, servedPageFailure } from "../shared/check-failures.js";
 import { servedErrorPage } from "../shared/error-pages.js";
 import { checkFailure } from "../shared/public-check/client.js";
+import { browserLaunchError } from "../shared/failure-modes.js";
 import { lookupHost } from "../shared/url-safety.js";
 import { friendlyCheckError, runPageCheck } from "../worker/routes/public-check.js";
 
@@ -159,7 +160,7 @@ function quotaDb() {
   db.prepare = (sql) => ({
     bind: (...args) => ({
       async run() {
-        db.statements += 1;
+        if (sql.includes("audit_usage")) db.statements += 1;
         if (sql.includes("INSERT INTO audit_usage")) db.taken += 1;
         if (sql.includes("count = count - 1")) {
           db.released += 1;
@@ -274,7 +275,11 @@ test("an error page served instead of the site gets a specific code, gives the s
 test("every per-site bucket is marked so an error page can give it back", async () => {
   const { publicCheckQuotaChecks, paidApiCheckQuotaChecks } = await import("../worker/routes/public-check.js");
   const perSite = (checks) => checks.filter((item) => item.perSite).map((item) => item.bucket.split(":")[1]);
-  assert.deepEqual(perSite(await publicCheckQuotaChecks("net", "site.example")), ["target-hour", "target-day"]);
+  assert.deepEqual(perSite(await publicCheckQuotaChecks("net", "site.example")), [
+    "ip-target-day",
+    "target-hour",
+    "target-day"
+  ]);
   assert.deepEqual(perSite(await paidApiCheckQuotaChecks("key", "site.example")), ["key-target-hour"]);
 });
 
@@ -296,4 +301,30 @@ test("the client turns any failed response into a title, message, next step and 
   assert.equal(checkFailure({ error: "Too many checks." }, 429).retryable, false, "a used-up quota can't be retried");
   assert.equal(checkFailure({ code: "PRIVATE_ADDRESS", retryable: false, error: "x" }, 422).retryable, false);
   assert.equal(checkFailure({}, 500).title, "The check failed on our side");
+});
+
+test("a server error with no written failure shows the plain couldn't-run message, never the server's own text", () => {
+  for (const payload of [
+    { error: "Internal error" },
+    { error: "D1_ERROR: no such table", code: "INTERNAL_ERROR" },
+    {}
+  ]) {
+    const failure = checkFailure(payload, 500);
+    assert.equal(failure.title, "The check failed on our side");
+    assert.equal(failure.message, "The check couldn’t run right now.");
+    assert.equal(failure.nextStep, "Try again in a minute.");
+    assert.equal(failure.retryable, true);
+  }
+  const busy = checkFailure({ code: "BROWSER_BUSY", title: "Every check browser is busy", error: "Busy." }, 503);
+  assert.equal(busy.message, "Busy.", "a failure the server wrote for people is shown as written");
+});
+
+test("a check whose browser couldn't start gives its advice once", async () => {
+  const { body } = await check("https://site.example/", {
+    audit: () => Promise.reject(browserLaunchError(new TypeError("Cannot read properties of undefined")))
+  });
+  assert.equal(body.code, "CHECK_FAILED");
+  const advice = `${body.error} ${body.nextStep}`.match(/try again/gi) || [];
+  assert.equal(advice.length, 1, `${body.error} | ${body.nextStep}`);
+  assert.match(body.nextStep, /didn't use up any of your checks/);
 });

@@ -14,6 +14,7 @@ import { openJson, sealJson, secretBoxConfigured } from "../lib/secret-box.js";
 import { randomToken, sha256Hex } from "../lib/security.js";
 import { parseJson } from "../lib/text.js";
 import { runAuditSchedule } from "./audits.js";
+import { hasFounderAccess } from "../lib/founder-access.js";
 
 const TOKEN_PREFIX = "sfk_deploy_";
 const MAX_BODY_BYTES = 512 * 1024;
@@ -24,7 +25,7 @@ const PLAN_SQL = `SELECT 1 AS included FROM offer_entitlements WHERE owner_email
 const sealContext = (scheduleId, provider) => `deploy-hook:${scheduleId}:${provider}`;
 
 async function planIncluded(env, ownerEmail, accessMode) {
-  if (accessMode === "founder-override") return true;
+  if (await hasFounderAccess(env, ownerEmail, accessMode)) return true;
   if (!ownerEmail) return false;
   return Boolean(await env.WAITLIST_DB.prepare(PLAN_SQL).bind(ownerEmail).first());
 }

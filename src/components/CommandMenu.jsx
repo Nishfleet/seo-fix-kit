@@ -67,6 +67,7 @@ function clientItems(data) {
         .filter(Boolean)
         .join(" · "),
       keywords: `${client.host} client`,
+      host: client.host,
       path: `/beta/agency?client=${encodeURIComponent(client.host)}`
     }));
 }
@@ -99,6 +100,7 @@ function jumpItems(account, onReport, clients, look = false) {
       label: host,
       hint: `Report · ${Number.isFinite(Number(report.score)) ? `score ${report.score} · ` : ""}${look ? shortDate(report.createdAt) : formatDate(report.createdAt)}`,
       keywords: report.url,
+      host,
       path: report.reportPath || `/beta/reports/${report.id}`
     });
   }
@@ -113,14 +115,8 @@ function jumpItems(account, onReport, clients, look = false) {
         label: host,
         hint: `Site${score}`,
         keywords: "site domain",
+        host,
         path: `/beta/sites/${encodeURIComponent(host)}`
-      });
-      items.push({
-        id: `site-pages-${host}`,
-        label: `${host} pages`,
-        hint: "Every page checked on this site",
-        keywords: "pages urls addresses",
-        path: `/beta/sites/${encodeURIComponent(host)}#pages`
       });
     }
   }
@@ -214,7 +210,23 @@ export default function CommandMenu({ mode, onClose, onMode }) {
     [account.data, onReport, clients.data, look]
   );
   const [recent] = useState(readRecent);
-  const groups = useMemo(() => (look ? groupJumpResults(all, query, recent) : []), [look, all, query, recent]);
+  const [typed, setTyped] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTyped(query.trim().toLowerCase()), 150);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+  const pageSearch = useQuery({
+    queryKey: ["search-pages", typed],
+    queryFn: () => apiFetch(`/api/search/pages?q=${encodeURIComponent(typed)}`),
+    enabled: look && mode === "jump" && typed.length >= 2,
+    retry: false,
+    staleTime: 60_000
+  });
+  const pages = look && typed && typed === query.trim().toLowerCase() ? pageSearch.data?.pages : undefined;
+  const groups = useMemo(
+    () => (look ? groupJumpResults(all, query, recent, pages) : []),
+    [look, all, query, recent, pages]
+  );
   const results = useMemo(
     () => (look ? groups.flatMap((group) => group.items) : filterJumpItems(all, query)),
     [look, groups, all, query]
@@ -313,8 +325,11 @@ export default function CommandMenu({ mode, onClose, onMode }) {
                     const index = results.indexOf(item);
                     return (
                       <div
+                        aria-label={item.ariaLabel}
                         aria-selected={index === active}
-                        className="command-nl-option nl-host-line"
+                        className={
+                          item.sub ? "command-nl-option nl-host-line command-nl-sub" : "command-nl-option nl-host-line"
+                        }
                         id={optionId(index)}
                         key={item.id}
                         onClick={() => choose(item)}
@@ -326,7 +341,9 @@ export default function CommandMenu({ mode, onClose, onMode }) {
                         <span className="command-nl-label nl-host-cell" title={item.label}>
                           {item.label}
                         </span>
-                        {!GROUP_SAYS_IT.has(item.hint) && <small className="nl-host-meta">{item.hint}</small>}
+                        {item.hint && !GROUP_SAYS_IT.has(item.hint) && (
+                          <small className="nl-host-meta">{item.hint}</small>
+                        )}
                       </div>
                     );
                   })}

@@ -1,0 +1,58 @@
+import { expect, signInLinkFor, test, typeLikeAPerson, uniqueEmail } from "./fixtures.mjs";
+
+async function signIn(page, request, testInfo, label) {
+  const email = uniqueEmail(testInfo, label);
+  await page.goto("/beta?look=new");
+  await page.getByLabel("Email").fill(email);
+  await typeLikeAPerson(page);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.goto(await signInLinkFor(request, email));
+  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  return email;
+}
+
+async function seed(request, data) {
+  return (await (await request.post("/__e2e/reports", { data })).json()).id;
+}
+
+const primaries = (page, green) =>
+  page.evaluate(
+    (fill) =>
+      [...document.querySelectorAll(".report-layout :is(a, button, summary)")]
+        .filter((element) => element.checkVisibility() && getComputedStyle(element).backgroundColor === fill)
+        .map((element) => element.textContent.trim()),
+    green
+  );
+
+async function openView(page, item) {
+  await page.locator(".report-header").getByLabel("More actions").click();
+  await page.locator(".report-menu-panel").getByRole("button", { name: item, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 2, name: item, exact: true })).toBeVisible();
+}
+
+test("a report with the Fix Pack bought shows one primary button in each view, never the same download twice", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signIn(page, request, testInfo, "one-primary");
+  const id = await seed(request, { ownerEmail: email, busy: true, reportUrl: "https://orbitbikes.example/" });
+  await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id } });
+  await page.goto(`/beta/reports/${id}?look=new`);
+  const header = page.locator(".report-header-actions > .app-button").first();
+  await expect(header).toHaveText("Download fix files");
+  await expect(page.locator(".fix-kit-download .app-button")).toBeVisible();
+  await expect(page.locator(".assistant-panel")).toBeVisible();
+  const green = await header.evaluate((element) => getComputedStyle(element).backgroundColor);
+  await expect.poll(() => primaries(page, green)).toEqual(["Download fix files"]);
+  await openView(page, "Repair board");
+  await expect(page.locator(".team-repair-panel .issue-board-title").first()).toBeVisible();
+  await expect.poll(() => primaries(page, green)).toEqual(["Download fix files"]);
+  await page
+    .getByRole("link", { name: /Back to report/ })
+    .or(page.getByRole("button", { name: /Back to report/ }))
+    .first()
+    .click();
+  await openView(page, "Share and white-label");
+  await expect(page.getByRole("button", { name: "Create link" })).toBeVisible();
+  await expect.poll(() => primaries(page, green)).toEqual(["Create link"]);
+});

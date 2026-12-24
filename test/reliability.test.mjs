@@ -24,7 +24,7 @@ import {
 import { SLOS, budgetRemaining, burnRate, burningWindow, sloSummaryLine } from "../shared/slo.js";
 import { estimateAiCostUsd } from "../shared/ai-pricing.js";
 import { dodoWebhookSelfTest } from "../shared/dodo.js";
-import { checkCronFreshness, plannedChecks, runChecks, syntheticFailures } from "../server/smoke-production.mjs";
+import { checkCronFreshness, plannedChecks, runChecks } from "../server/smoke-production.mjs";
 import { LANE_NAMES } from "../shared/cron-lanes.js";
 import { createTestD1 } from "./support/d1.mjs";
 
@@ -403,7 +403,8 @@ test("the production smoke script checks health fields, the /check page and the 
       }),
     "/check": () => new Response("<h1>Check any page the way a browser sees it.</h1>"),
     "/mcp": () => new Response("", { status: 401, headers: { "www-authenticate": 'Bearer resource_metadata="x"' } }),
-    "/.well-known/mcp/server-card.json": () => Response.json({ tools: [{ name: "page_check" }] })
+    "/.well-known/mcp/server-card.json": () => Response.json({ tools: [{ name: "page_check" }] }),
+    "/admin/summary": () => Response.json({ error: "Unauthorized" }, { status: 401 })
   };
   const fetcherFor = (routes) => async (url) => routes[new URL(url).pathname]();
   const ok = await runChecks({ base: "https://seofixkit.com", mode: "deploy", fetcher: fetcherFor(healthy) });
@@ -412,7 +413,8 @@ test("the production smoke script checks health fields, the /check page and the 
     [
       ["health", true],
       ["check-page", true],
-      ["mcp", true]
+      ["mcp", true],
+      ["admin", true]
     ]
   );
   const broken = {
@@ -423,18 +425,9 @@ test("the production smoke script checks health fields, the /check page and the 
   assert.equal(bad[0].ok, false);
   assert.match(bad[0].detail, /browserRun/);
 
-  const at = (minute) => new Date(Date.UTC(2026, 11, 5, 10, minute));
   assert.deepEqual(
-    plannedChecks("synthetic", {}, at(0)).map(([name]) => name),
-    ["cron-freshness", "mcp"]
-  );
-  assert.deepEqual(
-    plannedChecks("synthetic", { OPS_TOKEN: "t", CANARY_EMAIL: "c@example.com" }, at(5)).map(([name]) => name),
-    ["cron-freshness", "public-check", "mcp", "sign-in"]
-  );
-  assert.deepEqual(
-    plannedChecks("synthetic", { OPS_TOKEN: "t", CANARY_EMAIL: "c@example.com" }, at(30)).map(([name]) => name),
-    ["cron-freshness", "public-check", "mcp"]
+    plannedChecks("synthetic", { OPS_TOKEN: "t", CANARY_EMAIL: "c@example.com" }).map(([name]) => name),
+    ["site", "check-page", "synthetic-freshness", "cron-freshness"]
   );
 });
 
@@ -586,57 +579,6 @@ test("the synthetic run fails when a cron lane is stale or missing, and passes w
       fetcher: async () => Response.json({ ok: false, lanes: [] }, { status: 503 })
     }),
     /HTTP 503/
-  );
-});
-
-test("the synthetic run exits red when a check fails twice or its results are refused, even after reporting", async () => {
-  const at = new Date(Date.UTC(2026, 11, 5, 10, 30));
-  const stale = async () => Response.json({ ok: true, lanes: [] });
-  const mcpOk = (url) =>
-    new URL(url).pathname === "/mcp"
-      ? new Response("", { status: 401, headers: { "www-authenticate": "Bearer x" } })
-      : Response.json({ tools: [{ name: "t" }] });
-  const base = "https://x.test";
-  const failedOnce = [
-    { name: "cron-freshness", ok: false },
-    { name: "mcp", ok: true }
-  ];
-  const twice = await syntheticFailures({
-    base,
-    env: { OPS_TOKEN: "t" },
-    results: failedOnce,
-    reported: true,
-    now: at,
-    fetcher: async (url) => (new URL(url).pathname === "/api/health/cron" ? stale() : mcpOk(url))
-  });
-  assert.equal(twice.length, 1);
-  assert.match(twice[0], /^cron-freshness failed twice: cron lane audits has never started/);
-  const fresh = async () =>
-    Response.json({
-      ok: true,
-      lanes: LANE_NAMES.map((lane) => ({ lane, startedMinutesAgo: 1, finishedMinutesAgo: 1 }))
-    });
-  assert.deepEqual(
-    await syntheticFailures({
-      base,
-      env: { OPS_TOKEN: "t" },
-      results: failedOnce,
-      reported: true,
-      now: at,
-      fetcher: fresh
-    }),
-    [],
-    "a blip that passes on the second try stays green"
-  );
-  assert.deepEqual(
-    await syntheticFailures({
-      base,
-      env: { OPS_TOKEN: "t" },
-      results: [{ name: "mcp", ok: true }],
-      reported: false,
-      now: at
-    }),
-    ["the Worker refused the results (POST /api/ops/report)"]
   );
 });
 
