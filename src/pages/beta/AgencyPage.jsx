@@ -5,6 +5,7 @@ import StatusMessage from "../../StatusMessage.jsx";
 import { PageHeader } from "../../components/AppShell.jsx";
 import { Badge, EmptyState, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
+import { SidePanel } from "../../components/SidePanel.jsx";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
 import { TimeZoneSelect } from "../../components/TimeZoneSelect.jsx";
@@ -771,48 +772,9 @@ function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevio
   const implementation = client.implementation;
   const languageName = UI_LANGUAGES[regional.language] || `Default (${UI_LANGUAGES[workspace?.language] || "English"})`;
   const latest = `/beta/reports/${enc(client.lastReportId)}`;
-  return (
-    <Dialog
-      className={`agency-panel${look ? " agency-nl-panel" : ""}`}
-      label={client.name || client.host}
-      onClose={onClose}
-      onKeyDown={
-        look && (onNext || onPrevious)
-          ? (event) =>
-              stepClients(
-                event,
-                () => onPrevious?.(),
-                () => onNext?.()
-              )
-          : undefined
-      }
-    >
-      {look && (onNext || onPrevious) && (
-        <div className="agency-nl-stepper">
-          <button
-            aria-keyshortcuts="ArrowUp K"
-            aria-label="Previous client"
-            className="nl-icon-button"
-            disabled={!onPrevious}
-            onClick={() => onPrevious?.()}
-            type="button"
-          >
-            <span aria-hidden="true">↑</span>
-          </button>
-          <button
-            aria-keyshortcuts="ArrowDown J"
-            aria-label="Next client"
-            className="nl-icon-button"
-            disabled={!onNext}
-            onClick={() => onNext?.()}
-            type="button"
-          >
-            <span aria-hidden="true">↓</span>
-          </button>
-          <span className="agency-nl-caption">{position}</span>
-        </div>
-      )}
-      <h2>{client.name || client.host}</h2>
+  const name = client.name || client.host;
+  const body = (
+    <>
       <p className="agency-muted">
         {client.name ? <>{client.host} · </> : ""}
         {plural(client.reports, "audit")} · last {look ? shortDate(client.lastAuditAt) : formatDay(client.lastAuditAt)}
@@ -981,7 +943,62 @@ function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevio
           </div>
         </Section>
       </div>
-    </Dialog>
+    </>
+  );
+  if (!look)
+    return (
+      <Dialog className="agency-panel" label={name} onClose={onClose}>
+        <h2>{name}</h2>
+        {body}
+      </Dialog>
+    );
+  const stepping = Boolean(onNext || onPrevious);
+  return (
+    <SidePanel
+      bodyClassName="agency-dialog-body"
+      className="agency-nl-panel"
+      nav={
+        stepping && (
+          <>
+            <button
+              aria-keyshortcuts="ArrowUp K"
+              aria-label="Previous client"
+              className="nl-icon-button"
+              disabled={!onPrevious}
+              onClick={() => onPrevious?.()}
+              type="button"
+            >
+              <span aria-hidden="true">↑</span>
+            </button>
+            <button
+              aria-keyshortcuts="ArrowDown J"
+              aria-label="Next client"
+              className="nl-icon-button"
+              disabled={!onNext}
+              onClick={() => onNext?.()}
+              type="button"
+            >
+              <span aria-hidden="true">↓</span>
+            </button>
+            <span className="side-panel-nav-position">{position}</span>
+          </>
+        )
+      }
+      onClose={onClose}
+      onKeyDown={
+        stepping
+          ? (event) =>
+              stepClients(
+                event,
+                () => onPrevious?.(),
+                () => onNext?.()
+              )
+          : undefined
+      }
+      title={name}
+    >
+      {body}
+    </SidePanel>
   );
 }
 
@@ -1472,8 +1489,12 @@ function ProspectsNew() {
         </p>
       )}
       {checking && (
-        <Dialog className="agency-panel agency-nl-panel" label="Check a list" onClose={() => setChecking(false)}>
-          <h2>Check a list</h2>
+        <SidePanel
+          bodyClassName="agency-dialog-body"
+          className="agency-nl-panel"
+          onClose={() => setChecking(false)}
+          title="Check a list"
+        >
           <p className="agency-muted">Up to 100 sites at a time. Each homepage gets a one-page check.</p>
           <form
             className="aiv-form agency-wide agency-nl-form"
@@ -1536,7 +1557,7 @@ function ProspectsNew() {
               </button>
             </p>
           )}
-        </Dialog>
+        </SidePanel>
       )}
     </>
   );

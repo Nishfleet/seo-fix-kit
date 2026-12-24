@@ -37,7 +37,7 @@
 }
 
 :root[data-look="new"] .command-nl .command-menu-input::placeholder {
-  color: var(--ink-3);
+  color: var(--ink-placeholder);
 }
 
 :root[data-look="new"] .command-nl-list {
