@@ -2,6 +2,7 @@ import { emailEyebrow, emailFootnote, emailHeading, emailLink, emailText } from 
 import { escapeHtml } from "../../shared/html.js";
 import { forgetApprovedQuotes } from "./customer-quotes.js";
 import { deleteOwnerBriefs } from "./content-briefs.js";
+import { deleteBingOrganicCache } from "./bing-webmaster.js";
 import { isEmailConfigured } from "../../shared/fulfillment.js";
 import { CHECKOUT_URL_TTL_HOURS } from "../routes/billing.js";
 import { recordReportBlobDeletionFailure } from "./report-data.js";
@@ -730,7 +731,11 @@ async function deleteAccount(env, rawEmail, { actor = "account-owner" } = {}) {
     console.error("Deleting content briefs on account deletion failed", error?.message || "");
     return 0;
   });
-  blobs = { ...blobs, deleted: blobs.deleted + briefFiles };
+  const bingFiles = await deleteBingOrganicCache(env, ownerEmail).catch((error) => {
+    console.error("Deleting the Bing organic cache on account deletion failed", error?.message || "");
+    return 0;
+  });
+  blobs = { ...blobs, deleted: blobs.deleted + briefFiles + bingFiles };
   const kept = await env.WAITLIST_DB.prepare(
     `SELECT (SELECT COUNT(*) FROM fix_requests WHERE owner_email = ?) + (SELECT COUNT(*) FROM offer_entitlements WHERE
       owner_email = ?) AS count`

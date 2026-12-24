@@ -269,7 +269,8 @@ tools. See [serp-insights.md](serp-insights.md). `POST /v1/audits/{audit_id}/ran
 See [keyword-volumes.md](keyword-volumes.md#long-run-trends).
 
 Audits need a site verified in your account. Poll `GET /v1/audits/{audit_id}` until
-`status` is `complete`, or subscribe to the `audit.completed` webhook. Every endpoint is in the
+`status` is `complete`, or subscribe to the `audit.completed` webhook. Webhook deliveries are kept
+30 days once delivered or failed, and a removed webhook's deliveries are deleted after a day. Every endpoint is in the
 OpenAPI 3.1 spec at `/openapi.json` (source: `shared/openapi.js`) and on `/docs/api`. The
 JavaScript and Python SDKs in `integrations/sdk-js` and `integrations/sdk-python` are generated
 from it with `npm run sdk`; a test fails if they fall behind the spec. Publishing them to npm
