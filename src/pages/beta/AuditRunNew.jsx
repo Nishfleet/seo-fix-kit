@@ -140,7 +140,14 @@ export default function AuditRunNew({ status, job, message, target, onRetry, onE
     <div aria-live="polite" className="ar">
       {status === "loading" && <Progress host={host} job={job} message={message} />}
       {status === "error" && <Failed host={host} message={message} onEdit={onEdit} onRetry={onRetry} />}
-      {status === "done" && <Finished host={host} job={job} />}
+      {status === "done" && (
+        <div className="ar-swap">
+          <Finished host={host} job={job} />
+          <div aria-hidden="true" className="ar-held" inert>
+            <Progress host={host} job={job} message={message} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -13,7 +13,6 @@ import { nonprofitCheckoutCodes } from "../lib/discount-requests.js";
 import { normalizeShopDomain } from "../../shared/fix-apply/shopify.js";
 import { addonForProductIds, configuredAddons, discountCodesOn } from "../../shared/pricing-flags.js";
 import { hasFullReportAccess, teaserReportsOn } from "../lib/plan-access.js";
-import { autoEnableWeeklyCheck } from "../lib/audit-schedules.js";
 import {
   cancelDodoNow,
   changeDodoPlan,
@@ -41,15 +40,12 @@ import {
   DODO_PAYMENT_SUCCESS_EVENTS,
   DODO_REFUND_FAILURE_EVENTS,
   DODO_REFUND_SUCCESS_EVENTS,
-  DODO_SUBSCRIPTION_ACTIVE_EVENTS,
-  DODO_SUBSCRIPTION_INACTIVE_EVENTS,
   dodoSubscriptionEventKind,
   isDodoSubscriptionEvent,
   PAID_STATUSES,
   dodoAdaptiveCurrencyFeesInclusive,
   dodoApiKey,
   dodoBaseUrl,
-  dodoBrandId,
   dodoCheckoutConfigStatus,
   dodoCountryFromRequest,
   dodoMonitoringCheckoutConfigStatus,
@@ -57,7 +53,6 @@ import {
   dodoAgencyAnnualProductId,
   dodoMonitoringAnnualProductId,
   dodoProductId,
-  dodoProductMatchesAny,
   dodoRepairSprintCheckoutConfigStatus,
   dodoRepairSprintProductId,
   dodoWebhookSecret,
@@ -67,7 +62,6 @@ import {
   hasDodoMonitoringCheckoutConfig,
   verifyDodoWebhookSignature
 } from "../../shared/dodo.js";
-import { planProductIds } from "../../shared/regional-pricing.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js";
@@ -85,7 +79,6 @@ import { preserveFixRequestReports, reportJsonForRow } from "../lib/report-data.
 import { repairProposalSummariesForFixRequests } from "../lib/repair-proposal-summary.js";
 import { checkQuotaSet, sha256Hex } from "../lib/security.js";
 import { billingFixRequestResponse, fixRequestResponse } from "../lib/serializers.js";
-import { cleanQueueStatus } from "../../shared/repair-queue.js";
 import { OFFER_KEYS, repairSprintEligibilityFromProposals } from "../../shared/offers.js";
 import {
   cleanText,
@@ -99,7 +92,7 @@ import {
   safeHostname
 } from "../lib/text.js";
 import { body, flag, parseJsonBody, text, z } from "../lib/validation.js";
-import { PLAN_ENDED, PLAN_FINAL, PLAN_PAUSED, PLAN_STATUSES, sqlList } from "../../shared/billing-states.js";
+import { PLAN_STATUSES, sqlList } from "../../shared/billing-states.js";
 import {
   fetchDodoJson,
   dodoProviderError,
@@ -127,11 +120,9 @@ import {
   AGENCY_OFFER,
   SUBSCRIPTION_PLANS,
   MONITORING_PLAN,
-  FIX_PACK_ENV,
   planProductFor,
   withCheckoutCountry,
   annualUnavailableResponse,
-  subscriptionPlanFromProduct,
   subscriptionPlanFor,
   REPAIR_SPRINT_OFFER,
   FIX_PACK_DUE_DAYS,
@@ -155,7 +146,6 @@ import {
   fixPackRepairContext,
   fixPackCheckoutSchemaStatus,
   checkoutRepairTarget,
-  checkoutRepairTargetFromJson,
   checkoutRepairTargetMatches,
   checkoutRepairSprintTarget,
   checkoutRepairSprintTargetFromJson,
@@ -179,6 +169,34 @@ import {
   createDodoRepairSprintCheckout,
   createDodoMonitoringCheckout
 } from "./billing/dodo-checkout.js";
+import {
+  fixRequestById,
+  fixRequestPaymentRecord,
+  findFixRequestForPayment,
+  dodoPaymentIdentityStatus,
+  checkoutRepairSprintFulfillmentState,
+  markDodoWebhookProcessed
+} from "./billing/payment-identity.js";
+import {
+  recordFailedUpgrade,
+  lastUpgradeFailedAt,
+  monitoringEntitlementSchemaStatus,
+  DISPUTE_OPEN_EVENTS,
+  DISPUTE_CLOSED_EVENTS,
+  PLAN_REVOKE_EVENTS,
+  PLAN_RESTORE_EVENTS,
+  REVERSIBLE_PLAN_STATUSES,
+  changedSubscriptionPlan,
+  endOtherPlansOnSubscription,
+  endSupersededProPlans,
+  startMonitoringAfterPurchase,
+  dodoSubscriptionIdentityStatus,
+  monitoringSubscriptionNextStatus,
+  upsertPlanEntitlement,
+  revokePlanEntitlement,
+  findPlanEntitlement,
+  logOfferEntitlementEvent
+} from "./billing/plan-entitlements.js";
 
 const ReportCheckoutBody = body({
   reportId: text(140),
@@ -254,10 +272,6 @@ async function releaseFixRequestCheckoutLock(env, fixRequestId) {
   await env.WAITLIST_DB.prepare("UPDATE fix_requests SET checkout_lock_until = NULL WHERE id = ?")
     .bind(fixRequestId)
     .run();
-}
-
-async function fixRequestById(env, fixRequestId) {
-  return env.WAITLIST_DB.prepare("SELECT * FROM fix_requests WHERE id = ? LIMIT 1").bind(fixRequestId).first();
 }
 
 function isFreshCheckout(fixRequest = {}) {
@@ -1115,40 +1129,6 @@ async function previewAgencyUpgrade(env, subscriptionId, change, trialEndsAt) {
     },
     offer: AGENCY_OFFER
   });
-}
-
-async function recordFailedUpgrade(env, eventType, payment) {
-  if (!DODO_PAYMENT_FAILURE_EVENTS.has(eventType) || !payment.subscriptionId) return null;
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const requested = await env.WAITLIST_DB.prepare(
-    `SELECT entitlement_id, owner_email FROM offer_entitlement_events WHERE event = 'upgrade_requested' AND
-      created_at > ? AND json_extract(detail_json, '$.subscriptionId') = ? ORDER BY created_at DESC LIMIT 1`
-  )
-    .bind(since, payment.subscriptionId)
-    .first();
-  if (!requested) return null;
-  await logOfferEntitlementEvent(env, {
-    offerKey: OFFER_KEYS.MONITORING,
-    ownerEmail: requested.owner_email,
-    entitlementId: requested.entitlement_id,
-    event: "upgrade_failed",
-    fromStatus: "active",
-    toStatus: "active",
-    detail: { subscriptionId: payment.subscriptionId, paymentId: payment.paymentId }
-  });
-  return { ok: true, status: "upgrade_failed" };
-}
-
-async function lastUpgradeFailedAt(env, ownerEmail) {
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT event, created_at FROM offer_entitlement_events WHERE owner_email = ? AND event IN ('upgrade_requested',
-      'upgrade_failed') AND created_at > ? ORDER BY created_at DESC LIMIT 1`
-  )
-    .bind(ownerEmail, since)
-    .first()
-    .catch(() => null);
-  return row?.event === "upgrade_failed" ? row.created_at : "";
 }
 
 async function claimPlanCheckout(env, ownerEmail, offerKey, interval = "month") {
@@ -2205,21 +2185,6 @@ async function createShopifyRepairSprintCharge(request, env, connection, reportR
   });
 }
 
-async function monitoringEntitlementSchemaStatus(env) {
-  try {
-    await env.WAITLIST_DB.prepare(
-      "SELECT owner_email, offer_key, subscription_id, limits_json, revoked_at FROM offer_entitlements LIMIT 1"
-    ).first();
-    await env.WAITLIST_DB.prepare("SELECT owner_email, offer_key, event FROM offer_entitlement_events LIMIT 1").first();
-    return { ok: true };
-  } catch (error) {
-    return {
-      ok: false,
-      error: error?.message || "Offer entitlement table is missing."
-    };
-  }
-}
-
 async function handleDodoWebhook(request, env, ctx) {
   if (!dodoWebhookSecret(env)) {
     await recordRejectedDodoWebhook(env, { reason: "secret_missing" });
@@ -2422,16 +2387,6 @@ async function processAddonWebhook(env, eventType, payment, webhookId) {
     paidStatus: !payment.status || PAID_STATUSES.has(payment.status)
   });
 }
-
-const PAUSED_PLAN_STATUSES = new Set(PLAN_PAUSED);
-const ENDED_SUBSCRIPTION_EVENTS = ["subscription.cancelled", "subscription.canceled", "subscription.expired"];
-const DISPUTE_OPEN_EVENTS = new Set(["dispute.opened", "dispute.challenged"]);
-const DISPUTE_CLOSED_EVENTS = new Set(["dispute.accepted", "dispute.lost", ...DODO_DISPUTE_RESOLVED_EVENTS]);
-const PLAN_REVOKE_EVENTS = new Set(["refund.succeeded", "dispute.accepted", "dispute.lost"]);
-const PLAN_RESTORE_EVENTS = new Set(["dispute.won"]);
-const ENDED_PLAN_STATUSES = PLAN_ENDED;
-const REVERSIBLE_PLAN_STATUSES = [...ENDED_PLAN_STATUSES, ...PAUSED_PLAN_STATUSES];
-const FINAL_PLAN_STATUSES = PLAN_FINAL;
 
 async function subscriptionIdForPayment(env, payment) {
   if (payment.subscriptionId) return payment.subscriptionId;
@@ -3040,23 +2995,6 @@ async function updateFixRequestPaymentRecord(env, payment, status, now, disputeE
     .run();
 }
 
-async function fixRequestPaymentRecord(env, paymentId, fixRequestId = "") {
-  if (!paymentId) return null;
-  try {
-    return await env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM fix_request_payments
-       WHERE payment_id = ?
-         AND (? = '' OR fix_request_id = ?)
-       LIMIT 1`
-    )
-      .bind(paymentId, fixRequestId, fixRequestId)
-      .first();
-  } catch {
-    return null;
-  }
-}
-
 async function recordDuplicatePayment(env, eventType, payment, fixRequest, webhookId, now) {
   await recordFixRequestPayment(env, { fixRequestId: fixRequest.id, payment, role: "duplicate", webhookId, now });
   await logFixRequestEvent(env, {
@@ -3370,626 +3308,6 @@ async function replayPendingPlanReversals(env, subscriptionId) {
       await markDodoWebhookProcessed(env, row.webhook_id, result.status, "", result.fixRequestId || "");
     }
   }
-}
-
-async function changedSubscriptionPlan(env, subscription = {}) {
-  const productPlan = subscriptionPlanFromProduct(env, subscription);
-  const metadataPlan = subscriptionPlanFor(subscription);
-  if (!productPlan || !metadataPlan || productPlan === metadataPlan || !subscription.subscriptionId) return null;
-  const known = await env.WAITLIST_DB.prepare(
-    `SELECT 1 AS known FROM offer_entitlements WHERE provider = 'dodo' AND subscription_id = ? LIMIT 1`
-  )
-    .bind(subscription.subscriptionId)
-    .first();
-  return known ? productPlan : null;
-}
-
-async function endOtherPlansOnSubscription(env, subscriptionId, offerKey, now) {
-  const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, offer_key, status FROM offer_entitlements
-     WHERE provider = 'dodo' AND subscription_id = ? AND offer_key != ? AND revoked_at IS NULL`
-  )
-    .bind(subscriptionId, offerKey)
-    .all();
-  for (const row of results) {
-    await env.WAITLIST_DB.prepare(
-      `UPDATE offer_entitlements SET status = 'plan_changed', revoked_at = ?, updated_at = ? WHERE id = ?`
-    )
-      .bind(now, now, row.id)
-      .run();
-    await logOfferEntitlementEvent(env, {
-      offerKey: row.offer_key,
-      ownerEmail: row.owner_email,
-      entitlementId: row.id,
-      event: "subscription_plan_changed",
-      fromStatus: row.status || "",
-      toStatus: "plan_changed",
-      detail: { subscriptionId, toOfferKey: offerKey }
-    });
-  }
-}
-
-/** @param {Env} env
- * @param {string} ownerEmail
- * @param {string} agencySubscriptionId
- * @param {string} now
- */
-async function endSupersededProPlans(env, ownerEmail, agencySubscriptionId, now) {
-  if (!ownerEmail) return;
-  const { results = [] } = await env.WAITLIST_DB.prepare(
-    `SELECT id, owner_email, offer_key, status, subscription_id FROM offer_entitlements
-     WHERE provider = 'dodo' AND owner_email = ? AND offer_key = ?
-       AND (revoked_at IS NULL OR status IN (${[...PAUSED_PLAN_STATUSES].map((s) => `'${s}'`).join(", ")}))
-       AND COALESCE(subscription_id, '') != '' AND subscription_id != ?`
-  )
-    .bind(ownerEmail, OFFER_KEYS.MONITORING, agencySubscriptionId || "")
-    .all();
-  for (const row of results) {
-    try {
-      await cancelDodoNow(env, row.subscription_id, { comment: `Upgraded to Agency (${agencySubscriptionId}).` });
-    } catch (error) {
-      console.error("Dodo cancel of superseded Pro plan failed", error?.message);
-      await notifyAdminBillingAlert(env, {
-        reason: "superseded_pro_needs_cancel",
-        ownerEmail,
-        detail: { subscriptionId: row.subscription_id, agencySubscriptionId },
-        eventType: "subscription.active",
-        webhookId: ""
-      }).catch(() => {});
-      continue;
-    }
-    await env.WAITLIST_DB.prepare(
-      `UPDATE offer_entitlements SET status = 'plan_changed', revoked_at = COALESCE(revoked_at, ?), updated_at = ?
-        WHERE id = ? AND status = ?`
-    )
-      .bind(now, now, row.id, row.status)
-      .run();
-    await logOfferEntitlementEvent(env, {
-      offerKey: row.offer_key,
-      ownerEmail: row.owner_email,
-      entitlementId: row.id,
-      event: "subscription_plan_changed",
-      fromStatus: row.status || "",
-      toStatus: "plan_changed",
-      detail: { subscriptionId: row.subscription_id, toOfferKey: OFFER_KEYS.AGENCY_WORKSPACE, agencySubscriptionId }
-    });
-  }
-}
-
-async function startMonitoringAfterPurchase(env, ownerEmail, now) {
-  try {
-    const job = await env.WAITLIST_DB.prepare(
-      `SELECT * FROM audit_jobs
-       WHERE owner_email = ? AND status = 'completed' AND access_mode != 'api'
-       ORDER BY completed_at DESC LIMIT 1`
-    )
-      .bind(ownerEmail)
-      .first();
-    if (job) await autoEnableWeeklyCheck(env, { ...job, schedule_id: null }, now);
-  } catch (error) {
-    console.error("Weekly monitoring was not turned on after purchase", error);
-  }
-}
-
-function dodoSubscriptionIdentityStatus(env, eventType, subscription = {}, changedPlan = null) {
-  const ownerEmail = normalizeEmail(subscription.metadataOwnerEmail || subscription.customerEmail || "");
-  if (!ownerEmail) return { ok: false, reason: "missing_owner_email", ownerEmail: "" };
-  const plan = changedPlan || subscriptionPlanFor(subscription);
-  if (!plan) {
-    return {
-      ok: false,
-      reason: subscription.metadataProductKey ? "product_key_mismatch" : "missing_product_key",
-      ownerEmail
-    };
-  }
-  if (!changedPlan && subscription.metadataOfferKey && subscription.metadataOfferKey !== plan.offerKey) {
-    return { ok: false, reason: "offer_key_mismatch", ownerEmail };
-  }
-  if (!plan.productId(env)) return { ok: false, reason: plan.notConfiguredReason, ownerEmail };
-  const acceptedProductIds = [...planProductIds(env, plan.envName), ...planProductIds(env, plan.annualEnvName)];
-  if (!dodoProductMatchesAny(subscription, acceptedProductIds)) {
-    return {
-      ok: false,
-      reason: subscription.productIds.length ? "product_mismatch" : "missing_product_cart",
-      ownerEmail
-    };
-  }
-  if (subscription.productQuantity && subscription.productQuantity !== 1) {
-    return { ok: false, reason: "product_quantity_mismatch", ownerEmail };
-  }
-  const expectedBrandId = dodoBrandId(env);
-  if (expectedBrandId && subscription.brandId !== expectedBrandId) {
-    return { ok: false, reason: "brand_mismatch", ownerEmail };
-  }
-  const expectedBusinessId = String(env.DODO_SEOFIXKIT_BUSINESS_ID || "");
-  if (expectedBusinessId && subscription.businessId !== expectedBusinessId) {
-    return { ok: false, reason: "business_mismatch", ownerEmail };
-  }
-  const kind = dodoSubscriptionEventKind(eventType);
-  if (kind !== "active" && kind !== "inactive") {
-    return { ok: false, reason: "unsupported_subscription_event", ownerEmail };
-  }
-  return { ok: true, ownerEmail };
-}
-
-function monitoringSubscriptionNextStatus(eventType, subscriptionStatus = "") {
-  const inactiveStatuses = new Set(["cancelled", "canceled", "failed", "expired", "on_hold", "paused"]);
-  const status = String(subscriptionStatus || "").toLowerCase();
-  if (DODO_SUBSCRIPTION_INACTIVE_EVENTS.has(eventType) || inactiveStatuses.has(status)) {
-    return status && inactiveStatuses.has(status) ? status : "inactive";
-  }
-  if (eventType === "subscription.updated" || eventType === "subscription.plan_changed") {
-    return status === "active" ? "active" : "unchanged";
-  }
-  if (DODO_SUBSCRIPTION_ACTIVE_EVENTS.has(eventType)) return "active";
-  return "unchanged";
-}
-
-function isOlderPeriod(subscription, plan) {
-  const incoming = Date.parse(subscription.currentPeriodEnd || "");
-  const stored = Date.parse(plan.current_period_end || "");
-  return Number.isFinite(incoming) && Number.isFinite(stored) && incoming < stored;
-}
-
-function newestPeriod(plan, subscription) {
-  if (isOlderPeriod(subscription, plan)) return [plan.current_period_start || "", plan.current_period_end || ""];
-  return [subscription.currentPeriodStart || "", subscription.currentPeriodEnd || ""];
-}
-
-async function subscriptionEndedEarlier(env, subscriptionId) {
-  if (!subscriptionId) return false;
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT 1 AS ended FROM dodo_webhook_events
-     WHERE payment_id = ? AND status = 'processed'
-       AND event_type IN (${ENDED_SUBSCRIPTION_EVENTS.map(() => "?").join(", ")})
-     LIMIT 1`
-  )
-    .bind(subscriptionId, ...ENDED_SUBSCRIPTION_EVENTS)
-    .first();
-  return Boolean(row);
-}
-
-async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = MONITORING_PLAN, billing = null) {
-  const { source, provider, productId } = billing || {
-    source: "dodo_subscription",
-    provider: "dodo",
-    productId: subscription.productIds?.[0] || plan.productId(env)
-  };
-  const existing = await findPlanEntitlement(env, ownerEmail, subscription.subscriptionId, {
-    subscriptionFirst: true,
-    subscriptionOnly: true,
-    offerKey: plan.offerKey
-  });
-  const limits = plan.limits();
-  if (existing?.id) {
-    if (
-      PAUSED_PLAN_STATUSES.has(String(existing.status || "").toLowerCase()) &&
-      isOlderPeriod(subscription, existing)
-    ) {
-      return {
-        entitlementId: existing.id,
-        fromStatus: existing.status || "",
-        toStatus: existing.status || "",
-        ignored: true,
-        reason: "subscription_event_older_than_plan"
-      };
-    }
-    if (existing.revoked_at && !["failed", "on_hold", "paused"].includes(String(existing.status || "").toLowerCase())) {
-      return {
-        entitlementId: existing.id,
-        fromStatus: existing.status || "",
-        toStatus: existing.status || "inactive",
-        ignored: true,
-        reason: "subscription_previously_revoked"
-      };
-    }
-    await env.WAITLIST_DB.prepare(
-      `UPDATE offer_entitlements
-       SET status = 'active',
-           source = ?,
-           provider = ?,
-           product_id = ?,
-           subscription_id = ?,
-           limits_json = ?,
-           current_period_start = ?,
-           current_period_end = ?,
-           revoked_at = NULL,
-           updated_at = ?
-       WHERE id = ?`
-    )
-      .bind(
-        source,
-        provider,
-        productId,
-        subscription.subscriptionId || existing.subscription_id || "",
-        JSON.stringify(limits),
-        ...newestPeriod(existing, subscription),
-        now,
-        existing.id
-      )
-      .run();
-    return { entitlementId: existing.id, fromStatus: existing.status || "", toStatus: "active" };
-  }
-
-  if (await subscriptionEndedEarlier(env, subscription.subscriptionId)) {
-    return {
-      entitlementId: "",
-      fromStatus: "",
-      toStatus: "cancelled",
-      ignored: true,
-      reason: "subscription_previously_ended"
-    };
-  }
-  if (plan.offerKey === OFFER_KEYS.MONITORING) {
-    const agency = await findPlanEntitlement(env, ownerEmail, "", { offerKey: OFFER_KEYS.AGENCY_WORKSPACE });
-    if (agency?.id && agency.status === "active" && agency.subscription_id !== subscription.subscriptionId) {
-      return {
-        entitlementId: "",
-        fromStatus: "",
-        toStatus: "inactive",
-        ignored: true,
-        reason: "active_entitlement_exists",
-        activeSubscriptionId: agency.subscription_id
-      };
-    }
-  }
-  const active = await findPlanEntitlement(env, ownerEmail, "", { offerKey: plan.offerKey });
-  if (active?.id) {
-    if (active.subscription_id && active.subscription_id !== subscription.subscriptionId) {
-      return {
-        entitlementId: active.id,
-        fromStatus: active.status || "",
-        toStatus: active.status || "active",
-        ignored: true,
-        reason: "active_entitlement_exists",
-        activeSubscriptionId: active.subscription_id
-      };
-    }
-    await env.WAITLIST_DB.prepare(
-      `UPDATE offer_entitlements
-       SET status = 'active',
-           source = ?,
-           provider = ?,
-           product_id = ?,
-           subscription_id = ?,
-           limits_json = ?,
-           current_period_start = ?,
-           current_period_end = ?,
-           revoked_at = NULL,
-           updated_at = ?
-       WHERE id = ?`
-    )
-      .bind(
-        source,
-        provider,
-        productId,
-        subscription.subscriptionId,
-        JSON.stringify(limits),
-        ...newestPeriod(active, subscription),
-        now,
-        active.id
-      )
-      .run();
-    return { entitlementId: active.id, fromStatus: active.status || "", toStatus: "active" };
-  }
-
-  const id = crypto.randomUUID();
-  await env.WAITLIST_DB.prepare(
-    `INSERT INTO offer_entitlements
-      (id, owner_email, offer_key, status, source, provider, product_id, subscription_id, limits_json,
-       current_period_start, current_period_end, created_at, updated_at, revoked_at)
-     VALUES (?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`
-  )
-    .bind(
-      id,
-      ownerEmail,
-      plan.offerKey,
-      source,
-      provider,
-      productId,
-      subscription.subscriptionId || "",
-      JSON.stringify(limits),
-      subscription.currentPeriodStart || "",
-      subscription.currentPeriodEnd || "",
-      now,
-      now
-    )
-    .run();
-  return { entitlementId: id, fromStatus: "", toStatus: "active" };
-}
-
-async function revokePlanEntitlement(env, subscription, ownerEmail, nextStatus, now, plan = MONITORING_PLAN) {
-  const existing = await findPlanEntitlement(env, ownerEmail, subscription.subscriptionId, {
-    subscriptionFirst: true,
-    requireSubscriptionMatch: Boolean(subscription.subscriptionId),
-    offerKey: plan.offerKey
-  });
-  if (!existing?.id) {
-    return { entitlementId: "", fromStatus: "", toStatus: nextStatus || "inactive" };
-  }
-  const olderPeriod = isOlderPeriod(subscription, existing);
-  if (PAUSED_PLAN_STATUSES.has(nextStatus) && olderPeriod) {
-    return {
-      entitlementId: existing.id,
-      fromStatus: existing.status,
-      toStatus: existing.status,
-      ignored: true,
-      reason: "subscription_event_older_than_plan"
-    };
-  }
-  await env.WAITLIST_DB.prepare(
-    `UPDATE offer_entitlements
-     SET status = CASE WHEN status IN (${FINAL_PLAN_STATUSES.map((s) => `'${s}'`).join(", ")}) THEN status ELSE ? END,
-         revoked_at = COALESCE(revoked_at, ?),
-         current_period_end = COALESCE(NULLIF(?, ''), current_period_end),
-         updated_at = ?
-     WHERE id = ?`
-  )
-    .bind(nextStatus || "inactive", now, olderPeriod ? "" : subscription.currentPeriodEnd || "", now, existing.id)
-    .run();
-  return { entitlementId: existing.id, fromStatus: existing.status || "", toStatus: nextStatus || "inactive" };
-}
-
-async function findPlanEntitlement(env, ownerEmail, subscriptionId = "", options = {}) {
-  const offerKey = options.offerKey || OFFER_KEYS.MONITORING;
-  if (options.subscriptionFirst && subscriptionId) {
-    const bySubscription = await env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM offer_entitlements
-       WHERE provider IN ('dodo', 'shopify')
-         AND subscription_id = ?
-         AND offer_key = ?
-       ORDER BY updated_at DESC
-       LIMIT 1`
-    )
-      .bind(subscriptionId, offerKey)
-      .first();
-    if (bySubscription?.id && bySubscription.owner_email === ownerEmail) return bySubscription;
-    if (options.requireSubscriptionMatch || options.subscriptionOnly) return null;
-  }
-  const active = await env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM offer_entitlements
-     WHERE owner_email = ?
-       AND offer_key = ?
-       AND revoked_at IS NULL
-     ORDER BY updated_at DESC
-     LIMIT 1`
-  )
-    .bind(ownerEmail, offerKey)
-    .first();
-  if (active?.id) return active;
-  if (subscriptionId) {
-    const bySubscription = await env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM offer_entitlements
-       WHERE provider IN ('dodo', 'shopify')
-         AND subscription_id = ?
-         AND offer_key = ?
-       ORDER BY updated_at DESC
-       LIMIT 1`
-    )
-      .bind(subscriptionId, offerKey)
-      .first();
-    if (bySubscription?.id && bySubscription.owner_email === ownerEmail) return bySubscription;
-  }
-  return null;
-}
-
-async function logOfferEntitlementEvent(
-  env,
-  {
-    entitlementId = "",
-    ownerEmail,
-    event,
-    fromStatus = "",
-    toStatus = "",
-    detail = {},
-    offerKey = OFFER_KEYS.MONITORING
-  }
-) {
-  if (!ownerEmail || !event) return;
-  await env.WAITLIST_DB.prepare(
-    `INSERT INTO offer_entitlement_events
-      (id, entitlement_id, owner_email, offer_key, event, from_status, to_status, detail_json, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  )
-    .bind(
-      crypto.randomUUID(),
-      entitlementId,
-      ownerEmail,
-      offerKey,
-      cleanText(event, 80),
-      cleanText(fromStatus, 40),
-      cleanText(toStatus, 40),
-      JSON.stringify(detail || {}).slice(0, 4000),
-      new Date().toISOString()
-    )
-    .run();
-}
-
-async function findFixRequestForPayment(env, payment) {
-  if (payment.metadataFixRequestId) {
-    const row = await env.WAITLIST_DB.prepare("SELECT * FROM fix_requests WHERE id = ? LIMIT 1")
-      .bind(payment.metadataFixRequestId)
-      .first();
-    if (row?.id) return row;
-  }
-  if (payment.checkoutSessionId) {
-    const row = await env.WAITLIST_DB.prepare("SELECT * FROM fix_requests WHERE checkout_session_id = ? LIMIT 1")
-      .bind(payment.checkoutSessionId)
-      .first();
-    if (row?.id) return row;
-  }
-  if (payment.paymentId) {
-    const row = await env.WAITLIST_DB.prepare("SELECT * FROM fix_requests WHERE payment_id = ? LIMIT 1")
-      .bind(payment.paymentId)
-      .first();
-    if (row?.id) return row;
-    const record = await fixRequestPaymentRecord(env, payment.paymentId);
-    if (record?.fix_request_id) return fixRequestById(env, record.fix_request_id);
-  }
-  return null;
-}
-
-async function dodoPaymentIdentityStatus(env, eventType, payment, fixRequest) {
-  if (isRefundOrDisputeEvent(eventType)) {
-    if (payment.paymentId && fixRequest.payment_id && payment.paymentId === fixRequest.payment_id) {
-      return { ok: true, paymentRole: "primary" };
-    }
-    const record = await fixRequestPaymentRecord(env, payment.paymentId, fixRequest.id);
-    if (record?.payment_id) return { ok: true, paymentRole: record.role === "primary" ? "primary" : "duplicate" };
-    return { ok: false, reason: "payment_id_mismatch" };
-  }
-
-  const expectedPaymentProduct = dodoPaymentProductForKey(env, payment.metadataProductKey);
-  if (!expectedPaymentProduct.productIds.length) {
-    return { ok: false, reason: payment.metadataProductKey ? "product_key_mismatch" : "missing_product_key" };
-  }
-  if (!dodoProductMatchesAny(payment, expectedPaymentProduct.productIds)) {
-    return { ok: false, reason: payment.productIds.length ? "product_mismatch" : "missing_product_cart" };
-  }
-  if (fixRequest.product_id && !expectedPaymentProduct.productIds.includes(fixRequest.product_id)) {
-    return { ok: false, reason: "checkout_product_mismatch" };
-  }
-  if (payment.productQuantity !== 1) {
-    return { ok: false, reason: "product_quantity_mismatch" };
-  }
-  const expectedBrandId = dodoBrandId(env);
-  if (expectedBrandId && payment.brandId !== expectedBrandId) {
-    return { ok: false, reason: payment.brandId ? "brand_mismatch" : "missing_brand_id" };
-  }
-  const expectedBusinessId = String(env.DODO_SEOFIXKIT_BUSINESS_ID || "");
-  if (expectedBusinessId && payment.businessId !== expectedBusinessId) {
-    return { ok: false, reason: payment.businessId ? "business_mismatch" : "missing_business_id" };
-  }
-  if (payment.metadataReportId && payment.metadataReportId !== fixRequest.report_id) {
-    return { ok: false, reason: "report_id_mismatch" };
-  }
-  let checkoutSessionState = "current";
-  if (
-    fixRequest.checkout_session_id &&
-    payment.checkoutSessionId &&
-    payment.checkoutSessionId !== fixRequest.checkout_session_id
-  ) {
-    if (payment.metadataFixRequestId !== fixRequest.id || payment.metadataReportId !== fixRequest.report_id) {
-      return { ok: false, reason: "checkout_session_mismatch" };
-    }
-    checkoutSessionState = "superseded";
-  }
-  let repairTargetState = null;
-  const sprintTarget = checkoutRepairSprintTargetFromJson(fixRequest.checkout_repair_json || "");
-  const repairTarget = sprintTarget ? null : checkoutRepairTargetFromJson(fixRequest.checkout_repair_json || "");
-  if (sprintTarget) {
-    if (expectedPaymentProduct.offerKey !== OFFER_KEYS.REPAIR_SPRINT) {
-      return { ok: false, reason: "checkout_offer_mismatch" };
-    }
-    const nextRepairTargetState = await checkoutRepairSprintFulfillmentState(env, fixRequest, sprintTarget);
-    if (!nextRepairTargetState.ok) return nextRepairTargetState;
-    repairTargetState = nextRepairTargetState;
-  } else if (repairTarget) {
-    if (expectedPaymentProduct.offerKey !== OFFER_KEYS.FIX_PACK) {
-      return { ok: false, reason: "checkout_offer_mismatch" };
-    }
-    if (cleanText(payment.metadataRepairQueueItemId || "", 160) !== repairTarget.queueItemId) {
-      return { ok: false, reason: "repair_target_mismatch" };
-    }
-    if (cleanText(payment.metadataRepairIssueId || "", 160) !== repairTarget.issueId) {
-      return { ok: false, reason: "repair_target_mismatch" };
-    }
-    const nextRepairTargetState = await checkoutRepairTargetFulfillmentState(env, fixRequest, repairTarget);
-    if (!nextRepairTargetState.ok) return nextRepairTargetState;
-    repairTargetState = nextRepairTargetState;
-  } else if (expectedPaymentProduct.offerKey === OFFER_KEYS.REPAIR_SPRINT) {
-    return { ok: false, reason: "repair_sprint_checkout_target_missing" };
-  }
-  if (payment.customerEmail && normalizeEmail(payment.customerEmail) !== fixRequest.owner_email) {
-    return { ok: false, reason: "customer_email_mismatch" };
-  }
-  if (!payment.amount || !payment.currency) {
-    return { ok: false, reason: "missing_payment_amount" };
-  }
-  return {
-    ok: true,
-    offerKey: expectedPaymentProduct.offerKey,
-    checkoutSessionState,
-    repairTargetState: repairTargetState?.state || "",
-    repairTargetStatus: repairTargetState?.status || ""
-  };
-}
-
-function dodoPaymentProductForKey(env, productKey = "") {
-  if (productKey === FIX_PACK_OFFER.productKey) {
-    return {
-      offerKey: OFFER_KEYS.FIX_PACK,
-      productIds: planProductIds(env, FIX_PACK_ENV)
-    };
-  }
-  if (productKey === REPAIR_SPRINT_OFFER.productKey) {
-    return {
-      offerKey: OFFER_KEYS.REPAIR_SPRINT,
-      productIds: [dodoRepairSprintProductId(env)].filter(Boolean)
-    };
-  }
-  return { offerKey: "", productIds: [] };
-}
-
-async function checkoutRepairTargetFulfillmentState(env, fixRequest = {}, repairTarget = {}) {
-  if (!repairTarget.queueItemId || !repairTarget.issueId) return { ok: false, reason: "repair_target_mismatch" };
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, issue_id, status
-     FROM repair_queue_items
-     WHERE id = ?
-       AND report_id = ?
-       AND owner_email = ?
-     LIMIT 1`
-  )
-    .bind(repairTarget.queueItemId, fixRequest.report_id, fixRequest.owner_email)
-    .first();
-  if (!row?.id) return { ok: true, state: "missing", status: "" };
-  if (row.issue_id !== repairTarget.issueId) return { ok: false, reason: "repair_target_mismatch" };
-  const status = cleanQueueStatus(row.status);
-  if (["fixed", "ignored"].includes(status)) return { ok: true, state: "closed", status };
-  return { ok: true, state: "active", status };
-}
-
-async function checkoutRepairSprintFulfillmentState(env, fixRequest = {}, sprintTarget = {}) {
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT id, issue_id, approval_status, execution_mode
-     FROM repair_proposals
-     WHERE fix_request_id = ?
-       AND report_id = ?
-       AND owner_email = ?
-     ORDER BY priority ASC, updated_at DESC
-     LIMIT 50`
-  )
-    .bind(fixRequest.id, fixRequest.report_id, fixRequest.owner_email)
-    .all();
-  const approved = rows.results.filter(
-    (proposal) => proposal.approval_status === "approved" && proposal.execution_mode !== "unsupported"
-  );
-  const proposalIds = approved
-    .map((proposal) => cleanText(proposal.id || "", 160))
-    .filter(Boolean)
-    .sort();
-  if (!approved.length || approved.length < Number(sprintTarget.approved || 0)) {
-    return { ok: false, reason: "repair_sprint_approval_missing" };
-  }
-  if ((sprintTarget.proposalIds || []).some((id) => !proposalIds.includes(id))) {
-    return { ok: false, reason: "repair_sprint_approval_mismatch" };
-  }
-  return { ok: true, state: "active", status: "approved" };
-}
-
-async function markDodoWebhookProcessed(env, webhookId, status, error = "", fixRequestId = "") {
-  const now = new Date().toISOString();
-  await env.WAITLIST_DB.prepare(
-    `UPDATE dodo_webhook_events
-     SET status = ?, error = ?, fix_request_id = COALESCE(NULLIF(fix_request_id, ''), ?), processed_at = ?, updated_at = ?
-     WHERE webhook_id = ?`
-  )
-    .bind(status, String(error || "").slice(0, 1000), fixRequestId, status === "processed" ? now : "", now, webhookId)
-    .run();
 }
 
 export {

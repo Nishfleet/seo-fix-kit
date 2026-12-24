@@ -35,7 +35,8 @@ import {
   withWinBacks,
   forumReplyPrompt,
   parseForumReply,
-  DEPTH_LIMITS
+  DEPTH_LIMITS,
+  probeEnginesOff
 } from "../../shared/ai-visibility-depth.js";
 import {
   AI_MODE_ENGINE,
@@ -65,10 +66,12 @@ import {
   askJudge,
   collectAnswerTask,
   configuredEngines,
+  enginesOff,
   judgeEngine,
   answerUnitCosts,
   postAnswerTask,
   recentAnswerCosts,
+  refreshEngineHealth,
   scrapedEngine,
   engineFailureText,
   storedEngineFailure
@@ -344,12 +347,16 @@ async function startDueRuns(env, engines, now, fetcher, tick, ownerEmail = "") {
       await trustedAccessMode(env, row.owner_email, row.access_mode)
     );
     const siteEngines = enginesForSite(engines, site.engines);
-    const items = buildRunItems({
-      prompts: prompts.length,
-      engines: siteEngines,
-      repeats: Math.min(site.repeats, repeatLimit(tier)),
-      cap: RUN_ANSWER_CAP[tier] || prompts.length * siteEngines.length
-    });
+    const items = probeEnginesOff(
+      buildRunItems({
+        prompts: prompts.length,
+        engines: siteEngines,
+        repeats: Math.min(site.repeats, repeatLimit(tier)),
+        cap: RUN_ANSWER_CAP[tier] || prompts.length * siteEngines.length
+      }),
+      siteEngines,
+      enginesOff()
+    );
     const report = await siteReport(env, row);
     const products = report ? productList(storeProducts(report)) : [];
     const market = await siteMarket(env, row.owner_email, row.target_host);
@@ -432,7 +439,8 @@ async function startDailyRuns(env, engines, now, tick, ownerEmail = "") {
     const prompts = all.prompts.slice(0, dailyTopFor(site.dailyTop, tier, all.prompts.length));
     const areas = all.areas ? all.areas.slice(0, prompts.length) : null;
     if (!prompts.length) continue;
-    const siteEngines = enginesForSite(engines, site.engines);
+    const siteEngines = enginesForSite(engines, site.engines).filter((engine) => !enginesOff().has(engine.key));
+    if (!siteEngines.length) continue;
     const fitted = await trimToAllowance(
       env,
       row,
@@ -1127,6 +1135,7 @@ export async function runAiVisibility(
   const now = new Date().toISOString();
   const engines = configuredEngines(env, { withOptIn: true });
   if (!engines.length) return { started: 0, sampled: 0, finished: 0 };
+  await refreshEngineHealth(env);
   const tick = tickClock(Math.min(Number(stopAt) || Infinity, Date.now() + TICK_BUDGET_MS));
   const asks = boundedFetcher(fetcher || safeFetch, tick.signal);
   const pages = boundedFetcher(pageFetcher || safeFetch, tick.signal);

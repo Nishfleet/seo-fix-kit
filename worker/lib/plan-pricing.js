@@ -163,7 +163,7 @@ const KEYED_FEATURES = [
   },
   {
     key: "dailyRanksAddon",
-    on: (env) => configuredAddons(env).some((addon) => addon.kind === "rank_daily"),
+    on: (env) => rankTrackingOn(env) && configuredAddons(env).some((addon) => addon.kind === "rank_daily"),
     label: "Daily keywords add-on, billed monthly",
     values: {
       proof_monitoring: `Up to ${RANK_ADDON_DAILY} daily keywords`,
