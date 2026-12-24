@@ -9,7 +9,12 @@ import { SEVERITY_STEPS, diminishing, scoreFromPenalty } from "../shared/fix-pat
 import { createTestD1 } from "./support/d1.mjs";
 
 const ctx = { waitUntil() {}, passThroughOnException() {} };
-const get = (path) => app.fetch(new Request(`https://seofixkit.com${path}`), { WAITLIST_DB: createTestD1() }, ctx);
+const get = (path, cookie = "") =>
+  app.fetch(
+    new Request(`https://seofixkit.com${path}`, cookie ? { headers: { cookie } } : {}),
+    { WAITLIST_DB: createTestD1() },
+    ctx
+  );
 const REGENERATE = "npm run demo:report";
 const textOf = (html) =>
   html
@@ -87,30 +92,37 @@ test("the sample report escapes report data", () => {
 });
 
 test("GET /demo serves the sample report page with sign-up calls to action", async () => {
-  const response = await get("/demo");
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get("content-type"), /text\/html/);
-  const html = await response.text();
-  assert.match(html, /<title>Sample SEO audit report - SEO Fix Kit<\/title>/);
-  const description = html.match(/<meta name="description" content="([^"]+)"/)[1];
-  assert.ok(description.length <= 165, `${description.length} characters`);
-  assert.match(description, /made-up/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/seofixkit\.com\/demo" \/>/);
-  assert.match(html, /<meta property="og:url" content="https:\/\/seofixkit\.com\/demo" \/>/);
-  assert.equal((html.match(/<h1[ >]/g) || []).length, 1);
-  assert.match(html, /<main class="hero-light demo" id="main">/);
-  assert.match(html, /href="https:\/\/seofixkit\.com\/check"[^>]*>Check your own page free/);
-  assert.match(html, /href="https:\/\/seofixkit\.com\/#get-started"[^>]*>Create a free account/);
-  assert.match(html, /<script nonce="[^"]+">\(\(\) => \{/);
-  assert.doesNotMatch(html, /__SFK_NONCE__/);
-  for (const internal of [
-    /Proof Demo App Shell/,
-    /fixture\/rendered-page/,
-    /Engine output for our test page/,
-    /tallyloom\.com/,
-    /\blocalhost\b/
-  ]) {
-    assert.doesNotMatch(html, internal);
+  for (const cookie of ["", "sfk_look=new"]) {
+    const response = await get("/demo", cookie);
+    assert.equal(response.status, 200, cookie);
+    assert.match(response.headers.get("content-type"), /text\/html/);
+    const html = await response.text();
+    assert.match(html, /<title>Sample SEO audit report - SEO Fix Kit<\/title>/);
+    const description = html.match(/<meta name="description" content="([^"]+)"/)[1];
+    assert.ok(description.length <= 165, `${description.length} characters`);
+    assert.match(description, /made-up/);
+    assert.match(html, /<link rel="canonical" href="https:\/\/seofixkit\.com\/demo" \/>/);
+    assert.match(html, /<meta property="og:url" content="https:\/\/seofixkit\.com\/demo" \/>/);
+    assert.equal((html.match(/<h1[ >]/g) || []).length, 1);
+    assert.match(
+      html,
+      /<html data-look="new"/.test(html)
+        ? /<main tabindex="-1" class="hero-light demo" id="main">/
+        : /<main class="hero-light demo" id="main">/
+    );
+    assert.match(html, /href="https:\/\/seofixkit\.com\/check"[^>]*>Check your own page free/);
+    assert.match(html, /href="https:\/\/seofixkit\.com\/#get-started"[^>]*>Create a free account/);
+    assert.match(html, /<script nonce="[^"]+">\(\(\) => \{/);
+    assert.doesNotMatch(html, /__SFK_NONCE__/);
+    for (const internal of [
+      /Proof Demo App Shell/,
+      /fixture\/rendered-page/,
+      /Engine output for our test page/,
+      /tallyloom\.com/,
+      /\blocalhost\b/
+    ]) {
+      assert.doesNotMatch(html, internal);
+    }
   }
 });
 

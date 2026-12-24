@@ -152,7 +152,7 @@ export const OPENAPI = {
     {
       name: "AI visibility",
       description:
-        "How ChatGPT, Claude, Perplexity, Gemini, Grok and Brave answer buyer questions about your sites. Pro and Agency Workspace; pay-per-call engines inside plan caps."
+        "How the AI answer engines that are switched on (from ChatGPT, Claude, Perplexity, Gemini, Grok and Brave) answer buyer questions about your sites. Pro and Agency Workspace; pay-per-call engines inside plan caps."
     },
     { name: "Content", description: "Content briefs from the pages that rank, and live scores for drafts." },
     {
@@ -581,6 +581,32 @@ export const OPENAPI = {
           },
           401: { $ref: "#/components/responses/Unauthorized" },
           402: { $ref: "#/components/responses/PlanRequired" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/ai-visibility/sites/{id}/answers.csv": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          description: "AI visibility site id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      get: {
+        operationId: "getAiVisibilityAnswersCsv",
+        summary: "Download every AI answer from the last 90 days",
+        description:
+          "A CSV with one dated row per answer, newest first, up to 5,000 rows: date, engine, model, question, ask (1 for the first time a question was asked in a check, 2 for the repeat), persona, place, result (Named and linked, Named, Not named, or Not checked when the engine didn't answer), your position among the brands named, rivals named, links cited and the stored answer excerpt. Use it to check any number in a report against the answers behind it. No engine calls.",
+        tags: ["AI visibility"],
+        responses: {
+          200: {
+            description: "CSV of AI answers.",
+            content: { "text/csv": { schema: { type: "string" } } }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
           404: { $ref: "#/components/responses/NotFound" }
         }
       }

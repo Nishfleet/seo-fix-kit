@@ -4677,3 +4677,79 @@
     justify-self: stretch;
   }
 }
+
+/* Best tools for agencies: the disclosure note, a jump row to each tool, and each tool's facts above its strengths. */
+:root[data-look="new"] body:has(.site-header) main .list-disclosure {
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 0 0 20px;
+  max-width: 80ch;
+  padding: 14px 18px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .list-disclosure strong {
+  color: var(--ink);
+}
+
+:root[data-look="new"] body:has(.site-header) main .tool-index ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tool-index a {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  display: inline-block;
+  font-size: 14px;
+  padding: 6px 14px;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main .tool-index a:hover {
+    background: var(--surface-well);
+  }
+}
+
+:root[data-look="new"] body:has(.site-header) main .tool-pick {
+  scroll-margin-top: 72px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tool-facts {
+  border-bottom: 1px solid var(--line-2);
+  gap: 16px 32px;
+  margin: 16px 0 0;
+  padding-bottom: 20px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tool-facts dt {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: var(--weight-regular);
+}
+
+:root[data-look="new"] body:has(.site-header) main .tool-facts dd {
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+:root[data-look="new"] body:has(.site-header) main .tool-pick > p:last-child {
+  font-size: 14px;
+  margin: 16px 0 0;
+}
+
+@media (pointer: coarse) {
+  :root[data-look="new"] body:has(.site-header) main .tool-index a {
+    padding-block: 12px;
+  }
+}

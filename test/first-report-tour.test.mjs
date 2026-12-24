@@ -82,3 +82,15 @@ test("coach cards stay on screen whatever the target and viewport", () => {
     else assert.ok(placed.top + card.height <= target.top || placed.top === 16);
   }
 });
+
+test("a coach card that asks to sit above its target goes above when there is room, so it never covers what follows", () => {
+  const viewport = { width: 1440, height: 900 };
+  const card = { width: 340, height: 190 };
+  const tab = { left: 280, top: 462, width: 68, height: 50, bottom: 512 };
+  const placed = placeCard(tab, card, viewport, "above");
+  assert.equal(placed.side, "above");
+  assert.ok(placed.top + card.height <= tab.top);
+  const nearTop = { left: 280, top: 60, width: 68, height: 50, bottom: 110 };
+  assert.equal(placeCard(nearTop, card, viewport, "above").side, "below");
+  assert.equal(TOUR_STEPS.find((step) => step.title === "Problems, worst first").placement, "above");
+});
