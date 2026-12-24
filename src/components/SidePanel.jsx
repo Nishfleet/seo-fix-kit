@@ -194,6 +194,9 @@ export function SidePanel({
       onKeyDown={(event) => {
         if (step && stepKey(event, step)) return;
         onKeyDown?.(event);
+        if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        requestClose();
       }}
       ref={ref}
       tabIndex={focusSelf ? -1 : undefined}
