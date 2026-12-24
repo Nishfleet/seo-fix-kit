@@ -154,3 +154,12 @@ export function canonicalKey(value = "") {
     return String(value || "");
   }
 }
+
+/** @description Wraps a one-argument function so each distinct argument is computed once and every repeat call gets the stored result (or the same pending promise). */
+export function memoized(compute) {
+  const results = new Map();
+  return (key) => {
+    if (!results.has(key)) results.set(key, compute(key));
+    return results.get(key);
+  };
+}
