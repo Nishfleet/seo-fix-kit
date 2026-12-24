@@ -613,6 +613,7 @@ export function checkHtml(origin, { teaser = false, newLook = false } = {}) {
       .check-form input { flex: 1; }
       .check-form button { min-height: 48px; padding: 0 20px; }
       .check-form button:is(:disabled, [aria-disabled="true"]) { cursor: wait; opacity: .6; }
+      .check-form button[data-ready] { box-shadow: 0 0 0 3px var(--surface, #fff), 0 0 0 6px color-mix(in srgb, var(--accent) 45%, transparent); }
       .form-note { color: var(--ink-muted); font-size: 14px; line-height: 1.5; margin: 0; }
       .grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 32px 0; }
       .panel { display: grid; gap: 8px; }

@@ -1354,6 +1354,16 @@
   margin: 0;
 }
 
+/* Support: the chat launcher is hidden below 1260px, so the page carries its own way into the same chat. With
+   JavaScript off there is no chat, so it steps aside for the email address above it. */
+:root[data-look="new"] body:has(.site-header) main .support-chat {
+  margin-top: 16px;
+}
+
+:root[data-look="new"]:not(.js) body:has(.site-header) main .support-chat {
+  display: none;
+}
+
 :root[data-look="new"] body:has(.site-header) main .support-links,
 :root[data-look="new"] body:has(.site-header) main .row-list,
 :root[data-look="new"] body:has(.site-header) main .compare-blocks,
@@ -2120,7 +2130,12 @@
   color: #006b46;
 }
 
-/* Free tools: the result box keeps its own tick, notes sit on the cool well. */
+/* Free tools: the result box keeps its own tick, notes sit on the cool well. Labels (note tags, the SERP preview's
+   Desktop and Mobile captions) are at least 12px. */
+:root[data-look="new"] body:has(.site-header) main :is(.note-tag, .serp figcaption) {
+  font-size: 12px;
+}
+
 :root[data-look="new"] body:has(.site-header) main .tool-preview.verdict::before {
   display: none;
 }
@@ -2406,6 +2421,39 @@
   /* The open menu ends on the same action, so the header button steps aside and it shows once. */
   :root[data-look="new"].js .site-header:has(.site-nav[data-open] .nav-cta) .header-cta {
     visibility: hidden;
+  }
+}
+
+/* Phones with JavaScript off have no Menu button: the nav stays one row between the brand and the main action and
+   scrolls sideways, so the header keeps its height. The row is not positioned, so the dropdowns, which open on focus,
+   hang from the header and are not cut off by the scrolling row. */
+@media (max-width: 960px) {
+  :root[data-look="new"]:not(.js) .site-header-inner {
+    flex-wrap: nowrap;
+    padding-block: 0;
+  }
+
+  :root[data-look="new"]:not(.js) .site-nav {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    margin-inline-start: 0;
+    background:
+      linear-gradient(#fff, #fff) right / 12px 100% no-repeat local,
+      linear-gradient(to left, rgb(15 23 42 / 14%), transparent) right / 12px 100% no-repeat scroll;
+    order: 0;
+    overflow-x: auto;
+    padding: 4px;
+    position: static;
+    scrollbar-width: none;
+    width: auto;
+  }
+
+  :root[data-look="new"]:not(.js) .site-nav > * {
+    flex: none;
+  }
+
+  :root[data-look="new"]:not(.js) .site-nav .site-nav-sign-in {
+    margin-inline-start: 0;
   }
 }
 
@@ -4182,13 +4230,54 @@
   }
 }
 
-/* Agencies: the free-fix request is one panel on a well, fields on white, errors under each field. */
-:root[data-look="new"] body:has(.site-header) main > .free-fix {
+/* Agencies: the free-fix request is one panel on a well, fields on white, errors under each field. It sits in the
+   hero: beside the heading from 1024px, so the page's one action is on the first screen, and right under it on
+   phones, where the hero button still jumps to it. */
+:root[data-look="new"] body:has(.site-header) main .free-fix {
   background: var(--surface-well);
   border-radius: 12px;
   border-top: 0;
-  margin: 8px 0 40px;
+  margin: 32px 0 0;
   padding: 28px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix h2 {
+  font-size: 24px;
+}
+
+@media (min-width: 1024px) {
+  :root[data-look="new"] body:has(.site-header) main > .hero-split {
+    align-items: start;
+    display: grid;
+    gap: 48px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .hero-split > .free-fix {
+    margin: 0;
+    padding: 24px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .hero-split :is(.free-fix-offer, .free-fix-steps li) {
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .hero-split .free-fix-steps {
+    margin-bottom: 20px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .hero-split .free-fix-form {
+    gap: 12px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .hero-split .free-fix-field textarea.field {
+    min-height: 64px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main > .hero-split .hero-actions {
+    display: none;
+  }
 }
 
 :root[data-look="new"] body:has(.site-header) main .free-fix-offer {
@@ -4221,7 +4310,7 @@
 }
 
 @media (max-width: 760px) {
-  :root[data-look="new"] body:has(.site-header) main > .free-fix {
+  :root[data-look="new"] body:has(.site-header) main .free-fix {
     padding: 20px 16px;
   }
 

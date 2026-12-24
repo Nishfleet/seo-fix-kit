@@ -204,7 +204,7 @@ test("a failed check moves focus to the failure card, which can take focus", asy
   }
 });
 
-test("/check?url= only fills the box when someone else links to it; it runs only after our own form sends you", async () => {
+test("/check?url= only fills the box and marks the button when someone else links to it, without moving focus; it runs only after our own form sends you", async () => {
   const { mount } = await import("../shared/public-check/client.js");
   const setup = (referrer) => {
     const form = new FakeNode("form");
@@ -227,8 +227,10 @@ test("/check?url= only fills the box when someone else links to it; it runs only
       assert.equal(input.value, "shop.example/pricing", "the page to check is filled in");
       assert.equal(form.submitted, 0, `no check runs on load from ${referrer || "no referrer"}`);
     }
+    globalThis.document.activeElement = null;
     const { button } = setup("https://elsewhere.example/");
-    assert.equal(globalThis.document.activeElement, button, "the button is ready for the click");
+    assert.equal(globalThis.document.activeElement, null, "focus stays at the top of the page");
+    assert.equal(button.getAttribute("data-ready"), "", "the button is marked ready for the click");
     const own = setup("https://seofixkit.example/");
     assert.equal(own.form.submitted, 1, "the homepage form's own submit still runs the check at once");
   } finally {

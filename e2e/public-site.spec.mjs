@@ -1327,7 +1327,7 @@ test.describe("new public look", () => {
   test("use-case and agency pages offer their main action in the hero", async ({ page }) => {
     for (const path of ["/small-business-seo-audit", "/agencies", "/integrations", "/proof"]) {
       await page.goto(`${path}?look=new`);
-      const button = page.locator("main .hero-actions .btn-primary");
+      const button = page.locator("main :is(.hero-actions, .hero-split) .btn-primary:visible").first();
       await expect(button, path).toBeVisible();
       expect((await button.boundingBox()).y, path).toBeLessThan(900);
     }
@@ -2266,13 +2266,19 @@ test.describe("new public look", () => {
     await expect(field).toHaveAttribute("aria-invalid", "true");
   });
 
-  test("opening the page check with an address from a link lands focus on its button", async ({ page }) => {
-    for (let run = 0; run < 3; run += 1) {
-      await page.goto("/?look=new");
-      await page.goto("/check?look=new&url=example.com");
-      await page.waitForLoadState("load");
-      await expect(page.locator("#check-button")).toBeFocused();
-    }
+  test("opening the page check with an address from a link fills it and marks the button, and Tab starts at the skip link", async ({
+    page
+  }) => {
+    await page.goto("/?look=new");
+    await page.goto("/check?look=new&url=example.com");
+    await page.waitForLoadState("load");
+    await expect(page.locator("#url-input")).toHaveValue("example.com");
+    await expect(page.locator("#check-button")).toHaveAttribute("data-ready", "");
+    await expect(page.locator("#check-button")).not.toBeFocused();
+    const ring = await page.locator("#check-button").evaluate((node) => getComputedStyle(node).boxShadow);
+    expect(ring).not.toBe("none");
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".site-skip")).toBeFocused();
   });
 
   test("the free tools page check accepts a bare domain and explains an empty field inline", async ({ page }) => {

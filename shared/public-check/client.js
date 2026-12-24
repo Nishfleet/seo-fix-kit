@@ -592,6 +592,7 @@ export function mount() {
     event.preventDefault();
     const url = urlInput.value.trim();
     if (!url || button.getAttribute?.("aria-disabled") === "true") return;
+    button.removeAttribute?.("data-ready");
     result.classList.remove("show");
     result.replaceChildren();
     const validationError = publicUrlError(url);
@@ -634,7 +635,7 @@ export function mount() {
   if (requested) {
     urlInput.value = requested.trim();
     if (cameFromOwnSite(document.referrer, location.origin)) form.requestSubmit();
-    else focusOnce(button);
+    else button.setAttribute?.("data-ready", "");
   }
 }
 

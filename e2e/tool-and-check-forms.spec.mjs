@@ -69,6 +69,21 @@ test("without JavaScript the page check and the live tools say the check needs i
   await context.close();
 });
 
+test("without JavaScript the tools that work in the browser say they need it", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  const page = await context.newPage();
+  for (const look of ["new", "old"]) {
+    await page.goto(`/?look=${look}`);
+    for (const tool of ["word-counter", "serp-preview"]) {
+      await page.goto(`/tools/${tool}`);
+      const note = page.locator("[data-tool-form] .no-script-note");
+      await expect(note).toHaveText(/^This tool runs in your browser, so it needs JavaScript\./);
+      await expect(note).toBeVisible();
+    }
+  }
+  await context.close();
+});
+
 test("a sign-up link to the home form puts the cursor in the email field in the current look", async ({ page }) => {
   await page.goto("/?look=old");
   await page.goto("/pricing");
