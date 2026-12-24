@@ -603,6 +603,7 @@ test("the problem drawer speaks of one page when the problem is on one page", as
   await expect(drawer.locator(".finding-fix")).toContainText("the live URL of the page.");
   await expect(drawer).not.toContainText(/these pages|each page/);
   await drawer.getByRole("button", { name: "Close" }).click();
+  await expect(drawer).toBeHidden();
   await page.locator(".rnl-row .finding-row-button", { hasText: "Hreflang" }).click();
   await expect(drawer.locator(".finding-why")).toContainText("instead of these pages.");
   await expect(drawer.locator(".finding-fix")).toContainText("the live URL of each page.");
