@@ -32,6 +32,7 @@ export async function saveGoogleConnection(env, ownerEmail, { refreshToken, scop
 }
 
 async function markNeedsReconnect(env, ownerEmail, message) {
+  forgetAccessToken(ownerEmail);
   await env.WAITLIST_DB.prepare(
     `UPDATE google_connections SET status = 'needs_reconnect', last_error = ?, updated_at = ? WHERE owner_email = ?
       AND status = 'active'`
@@ -59,12 +60,44 @@ export async function googleTokenOutcomes(env, day = new Date().toISOString().sl
   return Object.fromEntries(results.map((row) => [row.outcome, Number(row.count || 0)]));
 }
 
+const ACCESS_TOKEN_EARLY_MS = 5 * 60_000;
+const ACCESS_TOKEN_FALLBACK_SECONDS = 3_000;
+const accessTokens = new Map();
+
+/** @param {string} ownerEmail drops the cached access token, so the next call asks Google again */
+export function forgetAccessToken(ownerEmail) {
+  const prefix = `${String(ownerEmail).toLowerCase()}\u0000`;
+  for (const key of accessTokens.keys()) if (key.startsWith(prefix)) accessTokens.delete(key);
+}
+
+/** @param {any} env @param {any} connection @returns {Promise<string>} a Google access token for the connection.
+ * One is reused until 5 minutes before it expires, and calls that arrive together share one refresh, so a burst of
+ * Search Console or audit calls asks Google's token endpoint once, not once per call */
 export async function accessTokenFor(env, connection) {
   if (connection.status && connection.status !== "active") {
     throw new GoogleApiError("Reconnect Google to keep pulling Search Console and GA4 data.", {
       code: "needs_reconnect"
     });
   }
+  const key = `${String(connection.owner_email).toLowerCase()}\u0000${connection.refresh_token_enc}`;
+  const held = accessTokens.get(key);
+  if (held && (held.pending || held.expiresAt - ACCESS_TOKEN_EARLY_MS > Date.now())) return held.pending || held.token;
+  const pending = refreshedAccessToken(env, connection).then(
+    ({ token, expiresIn }) => {
+      if (accessTokens.get(key)?.pending === pending)
+        accessTokens.set(key, { token, expiresAt: Date.now() + expiresIn * 1000 });
+      return token;
+    },
+    (error) => {
+      if (accessTokens.get(key)?.pending === pending) accessTokens.delete(key);
+      throw error;
+    }
+  );
+  accessTokens.set(key, { pending });
+  return pending;
+}
+
+async function refreshedAccessToken(env, connection) {
   const context = tokenContext(connection.owner_email);
   const { plain: refreshToken, previousKey } = await openSecretWithKey(env, connection.refresh_token_enc, context);
   if (previousKey) {
@@ -82,7 +115,11 @@ export async function accessTokenFor(env, connection) {
         .run();
       await recordTokenOutcome(env, "ok");
       await sealingKeyMatches(env);
-      return String(payload.access_token || "");
+      const expiresIn = Number(payload.expires_in);
+      return {
+        token: String(payload.access_token || ""),
+        expiresIn: expiresIn > 0 ? expiresIn : ACCESS_TOKEN_FALLBACK_SECONDS
+      };
     } catch (error) {
       const code = error instanceof GoogleApiError ? error.code : "";
       await recordTokenOutcome(env, ["invalid_grant", "invalid_client"].includes(code) ? code : "network");
@@ -119,6 +156,7 @@ function revokeAtGoogle(refreshToken) {
 }
 
 export async function disconnectGoogle(env, ownerEmail) {
+  forgetAccessToken(ownerEmail);
   const connection = await loadGoogleConnection(env, ownerEmail);
   const refreshToken = connection && (await openSecret(env, connection.refresh_token_enc, tokenContext(ownerEmail)));
   const revokedAtGoogle = refreshToken ? await revokeAtGoogle(refreshToken) : false;
