@@ -16,11 +16,13 @@ test("an owner creates an API key from its own tab and finds webhooks and docs o
   await expect(quickStart).toBeVisible();
   await expect(page.getByLabel("Access")).toHaveCount(0);
   await page.getByRole("button", { name: "Create API key" }).click();
+  await page.getByLabel("Name (optional)").fill("Zapier");
   await page.getByLabel("Access").selectOption("read_only");
   await page.getByRole("button", { name: "Create API key" }).click();
   await expect(page.getByText("Copy this read-only key now. You will not be able to see it again.")).toBeVisible();
   const keys = page.getByRole("table", { name: "API keys" });
   await expect(keys.getByText("Read only")).toBeVisible();
+  await expect(keys.getByText("Zapier")).toBeVisible();
   await expect(quickStart).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Webhooks and chat" }).click();

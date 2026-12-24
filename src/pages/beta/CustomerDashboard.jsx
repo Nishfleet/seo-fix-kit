@@ -651,7 +651,7 @@ export function DeveloperApiPanel({
   const newLook = useNewLook();
   const [creating, setCreating] = useState(false);
   const createButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
-  const keyAccessField = useRef(/** @type {HTMLSelectElement | null} */ (null));
+  const keyNameField = useRef(/** @type {HTMLInputElement | null} */ (null));
   const keyForm = useRef(/** @type {HTMLFormElement | null} */ (null));
   useEffect(() => {
     if (!creating) return undefined;
@@ -665,7 +665,7 @@ export function DeveloperApiPanel({
   }, [creating]);
   const wasCreating = useRef(false);
   useEffect(() => {
-    if (creating) keyAccessField.current?.focus();
+    if (creating) keyNameField.current?.focus();
     else if (wasCreating.current) createButton.current?.focus();
     wasCreating.current = creating;
   }, [creating]);
@@ -673,6 +673,7 @@ export function DeveloperApiPanel({
   const [keyExpiry, setKeyExpiry] = useState("365");
   const [keyAccess, setKeyAccess] = useState("read_write");
   const [keyCmsWrite, setKeyCmsWrite] = useState(false);
+  const [keyName, setKeyName] = useState("");
   const now = new Date().toISOString();
   const expired = (token) => Boolean(token.expiresAt) && token.expiresAt <= now;
   const liveKeys = tokens.filter((token) => !expired(token)).length;
@@ -782,17 +783,30 @@ export function DeveloperApiPanel({
                   onApiTokenCreate(
                     keyExpiry ? Number(keyExpiry) : null,
                     keyAccess === "read_only",
-                    keyAccess === "read_write" && keyCmsWrite
+                    keyAccess === "read_write" && keyCmsWrite,
+                    keyName
                   );
+                  setKeyName("");
                   setCreating(false);
                 }}
               >
+                <label htmlFor="api-key-name">Name (optional)</label>
+                <input
+                  autoComplete="off"
+                  disabled={busy || loading}
+                  id="api-key-name"
+                  maxLength={80}
+                  onChange={(event) => setKeyName(event.target.value)}
+                  placeholder="Like Zapier or Staging site"
+                  ref={keyNameField}
+                  type="text"
+                  value={keyName}
+                />
                 <label htmlFor="api-key-access">Access</label>
                 <select
                   disabled={busy || loading}
                   id="api-key-access"
                   onChange={(event) => setKeyAccess(event.target.value)}
-                  ref={keyAccessField}
                   value={keyAccess}
                 >
                   <option value="read_write">Read and write</option>
