@@ -139,4 +139,47 @@ test("a message logged with today's date is accepted at any hour, and a later da
     sentAt: tomorrow
   });
   assert.equal(ahead.status, 400);
+test("an agency that passes is counted once, with why and what it uses instead", async () => {
+  const db = createTestD1();
+  const log = async (agencySite, sentAt) =>
+    (await call(db, "POST", "/admin/agency-outreach", { agencySite, channel: "email", sentAt })).body.outreach.id;
+  const first = await log("alpha.example", ago(5));
+  const again = await log("alpha.example", ago(2));
+  const beta = await log("beta.example", ago(3));
+  const gamma = await log("gamma.example", ago(3));
+  const old = await log("old.example", ago(60));
+
+  assert.equal((await call(db, "PATCH", `/admin/agency-outreach/${first}`, { outcome: "passed" })).status, 400);
+  assert.equal((await call(db, "PATCH", `/admin/agency-outreach/${first}`, { outcome: "maybe" })).status, 400);
+  assert.equal((await call(db, "PATCH", "/admin/agency-outreach/nope", { outcome: "replied" })).status, 404);
+  const pass = (id, passReason, usesInstead) =>
+    call(db, "PATCH", `/admin/agency-outreach/${id}`, { outcome: "passed", passReason, usesInstead });
+  const saved = await pass(first, "has_tool", "  Rank Math Pro ");
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.outreach.passReasonLabel, "Already uses a tool for this");
+  assert.equal(saved.body.outreach.usesInstead, "Rank Math Pro");
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await pass(again, "has_tool", "rank math pro");
+  await pass(beta, "has_tool", "Yoast");
+  await pass(gamma, "price", "");
+  await pass(old, "price", "Ahrefs");
+
+  const list = await call(db, "GET", "/admin/agency-outreach");
+  const { funnel } = list.body;
+  assert.equal(funnel.contacted, 3);
+  assert.equal(funnel.passed, 3, "alpha passed twice but counts once; the old message is outside the window");
+  assert.deepEqual(funnel.passReasons, [
+    { label: "Already uses a tool for this", count: 2 },
+    { label: "Price", count: 1 }
+  ]);
+  assert.deepEqual(funnel.usesInstead, [
+    { label: "rank math pro", count: 1 },
+    { label: "Yoast", count: 1 }
+  ]);
+  assert.equal(list.body.passReasons.price, "Price");
+
+  const cleared = await call(db, "PATCH", `/admin/agency-outreach/${beta}`, { outcome: "", usesInstead: "Yoast" });
+  assert.equal(cleared.body.outreach.outcome, "");
+  assert.equal(cleared.body.outreach.usesInstead, "", "no answer keeps no reason");
+  assert.equal((await call(db, "GET", "/admin/agency-outreach")).body.funnel.passed, 2);
 });

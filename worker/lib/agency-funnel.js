@@ -77,3 +77,39 @@ export async function agencyFunnel(env, sinceIso) {
     definitions: AGENCY_FUNNEL_DEFINITIONS
   };
 }
+
+const PASSES_SQL = `SELECT agency_site, pass_reason, uses_instead FROM agency_outreach o
+  WHERE outcome = 'passed' AND sent_at >= ?1
+    AND outcome_at = (SELECT MAX(outcome_at) FROM agency_outreach p WHERE p.agency_site = o.agency_site
+                       AND p.outcome = 'passed' AND p.sent_at >= ?1)
+  GROUP BY agency_site`;
+
+const tally = (values) =>
+  [...values.reduce((counts, value) => counts.set(value, (counts.get(value) || 0) + 1), new Map())]
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+
+/** @description Agencies that passed in the window, counted once each by their latest answer, with why and what they use instead, most common first. @param {Record<string, string>} reasons */
+export async function agencyPasses(env, sinceIso, reasons) {
+  const rows = (await env.WAITLIST_DB.prepare(PASSES_SQL).bind(sinceIso).all()).results || [];
+  const named = new Map();
+  for (const row of rows) {
+    const tool = String(row.uses_instead || "").trim();
+    if (tool && !named.has(tool.toLowerCase())) named.set(tool.toLowerCase(), tool);
+  }
+  return {
+    passed: rows.length,
+    passReasons: tally(rows.map((row) => reasons[row.pass_reason] || "Other")),
+    usesInstead: tally(
+      rows
+        .map((row) =>
+          named.get(
+            String(row.uses_instead || "")
+              .trim()
+              .toLowerCase()
+          )
+        )
+        .filter(Boolean)
+    ).slice(0, 8)
+  };
+}
