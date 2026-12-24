@@ -274,10 +274,33 @@ export async function openPullRequest(token, repo, plan, branch) {
     token,
     body: { ref: `refs/heads/${branch}`, sha: commit.sha }
   });
-  const pull = await api(`/repos/${repo.fullName}/pulls`, {
-    method: "POST",
-    token,
-    body: { title: plan.title, head: branch, base: repo.base, body: plan.body, maintainer_can_modify: true }
-  });
+  let pull;
+  try {
+    pull = await api(`/repos/${repo.fullName}/pulls`, {
+      method: "POST",
+      token,
+      body: { title: plan.title, head: branch, base: repo.base, body: plan.body, maintainer_can_modify: true }
+    });
+  } catch (error) {
+    const existing = await openPullForBranch(token, repo, branch).catch(() => null);
+    if (existing) return existing;
+    await api(`/repos/${repo.fullName}/git/refs/heads/${encodeURIComponent(branch)}`, {
+      method: "DELETE",
+      token
+    }).catch((deleteError) =>
+      console.error("github fix branch cleanup failed", deleteError?.status || deleteError?.message)
+    );
+    throw error;
+  }
   return { number: Number(pull.number), url: String(pull.html_url) };
+}
+
+async function openPullForBranch(token, repo, branch) {
+  const owner = repo.fullName.split("/")[0];
+  const pulls = await api(
+    `/repos/${repo.fullName}/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}&per_page=1`,
+    { token }
+  );
+  const [pull] = Array.isArray(pulls) ? pulls : [];
+  return pull ? { number: Number(pull.number), url: String(pull.html_url) } : null;
 }
