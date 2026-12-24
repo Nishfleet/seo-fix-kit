@@ -208,11 +208,11 @@ test("the report menu fills the room under its button and arrow keys move throug
   await page.keyboard.press("Enter");
   await expect(panel).toBeVisible();
   const items = panel.locator("a[href], button:not([disabled]), select:not([disabled])");
-  await page.keyboard.press("ArrowDown");
-  await expect(items.first()).toBeFocused();
+  await expect(items.first(), "opening from the keyboard focuses the first item").toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(items.nth(1)).toBeFocused();
   await page.keyboard.press("ArrowUp");
+  await expect(items.first()).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(items.last()).toBeFocused();
   await page.keyboard.press("ArrowDown");
@@ -271,11 +271,11 @@ test("the Insights Goals tab uses hairline fields and takes a day-first date", a
   await target.evaluate((element) => element.removeAttribute("disabled"));
   const by = page.getByLabel(/^By/);
   await expect(by).toHaveAttribute("type", "text");
-  await expect(by).toHaveAttribute("placeholder", "22 Dec 2026");
+  await expect(by).toHaveAttribute("placeholder", /^\d{1,2} [A-Z][a-z]{2} \d{4}$/);
   await target.fill("400");
   await by.fill("31/02/2027");
   await by.press("Tab");
-  await expect(page.getByText(/Write the date like 22 Dec 2026/)).toBeVisible();
+  await expect(page.getByText(/Write the date like \d{1,2} [A-Z][a-z]{2} \d{4}\./)).toBeVisible();
   await expect(by).toHaveAttribute("aria-invalid", "true");
   await by.fill("5 Jan 2027");
   const saved = page.waitForRequest(
@@ -313,7 +313,7 @@ test("Repair board opens as its own view without a fifth tab and shows one count
   const board = page.locator(".team-repair-panel");
   await expect(board.locator(".issue-board-row").first()).toBeVisible();
   await expect(board.getByText(/page fixes?/)).toHaveCount(1);
-  await expect(board.locator(".team-board-count")).toHaveText("Showing 12 of 17 page fixes. Export has all 17.");
+  await expect(board.locator(".team-board-count")).toHaveText("Showing 1–12 of 17 page fixes");
   await expect(board.getByText(/Showing the first/)).toHaveCount(0);
   await expect(board.locator(".team-board-summary")).not.toContainText("Problems");
   await expect(board.locator(".team-member-card")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -333,7 +333,7 @@ test("Repair board opens as its own view without a fifth tab and shows one count
   await page.goto(`/beta/reports/${id}?look=new#share`);
   await page.reload();
   await expect(page.getByRole("heading", { level: 2, name: "Share and white-label", exact: true })).toBeVisible();
-  await expect(tabs).toHaveCount(4);
+  await expect(page.getByRole("tablist", { name: "Report sections" })).toBeHidden();
   await expect(page.getByRole("tab", { selected: true })).toHaveCount(0);
 });
 

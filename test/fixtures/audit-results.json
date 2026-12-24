@@ -75,6 +75,21 @@
         "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
       }
     ],
     "findings": [
@@ -204,6 +219,21 @@
       },
       {
         "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },
@@ -383,6 +413,11 @@
         "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
         "scoreGain": 1,
         "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
       }
     ],
     "findings": [
@@ -525,6 +560,21 @@
       },
       {
         "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },
@@ -693,6 +743,21 @@
         "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
       }
     ],
     "findings": [
@@ -813,6 +878,16 @@
         "sameIssueCount": 1
       },
       {
+        "title": "AI Answer Readiness: preferred source pages are unclear",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
         "title": "Apple touch icon missing on home",
         "scoreGain": 1,
         "sameIssueCount": 1
@@ -824,6 +899,21 @@
       },
       {
         "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },
@@ -994,6 +1084,16 @@
         "sameIssueCount": 1
       },
       {
+        "title": "AI Answer Readiness: preferred source pages are unclear",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: page text needs JavaScript, so AI crawlers see an empty page",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
         "title": "Apple touch icon missing on /pricing",
         "scoreGain": 1,
         "sameIssueCount": 1
@@ -1010,6 +1110,21 @@
       },
       {
         "title": "Google can't confirm your site name",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },
@@ -1220,6 +1335,21 @@
         "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
       }
     ],
     "findings": [
@@ -1339,6 +1469,21 @@
       },
       {
         "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },
@@ -1479,6 +1624,21 @@
       },
       {
         "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },
@@ -1653,6 +1813,21 @@
         "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
       }
     ],
     "findings": [
@@ -1799,6 +1974,21 @@
       },
       {
         "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },
@@ -1987,6 +2177,21 @@
         "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
       }
     ],
     "findings": [
@@ -2146,6 +2351,21 @@
         "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
       }
     ],
     "findings": [
@@ -2280,6 +2500,16 @@
       },
       {
         "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },
@@ -2449,6 +2679,21 @@
         "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
       }
     ],
     "findings": [
@@ -2532,7 +2777,7 @@
     "projectedScore": {
       "fixes": 3,
       "from": 70,
-      "to": 81
+      "to": 85
     },
     "summary": {
       "critical": 0,
@@ -2560,6 +2805,16 @@
       },
       {
         "title": "No clear call to action at the top on home",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: AI search crawlers blocked in robots.txt",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: robots.txt blocks crawlers on key sections",
         "scoreGain": 5,
         "sameIssueCount": 1
       },
@@ -2595,6 +2850,21 @@
       },
       {
         "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },
@@ -3136,7 +3406,7 @@
     "projectedScore": {
       "fixes": 3,
       "from": 76,
-      "to": 87
+      "to": 91
     },
     "summary": {
       "critical": 0,
@@ -3168,6 +3438,11 @@
         "sameIssueCount": 1
       },
       {
+        "title": "AI Answer Readiness: pages are too heavy for AI agents to read whole",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
         "title": "Apple touch icon missing on home",
         "scoreGain": 1,
         "sameIssueCount": 1
@@ -3189,6 +3464,26 @@
       },
       {
         "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: AI agents can't ask for Markdown",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },
@@ -3299,7 +3594,7 @@
     "projectedScore": {
       "fixes": 3,
       "from": 80,
-      "to": 87
+      "to": 91
     },
     "summary": {
       "critical": 0,
@@ -3322,6 +3617,11 @@
     "planGains": [
       {
         "title": "Social share image incomplete on /menu",
+        "scoreGain": 5,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: pages are too heavy for AI agents to read whole",
         "scoreGain": 5,
         "sameIssueCount": 1
       },
@@ -3352,6 +3652,26 @@
       },
       {
         "title": "The 404 page has no links back into the site",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: AI agents can't ask for Markdown",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },
@@ -3542,6 +3862,26 @@
         "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: first paragraph doesn't state the facts up front",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
       }
     ],
     "findings": [
@@ -3698,6 +4038,21 @@
       },
       {
         "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },
@@ -3963,6 +4318,21 @@
         "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
       }
     ],
     "findings": [
@@ -4170,6 +4540,21 @@
         "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
       }
     ],
     "findings": [
@@ -4295,6 +4680,16 @@
       },
       {
         "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },
@@ -4434,6 +4829,21 @@
       },
       {
         "title": "No FAQ to answer buying objections on /pricing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: helpful structured data was not proven",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },
@@ -4620,6 +5030,21 @@
         "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: optional llms.txt is not reachable",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
+        "scoreGain": 1,
+        "sameIssueCount": 1
       }
     ],
     "findings": [
@@ -4761,6 +5186,21 @@
       },
       {
         "title": "No customer proof on home",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI Answer Readiness: question-led sections are missing",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "Your llms.txt isn't linked the way llms.txt v2 asks",
+        "scoreGain": 1,
+        "sameIssueCount": 1
+      },
+      {
+        "title": "AI agents can't send you a message",
         "scoreGain": 1,
         "sameIssueCount": 1
       },

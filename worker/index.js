@@ -17,25 +17,29 @@ import {
   textResponse,
   withAssetHeaders
 } from "./lib/route-kit.js";
+import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
+import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
 import { isOwnPrivatePath } from "../shared/user-pages.js";
-import { isEmailConfigured } from "../shared/fulfillment.js";
-import { VERSION } from "../shared/audit-basics.js";
-import { noindexPaths, rootSitemap } from "../shared/root-sitemap.js";
+import { noindexPaths } from "../shared/root-sitemap.js";
 import { MOVED_PATHS } from "../shared/growth-paths.js";
-import { referralsOn } from "./lib/referrals.js";
-import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../shared/index-now.js";
 import * as support from "./routes/support.js";
-import { json, jsonNoStore, secureHeaders, withPrivateHeaders, withScriptNonce } from "./lib/http.js";
+import { json, secureHeaders, withPrivateHeaders, withScriptNonce } from "./lib/http.js";
 import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
-import { shellWithSummary, STREAMED_PAGES, wantsInlineSummary, withPendingConnect } from "./lib/beta-shell.js";
+import {
+  isSignedOutShell,
+  shellWithSummary,
+  STREAMED_PAGES,
+  wantsInlineSummary,
+  withPendingConnect,
+  withSignedOutMark
+} from "./lib/beta-shell.js";
 import { isSafeUuid } from "./lib/text.js";
 import { apiRateLimits, rateLimitHeaders, refundApiKeyUnit, unitRefundedFor } from "./lib/api-key-caps.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { listedPlanPrice, loadPublicPlans } from "./lib/plan-pricing.js";
-import { ownRobotsTxt } from "../shared/ai-access-policy.js";
 import { hasLookSwitch, lookCookieHeader, previewLook, withNewHomeBoot, withServerLook } from "./lib/new-look.js";
 import { OFFER_KEYS } from "../shared/offers.js";
 import { approvedQuotes } from "./lib/customer-quotes.js";
@@ -43,7 +47,6 @@ import { LOCALES, LOCALIZED_PATHS, localizedPath, parseLocalizedPath } from "../
 import {
   isLocalizedPageReady,
   localizedPageResponse,
-  localizedSitemap,
   refreshLocalizedPages,
   withPageHreflang
 } from "./routes/localized-pages.js";
@@ -65,20 +68,12 @@ import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { registerSelfFetch } from "./lib/self-fetch.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import * as status from "./routes/status.js";
-import { getCronHealth, getSyntheticHealth, recordOpsReport } from "./lib/reliability.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import { pingIndexingApi } from "./lib/verticals.js";
 import { checksIndexHtml, checksJson, checksMarkdown } from "./routes/checks.js";
 import { issueHtml, issueMarkdownText, issuesIndexHtml } from "./routes/issues.js";
-import {
-  helpArticleHtml,
-  helpArticleLookFinal,
-  helpIndexHtml,
-  helpInstallLinks,
-  helpMarkdown,
-  llmsFullText
-} from "./routes/help.js";
+import { helpArticleHtml, helpArticleLookFinal, helpIndexHtml, helpInstallLinks, helpMarkdown } from "./routes/help.js";
 import {
   accessibilityHtml,
   agenciesHtml,
@@ -106,8 +101,6 @@ import {
 } from "./lib/error-pages.js";
 
 installAiFetchGuard();
-
-const siteFeatures = (env) => ({ referrals: referralsOn(env) });
 
 const app = new Hono();
 const platformPages = () => import("./routes/platform-pages.js");
@@ -152,8 +145,6 @@ const downloadFixKit = lazy(load_fix_kit, "downloadFixKit");
 const getFixKit = lazy(load_fix_kit, "getFixKit");
 const load_autopilot = () => import("./routes/autopilot.js");
 const autopilotSettings = lazy(load_autopilot, "autopilotSettings");
-const load_health = () => import("./routes/health.js");
-const getDeepHealth = lazy(load_health, "getDeepHealth");
 const load_reviewer_access = () => import("./routes/reviewer-access.js");
 const grantReviewerAccess = lazy(load_reviewer_access, "grantReviewerAccess");
 const revokeReviewerAccess = lazy(load_reviewer_access, "revokeReviewerAccess");
@@ -220,7 +211,6 @@ const getBillingSummary = lazy(load_billing, "getBillingSummary");
 const finishShopifyCharge = lazy(load_billing, "finishShopifyCharge");
 const getFixPackPricingPreview = lazy(load_billing, "getFixPackPricingPreview");
 const getPublicPlanPricing = lazy(load_billing, "getPublicPlanPricing");
-const handleDodoWebhook = lazy(load_billing, "handleDodoWebhook");
 const openBillingPortal = lazy(load_billing, "openBillingPortal");
 const requestFixPack = lazy(load_billing, "requestFixPack");
 const requestAgencyCheckout = lazy(load_billing, "requestAgencyCheckout");
@@ -240,7 +230,6 @@ const admin = {
   deleteAccountAdmin: lazy(load_admin, "deleteAccountAdmin"),
   exportSubjectAdmin: lazy(load_admin, "exportSubjectAdmin"),
   eraseSubjectAdmin: lazy(load_admin, "eraseSubjectAdmin"),
-  sendTestOpsAlert: lazy(load_admin, "sendTestOpsAlert"),
   sendAdminTestAlert: lazy(load_admin, "sendAdminTestAlert")
 };
 const load_packaging = () => import("./routes/packaging.js");
@@ -421,7 +410,6 @@ const cmsFixes = {
   finishShopifyConnection: lazy(load_cms_fixes, "finishShopifyConnection"),
   startWebflowConnection: lazy(load_cms_fixes, "startWebflowConnection"),
   finishWebflowConnection: lazy(load_cms_fixes, "finishWebflowConnection"),
-  shopifyWebhook: lazy(load_cms_fixes, "shopifyWebhook"),
   downloadWordPressPlugin: lazy(load_cms_fixes, "downloadWordPressPlugin"),
   wordPressPluginUpdateInfo: lazy(load_cms_fixes, "wordPressPluginUpdateInfo"),
   getCmsFixes: lazy(load_cms_fixes, "getCmsFixes"),
@@ -761,8 +749,7 @@ const highLevel = {
   listHighLevelPipelines: lazy(load_gohighlevel, "listHighLevelPipelines"),
   saveHighLevelLocation: lazy(load_gohighlevel, "saveHighLevelLocation"),
   pushHighLevelSummary: lazy(load_gohighlevel, "pushHighLevelSummary"),
-  deleteHighLevelLocation: lazy(load_gohighlevel, "deleteHighLevelLocation"),
-  highLevelWebhook: lazy(load_gohighlevel, "highLevelWebhook")
+  deleteHighLevelLocation: lazy(load_gohighlevel, "deleteHighLevelLocation")
 };
 const load_link_opportunities = () => import("./routes/link-opportunities.js");
 const linkOpportunities = {
@@ -1257,9 +1244,7 @@ app.use("*", async (c, next) => {
   if (
     JSON_BODY_METHODS.has(c.req.method) &&
     API_PREFIXES.some((prefix) => pathname.startsWith(prefix)) &&
-    pathname !== "/api/webhooks/dodo" &&
-    pathname !== "/api/webhooks/shopify" &&
-    pathname !== "/api/webhooks/gohighlevel" &&
+    !WEBHOOK_PATHS.includes(pathname) &&
     (c.req.header("content-type") || "").toLowerCase().includes("application/json")
   ) {
     const text = await c.req.raw.clone().text();
@@ -1274,43 +1259,7 @@ app.use("*", async (c, next) => {
   return next();
 });
 
-app.get("/api/health", (c) =>
-  jsonNoStore({
-    ok: true,
-    service: "seo-fix-kit",
-    runtime: "cloudflare-worker",
-    browserRun: Boolean(c.env.BROWSER),
-    waitlistDb: Boolean(c.env.WAITLIST_DB),
-    emailNotifications: isEmailConfigured(c.env),
-    maintenance: maintenanceOn(c.env),
-    version: VERSION,
-    build: {
-      sha: c.env.BUILD_SHA || "unknown",
-      time: c.env.BUILD_TIME || "",
-      versionId: c.env.VERSION_METADATA?.id || ""
-    }
-  })
-);
-/** @description What the Worker sees of a request (never the IP itself), so a front door in front of it can be
- * checked: host and scheme as received, the visitor's country and data centre, and whether a client IP arrived. */
-app.get("/api/edge-check", (c) => {
-  const url = new URL(c.req.url);
-  const cf = /** @type {{ country?: string, colo?: string, asn?: number } | undefined} */ (c.req.raw.cf);
-  return jsonNoStore({
-    host: url.hostname,
-    https: url.protocol === "https:",
-    country: cf?.country || null,
-    colo: cf?.colo || null,
-    asn: cf?.asn || null,
-    clientIp: Boolean(c.req.header("cf-connecting-ip"))
-  });
-});
-app.get("/api/status", route(status.getStatusJson));
-app.all("/api/deep-health", route(getDeepHealth));
-app.get("/api/health/synthetic", route(getSyntheticHealth));
-app.get("/api/health/cron", route(getCronHealth));
-app.post("/api/ops/report", route(recordOpsReport));
-app.post("/api/ops/test-alert", route(admin.sendTestOpsAlert));
+registerPlatform(app);
 
 app.post("/api/waitlist", route(access.joinWaitlist));
 app.get("/api/support/answers", route(support.getSupportAnswers));
@@ -1417,7 +1366,7 @@ app.post("/api/billing/cancel", route(retention.cancelPlan));
 app.post("/api/billing/save", route(retention.acceptSaveOffer));
 app.post("/api/billing/keep", route(retention.keepPlan));
 app.post("/api/billing/resume", route(retention.resumePlan));
-app.post("/api/webhooks/dodo", route(handleDodoWebhook));
+registerWebhooks(app);
 
 app.get("/api/account/summary", route(account.getAccountSummary));
 app.post("/api/account/delete", route(account.deleteOwnAccount));
@@ -1652,70 +1601,6 @@ app.all("/agent-desk/*", route(agentDeskPublic));
 for (const path of ["/ask", "/a2a", "/.well-known/agent-card.json", "/.well-known/agent.json"]) {
   app.on(["GET", "POST", "OPTIONS"], path, route(ownAgentDesk));
 }
-app.get("/.well-known/api-catalog", (c) => {
-  const origin = originOf(c);
-  return textResponse(
-    JSON.stringify({
-      linkset: [
-        {
-          anchor: `${origin}/v1`,
-          "service-desc": [{ href: `${origin}/openapi.json`, type: "application/openapi+json" }],
-          "service-doc": [{ href: `${origin}/docs/api`, type: "text/html" }],
-          "service-meta": [{ href: `${origin}/.well-known/mcp/server-card.json`, type: "application/json" }]
-        }
-      ]
-    }),
-    'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"',
-    { "access-control-allow-origin": "*", "cache-control": "public, max-age=3600" }
-  );
-});
-app.get("/.well-known/agents.json", (c) => {
-  const origin = originOf(c);
-  return textResponse(
-    JSON.stringify({
-      version: "0.1",
-      site: origin,
-      name: "SEO Fix Kit",
-      description: "Google and AI search audits with evidence and a fix for every problem.",
-      contact: "support@seofixkit.com",
-      policies: { robots: `${origin}/robots.txt`, terms: `${origin}/terms`, llms: `${origin}/llms.txt` },
-      agents: [
-        {
-          name: "SEO Fix Kit MCP server",
-          description: "Run audits, read issues and fixes, and work with Search Console and Bing data.",
-          protocol: "mcp",
-          url: `${origin}/mcp`,
-          card: `${origin}/.well-known/mcp/server-card.json`,
-          authentication: "oauth2"
-        },
-        {
-          name: "SEO Fix Kit agent desk",
-          description: "Answers questions about SEO Fix Kit from its own docs and pages.",
-          protocol: "a2a",
-          url: `${origin}/a2a`,
-          card: `${origin}/.well-known/agent-card.json`,
-          authentication: "none"
-        },
-        {
-          name: "SEO Fix Kit answers",
-          description: "NLWeb-style answers from our docs, like /ask?query=pricing.",
-          protocol: "nlweb",
-          url: `${origin}/ask`,
-          authentication: "none"
-        },
-        {
-          name: "SEO Fix Kit API",
-          description: "REST API for audits, issues and site data.",
-          protocol: "openapi",
-          url: `${origin}/openapi.json`,
-          authentication: "bearer"
-        }
-      ]
-    }),
-    "application/json; charset=utf-8",
-    { "access-control-allow-origin": "*", "cache-control": "public, max-age=3600" }
-  );
-});
 app.post("/api/reports/:id/bing-ai-performance", route(crawlerHits.analyzeBingAiExport));
 app.post("/api/crawler-hits", route(crawlerHits.ingestCrawlerHits));
 app.post("/api/reports/:id/rum-key", route(realVisitors.createRumKey));
@@ -2082,7 +1967,6 @@ app.get("/api/fix-connections/hubspot/callback", route(cmsConnectMore.finishHubS
 app.post("/api/fix-connections/wix/start", route(cmsConnectMore.startWixConnection));
 app.get("/api/fix-connections/wix/callback", route(cmsConnectMore.finishWixConnection));
 app.post("/api/fix-connections/:provider/token", paramRoute(cmsConnectMore.connectWithToken));
-app.post("/api/webhooks/shopify", route(cmsFixes.shopifyWebhook));
 app.get("/shopify", route(launchShopifyApp));
 app.get("/api/shopify/callback", route(finishShopifyInstall));
 app.get("/api/shopify/billing/return", route(finishShopifyCharge));
@@ -2117,7 +2001,6 @@ app.get("/api/gohighlevel/locations/:locationId/pipelines", paramRoute(highLevel
 app.put("/api/gohighlevel/locations/:locationId", paramRoute(highLevel.saveHighLevelLocation));
 app.post("/api/gohighlevel/locations/:locationId/summary", paramRoute(highLevel.pushHighLevelSummary));
 app.delete("/api/gohighlevel/locations/:locationId", paramRoute(highLevel.deleteHighLevelLocation));
-app.post("/api/webhooks/gohighlevel", route(highLevel.highLevelWebhook));
 app.get("/api/trackers", route(integrations.listTrackers));
 app.post("/api/trackers", route(integrations.saveTracker));
 app.delete("/api/trackers/:provider", paramRoute(integrations.deleteTracker));
@@ -2285,32 +2168,6 @@ app.get("/fixture/sitemap.xml", (c) =>
   )
 );
 
-app.get("/robots.txt", (c) => textResponse(ownRobotsTxt(originOf(c)), "text/plain; charset=utf-8"));
-// upstream: https://www.indexnow.org/documentation — the key file is served at the spec root and at the .well-known alias.
-for (const keyPath of indexNowKeyFilePaths()) {
-  app.get(keyPath, () =>
-    textResponse(indexNowKeyFileBody(), "text/plain; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
-  );
-}
-app.get("/indexnow/:file", (c) => {
-  const match = /^([A-Za-z0-9-]{8,128})\.txt$/.exec(c.req.param("file"));
-  if (!match)
-    return new Response("Not found", {
-      status: 404,
-      headers: secureHeaders({ "content-type": "text/plain; charset=utf-8" })
-    });
-  return textResponse(match[1], "text/plain; charset=utf-8", { "x-robots-tag": "noindex, nofollow" });
-});
-app.get("/sitemap.xml", async (c) => {
-  const origin = originOf(c);
-  return textResponse(
-    await localizedSitemap(c.env, origin, rootSitemap(origin, siteFeatures(c.env))),
-    "application/xml; charset=utf-8"
-  );
-});
-app.get("/llms.txt", (c) => textResponse(pages.llmsText(originOf(c), c.env), "text/plain; charset=utf-8"));
-app.get("/llms-full.txt", (c) => textResponse(llmsFullText(originOf(c), c.env), "text/plain; charset=utf-8"));
-
 const previewFinalRoute = (path, render, headers) =>
   app.get(path, async (c) => {
     const look = { newLook: c.get("look") === "new" };
@@ -2326,9 +2183,7 @@ previewFinalRoute("/dpa", (c, look) => pages.dpaHtml(originOf(c), look));
 for (const path of ["/.well-known/security.txt", "/security.txt"]) {
   app.get(path, (c) => textResponse(pages.securityTxt(originOf(c)), "text/plain; charset=utf-8"));
 }
-app.get("/docs/api", async (c) =>
-  textResponse((await apiReferenceRoutes()).apiReferenceHtml(originOf(c)), "text/html; charset=utf-8")
-);
+previewFinalRoute("/docs/api", async (c, look) => (await apiReferenceRoutes()).apiReferenceHtml(originOf(c), look));
 app.get("/openapi.json", async (c) =>
   textResponse(
     JSON.stringify((await apiReferenceRoutes()).openApiDocument(originOf(c)), null, 2),
@@ -2452,15 +2307,6 @@ previewFinalRoute("/press", async (c, look) => pressHtml(originOf(c), await list
 previewFinalRoute("/ai-prompts", (c, look) => aiPromptsHtml(originOf(c), look));
 previewFinalRoute("/agent-skills", (c) => agentSkillsHtml(originOf(c)));
 previewFinalRoute("/status", (c, look) => status.statusPage(originOf(c), c.env, look), { "cache-control": "no-store" });
-app.get("/status/feed.xml", async (c) =>
-  textResponse(
-    status.statusFeed(originOf(c), await status.statusHistory(c.env)),
-    "application/atom+xml; charset=utf-8",
-    {
-      "cache-control": "public, max-age=300"
-    }
-  )
-);
 for (const tool of FREE_TOOLS)
   previewFinalRoute(`/tools/${tool.slug}`, (c, look) => toolPageHtml(originOf(c), tool, look));
 
@@ -2518,16 +2364,23 @@ async function betaShell(c) {
   const connectingApp = await pendingConnectApp(c);
   const named = (html) => (connectingApp === null ? html : withPendingConnect(html, connectingApp));
   if (!wantsInlineSummary(c.req.raw)) {
+    const signedOut = isSignedOutShell(c.req.raw);
     const page = withPrivateHeaders(await shell);
     if (
-      connectingApp === null ||
+      (connectingApp === null && !signedOut) ||
       page.status !== 200 ||
       !(page.headers.get("content-type") || "").includes("text/html")
     )
       return page;
     const headers = new Headers(page.headers);
     headers.delete("content-length");
-    return new Response(named(await page.text()), { status: page.status, statusText: page.statusText, headers });
+    if (signedOut) headers.set("vary", "cookie");
+    const html = named(await page.text());
+    return new Response(signedOut ? withSignedOutMark(html) : html, {
+      status: page.status,
+      statusText: page.statusText,
+      headers
+    });
   }
   const summary = account
     .getAccountSummary(c.req.raw, c.env, executionContext(c))

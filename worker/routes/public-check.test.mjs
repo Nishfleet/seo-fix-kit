@@ -27,6 +27,20 @@ test("public check URL validation rejects malformed and private targets", () => 
   assert.equal(protocolRelative.url, "https://example.com/about");
 });
 
+test("the free check and live tools refuse a site on a non-standard port with a clear message", () => {
+  assert.deepEqual(validatePublicCheckUrl("http://example.com:6379/"), {
+    ok: false,
+    error: "Use a website on a standard web port (80, 443, 8080 or 8443), not port 6379."
+  });
+  for (const url of [
+    "example.com:8080/",
+    "https://example.com:8443/",
+    "http://example.com:80/",
+    "https://example.com:443/"
+  ])
+    assert.equal(validatePublicCheckUrl(url).ok, true, url);
+});
+
 test("public check route returns 429 from an exhausted audit_usage bucket with zero audit-engine work", async () => {
   const sqlSeen = [];
   const exhaustedDb = {

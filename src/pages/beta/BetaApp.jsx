@@ -428,7 +428,11 @@ export function BetaApp() {
         source: "beta-gate-access",
         formStartedAt: accessFormStartedAt,
         returnTo: window.location.pathname.startsWith("/beta")
-          ? betaReturnPath(window.location.pathname, handoffPageUrl(location.search, storageGet(CHECK_URL_KEY)))
+          ? betaReturnPath(
+              window.location.pathname,
+              handoffPageUrl(location.search, storageGet(CHECK_URL_KEY)),
+              location.search
+            )
           : "",
         funnelKey: gateFunnelKey
       });

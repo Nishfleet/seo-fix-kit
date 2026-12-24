@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { Icon } from "../Icon.jsx";
+import { focusOpenedMenu } from "../../lib/menu-focus.js";
 
 const FOCUSABLE = "a[href], button:not([disabled]), select:not([disabled])";
 
@@ -13,8 +14,7 @@ export function AccountMenu({ who, switcher, language, onSignOut }) {
   const id = useId();
   useEffect(() => {
     if (!open) return undefined;
-    const first = panel.current?.querySelector(FOCUSABLE);
-    if (first instanceof HTMLElement) first.focus();
+    focusOpenedMenu(panel.current, panel.current?.querySelector(FOCUSABLE));
     const onPointer = (event) => {
       const target = /** @type {Node} */ (event.target);
       if (!panel.current?.contains(target) && !button.current?.contains(target)) setOpen(false);

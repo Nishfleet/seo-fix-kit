@@ -14,7 +14,8 @@ const BUDGETS = [
   { label: "Signed-in app JavaScript", match: /^assets\/BetaApp-[\w-]+\.js$/, kb: 51.2 },
   { label: "Not-found page", match: /^404\.html$/, kb: 4 },
   { label: "Free tools script", match: /^tools\.js$/, kb: 28 },
-  { label: "Free page check script", match: /^check\.js$/, kb: 6 }
+  { label: "Free page check script", match: /^check\.js$/, kb: 6 },
+  { label: "API reference script", match: /^api-reference\.js$/, kb: 3 }
 ];
 
 /** @returns {string[]} the file and every chunk it statically imports: all the JavaScript a first visit downloads, however the bundler splits it */

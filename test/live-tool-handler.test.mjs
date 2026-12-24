@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { LIVE_TOOL_LIMITS, runLiveTool } from "../worker/routes/live-tools.js";
+import { createTestD1 } from "./support/d1.mjs";
+
+const PRIVATE_HOSTS = new Set(["intranet.example"]);
+
+function fakeInternet(pages) {
+  return async (input) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.startsWith("https://cloudflare-dns.com/")) {
+      const host = new URL(url).searchParams.get("name");
+      return Response.json({ Answer: [{ type: 1, data: PRIVATE_HOSTS.has(host) ? "10.0.0.5" : "93.184.216.34" }] });
+    }
+    const page = pages[url];
+    if (!page) return new Response("missing", { status: 404 });
+    if (page instanceof Error) throw page;
+    return new Response(page.body ?? "", { status: page.status ?? 200, headers: page.headers ?? {} });
+  };
+}
+
+async function onInternet(pages, run) {
+  const real = globalThis.fetch;
+  globalThis.fetch = fakeInternet(pages);
+  try {
+    return await run();
+  } finally {
+    globalThis.fetch = real;
+  }
+}
+
+function harness() {
+  const db = createTestD1();
+  const env = { WAITLIST_DB: db };
+  const call = async (body, ip = "203.0.113.7") => {
+    const response = await runLiveTool(
+      new Request("https://seofixkit.com/api/tools/live", {
+        method: "POST",
+        headers: { "content-type": "application/json", "cf-connecting-ip": ip },
+        body: typeof body === "string" ? body : JSON.stringify(body)
+      }),
+      env
+    );
+    return { status: response.status, body: await response.json() };
+  };
+  const outcomes = () =>
+    Object.fromEntries(
+      db.rows("SELECT outcome, SUM(count) AS n FROM tool_outcomes GROUP BY outcome").map((row) => [row.outcome, row.n])
+    );
+  const quotaUsed = () => db.rows("SELECT COUNT(*) AS n FROM audit_usage WHERE bucket LIKE 'tools:%'")[0].n;
+  return { call, outcomes, quotaUsed };
+}
+
+const check = (url, tool = "redirect-checker") => ({ url, tool });
+
+test("a malformed body or an unknown tool is a 400 and isn't counted against anyone", async () => {
+  const { call, outcomes, quotaUsed } = harness();
+  assert.equal((await call("{not json")).status, 400);
+  assert.equal((await call({ url: "https://shop.example/", tool: "port-scanner" })).status, 400);
+  assert.deepEqual(outcomes(), {});
+  assert.equal(quotaUsed(), 0);
+});
+
+test("an address that isn't a public website is a 400 with the reason, before any quota is spent", async () => {
+  const { call, outcomes, quotaUsed } = harness();
+  const bad = await call(check("not a url"));
+  assert.equal(bad.status, 400);
+  assert.match(bad.body.error, /valid public website URL/);
+  const local = await call(check("http://localhost:8080/"));
+  assert.equal(local.status, 400);
+  assert.deepEqual(outcomes(), { invalid: 2 });
+  assert.equal(quotaUsed(), 0);
+});
+
+test("a hostname that resolves to a private address is refused by the fetch with a 422 and counted as private", async () => {
+  const { call, outcomes, quotaUsed } = harness();
+  const refused = await onInternet({}, () => call(check("https://intranet.example/")));
+  assert.equal(refused.status, 422);
+  assert.equal(refused.body.error, "This URL points at a private or internal address and cannot be audited.");
+  assert.deepEqual(outcomes(), { private: 1 });
+  assert.ok(quotaUsed() > 0);
+});
+
+test("a redirect partway down the chain to a loopback or private host is refused with a 422", async () => {
+  const { call, outcomes } = harness();
+  const pages = {
+    "https://shop.example/loop": { status: 301, headers: { location: "https://shop.example/next" } },
+    "https://shop.example/next": { status: 302, headers: { location: "http://127.0.0.1/admin" } },
+    "https://shop.example/ipv6": { status: 301, headers: { location: "http://[fd00::1]/" } },
+    "https://shop.example/inside": { status: 301, headers: { location: "https://intranet.example/" } }
+  };
+  await onInternet(pages, async () => {
+    for (const path of ["loop", "ipv6"]) {
+      const refused = await call(check(`https://shop.example/${path}`));
+      assert.equal(refused.status, 422, path);
+      assert.equal(refused.body.error, "Redirect target must be a public website URL.", path);
+    }
+    const inside = await call(check("https://shop.example/inside"));
+    assert.equal(inside.status, 422);
+    assert.match(inside.body.error, /private or internal address/);
+  });
+  assert.deepEqual(outcomes(), { site: 2, private: 1 });
+});
+
+test("a site that times out gets the took-too-long copy, and one that can't be reached says so", async () => {
+  const { call, outcomes } = harness();
+  const pages = {
+    "https://slow.example/": new DOMException("The operation timed out.", "TimeoutError"),
+    "https://down.example/": new TypeError("fetch failed")
+  };
+  await onInternet(pages, async () => {
+    const slow = await call(check("https://slow.example/"));
+    assert.equal(slow.status, 422);
+    assert.equal(slow.body.error, "That site took too long to answer. Try again, or check that it loads in a browser.");
+    const down = await call(check("https://down.example/"));
+    assert.equal(down.status, 422);
+    assert.equal(down.body.error, "We could not reach that URL. Check the address and that the site is up.");
+  });
+  assert.deepEqual(outcomes(), { timeout: 1, unreachable: 1 });
+});
+
+test("a working check answers 200 with the page's status and headers and is counted as ok", async () => {
+  const { call, outcomes } = harness();
+  const pages = {
+    "https://shop.example/": { headers: { "content-type": "text/html", "x-robots-tag": "noindex" }, body: "<p>Hi</p>" }
+  };
+  const ok = await onInternet(pages, () => call(check("https://shop.example/", "http-header-checker")));
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.status, 200);
+  assert.equal(ok.body.headers["x-robots-tag"], "noindex");
+  assert.deepEqual(outcomes(), { ok: 1 });
+});
+
+test("the hourly cap answers 429 with when it resets, counting only checks that got past validation", async () => {
+  const { call, outcomes } = harness();
+  const site = (index) => `https://shop${index % 4}.example/`;
+  const pages = Object.fromEntries(
+    [0, 1, 2, 3].map((index) => [site(index), { headers: { "content-type": "text/plain" } }])
+  );
+  await onInternet(pages, async () => {
+    for (let index = 0; index < 5; index += 1) assert.equal((await call(check("not a url"))).status, 400);
+    for (let index = 0; index < LIVE_TOOL_LIMITS.ipHour; index += 1)
+      assert.equal((await call(check(site(index)))).status, 200, `check ${index + 1}`);
+    const capped = await call(check(site(0)));
+    assert.equal(capped.status, 429);
+    assert.match(capped.body.error, /this hour's free live checks/);
+    assert.ok(Date.parse(capped.body.resetAt) > Date.now());
+    assert.equal((await call(check(site(0)), "198.51.100.9")).status, 200);
+  });
+  assert.deepEqual(outcomes(), { invalid: 5, ok: LIVE_TOOL_LIMITS.ipHour + 1, quota: 1 });
+});
+
+test("the per-site hourly cap is counted as a quota outcome, not a failure", async () => {
+  const { call, outcomes } = harness();
+  const pages = { "https://shop.example/": { headers: { "content-type": "text/plain" } } };
+  await onInternet(pages, async () => {
+    for (let index = 0; index < LIVE_TOOL_LIMITS.targetHour; index += 1)
+      assert.equal((await call(check("https://shop.example/"), `198.51.100.${index + 1}`)).status, 200);
+    const capped = await call(check("https://shop.example/"), "198.51.100.200");
+    assert.equal(capped.status, 429);
+    assert.match(capped.body.error, /many live checks this hour/);
+  });
+  assert.deepEqual(outcomes(), { ok: LIVE_TOOL_LIMITS.targetHour, quota: 1 });
+});

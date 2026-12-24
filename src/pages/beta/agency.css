@@ -1656,39 +1656,6 @@
   min-height: 28px;
 }
 
-@media (max-width: 860px) {
-  :root[data-look="new"] .app-shell .agency-tabs {
-    --agency-fade: 90deg;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-
-  :root[data-look="new"] .app-shell .agency-tabs:dir(rtl) {
-    --agency-fade: 270deg;
-  }
-
-  :root[data-look="new"] .app-shell .agency-tabs[data-more="end"] {
-    -webkit-mask-image: linear-gradient(var(--agency-fade), #000 calc(100% - 40px), transparent);
-    mask-image: linear-gradient(var(--agency-fade), #000 calc(100% - 40px), transparent);
-  }
-
-  :root[data-look="new"] .app-shell .agency-tabs[data-more="start"] {
-    -webkit-mask-image: linear-gradient(var(--agency-fade), transparent, #000 40px);
-    mask-image: linear-gradient(var(--agency-fade), transparent, #000 40px);
-  }
-
-  :root[data-look="new"] .app-shell .agency-tabs[data-more="start end"] {
-    -webkit-mask-image: linear-gradient(
-      var(--agency-fade),
-      transparent,
-      #000 40px,
-      #000 calc(100% - 40px),
-      transparent
-    );
-    mask-image: linear-gradient(var(--agency-fade), transparent, #000 40px, #000 calc(100% - 40px), transparent);
-  }
-}
-
 :root[data-look="new"] .agency-nl-empty {
   color: var(--ink-2);
   font-size: 14px;

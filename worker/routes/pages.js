@@ -893,6 +893,12 @@ function planPackagingLines(key, packaging) {
   return lines.map((line) => `<p class="plan-annual">${escapeHtml(line)}</p>`).join("");
 }
 
+function yearlyLink(origin, plan, line) {
+  const href = String(plan.cta?.href || "");
+  if (!href.includes("interval=month")) return line;
+  return `<a href="${escapeHtml(`${origin}${href.replace("interval=month", "interval=year")}`)}">${line}</a>`;
+}
+
 function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = false } = {}) {
   const { teaser, plans } = pricing;
   const packaging = pricing.packaging || {};
@@ -932,10 +938,10 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
           <h2>${escapeHtml(plan.name)}</h2>
           <p class="plan-price">${plan.price ? `<strong>${escapeHtml(plan.price)}</strong>` : ""}<span>${escapeHtml(plan.cadence)}</span></p>
           ${earlyBirdLine(plan.earlyBird)}
-          ${plan.annual ? `<p class="plan-annual">Or ${escapeHtml(plan.annual.price)} a year${plan.annual.perMonth ? ` (${escapeHtml(plan.annual.perMonth)} a month)` : ""}${plan.annual.savePct ? `, ${plan.annual.savePct}% less than monthly` : ""}.</p>` : ""}
+          ${plan.annual ? `<p class="plan-annual">${yearlyLink(origin, plan, `Or ${escapeHtml(plan.annual.price)} a year${plan.annual.perMonth ? ` (${escapeHtml(plan.annual.perMonth)} a month)` : ""}${plan.annual.savePct ? `, ${plan.annual.savePct}% less than monthly` : ""}.`)}</p>` : ""}
           <p class="plan-summary">${escapeHtml(plan.summary)}</p>
           ${planPackagingLines(plan.key, packaging)}
-          <a class="btn ${plan.featured || index === primaryAt ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(ctaLabel(plan.cta.label))}</a>
+          <a class="btn ${plan.featured || index === primaryAt ? "btn-primary" : "btn-secondary"}" href="${escapeHtml(`${origin}${plan.cta.href}`)}">${escapeHtml(ctaLabel(plan.cta.label))}</a>
           ${plan.trialDays && plan !== trialPlan ? trialTimelineHtml(plan) : ""}
           <p class="plan-includes">${plan.key === "free" ? "Includes:" : "Adds to the free audit:"}</p>
           <ul>

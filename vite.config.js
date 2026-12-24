@@ -53,11 +53,12 @@ function isClient(environment) {
 }
 
 // Worker-rendered pages load their scripts under fixed names, so the Worker
-// can link them without reading a build manifest: /tools.js for the free tools
-// and /check.js for the free page check.
+// can link them without reading a build manifest: /tools.js for the free tools,
+// /check.js for the free page check and /api-reference.js for the API reference.
 const WORKER_PAGE_SCRIPTS = {
   "tools.js": "shared/free-tools/client.js",
-  "check.js": "shared/public-check/client.js"
+  "check.js": "shared/public-check/client.js",
+  "api-reference.js": "shared/api-reference/client.js"
 };
 
 function workerPageScripts() {
@@ -155,7 +156,7 @@ const scriptJson = (value) =>
   );
 
 export function workspaceEarlyStartScript({ scripts, styles }) {
-  return `<script nonce="__SFK_NONCE__">(function(){var p=location.pathname;if(!(p==="/beta"||p.indexOf("/beta/")===0)||p.indexOf("/beta/admin")===0||/[?&]access=/.test(location.search))return;function ask(){return fetch("/api/account/summary",{credentials:"same-origin",headers:{accept:"application/json"}})}try{window.__sfkAccountSummary=document.documentElement.getAttribute("data-summary")==="inline"?new Promise(function(done){window.__sfkSummaryLanded=function(){var j=null;try{j=JSON.parse(document.getElementById("sfk-account-summary").textContent)}catch(e){}done(j&&j.status>=200&&j.status<600?new Response(JSON.stringify(j.body||{}),{status:j.status,headers:{"content-type":"application/json"}}):ask())}}):ask()}catch(e){}var h=document.head;function add(r,f,a){var l=document.createElement("link");l.rel=r;l.href=f;if(a)l.as=a;l.crossOrigin="";h.appendChild(l)}${scriptJson(scripts)}.forEach(function(f){add("modulepreload",f)});${scriptJson(styles)}.forEach(function(f){add("preload",f,"style")})})()</script>`;
+  return `<script nonce="__SFK_NONCE__">(function(){var p=location.pathname;if(!(p==="/beta"||p.indexOf("/beta/")===0)||p.indexOf("/beta/admin")===0||/[?&]access=/.test(location.search))return;function ask(){return fetch("/api/account/summary",{credentials:"same-origin",headers:{accept:"application/json"}})}var d=document.documentElement;try{if(d.getAttribute("data-session")!=="none")window.__sfkAccountSummary=d.getAttribute("data-summary")==="inline"?new Promise(function(done){window.__sfkSummaryLanded=function(){var j=null;try{j=JSON.parse(document.getElementById("sfk-account-summary").textContent)}catch(e){}done(j&&j.status>=200&&j.status<600?new Response(JSON.stringify(j.body||{}),{status:j.status,headers:{"content-type":"application/json"}}):ask())}}):ask()}catch(e){}var h=document.head;function add(r,f,a){var l=document.createElement("link");l.rel=r;l.href=f;if(a)l.as=a;l.crossOrigin="";h.appendChild(l)}${scriptJson(scripts)}.forEach(function(f){add("modulepreload",f)});${scriptJson(styles)}.forEach(function(f){add("preload",f,"style")})})()</script>`;
 }
 
 // The new-look home page is a lazy chunk. When the page's own boot script has

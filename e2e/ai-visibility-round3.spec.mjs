@@ -508,6 +508,7 @@ test("AI visibility round 6: the Scores intent control is one row of plain, read
       const buttons = [...group.querySelectorAll("button")];
       const rest = buttons.filter((button) => button.getAttribute("aria-pressed") !== "true");
       return {
+        labels: buttons.map((button) => button.innerText),
         rows: new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top))).size,
         clipped: buttons.filter(
           (button) => button.scrollWidth > button.clientWidth + 1 || button.getBoundingClientRect().right > edge + 1
@@ -521,7 +522,14 @@ test("AI visibility round 6: the Scores intent control is one row of plain, read
         ).length
       };
     });
-    expect(layout).toEqual({ rows: 1, clipped: 0, overflow: false, disabled: 0, faint: 0 });
+    expect(layout).toEqual({
+      labels: ["All intents", "Informational", "Commercial", "Transactional"],
+      rows: 1,
+      clipped: 0,
+      overflow: false,
+      disabled: 0,
+      faint: 0
+    });
   }
   const informational = intent.getByRole("button", { name: /^Info/ });
   await informational.click();
