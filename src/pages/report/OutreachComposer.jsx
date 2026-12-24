@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FOLLOW_UP_DAYS,
   MAX_FOLLOW_UPS,
   fillTemplate,
   pitchVariables,
+  proofLines,
   templateFor,
   unfilledFields
 } from "../../../shared/outreach-mail.js";
@@ -53,8 +54,64 @@ function MailboxConnect({ mailbox }) {
   );
 }
 
+const proofKey = (site) => `outreach-proof:${site}`;
+
+function savedProof(site) {
+  try {
+    return JSON.parse(window.localStorage.getItem(proofKey(site)) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
+/** @param {{ site: string, proof: any, onChange: (next: any) => void }} props */
+function ProofFields({ site, proof, onChange }) {
+  /** @param {string} key @param {string} value */
+  function set(key, value) {
+    const next = { ...proof, [key]: value };
+    try {
+      window.localStorage.setItem(proofKey(site), JSON.stringify(next));
+    } catch {
+      void next;
+    }
+    onChange(next);
+  }
+  return (
+    <fieldset className="outreach-proof">
+      <legend>What lets the writer say yes</legend>
+      <p className="field-note">
+        List writers add products they can check. Fill in what you can, and it goes into the email. It’s kept for {site}{" "}
+        on this device.
+      </p>
+      <label htmlFor={`outreach-login-${site}`}>A login to try it</label>
+      <input
+        id={`outreach-login-${site}`}
+        onChange={(event) => set("testLogin", event.target.value)}
+        placeholder="A free account at example.com/try, no card needed"
+        value={proof.testLogin || ""}
+      />
+      <label htmlFor={`outreach-pricing-${site}`}>Your pricing today</label>
+      <input
+        id={`outreach-pricing-${site}`}
+        onChange={(event) => set("pricing", event.target.value)}
+        placeholder="From $29 a month, example.com/pricing"
+        value={proof.pricing || ""}
+      />
+      <label htmlFor={`outreach-number-${site}`}>One number nobody else has</label>
+      <input
+        id={`outreach-number-${site}`}
+        onChange={(event) => set("number", event.target.value)}
+        placeholder="1,240 shops switched from spreadsheets this year"
+        value={proof.number || ""}
+      />
+    </fieldset>
+  );
+}
+
 export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent, onClose }) {
-  const variables = useMemo(() => pitchVariables(opportunity, { site }), [opportunity, site]);
+  const [proof, setProof] = useState(() => savedProof(site));
+  const variables = useMemo(() => pitchVariables(opportunity, { site, proof }), [opportunity, site, proof]);
+  const shownProof = useRef(variables.proof_lines);
   const [templateId, setTemplateId] = useState(() => templateFor(opportunity).id);
   const template = mailbox.templates.find((row) => row.id === templateId) || mailbox.templates[0];
   const [to, setTo] = useState("");
@@ -121,6 +178,15 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
     } catch (error) {
       setState({ busy: false, message: error.message, tone: "error" });
     }
+  }
+
+  /** @param {any} next */
+  function changeProof(next) {
+    const before = shownProof.current;
+    const after = proofLines(next);
+    shownProof.current = after;
+    setProof(next);
+    setBody((current) => (current.includes(before) ? current.replace(before, after) : current));
   }
 
   function pickTemplate(id) {
@@ -214,6 +280,9 @@ export function OutreachComposer({ reportId, site, opportunity, mailbox, onSent,
       <button className="app-button-secondary outreach-ai" disabled={state.busy} onClick={writeWithAi} type="button">
         Write it for this site with AI
       </button>
+      {(template.body || "").includes("{proof_lines}") && (
+        <ProofFields onChange={changeProof} proof={proof} site={site} />
+      )}
       <label htmlFor={`outreach-subject-${opportunity.domain}`}>Subject</label>
       <input
         id={`outreach-subject-${opportunity.domain}`}
