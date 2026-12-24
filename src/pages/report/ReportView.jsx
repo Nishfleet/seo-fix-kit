@@ -175,6 +175,7 @@ export function ReportView({
   const severityFilter = problemFilters.severity;
   const setSeverityFilter = (severity) => setProblemFilters({ severity });
   const [briefError, setBriefError] = useState("");
+  const [clientLinkFocus, setClientLinkFocus] = useState(0);
   const severityFilters = SEVERITY_FILTERS.map((filter) => ({
     ...filter,
     count: filter.key === "all" ? issues.length : issues.filter((issue) => issue.severity === filter.key).length
@@ -1025,7 +1026,7 @@ export function ReportView({
           onDetails={() => tabsRef.current?.("history")}
           onShare={() => {
             tabsRef.current?.("share");
-            focusWhenShown("client-link-create");
+            setClientLinkFocus((count) => count + 1);
           }}
         />
       )}
@@ -1389,7 +1390,7 @@ export function ReportView({
                 </Suspense>
               ) : (
                 <>
-                  <ClientReportPanel report={report} />
+                  <ClientReportPanel focusCreateLink={clientLinkFocus} report={report} />
                   <Suspense fallback={null}>
                     <AgencyKitPanel report={report} />
                   </Suspense>
@@ -1439,18 +1440,6 @@ const tabPanelProps = (key, view = false) => ({
   role: view ? "region" : "tabpanel",
   "aria-labelledby": view ? `report-view-${key}` : `report-tab-${key}`
 });
-
-/** @param {string} id @param {number} [tries] */
-function focusWhenShown(id, tries = 120) {
-  const element = document.getElementById(id);
-  const shown = element instanceof HTMLElement && element.getClientRects().length > 0;
-  if (shown && (!element.matches(":disabled") || tries === 0)) {
-    element.scrollIntoView({ behavior: "smooth", block: "center" });
-    element.focus({ preventScroll: true });
-    return;
-  }
-  if (tries > 0) requestAnimationFrame(() => focusWhenShown(id, tries - 1));
-}
 
 function ChangeSinceLastCheck({ delta, score, onDetails, onShare }) {
   const summary = delta.summary || {};
