@@ -142,12 +142,10 @@ test("a pale agency colour gets dark button text so the label stays readable", (
   assert.equal(emailLookColors("").button, "#00704a");
 });
 
-test("the new-look header draws the app's navy grid mark instead of the green app icon", () => {
+test("both email looks head with the green app tile, the same mark as the app and the favicon", () => {
   const html = emailLayout({ body: "<p>hi</p>", look: "new" });
-  assert.doesNotMatch(html, /app-icon-48\.png/);
-  assert.equal(html.match(/class="sfk-mark" width="6" height="6" bgcolor="#1a2b42"/g)?.length, 8);
-  assert.equal(html.match(/width="6" height="6" bgcolor="#00915e"/g)?.length, 1);
-  assert.match(html, /\.sfk-mark\{background:#e8edf4!important\}/);
+  assert.match(html, /<img src="[^"]*\/brand\/app-icon-48\.png" width="24" height="24" alt=""/);
+  assert.doesNotMatch(html, /sfk-mark/);
   assert.match(emailLayout({ body: "<p>hi</p>" }), /app-icon-48\.png/);
 });
 

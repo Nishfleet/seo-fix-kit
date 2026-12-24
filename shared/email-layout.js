@@ -29,8 +29,7 @@ export const EMAIL_NEW_COLORS = Object.freeze({
   rule: "#edf1f6",
   page: "#f5f7fa",
   card: "#ffffff",
-  well: "#f5f7fa",
-  mark: "#00915e"
+  well: "#f5f7fa"
 });
 const NL = EMAIL_NEW_COLORS;
 const NL_DARK = Object.freeze({
@@ -498,7 +497,6 @@ function newLookStyle(colors = emailLookColors()) {
     `.sfk-link,.sfk-card .sfk-link{color:${colors.darkLink}!important}`,
     `.sfk-rule,.sfk-card .sfk-rule{border-color:${d.rule}!important}`,
     `.sfk-well,.sfk-card .sfk-well{background:${d.well}!important}`,
-    `.sfk-mark{background:${d.ink}!important}`,
     `.sfk-btn,.sfk-card .sfk-btn-a{background:${colors.button}!important;border-color:${colors.button}!important;color:${colors.buttonText}!important}`,
     ".sfk-logo{background:#ffffff!important;border-radius:6px!important;padding:4px 6px!important}",
     "}",
@@ -507,7 +505,6 @@ function newLookStyle(colors = emailLookColors()) {
     `[data-ogsc] .sfk-ink3{color:${d.ink3}!important}`,
     `[data-ogsc] .sfk-bad{color:${d.bad}!important}`,
     `[data-ogsc] .sfk-link{color:${colors.darkLink}!important}`,
-    `[data-ogsb] .sfk-mark{background:${d.ink}!important}`,
     `[data-ogsc] .sfk-btn-a{color:${colors.buttonText}!important}`,
     `[data-ogsb] .sfk-btn,[data-ogsb] .sfk-btn-a{background:${colors.button}!important}`,
     "[data-ogsb] .sfk-logo{background:#ffffff!important;border-radius:6px!important;padding:4px 6px!important}"
@@ -524,14 +521,7 @@ const initialsOf = (name = "") =>
     .join("") || "S";
 
 function newLookMark() {
-  const cell = (index = 0) => {
-    const centre = index === 4;
-    const color = centre ? NL.mark : NL.ink;
-    return `<td ${centre ? "" : 'class="sfk-mark" '}width="6" height="6" bgcolor="${color}" style="background:${color};border-radius:1px;font-size:0;height:6px;line-height:0;width:6px">&nbsp;</td>`;
-  };
-  const gap = '<td width="2" style="font-size:0;line-height:0;width:2px">&nbsp;</td>';
-  const rows = [0, 1, 2].map((row) => `<tr>${[0, 1, 2].map((col) => cell(row * 3 + col)).join(gap)}</tr>`);
-  return `<a href="${SITE_ORIGIN}" style="display:block;text-decoration:none"><table role="presentation" aria-hidden="true" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border-spacing:0">${rows.join('<tr><td colspan="5" height="2" style="font-size:0;height:2px;line-height:0">&nbsp;</td></tr>')}</table></a>`;
+  return `<a href="${SITE_ORIGIN}" style="display:block;text-decoration:none"><img src="${SITE_ORIGIN}/brand/app-icon-48.png" width="24" height="24" alt="" style="border:0;border-radius:6px;display:block;height:24px;outline:none;width:24px"></a>`;
 }
 
 function newLookHeader(branded = false, brandName = "", logoUrl = "", colors = emailLookColors()) {

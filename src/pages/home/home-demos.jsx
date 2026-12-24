@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { hostParts } from "../../lib/new-look.js";
+import { BrandTile } from "../../components/BrandTile.jsx";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -88,7 +89,7 @@ export function ReportWindow() {
       <div className="report-window-frame" aria-hidden="true">
         <div className="rw-side">
           <span className="rw-brand">
-            <BrandMark />
+            <BrandTile size={18} />
             SEO Fix Kit
           </span>
           {NAV.map((item) => (
@@ -189,16 +190,6 @@ export function ReportWindow() {
         from 71 to 82.
       </figcaption>
     </figure>
-  );
-}
-
-export function BrandMark() {
-  return (
-    <span className="brand-grid" aria-hidden="true">
-      {Array.from({ length: 9 }, (_, index) => (
-        <i key={index} />
-      ))}
-    </span>
   );
 }
 

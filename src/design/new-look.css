@@ -179,14 +179,6 @@
   font-size: 15px;
 }
 
-:root[data-look="new"] .app-brand-mark i {
-  background: var(--ink);
-}
-
-:root[data-look="new"] .app-brand-mark i:nth-child(5) {
-  background: var(--accent-line);
-}
-
 :root[data-look="new"] .app-sidebar .app-jump {
   display: none;
 }
