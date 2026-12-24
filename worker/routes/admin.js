@@ -45,6 +45,7 @@ import { repairProposalSummaryForFixRequest } from "../lib/repair-proposal-summa
 import { fixRequestResponse } from "../lib/serializers.js";
 import { pushAlertTargets, sendPushAlert } from "../lib/push-alerts.js";
 import { opsTokenValid, reliabilityAlerts, reliabilityDigest, scheduledJobsSummary } from "../lib/reliability.js";
+import { paymentReconcileAlerts, paymentReconcileSnapshot } from "../lib/payment-reconcile.js";
 import { DEFAULT_INVITE_TTL_DAYS, randomInviteCode } from "./access.js";
 import { summarizeIssuePatterns } from "./reports.js";
 import {
@@ -831,7 +832,11 @@ async function buildOpsSnapshot(env, options = {}) {
     health: await accountHealth(env),
     cancelReasons: await cancelReasonCounts(env, new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()),
     aiEngines: await aiEngineHealth(env, new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
-    support: await supportStats(env)
+    support: await supportStats(env),
+    paymentReconcile: await paymentReconcileSnapshot(env).catch((error) => {
+      console.error("Payment reconcile snapshot failed", error);
+      return null;
+    })
   };
 }
 
@@ -1037,6 +1042,10 @@ async function sendUrgentOpsAlerts(env) {
   conditions.push(
     ...(await reliabilityAlerts(env).catch((error) => {
       console.error("Reliability alerts failed", error);
+      return [];
+    })),
+    ...(await paymentReconcileAlerts(env).catch((error) => {
+      console.error("Payment reconcile alerts failed", error);
       return [];
     }))
   );

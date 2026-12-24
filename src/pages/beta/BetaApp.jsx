@@ -39,6 +39,7 @@ import {
   deleteDeveloperWebhook,
   patchDeveloperWebhook,
   rotateDeveloperWebhookSecret,
+  checkFixPackPayment,
   fetchReport,
   pollAuditJob,
   delay,
@@ -285,7 +286,13 @@ export function BetaApp() {
     queryFn: async () => {
       loadReportView().catch(() => {});
       try {
-        return await fetchReport(reportId);
+        const loaded = await fetchReport(reportId);
+        const returned = ["return", "repair-sprint-return"].includes(
+          new URLSearchParams(window.location.search).get("checkout")
+        );
+        const unlocked = ["paid", "in_progress", "delivered"].includes(loaded?.fixRequest?.status);
+        if (returned && !unlocked && (await checkFixPackPayment(reportId))) return await fetchReport(reportId);
+        return loaded;
       } catch (error) {
         if (error.status === 401) markSignedOut();
         throw error;
