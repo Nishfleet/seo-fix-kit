@@ -208,11 +208,11 @@ test("the report menu fills the room under its button and arrow keys move throug
   await page.keyboard.press("Enter");
   await expect(panel).toBeVisible();
   const items = panel.locator("a[href], button:not([disabled]), select:not([disabled])");
-  await page.keyboard.press("ArrowDown");
-  await expect(items.first()).toBeFocused();
+  await expect(items.first(), "opening from the keyboard focuses the first item").toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(items.nth(1)).toBeFocused();
   await page.keyboard.press("ArrowUp");
+  await expect(items.first()).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(items.last()).toBeFocused();
   await page.keyboard.press("ArrowDown");
