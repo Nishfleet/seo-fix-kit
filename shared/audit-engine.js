@@ -15,7 +15,7 @@ import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
 import { emailObfuscationFindings, isEmailProtectionUrl } from "./cloudflare-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
-import { issuePatternKey, scoreBreakdown, scoreFindings, SCORING_METHOD } from "./fix-patterns.js";
+import { issuePatternKey, SCORING_METHOD } from "./fix-patterns.js";
 import { projectedScore, withScoreGains } from "./score-gains.js";
 import { escapeHtml, stripRawTextBlocks } from "./html.js";
 import { VERSION, normalizeUrl, publicAuditUrlStatus } from "./audit-basics.js";
@@ -43,7 +43,7 @@ import { fetchCompetitorSitemapPages } from "./competitor-sitemaps.js";
 import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growth-opportunities.js";
 import { buildKeywordRankAudit, keywordRankAuditBriefLines } from "./keyword-rank-audit.js";
 import { keywordVolumeBriefLines } from "./keyword-volume.js";
-import { rankRepairPlanBySearchValue, searchPerformanceBriefLines } from "./search-data.js";
+import { searchPerformanceBriefLines } from "./search-data.js";
 import { buildContentRefresh, contentRefreshRepairs } from "./content-refresh.js";
 import { gateGoldenPages } from "./golden-pages.js";
 import { searchOpportunityBriefLines, searchOpportunityRepairs, unseenCrawledPages } from "./search-opportunities.js";
@@ -61,7 +61,7 @@ import { buildLocalSeoAudit, localSeoAuditBriefLines } from "./local-seo-audit.j
 import { buildLocalSeoPack } from "./local-seo-pack.js";
 import { cruxHistoryFindings } from "./crux-history.js";
 import { buildPlatformSeoAudit, platformSeoAuditBriefLines } from "./platform-seo-audit.js";
-import { labelPlatformLimits } from "./platform-limits.js";
+import { finalizeReport, mergeRepairPlans, scoreReport } from "./audit/finalize-report.js";
 import { buildRenderedCrawlScalePlan, renderedCrawlScaleBriefLines } from "./rendered-crawl-scale.js";
 import { buildResourceWaterfall, resourceWaterfallBriefLines } from "./resource-waterfall.js";
 import { contentPolicyFindings, matchContentPolicy, parseContentPolicy } from "./content-policy.js";
@@ -587,10 +587,7 @@ export function createAuditEngine({
       now: startedAt,
       siteHome
     });
-    let score = scoreFindings(findings);
-    let pageSummaries = buildPageSummaries(pages, findings, startUrl);
-    let summary = summarize(findings, pages, maxPages);
-    let repairPlan = buildRepairPlan(findings);
+    const scoring = { pages, startUrl, maxPages, extraRepairs: [] };
     const fixPack = buildFixPack(pages[0], origin, findings, declaredImages);
     const report = {
       id: `${new URL(startUrl).hostname.replace(/[^a-z0-9]+/gi, "-")}-${startedAt.toString(36)}`,
@@ -598,8 +595,8 @@ export function createAuditEngine({
       origin,
       scannedAt: new Date(startedAt).toISOString(),
       durationMs: clock.now() - startedAt,
-      score,
-      summary,
+      score: 0,
+      summary: null,
       crawlDepth: crawlDepthSummary(maxPages),
       renderCoverage: renderCoverage(pages),
       warnings: [],
@@ -613,7 +610,7 @@ export function createAuditEngine({
         fieldData: result.fieldData
       })),
       pages,
-      pageSummaries,
+      pageSummaries: [],
       findings,
       llmsTxt: discoveryFileSummary(llmsTxt),
       crawlerAccess: robotsAccess(robots, landedAddress(pages[0]) || startUrl),
@@ -622,10 +619,12 @@ export function createAuditEngine({
       ...(sideHome && siteHome === sideHome
         ? { siteHome: { url: landedAddress(sideHome), agentHead: sideHome.static?.agent?.head || null } }
         : {}),
-      repairPlan,
+      repairPlan: [],
       repairBrief: "",
       fixPack
     };
+    scoreReport(report, findings, scoring);
+
     if (robotsSkipped.size && robotsUnreachable(robots)) {
       report.warnings.push({
         title: "robots.txt could not be read, so this audit stopped at the start page",
@@ -697,11 +696,15 @@ export function createAuditEngine({
       })
     ]);
     report.crawlInventory = crawlInventory;
+    const addRepairs = (repairs) => {
+      if (!repairs) return;
+      scoring.extraRepairs.push(repairs);
+      report.repairPlan = mergeRepairPlans(report.repairPlan, repairs);
+    };
     const adopt = (key, result) => {
       if (result.status !== "ready") return false;
       report[key] = result;
-      repairPlan = mergeRepairPlans(repairPlan, result.repairOpportunities);
-      report.repairPlan = repairPlan;
+      addRepairs(result.repairOpportunities);
       return true;
     };
     delete report.crawlInventory.urls;
@@ -932,11 +935,7 @@ export function createAuditEngine({
           }))
         )
       ];
-      score = scoreFindings(findings);
-      pageSummaries = buildPageSummaries(pages, findings, startUrl);
-      summary = summarize(findings, pages, maxPages);
-      repairPlan = buildRepairPlan(findings);
-      Object.assign(report, { findings, score, pageSummaries, summary, repairPlan });
+      scoreReport(report, findings, scoring);
     }
     report.indexability = indexabilitySummary(pages);
 
@@ -1029,9 +1028,7 @@ export function createAuditEngine({
     });
     if (adopt("aiAnswerReadiness", aiAnswerReadiness) && aiAnswerReadiness.findings?.length) {
       findings = [...findings, ...aiAnswerReadiness.findings];
-      score = scoreFindings(findings);
-      summary = summarize(findings, pages, maxPages);
-      Object.assign(report, { findings, score, pageSummaries: buildPageSummaries(pages, findings, startUrl), summary });
+      scoreReport(report, findings, scoring);
     }
 
     if (options.searchPerformance?.status === "ready") {
@@ -1051,8 +1048,7 @@ export function createAuditEngine({
         unseenCrawledPages: unseenCrawledPages(pages, options.searchConsolePageKeys),
         goldenPages: gateGoldenPages(options.searchOpportunities.goldenPages, pages)
       };
-      repairPlan = mergeRepairPlans(repairPlan, searchOpportunityRepairs(report.searchOpportunities));
-      report.repairPlan = repairPlan;
+      addRepairs(searchOpportunityRepairs(report.searchOpportunities));
       const forecast = searchForecast(report);
       if (forecast.status === "ready") report.searchForecast = forecast;
     }
@@ -1066,23 +1062,14 @@ export function createAuditEngine({
     if (contentRefresh.status === "ready") {
       report.contentRefresh = contentRefresh;
       const refreshRepairs = contentRefreshRepairs(contentRefresh);
-      if (refreshRepairs.length) {
-        repairPlan = mergeRepairPlans(repairPlan, refreshRepairs);
-        report.repairPlan = repairPlan;
-      }
+      if (refreshRepairs.length) addRepairs(refreshRepairs);
     }
 
     const growthOpportunities = buildGrowthOpportunities(report);
     if (growthOpportunities.status === "ready") report.growthOpportunities = growthOpportunities;
     adopt("geoReadiness", buildGeoReadinessAudit(report));
 
-    report.repairPlan = rankRepairPlanBySearchValue(
-      withScoreGains(report.repairPlan, findings, score),
-      report.searchPerformance
-    );
-    Object.assign(report, labelPlatformLimits(report));
-    findings = report.findings;
-    report.projectedScore = projectedScore(report.repairPlan, findings, score);
+    finalizeReport(report, findings, scoring);
 
     report.repairBrief = buildRepairBrief(report);
     stampRules(report);
@@ -2804,7 +2791,7 @@ function servedErrorReport({
     scannedAt: new Date(startedAt).toISOString(),
     durationMs,
     score: 0,
-    summary: summarize(findings, pages, maxPages),
+    summary: null,
     crawlDepth: crawlDepthSummary(maxPages),
     renderCoverage: renderCoverage(pages),
     warnings: [
@@ -2818,7 +2805,7 @@ function servedErrorReport({
     performance,
     pagePerformance: [],
     pages,
-    pageSummaries: buildPageSummaries(pages, findings, startUrl),
+    pageSummaries: [],
     findings,
     llmsTxt: discoveryFileSummary(llmsTxt),
     crawlerAccess: robotsAccess(robots, landed),
@@ -2832,12 +2819,13 @@ function servedErrorReport({
       message: failure.message,
       nextStep: failure.nextStep
     },
-    repairPlan: buildRepairPlan(findings),
+    repairPlan: [],
     repairBrief: "",
     fixPack: buildFixPack(page, origin, findings, []),
     indexability: indexabilitySummary(pages),
     projectedScore: null
   };
+  scoreReport(report, findings, { pages, startUrl, maxPages, unscored: true });
   report.repairBrief = buildRepairBrief(report);
   return stampRules(report);
 }
@@ -3148,38 +3136,6 @@ async function isAllowedRenderRequest(requestUrl = "", options = {}) {
   const status =
     typeof options.urlGuard === "function" ? options.urlGuard(parsed.href) : publicAuditUrlStatus(parsed.href);
   return status.ok && !(options.privateDnsGuard && (await options.privateDnsGuard(parsed.hostname)));
-}
-
-function buildRepairPlan(findings) {
-  return findings
-    .filter((finding) => finding.severity !== "good")
-    .sort((a, b) => severityRank(a.severity) - severityRank(b.severity))
-    .map((finding, index) => ({
-      priority: index + 1,
-      severity: finding.severity,
-      title: finding.title,
-      ...(finding.ruleId ? { ruleId: finding.ruleId } : {}),
-      pageUrl: finding.pageUrl || null,
-      pageLabel: finding.pageLabel || null,
-      proof: finding.evidence,
-      fix: finding.fix,
-      confidence: finding.confidence || "verified",
-      source: finding.source || null,
-      snippet: finding.snippet || null,
-      estimatedEffort: finding.estimatedEffort || finding.effort || titleMatch(EFFORT_RULES, finding, "15-30 min"),
-      workType: finding.workType || titleMatch(WORK_TYPE_RULES, finding, "review"),
-      acceptance:
-        finding.acceptance ||
-        titleMatch(
-          ACCEPTANCE_CHECKS,
-          finding,
-          "Rerun the audit. This problem is gone, or marked needs review with the reason shown."
-        )
-    }));
-}
-
-function mergeRepairPlans(basePlan = [], extraItems = []) {
-  return [...basePlan, ...(extraItems || [])].map((item, index) => ({ ...item, priority: index + 1 }));
 }
 
 function renderCoverageBriefLines(pages = []) {
@@ -3521,61 +3477,6 @@ const pathSection = (url = "") => {
     return url;
   }
 };
-
-const PAGESPEED_WORDS = ["pagespeed", "largest contentful paint", "total blocking time", "layout shift"];
-const EFFORT_RULES = [
-  [["broken link", "broken image"], "15-45 min"],
-  [PAGESPEED_WORDS, "45-120 min"],
-  [["robots", "sitemap"], "15-30 min"],
-  [["title", "description", "canonical"], "5-15 min"],
-  [["social", "schema", "viewport"], "15-45 min"],
-  [["hreflang", "security", "https"], "30-90 min"],
-  [["slow", "large"], "45-120 min"],
-  [["thin", "internal links", "heading"], "30-90 min"]
-];
-const WORK_TYPE_RULES = [
-  [["title", "description", "thin", "alt"], "content"],
-  [["schema", "canonical", "viewport", "social"], "code"],
-  [["broken link", "broken image"], "content"],
-  [["robots", "sitemap", "redirect", "hreflang", "https", "security", "slow", "large", ...PAGESPEED_WORDS], "technical"]
-];
-const ACCEPTANCE_CHECKS = [
-  [["title"], "The page has its own title that names its topic and isn't cut off in search results."],
-  [["description"], "The page has one meta description of about 70 to 165 characters."],
-  [["h1"], "The page shows one H1 that names its main topic."],
-  [["internal links"], "The loaded page has normal <a href> links to your important pages."],
-  [[["broken", "link"]], "Every link listed here now loads, or you removed it on purpose."],
-  [[["broken", "image"]], "Every image listed here now loads, or you removed it on purpose."],
-  [["redirecting internal"], "Internal links go straight to the final URL with no redirect."],
-  [["canonical conflicts"], "The page has either noindex or a canonical tag pointing elsewhere, not both."],
-  [["noindex"], "Pages you want in search have no noindex tag or header."],
-  [["canonical"], "The page has one canonical tag with its preferred URL."],
-  [["hreflang"], "Each hreflang code appears once, is valid, includes this page, and points at a page that loads."],
-  [["json"], "The JSON-LD parses without errors and has @context and an @type that matches the page."],
-  [["https", "hsts", "security"], "The page loads over HTTPS, sends the security headers, and loads no http:// files."],
-  [PAGESPEED_WORDS, "A rerun shows the PageSpeed numbers in the passing range and this problem gone."],
-  [
-    ["slow", "large image", "large html"],
-    "A rerun shows a smaller download or faster load. Then check real-user Core Web Vitals in Search Console."
-  ],
-  [["social share"], "The page has og:image and twitter:image tags pointing at a 1200x630 image."],
-  [["apple touch"], "The page links an Apple touch icon that loads."],
-  [["alt"], 'Meaningful images have alt text. Decorative images have alt="".'],
-  [["structured data"], "The JSON-LD is valid and describes only what the page shows."],
-  [["viewport"], "The page has a viewport meta tag with width=device-width."],
-  [["language"], "The <html> tag has the right lang attribute."],
-  [["encoding"], 'The page declares UTF-8 with <meta charset="utf-8">.'],
-  [["doctype"], "The HTML starts with <!doctype html>."],
-  [["redirect"], "The canonical tag, sitemap and internal links all use the final URL."],
-  [["robots.txt"], "/robots.txt loads and includes a Sitemap: line."],
-  [["sitemap"], "/sitemap.xml loads and lists the pages you want in search."]
-];
-
-function titleMatch(rules, finding, fallback) {
-  const title = finding.title.toLowerCase();
-  const has = (word) => (Array.isArray(word) ? word.every(has) : title.includes(word));
-  return rules.find(([words]) => words.some(has))?.[1] ?? fallback;
-}
 
 function shouldRunPageSpeed(startUrl, options = {}) {
   if (options.pageSpeed === false || options.disabled) return false;
@@ -3937,63 +3838,6 @@ function serpPageInput(page) {
     headings: facts.headings || [],
     text: facts.bodyText || "",
     indexable: page.indexability ? page.indexability.indexable : true
-  };
-}
-
-function buildPageSummaries(pages, findings, startUrl) {
-  return pages.map((page) => {
-    const pageFindings = findings.filter((finding) => finding.pageUrl === page.url && finding.severity !== "good");
-    const guards = findings.filter((finding) => finding.pageUrl === page.url && finding.severity === "good");
-    const { rendered: facts, static: staticFacts } = page;
-    return {
-      url: page.url,
-      path: pathLabel(page.url, startUrl),
-      status: page.status,
-      finalUrl: facts.finalUrl || page.finalUrl || page.url,
-      score: scoreFindings(pageFindings),
-      critical: pageFindings.filter((finding) => finding.severity === "critical").length,
-      warnings: pageFindings.filter((finding) => finding.severity === "warning").length,
-      notices: pageFindings.filter((finding) => finding.severity === "notice").length,
-      guards: guards.length,
-      title: facts.title || "",
-      h1: facts.h1s?.[0] || "",
-      wordCount: facts.wordCount || 0,
-      internalLinks: facts.internalLinks?.length || 0,
-      brokenLinks: page.linkChecks.filter(isBrokenResource).length,
-      brokenImages: page.imageChecks.filter(isBrokenResource).length,
-      rendered: page.renderMode !== "raw",
-      loadDurationMs: facts.loadDurationMs || 0,
-      loadSettled: page.renderMode === "raw" ? null : facts.loadSettled === true,
-      responseTimeMs: page.responseTimeMs || null,
-      schemaTypes: facts.schemaTypes || [],
-      staticWordCount: staticFacts.wordCount || 0,
-      staticH1: staticFacts.h1s?.[0] || "",
-      staticInternalLinks: staticFacts.internalLinks?.length || 0,
-      indexable: page.indexability ? page.indexability.indexable : null,
-      indexabilityReasons: page.indexability?.reasons.map((reason) => reason.label) || [],
-      linkScore: page.linkScore ?? null,
-      inlinks: page.inlinks ?? null,
-      contentInlinks: page.contentInlinks ?? null,
-      description: facts.description || "",
-      images: [
-        ...new Set((facts.images || []).map((image) => image.src).filter((src) => /^https?:/.test(src || "")))
-      ].slice(0, 5),
-      videos: (facts.videoEmbeds || []).filter((src) => /youtube(-nocookie)?\.com\/embed\//.test(src)).slice(0, 3)
-    };
-  });
-}
-
-function summarize(findings, pages, maxPages) {
-  return {
-    pagesScanned: pages.length,
-    maxPages,
-    crawlLimitHit: pages.length >= maxPages,
-    critical: findings.filter((finding) => finding.severity === "critical").length,
-    warnings: findings.filter((finding) => finding.severity === "warning").length,
-    notices: findings.filter((finding) => finding.severity === "notice").length,
-    guardedFalsePositives: findings.filter((finding) => finding.severity === "good").length,
-    totalFindings: findings.length,
-    scoring: scoreBreakdown(findings)
   };
 }
 
