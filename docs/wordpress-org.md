@@ -28,6 +28,19 @@ WordPress before 5.8). It reads `https://seofixkit.com/downloads/seo-fix-kit-con
 twice a day and offers one-click updates on the Plugins screen. It only accepts a package
 URL on seofixkit.com.
 
+From 1.14.0 that JSON also carries `sha256`, the hash of the zip that `/downloads/` serves.
+The zip is built with a fixed timestamp on every entry (`wordpressPluginZip()`), so the same
+plugin files always give the same bytes and the same hash. The plugin hooks
+`upgrader_pre_download`, reads the JSON again, downloads the zip itself and installs it only
+if its sha256 matches; otherwise WordPress shows the error and keeps the installed version.
+Sites on 1.13.0 or older don't check, so the check applies from the update after 1.14.0.
+
+Every change to the plugin's PHP, readme or `uninstall.php` needs a new
+`WORDPRESS_PLUGIN_VERSION`, a changelog entry and the new version and zip hash in
+`shared/fix-apply/wordpress-plugin.manifest.json` (`npm run wordpress:zip` prints the hash).
+`test/wordpress-plugin-version-follows-code.test.mjs` fails until all three are done, because
+installed sites are only offered code under a higher version number.
+
 WordPress.org doesn't allow plugins that update themselves from elsewhere, so the
 `--wordpress-org` build leaves out the `Update URI` header line, the two update
 filters and their handlers (`wordpressPluginPhp({ wordpressOrg: true })`). Installs from
