@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import worker from "../worker/index.js";
+import worker, { app } from "../worker/index.js";
 import { AUDIT_ACTIONS, AUDITED_ROUTES } from "../worker/lib/audit-log.js";
 import { sha256Hex } from "../worker/lib/security.js";
 import { createTestD1 } from "./support/d1.mjs";
@@ -51,11 +50,10 @@ async function call(env, path, { method = "GET", body, cookie, headers = {} } = 
 }
 
 test("every audited route exists and every action has a label", () => {
-  const source = readFileSync(new URL("../worker/index.js", import.meta.url), "utf8");
+  const routes = new Set(app.routes.map((entry) => `${entry.method} ${entry.path}`));
   for (const [key, [action]] of AUDITED_ROUTES) {
-    const [method, path] = key.split(" ");
     assert.ok(AUDIT_ACTIONS[action], `${action} has a label`);
-    assert.ok(source.includes(`app.${method.toLowerCase()}("${path}"`), `${key} is a real route`);
+    assert.ok(routes.has(key), `${key} is a real route`);
   }
 });
 
