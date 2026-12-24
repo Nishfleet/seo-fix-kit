@@ -159,15 +159,16 @@ function AppButton({ provider, label, help, reportId }) {
   );
 }
 
-export default function MoreCmsConnect({ providers, reportId }) {
+/** @param {{ providers: Record<string, boolean>, reportId: string, pick?: (provider: string) => boolean }} props */
+export default function MoreCmsConnect({ providers, reportId, pick = () => true }) {
   return (
     <>
       {Object.keys(TOKEN_FORMS)
-        .filter((provider) => providers?.[provider])
+        .filter((provider) => providers?.[provider] && pick(provider))
         .map((provider) => (
           <TokenForm key={provider} provider={provider} reportId={reportId} />
         ))}
-      {providers?.hubspot && (
+      {providers?.hubspot && pick("hubspot") && (
         <AppButton
           help="Approve SEO Fix Kit in HubSpot. We update page titles, meta descriptions, canonicals and head code."
           label="HubSpot"
@@ -175,7 +176,7 @@ export default function MoreCmsConnect({ providers, reportId }) {
           reportId={reportId}
         />
       )}
-      {providers?.wix && (
+      {providers?.wix && pick("wix") && (
         <AppButton
           help="Add the SEO Fix Kit app to your Wix site. Blog posts and store products update directly; other pages get step-by-step instructions."
           label="Wix"
