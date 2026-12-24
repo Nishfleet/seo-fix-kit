@@ -52,6 +52,7 @@ export interface PageOverlay {
 
 export interface RenderedPageFacts extends PageView {
   finalUrl?: string;
+  status?: number;
   loadDurationMs?: number;
   loadSettled?: boolean;
   schemaTypes?: string[];
