@@ -173,7 +173,7 @@ test("AI visibility: a brand named after everyday words is flagged, and the flag
   request
 }, testInfo) => {
   await trackedSite(page, request, testInfo, "aiv-generic-brand", { host: "seo-tools.example" });
-  const note = page.getByRole("note");
+  const note = page.getByRole("note").filter({ hasText: "everyday word" });
   await expect(note).toContainText('"Seo Tools" is also an everyday word');
   await note.getByRole("button", { name: "Edit names" }).click();
   const drawer = page.getByRole("dialog", { name: "Questions and settings" });
@@ -182,4 +182,16 @@ test("AI visibility: a brand named after everyday words is flagged, and the flag
   await brand.fill("Seo Tools Quorvex");
   await expect(drawer.getByText(/is also an everyday word/)).toHaveCount(0);
   await expect(brand).not.toHaveAttribute("aria-describedby");
+});
+
+test("AI visibility: a check that asked each question once says so and offers the setting that asks more", async ({
+  page,
+  request
+}, testInfo) => {
+  await trackedSite(page, request, testInfo, "aiv-single-run");
+  const note = page.getByRole("note").filter({ hasText: "Single run" });
+  await expect(note).toContainText("each question was asked once per engine");
+  await note.getByRole("button", { name: /^Ask each question/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Questions and settings" });
+  await expect(drawer.getByLabel("Times to ask each question per check")).toBeVisible();
 });

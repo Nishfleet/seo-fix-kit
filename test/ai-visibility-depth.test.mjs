@@ -209,7 +209,13 @@ test("list pages and prompt ideas", () => {
       ["Acme"],
       [{ name: "Rival", host: "rival.com" }]
     ),
-    { includesYou: false, rivals: ["Rival"] }
+    {
+      includesYou: false,
+      rivals: ["Rival"],
+      yourSpot: null,
+      spotsNumbered: true,
+      rivalSpots: [{ name: "Rival", spot: 1 }]
+    }
   );
   const ideas = promptIdeas({
     tracked: ["What is the best saw?"],
