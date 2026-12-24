@@ -17,6 +17,7 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerSupport } from "./routers/support.js";
 import { register as registerBadges } from "./routers/badges.js";
 import { register as registerFixDelivery } from "./routers/fix-delivery.js";
 import { register as registerAccess } from "./routers/access.js";
@@ -42,7 +43,6 @@ import {
 } from "./routers/public-pages.js";
 import { isOwnPrivatePath } from "../shared/user-pages.js";
 import { noindexPaths } from "../shared/root-sitemap.js";
-import * as support from "./routes/support.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce } from "./lib/http.js";
 import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
@@ -111,11 +111,6 @@ const account = {
   getAccountSummary: lazy(load_account, "getAccountSummary"),
   listReports: lazy(load_account, "listReports")
 };
-const load_roadmap = () => import("./routes/roadmap.js");
-const roadmap = {
-  showRoadmap: lazy(load_roadmap, "showRoadmap"),
-  voteRoadmap: lazy(load_roadmap, "voteRoadmap")
-};
 const load_cms_fixes = () => import("./routes/cms-fixes.js");
 const cmsFixes = {
   downloadWordPressPlugin: lazy(load_cms_fixes, "downloadWordPressPlugin"),
@@ -178,13 +173,6 @@ const shares = {
   saveReportBranding: lazy(load_shares, "saveReportBranding"),
   revokeReportShare: lazy(load_shares, "revokeReportShare"),
   getReportDomainChallenge: lazy(load_shares, "getReportDomainChallenge")
-};
-const load_feedback = () => import("./routes/feedback.js");
-const feedback = {
-  showFeedback: lazy(load_feedback, "showFeedback"),
-  saveFeedback: lazy(load_feedback, "saveFeedback"),
-  showCancelFeedback: lazy(load_feedback, "showCancelFeedback"),
-  saveCancelFeedback: lazy(load_feedback, "saveCancelFeedback")
 };
 
 const agentDeskRoutes = () => import("./routes/agent-desk.js");
@@ -385,11 +373,7 @@ app.use("*", async (c, next) => {
 registerPlatform(app);
 
 registerAccess(app);
-app.get("/api/support/answers", route(support.getSupportAnswers));
-app.post("/api/support/messages", route(support.postSupportMessage));
-app.post("/api/support/answers/shown", route(support.postAnswersShown));
-app.get("/support/csat/:token", route(support.showSupportCsat));
-app.post("/support/csat/:token", route(support.saveSupportCsat));
+registerSupport(app);
 app.get("/api/search/pages", route(pageSearch.searchPages));
 registerSites(app);
 registerIntegrations(app);
@@ -407,10 +391,6 @@ app.get("/api/branding", route(shares.getReportBranding));
 app.post("/api/branding", route(shares.saveReportBranding));
 
 app.get("/rv/:token", route(reviewRequests.followReviewLink));
-app.get("/feedback/:token", route(feedback.showFeedback));
-app.post("/feedback/:token", route(feedback.saveFeedback));
-app.get("/cancel-feedback/:eventId", route(feedback.showCancelFeedback));
-app.post("/cancel-feedback/:eventId", route(feedback.saveCancelFeedback));
 
 registerAiVisibility(app);
 registerDeveloperApiRead(app);
@@ -550,12 +530,6 @@ for (const path of ["/api/extension/page", "/api/extension/fixes/:id", "/api/ext
 app.get("/api/extension/page", route(extensionApi.getExtensionPage));
 app.post("/api/extension/fixes/:id", paramRoute(extensionApi.reviewExtensionFix));
 app.post("/api/extension/recheck", route(extensionApi.recheckExtensionPage));
-app.get("/roadmap", (c) => {
-  const look = { newLook: c.get("look") === "new" };
-  if (look.newLook) c.set("lookFinal", true);
-  return roadmap.showRoadmap(c.req.raw, c.env, look);
-});
-app.post("/roadmap/:id/vote", paramRoute(roadmap.voteRoadmap));
 registerFixDelivery(app);
 app.get("/downloads/seo-fix-kit-connector.zip", route(cmsFixes.downloadWordPressPlugin));
 app.get("/downloads/seo-fix-kit-connector.json", route(cmsFixes.wordPressPluginUpdateInfo));
