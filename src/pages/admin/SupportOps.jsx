@@ -361,7 +361,8 @@ function FreeReportUnlocks() {
       </div>
       <p className="quiet-note">
         Unlocks the account&apos;s newest report for one site, with its fixes, and its reruns of that site for 60 days,
-        at no charge. No order, plan or trial starts. Undo locks it again.
+        at no charge. No order, plan or trial starts. The account gets one email with a link to the report. Undo locks
+        it again and sends nothing.
       </p>
       <StatusMessage tone="error">{error}</StatusMessage>
       <StatusMessage tone="success">{done}</StatusMessage>
@@ -392,6 +393,13 @@ function FreeReportUnlocks() {
                 <p>
                   {item.email} · by {item.grantedBy} on {formatDate(item.grantedAt)}
                   {item.revokedAt ? ` · undone by ${item.revokedBy} on ${formatDate(item.revokedAt)}` : ""}
+                </p>
+                <p className="quiet-note">
+                  {item.emailSentAt
+                    ? `Email sent ${formatDate(item.emailSentAt)}`
+                    : item.emailError
+                      ? `Email not sent: ${item.emailError}`
+                      : "No email sent"}
                 </p>
                 {item.note && <p className="quiet-note">{item.note}</p>}
               </div>
