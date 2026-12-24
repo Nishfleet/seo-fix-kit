@@ -1,9 +1,15 @@
 const INVALID_URL = "Enter a valid public website URL.";
 
+export const PUBLIC_URL_MAX_LENGTH = 2048;
+
+export const urlTooLongMessage = (max = PUBLIC_URL_MAX_LENGTH) =>
+  `That address is too long. Use a URL of ${max.toLocaleString("en-US")} characters or fewer.`;
+
 /** @param {unknown} value */
 export function publicUrlError(value) {
   const trimmed = String(value || "").trim();
   if (!trimmed) return INVALID_URL;
+  if (trimmed.length > PUBLIC_URL_MAX_LENGTH) return urlTooLongMessage();
   const withProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
   let parsed;
   try {
