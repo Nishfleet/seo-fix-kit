@@ -22,6 +22,8 @@
     "shared/iso-codes.js",
     "shared/offers.js",
     "shared/site-signal-rules.js",
+    "shared/snippet-builders.js",
+    "shared/technical-rules.js",
     "shared/url-safety.js",
     "worker/lib/bounded.js",
     "worker/lib/d1-retry.js",
