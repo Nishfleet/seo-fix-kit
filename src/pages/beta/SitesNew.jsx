@@ -457,7 +457,31 @@ export function SiteOverviewNew({
         {trend ? (
           <ScoreChart height={180} label="Score at each check" points={points} scale />
         ) : (
-          <p className="nl-caption nl-trend-wait">{trendWait(points.length)}</p>
+          <>
+            <table className="nl-table nl-site-checks" aria-label="Score at each check">
+              <thead>
+                <tr>
+                  <th scope="col">Checked</th>
+                  <th className="nl-num" scope="col">
+                    Score
+                  </th>
+                  <th className="nl-num" scope="col">
+                    Change
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {checkRows(points).map((row) => (
+                  <tr key={row.key}>
+                    <td>{row.label}</td>
+                    <td className="nl-num">{row.value}</td>
+                    <td className={row.change.className}>{row.change.text}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="nl-caption nl-trend-wait">{trendWait(points.length)}</p>
+          </>
         )}
         {trend && notes}
       </Card>
@@ -505,6 +529,17 @@ export function SiteOverviewNew({
     </div>
   );
 }
+
+/** @param {{ label: string, value: number }[]} points each check so far, oldest first; rows come newest first */
+const checkRows = (points) =>
+  points
+    .map((point, index) => ({
+      key: `${point.label}-${index}`,
+      label: point.label,
+      value: point.value,
+      change: changeCell(index > 0 ? point.value - points[index - 1].value : null)
+    }))
+    .reverse();
 
 const changeCell = (value) => {
   if (value == null || !Number.isFinite(Number(value))) return { text: "–", className: "nl-num nl-zero" };

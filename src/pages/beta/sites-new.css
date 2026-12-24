@@ -703,25 +703,11 @@
   }
 }
 
-/* A site with fewer than three checks: no empty chart box. The score card keeps to its figures and one line saying
-   when the trend line starts, beside Fix next in the side column as on a site with a trend, so Fix next keeps its
-   readable width. Neither card stretches to the other's height: each ends where its content does. */
+/* A site with fewer than three checks: no empty chart box. The score card lists each check so far (date, score,
+   change) across its width, and its footer line saying when the trend line starts sits at the bottom, level with
+   Fix next's footer beside it: the flow columns stretch the main card to Fix next's height, and Fix next keeps its
+   own. */
 :root[data-look="new"] .nl-site-notrend .nl-trend-wait {
-  margin: 16px 0 0;
-}
-
-:root[data-look="new"] .nl-site-overview .nl-cols:has(> .nl-cols-main > .nl-site-notrend) {
-  align-items: start;
-}
-
-:root[data-look="new"] .nl-site-overview .nl-cols:has(> .nl-cols-main > .nl-site-notrend) > .nl-cols-main {
-  align-self: start;
-}
-
-:root[data-look="new"]
-  .nl-site-overview
-  .nl-cols:has(> .nl-cols-main > .nl-site-notrend)
-  :is(.nl-cols-main, .nl-side)
-  > * {
-  flex: none;
+  margin: auto 0 0;
+  padding-top: 4px;
 }
