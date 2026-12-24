@@ -196,7 +196,7 @@ test("in the new look a row clicked just as a drawer finishes sliding out still 
   await page.evaluate(() => {
     const dialog = document.querySelector("dialog.side-panel");
     document.querySelectorAll(".rnl-row .finding-row-button")[1].click();
-    dialog.dispatchEvent(new AnimationEvent("animationend", { animationName: "side-panel-out" }));
+    dialog.dispatchEvent(new window.AnimationEvent("animationend", { animationName: "side-panel-out" }));
   });
   await expect(page.locator("dialog.side-panel[open]:not([data-closing])")).toHaveCount(1);
   await expect(page.locator("dialog.side-panel[open] h2")).not.toHaveText(first);
