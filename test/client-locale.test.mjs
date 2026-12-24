@@ -45,7 +45,7 @@ const REPORT = {
     { severity: "critical", title: "Missing title", fix: "Add a title." },
     { severity: "warning", title: "Missing structured data", fix: "Add JSON-LD." }
   ],
-  repairPlan: [{ severity: "critical", title: "Missing title", fix: "Add a title.", scoreGain: 8 }]
+  repairPlan: [{ severity: "critical", title: "Missing title", fix: "Add a title.", scoreGain: 12 }]
 };
 
 function visibleText(html) {
@@ -734,7 +734,7 @@ test("a German portal report has no English left in the score block, audit histo
   assert.match(text, /An Northlight senden/);
   assert.match(text, /Geprüft am 20\. Dez\. 2026/, "the footer uses the same short date as the score block");
   assert.match(text, /Seiten nach Bereich/);
-  assert.match(text, /Zuerst beheben Missing title \+8 Punkte/);
+  assert.match(text, /Zuerst beheben Missing title \+12 Punkte Missing structured data \+5 Punkte/);
   assert.match(text, /So prüfen Sie es Die Seite hat einen eigenen Titel/);
   assert.match(text, /Fortschritt Wie sich die Website entwickelt 64% der empfohlenen Korrekturen umgesetzt/);
   assert.match(text, /Besser als 58 % vergleichbarer Websites/);

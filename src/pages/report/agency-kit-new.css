@@ -130,8 +130,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-:root[data-look="new"] .akit-nl :is(input:not([type="checkbox"]), select, textarea):hover {
-  border-color: var(--line-hover);
+@media (hover: hover) {
+  :root[data-look="new"] .akit-nl :is(input:not([type="checkbox"]), select, textarea):hover {
+    border-color: var(--line-hover);
+  }
 }
 
 :root[data-look="new"] .app-shell .akit-nl :is(input:not([type="checkbox"]), select, textarea):focus-visible,
@@ -183,8 +185,10 @@
   transition: background-color 150ms ease;
 }
 
-:root[data-look="new"] .app-shell .akit-nl .app-button:hover:not(:disabled) {
-  background: var(--accent-hover);
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell .akit-nl .app-button:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
 }
 
 :root[data-look="new"] .app-shell .akit-nl .app-button-secondary {
@@ -207,9 +211,11 @@
     border-color 150ms ease;
 }
 
-:root[data-look="new"] .app-shell .akit-nl .app-button-secondary:hover:not(:disabled) {
-  background: var(--surface-well);
-  border-color: var(--line-hover);
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell .akit-nl .app-button-secondary:hover:not(:disabled) {
+    background: var(--surface-well);
+    border-color: var(--line-hover);
+  }
 }
 
 :root[data-look="new"] .app-shell .akit-nl .app-button-secondary:disabled {
@@ -243,10 +249,12 @@
   text-align: start;
 }
 
-:root[data-look="new"] .akit-nl :is(.akit-nl-link, .text-button):hover:not(:disabled) {
-  color: var(--accent-hover);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+@media (hover: hover) {
+  :root[data-look="new"] .akit-nl :is(.akit-nl-link, .text-button):hover:not(:disabled) {
+    color: var(--accent-hover);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
 }
 
 :root[data-look="new"] .akit-nl :is(.akit-nl-link, .text-button):disabled {

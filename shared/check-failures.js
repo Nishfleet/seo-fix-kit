@@ -20,7 +20,7 @@ const VENDOR_LABEL = { HUMAN: "HUMAN (PerimeterX)" };
 
 export const vendorLabel = (vendor = "") => VENDOR_LABEL[vendor] || vendor;
 
-const CHECKS_KEPT = "This didn't use up any of your checks.";
+const CHECKS_KEPT = "This didn’t use up any of your checks.";
 
 /** @param {string} code @param {Partial<CheckFailure>} [extra] @returns {CheckFailure} */
 function failure(code, extra = {}) {
@@ -30,7 +30,7 @@ function failure(code, extra = {}) {
 /** @type {Record<string, Omit<CheckFailure, "code">>} */
 const COPY = {
   DOMAIN_NOT_FOUND: {
-    title: "That domain doesn't exist",
+    title: "That domain doesn’t exist",
     message: "That domain does not resolve to a website: it has no DNS record, so there is nothing to check.",
     nextStep: "Check the spelling of the address. If the domain is new, its DNS can take a few hours to appear.",
     retryable: true,
@@ -38,7 +38,7 @@ const COPY = {
   },
   TIMEOUT: {
     title: "The site took too long to answer",
-    message: "The page didn't finish loading within our time limit, so we couldn't check it.",
+    message: "The page didn’t finish loading within our time limit, so we couldn’t check it.",
     nextStep: "Make sure the page opens in a normal browser, then try again. A page this slow also loses visitors.",
     retryable: true,
     siteFault: false
@@ -51,16 +51,16 @@ const COPY = {
     siteFault: true
   },
   TLS_ERROR: {
-    title: "The site's security certificate is broken",
+    title: "The site’s security certificate is broken",
     message:
-      "The HTTPS certificate is expired, self-signed or issued for another name, so browsers warn visitors and we couldn't open the page securely.",
+      "The HTTPS certificate is expired, self-signed or issued for another name, so browsers warn visitors and we couldn’t open the page securely.",
     nextStep: "Renew or reissue the certificate for this exact domain, then try again.",
     retryable: true,
     siteFault: true
   },
   REDIRECT_LOOP: {
     title: "The address redirects in a loop",
-    message: "The page kept redirecting and never arrived at a page, so browsers and search engines can't open it.",
+    message: "The page kept redirecting and never arrived at a page, so browsers and search engines can’t open it.",
     nextStep:
       "Check the redirect rules in your host, CDN and CMS (often an HTTP-to-HTTPS rule fighting another one), then try again.",
     retryable: true,
@@ -76,13 +76,13 @@ const COPY = {
   },
   CDN_ERROR: {
     title: "The CDN showed an error page",
-    message: "We got your CDN's error page instead of your site, so there is nothing to grade yet.",
+    message: "We got your CDN’s error page instead of your site, so there is nothing to grade yet.",
     nextStep: "Fix the error in your CDN and DNS settings, then try again.",
     retryable: true,
     siteFault: true
   },
   HTTP_4XX: {
-    title: "The page wasn't found",
+    title: "The page wasn’t found",
     message: "That address answered with an error instead of a page, so there is nothing to check.",
     nextStep: "Check the URL, or check your homepage instead.",
     retryable: true,
@@ -98,22 +98,22 @@ const COPY = {
   PARKED: {
     title: "That domain is parked",
     message:
-      "We got a parked domain page, not a website. The domain doesn't point at a site yet, or its registration has lapsed.",
+      "We got a parked domain page, not a website. The domain doesn’t point at a site yet, or its registration has lapsed.",
     nextStep: "Point the domain at your site (or renew it), then try again.",
     retryable: true,
     siteFault: true
   },
   SERVER_DEFAULT: {
     title: "The server shows its default page",
-    message: "The server is up but isn't serving your site at this address yet.",
+    message: "The server is up but isn’t serving your site at this address yet.",
     nextStep: "Check your hosting setup for this domain, then try again.",
     retryable: true,
     siteFault: true
   },
   NOT_HTML: {
-    title: "That address isn't a web page",
+    title: "That address isn’t a web page",
     message:
-      "That address didn't return a web page (it may be a file, an image or an API), so there is nothing to check.",
+      "That address didn’t return a web page (it may be a file, an image or an API), so there is nothing to check.",
     nextStep: "Enter the address of a page, such as your homepage.",
     retryable: true,
     siteFault: true
@@ -135,7 +135,7 @@ const COPY = {
   CHECKS_PAUSED: {
     title: "Free checks are paused for now",
     message: "So many pages are being checked that free checks are paused for a while.",
-    nextStep: "Try again later. This didn't use up any of your checks.",
+    nextStep: "Try again later. This didn’t use up any of your checks.",
     retryable: false,
     siteFault: false
   },
@@ -180,7 +180,7 @@ const PATTERNS = [
     "TIMEOUT",
     /ERR_TIMED_OUT|ERR_CONNECTION_TIMED_OUT|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT|UND_ERR_HEADERS_TIMEOUT|EAI_AGAIN|timed? ?out|timeout/i
   ],
-  ["NOT_HTML", /didn't return a web page/i]
+  ["NOT_HTML", /didn['’]t return a web page/i]
 ];
 
 export function classifyCheckFailure(error) {

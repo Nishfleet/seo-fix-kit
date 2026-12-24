@@ -2,16 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
-import {
-  Card,
-  Columns,
-  EmptyState,
-  Figure,
-  LoadingState,
-  NoMatches,
-  Panel,
-  SideColumn
-} from "../../components/look/Look.jsx";
+import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
 import { PageMapKey } from "../../components/look/PageMapKey.jsx";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
@@ -466,7 +457,31 @@ export function SiteOverviewNew({
         {trend ? (
           <ScoreChart height={180} label="Score at each check" points={points} scale />
         ) : (
-          <p className="nl-caption nl-trend-wait">{trendWait(points.length)}</p>
+          <>
+            <table className="nl-table nl-site-checks" aria-label="Score at each check">
+              <thead>
+                <tr>
+                  <th scope="col">Checked</th>
+                  <th className="nl-num" scope="col">
+                    Score
+                  </th>
+                  <th className="nl-num" scope="col">
+                    Change
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {checkRows(points).map((row) => (
+                  <tr key={row.key}>
+                    <td>{row.label}</td>
+                    <td className="nl-num">{row.value}</td>
+                    <td className={row.change.className}>{row.change.text}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="nl-caption nl-trend-wait">{trendWait(points.length)}</p>
+          </>
         )}
         {trend && notes}
       </Card>
@@ -486,7 +501,7 @@ export function SiteOverviewNew({
                 {Number(fix.points) > 0 && (
                   <span className="nl-home-gain">
                     +{fix.points}
-                    <span className="nl-visually-hidden"> points</span>
+                    <span className="nl-visually-hidden">{Number(fix.points) === 1 ? " point" : " points"}</span>
                   </span>
                 )}
               </Link>
@@ -509,18 +524,22 @@ export function SiteOverviewNew({
   );
   return (
     <div className="nl-site-overview">
-      {trend ? (
-        <Columns flow main={score} side={fixNext} />
-      ) : (
-        <div className="nl-site-stack">
-          {score}
-          <SideColumn>{fixNext}</SideColumn>
-        </div>
-      )}
+      <Columns flow main={score} side={fixNext} />
       <SitePageMap loading={loadingPages} pages={mapPages} pagesNow={pages} previous={mapPrevious} />
     </div>
   );
 }
+
+/** @param {{ label: string, value: number }[]} points each check so far, oldest first; rows come newest first */
+const checkRows = (points) =>
+  points
+    .map((point, index) => ({
+      key: `${point.label}-${index}`,
+      label: point.label,
+      value: point.value,
+      change: changeCell(index > 0 ? point.value - points[index - 1].value : null)
+    }))
+    .reverse();
 
 const changeCell = (value) => {
   if (value == null || !Number.isFinite(Number(value))) return { text: "–", className: "nl-num nl-zero" };

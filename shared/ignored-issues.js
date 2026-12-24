@@ -79,7 +79,7 @@ export function applyIgnoredIssues(report, rules = []) {
   const count = (severity) => kept.filter((finding) => finding.severity === severity).length;
   const score = scoreFindings(kept);
   const repairPlan = Array.isArray(report.repairPlan)
-    ? withScoreGains(keptPlan(report.repairPlan, rules, kept), kept, score)
+    ? withScoreGains(keptPlan(report.repairPlan, rules, kept), kept)
     : report.repairPlan;
   return {
     ...report,

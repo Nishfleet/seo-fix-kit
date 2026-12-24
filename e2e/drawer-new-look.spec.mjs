@@ -202,6 +202,29 @@ test("in the new look a row clicked just as a drawer finishes sliding out still 
   await expect(page.locator("dialog.side-panel[open] h2")).not.toHaveText(first);
 });
 
+test("in the new look Esc slides a drawer out even when the page has had no click since the last Esc", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signedIn(page, request, testInfo, "drawer-esc-no-activation");
+  const id = await busyReport(request, email);
+  await page.goto(`/beta/reports/${id}?look=new`);
+  const row = page.locator(".rnl-row .finding-row-button").first();
+  const drawer = page.locator("dialog.side-panel");
+  await row.click();
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await row.evaluate((button) => button.click());
+  await expect(drawer).toBeVisible();
+  await page.addStyleTag({
+    content: ':root[data-look="new"] .side-panel[open][data-closing] { animation-duration: 3s !important; }'
+  });
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveAttribute("data-closing", "");
+  await expect(drawer).toBeHidden();
+});
+
 test("in the new look a drawer whose slide-out never reports its end still closes once the slide has had its time", async ({
   page,
   request

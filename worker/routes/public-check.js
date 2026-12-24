@@ -3,7 +3,7 @@ import { teaserReportsOn } from "../lib/plan-access.js";
 import { teaserSummary } from "../../shared/report-teaser.js";
 import { reportFixPrompt } from "../../shared/ai-fix-prompt.js";
 import { projectedScore } from "../../shared/audit-engine.js";
-import { distinctFixes } from "../../shared/fix-patterns.js";
+import { distinctFixes, problemPoints } from "../../shared/fix-patterns.js";
 import { severityRank } from "../../shared/text.js";
 import { servedErrorPage } from "../../shared/error-pages.js";
 import { lookupHost, webPortError } from "../../shared/url-safety.js";
@@ -29,7 +29,7 @@ import { body, parseJsonBody, z } from "../lib/validation.js";
 import { selfHosts } from "../lib/self-fetch.js";
 import { recordToolOutcome } from "../lib/tool-outcomes.js";
 import { escapeHtml } from "../../shared/html.js";
-import { PUBLIC_URL_MAX_LENGTH, urlTooLongMessage } from "../../shared/public-check/url.js";
+import { PRIVATE_URL_MESSAGE, PUBLIC_URL_MAX_LENGTH, urlTooLongMessage } from "../../shared/public-check/url.js";
 import { ogCardUrl } from "./og-cards.js";
 import {
   checkExampleHtml,
@@ -50,14 +50,14 @@ export const PUBLIC_CHECK_DEADLINE_MS = 60_000;
 
 const PAUSED_COPY = {
   hour: "So many pages are being checked right now that free checks are paused until the top of the hour.",
-  day: "Free checks have reached today's overall limit, so they are paused until midnight UTC.",
-  spend: "Free checks have used today's share of our check browsers, so they are paused until midnight UTC."
+  day: "Free checks have reached today’s overall limit, so they are paused until midnight UTC.",
+  spend: "Free checks have used today’s share of our check browsers, so they are paused until midnight UTC."
 };
 
 const PAUSED_NEXT_STEP = {
-  hour: "Try again in an hour. This didn't use up any of your checks.",
-  day: "Try again tomorrow. This didn't use up any of your checks.",
-  spend: "Try again tomorrow. This didn't use up any of your checks."
+  hour: "Try again in an hour. This didn’t use up any of your checks.",
+  day: "Try again tomorrow. This didn’t use up any of your checks.",
+  spend: "Try again tomorrow. This didn’t use up any of your checks."
 };
 
 export const PAID_API_CHECK_LIMITS = { keyHour: 60, keyDay: 500, keyTargetHour: 20 };
@@ -83,6 +83,7 @@ const SAFE_CHECK_MESSAGES = new Set([
   "Enter a valid public website URL.",
   "Only public http and https URLs can be audited.",
   "Use a public website URL, not a private or local address.",
+  PRIVATE_URL_MESSAGE,
   "URLs with embedded credentials are not supported.",
   "Redirect target must be a public website URL.",
   "Too many redirects before reaching a public URL."
@@ -138,14 +139,14 @@ export async function publicCheckQuotaChecks(ipHash, targetHost, now = new Date(
         per: "hour",
         key: ipHash,
         limit: PUBLIC_CHECK_LIMITS.ipHour,
-        error: "You have reached this hour's page check limit for your network. Try again in an hour."
+        error: (when) => `You’ve reached this hour’s page check limit for your network. Try again ${when}.`
       },
       {
         name: "ip-day",
         per: "day",
         key: ipHash,
         limit: PUBLIC_CHECK_LIMITS.ipDay,
-        error: "Daily one-page check limit reached for your network. Try again tomorrow."
+        error: (when) => `Daily one-page check limit reached for your network. Try again ${when}.`
       },
       {
         name: "ip-target-day",
@@ -153,7 +154,7 @@ export async function publicCheckQuotaChecks(ipHash, targetHost, now = new Date(
         key: [ipHash, targetKey],
         perSite: true,
         limit: PUBLIC_CHECK_LIMITS.ipTargetDay,
-        error: "You have checked that site several times today. Try again tomorrow, or check another site."
+        error: (when) => `You’ve checked that site several times today. Try again ${when}, or check another site.`
       },
       {
         name: "target-hour",
@@ -161,7 +162,7 @@ export async function publicCheckQuotaChecks(ipHash, targetHost, now = new Date(
         key: targetKey,
         perSite: true,
         limit: PUBLIC_CHECK_LIMITS.targetHour,
-        error: "That site has already been checked many times this hour. Try again in an hour."
+        error: (when) => `That site has already been checked many times this hour. Try again ${when}.`
       },
       {
         name: "target-day",
@@ -169,7 +170,7 @@ export async function publicCheckQuotaChecks(ipHash, targetHost, now = new Date(
         key: targetKey,
         perSite: true,
         limit: PUBLIC_CHECK_LIMITS.targetDay,
-        error: "That site has reached its daily check limit. Try again tomorrow."
+        error: (when) => `That site has reached its daily check limit. Try again ${when}.`
       }
     ],
     now
@@ -251,7 +252,7 @@ export function worstFirst(findings = []) {
 
 export function buildPublicCheckResponse(report, { teaser = false } = {}) {
   const page = report?.pages?.[0];
-  const plan = report?.repairPlan || [];
+  const points = problemPoints(report);
   const guards = (report?.findings || [])
     .filter((finding) => finding?.severity === "good")
     .slice(0, 3)
@@ -272,7 +273,7 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
         evidence: finding.evidence,
         fix: finding.fix,
         proposedMarkup: finding.snippet || "",
-        scoreGain: plan.find((item) => item.title === finding.title)?.scoreGain || 0
+        scoreGain: points(finding)
       }))
   ).slice(0, 5);
   return {
@@ -316,6 +317,7 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
 const BUSY_SERVER_WAITS_MS = [3000, 6000];
 const BUSY_CLIENT_RETRY_SECONDS = 15;
 const DNS_RETRY_SECONDS = 30;
+const OUR_SIDE_RETRY_SECONDS = 60;
 
 export async function auditWhenBrowserFrees(run, waits = BUSY_SERVER_WAITS_MS) {
   for (let attempt = 0; ; attempt += 1) {
@@ -350,7 +352,7 @@ const engineAudit = (url, env, options) => import("./audits.js").then(({ auditUr
 function busyResponse() {
   const response = jsonNoStore(
     failureBody(checkFailureFor("BROWSER_BUSY"), {
-      error: "Lots of people are checking pages right now. We'll keep trying for you.",
+      error: "Lots of people are checking pages right now. We’ll keep trying for you.",
       retryAfterSeconds: BUSY_CLIENT_RETRY_SECONDS
     }),
     503
@@ -393,7 +395,7 @@ async function pageCheck(
   if (dns.lookupFailed) {
     const response = jsonNoStore(
       failureBody(classifyCheckFailure("CHECK_FAILED"), {
-        error: "We couldn't look up that address just now, so the check didn't run.",
+        error: "We couldn’t look up that address just now, so the check didn’t run.",
         retryAfterSeconds: DNS_RETRY_SECONDS,
         checkedUrl: validated.url
       }),
@@ -492,16 +494,14 @@ async function pageCheck(
     if (!failure.siteFault || failure.code === "DOMAIN_NOT_FOUND") await giveBack();
     if (failure.code === "BROWSER_BUSY") return { response: busyResponse(), outcome: "busy", host: hostname, detail };
     const outcome = failure.siteFault ? "site" : "failed";
-    if (failure.code === "CHECK_FAILED")
-      return {
-        response: jsonNoStore(
-          failureBody(ourSideFailure(await friendlyCheckError(error, { env, where: "public-check" }))),
-          422
-        ),
-        outcome,
-        host: hostname,
-        detail
-      };
+    if (failure.code === "CHECK_FAILED") {
+      const response = jsonNoStore(
+        failureBody(ourSideFailure(await friendlyCheckError(error, { env, where: "public-check" }))),
+        503
+      );
+      response.headers.set("retry-after", String(OUR_SIDE_RETRY_SECONDS));
+      return { response, outcome, host: hostname, detail };
+    }
     return {
       response: jsonNoStore(failureBody(failure, { checkedUrl: validated.url }), 422),
       outcome,
@@ -623,6 +623,7 @@ export function checkHtml(origin, { teaser = false, newLook = false } = {}) {
       .result { display: none; margin: 32px 0 0; }
       .result.show { display: block; }
       .error-box { background: var(--error-surface); border: 1px solid var(--error-line); border-radius: var(--radius-lg); color: var(--error); padding: 14px 16px; }
+      .error-box[tabindex="-1"]:focus { outline: none; }
       .error-box .error-title { display: block; font-size: 16px; }
       .error-box p { margin: 6px 0 0; }
       .error-box .error-next { color: var(--ink); }
@@ -771,7 +772,7 @@ export function checkHtml(origin, { teaser = false, newLook = false } = {}) {
       ${siteCtaBand(origin, {
         title: "After the check",
         text: "Create a free account to audit up to 1,000 pages and keep each report for 30 days. After you fix something, rerun the audit to confirm it worked.",
-        primary: { href: "/beta", label: "Create a free account" },
+        primary: { href: "/beta?signup=1", label: "Create a free account" },
         secondary: null
       })}
     </main>

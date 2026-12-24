@@ -33,6 +33,7 @@ export function SignIn({
   onLinkRequest,
   onPasskeySignIn = undefined,
   returningToReport = false,
+  signingUp = false,
   status,
   verifying = false
 }) {
@@ -149,6 +150,8 @@ export function SignIn({
                 <>
                   Get your full report for <span translate="no">{checkedSite}</span>
                 </>
+              ) : signingUp ? (
+                "Create your free account"
               ) : (
                 "Sign in to SEO Fix Kit"
               )}
@@ -160,7 +163,9 @@ export function SignIn({
                   ? "We’ll email you a link that opens it."
                   : checkedSite
                     ? "Enter your email. If you’re new, we’ll create a free account, with no password or card, and start the audit as soon as you’re in."
-                    : "Enter your email. If you’re new, we’ll create a free account."}
+                    : signingUp
+                      ? "Enter your email and we’ll send a link that opens your account. No password or card. Already have an account? The same link signs you in."
+                      : "Enter your email. If you’re new, we’ll create a free account."}
             </p>
             <form className="signin-form" noValidate onSubmit={submit}>
               <label htmlFor="beta-email">Email</label>
@@ -208,7 +213,15 @@ export function SignIn({
                 </>
               )}
               <button className="signin-submit" disabled={busy} type="submit">
-                {busy ? (useCode ? "Signing in…" : "Sending link…") : useCode ? "Sign in" : "Email me a sign-in link"}
+                {busy
+                  ? useCode
+                    ? "Signing in…"
+                    : "Sending link…"
+                  : useCode
+                    ? "Sign in"
+                    : signingUp
+                      ? "Create my account"
+                      : "Email me a sign-in link"}
               </button>
               <p className={`form-message ${passkey.message ? "error" : status}`} aria-live="polite">
                 {passkey.message ||

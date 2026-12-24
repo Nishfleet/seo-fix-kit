@@ -52,7 +52,7 @@ test("Home's Fix next comes from the newest report, in its To fix order, not fro
       finding("old-1", "Faceted or variant URLs are crawlable", "warning"),
       finding("old-2", "Sitemap URLs are not linked in the rendered crawl sample", "warning")
     ],
-    repairPlan: [{ title: "Faceted or variant URLs are crawlable", scoreGain: 3 }]
+    repairPlan: [{ title: "Faceted or variant URLs are crawlable", scoreGain: 5 }]
   });
   seedReport(db, "fixnext-newer-0002", "2026-12-22T09:00:00.000Z", 73, {
     findings: [
@@ -61,9 +61,9 @@ test("Home's Fix next comes from the newest report, in its To fix order, not fro
       finding("new-3", "Thin meta description", "notice")
     ],
     repairPlan: [
-      { title: "Search Console reports sitemap problems", scoreGain: 4 },
-      { title: "Slow rendered load on /", scoreGain: 10 },
-      { title: "Accessibility barriers", scoreGain: 6 }
+      { title: "Search Console reports sitemap problems" },
+      { title: "Slow rendered load on /", scoreGain: 5 },
+      { title: "Accessibility barriers", scoreGain: 5 }
     ]
   });
   const response = await app.fetch(
@@ -79,8 +79,8 @@ test("Home's Fix next comes from the newest report, in its To fix order, not fro
   assert.deepEqual(
     site.fixNext.map((fix) => [fix.title, fix.points]),
     [
-      ["Slow rendered load", 10],
-      ["Accessibility barriers", 6],
+      ["Slow rendered load", 5],
+      ["Accessibility barriers", 5],
       ["Thin meta description", 1]
     ]
   );

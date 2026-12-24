@@ -58,6 +58,7 @@ import { prepareCodingAgent } from "./coding-agent.js";
 import { storeProducts } from "../../shared/store-markup.js";
 import { googleAiExclusion } from "../../shared/google-ai-exclusion.js";
 import { cleanText } from "../../shared/text.js";
+import { logServerError } from "./server-errors.js";
 import {
   QUEUED_ANSWER_COST_USD,
   askEngine,
@@ -68,7 +69,9 @@ import {
   answerUnitCosts,
   postAnswerTask,
   recentAnswerCosts,
-  scrapedEngine
+  scrapedEngine,
+  engineFailureText,
+  storedEngineFailure
 } from "./ai-answer-engines.js";
 import {
   checkCitedSources,
@@ -511,13 +514,14 @@ async function askAiMode(env, run, plan, promptIndex, prompt, fetcher) {
   }
 }
 
-const engineFailure = (caught) =>
-  cleanText(
-    caught?.name === "TimeoutError"
-      ? "The engine did not answer within 60 seconds."
-      : caught?.message || "The engine call failed.",
-    200
-  );
+/** @param {any} env @param {string} step @param {unknown} caught */
+const logStep = (env, step, caught) => logServerError(env, `ai-visibility:${step}`, caught);
+
+/** @param {any} caught @param {string} engine */
+function engineFailure(caught, engine) {
+  console.warn("AI answer failed", engine, caught?.name || "", cleanText(caught?.message || "", 300));
+  return engineFailureText(caught);
+}
 
 async function queueAnswer(env, run, plan, index, fetcher, now) {
   const { prompt, promptIndex, engine } = planItem(plan, index);
@@ -558,7 +562,7 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
     try {
       answer = await askAiMode(env, run, plan, promptIndex, askedPrompt(prompt, variant), fetcher);
     } catch (caught) {
-      error = engineFailure(caught);
+      error = engineFailure(caught, engine.key);
     }
     return recordSample(env, run, plan, index, { answer, error }, fetcher, now);
   }
@@ -573,7 +577,7 @@ async function sampleOne(env, run, plan, index, fetcher, now) {
         allowance
       });
     } catch (caught) {
-      error = engineFailure(caught);
+      error = engineFailure(caught, engine.key);
     }
     return await recordSample(env, run, plan, index, { answer, error }, fetcher, now, allowance);
   } finally {
@@ -658,7 +662,7 @@ async function recordSample(env, run, plan, index, outcome, fetcher, now, allowa
       prompt,
       questions: followUps,
       at: now
-    }).catch(() => 0);
+    }).catch((caught) => logStep(env, `follow-ups:${run.id}`, caught));
   return error ? "error" : "ok";
 }
 
@@ -908,21 +912,27 @@ async function finishRuns(env, now, pageFetcher, webhookOptions, fetcher, tick, 
       .run();
     if (done.meta.changes) {
       finished += 1;
-      await autoTrackFollowUps(env, run.site_id, plan, now).catch(() => []);
+      await autoTrackFollowUps(env, run.site_id, plan, now).catch((caught) =>
+        logStep(env, `auto-track:${run.id}`, caught)
+      );
       const realLosses = summary.lostCitations.filter((row) => !row.withinNoise);
       if (realLosses.length)
-        await sendCitationAlerts(env, run, plan, realLosses, webhookOptions, summary.lostCount).catch(() => {});
+        await sendCitationAlerts(env, run, plan, realLosses, webhookOptions, summary.lostCount).catch((caught) =>
+          logStep(env, `alert:citation-lost:${run.id}`, caught)
+        );
       if (summary.areaDrops?.length)
         await sendAreaAlerts(env, run, plan, summary.areaDrops, webhookOptions, areaAlertVisibility(summary)).catch(
-          () => {}
+          (caught) => logStep(env, `alert:area-dropped:${run.id}`, caught)
         );
       if (summary.sentimentDrop)
-        await sendSentimentAlerts(env, run, plan, summary.sentimentDrop, webhookOptions).catch(() => {});
+        await sendSentimentAlerts(env, run, plan, summary.sentimentDrop, webhookOptions).catch((caught) =>
+          logStep(env, `alert:sentiment-dropped:${run.id}`, caught)
+        );
       if (summary.visibilityDrop)
         await sendVisibilityAlerts(env, run, plan, summary.visibilityDrop, {
           ...webhookOptions,
           coveredByAreas: !visibilityAlertNeeded(summary)
-        }).catch(() => {});
+        }).catch((caught) => logStep(env, `alert:visibility-dropped:${run.id}`, caught));
     }
   }
   return finished;
@@ -1025,7 +1035,8 @@ async function findLostCitations(env, run, samples, plan) {
       rows: [...engineRows, ...fromOverviews.slice(0, LOST_ROWS - engineRows.length)],
       lostCount: [...fromEngines, ...fromOverviews].filter((row) => !row.withinNoise).length
     };
-  } catch {
+  } catch (caught) {
+    await logStep(env, `lost-citations:${run.id}`, caught);
     return { rows: [], lostCount: 0 };
   }
 }
@@ -1050,7 +1061,7 @@ const sampleFromRow = (row) => ({
   provider: row.provider,
   model: row.model,
   prompt: row.prompt,
-  error: row.error || null,
+  error: row.error ? storedEngineFailure(row.error) : null,
   mentioned: Boolean(row.mentioned),
   cited: Boolean(row.cited),
   position: row.position ?? null,

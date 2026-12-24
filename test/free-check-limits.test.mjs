@@ -82,8 +82,8 @@ test("free checks pause with a clear message once the overall daily cap is used,
     assert.equal(paused.status, 503);
     assert.equal(paused.body.code, "CHECKS_PAUSED");
     assert.equal(paused.body.title, "Free checks are paused for now");
-    assert.match(paused.body.error, /today's overall limit/);
-    assert.match(paused.body.nextStep, /didn't use up any of your checks/);
+    assert.match(paused.body.error, /today’s overall limit/);
+    assert.match(paused.body.nextStep, /didn’t use up any of your checks/);
     assert.equal(paused.body.retryable, false);
     assert.ok(paused.body.resetAt);
   }
@@ -117,7 +117,7 @@ test("free checks pause once today's browser spend reaches its ceiling, and paid
   const paused = await run("https://93.184.216.10/");
   assert.equal(paused.status, 503);
   assert.equal(paused.body.code, "CHECKS_PAUSED");
-  assert.match(paused.body.error, /today's share of our check browsers/);
+  assert.match(paused.body.error, /today’s share of our check browsers/);
   assert.equal(audits.length, 0);
   assert.ok(
     counts(db, "check:").every(([, count]) => count === 0),
@@ -196,9 +196,9 @@ test("one network can check a site 5 times a day while other visitors can still 
   for (const page of pages.slice(0, 5)) assert.equal((await run(page)).status, 200, page);
   const sixth = await run(pages[5]);
   assert.equal(sixth.status, 429);
-  assert.equal(
+  assert.match(
     sixth.body.error,
-    "You have checked that site several times today. Try again tomorrow, or check another site."
+    /^You’ve checked that site several times today\. Try again in (a minute|\d+ minutes|about \d+ minutes|about an hour|about \d+ hours), or check another site\.$/
   );
   assert.equal((await run(pages[5], { from: "198.51.100.77" })).status, 200, "another visitor is not refused");
 });

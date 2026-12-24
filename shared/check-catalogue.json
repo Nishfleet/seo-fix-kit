@@ -444,7 +444,7 @@
     "title": "Viewport meta tag missing",
     "severity": "warning",
     "area": "accessibility",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-basics.js",
     "issue": "viewport-and-basics"
   },
   {
@@ -1067,7 +1067,7 @@
     "title": "Missing H1",
     "severity": "critical",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-basics.js",
     "issue": "missing-h1"
   },
   {
@@ -1249,7 +1249,7 @@
     "title": "Heading hierarchy needs cleanup",
     "severity": "warning",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-basics.js",
     "issue": "multiple-h1"
   },
   {
@@ -1270,7 +1270,7 @@
     "title": "Long title",
     "severity": "warning",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-basics.js",
     "issue": "long-title"
   },
   {
@@ -1291,7 +1291,7 @@
     "title": "Missing meta description",
     "severity": "warning",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-basics.js",
     "issue": "missing-meta-description"
   },
   {
@@ -1473,7 +1473,7 @@
     "title": "Apple touch icon missing",
     "severity": "notice",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": ""
   },
   {
@@ -1494,7 +1494,7 @@
     "title": "Character encoding missing",
     "severity": "notice",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-basics.js",
     "issue": "viewport-and-basics"
   },
   {
@@ -1536,14 +1536,14 @@
     "title": "HTML doctype missing",
     "severity": "notice",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-basics.js",
     "issue": "viewport-and-basics"
   },
   {
     "title": "HTML language missing",
     "severity": "notice",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-basics.js",
     "issue": "viewport-and-basics"
   },
   {
@@ -1592,7 +1592,7 @@
     "title": "Meta description needs tightening",
     "severity": "notice",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-basics.js",
     "issue": "missing-meta-description"
   },
   {
@@ -1606,7 +1606,7 @@
     "title": "Multiple H1s",
     "severity": "notice",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-basics.js",
     "issue": "multiple-h1"
   },
   {
@@ -1732,7 +1732,7 @@
     "title": "Thin rendered content",
     "severity": "notice",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-basics.js",
     "issue": "thin-content"
   },
   {
@@ -1795,14 +1795,14 @@
     "title": "Images missing alt attributes",
     "severity": "warning",
     "area": "images",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": ""
   },
   {
     "title": "Social share image incomplete",
     "severity": "warning",
     "area": "images",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": "social-preview"
   },
   {
@@ -1858,7 +1858,7 @@
     "title": "Noindex found",
     "severity": "critical",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": "noindex"
   },
   {
@@ -2075,7 +2075,7 @@
     "title": "Missing canonical URL",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-basics.js",
     "issue": "missing-canonical"
   },
   {
@@ -2103,7 +2103,7 @@
     "title": "Noindex header may apply to every crawler",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": ""
   },
   {
@@ -2887,7 +2887,7 @@
     "title": "No rendered internal links",
     "severity": "critical",
     "area": "links",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-basics.js",
     "issue": "internal-links"
   },
   {
@@ -3783,7 +3783,7 @@
     "title": "Page is not served over HTTPS",
     "severity": "warning",
     "area": "security",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": ""
   },
   {
@@ -3804,7 +3804,7 @@
     "title": "Basic security headers missing",
     "severity": "notice",
     "area": "security",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-security.js",
     "issue": "security-headers"
   },
   {
@@ -3818,7 +3818,7 @@
     "title": "HSTS security header missing",
     "severity": "notice",
     "area": "security",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-security.js",
     "issue": ""
   },
   {
@@ -3937,7 +3937,7 @@
     "title": "Social share image is not loadable",
     "severity": "warning",
     "area": "speed",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": "social-preview"
   },
   {
@@ -3951,7 +3951,7 @@
     "title": "Apple touch icon is not loadable",
     "severity": "notice",
     "area": "speed",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": ""
   },
   {
@@ -4280,7 +4280,7 @@
     "title": "Structured data opportunity",
     "severity": "notice",
     "area": "structured",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": "structured-data"
   },
   {

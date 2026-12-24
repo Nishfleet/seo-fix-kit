@@ -104,8 +104,10 @@
   padding: 0 10px;
 }
 
-:root[data-look="new"] .problem-panel .code-block-bar > button:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .problem-panel .code-block-bar > button:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .problem-panel .code-block pre {
@@ -277,8 +279,10 @@
   padding: 0;
 }
 
-:root[data-look="new"] .rr5-view-back:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] .rr5-view-back:hover {
+    text-decoration: underline;
+  }
 }
 
 /* Report Pages table: Score and Problems sort from buttons in their headers; the caption says the order. */
@@ -305,8 +309,10 @@
   flex-direction: row-reverse;
 }
 
-:root[data-look="new"] .report-layout .rr5-sort:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] .report-layout .rr5-sort:hover {
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"] .report-layout .rr5-sort-mark {
@@ -314,9 +320,14 @@
   width: 10px;
 }
 
-:root[data-look="new"] .report-layout .rr5-sort:hover .rr5-sort-mark,
 :root[data-look="new"] .report-layout .rr5-sort-on {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] .report-layout .rr5-sort:hover .rr5-sort-mark {
+    opacity: 1;
+  }
 }
 
 :root[data-look="new"] .report-layout .segments-start .text-button {
@@ -326,9 +337,11 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .report-layout .segments-start .text-button:hover {
-  color: var(--accent-hover);
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] .report-layout .segments-start .text-button:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+  }
 }
 
 :root[data-look="new"] .report-layout select:not([multiple]):not([size]) {
@@ -363,9 +376,11 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .report-layout .rr6-connect-link:hover {
-  color: var(--accent-hover);
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] .report-layout .rr6-connect-link:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+  }
 }
 
 /* One primary per view: the header's download is the report's primary, so the paid panels above the tabs (the same
@@ -385,19 +400,25 @@
   color: var(--ink);
 }
 
-:root[data-look="new"]
-  .app-shell
-  .report-layout:has(:is(#report-tab-share[aria-selected="true"], #report-view-share))
-  .report-header-actions
-  .app-button:hover:not(:disabled),
-:root[data-look="new"]
-  .app-shell
-  .report-layout:has(.report-header-actions a.app-button)
-  .fix-kit-download
-  .app-button:hover:not(:disabled),
-:root[data-look="new"] .app-shell .report-layout :is(.assistant-panel, .cms-fix-panel) .app-button:hover:not(:disabled),
-:root[data-look="new"] .app-shell .report-layout #report-panel-repair .action-link.paid-action:hover:not(:disabled) {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"]
+    .app-shell
+    .report-layout:has(:is(#report-tab-share[aria-selected="true"], #report-view-share))
+    .report-header-actions
+    .app-button:hover:not(:disabled),
+  :root[data-look="new"]
+    .app-shell
+    .report-layout:has(.report-header-actions a.app-button)
+    .fix-kit-download
+    .app-button:hover:not(:disabled),
+  :root[data-look="new"]
+    .app-shell
+    .report-layout
+    :is(.assistant-panel, .cms-fix-panel)
+    .app-button:hover:not(:disabled),
+  :root[data-look="new"] .app-shell .report-layout #report-panel-repair .action-link.paid-action:hover:not(:disabled) {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .report-layout :is(input, textarea)::placeholder {

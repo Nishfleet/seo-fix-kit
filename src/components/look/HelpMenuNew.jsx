@@ -156,7 +156,6 @@ export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
             </a>
           </li>
         )}
-        {(none || broken) && <li>{contact}</li>}
       </ul>
       <nav aria-label="Help" className="nl-help-links">
         <a className="nl-help-item" href="/docs" rel="noopener" target="_blank">
@@ -178,7 +177,7 @@ export function HelpMenu({ trigger, onClose, onContact, sheet = false }) {
           Status
         </a>
       </nav>
-      {!none && !broken && contact}
+      {contact}
     </div>
   );
   if (!sheet) return menu;

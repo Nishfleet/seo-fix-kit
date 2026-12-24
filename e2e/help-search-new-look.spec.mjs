@@ -135,3 +135,51 @@ test.describe("when the help index fails", () => {
     await expect(panel.getByRole("button", { name: "Retry" })).toHaveCount(0);
   });
 });
+
+test.describe("the help panel's last item", () => {
+  test.use({ allowFailedRequests: true });
+
+  test("in the new look the Help panel ends on Contact us in every state, never on a divider", async ({
+    page,
+    request,
+    isMobile
+  }, testInfo) => {
+    test.skip(isMobile, "the phone opens Help from More");
+    let fail = false;
+    await page.route("**/help-index.json", (route) =>
+      fail ? route.fulfill({ status: 500, body: "" }) : route.fallback()
+    );
+    await signIn(page, request, uniqueEmail(testInfo, "help-end"), { look: "new" });
+    await page.goto("/beta");
+    await page.locator(".nl-topbar").getByRole("button", { name: "Help" }).click();
+    const panel = page.getByRole("dialog", { name: "Help" });
+    const search = panel.getByRole("searchbox", { name: "Search help" });
+    const ending = () =>
+      panel.evaluate((menu) => {
+        const last = menu.lastElementChild;
+        const links = menu.querySelector(".nl-help-links");
+        return {
+          last: last?.textContent.trim(),
+          contactAfterLinks: Boolean(links && links.nextElementSibling === last),
+          contactCount: menu.querySelectorAll(".nl-help-contact").length
+        };
+      });
+    const expected = { last: "Contact us", contactAfterLinks: true, contactCount: 1 };
+
+    await expect.poll(ending, { message: "before a search" }).toEqual(expected);
+    await search.fill("canonical");
+    await expect(panel.getByText("Matching articles")).toBeVisible();
+    await expect.poll(ending, { message: "with results" }).toEqual(expected);
+    await search.fill("zzqxv nothing");
+    await expect(panel.getByText(/No articles match/)).toBeVisible();
+    await expect.poll(ending, { message: "with no match" }).toEqual(expected);
+
+    await page.keyboard.press("Escape");
+    await page.reload();
+    fail = true;
+    await page.locator(".nl-topbar").getByRole("button", { name: "Help" }).click();
+    await panel.getByRole("searchbox", { name: "Search help" }).fill("canonical");
+    await expect(panel.getByRole("status")).toHaveText("Couldn’t load help articles.");
+    await expect.poll(ending, { message: "when the index fails" }).toEqual(expected);
+  });
+});

@@ -101,3 +101,156 @@ test("a problem on one page shows the same points on Home's pages, Fix next and 
   const reportRow = page.getByRole("button", { name: new RegExp(`^\\d+ ${canonical} `) });
   await expect(reportRow).toHaveAccessibleName(new RegExp(` \\${points}( |$)`));
 });
+
+const PLAIN_POINTS = {
+  "Missing meta description": "+16",
+  "Missing H1": "+12",
+  "Social share image incomplete": "+5",
+  "Images missing alt attributes": "+5",
+  "Apple touch icon missing": "+1"
+};
+const LEFT_OUT = ["Social share image incomplete", "Images missing alt attributes", "Apple touch icon missing"];
+
+/** @param {import("@playwright/test").Locator} fixes */
+async function fixPoints(fixes) {
+  return fixes.evaluateAll((items) =>
+    Object.fromEntries(
+      items.map((item) => [
+        item.querySelector("strong")?.textContent?.trim(),
+        [...(item.querySelector(".nl-home-gain")?.childNodes || [])]
+          .filter((node) => node.nodeType === 3)
+          .map((node) => node.textContent)
+          .join("")
+          .trim()
+      ])
+    )
+  );
+}
+
+test("one problem shows the same points on Home's Fix next, the site page, the report row and its drawer, planned or not", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "same-points");
+  await signIn(page, request, email, { look: "new" });
+  const host = "plain-points.example";
+  await request.post("/__e2e/site", { data: { ownerEmail: email, host } });
+  await request.post("/__e2e/reports", {
+    data: { ownerEmail: email, score: 50, daysAgo: 8, reportUrl: `https://${host}/` }
+  });
+  const seeded = await (
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score: 52, daysAgo: 1, reportUrl: `https://${host}/` }
+    })
+  ).json();
+
+  await page.goto("/beta");
+  const homeFixes = page.locator(".nl-home-fixes li");
+  await expect(homeFixes.first()).toBeVisible();
+  const home = await fixPoints(homeFixes);
+  for (const title of LEFT_OUT) expect(home[title], `Home: ${title}`).toBe(PLAIN_POINTS[title]);
+  await expect(
+    homeFixes.filter({ hasText: "Apple touch icon missing" }).locator(".nl-home-gain .nl-visually-hidden")
+  ).toHaveText(" point");
+
+  await page.goto(`/beta/sites/${host}`);
+  const siteFixes = page.locator(".nl-site-fixes li");
+  await expect(siteFixes).toHaveCount(5);
+  expect(await fixPoints(siteFixes), "the site page's Fix next").toEqual(PLAIN_POINTS);
+
+  await page.goto(`/beta/reports/${seeded.id}`);
+  const rows = page.locator(".finding-row");
+  await expect(rows).toHaveCount(5);
+  const reported = await rows.evaluateAll((items) =>
+    Object.fromEntries(
+      items.map((item) => [
+        item.querySelector(".rnl-row-title")?.textContent?.trim(),
+        item.querySelector(".rnl-row-gain")?.textContent?.trim()
+      ])
+    )
+  );
+  expect(reported, "the report's To fix rows").toEqual(PLAIN_POINTS);
+
+  const drawer = page.locator("dialog.problem-panel");
+  for (const title of ["Missing H1", ...LEFT_OUT]) {
+    await rows.filter({ hasText: title }).locator(".finding-row-button").click();
+    await expect(drawer).toBeVisible();
+    const points = PLAIN_POINTS[title];
+    await expect(drawer.locator(".problem-panel-gain")).toContainText(
+      `About ${points} ${points === "+1" ? "point" : "points"} once fixed`
+    );
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+  }
+});
+
+test("before the third check the score card and Fix next sit side by side and end level, with no hole under the score card and no stretched rows", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "two-check-layout");
+  await signIn(page, request, email, { look: "new" });
+  const host = "two-check-layout.example";
+  await request.post("/__e2e/site", { data: { ownerEmail: email, host } });
+  for (const [score, daysAgo] of [
+    [50, 8],
+    [52, 1]
+  ])
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score, daysAgo, reportUrl: `https://${host}/` }
+    });
+
+  const geometry = () =>
+    page.evaluate(() => {
+      const box = (element) => element?.getBoundingClientRect();
+      const card = box(document.querySelector(".nl-site-notrend .nl-card"));
+      const fixes = box(document.querySelector(".nl-site-overview .nl-side .nl-card"));
+      const content = document.querySelector(".nl-site-notrend .nl-card");
+      const last = content?.lastElementChild ? box(content.lastElementChild) : null;
+      const rows = [...document.querySelectorAll(".nl-site-fixes li")].map((row) => box(row).width);
+      return card && fixes && last
+        ? {
+            cardTop: Math.round(card.top),
+            fixesTop: Math.round(fixes.top),
+            cardLeft: Math.round(card.left),
+            fixesLeft: Math.round(fixes.left),
+            cardSlack: Math.round(card.bottom - last.bottom),
+            hole: Math.round(fixes.bottom - card.bottom),
+            widest: Math.round(Math.max(...rows)),
+            viewport: window.innerWidth
+          }
+        : null;
+    });
+  const sizes = isMobile ? [null] : [1440, 1710];
+  for (const width of sizes) {
+    if (width) await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/beta/sites/${host}`);
+    await expect(page.locator(".nl-trend-wait")).toBeVisible();
+    await expect(page.locator(".nl-site-fixes li")).toHaveCount(5);
+    if (isMobile) {
+      await expect
+        .poll(async () => {
+          const shape = await geometry();
+          return shape && shape.fixesTop > shape.cardTop && shape.widest <= shape.viewport;
+        })
+        .toBe(true);
+      continue;
+    }
+    await expect
+      .poll(
+        async () => {
+          const shape = await geometry();
+          if (!shape) return "not drawn";
+          if (shape.cardTop !== shape.fixesTop) return `tops ${shape.cardTop} / ${shape.fixesTop}`;
+          if (shape.fixesLeft <= shape.cardLeft) return "Fix next is not beside the score card";
+          if (shape.widest > 360) return `rows ${shape.widest}px wide`;
+          if (shape.cardSlack > 32) return `score card ${shape.cardSlack}px of empty space under its content`;
+          if (Math.abs(shape.hole) > 1) return `the cards end ${shape.hole}px apart`;
+          return "ok";
+        },
+        { message: `at ${width}px` }
+      )
+      .toBe("ok");
+  }
+});

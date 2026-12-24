@@ -1,5 +1,10 @@
 const INVALID_URL = "Enter a valid public website URL.";
 
+export const PRIVATE_URL_MESSAGE = "Private and local addresses can’t be checked. Enter a public website address.";
+
+const PRIVATE_HOST =
+  /^(localhost|.+\.(localhost|local|internal|home\.arpa))$|^(0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^\[(::1?|f[cd]|fe[89ab])/;
+
 export const PUBLIC_URL_MAX_LENGTH = 2048;
 
 export const urlTooLongMessage = (max = PUBLIC_URL_MAX_LENGTH) =>
@@ -19,6 +24,7 @@ export function publicUrlError(value) {
   }
   if (!["http:", "https:"].includes(parsed.protocol)) return INVALID_URL;
   const host = parsed.hostname.toLowerCase();
+  if (PRIVATE_HOST.test(host)) return PRIVATE_URL_MESSAGE;
   if (!host.includes(".") && !host.includes(":")) return INVALID_URL;
   return "";
 }

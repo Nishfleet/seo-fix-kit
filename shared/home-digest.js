@@ -1,5 +1,5 @@
 import { fixNextList } from "./fix-order.js";
-import { countToFix, issuePatternKey, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
+import { countToFix, issuePatternKey, problemPoints, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
 import { scoreKey } from "./rule-ids.js";
 
 const LIST_LIMIT = 5;
@@ -130,10 +130,14 @@ function compareProblems(report, previous) {
 
 const GAINS_LIMIT = 40;
 
-function planGains(report) {
+/** @param {any} report @returns {Record<string, number>} points by title for Home's repair items, from problemPoints:
+ * the plan's items first, then the open findings it leaves out. */
+function problemGains(report) {
   const gains = {};
-  for (const item of report?.repairPlan || []) {
-    const gain = Number(item?.scoreGain);
+  const points = problemPoints(report);
+  const open = (report?.findings || []).filter(counted);
+  for (const item of [...(report?.repairPlan || []), ...open]) {
+    const gain = points(item);
     const title = String(item?.title || "");
     if (!title || !(gain > 0) || title in gains) continue;
     gains[title] = gain;
@@ -150,7 +154,7 @@ export function buildHomeDigest(report, previous = null, delta = null) {
     toFixBefore: earlier ? countToFix(earlier) : null,
     fixNext: fixNextList(report, Infinity),
     fixNextComplete: true,
-    gains: planGains(report),
+    gains: problemGains(report),
     pageStates: pageStates(report, earlier),
     topLosers: topLosers(report),
     changes: earlier && (!delta || delta.status === "ready") ? compareProblems(report, earlier) : null

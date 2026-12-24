@@ -8,6 +8,7 @@ import {
   fixKitZipFiles,
   snippetLanguage
 } from "../shared/fix-kit-files.js";
+import { problemPoints } from "../shared/fix-patterns.js";
 import { issueRows, issueSheets } from "../shared/issue-list.js";
 import { reportExportFilename } from "../shared/table-csv.js";
 import { columnWidths, sheetNames, xlsxWorkbook } from "../shared/xlsx.js";
@@ -303,14 +304,14 @@ test("problem exports read like a person wrote them: words for severity, numbers
     { severity: "critical", title: "Missing title on home", pageUrl: "https://a.example/" },
     { severity: "warning", title: "Missing meta description on blog", pageUrl: "https://a.example/blog" }
   ];
-  const plan = [{ title: "Missing title on home", scoreGain: "8" }];
-  const rows = issueRows(issues, plan);
+  const points = problemPoints({ findings: issues });
+  const rows = issueRows(issues, points);
   assert.deepEqual(
     rows.slice(1).map((row) => row[0]),
     ["Notice", "Critical", "Warning"]
   );
-  assert.equal(rows[2][6], 8);
-  const [all, first] = issueSheets(issues, plan);
+  assert.equal(rows[2][6], 12);
+  const [all, first] = issueSheets(issues, points);
   assert.deepEqual(
     all.rows.slice(1).map((row) => row[0]),
     ["Critical", "Warning", "Notice"]
@@ -808,47 +809,41 @@ test("the repair brief stays a brief: top 30 fixes, a capped appendix of false p
   assert.equal(clipAtWord("Short text.", 52), "Short text.");
 });
 
-test("Points sit once per problem, so the column never adds up past what fixing everything could give", () => {
+test("Points sit once per problem, on every problem the plan lists or not, so the column never adds up past fixing everything", () => {
   const issues = [
     { severity: "critical", title: "Missing H1 on /a", pageUrl: "https://a.example/a" },
     { severity: "critical", title: "Missing H1 on /b", pageUrl: "https://a.example/b" },
     { severity: "notice", title: "Title changed by JavaScript on /a", pageUrl: "https://a.example/a" },
     { severity: "warning", title: "Unplanned problem on /a", pageUrl: "https://a.example/a" }
   ];
-  const plan = [
-    { title: "Missing H1 on /a", scoreGain: 12 },
-    { title: "Missing H1 on /b", scoreGain: 12 },
-    { title: "Title changed by JavaScript on /a" }
-  ];
-  const rows = issueRows(issues, plan);
+  const points = problemPoints({ findings: issues });
+  const rows = issueRows(issues, points);
   assert.equal(rows[0][6], "Points if fixed (whole problem)");
   assert.deepEqual(
     rows.slice(1).map((row) => row[6]),
-    [12, "", 0, ""]
+    [16, "", 1, 5]
   );
-  const [, h1Sheet] = issueSheets(issues, plan);
+  const [, h1Sheet] = issueSheets(issues, points);
   assert.equal(h1Sheet.rows[0][4], "Points if fixed (whole problem)");
   assert.deepEqual(
     h1Sheet.rows.slice(1).map((row) => row[4]),
-    [12, ""]
+    [16, ""]
   );
 });
 
 test("every Excel cell sits at the top, whole guidance links show and the Points column fits its header and values", async () => {
   const guidance =
     "https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading";
-  const sheet = issueSheets(
-    [
-      {
-        severity: "warning",
-        title: "Images missing alt attributes",
-        pageUrl: "https://a.example/",
-        evidence: "3 images. ".repeat(12),
-        source: guidance
-      }
-    ],
-    [{ title: "Images missing alt attributes", scoreGain: 12 }]
-  )[0];
+  const issues = [
+    {
+      severity: "warning",
+      title: "Images missing alt attributes",
+      pageUrl: "https://a.example/",
+      evidence: "3 images. ".repeat(12),
+      source: guidance
+    }
+  ];
+  const sheet = issueSheets(issues, problemPoints({ findings: issues }))[0];
   const files = await unzipText(xlsxWorkbook([sheet]));
   const xml = files.get("xl/worksheets/sheet1.xml");
   const styles = files.get("xl/styles.xml");
@@ -856,7 +851,7 @@ test("every Excel cell sits at the top, whole guidance links show and the Points
   const each = xfs[2].match(/<xf [^>]*?(\/>|>.*?<\/xf>)/g);
   assert.equal(each.length, Number(xfs[1]));
   for (const xf of each) assert.match(xf, /<alignment( horizontal="center")? vertical="top"( wrapText="1")?\/>/, xf);
-  assert.match(xml, /<c r="G2" s="5"><v>12<\/v><\/c>/, "points sit centred, clear of the links");
+  assert.match(xml, /<c r="G2" s="5"><v>5<\/v><\/c>/, "points sit centred, clear of the links");
   assert.match(xfs[2], /fillId="2"[^>]*><alignment vertical="top" wrapText="1"\/>/, "the header wraps");
   for (const ref of ["A2", "B2", "C2", "G2"]) assert.match(xml, new RegExp(`<c r="${ref}"[^>]* s="[1-9]"`), ref);
   const width = (column) => Number(xml.match(new RegExp(`<col min="${column}" max="${column}" width="(\\d+)"`))[1]);

@@ -58,7 +58,7 @@ function copyButton(text, { label = "Copy", ariaLabel = "Copy markup", className
       announce(`${ariaLabel}: copied to the clipboard.`);
     } catch {
       state = "Select and copy";
-      announce("Couldn't copy automatically. Select the text and copy it.");
+      announce("Couldn’t copy automatically. Select the text and copy it.");
     }
     button.textContent = state;
     button.setAttribute("aria-label", `${ariaLabel}: ${state.toLowerCase()}`);
@@ -131,7 +131,7 @@ function crawlerBlock(crawlers) {
   const section = block("Search and AI crawlers");
   if (!Array.isArray(crawlers)) {
     section.appendChild(
-      el("p", "We couldn't read this site's robots.txt, so crawler access wasn't checked.", "crawler-note")
+      el("p", "We couldn’t read this site’s robots.txt, so crawler access wasn’t checked.", "crawler-note")
     );
     return section;
   }
@@ -150,9 +150,9 @@ function crawlerBlock(crawlers) {
   const search = blocked.filter((bot) => bot.purpose === "search");
   const answers = blocked.filter((bot) => bot.purpose === "answers");
   const note = search.length
-    ? `robots.txt blocks ${search.map((bot) => bot.agent).join(" and ")}, so this page can't appear in that search engine.`
+    ? `robots.txt blocks ${search.map((bot) => bot.agent).join(" and ")}, so this page can’t appear in that search engine.`
     : answers.length
-      ? `robots.txt blocks ${answers.map((bot) => bot.product).join(", ")}, so those AI tools can't quote this page in answers.`
+      ? `robots.txt blocks ${answers.map((bot) => bot.product).join(", ")}, so those AI tools can’t quote this page in answers.`
       : blocked.length
         ? "Only AI training bots are blocked. Search engines and AI answer tools can still read this page."
         : "Every search engine and AI tool we check can read this page.";
@@ -277,8 +277,8 @@ export function renderResult(payload) {
 const BUSY_RETRIES = 4;
 const OFFLINE = {
   code: "NETWORK",
-  title: "We couldn't reach the check service",
-  message: "Your browser couldn't connect to SEO Fix Kit.",
+  title: "We couldn’t reach the check service",
+  message: "Your browser couldn’t connect to SEO Fix Kit.",
   nextStep: "Check your internet connection, then try again.",
   retryable: true
 };
@@ -301,8 +301,8 @@ export function checkFailure(payload = {}, status = 0) {
       (status >= 500
         ? OUR_SIDE.title
         : limited
-          ? "You've reached the limit for free checks"
-          : "We couldn't check that page"),
+          ? "You’ve reached the limit for free checks"
+          : "We couldn’t check that page"),
     message: String(payload.error || "The check failed. Try another public URL."),
     nextStep: payload.nextStep || "",
     retryable

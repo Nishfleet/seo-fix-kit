@@ -95,8 +95,7 @@ test("GET /demo serves the sample report page with sign-up calls to action", asy
   assert.equal((html.match(/<h1[ >]/g) || []).length, 1);
   assert.match(html, /<main class="hero-light demo" id="main">/);
   assert.match(html, /href="https:\/\/seofixkit\.com\/check"[^>]*>Check your own page free/);
-  assert.match(html, /href="https:\/\/seofixkit\.com\/#get-started"[^>]*>Create a free account/);
-  assert.doesNotMatch(html, /href="https:\/\/seofixkit\.com\/beta"[^>]*>Create a free account/);
+  assert.match(html, /href="https:\/\/seofixkit\.com\/beta\?signup=1"[^>]*>Create a free account/);
   assert.match(html, /<script nonce="[^"]+">\(\(\) => \{/);
   assert.doesNotMatch(html, /__SFK_NONCE__/);
   for (const internal of [

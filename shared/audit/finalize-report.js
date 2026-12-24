@@ -32,7 +32,7 @@ export function scoreReport(report, findings, { pages, startUrl, maxPages, extra
 export function finalizeReport(report, findings, context) {
   scoreReport(report, findings, context);
   report.repairPlan = rankRepairPlanBySearchValue(
-    withScoreGains(report.repairPlan, findings, report.score),
+    withScoreGains(report.repairPlan, findings),
     report.searchPerformance
   );
   Object.assign(report, labelPlatformLimits(report));

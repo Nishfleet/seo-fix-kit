@@ -119,6 +119,33 @@ test("a site with two checks says the trend rule in one line, with no empty char
   expect(known, "fixes with a known gain come first").toEqual([...known].sort((a, b) => Number(b) - Number(a)));
 });
 
+test("before a trend line, a site's score card lists each check with its score and change, newest first", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "check-rows");
+  await signIn(page, request, email, { look: "new" });
+  await seedSite(request, email, "rows.example", [{ score: 50 }, { score: 52 }]);
+  await page.goto("/beta/sites/rows.example");
+  const card = page.locator(".nl-site-overview .nl-site-notrend .nl-card");
+  const table = card.getByRole("table", { name: "Score at each check" });
+  await expect(table.locator("thead th")).toHaveText(["Checked", "Score", "Change"]);
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).locator("td").nth(1)).toHaveText("52");
+  await expect(rows.nth(0).locator("td").nth(2)).toHaveText("+2");
+  await expect(rows.nth(1).locator("td").nth(1)).toHaveText("50");
+  await expect(rows.nth(1).locator("td").nth(2)).toHaveText("–");
+  if (isMobile) return;
+  const spread = await card.evaluate((el) => {
+    const inner = el.getBoundingClientRect().width;
+    const tableWidth = el.querySelector(".nl-site-checks").getBoundingClientRect().width;
+    return tableWidth / inner;
+  });
+  expect(spread, "the checks use the card's width, so it is not half blank").toBeGreaterThan(0.8);
+});
+
 test("a first check on Home states the same trend rule as the site page", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "first-rule");
   await signIn(page, request, email, { look: "new" });

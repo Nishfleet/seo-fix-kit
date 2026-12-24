@@ -3,7 +3,9 @@ import test from "node:test";
 import { LIVE_TOOL_LIMITS, runLiveTool } from "../worker/routes/live-tools.js";
 import { validatePublicCheckUrl } from "../worker/routes/public-check.js";
 import { parseJsonBody, z } from "../worker/lib/validation.js";
-import { PUBLIC_URL_MAX_LENGTH, publicUrlError } from "../shared/public-check/url.js";
+import { PRIVATE_URL_MESSAGE, PUBLIC_URL_MAX_LENGTH, publicUrlError } from "../shared/public-check/url.js";
+import { publicAuditUrlStatus } from "../shared/audit-basics.js";
+import { FREE_TOOLS, defaultValues } from "../shared/free-tools/catalog.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const PRIVATE_HOSTS = new Set(["intranet.example"]);
@@ -51,7 +53,7 @@ function harness() {
       db.rows("SELECT outcome, SUM(count) AS n FROM tool_outcomes GROUP BY outcome").map((row) => [row.outcome, row.n])
     );
   const quotaUsed = () => db.rows("SELECT COUNT(*) AS n FROM audit_usage WHERE bucket LIKE 'tools:%'")[0].n;
-  return { call, outcomes, quotaUsed };
+  return { call, outcomes, quotaUsed, db };
 }
 
 const check = (url, tool = "redirect-checker") => ({ url, tool });
@@ -146,7 +148,7 @@ test("the hourly cap answers 429 with when it resets, counting only checks that 
       assert.equal((await call(check(site(index)))).status, 200, `check ${index + 1}`);
     const capped = await call(check(site(0)));
     assert.equal(capped.status, 429);
-    assert.match(capped.body.error, /this hour's free live checks/);
+    assert.match(capped.body.error, /this hour’s free live checks\. Try again in /);
     assert.ok(Date.parse(capped.body.resetAt) > Date.now());
     assert.equal((await call(check(site(0)), "198.51.100.9")).status, 200);
   });
@@ -194,4 +196,66 @@ test("other over-long fields name the limit instead of saying too long or too la
     (await parse({ pageUrl: z.string().max(10) }, { pageUrl: "https://a.example/b" })).error.error,
     "That address is too long. Use a URL of 10 characters or fewer."
   );
+});
+
+test("repeated Example runs never use up the example site's shared live-check quota, while each visitor's own limit still applies", async () => {
+  const { call, db } = harness();
+  const examples = FREE_TOOLS.filter((tool) => tool.live).map((tool) => check(defaultValues(tool).url, tool.slug));
+  assert.equal(examples.length, 6);
+  const page = { headers: { "content-type": "text/html" }, body: "<html><head><title>Example</title></head></html>" };
+  const pages = Object.fromEntries(
+    [...new Set(examples.map((example) => example.url))].flatMap((url) => [
+      [url, page],
+      [new URL("/robots.txt", url).href, { body: "User-agent: *\nAllow: /" }]
+    ])
+  );
+  pages["https://seofixkit.com/about"] = page;
+  await onInternet(pages, async () => {
+    for (let visitor = 0; visitor < LIVE_TOOL_LIMITS.targetDay + 5; visitor += 1) {
+      const example = examples[visitor % examples.length];
+      const answer = await call(example, `198.51.100.${visitor + 1}`);
+      assert.equal(answer.status, 200, `Example run ${visitor + 1} of ${example.tool}`);
+    }
+    assert.equal(
+      db.rows("SELECT COUNT(*) AS n FROM audit_usage WHERE bucket LIKE 'tools:target-%'")[0].n,
+      0,
+      "no per-site bucket was touched by Example runs"
+    );
+    for (let index = 0; index < LIVE_TOOL_LIMITS.targetHour; index += 1)
+      assert.equal((await call(check("https://seofixkit.com/about"), `203.0.113.${index + 1}`)).status, 200);
+    assert.equal(
+      (await call(check("https://seofixkit.com/about"), "203.0.113.99")).status,
+      429,
+      "other pages still count"
+    );
+    assert.equal((await call(examples[0], "203.0.113.99")).status, 200, "Example still runs once that site is capped");
+    for (let index = 0; index < LIVE_TOOL_LIMITS.ipHour; index += 1)
+      assert.equal((await call(examples[1], "192.0.2.50")).status, 200);
+    const capped = await call(examples[1], "192.0.2.50");
+    assert.equal(capped.status, 429, "one visitor's hourly limit still applies to Example");
+    assert.match(capped.body.error, /^You’ve used this hour’s free live checks\. Try again in /);
+  });
+});
+
+test("a private or local address is named as such on the live tools, the page check and in the browser", async () => {
+  const { call, quotaUsed } = harness();
+  for (const address of [
+    "http://localhost/admin",
+    "localhost:8080",
+    "http://127.0.0.1/",
+    "192.168.1.10",
+    "http://[::1]/",
+    "intranet.local"
+  ]) {
+    assert.equal(publicUrlError(address), PRIVATE_URL_MESSAGE, address);
+    assert.deepEqual(validatePublicCheckUrl(address), { ok: false, error: PRIVATE_URL_MESSAGE }, address);
+    const answer = await call(check(address));
+    assert.equal(answer.status, 400, address);
+    assert.equal(answer.body.error, PRIVATE_URL_MESSAGE, address);
+  }
+  assert.equal(PRIVATE_URL_MESSAGE, "Private and local addresses can’t be checked. Enter a public website address.");
+  assert.equal(publicAuditUrlStatus("http://localhost/").error, PRIVATE_URL_MESSAGE);
+  assert.equal(publicUrlError("shop"), "Enter a valid public website URL.");
+  assert.equal(publicUrlError("https://shop.example/"), "");
+  assert.equal(quotaUsed(), 0);
 });

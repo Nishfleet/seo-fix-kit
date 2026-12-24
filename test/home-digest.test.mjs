@@ -140,16 +140,23 @@ test("a first audit has no fixed count and no changes, rather than zeros", () =>
   });
 });
 
-test("each fix keeps the points its report's plan says it is worth", () => {
+test("Home's repair items know the points of every problem, the plan's and the ones it leaves out", () => {
   const digest = buildHomeDigest({
     url: SITE,
-    findings: [],
+    findings: [
+      finding("/", "Missing title on home", "critical"),
+      finding("/", "Images missing alt attributes on home", "warning"),
+      finding("/", "Apple touch icon missing on home", "notice")
+    ],
     repairPlan: [
-      { title: "Add missing titles", scoreGain: 5 },
-      { title: "Compress images", scoreGain: 0 },
-      { title: "Add missing titles", scoreGain: 2 },
-      { title: "Fix broken links", scoreGain: 3 }
+      { title: "Missing title on home", scoreGain: 12 },
+      { title: "Refresh the buying guide" },
+      { title: "Missing title on home", scoreGain: 12 }
     ]
   });
-  assert.deepEqual(digest.gains, { "Add missing titles": 5, "Fix broken links": 3 });
+  assert.deepEqual(digest.gains, {
+    "Missing title on home": 12,
+    "Images missing alt attributes on home": 5,
+    "Apple touch icon missing on home": 1
+  });
 });

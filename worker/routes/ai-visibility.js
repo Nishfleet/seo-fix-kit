@@ -37,7 +37,8 @@ import {
   configuredEngines,
   engineStatus,
   judgeEngine,
-  recentAnswerCosts
+  recentAnswerCosts,
+  engineFailureText
 } from "../lib/ai-answer-engines.js";
 import { registrableDomain } from "../../shared/link-graph.js";
 import { unpackFeatures } from "../../shared/serp-features.js";
@@ -289,6 +290,17 @@ function engineProblem(env, engines) {
   return null;
 }
 
+const siteLimitReached = (plan) =>
+  json(
+    {
+      error: plan.trial
+        ? "The Pro trial tracks 1 site. All 3 open up once your trial ends and Pro renews."
+        : `Your plan tracks up to ${plan.siteLimit} sites. Remove one to add another.`,
+      code: "SITE_LIMIT"
+    },
+    409
+  );
+
 export async function createAiVisibilitySite(request, env) {
   const { access, response } = await signedIn(request, env);
   if (response) return response;
@@ -306,17 +318,7 @@ export async function createAiVisibilitySite(request, env) {
   const count = await env.WAITLIST_DB.prepare(`SELECT COUNT(*) AS n FROM ai_visibility_sites WHERE owner_email = ?`)
     .bind(access.ownerEmail)
     .first();
-  if (Number(count?.n || 0) >= plan.siteLimit) {
-    return json(
-      {
-        error: plan.trial
-          ? "The Pro trial tracks 1 site. All 3 open up once your trial ends and Pro renews."
-          : `Your plan tracks up to ${plan.siteLimit} sites. Remove one to add another.`,
-        code: "SITE_LIMIT"
-      },
-      409
-    );
-  }
+  if (Number(count?.n || 0) >= plan.siteLimit) return siteLimitReached(plan);
 
   const report = await latestReport(env, access, host);
   const benchmarkCompetitors = (report?.competitorBenchmark?.competitors || []).map((entry) => ({
@@ -354,8 +356,9 @@ export async function createAiVisibilitySite(request, env) {
   const inserted = await env.WAITLIST_DB.prepare(
     `INSERT OR IGNORE INTO ai_visibility_sites (id, owner_email, access_mode, target_host, brand_json,
       competitors_json, prompts_json, personas_json, places_json, facts, auto_facts, repeats, engines_json, local_json,
-      status, cadence_days, next_run_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-      'active', ?, ?, ?, ?)`
+      status, cadence_days, next_run_at, created_at, updated_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11,
+      ?12, ?13, ?14, 'active', ?15, ?16, ?17, ?18 WHERE (SELECT COUNT(*) FROM ai_visibility_sites WHERE owner_email =
+      ?2) < ?19`
   )
     .bind(
       id,
@@ -375,10 +378,20 @@ export async function createAiVisibilitySite(request, env) {
       AI_VISIBILITY_CADENCE_DAYS,
       firstRunAt,
       now,
-      now
+      now,
+      plan.siteLimit
     )
     .run();
-  if (!inserted.meta?.changes) return json({ error: `${host} is already tracked.`, code: "ALREADY_TRACKED" }, 409);
+  if (!inserted.meta?.changes) {
+    const tracked = await env.WAITLIST_DB.prepare(
+      `SELECT 1 FROM ai_visibility_sites WHERE owner_email = ? AND target_host = ? LIMIT 1`
+    )
+      .bind(access.ownerEmail, host)
+      .first();
+    return tracked
+      ? json({ error: `${host} is already tracked.`, code: "ALREADY_TRACKED" }, 409)
+      : siteLimitReached(plan);
+  }
   const row = await ownedSite(env, access, id);
   return jsonNoStore({ ok: true, site: await siteView(env, row) }, 201);
 }
@@ -900,7 +913,8 @@ export async function exploreAiVisibility(request, env) {
             : {})
         };
       } catch (caught) {
-        return { engine: engine.key, error: String(caught?.message || "The engine call failed.").slice(0, 200) };
+        console.warn("AI explore answer failed", engine.key, String(caught?.message || "").slice(0, 300));
+        return { engine: engine.key, error: engineFailureText(caught) };
       }
     })
   );

@@ -32,7 +32,7 @@ test.describe("check and tool messages in the preview", () => {
     await field.fill("https://shop.example/");
     await field.press("Enter");
     const card = page.locator("main .result .error-box");
-    await expect(card).toContainText("You've reached the limit for free checks");
+    await expect(card).toContainText("You’ve reached the limit for free checks");
     await expect(card).toContainText(LIMIT.error);
     await expect(page.locator("#url-field-error")).toBeHidden();
     await expect(field).not.toHaveAttribute("aria-invalid", "true");

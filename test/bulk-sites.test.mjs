@@ -101,7 +101,7 @@ test("bulk add validates like a single add, dedupes, and stops at the plan's sit
       ["five.example.com", "over_limit"]
     ]
   );
-  assert.match(body.results[4].reason, /private or local/);
+  assert.match(body.results[4].reason, /Private and local addresses/);
   assert.match(body.results[8].reason, /allows 5 sites/);
   assert.deepEqual(body.summary, { added: 4, existing: 1, duplicate: 1, invalid: 2, overLimit: 1 });
   assert.deepEqual(body.limit, { sites: 5, used: 5, remaining: 0 });

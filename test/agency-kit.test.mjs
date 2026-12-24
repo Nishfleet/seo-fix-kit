@@ -49,9 +49,9 @@ const REPORT = {
     { severity: "warning", title: "Slow largest contentful paint", why: "w", fix: "Shrink the hero image." }
   ],
   repairPlan: [
-    { severity: "critical", title: "Missing title", fix: "Add a title.", scoreGain: 8 },
+    { severity: "critical", title: "Missing title", fix: "Add a title.", scoreGain: 12 },
     { severity: "warning", title: "Missing structured data", fix: "Add JSON-LD.", scoreGain: 5 },
-    { severity: "warning", title: "Slow largest contentful paint", fix: "Shrink the hero image.", scoreGain: 40 }
+    { severity: "warning", title: "Slow largest contentful paint", fix: "Shrink the hero image.", scoreGain: 5 }
   ]
 };
 
@@ -179,7 +179,8 @@ test("templates, widget areas and proposals stay honest", () => {
     pickWidgetProblems(REPORT.repairPlan, ["Speed"]).map((item) => item.title),
     ["Slow largest contentful paint"]
   );
-  assert.equal(projectedScore(62, REPORT.repairPlan), 100);
+  assert.equal(projectedScore(62, REPORT.repairPlan), 84);
+  assert.equal(projectedScore(90, REPORT.repairPlan), 100);
   assert.equal(projectedScore(10, [{ scoreGain: 5 }]), 15);
   const html = proposalHtml({
     proposal: {
@@ -320,12 +321,12 @@ test("a proposal page shows scope and price, and tells the agency once on the cl
   const html = await viewed.text();
   assert.ok(html.includes("Missing structured data"));
   assert.ok(html.includes("Book a call"));
-  assert.ok(html.includes(">75<"), "the score after is the report score plus the listed gains");
+  assert.ok(html.includes(">79<"), "the score after is the report score plus the listed gains");
   const og = html.slice(0, html.indexOf("</head>"));
   assert.match(og, /<meta property="og:type" content="website" \/>/);
   assert.match(og, /<meta property="og:site_name" content="[^"]+" \/>/);
   assert.match(og, /<meta property="og:title" content="SEO repair plan for Client Co" \/>/);
-  assert.match(og, /<meta property="og:description" content="SEO score \d+ → 75 · \$1,200" \/>/);
+  assert.match(og, /<meta property="og:description" content="SEO score \d+ → 79 · \$1,200" \/>/);
   assert.match(og, /<meta name="twitter:card" content="summary" \/>/);
   assert.equal(opened(), 0);
   assert.equal(db.rows(`SELECT first_viewed_at FROM agency_proposals`)[0].first_viewed_at, null);
@@ -822,12 +823,12 @@ test("a proposal counts one problem on several pages once, and its score is the 
     score: 48,
     findings: [
       { severity: "critical", title: "Missing meta description on home", pageUrl: "https://x/" },
-      { severity: "warning", title: "Missing H1 on /pricing", pageUrl: "https://x/pricing" },
+      { severity: "critical", title: "Missing H1 on /pricing", pageUrl: "https://x/pricing" },
       { severity: "critical", title: "Missing meta description on /about", pageUrl: "https://x/about" }
     ],
     repairPlan: [
       { severity: "critical", title: "Missing meta description on home", scoreGain: 16 },
-      { severity: "warning", title: "Missing H1 on /pricing", scoreGain: 12 },
+      { severity: "critical", title: "Missing H1 on /pricing", scoreGain: 12 },
       { severity: "critical", title: "Missing meta description on /about", scoreGain: 16 }
     ]
   };
@@ -857,22 +858,19 @@ test("a proposal and the repair queue keep only fixes on the report's own site",
       {
         severity: "warning",
         title: "Missing H1 on /bikes",
-        pageUrl: "https://www.orbitbikes.example/bikes",
-        scoreGain: 13
+        pageUrl: "https://www.orbitbikes.example/bikes"
       },
       {
         severity: "warning",
         title: "Missing title on /shop",
-        pageUrl: "https://shop.orbitbikes.example/",
-        scoreGain: 4
+        pageUrl: "https://shop.orbitbikes.example/"
       },
       {
         severity: "warning",
         title: "Hero image is lazy-loaded on /guides/oak-shelf-1",
-        pageUrl: "https://fernway-supply.example/guides/oak-shelf-1",
-        scoreGain: 20
+        pageUrl: "https://fernway-supply.example/guides/oak-shelf-1"
       },
-      { severity: "notice", title: "Refresh the buying guide", scoreGain: 0 }
+      { severity: "notice", title: "Refresh the buying guide" }
     ],
     findings: [
       { id: "f1", severity: "warning", title: "Missing H1 on /bikes", pageUrl: "https://www.orbitbikes.example/bikes" },
@@ -893,7 +891,7 @@ test("a proposal and the repair queue keep only fixes on the report's own site",
   assert.equal(items.length, 2);
   assert.equal(items[0].pageUrl, "https://www.orbitbikes.example/bikes");
   assert.equal(proposalScore(report, proposalItems(report, ["Hero image is lazy-loaded on /guides/oak-shelf-1"])), 53);
-  assert.equal(proposalScore(report, items), 53 + 13 + 4);
+  assert.equal(proposalScore(report, items), 53 + 5 + 5);
 
   const stored = [
     ...items,
@@ -909,7 +907,7 @@ test("a proposal and the repair queue keep only fixes on the report's own site",
     scope.items.map((item) => item.title),
     ["Missing H1 on /bikes", "Missing title on /shop"]
   );
-  assert.equal(scope.projectedScore, 70);
+  assert.equal(scope.projectedScore, 63);
   assert.equal(sentProposalScope(stored, null, null, "orbitbikes.example").items.length, 2);
   const html = proposalHtml({
     proposal: {

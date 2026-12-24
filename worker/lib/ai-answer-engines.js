@@ -31,11 +31,54 @@ export const RESPONSE_ENGINES = Object.freeze({ perplexity: "perplexity" });
 export const LLM_RESPONSE_COST_USD = 0.01;
 
 class EngineError extends Error {
-  constructor(message, status = 0) {
+  /** @param {string} message @param {number} [status] @param {{ vendor?: boolean }} [options] vendor marks a message
+   * that carries the provider's own words, which customers never see */
+  constructor(message, status = 0, { vendor = false } = {}) {
     super(message);
     this.name = "EngineError";
     this.status = status;
+    this.vendor = vendor;
   }
+}
+
+export const ENGINE_FAILURE_TEXT = Object.freeze({
+  timeout: "The engine did not answer within 60 seconds.",
+  paused: "This engine is paused on our side. We have been alerted.",
+  busy: "The engine was busy. The next check asks again.",
+  down: "The engine had a problem on its side.",
+  refused: "The engine turned this question away.",
+  failed: "The engine call failed."
+});
+
+/** @param {number} status @returns {string} */
+function failureForStatus(status) {
+  if ([401, 402, 403].includes(status)) return ENGINE_FAILURE_TEXT.paused;
+  if (status === 429) return ENGINE_FAILURE_TEXT.busy;
+  if (status >= 400 && status < 500) return ENGINE_FAILURE_TEXT.refused;
+  return ENGINE_FAILURE_TEXT.down;
+}
+
+/** @param {unknown} caught @returns {string} what a customer may read about a failed answer: our own words, never the
+ * provider's, which can name our vendor account, quota or key */
+export function engineFailureText(caught) {
+  const error = /** @type {any} */ (caught);
+  if (error?.name === "TimeoutError" || error?.name === "AbortError") return ENGINE_FAILURE_TEXT.timeout;
+  if (error instanceof EngineError) {
+    if (error.vendor) return failureForStatus(Number(error.status) || 0);
+    return cleanText(error.message, 200) || ENGINE_FAILURE_TEXT.failed;
+  }
+  if (error?.name === "AiBudgetError") return cleanText(error.message, 200) || ENGINE_FAILURE_TEXT.failed;
+  return ENGINE_FAILURE_TEXT.failed;
+}
+
+/** @param {unknown} text @returns {string} a stored answer error, with provider wording from before it was kept out
+ * replaced by our own */
+export function storedEngineFailure(text) {
+  const value = String(text || "");
+  const status = /^HTTP (\d{3})\b/.exec(value);
+  if (status) return failureForStatus(Number(status[1]));
+  if (/^Answer scraper returned\b/.test(value)) return ENGINE_FAILURE_TEXT.down;
+  return value;
 }
 
 async function postJson(fetcher, url, headers, body) {
@@ -48,7 +91,7 @@ async function postJson(fetcher, url, headers, body) {
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload) {
     const detail = cleanText(payload?.error?.message || payload?.status_message || "", 160);
-    throw new EngineError(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`, response.status);
+    throw new EngineError(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`, response.status, { vendor: true });
   }
   return payload;
 }
@@ -186,7 +229,8 @@ function scraperFailure(task, response) {
       `Answer scraper returned ${task?.status_code || response?.status || "no reply"} ${task?.status_message || ""}`,
       160
     ),
-    response?.status || 0
+    response?.status || 0,
+    { vendor: true }
   );
 }
 
@@ -297,8 +341,11 @@ export async function collectAnswerTask(env, key, id, fetcher = safeFetch) {
   const payload = response?.ok ? await response.json().catch(() => null) : null;
   const code = Number(payload?.tasks?.[0]?.status_code);
   if (!payload || SCRAPER_PENDING.has(code)) return { status: "posted" };
-  if (code !== 20000)
-    return { status: "failed", unbilled: true, error: scraperFailure(payload.tasks?.[0], response).message };
+  if (code !== 20000) {
+    const failure = scraperFailure(payload.tasks?.[0], response);
+    console.warn("AI answer task failed", key, failure.message);
+    return { status: "failed", unbilled: true, error: engineFailureText(failure) };
+  }
   const answer = parseLlmScraper(payload);
   return answer.text ? { status: "done", answer } : { status: "failed", error: "The answer came back empty." };
 }
@@ -317,7 +364,9 @@ function parseAnthropic(payload) {
 
 function parsePerplexity(payload) {
   if (payload?.status && payload.status !== "completed") {
-    throw new EngineError(String(payload?.error?.message || `Perplexity run ${payload.status}.`));
+    throw new EngineError(String(payload?.error?.message || `Perplexity run ${payload.status}.`), 502, {
+      vendor: true
+    });
   }
   const output = Array.isArray(payload?.output) ? payload.output : [];
   const text = output
@@ -583,7 +632,7 @@ ENGINES.brave = {
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
     const payload = await response.json().catch(() => null);
-    if (!response.ok || !payload) throw new EngineError(`HTTP ${response.status}`, response.status);
+    if (!response.ok || !payload) throw new EngineError(`HTTP ${response.status}`, response.status, { vendor: true });
     return parseBrave(payload);
   }
 };
@@ -808,4 +857,27 @@ export function askEngine(env, engine, prompt, fetcher = safeFetch, context = {}
   if (!definition) return Promise.reject(new EngineError(`Unknown engine ${engine.key}`));
   const billing = { allowance: context.allowance || null, charged: Boolean(context.charged) };
   return definition.ask(env, engine.model, prompt, meteredAiFetch(env, "ai-visibility", fetcher, billing), context);
+}
+
+const ENGINE_ALERT_MIN_FAILED = 5;
+const ENGINE_ALERT_SHARE = 0.25;
+
+/** @param {{ WAITLIST_DB: any }} env @param {number} [now] @returns {Promise<{ key: string, line: string }[]>} one
+ * ops alert per engine whose answers failed on the provider's side for at least a quarter of the last day's questions */
+export async function aiEngineErrorAlerts(env, now = Date.now()) {
+  const vendorTexts = Object.values(ENGINE_FAILURE_TEXT);
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT provider, COUNT(*) AS asked, SUM(CASE WHEN error IN (${vendorTexts.map(() => "?").join(", ")}) OR error
+      LIKE 'HTTP %' OR error LIKE 'Answer scraper returned%' THEN 1 ELSE 0 END) AS failed FROM ai_visibility_samples
+      WHERE created_at >= ? GROUP BY provider`
+  )
+    .bind(...vendorTexts, new Date(now - 24 * 60 * 60 * 1000).toISOString())
+    .all();
+  return (rows.results || [])
+    .map((row) => ({ engine: String(row.provider), asked: Number(row.asked) || 0, failed: Number(row.failed) || 0 }))
+    .filter((row) => row.failed >= ENGINE_ALERT_MIN_FAILED && row.failed >= row.asked * ENGINE_ALERT_SHARE)
+    .map((row) => ({
+      key: `ai-engine-errors:${row.engine}`,
+      line: `AI visibility engine ${row.engine}: ${row.failed} of ${row.asked} answers failed on the provider's side in the last 24 hours. Check its key, credit and status page.`
+    }));
 }
