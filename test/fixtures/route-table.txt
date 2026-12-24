@@ -660,6 +660,7 @@ POST /admin/account-deletions <- /* > /* > /* > /* > /* > /* > /* > /* > /* > PO
 POST /admin/agency-outreach <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/agency-outreach
 POST /admin/ai-visibility/compare-models <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/ai-visibility/compare-models
 POST /admin/beta-session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/beta-session
+POST /admin/data-feature-check <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/data-feature-check
 POST /admin/data-requests/erase <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/data-requests/erase
 POST /admin/discount-requests/:id/approve <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/discount-requests/:id/approve
 POST /admin/discount-requests/:id/decline <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/discount-requests/:id/decline
