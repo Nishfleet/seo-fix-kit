@@ -15,6 +15,7 @@ const BUILT_ASSETS = new Set([
   ...[...viteConfig.matchAll(/"([\w-]+\.js)": "(?:shared|src)\//g)].map(([, name]) => `/${name}`)
 ]);
 const SPA_ROUTES = new Set(["/", "/beta"]);
+const LINKED_ONLY_WITH_REPORT_DOMAINS = new Set(["/docs/report-domains"]);
 
 const meta = (html, attribute, name) =>
   html.match(new RegExp(`<meta\\s+${attribute}="${name}"\\s+content="([^"]*)"`))?.[1] ?? null;
@@ -99,6 +100,34 @@ test("every internal link on a sitemap page resolves", async () => {
     const { status } = await renderPublic(target);
     assert.ok(status < 400, `${from} links to ${target}, which answers ${status}`);
   }
+});
+
+test("every sitemap page is linked from at least one other page, so none is an orphan", async () => {
+  const anchors = (html) =>
+    [...html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)]
+      .map(([, raw]) => raw.replace(/&amp;/g, "&").replace(ORIGIN, ""))
+      .filter((href) => href.startsWith("/") && !href.startsWith("//"))
+      .map((href) => href.split("#")[0].split("?")[0] || "/");
+  const crawled = new Map([...pages].map(([path, { html }]) => [path, html]));
+  crawled.set("/", homepage);
+  for (const html of [...crawled.values()]) {
+    for (const target of anchors(html)) {
+      if (crawled.has(target) || SPA_ROUTES.has(target) || /\.\w+$/.test(target)) continue;
+      const page = await renderPublic(target);
+      crawled.set(target, page.status === 200 ? page.html : "");
+    }
+  }
+  const inbound = new Map([...pages.keys()].map((path) => [path, 0]));
+  for (const [from, html] of crawled) {
+    for (const target of anchors(html))
+      if (target !== from && inbound.has(target)) inbound.set(target, inbound.get(target) + 1);
+  }
+  assert.deepEqual(
+    [...inbound]
+      .filter(([path, count]) => count === 0 && !LINKED_ONLY_WITH_REPORT_DOMAINS.has(path))
+      .map(([path]) => path),
+    []
+  );
 });
 
 test("every public page is served with security headers", () => {

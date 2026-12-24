@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { CHANGELOG } from "../shared/acquisition-pages.js";
 import { SITE_FOOTER } from "../shared/site-nav.js";
-import { ROOT_PUBLIC_PATHS } from "../shared/root-sitemap.js";
+import { ROOT_PUBLIC_PATHS, ROOT_UNDATED_PATHS } from "../shared/root-sitemap.js";
 import { statusPage } from "../worker/routes/status.js";
 import { ORIGIN, renderPublic, renderSitemapPages, visibleText } from "./support/public-site.mjs";
 
@@ -93,8 +93,11 @@ test("the referrals article stays reachable but unlisted until referrals open", 
 
 test("the footer keeps to core pages, and pages it no longer lists are linked from elsewhere", async () => {
   const footer = SITE_FOOTER.flatMap((column) => column.links.map((link) => link.href));
-  assert.ok(footer.length <= 25, `${footer.length} footer links`);
-  for (const href of footer) assert.ok(ROOT_PUBLIC_PATHS.includes(href) || href === "/status", href);
+  assert.ok(footer.length <= 32, `${footer.length} footer links`);
+  assert.equal(new Set(footer).size, footer.length);
+  for (const href of footer) assert.ok(ROOT_PUBLIC_PATHS.includes(href) || ROOT_UNDATED_PATHS.includes(href), href);
+  for (const href of ["/roadmap", "/press", "/glossary", "/templates", "/ai-prompts", "/seo-myths"])
+    assert.ok(footer.includes(href), `${href} is in the footer`);
 
   const pages = await renderSitemapPages();
   const linkedOutsideFooter = new Set();
@@ -107,11 +110,7 @@ test("the footer keeps to core pages, and pages it no longer lists are linked fr
     "/tools/meta-tags",
     "/tools/schema",
     "/tools/robots-txt",
-    "/tools/serp-preview",
-    "/templates",
-    "/glossary",
-    "/roadmap",
-    "/press"
+    "/tools/serp-preview"
   ];
   for (const path of dropped) {
     assert.ok(!footer.includes(path));

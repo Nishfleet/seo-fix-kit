@@ -1639,7 +1639,7 @@ test.describe("new public look", () => {
     await expect(page.locator("html")).toHaveAttribute("data-boot", "new");
     const hidden = await page
       .locator("#root > .landing")
-      .evaluateAll((nodes) => nodes.every((node) => getComputedStyle(node).visibility === "hidden"));
+      .evaluateAll((nodes) => nodes.every((node) => !node.checkVisibility({ visibilityProperty: true })));
     expect(hidden).toBe(true);
     release();
     await expect(page.locator(".nh")).toBeVisible();
@@ -1835,7 +1835,7 @@ test.describe("new public look", () => {
   test("focusing the sticky header doesn't scroll the page", async ({ page }) => {
     for (const path of ["/pricing?look=new", "/?look=new"]) {
       await page.goto(path);
-      await page.waitForFunction(() => document.querySelector(".site-header a"));
+      await page.waitForFunction(() => document.querySelector(".site-header a")?.checkVisibility());
       await page.evaluate(() => window.scrollTo(0, 1200));
       await page.evaluate(() => document.querySelector(".site-header a").focus());
       expect(await page.evaluate(() => window.scrollY), path).toBeGreaterThan(1100);
