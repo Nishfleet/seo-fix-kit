@@ -1179,6 +1179,7 @@ export async function saveGoogleConnection(env, ownerEmail, { refreshToken, scop
       .bind(ownerEmail)
       .run();
   }
+  await sealingKeyMatches(env);
   await env.WAITLIST_DB.prepare(
     `INSERT INTO google_connections (owner_email, google_email, scopes, refresh_token_enc, status, last_error,
       created_at, updated_at) VALUES (?, ?, ?, ?, 'active', NULL, ?, ?) ON CONFLICT(owner_email) DO UPDATE SET
@@ -1198,6 +1199,42 @@ async function markNeedsReconnect(env, ownerEmail, message) {
     .run();
 }
 
+const CANARY_NAME = "google-token-key";
+const CANARY_CONTEXT = "sealing-canary";
+const CANARY_TEXT = "seo-fix-kit sealing canary";
+
+export async function sealingKeyMatches(env) {
+  const row = await env.WAITLIST_DB.prepare(`SELECT sealed FROM sealing_canaries WHERE name = ?`)
+    .bind(CANARY_NAME)
+    .first()
+    .catch(() => null);
+  if (row) return (await openSecret(env, row.sealed, CANARY_CONTEXT)) === CANARY_TEXT;
+  await env.WAITLIST_DB.prepare(`INSERT OR IGNORE INTO sealing_canaries (name, sealed, created_at) VALUES (?, ?, ?)`)
+    .bind(CANARY_NAME, await sealSecret(env, CANARY_TEXT, CANARY_CONTEXT), new Date().toISOString())
+    .run()
+    .catch(() => {});
+  return true;
+}
+
+async function recordTokenOutcome(env, outcome) {
+  await env.WAITLIST_DB.prepare(
+    `INSERT INTO google_token_outcomes (day, outcome, count) VALUES (?, ?, 1)
+      ON CONFLICT (day, outcome) DO UPDATE SET count = count + 1`
+  )
+    .bind(new Date().toISOString().slice(0, 10), outcome)
+    .run()
+    .catch(() => {});
+}
+
+export async function googleTokenOutcomes(env, day = new Date().toISOString().slice(0, 10)) {
+  const { results = [] } = await env.WAITLIST_DB.prepare(
+    `SELECT outcome, count FROM google_token_outcomes WHERE day = ?`
+  )
+    .bind(day)
+    .all();
+  return Object.fromEntries(results.map((row) => [row.outcome, Number(row.count || 0)]));
+}
+
 export async function accessTokenFor(env, connection) {
   if (connection.status && connection.status !== "active") {
     throw new GoogleApiError("Reconnect Google to keep pulling Search Console and GA4 data.", {
@@ -1212,10 +1249,21 @@ export async function accessTokenFor(env, connection) {
       await env.WAITLIST_DB.prepare(`UPDATE google_connections SET last_used_at = ? WHERE owner_email = ?`)
         .bind(new Date().toISOString(), connection.owner_email)
         .run();
+      await recordTokenOutcome(env, "ok");
+      await sealingKeyMatches(env);
       return String(payload.access_token || "");
     } catch (error) {
-      if (!(error instanceof GoogleApiError && error.code === "invalid_grant")) throw error;
+      const code = error instanceof GoogleApiError ? error.code : "";
+      await recordTokenOutcome(env, ["invalid_grant", "invalid_client"].includes(code) ? code : "network");
+      if (code !== "invalid_grant") throw error;
       reason = "Google access was revoked or expired. Reconnect.";
+    }
+  } else {
+    await recordTokenOutcome(env, "unreadable");
+    if (!(await sealingKeyMatches(env))) {
+      throw new GoogleApiError("Google data is unavailable for a moment. Try again later.", {
+        code: "sealing_key_changed"
+      });
     }
   }
   await markNeedsReconnect(env, connection.owner_email, reason);
