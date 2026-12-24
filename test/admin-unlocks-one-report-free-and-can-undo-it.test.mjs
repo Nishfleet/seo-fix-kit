@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import { hasActiveReportGrant } from "../worker/lib/paid-features.js";
+import { saveAuditReportWithContext } from "../worker/lib/report-data.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const AGENCY = "agency@example.com";
@@ -205,4 +206,47 @@ test("a grant also unlocks the agency's reruns of that site for 60 days, and und
   assert.equal(await fixKit("client-new-report"), false);
   assert.equal(await fixKit("client-rerun-day-10"), false);
   assert.equal(await fixKit("client-rerun-day-59"), false);
+});
+
+test("a rerun saved while a free unlock covers it is kept like the original, and undo gives it the usual expiry", async () => {
+  const { call, db } = world();
+  const { grant } = await (
+    await call("/admin/report-grants", { method: "POST", admin: true, body: { email: AGENCY, site: "client.example" } })
+  ).json();
+  const env = { WAITLIST_DB: db };
+  const access = { ownerEmail: AGENCY, sessionHash: "s", accessMode: "self-serve" };
+  const rerun = (url) =>
+    saveAuditReportWithContext(
+      { url, origin: new URL(url).origin, score: 90, summary: {}, findings: [], pages: [] },
+      env,
+      access,
+      "https://seofixkit.com"
+    );
+  const expiryOf = (id) => db.rows("SELECT expires_at FROM audit_reports WHERE id = ?", id)[0].expires_at;
+
+  const covered = await rerun("https://www.client.example/");
+  assert.equal(expiryOf(covered.id), null, "the rerun is kept for good, like the unlocked original");
+  assert.equal(covered.retention.expiresAt, "", "the saved rerun says it is kept");
+  const shown = await (await call(`/api/reports/${covered.id}`)).json();
+  assert.deepEqual(
+    [shown.retention.expiresAt, shown.retention.preserved],
+    ["", true],
+    'the report page shows no "Kept until" date'
+  );
+
+  const otherSite = await rerun("https://other.example/");
+  assert.ok(expiryOf(otherSite.id), "a report of another site keeps its normal expiry");
+
+  assert.equal((await call(`/admin/report-grants/${grant.id}`, { method: "DELETE", admin: true })).status, 200);
+  const restored = expiryOf(covered.id);
+  assert.ok(restored, "undo gives the rerun an expiry again");
+  const days = (Date.parse(restored) - Date.now()) / DAY;
+  assert.ok(days > 29 && days <= 30, `the rerun expires 30 days after it was made (${days.toFixed(2)})`);
+  assert.equal(
+    expiryOf("client-new-report"),
+    grant && db.rows("SELECT previous_expires_at FROM report_grants")[0].previous_expires_at
+  );
+
+  const afterUndo = await rerun("https://client.example/");
+  assert.ok(expiryOf(afterUndo.id), "a rerun after the undo keeps its normal expiry");
 });
