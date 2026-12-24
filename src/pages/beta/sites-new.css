@@ -3,6 +3,40 @@
   margin-top: 32px;
 }
 
+/* A site's overview: the score card and Fix next (side by side with a trend line, stacked full width before one),
+   then the page map across the full content width. */
+:root[data-look="new"] .nl-site-overview {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-site-stack {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* The page map's stand-in while its code loads: the map's own heading, key and labels, and one pale block per
+   section, as tall as its squares will be. */
+:root[data-look="new"] .nl-map-placeholder .crawl-map-squares {
+  cursor: default;
+}
+
+:root[data-look="new"] .nl-map-ghost {
+  animation: nl-pulse 1.4s ease-in-out infinite;
+  background: var(--surface-strong);
+  border-radius: 3px;
+  display: block;
+  flex: 1 0 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="new"] .nl-map-ghost {
+    animation: none;
+  }
+}
+
 :root[data-look="new"] .nl-site-overview .crawl-map {
   margin-top: 0;
 }
@@ -382,6 +416,30 @@
   width: 32%;
 }
 
+/* Mid widths (up to about 1280px, where the content is under about 960px): the site name takes the free width.
+   Score, Change and To fix narrow to their figures, the sparkline shortens and Weekly check gives up width first, so
+   an ordinary host ("fernway-supply.example") stays whole. Below 1000px the Trend column goes; the phone layout
+   (860px) hides Weekly check too. */
+@media (max-width: 1280px) {
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-num {
+    width: 76px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-trend {
+    width: 88px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-check {
+    width: 164px;
+  }
+}
+
+@media (max-width: 1000px) {
+  :root[data-look="new"] .nl-sites-table .nl-sites-trend {
+    display: none;
+  }
+}
+
 :root[data-look="new"] .nl-sites-name {
   max-width: 0;
   overflow: hidden;
@@ -642,7 +700,7 @@
 }
 
 /* A site with fewer than three checks: no empty chart box. The score card keeps to its figures and one line saying
-   when the trend line starts, and the page map moves up under it (the flow columns' next section). */
+   when the trend line starts, and it and Fix next stack full width (no hole beside the short card). */
 
 :root[data-look="new"] .nl-site-notrend .nl-trend-wait {
   margin: 16px 0 0;

@@ -100,7 +100,7 @@ test("a site with two checks says the trend rule in one line, with no empty char
   );
 
   await page.goto("/beta/sites/pair.example");
-  const card = page.locator(".nl-site-overview .nl-cols-main .nl-card");
+  const card = page.locator(".nl-site-overview .nl-site-notrend .nl-card");
   await expect(card.locator(".nl-trend-wait")).toHaveText(
     "Two checks so far. The trend line shows from the third check."
   );
