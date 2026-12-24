@@ -24,6 +24,10 @@ async function busyReport(page, request, testInfo, label) {
   return id;
 }
 
+/** @param {import("@playwright/test").Page} page */
+const reportCrumb = (page) =>
+  page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "orbitbikes.example" });
+
 /** @param {import("@playwright/test").Page} page @param {string} item */
 async function openView(page, item) {
   await page.locator(".report-header").getByLabel("More actions").click();
@@ -53,7 +57,7 @@ for (const [item, heading] of [
   ["Insights", "Insights"],
   ["Share and white-label", "Share and white-label"]
 ]) {
-  test(`${item} opens as its own page in the new look: no report summary or tab line above it, and Back returns`, async ({
+  test(`${item} opens as its own page in the new look: no report summary or tab line above it, and the breadcrumb naming the report is the one way back`, async ({
     page,
     request
   }, testInfo) => {
@@ -63,12 +67,15 @@ for (const [item, heading] of [
     await expect(title).toBeVisible();
     await expect(page.locator(".rnl-bands .nl-map-key")).toHaveCount(0);
     await expect(page.getByRole("tablist", { name: "Report sections" })).toBeHidden();
-    await expect(page.getByRole("button", { name: "Back to report" })).toHaveCount(1);
+    const crumbs = page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link");
+    await expect(crumbs).toHaveText(["Reports", "orbitbikes.example"]);
+    await expect(page.getByRole("button", { name: "Back to report" })).toHaveCount(0);
     const box = await title.boundingBox();
     expect(box.y + (await page.evaluate(() => window.scrollY))).toBeLessThan(450);
-    await page.getByRole("button", { name: "Back to report" }).click();
+    await reportCrumb(page).click();
     await expect(page.locator(".rnl-bands .nl-map-key")).toBeVisible();
     await expect(page.getByRole("tab", { name: /To fix/, selected: true })).toBeVisible();
+    await expect(crumbs).toHaveText(["Reports"]);
   });
 }
 
@@ -104,7 +111,7 @@ test("Share and Insights fields share one width, and Post stack stacks its field
   expect(draftBox.y).toBeGreaterThan(subredditBox.y);
   const insightsWidth = Math.round(keywordBox.width);
   expect(insightsWidth).toBeLessThanOrEqual(640);
-  await page.getByRole("button", { name: "Back to report" }).click();
+  await reportCrumb(page).click();
   await openView(page, "Share and white-label");
   const clientName = page.locator("#report-panel-share").getByLabel("Client name");
   await expect(clientName).toBeVisible();
@@ -135,7 +142,7 @@ test("Back from a report sub-view returns to the report, and its own Back link d
     const back = window.history.back.bind(window.history);
     window.history.back = () => window.setTimeout(back, 150);
   });
-  await page.getByRole("button", { name: "Back to report" }).click();
+  await reportCrumb(page).click();
   await expect(page).toHaveURL(new RegExp(`/beta/reports/${id}\\?look=new$`));
   await expect(toFix).toBeFocused();
   await page.goForward();

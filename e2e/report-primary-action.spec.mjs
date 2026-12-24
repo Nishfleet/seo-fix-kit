@@ -47,11 +47,7 @@ test("a report with the Fix Pack bought shows one primary button in each view, n
   await openView(page, "Repair board");
   await expect(page.locator(".team-repair-panel .issue-board-title").first()).toBeVisible();
   await expect.poll(() => primaries(page, green)).toEqual(["Download fix files"]);
-  await page
-    .getByRole("link", { name: /Back to report/ })
-    .or(page.getByRole("button", { name: /Back to report/ }))
-    .first()
-    .click();
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link").last().click();
   await openView(page, "Share and white-label");
   await expect(page.getByRole("button", { name: "Create link" })).toBeVisible();
   await expect.poll(() => primaries(page, green)).toEqual(["Create link"]);
