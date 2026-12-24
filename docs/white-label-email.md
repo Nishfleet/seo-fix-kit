@@ -12,7 +12,7 @@ Settings live in Clients > Settings (`GET/PUT /api/agency/sender`, `POST /api/ag
 | Replies go to | Always applied as `Reply-To`. If empty, scheduled client reports reply to the agency's login email, and portal emails use `SEOFIXKIT_REPLY_TO`. |
 | Send from your domain | Optional. Used as the From address only when **both** checks pass: (1) the agency added the TXT record `_seofixkit-sender.<domain>` with the value shown in Settings, and pressed Check DNS, and (2) the owner lists the domain in `SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS`. Otherwise mail goes from the address in `SEOFIXKIT_EMAIL_FROM` with the agency's display name. |
 
-If the agency changes the address to a different domain, the domain must be verified again. The resolution logic is `resolveSender` in `shared/agency-kit.js`, and it is tested in `test/agency-round2.test.mjs`.
+If the agency changes the address to a different domain, the domain must be verified again. The resolution logic is `resolveSender` in `shared/agency-kit.js`, and it is tested in `test/agency-email-sender.test.mjs`.
 
 ## Cloudflare constraints (checked 2026-12-05)
 

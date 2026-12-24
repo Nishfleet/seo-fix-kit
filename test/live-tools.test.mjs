@@ -4,6 +4,7 @@ import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import { LIVE_TOOL_SLUGS } from "../shared/free-tools/live-slugs.js";
 import { renderOutput } from "../shared/free-tools/render.js";
 import { isBotWall, wallFingerprint } from "../shared/bot-walls.js";
+import { aiCrawlerCheck } from "../shared/free-tools/live.js";
 import { inspectUrl, readPage } from "../worker/routes/live-tools.js";
 
 const PAGE = `<!doctype html><html><head><title>Shoes</title>
@@ -367,4 +368,48 @@ test("an over-quota live check is refused before any DNS lookup or fetch", async
     globalThis.fetch = original;
   }
   assert.deepEqual(fetched, []);
+});
+
+test("behind a Cloudflare wall the AI crawler checker still shows each bot's result and the robots.txt rules", async () => {
+  const challenge =
+    '<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></body></html>';
+  const fetcher = async (input, init = {}) => {
+    const url = String(input?.url || input);
+    if (url.startsWith("https://cloudflare-dns.com/"))
+      return Response.json({ Answer: [{ type: 1, data: "93.184.216.34" }] });
+    if (url.endsWith("/robots.txt"))
+      return new Response("User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nAllow: /\n", { status: 200 });
+    const agent = new Headers(init.headers || {}).get("user-agent") || "";
+    if (/PerplexityBot/.test(agent))
+      return new Response("<!doctype html><html><head><title>Shop</title></head><body><h1>Shop</h1></body></html>", {
+        status: 200,
+        headers: { "content-type": "text/html" }
+      });
+    return new Response(challenge, {
+      status: 403,
+      headers: { "content-type": "text/html", "cf-mitigated": "challenge", server: "cloudflare" }
+    });
+  };
+  const data = await inspectUrl({}, "https://shop.example/", "ai-crawler-checker", fetcher);
+  assert.equal(data.botWall, true);
+  assert.match(data.robotsTxt, /GPTBot/);
+  assert.match(data.aiFirewall["OAI-SearchBot"], /the same bot check as browsers/);
+  assert.match(data.aiFirewall.PerplexityBot, /let in/);
+  const shown = aiCrawlerCheck({}, null, data);
+  assert.equal(shown.notes[0].href, data.wallHref, "the wall note and its help link come first");
+  assert.match(shown.notes[0].text, /bot check answered, not the page/);
+  const rows = Object.fromEntries(shown.preview.details.map((row) => [row.label.split(" ")[0], row.value]));
+  assert.match(rows["OAI-SearchBot"], /^Allowed\. Firewall: the same bot check as browsers/);
+  assert.match(rows.PerplexityBot, /^Allowed\. Firewall: let in/);
+  assert.match(rows.GPTBot, /^Blocked by Disallow: \//);
+  assert.ok(
+    !shown.notes.some((note) => /raw HTML has only/.test(note.text)),
+    "the wall page's word count is not the page's"
+  );
+  assert.equal(shown.preview.ok, false);
+  assert.equal(shown.preview.headline, "A bot check answers, not the page");
+  assert.doesNotMatch(JSON.stringify(shown), /turns away/, "the same wall for everyone is not an AI-only block");
+
+  const plainError = aiCrawlerCheck({}, null, { botWall: true, wallText: "A bot check answered", wallHref: "/bot#x" });
+  assert.equal(plainError.preview, null, "an older answer without bot results still shows only the wall");
 });
