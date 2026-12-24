@@ -5,6 +5,7 @@ const SNIPPET_KEYS = new Set(["title", "description", "og:title", "og:descriptio
 const CHANGE = 0.1;
 const MIN_IMPRESSIONS = 100;
 const MIN_CLICKS = 20;
+const EARLY_DAYS = 21;
 
 /** @description The one result each kind of fix should move, written before the fix goes live so the 28 days after
  * are judged against a stated test, not read after the fact. Indexing fixes are judged on impressions, title and
@@ -31,8 +32,15 @@ export function workedIfFor(keys = []) {
 const rate = (totals) => (totals.impressions ? totals.clicks / totals.impressions : 0);
 
 /** @param {{ metric: string }} test @param {{ status: string, before?: any, after?: any }} row
- * @returns {"met" | "not_met" | "too_little_data" | "waiting"} */
+ * @returns {"met" | "not_met" | "early_met" | "early_not_met" | "too_little_data" | "waiting"} */
 export function workedIfResult(test, row) {
+  const result = judged(test, row);
+  if ((result === "met" || result === "not_met") && Number(row.daysAfter) < EARLY_DAYS) return `early_${result}`;
+  return result;
+}
+
+/** @param {{ metric: string }} test @param {{ status: string, before?: any, after?: any }} row */
+function judged(test, row) {
   if (row.status !== "measured" || !row.before || !row.after) return "waiting";
   const { before, after } = row;
   if (test.metric === "clicks") {

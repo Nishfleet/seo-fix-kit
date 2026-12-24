@@ -40,6 +40,18 @@ test("a title fix is judged on click rate over the 28 days before and after", ()
   assert.equal(workedIfResult(workedIfFor(["robots"]), row), "not_met");
 });
 
+test("under 21 days of data is labelled early", () => {
+  const row = {
+    status: "measured",
+    daysAfter: 14,
+    before: { clicks: 20, impressions: 500 },
+    after: { clicks: 40, impressions: 500 }
+  };
+  assert.equal(workedIfResult({ metric: "clicks" }, row), "early_met");
+  assert.equal(workedIfResult({ metric: "impressions" }, row), "early_not_met");
+  assert.equal(workedIfResult({ metric: "clicks" }, { ...row, daysAfter: 21 }), "met");
+});
+
 test("too little data or a fix still measuring is never called a success", () => {
   const thin = { status: "measured", before: { clicks: 1, impressions: 10 }, after: { clicks: 5, impressions: 40 } };
   assert.equal(workedIfResult({ metric: "ctr" }, thin), "too_little_data");

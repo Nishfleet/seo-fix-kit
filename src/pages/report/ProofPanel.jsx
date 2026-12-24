@@ -21,6 +21,8 @@ function workedIfLine(test) {
   const metric = WORKED_IF_METRIC[test.metric] || "clicks";
   if (test.result === "met") return `Worked: ${metric} up by at least 10%.`;
   if (test.result === "not_met") return `Didn’t work yet: ${metric} not up by 10%.`;
+  if (test.result === "early_met") return `Early sign it worked: ${metric} up, but under 21 days of data.`;
+  if (test.result === "early_not_met") return `Too early to say: ${metric} not up yet, under 21 days of data.`;
   if (test.result === "too_little_data") return `Too little search data to judge ${metric} yet.`;
   return "";
 }
