@@ -14,6 +14,59 @@ export const apiKeyMonthlyLimit = (value) => {
 
 export const apiRateLimits = new WeakMap();
 
+/** @description Requests the MCP server makes to /v1 on behalf of one tool call. The outer /mcp request was already counted against the per-minute limit, so these are not counted again. A header can't add a request here. */
+export const mcpInnerRequests = new WeakSet();
+
+export const API_KEY_PER_MINUTE_DEFAULT = 300;
+
+/** @param {{ API_KEY_PER_MINUTE?: string | number }} [env] */
+export const apiKeyPerMinute = (env) => {
+  const value = Math.floor(Number(env?.API_KEY_PER_MINUTE));
+  return value > 0 ? value : API_KEY_PER_MINUTE_DEFAULT;
+};
+
+export const apiKeyMinuteBucket = (tokenId, now = new Date()) =>
+  `api-key-minute:${tokenId}:${now.toISOString().slice(0, 16)}`;
+
+/** @param {any} env @param {{ id: string }} row @param {Date} [now] @returns {Promise<{ ok: true } | { ok: false, limit: number, retryAfter: number, error: string }>} */
+export async function spendApiKeyMinute(env, row, now = new Date()) {
+  const limit = apiKeyPerMinute(env);
+  const minute = now.toISOString().slice(0, 16);
+  const counted = await env.WAITLIST_DB.prepare(
+    `INSERT INTO audit_usage (bucket, count, window_start, updated_at) VALUES (?, 1, ?, ?) ON CONFLICT(bucket) DO
+      UPDATE SET count = audit_usage.count + 1, updated_at = excluded.updated_at WHERE audit_usage.count < ?
+      RETURNING count`
+  )
+    .bind(apiKeyMinuteBucket(row.id, now), minute, now.toISOString(), limit)
+    .first()
+    .then(
+      (result) => ({ result }),
+      () => null
+    );
+  if (!counted || counted.result) return { ok: true };
+  const retryAfter = Math.max(1, 60 - now.getUTCSeconds());
+  return {
+    ok: false,
+    limit,
+    retryAfter,
+    error: `This API key sent more than ${limit} requests in one minute. Wait ${retryAfter} seconds and try again, and space out requests from loops and agents.`
+  };
+}
+
+/** @description Statuses that mean the request was refused for its input before any work was done, so its unit is given back. */
+const REFUNDED_STATUSES = new Set([400, 404, 405, 413, 415, 422]);
+
+export const unitRefundedFor = (status) => REFUNDED_STATUSES.has(Number(status));
+
+/** @param {any} env @param {{ tokenId?: string, month?: string }} spent */
+export async function refundApiKeyUnit(env, spent) {
+  if (!spent?.tokenId || !spent.month) return;
+  await env.WAITLIST_DB.prepare(`UPDATE audit_usage SET count = count - 1 WHERE bucket = ? AND count > 0`)
+    .bind(apiKeyUsageBucket(spent.tokenId, spent.month))
+    .run()
+    .catch(() => {});
+}
+
 export async function spendApiKeyUnit(env, row, now = new Date()) {
   const limit = apiKeyMonthlyLimit(row?.monthly_limit);
   const resetAt = apiKeyMonthResetAt(now);
@@ -28,7 +81,7 @@ export async function spendApiKeyUnit(env, row, now = new Date()) {
     .catch(() => null);
   const used = Number(counted?.count);
   if (!Number.isFinite(used)) {
-    if (!limit) return { ok: true, limit: null, used: null, resetAt };
+    if (!limit) return { ok: true, limit: null, used: null, resetAt, tokenId: row.id, month };
     return {
       ok: false,
       limit,
@@ -37,7 +90,7 @@ export async function spendApiKeyUnit(env, row, now = new Date()) {
       error: `This API key has used its ${limit.toLocaleString("en-US")} API units for this month. An admin can raise its monthly cap under Alerts & API, or wait until ${resetAt.toISOString().slice(0, 10)}.`
     };
   }
-  return { ok: true, limit: limit || null, used, resetAt };
+  return { ok: true, limit: limit || null, used, resetAt, tokenId: row.id, month };
 }
 
 export function rateLimitHeaders({ limit, used, resetAt }, now = new Date()) {
