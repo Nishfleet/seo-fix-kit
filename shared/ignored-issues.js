@@ -1,5 +1,6 @@
 import { issuePatternKey, scoreBreakdown, scoreFindings } from "./fix-patterns.js";
 import { projectedScore, withScoreGains } from "./score-gains.js";
+import { ruleIdFor, ruleKey } from "./rule-ids.js";
 import { cleanText } from "./text.js";
 
 const comparableUrl = (value = "") => {
@@ -14,16 +15,21 @@ const comparableUrl = (value = "") => {
 
 export function ignoreRuleFor(finding = {}, { everyPage = false, note = "" } = {}) {
   return {
+    ruleId: ruleIdFor(finding),
     pattern: issuePatternKey(finding.title),
     pageUrl: everyPage ? "" : String(finding.pageUrl || ""),
     note: cleanText(note, 300)
   };
 }
 
+/** @description The problem a rule ignores: its rule id, or for a rule saved before rule ids (or for a check with no
+ * registered id) the rule id its title pattern resolves to now, which a reworded check keeps through its alias. */
+const ruleTarget = (rule) => (rule.ruleId ? rule.ruleId : ruleKey(rule.pattern || ""));
+
 const matches = (rule, finding) =>
   finding?.severity &&
   finding.severity !== "good" &&
-  issuePatternKey(finding.title) === rule.pattern &&
+  ruleKey(finding) === ruleTarget(rule) &&
   (!rule.pageUrl || comparableUrl(rule.pageUrl) === comparableUrl(finding.pageUrl || ""));
 
 const movedTo = (item, finding) => ({
@@ -37,15 +43,15 @@ const movedTo = (item, finding) => ({
 
 function keptPlan(plan, rules, kept) {
   const ignored = (item) => rules.some((rule) => matches(rule, item));
-  const planned = new Set(plan.filter((item) => !ignored(item)).map((item) => issuePatternKey(item.title)));
+  const planned = new Set(plan.filter((item) => !ignored(item)).map((item) => ruleKey(item)));
   const rows = [];
   for (const item of plan) {
     if (!ignored(item)) {
       rows.push(item);
       continue;
     }
-    const key = issuePatternKey(item.title);
-    const left = planned.has(key) ? null : kept.find((finding) => matches({ pattern: key }, finding));
+    const key = ruleKey(item);
+    const left = planned.has(key) ? null : kept.find((finding) => ruleKey(finding) === key);
     if (!left) continue;
     planned.add(key);
     rows.push(movedTo(item, left));

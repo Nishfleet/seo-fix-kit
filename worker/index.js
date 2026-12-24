@@ -295,7 +295,8 @@ const admin = {
   deleteAccountAdmin: lazy(load_admin, "deleteAccountAdmin"),
   exportSubjectAdmin: lazy(load_admin, "exportSubjectAdmin"),
   eraseSubjectAdmin: lazy(load_admin, "eraseSubjectAdmin"),
-  sendTestOpsAlert: lazy(load_admin, "sendTestOpsAlert")
+  sendTestOpsAlert: lazy(load_admin, "sendTestOpsAlert"),
+  sendAdminTestAlert: lazy(load_admin, "sendAdminTestAlert")
 };
 const load_packaging = () => import("./routes/packaging.js");
 const packaging = {
@@ -339,6 +340,8 @@ const load_email_preferences = () => import("./routes/email-preferences.js");
 const emailPreferences = {
   getEmailPreferences: lazy(load_email_preferences, "getEmailPreferences"),
   saveEmailPreferences: lazy(load_email_preferences, "saveEmailPreferences"),
+  showMarketingUnsubscribe: lazy(load_email_preferences, "showMarketingUnsubscribe"),
+  confirmMarketingUnsubscribe: lazy(load_email_preferences, "confirmMarketingUnsubscribe"),
   showTeamDueUnsubscribe: lazy(load_email_preferences, "showTeamDueUnsubscribe"),
   confirmTeamDueUnsubscribe: lazy(load_email_preferences, "confirmTeamDueUnsubscribe"),
   showUnsubscribe: lazy(load_email_preferences, "showUnsubscribe"),
@@ -1460,6 +1463,8 @@ app.post("/api/saved-views", route(savedViews.createSavedView));
 app.delete("/api/saved-views/:id", route(savedViews.deleteSavedView));
 app.get("/api/account/email-preferences", route(emailPreferences.getEmailPreferences));
 app.post("/api/account/email-preferences", route(emailPreferences.saveEmailPreferences));
+app.get("/email/unsubscribe/:token/marketing", route(emailPreferences.showMarketingUnsubscribe));
+app.post("/email/unsubscribe/:token/marketing", route(emailPreferences.confirmMarketingUnsubscribe));
 app.get("/email/unsubscribe/:token/team-due", route(emailPreferences.showTeamDueUnsubscribe));
 app.post("/email/unsubscribe/:token/team-due", route(emailPreferences.confirmTeamDueUnsubscribe));
 app.get("/email/unsubscribe/:token", route(emailPreferences.showUnsubscribe));
@@ -1989,6 +1994,7 @@ app.get("/admin/funnel", route(admin.getFunnelSummary));
 app.get("/admin/metrics/revenue", route(getRevenueMetrics));
 app.get("/admin/leads.csv", route(admin.exportLeadsCsv));
 app.post("/admin/invites", route(admin.createInvite));
+app.post("/admin/ops/test-alert", route(admin.sendAdminTestAlert));
 app.post(
   "/admin/ai-visibility/compare-models",
   route((request, env) => compareModelsAdmin(request, env))

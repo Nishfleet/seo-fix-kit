@@ -146,7 +146,7 @@ export default function RegionalSettingsCard() {
       {settings.isPending ? (
         <SkeletonRows rows={2} label="Loading language and region" />
       ) : settings.isError ? (
-        <LoadError message={settings.error?.message} onRetry={() => settings.refetch()} />
+        <LoadError error={settings.error} onRetry={() => settings.refetch()} />
       ) : (
         <RegionalForm settings={settings.data} />
       )}

@@ -315,7 +315,7 @@ function ModePanel({ mode }) {
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["social-leads", mode] });
   const scan = useMutation({ mutationFn: () => send("POST", "/api/social-leads/scan", { mode }), onSuccess: refresh });
   if (query.isPending) return <SkeletonRows rows={2} label="Loading leads" />;
-  if (query.isError) return <LoadError message={query.error.message} onRetry={() => query.refetch()} />;
+  if (query.isError) return <LoadError error={query.error} onRetry={() => query.refetch()} />;
   const data = query.data;
   if (data.locked)
     return (

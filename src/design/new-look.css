@@ -2379,3 +2379,195 @@
 :root[data-look="new"] .app-site .verification-record .text-button {
   white-space: nowrap;
 }
+
+/* Figures on screen that failed to refresh (an error or no connection) say so, with when they are from and a retry.
+   The same quiet line on Home, Sites, the site page and Reports. */
+:root[data-look="new"] .nl-stale {
+  align-items: center;
+  background: var(--surface-well);
+  border: 1px solid var(--line-1);
+  border-radius: 8px;
+  color: var(--ink-2);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+  gap: 8px 16px;
+  justify-content: space-between;
+  margin: 0 0 20px;
+  padding: 8px 8px 8px 14px;
+}
+
+:root[data-look="new"] .nl-stale p {
+  margin: 0;
+}
+
+:root[data-look="new"] .nl-stale .app-button-secondary {
+  min-height: 32px;
+}
+
+/* One rule for a host (or any primary name) in a list row or search result, on every screen: one line, cut at the
+   end with an ellipsis, the full name in its title. Beside grey meta text (a path, a host under a client name, a
+   search hint) the meta gives way first, so the primary name is never cut to keep the meta whole. */
+:root[data-look="new"] .nl-host-cell {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root[data-look="new"] .nl-host-line {
+  align-items: baseline;
+  display: flex;
+  max-width: 100%;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-host-line > .nl-host-cell {
+  flex: 0 1 auto;
+}
+
+:root[data-look="new"] .nl-host-line > .nl-host-meta {
+  flex: 0 10000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A list row that opens something (Sites, Reports, Clients) looks the same everywhere: the pointer, the well fill on
+   hover or while its link has keyboard focus, and no chevron. */
+:root[data-look="new"] .nl-table tr.nl-click-row {
+  cursor: pointer;
+}
+
+:root[data-look="new"] .nl-table tr.nl-click-row:has(:focus-visible) td {
+  background: var(--surface-well);
+}
+
+/* The account menu puts focus on its first item when it opens, even from a click, so that item shows the ring. */
+:root[data-look="new"] .app-shell .nl-account-menu :is(a, button, select):focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The page map names its scale in a caption just above its key (not a key entry), like the report's "N pages a square". */
+:root[data-look="new"] .crawl-map > .crawl-map-scale {
+  color: var(--ink-3);
+  font-size: 13px;
+  margin: 0 0 -6px;
+}
+
+/* Loading shapes. The report draws its title, the score and areas cards, the tab row and table rows; Billing draws
+   its sections with a heading on the left like the loaded page. */
+:root[data-look="new"] .nl-skel-report {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-skel-report .nl-skel-title {
+  height: 28px;
+  width: min(360px, 60%);
+}
+
+:root[data-look="new"] .nl-skel-report .nl-skel-meta {
+  margin-bottom: 12px;
+  width: 120px;
+}
+
+:root[data-look="new"] .nl-skel-cols {
+  align-items: start;
+}
+
+:root[data-look="new"] .nl-skel-card {
+  border: 1px solid var(--line-1);
+  min-height: 240px;
+}
+
+:root[data-look="new"] .nl-skel-head {
+  height: 14px;
+  width: 140px;
+}
+
+:root[data-look="new"] .nl-skel-big {
+  height: 36px;
+  width: 160px;
+}
+
+:root[data-look="new"] .nl-skel-meter {
+  height: 8px;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-skel-line:nth-child(odd) {
+  width: 80%;
+}
+
+:root[data-look="new"] .nl-skel-line:nth-child(even) {
+  width: 56%;
+}
+
+:root[data-look="new"] .nl-skel-tabs {
+  box-shadow: inset 0 -1px 0 var(--line-1);
+  display: flex;
+  gap: 24px;
+  margin-top: 16px;
+  padding: 8px 0 12px;
+}
+
+:root[data-look="new"] .nl-skel-tab {
+  width: 56px;
+}
+
+:root[data-look="new"] .nl-skel-rows {
+  display: grid;
+}
+
+:root[data-look="new"] .nl-skel-row {
+  background: none;
+  border-bottom: 1px solid var(--line-2);
+  border-radius: 0;
+  height: 44px;
+  position: relative;
+}
+
+:root[data-look="new"] .nl-skel-row::before {
+  background: var(--surface-strong);
+  border-radius: 4px;
+  content: "";
+  height: 12px;
+  inset: 16px 30% auto 8px;
+  position: absolute;
+}
+
+@media (max-width: 860px) {
+  :root[data-look="new"] .nl-skel-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-look="new"] .nl-skel-card + .nl-skel-card {
+    display: none;
+  }
+}
+
+:root[data-look="new"] .settings-panel > .nl-skel-section .nl-skel-head {
+  width: 120px;
+}
+
+/* Developers, webhook sites: the app's checkbox (16px, accent fill), as in the agency kit picker, with
+   a full-height tap row on a phone. */
+:root[data-look="new"] .app-shell .webhook-sites input[type="checkbox"] {
+  accent-color: var(--accent-button);
+  flex: none;
+  height: 16px;
+  margin: 0;
+  width: 16px;
+}
+
+:root[data-look="new"] .app-shell .webhook-sites label {
+  gap: 8px;
+  min-height: 32px;
+}

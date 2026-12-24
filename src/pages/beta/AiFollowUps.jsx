@@ -25,7 +25,7 @@ export function AiFollowUps({ id }) {
     onSuccess: refresh
   });
   if (query.isPending) return <SkeletonRows rows={2} label="Loading questions" />;
-  if (query.isError) return <LoadError message={query.error.message} onRetry={() => query.refetch()} />;
+  if (query.isError) return <LoadError error={query.error} onRetry={() => query.refetch()} />;
   const data = query.data;
   return (
     <section className="aiv-depth-block" aria-label="Questions AI suggests next">

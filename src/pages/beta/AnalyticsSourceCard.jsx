@@ -185,7 +185,7 @@ export function AnalyticsSourceCard({ sites = [] }) {
         )}
       </div>
       {status.isPending && <SkeletonRows rows={1} label="Loading your analytics" />}
-      {status.isError && <LoadError message={status.error.message} onRetry={() => status.refetch()} />}
+      {status.isError && <LoadError error={status.error} onRetry={() => status.refetch()} />}
       {data && !data.available && (
         <p className="app-card-text">Plausible, Fathom, Matomo, PostHog and Umami are switching on soon.</p>
       )}

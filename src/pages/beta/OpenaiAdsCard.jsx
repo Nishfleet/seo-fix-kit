@@ -47,7 +47,7 @@ export function OpenaiAdsCard() {
           </div>
         )}
       </div>
-      {status.isError && <LoadError message={status.error.message} onRetry={() => status.refetch()} />}
+      {status.isError && <LoadError error={status.error} onRetry={() => status.refetch()} />}
       {disconnect.error && <StatusMessage tone="error">{disconnect.error.message}</StatusMessage>}
       {connection && (
         <p className="app-card-text">

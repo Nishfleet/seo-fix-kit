@@ -48,7 +48,7 @@ test("once the AI ceiling is reached, the next call never reaches the provider a
   assert.ok(spent(env) <= 0.2 + 1e-9);
   const alerts = sent.filter((message) => /AI provider spend hit/.test(message.subject));
   assert.equal(alerts.length, 1, "one alert a day, however many calls are refused");
-  assert.match(alerts[0].text, /No more AI provider calls run until midnight UTC/);
+  assert.match(alerts[0].text, /No more AI provider calls the app pays for run until midnight UTC/);
   assert.match(alerts[0].text, /anthropic:post-stack/);
   assert.equal(await aiBudgetLeftUsd(env), 0.2 - spent(env));
 });
@@ -302,4 +302,175 @@ test("each run of the app translator is capped, and strings that keep failing re
   );
   assert.equal(JSON.parse(stubborn.objects.get("ui-translations/failures.json"))["de\u0000Broken"], undefined);
   assert.ok(objects.size > 0);
+});
+
+const PAYING = "pro@trailco.dev";
+
+function trackedPaidSite(db, at, prompts = ["Best trail shoes"]) {
+  db.insert("offer_entitlements", {
+    id: "e1",
+    owner_email: PAYING,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  db.insert("ai_visibility_sites", {
+    id: "s1",
+    owner_email: PAYING,
+    target_host: "trailco.com",
+    brand_json: JSON.stringify({ name: "Trailco", aliases: [] }),
+    competitors_json: "[]",
+    prompts_json: JSON.stringify(prompts.map((text) => ({ text }))),
+    engines_json: JSON.stringify(["anthropic"]),
+    repeats: 1,
+    next_run_at: at,
+    created_at: at,
+    updated_at: at
+  });
+}
+
+function answeringClaude() {
+  const asked = [];
+  const fetcher = async (input, init = {}) => {
+    asked.push(String(input));
+    const body = JSON.parse(String(init.body || "{}"));
+    return Response.json({
+      model: body.model,
+      content: [{ type: "text", text: "Trailco makes good trail shoes." }],
+      stop_reason: "end_turn",
+      usage: { input_tokens: 200, output_tokens: 200 }
+    });
+  };
+  return { asked, fetcher };
+}
+
+async function otherCustomersPaid(env, usd) {
+  const big = async () => Response.json(usagePayload(0, 500_000));
+  const paid = meteredAiFetch(env, "ai-visibility", big, { charged: true });
+  while (spent(env) < usd) await paid(URL_ANTHROPIC, { method: "POST", body: BODY });
+}
+
+test("other customers' paid AI spend never stops a paying customer's scheduled answers", async () => {
+  const { runAiVisibility } = await import("../worker/lib/ai-visibility.js");
+  const { env } = aiEnv({ AI_VISIBILITY_ANTHROPIC_API_KEY: "k" });
+  await otherCustomersPaid(env, 26);
+  assert.ok(spent(env) > 25, "the whole day's AI spend is past the $25 app ceiling");
+  trackedPaidSite(env.WAITLIST_DB, new Date(Date.now() - 60_000).toISOString());
+  const { asked, fetcher } = answeringClaude();
+  const tick = await runAiVisibility(env, { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } });
+  assert.equal(tick.started, 1);
+  assert.equal(tick.sampled, 1, "the customer's own allowance pays, so the answer is asked");
+  assert.ok(asked.some((url) => url === URL_ANTHROPIC));
+  assert.equal(await aiBudgetLeftUsd(env), 25, "customer-paid spend leaves the app-paid ceiling untouched");
+});
+
+test("customer-paid AI calls stop only at the runaway ceiling, and ops hear about it once", async () => {
+  const { env, sent } = aiEnv({ AI_SPEND_RUNAWAY_USD: "0.2" });
+  let calls = 0;
+  const paid = meteredAiFetch(
+    env,
+    "ai-visibility",
+    async () => {
+      calls += 1;
+      return Response.json(usagePayload(10_000, 2_000));
+    },
+    { charged: true }
+  );
+  const init = { method: "POST", body: BODY };
+  await paid(URL_ANTHROPIC, init);
+  await paid(URL_ANTHROPIC, init);
+  await assert.rejects(paid(URL_ANTHROPIC, init), pausedError("runaway"));
+  await assert.rejects(paid(URL_ANTHROPIC, init), pausedError("runaway"));
+  assert.equal(calls, 2);
+  const alerts = sent.filter((message) => /runaway ceiling/.test(message.subject));
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0].text, /customer-paid ones included/);
+});
+
+test("a scheduled tick held back by the AI ceiling logs it and alerts ops once a day", async () => {
+  const { runAiVisibility } = await import("../worker/lib/ai-visibility.js");
+  const { env, sent } = aiEnv({ AI_VISIBILITY_ANTHROPIC_API_KEY: "k", AI_SPEND_DAILY_USD: "0" });
+  trackedPaidSite(env.WAITLIST_DB, new Date(Date.now() - 60_000).toISOString());
+  const { asked, fetcher } = answeringClaude();
+  const logged = [];
+  const warn = console.warn;
+  console.warn = (line) => logged.push(String(line));
+  try {
+    await runAiVisibility(env, { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } });
+    await runAiVisibility(env, { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } });
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(asked.length, 0);
+  const pauses = logged.filter((line) => line.includes('"aiPaused"'));
+  assert.equal(pauses.length, 1, "one log line a day, however many ticks are held back");
+  assert.deepEqual(JSON.parse(pauses[0]).aiPaused.feature, "ai-visibility");
+  assert.equal(sent.filter((message) => /AI provider spend hit/.test(message.subject)).length, 1);
+});
+
+test("a run that can't be asked is closed within a day, so Run now and daily checks are no longer blocked", async () => {
+  const { runAiVisibility } = await import("../worker/lib/ai-visibility.js");
+  const { env } = aiEnv({ AI_VISIBILITY_ANTHROPIC_API_KEY: "k", AI_SPEND_DAILY_USD: "0" });
+  const db = env.WAITLIST_DB;
+  trackedPaidSite(db, new Date(Date.now() - 60_000).toISOString(), ["Best trail shoes", "Trail shoes for mud"]);
+  const { fetcher } = answeringClaude();
+  const options = { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } };
+  await runAiVisibility(env, options);
+  assert.equal(db.rows("SELECT status FROM ai_visibility_runs")[0].status, "running");
+  db.rows("UPDATE ai_visibility_runs SET started_at = ?", new Date(Date.now() - 21 * 3_600_000).toISOString());
+  await runAiVisibility(env, options);
+  const [run] = db.rows("SELECT status, summary_json FROM ai_visibility_runs");
+  assert.equal(run.status, "done");
+  assert.equal(JSON.parse(run.summary_json).errors, 2, "the answers it never got to count as missing");
+});
+
+test("a run is cut to the questions the customer's allowance still covers, top questions first, and says so", async () => {
+  const { runAiVisibility } = await import("../worker/lib/ai-visibility.js");
+  const { answerUnitCosts } = await import("../worker/lib/ai-answer-engines.js");
+  const { nextMonthStart } = await import("../shared/spend-budget.js");
+  const { env } = aiEnv({ AI_VISIBILITY_ANTHROPIC_API_KEY: "k" });
+  const db = env.WAITLIST_DB;
+  const questions = Array.from({ length: 10 }, (_, index) => `Trail shoes question ${index}`);
+  trackedPaidSite(db, new Date(Date.now() - 60_000).toISOString(), questions);
+  const perAnswer = answerUnitCosts(env).anthropic;
+  const month = new Date().toISOString().slice(0, 7);
+  db.insert("vendor_spend", {
+    owner_email: PAYING,
+    month,
+    vendor: "dataforseo",
+    calls: 1,
+    usd: 30 - perAnswer * 3.5,
+    updated_at: new Date().toISOString()
+  });
+  const { fetcher } = answeringClaude();
+  await runAiVisibility(env, { fetcher, pageFetcher: fetcher, webhookOptions: { fetcher } });
+  const [run] = db.rows("SELECT status, total, summary_json FROM ai_visibility_runs");
+  assert.equal(run.total, 3, "three of the ten questions fit what is left");
+  const asked = db.rows("SELECT prompt FROM ai_visibility_samples ORDER BY item_index").map((row) => row.prompt);
+  assert.deepEqual(asked, questions.slice(0, 3));
+  assert.equal(run.status, "done");
+  assert.deepEqual(JSON.parse(run.summary_json).trimmed, {
+    planned: 10,
+    asked: 3,
+    reason: "allowance",
+    limit: "month",
+    resumesAt: nextMonthStart()
+  });
+});
+
+test("trimming keeps or drops every answer to a question together, in question order", async () => {
+  const { fitQuestionsToAllowance } = await import("../worker/lib/ai-visibility.js");
+  const items = [
+    { p: 0, e: 0 },
+    { p: 0, e: 1 },
+    { p: 1, e: 0 },
+    { p: 1, e: 1 },
+    { p: 2, e: 0 }
+  ];
+  const cost = (item) => (item.e === 0 ? 0.1 : 0.05);
+  assert.deepEqual(fitQuestionsToAllowance(items, cost, 0.31), { items: items.slice(0, 4), planned: 3, asked: 2 });
+  assert.deepEqual(fitQuestionsToAllowance(items, cost, 0.1), { items: [], planned: 3, asked: 0 });
+  assert.equal(fitQuestionsToAllowance(items, cost, 10).asked, 3);
 });

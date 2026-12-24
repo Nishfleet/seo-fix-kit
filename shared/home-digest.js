@@ -1,5 +1,6 @@
 import { fixNextList } from "./fix-order.js";
-import { countToFix, issuePatternKey, scoreFindingKey, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
+import { countToFix, issuePatternKey, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
+import { scoreKey } from "./rule-ids.js";
 
 const LIST_LIMIT = 5;
 const SEVERITY_ORDER = { critical: 0, warning: 1, notice: 2 };
@@ -55,7 +56,7 @@ function tally(findings) {
   const groups = new Map();
   for (const finding of findings) {
     if (!SEVERITIES.includes(finding.severity)) continue;
-    const key = scoreFindingKey(finding);
+    const key = scoreKey(finding);
     const counts = groups.get(key) || { critical: 0, warning: 0, notice: 0 };
     counts[finding.severity] += 1;
     groups.set(key, counts);

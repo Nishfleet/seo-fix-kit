@@ -16,10 +16,11 @@ import { regionFindings } from "./region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "./cache-scroll-rules.js";
 import { emailObfuscationFindings, isEmailProtectionUrl } from "./cloudflare-rules.js";
 import { buildPageSerpInsights } from "./serp-insights.js";
-import { issuePatternKey, scoreBreakdown, scoreFindings } from "./fix-patterns.js";
+import { issuePatternKey, scoreBreakdown, scoreFindings, SCORING_METHOD } from "./fix-patterns.js";
 import { projectedScore, withScoreGains } from "./score-gains.js";
 import { escapeHtml, stripRawTextBlocks } from "./html.js";
 import { VERSION, normalizeUrl, publicAuditUrlStatus } from "./audit-basics.js";
+import { RULES_VERSION, stampRuleIds } from "./rule-ids.js";
 import { ROOT_PUBLIC_LASTMODS, ROOT_PUBLIC_PATHS, ROOT_UNDATED_PATHS, rootSitemap } from "./root-sitemap.js";
 import { aiAnswerReadinessBriefLines, buildAiAnswerReadiness } from "./ai-answer-readiness.js";
 import { articleMeta, entityAliases, entityNames, schemaNodes } from "./aeo-signals.js";
@@ -601,7 +602,7 @@ export function createAuditEngine({
       checkDeclaredImages(pages, checkUrl),
       validated
     ]);
-    let findings = buildFindings({
+    let findings = buildFindingsWithRules({
       pages,
       startUrl,
       robots,
@@ -952,11 +953,13 @@ export function createAuditEngine({
     if (siteFindings.length) {
       findings = [
         ...findings,
-        ...siteFindings.map((finding, position) => ({
-          id: `${finding.type}-${findings.length + position + 1}`,
-          confidence: "verified",
-          ...finding
-        }))
+        ...stampRuleIds(
+          siteFindings.map((finding, position) => ({
+            id: `${finding.type}-${findings.length + position + 1}`,
+            confidence: "verified",
+            ...finding
+          }))
+        )
       ];
       score = scoreFindings(findings);
       pageSummaries = buildPageSummaries(pages, findings, startUrl);
@@ -1111,6 +1114,7 @@ export function createAuditEngine({
     report.projectedScore = projectedScore(report.repairPlan, findings, score);
 
     report.repairBrief = buildRepairBrief(report);
+    stampRules(report);
 
     return report;
   }
@@ -2831,7 +2835,7 @@ function servedErrorReport({
   const page = pages[0];
   const failure = servedPageFailure(served);
   const landed = landedAddress(page) || page.url;
-  const findings = [
+  const findings = stampRuleIds([
     {
       id: "served-error-1",
       type: "served-error",
@@ -2846,7 +2850,7 @@ function servedErrorReport({
       fix: failure.nextStep,
       source: "https://developers.google.com/search/docs/crawling-indexing/http-network-errors"
     }
-  ];
+  ]);
   const report = {
     id: `${new URL(startUrl).hostname.replace(/[^a-z0-9]+/gi, "-")}-${startedAt.toString(36)}`,
     url: startUrl,
@@ -2889,6 +2893,19 @@ function servedErrorReport({
     projectedScore: null
   };
   report.repairBrief = buildRepairBrief(report);
+  return stampRules(report);
+}
+
+/** @description The page findings, each stamped with its rule id before anything scores them. @param {any} input */
+const buildFindingsWithRules = (input) => stampRuleIds(buildFindings(input));
+
+/** @description Stamps the report with the rule set and scoring method it was made with, and each finding with its
+ * rule id (shared/rule-ids.js), so its history, ignored issues and deltas hold when a check is reworded.
+ * @param {any} report */
+function stampRules(report) {
+  stampRuleIds(report.findings || []);
+  report.rulesVersion = RULES_VERSION;
+  report.scoringMethod = SCORING_METHOD;
   return report;
 }
 
@@ -5374,6 +5391,7 @@ function buildRepairPlan(findings) {
       priority: index + 1,
       severity: finding.severity,
       title: finding.title,
+      ...(finding.ruleId ? { ruleId: finding.ruleId } : {}),
       pageUrl: finding.pageUrl || null,
       pageLabel: finding.pageLabel || null,
       proof: finding.evidence,

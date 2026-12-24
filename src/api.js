@@ -1,4 +1,4 @@
-/** @typedef {{ status?: number, payload?: Record<string, any> }} ApiErrorDetails */
+/** @typedef {{ status?: number, payload?: Record<string, any>, fallback?: string }} ApiErrorDetails */
 
 /** @typedef {{
  *   method?: string,
@@ -17,11 +17,12 @@ export class ApiError extends Error {
   /** @param {string} message
    * @param {ApiErrorDetails} [details]
    */
-  constructor(message, { status = 0, payload = {} } = {}) {
+  constructor(message, { status = 0, payload = {}, fallback = "" } = {}) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.payload = payload;
+    this.fallback = fallback;
   }
 }
 
@@ -75,7 +76,11 @@ export async function apiFetch(path, options = {}) {
   const { fallbackError = "Request failed.", errorKeys = ["error"], requireOkFlag = true } = options;
   const { response, payload } = await apiRequest(path, options);
   if (!response.ok || (requireOkFlag && payload.ok !== true)) {
-    throw new ApiError(apiErrorMessage(payload, fallbackError, errorKeys), { status: response.status, payload });
+    throw new ApiError(apiErrorMessage(payload, fallbackError, errorKeys), {
+      status: response.status,
+      payload,
+      fallback: options.fallbackError || ""
+    });
   }
   return payload;
 }

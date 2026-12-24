@@ -114,3 +114,19 @@
   margin-left: auto;
   padding-left: 8px;
 }
+
+.aiv-trend-model line {
+  stroke: var(--ink-muted);
+  stroke-dasharray: 3 3;
+}
+
+.aiv-trend-model text {
+  fill: var(--ink-muted);
+  font-size: 10px;
+}
+
+.aiv-trend-tip em {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-style: normal;
+}

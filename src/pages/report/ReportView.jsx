@@ -57,7 +57,7 @@ import { shortDate } from "../../lib/look-date.js";
 import { ReportOverview } from "./ReportOverview.jsx";
 import { useSelectedTabVisible } from "../../lib/use-selected-tab-visible.js";
 import { FixedProblems } from "./FixedProblems.jsx";
-import { groupByProblem as groupFixedByProblem } from "../../../shared/report-delta.js";
+import { groupByProblem as groupFixedByProblem } from "../../../shared/delta-problems.js";
 import { CrawlMap } from "../beta/CrawlMap.jsx";
 import { Card, EmptyState, FilterPill, NoMatches } from "../../components/look/Look.jsx";
 import { HostName } from "../../components/look/HostName.jsx";
