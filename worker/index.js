@@ -5,7 +5,6 @@ import { useShopifyEgress } from "./lib/shopify-egress.js";
 import { EMAIL_EVENTS_QUEUE, handleEmailEvents } from "./lib/email-guard.js";
 import {
   API_PREFIXES,
-  badgeRoute,
   CANONICAL_HOST,
   CANONICAL_ORIGIN,
   executionContext,
@@ -18,6 +17,9 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerSupport } from "./routers/support.js";
+import { register as registerBadges } from "./routers/badges.js";
+import { register as registerExtension } from "./routers/extension.js";
 import { register as registerFixDelivery } from "./routers/fix-delivery.js";
 import { register as registerAccess } from "./routers/access.js";
 import { register as registerDeveloperApi } from "./routers/developer-api.js";
@@ -42,7 +44,6 @@ import {
 } from "./routers/public-pages.js";
 import { isOwnPrivatePath } from "../shared/user-pages.js";
 import { noindexPaths } from "../shared/root-sitemap.js";
-import * as support from "./routes/support.js";
 import { json, secureHeaders, withPrivateHeaders, withScriptNonce } from "./lib/http.js";
 import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
@@ -111,18 +112,6 @@ const account = {
   getAccountSummary: lazy(load_account, "getAccountSummary"),
   listReports: lazy(load_account, "listReports")
 };
-const load_badges = () => import("./routes/badges.js");
-const badges = {
-  revokeScoreBadge: lazy(load_badges, "revokeScoreBadge"),
-  serveBadgeSvg: lazy(load_badges, "serveBadgeSvg"),
-  serveScoreCard: lazy(load_badges, "serveScoreCard"),
-  showScorePage: lazy(load_badges, "showScorePage")
-};
-const load_roadmap = () => import("./routes/roadmap.js");
-const roadmap = {
-  showRoadmap: lazy(load_roadmap, "showRoadmap"),
-  voteRoadmap: lazy(load_roadmap, "voteRoadmap")
-};
 const load_cms_fixes = () => import("./routes/cms-fixes.js");
 const cmsFixes = {
   downloadWordPressPlugin: lazy(load_cms_fixes, "downloadWordPressPlugin"),
@@ -131,14 +120,6 @@ const cmsFixes = {
 const load_wordpress_site = () => import("./routes/wordpress-site.js");
 const wordpressSite = {
   getWordPressDashboard: lazy(load_wordpress_site, "getWordPressDashboard")
-};
-const load_audit_widget = () => import("./routes/audit-widget.js");
-const auditWidget = {
-  getAuditWidget: lazy(load_audit_widget, "getAuditWidget"),
-  createAuditWidget: lazy(load_audit_widget, "createAuditWidget"),
-  revokeAuditWidget: lazy(load_audit_widget, "revokeAuditWidget"),
-  showWidgetPage: lazy(load_audit_widget, "showWidgetPage"),
-  runWidgetCheck: lazy(load_audit_widget, "runWidgetCheck")
 };
 const load_agency = () => import("./routes/agency.js");
 const agency = {
@@ -149,13 +130,6 @@ const tours = { listTours: lazy(load_tours, "listTours"), markTourSeen: lazy(loa
 const load_mcp_oauth = () => import("./routes/mcp-oauth.js");
 const mcpOAuth = {
   pendingAuthorize: lazy(load_mcp_oauth, "pendingAuthorize")
-};
-const load_extension = () => import("./routes/extension.js");
-const extensionApi = {
-  extensionPreflight: lazy(load_extension, "extensionPreflight"),
-  getExtensionPage: lazy(load_extension, "getExtensionPage"),
-  reviewExtensionFix: lazy(load_extension, "reviewExtensionFix"),
-  recheckExtensionPage: lazy(load_extension, "recheckExtensionPage")
 };
 const load_crawler_hits = () => import("./routes/crawler-hits.js");
 const crawlerHits = {
@@ -193,13 +167,6 @@ const shares = {
   saveReportBranding: lazy(load_shares, "saveReportBranding"),
   revokeReportShare: lazy(load_shares, "revokeReportShare"),
   getReportDomainChallenge: lazy(load_shares, "getReportDomainChallenge")
-};
-const load_feedback = () => import("./routes/feedback.js");
-const feedback = {
-  showFeedback: lazy(load_feedback, "showFeedback"),
-  saveFeedback: lazy(load_feedback, "saveFeedback"),
-  showCancelFeedback: lazy(load_feedback, "showCancelFeedback"),
-  saveCancelFeedback: lazy(load_feedback, "saveCancelFeedback")
 };
 
 const agentDeskRoutes = () => import("./routes/agent-desk.js");
@@ -400,11 +367,7 @@ app.use("*", async (c, next) => {
 registerPlatform(app);
 
 registerAccess(app);
-app.get("/api/support/answers", route(support.getSupportAnswers));
-app.post("/api/support/messages", route(support.postSupportMessage));
-app.post("/api/support/answers/shown", route(support.postAnswersShown));
-app.get("/support/csat/:token", route(support.showSupportCsat));
-app.post("/support/csat/:token", route(support.saveSupportCsat));
+registerSupport(app);
 app.get("/api/search/pages", route(pageSearch.searchPages));
 registerSites(app);
 registerIntegrations(app);
@@ -422,10 +385,6 @@ app.get("/api/branding", route(shares.getReportBranding));
 app.post("/api/branding", route(shares.saveReportBranding));
 
 app.get("/rv/:token", route(reviewRequests.followReviewLink));
-app.get("/feedback/:token", route(feedback.showFeedback));
-app.post("/feedback/:token", route(feedback.saveFeedback));
-app.get("/cancel-feedback/:eventId", route(feedback.showCancelFeedback));
-app.post("/cancel-feedback/:eventId", route(feedback.saveCancelFeedback));
 
 registerAiVisibility(app);
 registerDeveloperApiRead(app);
@@ -558,19 +517,8 @@ registerAdmin(app);
 
 app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomainChallenge));
 
-app.delete("/api/badges/:id", badgeRoute(badges.revokeScoreBadge));
-for (const path of ["/api/extension/page", "/api/extension/fixes/:id", "/api/extension/recheck"]) {
-  app.options(path, extensionApi.extensionPreflight);
-}
-app.get("/api/extension/page", route(extensionApi.getExtensionPage));
-app.post("/api/extension/fixes/:id", paramRoute(extensionApi.reviewExtensionFix));
-app.post("/api/extension/recheck", route(extensionApi.recheckExtensionPage));
-app.get("/roadmap", (c) => {
-  const look = { newLook: c.get("look") === "new" };
-  if (look.newLook) c.set("lookFinal", true);
-  return roadmap.showRoadmap(c.req.raw, c.env, look);
-});
-app.post("/roadmap/:id/vote", paramRoute(roadmap.voteRoadmap));
+registerBadges(app);
+registerExtension(app);
 registerFixDelivery(app);
 app.get("/downloads/seo-fix-kit-connector.zip", route(cmsFixes.downloadWordPressPlugin));
 app.get("/downloads/seo-fix-kit-connector.json", route(cmsFixes.wordPressPluginUpdateInfo));
@@ -578,15 +526,7 @@ app.on(["GET", "PUT"], "/api/reports/:id/autopilot", paramRoute(autopilotSetting
 app.get("/api/wordpress/dashboard", (c) => wordpressSite.getWordPressDashboard(c.req.raw, c.env));
 app.get("/api/feeds/:token/:view", paramRoute(integrations.serveReportFeed));
 app.post("/api/hooks/deploy/:token", paramRoute(deployHooks.receiveDeployHook));
-app.get("/badge/:file{[a-f0-9]+\\.svg}", badgeRoute(badges.serveBadgeSvg));
-app.get("/score/:id/card.png", badgeRoute(badges.serveScoreCard));
 app.get("/og/card.png", async (c) => (await import("./routes/og-cards.js")).serveOgCard(c.req.raw, c.env, originOf(c)));
-app.get("/score/:id", badgeRoute(badges.showScorePage));
-app.get("/api/widget", badgeRoute(auditWidget.getAuditWidget));
-app.post("/api/widget", badgeRoute(auditWidget.createAuditWidget));
-app.delete("/api/widget", badgeRoute(auditWidget.revokeAuditWidget));
-app.get("/embed/:id", badgeRoute(auditWidget.showWidgetPage));
-app.post("/api/embed/:id/check", badgeRoute(auditWidget.runWidgetCheck));
 registerSocial(app);
 
 app.get("/fixture/rendered-page", async (c) =>
