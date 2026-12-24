@@ -164,6 +164,8 @@ test("a delivered Fix Pack earns one Pro email, a lapsed subscriber one win-back
     });
   delivered("f1", "fixpack@acme.dev");
   delivered("f2", "already-pro@acme.dev");
+  delivered("f3", "chargeback@acme.dev");
+  db.sqlite.exec("UPDATE fix_requests SET dispute_event = 'dispute.lost' WHERE id = 'f3'");
   plan("p0", "already-pro@acme.dev", 2);
   db.insert("offer_entitlement_events", {
     id: "gone",
