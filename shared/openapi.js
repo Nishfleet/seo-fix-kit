@@ -6911,6 +6911,200 @@ export const OPENAPI = {
         }
       }
     },
+    "/v1/webhooks/{webhook_id}/deliveries": {
+      parameters: [
+        {
+          name: "webhook_id",
+          in: "path",
+          required: true,
+          description: "The webhook's id.",
+          schema: { type: "string", format: "uuid" }
+        },
+        {
+          name: "limit",
+          in: "query",
+          description: "1 to 100, default 25.",
+          schema: { type: "integer", minimum: 1, maximum: 100 }
+        },
+        {
+          name: "before",
+          in: "query",
+          description: "next_before from the last page, for the page after it.",
+          schema: { type: "string", format: "date-time" }
+        },
+        {
+          name: "status",
+          in: "query",
+          schema: { type: "string", enum: ["pending", "retrying", "delivered", "failed"] }
+        }
+      ],
+      get: {
+        operationId: "listWebhookDeliveries",
+        summary: "List a webhook's deliveries",
+        description:
+          "Every event sent to the webhook in the last 30 days, newest first, with the HTTP status your endpoint answered, the error, the attempts so far and when the next retry is due. Counts as one unit.",
+        tags: ["Webhooks"],
+        responses: {
+          200: {
+            description: "One page of deliveries.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["deliveries", "has_more", "next_before"],
+                  properties: {
+                    deliveries: {
+                      type: "array",
+                      items: {
+                        type: "object",
+                        properties: {
+                          id: { type: "string", format: "uuid" },
+                          event_id: { type: "string" },
+                          event: { type: "string" },
+                          status: { type: "string", enum: ["pending", "retrying", "delivered", "failed"] },
+                          http_status: { type: ["integer", "null"] },
+                          error: { type: ["string", "null"] },
+                          attempts: { type: "integer" },
+                          next_attempt_at: { type: ["string", "null"], format: "date-time" },
+                          created_at: { type: "string", format: "date-time" },
+                          delivered_at: { type: ["string", "null"], format: "date-time" }
+                        }
+                      }
+                    },
+                    has_more: { type: "boolean" },
+                    next_before: { type: ["string", "null"], format: "date-time" }
+                  }
+                }
+              }
+            }
+          },
+          400: { $ref: "#/components/responses/BadRequest" },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/v1/webhooks/{webhook_id}/deliveries/{delivery_id}/redeliver": {
+      parameters: [
+        {
+          name: "webhook_id",
+          in: "path",
+          required: true,
+          description: "The webhook's id.",
+          schema: { type: "string", format: "uuid" }
+        },
+        {
+          name: "delivery_id",
+          in: "path",
+          required: true,
+          description: "A delivery's id from the list.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      post: {
+        operationId: "redeliverWebhookEvent",
+        summary: "Send a delivery again",
+        description:
+          "Sends the same event body again, signed now, once. The event id in the body stays the same, so an endpoint that skips events it has seen will skip it. The send shows in the list as a new delivery.",
+        tags: ["Webhooks"],
+        responses: {
+          200: {
+            description:
+              "The send was tried once. ok is true when the endpoint answered 2xx. A failed send is not retried on a schedule; send it again when the endpoint is fixed.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "delivery"],
+                  properties: {
+                    ok: { type: "boolean" },
+                    delivery: {
+                      type: "object",
+                      properties: {
+                        id: { type: "string", format: "uuid", description: "The new delivery's id." },
+                        event_id: {
+                          type: "string",
+                          description: "The event's id, the same as in the body your endpoint got."
+                        },
+                        status: { type: "string", enum: ["delivered", "failed"] },
+                        http_status: { type: ["integer", "null"] },
+                        error: { type: ["string", "null"] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          409: {
+            description: "The event was too large to keep, so it can't be sent again (code WEBHOOK_EVENT_NOT_KEPT).",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+          },
+          429: {
+            description:
+              "A webhook gets 20 test events and redeliveries an hour (code WEBHOOK_MANUAL_SEND_LIMIT). Retry-After says how many seconds to wait.",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
+    "/v1/webhooks/{webhook_id}/test": {
+      parameters: [
+        {
+          name: "webhook_id",
+          in: "path",
+          required: true,
+          description: "The webhook's id.",
+          schema: { type: "string", format: "uuid" }
+        }
+      ],
+      post: {
+        operationId: "sendWebhookTestEvent",
+        summary: "Send a test event",
+        description:
+          "Sends a signed webhook.test event to the webhook now, whatever events it is set to get, so you can check your endpoint and its signature check. A Slack, Teams, Discord or Google Chat webhook gets a short connected message instead.",
+        tags: ["Webhooks"],
+        responses: {
+          200: {
+            description:
+              "The send was tried once. ok is true when the endpoint answered 2xx. A failed send is not retried on a schedule; send it again when the endpoint is fixed.",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  required: ["ok", "delivery"],
+                  properties: {
+                    ok: { type: "boolean" },
+                    delivery: {
+                      type: "object",
+                      properties: {
+                        id: { type: "string", format: "uuid", description: "The new delivery's id." },
+                        event_id: {
+                          type: "string",
+                          description: "The event's id, the same as in the body your endpoint got."
+                        },
+                        status: { type: "string", enum: ["delivered", "failed"] },
+                        http_status: { type: ["integer", "null"] },
+                        error: { type: ["string", "null"] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          401: { $ref: "#/components/responses/Unauthorized" },
+          404: { $ref: "#/components/responses/NotFound" },
+          429: {
+            description:
+              "A webhook gets 20 test events and redeliveries an hour (code WEBHOOK_MANUAL_SEND_LIMIT). Retry-After says how many seconds to wait.",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
     "/v1/large-crawls": {
       get: {
         operationId: "listLargeCrawls",
