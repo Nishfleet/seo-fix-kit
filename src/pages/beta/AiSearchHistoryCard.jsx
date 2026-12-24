@@ -223,9 +223,10 @@ export function AiSearchHistoryCard({ sites = [] }) {
             AI search history <HelpLink article="ai-search-history" label="AI search history" />
           </h2>
           <p className="app-card-subtle">
-            Google’s Search Console API and Bing’s API don’t include their AI reports, so import the exports here. Each
-            day is kept after Google drops it at 16 months. A daily export replaces the same days; weekly, monthly and
-            24-hour exports only fill days that have no exact numbers yet.
+            Google’s AI numbers come from your connected Search Console every day. Bing’s API has no AI report, so
+            import its export here, or a Google export for a site without a Google connection. Each day is kept after
+            Google drops it at 16 months. A daily export replaces the same days; weekly, monthly and 24-hour exports
+            only fill days that have no exact numbers yet.
           </p>
         </div>
         {hosts.length > 1 && (
