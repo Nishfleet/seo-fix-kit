@@ -3,6 +3,7 @@ import { AUDIT_KEEP_DAYS } from "./audit-log.js";
 import { isoSecondsFromNow } from "./text.js";
 import { CRAWLER_HITS_KEEP_DAYS, RUM_KEEP_DAYS } from "../../shared/real-visitors.js";
 import { CLARITY_KEEP_DAYS } from "../../shared/clarity.js";
+import { OUTCOME_KEEP_DAYS } from "./tool-outcomes.js";
 import { SEND_LOG_KEEP_DAYS } from "./email-guard.js";
 
 async function runD1BatchChunks(env, statements = [], chunkSize = 100) {
@@ -77,6 +78,7 @@ async function cleanupExpiredRows(env) {
     ["search_term_pool", "updated_at < ?", [isoSecondsFromNow(-90 * day)]],
     ["keyword_facts", "updated_at < ?", [isoSecondsFromNow(-365 * day)]],
     ["api_latency", "hour < ?", [isoSecondsFromNow(-35 * day).slice(0, 13)]],
+    ["tool_outcomes", "bucket < ?", [isoSecondsFromNow(-OUTCOME_KEEP_DAYS * day).slice(0, 16)]],
     ["callrail_daily_calls", "day < ?", [isoSecondsFromNow(-CALLRAIL_KEEP_DAYS * day).slice(0, 10)]],
     ...["clarity_pages", "clarity_channels"].map((table) => [
       table,

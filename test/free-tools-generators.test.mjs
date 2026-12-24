@@ -1,0 +1,266 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { FREE_TOOLS, defaultValues } from "../shared/free-tools/catalog.js";
+import { renderOutput } from "../shared/free-tools/render.js";
+import {
+  disavow,
+  keywordDensity,
+  llmsTxt,
+  metaTags,
+  normalizeHreflang,
+  openGraph,
+  parseFaq,
+  robotsTxt,
+  schemaMarkup,
+  serpPreview,
+  sitemapXml,
+  utmLink,
+  wordCount
+} from "../shared/free-tools/generators.js";
+
+const texts = (result, level) => result.notes.filter((note) => !level || note.level === level).map((note) => note.text);
+const has = (result, level, pattern) => texts(result, level).some((text) => pattern.test(text));
+const XSS = `"><img src=x onerror=alert(1)><script>alert(2)</script>`;
+
+test("meta tags: a complete page gives one head block with canonical and share tags and nothing to fix", () => {
+  const result = metaTags({
+    title: "Trail Running Shoes for Wet Ground | Ridgeline",
+    description:
+      "Grippy, waterproof trail shoes tested on 40 km of wet hills. Free returns for 60 days and free delivery.",
+    url: "https://ridgeline.example/shoes",
+    image: "https://ridgeline.example/shoes.jpg",
+    siteName: "Ridgeline",
+    twitterHandle: "ridgeline"
+  });
+  assert.equal(result.filename, "meta-tags.html");
+  assert.match(result.code, /^<title>Trail Running Shoes for Wet Ground \| Ridgeline<\/title>/);
+  assert.match(result.code, /<link rel="canonical" href="https:\/\/ridgeline\.example\/shoes" \/>/);
+  assert.match(result.code, /<meta name="robots" content="index, follow" \/>/);
+  assert.match(result.code, /<meta name="twitter:card" content="summary_large_image" \/>/);
+  assert.match(result.code, /<meta name="twitter:site" content="@ridgeline" \/>/);
+  assert.deepEqual(texts(result, "error"), []);
+  assert.deepEqual(texts(result, "warn"), []);
+});
+
+test("meta tags: a missing title, a long description, a relative canonical and noindex are each called out", () => {
+  const result = metaTags({ description: "x".repeat(170), url: "/shoes", robots: "noindex, follow" });
+  assert.ok(has(result, "error", /^Add a title\.$/));
+  assert.ok(has(result, "warn", /description is 170 characters\. Over 160/));
+  assert.ok(has(result, "error", /canonical URL must be a full address/));
+  assert.ok(has(result, "warn", /noindex keeps this page out of Google/));
+  assert.ok(has(result, "info", /Add a share image/));
+  assert.match(result.code, /twitter:card" content="summary"/);
+  assert.doesNotMatch(result.code, /twitter:site/);
+});
+
+test("meta tags: markup typed into a field comes out as text", () => {
+  const result = metaTags({ title: XSS, description: XSS, url: XSS, image: XSS });
+  assert.doesNotMatch(result.code, /<img|<script/);
+  assert.match(result.code, /<title>&quot;&gt;&lt;img src=x onerror=alert\(1\)&gt;/);
+});
+
+test("SERP preview: a title wider than Google shows is warned about, and the widths are reported", () => {
+  const measure = (text) => text.length * 10;
+  const long = serpPreview(
+    { title: "a".repeat(70), description: "b".repeat(50), url: "https://shop.example/" },
+    measure
+  );
+  assert.ok(has(long, "warn", /title is about 700px wide/));
+  assert.equal(long.preview.kind, "serp");
+  assert.match(long.preview.measurements[0].value, /^70 characters · ~700px of \d+px$/);
+  const empty = serpPreview({}, measure);
+  assert.ok(has(empty, "error", /^Add a title\.$/));
+  assert.ok(has(empty, "warn", /Google picks text from the page itself/));
+  assert.ok(has(serpPreview({ title: "Shoes", url: "shop.example" }, measure), "error", /page URL must be a full/));
+});
+
+test("Open Graph: a full card lists og and twitter tags, and a missing image or alt text is noted", () => {
+  const full = openGraph({
+    title: "Trail shoes",
+    description: "Waterproof",
+    url: "https://shop.example/shoes",
+    image: "https://shop.example/shoes.jpg",
+    imageAlt: "A muddy shoe",
+    twitterSite: "shop",
+    locale: "en_GB"
+  });
+  assert.match(full.code, /<meta property="og:image:alt" content="A muddy shoe" \/>/);
+  assert.match(full.code, /<meta property="og:locale" content="en_GB" \/>/);
+  assert.match(full.code, /<meta name="twitter:site" content="@shop" \/>/);
+  assert.equal(full.preview.large, true);
+  assert.deepEqual(texts(full, "error"), []);
+  const bare = openGraph({ title: "t".repeat(75) });
+  assert.ok(has(bare, "warn", /title is 75 characters/));
+  assert.ok(has(bare, "warn", /Add an image/));
+  assert.ok(has(bare, "warn", /Add og:url/));
+  assert.ok(has(openGraph({ title: "x", image: "https://shop.example/a.jpg" }), "info", /image alt text/));
+  assert.doesNotMatch(openGraph({ title: XSS, description: XSS, imageAlt: XSS, image: XSS }).code, /<img|<script/);
+});
+
+test("FAQ text: a line ending in ? starts a question and the lines after it become its answer", () => {
+  assert.deepEqual(parseFaq("Do you ship?\nYes, worldwide.\nIn 3 days.\n\nCan I return?\nWithin 60 days."), [
+    { q: "Do you ship?", a: "Yes, worldwide. In 3 days." },
+    { q: "Can I return?", a: "Within 60 days." }
+  ]);
+  assert.deepEqual(parseFaq("Opening hours\n9 to 5"), [{ q: "Opening hours", a: "9 to 5" }]);
+  assert.deepEqual(parseFaq(""), []);
+});
+
+test("schema: an organization becomes JSON-LD with its profiles, and a missing name or bad profile is an error", () => {
+  const result = schemaMarkup({
+    schemaType: "Organization",
+    name: "Ridgeline",
+    url: "https://ridgeline.example/",
+    sameAs: "https://x.com/ridgeline\nridgeline-on-insta"
+  });
+  const json = JSON.parse(result.code.replace(/^<script[^>]*>\n|\n<\/script>$/g, ""));
+  assert.equal(json["@context"], "https://schema.org");
+  assert.equal(json["@type"], "Organization");
+  assert.deepEqual(json.sameAs, ["https://x.com/ridgeline", "ridgeline-on-insta"]);
+  assert.equal(result.filename, "organization-schema.html");
+  assert.ok(has(result, "error", /Profile link "ridgeline-on-insta" must be a full URL/));
+  assert.ok(has(schemaMarkup({ schemaType: "Organization" }), "error", /Organization needs a name/));
+});
+
+test("schema: a product needs a plain-number price, and a FAQ page turns each question into a Question", () => {
+  const product = schemaMarkup({ schemaType: "Product", name: "Shoe", price: "$49", currency: "eur" });
+  assert.ok(has(product, "error", /plain number, like 49\.00/));
+  assert.match(product.code, /"priceCurrency": "EUR"/);
+  assert.ok(has(schemaMarkup({ schemaType: "Product", name: "Shoe" }), "error", /need a price/));
+  const faq = schemaMarkup({ schemaType: "FAQPage", faq: "Do you ship?\nYes.\nCan I return?" });
+  assert.match(faq.code, /"@type": "Question",\s+"name": "Do you ship\?"/);
+  assert.ok(has(faq, "error", /"Can I return\?" has no answer/));
+  assert.ok(has(schemaMarkup({ schemaType: "Article", name: "News", datePublished: "soon" }), "error", /not a date/));
+});
+
+test("schema: text that closes the script tag is escaped so the JSON-LD can't end early", () => {
+  const result = schemaMarkup({ schemaType: "Organization", name: `Shop</script><script>alert(1)</script>` });
+  assert.equal(result.code.match(/<\/script>/g).length, 1);
+  assert.match(result.code, /Shop\\u003c\/script>\\u003cscript>/);
+});
+
+test("robots.txt: allow and disallow rules, AI bot blocks and the sitemap are written, and bad paths are flagged", () => {
+  const result = robotsTxt({
+    allow: "/public",
+    disallow: "/admin\ncart",
+    sitemaps: "https://shop.example/sitemap.xml",
+    aiTraining: "block"
+  });
+  assert.match(result.code, /^User-agent: \*\nAllow: \/public\nDisallow: \/admin\nDisallow: cart\n\n/);
+  assert.match(result.code, /User-agent: GPTBot\n[\s\S]*User-agent: Bytespider\nDisallow: \/\n/);
+  assert.doesNotMatch(result.code, /OAI-SearchBot/);
+  assert.match(result.code, /\n\nSitemap: https:\/\/shop\.example\/sitemap\.xml\n$/);
+  assert.ok(has(result, "error", /"cart" must start with \//));
+  const closed = robotsTxt({ access: "block", aiSearch: "block", disallow: "/assets/app.js" });
+  assert.match(closed.code, /^User-agent: \*\nDisallow: \/\n/);
+  assert.ok(has(closed, "error", /blocks every search engine/));
+  assert.ok(has(closed, "warn", /keep your pages out of ChatGPT/));
+  assert.ok(has(robotsTxt({}), "info", /Add your sitemap URL/));
+  assert.match(robotsTxt({}).code, /^User-agent: \*\nDisallow:\n$/);
+});
+
+test("llms.txt: the name is the only H1, the summary a quote, and links are grouped under their sections", () => {
+  const result = llmsTxt({
+    siteName: "Ridgeline",
+    summary: "Trail shoes\n for wet ground.",
+    links: "Sizing | https://ridgeline.example/sizing | How to measure\n## Policies\nReturns | /returns"
+  });
+  assert.equal(
+    result.code,
+    "# Ridgeline\n\n> Trail shoes for wet ground.\n\n## Docs\n\n- [Sizing](https://ridgeline.example/sizing): How to measure\n## Policies\n\n- [Returns](/returns)\n"
+  );
+  assert.ok(has(result, "error", /"Returns" needs a full URL/));
+  const empty = llmsTxt({});
+  assert.match(empty.code, /^# Your site\n$/);
+  assert.ok(has(empty, "error", /Add the site name/));
+  assert.ok(has(empty, "warn", /Add the pages that matter most/));
+});
+
+test("hreflang codes are normalized to language-Script-REGION form", () => {
+  assert.equal(normalizeHreflang("EN_gb"), "en-GB");
+  assert.equal(normalizeHreflang("zh-hant-tw"), "zh-Hant-TW");
+  assert.equal(normalizeHreflang("X_Default"), "x-default");
+  assert.equal(normalizeHreflang(" es-419 "), "es-419");
+});
+
+test("sitemap: duplicate URLs are dropped, a relative URL or a second host is an error, and lastmod is added", () => {
+  const result = sitemapXml({
+    urls: "https://shop.example/\nhttps://shop.example/\nhttps://shop.example/a?x=1&y=2",
+    lastmod: "2026-12-01"
+  });
+  assert.ok(has(result, "warn", /Removed 1 duplicate/));
+  assert.equal(result.code.match(/<url>/g).length, 2);
+  assert.match(result.code, /<loc>https:\/\/shop\.example\/a\?x=1&amp;y=2<\/loc>\n {4}<lastmod>2026-12-01<\/lastmod>/);
+  assert.deepEqual(texts(result, "error"), []);
+  const mixed = sitemapXml({ urls: "/about\nhttps://a.example/\nhttps://b.example/", lastmod: "someday" });
+  assert.ok(has(mixed, "error", /"\/about" must be a full URL/));
+  assert.ok(has(mixed, "error", /URLs come from 2 hosts/));
+  assert.ok(has(mixed, "error", /last-modified date must look like/));
+});
+
+test("UTM links: parameters are lowercased, spaces joined, existing tags replaced, and the required three asked for", () => {
+  const result = utmLink({
+    url: "https://shop.example/sale?utm_source=old",
+    source: "Newsletter",
+    medium: "email",
+    campaign: "Winter Sale"
+  });
+  assert.equal(
+    result.code,
+    "https://shop.example/sale?utm_source=newsletter&utm_medium=email&utm_campaign=winter-sale"
+  );
+  assert.ok(has(result, "warn", /already had utm_source/));
+  assert.equal(
+    utmLink({ url: "https://shop.example/", source: "a b", medium: "m", campaign: "c", spaces: "underscore" }).code,
+    "https://shop.example/?utm_source=a_b&utm_medium=m&utm_campaign=c"
+  );
+  const missing = utmLink({ url: "https://shop.example/", source: "x" });
+  assert.ok(has(missing, "error", /Add the medium/));
+  assert.ok(has(missing, "error", /Add the campaign/));
+  const relative = utmLink({ url: "/sale", source: "x" });
+  assert.equal(relative.code, "");
+  assert.ok(has(relative, "error", /full page address/));
+});
+
+test("word counter: words, sentences, paragraphs and reading time are counted", () => {
+  const result = wordCount({ text: "Shoes grip well. They dry fast!\n\nReturns are free." });
+  const rows = Object.fromEntries(result.preview.rows.map((row) => [row.label, row.value]));
+  assert.equal(rows.Words, "9");
+  assert.equal(rows.Sentences, "3");
+  assert.equal(rows.Paragraphs, "2");
+  assert.equal(rows["Reading time"], "under 1 min");
+  assert.ok(has(result, "info", /under about 300 words/));
+});
+
+test("keyword density: repeated phrases are ranked, the target is counted, and stuffing is warned about", () => {
+  const result = keywordDensity({
+    text: "trail shoes for trail running. Trail shoes grip. The best trail shoes.",
+    keyword: "Trail Shoes"
+  });
+  const [single, pairs] = result.preview.tables;
+  assert.deepEqual(single.rows[0], { phrase: "trail", count: 4, density: "33.3%" });
+  assert.equal(pairs.rows[0].phrase, "trail shoes");
+  assert.equal(result.preview.summary, '"trail shoes" appears 3 times (50.0% of 12 words).');
+  assert.ok(has(result, "warn", /makes up 50\.0% of the text/));
+  assert.ok(has(keywordDensity({ text: "shoes", keyword: "boots" }), "warn", /"boots" never appears/));
+  assert.ok(has(keywordDensity({ text: "" }), "info", /Paste the text of a page/));
+});
+
+test("disavow: domains are normalized and deduplicated, URLs kept, and junk lines refused", () => {
+  const result = disavow({
+    entries: "domain:WWW.Spam.example\nspam.example\nhttps://bad.example/page\nnot a link",
+    note: "Paid links\nfrom 2024"
+  });
+  assert.equal(result.code, "# Paid links from 2024\ndomain:spam.example\nhttps://bad.example/page\n");
+  assert.ok(has(result, "error", /"not a link" is neither a full URL nor a domain/));
+  assert.equal(disavow({ entries: "https://www.bad.example/page", mode: "domain" }).code, "domain:bad.example\n");
+});
+
+test("every tool's rendered result shows markup typed into any field as text, never as live HTML", () => {
+  const live = { url: XSS, finalUrl: XSS, status: 200, chain: [], headers: { "content-type": XSS, server: XSS } };
+  for (const tool of FREE_TOOLS.filter((item) => item.generate)) {
+    const values = Object.fromEntries(Object.keys(defaultValues(tool)).map((name) => [name, XSS]));
+    const html = renderOutput(tool.generate(values, undefined, tool.live ? live : undefined));
+    assert.doesNotMatch(html, /<img|<script/i, tool.slug);
+  }
+});

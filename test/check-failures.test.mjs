@@ -159,7 +159,7 @@ function quotaDb() {
   db.prepare = (sql) => ({
     bind: (...args) => ({
       async run() {
-        db.statements += 1;
+        if (sql.includes("audit_usage")) db.statements += 1;
         if (sql.includes("INSERT INTO audit_usage")) db.taken += 1;
         if (sql.includes("count = count - 1")) {
           db.released += 1;
