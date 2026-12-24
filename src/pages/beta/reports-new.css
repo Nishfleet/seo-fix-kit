@@ -305,7 +305,14 @@
     width: 76px;
   }
 
+  /* Phones stack the time under the day, so same-day rows still read in order (round 9, gap 9). */
   :root[data-look="new"] .rl-table .rl-time {
+    display: block;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  :root[data-look="new"] .rl-table .rl-sep {
     display: none;
   }
 
