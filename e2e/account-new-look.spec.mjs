@@ -280,7 +280,7 @@ test("in the new look an owner's dated note shows under the site's score trend",
 
   await page.goto("/beta/sites/acme-widgets.example");
   await page.getByText(/notes? on this trend/).click();
-  await expect(page.getByText("Launched the new homepage")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Launched the new homepage" })).toBeVisible();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(page.viewportSize().width);
 });
