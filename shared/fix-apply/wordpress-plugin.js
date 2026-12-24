@@ -1837,8 +1837,15 @@ JS;
 	}
 
 	private static function wants_markdown() {
-		$accept = isset($_SERVER['HTTP_ACCEPT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_ACCEPT'])) : '';
-		return false !== stripos($accept, 'text/markdown');
+		return isset($_GET['markdown']); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a read-only view of a published post.
+	}
+
+	private static function markdown_url($id) {
+		$post = get_post($id);
+		if (!$post || 'publish' !== get_post_status($post) || post_password_required($post)) {
+			return '';
+		}
+		return add_query_arg('markdown', '1', get_permalink($post));
 	}
 
 	public static function sitemap_url() {
@@ -1855,18 +1862,18 @@ JS;
 		return function_exists('get_sitemap_url') ? get_sitemap_url('index') : home_url('/wp-sitemap.xml');
 	}
 
-	// Tell AI agents the page also comes as Markdown, and where the sitemap is.
+	// Tell AI agents where the page's Markdown version and the sitemap are. The Markdown has its own URL, so no cache can hand it to a visitor.
 	public static function agent_headers() {
 		if (is_admin() || headers_sent()) {
 			return;
 		}
-		header('Vary: Accept', false);
 		$signal = self::content_signal();
 		if ('' !== $signal) {
 			header('Content-Signal: ' . $signal);
 		}
-		if (is_singular() && 'publish' === get_post_status(get_queried_object_id())) {
-			header('Link: <' . esc_url_raw(get_permalink(get_queried_object_id())) . '>; rel="alternate"; type="text/markdown"', false);
+		$markdown = is_singular() && !self::wants_markdown() ? self::markdown_url(get_queried_object_id()) : '';
+		if ('' !== $markdown) {
+			header('Link: <' . esc_url_raw($markdown) . '>; rel="alternate"; type="text/markdown"', false);
 		}
 		$path = isset($_SERVER['REQUEST_URI']) ? (string) wp_parse_url(sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])), PHP_URL_PATH) : '';
 		$home = (string) wp_parse_url(home_url('/'), PHP_URL_PATH);
@@ -1876,7 +1883,7 @@ JS;
 		}
 	}
 
-	// Serve a post or page as Markdown to agents that send "Accept: text/markdown".
+	// Serve a post or page as Markdown at its own URL (?markdown=1), named by the Link header and the head tag.
 	public static function markdown() {
 		if (!self::wants_markdown() || !is_singular()) {
 			return;
@@ -1901,7 +1908,8 @@ JS;
 		$markdown = '# ' . get_the_title($post) . "\n\n" . $text . "\n";
 		status_header(200);
 		header('Content-Type: text/markdown; charset=utf-8');
-		header('Vary: Accept', false);
+		header('Link: <' . esc_url_raw(get_permalink($post)) . '>; rel="canonical"', false);
+		header('X-Robots-Tag: noindex');
 		header('X-Markdown-Tokens: ' . (int) ceil(strlen($markdown) / 4));
 		if ('' !== self::content_signal()) {
 			header('Content-Signal: ' . self::content_signal());
@@ -1942,6 +1950,10 @@ JS;
 					}
 				}
 			}
+		}
+		$markdown = is_singular() ? self::markdown_url($id) : '';
+		if ('' !== $markdown) {
+			echo '<link rel="alternate" type="text/markdown" href="' . esc_url($markdown) . '" />' . "\n";
 		}
 		$json = get_post_meta($id, '_seofixkit_json_ld', true);
 		if ('' !== $json) {
@@ -2027,6 +2039,7 @@ Only your home page address, and only when you press the button. See External se
 * Fix: Tools > SEO Fix Kit shows a spinner while the check runs, counts problems with the right singular or plural, names each one by its area (such as "Structured data problem"), and links to the full audit when there are more than it lists.
 * Fix: when SEO Fix Kit can't be reached, you see "SEO Fix Kit didn't answer. Try again in a minute." instead of a technical error.
 * Fix: the content score sidebar is split into sections, shows when it is scoring, lets you remove your API key, and explains what to try when something fails.
+* Fix: the Markdown copy for AI agents now has its own address (?markdown=1), linked from each page, so a page cache or CDN can never show it to visitors instead of the page.
 * Readme: tested up to WordPress 7.2, names The SEO Framework among the supported SEO plugins, and lists each external service once.
 
 = 1.13.0 =
