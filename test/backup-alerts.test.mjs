@@ -69,3 +69,18 @@ test("the D1 export heartbeat alerts when it never succeeded, failed or went sta
   assert.deepEqual(keys({ last_ok_at: iso(NOW - 9 * 24 * HOUR), last_error_at: "" }), ["backup-stale"]);
   assert.deepEqual(keys({ last_ok_at: iso(NOW - 2 * 24 * HOUR), last_error_at: "" }), []);
 });
+
+test("a stale or missing R2 backup alert names the unset export token as the cause, and stays as it was once the token is set", () => {
+  const stale = { state: "ok", at: "2026-10-18T00:00:00.000Z" };
+  const [withoutToken] = r2BackupProblems(stale, NOW, {});
+  assert.equal(withoutToken.key, "backup-r2-stale");
+  assert.match(
+    withoutToken.line,
+    /^The daily D1 backup to R2 last ran 2026-10-18T00:00:00\.000Z\. The export can't start: the D1_REST_API_TOKEN Worker secret isn't set/
+  );
+  const [withToken] = r2BackupProblems(stale, NOW, { D1_REST_API_TOKEN: "set" });
+  assert.equal(withToken.line, "The daily D1 backup to R2 last ran 2026-10-18T00:00:00.000Z.");
+  const [missing] = r2BackupProblems({ state: "none", at: "" }, NOW, {});
+  assert.equal(missing.key, "backup-r2-missing");
+  assert.match(missing.line, /D1_REST_API_TOKEN Worker secret isn't set/);
+});

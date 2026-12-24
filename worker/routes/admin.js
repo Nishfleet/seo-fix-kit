@@ -41,6 +41,7 @@ import { googleConfigured } from "../lib/google-config.js";
 import { dictionaryFor, localizeEmail, recipientLanguage } from "../lib/email-language.js";
 import { countRows } from "../lib/db.js";
 import { latencyOverBudget, speedDigestLines } from "../lib/performance.js";
+import { toolOutcomeAlerts, toolOutcomeSummary } from "../lib/tool-outcomes.js";
 import { summarizeAccessEvents } from "../lib/access-events.js";
 import { PRESERVED_FIX_REQUEST_STATUSES, hydrateReportRow, preserveFixRequestReports } from "../lib/report-data.js";
 import { repairProposalSummaryForFixRequest } from "../lib/repair-proposal-summary.js";
@@ -836,6 +837,7 @@ async function buildOpsSnapshot(env, options = {}) {
     cancelReasons: await cancelReasonCounts(env, new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()),
     aiEngines: await aiEngineHealth(env, new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
     support: await supportStats(env),
+    freeTools: await toolOutcomeSummary(env),
     paymentReconcile: await paymentReconcileSnapshot(env).catch((error) => {
       console.error("Payment reconcile snapshot failed", error);
       return null;
@@ -1060,6 +1062,7 @@ async function sendUrgentOpsAlerts(env) {
   conditions.push(...(await googleTokenAlerts(env).catch(() => [])));
   const slowApi = await latencyOverBudget(env);
   if (slowApi) conditions.push({ key: "latency-budget", line: slowApi });
+  conditions.push(...(await toolOutcomeAlerts(env)));
   conditions.push(
     ...(await reliabilityAlerts(env).catch((error) => {
       console.error("Reliability alerts failed", error);
