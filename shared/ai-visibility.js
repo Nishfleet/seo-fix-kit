@@ -453,6 +453,15 @@ export function aiVisibilityRecommendations(summary, site) {
       url: page.url
     });
   }
+  for (const page of (summary.listPages || []).filter((row) => row.oldPrice).slice(0, 2)) {
+    const money = (amounts) => amounts.map((amount) => amount.toLocaleString("en-US")).join(", ");
+    items.push({
+      kind: "list_price",
+      title: `“${page.title || page.host}” shows an old price for ${brand}`,
+      detail: `This list, which AI answers cite, gives ${money(page.oldPrice.stated)} next to ${brand}, but your own facts list ${money(page.oldPrice.current)}. Answers repeat what the pages they cite say, so ask its writer to update the price, and send the pricing page link.`,
+      url: page.url
+    });
+  }
   for (const page of (summary.listPages || []).filter((row) => row.includesYou === false).slice(0, 3)) {
     items.push({
       kind: "list_gap",
