@@ -1610,3 +1610,10 @@ test("Billing asks the same optional question before checkout, and Skip ends it"
   const saved = await page.evaluate(async () => (await fetch("/api/account/heard-about")).json());
   expect(saved).toMatchObject({ ask: false, answer: { source: "skipped", on: "checkout" } });
 });
+
+test("Billing links to the plan comparison in the look customers see today", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "billing-compare");
+  await signIn(page, request, email);
+  await page.goto("/beta/billing");
+  await expect(page.getByRole("link", { name: "Compare plans" })).toHaveAttribute("href", "/pricing#plans");
+});

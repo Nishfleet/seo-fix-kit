@@ -693,7 +693,12 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
                       <PlanLifecycle />
                     </Suspense>
                   )}
-                  {billing.manageBilling && <ManageBillingButton />}
+                  <div className="plan-card-actions">
+                    <a className="app-button-secondary" href="/pricing#plans">
+                      Compare plans
+                    </a>
+                    {billing.manageBilling && <ManageBillingButton />}
+                  </div>
                 </>
               )}
               {!monitoringActive && !agencyActive && (
