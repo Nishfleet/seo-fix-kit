@@ -138,7 +138,7 @@ function followSections() {
   if (!pairs.length) return;
   const filter = nav.querySelector(".list-filter input");
   let active;
-  let opened;
+  let current;
   const mark = () => {
     const line = (parseFloat(getComputedStyle(pairs[0][1]).scrollMarginTop) || 80) + 8;
     let low = 0;
@@ -154,20 +154,15 @@ function followSections() {
     active?.removeAttribute("aria-current");
     active = link;
     link.setAttribute("aria-current", "true");
-    if (getComputedStyle(nav).position !== "sticky" || filter?.value) return;
-    const group = link.closest("details");
-    if (group !== opened) {
-      if (opened?.dataset.auto === "") {
-        opened.open = false;
-        delete opened.dataset.auto;
-      }
-      if (group && !group.open) {
-        group.open = true;
-        group.dataset.auto = "";
-      }
-      opened = group;
+    const group = link.closest("details[data-filter-group]");
+    if (group !== current) {
+      current?.removeAttribute("data-current");
+      group?.setAttribute("data-current", "");
+      current = group;
     }
-    const box = link.getBoundingClientRect();
+    if (getComputedStyle(nav).position !== "sticky" || filter?.value) return;
+    const shown = group && !group.open ? group.querySelector(":scope > summary") : link;
+    const box = shown.getBoundingClientRect();
     const frame = nav.getBoundingClientRect();
     if (box.top < frame.top || box.bottom > frame.bottom) nav.scrollTop += box.top - frame.top - frame.height / 3;
   };

@@ -1737,6 +1737,7 @@ function publicProductPageHtml({
   mainClass = "",
   withHeroActions = false,
   afterHero = "",
+  heroAside = "",
   nextSteps = true
 }) {
   const extraLd = structuredData.map(ldBlock);
@@ -1821,7 +1822,7 @@ ${extraLd.join("\n")}
   <body>
     ${siteHeader(origin, path)}
     <main class="hero-light${mainClass ? ` ${mainClass}` : ""}" id="main">
-      <section class="hero enter">
+      <section class="hero enter${heroAside ? " hero-split" : ""}">${heroAside ? `<div class="hero-copy">` : ""}
         ${breadcrumbs}
         ${eyebrowHtml || `<p class="eyebrow">${escapeHtml(eyebrow)}</p>`}
         <h1>${escapeHtml(heading)}</h1>
@@ -1830,7 +1831,7 @@ ${extraLd.join("\n")}
             ? `
         <p class="byline">${byline}</p>`
             : ""
-        }${withHeroActions ? heroActions(origin, pageCta(path)) : ""}
+        }${withHeroActions ? heroActions(origin, pageCta(path)) : ""}${heroAside ? `</div>${heroAside}` : ""}
       </section>${afterHero}
       ${body}
       ${faqSection}
@@ -2199,7 +2200,7 @@ const SUPPORT_LINKS = [
   ["Delete my account", "And download your data first", "/docs/delete-account"]
 ];
 
-const SUPPORT_TOP = `<section class="support-top" aria-label="Contact and common questions"><div class="support-contact"><p class="check-example-label">Contact us</p><a class="support-mail" href="mailto:support@seofixkit.com">support@seofixkit.com</a><p class="support-intro">A person replies within one business day, and the same business day on paid plans. You can also reply to any SEO Fix Kit email.</p></div><ul class="support-links">${SUPPORT_LINKS.map(
+const SUPPORT_TOP = `<section class="support-top" aria-label="Contact and common questions"><div class="support-contact"><p class="check-example-label">Contact us</p><a class="support-mail" href="mailto:support@seofixkit.com">support@seofixkit.com</a><p class="support-intro">A person replies within one business day, and the same business day on paid plans. You can also reply to any SEO Fix Kit email.</p><a class="btn btn-secondary support-chat" href="mailto:support@seofixkit.com" data-chat-open>Chat with us</a></div><ul class="support-links">${SUPPORT_LINKS.map(
   ([name, line, href]) => `<li><a href="${href}"><strong>${name}</strong><span>${line}</span></a></li>`
 ).join("")}</ul></section>`;
 

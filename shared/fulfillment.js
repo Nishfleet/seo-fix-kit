@@ -24,7 +24,7 @@ export function normalizeFixRequestStatus(value, fallback = "new") {
 export function fixRequestStatusLabel(status) {
   const labels = {
     new: "Request saved",
-    checkout_created: "Checkout opened",
+    checkout_created: "Checkout not finished",
     paid: "Payment confirmed",
     in_progress: "Repair in progress",
     delivered: "Delivered",

@@ -99,14 +99,14 @@ test("a free fix request with errors in the new look comes back in the finished 
   assert.match(html, /id="ff-email-error"/);
 });
 
-test("free fix requests share the support limit of five an hour from one network", async () => {
+test("free fix requests share the support limit of five an hour from one network, and the refusal takes focus so it is seen", async () => {
   const { post, rows } = world();
   for (let index = 0; index < 5; index += 1) assert.equal((await post(request(), { ip: "198.51.100.7" })).status, 303);
   const limited = await post(request(), { ip: "198.51.100.7" });
   assert.equal(limited.status, 429);
   assert.match(
     await limited.text(),
-    /<p class="free-fix-error" role="alert">Too many messages from this network\. Email support@seofixkit\.com instead\.<\/p>/
+    /<p class="free-fix-error" id="free-fix-error" role="alert" tabindex="-1" autofocus>Too many messages from this network\. Email support@seofixkit\.com instead\.<\/p>/
   );
   assert.equal((await rows()).length, 5);
 });
@@ -133,7 +133,7 @@ test("a free fix request that comes back too fast is asked to send again, keepin
     const html = await response.text();
     assert.match(
       html,
-      /<p class="free-fix-error" role="alert">That was quick\. Check the details, then press the button again\.<\/p>/
+      /<p class="free-fix-error" id="free-fix-error" role="alert" tabindex="-1" autofocus>That was quick\. Check the details, then press the button again\.<\/p>/
     );
     assert.match(html, /fernway\.example\.com/);
   }
@@ -189,8 +189,29 @@ test("the agencies page has one main action, to get one client site fixed free, 
       else assert.match(attrs, /type="submit"/);
     }
     assert.doesNotMatch(main, /btn-secondary/, cookie);
-    assert.match(main, /<section class="band free-fix" id="free-fix"/);
+    assert.equal(main.match(/<form /g).length, 1, cookie);
+    assert.equal(main.match(/id="ff-agency"/g).length, 1, cookie);
+    assert.match(
+      main,
+      cookie
+        ? /<section class="hero enter hero-split"><div class="hero-copy">[\s\S]*<\/div>\s*<section class="free-fix hero-aside" id="free-fix"/
+        : /<section class="band free-fix" id="free-fix"/
+    );
   }
+});
+
+test("a free fix request with a wrong field focuses that field, not the error at the top of the form", () => {
+  const html = agenciesHtml(
+    ORIGIN,
+    {},
+    {},
+    {
+      freeFix: { values: {}, errors: { email: "Enter a work email we can reply to." }, error: "Something went wrong." }
+    }
+  );
+  assert.match(html, /<p class="free-fix-error" id="free-fix-error" role="alert" tabindex="-1">/);
+  assert.match(html, /id="ff-email"[^>]*aria-invalid="true" aria-describedby="ff-email-error" autofocus/);
+  assert.equal(html.match(/ autofocus/g).length, 1);
 });
 
 test("the agencies page states the free fix offer and the Agency price from plan data", () => {
