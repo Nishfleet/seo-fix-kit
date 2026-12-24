@@ -4,6 +4,8 @@ import { app } from "../worker/index.js";
 import { COMPARISONS } from "../shared/acquisition-pages.js";
 import { ROOT_PUBLIC_PATHS } from "../shared/audit-engine.js";
 import { createTestD1 } from "./support/d1.mjs";
+import { WEBHOOK_RETRY_DELAYS_MINUTES } from "../worker/lib/webhooks.js";
+import { WEBHOOK_MANUAL_SENDS_PER_HOUR } from "../worker/routes/webhook-deliveries.js";
 
 const ctx = { waitUntil() {}, passThroughOnException() {} };
 const get = (path) => app.fetch(new Request(`https://seofixkit.com${path}`), { WAITLIST_DB: createTestD1() }, ctx);
@@ -149,6 +151,11 @@ test("every limit the help center quotes matches the code that enforces it", asy
       "webhooks",
       `within ${(await number("worker/lib/webhooks.js", "WEBHOOK_DELIVERY_TIMEOUT_MS")) / 1000} seconds. A timeout, 408, 429 or 5xx is retried ${words[(await number("worker/lib/webhooks.js", "WEBHOOK_DELIVERY_MAX_ATTEMPTS")) - 1]}`
     ],
+    [
+      "webhooks",
+      `then again after ${WEBHOOK_RETRY_DELAYS_MINUTES.slice(0, -1).join(", ")} and ${WEBHOOK_RETRY_DELAYS_MINUTES.at(-1)} minutes`
+    ],
+    ["webhooks", `limited to ${WEBHOOK_MANUAL_SENDS_PER_HOUR} an hour for each endpoint`],
     [
       "repair-queue",
       `${await number("worker/lib/fix-pack-delivery.js", "RERUN_AFTER_DAYS")} or more days after payment (within ${await number("worker/lib/fix-pack-delivery.js", "RERUN_FOR_DAYS")} days)`

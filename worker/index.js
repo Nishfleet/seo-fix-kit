@@ -932,6 +932,17 @@ const repairAgent = {
   updateRepairAction: lazy(load_repair_agent, "updateRepairAction")
 };
 const load_developer_api = () => import("./routes/developer-api.js");
+const load_webhook_deliveries = () => import("./routes/webhook-deliveries.js");
+const webhookDeliveries = Object.fromEntries(
+  [
+    "appListWebhookDeliveries",
+    "apiListWebhookDeliveries",
+    "appRedeliverWebhookEvent",
+    "apiRedeliverWebhookEvent",
+    "appSendWebhookTestEvent",
+    "apiSendWebhookTestEvent"
+  ].map((name) => [name, lazy(load_webhook_deliveries, name)])
+);
 const developerApi = {
   getDeveloperApiSummary: lazy(load_developer_api, "getDeveloperApiSummary"),
   createDeveloperApiToken: lazy(load_developer_api, "createDeveloperApiToken"),
@@ -1435,6 +1446,12 @@ app.delete("/api/developer/webhooks/:id", route(developerApi.revokeDeveloperWebh
 app.post("/api/developer/webhooks/:id/rotate", (c) =>
   developerApi.rotateDeveloperWebhookSecret(c.req.raw, c.env, c.req.param())
 );
+app.get("/api/developer/webhooks/:id/deliveries", paramRoute(webhookDeliveries.appListWebhookDeliveries));
+app.post(
+  "/api/developer/webhooks/:id/deliveries/:deliveryId/redeliver",
+  paramRoute(webhookDeliveries.appRedeliverWebhookEvent)
+);
+app.post("/api/developer/webhooks/:id/test", paramRoute(webhookDeliveries.appSendWebhookTestEvent));
 app.get("/api/team", route(reports.getTeamMembers));
 app.post("/api/team/members", route(reports.createTeamMember));
 app.patch("/api/team/members/:id", route(reports.updateTeamMember));
@@ -1918,6 +1935,9 @@ app.get("/v1/looker/review-themes", route(developerApi.apiLookerReviewThemes));
 app.post("/v1/webhooks", route(developerApi.apiCreateWebhook));
 app.patch("/v1/webhooks/:id", route(developerApi.apiUpdateWebhook));
 app.delete("/v1/webhooks/:id", route(developerApi.apiRevokeWebhook));
+app.get("/v1/webhooks/:id/deliveries", paramRoute(webhookDeliveries.apiListWebhookDeliveries));
+app.post("/v1/webhooks/:id/deliveries/:deliveryId/redeliver", paramRoute(webhookDeliveries.apiRedeliverWebhookEvent));
+app.post("/v1/webhooks/:id/test", paramRoute(webhookDeliveries.apiSendWebhookTestEvent));
 app.post("/v1/audits", route(developerApi.apiCreateAudit));
 app.get("/v1/audits/:id", route(developerApi.apiGetAudit));
 app.delete("/v1/audits/:id", route(developerApi.apiDeleteAudit));
