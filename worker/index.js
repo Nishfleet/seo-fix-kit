@@ -5,7 +5,6 @@ import { useShopifyEgress } from "./lib/shopify-egress.js";
 import { EMAIL_EVENTS_QUEUE, handleEmailEvents } from "./lib/email-guard.js";
 import {
   API_PREFIXES,
-  badgeRoute,
   CANONICAL_HOST,
   CANONICAL_ORIGIN,
   executionContext,
@@ -18,6 +17,7 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerBadges } from "./routers/badges.js";
 import { register as registerFixDelivery } from "./routers/fix-delivery.js";
 import { register as registerAccess } from "./routers/access.js";
 import { register as registerDeveloperApi } from "./routers/developer-api.js";
@@ -111,13 +111,6 @@ const account = {
   getAccountSummary: lazy(load_account, "getAccountSummary"),
   listReports: lazy(load_account, "listReports")
 };
-const load_badges = () => import("./routes/badges.js");
-const badges = {
-  revokeScoreBadge: lazy(load_badges, "revokeScoreBadge"),
-  serveBadgeSvg: lazy(load_badges, "serveBadgeSvg"),
-  serveScoreCard: lazy(load_badges, "serveScoreCard"),
-  showScorePage: lazy(load_badges, "showScorePage")
-};
 const load_roadmap = () => import("./routes/roadmap.js");
 const roadmap = {
   showRoadmap: lazy(load_roadmap, "showRoadmap"),
@@ -131,14 +124,6 @@ const cmsFixes = {
 const load_wordpress_site = () => import("./routes/wordpress-site.js");
 const wordpressSite = {
   getWordPressDashboard: lazy(load_wordpress_site, "getWordPressDashboard")
-};
-const load_audit_widget = () => import("./routes/audit-widget.js");
-const auditWidget = {
-  getAuditWidget: lazy(load_audit_widget, "getAuditWidget"),
-  createAuditWidget: lazy(load_audit_widget, "createAuditWidget"),
-  revokeAuditWidget: lazy(load_audit_widget, "revokeAuditWidget"),
-  showWidgetPage: lazy(load_audit_widget, "showWidgetPage"),
-  runWidgetCheck: lazy(load_audit_widget, "runWidgetCheck")
 };
 const load_agency = () => import("./routes/agency.js");
 const agency = {
@@ -558,7 +543,7 @@ registerAdmin(app);
 
 app.get("/.well-known/seofixkit-report-domain.txt", route(shares.getReportDomainChallenge));
 
-app.delete("/api/badges/:id", badgeRoute(badges.revokeScoreBadge));
+registerBadges(app);
 for (const path of ["/api/extension/page", "/api/extension/fixes/:id", "/api/extension/recheck"]) {
   app.options(path, extensionApi.extensionPreflight);
 }
@@ -578,15 +563,7 @@ app.on(["GET", "PUT"], "/api/reports/:id/autopilot", paramRoute(autopilotSetting
 app.get("/api/wordpress/dashboard", (c) => wordpressSite.getWordPressDashboard(c.req.raw, c.env));
 app.get("/api/feeds/:token/:view", paramRoute(integrations.serveReportFeed));
 app.post("/api/hooks/deploy/:token", paramRoute(deployHooks.receiveDeployHook));
-app.get("/badge/:file{[a-f0-9]+\\.svg}", badgeRoute(badges.serveBadgeSvg));
-app.get("/score/:id/card.png", badgeRoute(badges.serveScoreCard));
 app.get("/og/card.png", async (c) => (await import("./routes/og-cards.js")).serveOgCard(c.req.raw, c.env, originOf(c)));
-app.get("/score/:id", badgeRoute(badges.showScorePage));
-app.get("/api/widget", badgeRoute(auditWidget.getAuditWidget));
-app.post("/api/widget", badgeRoute(auditWidget.createAuditWidget));
-app.delete("/api/widget", badgeRoute(auditWidget.revokeAuditWidget));
-app.get("/embed/:id", badgeRoute(auditWidget.showWidgetPage));
-app.post("/api/embed/:id/check", badgeRoute(auditWidget.runWidgetCheck));
 registerSocial(app);
 
 app.get("/fixture/rendered-page", async (c) =>
