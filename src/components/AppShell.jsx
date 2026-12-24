@@ -13,6 +13,7 @@ import { AccountMenu } from "./look/AccountMenu.jsx";
 import { moveInTablist } from "../lib/tablist-keys.js";
 import { useTabStrips } from "../lib/use-tab-strips.js";
 
+const TopBar = lazy(() => import("./look/TopBarNew.jsx").then((module) => ({ default: module.TopBar })));
 const BillingNotice = lazy(() => import("./BillingNotice.jsx").then((module) => ({ default: module.BillingNotice })));
 
 export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showOps = false, children }) {
@@ -133,7 +134,11 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
         )}
       </aside>
       <main className="app-main" id="app-main" tabIndex={-1}>
-        {newLook && <TopBar />}
+        {newLook && (
+          <Suspense fallback={<div className="nl-topbar" />}>
+            <TopBar onChat={openChat} />
+          </Suspense>
+        )}
         {ownerEmail && (
           <Suspense fallback={null}>
             <BillingNotice />
@@ -205,25 +210,6 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function TopBar() {
-  return (
-    <div className="nl-topbar">
-      <div className="nl-topbar-inner">
-        <button className="nl-search" onClick={openJumpMenu} type="button">
-          <Icon name="search" size={16} />
-          <span>Search sites, reports and pages</span>
-          <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(globalThis.navigator?.platform || "") ? "⌘K" : "Ctrl K"}</kbd>
-        </button>
-        <span className="nl-topbar-actions">
-          <button aria-label="Help" className="nl-icon-button" onClick={openChat} title="Help" type="button">
-            <Icon name="help" size={18} />
-          </button>
-        </span>
-      </div>
     </div>
   );
 }

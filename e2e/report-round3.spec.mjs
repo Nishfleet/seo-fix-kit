@@ -66,7 +66,7 @@ test("the repair board lists only this site's pages, shows one count and keeps E
   await expect(board).not.toContainText("oak-shelf-1");
   await expect(board.locator(".team-board-summary")).not.toContainText("Problem");
   const rows = await board.locator(".issue-board-row").count();
-  await expect(board.locator(".team-board-count")).toHaveText(`${rows} page fixes.`);
+  await expect(board.locator(".team-board-count")).toHaveText(`${rows} page fixes`);
   const toolbar = board.locator(".repair-filters");
   const exportButton = toolbar.locator("summary.table-export-summary");
   await expect(exportButton).toBeVisible();

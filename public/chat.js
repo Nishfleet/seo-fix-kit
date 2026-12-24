@@ -23,10 +23,6 @@
   let status = null;
   let suggestions = null;
 
-  function inApp() {
-    return location.pathname.startsWith("/beta") && document.documentElement.getAttribute("data-look") === "new";
-  }
-
   function buildPanel() {
     panel = document.createElement("section");
     panel.className = "sfk-chat-panel";
@@ -38,11 +34,7 @@
       <header>
         <h2 id="sfk-chat-title">Ask us anything</h2>
         <button class="sfk-chat-close" type="button" aria-label="Close chat">\u00d7</button>
-      </header>${
-        inApp()
-          ? `<nav class="sfk-chat-help" aria-label="Help"><a href="/docs" target="_blank" rel="noopener">Docs</a><button class="sfk-chat-keys" type="button">Keyboard shortcuts</button><a href="/status" target="_blank" rel="noopener">Status</a></nav>`
-          : ""
-      }
+      </header>
       <form novalidate>
         <label for="sfk-chat-message">Your question</label>
         <textarea id="sfk-chat-message" name="message" rows="3" maxlength="4000" required></textarea>
@@ -60,10 +52,6 @@
     status = panel.querySelector(".sfk-chat-status");
     suggestions = panel.querySelector(".sfk-chat-answers");
     panel.querySelector(".sfk-chat-close").addEventListener("click", () => setOpen(false));
-    panel.querySelector(".sfk-chat-keys")?.addEventListener("click", () => {
-      setOpen(false);
-      window.dispatchEvent(new Event("sfk:open-shortcuts"));
-    });
     message.addEventListener("input", showAnswers);
     form.addEventListener("submit", submit);
     if (location.pathname.startsWith("/beta"))
