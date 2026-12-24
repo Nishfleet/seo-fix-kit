@@ -42,3 +42,5 @@ export const PERFORMANCE_LIMITS = {
   fcpNeedsImprovementMs: 1800,
   speedIndexNeedsImprovementMs: 3400
 };
+
+export const RENDER_TABS = 16;

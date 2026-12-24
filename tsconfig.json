@@ -14,6 +14,7 @@
   },
   "include": [
     "shared/audit/limits.js",
+    "shared/audit/page-helpers.js",
     "shared/dodo.js",
     "shared/email-layout.js",
     "shared/fix-patterns.js",

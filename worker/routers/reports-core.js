@@ -16,8 +16,18 @@ const load_outreach_mail = () => import("../routes/outreach-mail.js");
 const load_proof = () => import("../routes/proof.js");
 const load_reports = () => import("../routes/reports.js");
 const load_shares = () => import("../routes/shares.js");
+const load_agent_desk = () => import("../routes/agent-desk.js");
+const load_autopilot = () => import("../routes/autopilot.js");
+const load_fan_out = () => import("../routes/fan-out.js");
+const load_repair_agent = () => import("../routes/repair-agent.js");
+const load_report_translation = () => import("../routes/report-translation.js");
+
+const runReportTranslation = lazy(load_report_translation, "runReportTranslation");
+const runReportFanOut = lazy(load_fan_out, "runReportFanOut");
+const agentDeskOwner = lazy(load_agent_desk, "agentDeskOwner");
 
 const ROUTES = [
+  ["delete", "/api/report-shares/:id", route, lazy(load_shares, "revokeReportShare")],
   ["get", "/api/reports/:id/shares", route, lazy(load_shares, "listReportShares")],
   ["post", "/api/reports/:id/share", route, lazy(load_shares, "createReportShare")],
   ["get", "/api/reports/:id/client.pdf", route, lazy(load_shares, "getPrivateReportPdf")],
@@ -62,7 +72,22 @@ const ROUTES = [
   ["get", "/api/reports/:id/client-summary", badgeRoute, lazy(load_agency, "getClientSummary")],
   ["post", "/api/reports/:id/client-summary", badgeRoute, lazy(load_agency, "runClientSummary")],
   ["put", "/api/reports/:id/client-summary", badgeRoute, lazy(load_agency, "updateClientSummary")],
-  ["post", "/api/reports/:id/send-to-clients", badgeRoute, lazy(load_agency, "sendReportToClientsNow")]
+  ["post", "/api/reports/:id/send-to-clients", badgeRoute, lazy(load_agency, "sendReportToClientsNow")],
+  ["get", "/api/reports/:id/agent-desk", route, agentDeskOwner],
+  ["post", "/api/reports/:id/agent-desk", route, agentDeskOwner],
+  ["delete", "/api/reports/:id/agent-desk", route, agentDeskOwner],
+  ["post", "/api/reports/:id/translations/:language", route, (request, env) => runReportTranslation(request, env)],
+  ["post", "/api/reports/:id/fan-out", route, (request, env) => runReportFanOut(request, env)],
+  [
+    "get",
+    "/api/reports/:id/repair-actions/:actionId/implementation.md",
+    route,
+    lazy(load_repair_agent, "getRepairActionImplementationPack")
+  ],
+  ["get", "/api/reports/:id/autopilot", paramRoute, lazy(load_autopilot, "autopilotSettings")],
+  ["put", "/api/reports/:id/autopilot", paramRoute, lazy(load_autopilot, "autopilotSettings")],
+  ["post", "/api/reports/:id/autopilot/runs/:runId/approve", paramRoute, lazy(load_autopilot, "approveAutopilotRun")],
+  ["post", "/api/reports/:id/autopilot/runs/:runId/dismiss", paramRoute, lazy(load_autopilot, "dismissAutopilotRun")]
 ];
 
 export function register(app) {
