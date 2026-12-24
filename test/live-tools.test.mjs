@@ -28,7 +28,7 @@ test("every live tool is in the catalog, renders a waiting state server-side and
     assert.ok(tool?.live, slug);
     assert.match(renderOutput(tool.generate({ url: "https://example.com" })), /press Check/);
     const failed = renderOutput(tool.generate({}, undefined, { error: "Nope" }));
-    assert.match(failed, /Ready to check/);
+    assert.match(failed, /<p class="tool-status is-failed">Couldn’t check that address<\/p>/);
     assert.match(failed, /note under the address/);
     assert.doesNotMatch(failed, /to fix/);
   }

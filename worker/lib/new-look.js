@@ -43,11 +43,25 @@ const withNavCta = (html, origin) =>
       `${nav}<a href="${origin ? new URL(href, origin).href : href}" class="nav-cta">${label.trim()}</a>${rest}`
   );
 
+const focusableCode = (html) => {
+  const start = html.search(/<main\b/);
+  const end = html.lastIndexOf("</main>");
+  if (start < 0 || end < start) return html;
+  const main = html
+    .slice(start, end)
+    .replace(/<pre\b([^>]*)>/g, (whole, attrs) =>
+      /\stabindex=/.test(attrs)
+        ? whole
+        : `<pre${attrs} tabindex="0"${/\saria-label(ledby)?=/.test(attrs) ? "" : ' aria-label="Code example"'}>`
+    );
+  return html.slice(0, start) + main + html.slice(end);
+};
+
 export function withServerLook(html, { final = false, origin = "" } = {}) {
   if (!hasLookSwitch(html)) return html;
   const robots = /<meta name="robots" content="[^"]*noindex/.test(html);
   const head = robots ? SERVER_LOOK_HEAD.replace(/\n {4}<meta name="robots"[^>]*>/, "") : SERVER_LOOK_HEAD;
-  return withNavCta(final ? typesetPreviewMain(html) : html, origin)
+  return withNavCta(focusableCode(final ? typesetPreviewMain(html) : html), origin)
     .replace(/<html\b/, `<html data-look="new"${final ? " data-look-final" : ""}`)
     .replace(/(<meta name="theme-color" content=")[^"]*"/g, '$1#ffffff"')
     .replace(`${NEW_LOOK_HEAD_SCRIPT}</script>`, () => `${SERVER_LOOK_SCRIPT}</script>${head}`);
@@ -63,3 +77,6 @@ export const rowListHtml = (rows) =>
 
 export const filterBoxHtml = (label) =>
   `<div class="list-filter"><input type="search" placeholder="${escapeHtml(label)}" class="field" aria-label="${escapeHtml(label)}"><p class="list-filter-empty" hidden>Nothing matches. Try another word.</p><p class="sr-only" role="status"></p></div>`;
+
+export const withNewHomeBoot = (html) =>
+  /<html\b[^>]*\bdata-boot=/.test(html) ? html : html.replace(/<html\b/, '<html data-boot="new"');

@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { hostParts } from "../../lib/new-look.js";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -388,7 +389,14 @@ export function CrawlDemo() {
       <div className="crawl-demo-card" aria-hidden="true">
         <div className="crawl-demo-head">
           <div>
-            <p className="crawl-demo-host">{EXAMPLE_HOST}</p>
+            <p className="crawl-demo-host">
+              {hostParts(EXAMPLE_HOST).map((part, index) => (
+                <Fragment key={index}>
+                  {index > 0 && <wbr />}
+                  {part}
+                </Fragment>
+              ))}
+            </p>
             <p className="crawl-demo-meta">1,248 pages · example site</p>
           </div>
           <p className="crawl-demo-score">

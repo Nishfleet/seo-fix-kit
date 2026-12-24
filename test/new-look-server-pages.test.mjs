@@ -46,7 +46,7 @@ const SERVED_PAGES = {
   "/methodology": [/<dl class="check-groups">/, /<div class="loop-map" aria-hidden="true">/, /<p class="ai-lede">/],
   "/blog": [/<li class="post-row"><time datetime="/],
   "/docs/webhooks": [/<ul class="event-grid" aria-label="\d+ event names">/, /<details class="fold event-notes">/],
-  "/docs": [/<body data-chat-phone="">/],
+  "/docs": [/<ul class="help-cards">/],
   "/small-business-seo-audit": [
     /<p class="lead">[^<]*<\/p><div class="hero-actions">\s*<a class="btn btn-primary" href=/,
     /<\/section><section class="check-example" aria-label="Example result">/,
@@ -83,7 +83,7 @@ const SERVED_PAGES = {
     /<ul class="check-list prompt-list"><li><span>/,
     /<button type="button" class="prompt-copy" aria-label="Copy: /
   ],
-  "/roadmap": [/<body data-chat-phone="">/, /<section class="roadmap-column"/],
+  "/roadmap": [/<section class="roadmap-column"/],
   "/blog/soft-404-errors": [/<main class="hero-light nl-article" id="main">/, /<section class="band post-end">/],
   "/issues/llms-txt": [/<section class="hero enter">\s*<p class="issue-crumb eyebrow hero-crumb"><a href=/],
   "/templates/technical-seo-checklist": [
@@ -158,10 +158,9 @@ test("the sample report shows the score after the first fixes from the report's 
 
 test("help code in the preview comes with its copy button and the webhook events as a grid", async () => {
   const html = await preview("/docs/webhooks");
-  assert.match(html, /<body data-chat-phone="">/);
   assert.match(
     html,
-    /<div class="code-wrap"><pre class="help-code"><code>[\s\S]*?<\/code><\/pre><button type="button" class="code-copy" aria-label="Copy code">Copy<\/button><\/div>/
+    /<div class="code-wrap"><pre class="help-code" tabindex="0" aria-label="Code example"><code>[\s\S]*?<\/code><\/pre><button type="button" class="code-copy" aria-label="Copy code">Copy<\/button><\/div>/
   );
   const grid = html.match(/<ul class="event-grid"[^>]*>([\s\S]*?)<\/ul>/)?.[1] || "";
   for (const name of ["audit.completed", "repair_action.approved", "repair_action.client_rejected", "portal.comment"])
@@ -432,5 +431,108 @@ test("the preview sends pricing, tools and integration pages in their final shap
   }
   const missing = await get("/integrations/no-such-tool", "sfk_look=new");
   assert.equal(missing.status, 404);
-  assert.match(await missing.text(), /<html data-look="new" lang="en">/);
+  assert.match(await missing.text(), /<html data-look="new" data-look-final lang="en">/);
+});
+
+test("preview pricing leaves out rows that no plan on the page has, and the plan refund note when no plan is on sale", () => {
+  const fixPackOnly = publicPlans({ DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "fix" }, { products: PRODUCTS });
+  const html = pricingHtml(ORIGIN, fixPackOnly, [], { newLook: true });
+  const table = between(html, '<table class="compare"', "</table>");
+  const rows = [...table.matchAll(/<tr>\s*<th scope="row">[\s\S]*?<\/tr>/g)].map((match) => match[0]);
+  assert.ok(rows.length > 5);
+  for (const row of rows) assert.match(row, /class="tick"|<td(?: class="compare-off")?>[^<]/, row);
+  assert.doesNotMatch(table, /Alerts in Slack|Teammates/);
+  assert.doesNotMatch(html, /<p class="plan-note">Your first plan payment/);
+  assert.match(html, /\$99/);
+  const withPlans = pricingHtml(ORIGIN, publicPlans(PAID_ENV, { products: PRODUCTS }), [], { newLook: true });
+  assert.match(withPlans, /<p class="plan-note">Your first plan payment is refundable in full within 14 days\./);
+  assert.match(withPlans, /Alerts in Slack/);
+  assert.match(
+    pricingHtml(ORIGIN, fixPackOnly),
+    /<p class="plan-note">Your first plan payment/,
+    "today's page is unchanged"
+  );
+});
+
+test("a live tool in the preview starts empty with an example address as its hint and is sent finished", async () => {
+  for (const tool of FREE_TOOLS) {
+    const html = await preview(`/tools/${tool.slug}`);
+    assert.match(html, /<html data-look="new" data-look-final/, tool.slug);
+    if (!tool.live) continue;
+    assert.match(
+      html,
+      /<input class="field" type="url" id="tool-url" name="url" [^>]*placeholder="https:\/\/example\.com\/page" value=""/,
+      tool.slug
+    );
+    assert.doesNotMatch(mainOf(html), /value="https?:\/\/seofixkit\.com/, tool.slug);
+  }
+  const plain = await (await get("/tools/redirect-checker")).text();
+  assert.match(plain, /value="http:\/\/seofixkit\.com\/"/);
+  assert.doesNotMatch(plain, /data-look/);
+});
+
+test("the not-found page in the preview is sent finished", async () => {
+  const response = await get("/no-such-page", "sfk_look=new");
+  assert.equal(response.status, 404);
+  assert.match(await response.text(), /<html data-look="new" data-look-final lang="en">/);
+  assert.doesNotMatch(await (await get("/no-such-page")).text(), /data-look/);
+});
+
+test("the glossary and the check catalogue in the preview arrive with a search box over filterable rows", async () => {
+  for (const [path, label, group] of [
+    ["/glossary", "Find a term", /<section class="growth-section" aria-labelledby="g-crawl" data-filter-group>/],
+    ["/checks", "Find a check", /<details class="check-area" id="[^"]+" data-filter-group>/]
+  ]) {
+    const html = await preview(path);
+    assert.ok(html.includes(`<div class="list-filter"><input type="search" placeholder="${label}"`), path);
+    assert.match(html, group, path);
+    assert.ok(count(html, /<li data-filter-item>/g) > 50, path);
+    const plain = await (await get(path)).text();
+    assert.doesNotMatch(plain, /list-filter|data-filter/, path);
+  }
+});
+
+test("code blocks on preview pages can be reached by keyboard and carry a name", () => {
+  const page = `<html><head><script>${NEW_LOOK_HEAD_SCRIPT}</script></head><body><main><pre class="help-code"><code>curl</code></pre><pre class="api-code" tabindex="0" aria-label="Create an audit request example">x</pre><pre aria-label="Sitemap">y</pre></main><footer><pre>z</pre></footer></body></html>`;
+  const html = withServerLook(page);
+  assert.match(html, /<pre class="help-code" tabindex="0" aria-label="Code example"><code>/);
+  assert.match(html, /<pre class="api-code" tabindex="0" aria-label="Create an audit request example">/);
+  assert.match(html, /<pre aria-label="Sitemap" tabindex="0">/);
+  assert.match(html, /<footer><pre>z<\/pre>/);
+});
+
+test("the home page is booted in the new look for a visitor with only the preview cookie, and others get it as before", async () => {
+  const shell = '<!doctype html><html lang="en"><head></head><body><div id="root"></div></body></html>';
+  const home = (cookie) =>
+    app.fetch(
+      new Request(`${ORIGIN}/`, { headers: cookie ? { cookie } : {} }),
+      {
+        WAITLIST_DB: createTestD1(),
+        ASSETS: { fetch: async () => new Response(shell, { headers: { "content-type": "text/html; charset=utf-8" } }) }
+      },
+      ctx
+    );
+  const booted = await home("sfk_look=new");
+  assert.match(await booted.text(), /^<!doctype html><html data-boot="new" lang="en">/);
+  assert.equal(booted.headers.get("cache-control"), "private, no-cache");
+  assert.match(booted.headers.get("vary") || "", /Cookie/);
+  const plain = await home("");
+  assert.equal(await plain.text(), shell);
+  assert.doesNotMatch(plain.headers.get("vary") || "", /Cookie/);
+  assert.doesNotMatch(await (await home("sfk_look=old")).text(), /data-boot/);
+});
+
+test("template pages go straight from a heading to its content instead of restating it", async () => {
+  for (const cookie of ["", "sfk_look=new"]) {
+    const text = async (path) => (await (await get(path, cookie)).text()).replace(/<[^>]+>/g, " ");
+    assert.doesNotMatch(
+      await text("/integrations/microsoft-clarity"),
+      /integration (does|will do once it switches on):/
+    );
+    assert.doesNotMatch(await text("/glossary/canonical-tag"), /Canonical tag matters because/);
+    assert.match(await text("/glossary/canonical-tag"), /Without a clear canonical, signals are split/);
+    assert.doesNotMatch(await text("/issues/broken-links"), /Related checks\s+Related checks/);
+    assert.match(await text("/issues/broken-links"), /In links, these checks often turn up next to/);
+    assert.doesNotMatch(await text("/docs/first-audit"), /pick up where/);
+  }
 });

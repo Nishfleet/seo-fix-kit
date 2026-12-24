@@ -9,7 +9,6 @@ import {
   CANONICAL_HOST,
   CANONICAL_ORIGIN,
   executionContext,
-  htmlPage,
   lazy,
   LLMS_LINK,
   originOf,
@@ -37,7 +36,7 @@ import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./li
 import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { listedPlanPrice, loadPublicPlans } from "./lib/plan-pricing.js";
 import { ownRobotsTxt } from "../shared/ai-access-policy.js";
-import { hasLookSwitch, lookCookieHeader, previewLook, withServerLook } from "./lib/new-look.js";
+import { hasLookSwitch, lookCookieHeader, previewLook, withNewHomeBoot, withServerLook } from "./lib/new-look.js";
 import { OFFER_KEYS } from "../shared/offers.js";
 import { approvedQuotes } from "./lib/customer-quotes.js";
 import { LOCALES, LOCALIZED_PATHS, localizedPath, parseLocalizedPath } from "../shared/localized-pages.js";
@@ -1118,9 +1117,11 @@ app.use("*", async (c, next) => {
   if (c.req.method !== "GET" || !c.res || !(c.res.headers.get("content-type") || "").startsWith("text/html")) return;
   const text = c.res.body ? await c.res.clone().text() : "";
   const switchable = hasLookSwitch(text);
-  if (!switchable && !preview.cookie) return;
-  const html =
-    preview.look === "new"
+  const bootsNewHome = preview.look === "new" && c.get("lookBoot") === true;
+  if (!switchable && !preview.cookie && !bootsNewHome) return;
+  const html = bootsNewHome
+    ? withNewHomeBoot(text)
+    : preview.look === "new"
       ? withServerLook(text, { final: c.get("lookFinal") === true, origin: new URL(c.req.url).origin })
       : text;
   const headers = new Headers(c.res.headers);
@@ -2318,7 +2319,7 @@ app.get("/openapi.json", async (c) =>
     }
   )
 );
-previewFinalRoute("/docs", (c, look) => helpIndexHtml(originOf(c), c.req.query("q"), helpInstallLinks(c.env), look));
+previewFinalRoute("/docs", (c) => helpIndexHtml(originOf(c), c.req.query("q"), helpInstallLinks(c.env)));
 app.get("/docs/:slug", (c) => {
   const slug = c.req.param("slug");
   if (slug.endsWith(".md")) {
@@ -2336,7 +2337,7 @@ app.get("/docs/:slug", (c) => {
 });
 previewFinalRoute("/changelog", (c, look) => pages.changelogHtml(originOf(c), look));
 previewFinalRoute("/issues", (c) => issuesIndexHtml(originOf(c)));
-previewFinalRoute("/checks", (c) => checksIndexHtml(originOf(c)));
+previewFinalRoute("/checks", (c, look) => checksIndexHtml(originOf(c), look));
 previewFinalRoute("/seo-myths", (c) => seoMythsHtml(originOf(c)));
 app.get("/checks.md", (c) => textResponse(checksMarkdown(originOf(c)), "text/markdown; charset=utf-8"));
 app.get("/checks.json", () => textResponse(JSON.stringify(checksJson()), "application/json; charset=utf-8"));
@@ -2364,7 +2365,7 @@ previewFinalRoute("/integrations", (c, look) => growth.integrationsIndexHtml(ori
 previewFinalRoute("/integrations/:slug", (c, look) =>
   growth.integrationHtml(originOf(c), c.req.param("slug"), c.env, look)
 );
-previewFinalRoute("/glossary", (c) => growth.glossaryIndexHtml(originOf(c)));
+previewFinalRoute("/glossary", (c, look) => growth.glossaryIndexHtml(originOf(c), look));
 previewFinalRoute("/glossary/:slug", (c) => growth.glossaryTermHtml(originOf(c), c.req.param("slug")));
 previewFinalRoute("/templates", (c) => growth.templatesIndexHtml(originOf(c)));
 previewFinalRoute("/templates/:slug", (c, look) => growth.templateHtml(originOf(c), c.req.param("slug"), look));
@@ -2440,12 +2441,8 @@ app.get("/status/feed.xml", async (c) =>
     }
   )
 );
-for (const tool of FREE_TOOLS) {
-  app.get(
-    `/tools/${tool.slug}`,
-    htmlPage((origin) => toolPageHtml(origin, tool))
-  );
-}
+for (const tool of FREE_TOOLS)
+  previewFinalRoute(`/tools/${tool.slug}`, (c, look) => toolPageHtml(originOf(c), tool, look));
 
 async function proofPage(c) {
   const look = { newLook: c.get("look") === "new" };
@@ -2528,6 +2525,7 @@ app.get("/", async (c) => {
   if ((c.req.header("accept") || "").includes("text/markdown")) {
     return textResponse(pages.homeMarkdown(originOf(c)), "text/markdown; charset=utf-8");
   }
+  c.set("lookBoot", true);
   return withAssetHeaders(await c.env.ASSETS.fetch(c.req.raw), "/");
 });
 
@@ -2539,6 +2537,7 @@ app.notFound(async (c) => {
   if (asset.status === 404 && slashlessTarget(c.req.raw)) return c.redirect(slashlessTarget(c.req.raw), 301);
   if (asset.status === 404 && wantsJsonNotFound(c.req.raw))
     return jsonErrorResponse(c.req.raw, { error: "Not found.", code: "NOT_FOUND" }, 404);
+  if (asset.status === 404 && c.get("look") === "new") c.set("lookFinal", true);
   return withAssetHeaders(asset, pathname);
 });
 

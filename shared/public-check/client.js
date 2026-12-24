@@ -283,17 +283,22 @@ const OFFLINE = {
   retryable: true
 };
 
+const OUR_SIDE = {
+  code: "CHECK_FAILED",
+  title: "The check failed on our side",
+  message: "The check couldn’t run right now.",
+  nextStep: "Try again in a minute."
+};
+
 export function checkFailure(payload = {}, status = 0) {
-  const message = String(
-    payload.error ||
-      (status >= 500 ? "Something went wrong while checking the page." : "The check failed. Try another public URL.")
-  );
+  const retryable = payload.retryable !== false && status !== 400 && status !== 429;
+  if (status >= 500 && !payload.title) return { ...OUR_SIDE, retryable };
   return {
     code: payload.code || (status >= 500 ? "CHECK_FAILED" : "INVALID"),
-    title: payload.title || (status >= 500 ? "The check failed on our side" : "We couldn't check that page"),
-    message,
+    title: payload.title || (status >= 500 ? OUR_SIDE.title : "We couldn't check that page"),
+    message: String(payload.error || "The check failed. Try another public URL."),
     nextStep: payload.nextStep || "",
-    retryable: payload.retryable !== false && status !== 400 && status !== 429
+    retryable
   };
 }
 
