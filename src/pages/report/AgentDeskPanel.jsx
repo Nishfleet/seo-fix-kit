@@ -127,7 +127,7 @@ export default function AgentDeskPanel({ reportId }) {
           </button>
         )
       )}
-      {desk.error && <LoadError message={desk.error.message} onRetry={() => desk.refetch()} />}
+      {desk.error && <LoadError error={desk.error} onRetry={() => desk.refetch()} />}
       {error && <StatusMessage tone="error">{error}</StatusMessage>}
     </section>
   );

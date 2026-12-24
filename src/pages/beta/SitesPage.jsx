@@ -10,7 +10,7 @@ import { CopyButton } from "../../components/CopyButton.jsx";
 import { HelpLink } from "../../components/HelpLink.jsx";
 import { formatDate, formatShortDate, hostKey, safeHostnameLabel } from "../../lib/format.js";
 import { auditScheduleDetail, expiryDetail, keyPageDetail, uptimeDetail } from "../../lib/labels.js";
-import { queryKeys } from "../../lib/queries.js";
+import { queryClient, queryKeys } from "../../lib/queries.js";
 import { fetchReport, fetchReportsPage } from "../../lib/requests.js";
 import { CrawlMap } from "./CrawlMap.jsx";
 import { scoreClass } from "../../lib/score-tone.js";
@@ -44,6 +44,7 @@ const SitePagesNew = lazy(() => loadSitesNew().then((module) => ({ default: modu
 const SiteNoAuditNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteNoAuditNew })));
 const SitesListNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SitesListNew })));
 const SiteOverviewNew = lazy(() => loadSitesNew().then((module) => ({ default: module.SiteOverviewNew })));
+const StaleNoticeNew = lazy(() => loadSitesNew().then((module) => ({ default: module.StaleNotice })));
 const BulkSites = lazy(() => import("./BulkSites.jsx").then((module) => ({ default: module.BulkSites })));
 const MicrosoftAdsCard = lazy(() =>
   import("./MicrosoftAdsCard.jsx").then((module) => ({ default: module.MicrosoftAdsCard }))
@@ -230,7 +231,9 @@ function SitesList(props) {
             ) : null
           }
           entries={entries}
-          error={status === "error" ? <LoadError message={message} onRetry={onRetry} /> : null}
+          error={status === "error" && !loaded ? <LoadError message={message} onRetry={onRetry} /> : null}
+          onRetry={onRetry}
+          stale={status === "error" && loaded}
           loaded={loaded}
           notices={
             <>
@@ -817,7 +820,14 @@ function SitePage({ host, ...props }) {
           ) : null
         }
       />
-      {status === "error" && <LoadError message={message} onRetry={onRetry} />}
+      {status === "error" &&
+        (newLook && loaded ? (
+          <Suspense fallback={null}>
+            <StaleNoticeNew at={queryClient.getQueryState(queryKeys.account)?.dataUpdatedAt || 0} onRetry={onRetry} />
+          </Suspense>
+        ) : (
+          <LoadError message={message} onRetry={onRetry} />
+        ))}
       {!loaded ? (
         status === "error" ? null : (
           <SkeletonRows rows={3} label="Loading this site" />

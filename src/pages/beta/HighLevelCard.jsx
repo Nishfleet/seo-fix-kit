@@ -194,7 +194,7 @@ export function HighLevelCard() {
           )}
         </div>
       </div>
-      {status.isError && <LoadError message={status.error.message} onRetry={() => status.refetch()} />}
+      {status.isError && <LoadError error={status.error} onRetry={() => status.refetch()} />}
       {outcome && <StatusMessage tone={outcome[0]}>{outcome[1]}</StatusMessage>}
       {connect.error && <StatusMessage tone="error">{connect.error.message}</StatusMessage>}
       {locations.length > 0 && (

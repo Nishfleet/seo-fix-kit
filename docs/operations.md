@@ -185,8 +185,11 @@ overdue Fix Packs, SLO burns, a synthetic check failing twice in a row,
 large crawls with no progress for 2 hours, report translations stuck or
 failing, any scheduled job not ok for over 2 hours (failed, too many failed
 items, or cut short by its lane's time budget; lifecycle emails and app
-translation included), a cron lane stale (see Scheduled work), the cron not
-running for an hour, the weekly D1
+translation included; a lifecycle, activation or feedback email that fails
+makes its task fail, after the rest of the batch is sent), a customer email
+that failed for good in the last 24 hours (`lifecycle_emails` rows with
+`status = 'failed'`; `last_error` says why), a cron lane stale (see Scheduled
+work), the cron not running for an hour, the weekly D1
 backup workflow failing or older than 8 days, and the daily R2 backup older
 than 36 hours.
 

@@ -21,7 +21,6 @@ import { scoreClass } from "../../lib/score-tone.js";
 import { useNewLook } from "../../lib/new-look.js";
 import { shortDate } from "../../lib/look-date.js";
 import { TrendLine } from "../../components/look/TrendLine.jsx";
-import { HostName } from "../../components/look/HostName.jsx";
 import { ScoreChart } from "../../components/look/ScoreChart.jsx";
 import { LoadingState, NoMatches } from "../../components/look/Look.jsx";
 import { shownNextStepOn } from "../../../shared/proposal-shown-day.js";
@@ -142,7 +141,7 @@ export default function AgencyPage() {
         }
       />
       {clients.isPending && (look ? <ClientsLoading /> : <SkeletonRows rows={3} label="Loading clients" />)}
-      {clients.isError && <LoadError message={clients.error.message} onRetry={() => clients.refetch()} />}
+      {clients.isError && <LoadError error={clients.error} onRetry={() => clients.refetch()} what="your clients" />}
       {clients.data && !clients.data.unlocked && <LockedCard />}
       {data && (
         <>
@@ -664,24 +663,24 @@ function ClientTable({ clients, label, onOpen, openHost, sort = null, onSort = n
             return (
               <tr
                 aria-current={client.host === openHost ? "true" : undefined}
-                className="agency-nl-row"
+                className="agency-nl-row nl-click-row"
                 key={client.host}
                 onClick={() => onOpen(client.host)}
               >
                 <td className="agency-nl-client">
                   <button
-                    className="agency-nl-open"
+                    className="agency-nl-open nl-host-line"
                     data-row-host={client.host}
                     data-row-link=""
                     onClick={() => onOpen(client.host)}
                     type="button"
                   >
-                    <span className={client.name ? "agency-nl-name" : "agency-nl-name agency-nl-name-host"}>
-                      {client.name || <HostName host={client.host} />}
+                    <span className="agency-nl-name nl-host-cell" title={client.name || client.host}>
+                      {client.name || client.host}
                     </span>
                     {client.name && (
-                      <span className="agency-nl-host">
-                        <HostName host={client.host} />
+                      <span className="agency-nl-host nl-host-meta" title={client.host}>
+                        {client.host}
                       </span>
                     )}
                   </button>
@@ -1063,7 +1062,7 @@ function WorkLog({ host }) {
         </button>
       </form>
       {log.isPending && <SkeletonRows rows={2} label="Loading the work log" />}
-      {log.isError && <LoadError message={log.error.message} onRetry={() => log.refetch()} />}
+      {log.isError && <LoadError error={log.error} onRetry={() => log.refetch()} what="the work log" />}
       {log.data && (
         <ol className="agency-timeline" aria-label="Work log">
           {log.data.entries.map((entry, index) => (
@@ -1267,7 +1266,9 @@ function ProspectsTab() {
           </StatusMessage>
         )}
       </section>
-      {prospects.isError && <LoadError message={prospects.error.message} onRetry={() => prospects.refetch()} />}
+      {prospects.isError && (
+        <LoadError error={prospects.error} onRetry={() => prospects.refetch()} what="your prospects" />
+      )}
       {rows.length > 0 && (
         <section className="app-card" aria-labelledby="agency-ranked">
           <div className="app-card-head">
@@ -1359,7 +1360,9 @@ function ProspectsNew() {
   );
   return (
     <>
-      {prospects.isError && <LoadError message={prospects.error.message} onRetry={() => prospects.refetch()} />}
+      {prospects.isError && (
+        <LoadError error={prospects.error} onRetry={() => prospects.refetch()} what="your prospects" />
+      )}
       {prospects.isPending ? (
         <LoadingState label="Loading prospects" rows={4} />
       ) : rows.length ? (
@@ -1651,7 +1654,7 @@ function ProposalsTab() {
   const { revoke, answer } = useProposalActions();
   const rows = proposals.data?.proposals || [];
   if (proposals.isPending) return <SkeletonRows rows={2} label="Loading proposals" />;
-  if (proposals.isError) return <LoadError message={proposals.error.message} onRetry={() => proposals.refetch()} />;
+  if (proposals.isError) return <LoadError error={proposals.error} onRetry={() => proposals.refetch()} />;
   if (!rows.length) {
     return (
       <EmptyState icon="file">
@@ -1710,7 +1713,7 @@ function ProposalsNew() {
   const { revoke, answer } = useProposalActions();
   const rows = proposals.data?.proposals || [];
   if (proposals.isPending) return <LoadingState label="Loading proposals" rows={3} />;
-  if (proposals.isError) return <LoadError message={proposals.error.message} onRetry={() => proposals.refetch()} />;
+  if (proposals.isError) return <LoadError error={proposals.error} onRetry={() => proposals.refetch()} />;
   if (!rows.length) {
     return (
       <p className="agency-nl-empty">
@@ -1804,7 +1807,7 @@ function WidgetTab() {
       }))
   });
   if (widget.isPending) return <SkeletonRows rows={2} label="Loading the lead widget" />;
-  if (widget.isError) return <LoadError message={widget.error.message} onRetry={() => widget.refetch()} />;
+  if (widget.isError) return <LoadError error={widget.error} onRetry={() => widget.refetch()} />;
   const chosen = new Set(widget.data.areas);
   const toggle = (area) => {
     const next = new Set(chosen);
@@ -1872,7 +1875,7 @@ function WidgetNew() {
     }
   });
   if (widget.isPending) return <LoadingState label="Loading the lead widget" rows={4} />;
-  if (widget.isError) return <LoadError message={widget.error.message} onRetry={() => widget.refetch()} />;
+  if (widget.isError) return <LoadError error={widget.error} onRetry={() => widget.refetch()} />;
   const chosen = new Set(widget.data.areas);
   const toggle = (area) => {
     const next = new Set(chosen);
@@ -2118,7 +2121,7 @@ function SettingsTab() {
     onSuccess: (data) => queryClient.setQueryData(KEYS.sender, { ok: true, sender: data.sender })
   });
   if (sender.isPending) return <SkeletonRows rows={2} label="Loading settings" />;
-  if (sender.isError) return <LoadError message={sender.error.message} onRetry={() => sender.refetch()} />;
+  if (sender.isError) return <LoadError error={sender.error} onRetry={() => sender.refetch()} />;
   const current = sender.data.sender;
   const values = form || {
     senderName: current.senderName,
