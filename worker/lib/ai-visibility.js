@@ -1060,39 +1060,42 @@ export async function runSamples(env, runId, { withCoding = false } = {}) {
   return withCoding ? samples : samples.filter((sample) => !sample.coding);
 }
 
-const sampleFromRow = (row) => ({
-  index: row.item_index,
-  provider: row.provider,
-  model: row.model,
-  prompt: row.prompt,
-  error: row.error ? storedEngineFailure(row.error) : null,
-  mentioned: Boolean(row.mentioned),
-  cited: Boolean(row.cited),
-  position: row.position ?? null,
-  competitors: parseJson(row.competitors_json, []),
-  citedHosts: parseJson(row.cited_hosts_json, []),
-  citations: parseJson(row.citations_json, []),
-  excerpt: row.answer_excerpt || "",
-  repeat: row.repeat_index || 0,
-  persona: row.persona || "",
-  place: row.place || "",
-  market: row.market || "",
-  strength: parseJson(row.analysis_json, {}).strength ?? null,
-  sourceRank: parseJson(row.analysis_json, {}).sourceRank ?? null,
-  sources: parseJson(row.analysis_json, {}).sources ?? null,
-  products: parseJson(row.analysis_json, {}).products ?? null,
-  via: parseJson(row.analysis_json, {}).via || "api",
-  fanOut: parseJson(row.analysis_json, {}).fanOut ?? null,
-  followUps: parseJson(row.analysis_json, {}).followUps ?? null,
-  retrieved: parseJson(row.analysis_json, {}).retrieved ?? null,
-  searched: parseJson(row.analysis_json, {}).searched ?? null,
-  searches: parseJson(row.analysis_json, {}).searches ?? null,
-  sourcesListed: Boolean(parseJson(row.analysis_json, {}).sourcesListed),
-  brands: parseJson(row.analysis_json, {}).brands ?? null,
-  coding: Boolean(parseJson(row.analysis_json, {}).coding),
-  agent: parseJson(row.analysis_json, {}).agent ?? null,
-  depth: row.sentiment ? { sentiment: row.sentiment, ...parseJson(row.analysis_json, {}) } : null
-});
+function sampleFromRow(row) {
+  const analysis = parseJson(row.analysis_json, {});
+  return {
+    index: row.item_index,
+    provider: row.provider,
+    model: row.model,
+    prompt: row.prompt,
+    error: row.error ? storedEngineFailure(row.error) : null,
+    mentioned: Boolean(row.mentioned),
+    cited: Boolean(row.cited),
+    position: row.position ?? null,
+    competitors: parseJson(row.competitors_json, []),
+    citedHosts: parseJson(row.cited_hosts_json, []),
+    citations: parseJson(row.citations_json, []),
+    excerpt: row.answer_excerpt || "",
+    repeat: row.repeat_index || 0,
+    persona: row.persona || "",
+    place: row.place || "",
+    market: row.market || "",
+    strength: analysis.strength ?? null,
+    sourceRank: analysis.sourceRank ?? null,
+    sources: analysis.sources ?? null,
+    products: analysis.products ?? null,
+    via: analysis.via || "api",
+    fanOut: analysis.fanOut ?? null,
+    followUps: analysis.followUps ?? null,
+    retrieved: analysis.retrieved ?? null,
+    searched: analysis.searched ?? null,
+    searches: analysis.searches ?? null,
+    sourcesListed: Boolean(analysis.sourcesListed),
+    brands: analysis.brands ?? null,
+    coding: Boolean(analysis.coding),
+    agent: analysis.agent ?? null,
+    depth: row.sentiment ? { sentiment: row.sentiment, ...analysis } : null
+  };
+}
 
 /** @param {number} deadline epoch ms after which the tick starts no new work and its vendor calls are cut off */
 function tickClock(deadline) {
