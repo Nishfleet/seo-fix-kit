@@ -3,12 +3,7 @@ import { aBotCheck, BOT_CHALLENGE, isChallenged, looksLikeChallenge, wallFingerp
 import { ownRobotsTxt } from "../ai-access-policy.js";
 import { presenceFindings } from "../presence-rules.js";
 import { skillpackFindings } from "../skillpack-rules.js";
-import {
-  PAGESPEED_REASONS,
-  browserLaunchError,
-  pageSpeedFailureReason,
-  retryOnceOnTransient
-} from "../failure-modes.js";
+import { browserLaunchError } from "../failure-modes.js";
 import { carouselFacts, carouselFindings } from "../carousel-rules.js";
 import { regionFindings } from "../region-rules.js";
 import { cacheFindings, scrollPaginationFindings, shopifyThinPageFindings } from "../cache-scroll-rules.js";
@@ -16,7 +11,7 @@ import { emailObfuscationFindings, isEmailProtectionUrl } from "../cloudflare-ru
 import { buildPageSerpInsights } from "../serp-insights.js";
 import { SCORING_METHOD } from "../fix-patterns.js";
 import { stripRawTextBlocks } from "../html.js";
-import { VERSION, normalizeUrl, publicAuditUrlStatus } from "../audit-basics.js";
+import { normalizeUrl, publicAuditUrlStatus } from "../audit-basics.js";
 import { RULES_VERSION, stampRuleIds } from "../rule-ids.js";
 import { rootSitemap } from "../root-sitemap.js";
 import { buildAiAnswerReadiness } from "../ai-answer-readiness.js";
@@ -142,7 +137,7 @@ import {
   sitemapLooksHtml
 } from "./page-helpers.js";
 import { buildFindings } from "./rules/index.js";
-import { buildRenderedPerformanceSummary, parsePageSpeedResult, shouldRunPageSpeed } from "./pagespeed.js";
+import { shouldRunPageSpeed } from "./pagespeed.js";
 import { buildRepairBrief } from "./repair-brief.js";
 import {
   CRAWLER_AGENT,
@@ -159,6 +154,12 @@ import {
 import { SYSTEM_CLOCK, extractRenderedFacts, installRenderRequestGuard } from "./render-page.js";
 import { createFetchers } from "./fetchers.js";
 import { createSiteProbes } from "./probes.js";
+import {
+  PAGESPEED_TOP_PAGES,
+  collectPerformanceInsights,
+  collectTopPagePerformance,
+  fetchPageSpeedInsights
+} from "./performance.js";
 import { checkDeclaredImages, isHttpResourceUrl, prefetchDeclaredImages, validatePageResources } from "./resources.js";
 
 import { attr, decodeEntities, extractStaticFacts, stripTags, tagsNamed } from "./static-facts.js";
@@ -291,7 +292,7 @@ export function createAuditEngine({
     const pageSpeedPending = Promise.resolve(browserPending).then(
       () =>
         shouldRunPageSpeed(startUrl, pageSpeedOptions)
-          ? fetchPageSpeedInsights(startUrl, pageSpeedOptions).then(
+          ? fetchPageSpeedInsights(fetchImpl, startUrl, pageSpeedOptions).then(
               (raw) => ({ raw }),
               (error) => ({ error })
             )
@@ -335,7 +336,7 @@ export function createAuditEngine({
     const pageSpeedRuns = new Map();
     const pageSpeedFor = (url) => {
       if (!pageSpeedRuns.has(url)) {
-        const run = fetchPageSpeedInsights(url, pageSpeedOptions);
+        const run = fetchPageSpeedInsights(fetchImpl, url, pageSpeedOptions);
         run.catch(() => {});
         pageSpeedRuns.set(url, run);
       }
@@ -1524,99 +1525,6 @@ export function createAuditEngine({
     return { reports, warnings };
   }
 
-  async function collectPerformanceInsights(homePage, pageSpeedPending) {
-    const fallback = buildRenderedPerformanceSummary(homePage);
-    const pageSpeed = await pageSpeedPending;
-    if (!pageSpeed) {
-      return {
-        status: "skipped",
-        source: "rendered-lab",
-        reason: "PageSpeed Insights skipped for local, private, or disabled runs.",
-        ...fallback
-      };
-    }
-    try {
-      if (pageSpeed.error) throw pageSpeed.error;
-      return {
-        ...fallback,
-        ...parsePageSpeedResult(pageSpeed.raw),
-        status: "success",
-        source: "pagespeed-insights-v5",
-        strategy: "mobile"
-      };
-    } catch (error) {
-      return {
-        status: "unavailable",
-        source: "rendered-lab",
-        reason: error.message || "PageSpeed Insights did not return performance data.",
-        ...fallback
-      };
-    }
-  }
-
-  async function collectTopPagePerformance(
-    startUrl,
-    pages,
-    options = {},
-    pageSpeedFor = (url) => fetchPageSpeedInsights(url, options)
-  ) {
-    const results = new Map();
-    if (!shouldRunPageSpeed(startUrl, options)) return results;
-    const seenSections = new Set();
-    const candidates = pages
-      .slice(1)
-      .filter((page) => page.indexability?.indexable)
-      .sort((a, b) => (b.linkScore || 0) - (a.linkScore || 0))
-      .filter((page) => {
-        const section = pathSection(page.finalUrl || page.url);
-        if (seenSections.has(section)) return false;
-        seenSections.add(section);
-        return true;
-      })
-      .slice(0, PAGESPEED_TOP_PAGES);
-    const settled = await Promise.allSettled(
-      candidates.map(async (page) => parsePageSpeedResult(await pageSpeedFor(page.finalUrl || page.url)))
-    );
-    settled.forEach((outcome, position) => {
-      if (outcome.status === "fulfilled")
-        results.set(candidates[position].url, { ...outcome.value, status: "success" });
-    });
-    return results;
-  }
-
-  async function fetchPageSpeedInsights(url, options = {}) {
-    if (typeof options.pageSpeedFetcher === "function") {
-      return options.pageSpeedFetcher(url);
-    }
-    const request = (agentic) => {
-      const endpoint = new URL("https://pagespeedonline.googleapis.com/pagespeedonline/v5/runPagespeed");
-      endpoint.searchParams.set("url", url);
-      endpoint.searchParams.set("strategy", "mobile");
-      endpoint.searchParams.append("category", "performance");
-      if (agentic) endpoint.searchParams.append("category", "AGENTIC_BROWSING");
-      endpoint.searchParams.set("locale", "en_US");
-      if (options.pageSpeedApiKey) {
-        endpoint.searchParams.set("key", options.pageSpeedApiKey);
-      }
-      return fetchImpl(endpoint.href, {
-        headers: {
-          "user-agent": `SEOFixKit/${VERSION} (+https://seofixkit.com/bot; PageSpeed proof audit)`
-        },
-        signal: AbortSignal.timeout(45_000)
-      });
-    };
-    const send = (agentic) =>
-      retryOnceOnTransient(() => request(agentic), { sleep: options.pageSpeedSleep }).catch((error) => {
-        throw error?.name === "TimeoutError" ? new Error(PAGESPEED_REASONS.timeout, { cause: error }) : error;
-      });
-    let response = await send(true);
-    if (response.status === 400) response = await send(false);
-    if (!response.ok) {
-      throw new Error(pageSpeedFailureReason(response.status));
-    }
-    return response.json();
-  }
-
   return { auditUrl, openRenderSession };
 }
 
@@ -1844,7 +1752,6 @@ function buildFixPack(page, origin, findings = [], declaredImages = []) {
   ].filter((fix, index, fixes) => fixes.findIndex((item) => item.snippet === fix.snippet) === index);
 }
 
-const PAGESPEED_TOP_PAGES = 6;
 export function pageIssueCounts(page, startUrl, robots = null) {
   const sample = [
     {
