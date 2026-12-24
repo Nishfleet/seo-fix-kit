@@ -2,6 +2,16 @@
 import { PERFORMANCE_LIMITS } from "./limits.js";
 import { formatBytes, isLocalhost } from "./page-helpers.js";
 
+/** @typedef {{ id?: string, title?: string, description?: string, numericValue?: number, displayValue?: string, score?: number | null, scoreDisplayMode?: string, details?: { overallSavingsMs?: number, overallSavingsBytes?: number, debugData?: { wastedBytes?: number } }, metricSavings?: Record<string, number> }} LighthouseAudit */
+/** @typedef {{ score?: number | null, auditRefs?: { id: string }[] }} LighthouseCategory */
+/** @typedef {{ audits?: Record<string, LighthouseAudit>, categories?: Record<string, LighthouseCategory> }} LighthouseResult */
+/** @typedef {{ percentile?: number, category?: string }} FieldMetric */
+/** @typedef {{ lighthouseResult?: LighthouseResult, loadingExperience?: { metrics?: Record<string, FieldMetric>, overall_category?: string, origin_fallback?: boolean }, analysisUTCTimestamp?: string, id?: string }} PageSpeedResponse */
+
+/** @param {string} startUrl
+ * @param {{ pageSpeed?: boolean, disabled?: boolean }} [options]
+ * @returns {boolean}
+ */
 export function shouldRunPageSpeed(startUrl, options = {}) {
   if (options.pageSpeed === false || options.disabled) return false;
   if (options.pageSpeed === true) return true;
@@ -9,11 +19,13 @@ export function shouldRunPageSpeed(startUrl, options = {}) {
   return ["http:", "https:"].includes(parsed.protocol) && !isLocalhost(parsed.hostname);
 }
 
+/** @param {PageSpeedResponse} [raw] */
 export function parsePageSpeedResult(raw = {}) {
   const lighthouse = raw.lighthouseResult || {};
   const audits = lighthouse.audits || {};
   const rawScore = lighthouse.categories?.performance?.score;
-  const performanceScore = Number.isFinite(rawScore) ? Math.round(rawScore * 100) : null;
+  const performanceScore =
+    typeof rawScore === "number" && Number.isFinite(rawScore) ? Math.round(rawScore * 100) : null;
   const labMetrics = {
     firstContentfulPaint: metricFromAudit(audits["first-contentful-paint"]),
     largestContentfulPaint: metricFromAudit(audits["largest-contentful-paint"]),
@@ -43,26 +55,27 @@ export function parsePageSpeedResult(raw = {}) {
   };
 }
 
+/** @param {LighthouseResult} [lighthouse] */
 export function agenticBrowsingOf(lighthouse = {}) {
   const category = lighthouse.categories?.["agentic-browsing"] || lighthouse.categories?.agenticBrowsing;
   if (!category?.auditRefs?.length) return null;
-  const audits = category.auditRefs
-    .map((ref) => {
-      const audit = lighthouse.audits?.[ref.id];
-      if (!audit) return null;
-      const result =
-        typeof audit.score !== "number" || ["notApplicable", "manual", "informative"].includes(audit.scoreDisplayMode)
-          ? "n/a"
-          : audit.score >= 1
-            ? "pass"
-            : "fail";
-      return { id: ref.id, title: String(audit.title || ref.id).slice(0, 120), result };
-    })
-    .filter(Boolean);
+  const audits = category.auditRefs.flatMap((ref) => {
+    const audit = lighthouse.audits?.[ref.id];
+    if (!audit) return [];
+    const result =
+      typeof audit.score !== "number" ||
+      ["notApplicable", "manual", "informative"].includes(String(audit.scoreDisplayMode))
+        ? "n/a"
+        : audit.score >= 1
+          ? "pass"
+          : "fail";
+    return [{ id: ref.id, title: String(audit.title || ref.id).slice(0, 120), result }];
+  });
   const scored = audits.filter((audit) => audit.result !== "n/a");
   return { passed: scored.filter((audit) => audit.result === "pass").length, total: scored.length, audits };
 }
 
+/** @param {LighthouseAudit} [audit] */
 function metricFromAudit(audit = {}) {
   return {
     title: audit.title || "",
@@ -72,6 +85,9 @@ function metricFromAudit(audit = {}) {
   };
 }
 
+/** @param {FieldMetric | undefined} metric
+ * @param {"ms" | "ratio"} unit
+ */
 function fieldMetric(metric, unit) {
   if (!metric) return null;
   const percentile = unit === "ratio" ? Number(metric.percentile || 0) / 100 : Number(metric.percentile || 0);
@@ -82,6 +98,7 @@ function fieldMetric(metric, unit) {
   };
 }
 
+/** @type {[string, string[]][]} */
 const PAGESPEED_OPPORTUNITIES = [
   ["render-blocking-insight", ["render-blocking-resources"]],
   ["unused-javascript", []],
@@ -109,6 +126,9 @@ const PAGESPEED_OPPORTUNITIES = [
   ["viewport-insight", ["viewport"]]
 ];
 
+/** @param {Record<string, LighthouseAudit>} [audits]
+ * @returns {string[]}
+ */
 export function pageSpeedOpportunityIds(audits = {}) {
   return PAGESPEED_OPPORTUNITIES.map(
     ([current, legacy]) =>
@@ -116,6 +136,9 @@ export function pageSpeedOpportunityIds(audits = {}) {
   ).filter(Boolean);
 }
 
+/** @param {LighthouseAudit} [audit]
+ * @returns {number}
+ */
 function auditSavingsMs(audit = {}) {
   const overall = Number(audit.details?.overallSavingsMs || 0);
   if (overall > 0) return overall;
@@ -129,31 +152,34 @@ function auditSavingsMs(audit = {}) {
   );
 }
 
+/** @param {Record<string, LighthouseAudit>} [audits] */
 function topPageSpeedOpportunities(audits = {}) {
   return pageSpeedOpportunityIds(audits)
-    .map((id) => {
+    .flatMap((id) => {
       const audit = audits[id];
       const savingsMs = auditSavingsMs(audit);
       const savingsBytes = Number(audit.details?.overallSavingsBytes || audit.details?.debugData?.wastedBytes || 0);
       const score = typeof audit.score === "number" ? audit.score : null;
       const hasSavings = savingsMs > 0 || savingsBytes > 0;
       const failed = score !== null && score < 0.9;
-      if (!hasSavings && !failed) return null;
-      return {
-        id,
-        title: audit.title || id,
-        description: audit.description || "",
-        displayValue: audit.displayValue || "",
-        score: score === null ? null : Math.round(score * 100),
-        savingsMs,
-        savingsBytes
-      };
+      if (!hasSavings && !failed) return [];
+      return [
+        {
+          id,
+          title: audit.title || id,
+          description: audit.description || "",
+          displayValue: audit.displayValue || "",
+          score: score === null ? null : Math.round(score * 100),
+          savingsMs,
+          savingsBytes
+        }
+      ];
     })
-    .filter(Boolean)
     .sort((a, b) => b.savingsMs - a.savingsMs || b.savingsBytes - a.savingsBytes)
     .slice(0, 5);
 }
 
+/** @param {import("./types").AuditPage | null | undefined} homePage */
 export function buildRenderedPerformanceSummary(homePage) {
   const rendered = homePage?.rendered || {};
   return {
@@ -182,14 +208,20 @@ export function buildRenderedPerformanceSummary(homePage) {
   };
 }
 
+/** @param {number | null} score
+ * @returns {string}
+ */
 function scoreCategory(score) {
-  if (!Number.isFinite(score)) return "";
+  if (score === null || !Number.isFinite(score)) return "";
   if (score >= 90) return "fast";
   if (score >= PERFORMANCE_LIMITS.needsImprovementScore) return "good";
   if (score >= PERFORMANCE_LIMITS.poorScore) return "needs-improvement";
   return "poor";
 }
 
+/** @param {unknown} value
+ * @returns {string}
+ */
 function formatMetricValue(value) {
   const number = Number(value);
   if (!Number.isFinite(number) || number <= 0) return "";

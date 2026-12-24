@@ -46,6 +46,7 @@ export interface PageOverlay {
 
 export interface RenderedPageFacts extends PageView {
   finalUrl?: string;
+  loadDurationMs?: number;
   domHygiene?: { overlays?: PageOverlay[] };
 }
 
@@ -93,6 +94,7 @@ export interface AuditPage {
   status?: number;
   renderMode?: string;
   rawUnavailable?: boolean;
+  transferSize?: number;
   headers?: Record<string, string>;
   indexability?: { indexable?: boolean };
   static?: StaticPageFacts;
