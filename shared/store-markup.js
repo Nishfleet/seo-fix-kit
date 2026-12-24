@@ -593,6 +593,7 @@ export function storeMarkupFindings({
     ...reviewVerificationFindings(pages, label),
     ...ebookAccessibilityFindings(pages, label),
     ...localePriceFindings(pages, label),
+    ...markupPriceFindings(pages, label),
     ...leftoverCodeFindings(pages, label)
   );
   return findings;
@@ -752,6 +753,72 @@ function localePriceFindings(pages, label) {
       {
         source: "https://developers.google.com/search/docs/appearance/structured-data/merchant-listing",
         effort: "30-90 min"
+      }
+    )
+  ];
+}
+
+const PRICE_SYMBOLS = Object.freeze({
+  USD: "US\\$|USD|\\$",
+  CAD: "C\\$|CA\\$|CAD|\\$",
+  AUD: "A\\$|AU\\$|AUD|\\$",
+  NZD: "NZ\\$|NZD|\\$",
+  GBP: "£|GBP",
+  EUR: "€|EUR",
+  INR: "₹|INR|Rs\\.?",
+  JPY: "¥|JPY|円"
+});
+
+/** @param {string} raw @returns {number} "1,299.00", "1.299,00", "12,99" or "29" as a number */
+export function priceNumber(raw) {
+  const value = String(raw || "").trim();
+  if (/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(value)) return Number(value.replace(/,/g, ""));
+  if (/^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(value)) return Number(value.replace(/\./g, "").replace(",", "."));
+  if (/^\d+,\d{1,2}$/.test(value)) return Number(value.replace(",", "."));
+  return Number(value.replace(/,/g, ""));
+}
+
+/** @param {string} text the page's visible text @param {string} currency an ISO code from the markup
+ * @returns {number[]} the amounts shown next to that currency's symbol or code */
+export function shownPrices(text, currency) {
+  const symbol = PRICE_SYMBOLS[currency];
+  if (!symbol) return [];
+  const amount = "(\\d[\\d.,]*\\d|\\d)";
+  const pattern = new RegExp(`(?:${symbol})\\s?${amount}|${amount}\\s?(?:${symbol})(?![A-Za-z])`, "g");
+  const out = [];
+  for (const match of String(text || "").matchAll(pattern)) {
+    const value = priceNumber(match[1] || match[2]);
+    if (Number.isFinite(value) && value > 0) out.push(value);
+  }
+  return out;
+}
+
+function markupPriceFindings(pages, label) {
+  const mismatched = [];
+  for (const page of pages) {
+    const products = page.storeFacts?.products?.filter((product) => product.hasOffer) || [];
+    if (products.length !== 1) continue;
+    const [product] = products;
+    if (product.inGroup || product.offerCount > 1 || !product.currency) continue;
+    const price = Number(String(product.price).replace(/[^\d.]/g, ""));
+    if (!(price > 0)) continue;
+    const shown = shownPrices(page.rendered?.bodyText || "", product.currency);
+    if (shown.length < 1 || shown.some((value) => Math.abs(value - price) < 0.01)) continue;
+    mismatched.push(
+      `${label(page)} (markup ${product.currency} ${price}, page shows ${shown.slice(0, 2).join(" and ")})`
+    );
+  }
+  if (!mismatched.length) return [];
+  return [
+    finding(
+      "warning",
+      "Product markup price doesn't match the price shown",
+      "Google reads the price in Product markup for rich results, price-drop alerts and Shopping, and checks it against the page. When the markup says one price and the page shows another, Google drops the price or flags the product, and price alerts go out with the wrong number.",
+      `${listed(mismatched)}.`,
+      "Output the Offer price from the same value the page shows, including any sale price, so both change together. Check it after a sale starts or ends.",
+      {
+        source: "https://developers.google.com/search/docs/appearance/structured-data/merchant-listing",
+        effort: "30-60 min"
       }
     )
   ];

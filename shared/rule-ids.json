@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "rules": [
     {
       "id": "a-bot-challenge-stopped-some-of-our-link-checks",
@@ -2256,6 +2256,11 @@
       "id": "product-markup-currency-doesnt-match-the-price-shown",
       "title": "Product markup currency doesn't match the price shown",
       "since": 1
+    },
+    {
+      "id": "product-markup-price-doesnt-match-the-price-shown",
+      "title": "Product markup price doesn't match the price shown",
+      "since": 2
     },
     {
       "id": "product-prices-have-expired-in-the-markup",
