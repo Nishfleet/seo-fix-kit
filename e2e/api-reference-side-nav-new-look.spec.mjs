@@ -1,5 +1,10 @@
 import { expect, test } from "./fixtures.mjs";
 
+const openEndpointList = async (nav) => {
+  const toggle = nav.locator("details.api-jump > summary");
+  if (await toggle.isVisible()) await toggle.click();
+};
+
 test.describe("API reference endpoint list with the preview script blocked", () => {
   test.use({ allowFailedRequests: true });
 
@@ -18,6 +23,7 @@ test.describe("API reference endpoint list with the preview script blocked", () 
     await expect(nav.locator(".list-filter")).toBeHidden();
     await expect(page.locator("html")).not.toHaveClass(/nl-ready/);
 
+    await openEndpointList(nav);
     const sites = nav.locator("details[data-group='tag-sites']");
     await sites.locator("summary").click();
     await expect(sites.locator("a").first()).toBeVisible();
@@ -34,6 +40,7 @@ test.describe("API reference endpoint list in the new look", () => {
     const nav = page.getByRole("navigation", { name: "API sections" });
     const filter = nav.locator(".list-filter");
     await expect(filter).toHaveClass(/is-wired/);
+    await openEndpointList(nav);
     await filter.getByRole("searchbox", { name: "Find an endpoint" }).fill("/v1/audits/{audit_id}/issues");
     const shown = nav.locator("li[data-filter-item]:visible");
     await expect(shown).toHaveCount(1);

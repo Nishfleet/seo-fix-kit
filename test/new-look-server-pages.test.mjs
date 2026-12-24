@@ -567,7 +567,7 @@ test("the home preview shows today's page when scripts are off, and falls back t
   assert.match(booted, new RegExp(`\\},${NEW_HOME_MOUNT_GRACE_MS}\\)\\}\\)</script>`));
   assert.ok(NEW_HOME_MOUNT_GRACE_MS <= 2000);
   const css = readFileSync(new URL("../src/design/site.css", import.meta.url), "utf8");
-  assert.match(css, /:root\.js\[data-boot="new"\] #root > \.landing \{\s*visibility: hidden;/);
+  assert.match(css, /:root\.js\[data-boot="new"\] #root > \.landing \{\s*display: none;/);
   assert.doesNotMatch(css, /:root\[data-boot="new"\] #root > \.landing/);
 });
 

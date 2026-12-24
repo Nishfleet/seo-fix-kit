@@ -722,7 +722,7 @@ export function checkHtml(origin, { teaser = false, newLook = false } = {}) {
     </style>
   </head>
   <body>
-    ${siteHeader(origin)}
+    ${siteHeader(origin, "/check")}
     <main class="hero-light" id="main">
       <section class="box-min enter">
         <p class="kicker">Free page check · No account needed</p>

@@ -39,7 +39,7 @@ test.describe("the preview paints from its HTML", () => {
     );
     await page.goto("/?look=new");
     await expect(page.locator("html")).toHaveAttribute("data-boot", "new");
-    await expect(page.locator("#root > .landing")).toHaveCSS("visibility", "hidden");
+    await expect(page.locator("#root > .landing")).toHaveCSS("display", "none");
     await page.clock.runFor(2_100);
     await expect(page.locator("html")).toHaveAttribute("data-boot", "old");
     await expect(page.locator("#root > .landing h1")).toBeVisible();
