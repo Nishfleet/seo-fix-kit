@@ -20,6 +20,7 @@ import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.
 import { register as registerWorkspace } from "./routers/workspace.js";
 import { register as registerSupport } from "./routers/support.js";
 import { register as registerBadges } from "./routers/badges.js";
+import { register as registerVisitorSignals } from "./routers/visitor-signals.js";
 import { register as registerExtension } from "./routers/extension.js";
 import { register as registerFixDelivery } from "./routers/fix-delivery.js";
 import { register as registerAccess } from "./routers/access.js";
@@ -126,16 +127,6 @@ const agency = {
 const load_mcp_oauth = () => import("./routes/mcp-oauth.js");
 const mcpOAuth = {
   pendingAuthorize: lazy(load_mcp_oauth, "pendingAuthorize")
-};
-const load_crawler_hits = () => import("./routes/crawler-hits.js");
-const crawlerHits = {
-  ingestCrawlerHits: lazy(load_crawler_hits, "ingestCrawlerHits")
-};
-const load_real_visitors = () => import("./routes/real-visitors.js");
-const realVisitors = {
-  ingestRealVisitor: lazy(load_real_visitors, "ingestRealVisitor"),
-  rumPreflight: lazy(load_real_visitors, "rumPreflight"),
-  rumScript: lazy(load_real_visitors, "rumScript")
 };
 const load_integrations = () => import("./routes/integrations.js");
 const integrations = {
@@ -468,10 +459,7 @@ registerReportsContent(app);
 registerReportsAi(app);
 app.on(["GET", "POST", "DELETE"], "/api/reports/:id/agent-desk", route(agentDeskOwner));
 registerAgentDesk(app);
-app.post("/api/crawler-hits", route(crawlerHits.ingestCrawlerHits));
-app.post("/api/rum", route(realVisitors.ingestRealVisitor));
-app.options("/api/rum", realVisitors.rumPreflight);
-app.get("/rum.js", realVisitors.rumScript);
+registerVisitorSignals(app);
 registerReportsRank(app);
 registerPostPublish(app);
 app.post(
