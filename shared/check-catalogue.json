@@ -4102,6 +4102,13 @@
     "issue": "product-markup"
   },
   {
+    "title": "Product markup price doesn't match the price shown",
+    "severity": "warning",
+    "area": "stores",
+    "source": "store-markup.js",
+    "issue": "product-markup"
+  },
+  {
     "title": "Product prices have expired in the markup",
     "severity": "warning",
     "area": "stores",
