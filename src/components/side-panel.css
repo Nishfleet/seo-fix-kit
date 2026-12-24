@@ -77,9 +77,11 @@
   width: 32px;
 }
 
-:root[data-look="new"] .side-panel-close:hover {
-  background: var(--surface-well);
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] .side-panel-close:hover {
+    background: var(--surface-well);
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"] .side-panel-foot {
