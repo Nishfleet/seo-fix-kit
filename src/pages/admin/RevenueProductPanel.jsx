@@ -360,11 +360,19 @@ function HeardAboutSection({ heard }) {
     <Section
       eyebrow="How did you hear about us?"
       title="What new accounts say brought them"
-      note="One optional question after sign-up and before checkout. Plan is each account's plan today; paying means it pays now."
+      note="One optional question after sign-up and before checkout. Plan is each account's plan today; paying means it pays now. Link tags are the utm_source and utm_campaign each account first arrived with."
     >
       <Table
         caption="Self-reported source by plan"
-        head={["Answer", "Accounts", "Share", ...heard.plans.map((plan) => PLAN_NAMES[plan] || plan), "Paying", "Said"]}
+        head={[
+          "Answer",
+          "Accounts",
+          "Share",
+          ...heard.plans.map((plan) => PLAN_NAMES[plan] || plan),
+          "Paying",
+          "Said",
+          "Link tags"
+        ]}
       >
         {heard.rows.map((row) => (
           <tr key={row.key}>
@@ -376,6 +384,7 @@ function HeardAboutSection({ heard }) {
             ))}
             <td>{row.paying}</td>
             <td>{row.others.join(", ") || "–"}</td>
+            <td>{row.tags?.length ? row.tags.map(({ tag, count }) => `${tag} (${count})`).join(", ") : "–"}</td>
           </tr>
         ))}
       </Table>

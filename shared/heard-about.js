@@ -15,6 +15,25 @@ export const HEARD_ABOUT_OTHER_MAX = 120;
 
 const KEYS = new Set(HEARD_ABOUT_SOURCES.map(([key]) => key));
 const PLANS = ["free", "proof_monitoring", "agency_workspace"];
+const TOP_TAGS = 3;
+
+export function linkTag({ utmSource = "", utmCampaign = "" } = {}) {
+  const source = String(utmSource || "")
+    .trim()
+    .toLowerCase();
+  const campaign = String(utmCampaign || "")
+    .trim()
+    .toLowerCase();
+  if (source && campaign) return `${source} / ${campaign}`;
+  return source || (campaign ? `(no source) / ${campaign}` : "");
+}
+
+function topTags(counts) {
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, TOP_TAGS)
+    .map(([tag, count]) => ({ tag, count }));
+}
 
 export function heardAboutLabel(key) {
   if (key === HEARD_ABOUT_SKIPPED) return "Skipped";
@@ -45,7 +64,9 @@ export function heardAboutByPlan({ answers = [], timeline, now }) {
         total: 0,
         paying: 0,
         plans: Object.fromEntries(PLANS.map((p) => [p, 0])),
-        others: []
+        others: [],
+        tagged: 0,
+        tagCounts: new Map()
       }
     ])
   );
@@ -58,6 +79,11 @@ export function heardAboutByPlan({ answers = [], timeline, now }) {
     row.plans[plan] = (row.plans[plan] || 0) + 1;
     if (mrrAt(entry, now + 1) > 0) row.paying += 1;
     if (answer.other && row.others.length < 5) row.others.push(answer.other);
+    const tag = linkTag(answer);
+    if (tag) {
+      row.tagged += 1;
+      row.tagCounts.set(tag, (row.tagCounts.get(tag) || 0) + 1);
+    }
   }
   const list = [...rows.values()];
   const answered = list.filter((row) => row.key !== HEARD_ABOUT_SKIPPED).reduce((sum, row) => sum + row.total, 0);
@@ -67,7 +93,11 @@ export function heardAboutByPlan({ answers = [], timeline, now }) {
     skipped: rows.get(HEARD_ABOUT_SKIPPED).total,
     rows: list
       .filter((row) => row.key !== HEARD_ABOUT_SKIPPED)
-      .map((row) => ({ ...row, sharePct: answered ? Math.round((row.total / answered) * 1000) / 10 : null }))
+      .map(({ tagCounts, ...row }) => ({
+        ...row,
+        tags: topTags(tagCounts),
+        sharePct: answered ? Math.round((row.total / answered) * 1000) / 10 : null
+      }))
       .sort((a, b) => b.total - a.total)
   };
 }
