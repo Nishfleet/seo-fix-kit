@@ -5,10 +5,24 @@ import "./side-panel.css";
 
 const CLOSE_ANIMATION = "side-panel-out";
 const CLOSE_FALLBACK_MS = 400;
+const STEP_KEYS = /** @type {Record<string, 1 | -1>} */ ({ j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 });
 
-/** @description Plays the slide-out on a drawer that is no longer modal: it leaves the top layer first, so the page
- * behind takes clicks at once and a click on a row while the drawer slides away opens that row.
- * @param {HTMLDialogElement} dialog @param {() => void} done @returns {(() => void) | null} */
+/** @typedef {{ noun: string, position: string, onPrevious?: (() => void) | null, onNext?: (() => void) | null }} PanelStep */
+
+/** @param {import("react").KeyboardEvent<HTMLDialogElement>} event @param {PanelStep} step @returns {boolean} */
+function stepKey(event, step) {
+  const direction = STEP_KEYS[event.key];
+  if (!direction || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return false;
+  const target = /** @type {HTMLElement} */ (event.target);
+  if (target.closest("input, textarea, select, [contenteditable='true'], [role='slider']")) return false;
+  const go = direction > 0 ? step.onNext : step.onPrevious;
+  if (!go) return false;
+  event.preventDefault();
+  go();
+  return true;
+}
+
+/** @param {HTMLDialogElement} dialog @param {() => void} done @returns {(() => void) | null} */
 function slideOut(dialog, done) {
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
     done();
@@ -19,13 +33,20 @@ function slideOut(dialog, done) {
     done();
     return null;
   }
+  const scrim = document.createElement("div");
+  scrim.className = "side-panel-scrim";
+  scrim.setAttribute("aria-hidden", "true");
+  dialog.after(scrim);
   dialog.close();
   dialog.show();
+  if (document.activeElement instanceof HTMLElement && dialog.contains(document.activeElement))
+    document.activeElement.blur();
   let timer = 0;
   const stop = () => {
     dialog.removeEventListener("animationend", finish);
     dialog.removeEventListener("animationcancel", finish);
     window.clearTimeout(timer);
+    scrim.remove();
   };
   const finish = (/** @type {AnimationEvent | null} */ event) => {
     if (event && (event.target !== dialog || event.animationName !== CLOSE_ANIMATION)) return;
@@ -44,7 +65,7 @@ function slideOut(dialog, done) {
  *   children: import("react").ReactNode,
  *   footer?: import("react").ReactNode,
  *   eyebrow?: import("react").ReactNode,
- *   nav?: import("react").ReactNode,
+ *   step?: PanelStep | null,
  *   className?: string,
  *   bodyClassName?: string,
  *   label?: string,
@@ -58,7 +79,7 @@ export function SidePanel({
   children,
   footer = null,
   eyebrow = null,
-  nav = null,
+  step = null,
   className = "",
   bodyClassName = "",
   label = undefined,
@@ -145,16 +166,43 @@ export function SidePanel({
         event.currentTarget.removeAttribute("data-closing");
         onClose();
       }}
-      onKeyDown={onKeyDown}
+      onKeyDown={(event) => {
+        if (step && stepKey(event, step)) return;
+        onKeyDown?.(event);
+      }}
       ref={ref}
       tabIndex={focusSelf ? -1 : undefined}
     >
       <div className="side-panel-head">
         <div className="side-panel-titles">
-          {nav && <div className="side-panel-nav">{nav}</div>}
           {eyebrow && <p className="side-panel-eyebrow">{eyebrow}</p>}
           <h2 id={titleId}>{title}</h2>
         </div>
+        {step && (
+          <div className="side-panel-nav">
+            <span className="side-panel-nav-position">{step.position}</span>
+            <button
+              aria-keyshortcuts="ArrowUp K"
+              aria-label={`Previous ${step.noun}`}
+              className="nl-icon-button"
+              disabled={!step.onPrevious}
+              onClick={() => step.onPrevious?.()}
+              type="button"
+            >
+              <Icon className="side-panel-up" name="chevron" size={16} />
+            </button>
+            <button
+              aria-keyshortcuts="ArrowDown J"
+              aria-label={`Next ${step.noun}`}
+              className="nl-icon-button"
+              disabled={!step.onNext}
+              onClick={() => step.onNext?.()}
+              type="button"
+            >
+              <Icon className="side-panel-down" name="chevron" size={16} />
+            </button>
+          </div>
+        )}
         <button aria-label="Close" className="side-panel-close" onClick={requestClose} ref={closeRef} type="button">
           <Icon name="x" size={18} />
         </button>
