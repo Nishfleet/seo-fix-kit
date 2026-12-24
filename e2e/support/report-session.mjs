@@ -46,11 +46,16 @@ export async function busyReport(page, request, testInfo, label) {
 }
 
 /**
- * Picks an item from the report header's More actions menu.
+ * Picks an item from the report header's More actions menu. A reload on a new-look sub-view lands on that view, which
+ * has no report header, so when the view is already open there is nothing to pick.
  * @param {import("@playwright/test").Page} page
  * @param {string} item
  */
 export async function reportMenu(page, item) {
-  await page.locator(".report-header").getByLabel("More actions").click();
+  const header = page.locator(".report-header");
+  const openView = page.getByRole("heading", { level: 1, name: item, exact: true });
+  await expect(header.or(openView).first()).toBeVisible();
+  if (await openView.isVisible()) return;
+  await header.getByLabel("More actions").click();
   await page.locator(".report-menu-panel").getByRole("button", { name: item, exact: true }).click();
 }

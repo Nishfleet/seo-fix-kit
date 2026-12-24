@@ -88,7 +88,7 @@ test("the report menu fills the room under its button and arrow keys move throug
   await expect(trigger).toBeFocused();
 });
 
-test("Share and white-label keeps one green button: the header download turns secondary", async ({
+test("Share and white-label keeps one green button, with the report header's download left behind", async ({
   page,
   request
 }, testInfo) => {
@@ -97,9 +97,9 @@ test("Share and white-label keeps one green button: the header download turns se
   await expect(header).toBeVisible();
   const green = await header.evaluate((element) => getComputedStyle(element).backgroundColor);
   await reportMenu(page, "Share and white-label");
-  await expect(page.getByRole("heading", { level: 2, name: "Share and white-label", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Share and white-label", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Create link" })).toHaveCSS("background-color", green);
-  await expect(header).not.toHaveCSS("background-color", green);
+  await expect(header).toHaveCount(0);
 });
 
 test("the shortcuts sheet names the Repair board and Insights views without calling them tabs", async ({

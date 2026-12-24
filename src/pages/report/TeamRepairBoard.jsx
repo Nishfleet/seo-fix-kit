@@ -422,8 +422,12 @@ export function TeamRepairBoard({ report }) {
     <section className="team-repair-panel">
       <div className="section-heading queue-heading">
         <div>
-          <p className="beta-eyebrow">Repair queue</p>
-          <h2>Assign, draft and track each fix</h2>
+          {!newLook && (
+            <>
+              <p className="beta-eyebrow">Repair queue</p>
+              <h2>Assign, draft and track each fix</h2>
+            </>
+          )}
           <StatusMessage tone={status}>{message}</StatusMessage>
         </div>
         <div className="repair-filters">

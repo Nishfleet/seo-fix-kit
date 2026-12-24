@@ -27,7 +27,7 @@ const primaries = (page, green) =>
 async function openView(page, item) {
   await page.locator(".report-header").getByLabel("More actions").click();
   await page.locator(".report-menu-panel").getByRole("button", { name: item, exact: true }).click();
-  await expect(page.getByRole("heading", { level: 2, name: item, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: item, exact: true })).toBeVisible();
 }
 
 test("a report with the Fix Pack bought shows one primary button in each view, never the same download twice", async ({
@@ -46,7 +46,9 @@ test("a report with the Fix Pack bought shows one primary button in each view, n
   await expect.poll(() => primaries(page, green)).toEqual(["Download fix files"]);
   await openView(page, "Repair board");
   await expect(page.locator(".team-repair-panel .issue-board-title").first()).toBeVisible();
-  await expect.poll(() => primaries(page, green)).toEqual(["Download fix files"]);
+  await expect(page.locator(".report-header"), "the report's header and download stay with the report").toHaveCount(0);
+  await expect(page.locator(".fix-kit-download, .assistant-panel")).toHaveCount(0);
+  await expect.poll(() => primaries(page, green)).toEqual([]);
   await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link").last().click();
   await openView(page, "Share and white-label");
   await expect(page.getByRole("button", { name: "Create link" })).toBeVisible();
