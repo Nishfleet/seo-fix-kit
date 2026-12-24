@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { estimateAiCostUsd, maxAiCostUsd } from "../shared/ai-pricing.js";
+import { estimateAiCostUsd, maxAiCostUsd, priceAiUsageUsd } from "../shared/ai-pricing.js";
 import { AI_PAUSED_MESSAGE, aiPausedResponse, installAiFetchGuard } from "../worker/lib/ai-spend-guard.js";
 import { aiBudgetLeftUsd, isAiBudgetError, meteredAiFetch } from "../worker/lib/spend-budget.js";
 import { translateMissingUiStrings } from "../worker/routes/ui-translation.js";
@@ -156,7 +156,12 @@ test("the reservation covers the most a call can cost: long prompts, big replies
     JSON.stringify({ model: MODEL, max_tokens: 100, tools: [{ type: "web_search_20250305", max_uses: 4 }] })
   );
   assert.ok(long > short && searching > short);
-  assert.ok(searching - short >= 0.04 && searching - short < 0.041, "four searches at $0.01 each");
+  const searchFees = 4 * 0.01;
+  const searchResults = priceAiUsageUsd("anthropic", MODEL, { input: 4 * 8_000, output: 0, searches: 0 });
+  assert.ok(
+    Math.abs(searching - short - searchFees - searchResults) < 0.001,
+    "four searches at $0.01 each, plus up to 8,000 tokens of results read from each"
+  );
   const unbounded = maxAiCostUsd("anthropic", MODEL, JSON.stringify({ model: MODEL }));
   assert.ok(unbounded >= estimateAiCostUsd("anthropic", MODEL, usagePayload(0, 8192)));
   assert.ok(maxAiCostUsd("xai", "grok-4.7", JSON.stringify({ tools: [{ type: "web_search" }] })) > 0);
@@ -473,4 +478,90 @@ test("trimming keeps or drops every answer to a question together, in question o
   assert.deepEqual(fitQuestionsToAllowance(items, cost, 0.31), { items: items.slice(0, 4), planned: 3, asked: 2 });
   assert.deepEqual(fitQuestionsToAllowance(items, cost, 0.1), { items: [], planned: 3, asked: 0 });
   assert.equal(fitQuestionsToAllowance(items, cost, 10).asked, 3);
+});
+
+test("a web-search answer's real cost never goes past what was held for it", () => {
+  for (const [provider, model, tools] of [
+    ["anthropic", MODEL, [{ type: "web_search_20250305", max_uses: 3 }]],
+    ["openai", "gpt-5", [{ type: "web_search" }]],
+    ["xai", "grok-4.7", [{ type: "web_search" }]]
+  ]) {
+    const body = JSON.stringify({ model, max_tokens: 2000, tools, input: "Best trail shoes for wide feet?" });
+    const held = maxAiCostUsd(provider, model, body);
+    const searches = tools[0].max_uses || 5;
+    const worst = priceAiUsageUsd(provider, model, {
+      input: Math.ceil(body.length / 3) + searches * 8_000,
+      output: 2000,
+      searches
+    });
+    assert.ok(worst <= held + 1e-9, `${provider}: worst case ${worst} against a hold of ${held}`);
+  }
+});
+
+test("an answer that costs more than the customer has left is still written to their books, and the next is refused", async () => {
+  const { monthlyAllowance } = await import("../worker/lib/spend-budget.js");
+  const { spendMonth } = await import("../shared/spend-budget.js");
+  const { env } = aiEnv();
+  const at = new Date().toISOString();
+  env.WAITLIST_DB.insert("offer_entitlements", {
+    id: "e-owe",
+    owner_email: PAYING,
+    offer_key: "proof_monitoring",
+    provider: "dodo",
+    status: "active",
+    created_at: at,
+    updated_at: at
+  });
+  const allowance = await monthlyAllowance(env, PAYING, "proof_monitoring");
+  const left = allowance.left;
+  assert.ok(left > 1, "a fresh paid month has room");
+  await allowance.take(left - RESERVE - 1e-3, "earlier");
+  let calls = 0;
+  const pricey = meteredAiFetch(
+    env,
+    "ai-visibility",
+    async () => {
+      calls += 1;
+      return Response.json(usagePayload(400_000, 2_000));
+    },
+    { allowance }
+  );
+  await pricey(URL_ANTHROPIC, { method: "POST", body: BODY });
+  const real = estimateAiCostUsd("anthropic", MODEL, usagePayload(400_000, 2_000));
+  assert.ok(real > RESERVE, "the answer read far more than its body showed");
+  const booked = env.WAITLIST_DB.rows(
+    `SELECT COALESCE(SUM(usd), 0) AS usd FROM vendor_spend WHERE owner_email = ? AND month = ? AND vendor = 'reserved'`,
+    PAYING,
+    spendMonth()
+  )[0].usd;
+  assert.ok(Math.abs(booked - (left - RESERVE - 1e-3) - real) < 1e-6, `booked ${booked}`);
+  assert.equal(allowance.left, 0);
+  await assert.rejects(pricey(URL_ANTHROPIC, { method: "POST", body: BODY }), pausedError("allowance"));
+  assert.equal(calls, 1, "nothing more is sent once the books are over");
+});
+
+test("Brave answers count against the app's own AI ceiling and log, and never touch a customer's allowance", async () => {
+  const { env } = aiEnv();
+  const allowance = { take: async () => assert.fail("a Brave answer is never charged to a customer"), refund() {} };
+  const brave = meteredAiFetch(env, "ai-visibility", async () => Response.json({ web: { results: [] } }), {
+    allowance
+  });
+  await brave("https://api.search.brave.com/res/v1/web/search?q=saws");
+  await brave("https://api.search.brave.com/res/v1/web/search?q=drills");
+  assert.ok(Math.abs(spent(env) - 0.01) < 1e-9, "two answers at Brave's $0.005");
+  const logged = env.WAITLIST_DB.rows("SELECT provider, outcome, usd, searches FROM ai_call_log");
+  assert.deepEqual(
+    logged.map((row) => [row.provider, row.outcome, row.usd, row.searches]),
+    [
+      ["brave", "ok", 0.005, 1],
+      ["brave", "ok", 0.005, 1]
+    ]
+  );
+  const { env: full } = aiEnv({ AI_SPEND_DAILY_USD: "0.004" });
+  await assert.rejects(
+    meteredAiFetch(full, "ai-visibility", async () => assert.fail("not sent"))(
+      "https://api.search.brave.com/res/v1/web/search?q=saws"
+    ),
+    pausedError("ceiling")
+  );
 });

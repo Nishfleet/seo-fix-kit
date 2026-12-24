@@ -1,5 +1,6 @@
 import {
   AI_PROVIDER_HOSTS,
+  APP_PAID_AI_PROVIDERS,
   aiUsage,
   browserCostUsd,
   estimateAiCostUsd,
@@ -172,6 +173,9 @@ const RESERVE_SPEND = `INSERT INTO vendor_spend (owner_email, month, vendor, cal
   SELECT ?1, ?2, ?3, 1, ?4, ?5 WHERE (SELECT COALESCE(SUM(usd), 0) FROM vendor_spend WHERE owner_email = ?1 AND
   month = ?2) + ?4 <= ?6 + 1e-9 ON CONFLICT (owner_email, month, vendor) DO UPDATE SET calls = calls + 1,
   usd = usd + excluded.usd, updated_at = excluded.updated_at`;
+const OWE_SPEND = `INSERT INTO vendor_spend (owner_email, month, vendor, calls, usd, updated_at) VALUES (?1, ?2, ?3, 1, ?4,
+  ?5) ON CONFLICT (owner_email, month, vendor) DO UPDATE SET calls = calls + 1, usd = usd + excluded.usd, updated_at =
+  excluded.updated_at`;
 const RELEASE_SPEND = `UPDATE vendor_spend SET calls = MAX(0, calls - ?4), usd = MAX(0, usd - ?5), updated_at = ?6
   WHERE owner_email = ?1 AND month = ?2 AND vendor = ?3`;
 
@@ -233,6 +237,24 @@ function pooledAllowance(db, pools, limits, onRefused = () => {}) {
         }
       }
       return own.take(cost, vendor);
+    },
+    /** @param {number} costUsd @param {string} [vendor] records a cost already paid that no longer fits, so the books
+     * match the vendor's bill and the next call is refused */
+    async owe(costUsd, vendor = "") {
+      const cost = Math.max(0, Number(costUsd) || 0);
+      if (!cost) return;
+      for (const pool of pools) pool.left -= cost;
+      own.owe(cost, vendor);
+      const stamp = new Date().toISOString();
+      await Promise.all(
+        limits.map((limit) =>
+          db
+            .prepare(OWE_SPEND)
+            .bind(limit.owner, limit.period, limit.vendor, cost, stamp)
+            .run()
+            .catch((error) => console.error("Spend overage write failed", error))
+        )
+      );
     },
     refund(costUsd, vendor = "") {
       const cost = Math.max(0, Number(costUsd) || 0);
@@ -956,15 +978,18 @@ function servedModel(payload, requested) {
  * @param {any} fetcher
  * @param {{ allowance?: any, charged?: boolean }} [options] charged: a customer's allowance already pays for this
  * call, so the app-wide AI ceiling only counts it and never stops it. allowance: charge the call's real cost to that
- * customer allowance (the most it can cost is held while it runs), and refuse it when the allowance is out.
+ * customer allowance (the most it can cost is held while it runs), and refuse it when the allowance is out. A
+ * provider in APP_PAID_AI_PROVIDERS is never charged to a customer: it counts against the app's own AI ceiling.
  */
-export function meteredAiFetch(env, feature, fetcher, { allowance = null, charged = false } = {}) {
+export function meteredAiFetch(env, feature, fetcher, { allowance: customerAllowance = null, charged = false } = {}) {
   if (fetcher?.[AI_METERED]) return fetcher;
-  const owned = Boolean(allowance || charged);
   const metered = async (input, init) => {
     const url = requestUrl(input);
     const provider = url ? AI_PROVIDER_HOSTS[url.hostname] : "";
     if (!provider) return fetcher(input, init);
+    const appPaid = APP_PAID_AI_PROVIDERS.has(provider);
+    const allowance = appPaid ? null : customerAllowance;
+    const owned = !appPaid && Boolean(customerAllowance || charged);
     const model = requestModel(url, init);
     const bodyText = requestBodyText(init);
     const held = allowance ? Number(maxAiCostUsd(provider, model, bodyText).toFixed(6)) : 0;
@@ -980,7 +1005,7 @@ export function meteredAiFetch(env, feature, fetcher, { allowance = null, charge
     const charge = async (usd) => {
       if (!allowance) return;
       allowance.refund(held, provider);
-      if (usd > 0) await allowance.take(usd, provider);
+      if (usd > 0 && !(await allowance.take(usd, provider))) await allowance.owe?.(usd, provider);
     };
     const started = Date.now();
     const call = { day: reservation.day, feature, provider, model, reservedUsd: reservation.usd };
