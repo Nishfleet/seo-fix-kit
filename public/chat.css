@@ -60,6 +60,28 @@
   margin: -8px -8px -8px 0;
   border-radius: var(--radius, 10px);
 }
+#sfk-chat .sfk-chat-help {
+  border-bottom: 1px solid var(--line-2, #e6e9ee);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+  padding: 0 0 12px;
+}
+#sfk-chat .sfk-chat-help :is(a, button) {
+  background: none;
+  border: 0;
+  color: var(--accent, #00704a);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 0;
+  text-decoration: none;
+}
+#sfk-chat .sfk-chat-help :is(a, button):hover {
+  text-decoration: underline;
+}
 #sfk-chat form {
   display: grid;
   gap: 6px;

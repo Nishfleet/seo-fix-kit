@@ -1,3 +1,4 @@
+import { loadErrorText } from "../lib/load-error.js";
 import { Icon } from "./Icon.jsx";
 
 export function SkeletonRows({ rows = 3, label = "Loading" }) {
@@ -10,10 +11,12 @@ export function SkeletonRows({ rows = 3, label = "Loading" }) {
   );
 }
 
-export function LoadError({ message, onRetry }) {
+/** @param {{ message?: string, error?: unknown, what?: string, onRetry?: () => unknown }} props */
+export function LoadError({ message, error, what, onRetry }) {
+  const text = error === undefined ? message : loadErrorText(error, what);
   return (
     <div className="app-load-error" role="alert">
-      <p>{message || "This didn’t load. Check your connection and try again."}</p>
+      <p>{text || "This didn’t load. Check your connection and try again."}</p>
       {onRetry && (
         <button className="app-button-secondary" onClick={onRetry} type="button">
           Try again
@@ -40,11 +43,10 @@ export function EmptyState({ icon = "sparkle", children }) {
 
 /** @param {{ title: string, query: { error?: unknown, refetch: () => unknown }, className?: string }} props */
 export function PanelLoadError({ title, query, className = "log-analysis-panel" }) {
-  const error = /** @type {{ message?: string } | null | undefined} */ (query.error);
   return (
     <section className={className} aria-label={title}>
       <h2>{title}</h2>
-      <LoadError message={error?.message} onRetry={() => query.refetch()} />
+      <LoadError error={query.error || null} onRetry={() => query.refetch()} />
     </section>
   );
 }

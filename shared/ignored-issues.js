@@ -1,4 +1,5 @@
 import { issuePatternKey, scoreBreakdown, scoreFindings } from "./fix-patterns.js";
+import { ruleIdFor, ruleKey } from "./rule-ids.js";
 import { cleanText } from "./text.js";
 
 const comparableUrl = (value = "") => {
@@ -13,16 +14,21 @@ const comparableUrl = (value = "") => {
 
 export function ignoreRuleFor(finding = {}, { everyPage = false, note = "" } = {}) {
   return {
+    ruleId: ruleIdFor(finding),
     pattern: issuePatternKey(finding.title),
     pageUrl: everyPage ? "" : String(finding.pageUrl || ""),
     note: cleanText(note, 300)
   };
 }
 
+/** @description The problem a rule ignores: its rule id, or for a rule saved before rule ids (or for a check with no
+ * registered id) the rule id its title pattern resolves to now, which a reworded check keeps through its alias. */
+const ruleTarget = (rule) => (rule.ruleId ? rule.ruleId : ruleKey(rule.pattern || ""));
+
 const matches = (rule, finding) =>
   finding?.severity &&
   finding.severity !== "good" &&
-  issuePatternKey(finding.title) === rule.pattern &&
+  ruleKey(finding) === ruleTarget(rule) &&
   (!rule.pageUrl || comparableUrl(rule.pageUrl) === comparableUrl(finding.pageUrl || ""));
 
 export function applyIgnoredIssues(report, rules = []) {

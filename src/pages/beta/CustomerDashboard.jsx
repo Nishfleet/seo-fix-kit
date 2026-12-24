@@ -328,6 +328,7 @@ export function EmailUpdatesCard() {
   });
   const pending = save.isPending ? save.variables || {} : {};
   const enabled = pending.auditEmails ?? Boolean(preferences.data?.auditEmails);
+  const marketingEnabled = pending.marketingEmails ?? Boolean(preferences.data?.marketingEmails);
   const dueEnabled = pending.teamDueEmails ?? Boolean(preferences.data?.teamDueEmails);
   const lostEnabled = pending.lostLinkEmails ?? Boolean(preferences.data?.lostLinkEmails);
   const newEnabled = pending.newLinkEmails ?? Boolean(preferences.data?.newLinkEmails);
@@ -339,16 +340,18 @@ export function EmailUpdatesCard() {
           <h2 id="email-updates-title">
             Email updates <HelpLink article="monitoring-and-alerts" label="Monitoring and alerts" />
           </h2>
-          <p className="app-card-subtle">Choose which emails we send you.</p>
+          <p className="app-card-subtle">
+            Choose which emails we send you. Sign-in links, receipts, billing notices and security emails always arrive.
+          </p>
         </div>
       </div>
       {preferences.isSuccess && preferences.data?.auditEmails !== null && (
         <div className="email-updates-row">
           <div>
-            <h3 id="email-updates-switch-title">All email updates</h3>
+            <h3 id="email-updates-switch-title">Site alerts and audit results</h3>
             <p className="app-card-subtle">
-              Audit results, weekly checks, Monday’s top three fixes, and alerts when a site goes down, a domain or
-              certificate is about to expire, traffic drops or a connection breaks.
+              Alerts when a site goes down, a domain or certificate is about to expire, traffic drops or a connection
+              breaks, plus audit results and weekly checks.
             </p>
           </div>
           <button
@@ -357,6 +360,28 @@ export function EmailUpdatesCard() {
             className={`app-switch${enabled ? " on" : ""}`}
             disabled={save.isPending}
             onClick={() => save.mutate({ auditEmails: !enabled })}
+            role="switch"
+            type="button"
+          >
+            <span aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {preferences.isSuccess && (
+        <div className="email-updates-row">
+          <div>
+            <h3 id="marketing-emails-title">Tips and offers</h3>
+            <p className="app-card-subtle">
+              Monday’s top three fixes, checkout reminders, plan offers, product news and the odd feedback ask. Turning
+              these off never stops site alerts.
+            </p>
+          </div>
+          <button
+            aria-checked={marketingEnabled}
+            aria-labelledby="marketing-emails-title"
+            className={`app-switch${marketingEnabled ? " on" : ""}`}
+            disabled={save.isPending}
+            onClick={() => save.mutate({ marketingEmails: !marketingEnabled })}
             role="switch"
             type="button"
           >
@@ -450,7 +475,7 @@ export function EmailUpdatesCard() {
         </div>
       )}
       {preferences.isPending && <SkeletonRows rows={1} label="Loading email settings" />}
-      {preferences.isError && <LoadError message={preferences.error.message} onRetry={() => preferences.refetch()} />}
+      {preferences.isError && <LoadError error={preferences.error} onRetry={() => preferences.refetch()} />}
       {save.isError && <StatusMessage tone="error">{save.error.message}</StatusMessage>}
     </section>
   );

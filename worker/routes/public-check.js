@@ -448,7 +448,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       .check-form .row { display: flex; gap: 10px; }
       .check-form input { flex: 1; }
       .check-form button { min-height: 48px; padding: 0 20px; }
-      .check-form button:disabled { cursor: wait; opacity: .6; }
+      .check-form button:is(:disabled, [aria-disabled="true"]) { cursor: wait; opacity: .6; }
       .form-note { color: var(--ink-muted); font-size: 14px; line-height: 1.5; margin: 0; }
       .grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 32px 0; }
       .panel { display: grid; gap: 8px; }
@@ -488,7 +488,7 @@ export function checkHtml(origin, { teaser = false } = {}) {
       .compare-form .row { display: flex; gap: 10px; }
       .compare-form input { flex: 1; min-width: 0; }
       .compare-form button { min-height: 44px; padding: 0 18px; }
-      .compare-form button:disabled { cursor: wait; opacity: .6; }
+      .compare-form button:is(:disabled, [aria-disabled="true"]) { cursor: wait; opacity: .6; }
       .compare-out { margin-top: 14px; }
       .compare-out:empty { display: none; }
       .compare-wait { color: var(--ink-muted); font-size: 14px; margin: 0; }

@@ -15,6 +15,7 @@ Check these first, in this order:
 | Free check says browsers are busy for more than 10 minutes | Browser Rendering limit reached, or a stuck crawl | Check Browser Rendering usage in Cloudflare. Pause large crawls by setting `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED=false`. |
 | Audits queued for more than 30 minutes (urgent alert email) | Queue consumer failing | Check the `AUDIT_QUEUE` consumer logs. Stale jobs are retried and failed automatically within 2 hours. |
 | Checkout button errors | Dodo key, product id or Dodo outage | Check [Dodo status](https://status.dodopayments.com) and the `DODO_SEOFIXKIT_*` secrets. Test mode vs live mode is `DODO_SEOFIXKIT_ENVIRONMENT`. |
+| "Dodo charges … for a Fix Pack, but the site advertises …" or "early-bird Fix Pack price ends" alert | The Dodo Fix Pack price was not changed on the day the early-bird ends (13 Jan 2027 for a 14 Dec launch), or was changed early | In Dodo, set the Fix Pack product to the price the alert names. The early-bird badge on /pricing and in reports shows only while Dodo still charges $99. |
 | Paid but nothing unlocked | Webhook not delivered or rejected | Dodo dashboard, Webhooks: resend the event. Errors are counted in the daily digest. |
 | Emails not arriving | Sender domain auth or binding | Cloudflare Email Service logs. Check SPF, DKIM and DMARC on seofixkit.com in Cloudflare DNS. |
 | Database wrong after a bad change | Bad migration or bulk update | `docs/restore-runbook.md` (D1 Time Travel, last 30 days). |
@@ -231,8 +232,11 @@ overdue Fix Packs, SLO burns, a synthetic check failing twice in a row,
 large crawls with no progress for 2 hours, report translations stuck or
 failing, any scheduled job not ok for over 2 hours (failed, too many failed
 items, or cut short by its lane's time budget; lifecycle emails and app
-translation included), a cron lane stale (see Scheduled work), the cron not
-running for an hour, the weekly D1
+translation included; a lifecycle, activation or feedback email that fails
+makes its task fail, after the rest of the batch is sent), a customer email
+that failed for good in the last 24 hours (`lifecycle_emails` rows with
+`status = 'failed'`; `last_error` says why), a cron lane stale (see Scheduled
+work), the cron not running for an hour, the weekly D1
 backup workflow failing or older than 8 days, and the daily R2 backup older
 than 36 hours.
 

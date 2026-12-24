@@ -1384,8 +1384,13 @@
   border-radius: 8px;
   display: grid;
   gap: 6px;
+  min-width: 0;
   padding: 16px 20px;
   text-align: left;
+}
+
+.nh .access-sent strong {
+  overflow-wrap: anywhere;
 }
 
 .nh .access-sent p {

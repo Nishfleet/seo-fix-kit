@@ -36,8 +36,8 @@ async function emailPreferencesFor(env, ownerEmail) {
   if (!email) return null;
   const select = () =>
     env.WAITLIST_DB.prepare(
-      `SELECT owner_email, audit_emails, team_due_emails, lost_link_emails, new_link_emails, new_link_scope,
-      unsubscribe_token FROM email_preferences WHERE owner_email = ?
+      `SELECT owner_email, audit_emails, marketing_emails, team_due_emails, lost_link_emails, new_link_emails,
+      new_link_scope, unsubscribe_token FROM email_preferences WHERE owner_email = ?
         LIMIT 1`
     )
       .bind(email)
@@ -57,6 +57,7 @@ async function emailPreferencesFor(env, ownerEmail) {
 const preferenceResponse = (row) => ({
   ownerEmail: row.owner_email,
   auditEmails: row.audit_emails !== "off",
+  marketingEmails: row.marketing_emails !== "off",
   teamDueEmails: row.team_due_emails !== "off",
   lostLinkEmails: row.lost_link_emails !== "off",
   newLinkEmails: row.new_link_emails !== "off",
@@ -71,6 +72,22 @@ async function setAuditEmails(env, ownerEmail, enabled) {
     .bind(enabled ? "on" : "off", new Date().toISOString(), preferences.ownerEmail)
     .run();
   return { ...preferences, auditEmails: Boolean(enabled) };
+}
+
+/** @description The switch for marketing email (checkout reminders, upsell, win-back, nudges, launch and roadmap news, weekly tasks, feedback asks). It never touches service alerts or audit results, which `setAuditEmails` keeps.
+ * @param {any} env
+ * @param {string} ownerEmail
+ * @param {boolean} enabled
+ */
+async function setMarketingEmails(env, ownerEmail, enabled) {
+  const preferences = await emailPreferencesFor(env, ownerEmail);
+  if (!preferences) return null;
+  await env.WAITLIST_DB.prepare(
+    `UPDATE email_preferences SET marketing_emails = ?, updated_at = ? WHERE owner_email = ?`
+  )
+    .bind(enabled ? "on" : "off", new Date().toISOString(), preferences.ownerEmail)
+    .run();
+  return { ...preferences, marketingEmails: Boolean(enabled) };
 }
 
 async function setTeamDueEmails(env, email, enabled) {
@@ -113,8 +130,8 @@ async function setNewLinkEmails(env, ownerEmail, { enabled, scope }) {
 async function preferencesForToken(env, token) {
   if (!/^[a-f0-9]{48}$/.test(token)) return null;
   const row = await env.WAITLIST_DB.prepare(
-    `SELECT owner_email, audit_emails, team_due_emails, lost_link_emails, new_link_emails, new_link_scope,
-      unsubscribe_token FROM email_preferences WHERE
+    `SELECT owner_email, audit_emails, marketing_emails, team_due_emails, lost_link_emails, new_link_emails,
+      new_link_scope, unsubscribe_token FROM email_preferences WHERE
       unsubscribe_token = ? LIMIT 1`
   )
     .bind(token)
@@ -675,6 +692,7 @@ export {
   sendAuditCompletedEmail,
   setAuditEmails,
   setLostLinkEmails,
+  setMarketingEmails,
   setNewLinkEmails,
   setTeamDueEmails
 };

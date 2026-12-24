@@ -390,3 +390,29 @@ export async function listedPlanPrice(
   if (fromDodo) return fromDodo;
   return key === OFFER_KEYS.FIX_PACK ? fixPackScheduledPrice(env.SEOFIXKIT_LAUNCH_DATE, now) : null;
 }
+
+const LAUNCH_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+export async function fixPackPriceCheck(env, { now = new Date(), fetchImpl, cache = globalThis.caches?.default } = {}) {
+  const productId = dodoFixPackProductId(env);
+  if (!productId || !LAUNCH_DATE_PATTERN.test(String(env.SEOFIXKIT_LAUNCH_DATE || ""))) {
+    return { status: "not_configured" };
+  }
+  const scheduled = fixPackScheduledPrice(env.SEOFIXKIT_LAUNCH_DATE, now);
+  const offer = earlyBirdOffer(env.SEOFIXKIT_LAUNCH_DATE, now);
+  const endsInDays = offer ? Math.ceil((Date.parse(offer.endsAt) - now.getTime()) / 86_400_000) : null;
+  const listed = await dodoListedProductPrice(env, productId, { fetchImpl, cache }).catch(() => null);
+  if (!listed) return { status: "unknown", scheduled, offer, endsInDays };
+  const matches = listed.currency === scheduled.currency && listed.amountMinor === scheduled.amountMinor;
+  return { status: matches ? "ok" : "mismatch", listed, scheduled, offer, endsInDays };
+}
+
+export async function advertisedEarlyBird(
+  env,
+  { now = new Date(), fetchImpl, cache = globalThis.caches?.default } = {}
+) {
+  const offer = earlyBirdOffer(env.SEOFIXKIT_LAUNCH_DATE, now);
+  if (!offer) return null;
+  const listed = await listedPlanPrice(env, OFFER_KEYS.FIX_PACK, { now, fetchImpl, cache }).catch(() => null);
+  return listed?.currency === "USD" && listed.amountMinor === EARLY_BIRD.price * 100 ? offer : null;
+}

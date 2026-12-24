@@ -149,7 +149,7 @@ test("in the new look the Lead widget tab shows on a phone and the widget turns 
   expect((await (await page.request.get("/api/agency/widget")).json()).active).toBe(false);
 });
 
-test("in the new look Clients wraps a long unnamed host like Sites, and puts the lowest score first after the fallers", async ({
+test("in the new look Clients keeps a long unnamed host on one line like Sites, and puts the lowest score first after the fallers", async ({
   page,
   request
 }, testInfo) => {
@@ -175,6 +175,12 @@ test("in the new look Clients wraps a long unnamed host like Sites, and puts the
   await expect(rows.nth(1)).toContainText("middle.example");
   await expect(rows.nth(2)).toContainText("high.example");
   const name = rows.nth(0).locator(".agency-nl-name");
-  expect(await name.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), "the host shows whole").toBe(true);
-  expect(await name.innerText()).toBe(longHost);
+  expect(
+    await name.evaluate(
+      (node) => getComputedStyle(node).whiteSpace === "nowrap" && node.getBoundingClientRect().height < 30
+    ),
+    "the host stays on one line"
+  ).toBe(true);
+  await expect(name).toHaveAttribute("title", longHost);
+  expect(await name.textContent()).toBe(longHost);
 });
