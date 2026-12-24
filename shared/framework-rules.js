@@ -1,3 +1,9 @@
+/** @typedef {{ canonical?: string, openGraph?: { url?: string }, title?: string, h1s?: string[], wordCount?: number, bodyText?: string }} PageView */
+/** @typedef {{ hashRoutes?: string[], speculation?: boolean }} TechnicalFacts */
+/** @typedef {PageView & { hygiene?: { technical?: TechnicalFacts } }} StaticView */
+/** @typedef {{ url?: string, finalUrl?: string, isHtml?: boolean, status?: number, renderMode?: string, headers?: Record<string, string>, indexability?: { indexable?: boolean }, static?: StaticView, rendered?: PageView & { finalUrl?: string } }} FrameworkPage */
+/** @typedef {{ target: string, kind: "http" | "preview" | "other" }} CrossHostHit */
+
 const LIST = 5;
 const PREVIEW_HOST =
   /(?:\.vercel\.app|\.netlify\.app|\.pages\.dev|\.workers\.dev|\.webflow\.io|\.herokuapp\.com|\.onrender\.com|\.fly\.dev|\.github\.io|\.wpengine\.com|\.wpenginepowered\.com|\.kinsta\.cloud|\.myshopify\.com|\.ngrok(?:-free)?\.app|\.ngrok\.io)$|^(?:localhost|127\.0\.0\.1|0\.0\.0\.0)$|^(?:staging|stage|dev|test|preview|uat|qa)[.-]/i;
@@ -8,12 +14,14 @@ const EMPTY_LISTING =
 const PRIVATE_PATH =
   /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:cart|basket|bag|checkout|checkouts|my-account|wp-login\.php|order-received|order-confirmation|thank-you|thankyou|thanks)(?:\/|$|\.)/i;
 
+/** @param {string[]} items */
 const listed = (items) => {
   const unique = [...new Set(items)];
   const shown = unique.slice(0, LIST).join(", ");
   return unique.length > LIST ? `${shown} and ${unique.length - LIST} more` : shown;
 };
 
+/** @param {string} url */
 const pathOf = (url) => {
   try {
     const parsed = new URL(url);
@@ -23,6 +31,7 @@ const pathOf = (url) => {
   }
 };
 
+/** @param {string} url */
 const hostOf = (url) => {
   try {
     return new URL(url).hostname.toLowerCase();
@@ -31,12 +40,24 @@ const hostOf = (url) => {
   }
 };
 
+/** @param {string} host */
 const bareHost = (host) => host.replace(/^www\./, "");
 
+/** @param {"critical" | "warning" | "notice"} severity
+ * @param {string} title
+ * @param {string} why
+ * @param {string} evidence
+ * @param {string} fix
+ * @param {Record<string, unknown>} [extra]
+ */
 function finding(severity, title, why, evidence, fix, extra = {}) {
   return { type: "issue", severity, title, why, evidence, fix, confidence: "verified", effort: "15-45 min", ...extra };
 }
 
+/** @param {unknown[]} [anchors]
+ * @param {string} [base]
+ * @returns {string[]}
+ */
 export function hashRoutesIn(anchors = [], base = "") {
   let origin;
   try {
@@ -67,6 +88,10 @@ export const hasSpeculationRules = (html = "") =>
     html
   );
 
+/** @param {string} pageUrl
+ * @param {string} target
+ * @returns {CrossHostHit | null}
+ */
 function crossHostTarget(pageUrl, target) {
   const pageHost = hostOf(pageUrl);
   const targetHost = hostOf(target);
@@ -79,13 +104,23 @@ function crossHostTarget(pageUrl, target) {
   return { target, kind: PREVIEW_HOST.test(targetHost) ? "preview" : "other" };
 }
 
+/** @param {{ pages?: FrameworkPage[] }} [input] */
 export function frameworkFindings({ pages = [] } = {}) {
   const findings = [];
   const html = pages.filter((page) => page.isHtml !== false && page.static);
+  /** @param {FrameworkPage} page */
   const urlOf = (page) => page.rendered?.finalUrl || page.finalUrl || page.url || "";
+  /** @param {FrameworkPage} page */
   const label = (page) => pathOf(urlOf(page));
+  /** @param {FrameworkPage} page
+   * @returns {TechnicalFacts}
+   */
   const facts = (page) => page.static?.hygiene?.technical || {};
+  /** @param {FrameworkPage} page
+   * @returns {PageView}
+   */
   const view = (page) => (page.rendered && page.renderMode !== "raw" ? page.rendered : page.static) || {};
+  /** @param {FrameworkPage} page */
   const indexable = (page) => page.indexability?.indexable !== false;
 
   const hashRoutes = [...new Set(html.flatMap((page) => facts(page).hashRoutes || []))];
