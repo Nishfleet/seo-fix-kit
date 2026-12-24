@@ -90,7 +90,7 @@ export function subscriptionEvent(planName, status, nextBillingDate = "2026-11-0
   };
 }
 
-/** @param {string} type a refund.* or dispute.* event type for the Pro plan's first payment */
+/** @param {string} type */
 export function reversal(type) {
   const base = { payment_id: "pay_pro_1", business_id: "biz_1", brand_id: "brand-1", currency: "USD" };
   const data = type.startsWith("refund.")
@@ -118,7 +118,7 @@ export function planWorld() {
   return { db, env: { ...ENV, WAITLIST_DB: db } };
 }
 
-/** @param {[ "pro" | "agency", string, string ][]} events plan, status and next billing date, sent in order */
+/** @param {[ "pro" | "agency", string, string ][]} events */
 export async function replay(events) {
   const { db, env } = planWorld();
   for (const [index, [planName, status, periodEnd]] of events.entries()) {
