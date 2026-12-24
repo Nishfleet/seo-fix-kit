@@ -22,17 +22,16 @@ test.describe("API reference on a wide screen in the new look", () => {
     });
     const nav = page.locator("main .side-api");
     const navHeight = await nav.evaluate((node) => node.scrollHeight);
-    const height = await page.evaluate(() => document.documentElement.scrollHeight);
-    for (let y = 0; y <= height; y += 700) {
-      await page.evaluate((top) => window.scrollTo(0, top), y);
-      await page.evaluate(
-        () => new Promise((done) => window.requestAnimationFrame(() => window.requestAnimationFrame(done)))
-      );
-    }
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await page.evaluate(
-      () => new Promise((done) => window.requestAnimationFrame(() => window.requestAnimationFrame(done)))
-    );
+    await page.evaluate(async () => {
+      const frame = () => new Promise((done) => window.requestAnimationFrame(() => window.requestAnimationFrame(done)));
+      const height = document.documentElement.scrollHeight;
+      for (let y = 0; y <= height; y += 700) {
+        window.scrollTo(0, y);
+        await frame();
+      }
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      await frame();
+    });
     const total = await page.evaluate(() => window.shifts.reduce((sum, value) => sum + value, 0));
     expect(total).toBeLessThan(0.01);
     await expect(nav.locator("details[data-filter-group][open]")).toHaveCount(0);
