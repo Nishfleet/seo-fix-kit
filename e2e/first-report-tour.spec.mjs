@@ -8,10 +8,7 @@ async function signInOwner(page, request, testInfo) {
   return email;
 }
 
-test("the first report shows a short tour once, and it can be skipped @old-look", async ({
-  page,
-  request
-}, testInfo) => {
+test("the first report shows a short tour once, and it can be skipped", async ({ page, request }, testInfo) => {
   const email = await signInOwner(page, request, testInfo);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
   await page.goto(`/beta/reports/${id}`);
@@ -20,7 +17,7 @@ test("the first report shows a short tour once, and it can be skipped @old-look"
   await expect(card).toBeVisible();
   await expect(card).toContainText("1 of 4");
   const spot = await page.locator(".coach-spot").boundingBox();
-  const ring = await page.locator(".score-ring").boundingBox();
+  const ring = await page.locator(".score-ring, .rnl-path-figure").first().boundingBox();
   expect(spot.x).toBeLessThanOrEqual(ring.x);
   expect(spot.x + spot.width).toBeGreaterThanOrEqual(ring.x + ring.width);
   await testInfo.attach("tour-step-1", { body: await page.screenshot(), contentType: "image/png" });
@@ -40,7 +37,7 @@ test("the first report shows a short tour once, and it can be skipped @old-look"
 
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await expect(page.locator(".score-ring")).toBeVisible();
+  await expect(page.locator(".score-ring, .rnl-path-figure").first()).toBeVisible();
   await page.waitForTimeout(1200);
   await expect(page.locator(".coach-card")).toHaveCount(0);
 });

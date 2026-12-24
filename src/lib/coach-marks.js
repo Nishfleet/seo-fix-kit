@@ -2,7 +2,7 @@ const GAP = 12;
 const MARGIN = 16;
 export const TOUR_STEPS = [
   {
-    target: ".score-ring",
+    target: ".score-ring, .rnl-path-figure",
     title: "Your score",
     text: "Out of 100. It goes up as you fix the problems in this report."
   },

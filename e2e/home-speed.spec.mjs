@@ -10,7 +10,11 @@ test("the page starts the account summary itself, before the app code asks for i
   expect(head).toMatch(/"\/assets\/BetaApp-[\w-]+\.js"/);
 });
 
-test("Home shows the last visit's data at once, refreshes it, and forgets it on sign-out @old-look", async ({
+function homeSites(page) {
+  return page.getByRole("region", { name: "Your sites" }).or(page.locator("html[data-look='new'] main"));
+}
+
+test("Home shows the last visit's data at once, refreshes it, and forgets it on sign-out", async ({
   page,
   request,
   isMobile
@@ -19,7 +23,7 @@ test("Home shows the last visit's data at once, refreshes it, and forgets it on 
   await signIn(page, request, email);
   await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 72 } });
   await page.reload();
-  const sites = page.getByRole("region", { name: "Your sites" });
+  const sites = homeSites(page);
   await expect(sites).toContainText("acme-widgets.example");
   await expect
     .poll(() => page.evaluate((key) => localStorage.getItem(key)?.includes("acme-widgets"), CACHE_KEY))
@@ -60,23 +64,31 @@ test("a slow start shows a way to retry instead of a blank page", async ({ page 
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });
 
-test("Home counts a site's problems the way the report's To fix list does @old-look", async ({
-  page,
-  request
-}, testInfo) => {
+test("Home counts a site's problems the way the report's To fix list does", async ({ page, request }, testInfo) => {
   const email = uniqueEmail(testInfo, "home-counts");
   await signIn(page, request, email);
   const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 72 } })).json();
   await page.reload();
-  const row = page.getByRole("region", { name: "Your sites" }).getByText(/problems? to fix/);
-  const homeCount = Number((await row.first().innerText()).match(/([\d,]+) problems? to fix/)[1].replace(/,/g, ""));
+  const newLook = (await page.locator("html").getAttribute("data-look")) === "new";
+  await expect(homeSites(page)).toContainText("acme-widgets.example");
+  const summary = newLook
+    ? await page
+        .getByRole("main")
+        .getByRole("link", { name: /problems? to fix/ })
+        .first()
+        .getAttribute("aria-label")
+    : await homeSites(page)
+        .getByText(/problems? to fix/)
+        .first()
+        .innerText();
+  const homeCount = Number(summary.match(/([\d,]+) problems? to fix/)[1].replace(/,/g, ""));
   await page.goto(`/beta/reports/${id}`);
   const tab = page.getByRole("tab", { name: /To fix/ });
   await expect(tab).toBeVisible();
   expect(Number((await tab.innerText()).match(/\d+/)?.[0])).toBe(homeCount);
 });
 
-test("a signed-in page carries the account summary itself, so Home needs no second request @old-look", async ({
+test("a signed-in page carries the account summary itself, so Home needs no second request", async ({
   page,
   request
 }, testInfo) => {
@@ -91,20 +103,17 @@ test("a signed-in page carries the account summary itself, so Home needs no seco
     if (new URL(sent.url()).pathname === "/api/account/summary") asked.push(sent.url());
   });
   await page.reload();
-  await expect(page.getByRole("region", { name: "Your sites" })).toContainText("acme-widgets.example");
+  await expect(homeSites(page)).toContainText("acme-widgets.example");
   expect(asked).toEqual([]);
 });
 
-test("a slow account summary doesn't hold back the saved copy of Home @old-look", async ({
-  page,
-  request
-}, testInfo) => {
+test("a slow account summary doesn't hold back the saved copy of Home", async ({ page, request }, testInfo) => {
   test.setTimeout(90_000);
   const email = uniqueEmail(testInfo, "home-slow-inline");
   await signIn(page, request, email);
   await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 72 } });
   await page.reload();
-  const sites = page.getByRole("region", { name: "Your sites" });
+  const sites = homeSites(page);
   await expect(sites).toContainText("acme-widgets.example");
   await expect
     .poll(() => page.evaluate((key) => localStorage.getItem(key)?.includes("acme-widgets"), CACHE_KEY))
