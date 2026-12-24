@@ -280,6 +280,14 @@ export function serpPreview(values, measure = estimateTextWidth) {
   });
 }
 
+function previewImage(image, pageUrl) {
+  if (!image || isAbsoluteUrl(image)) return image;
+  if (/\s/.test(image) || /^[a-z][a-z\d+.-]*:/i.test(image) || !/[/.]/.test(image) || !isAbsoluteUrl(pageUrl))
+    return "";
+  const resolved = new URL(image, pageUrl).href;
+  return isAbsoluteUrl(resolved) ? resolved : "";
+}
+
 export function openGraph(values) {
   const title = clean(values.title);
   const description = clean(values.description);
@@ -309,14 +317,26 @@ export function openGraph(values) {
     notes.push(warn(`The title is ${title.length} characters. Most apps cut it around 60 to 70.`));
   if (!image) notes.push(warn("Add an image. Links without one show as a small grey card on most apps."));
   if (image && !imageAlt) notes.push(info("Add image alt text for people using screen readers."));
-  notes.push(...urlNote("page URL", url), ...urlNote("image URL", image));
+  const shown = previewImage(image, url);
+  notes.push(...urlNote("page URL", url));
+  if (image && shown && shown !== image)
+    notes.push(error(`The image URL "${image}" is relative. Apps need the full address: ${shown}`));
+  else notes.push(...urlNote("image URL", image));
   if (!url) notes.push(warn("Add og:url so shares of different addresses count as one page."));
   return result({
     code: tags.join("\n"),
     language: "html",
     filename: "open-graph.html",
     notes,
-    preview: { kind: "social", title, description, url, image, large: card === "summary_large_image" }
+    preview: {
+      kind: "social",
+      title,
+      description,
+      url,
+      image: shown,
+      badImage: Boolean(image && !shown),
+      large: card === "summary_large_image"
+    }
   });
 }
 
@@ -733,11 +753,12 @@ export function robotsTest(values) {
       ok: allowed,
       headline: allowed ? `Allowed: ${agent} may crawl ${path}` : `Blocked: ${agent} may not crawl ${path}`,
       details: [
-        { label: "Group used", value: matchedAgent ? `User-agent: ${matchedAgent}` : "None (no group applies)" },
-        {
-          label: "Deciding rule",
-          value: winner ? `${winner.type === "allow" ? "Allow" : "Disallow"}: ${winner.path}` : "None matched"
-        }
+        matchedAgent
+          ? { label: "Group used", value: `User-agent: ${matchedAgent}` }
+          : { label: "Group used", value: "No group applies", plain: true },
+        winner
+          ? { label: "Deciding rule", value: `${winner.type === "allow" ? "Allow" : "Disallow"}: ${winner.path}` }
+          : { label: "Deciding rule", value: "No rule matched", plain: true }
       ]
     }
   });
@@ -784,17 +805,19 @@ export function llmsTxt(values) {
   return result({ code: `${out.join("\n").trim()}\n`, language: "markdown", filename: "llms.txt", notes });
 }
 
-function unknownSubtag(code) {
+function unknownSubtag(code, typed) {
   const [language, ...rest] = code.split("-");
-  const region = rest.find((part) => part.length === 2);
+  const typedParts = typed.split(/[-_]/);
+  const regionAt = rest.findIndex((part) => part.length === 2);
+  const region = rest[regionAt];
   try {
     if (
       language.length === 2 &&
       new Intl.DisplayNames(["en"], { type: "language", fallback: "none" }).of(language) == null
     )
-      return `"${language}" isn't an ISO 639-1 language code`;
+      return `"${typedParts[0]}" isn't an ISO 639-1 language code`;
     if (region && new Intl.DisplayNames(["en"], { type: "region", fallback: "none" }).of(region) == null)
-      return `"${region}" isn't an ISO 3166-1 country code`;
+      return `"${typedParts[regionAt + 1]}" isn't an ISO 3166-1 country code`;
   } catch {
     return "";
   }
@@ -815,28 +838,34 @@ export function normalizeHreflang(code) {
     .join("-");
 }
 
+function hreflangEntry(typed, url) {
+  const normal = normalizeHreflang(typed);
+  const valid = HREFLANG_PATTERN.test(normal);
+  return { typed: clean(typed), code: valid ? normal : clean(typed), valid, url };
+}
+
 export function hreflang(values) {
   const entries = lines(values.entries).map((line) => {
     const [code, url] = splitPair(line);
-    return { code: normalizeHreflang(code), url };
+    return hreflangEntry(code, url);
   });
   const xDefault = clean(values.xDefault);
-  if (xDefault) entries.push({ code: "x-default", url: xDefault });
+  if (xDefault) entries.push(hreflangEntry("x-default", xDefault));
   const notes = [];
   const seen = new Set();
-  for (const { code, url } of entries) {
-    if (!HREFLANG_PATTERN.test(code))
+  for (const { typed, code, valid, url } of entries) {
+    const problem = valid && code !== "x-default" ? unknownSubtag(code, typed) : "";
+    if (!valid)
       notes.push(
-        error(`"${code}" is not a valid language code. Use a language, optionally with a region, like en or en-GB.`)
+        error(`"${typed}" is not a valid language code. Use a language, optionally with a region, like en or en-GB.`)
       );
-    else if (code !== "x-default" && unknownSubtag(code))
-      notes.push(error(`"${code}": ${unknownSubtag(code)}. Use codes like en or en-GB.`));
+    else if (problem) notes.push(error(`"${typed}": ${problem}. Use codes like en or en-GB.`));
     if (/^[a-z]{2}-(UK)$/.test(code))
       notes.push(
-        error(`"${code}" should be ${code.replace("UK", "GB")}. The region code for the United Kingdom is GB.`)
+        error(`"${typed}" should be ${code.replace("UK", "GB")}. The region code for the United Kingdom is GB.`)
       );
-    if (!isAbsoluteUrl(url)) notes.push(error(`The URL for ${code} must be a full address.`));
-    if (seen.has(code)) notes.push(error(`${code} is listed twice. Each language needs exactly one URL.`));
+    if (!isAbsoluteUrl(url)) notes.push(error(`The URL for ${typed} must be a full address.`));
+    if (seen.has(code)) notes.push(error(`${typed} is listed twice. Each language needs exactly one URL.`));
     seen.add(code);
   }
   if (entries.length && !seen.has("x-default"))
@@ -850,7 +879,8 @@ export function hreflang(values) {
     code = `Link: ${entries.map(({ code: lang, url }) => `<${url}>; rel="alternate"; hreflang="${lang}"`).join(",\n      ")}`;
   } else if (format === "sitemap") {
     const links = entries.map(
-      ({ code: lang, url }) => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${escapeXml(url)}" />`
+      ({ code: lang, url }) =>
+        `    <xhtml:link rel="alternate" hreflang="${escapeXml(lang)}" href="${escapeXml(url)}" />`
     );
     const urls = entries
       .filter(({ code: lang }) => lang !== "x-default")
@@ -858,7 +888,7 @@ export function hreflang(values) {
     code = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n        xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join("\n")}\n</urlset>`;
   } else {
     code = entries
-      .map(({ code: lang, url }) => `<link rel="alternate" hreflang="${lang}" href="${escapeAttr(url)}" />`)
+      .map(({ code: lang, url }) => `<link rel="alternate" hreflang="${escapeAttr(lang)}" href="${escapeAttr(url)}" />`)
       .join("\n");
   }
   const filename =

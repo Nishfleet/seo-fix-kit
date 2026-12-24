@@ -75,3 +75,52 @@ test("a report with the Fix Pack bought shows one primary button in each view, n
   await expect(page.getByRole("button", { name: "Create link" })).toBeVisible();
   await expect.poll(() => primaries(page, green)).toEqual(["Create link"]);
 });
+
+test("on the Repair board each proposed fix is one folded row, Approve outweighs Dismiss, and no eyebrow sits over a heading", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signIn(page, request, testInfo, "proposal-rows");
+  const id = await seed(request, { ownerEmail: email, busy: true, reportUrl: "https://orbitbikes.example/" });
+  await request.post("/__e2e/paid-fix-pack", { data: { ownerEmail: email, reportId: id } });
+  await page.goto(`/beta/reports/${id}?look=new`);
+  const boardLink = page.locator(".fix-status-panel").getByRole("button", { name: "Open the Repair board" });
+  const linkColour = await boardLink.evaluate((element) => getComputedStyle(element).color);
+  const accent = await boardLink.evaluate((element) => getComputedStyle(element).getPropertyValue("--accent").trim());
+  expect(accent, "the theme defines an accent").not.toBe("");
+  const probe = await page.evaluate((value) => {
+    const span = document.createElement("span");
+    span.style.color = value;
+    document.body.append(span);
+    const colour = getComputedStyle(span).color;
+    span.remove();
+    return colour;
+  }, accent);
+  expect(linkColour, "the strip's one action reads as a link, in the accent colour").toBe(probe);
+  await boardLink.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Repair board" })).toBeVisible();
+
+  const rows = page.locator("#report-panel-repair .repair-proposal-row");
+  await expect(rows.first()).toBeVisible();
+  await expect(
+    page.locator("#report-panel-repair .proposal-snippet").locator("visible=true"),
+    "snippets stay folded until a row is opened"
+  ).toHaveCount(0);
+  const first = rows.first();
+  const weight = (name) =>
+    first.getByRole("button", { name, exact: true }).evaluate((element) => {
+      const style = getComputedStyle(element);
+      return { fill: style.backgroundColor, border: style.borderTopWidth };
+    });
+  expect(await weight("Dismiss"), "Dismiss is quiet text, not a filled button").toEqual({
+    fill: "rgba(0, 0, 0, 0)",
+    border: "0px"
+  });
+  expect((await weight("Approve")).border, "Approve keeps its button outline").toBe("1px");
+  await first.locator("summary").click();
+  await expect(first.locator(".proposal-row-body")).toBeVisible();
+  await expect(
+    page.locator("#report-panel-repair .beta-eyebrow").locator("visible=true"),
+    "section headings on the board carry their meaning without an eyebrow"
+  ).toHaveCount(0);
+});

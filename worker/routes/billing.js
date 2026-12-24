@@ -1,4 +1,4 @@
-import { checkoutDiscountCodes, referralCodeFor, referralsOn, REFERRAL_PERCENT } from "../lib/referrals.js";
+import { referralCodeFor, referralsOn, REFERRAL_PERCENT } from "../lib/referrals.js";
 import {
   addonPurchaseByPayment,
   addonRestoreEvent,
@@ -67,17 +67,11 @@ import {
   hasDodoMonitoringCheckoutConfig,
   verifyDodoWebhookSignature
 } from "../../shared/dodo.js";
-import {
-  ADMIN_EDITABLE_FIX_REQUEST_STATUSES,
-  fixRequestStatusLabel,
-  normalizeFixRequestStatus
-} from "../../shared/fulfillment.js";
 import { planProductIds } from "../../shared/regional-pricing.js";
-import { buildRepairProposalsFromReport } from "../../shared/repair-execution.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js";
-import { dodoListedProductPrice, formatMinorCurrency, listedPlanPrice, loadPublicPlans } from "../lib/plan-pricing.js";
+import { dodoListedProductPrice, listedPlanPrice, loadPublicPlans } from "../lib/plan-pricing.js";
 import { signState, verifyState } from "../lib/secret-box.js";
 import {
   SHOPIFY_BILLING_PROVIDER,
@@ -89,11 +83,9 @@ import {
 } from "../lib/shopify-billing.js";
 import { preserveFixRequestReports, reportJsonForRow } from "../lib/report-data.js";
 import { repairProposalSummariesForFixRequests } from "../lib/repair-proposal-summary.js";
-import { ensureRepairQueueRows } from "../lib/repair-agent-actions.js";
 import { checkQuotaSet, sha256Hex } from "../lib/security.js";
 import { billingFixRequestResponse, fixRequestResponse } from "../lib/serializers.js";
 import { cleanQueueStatus } from "../../shared/repair-queue.js";
-import { selectFixPackRepair } from "../../shared/fix-pack-repair-selection.js";
 import { OFFER_KEYS, repairSprintEligibilityFromProposals } from "../../shared/offers.js";
 import {
   cleanText,
@@ -107,14 +99,7 @@ import {
   safeHostname
 } from "../lib/text.js";
 import { body, flag, parseJsonBody, text, z } from "../lib/validation.js";
-import {
-  ADMIN_FIX_REQUEST_MOVES,
-  PLAN_ENDED,
-  PLAN_FINAL,
-  PLAN_PAUSED,
-  PLAN_STATUSES,
-  sqlList
-} from "../../shared/billing-states.js";
+import { PLAN_ENDED, PLAN_FINAL, PLAN_PAUSED, PLAN_STATUSES, sqlList } from "../../shared/billing-states.js";
 import {
   fetchDodoJson,
   dodoProviderError,
@@ -144,7 +129,6 @@ import {
   MONITORING_PLAN,
   FIX_PACK_ENV,
   planProductFor,
-  fixPackProductFor,
   withCheckoutCountry,
   annualUnavailableResponse,
   subscriptionPlanFromProduct,
@@ -165,6 +149,36 @@ import {
   isRefundOrDisputeEvent,
   STILL_UNPAID_SQL
 } from "./billing/catalog.js";
+import {
+  getOrCreateFixRequest,
+  latestFixRequestForReport,
+  fixPackRepairContext,
+  fixPackCheckoutSchemaStatus,
+  checkoutRepairTarget,
+  checkoutRepairTargetFromJson,
+  checkoutRepairTargetMatches,
+  checkoutRepairSprintTarget,
+  checkoutRepairSprintTargetFromJson,
+  checkoutRepairSprintTargetMatches,
+  repairSprintProposalsForCheckout,
+  repairSprintProposalSummary,
+  attachRepairSprintProposalsToFixRequest,
+  repairSprintCheckoutErrorResponse,
+  seedRepairProposalsForFixRequest,
+  seedRepairProposalsForPaidFixRequest,
+  fixRequestWithProposalSummary,
+  jsonForStorage,
+  billingPaymentResponse,
+  isAllowedAdminStatusTransition,
+  validateFinalReportForFixRequest
+} from "./billing/fix-requests.js";
+import {
+  previewDodoFixPackPricing,
+  createDodoCheckout,
+  createDodoFixPackCheckout,
+  createDodoRepairSprintCheckout,
+  createDodoMonitoringCheckout
+} from "./billing/dodo-checkout.js";
 
 const ReportCheckoutBody = body({
   reportId: text(140),
@@ -2173,649 +2187,6 @@ function monitoringCheckoutErrorResponse({
   );
 }
 
-async function getOrCreateFixRequest(env, reportRow, access, summary, note, now, options = {}) {
-  const existing = await latestFixRequestForReport(env, reportRow.id, access.ownerEmail);
-  if (existing?.id) return existing;
-
-  const id = crypto.randomUUID();
-  const isTest = options.isTest ? 1 : 0;
-  const insert = await env.WAITLIST_DB.prepare(
-    `INSERT INTO fix_requests
-      (id, report_id, owner_email, target_url, target_host, score, issue_count, status, note, is_test, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?)
-     ON CONFLICT(report_id, owner_email) DO NOTHING`
-  )
-    .bind(
-      id,
-      reportRow.id,
-      access.ownerEmail,
-      reportRow.url,
-      reportRow.target_host || new URL(reportRow.url).hostname.toLowerCase(),
-      reportRow.score,
-      Number(summary.totalFindings || 0),
-      note,
-      isTest,
-      now,
-      now
-    )
-    .run();
-  if (insert?.meta?.changes === 0) {
-    const raced = await env.WAITLIST_DB.prepare(
-      `SELECT *
-       FROM fix_requests
-       WHERE report_id = ? AND owner_email = ?
-       ORDER BY created_at DESC
-       LIMIT 1`
-    )
-      .bind(reportRow.id, access.ownerEmail)
-      .first();
-    if (raced?.id) return raced;
-  }
-  await logFixRequestEvent(env, {
-    fixRequestId: id,
-    event: "created",
-    actorType: "owner",
-    actorEmail: access.ownerEmail,
-    fromStatus: "",
-    toStatus: "new",
-    reason: note,
-    detail: {
-      reportId: reportRow.id,
-      isTest: Boolean(isTest),
-      selectedRepair: options.selectedRepair || null
-    }
-  });
-
-  return {
-    id,
-    report_id: reportRow.id,
-    owner_email: access.ownerEmail,
-    target_url: reportRow.url,
-    target_host: reportRow.target_host || new URL(reportRow.url).hostname.toLowerCase(),
-    score: reportRow.score,
-    issue_count: Number(summary.totalFindings || 0),
-    status: "new",
-    note,
-    is_test: isTest,
-    created_at: now,
-    updated_at: now
-  };
-}
-
-async function latestFixRequestForReport(env, reportId, ownerEmail) {
-  return env.WAITLIST_DB.prepare(
-    `SELECT *
-     FROM fix_requests
-     WHERE report_id = ? AND owner_email = ?
-     ORDER BY created_at DESC
-     LIMIT 1`
-  )
-    .bind(reportId, ownerEmail)
-    .first();
-}
-
-async function fixPackRepairContext(env, access, reportId, report = {}, body = {}) {
-  const items = await ensureRepairQueueRows(env, access, reportId, report);
-  const selection = selectFixPackRepair(items, body);
-  return {
-    items,
-    selectedRepair: selection.selectedRepair,
-    selectionConflict: selection.conflict
-  };
-}
-
-async function fixPackCheckoutSchemaStatus(env) {
-  try {
-    await env.WAITLIST_DB.prepare(
-      "SELECT checkout_repair_json, checkout_lock_until, expected_amount, pre_dispute_status FROM fix_requests LIMIT 1"
-    ).first();
-    return { ok: true };
-  } catch (error) {
-    return {
-      ok: false,
-      error: error?.message || "Fix Pack checkout metadata column is missing."
-    };
-  }
-}
-
-function checkoutRepairTarget(selectedRepair = null) {
-  if (!selectedRepair) return { queueItemId: "", issueId: "", status: "" };
-  return {
-    queueItemId: cleanText(selectedRepair.queueItemId || selectedRepair.queue_item_id || "", 160),
-    issueId: cleanText(selectedRepair.issueId || selectedRepair.issue_id || "", 160),
-    status: selectedRepair.status ? cleanQueueStatus(selectedRepair.status) : ""
-  };
-}
-
-function checkoutRepairTargetFromJson(value = "") {
-  if (!value) return null;
-  const parsed = parseJson(value, null);
-  if (!parsed || typeof parsed !== "object") return null;
-  if (parsed.offerKey === OFFER_KEYS.REPAIR_SPRINT) return null;
-  return checkoutRepairTarget(parsed);
-}
-
-function checkoutRepairTargetMatches(fixRequest = {}, selectedRepair = null) {
-  const stored = checkoutRepairTargetFromJson(fixRequest.checkout_repair_json || "");
-  if (!stored) return false;
-  const current = checkoutRepairTarget(selectedRepair);
-  return (
-    stored.queueItemId === current.queueItemId && stored.issueId === current.issueId && stored.status === current.status
-  );
-}
-
-function checkoutRepairSprintTarget(proposals = []) {
-  const approved = (proposals || [])
-    .filter((proposal) => proposal.approval_status === "approved" && proposal.execution_mode !== "unsupported")
-    .slice(0, 25);
-  return {
-    offerKey: OFFER_KEYS.REPAIR_SPRINT,
-    proposalIds: approved
-      .map((proposal) => cleanText(proposal.id || "", 160))
-      .filter(Boolean)
-      .sort(),
-    issueIds: approved
-      .map((proposal) => cleanText(proposal.issue_id || "", 160))
-      .filter(Boolean)
-      .sort(),
-    approved: approved.length,
-    executable: (proposals || []).filter((proposal) => proposal.execution_mode !== "unsupported").length
-  };
-}
-
-function checkoutRepairSprintTargetFromJson(value = "") {
-  if (!value) return null;
-  const parsed = parseJson(value, null);
-  if (!parsed || typeof parsed !== "object" || parsed.offerKey !== OFFER_KEYS.REPAIR_SPRINT) return null;
-  return {
-    offerKey: OFFER_KEYS.REPAIR_SPRINT,
-    proposalIds: Array.isArray(parsed.proposalIds)
-      ? parsed.proposalIds
-          .map((id) => cleanText(id, 160))
-          .filter(Boolean)
-          .sort()
-      : [],
-    issueIds: Array.isArray(parsed.issueIds)
-      ? parsed.issueIds
-          .map((id) => cleanText(id, 160))
-          .filter(Boolean)
-          .sort()
-      : [],
-    approved: Number(parsed.approved || 0),
-    executable: Number(parsed.executable || 0)
-  };
-}
-
-function checkoutRepairSprintTargetMatches(fixRequest = {}, current = {}) {
-  const stored = checkoutRepairSprintTargetFromJson(fixRequest.checkout_repair_json || "");
-  if (!stored) return false;
-  return (
-    stored.approved === current.approved &&
-    stored.executable === current.executable &&
-    stored.proposalIds.join(",") === (current.proposalIds || []).join(",") &&
-    stored.issueIds.join(",") === (current.issueIds || []).join(",")
-  );
-}
-
-async function repairSprintProposalsForCheckout(env, reportId, ownerEmail) {
-  const rows = await env.WAITLIST_DB.prepare(
-    `SELECT id, issue_id, approval_status, execution_mode, delivery_status, report_id, owner_email, fix_request_id
-     FROM repair_proposals
-     WHERE report_id = ?
-       AND owner_email = ?
-     ORDER BY priority ASC, updated_at DESC
-     LIMIT 50`
-  )
-    .bind(reportId, ownerEmail)
-    .all();
-  return rows.results;
-}
-
-function repairSprintProposalSummary(proposals = []) {
-  const executable = (proposals || []).filter((proposal) => proposal.execution_mode !== "unsupported");
-  const approved = executable.filter((proposal) => proposal.approval_status === "approved");
-  const delivered = executable.filter((proposal) => proposal.delivery_status === "delivered");
-  return {
-    status: "ready",
-    total: proposals.length,
-    executable: executable.length,
-    approved: approved.length,
-    approvedExecutable: approved.length,
-    delivered: delivered.length
-  };
-}
-
-async function attachRepairSprintProposalsToFixRequest(
-  env,
-  fixRequest = {},
-  proposals = [],
-  now = new Date().toISOString()
-) {
-  const ids = (proposals || [])
-    .filter((proposal) => proposal.approval_status === "approved" && proposal.execution_mode !== "unsupported")
-    .map((proposal) => proposal.id)
-    .filter(Boolean);
-  for (const id of ids) {
-    await env.WAITLIST_DB.prepare(
-      `UPDATE repair_proposals
-       SET fix_request_id = COALESCE(NULLIF(fix_request_id, ''), ?),
-           updated_at = ?
-       WHERE id = ?
-         AND report_id = ?
-         AND owner_email = ?
-         AND approval_status = 'approved'
-         AND execution_mode != 'unsupported'`
-    )
-      .bind(fixRequest.id, now, id, fixRequest.report_id, fixRequest.owner_email)
-      .run();
-  }
-}
-
-function repairSprintCheckoutErrorResponse({
-  status = 400,
-  code,
-  error,
-  message = "",
-  repairSprint = null,
-  proposalSummary = null,
-  request = null,
-  missing = undefined
-} = {}) {
-  return jsonNoStore(
-    {
-      ok: false,
-      code,
-      error,
-      message: message || error,
-      checkoutAvailable: false,
-      offer: REPAIR_SPRINT_OFFER,
-      repairSprint,
-      proposalSummary,
-      request,
-      ...(missing ? { missing } : {})
-    },
-    status
-  );
-}
-
-async function seedRepairProposalsForFixRequest(env, report, fixRequest, reportRow, access, now) {
-  if (!fixRequest?.id || !report?.url) {
-    return { status: "skipped", total: 0, created: 0, executable: 0 };
-  }
-  const proposals = buildRepairProposalsFromReport(report, {
-    fixRequestId: fixRequest.id,
-    ownerEmail: access.ownerEmail,
-    reportId: reportRow.id,
-    targetUrl: reportRow.url,
-    targetHost: reportRow.target_host || safeHostname(reportRow.url),
-    limit: 25
-  });
-  if (!proposals.length) return { status: "ready", total: 0, created: 0, executable: 0 };
-
-  try {
-    const existing = await env.WAITLIST_DB.prepare(
-      `SELECT id, issue_id, fix_request_id
-       FROM repair_proposals
-       WHERE report_id = ?
-         AND owner_email = ?`
-    )
-      .bind(reportRow.id, access.ownerEmail)
-      .all();
-    const existingIssueIds = new Set();
-    const adoptableProposalIds = new Map();
-    for (const row of existing.results) {
-      if (!row.issue_id) continue;
-      if (row.fix_request_id === fixRequest.id) existingIssueIds.add(row.issue_id);
-      else if (!row.fix_request_id && !adoptableProposalIds.has(row.issue_id)) {
-        adoptableProposalIds.set(row.issue_id, row.id);
-      }
-    }
-    let created = 0;
-    let adopted = 0;
-    for (const proposal of proposals) {
-      if (existingIssueIds.has(proposal.issueId)) continue;
-      const adoptableId = adoptableProposalIds.get(proposal.issueId);
-      if (adoptableId) {
-        const adoptResult = await env.WAITLIST_DB.prepare(
-          `UPDATE repair_proposals
-           SET fix_request_id = ?,
-               updated_at = ?
-           WHERE id = ?
-             AND report_id = ?
-             AND owner_email = ?
-             AND COALESCE(fix_request_id, '') = ''`
-        )
-          .bind(fixRequest.id, now, adoptableId, reportRow.id, access.ownerEmail)
-          .run();
-        adopted += Number(adoptResult?.meta?.changes || 0);
-        continue;
-      }
-      const result = await env.WAITLIST_DB.prepare(
-        `INSERT OR IGNORE INTO repair_proposals
-          (id, fix_request_id, report_id, owner_email, issue_id, issue_title, target_url, target_host,
-           severity, source, priority, execution_mode, approval_status, delivery_status, generated_title,
-           generated_summary, proof_json, proposal_json, acceptance_json, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-        .bind(
-          crypto.randomUUID(),
-          fixRequest.id,
-          reportRow.id,
-          access.ownerEmail,
-          proposal.issueId,
-          proposal.issueTitle,
-          proposal.targetUrl || reportRow.url,
-          proposal.targetHost || reportRow.target_host || safeHostname(reportRow.url),
-          proposal.severity,
-          proposal.source,
-          proposal.priority,
-          proposal.executionMode,
-          proposal.approvalStatus,
-          proposal.deliveryStatus,
-          proposal.generatedTitle,
-          proposal.generatedSummary,
-          jsonForStorage(proposal.proof || {}, 4000, {}),
-          jsonForStorage(proposal.proposal || {}, 4000, { truncated: true }),
-          jsonForStorage(proposal.acceptance || [], 2000, []),
-          now,
-          now
-        )
-        .run();
-      created += Number(result?.meta?.changes || 0);
-    }
-    return {
-      status: "ready",
-      total: proposals.length,
-      created,
-      adopted,
-      executable: proposals.filter((proposal) => proposal.executionMode !== "unsupported").length
-    };
-  } catch {
-    return { status: "unavailable", total: 0, created: 0, executable: 0 };
-  }
-}
-
-async function seedRepairProposalsForPaidFixRequest(env, fixRequest, now) {
-  if (!fixRequest?.id || !fixRequest?.report_id || !fixRequest?.owner_email) {
-    return { status: "skipped", total: 0, created: 0, executable: 0 };
-  }
-  if (!["paid", "in_progress"].includes(fixRequest.status || "")) {
-    return { status: "skipped", total: 0, created: 0, executable: 0 };
-  }
-  try {
-    const reportRow = await env.WAITLIST_DB.prepare(
-      `SELECT id, url, target_host, report_json
-       FROM audit_reports
-       WHERE id = ?
-       LIMIT 1`
-    )
-      .bind(fixRequest.report_id)
-      .first();
-    const report = parseJson(await reportJsonForRow(env, reportRow || {}), {});
-    return seedRepairProposalsForFixRequest(
-      env,
-      report,
-      fixRequest,
-      reportRow || {
-        id: fixRequest.report_id,
-        url: fixRequest.target_url || "",
-        target_host: fixRequest.target_host || ""
-      },
-      { ownerEmail: fixRequest.owner_email },
-      now
-    );
-  } catch {
-    return { status: "unavailable", total: 0, created: 0, executable: 0 };
-  }
-}
-
-function fixRequestWithProposalSummary(fixRequest, proposalSeed, now) {
-  return {
-    ...fixRequestResponse(fixRequest, now),
-    repairProposalSummary: proposalSeed
-  };
-}
-
-function jsonForStorage(value, maxLength, fallback) {
-  const initial = JSON.stringify(value ?? fallback);
-  if (initial.length <= maxLength) return initial;
-  for (const maxStringLength of [3000, 2000, 1000, 500, 200, 80]) {
-    const compacted = JSON.stringify(compactJsonStrings(value ?? fallback, maxStringLength));
-    if (compacted.length <= maxLength) return compacted;
-  }
-  return JSON.stringify(fallback);
-}
-
-function compactJsonStrings(value, maxStringLength) {
-  if (typeof value === "string") return value.slice(0, maxStringLength);
-  if (Array.isArray(value)) return value.map((item) => compactJsonStrings(item, maxStringLength));
-  if (!value || typeof value !== "object") return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [key, compactJsonStrings(item, maxStringLength)])
-  );
-}
-
-function billingPaymentResponse(row) {
-  const currency = normalizeCurrencyCode(row.payment_currency || row.refund_currency || "");
-  const amountMinor = numberOrNull(row.payment_amount);
-  const refundCurrency = normalizeCurrencyCode(row.refund_currency || "");
-  const refundAmountMinor = numberOrNull(row.refund_amount);
-  const type = row.refunded_at
-    ? "refund"
-    : row.dispute_event
-      ? "dispute"
-      : row.status === "payment_failed"
-        ? "failed_payment"
-        : "payment";
-
-  return {
-    id: row.id,
-    type,
-    status: row.status || "",
-    statusLabel: fixRequestStatusLabel(row.status || "new"),
-    displayReference: billingPaymentDisplayReference(type),
-    amountMinor,
-    currency,
-    displayAmount: currency && amountMinor !== null ? formatMinorCurrency(amountMinor, currency) : "",
-    refundAmountMinor,
-    refundCurrency,
-    displayRefundAmount:
-      refundCurrency && refundAmountMinor !== null ? formatMinorCurrency(refundAmountMinor, refundCurrency) : "",
-    targetHost: row.target_host,
-    targetUrl: row.target_url,
-    reportPath: `/beta/reports/${row.report_id}`,
-    paidAt: row.paid_at || "",
-    refundedAt: row.refunded_at || "",
-    disputedAt: row.disputed_at || "",
-    createdAt: row.paid_at || row.refunded_at || row.disputed_at || row.updated_at || row.created_at || ""
-  };
-}
-
-function billingPaymentDisplayReference(type = "payment") {
-  if (type === "refund") return "Dodo refund record";
-  if (type === "dispute") return "Dodo dispute record";
-  if (type === "failed_payment") return "Dodo payment attempt";
-  return "Dodo payment record";
-}
-
-function isAllowedAdminStatusTransition(currentStatus, requestedStatus) {
-  const current = normalizeFixRequestStatus(currentStatus, "new");
-  const requested = normalizeFixRequestStatus(requestedStatus, current);
-  if (current === requested) return ADMIN_EDITABLE_FIX_REQUEST_STATUSES.has(requested) || requested === "paid";
-  return Boolean(ADMIN_FIX_REQUEST_MOVES.get(current)?.has(requested));
-}
-
-async function validateFinalReportForFixRequest(env, fixRequest, finalReportId) {
-  if (!isSafeReportId(finalReportId)) return { ok: false, error: "Final rerun report was not found." };
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT id, url, target_host, owner_email, score, summary_json, created_at, expires_at
-     FROM audit_reports
-     WHERE id = ?
-     LIMIT 1`
-  )
-    .bind(finalReportId)
-    .first();
-  if (!row?.id) return { ok: false, error: "Final rerun report was not found." };
-  if (row.expires_at && row.expires_at <= new Date().toISOString()) {
-    return { ok: false, error: "The final rerun report expired. Run the audit again first." };
-  }
-  if (row.owner_email !== fixRequest.owner_email) {
-    return { ok: false, error: "Final rerun report belongs to another customer." };
-  }
-  const finalHost = row.target_host || safeHostname(row.url);
-  const originalHost = fixRequest.target_host || safeHostname(fixRequest.target_url);
-  if (finalHost !== originalHost) {
-    return { ok: false, error: "Final rerun report must be for the same website." };
-  }
-  if (fixRequest.paid_at && row.created_at && row.created_at < fixRequest.paid_at) {
-    return { ok: false, error: "Final rerun report must be created after payment." };
-  }
-  const summary = parseJson(row.summary_json, {});
-  return {
-    ok: true,
-    beforeAfterSummary: {
-      beforeReportId: fixRequest.report_id,
-      finalReportId: row.id,
-      beforeScore: Number(fixRequest.score || 0),
-      afterScore: Number(row.score || 0),
-      beforeFindings: Number(fixRequest.issue_count || 0),
-      afterFindings: Number(summary.totalFindings || 0),
-      generatedAt: new Date().toISOString()
-    }
-  };
-}
-
-async function previewDodoFixPackPricing(request, env, access) {
-  const product = fixPackProductFor(request, env);
-  const country = dodoCountryFromRequest(request);
-  const body = {
-    product_cart: [{ product_id: product.productId, quantity: 1 }],
-    adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
-    customer: access?.ownerEmail ? { email: access.ownerEmail } : undefined,
-    ...(country ? { billing_address: { country } } : {})
-  };
-
-  const { response, payload } = await fetchDodoJson(`${dodoBaseUrl(env)}/checkouts/preview`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${dodoApiKey(env)}`
-    },
-    body: JSON.stringify(body)
-  });
-  if (!response.ok) {
-    throw dodoProviderError(
-      response,
-      payload,
-      "Dodo Payments did not return a price. Try again in a minute.",
-      "DODO_PRICING_PREVIEW_ERROR"
-    );
-  }
-
-  const pricing = parseDodoPricingPreview(payload);
-  if (!pricing.displayPrice) {
-    throw Object.assign(new Error("Dodo did not return a displayable price."), {
-      code: "DODO_PRICING_FORMAT_ERROR"
-    });
-  }
-  return {
-    ...pricing,
-    status: "available",
-    source: "dodo",
-    country: country || "",
-    priceTier: product.tier,
-    feesInclusive: dodoAdaptiveCurrencyFeesInclusive(env)
-  };
-}
-
-async function createDodoCheckout(
-  request,
-  env,
-  { productId, tier = "", returnPath, returnParams, email, metadata, discountCodes = [], subscriptionData = null }
-) {
-  const returnUrl = new URL(request.url);
-  returnUrl.pathname = returnPath;
-  returnUrl.search = "";
-  for (const [key, value] of Object.entries(returnParams)) returnUrl.searchParams.set(key, value);
-
-  /** @type {Record<string, unknown>} */
-  const body = withCheckoutCountry(
-    {
-      product_cart: [{ product_id: productId, quantity: 1 }],
-      return_url: returnUrl.toString(),
-      adaptive_currency_fees_inclusive: dodoAdaptiveCurrencyFeesInclusive(env),
-      feature_flags: { allow_discount_code: discountCodesOn(env) },
-      customer: { email },
-      metadata,
-      ...(subscriptionData ? { subscription_data: subscriptionData } : {})
-    },
-    request,
-    { tier }
-  );
-  const postCheckout = (checkoutBody) =>
-    fetchDodoJson(`${dodoBaseUrl(env)}/checkouts`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${dodoApiKey(env)}`
-      },
-      body: JSON.stringify(checkoutBody)
-    });
-
-  let { response, payload } = await postCheckout(
-    discountCodes.length ? { ...body, discount_codes: discountCodes } : body
-  );
-  if (!response.ok && discountCodes.length) ({ response, payload } = await postCheckout(body));
-  if (!response.ok) {
-    return Promise.reject(
-      dodoProviderError(
-        response,
-        payload,
-        payload?.code === "MERCHANT_NOT_LIVE"
-          ? "Dodo live payments are not enabled for this merchant yet."
-          : "Checkout could not be started. Try again in a minute."
-      )
-    );
-  }
-
-  const rawCheckoutUrl = payload.checkout_url || payload.payment_link || "";
-  const checkoutUrl = safeDodoCheckoutUrl(rawCheckoutUrl, env);
-  if (!checkoutUrl) {
-    throw Object.assign(
-      new Error(rawCheckoutUrl ? "Dodo returned an invalid checkout URL." : "Dodo did not return a checkout URL."),
-      { code: "DODO_CHECKOUT_URL_INVALID" }
-    );
-  }
-  return {
-    checkoutUrl,
-    checkoutSessionId: payload.session_id || payload.checkout_session_id || payload.id || "",
-    productId
-  };
-}
-
-async function createDodoFixPackCheckout(request, env, reportRow, fixRequest, access, selectedRepair = null) {
-  const product = fixPackProductFor(request, env);
-  return createDodoCheckout(request, env, {
-    productId: product.productId,
-    tier: product.tier,
-    discountCodes: fixRequest.is_test ? [] : await checkoutDiscountCodes(env, access.ownerEmail, product.productId),
-    returnPath: `/beta/reports/${reportRow.id}`,
-    returnParams: { checkout: "return", fixRequestId: fixRequest.id },
-    email: access.ownerEmail,
-    metadata: {
-      product_key: FIX_PACK_OFFER.productKey,
-      fix_request_id: fixRequest.id,
-      report_id: reportRow.id,
-      target_host: reportRow.target_host || new URL(reportRow.url).hostname.toLowerCase(),
-      test_mode: fixRequest.is_test ? "1" : "0",
-      repair_issue_id: selectedRepair?.issueId || "",
-      repair_queue_item_id: selectedRepair?.queueItemId || "",
-      repair_title: cleanText(selectedRepair?.title || "", 120),
-      repair_status: selectedRepair?.status || ""
-    }
-  });
-}
-
 async function createShopifyRepairSprintCharge(request, env, connection, reportRow, fixRequest, access) {
   const price = await dodoListedProductPrice(env, dodoRepairSprintProductId(env));
   if (!price || price.currency !== "USD") {
@@ -2831,52 +2202,6 @@ async function createShopifyRepairSprintCharge(request, env, connection, reportR
       k: OFFER_KEYS.REPAIR_SPRINT,
       fr: fixRequest.id
     })
-  });
-}
-
-function createDodoRepairSprintCheckout(request, env, reportRow, fixRequest, access, sprintTarget = {}) {
-  return createDodoCheckout(request, env, {
-    productId: dodoRepairSprintProductId(env),
-    returnPath: `/beta/reports/${reportRow.id}`,
-    returnParams: { checkout: "repair-sprint-return", fixRequestId: fixRequest.id },
-    email: access.ownerEmail,
-    metadata: {
-      product_key: REPAIR_SPRINT_OFFER.productKey,
-      offer_key: OFFER_KEYS.REPAIR_SPRINT,
-      fix_request_id: fixRequest.id,
-      report_id: reportRow.id,
-      owner_email: access.ownerEmail,
-      target_host: reportRow.target_host || safeHostname(reportRow.url),
-      approved_proposal_count: String(sprintTarget.approved || 0),
-      executable_proposal_count: String(sprintTarget.executable || 0)
-    }
-  });
-}
-
-async function monitoringDiscountCodes(env, ownerEmail, productId) {
-  const nonprofit = await nonprofitCheckoutCodes(env, ownerEmail);
-  return nonprofit.length ? nonprofit : checkoutDiscountCodes(env, ownerEmail, productId);
-}
-
-async function createDodoMonitoringCheckout(request, env, access, context, interval = "month", trialDays = 0) {
-  const { productId, tier } = planProductFor(request, env, MONITORING_PLAN, interval);
-  return createDodoCheckout(request, env, {
-    productId,
-    tier,
-    subscriptionData: { trial_period_days: trialDays },
-    discountCodes: await monitoringDiscountCodes(env, access.ownerEmail, productId),
-    returnPath: "/beta/billing",
-    returnParams: { checkout: "monitoring-return", host: context.targetHost || "" },
-    email: access.ownerEmail,
-    metadata: {
-      product_key: MONITORING_OFFER.productKey,
-      offer_key: OFFER_KEYS.MONITORING,
-      owner_email: access.ownerEmail,
-      target_host: context.targetHost || "",
-      site_claim_id: context.siteClaimId || "",
-      audit_schedule_id: context.auditScheduleId || "",
-      trial_days: String(trialDays)
-    }
   });
 }
 

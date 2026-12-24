@@ -169,10 +169,6 @@
   position: relative;
 }
 
-:root[data-look="new"] .app-shell .table-export-menu > details:not([open]) > .report-menu-panel {
-  display: none;
-}
-
 :root[data-look="new"] .app-shell .table-export-menu .report-menu-panel {
   background: var(--surface-card);
   border: 1px solid var(--line-1);

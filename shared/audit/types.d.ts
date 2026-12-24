@@ -52,6 +52,7 @@ export interface PageOverlay {
 
 export interface RenderedPageFacts extends PageView {
   finalUrl?: string;
+  status?: number;
   loadDurationMs?: number;
   loadSettled?: boolean;
   schemaTypes?: string[];
@@ -160,3 +161,56 @@ export interface RepairPlanItem {
 /** @description A page the crawl finished: fetched raw and rendered, with its links and images checked. */
 export type CrawledPage = AuditPage &
   Required<Pick<AuditPage, "url" | "static" | "rendered" | "linkChecks" | "imageChecks">>;
+
+/** @description One request a browser tab makes, as Playwright or Puppeteer hands it over. Each driver has a different
+ * subset of these methods, so the render code checks for each before calling it. */
+export interface BrowserRequest {
+  url(): string;
+  resourceType?(): string;
+  isNavigationRequest?(): boolean;
+  frame?(): { parentFrame?(): unknown } | null;
+  redirectedFrom?(): unknown;
+  redirectChain?(): unknown[];
+  continue?(): Promise<void>;
+  abort?(): Promise<void>;
+}
+
+/** @description One response a browser tab receives. */
+export interface BrowserResponse {
+  url(): string;
+  status(): number;
+  headers?(): Record<string, string>;
+  request?(): BrowserRequest;
+  securityDetails?(): Promise<Record<string, unknown> | null>;
+}
+
+/** @description A Playwright route: the request it holds and whether to let it through. */
+export interface BrowserRoute {
+  request?(): BrowserRequest;
+  continue?(): Promise<void>;
+  abort?(): Promise<void>;
+}
+
+/** @description The parts of a Playwright or Puppeteer page the render code uses. */
+export interface BrowserTab {
+  evaluate(fn: unknown, arg?: unknown): Promise<any>;
+  goto(url: string, options?: { waitUntil?: string; timeout?: number }): Promise<BrowserResponse | null>;
+  close(): Promise<void>;
+  on?(event: "request" | "requestfinished" | "requestfailed", listener: (request: BrowserRequest) => void): void;
+  on?(event: "response", listener: (response: BrowserResponse) => void): void;
+  on?(event: "pageerror", listener: (error: unknown) => void): void;
+  route?(pattern: string, handler: (route: BrowserRoute) => unknown): Promise<void>;
+  setRequestInterception?(enabled: boolean): Promise<void>;
+  waitForNetworkIdle?(options: { idleTime: number; timeout: number }): Promise<void>;
+}
+
+/** @description A browser that can open tabs. */
+export interface AuditBrowser {
+  newPage(): Promise<BrowserTab>;
+}
+
+/** @description Checks whether the audit may fetch a URL. */
+export type UrlGuard = (url: string) => { ok: boolean; [field: string]: unknown };
+
+/** @description Says whether a host name resolves to a private address. */
+export type PrivateDnsGuard = (hostname: string) => Promise<boolean> | boolean;

@@ -45,10 +45,10 @@
   font-size: 16px;
 }
 
-/* The app's mark: a dark three by three grid with a green centre. */
+/* The product mark: the green tile, as in the app, the favicon and the emails. */
 :root[data-look="new"] .site-header .brand::before,
 :root[data-look="new"] .site-foot .brand::before {
-  background-image: url("/brand/mark-grid.svg");
+  background-image: url("/brand/app-icon.svg");
   height: 20px;
   width: 20px;
 }
@@ -1590,6 +1590,15 @@
 /* A filter keeps its place before the script wires it up, so nothing below it moves when it appears. */
 :root[data-look="new"] body:has(.site-header) main :is(.list-filter, .group-chips):not(.is-wired) {
   visibility: hidden;
+}
+
+/* Controls that only the script can run take no room with JavaScript off, and folded lists stay open. */
+:root[data-look="new"]:not(.js) body:has(.site-header) main :is(.group-chips, .prompt-copy, .code-copy, .roadmap-more) {
+  display: none;
+}
+
+:root[data-look="new"].js body:has(.site-header) main .roadmap-item[data-fold] {
+  display: none;
 }
 
 :root[data-look="new"] body:has(.site-header) main .growth-section.is-off,
@@ -3884,12 +3893,17 @@
 }
 
 /* API reference: language tabs sit on the code card's top edge, and folds read as one hairline card. */
+/* The tab row never runs past its card: on a screen too narrow for every language it scrolls inside its own row. */
 :root[data-look="new"] body:has(.site-header) main .api-tabs {
   margin: 16px 0 6px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 :root[data-look="new"] body:has(.site-header) main .api-tabs button {
   border-radius: 0;
+  flex: none;
   color: var(--ink-2);
   font-size: 13px;
   font-weight: 500;
@@ -4035,14 +4049,41 @@
 }
 
 @media (max-width: 1199.98px) {
-  :root[data-look="new"] body:has(.site-header) main .api-op > details.api-fold:not([open]) {
+  :root[data-look="new"] body:has(.site-header) main .api-op > details.api-examples:not([open]) {
     display: inline-block;
     margin-top: 0;
     vertical-align: top;
   }
+}
 
+@media (max-width: 760px) {
   :root[data-look="new"] body:has(.site-header) main .api-op > details.api-more:not([open]) {
+    display: inline-block;
     margin-right: 20px;
+    margin-top: 0;
+    vertical-align: top;
+  }
+}
+
+/* API reference: wider than a phone, each endpoint's details (parameters, responses, SDK names) show open with no
+   toggle, from the server and without scripts, the way the old look leaves its folds open there. Phones keep the fold. */
+@media (min-width: 761px) {
+  :root[data-look="new"] body:has(.site-header) main .api-op > details.api-more {
+    display: block;
+    margin: 0 0 12px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-op > details.api-more > summary {
+    display: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-op > details.api-more::details-content {
+    content-visibility: visible;
+    display: contents;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-op > details.api-more > summary + * {
+    margin-top: 0;
   }
 }
 
@@ -4065,10 +4106,6 @@
     font-size: 15px;
     line-height: 1.6;
     margin-bottom: 8px;
-  }
-
-  :root[data-look="new"] body:has(.site-header) main .api-op > details.api-more:not([open]) {
-    margin-block: 0;
   }
 
   :root[data-look="new"] body:has(.site-header) main .api-examples .api-response {

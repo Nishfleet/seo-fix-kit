@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
+import { NEW_LOOK_ON } from "../shared/new-look-switch.js";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const DIST = new URL("../.cloudflare/output/v1/workers/default/assets/", import.meta.url);
@@ -16,15 +17,31 @@ const HOLD_EARLY_SUBMIT =
 /** @param {string} template the built index.html, before the homepage fills its #root
  * @param {string} html the sign-in form's markup
  * @param {string[]} styles the workspace stylesheets, linked so the form paints styled
+ * @param {{ newLook?: boolean }} [options] with the new look switched on, the page is marked so the new look's styles
+ *   apply to the drawn form before the app starts
  * @returns {string} the signed-out /beta page */
-export function signInPage(template, html, styles = []) {
+export function signInPage(template, html, styles = [], { newLook = false } = {}) {
   const links = styles.map((href) => `<link rel="stylesheet" crossorigin href="${href}">`).join("");
   return template
+    .replace('<html lang="en">', newLook ? '<html lang="en" data-look="new">' : '<html lang="en">')
     .replace("</head>", `${links}${HOLD_EARLY_SUBMIT}</head>`)
     .replace(EMPTY_ROOT, `<div id="root"><div data-prerendered="signin">${html}</div></div>`);
 }
 
-export async function prerender({ dist = DIST, workspaceStyles = [] } = {}) {
+/** @param {string} template the built index.html, before the homepage fills its #root
+ * @param {string} html the homepage's markup
+ * @param {{ newLook?: boolean, homeStyles?: string[] }} [options] with the new look switched on, the new home's
+ *   stylesheets are linked so it paints styled before its code arrives, and the page is marked as the new home
+ * @returns {string} the page the worker sends for / */
+export function homePage(template, html, { newLook = false, homeStyles = [] } = {}) {
+  const links = newLook ? homeStyles.map((href) => `<link rel="stylesheet" crossorigin href="${href}">`).join("") : "";
+  return template
+    .replace('<html lang="en">', `<html lang="en" data-theme="light"${newLook ? ' data-home="new"' : ""}>`)
+    .replace("</head>", `${links}</head>`)
+    .replace(EMPTY_ROOT, `<div id="root">${html}</div>`);
+}
+
+export async function prerender({ dist = DIST, workspaceStyles = [], homeStyles = [], newLook = NEW_LOOK_ON } = {}) {
   const indexFile = new URL("index.html", dist);
   const template = fs.readFileSync(indexFile, "utf8");
   if (!template.includes(EMPTY_ROOT)) throw new Error("index.html has no empty #root to fill");
@@ -38,14 +55,11 @@ export async function prerender({ dist = DIST, workspaceStyles = [] } = {}) {
     server: { middlewareMode: true, hmr: false }
   });
   try {
-    const { render, renderSignIn } = await vite.ssrLoadModule("/src/entry-server.jsx");
-    const html = render("/");
+    const { renderHome, renderSignIn } = await vite.ssrLoadModule("/src/entry-server.jsx");
+    const html = await renderHome();
     fs.writeFileSync(new URL("beta-shell.html", dist), template);
-    fs.writeFileSync(new URL(SIGN_IN_PAGE, dist), signInPage(template, renderSignIn(), workspaceStyles));
-    const page = template
-      .replace('<html lang="en">', '<html lang="en" data-theme="light">')
-      .replace(EMPTY_ROOT, `<div id="root">${html}</div>`);
-    fs.writeFileSync(indexFile, page);
+    fs.writeFileSync(new URL(SIGN_IN_PAGE, dist), signInPage(template, renderSignIn(), workspaceStyles, { newLook }));
+    fs.writeFileSync(indexFile, homePage(template, html, { newLook, homeStyles }));
     return html;
   } finally {
     await vite.close();

@@ -5,6 +5,11 @@ const openEndpointList = async (nav) => {
   if (await toggle.isVisible()) await toggle.click();
 };
 
+const shownTexts = (nav, selector) =>
+  nav
+    .locator(selector)
+    .evaluateAll((nodes) => nodes.filter((node) => node.checkVisibility()).map((node) => node.textContent));
+
 test.describe("API reference endpoint list with the preview script blocked", () => {
   test.use({ allowFailedRequests: true });
 
@@ -42,18 +47,18 @@ test.describe("API reference endpoint list in the new look", () => {
     await expect(filter).toHaveClass(/is-wired/);
     await openEndpointList(nav);
     await filter.getByRole("searchbox", { name: "Find an endpoint" }).fill("/v1/audits/{audit_id}/issues");
-    const shown = nav.locator("li[data-filter-item]:visible");
-    await expect(shown).toHaveCount(1);
-    await expect(shown).toContainText("List an audit");
-    await expect(nav.locator("details[data-filter-group]:visible")).toHaveCount(1);
+    await expect
+      .poll(() => shownTexts(nav, "li[data-filter-item]"))
+      .toEqual([expect.stringContaining("List an audit")]);
+    await expect.poll(async () => (await shownTexts(nav, "details[data-filter-group]")).length).toBe(1);
     await expect(filter.getByRole("status")).toHaveText("1 match");
 
     await filter.getByRole("searchbox").fill("chart note");
-    await expect(nav.locator("li[data-filter-item]:visible")).not.toHaveCount(0);
+    await expect.poll(async () => (await shownTexts(nav, "li[data-filter-item]")).length).toBeGreaterThan(0);
     await expect(nav.locator("details[data-group='tag-sites']")).toHaveAttribute("open", "");
 
     await filter.getByRole("searchbox").fill("zzzz nothing");
-    await expect(nav.locator("li[data-filter-item]:visible")).toHaveCount(0);
+    await expect.poll(() => shownTexts(nav, "li[data-filter-item]")).toEqual([]);
     await expect(filter.getByText("Nothing matches. Try another word.")).toBeVisible();
   });
 

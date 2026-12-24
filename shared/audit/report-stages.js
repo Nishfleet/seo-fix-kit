@@ -1,4 +1,5 @@
 /** @description The stages of auditUrl that turn crawl results into report sections: the repair-plan adopter, the local-business sections, the site-wide findings list and the sections built from data the caller supplied (Search Console, rank tracking, ads accounts and the like). Each stage takes what it reads by name. */
+import { stampRuleIds } from "../rule-ids.js";
 import { presenceFindings } from "../presence-rules.js";
 import { skillpackFindings } from "../skillpack-rules.js";
 import { carouselFindings } from "../carousel-rules.js";
@@ -24,7 +25,7 @@ import { buildLocalSeoPack } from "../local-seo-pack.js";
 import { cruxHistoryFindings } from "../crux-history.js";
 import { buildPlatformSeoAudit } from "../platform-seo-audit.js";
 import { mergeRepairPlans, scoreReport } from "./finalize-report.js";
-import { robotsRules, siteRuleFindings } from "../site-audit-rules.js";
+import { indexabilityOf, internalLinkScores, robotsRules, siteRuleFindings } from "../site-audit-rules.js";
 import { platformFindings } from "../platform-rules.js";
 import { mediaAppFindings } from "../media-app-rules.js";
 import { axeFindings } from "../axe-rules.js";
@@ -432,4 +433,30 @@ async function multiLocationFor(options, startUrl, pages, checkUrl, now) {
   );
   for (const [key, value] of probes) if (!value) probes.delete(key);
   return multiLocationAudit({ locations: business.locations || [], host, pages, probes, now });
+}
+
+/** @description Marks each crawled page with its indexability under robots.txt and its internal link scores. */
+export function annotatePages(pages, robots) {
+  const crawlRobotsRules = robotsRules(robots);
+  const linkScores = internalLinkScores(pages);
+  pages.forEach((page, position) => {
+    page.indexability = indexabilityOf(page, crawlRobotsRules);
+    page.linkScore = linkScores[position].score;
+    page.inlinks = linkScores[position].inlinks;
+    page.contentInlinks = linkScores[position].contentInlinks;
+  });
+}
+
+/** @description Appends the site-wide findings to the page findings, numbering their ids after the existing ones and stamping their rule ids. */
+export function appendSiteFindings(findings, siteFindings) {
+  return [
+    ...findings,
+    ...stampRuleIds(
+      siteFindings.map((finding, position) => ({
+        id: `${finding.type}-${findings.length + position + 1}`,
+        confidence: "verified",
+        ...finding
+      }))
+    )
+  ];
 }

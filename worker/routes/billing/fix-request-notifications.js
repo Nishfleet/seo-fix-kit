@@ -113,7 +113,6 @@ export async function notifyPaymentSucceeded(env, fixRequest, payment, options =
  * @param {string} recipientEmail
  * @param {(t: (text: string) => string) => any} build
  */
-
 async function fixRequestEmailFor(env, recipientType, recipientEmail, build) {
   if (recipientType !== "owner") return build(same);
   const settings = await workspaceSettings(env, recipientEmail).catch(() => null);

@@ -1,6 +1,7 @@
 // upstream: https://www.campaignmonitor.com/css/ — email clients ignore <style> blocks and external CSS unevenly, so this layout is table-based with inline styles.
 import { escapeHtml } from "./html.js";
 import { SUPPORT_EMAIL, emailHelpLine, emailPasteLinkLine } from "./email-layout-text.js";
+import { EMAIL_LOOK } from "./new-look-switch.js";
 const SITE_ORIGIN = "https://seofixkit.com";
 export const EMAIL_FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 export const EMAIL_COLORS = Object.freeze({
@@ -28,8 +29,7 @@ export const EMAIL_NEW_COLORS = Object.freeze({
   rule: "#edf1f6",
   page: "#f5f7fa",
   card: "#ffffff",
-  well: "#f5f7fa",
-  mark: "#00915e"
+  well: "#f5f7fa"
 });
 const NL = EMAIL_NEW_COLORS;
 const NL_DARK = Object.freeze({
@@ -83,7 +83,7 @@ export function emailLookColors(accent = "") {
   return { button, buttonText, link, darkLink: mixWhite(button, Math.min(amount, 1)) };
 }
 
-const isNewLook = (look = "") => look === "new";
+const isNewLook = (look = EMAIL_LOOK) => look === "new";
 
 const oldLookBrand = (accent = "", against = "") =>
   isHex(accent) && contrast(accent, against) >= 4.5 ? accent.toLowerCase() : "";
@@ -154,7 +154,7 @@ const toneColor = (value) => TONES[/** @type {keyof typeof TONES} */ (value)] ||
 /** @param {string} text
  * @param {"accent" | "bad"} [tone]
  */
-export function emailEyebrow(text, tone = "accent", { look = "" } = {}) {
+export function emailEyebrow(text, tone = "accent", { look = EMAIL_LOOK } = {}) {
   if (isNewLook(look)) {
     const bad = tone === "bad";
     return `<p class="${bad ? "sfk-bad" : "sfk-ink3"}" style="color:${bad ? NL.bad : NL.ink3};font-size:13px;font-weight:500;line-height:20px;margin:0 0 8px;${NL_WRAP}">${emailPlain(text)}</p>`;
@@ -164,7 +164,7 @@ export function emailEyebrow(text, tone = "accent", { look = "" } = {}) {
 
 /** @param {string} text
  */
-export function emailHeading(text, { look = "" } = {}) {
+export function emailHeading(text, { look = EMAIL_LOOK } = {}) {
   if (isNewLook(look))
     return `<p class="sfk-ink" style="color:${NL.ink};font-size:22px;font-weight:600;letter-spacing:-0.01em;line-height:30px;margin:0 0 12px;${NL_WRAP}">${emailKeepDates(emailPlain(headingText(text)))}</p>`;
   return `<p style="color:${INK};font-size:22px;font-weight:650;letter-spacing:-0.02em;line-height:30px;margin:0 0 14px">${emailKeepDates(escapeHtml(headingText(text)))}</p>`;
@@ -173,7 +173,7 @@ export function emailHeading(text, { look = "" } = {}) {
 /** @param {string} text
  * @param {{ html?: boolean, size?: 14 | 16, tone?: "ink" | "muted", look?: string, accent?: string }} [options]
  */
-export function emailText(text, { html = false, size = 16, tone = "ink", look = "" } = {}) {
+export function emailText(text, { html = false, size = 16, tone = "ink", look = EMAIL_LOOK } = {}) {
   if (isNewLook(look)) {
     const muted = tone === "muted" || size === 14;
     return `<p class="${muted ? "sfk-ink2" : "sfk-ink"}" style="color:${muted ? NL.ink2 : NL.ink};font-size:${size === 14 ? 14 : 16}px;line-height:${size === 14 ? 22 : 26}px;margin:0 0 16px;${NL_WRAP}">${emailKeepDates(html ? text : emailPlain(text))}</p>`;
@@ -184,7 +184,7 @@ export function emailText(text, { html = false, size = 16, tone = "ink", look = 
 
 /** @param {string} text
  */
-export function emailSubheading(text, { look = "" } = {}) {
+export function emailSubheading(text, { look = EMAIL_LOOK } = {}) {
   if (isNewLook(look))
     return `<p class="sfk-ink" style="color:${NL.ink};font-size:15px;font-weight:600;line-height:22px;margin:28px 0 8px;${NL_WRAP}">${emailPlain(text)}</p>`;
   return `<p style="color:${INK};font-size:14px;font-weight:650;line-height:20px;margin:28px 0 10px">${escapeHtml(text)}</p>`;
@@ -193,7 +193,7 @@ export function emailSubheading(text, { look = "" } = {}) {
 /** @param {Array<string | [string, string]>} items
  * @param {{ mark?: string, tone?: "accent" | "bad" | "muted", look?: string, numbered?: boolean }} [options]
  */
-export function emailList(items, { mark = "&bull;", tone = "accent", look = "", numbered = false } = {}) {
+export function emailList(items, { mark = "&bull;", tone = "accent", look = EMAIL_LOOK, numbered = false } = {}) {
   if (!items.length) return "";
   const bad = tone === "bad";
   const markFor = (/** @type {number} */ index) => (numbered ? `${index + 1}.` : mark);
@@ -233,7 +233,7 @@ export function emailList(items, { mark = "&bull;", tone = "accent", look = "", 
 
 /** @param {Array<[string, string] | [string, string, { html?: boolean }] | null | false | undefined | "">} rows
  */
-export function emailDetails(rows, { look = "" } = {}) {
+export function emailDetails(rows, { look = EMAIL_LOOK } = {}) {
   const kept = /** @type {Array<[string, string, { html?: boolean }?]>} */ (
     rows.filter((row) => Array.isArray(row) && row[1] !== "" && row[1] != null)
   );
@@ -269,7 +269,7 @@ export function emailDetails(rows, { look = "" } = {}) {
 /** @param {string} html already-escaped markup
  * @param {{ look?: string, tone?: "accent" | "neutral" }} [options]
  */
-export function emailCallout(html, { look = "", tone = "accent" } = {}) {
+export function emailCallout(html, { look = EMAIL_LOOK, tone = "accent" } = {}) {
   if (isNewLook(look))
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0"><tr><td class="sfk-well sfk-ink" bgcolor="${NL.well}" style="background:${NL.well};border-radius:8px;color:${NL.ink};font-size:14px;line-height:22px;padding:14px 16px">${emailKeepDates(html)}</td></tr></table>`;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 0"><tr><td class="sfk-tint" style="background:${tone === "neutral" ? EMAIL_COLORS.tint : EMAIL_COLORS.accentTint};border-radius:10px;color:${INK};font-size:14px;line-height:22px;padding:14px 16px">${emailKeepDates(html)}</td></tr></table>`;
@@ -278,7 +278,7 @@ export function emailCallout(html, { look = "", tone = "accent" } = {}) {
 /** @param {string} href
  * @param {string} label
  */
-export function emailLink(href, label, { look = "", accent = "", quiet = false } = {}) {
+export function emailLink(href, label, { look = EMAIL_LOOK, accent = "", quiet = false } = {}) {
   if (isNewLook(look))
     return `<a class="sfk-link" href="${escapeHtml(href)}" style="color:${emailLookColors(accent).link};font-weight:600;text-decoration:none">${escapeHtml(label)}</a>`;
   const brand = oldLookBrand(accent, CARD);
@@ -292,7 +292,10 @@ export function emailLink(href, label, { look = "", accent = "", quiet = false }
 /** @param {string} why plain text
  * @param {{ unsubscribeUrl?: string, unsubscribeLabel?: string, look?: string }} [options]
  */
-export function emailFootnote(why, { unsubscribeUrl = "", unsubscribeLabel = "Stop these emails", look = "" } = {}) {
+export function emailFootnote(
+  why,
+  { unsubscribeUrl = "", unsubscribeLabel = "Stop these emails", look = EMAIL_LOOK } = {}
+) {
   if (isNewLook(look)) {
     const stop = unsubscribeUrl
       ? ` <a href="${escapeHtml(unsubscribeUrl)}" class="sfk-ink3" style="color:${NL.ink3};text-decoration:underline">${escapeHtml(unsubscribeLabel)}</a>.`
@@ -311,7 +314,7 @@ export function emailFootnote(why, { unsubscribeUrl = "", unsubscribeLabel = "St
  * @param {{ look?: string, accent?: string }} [options]
  * @returns {string}
  */
-export function emailButton(href, label, t, { look = "", accent = "" } = {}) {
+export function emailButton(href, label, t, { look = EMAIL_LOOK, accent = "" } = {}) {
   const url = escapeHtml(href);
   if (isNewLook(look)) {
     const colors = emailLookColors(accent);
@@ -395,7 +398,7 @@ export function emailLayout({
   language = "en",
   dir = "ltr",
   layoutText = null,
-  look = ""
+  look = EMAIL_LOOK
 } = {}) {
   if (isNewLook(look))
     return newLookLayout({
@@ -494,7 +497,6 @@ function newLookStyle(colors = emailLookColors()) {
     `.sfk-link,.sfk-card .sfk-link{color:${colors.darkLink}!important}`,
     `.sfk-rule,.sfk-card .sfk-rule{border-color:${d.rule}!important}`,
     `.sfk-well,.sfk-card .sfk-well{background:${d.well}!important}`,
-    `.sfk-mark{background:${d.ink}!important}`,
     `.sfk-btn,.sfk-card .sfk-btn-a{background:${colors.button}!important;border-color:${colors.button}!important;color:${colors.buttonText}!important}`,
     ".sfk-logo{background:#ffffff!important;border-radius:6px!important;padding:4px 6px!important}",
     "}",
@@ -503,7 +505,6 @@ function newLookStyle(colors = emailLookColors()) {
     `[data-ogsc] .sfk-ink3{color:${d.ink3}!important}`,
     `[data-ogsc] .sfk-bad{color:${d.bad}!important}`,
     `[data-ogsc] .sfk-link{color:${colors.darkLink}!important}`,
-    `[data-ogsb] .sfk-mark{background:${d.ink}!important}`,
     `[data-ogsc] .sfk-btn-a{color:${colors.buttonText}!important}`,
     `[data-ogsb] .sfk-btn,[data-ogsb] .sfk-btn-a{background:${colors.button}!important}`,
     "[data-ogsb] .sfk-logo{background:#ffffff!important;border-radius:6px!important;padding:4px 6px!important}"
@@ -520,14 +521,7 @@ const initialsOf = (name = "") =>
     .join("") || "S";
 
 function newLookMark() {
-  const cell = (index = 0) => {
-    const centre = index === 4;
-    const color = centre ? NL.mark : NL.ink;
-    return `<td ${centre ? "" : 'class="sfk-mark" '}width="6" height="6" bgcolor="${color}" style="background:${color};border-radius:1px;font-size:0;height:6px;line-height:0;width:6px">&nbsp;</td>`;
-  };
-  const gap = '<td width="2" style="font-size:0;line-height:0;width:2px">&nbsp;</td>';
-  const rows = [0, 1, 2].map((row) => `<tr>${[0, 1, 2].map((col) => cell(row * 3 + col)).join(gap)}</tr>`);
-  return `<a href="${SITE_ORIGIN}" style="display:block;text-decoration:none"><table role="presentation" aria-hidden="true" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border-spacing:0">${rows.join('<tr><td colspan="5" height="2" style="font-size:0;height:2px;line-height:0">&nbsp;</td></tr>')}</table></a>`;
+  return `<a href="${SITE_ORIGIN}" style="display:block;text-decoration:none"><img src="${SITE_ORIGIN}/brand/app-icon-48.png" width="24" height="24" alt="" style="border:0;border-radius:6px;display:block;height:24px;outline:none;width:24px"></a>`;
 }
 
 function newLookHeader(branded = false, brandName = "", logoUrl = "", colors = emailLookColors()) {

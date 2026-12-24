@@ -1037,24 +1037,6 @@
   margin-top: 14px;
 }
 
-.nh .brand-grid {
-  display: inline-grid;
-  flex: none;
-  gap: 1.5px;
-  grid-template-columns: repeat(3, 5px);
-}
-
-.nh .brand-grid i {
-  background: var(--ink);
-  border-radius: 1px;
-  height: 5px;
-  width: 5px;
-}
-
-.nh .brand-grid i:nth-child(5) {
-  background: var(--accent-line);
-}
-
 /* Proof first: one real problem and one AI crawler check */
 
 .nh .home-section > .home-wrap > .home-copy {

@@ -1,11 +1,7 @@
 /** @description The audit engine itself: createAuditEngine crawls, renders and inspects a site, then hands the facts to the rule families and finalizeReport. shared/audit-engine.js is its public entry point. */
-import { ownRobotsTxt } from "../ai-access-policy.js";
 import { SCORING_METHOD } from "../fix-patterns.js";
 import { normalizeUrl, publicAuditUrlStatus } from "../audit-basics.js";
 import { RULES_VERSION, stampRuleIds } from "../rule-ids.js";
-import { rootSitemap } from "../root-sitemap.js";
-import { buildBacklinkAudit } from "../backlink-audit.js";
-import { buildCompetitorBenchmark } from "../competitor-benchmark.js";
 import { crawlDepthSummary, normalizeCrawlLimit } from "../crawl-depth.js";
 import {
   CRAWL_USER_AGENTS,
@@ -17,37 +13,22 @@ import {
 } from "../crawl-settings.js";
 import { parseExtractionRules } from "../custom-extraction.js";
 import { buildCrawlIntelligence } from "../crawl-intelligence.js";
-import { buildCrawlInventory } from "../crawl-inventory.js";
-import { buildCompetitorPlaybook } from "../competitor-playbook.js";
-import { fetchCompetitorSitemapPages } from "../competitor-sitemaps.js";
 import { buildGrowthOpportunities } from "../growth-opportunities.js";
 import { buildGeoReadinessAudit } from "../geo-readiness.js";
-import { localSeoFromListing, pickListing } from "../google-listing-rules.js";
-import { buildLocalSeoAudit } from "../local-seo-audit.js";
 import { finalizeReport, scoreReport } from "./finalize-report.js";
 import { buildRenderedCrawlScalePlan } from "../rendered-crawl-scale.js";
 import { parseContentPolicy } from "../content-policy.js";
-import { authorImageTargets } from "../quality-audit.js";
 import { robotsAccess, rslLicenseOf } from "../robots-access.js";
-import {
-  hostVariantProbes,
-  indexabilityOf,
-  indexabilitySummary,
-  internalLinkScores,
-  robotsRules
-} from "../site-audit-rules.js";
+import { indexabilityOf, indexabilitySummary, robotsRules } from "../site-audit-rules.js";
 import { AXE_MAX_PAGES } from "../axe-rules.js";
 import { gpcFileStatus, probeConsent } from "../consent-audit.js";
-import { imageProbeTargets } from "../vertical-rules.js";
-import { lookupBrandAuthority, siteKind } from "../brand-authority.js";
 import { renderCoverage } from "../render-sampling.js";
 import { servedErrorPage } from "../error-pages.js";
 import { servedPageFailure } from "../check-failures.js";
-import { logoProbeTargets } from "../site-name-rules.js";
 import { buildSchemaSnippet, canonicalSnippet } from "../snippet-builders.js";
 import { compactTechnicalFacts } from "../technical-rules.js";
 import { createLinkPool, decodeCheckpoint, encodeCheckpoint } from "../crawl-checkpoint.js";
-import { isPrivateHost, safeFetch } from "../url-safety.js";
+import { safeFetch } from "../url-safety.js";
 import { severityRank } from "../text.js";
 import { safeOrigin, withoutHash } from "../url.js";
 import { DOCS, RENDER_TABS } from "./limits.js";
@@ -55,6 +36,7 @@ import {
   buildSocialSnippet,
   isLikelyHtmlUrl,
   isLocalhost,
+  isSiteHomePage,
   landedAddress,
   memoized,
   pathLabel
@@ -62,14 +44,7 @@ import {
 import { buildFindings } from "./rules/index.js";
 import { shouldRunPageSpeed } from "./pagespeed.js";
 import { buildRepairBrief } from "./repair-brief.js";
-import {
-  CRAWLER_AGENT,
-  cachedHostCheck,
-  createCrawlPolicy,
-  createTabPool,
-  discoverSitemap,
-  pathSection
-} from "./crawl.js";
+import { CRAWLER_AGENT, cachedHostCheck, createCrawlPolicy, createTabPool, pathSection } from "./crawl.js";
 import { SYSTEM_CLOCK, installRenderRequestGuard } from "./render-page.js";
 import { createFetchers } from "./fetchers.js";
 import { createSiteProbes } from "./probes.js";
@@ -77,6 +52,8 @@ import { createSiteCrawler } from "./crawl-site.js";
 import {
   addLocalBusinessSections,
   addSuppliedDataSections,
+  annotatePages,
+  appendSiteFindings,
   reportAdopter,
   siteLevelFindings
 } from "./report-stages.js";
@@ -89,6 +66,9 @@ import {
 import { checkDeclaredImages, isHttpResourceUrl } from "./resources.js";
 
 import { addCrawlWarnings, addPageQualitySections, buildBaseReport, discoveryFileSummary } from "./report-sections.js";
+import { normalizeCompetitorUrlsList, startSideTasks, startSiteFetches } from "./site-requests.js";
+import { addCompetitorSections, addSiteProbeSections } from "./site-sections.js";
+import { runLinkAndLocalAudits } from "./link-local-audits.js";
 const FINDINGS_PREVIEW_MS = 2000;
 
 export function createAuditEngine({
@@ -182,6 +162,13 @@ export function createAuditEngine({
         }
       );
     }
+    const crawl = await crawlStage(inputUrl, options, shared);
+    if (crawl.done) return crawl.done;
+    return reportStage(crawl);
+  }
+
+  /** @description Starts the crawl and everything that runs beside it, waits for the crawled pages, and returns them with the pending side results. A checkpoint or an error start page comes back as done. */
+  async function crawlStage(inputUrl, options, shared) {
     const startedAt = Number(options.crawlResume?.startedAt || 0) || clock.now();
     const startUrl = normalizeUrl(inputUrl);
     let tabs = shared.tabs || (options.rawHtmlOnly === true ? RAW_HTML_TABS : null);
@@ -196,26 +183,15 @@ export function createAuditEngine({
       : await siteOriginFor(startUrl).catch(() => new URL(startUrl).origin);
     const maxPages = clampPageLimit(options.maxPages || 10);
 
-    const isAppOrigin = origin === (options.appOrigin || appOrigin);
-    const robotsPending = isAppOrigin
-      ? Promise.resolve({
-          ok: true,
-          status: 200,
-          url: `${origin}/robots.txt`,
-          body: ownRobotsTxt(origin)
-        })
-      : fetchText(`${origin}/robots.txt`);
-    const sitemapPending = isAppOrigin
-      ? Promise.resolve({ ok: true, status: 200, url: `${origin}/sitemap.xml`, body: rootSitemap(origin) })
-      : discoverSitemap(origin, robotsPending, fetchText);
-    const llmsPending = fetchText(`${origin}/llms.txt`);
-    const notFoundProbeUrl = `${origin}/seo-fix-kit-missing-page-${startedAt.toString(36)}`;
-    const notFoundProbePending = isAppOrigin ? Promise.resolve(null) : fetchText(notFoundProbeUrl);
-
-    const skipSiteProbes = options.skipSiteProbes || isAppOrigin;
-    const variantProbesPending = skipSiteProbes
-      ? null
-      : Promise.all(hostVariantProbes(startUrl).map((variant) => fetchText(variant.url)));
+    const {
+      robotsPending,
+      sitemapPending,
+      llmsPending,
+      notFoundProbeUrl,
+      notFoundProbePending,
+      skipSiteProbes,
+      variantProbesPending
+    } = startSiteFetches({ appOrigin, fetchText, options, origin, startUrl, startedAt });
 
     const pageSpeedOptions = {
       pageSpeed: options.pageSpeed,
@@ -309,68 +285,27 @@ export function createAuditEngine({
       renderAll: options.renderAllPages === true || maxPages <= renderEveryPageUpTo
     });
 
-    const loadSiteHome = async () => {
-      const homeUrl = `${new URL(origin).origin}/`;
-      await crawlPolicy.ready;
-      if (!crawlPolicy.allows(homeUrl)) return null;
-      const home = await inspectPage(homeUrl, tabs, [], { polite: crawlPolicy.polite });
-      return isSiteHomePage(home) ? home : null;
-    };
-    const siteHomePending = isSiteHomeUrl(startUrl)
-      ? Promise.resolve(null)
-      : maxPages === 1 && !stopAt
-        ? loadSiteHome().catch(() => null)
-        : crawlPending
-            .then((crawl) => (crawl.checkpoint || crawl.pages.some(isSiteHomePage) ? null : loadSiteHome()))
-            .catch(() => null);
-    const consentPending = stopAt
-      ? crawlPending.then(
-          (crawl) => (crawl.checkpoint ? null : startConsentProbe()),
-          () => null
-        )
-      : startConsentProbe();
-    const crawledPagesPending = crawlPending.then((crawl) => crawl.pages);
-    crawledPagesPending.catch(() => {});
-    const startInventory = () =>
-      Promise.all([robotsPending, sitemapPending]).then(([robots, sitemap]) =>
-        buildCrawlInventory(startUrl, {
-          robots,
-          sitemap,
-          pages: crawledPagesPending,
-          maxUrls: options.crawlInventoryMaxUrls,
-          maxSitemaps: options.crawlInventoryMaxSitemaps,
-          allowPrivate: allowLocalAudits && isPrivateHost(startUrl),
-          fetcher: fetchImpl,
-          privateAddressResolver: privateDnsGuard,
-          includeUrls: true
-        })
-      );
-    const inventoryPending = stopAt
-      ? crawlPending.then((crawl) => (crawl.checkpoint ? null : startInventory()))
-      : startInventory();
-    inventoryPending.catch(() => {});
-    const fetchCompetitorSitemaps = () =>
-      Promise.all(
-        options.skipCompetitors
-          ? []
-          : normalizeCompetitorUrlsList(options.competitorUrls || options.competitors || [], startUrl, urlGuard).map(
-              (competitorUrl) =>
-                fetchCompetitorSitemapPages(competitorUrl, {
-                  fetcher: fetchImpl,
-                  privateAddressResolver: privateDnsGuard
-                }).catch(() => null)
-            )
-      );
-    const competitorSitemapsPending = stopAt
-      ? crawlPending.then((crawl) => (crawl.checkpoint ? [] : fetchCompetitorSitemaps()))
-      : fetchCompetitorSitemaps();
-    competitorSitemapsPending.catch(() => {});
-    const browserReleased = Promise.allSettled([
-      crawlPending,
-      competitorsPending,
-      consentPending,
-      siteHomePending
-    ]).then(() => (browserPending ? tabs.close() : null));
+    const { siteHomePending, consentPending, inventoryPending, competitorSitemapsPending, browserReleased } =
+      startSideTasks({
+        allowLocalAudits,
+        browserPending,
+        competitorsPending,
+        crawlPending,
+        crawlPolicy,
+        fetchImpl,
+        inspectPage,
+        maxPages,
+        options,
+        origin,
+        privateDnsGuard,
+        robotsPending,
+        sitemapPending,
+        startConsentProbe,
+        startUrl,
+        stopAt,
+        tabs,
+        urlGuard
+      });
     let pages;
     let validated;
     let failedPages;
@@ -379,7 +314,9 @@ export function createAuditEngine({
       if (crawl.checkpoint) {
         const competitors = await competitorsPending;
         await browserReleased;
-        return { checkpoint: encodeCheckpoint({ ...crawl.checkpoint, competitors, startedAt, siteOrigin: origin }) };
+        return {
+          done: { checkpoint: encodeCheckpoint({ ...crawl.checkpoint, competitors, startedAt, siteOrigin: origin }) }
+        };
       }
       ({ pages, validated } = crawl);
       failedPages = crawl.failed || null;
@@ -400,19 +337,94 @@ export function createAuditEngine({
         collectPerformanceInsights(pages[0], Promise.resolve(null))
       ]);
       await browserReleased;
-      return servedErrorReport({
-        served: servedStart,
-        pages: pages.slice(0, 1),
-        startUrl,
-        origin,
-        startedAt,
-        durationMs: clock.now() - startedAt,
-        maxPages,
-        robots,
-        llmsTxt,
-        performance: { ...performance, reason: "Not measured: the start page was an error page, not your site." }
-      });
+      return {
+        done: servedErrorReport({
+          served: servedStart,
+          pages: pages.slice(0, 1),
+          startUrl,
+          origin,
+          startedAt,
+          durationMs: clock.now() - startedAt,
+          maxPages,
+          robots,
+          llmsTxt,
+          performance: { ...performance, reason: "Not measured: the start page was an error page, not your site." }
+        })
+      };
     }
+    return {
+      browserReleased,
+      checkUrl,
+      clientRedirects,
+      competitorSitemapsPending,
+      competitorsPending,
+      consentPending,
+      crawlSettings,
+      extractionRules,
+      failedPages,
+      inventoryPending,
+      llmsPending,
+      maxPages,
+      notFoundProbePending,
+      notFoundProbeUrl,
+      options,
+      origin,
+      pageSpeedFor,
+      pageSpeedOptions,
+      pageSpeedPending,
+      pages,
+      policyRules,
+      robotsAgent,
+      robotsPending,
+      robotsRedirects,
+      robotsSkipped,
+      siteHomePending,
+      sitemapPending,
+      skipSiteProbes,
+      startUrl,
+      startedAt,
+      tabs,
+      validated,
+      variantProbesPending
+    };
+  }
+
+  /** @description Turns a finished crawl into the report: findings, score, warnings and every section, then the repair brief. */
+  async function reportStage({
+    browserReleased,
+    checkUrl,
+    clientRedirects,
+    competitorSitemapsPending,
+    competitorsPending,
+    consentPending,
+    crawlSettings,
+    extractionRules,
+    failedPages,
+    inventoryPending,
+    llmsPending,
+    maxPages,
+    notFoundProbePending,
+    notFoundProbeUrl,
+    options,
+    origin,
+    pageSpeedFor,
+    pageSpeedOptions,
+    pageSpeedPending,
+    pages,
+    policyRules,
+    robotsAgent,
+    robotsPending,
+    robotsRedirects,
+    robotsSkipped,
+    siteHomePending,
+    sitemapPending,
+    skipSiteProbes,
+    startUrl,
+    startedAt,
+    tabs,
+    validated,
+    variantProbesPending
+  }) {
     const [robots, sitemap, llmsTxt, notFoundProbe, sideHome] = await Promise.all([
       robotsPending,
       sitemapPending,
@@ -424,14 +436,7 @@ export function createAuditEngine({
     const home = siteHome || pages[0];
     const homeFirst = siteHome && !pages.includes(siteHome) ? [siteHome, ...pages] : pages;
 
-    const crawlRobotsRules = robotsRules(robots);
-    const linkScores = internalLinkScores(pages);
-    pages.forEach((page, position) => {
-      page.indexability = indexabilityOf(page, crawlRobotsRules);
-      page.linkScore = linkScores[position].score;
-      page.inlinks = linkScores[position].inlinks;
-      page.contentInlinks = linkScores[position].contentInlinks;
-    });
+    annotatePages(pages, robots);
 
     const crawlInventory = await inventoryPending;
     const inventoryUrls = crawlInventory.urls || [];
@@ -503,22 +508,14 @@ export function createAuditEngine({
       tabs
     });
 
-    const [backlinkAudit, localSeoAudit] = await Promise.all([
-      buildBacklinkAudit(report, options.backlinks || options.backlinkRows || [], {
-        allowPrivate: allowLocalAudits && options.allowPrivateBacklinks === true,
-        source: options.backlinkSource,
-        spamUpdate: (options.searchPerformance?.trafficAlert?.googleUpdates || []).find(
-          (entry) => entry?.kind === "spam"
-        ),
-        fetcher: fetchImpl,
-        privateAddressResolver: privateDnsGuard
-      }),
-      buildLocalSeoAudit(report, listedLocalSeo(options, startUrl), {
-        allowPrivate: allowLocalAudits && options.allowPrivateLocalSeo === true,
-        fetcher: fetchImpl,
-        privateAddressResolver: privateDnsGuard
-      })
-    ]);
+    const [backlinkAudit, localSeoAudit] = await runLinkAndLocalAudits({
+      allowLocalAudits,
+      fetchImpl,
+      options,
+      privateDnsGuard,
+      report,
+      startUrl
+    });
     report.crawlInventory = crawlInventory;
     const { addRepairs, adopt } = reportAdopter(report, scoring);
     delete report.crawlInventory.urls;
@@ -526,36 +523,16 @@ export function createAuditEngine({
     const siteProbes = await siteProbesPending;
     const consentProbe = await consentPending;
     if (consentProbe) report.consent = consentProbe;
-    const imageProbes = skipSiteProbes
-      ? []
-      : await probeImageMetadata([
-          ...imageProbeTargets(pages),
-          ...authorImageTargets(pages),
-          ...logoProbeTargets(homeFirst)
-        ]);
-    if (report.crawlerAccess && siteProbes.aiReach) {
-      Object.assign(report.crawlerAccess, siteProbes.aiReach);
-      delete report.crawlerAccess.aiHeads;
-    }
-    if (siteProbes.youtubeEmbeds) report.youtubeEmbeds = siteProbes.youtubeEmbeds;
-    const authority = skipSiteProbes
-      ? null
-      : await lookupBrandAuthority(fetchImpl, {
-          wikidata: siteProbes.wikidata,
-          profiles: pages[0]?.orgSameAs?.profiles || [],
-          kind: siteKind({
-            schemaTypes: pages[0]?.rendered?.schemaTypes || pages[0]?.static?.schemaTypes || [],
-            local: Boolean(pages[0]?.localSchema),
-            text: [
-              pages[0]?.rendered?.title,
-              pages[0]?.rendered?.description,
-              pages[0]?.static?.title,
-              pages[0]?.static?.description
-            ]
-          }),
-          youtubeApiKey: allowLocalAudits ? "" : youtubeApiKey
-        }).catch(() => null);
-    if (authority) report.brandAuthority = authority;
+    const { imageProbes } = await addSiteProbeSections(report, {
+      allowLocalAudits,
+      fetchImpl,
+      homeFirst,
+      pages,
+      probeImageMetadata,
+      siteProbes,
+      skipSiteProbes,
+      youtubeApiKey
+    });
     const { localSeoPack, localDepth, serviceCity, marketAuthority, multiLocation } = await addLocalBusinessSections(
       report,
       {
@@ -606,16 +583,7 @@ export function createAuditEngine({
     });
     compactTechnicalFacts(pages);
     if (siteFindings.length) {
-      findings = [
-        ...findings,
-        ...stampRuleIds(
-          siteFindings.map((finding, position) => ({
-            id: `${finding.type}-${findings.length + position + 1}`,
-            confidence: "verified",
-            ...finding
-          }))
-        )
-      ];
+      findings = appendSiteFindings(findings, siteFindings);
       scoreReport(report, findings, scoring);
     }
     report.indexability = indexabilitySummary(pages);
@@ -626,25 +594,15 @@ export function createAuditEngine({
     adopt("renderedCrawlScale", renderedCrawlScale);
     adopt("crawlIntelligence", buildCrawlIntelligence(report, report.crawlInventory));
 
-    const competitorReports = await competitorsPending;
-    await browserReleased;
-    if (competitorReports.reports.length) {
-      report.competitorBenchmark = buildCompetitorBenchmark(report, competitorReports.reports);
-    }
-    if (competitorReports.warnings.length) {
-      report.warnings.push(...competitorReports.warnings);
-    }
-    const competitorSitemaps = (await competitorSitemapsPending.catch(() => [])).filter(Boolean);
-    if (competitorSitemaps.length) {
-      const playbook = buildCompetitorPlaybook({
-        targetUrl: startUrl,
-        ownUrls: inventoryUrls.map((item) => item.url),
-        ownPages: pages.map((page) => ({ url: page.url, title: page.title })),
-        competitors: competitorSitemaps,
-        now: startedAt
-      });
-      if (playbook.status === "ready") report.competitorPlaybook = playbook;
-    }
+    await addCompetitorSections(report, {
+      browserReleased,
+      competitorSitemapsPending,
+      competitorsPending,
+      inventoryUrls,
+      pages,
+      startUrl,
+      startedAt
+    });
 
     adopt("backlinkAudit", backlinkAudit);
     adopt("localSeoAudit", localSeoAudit);
@@ -718,21 +676,6 @@ export function createAuditEngine({
 
 function localAuditUrlStatus(value) {
   return isHttpResourceUrl(value) && isLocalhost(new URL(value).hostname) ? { ok: true } : publicAuditUrlStatus(value);
-}
-
-function isSiteHomeUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.pathname === "/" && !url.search;
-  } catch {
-    return false;
-  }
-}
-
-function isSiteHomePage(page) {
-  if (!page || page.isHtml === false || page.robotsStopped) return false;
-  const status = Number(page.rendered?.status || page.status || 0);
-  return status >= 200 && status < 300 && (isSiteHomeUrl(page.url) || isSiteHomeUrl(landedAddress(page)));
 }
 
 const RAW_HTML_TABS = Object.freeze({
@@ -911,61 +854,4 @@ function likelyTopPages(home) {
   return picked;
 }
 
-export function parseAuditCompetitorUrls(body = {}, targetUrl = "", urlGuard = publicAuditUrlStatus) {
-  const input = body.competitorUrls ?? body.competitor_urls ?? body.competitors ?? "";
-  const raw = Array.isArray(input)
-    ? input
-    : String(input || "")
-        .split(/[\n,]+/)
-        .map((value) => value.trim());
-  const urls = [];
-  const seen = new Set();
-  const targetHost = normalizedHostname(targetUrl);
-
-  for (const value of raw) {
-    if (!value) continue;
-    if (urls.length >= 5) break;
-    let normalized;
-    try {
-      normalized = normalizeUrl(value);
-    } catch {
-      return { ok: false, error: "Enter valid competitor URLs, one per line." };
-    }
-    const check = urlGuard(normalized);
-    if (!check.ok) {
-      return { ok: false, error: `Competitor ${value}: ${check.error}` };
-    }
-    const host = normalizedHostname(normalized);
-    if (!host || host === targetHost || seen.has(host)) continue;
-    seen.add(host);
-    urls.push(normalized);
-  }
-
-  return { ok: true, urls };
-}
-
-export function normalizeCompetitorUrlsList(values = [], targetUrl = "", urlGuard = publicAuditUrlStatus) {
-  const result = parseAuditCompetitorUrls({ competitorUrls: values }, targetUrl, urlGuard);
-  return result.ok ? result.urls : [];
-}
-
-export function competitorUrlsKey(values = []) {
-  return normalizeCompetitorUrlsList(values).map(normalizedHostname).sort().join(",");
-}
-
-function normalizedHostname(value = "") {
-  try {
-    return new URL(value).hostname.toLowerCase().replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
 export const clampPageLimit = (value) => normalizeCrawlLimit(value);
-
-function listedLocalSeo(options, startUrl) {
-  const input = options.localSeo || options.localSeoInput || {};
-  const business = options.googleListings?.business;
-  if (!business?.checked) return input;
-  return localSeoFromListing(pickListing(business.locations || [], new URL(startUrl).hostname).listing, input);
-}
