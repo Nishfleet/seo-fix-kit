@@ -71,22 +71,14 @@ import {
 } from "../../shared/dodo.js";
 import {
   ADMIN_EDITABLE_FIX_REQUEST_STATUSES,
-  adminNotificationEmail,
-  buildBillingAlertEmail,
-  buildPaymentNotificationEmail,
-  buildStatusNotificationEmail,
   fixRequestStatusLabel,
-  isEmailConfigured,
   normalizeFixRequestStatus
 } from "../../shared/fulfillment.js";
 import { planProductIds, regionalProduct } from "../../shared/regional-pricing.js";
 import { buildRepairProposalsFromReport } from "../../shared/repair-execution.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
-import { EMAIL_PROVIDER, sendWorkerEmail, shouldSkipOwnedInternalEmail } from "../lib/email.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { monitoringAccessForOwner, offerCatalogForOwner } from "../lib/offers.js";
-import { dictionaryFor, localizeEmail, same } from "../lib/email-language.js";
-import { workspaceSettings } from "../lib/workspace-settings.js";
 import { dodoListedProductPrice, formatMinorCurrency, listedPlanPrice, loadPublicPlans } from "../lib/plan-pricing.js";
 import { signState, verifyState } from "../lib/secret-box.js";
 import {
@@ -114,7 +106,6 @@ import {
   cleanText,
   cleanReportDomain,
   hourWindow,
-  isDeletedAccountEmail,
   isSafeReportId,
   isoDaysFromNow,
   isoSecondsFromNow,
@@ -144,6 +135,16 @@ import {
   numberOrNull,
   normalizeCurrencyCode
 } from "./billing/dodo-client.js";
+import {
+  notifyAdminBillingAlert,
+  notifyPaymentSucceeded,
+  fixRequestNotificationRecipients,
+  notifyFixRequestStatus,
+  hasSentFixRequestNotification,
+  logFixRequestNotification,
+  logFixRequestEvent,
+  reportForNotification
+} from "./billing/fix-request-notifications.js";
 
 const ReportCheckoutBody = body({
   reportId: text(140),
@@ -4801,304 +4802,6 @@ async function markDodoWebhookProcessed(env, webhookId, status, error = "", fixR
   )
     .bind(status, String(error || "").slice(0, 1000), fixRequestId, status === "processed" ? now : "", now, webhookId)
     .run();
-}
-
-async function notifyAdminBillingAlert(
-  env,
-  { reason, fixRequest = null, ownerEmail = "", detail = {}, eventType, webhookId }
-) {
-  const recipientEmail = adminNotificationEmail(env);
-  const fixRequestId = fixRequest?.id || "";
-  const event = `billing_alert_${cleanText(reason, 60)}`;
-  const log = async (status, error = "", providerMessageId = "") => {
-    if (!fixRequestId) return;
-    await logFixRequestNotification(env, {
-      fixRequestId,
-      event,
-      recipientType: "admin",
-      recipientEmail,
-      status,
-      provider: EMAIL_PROVIDER,
-      providerMessageId,
-      error
-    }).catch(() => {});
-  };
-  if (!recipientEmail) return log("skipped", "missing_recipient");
-  if (!isEmailConfigured(env)) return log("skipped", "missing_email_config");
-  const owner = fixRequest?.owner_email || ownerEmail || "";
-  const target = fixRequest?.target_host || "";
-  const lines = [
-    `Billing alert: ${reason}`,
-    "",
-    `Dodo event: ${eventType} (webhook ${webhookId})`,
-    owner ? `Customer: ${owner}` : "",
-    target ? `Site: ${target}` : "",
-    fixRequestId ? `Fix request: ${fixRequestId}` : "",
-    ...Object.entries(detail || {}).map(([key, value]) => `${key}: ${value ?? ""}`),
-    "",
-    "The webhook is marked error in the admin dashboard. Check Dodo and refund, cancel or reconcile by hand."
-  ].filter((line, index, all) => line || all[index - 1]);
-  const text = lines.join("\n");
-  try {
-    const payload = await sendWorkerEmail(env, {
-      to: recipientEmail,
-      subject: `Billing alert: ${reason}${target ? ` for ${target}` : ""}`,
-      ...buildBillingAlertEmail({ text }),
-      tag: "billing-alert"
-    });
-    await log("sent", "", payload.messageId);
-  } catch (error) {
-    await log("error", String(error?.message || "Email send failed.").slice(0, 1000));
-  }
-}
-
-async function notifyPaymentSucceeded(env, fixRequest, payment, options = {}) {
-  const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
-  const report = await reportForNotification(env, fixRequest.report_id);
-  const offerKey = options.offerKey || OFFER_KEYS.FIX_PACK;
-  const recipients = fixRequestNotificationRecipients(env, fixRequest);
-  const results = [];
-
-  for (const recipient of recipients) {
-    results.push(
-      await sendFixRequestEmail({
-        env,
-        fixRequest,
-        event: "payment_succeeded",
-        tag: offerKey === OFFER_KEYS.REPAIR_SPRINT ? "repair-sprint-payment" : "fix-pack-payment",
-        recipientType: recipient.type,
-        recipientEmail: recipient.email,
-        buildEmail: (t) =>
-          buildPaymentNotificationEmail({
-            appOrigin,
-            fixRequest,
-            report,
-            payment,
-            offerKey,
-            recipientType: recipient.type,
-            t
-          })
-      })
-    );
-  }
-
-  const now = new Date().toISOString();
-  const errors = results
-    .filter((result) => result.status !== "sent" && result.error)
-    .map((result) => `${result.recipientType}:${result.error}`)
-    .join("; ")
-    .slice(0, 1000);
-  await env.WAITLIST_DB.prepare(
-    `UPDATE fix_requests
-     SET last_notification_at = ?,
-         notification_error = ?,
-         updated_at = ?
-     WHERE id = ?`
-  )
-    .bind(now, errors, now, fixRequest.id)
-    .run();
-}
-
-/** @param {any} env
- * @param {string} recipientType
- * @param {string} recipientEmail
- * @param {(t: (text: string) => string) => any} build
- */
-async function fixRequestEmailFor(env, recipientType, recipientEmail, build) {
-  if (recipientType !== "owner") return build(same);
-  const settings = await workspaceSettings(env, recipientEmail).catch(() => null);
-  const language = settings?.language || "en";
-  return localizeEmail(build, await dictionaryFor(env, language).catch(() => null), language, settings?.locale || "");
-}
-
-async function sendFixRequestEmail({ env, fixRequest, event, tag, recipientType, recipientEmail, buildEmail }) {
-  if (await hasSentFixRequestNotification(env, fixRequest.id, event, recipientType)) {
-    return { recipientType, status: "duplicate" };
-  }
-  /** @param {string} status @param {Record<string, unknown>} [extra] */
-  const log = (status, extra = {}) =>
-    logFixRequestNotification(env, {
-      fixRequestId: fixRequest.id,
-      event,
-      recipientType,
-      recipientEmail: recipientEmail || "",
-      status,
-      provider: EMAIL_PROVIDER,
-      ...extra
-    });
-  if (!recipientEmail) {
-    await log("skipped", { error: "missing_recipient" });
-    return { recipientType, status: "skipped", error: "missing_recipient" };
-  }
-  if (!isEmailConfigured(env)) {
-    await log("skipped", { error: "missing_email_config" });
-    return { recipientType, status: "skipped", error: "missing_email_config" };
-  }
-  const email = await fixRequestEmailFor(env, recipientType, recipientEmail, buildEmail);
-  if (shouldSkipOwnedInternalEmail(env, { to: recipientEmail, tag })) {
-    await log("skipped", { error: "owned_internal_email" });
-    return { recipientType, status: "skipped", reason: "owned_internal_email" };
-  }
-  try {
-    const payload = await sendWorkerEmail(env, {
-      to: recipientEmail,
-      subject: email.subject,
-      text: email.text,
-      html: email.html,
-      preheader: email.preheader,
-      language: email.language,
-      layoutText: email.layoutText,
-      tag
-    });
-    const providerMessageId = payload.messageId;
-    await log("sent", { providerMessageId });
-    return { recipientType, status: "sent", providerMessageId };
-  } catch (error) {
-    const message = String(error?.message || "Email send failed.").slice(0, 1000);
-    await log("error", { error: message });
-    return { recipientType, status: "error", error: message };
-  }
-}
-
-function fixRequestNotificationRecipients(env, fixRequest) {
-  const ownerEmail = normalizeEmail(fixRequest.owner_email);
-  const recipients = [];
-  if (ownerEmail && !isDeletedAccountEmail(ownerEmail)) recipients.push({ type: "owner", email: ownerEmail });
-  if (Number(fixRequest.is_test || 0) === 1) return recipients;
-  recipients.push({ type: "admin", email: adminNotificationEmail(env) });
-  return recipients;
-}
-
-async function notifyFixRequestStatus(env, fixRequest, status) {
-  const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com").replace(/\/+$/, "");
-  const report = await reportForNotification(env, fixRequest.report_id);
-  const event = status === "delivered" ? "delivery_ready" : "repair_started";
-  const beforeAfter = parseJson(fixRequest.before_after_summary_json, null);
-  const recipients = fixRequestNotificationRecipients(env, fixRequest);
-  const results = [];
-
-  for (const recipient of recipients) {
-    results.push(
-      await sendFixRequestEmail({
-        env,
-        fixRequest,
-        event,
-        tag: event === "delivery_ready" ? "fix-pack-delivery" : "fix-pack-status",
-        recipientType: recipient.type,
-        recipientEmail: recipient.email,
-        buildEmail: (t) =>
-          buildStatusNotificationEmail({
-            appOrigin,
-            fixRequest,
-            report,
-            status,
-            beforeAfter,
-            recipientType: recipient.type,
-            t
-          })
-      })
-    );
-  }
-
-  const now = new Date().toISOString();
-  const errors = results
-    .filter((result) => result.status !== "sent" && result.status !== "duplicate" && result.error)
-    .map((result) => `${result.recipientType}:${result.error}`)
-    .join("; ")
-    .slice(0, 1000);
-  if (status === "delivered") {
-    await env.WAITLIST_DB.prepare(
-      `UPDATE fix_requests
-       SET delivery_notified_at = COALESCE(delivery_notified_at, ?),
-           delivery_notification_error = ?,
-           last_notification_at = ?,
-           notification_error = ?,
-           updated_at = ?
-       WHERE id = ?`
-    )
-      .bind(now, errors, now, errors, now, fixRequest.id)
-      .run();
-  } else {
-    await env.WAITLIST_DB.prepare(
-      `UPDATE fix_requests
-       SET last_notification_at = ?,
-           notification_error = ?,
-           updated_at = ?
-       WHERE id = ?`
-    )
-      .bind(now, errors, now, fixRequest.id)
-      .run();
-  }
-}
-
-async function hasSentFixRequestNotification(env, fixRequestId, event, recipientType) {
-  const row = await env.WAITLIST_DB.prepare(
-    `SELECT id
-     FROM fix_request_notifications
-     WHERE fix_request_id = ? AND event = ? AND recipient_type = ?
-       AND (status = 'sent' OR (status = 'skipped' AND error = 'owned_internal_email'))
-     LIMIT 1`
-  )
-    .bind(fixRequestId, event, recipientType)
-    .first();
-  return Boolean(row?.id);
-}
-
-async function logFixRequestNotification(
-  env,
-  { fixRequestId, event, recipientType, recipientEmail, status, provider, providerMessageId = "", error = "" }
-) {
-  await env.WAITLIST_DB.prepare(
-    `INSERT INTO fix_request_notifications
-      (id, fix_request_id, event, recipient_type, recipient_email, status, provider, provider_message_id, error, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  )
-    .bind(
-      crypto.randomUUID(),
-      fixRequestId,
-      event,
-      recipientType,
-      recipientEmail,
-      status,
-      provider,
-      providerMessageId,
-      error,
-      new Date().toISOString()
-    )
-    .run();
-}
-
-async function logFixRequestEvent(
-  env,
-  { fixRequestId, event, actorType, actorEmail = "", fromStatus = "", toStatus = "", reason = "", detail = {} }
-) {
-  if (!fixRequestId) return;
-  await env.WAITLIST_DB.prepare(
-    `INSERT INTO fix_request_events
-      (id, fix_request_id, event, actor_type, actor_email, from_status, to_status, reason, detail_json, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  )
-    .bind(
-      crypto.randomUUID(),
-      fixRequestId,
-      cleanText(event, 80),
-      cleanText(actorType, 40),
-      cleanText(actorEmail, 254),
-      cleanText(fromStatus, 40),
-      cleanText(toStatus, 40),
-      cleanText(reason, 500),
-      JSON.stringify(detail || {}).slice(0, 4000),
-      new Date().toISOString()
-    )
-    .run();
-}
-
-async function reportForNotification(env, reportId) {
-  if (!reportId) return {};
-  const row = await env.WAITLIST_DB.prepare("SELECT report_json FROM audit_reports WHERE id = ? LIMIT 1")
-    .bind(reportId)
-    .first();
-  return parseJson(row ? await reportJsonForRow(env, row) : "", {});
 }
 
 export {
