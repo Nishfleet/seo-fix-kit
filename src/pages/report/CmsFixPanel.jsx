@@ -73,7 +73,8 @@ function ConnectForm({ reportId, siteHost, providers, platform }) {
   });
   const available = Object.keys(PROVIDERS).filter((provider) => providers?.[provider]);
   if (!available.length) return <p className="cms-note">One-click fixes in your CMS are switching on soon.</p>;
-  const wordpressFirst = platform === "wordpress" && available.includes("wordpress");
+  const onOtherCms = platform !== "wordpress" && available.includes(platform);
+  const wordpressFirst = available.includes("wordpress") && !onOtherCms;
   const wordpressCard = available.includes("wordpress") && (
     <div className="cms-connect-option">
       <h3>WordPress</h3>
@@ -151,7 +152,7 @@ function ConnectForm({ reportId, siteHost, providers, platform }) {
   if (wordpressFirst)
     return (
       <div className="cms-connect-wordpress">
-        <p className="cms-note">This site runs on WordPress.</p>
+        {platform === "wordpress" && <p className="cms-note">This site runs on WordPress.</p>}
         <div className="cms-connect">{wordpressCard}</div>
         <details className="cms-other-cms">
           <summary>Other CMS</summary>

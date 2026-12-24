@@ -66,11 +66,21 @@ export default function FirstReportTour() {
     target?.scrollIntoView({ block: "center", inline: "nearest", behavior: "auto" });
     const frame = window.requestAnimationFrame(measure);
     const settle = window.setTimeout(measure, 120);
+    let height = document.documentElement.scrollHeight;
+    const layout = new ResizeObserver(() => {
+      const next = document.documentElement.scrollHeight;
+      if (next === height) return;
+      height = next;
+      visibleTarget(step.target)?.scrollIntoView({ block: "center", inline: "nearest", behavior: "auto" });
+      measure();
+    });
+    layout.observe(document.body);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     return () => {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(settle);
+      layout.disconnect();
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };
@@ -83,11 +93,13 @@ export default function FirstReportTour() {
   useEffect(() => {
     if (!step) return undefined;
     function onKeyDown(event) {
-      if (!card.current?.contains(document.activeElement)) return;
       if (event.key === "Escape") {
         event.stopPropagation();
         finish("skipped");
-      } else if (event.key === "ArrowRight") setIndex((current) => Math.min(current + 1, steps.length - 1));
+        return;
+      }
+      if (!card.current?.contains(document.activeElement)) return;
+      if (event.key === "ArrowRight") setIndex((current) => Math.min(current + 1, steps.length - 1));
       else if (event.key === "ArrowLeft") setIndex((current) => Math.max(current - 1, 0));
     }
     document.addEventListener("keydown", onKeyDown, true);

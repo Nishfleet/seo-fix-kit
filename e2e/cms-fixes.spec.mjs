@@ -1,5 +1,21 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
+/** @param {import("@playwright/test").Page} page */
+async function openRepairBoard(page) {
+  await page.locator(".report-header").getByLabel("More actions").click();
+  await page.locator(".report-menu-panel").getByRole("button", { name: "Repair board", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Repair board", exact: true })).toBeVisible();
+}
+
+/** The old look applies fixes on the report itself; the new look keeps them on the Repair board.
+ * @param {import("@playwright/test").Page} page
+ * @param {string} look
+ */
+async function expectFixFiles(page, look) {
+  if (look === "old") await expect(page.getByRole("region", { name: "Fix files" })).toBeVisible();
+  else await expect(page.getByRole("link", { name: "Download fix files" }).first()).toBeVisible();
+}
+
 test("an owner with a Fix Pack connects WordPress, previews, applies and undoes a fix", async ({
   page,
   request,
@@ -64,10 +80,23 @@ test("an account whose fix files are unlocked without a Fix Pack order can conne
   ).json();
   for (const look of ["old", "new"]) {
     await page.goto(`/beta/reports/${id}?look=${look}`);
+    await expect(page.locator("#fix-pack"), `${look} look offers no Fix Pack`).toHaveCount(0);
+    if (look === "new") {
+      await expect(page.locator(".report-header").getByRole("link", { name: "Download fix files" })).toBeVisible();
+      await expect(
+        page.locator(".cms-fix-panel, .assistant-panel").locator("visible=true"),
+        "the report itself stays the problem list"
+      ).toHaveCount(0);
+      await openRepairBoard(page);
+    }
     const panel = page.getByRole("region", { name: "Apply fixes in your CMS" });
     await expect(panel.getByRole("button", { name: "Connect WordPress" }), `${look} look`).toBeVisible();
-    await expect(page.getByRole("region", { name: "Fix files" }), `${look} look`).toBeVisible();
-    await expect(page.locator("#fix-pack"), `${look} look offers no Fix Pack`).toHaveCount(0);
+    await expect(
+      panel.locator("details.cms-other-cms"),
+      `${look} look folds the other CMSs when the platform is unknown`
+    ).not.toHaveAttribute("open", "");
+    await expect(panel.getByRole("button", { name: "Connect Ghost" })).toBeHidden();
+    await expectFixFiles(page, look);
   }
 });
 
@@ -89,9 +118,13 @@ test("a report unlocked free says so, offers WordPress and the fix files, and no
       page.getByText("This report is unlocked free for client-two.wp.example."),
       `${look} look`
     ).toBeVisible();
+    await expect(page.locator("#fix-pack"), `${look} look offers no Fix Pack`).toHaveCount(0);
+    if (look === "new") {
+      await page.getByRole("button", { name: "Open the Repair board" }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "Repair board", exact: true })).toBeVisible();
+    }
     const panel = page.getByRole("region", { name: "Apply fixes in your CMS" });
     await expect(panel.getByRole("button", { name: "Connect WordPress" }), `${look} look`).toBeVisible();
-    await expect(page.getByRole("region", { name: "Fix files" }), `${look} look`).toBeVisible();
-    await expect(page.locator("#fix-pack"), `${look} look offers no Fix Pack`).toHaveCount(0);
+    await expectFixFiles(page, look);
   }
 });

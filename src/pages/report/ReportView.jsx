@@ -537,6 +537,25 @@ export function ReportView({
   const fixesUnlocked = Boolean(fixKit?.unlocked);
   const filesReady = Boolean(fixesUnlocked && fixKit.manifest);
   const filesNeedFixPack = !fixesUnlocked && !fixPackBought && !report.teaser && topFixes.length > 0;
+  const applyFixes = (
+    <>
+      {!newLook && <FixKitDownload reportId={report.id} />}
+      <Suspense fallback={null}>
+        <CmsFixPanel
+          agentFiles={{
+            sitemaps: report.crawlerAccess?.sitemaps || [],
+            llmsTxt: Boolean(report.llmsTxt?.ok),
+            origin: report.origin || ""
+          }}
+          onRerun={onRerun ? () => onRerun() : undefined}
+          reportId={report.id}
+        />
+      </Suspense>
+      <Suspense fallback={null}>
+        <ReportAssistant reportId={report.id} />
+      </Suspense>
+    </>
+  );
   const rerunButton = (className, close) => (
     <button
       className={className}
@@ -1052,34 +1071,25 @@ export function ReportView({
 
       {fixKit?.unlockedBy === "grant" && !subView && (
         <StatusMessage tone="success">
-          {`This report is unlocked free for ${safeHostnameLabel(report.url)}. Apply the fixes through WordPress below, then check again to see the change.`}
+          {newLook ? (
+            <>
+              {`This report is unlocked free for ${safeHostnameLabel(report.url)}. Apply the fixes on the Repair board, then check again to see the change.`}{" "}
+              <button className="text-button" onClick={() => tabsRef.current?.("repair")} type="button">
+                Open the Repair board
+              </button>
+            </>
+          ) : (
+            `This report is unlocked free for ${safeHostnameLabel(report.url)}. Apply the fixes through WordPress below, then check again to see the change.`
+          )}
         </StatusMessage>
       )}
 
-      {fixesUnlocked && !subView && <FixKitDownload reportId={report.id} />}
-
-      {fixesUnlocked && !subView && (
-        <Suspense fallback={null}>
-          <CmsFixPanel
-            agentFiles={{
-              sitemaps: report.crawlerAccess?.sitemaps || [],
-              llmsTxt: Boolean(report.llmsTxt?.ok),
-              origin: report.origin || ""
-            }}
-            onRerun={onRerun ? () => onRerun() : undefined}
-            reportId={report.id}
-          />
-        </Suspense>
-      )}
-      {fixesUnlocked && !subView && (
-        <Suspense fallback={null}>
-          <ReportAssistant reportId={report.id} />
-        </Suspense>
-      )}
+      {fixesUnlocked && !newLook && applyFixes}
 
       <ReportTabs
         aside={(active) => !newLook && active === "problems" && problemFilter}
         newLook={newLook}
+        openFirst={newLook && /[?&]cms(_error)?=/.test(location.search) ? "repair" : ""}
         reportLabel={report.url ? safeHostnameLabel(report.url) : "Report"}
         selectRef={tabsRef}
         tabs={tabs}
@@ -1323,6 +1333,7 @@ export function ReportView({
             </div>
 
             <div className="report-tab-panel" hidden={active !== "repair"} {...tabPanelProps("repair", newLook)}>
+              {newLook && fixesUnlocked && applyFixes}
               {report.repairProposals?.length > 0 &&
                 (report.repairSprint?.checkoutReady || report.repairSprint?.hasPaidRequest) && (
                   <RepairProposalPanel
@@ -1514,7 +1525,8 @@ function ReportTabs({
   newLook = false,
   reportLabel = "Report",
   viewMeta = "",
-  viewActions = null
+  viewActions = null,
+  openFirst = ""
 }) {
   const crumbSlot = useContext(BreadcrumbSlot);
   const keys = tabs.map((tab) => tab.key);
@@ -1565,6 +1577,13 @@ function ReportTabs({
 
   const shown = tabs.filter((tab) => !tab.extra || (!newLook && tab.key === active));
   const shownKeys = shown.map((tab) => tab.key);
+
+  const openedFirst = useRef(false);
+  useEffect(() => {
+    if (openedFirst.current || !openFirst) return;
+    openedFirst.current = true;
+    if (!location.hash) select(openFirst);
+  });
 
   useEffect(() => {
     function onTab(event) {

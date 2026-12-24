@@ -46,9 +46,21 @@ async function fakeWordPressApproval(page, site) {
   });
 }
 
-for (const look of ["old", "new"]) {
-  const query = look === "new" ? "?look=new" : "";
+/** The old look applies fixes on the report itself; the new look keeps them on the Repair board.
+ * @param {import("@playwright/test").Page} page
+ * @param {string} id
+ * @param {string} look
+ */
+async function openApplyFixes(page, id, look) {
+  await page.goto(`/beta/reports/${id}${look === "new" ? "?look=new" : ""}`);
+  if (look === "new") {
+    await page.locator(".report-header").getByLabel("More actions").click();
+    await page.locator(".report-menu-panel").getByRole("button", { name: "Repair board", exact: true }).click();
+  }
+  return page.getByRole("region", { name: "Apply fixes in your CMS" });
+}
 
+for (const look of ["old", "new"]) {
   test(`a WordPress site shows only the WordPress card with other CMSs folded (${look} look)`, async ({
     page,
     request
@@ -57,8 +69,7 @@ for (const look of ["old", "new"]) {
     await signIn(page, request, email);
     const id = await seedWordPressReport(request, email, site);
 
-    await page.goto(`/beta/reports/${id}${query}`);
-    const panel = page.getByRole("region", { name: "Apply fixes in your CMS" });
+    const panel = await openApplyFixes(page, id, look);
     await expect(panel.getByRole("button", { name: "Connect WordPress" })).toBeVisible();
     await expect(panel.getByText("This site runs on WordPress.")).toBeVisible();
     const other = panel.locator("details.cms-other-cms");
@@ -81,8 +92,7 @@ for (const look of ["old", "new"]) {
     const id = await seedWordPressReport(request, email, site);
     await fakeWordPressApproval(page, site);
 
-    await page.goto(`/beta/reports/${id}${query}`);
-    const panel = page.getByRole("region", { name: "Apply fixes in your CMS" });
+    const panel = await openApplyFixes(page, id, look);
     await panel.getByRole("button", { name: "Connect WordPress" }).click();
     await expect(panel.getByText(/Connected to WordPress/)).toBeVisible();
 
@@ -115,8 +125,7 @@ for (const look of ["old", "new"]) {
     const id = await seedWordPressReport(request, email, site);
     await fakeWordPressApproval(page, site);
 
-    await page.goto(`/beta/reports/${id}${query}`);
-    const panel = page.getByRole("region", { name: "Apply fixes in your CMS" });
+    const panel = await openApplyFixes(page, id, look);
     await panel.getByRole("button", { name: "Connect WordPress" }).click();
     await panel.getByRole("button", { name: /^Preview \d+ fix/ }).click();
     await panel.getByRole("button", { name: /^Apply \d+ change/ }).click();
@@ -158,8 +167,7 @@ for (const look of ["old", "new"]) {
       return route.fulfill({ json: { ok: true, reportPath: `/beta/reports/${id}` } });
     });
 
-    await page.goto(`/beta/reports/${id}${query}`);
-    const panel = page.getByRole("region", { name: "Apply fixes in your CMS" });
+    const panel = await openApplyFixes(page, id, look);
     await expect(panel.getByText("The re-audit didn’t finish, so it can’t confirm these fixes yet.")).toBeVisible();
     await expect(panel.getByText(/Re-audit: failed/)).toHaveCount(0);
     await panel.getByRole("button", { name: "Run the check again" }).click();

@@ -40,14 +40,20 @@ test("a report with the Fix Pack bought shows one primary button in each view, n
   await page.goto(`/beta/reports/${id}?look=new`);
   const header = page.locator(".report-header-actions > .app-button").first();
   await expect(header).toHaveText("Download fix files");
-  await expect(page.locator(".fix-kit-download .app-button")).toBeVisible();
-  await expect(page.locator(".assistant-panel")).toBeVisible();
+  await expect(
+    page.locator(".fix-kit-download, .cms-fix-panel, .assistant-panel").locator("visible=true"),
+    "applying the fixes lives on the Repair board, so the report stays the problem list"
+  ).toHaveCount(0);
   const green = await header.evaluate((element) => getComputedStyle(element).backgroundColor);
   await expect.poll(() => primaries(page, green)).toEqual(["Download fix files"]);
   await openView(page, "Repair board");
   await expect(page.locator(".team-repair-panel .issue-board-title").first()).toBeVisible();
   await expect(page.locator(".report-header"), "the report's header and download stay with the report").toHaveCount(0);
-  await expect(page.locator(".fix-kit-download, .assistant-panel")).toHaveCount(0);
+  await expect(page.locator("#report-panel-repair .cms-fix-panel")).toBeVisible();
+  await expect(page.locator("#report-panel-repair .assistant-panel")).toBeVisible();
+  await expect(page.locator(".fix-kit-download"), "the view's own Download fix files is the only download").toHaveCount(
+    0
+  );
   await expect.poll(() => primaries(page, green)).toEqual([]);
   await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link").last().click();
   await openView(page, "Share and white-label");
