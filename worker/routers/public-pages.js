@@ -22,7 +22,8 @@ import {
   helpArticleLookFinal,
   helpIndexHtml,
   helpInstallLinks,
-  helpMarkdown
+  helpMarkdown,
+  helpSearchIndex
 } from "../routes/help.js";
 import {
   accessibilityHtml,
@@ -65,6 +66,11 @@ export function register(app) {
         "cache-control": "public, max-age=3600"
       }
     )
+  );
+  app.get("/help-index.json", (c) =>
+    textResponse(JSON.stringify(helpSearchIndex(helpInstallLinks(c.env))), "application/json; charset=utf-8", {
+      "cache-control": "public, max-age=3600"
+    })
   );
   previewFinalRoute("/docs", (c) => helpIndexHtml(originOf(c), c.req.query("q"), helpInstallLinks(c.env)));
   app.get("/docs/:slug", (c) => {

@@ -65,12 +65,14 @@ const TOOLS_STYLE = `
       .tool-ok { color: var(--ink-soft); font-size: 14px; margin: 0; }
       .tool-ok span { color: var(--accent-strong); font-weight: 700; }
       .tool-preview { margin: 0 0 16px; }
-      .serp-pair { display: grid; gap: 12px; }
-      .serp { background: #fff; border: 1px solid #e3e3e3; border-radius: 12px; color: #202124; font-family: Arial, sans-serif; margin: 0; padding: 14px 16px; }
+      .serp-pair { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+      .serp { background: #fff; border: 1px solid #e3e3e3; border-radius: 12px; color: #202124; font-family: Arial, sans-serif; margin: 0; max-width: 100%; min-width: 0; padding: 14px 16px; }
       .serp figcaption { color: #70757a; font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; margin: 0 0 10px; text-transform: uppercase; }
       .serp-site { align-items: center; display: flex; gap: 10px; margin: 0 0 4px; }
+      .serp-site > span:last-child { min-width: 0; }
       .serp-site strong { color: #202124; display: block; font-size: 14px; font-weight: 400; }
       .serp-site small { color: #4d5156; display: block; font-size: 12px; }
+      .serp-site :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .serp-favicon { align-items: center; background: #f1f3f4; border: 1px solid #dadce0; border-radius: 50%; color: #4d5156; display: inline-flex; flex: none; font-size: 12px; height: 26px; justify-content: center; width: 26px; }
       .serp-title { color: #1a0dab; font-size: 20px; line-height: 1.3; margin: 0 0 4px; overflow-wrap: anywhere; }
       .serp-description { color: #4d5156; font-size: 14px; line-height: 1.58; margin: 0; overflow-wrap: anywhere; }
@@ -251,7 +253,7 @@ function toolPageHtml(origin, tool, { newLook = false } = {}) {
             </div>
           </div>
           <form class="tool-form" data-tool-form novalidate ${webmcpFormAttributes(tool)}>
-        ${renderFields(shown, values)}${tool.live ? `\n            <div class="tool-field tool-field-wide tool-run"><button class="btn btn-primary" type="submit" data-tool-run>Check</button> <button class="btn btn-secondary" type="button" data-tool-cancel hidden>Cancel</button></div>` : ""}
+        ${renderFields(shown, values)}${tool.live ? `\n            <div class="tool-field tool-field-wide tool-run"><button class="btn btn-primary" type="submit" data-tool-run>Check</button> <button class="btn btn-secondary" type="button" data-tool-cancel hidden>Cancel</button><noscript><p class="tool-help no-script-note">This check runs in your browser, so it needs JavaScript. Turn JavaScript on, then press Check.</p></noscript></div>` : ""}
           </form>
         </section>
         <section class="tool-panel tool-output-panel" aria-labelledby="tool-output-title">

@@ -21,7 +21,7 @@ import {
 } from "../../../shared/issue-list.js";
 import { CopyButton } from "../../components/CopyButton.jsx";
 import { TableExport } from "../../components/TableExport.jsx";
-import { formatCount, hostKey } from "../../lib/format.js";
+import { findingAnchor, formatCount, hostKey } from "../../lib/format.js";
 import { summarizePages } from "../../lib/page-scoring.js";
 import { fetchBrief, fixKitDownloadUrl, loadFixKit } from "../../lib/requests.js";
 import { ClientReportPanel } from "./ClientReportPanel.jsx";
@@ -1164,7 +1164,15 @@ export function ReportView({
                         </>
                       )
                     }
-                    onClose={() => setOpenProblem("")}
+                    onClose={() => {
+                      const current = openGroup.finding;
+                      setOpenProblem((key) => (key === openGroup.key ? "" : key));
+                      window.requestAnimationFrame(() =>
+                        /** @type {HTMLElement | null} */ (
+                          document.querySelector(`#${CSS.escape(findingAnchor(current))} .finding-row-button`)
+                        )?.focus()
+                      );
+                    }}
                     title={openProps.title}
                   >
                     <ProblemBody {...openProps} report={report} />
@@ -1449,31 +1457,44 @@ function ReportTabs({ tabs, children, selectRef, aside, newLook = false }) {
   const keys = tabs.map((tab) => tab.key);
   const location = useLocation();
   const navigate = useNavigate();
-  const [active, setActive] = useState(() => {
-    const fromHash = window.location.hash.replace("#", "");
-    if (fromHash === "fix-pack") return "problems";
-    return keys.includes(fromHash) ? fromHash : keys[0];
-  });
+  const [lastTab, setLastTab] = useState(keys[0]);
+  const [backTo, setBackTo] = useState(keys[0]);
+  const fromHash = location.hash.replace("#", "");
+  const active =
+    fromHash === "fix-pack" ? "problems" : keys.includes(fromHash) ? fromHash : fromHash ? lastTab : keys[0];
+  const isView = (key) => newLook && Boolean(tabs.find((tab) => tab.key === key)?.extra);
+  if (active !== lastTab) setLastTab(active);
+  if (!isView(active) && active !== backTo) setBackTo(active);
   const listRef = useSelectedTabVisible(active);
   const viewRef = useRef(null);
-  const focusView = useRef(false);
-  const backTo = useRef(keys[0]);
-  const isView = (key) => newLook && Boolean(tabs.find((tab) => tab.key === key)?.extra);
+  const focusNext = useRef("");
   const view = isView(active) ? tabs.find((tab) => tab.key === active) : null;
 
   useEffect(() => {
-    if (!view || !focusView.current) return;
-    focusView.current = false;
-    viewRef.current?.focus();
+    const target = focusNext.current;
+    if (!target || target !== active) return;
+    focusNext.current = "";
+    if (view) viewRef.current?.focus();
+    else listRef.current?.querySelector(`#report-tab-${target}`)?.focus();
   });
 
   function select(key, focus = false) {
-    setActive(key);
-    if (!isView(key)) backTo.current = key;
     const hash = key === keys[0] ? "" : `#${key}`;
-    navigate(`${location.pathname}${location.search}${hash}`, { replace: true, state: location.state });
-    if (isView(key)) focusView.current = true;
-    else if (focus) listRef.current?.querySelector(`#report-tab-${key}`)?.focus();
+    const opensView = isView(key) && !isView(active);
+    navigate(`${location.pathname}${location.search}${hash}`, {
+      replace: !opensView,
+      state: opensView ? { ...location.state, reportView: true } : location.state
+    });
+    if (key === active) {
+      if (focus) listRef.current?.querySelector(`#report-tab-${key}`)?.focus();
+    } else if (isView(key) || focus) focusNext.current = key;
+  }
+
+  function leaveView() {
+    if (location.state?.reportView) {
+      focusNext.current = backTo;
+      window.history.back();
+    } else select(backTo, true);
   }
 
   const shown = tabs.filter((tab) => !tab.extra || (!newLook && tab.key === active));
@@ -1539,7 +1560,7 @@ function ReportTabs({ tabs, children, selectRef, aside, newLook = false }) {
       </div>
       {view && (
         <div className="rr5-view-head">
-          <button className="rr5-view-back" onClick={() => select(backTo.current, true)} type="button">
+          <button className="rr5-view-back" onClick={leaveView} type="button">
             <span aria-hidden="true">←</span> Back to report
           </button>
           <h2 id={`report-view-${view.key}`} ref={viewRef} tabIndex={-1}>

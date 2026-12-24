@@ -142,12 +142,13 @@ export function isAbsoluteUrl(value) {
   }
 }
 
-const result = ({ code = "", language = "text", filename = "", notes = [], preview = null }) => ({
+const result = ({ code = "", language = "text", filename = "", notes = [], preview = null, empty = false }) => ({
   code,
   language,
   filename,
   notes,
-  preview
+  preview,
+  ...(empty ? { empty } : {})
 });
 
 const warn = (text) => ({ level: "warn", text });
@@ -705,6 +706,7 @@ export function robotsTest(values) {
     notes.push(info("No rules found, so everything is allowed. Paste the contents of your robots.txt."));
   if (!matchedAgent && groups.length) notes.push(info(`No group applies to ${agent}, so it may crawl everything.`));
   return result({
+    empty: !clean(values.robots),
     notes,
     preview: {
       kind: "verdict",
@@ -819,7 +821,8 @@ export function hreflang(values) {
   }
   if (entries.length && !seen.has("x-default"))
     notes.push(info("Add an x-default URL for visitors whose language you don't serve."));
-  if (entries.length < 2) notes.push(warn("hreflang needs at least two language versions."));
+  if (!entries.length) notes.push(info("Add one language version per line, like en-GB | https://example.com/uk/."));
+  else if (entries.length < 2) notes.push(warn("hreflang needs at least two language versions."));
   notes.push(info("Every version must list all the others and itself. Paste the same block on each page."));
   const format = values.format || "html";
   let code;
@@ -841,6 +844,7 @@ export function hreflang(values) {
   const filename =
     format === "sitemap" ? "sitemap-hreflang.xml" : format === "header" ? "hreflang-header.txt" : "hreflang.html";
   return result({
+    empty: !entries.length,
     code,
     language: format === "header" ? "text" : format === "sitemap" ? "xml" : "html",
     filename,
@@ -948,7 +952,7 @@ export function redirects(values) {
         .join("\n")}`;
       filename = ".htaccess";
   }
-  return result({ code, language, filename, notes });
+  return result({ code, language, filename, notes, empty: !rules.length });
 }
 
 export function sitemapXml(values) {
@@ -986,7 +990,8 @@ export function sitemapXml(values) {
     code: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join("\n")}\n</urlset>\n`,
     language: "xml",
     filename: "sitemap.xml",
-    notes
+    notes,
+    empty: !unique.length
   });
 }
 
@@ -1059,7 +1064,9 @@ export function wordCount(values) {
     notes.push(
       info("Pages under about 300 words often struggle to answer a search fully. Length alone does not rank, though.")
     );
+  if (!list.length) notes.push(info("Paste the text of a page to count its words."));
   return result({
+    empty: !list.length,
     notes,
     preview: {
       kind: "stats",
@@ -1130,11 +1137,12 @@ export function keywordDensity(values) {
       "There is no ideal density. Google ranks pages that answer the search well, not pages that repeat a word a set number of times."
     )
   );
-  return result({ notes, preview: { kind: "tables", summary, tables, total } });
+  return result({ notes, preview: { kind: "tables", summary, tables, total }, empty: !total });
 }
 
 export function disavow(values) {
   const notes = [];
+  const empty = !lines(values.entries).length;
   const out = [];
   const seen = new Set();
   for (const line of lines(values.entries)) {
@@ -1161,6 +1169,7 @@ export function disavow(values) {
     out.push(entry);
   }
   const comment = clean(values.note);
+  if (empty) notes.push(info("Paste the links or domains to disavow, one per line."));
   notes.push(
     warn(
       "Google says most sites never need a disavow file and it can hurt if used wrongly. Use it only for links you were paid for or warned about."
@@ -1170,6 +1179,7 @@ export function disavow(values) {
     code: `${comment ? `# ${comment.replace(/\n/g, " ")}\n` : ""}${out.join("\n")}\n`,
     language: "text",
     filename: "disavow.txt",
-    notes
+    notes,
+    empty
   });
 }

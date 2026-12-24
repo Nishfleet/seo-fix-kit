@@ -81,7 +81,7 @@ test("Home's Fix next comes from the newest report, in its To fix order, not fro
     [
       ["Slow rendered load", 10],
       ["Accessibility barriers", 6],
-      ["Thin meta description", null]
+      ["Thin meta description", 1]
     ]
   );
   const saved = await db

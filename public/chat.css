@@ -106,11 +106,19 @@
 #sfk-chat .sfk-chat-send:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.6;
 }
-#sfk-chat .sfk-chat-status.is-error {
+#sfk-chat .sfk-chat-status.is-error,
+#sfk-chat .sfk-chat-field-error {
   color: #b42318;
 }
-:root:not([data-theme="light"]) body:not(:has(.site-header)) #sfk-chat .sfk-chat-status.is-error {
+:root:not([data-theme="light"]) body:not(:has(.site-header)) #sfk-chat :is(.sfk-chat-status.is-error, .sfk-chat-field-error) {
   color: #ff8a80;
+}
+#sfk-chat .sfk-chat-field-error {
+  margin: 0;
+  font-size: 13px;
+}
+#sfk-chat .sfk-chat-field-error[hidden] {
+  display: none;
 }
 #sfk-chat .sfk-chat-status:empty {
   display: none;

@@ -38,9 +38,11 @@
       <form novalidate>
         <label for="sfk-chat-message">Your question</label>
         <textarea id="sfk-chat-message" name="message" rows="3" maxlength="4000" required></textarea>
+        <p class="sfk-chat-field-error" id="sfk-chat-message-error" role="alert" hidden></p>
         <div class="sfk-chat-answers" aria-live="polite"></div>
         <label for="sfk-chat-email">Your email, for our reply</label>
         <input id="sfk-chat-email" name="email" type="email" autocomplete="email" required />
+        <p class="sfk-chat-field-error" id="sfk-chat-email-error" role="alert" hidden></p>
         <input class="sfk-chat-trap" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" />
         <p class="sfk-chat-status" role="status"></p>
         <button class="sfk-chat-send" type="submit">Send</button>
@@ -53,6 +55,7 @@
     suggestions = panel.querySelector(".sfk-chat-answers");
     panel.querySelector(".sfk-chat-close").addEventListener("click", () => setOpen(false));
     message.addEventListener("input", showAnswers);
+    form.addEventListener("input", (event) => fieldError(event.target, ""));
     form.addEventListener("submit", submit);
     if (location.pathname.startsWith("/beta"))
       fetch("/api/beta/session", { credentials: "same-origin" })
@@ -150,18 +153,34 @@
     if (event.key === "Escape" && panel && !panel.hidden) setOpen(false);
   });
 
+  function fieldError(field, text) {
+    const box = field && document.getElementById(`${field.id}-error`);
+    if (!box) return;
+    box.textContent = text;
+    box.hidden = !text;
+    if (text) {
+      field.setAttribute("aria-invalid", "true");
+      field.setAttribute("aria-describedby", box.id);
+    } else {
+      field.removeAttribute("aria-invalid");
+      field.removeAttribute("aria-describedby");
+    }
+  }
+
   async function submit(event) {
     event.preventDefault();
-    if (!message.value.trim()) {
-      status.classList.add("is-error");
-      status.textContent = "Write your question first.";
-      message.focus();
-      return;
-    }
-    if (!("signedIn" in form.dataset) && (!form.elements.email.checkValidity() || !form.elements.email.value)) {
-      status.classList.add("is-error");
-      status.textContent = "Enter your email so we can reply.";
-      form.elements.email.focus();
+    const email = form.elements.email;
+    const problem = !message.value.trim()
+      ? [message, "Write your question first."]
+      : !("signedIn" in form.dataset) && (!email.checkValidity() || !email.value)
+        ? [email, "Enter your email so we can reply."]
+        : null;
+    fieldError(message, "");
+    fieldError(email, "");
+    if (problem) {
+      status.textContent = "";
+      fieldError(...problem);
+      problem[0].focus();
       return;
     }
     const send = form.querySelector(".sfk-chat-send");

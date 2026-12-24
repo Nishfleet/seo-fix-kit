@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatCount, formatLoadMs } from "../../lib/format.js";
 import { scoreClass } from "../../lib/score-tone.js";
 import { TableExportMenu } from "./TableExportMenu.jsx";
 import { newLookOn } from "../../lib/new-look.js";
+import { fitColumns } from "./fit-columns.js";
 
 const redirects = (page) => Number(page.status) >= 300 && Number(page.status) < 400;
 /** @param {{ status?: number | string }} page
@@ -69,6 +70,33 @@ const COLUMNS = [
 ];
 
 const PAGE_SIZE = 25;
+
+/** @param {boolean} ready whether the table is on the page
+ * @returns {[{ room: number, gap: number }, import("react").RefObject<HTMLDivElement>]} the width a row's tracks may use and the gap between them, kept up to date as the table resizes */
+function useRowRoom(ready) {
+  const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const [room, setRoom] = useState({ room: 0, gap: 0 });
+  useLayoutEffect(() => {
+    const table = ref.current;
+    if (!table || !newLookOn()) return undefined;
+    const measure = () => {
+      const row = table.querySelector(".page-table-row");
+      if (!row) return;
+      const style = getComputedStyle(row);
+      const next = {
+        room: row.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+        gap: parseFloat(style.columnGap) || 0
+      };
+      setRoom((current) => (current.room === next.room && current.gap === next.gap ? current : next));
+    };
+    measure();
+    if (typeof ResizeObserver !== "function") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(table);
+    return () => observer.disconnect();
+  }, [ready]);
+  return [room, ref];
+}
 
 function linkedPagePath() {
   try {
@@ -151,6 +179,7 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
   const [start, setStart] = useState(null);
   const [sort, setSort] = useState({ key: "score", dir: "asc" });
   const [linked] = useState(linkedPagePath);
+  const [space, tableRef] = useRowRoom(Boolean(pages?.length));
   useEffect(() => {
     if (!linked) return;
     const shown = [...document.querySelectorAll("[data-linked-page]")].find((node) => node.getClientRects().length);
@@ -168,7 +197,8 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
       else next.add(key);
       return next;
     });
-  const template = { gridTemplateColumns: visible.map((column) => column.width).join(" ") };
+  const { shown: fitted, hidden: squeezed } = fitColumns(visible, space.room, space.gap);
+  const template = { gridTemplateColumns: fitted.map((column) => column.width).join(" ") };
   const paged = newLookOn() && pages.length > PAGE_SIZE;
   const sortable = newLookOn();
   const sorted = sortable ? sortPages(pages, sort, problemsOf, sortable) : pages;
@@ -246,16 +276,20 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
       {sortable && (
         <p className="page-table-caption" id="page-table-order">
           {ORDER_NOTE[`${sort.key}-${sort.dir}`]}
+          {squeezed.length > 0 && (
+            <span className="page-table-squeezed">{` Hidden to fit this width: ${squeezed.map((column) => column.label).join(", ")}.`}</span>
+          )}
         </p>
       )}
       <div
         aria-describedby={sortable ? "page-table-order" : undefined}
         aria-label="Crawled pages"
         className="page-table page-table-fit"
+        ref={tableRef}
         role="table"
       >
         <div className="page-table-row page-table-head" role="row" style={template}>
-          {visible.map((column) => {
+          {fitted.map((column) => {
             const canSort = sortable && SORTABLE.has(column.key);
             const on = canSort && sort.key === column.key;
             return (
@@ -288,7 +322,7 @@ export function PageSummaryTable({ pages, problemsByPage = null }) {
             role="row"
             style={template}
           >
-            {visible.map((column) => (
+            {fitted.map((column) => (
               <span
                 className={NUMERIC.has(column.key) ? "page-table-cell page-table-num" : "page-table-cell"}
                 key={column.key}

@@ -2020,7 +2020,17 @@
     flex: 0 0 auto;
     justify-content: flex-start;
     order: 1;
+    padding-inline-start: 0;
     width: auto;
+  }
+
+  :root[data-look="new"] .report-layout .repair-filters {
+    justify-content: flex-start;
+  }
+
+  :root[data-look="new"] .report-layout .repair-filters .repair-filter {
+    flex: 1 1 140px;
+    min-width: 0;
   }
 }
 
