@@ -80,3 +80,19 @@ test("the report tour stays in view when the page grows under it, and Esc closes
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
 });
+
+for (const motion of ["reduce", "no-preference"]) {
+  test(`in the new look the report tour's first step takes focus (motion: ${motion})`, async ({
+    page,
+    request
+  }, testInfo) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    const email = uniqueEmail(testInfo, `tour-nl-focus-${motion}`);
+    await signIn(page, request, email);
+    const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+    await page.goto(`/beta/reports/${id}?look=new`);
+    const card = page.locator(".coach-card");
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("button", { name: "Next" })).toBeFocused();
+  });
+}
