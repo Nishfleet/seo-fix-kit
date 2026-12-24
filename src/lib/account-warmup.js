@@ -1,5 +1,6 @@
 import { ApiError, apiErrorMessage, apiFetch } from "../api.js";
 import { storageGet, storageRemove, storageSet } from "../storage.js";
+import { BETA_SESSION_KEY } from "./constants.js";
 import { queryClient, queryKeys } from "./queries.js";
 
 const CACHE_KEY = "seofixkit_account_summary";
@@ -65,10 +66,18 @@ export function forgetAccountSummary() {
   storageRemove(CACHE_KEY, "local");
 }
 
+export const shellSaysSignedOut = () => globalThis.document?.documentElement?.getAttribute("data-session") === "none";
+
 /** @param {{ pathname: string, search: string }} [location] */
 export function warmAccountSummary(location = globalThis.location) {
   if (!location || !isWorkspacePath(location.pathname)) return;
   if (new URLSearchParams(location.search).has("access")) return;
+  if (shellSaysSignedOut()) {
+    forgetAccountSummary();
+    storageRemove(BETA_SESSION_KEY);
+    queryClient.setQueryData(queryKeys.session, null);
+    return;
+  }
   const inline = readInlineSummary();
   if (inline?.status === 200 && inline.body?.ok) {
     queryClient.setQueryData(queryKeys.account, inline.body);

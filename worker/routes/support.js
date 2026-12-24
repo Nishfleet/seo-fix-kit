@@ -1,24 +1,41 @@
 import { SUPPORT_ANSWERS } from "../../shared/support-answers.js";
 import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
+import { buildOpsAlertEmail } from "../../shared/fulfillment.js";
 import { median, percent } from "../../shared/support-metrics.js";
 import { emailDetails, emailEyebrow, emailText } from "../../shared/email-layout.js";
 import { escapeHtml } from "../../shared/html.js";
 import { adminAccessStatus, adminDeniedJson, betaAccessStatus, logAdminAction } from "../lib/auth.js";
 import { countRows } from "../lib/db.js";
 import { SUPPORT_EMAIL, sendWorkerEmail } from "../lib/email.js";
+import { sendPushAlert } from "../lib/push-alerts.js";
 import { json, jsonNoStore, secureHeaders } from "../lib/http.js";
 import { checkQuotaSet, randomToken, requestNetworkHash } from "../lib/security.js";
-import { cleanText, hourWindow, normalizeEmail, randomHex } from "../lib/text.js";
+import { cleanText, dayWindow, hourWindow, normalizeEmail, randomHex } from "../lib/text.js";
 import { body, number, optionalEmail, parseJsonBody, text, z } from "../lib/validation.js";
 import { publicProductPageHtml } from "./pages.js";
 import { referralsOn } from "../lib/referrals.js";
 
 const MESSAGES_PER_HOUR = 5;
+const EMAILED_MESSAGES_PER_DAY = 200;
 const MIN_SUBMIT_MS = 1500;
+
+export function cleanMessageText(input, maxLength = 4000) {
+  return String(input ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ")
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, maxLength);
+}
 
 const SupportMessageBody = body({
   email: optionalEmail(),
-  message: text(4000),
+  message: z
+    .union([z.string(), z.number()])
+    .nullish()
+    .transform((value) => cleanMessageText(value)),
   pagePath: text(300),
   company: text(200),
   timeToSubmitMs: number(),
@@ -56,7 +73,7 @@ export function buildSupportChatEmail({ message, context }) {
         })
       )
     ].join(""),
-    preheader: message.slice(0, 120)
+    preheader: cleanText(message, 120)
   };
 }
 
@@ -64,12 +81,12 @@ export async function postSupportMessage(request, env) {
   const parsed = await parseJsonBody(request, SupportMessageBody);
   if (parsed.error) return jsonNoStore(parsed.error, 400);
   const input = parsed.data;
-  if (input.company || (input.timeToSubmitMs > 0 && input.timeToSubmitMs < MIN_SUBMIT_MS)) {
+  if (input.company || !(input.timeToSubmitMs >= MIN_SUBMIT_MS)) {
     return jsonNoStore({ ok: true });
   }
   const access = await betaAccessStatus(request, env).catch(() => ({ ok: false }));
   const from = normalizeEmail(input.email) || (access.ok ? normalizeEmail(access.userEmail || access.ownerEmail) : "");
-  const message = cleanText(input.message, 4000);
+  const message = input.message;
   if (!from) return jsonNoStore({ error: "Enter your email so we can reply." }, 400);
   if (message.length < 2) return jsonNoStore({ error: "Write a message first." }, 400);
   const hour = hourWindow(new Date());
@@ -100,6 +117,7 @@ export async function postSupportMessage(request, env) {
       SESSION_PATTERN.test(input.chatSession) ? input.chatSession : null
     )
     .run();
+  if (!(await withinDailyEmailCap(request, env))) return jsonNoStore({ ok: true });
   if (env.EMAIL) {
     const context = [
       `From: ${from}`,
@@ -109,12 +127,48 @@ export async function postSupportMessage(request, env) {
     await sendWorkerEmail(env, {
       to: SUPPORT_EMAIL,
       replyTo: from,
-      subject: `Chat: ${message.slice(0, 60)}`,
+      subject: `Chat: ${cleanText(message, 60)}`,
       ...buildSupportChatEmail({ message, context }),
       tag: "support-chat"
     }).catch((error) => console.error("Support chat email failed", error?.message || "unknown"));
   }
   return jsonNoStore({ ok: true });
+}
+
+async function withinDailyEmailCap(request, env) {
+  const day = dayWindow(new Date());
+  const daily = await checkQuotaSet(env, [
+    {
+      bucket: `support:all-day:${day.key}`,
+      limit: EMAILED_MESSAGES_PER_DAY,
+      windowStart: day.key,
+      resetAt: day.resetAt,
+      error: "Daily support email cap reached."
+    }
+  ]);
+  if (daily.ok) return true;
+  const firstOver = await checkQuotaSet(env, [
+    {
+      bucket: `support:flood-alert:${day.key}`,
+      limit: 1,
+      windowStart: day.key,
+      resetAt: day.resetAt,
+      error: "Flood alert already sent today."
+    }
+  ]);
+  if (firstOver.ok) await alertSupportFlood(env, new URL(request.url).origin, day.key);
+  return false;
+}
+
+async function alertSupportFlood(env, appOrigin, dayKey) {
+  const line = `Support chat flood: more than ${EMAILED_MESSAGES_PER_DAY} messages on ${dayKey}. New messages are saved in the admin queue without an email until 00:00 UTC.`;
+  console.error(line);
+  const email = buildOpsAlertEmail({ appOrigin, line });
+  await sendPushAlert(env, email.subject).catch(() => 0);
+  if (!env.EMAIL) return;
+  await sendWorkerEmail(env, { to: SUPPORT_EMAIL, ...email, tag: "ops-alert" }).catch((error) =>
+    console.error("Support flood alert email failed", error?.message || "unknown")
+  );
 }
 
 export async function postAnswersShown(request, env) {
@@ -301,14 +355,13 @@ export async function showSupportCsat(request, env) {
   if (!row) return csatGone(url.origin);
   const tapped = url.searchParams.get("answer");
   const answer = tapped === "yes" || tapped === "no" ? tapped : "";
-  const autoSubmit =
-    answer && !row.csat_answer
-      ? `<script nonce="__SFK_NONCE__">document.querySelector('#csat-form button[value="${answer}"]').click();</script>`
-      : "";
   return csatPage(url.origin, {
     heading: "Did our reply solve it?",
-    lead: "One tap tells us. No sign-in needed.",
-    body: `${csatForm(url.pathname, answer || row.csat_answer || "")}${autoSubmit}`
+    lead:
+      answer && !row.csat_answer
+        ? "Tap your answer below to send it. No sign-in needed."
+        : "One tap tells us. No sign-in needed.",
+    body: csatForm(url.pathname, answer || row.csat_answer || "")
   });
 }
 

@@ -57,7 +57,7 @@ const PAID_PLANS = [
     summary:
       "Every report you run, unlocked, with fix files for each one. For site owners who audit again after every change.",
     short: "Every report unlocked, with fix files for each one, for as long as you subscribe.",
-    cta: { label: "Choose Pro", href: "/beta/billing" }
+    cta: { label: "Choose Pro", href: `/beta/billing?plan=${OFFER_KEYS.MONITORING}&interval=month` }
   },
   {
     key: OFFER_KEYS.AGENCY_WORKSPACE,
@@ -69,7 +69,7 @@ const PAID_PLANS = [
     summary:
       "Every report unlocked, plus your logo, colours and domain on client reports, the lead-capture audit widget and room for 25 client sites.",
     short: "Every report unlocked, branded client reports, the audit widget and 25 client sites.",
-    cta: { label: "Choose Agency Workspace", href: "/beta/billing" }
+    cta: { label: "Choose Agency Workspace", href: `/beta/billing?plan=${OFFER_KEYS.AGENCY_WORKSPACE}&interval=month` }
   }
 ];
 

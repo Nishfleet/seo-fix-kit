@@ -69,8 +69,10 @@ const utmTags = (body) => {
   return tags;
 };
 
+const emailText = z.string({ error: "Enter a valid email address." }).max(320).nullish();
+
 const WaitlistBody = body(
-  { ...trackingFields, ...firstTouchFields, ...botTrapFields, ...utmFields, email: z.unknown().optional() },
+  { ...trackingFields, ...firstTouchFields, ...botTrapFields, ...utmFields, email: emailText },
   trackingAliases
 );
 
@@ -80,7 +82,7 @@ const AccessLinkRequestBody = body(
     ...firstTouchFields,
     ...botTrapFields,
     ...utmFields,
-    email: z.unknown().optional(),
+    email: emailText,
     returnTo: text(2400)
   },
   { ...trackingAliases, ownerEmail: "email", return_to: "returnTo" }
@@ -88,7 +90,7 @@ const AccessLinkRequestBody = body(
 
 const AccessLinkVerifyBody = body({ ...trackingFields, token: text(200) }, trackingAliases);
 const AccessCodeVerifyBody = body(
-  { ...trackingFields, email: z.unknown().optional(), code: text(20) },
+  { ...trackingFields, email: emailText, code: text(20) },
   { ...trackingAliases, ownerEmail: "email" }
 );
 
