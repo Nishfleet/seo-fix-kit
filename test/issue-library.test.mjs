@@ -14,7 +14,7 @@ const get = (path) => app.fetch(new Request(`https://seofixkit.com${path}`), { W
 async function findingTitles() {
   const titles = new Set();
   const dir = new URL("../shared/", import.meta.url);
-  for (const file of (await readdir(dir)).filter((name) => name.endsWith(".js"))) {
+  for (const file of (await readdir(dir, { recursive: true })).filter((name) => name.endsWith(".js"))) {
     const source = await readFile(new URL(file, dir), "utf8");
     for (const match of source.matchAll(
       /finding\(\s*["`](?:critical|warning|notice)["`],\s*(["`])((?:(?!\1).){3,160})\1/gs

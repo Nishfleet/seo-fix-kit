@@ -79,7 +79,7 @@ test.describe("help center index in the new look", () => {
 });
 
 test.describe("API reference on a wide screen", () => {
-  test("each endpoint shows its request and response beside its text, and the code stays in view while the text scrolls", async ({
+  test("each endpoint shows its request beside its text with its response folded under it, and the code stays in view while the text scrolls", async ({
     page
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -89,7 +89,7 @@ test.describe("API reference on a wide screen", () => {
     const examples = endpoint.locator("> details.api-examples");
     await expect(examples.locator("pre.api-code")).toHaveCount(2);
     await expect(examples.locator("pre.api-code").first()).toBeVisible();
-    await expect(examples.locator("pre.api-code").last()).toBeVisible();
+    await expect(examples.locator("pre.api-code").last()).toBeHidden();
     await expect(examples.getByRole("tab", { name: "curl" })).toBeVisible();
     const [textBox, codeBox] = [await text.boundingBox(), await examples.boundingBox()];
     expect(codeBox.x).toBeGreaterThanOrEqual(textBox.x + textBox.width);
@@ -103,6 +103,9 @@ test.describe("API reference on a wide screen", () => {
     const articleTop = await endpoint.evaluate((node) => node.getBoundingClientRect().top);
     expect(articleTop).toBeLessThan(header);
     expect(stuck).toBeGreaterThanOrEqual(header);
+
+    await examples.locator("details.api-response > summary").click();
+    await expect(examples.locator("pre.api-code").last()).toBeVisible();
   });
 });
 

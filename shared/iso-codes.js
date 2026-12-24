@@ -10,6 +10,9 @@ export const ISO_REGIONS = new Set(
   )
 );
 
+/** @param {string} code
+ * @returns {string}
+ */
 export function isoSlip(code) {
   const parts = code.split("-");
   const [language] = parts;
@@ -22,6 +25,7 @@ export function isoSlip(code) {
   return "";
 }
 
+/** @type {Record<string, string>} */
 const HREFLANG_MIXUPS = {
   jp: "ja",
   cn: "zh",
@@ -34,8 +38,12 @@ const HREFLANG_MIXUPS = {
   vn: "vi",
   il: "he"
 };
+/** @type {Record<string, string>} */
 const HREFLANG_REGION_MIXUPS = { uk: "gb", eu: "", ww: "", en: "" };
 
+/** @param {string} code
+ * @returns {string}
+ */
 export function hreflangSlip(code) {
   const [language, region] = code.split("-");
   if (HREFLANG_MIXUPS[language])
@@ -49,6 +57,9 @@ export function hreflangSlip(code) {
 
 const VALID_HREFLANG = /^(x-default|[a-z]{2,3}(-[a-z0-9]{2,8})*)$/;
 
+/** @param {unknown} value
+ * @returns {string}
+ */
 export function hreflangCodeProblem(value) {
   const code = String(value || "").toLowerCase();
   if (!code) return "missing";
