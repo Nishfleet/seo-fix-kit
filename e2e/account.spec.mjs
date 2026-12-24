@@ -261,9 +261,7 @@ test("a report shows what each fix is worth and hands over ready-to-paste AI fix
 
   await page.goto(`/beta/reports/${id}`);
   const gains = page.locator(".finding-row-gain");
-  await expect(gains).toHaveCount(2);
-  await expect(gains.filter({ hasText: "+12" })).toHaveCount(1);
-  await expect(gains.filter({ hasText: "+16" })).toHaveCount(1);
+  await expect(gains).toHaveText([/^\+16\b/, /^\+12\b/, /^\+5\b/, /^\+5\b/, /^\+1\b/]);
   await expect(page.locator(".finding-row", { hasText: "Missing meta description" })).toHaveCount(1);
   await expect(page.locator(".report-summary")).toContainText(
     /Fix the first two below and your score could go from \d+ to/
