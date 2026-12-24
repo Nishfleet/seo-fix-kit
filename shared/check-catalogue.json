@@ -1879,14 +1879,14 @@
     "title": "Robots.txt blocks search engines from your site",
     "severity": "critical",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/crawler-access.js",
     "issue": "robots-txt"
   },
   {
     "title": "Robots.txt returns a server error, so Google may stop crawling",
     "severity": "critical",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/crawler-access.js",
     "issue": "robots-txt"
   },
   {
@@ -2173,14 +2173,14 @@
     "title": "Robots.txt blocks a search engine your visitors use",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/crawler-access.js",
     "issue": "robots-txt"
   },
   {
     "title": "Robots.txt could not be loaded",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/crawler-access.js",
     "issue": "robots-txt"
   },
   {
@@ -2194,14 +2194,14 @@
     "title": "Robots.txt is larger than Google reads",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/crawler-access.js",
     "issue": "robots-txt"
   },
   {
     "title": "Robots.txt not found",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/crawler-access.js",
     "issue": "robots-txt"
   },
   {
@@ -2250,7 +2250,7 @@
     "title": "Sitemap not found",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/crawler-access.js",
     "issue": "sitemap"
   },
   {
@@ -2474,7 +2474,7 @@
     "title": "Robots.txt does not list your sitemap",
     "severity": "notice",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/crawler-access.js",
     "issue": "robots-txt"
   },
   {
@@ -2544,7 +2544,7 @@
     "title": "Your no-AI-training signal is overridden by robots.txt",
     "severity": "notice",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/crawler-access.js",
     "issue": ""
   },
   {
