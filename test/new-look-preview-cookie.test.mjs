@@ -79,8 +79,9 @@ test("a help article in the preview carries its help center sidebar from the ser
   assert.match(plain, /<article class="band help-article">\s*<p class="help-crumb">/);
 });
 
-test("a page the preview script still reshapes keeps waiting for it", async () => {
-  const html = await (await get("/tools/redirect-checker", "sfk_look=new")).text();
+test("a page the preview script still reshapes keeps waiting for it", () => {
+  const page = `<html lang="en"><head><script nonce="__SFK_NONCE__">${NEW_LOOK_HEAD_SCRIPT}</script></head></html>`;
+  const html = withServerLook(page, { final: false });
   assert.match(html, /<html data-look="new" lang=/);
 });
 
