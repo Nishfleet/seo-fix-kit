@@ -75,3 +75,44 @@ test("in the new look the Reports list shows each report's time, under the day o
   }
   await expect(page.locator(".rl-table tbody tr").first()).toContainText("beta.example");
 });
+
+test("in the new look the Reports list gives the site name room at every desktop width, with the whole table in view", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  test.skip(isMobile, "phones show the list as cards");
+  const email = uniqueEmail(testInfo, "report-widths");
+  await signIn(page, request, email);
+  const host = "a-rather-long-agency-client-name.example";
+  for (let index = 0; index < 24; index += 1)
+    await request.post("/__e2e/reports", {
+      data: { ownerEmail: email, score: 60 + index, reportUrl: `https://site-${index}.example/` }
+    });
+  await request.post("/__e2e/reports", { data: { ownerEmail: email, score: 80, reportUrl: `https://${host}/` } });
+  const site = page.locator(".rl-table thead .rl-site-col");
+  for (const width of [1000, 1050, 1100, 1160, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/beta/reports?look=new");
+    await expect(page.locator(".rl-table tbody .rl-host").first()).toHaveText(host);
+    const geometry = await page.evaluate(() => {
+      const scroll = document.querySelector(".rl-scroll");
+      return {
+        scrollWidth: scroll.scrollWidth,
+        clientWidth: scroll.clientWidth,
+        docWidth: document.documentElement.scrollWidth
+      };
+    });
+    const box = await site.boundingBox();
+    expect(box.width, `site column at ${width}px`).toBeGreaterThanOrEqual(280);
+    expect(geometry.scrollWidth, `table fits its column at ${width}px`).toBeLessThanOrEqual(geometry.clientWidth);
+    expect(geometry.docWidth, `no page scroll at ${width}px`).toBeLessThanOrEqual(width);
+    await expect(page.locator(".rl-table thead .rl-date")).toBeVisible();
+  }
+  await page.mouse.wheel(0, 900);
+  await expect
+    .poll(() => site.evaluate((head) => Math.round(head.getBoundingClientRect().top)), {
+      message: "the column labels stay under the top bar while the rows scroll"
+    })
+    .toBe(60);
+});
