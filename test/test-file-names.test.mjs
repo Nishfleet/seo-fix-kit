@@ -10,11 +10,8 @@ const WHEN_NAMED = /(?:^|[-_.])(?:sweep|round|gaps|phase|batch|leftovers?)\d*(?:
 
 const NOT_YET_RENAMED = new Set([
   "e2e/ai-visibility-round3.spec.mjs",
-  "e2e/app-leftovers-new-look.spec.mjs",
-  "e2e/look-leftovers-new-look.spec.mjs",
   "e2e/report-round3.spec.mjs",
   "e2e/report-round4.spec.mjs",
-  "e2e/round6-app-rows-new-look.spec.mjs",
   "test/agency-round2.test.mjs",
   "test/ai-visibility-round3.test.mjs",
   "test/audit-recheck-gaps.test.mjs",
