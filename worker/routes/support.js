@@ -14,6 +14,7 @@ import { cleanText, dayWindow, hourWindow, normalizeEmail, randomHex } from "../
 import { body, number, optionalEmail, parseJsonBody, text, z } from "../lib/validation.js";
 import { publicProductPageHtml } from "./pages.js";
 import { referralsOn } from "../lib/referrals.js";
+import { paidPlanName } from "../lib/offers.js";
 
 const MESSAGES_PER_HOUR = 5;
 const EMAILED_MESSAGES_PER_DAY = 200;
@@ -85,7 +86,7 @@ export async function postSupportMessage(request, env) {
   if (input.company) return jsonNoStore({ ok: true });
   if (!(input.timeToSubmitMs >= MIN_SUBMIT_MS)) return jsonNoStore({ error: TOO_QUICK, code: "too_quick" }, 400);
   const saved = await saveSupportMessage(request, env, input);
-  return saved.ok ? jsonNoStore({ ok: true }) : jsonNoStore(saved.body, saved.status);
+  return saved.ok ? jsonNoStore({ ok: true, replyTo: saved.replyTo }) : jsonNoStore(saved.body, saved.status);
 }
 
 export async function saveSupportMessage(
@@ -125,22 +126,25 @@ export async function saveSupportMessage(
       SESSION_PATTERN.test(chatSession) ? chatSession : null
     )
     .run();
-  if (!(await withinDailyEmailCap(request, env))) return { ok: true };
+  if (!(await withinDailyEmailCap(request, env))) return { ok: true, replyTo: from };
   if (env.EMAIL) {
+    const plan = ownerEmail ? await paidPlanName(env, ownerEmail) : "";
     const context = [
       `From: ${from}`,
       ownerEmail ? `Signed in as: ${ownerEmail}` : "Not signed in",
+      `Plan: ${plan || "Free"}`,
       `Page: ${cleanPath || "/"}`
     ];
+    const baseSubject = subject || `Chat: ${cleanText(message, 60)}`;
     await sendWorkerEmail(env, {
       to: SUPPORT_EMAIL,
       replyTo: from,
-      subject: subject || `Chat: ${cleanText(message, 60)}`,
+      subject: plan ? `[${plan}] ${baseSubject}` : baseSubject,
       ...buildSupportChatEmail({ message, context }),
       tag: "support-chat"
     }).catch((error) => console.error("Support chat email failed", error?.message || "unknown"));
   }
-  return { ok: true };
+  return { ok: true, replyTo: from };
 }
 
 async function withinDailyEmailCap(request, env) {
