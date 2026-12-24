@@ -1361,7 +1361,7 @@
     "title": "Some internal pages took too long to respond",
     "severity": "warning",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/site-links.js",
     "issue": ""
   },
   {
@@ -2873,7 +2873,7 @@
     "title": "Broken link repeated across the site",
     "severity": "critical",
     "area": "links",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/site-links.js",
     "issue": "broken-links"
   },
   {
@@ -2971,7 +2971,7 @@
     "title": "A bot challenge stopped some of our link checks",
     "severity": "notice",
     "area": "links",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/site-links.js",
     "issue": ""
   },
   {

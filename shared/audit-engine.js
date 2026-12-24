@@ -204,14 +204,12 @@ import { buildFindings } from "./audit/rules/index.js";
 export { GOOGLEBOT_HTML_BYTES, ROBOTS_MAX_BYTES } from "./audit/limits.js";
 export { isSameOriginInfraFailure, isThrottledResource } from "./audit/page-helpers.js";
 export {
-  brokenAssetGroups,
   isSessionPath,
-  isSlowResource,
   isTransientCanonicalProbeFailure,
   redirectsToHomepage,
-  siteHeadingContext,
-  sitewideBrokenLinks
+  siteHeadingContext
 } from "./audit/rules/index.js";
+export { brokenAssetGroups, isSlowResource, sitewideBrokenLinks } from "./audit/rules/site-links.js";
 import {
   attr,
   decodeEntities,
