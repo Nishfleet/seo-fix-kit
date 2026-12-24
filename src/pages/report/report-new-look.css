@@ -250,6 +250,10 @@
 }
 
 /* One hairline under the tab row and its Filter, drawn inside the row so the selected tab's line covers it. */
+:root[data-look="new"] .report-layout .report-tabs-row[hidden] {
+  display: none;
+}
+
 :root[data-look="new"] .report-layout .report-tabs-row {
   border-bottom: 0;
   box-shadow: inset 0 -1px 0 var(--line-1);
@@ -2137,10 +2141,10 @@
 }
 
 :root[data-look="new"] #report-panel-insights form.link-engine-actions:has(> label) {
-  align-items: end;
+  align-items: start;
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: minmax(0, 40rem);
 }
 
 :root[data-look="new"] #report-panel-insights form.link-engine-actions > label {

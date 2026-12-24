@@ -71,7 +71,6 @@ function ForecastSection({ forecast }) {
 }
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-const DATE_HINT = "Write the date like 22 Dec 2026.";
 
 /** @param {string} text @returns {string | null} the day as YYYY-MM-DD, "" for no day, or null when it can't be read */
 function parseDay(text) {
@@ -104,6 +103,8 @@ const dayLabel = (iso) => {
   const name = MONTHS[month - 1];
   return `${day} ${name[0].toUpperCase()}${name.slice(1)} ${year}`;
 };
+
+const exampleDay = () => dayLabel(new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10));
 
 function GoalForm({ reportId, onSaved }) {
   const [metric, setMetric] = useState("clicks");
@@ -159,13 +160,13 @@ function GoalForm({ reportId, onSaved }) {
           setBy(event.target.value);
           if (badDate && parseDay(event.target.value) !== null) setBadDate(false);
         }}
-        placeholder="22 Dec 2026"
+        placeholder={exampleDay()}
         type="text"
         value={by}
       />
       {badDate && (
         <p className="cms-note cms-error" id="goal-by-error" role="alert">
-          {DATE_HINT}
+          {`Write the date like ${exampleDay()}.`}
         </p>
       )}
       <button className="app-button" disabled={save.isPending} type="submit">
