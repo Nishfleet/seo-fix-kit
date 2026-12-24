@@ -281,7 +281,7 @@ const foldedOperationHtml = (operation, origin, common) => {
     rest ? `<p>${prose(rest)}</p>` : ""
   }${rows ? `<h4>Parameters</h4>${paramsTable(rows)}` : ""}${responsesHtml(operation, common)}${sdkLine(operation)}</details><details class="api-fold api-examples" open><summary>${response ? "Examples" : "Example"}</summary><h4>Request</h4>${requestBlock(operation, request)}${
     response
-      ? `<h4>Response <code>${response.status}</code></h4>${codeBlock(`${operation.summary} response example`, exampleJson(response.example))}`
+      ? `<details class="api-fold api-response"><summary><span>Response <code>${response.status}</code></span></summary>${codeBlock(`${operation.summary} response example`, exampleJson(response.example))}</details>`
       : ""
   }</details></article>`;
 };

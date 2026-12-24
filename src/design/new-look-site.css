@@ -3661,13 +3661,29 @@
 }
 
 :root[data-look="new"] body:has(.site-header) main .side-api li span {
-  color: var(--ink-3);
+  color: var(--ink-2);
   flex: none;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: var(--weight-semibold);
   letter-spacing: 0.02em;
-  width: 4.2em;
+  width: 4.6em;
+}
+
+/* While you scroll, the endpoint list marks the group and endpoint you are reading in colour only. Groups open and
+   close only when you click them, so the sticky list never changes height under the reader. */
+:root[data-look="new"] body:has(.site-header) main .side-api li a[aria-current] {
+  font-weight: inherit;
+}
+
+:root[data-look="new"] body:has(.site-header) main .side-api details[data-current] > summary {
+  background: var(--surface-well);
+  color: var(--accent);
+}
+
+/* API reference code reads at 13px on every screen. */
+:root[data-look="new"] body:has(.site-header) main pre.api-code > code {
+  font-size: 13px;
 }
 
 :root[data-look="new"] body:has(.site-header) main .api-more > summary {
@@ -3723,8 +3739,23 @@
     align-items: start;
     column-gap: 32px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: auto auto 1fr;
+    padding-block: 20px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-op > p {
+    font-size: 15px;
+    line-height: 1.6;
+    margin-bottom: 8px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-op > details.api-more:not([open]) {
+    margin-block: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .api-examples .api-response {
+    margin: 8px 0 0;
   }
 
   :root[data-look="new"] body:has(.site-header) main .api-op > :not(.api-examples) {

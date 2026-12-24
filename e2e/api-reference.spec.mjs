@@ -77,7 +77,8 @@ for (const look of ["", "?look=new"]) {
     const response = look
       ? page.locator("#getAudit details.api-examples")
       : page.locator("#getAudit details.api-fold", { hasText: "Response" });
-    await response.locator("summary").click();
+    await response.locator("> summary").click();
+    if (look) await response.locator("details.api-response > summary").click();
     await expect(response.locator("pre.api-code").last()).toBeVisible();
     const folded = await page.evaluate(() => document.documentElement.scrollHeight);
     const unfolded = await folds.evaluateAll((items) => {
