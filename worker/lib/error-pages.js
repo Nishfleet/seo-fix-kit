@@ -114,6 +114,7 @@ const MAINTENANCE_OPEN_PATHS = new Set([
   "/status/feed.xml",
   "/api/status",
   "/api/health",
+  "/api/health/synthetic",
   "/api/health/cron",
   "/robots.txt"
 ]);

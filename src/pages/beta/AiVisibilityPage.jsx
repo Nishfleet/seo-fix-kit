@@ -3,6 +3,7 @@ import { Fragment, lazy, Suspense, useEffect, useId, useRef, useState } from "re
 import StatusMessage from "../../StatusMessage.jsx";
 import { Badge, LoadError, SkeletonRows } from "../../components/AppStates.jsx";
 import { Icon } from "../../components/Icon.jsx";
+import { SidePanel } from "../../components/SidePanel.jsx";
 import { queryKeys } from "../../lib/queries.js";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import {
@@ -924,6 +925,20 @@ function MoreMenu({ items }) {
 }
 
 function Drawer({ title, onClose, children }) {
+  if (useNewLook())
+    return (
+      <SidePanel bodyClassName="aiv-drawer-body" className="aiv-nl-drawer" focusSelf onClose={onClose} title={title}>
+        {children}
+      </SidePanel>
+    );
+  return (
+    <OldDrawer onClose={onClose} title={title}>
+      {children}
+    </OldDrawer>
+  );
+}
+
+function OldDrawer({ title, onClose, children }) {
   const ref = useRef(null);
   const titleId = useId();
   useEffect(() => {
@@ -1237,7 +1252,8 @@ function Moves({ moves }) {
 function ShareOfVoice({ rows }) {
   const total = mentionTotal(rows);
   return (
-    <>
+    <div className="aiv-local">
+      <h3>Share of voice</h3>
       <TableExport
         filename="ai-share-of-voice"
         label="AI share of voice"
@@ -1275,7 +1291,7 @@ function ShareOfVoice({ rows }) {
           </li>
         ))}
       </ul>
-    </>
+    </div>
   );
 }
 

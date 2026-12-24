@@ -1,0 +1,123 @@
+/* New look: one drawer for problems, clients and AI views. One width (560, full width on a phone), one header
+   (optional step row, a 20/600 title, a plain 32 px close), one hairline under the header, and the same 180 ms
+   slide and scrim fade in and out. The old look keeps the shared rules in app-ledger.css. */
+:root[data-look="new"] .app-shell .side-panel {
+  background: var(--surface-card);
+  border-inline-start: 1px solid var(--line-1);
+  box-shadow: var(--shadow-md);
+}
+
+:root[data-look="new"] .app-shell .side-panel:is(:focus, :focus-visible) {
+  outline: none !important;
+}
+
+:root[data-look="new"] .side-panel-head {
+  align-items: flex-start;
+  border-bottom: 1px solid var(--line-1);
+  padding: 16px 16px 16px 24px;
+}
+
+:root[data-look="new"] .side-panel-titles {
+  min-width: 0;
+}
+
+:root[data-look="new"] .side-panel-head h2 {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+:root[data-look="new"] .side-panel-nav {
+  align-items: center;
+  display: flex;
+  gap: 4px;
+  margin: -2px 0 8px -6px;
+}
+
+:root[data-look="new"] .side-panel-nav .nl-icon-button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+:root[data-look="new"] .side-panel-nav-position {
+  color: var(--ink-3);
+  font-size: 12px;
+  margin-inline-start: 6px;
+}
+
+:root[data-look="new"] .side-panel-close {
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink-2);
+  height: 32px;
+  width: 32px;
+}
+
+:root[data-look="new"] .side-panel-close:hover {
+  background: var(--surface-well);
+  color: var(--ink);
+}
+
+:root[data-look="new"] .side-panel-foot {
+  border-top-color: var(--line-1);
+}
+
+:root[data-look="new"]:not([data-theme="light"]) .app-shell .side-panel {
+  --bg-raised: #1a2638;
+  --surface-card: #1a2638;
+  --surface-well: #141e2d;
+  --surface-field: #141e2d;
+  --line-2: #2a3749;
+  background: #1a2638;
+  border-inline-start: 1px solid #364559;
+  box-shadow: -24px 0 48px -12px rgba(0, 0, 0, 0.6);
+}
+
+@media (max-width: 560px) {
+  :root[data-look="new"] .side-panel-head {
+    padding: 12px 8px 12px 16px;
+  }
+
+  :root[data-look="new"] .app-shell .side-panel,
+  :root[data-look="new"]:not([data-theme="light"]) .app-shell .side-panel {
+    border-inline-start: 0;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-look="new"] .side-panel[open]::backdrop {
+    animation: side-panel-scrim-in 180ms ease-out;
+  }
+
+  :root[data-look="new"] .side-panel[open][data-closing] {
+    animation: side-panel-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  :root[data-look="new"] .side-panel[open][data-closing]::backdrop {
+    animation: side-panel-scrim-out 180ms ease-in forwards;
+  }
+}
+
+@keyframes side-panel-out {
+  to {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+
+@keyframes side-panel-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes side-panel-scrim-out {
+  to {
+    opacity: 0;
+  }
+}

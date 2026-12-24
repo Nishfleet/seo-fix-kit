@@ -5,6 +5,14 @@ export function registerSelfFetch(handler) {
   selfHandler = handler;
 }
 
+/** @description The Worker's own fetch handler as registered by worker/index.js, or null before it loads. The cron's
+ * in-process synthetic probes call it directly, so a probe of a Worker route never leaves the isolate.
+ * @returns {((request: Request, env: any, ctx: any) => Promise<Response> | Response) | null}
+ */
+export function selfFetchHandler() {
+  return selfHandler;
+}
+
 function appHost(env) {
   try {
     return new URL(String(env?.SEOFIXKIT_APP_ORIGIN || "https://seofixkit.com")).hostname;

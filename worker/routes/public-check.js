@@ -13,6 +13,7 @@ import { jsonNoStore } from "../lib/http.js";
 import { newReference } from "../lib/error-pages.js";
 import { logServerError } from "../lib/server-errors.js";
 import { opsTokenValid } from "../lib/reliability.js";
+import { isInProcessProbe } from "../lib/in-process-probe.js";
 import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestNetworkHash } from "../lib/security.js";
 import { quotaRules } from "../lib/quota-rules.js";
 import { freeCheckCapacity, freeCheckCaps } from "../lib/free-check-capacity.js";
@@ -325,7 +326,7 @@ export function teaserFor(env, hostname, teaser) {
 }
 
 export function runPublicCheck(request, env) {
-  const synthetic = opsTokenValid(request, env);
+  const synthetic = opsTokenValid(request, env) || isInProcessProbe(request);
   return runPageCheck(request, env, {
     teaser: teaserReportsOn(env),
     ...(synthetic ? { quotaChecks: async () => [] } : {})

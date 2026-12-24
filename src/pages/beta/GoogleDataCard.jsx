@@ -85,6 +85,16 @@ export function GoogleDataCard({ sites = [] }) {
       {status.isPending && <SkeletonRows rows={1} label="Loading your Google connection" />}
       {status.isError && <LoadError error={status.error} onRetry={() => status.refetch()} />}
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      {disconnect.data?.revokedAtGoogle === false && (
+        <StatusMessage tone="info">
+          Google is disconnected here, but Google didn’t confirm that our access was removed.{" "}
+          {disconnect.data.revokeRetrying ? "We’ll keep asking Google to remove it. " : ""}To remove it now, open{" "}
+          <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">
+            your Google account’s third-party access
+          </a>{" "}
+          and remove SEO Fix Kit.
+        </StatusMessage>
+      )}
       {connection && (
         <>
           <p className="app-card-text">

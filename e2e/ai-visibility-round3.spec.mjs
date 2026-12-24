@@ -215,18 +215,20 @@ test("AI visibility round 4: the missed tab counts what it says and Show all nam
 
 test("AI visibility round 4: drawers keep one card, link their links and fit the phone", async ({
   page,
-  request
+  request,
+  isMobile
 }, testInfo) => {
   await unnamedSite(page, request, testInfo, "aiv-r4-drawers");
   const scores = await openView(page, "Scores and trend");
-  expect(await scores.evaluate((element) => getComputedStyle(element).borderLeftWidth)).toBe("0px");
+  const sharedEdge = isMobile ? "0px" : "1px";
+  expect(await scores.evaluate((element) => getComputedStyle(element).borderLeftWidth)).toBe(sharedEdge);
   await page.goto("/beta/ai-visibility?look=new&view=scores");
   await expect(scores).toBeVisible();
   const edge = await scores.evaluate((element) => {
     const css = getComputedStyle(element);
     return { focused: document.activeElement === element, outline: css.outlineStyle, border: css.borderLeftWidth };
   });
-  expect(edge).toEqual({ focused: true, outline: "none", border: "0px" });
+  expect(edge).toEqual({ focused: true, outline: "none", border: sharedEdge });
   const fills = await scores
     .locator(".aiv-metrics, .aiv-metrics > div")
     .evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backgroundColor));
@@ -325,7 +327,7 @@ test("AI visibility round 5: Competitors keeps each figure whole and says when n
     );
     expect(lines.every((line) => line.range === 1 && line.cell <= (isMobile ? 2 : 1))).toBe(true);
     const spill = await competitors.evaluate((dialog) => {
-      const edge = dialog.querySelector(".aiv-drawer-head button").getBoundingClientRect().right;
+      const edge = dialog.querySelector(".side-panel-head button").getBoundingClientRect().right;
       return [...dialog.querySelectorAll(".aiv-drawer-body *")]
         .filter((node) => node.getBoundingClientRect().right > edge + 1)
         .map((node) => node.className || node.tagName);

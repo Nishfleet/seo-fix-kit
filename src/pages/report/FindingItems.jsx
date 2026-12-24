@@ -7,6 +7,7 @@ import { findingAnchor, formatCount, formatLoadMs } from "../../lib/format.js";
 import { Suspense, lazy } from "react";
 import { newLookOn } from "../../lib/new-look.js";
 import { pagesOf } from "../../lib/crawl-map.js";
+import { evidenceCopy } from "./evidence-copy.js";
 
 const IgnoreIssueControl = lazy(() =>
   import("./IgnoreIssue.jsx").then((module) => ({ default: module.IgnoreIssueControl }))
@@ -60,13 +61,15 @@ const onePath = (finding, affected) =>
 function Evidence({ finding, affected }) {
   const paths = affected.map(pathOfUrl);
   const where = onePath(finding, affected);
+  const { note, lead } = evidenceCopy(finding.evidence, finding.pageUrl ? pathOfUrl(finding.pageUrl) : "", paths);
   return (
     <section className="rnl-evidence" aria-label="What we saw">
       <h4>What we saw</h4>
-      {finding.evidence && <p>{finding.evidence}</p>}
+      {note && <p>{note}</p>}
       {where && !String(finding.evidence || "").includes(where) && <p>{`On ${where}.`}</p>}
       {paths.length > 1 && (
         <>
+          <p>{lead}</p>
           <ul className="rnl-evidence-pages">
             {paths.slice(0, SHOWN_PAGES).map((path) => (
               <li key={path}>{path}</li>

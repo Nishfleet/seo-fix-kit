@@ -66,7 +66,7 @@ import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { registerSelfFetch } from "./lib/self-fetch.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import * as status from "./routes/status.js";
-import { getCronHealth, recordOpsReport } from "./lib/reliability.js";
+import { getCronHealth, getSyntheticHealth, recordOpsReport } from "./lib/reliability.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import { pingIndexingApi } from "./lib/verticals.js";
@@ -1302,6 +1302,7 @@ app.get("/api/edge-check", (c) => {
 });
 app.get("/api/status", route(status.getStatusJson));
 app.all("/api/deep-health", route(getDeepHealth));
+app.get("/api/health/synthetic", route(getSyntheticHealth));
 app.get("/api/health/cron", route(getCronHealth));
 app.post("/api/ops/report", route(recordOpsReport));
 app.post("/api/ops/test-alert", route(admin.sendTestOpsAlert));

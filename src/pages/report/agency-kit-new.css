@@ -143,7 +143,7 @@
 
 :root[data-look="new"] .akit-nl input::placeholder,
 :root[data-look="new"] .akit-nl textarea::placeholder {
-  color: var(--ink-3);
+  color: var(--ink-placeholder);
 }
 
 :root[data-look="new"] .akit-nl .agency-row {
