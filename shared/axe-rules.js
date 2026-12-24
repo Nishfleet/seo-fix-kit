@@ -1,3 +1,6 @@
+/** @typedef {{ id: string; impact: string; help: string; helpUrl?: string; tags: string[]; count: number; targets?: string[] }} AxeViolation */
+/** @typedef {{ evaluate: (fn: any, arg?: any) => Promise<any> }} EvaluatingPage */
+
 export const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 
 export const AXE_COVERED_ELSEWHERE = new Set([
@@ -19,47 +22,60 @@ export const AXE_COVERED_ELSEWHERE = new Set([
 
 export const AXE_MAX_PAGES = 50;
 const AXE_TIMEOUT_MS = 8000;
+/** @type {Record<string, number>} */
 const IMPACT_RANK = { critical: 0, serious: 1, moderate: 2, minor: 3 };
 
+/** @description The WCAG success criteria an axe rule's tags name, such as 1.4.3, without repeats.
+ * @param {string[]} [tags]
+ */
 export function wcagCriteria(tags = []) {
   return [
     ...new Set(
       tags
         .map((tag) => /^wcag(\d)(\d)(\d+)$/.exec(tag))
-        .filter(Boolean)
+        .filter((match) => match !== null)
         .map((match) => `${match[1]}.${match[2]}.${match[3]}`)
     )
   ];
 }
 
+/** @description The WCAG level an axe rule's tags put it at: A, AA, or empty for best practice.
+ * @param {string[]} [tags]
+ */
 export function wcagLevel(tags = []) {
   if (tags.some((tag) => /^wcag2(?:1|2)?a$/.test(tag))) return "A";
   if (tags.some((tag) => /^wcag2(?:1|2)?aa$/.test(tag))) return "AA";
   return "";
 }
 
+/** @description Runs axe in the page for our tags, skipping the rules other checks cover, and returns its violations, or null when axe is missing, fails or takes over 8 seconds.
+ * @param {EvaluatingPage} page
+ * @param {string | null | undefined} source the axe script to load into the page
+ * @returns {Promise<AxeViolation[] | null>}
+ */
 export async function runAxe(page, source) {
   if (!source) return null;
   const run = async () => {
     await page.evaluate(source);
     return page.evaluate(
+      /** @param {{ tags: string[]; skip: string[] }} options */
       async ({ tags, skip }) => {
         const axe = /** @type {any} */ (globalThis).axe;
         if (!axe) return null;
         const rules = Object.fromEntries(skip.map((id) => [id, { enabled: false }]));
-        const result = await axe.run(globalThis.document, {
+        const result = await axe.run(/** @type {any} */ (globalThis).document, {
           runOnly: { type: "tag", values: tags },
           rules,
           resultTypes: ["violations"]
         });
-        return result.violations.map((violation) => ({
+        return result.violations.map((/** @type {any} */ violation) => ({
           id: violation.id,
           impact: violation.impact || "minor",
           help: violation.help,
           helpUrl: violation.helpUrl,
           tags: violation.tags,
           count: violation.nodes.length,
-          targets: violation.nodes.slice(0, 3).map((node) =>
+          targets: violation.nodes.slice(0, 3).map((/** @type {any} */ node) =>
             []
               .concat(node.target || [])
               .join(" ")
@@ -70,13 +86,16 @@ export async function runAxe(page, source) {
       { tags: AXE_TAGS, skip: [...AXE_COVERED_ELSEWHERE] }
     );
   };
-  let timer;
+  /** @type {number | null} */
+  let timer = null;
   try {
     return await Promise.race([
       run(),
-      new Promise((resolve) => {
-        timer = setTimeout(() => resolve(null), AXE_TIMEOUT_MS);
-      })
+      /** @type {Promise<null>} */ (
+        new Promise((resolve) => {
+          timer = setTimeout(() => resolve(null), AXE_TIMEOUT_MS);
+        })
+      )
     ]);
   } catch {
     return null;
@@ -85,6 +104,7 @@ export async function runAxe(page, source) {
   }
 }
 
+/** @param {string} [url] */
 const pathOf = (url = "") => {
   try {
     const parsed = new URL(url);
@@ -94,7 +114,11 @@ const pathOf = (url = "") => {
   }
 };
 
+/** @description One finding per axe rule that failed on any checked page, worst impact first, with the pages and elements it hit.
+ * @param {{ pages?: { url?: string; rendered?: { axe?: AxeViolation[] | null } }[] }} [input]
+ */
 export function axeFindings({ pages = [] } = {}) {
+  /** @type {Map<string, AxeViolation & { pages: { url?: string; target: string }[] }>} */
   const byRule = new Map();
   let checked = 0;
   for (const page of pages) {
