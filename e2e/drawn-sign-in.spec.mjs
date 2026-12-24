@@ -18,7 +18,7 @@ test("the app takes over the drawn form without a blank frame, keeping what was 
   });
   await page.addInitScript(() => {
     window.__frames = [];
-    new MutationObserver(() => {
+    new window.MutationObserver(() => {
       const root = document.getElementById("root");
       if (root) window.__frames.push(root.querySelector("h1")?.textContent || "");
     }).observe(document, { childList: true, subtree: true });
