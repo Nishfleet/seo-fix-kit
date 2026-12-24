@@ -18,6 +18,7 @@ import {
 } from "./lib/route-kit.js";
 import { register as registerPlatform, siteFeatures } from "./routers/platform.js";
 import { WEBHOOK_PATHS, register as registerWebhooks } from "./routers/webhooks.js";
+import { register as registerReportsRank } from "./routers/reports-rank.js";
 import { register as registerAdmin } from "./routers/admin.js";
 import { register as registerMcp, registerAgentDesk } from "./routers/mcp.js";
 import { register as registerPostPublish } from "./routers/post-publish.js";
@@ -112,8 +113,6 @@ const analyzeReportLogs = lazy(load_log_analysis, "analyzeReportLogs");
 const load_competitor_playbook = () => import("./routes/competitor-playbook.js");
 const apiGetCompetitorPlaybook = lazy(load_competitor_playbook, "apiGetCompetitorPlaybook");
 const apiUploadCompetitorPlaybook = lazy(load_competitor_playbook, "apiUploadCompetitorPlaybook");
-const getCompetitorPlaybook = lazy(load_competitor_playbook, "getCompetitorPlaybook");
-const uploadCompetitorPlaybook = lazy(load_competitor_playbook, "uploadCompetitorPlaybook");
 const load_content_score = () => import("./routes/content-score.js");
 const apiCreateContentBrief = lazy(load_content_score, "apiCreateContentBrief");
 const apiDraftCheck = lazy(load_content_score, "apiDraftCheck");
@@ -134,26 +133,19 @@ const apiPostStacks = lazy(load_post_stack, "apiPostStacks");
 const reportPostStacks = lazy(load_post_stack, "reportPostStacks");
 const load_rank_devices = () => import("./routes/rank-devices.js");
 const apiRankDevices = lazy(load_rank_devices, "apiRankDevices");
-const reportRankDevices = lazy(load_rank_devices, "reportRankDevices");
 const load_rank_keywords = () => import("./routes/rank-keywords.js");
 const apiRankKeywords = lazy(load_rank_keywords, "apiRankKeywords");
-const reportRankKeywords = lazy(load_rank_keywords, "reportRankKeywords");
 const load_content_inventory = () => import("./routes/content-inventory.js");
 const apiContentInventory = lazy(load_content_inventory, "apiContentInventory");
 const reportContentInventory = lazy(load_content_inventory, "reportContentInventory");
 const load_rank_import = () => import("./routes/rank-import.js");
 const apiRankImport = lazy(load_rank_import, "apiRankImport");
-const postReportRankImport = lazy(load_rank_import, "postReportRankImport");
 const load_fan_out = () => import("./routes/fan-out.js");
 const getReportFanOut = lazy(load_fan_out, "getReportFanOut");
 const runReportFanOut = lazy(load_fan_out, "runReportFanOut");
 const load_report_translation = () => import("./routes/report-translation.js");
 const getReportTranslation = lazy(load_report_translation, "getReportTranslation");
 const runReportTranslation = lazy(load_report_translation, "runReportTranslation");
-const load_ad_copy = () => import("./routes/ad-copy.js");
-const runReportAdCopy = lazy(load_ad_copy, "runReportAdCopy");
-const runReportAdDraft = lazy(load_ad_copy, "runReportAdDraft");
-const runReportAdsChanges = lazy(load_ad_copy, "runReportAdsChanges");
 const load_ui_translation = () => import("./routes/ui-translation.js");
 const getUiTranslation = lazy(load_ui_translation, "getUiTranslation");
 const listUiLanguages = lazy(load_ui_translation, "listUiLanguages");
@@ -352,10 +344,6 @@ const comments = {
 };
 const load_tours = () => import("./routes/tours.js");
 const tours = { listTours: lazy(load_tours, "listTours"), markTourSeen: lazy(load_tours, "markTourSeen") };
-const load_agency_onboarding = () => import("./routes/agency-onboarding.js");
-const onboarding = {
-  getPeerBenchmark: lazy(load_agency_onboarding, "getPeerBenchmark")
-};
 const load_mcp_oauth = () => import("./routes/mcp-oauth.js");
 const mcpOAuth = {
   pendingAuthorize: lazy(load_mcp_oauth, "pendingAuthorize")
@@ -498,10 +486,6 @@ const siteSettings = {
   apiGetSiteSettings: lazy(load_site_settings, "apiGetSiteSettings"),
   apiUpdateSiteSettings: lazy(load_site_settings, "apiUpdateSiteSettings")
 };
-const load_callrail = () => import("./routes/callrail.js");
-const callrail = {
-  reportCallRail: lazy(load_callrail, "reportCallRail")
-};
 const load_integrations = () => import("./routes/integrations.js");
 const integrations = {
   listTrackerPushes: lazy(load_integrations, "listTrackerPushes"),
@@ -520,9 +504,7 @@ const deployHooks = {
 };
 const load_link_opportunities = () => import("./routes/link-opportunities.js");
 const linkOpportunities = {
-  getReportLinkOpportunities: lazy(load_link_opportunities, "getReportLinkOpportunities"),
   saveReportOutreach: lazy(load_link_opportunities, "saveReportOutreach"),
-  reportLinkOutreach: lazy(load_link_opportunities, "reportLinkOutreach"),
   apiGetLinkOpportunities: lazy(load_link_opportunities, "apiGetLinkOpportunities"),
   apiSaveOutreach: lazy(load_link_opportunities, "apiSaveOutreach")
 };
@@ -552,12 +534,8 @@ const gbpPosts = {
 const load_gbp_edits = () => import("./routes/gbp-edits.js");
 const gbpEdits = {
   getReportGbpEdits: lazy(load_gbp_edits, "getReportGbpEdits"),
-  searchReportGbpCategories: lazy(load_gbp_edits, "searchReportGbpCategories"),
-  getReportGbpAttributes: lazy(load_gbp_edits, "getReportGbpAttributes"),
-  getReportGbpLinks: lazy(load_gbp_edits, "getReportGbpLinks"),
   previewReportGbpEdit: lazy(load_gbp_edits, "previewReportGbpEdit"),
   applyReportGbpEdit: lazy(load_gbp_edits, "applyReportGbpEdit"),
-  resolveReportGoogleUpdate: lazy(load_gbp_edits, "resolveReportGoogleUpdate"),
   undoReportGbpEdit: lazy(load_gbp_edits, "undoReportGbpEdit")
 };
 const load_review_replies = () => import("./routes/review-replies.js");
@@ -605,33 +583,22 @@ const reviewSources = {
 };
 const load_keyword_trends = () => import("./routes/keyword-trends.js");
 const keywordTrends = {
-  getReportKeywordTrends: lazy(load_keyword_trends, "getReportKeywordTrends"),
   apiGetKeywordTrends: lazy(load_keyword_trends, "apiGetKeywordTrends")
 };
 const load_serp_insights = () => import("./routes/serp-insights.js");
 const serpInsights = {
-  getReportSerpInsights: lazy(load_serp_insights, "getReportSerpInsights"),
-  saveReportSerpSettings: lazy(load_serp_insights, "saveReportSerpSettings"),
   apiGetSerpInsights: lazy(load_serp_insights, "apiGetSerpInsights"),
   apiSaveSerpSettings: lazy(load_serp_insights, "apiSaveSerpSettings"),
   apiGetTagRules: lazy(load_serp_insights, "apiGetTagRules")
 };
 const load_rank_depth = () => import("./routes/rank-depth.js");
 const rankDepth = {
-  getReportRankDepth: lazy(load_rank_depth, "getReportRankDepth"),
-  saveReportRankDepth: lazy(load_rank_depth, "saveReportRankDepth"),
   apiGetRankDepth: lazy(load_rank_depth, "apiGetRankDepth"),
   apiSaveRankDepth: lazy(load_rank_depth, "apiSaveRankDepth")
 };
 const load_research = () => import("./routes/research.js");
 const research = {
   getResearchStatus: lazy(load_research, "getResearchStatus"),
-  postKeywordResearch: lazy(load_research, "postKeywordResearch"),
-  postKeywordGap: lazy(load_research, "postKeywordGap"),
-  postKeywordMetrics: lazy(load_research, "postKeywordMetrics"),
-  postSerpResults: lazy(load_research, "postSerpResults"),
-  postCompetitorAds: lazy(load_research, "postCompetitorAds"),
-  postBacklinkDepth: lazy(load_research, "postBacklinkDepth"),
   apiKeywordResearch: lazy(load_research, "apiKeywordResearch"),
   apiBacklinkDepth: lazy(load_research, "apiBacklinkDepth"),
   apiKeywordGap: lazy(load_research, "apiKeywordGap"),
@@ -1192,8 +1159,7 @@ app.get("/api/reports/:id/real-visitors", route(realVisitors.getRealVisitors));
 app.post("/api/rum", route(realVisitors.ingestRealVisitor));
 app.options("/api/rum", realVisitors.rumPreflight);
 app.get("/rum.js", realVisitors.rumScript);
-app.get("/api/reports/:id/competitor-playbook", route(getCompetitorPlaybook));
-app.post("/api/reports/:id/competitor-playbook", route(uploadCompetitorPlaybook));
+registerReportsRank(app);
 app.post("/api/reports/:id/indexing-ping", route(pingIndexingApi));
 app.get("/api/reports/:id/content-score", route(getContentScores));
 app.post("/api/reports/:id/content-score", route(scoreContent));
@@ -1210,62 +1176,12 @@ app.delete("/api/reports/:id/content-briefs/:briefId/share", route(contentBriefs
 app.get("/api/reports/:id/content-ai-visibility", route(editorAiVisibility.getEditorAiVisibility));
 app.post("/api/reports/:id/migration", route(buildSiteMigration));
 app.post("/api/reports/:id/migration/shopify", route(pushShopifyRedirects));
-app.get("/api/reports/:id/link-opportunities", route(linkOpportunities.getReportLinkOpportunities));
 app.get("/api/reports/:id/data-assets", route(dataAssets.getReportDataAssets));
 app.put("/api/reports/:id/outreach", route(linkOpportunities.saveReportOutreach));
 app.post("/api/reports/:id/outreach/send", route(outreachMail.sendReportOutreach));
 app.get("/api/reports/:id/outreach/messages", route(outreachMail.getReportOutreachMessages));
-app.get("/api/reports/:id/reviews", route(reviewReplies.getReportReviews));
-app.get("/api/reports/:id/review-requests", route(reviewRequests.getReportReviewRequests));
-app.get("/api/reports/:id/local-baseline", route(localBaseline.get));
-app.post("/api/reports/:id/local-baseline", route(localBaseline.save));
-app.get("/api/reports/:id/amazon-search", route(amazonSearch.get));
-app.put("/api/reports/:id/amazon-search", route(amazonSearch.save));
-app.post("/api/reports/:id/amazon-search/check", route(amazonSearch.check));
-app.post("/api/reports/:id/review-requests", route(reviewRequests.sendReportReviewRequests));
-app.post("/api/reports/:id/review-requests/cancel", route(reviewRequests.cancelReportReviewRequests));
-app.post("/api/reports/:id/review-drafts", route(reviewReplies.draftReportReviewReplies));
-app.get("/api/reports/:id/review-themes", route(reviewReplies.getReportReviewThemes));
-app.post("/api/reports/:id/review-themes", route(reviewReplies.runReportReviewThemes));
-app.put("/api/reports/:id/reviews/:reviewId/reply", route(reviewReplies.postReportReviewReply));
-app.get("/api/reports/:id/review-watch", route(reviewReplies.getReportReviewWatch));
-app.get("/api/reports/:id/review-sources", route(reviewSources.getReportReviewSources));
-app.put("/api/reports/:id/review-sources", route(reviewSources.putReportReviewSource));
-app.post("/api/reports/:id/review-sources/reply", route(reviewSources.replyReportSourceReview));
-app.delete("/api/reports/:id/review-sources/:source", route(reviewSources.deleteReportReviewSource));
-app.put("/api/reports/:id/review-watch", route(reviewReplies.putReportReviewWatch));
-app.delete("/api/reports/:id/review-watch/replies/:reviewId", route(reviewReplies.undoReportAutoReply));
-app.get("/api/reports/:id/gbp-posts", route(gbpPosts.getReportGbpPosts));
-app.post("/api/reports/:id/gbp-posts", route(gbpPosts.createReportGbpPost));
-app.delete("/api/reports/:id/gbp-posts/:postId", route(gbpPosts.cancelReportGbpPost));
-app.get("/api/reports/:id/gbp-edits", route(gbpEdits.getReportGbpEdits));
-app.get("/api/reports/:id/gbp-edits/categories", route(gbpEdits.searchReportGbpCategories));
-app.get("/api/reports/:id/gbp-edits/attributes", route(gbpEdits.getReportGbpAttributes));
-app.get("/api/reports/:id/gbp-edits/links", route(gbpEdits.getReportGbpLinks));
-app.post("/api/reports/:id/gbp-edits/preview", route(gbpEdits.previewReportGbpEdit));
-app.post("/api/reports/:id/gbp-edits/apply", route(gbpEdits.applyReportGbpEdit));
-app.post("/api/reports/:id/gbp-edits/google-updates", route(gbpEdits.resolveReportGoogleUpdate));
-app.post("/api/reports/:id/gbp-edits/:editId/undo", route(gbpEdits.undoReportGbpEdit));
-app.get("/api/reports/:id/serp-insights", route(serpInsights.getReportSerpInsights));
-app.get("/api/reports/:id/rank-devices", route(reportRankDevices));
-app.put("/api/reports/:id/rank-devices", route(reportRankDevices));
-app.get("/api/reports/:id/rank-keywords", route(reportRankKeywords));
-app.put("/api/reports/:id/rank-keywords", route(reportRankKeywords));
 app.get("/api/reports/:id/content-inventory", route(reportContentInventory));
-app.get("/api/reports/:id/keyword-trends", route(keywordTrends.getReportKeywordTrends));
-app.put("/api/reports/:id/serp-insights", route(serpInsights.saveReportSerpSettings));
-app.get("/api/reports/:id/rank-depth", route(rankDepth.getReportRankDepth));
-app.put("/api/reports/:id/rank-depth", route(rankDepth.saveReportRankDepth));
 app.get("/api/reports/:id/research", route(research.getResearchStatus));
-app.post("/api/reports/:id/keyword-research", route(research.postKeywordResearch));
-app.post("/api/reports/:id/keyword-gap", route(research.postKeywordGap));
-app.post("/api/reports/:id/keyword-metrics", route(research.postKeywordMetrics));
-app.post("/api/reports/:id/serp-results", route(research.postSerpResults));
-app.post("/api/reports/:id/competitor-ads", route(research.postCompetitorAds));
-app.post("/api/reports/:id/backlink-depth", route(research.postBacklinkDepth));
-app.post("/api/reports/:id/rank-history", route(postReportRankImport));
-app.get("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
-app.post("/api/reports/:id/link-outreach/:action", route(linkOpportunities.reportLinkOutreach));
 app.get("/api/reports/:id/post-stacks", route(reportPostStacks));
 app.post("/api/reports/:id/post-stacks", route(reportPostStacks));
 app.post("/api/reports/:id/post-stacks/check", route(reportPostStacks));
@@ -1281,9 +1197,6 @@ app.post(
   "/api/reports/:id/translations/:language",
   route((request, env) => runReportTranslation(request, env))
 );
-app.post("/api/reports/:id/ad-copy", route(runReportAdCopy));
-app.post("/api/reports/:id/ads-changes", route(runReportAdsChanges));
-app.post("/api/reports/:id/ad-drafts", route(runReportAdDraft));
 app.post(
   "/api/reports/:id/fan-out",
   route((request, env) => runReportFanOut(request, env))
@@ -1501,7 +1414,6 @@ app.post("/api/reports/:id/tracker-push", paramRoute(integrations.pushToTracker)
 app.post("/api/reports/:id/feed", paramRoute(integrations.createReportFeed));
 app.delete("/api/reports/:id/feed", paramRoute(integrations.revokeReportFeed));
 app.get("/api/feeds/:token/:view", paramRoute(integrations.serveReportFeed));
-app.get("/api/reports/:id/callrail", paramRoute(callrail.reportCallRail));
 app.get("/api/reports/:id/clarity", paramRoute(clarity.getReportClarity));
 app.post("/api/reports/:id/clarity", paramRoute(clarity.connectReportClarity));
 app.post("/api/reports/:id/clarity/sync", paramRoute(clarity.syncReportClarity));
@@ -1522,7 +1434,6 @@ app.post("/api/reports/:id/cms-fixes/:applicationId/verify", paramRoute(cmsFixes
 app.get("/v1/audits/:id/cms-fixes", paramRoute(cmsFixes.getCmsFixes));
 app.post("/v1/audits/:id/cms-fixes/preview", paramRoute(cmsFixes.previewCmsFixes));
 app.post("/v1/audits/:id/cms-fixes/apply", paramRoute(cmsFixes.applyCmsFixes));
-app.get("/api/reports/:id/power-links", paramRoute(getPowerLinks));
 app.get("/v1/audits/:id/power-links", paramRoute(getPowerLinks));
 app.get("/v1/redirects/trace", route(redirectRoutes.apiTraceRedirect));
 app.get("/v1/audits/:id/redirects", paramRoute(redirectRoutes.apiListRedirects));
@@ -1601,7 +1512,6 @@ app.get("/api/reports/:id/client-summary", badgeRoute(agency.getClientSummary));
 app.post("/api/reports/:id/client-summary", badgeRoute(agency.runClientSummary));
 app.put("/api/reports/:id/client-summary", badgeRoute(agency.updateClientSummary));
 app.post("/api/reports/:id/send-to-clients", badgeRoute(agency.sendReportToClientsNow));
-app.get("/api/reports/:id/peer-benchmark", badgeRoute(onboarding.getPeerBenchmark));
 
 app.get("/fixture/rendered-page", async (c) =>
   textResponse(await renderedFixture(originOf(c)), "text/html; charset=utf-8", { "x-robots-tag": "noindex, nofollow" })
