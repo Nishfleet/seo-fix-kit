@@ -150,7 +150,7 @@ test("AI visibility: the status key shows at every width and each state has its 
     await atWidth(page, width);
     await expect(key).toBeVisible();
     await expect(key).toContainText("Named in every answer");
-    await expect(key).toContainText("No answer");
+    await expect(key).toContainText("Not checked");
     const marks = await key.locator(".aiv-dot").evaluateAll((dots) =>
       dots.map((dot) => {
         const css = getComputedStyle(dot);

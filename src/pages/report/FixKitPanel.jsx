@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useId } from "react";
 import { queryKeys } from "../../lib/queries.js";
 import { fixKitDownloadUrl, loadFixKit } from "../../lib/requests.js";
 import { DownloadLink } from "../../components/DownloadLink.jsx";
@@ -63,6 +63,27 @@ export function FixKitDownload({ reportId }) {
       <DownloadLink className="app-button" href={fixKitDownloadUrl(reportId)}>
         Download fix files (.zip)
       </DownloadLink>
+      <Suspense fallback={null}>
+        <GitHubPullRequest reportId={reportId} />
+        <GitLabMergeRequest reportId={reportId} />
+      </Suspense>
+    </section>
+  );
+}
+
+/** @param {{ reportId: string }} props */
+export function FixKitCodeHosts({ reportId }) {
+  const { data } = useFixKit(reportId);
+  const headingId = useId();
+  if (!data?.unlocked || !data.manifest) return null;
+  return (
+    <section className="fix-kit-code-hosts" aria-labelledby={headingId}>
+      <div className="section-heading">
+        <div>
+          <h2 id={headingId}>Get the fixes as a pull request</h2>
+          <p>Connect GitHub or GitLab, pick the repository, and every code fix arrives as one pull request.</p>
+        </div>
+      </div>
       <Suspense fallback={null}>
         <GitHubPullRequest reportId={reportId} />
         <GitLabMergeRequest reportId={reportId} />

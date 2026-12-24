@@ -195,3 +195,16 @@ test("AI visibility: a check that asked each question once says so and offers th
   const drawer = page.getByRole("dialog", { name: "Questions and settings" });
   await expect(drawer.getByLabel("Times to ask each question per check")).toBeVisible();
 });
+
+test("AI visibility: settings show what the questions cost from the data allowance before saving", async ({
+  page,
+  request
+}, testInfo) => {
+  await unnamedSite(page, request, testInfo, "aiv-allowance-line");
+  await page.getByRole("button", { name: "Add questions" }).click();
+  const settings = page.getByRole("dialog", { name: "Questions and settings" });
+  await settings.getByLabel(/Questions to ask/).fill("best trail running shoes\ntop trail shoes for beginners");
+  const line = settings.getByTestId("allowance-line");
+  await expect(line).toContainText(/These settings ask about \d+ answers a check, about \$\d+\.\d\d a month/);
+  await expect(line).toContainText(/monthly allowance, which covers about \d+ sites? set up like this/);
+});

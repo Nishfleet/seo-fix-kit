@@ -866,13 +866,15 @@
 }
 
 @media (hover: hover) {
-  :root[data-look="new"] .app-shell .app-button:hover:not(:disabled) {
+  :root[data-look="new"] .app-shell .app-button:hover:not(:disabled, [aria-disabled="true"]) {
     background: var(--accent-hover);
     filter: none;
   }
 }
 
-:root[data-look="new"] .app-shell :is(button, .app-button, .app-button-secondary):disabled {
+:root[data-look="new"]
+  .app-shell
+  :is(button, .app-button, .app-button-secondary):is(:disabled, [aria-disabled="true"]) {
   filter: none;
   opacity: 0.5;
 }
