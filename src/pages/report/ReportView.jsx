@@ -1048,6 +1048,7 @@ export function ReportView({
               llmsTxt: Boolean(report.llmsTxt?.ok),
               origin: report.origin || ""
             }}
+            onRerun={onRerun ? () => onRerun() : undefined}
             reportId={report.id}
           />
         </Suspense>

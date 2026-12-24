@@ -57,17 +57,6 @@ function returnMessage() {
   return null;
 }
 
-/** @returns {boolean} whether the report's own "Check again" rerun started */
-function startReportRerun() {
-  if (typeof document === "undefined") return false;
-  const button = [...document.querySelectorAll(".report-header-actions button")].find(
-    (item) => item.textContent?.trim() === "Check again"
-  );
-  if (!(button instanceof HTMLButtonElement) || button.disabled) return false;
-  button.click();
-  return true;
-}
-
 const RERUN_WAITING = {
   queued: "waiting to start.",
   running: "running now."
@@ -377,12 +366,8 @@ function Preview({ reportId, connection, preview, onApplied, onLeftChanged }) {
   );
 }
 
-function Application({ reportId, application, onChange }) {
+function Application({ reportId, application, onChange, onRerun }) {
   const [error, setError] = useState("");
-  const rerunAgain = () => {
-    setError("");
-    if (!startReportRerun()) setError("Open the report menu and choose Check again.");
-  };
   const rerunStatus = application.rerun?.status || "";
   const rerunFailed =
     Boolean(application.rerun) &&
@@ -414,9 +399,18 @@ function Application({ reportId, application, onChange }) {
           <p className="cms-note" role="status">
             The re-audit didn&rsquo;t finish, so it can&rsquo;t confirm these fixes yet.
           </p>
-          <button className="app-button-secondary" onClick={rerunAgain} type="button">
-            Run the check again
-          </button>
+          {onRerun && (
+            <button
+              className="app-button-secondary"
+              onClick={() => {
+                setError("");
+                onRerun();
+              }}
+              type="button"
+            >
+              Run the check again
+            </button>
+          )}
         </div>
       )}
       {application.rerun && !rerunFailed && (
@@ -487,7 +481,9 @@ function Application({ reportId, application, onChange }) {
   );
 }
 
-export default function CmsFixPanel({ reportId, agentFiles }) {
+/** @param {{ reportId: string, agentFiles: object, onRerun?: () => void }} props onRerun starts the report's own
+ * rerun, the same as its Check again button */
+export default function CmsFixPanel({ reportId, agentFiles, onRerun }) {
   const queryClient = useQueryClient();
   const [notice] = useState(returnMessage);
   const [preview, setPreview] = useState(null);
@@ -621,7 +617,13 @@ export default function CmsFixPanel({ reportId, agentFiles }) {
       {data.applications?.length > 0 && (
         <ul className="cms-applications">
           {data.applications.map((application) => (
-            <Application application={application} key={application.id} onChange={refresh} reportId={reportId} />
+            <Application
+              application={application}
+              key={application.id}
+              onChange={refresh}
+              onRerun={onRerun}
+              reportId={reportId}
+            />
           ))}
         </ul>
       )}
