@@ -166,8 +166,9 @@ days.
 A FAILING line in the digest's AI engines section, or the provider in
 "Upstream providers not green". See "AI model retirements" below: set the
 new model in `AI_VISIBILITY_{OPENAI,ANTHROPIC,PERPLEXITY,GEMINI}_MODEL`, no
-deploy needed. Report and app translation and ad copy use
-`AI_VISIBILITY_ANTHROPIC_MODEL` too.
+deploy needed. Report translation and ad copy use
+`AI_VISIBILITY_ANTHROPIC_MODEL` too; app translation uses
+`AI_TRANSLATION_MODEL` (default `claude-sonnet-5-6`).
 
 ### Leaked secret
 
@@ -484,9 +485,8 @@ ceiling, the call is never sent: it throws `AiBudgetError`, the route answers
 stops for the run, and one email and push go out that day with the biggest
 features. If the counter can't be read, calls are refused (fail closed). A
 direct `fetch` to an AI provider host that skips the meter is refused by
-`installAiFetchGuard` (`worker/lib/ai-spend-guard.js`). The app translation
-backfill may use at most 30% of the day (`AI_TRANSLATION_DAILY_USD` overrides
-it). The digest shows yesterday's AI cost and browser minutes. Set by hand
+`installAiFetchGuard` (`worker/lib/ai-spend-guard.js`). App translation
+may use at most $2 a day (`AI_TRANSLATION_DAILY_USD` overrides it). The digest shows yesterday's AI cost and browser minutes. Set by hand
 too: Cloudflare budget alerts (Billing, Budget alerts) and a hard monthly cap
 in each AI provider console. The Workers spend limit does not cover Browser
 Rendering or AI.

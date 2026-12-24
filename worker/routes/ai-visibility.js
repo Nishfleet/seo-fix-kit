@@ -14,8 +14,10 @@ import {
   unknownEngines
 } from "../../shared/ai-visibility.js";
 import { keepSavedTags, tagPrompts } from "../../shared/ai-prompt-tags.js";
+import { MONTHLY_DATA_BUDGET_USD } from "../../shared/spend-budget.js";
 import {
   DEPTH_LIMITS,
+  RUN_ANSWER_CAP,
   chatgptVerdicts,
   dailyTopFor,
   dailyTopLimit,
@@ -268,6 +270,8 @@ export async function getAiVisibility(request, env) {
     ready: on.length > 0,
     demandOn: researchOn(env),
     judge: Boolean(judgeEngine(env)),
+    allowanceUsd: Number.isFinite(MONTHLY_DATA_BUDGET_USD[tier]) ? MONTHLY_DATA_BUDGET_USD[tier] : null,
+    runCap: RUN_ANSWER_CAP[tier] || null,
     costPerSite: estimateMonthlyCost({
       prompts: AI_VISIBILITY_LIMITS.defaultPrompts,
       providers: on,
