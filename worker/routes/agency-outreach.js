@@ -28,8 +28,15 @@ function outreachView(row) {
   };
 }
 
+/** @description A day picked on the form is stored at noon UTC so it shows as that day; today, before noon, is stored as now. */
 function sentAtFrom(value, now) {
   if (!value) return now;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) {
+    const noon = Date.parse(`${value}T12:00:00.000Z`);
+    if (!Number.isFinite(noon)) return "";
+    if (String(value) === now.slice(0, 10) && noon > Date.parse(now)) return now;
+    value = new Date(noon).toISOString();
+  }
   const time = Date.parse(String(value));
   if (!Number.isFinite(time) || time > Date.parse(now) + 60_000) return "";
   return new Date(time).toISOString();

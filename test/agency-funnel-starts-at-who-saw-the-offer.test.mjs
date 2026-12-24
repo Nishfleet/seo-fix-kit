@@ -113,3 +113,30 @@ test("only admins can read or log agency outreach", async () => {
   );
   assert.ok([401, 403].includes(response.status));
 });
+
+test("a message logged with today's date is accepted at any hour, and a later day is refused", async () => {
+  const db = createTestD1();
+  const today = new Date().toISOString().slice(0, 10);
+  const logged = await call(db, "POST", "/admin/agency-outreach", {
+    agencySite: "today.example",
+    channel: "email",
+    sentAt: today
+  });
+  assert.equal(logged.status, 200);
+  assert.equal(logged.body.outreach.sentAt.slice(0, 10), today);
+  assert.ok(Date.parse(logged.body.outreach.sentAt) <= Date.now());
+  const yesterday = new Date(Date.now() - DAY).toISOString().slice(0, 10);
+  const back = await call(db, "POST", "/admin/agency-outreach", {
+    agencySite: "back.example",
+    channel: "form",
+    sentAt: yesterday
+  });
+  assert.equal(back.body.outreach.sentAt, `${yesterday}T12:00:00.000Z`);
+  const tomorrow = new Date(Date.now() + DAY).toISOString().slice(0, 10);
+  const ahead = await call(db, "POST", "/admin/agency-outreach", {
+    agencySite: "ahead.example",
+    channel: "form",
+    sentAt: tomorrow
+  });
+  assert.equal(ahead.status, 400);
+});

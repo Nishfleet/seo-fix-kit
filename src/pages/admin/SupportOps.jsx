@@ -474,7 +474,7 @@ function AgencyOutreach() {
 
   async function logSent(event) {
     event.preventDefault();
-    const sentAt = form.sentOn ? `${form.sentOn}T12:00:00.000Z` : "";
+    const sentAt = form.sentOn;
     const saved = await send(
       "/admin/agency-outreach",
       "POST",
