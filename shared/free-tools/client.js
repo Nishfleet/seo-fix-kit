@@ -178,6 +178,7 @@ function wireTool(root, tool) {
       liveData = await response.json().catch(() => ({ error: "Something went wrong. Try again." }));
       if (!response.ok && !liveData?.error) liveData = { error: "The check didn’t run. Try again." };
       if (response.status > 499) liveData.server = 1;
+      if (response.status === 429) liveData.limited = 1;
     } catch {
       liveData = { error: "We could not reach SEO Fix Kit. Check your connection and try again.", server: 1 };
     }
@@ -195,7 +196,7 @@ function wireTool(root, tool) {
     }
     if (limit.stopped()) liveData = { error: LIVE_CHECK_TOO_SLOW, server: 1 };
     liveFor = values.url;
-    showFieldError(liveData?.server ? "" : liveData?.error || "");
+    showFieldError(liveData?.server || liveData?.limited ? "" : liveData?.error || "");
     busy = false;
     button.removeAttribute("aria-disabled");
     button.innerHTML = label;

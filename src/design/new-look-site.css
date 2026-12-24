@@ -1473,7 +1473,11 @@
   color: #fff;
 }
 
-:root[data-look="new"] body:has(.site-header) main :is(.list-filter, .group-chips):not(.is-wired),
+/* A filter keeps its place before the script wires it up, so nothing below it moves when it appears. */
+:root[data-look="new"] body:has(.site-header) main :is(.list-filter, .group-chips):not(.is-wired) {
+  visibility: hidden;
+}
+
 :root[data-look="new"] body:has(.site-header) main .growth-section.is-off,
 :root[data-look="new"] body:has(.site-header) main [data-filter-item][hidden],
 :root[data-look="new"] body:has(.site-header) main [data-filter-group][hidden] {
@@ -1860,19 +1864,22 @@
   background: var(--square-fine);
 }
 
+/* One name column for every row, as wide as the longest section name, so names read in full and bands line up. */
 :root[data-look="new"] body:has(.site-header) .demo-band-list {
+  column-gap: 12px;
   display: grid;
-  gap: 2px;
+  grid-template-columns: minmax(112px, max-content) minmax(0, 1fr) auto;
   list-style: none;
   margin: 0;
   padding: 0;
+  row-gap: 2px;
 }
 
 :root[data-look="new"] body:has(.site-header) .demo-band-list li {
   align-items: center;
   display: grid;
-  gap: 12px;
-  grid-template-columns: 112px minmax(0, 1fr) auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   min-height: 26px;
 }
 
@@ -1936,8 +1943,8 @@
     font-size: 40px;
   }
 
-  :root[data-look="new"] body:has(.site-header) .demo-band-list li {
-    grid-template-columns: 88px minmax(0, 1fr);
+  :root[data-look="new"] body:has(.site-header) .demo-band-list {
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
   }
 
   :root[data-look="new"] body:has(.site-header) .demo-band-meta {
@@ -2270,6 +2277,11 @@
   color: var(--bad);
   font-size: 14px;
   margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+:root[data-look="new"] body:has(.site-header) main .error-box {
+  overflow-wrap: anywhere;
 }
 
 :root[data-look="new"] body:has(.site-header) main .field[aria-invalid="true"] {
@@ -3378,7 +3390,11 @@
   max-width: 68ch;
 }
 
-/* Anything already on screen when the page loads shows at full strength, not mid-fade. */
+/* What is on screen when the page loads paints at full strength from the HTML, so the largest paint never waits for
+   a script. Only sections below the fold fade in as they scroll into view, once the preview script has marked what
+   was already on screen. */
+:root[data-look="new"] main.hero-light .enter,
+:root[data-look="new"]:not(.nl-ready) main.hero-light > *,
 :root[data-look="new"] main.hero-light > [data-seen] {
   animation: none;
 }
@@ -3559,6 +3575,27 @@
   font-size: 14px;
   min-height: 36px;
   padding: 6px 10px;
+}
+
+/* On a touch screen the API reference's tabs, folds and endpoint filter are tall enough to tap. */
+@media (pointer: coarse) {
+  :root[data-look="new"]
+    body:has(.site-header)
+    main
+    :is(.api-tabs button, .api-fold > summary, .side-api .list-filter input) {
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] .site-skip {
+    align-items: center;
+    display: inline-flex;
+    min-height: 40px;
+  }
+}
+
+/* The skip link moves focus into the page itself; the page needs no ring of its own. */
+:root[data-look="new"] main#main[tabindex="-1"]:focus {
+  outline: none;
 }
 
 :root[data-look="new"] body:has(.site-header) main .side-api details {

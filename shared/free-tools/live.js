@@ -6,6 +6,7 @@ const warn = (text) => ({ level: "warn", text });
 const error = (text) => ({ level: "error", text });
 const info = (text) => ({ level: "info", text });
 const didNotRun = (text) => ({ level: "fail", text });
+const limitReached = (text) => ({ level: "fail", text, retry: false });
 const result = ({
   notes = [],
   preview = null,
@@ -32,12 +33,14 @@ const failed = (data) =>
     notes: [
       data.botWall
         ? { ...warn(data.wallText), href: data.wallHref }
-        : data.server
-          ? didNotRun(data.error)
-          : info("See the note under the address.")
+        : data.limited
+          ? limitReached(data.error)
+          : data.server
+            ? didNotRun(data.error)
+            : info("See the note under the address.")
     ],
     checked: false,
-    unreached: !data.botWall && !data.server
+    unreached: !data.botWall && !data.server && !data.limited
   });
 
 const header = (data, name) => data.headers?.[name] ?? "";

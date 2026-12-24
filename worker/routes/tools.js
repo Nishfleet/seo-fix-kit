@@ -59,7 +59,9 @@ const TOOLS_STYLE = `
       .note-warn .note-tag { background: var(--warning-surface); color: var(--warning); }
       .note-info .note-tag { background: var(--info-surface); color: var(--info); }
       .note-fail .note-tag { background: var(--surface-sunken); color: var(--ink); }
-      .note-fail [data-tool-retry] { margin-top: 8px; }
+      .note-fail { flex-wrap: wrap; }
+      .note-fail .note-text { flex: 1 1 12ch; min-width: 0; }
+      .note-fail [data-tool-retry] { align-self: flex-start; flex: none; }
       .tool-ok { color: var(--ink-soft); font-size: 14px; margin: 0; }
       .tool-ok span { color: var(--accent-strong); font-weight: 700; }
       .tool-preview { margin: 0 0 16px; }

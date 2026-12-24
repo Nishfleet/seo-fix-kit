@@ -303,6 +303,18 @@ test("the client turns any failed response into a title, message, next step and 
   assert.equal(checkFailure({}, 500).title, "The check failed on our side");
 });
 
+test("a used-up free check limit reads as a limit, not as a wrong address", () => {
+  const limited = checkFailure(
+    { error: "You have used your free checks for today.", resetAt: "2026-12-25T00:00:00Z" },
+    429
+  );
+  assert.equal(limited.code, "RATE_LIMITED");
+  assert.equal(limited.title, "You've reached the limit for free checks");
+  assert.equal(limited.message, "You have used your free checks for today.");
+  assert.equal(limited.retryable, false);
+  assert.equal(checkFailure({ error: "Enter a valid public website URL." }, 400).code, "INVALID");
+});
+
 test("a server error with no written failure shows the plain couldn't-run message, never the server's own text", () => {
   for (const payload of [
     { error: "Internal error" },

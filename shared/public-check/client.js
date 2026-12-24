@@ -293,9 +293,16 @@ const OUR_SIDE = {
 export function checkFailure(payload = {}, status = 0) {
   const retryable = payload.retryable !== false && status !== 400 && status !== 429;
   if (status >= 500 && !payload.title) return { ...OUR_SIDE, retryable };
+  const limited = status === 429;
   return {
-    code: payload.code || (status >= 500 ? "CHECK_FAILED" : "INVALID"),
-    title: payload.title || (status >= 500 ? OUR_SIDE.title : "We couldn't check that page"),
+    code: payload.code || (status >= 500 ? "CHECK_FAILED" : limited ? "RATE_LIMITED" : "INVALID"),
+    title:
+      payload.title ||
+      (status >= 500
+        ? OUR_SIDE.title
+        : limited
+          ? "You've reached the limit for free checks"
+          : "We couldn't check that page"),
     message: String(payload.error || "The check failed. Try another public URL."),
     nextStep: payload.nextStep || "",
     retryable
@@ -538,6 +545,7 @@ function errorBox(message) {
   const box = el("div", message, "error-box");
   box.setAttribute("role", "alert");
   box.id = "url-error";
+  box.dataset.code = "INVALID";
   box.tabIndex = -1;
   return box;
 }
