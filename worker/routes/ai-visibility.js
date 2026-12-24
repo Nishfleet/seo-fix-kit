@@ -124,6 +124,21 @@ function siteIdFrom(request) {
   return isSafeUuid(id) ? id : "";
 }
 
+const NOT_TRACKED = "That site isn't tracked on this account.";
+
+/** @param {Request} request @param {any} env @param {{ needsPlan?: boolean }} [options] needsPlan false lets a
+ * signed-in owner without a plan still reach the route, which delete uses so a lapsed customer can tidy up
+ * @returns {Promise<{ access?: any, row?: any, response?: Response }>} the caller and the site named in the path, or
+ * the response that refuses them: 401 signed out, 402 no plan, 404 not this account's site */
+async function siteAccess(request, env, { needsPlan = true } = {}) {
+  const { access, response } = await signedIn(request, env);
+  if (response) return { response };
+  if (needsPlan && !(await aiVisibilityPlan(env, access)).included) return { response: planLocked() };
+  const row = await ownedSite(env, access, siteIdFrom(request));
+  if (!row) return { response: json({ error: NOT_TRACKED }, 404) };
+  return { access, row };
+}
+
 async function ownedSite(env, access, id) {
   if (!id) return null;
   return env.WAITLIST_DB.prepare(`SELECT * FROM ai_visibility_sites WHERE id = ? AND owner_email = ? LIMIT 1`)
@@ -145,6 +160,15 @@ async function latestReport(env, access, host) {
   return full ? { ...(parseJson(full.report_json, null) || {}), id: row.id } : null;
 }
 
+const runFromRow = (row) => ({
+  id: row.id,
+  status: row.status,
+  progress: { done: Math.min(row.cursor, row.total), total: row.total },
+  startedAt: row.started_at,
+  finishedAt: row.finished_at || null,
+  summary: parseJson(row.summary_json, null)
+});
+
 async function recentRuns(env, siteId, limit, kind = "full") {
   const rows = await env.WAITLIST_DB.prepare(
     `SELECT id, status, total, cursor, summary_json, started_at, finished_at FROM ai_visibility_runs WHERE site_id = ?
@@ -152,23 +176,33 @@ async function recentRuns(env, siteId, limit, kind = "full") {
   )
     .bind(siteId, kind, limit)
     .all();
-  return rows.results.map((row) => ({
-    id: row.id,
-    status: row.status,
-    progress: { done: Math.min(row.cursor, row.total), total: row.total },
-    startedAt: row.started_at,
-    finishedAt: row.finished_at || null,
-    summary: parseJson(row.summary_json, null)
-  }));
+  return rows.results.map(runFromRow);
+}
+
+/** @param {any} env @param {string[]} siteIds @returns {Promise<Map<string, { full: any[], daily: any[] }>>} each
+ * site's latest full and daily runs, newest first, read in one query for the whole site list */
+async function recentRunsBySite(env, siteIds) {
+  const bySite = new Map(siteIds.map((id) => [id, { full: [], daily: [] }]));
+  if (!siteIds.length) return bySite;
+  const rows = await env.WAITLIST_DB.prepare(
+    `SELECT id, site_id, kind, status, total, cursor, summary_json, started_at, finished_at FROM (SELECT *,
+      ROW_NUMBER() OVER (PARTITION BY site_id, kind ORDER BY started_at DESC) AS place FROM ai_visibility_runs WHERE
+      site_id IN (SELECT value FROM json_each(?)) AND kind IN ('full', 'daily')) WHERE (kind = 'full' AND place <= ?) OR
+      (kind = 'daily' AND place <= ?) ORDER BY site_id, kind, started_at DESC`
+  )
+    .bind(JSON.stringify(siteIds), TREND_RUNS, DAILY_DAYS + 1)
+    .all();
+  for (const row of rows.results || [])
+    bySite.get(row.site_id)?.[row.kind === "daily" ? "daily" : "full"].push(runFromRow(row));
+  return bySite;
 }
 
 const recentlyStarted = (run, now = Date.now()) =>
   Boolean(run) && now - Date.parse(run.startedAt) < RUN_NOW_COOLDOWN_HOURS * 3_600_000;
 
-async function siteView(env, row, { detail = false } = {}) {
+async function siteView(env, row, { detail = false, runs: loaded = null } = {}) {
   const site = siteFromRow(row);
-  const runs = await recentRuns(env, site.id, TREND_RUNS);
-  const dailyRuns = await recentRuns(env, site.id, DAILY_DAYS + 1, "daily");
+  const { full: runs, daily: dailyRuns } = loaded || (await recentRunsBySite(env, [site.id])).get(site.id);
   const latest = runs.find((run) => run.status === "done") || null;
   const running = runs.find((run) => run.status === "running") || null;
   const dailyRunning = dailyRuns.find((run) => run.status === "running") || null;
@@ -247,18 +281,19 @@ export async function getAiVisibility(request, env) {
   )
     .bind(access.ownerEmail)
     .all();
+  const visible = filterVisible(access, rows.results, (item) => item.target_host);
+  const runs = await recentRunsBySite(
+    env,
+    visible.map((row) => row.id)
+  );
   const sites = [];
-  for (const row of filterVisible(access, rows.results, (item) => item.target_host))
-    sites.push(await siteView(env, row));
+  for (const row of visible) sites.push(await siteView(env, row, { runs: runs.get(row.id) }));
   return jsonNoStore({ ...base, sites });
 }
 
 export async function getAiVisibilitySite(request, env) {
-  const { access, response } = await signedIn(request, env);
+  const { row, response } = await siteAccess(request, env);
   if (response) return response;
-  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
-  const row = await ownedSite(env, access, siteIdFrom(request));
-  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   return jsonNoStore({ ok: true, site: await siteView(env, row, { detail: true }) });
 }
 
@@ -397,11 +432,8 @@ export async function createAiVisibilitySite(request, env) {
 }
 
 export async function updateAiVisibilitySite(request, env) {
-  const { access, response } = await signedIn(request, env);
+  const { access, row, response } = await siteAccess(request, env);
   if (response) return response;
-  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
-  const row = await ownedSite(env, access, siteIdFrom(request));
-  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const current = siteFromRow(row);
   const input = await readBody(request);
   const badEngines = engineProblem(env, input.engines);
@@ -486,7 +518,7 @@ export async function runAiVisibilitySiteNow(request, env) {
     );
   }
   const row = await ownedSite(env, access, siteIdFrom(request));
-  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  if (!row) return json({ error: NOT_TRACKED }, 404);
   const [last] = await recentRuns(env, row.id, 1);
   const [lastDaily] = await recentRuns(env, row.id, 1, "daily");
   if (last?.status === "running" || lastDaily?.status === "running")
@@ -504,10 +536,8 @@ export async function runAiVisibilitySiteNow(request, env) {
 }
 
 export async function deleteAiVisibilitySite(request, env) {
-  const { access, response } = await signedIn(request, env);
+  const { row, response } = await siteAccess(request, env, { needsPlan: false });
   if (response) return response;
-  const row = await ownedSite(env, access, siteIdFrom(request));
-  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const db = env.WAITLIST_DB;
   const now = new Date().toISOString();
   await db.batch([
@@ -549,11 +579,8 @@ async function peopleAlsoAsk(env, ownerEmail, host) {
 }
 
 export async function getAiVisibilityIdeas(request, env) {
-  const { access, response } = await signedIn(request, env);
+  const { access, row, response } = await siteAccess(request, env);
   if (response) return response;
-  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
-  const row = await ownedSite(env, access, siteIdFrom(request));
-  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const site = siteFromRow(row);
   const report = await latestReport(env, access, site.host);
   const fanOutRow = report?.id
@@ -615,11 +642,8 @@ export async function getAiVisibilityIdeas(request, env) {
 }
 
 export async function getAiFollowUps(request, env) {
-  const { access, response } = await signedIn(request, env);
+  const { access, row, response } = await siteAccess(request, env);
   if (response) return response;
-  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
-  const row = await ownedSite(env, access, siteIdFrom(request));
-  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const { questions, room } = await listFollowUps(env, row);
   const tier = await paidPlanKey(env, access.ownerEmail, access.accessMode);
   return jsonNoStore({
@@ -633,11 +657,8 @@ export async function getAiFollowUps(request, env) {
 }
 
 export async function trackAiFollowUp(request, env) {
-  const { access, response } = await signedIn(request, env);
+  const { row, response } = await siteAccess(request, env);
   if (response) return response;
-  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
-  const row = await ownedSite(env, access, siteIdFrom(request));
-  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const input = await readBody(request);
   const question = typeof input.question === "string" ? input.question : "";
   if (!question.trim()) return json({ error: "Send the question to track.", field: "question" }, 400);
@@ -646,11 +667,8 @@ export async function trackAiFollowUp(request, env) {
 }
 
 export async function getAiVisibilityTopics(request, env) {
-  const { access, response } = await signedIn(request, env);
+  const { access, row, response } = await siteAccess(request, env);
   if (response) return response;
-  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
-  const row = await ownedSite(env, access, siteIdFrom(request));
-  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const domain = registrableDomain(row.target_host);
   const [history, tagRows, run, report] = await Promise.all([
     readSerpSnapshots(env, access.ownerEmail, domain, { days: TOPIC_DAYS }),
@@ -684,11 +702,8 @@ export async function getAiVisibilityTopics(request, env) {
 const CONSENSUS_BACKLINKS = 500;
 
 export async function getAiVisibilityConsensus(request, env) {
-  const { access, response } = await signedIn(request, env);
+  const { access, row, response } = await siteAccess(request, env);
   if (response) return response;
-  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
-  const row = await ownedSite(env, access, siteIdFrom(request));
-  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const site = siteFromRow(row);
   const [run, report, links] = await Promise.all([
     env.WAITLIST_DB.prepare(
@@ -729,11 +744,8 @@ export async function getAiVisibilityConsensus(request, env) {
 }
 
 export async function getAiVisibilitySentiment(request, env) {
-  const { access, response } = await signedIn(request, env);
+  const { row, response } = await siteAccess(request, env);
   if (response) return response;
-  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
-  const row = await ownedSite(env, access, siteIdFrom(request));
-  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const [latest] = (await recentRuns(env, row.id, TREND_RUNS)).filter((run) => run.status === "done");
   const summary = latest?.summary;
   const site = siteFromRow(row);
@@ -748,11 +760,8 @@ export async function getAiVisibilitySentiment(request, env) {
 }
 
 export async function getAiVisibilityCitedSources(request, env) {
-  const { access, response } = await signedIn(request, env);
+  const { row, response } = await siteAccess(request, env);
   if (response) return response;
-  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
-  const row = await ownedSite(env, access, siteIdFrom(request));
-  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const [latest] = (await recentRuns(env, row.id, TREND_RUNS)).filter((run) => run.status === "done");
   const site = siteFromRow(row);
   return jsonNoStore({
@@ -769,11 +778,8 @@ export async function getAiVisibilityCitedSources(request, env) {
 }
 
 export async function getAiVisibilityTrend(request, env) {
-  const { access, response } = await signedIn(request, env);
+  const { row, response } = await siteAccess(request, env);
   if (response) return response;
-  if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
-  const row = await ownedSite(env, access, siteIdFrom(request));
-  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
   const view = await siteView(env, row);
   const summary = view.latest?.summary;
   return jsonNoStore({
@@ -956,7 +962,7 @@ export async function getAiPromptVolumes(request, env) {
   if (!(await aiVisibilityPlan(env, access)).included) return planLocked();
   if (!researchOn(env)) return demandOff();
   const row = await ownedSite(env, access, siteIdFrom(request));
-  if (!row) return json({ error: "That site isn't tracked on this account." }, 404);
+  if (!row) return json({ error: NOT_TRACKED }, 404);
   const input = await readBody(request);
   const site = siteFromRow(row);
   const extra = Array.isArray(input.keywords) ? input.keywords.map(cleanQuestion) : [];
