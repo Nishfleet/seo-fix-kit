@@ -80,6 +80,30 @@ test("every signed-in section and a report fit a 320px screen", async ({ page, r
   }
 });
 
+test("in the new look a report's filter menus stay on a 320px screen, closed and open", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = uniqueEmail(testInfo, "narrow-menus");
+  await signIn(page, request, email);
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator(".app-loading, [aria-busy='true']")).toHaveCount(0);
+  await expectFitsOnScreen(page);
+
+  for (const label of ["Severity", "Sort"]) {
+    await test.step(label, async () => {
+      await page.locator(".rnl-pill-summary", { hasText: label }).click();
+      const panel = page.getByRole("group", { name: label });
+      await expect(panel).toBeVisible();
+      await expectFitsOnScreen(page);
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+    });
+  }
+});
+
 test("on a phone the Chat pill stays off the page and opens from the More menu", async ({
   page,
   request

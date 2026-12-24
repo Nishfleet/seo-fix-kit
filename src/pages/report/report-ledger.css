@@ -237,7 +237,8 @@
   }
 }
 
-.report-menu:not([open]) > .report-menu-panel {
+/* Every menu built on ReportMenu, whatever its class: a closed panel takes no space. */
+details:not([open]) > .report-menu-panel {
   display: none;
 }
 
