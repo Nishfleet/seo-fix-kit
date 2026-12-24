@@ -19,7 +19,7 @@ const PLATFORM_HOSTS = [
   [/\.myshopify\.com$/i, "Shopify", "https://help.shopify.com/en/manual/domains/managing-domains/set-primary-domain"]
 ];
 
-const DYNAMIC_LINK_HOSTS = /(?:^|\.)(?:page\.link|app\.goo\.gl)$/i;
+const DYNAMIC_LINK_HOSTS = /(?:^|\.)page\.link$|^app\.goo\.gl$/i;
 
 const NEWSLETTER_HOSTS = [
   [/\.substack\.com$/i, "Substack"],

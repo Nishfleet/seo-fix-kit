@@ -210,7 +210,7 @@ export function extractStaticFacts(html, url, fetchResult = {}) {
       description: meta(head, "name", "twitter:description"),
       image: absolute(meta(head, "name", "twitter:image"), base.href)
     },
-    favicon: absolute(linkRel(head, "icon"), base.href),
+    favicon: absolute(largestIcon(head), base.href),
     appleTouchIcon: absolute(linkRel(head, "apple-touch-icon"), base.href),
     headTags,
     metaRefresh: meta(head, "http-equiv", "refresh") || "",
@@ -322,6 +322,33 @@ function metaAll(head, key, value) {
     if (content) found.push(content);
   }
   return found.length ? found.join(", ") : null;
+}
+
+/** @description The href of the page's biggest declared icon, so a site that offers a 32x32 and a 192x192 icon is judged by the one Google can use.
+ * An icon sized "any" or an SVG counts as the biggest; with no sizes given, the first icon wins.
+ * @param {string} head The page's head markup.
+ * @returns {string | null} */
+function largestIcon(head) {
+  let best = null;
+  let bestSize = -1;
+  for (const match of String(head || "").matchAll(/<link\b[^>]*>/gi)) {
+    if (!relTokens(match[0]).includes("icon")) continue;
+    const href = attr(match[0], "href");
+    if (!href) continue;
+    const size = iconSize(attr(match[0], "sizes"), href, attr(match[0], "type"));
+    if (size > bestSize) {
+      best = href;
+      bestSize = size;
+    }
+  }
+  return best;
+}
+
+/** @param {string | null} sizes @param {string} href @param {string | null} type */
+function iconSize(sizes, href, type) {
+  if (/svg/i.test(type || "") || /\.svg(?:[?#]|$)/i.test(href) || /\bany\b/i.test(sizes || "")) return Infinity;
+  const widths = [...String(sizes || "").matchAll(/(\d+)x\d+/gi)].map((m) => Number(m[1]));
+  return widths.length ? Math.max(...widths) : 0;
 }
 
 function linkRel(head, rel) {

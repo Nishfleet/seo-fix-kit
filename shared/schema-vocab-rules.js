@@ -76,6 +76,14 @@ function valueTypeFits(valueTypes, range) {
   });
 }
 
+/** @description Schema.org Actions let a property name carry an -input or -output suffix (SearchAction's "query-input" is the common one), so those names are valid when the property before the suffix is.
+ * @param {string} key
+ * @returns {boolean} */
+function actionAnnotation(key) {
+  const base = /^(.+)-(?:input|output)$/.exec(key)?.[1];
+  return Boolean(base && VOCAB.properties[base]);
+}
+
 export function schemaVocabProblems(jsonTexts = []) {
   const problems = [];
   const seen = new Set();
@@ -118,6 +126,7 @@ export function schemaVocabProblems(jsonTexts = []) {
       const key = schemaName(rawKey);
       if (foreign(key)) continue;
       const property = VOCAB.properties[key];
+      if (!property && actionAnnotation(key)) continue;
       if (!property) add({ kind: "property", type: label, name: key, suggestion: closestName(key, PROPERTY_NAMES) });
       else {
         const [domain, range, replacement] = property;
