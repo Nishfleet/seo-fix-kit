@@ -88,10 +88,9 @@ export function scoreFromPenalty(penalty) {
   return Math.max(0, Math.min(100, Math.round(100 - Number(penalty.toFixed(2)))));
 }
 
-/** @param {(ScoredFinding | null | undefined)[]} [findings]
- * @returns {{ method: string, penalty: number, repeated: { key: string, count: number, penalty: number }[] }}
- */
-export function scoreBreakdown(findings = []) {
+/** @param {(ScoredFinding | null | undefined)[]} findings
+ * @returns {Map<string, { key: string, count: number, penalty: number }>} each score group's findings and penalty */
+function groupPenalties(findings) {
   const groups = new Map();
   for (const finding of findings) {
     if (!finding || finding.severity === "good" || finding.advisory) continue;
@@ -102,20 +101,71 @@ export function scoreBreakdown(findings = []) {
     if (finding.severity === "notice") group.notice += 1;
     groups.set(key, group);
   }
+  return new Map(
+    [...groups.values()].map((group) => [
+      group.key,
+      {
+        key: group.key,
+        count: group.critical + group.warning + group.notice,
+        penalty:
+          severityPenalty(group.critical, "critical") +
+          severityPenalty(group.warning, "warning") +
+          severityPenalty(group.notice, "notice")
+      }
+    ])
+  );
+}
 
+/** @param {(ScoredFinding | null | undefined)[]} [findings]
+ * @returns {{ method: string, penalty: number, repeated: { key: string, count: number, penalty: number }[] }}
+ */
+export function scoreBreakdown(findings = []) {
   let penalty = 0;
   const repeated = [];
-  for (const group of groups.values()) {
-    const groupPenalty =
-      severityPenalty(group.critical, "critical") +
-      severityPenalty(group.warning, "warning") +
-      severityPenalty(group.notice, "notice");
-    penalty += groupPenalty;
-    const count = group.critical + group.warning + group.notice;
-    if (count > 1) repeated.push({ key: group.key, count, penalty: Number(groupPenalty.toFixed(2)) });
+  for (const group of groupPenalties(findings).values()) {
+    penalty += group.penalty;
+    if (group.count > 1)
+      repeated.push({ key: group.key, count: group.count, penalty: Number(group.penalty.toFixed(2)) });
   }
 
   return { method: SCORING_METHOD, penalty: Number(penalty.toFixed(2)), repeated };
+}
+
+/** @param {(ScoredFinding | null | undefined)[]} [findings]
+ * @returns {Map<string, number>} for each score group (scoreFindingKey), the points the score rises by once every
+ * finding in it is fixed: the same sum scoreFindings makes, without that group.
+ */
+export function scoreGains(findings = []) {
+  const groups = groupPenalties(findings);
+  const total = [...groups.values()].reduce((sum, group) => sum + group.penalty, 0);
+  const score = scoreFromPenalty(total);
+  return new Map([...groups.values()].map((group) => [group.key, scoreFromPenalty(total - group.penalty) - score]));
+}
+
+/** @param {{ findings?: any[], servedError?: unknown } | null | undefined} report
+ * @returns {(item: { title?: unknown, ruleId?: unknown } | null | undefined) => number} a problem's points: how much
+ * the report's score rises once every finding in its score group is fixed (scoreGains over the report's findings).
+ * The one source of points for every screen and for the repair plan's stored scoreGain (withScoreGains), so a
+ * problem the plan leaves out shows the same points as one it lists. The lookup takes a finding, or a plan item that
+ * names one by title. A report whose site served an error has no score to raise, so nothing on it has points.
+ */
+export function problemPoints(report) {
+  const findings = Array.isArray(report?.findings) ? report.findings : [];
+  const gains = report?.servedError ? new Map() : scoreGains(findings);
+  /** @param {any} item @returns {number | undefined} */
+  const named = (item) => {
+    const title = String(item.title || "");
+    const key = issuePatternKey(title);
+    const finding =
+      findings.find((entry) => entry && entry.title === title) ||
+      findings.find((entry) => entry && issuePatternKey(entry.title) === key);
+    return finding ? gains.get(scoreFindingKey(finding)) : undefined;
+  };
+  return (item) => {
+    if (!item || !gains.size) return 0;
+    const gain = gains.get(scoreFindingKey(item)) ?? named(item) ?? 0;
+    return gain > 0 ? gain : 0;
+  };
 }
 
 const SEVERITY_PENALTIES = {

@@ -8,6 +8,7 @@ import {
   reviewEmail,
   reviewSms
 } from "../shared/review-request-send.js";
+import { reviewFocus, reviewRequestKit } from "../shared/review-requests.js";
 import { saveMailConnection } from "../worker/lib/outreach-mail.js";
 import {
   cancelQueuedRequests,
@@ -283,4 +284,41 @@ test("review requests can send customers to a linked Facebook, Trustpilot or Tri
     "Hi {first name}, review us on Trustpilot: https://www.trustpilot.com/evaluate/bean.example"
   );
   assert.equal(await recordReviewClick(env, row.token, now), row.target);
+});
+
+const location = (title, placeId, total, dates) => ({
+  title,
+  websiteUri: `https://chain.example/locations/${placeId}`,
+  metadata: { placeId },
+  reviews: { totalReviewCount: total, reviews: dates.map((createTime) => ({ createTime })) }
+});
+
+test("review requests go to the location trailing the fastest local rival most, picked per month", () => {
+  const now = Date.parse("2026-12-21T12:00:00Z");
+  const locations = [
+    location("Downtown", "ChIJdowntown123", 120, [
+      "2026-09-05",
+      "2026-10-02",
+      "2026-10-20",
+      "2026-11-11",
+      "2026-11-28",
+      "2026-11-29"
+    ]),
+    location("Uptown", "ChIJuptown12345", 40, ["2026-11-03", "2026-12-15"])
+  ];
+  const trend = { rivals: [{ name: "Rival Pizza", perMonth: 6 }] };
+  const focus = reviewFocus({ locations, host: "chain.example", trend, now });
+  assert.equal(focus.name, "Uptown");
+  assert.equal(focus.month, "2026-12");
+  assert.equal(focus.benchmarkFrom, "rival");
+  assert.match(focus.reason, /Rival Pizza, your fastest local rival, gets about 6/);
+  assert.match(focus.link, /ChIJuptown12345/);
+  const kit = reviewRequestKit({ locations, host: "chain.example", trend, now });
+  assert.equal(kit.businessName, "Uptown");
+  assert.match(kit.templates.emailBody, /ChIJuptown12345/);
+  const single = reviewRequestKit({ listing: locations[0], locations: [locations[0]], host: "chain.example", now });
+  assert.equal(single.focus, undefined);
+  const noRival = reviewFocus({ locations, host: "chain.example", now });
+  assert.equal(noRival.benchmarkFrom, "locations");
+  assert.equal(noRival.name, "Uptown");
 });

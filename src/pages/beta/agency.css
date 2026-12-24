@@ -859,6 +859,27 @@
   white-space: nowrap;
 }
 
+/* Below 1100px windows (where PR 1670's list tables stop fitting) the client list drops the Trend sparkline, its least
+   useful column, so it fits its column: no sideways scroll with Portal cut off, no "Last audit" label overflowing. */
+@media (max-width: 1099px) {
+  :root[data-look="new"] .agency-nl-clients {
+    min-width: 0;
+  }
+
+  :root[data-look="new"] .agency-nl-clients .agency-nl-trend {
+    display: none;
+  }
+
+  :root[data-look="new"] .agency-nl-clients .agency-nl-client {
+    width: 34%;
+  }
+
+  :root[data-look="new"] .agency-nl-clients .agency-nl-date {
+    padding-inline-start: 16px;
+    width: 112px;
+  }
+}
+
 :root[data-look="new"] .agency-nl-table .agency-nl-portal {
   white-space: nowrap;
 }
@@ -1028,9 +1049,11 @@
   flex: 0 0 auto;
 }
 
-:root[data-look="new"] .agency-nl-panel .agency-panel-actions .app-button:hover {
-  background: var(--accent-hover);
-  filter: none;
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-panel .agency-panel-actions .app-button:hover {
+    background: var(--accent-hover);
+    filter: none;
+  }
 }
 
 :root[data-look="new"] .agency-nl-panel :is(.agency-sections, .agency-section) {
@@ -1103,8 +1126,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .agency-nl-link:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-link:hover {
+    color: var(--accent);
+  }
 }
 
 :root[data-look="new"] .agency-nl-prospects .agency-nl-client {
@@ -1222,8 +1247,10 @@
   transition: opacity 150ms ease;
 }
 
-:root[data-look="new"] .agency-nl-hoverrow:is(:hover, :focus-within) .agency-nl-rowactions {
-  opacity: 1;
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-hoverrow:is(:hover, :focus-within) .agency-nl-rowactions {
+    opacity: 1;
+  }
 }
 
 :root[data-look="new"] .agency-nl-more {
@@ -1249,8 +1276,10 @@
   content: none;
 }
 
-:root[data-look="new"] .agency-nl-more summary:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-more summary:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .agency-nl-menu {
@@ -1278,8 +1307,10 @@
   width: 100%;
 }
 
-:root[data-look="new"] .agency-nl-menu button:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-menu button:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .agency-page .app-card {
@@ -1387,8 +1418,10 @@
   text-align: start;
 }
 
-:root[data-look="new"] .agency-nl-export .table-export-button:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-export .table-export-button:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .agency-nl-export .table-export-status:empty {
@@ -1420,8 +1453,10 @@
   padding: 0;
 }
 
-:root[data-look="new"] .agency-nl-sort:hover {
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-sort:hover {
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"] .agency-nl-sort-mark {
@@ -1429,9 +1464,14 @@
   width: 10px;
 }
 
-:root[data-look="new"] .agency-nl-sort:hover .agency-nl-sort-mark,
 :root[data-look="new"] .agency-nl-sort-on {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] .agency-nl-sort:hover .agency-nl-sort-mark {
+    opacity: 1;
+  }
 }
 
 :root[data-look="new"] .agency-nl-file {
@@ -1654,39 +1694,6 @@
 
 :root[data-look="new"] .agency-nl-pager .app-button-secondary {
   min-height: 28px;
-}
-
-@media (max-width: 860px) {
-  :root[data-look="new"] .app-shell .agency-tabs {
-    --agency-fade: 90deg;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-
-  :root[data-look="new"] .app-shell .agency-tabs:dir(rtl) {
-    --agency-fade: 270deg;
-  }
-
-  :root[data-look="new"] .app-shell .agency-tabs[data-more="end"] {
-    -webkit-mask-image: linear-gradient(var(--agency-fade), #000 calc(100% - 40px), transparent);
-    mask-image: linear-gradient(var(--agency-fade), #000 calc(100% - 40px), transparent);
-  }
-
-  :root[data-look="new"] .app-shell .agency-tabs[data-more="start"] {
-    -webkit-mask-image: linear-gradient(var(--agency-fade), transparent, #000 40px);
-    mask-image: linear-gradient(var(--agency-fade), transparent, #000 40px);
-  }
-
-  :root[data-look="new"] .app-shell .agency-tabs[data-more="start end"] {
-    -webkit-mask-image: linear-gradient(
-      var(--agency-fade),
-      transparent,
-      #000 40px,
-      #000 calc(100% - 40px),
-      transparent
-    );
-    mask-image: linear-gradient(var(--agency-fade), transparent, #000 40px, #000 calc(100% - 40px), transparent);
-  }
 }
 
 :root[data-look="new"] .agency-nl-empty {

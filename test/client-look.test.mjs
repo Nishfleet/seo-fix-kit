@@ -51,10 +51,10 @@ test("the new-look report top shows score, change, sections and the first fixes,
         { title: "Slow image", severity: "warning", pageUrl: "https://a.example/team/1" }
       ],
       repairPlan: [
-        { title: "Missing title on /blog/1", scoreGain: 8, severity: "critical" },
-        { title: "Missing title on /blog/2", scoreGain: 8, severity: "critical" },
-        { title: "Missing title on home", scoreGain: 8, severity: "critical" },
-        { title: "Slow image", scoreGain: 2, severity: "warning" }
+        { title: "Missing title on /blog/1", scoreGain: 20, severity: "critical" },
+        { title: "Missing title on /blog/2", scoreGain: 20, severity: "critical" },
+        { title: "Missing title on home", scoreGain: 20, severity: "critical" },
+        { title: "Slow image", scoreGain: 5, severity: "warning" }
       ]
     }
   });
@@ -65,7 +65,7 @@ test("the new-look report top shows score, change, sections and the first fixes,
   assert.match(top, /\/blog<\/span>/);
   assert.equal(top.match(/Missing title</g)?.length, 1);
   assert.doesNotMatch(top, /Missing title on home/);
-  assert.match(top, /\+8 points/);
+  assert.match(top, /\+20 points/);
   const site = clientPortalSiteHtml({
     t,
     base: "/portal/x",

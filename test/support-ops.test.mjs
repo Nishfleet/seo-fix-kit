@@ -130,7 +130,7 @@ test("a ticket is replied to, closed, rated in one tap and reopened when it isn'
 
   const page = await (await call(`/support/csat/${row.csat_token}?answer=no`)).text();
   assert.match(page, /<form class="csat-actions"/);
-  assert.match(page, /button\[value="no"\]/);
+  assert.match(page, /btn-primary" type="submit" name="answer" value="no"/);
   assert.equal((await call(`/support/csat/${"0".repeat(48)}`)).status, 404);
 
   const answer = (value) => {
@@ -261,4 +261,35 @@ test("a signed-in chat message needs no email and is answered at the account's a
   assert.equal(posted.status, 200);
   const [row] = db.rows("SELECT * FROM support_messages");
   assert.equal(row.email, "member@acme.dev");
+});
+
+test("opening a CSAT link from the email preselects the answer and records nothing until a person taps it", async () => {
+  const { db, call } = world();
+  const token = "a".repeat(48);
+  db.insert("support_messages", {
+    id: "t2",
+    email: "visitor@acme.dev",
+    message: "Is my sitemap read?",
+    page_path: "/docs",
+    created_at: hoursAgo(30),
+    replied_at: hoursAgo(2),
+    status: "closed",
+    csat_token: token
+  });
+  for (const answer of ["yes", "no"]) {
+    const response = await call(`/support/csat/${token}?answer=${answer}`);
+    assert.equal(response.status, 200);
+    const page = await response.text();
+    assert.match(page, new RegExp(`btn-primary" type="submit" name="answer" value="${answer}"`));
+    assert.match(page, /Tap your answer below to send it/);
+    assert.doesNotMatch(page, /\.click\(\)/);
+    assert.doesNotMatch(page, /csat-form button/);
+  }
+  const [row] = db.rows("SELECT csat_answer, csat_answered_at, status FROM support_messages WHERE id = 't2'");
+  assert.deepEqual({ ...row }, { csat_answer: null, csat_answered_at: null, status: "closed" });
+
+  const form = new FormData();
+  form.set("answer", "yes");
+  assert.match(await (await call(`/support/csat/${token}`, { method: "POST", form })).text(), /Glad that/);
+  assert.equal(db.rows("SELECT csat_answer FROM support_messages WHERE id = 't2'")[0].csat_answer, "yes");
 });

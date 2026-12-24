@@ -4,6 +4,7 @@ import { typesetPreviewMain } from "./new-look-text.js";
 
 export const LOOK_COOKIE = "sfk_look";
 const LOOK_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
+export const NEW_HOME_MOUNT_GRACE_MS = 2000;
 
 export const NEW_LOOK_HEAD_SCRIPT = `try{var q=new URLSearchParams(location.search).get("look"),k="seofixkit-look";if(q==="new")localStorage.setItem(k,"new");if(q==="old")localStorage.removeItem(k);if(localStorage.getItem(k)==="new"){var d=document,h=d.head,m=d.createElement("meta");d.documentElement.dataset.look="new";d.querySelectorAll('meta[name="theme-color"]').forEach(function(t){t.content="#ffffff"});d.write('<link rel="stylesheet" href="/new-look-site.css">');m.name="robots";m.content="noindex, nofollow";h.appendChild(m);var j=d.createElement("script");j.src="/new-look-site.js";h.appendChild(j)}}catch(e){}`;
 
@@ -49,19 +50,21 @@ const focusableCode = (html) => {
   if (start < 0 || end < start) return html;
   const main = html
     .slice(start, end)
-    .replace(/<pre\b([^>]*)>/g, (whole, attrs) =>
-      /\stabindex=/.test(attrs)
-        ? whole
-        : `<pre${attrs} tabindex="0"${/\saria-label(ledby)?=/.test(attrs) ? "" : ' aria-label="Code example"'}>`
+    .replace(
+      /<pre\b([^>]*)>/g,
+      (whole, attrs) =>
+        `<pre${attrs}${/\stabindex=/.test(attrs) ? "" : ' tabindex="0"'}${/\saria-label(ledby)?=/.test(attrs) ? "" : ' aria-label="Code example"'}${/\srole=/.test(attrs) ? "" : ' role="group"'}>`
     );
   return html.slice(0, start) + main + html.slice(end);
 };
+
+const focusableMain = (html) => html.replace(/<main\b(?![^>]*\stabindex=)([^>]*\sid="main")/, '<main tabindex="-1"$1');
 
 export function withServerLook(html, { final = false, origin = "" } = {}) {
   if (!hasLookSwitch(html)) return html;
   const robots = /<meta name="robots" content="[^"]*noindex/.test(html);
   const head = robots ? SERVER_LOOK_HEAD.replace(/\n {4}<meta name="robots"[^>]*>/, "") : SERVER_LOOK_HEAD;
-  return withNavCta(focusableCode(final ? typesetPreviewMain(html) : html), origin)
+  return withNavCta(focusableMain(focusableCode(final ? typesetPreviewMain(html) : html)), origin)
     .replace(/<html\b/, `<html data-look="new"${final ? " data-look-final" : ""}`)
     .replace(/(<meta name="theme-color" content=")[^"]*"/g, '$1#ffffff"')
     .replace(`${NEW_LOOK_HEAD_SCRIPT}</script>`, () => `${SERVER_LOOK_SCRIPT}</script>${head}`);
@@ -78,5 +81,9 @@ export const rowListHtml = (rows) =>
 export const filterBoxHtml = (label) =>
   `<div class="list-filter"><input type="search" placeholder="${escapeHtml(label)}" class="field" aria-label="${escapeHtml(label)}"><p class="list-filter-empty" hidden>Nothing matches. Try another word.</p><p class="sr-only" role="status"></p></div>`;
 
+const NEW_HOME_BOOT_HEAD = `<noscript><style>#root>.landing{visibility:visible!important}</style></noscript><script nonce="__SFK_NONCE__">addEventListener("load",function(){setTimeout(function(){var d=document.documentElement;if(d.getAttribute("data-boot")==="new"&&!d.hasAttribute("data-home")&&!document.querySelector(".nh"))d.setAttribute("data-boot","old")},${NEW_HOME_MOUNT_GRACE_MS})})</script>`;
+
 export const withNewHomeBoot = (html) =>
-  /<html\b[^>]*\bdata-boot=/.test(html) ? html : html.replace(/<html\b/, '<html data-boot="new"');
+  /<html\b[^>]*\bdata-boot=/.test(html)
+    ? html
+    : html.replace(/<html\b/, '<html data-boot="new"').replace(/<head>/, () => `<head>${NEW_HOME_BOOT_HEAD}`);

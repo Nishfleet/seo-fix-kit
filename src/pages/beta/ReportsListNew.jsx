@@ -7,7 +7,7 @@ import { LoadError } from "../../components/AppStates.jsx";
 import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
 import { useRefreshing } from "../../lib/use-refreshing.js";
 import { Icon } from "../../components/Icon.jsx";
-import { shortDate } from "../../lib/look-date.js";
+import { shortDate, shortDateTime } from "../../lib/look-date.js";
 import { safeHostnameLabel } from "../../lib/format.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchReportsPage } from "../../lib/requests.js";
@@ -54,6 +54,32 @@ const SORTS = {
   change: (item) => (item.scoreChange == null ? -999 : Number(item.scoreChange)),
   date: (item) => Date.parse(item.createdAt || item.savedAt || item.generatedAt || "") || 0
 };
+
+const nameOf = (item) => {
+  const { host, path } = siteParts(item);
+  return `${host}${path}`;
+};
+/** @description Rows that tie on the sorted column read A to Z by site, so the order never looks reversed. */
+const byName = (a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true, sensitivity: "base" });
+
+/** @description The day, and on wide screens the time too, so same-day rows show why they sit in that order. */
+function ReportDate({ value }) {
+  const stamp = shortDateTime(value);
+  if (!stamp) return null;
+  const cut = stamp.lastIndexOf(", ");
+  const [day, time] = cut < 0 ? [stamp, ""] : [stamp.slice(0, cut), stamp.slice(cut + 2)];
+  return (
+    <time dateTime={new Date(value).toISOString()} title={stamp}>
+      {day}
+      {time && (
+        <span className="rl-time">
+          <span className="rl-sep">, </span>
+          {time}
+        </span>
+      )}
+    </time>
+  );
+}
 
 function ReportTable({ reports, jobs, navigate, sort, onSort }) {
   const scope = useRef(/** @type {HTMLDivElement | null} */ (null));
@@ -165,7 +191,9 @@ function ReportTable({ reports, jobs, navigate, sort, onSort }) {
                 <td className={`nl-num rl-wide${change < 0 ? " nl-bad" : ""}`}>{changeText(item.scoreChange)}</td>
                 <td className="nl-num rl-wide">{count(item.pagesScanned)}</td>
                 <td className="nl-num rl-wide">{item.notScored ? "–" : count(item.toFix ?? item.totalFindings)}</td>
-                <td className="rl-date">{shortDate(item.createdAt || item.savedAt || item.generatedAt)}</td>
+                <td className="rl-date">
+                  <ReportDate value={item.createdAt || item.savedAt || item.generatedAt} />
+                </td>
               </tr>
             );
           })}
@@ -309,7 +337,7 @@ export default function ReportsListNew({ accountData, status, message, onRetry, 
     .filter((item) => matches(item, words))
     .sort((a, b) => {
       const value = SORTS[sort.key];
-      return (sort.dir === "desc" ? value(b) - value(a) : value(a) - value(b)) || 0;
+      return (sort.dir === "desc" ? value(b) - value(a) : value(a) - value(b)) || byName(a, b);
     });
   const listed = words ? shown.length : total;
   const first = Math.min(page, Math.max(0, Math.ceil(listed / PAGE_SIZE) - 1)) * PAGE_SIZE;

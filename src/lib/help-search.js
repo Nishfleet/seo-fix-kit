@@ -1,0 +1,65 @@
+/** @typedef {{ title: string, path: string, words: string }} HelpEntry */
+
+export const POPULAR = [
+  { title: "Run your first audit", path: "/docs/first-audit", words: "start begin new scan crawl check" },
+  { title: "Read a report", path: "/docs/read-report", words: "score problems findings severity evidence" },
+  { title: "Download the fix files", path: "/docs/fix-files", words: "fix pack download zip code developer prompt" },
+  {
+    title: "Share a report, download a PDF or export CSV",
+    path: "/docs/share-report",
+    words: "share link pdf csv export"
+  }
+];
+const SHOWN = 6;
+
+/** @type {Promise<HelpEntry[] | null> | null} */
+let helpIndex = null;
+
+/** @returns {Promise<HelpEntry[] | null>} the docs, issue and glossary pages to search, fetched once when Help first
+ *   opens, or null when the index couldn't be loaded (the next call fetches it again)
+ */
+export function loadHelpIndex() {
+  helpIndex ??= fetch("/help-index.json", { credentials: "same-origin" })
+    .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+    .then((entries) => (Array.isArray(entries) ? entries : []))
+    .catch(() => {
+      helpIndex = null;
+      return null;
+    });
+  return helpIndex;
+}
+
+/** @param {string} path
+ * @returns {"Issue" | "Glossary" | "Docs"} the kind of help page a path leads to, shown beside each search result
+ */
+export function helpKind(path) {
+  if (path === "/issues" || path.startsWith("/issues/")) return "Issue";
+  if (path === "/glossary" || path.startsWith("/glossary/")) return "Glossary";
+  return "Docs";
+}
+
+/** @param {string} query
+ * @param {HelpEntry[]} entries
+ * @returns {HelpEntry[]} the best matches: every word must appear, and a title
+ * that starts with the query, then one that holds every word, ranks first
+ */
+export function matchHelpDocs(query, entries) {
+  const phrase = query.trim().toLowerCase();
+  const words = phrase.split(/\s+/).filter(Boolean);
+  if (!words.length) return POPULAR;
+  const rank = (entry) => {
+    const title = entry.title.toLowerCase();
+    if (title.startsWith(phrase)) return 0;
+    if (words.every((word) => title.includes(word))) return 1;
+    return 2;
+  };
+  return entries
+    .filter((entry) => {
+      const text = `${entry.title} ${entry.words} ${entry.path}`.toLowerCase();
+      return words.every((word) => text.includes(word));
+    })
+    .map((entry, index) => ({ entry, index, rank: rank(entry) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .slice(0, SHOWN)
+    .map((item) => item.entry);
+}

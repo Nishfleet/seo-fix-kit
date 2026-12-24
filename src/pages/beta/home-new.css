@@ -60,8 +60,10 @@
   white-space: nowrap;
 }
 
-:root[data-look="new"] .nl-home-site:hover {
-  color: var(--accent);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-home-site:hover {
+    color: var(--accent);
+  }
 }
 
 :root[data-look="new"] .nl-home-changes li > span:nth-child(2) {
@@ -80,17 +82,27 @@
   text-decoration: none;
 }
 
+/* The text column is a grid cell that can shrink below its content (min-width 0, one minmax(0, 1fr) track), so a
+   long host in the subline resolves the shared host cell's max-width and cuts with an ellipsis inside the card. */
 :root[data-look="new"] .nl-home-fixes a > span:nth-child(2) {
   display: grid;
   gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-home-fixes a > span:nth-child(2) > .nl-caption {
+  min-width: 0;
 }
 
 :root[data-look="new"] .nl-home-fixes strong {
   font-weight: 500;
 }
 
-:root[data-look="new"] .nl-home-fixes a:hover strong {
-  color: var(--accent);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-home-fixes a:hover strong {
+    color: var(--accent);
+  }
 }
 
 :root[data-look="new"] .nl-home-sev {
@@ -175,17 +187,22 @@
   padding-top: 12px;
 }
 
+:root[data-look="new"] .nl-home-focal .nl-bands {
+  --band-figures: 184px;
+}
+
 :root[data-look="new"] .nl-home-focal .nl-band-row {
-  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) 184px;
   padding-inline: 0;
 }
 
-:root[data-look="new"] .nl-home-focal a.nl-band-row:hover {
-  background: none;
-}
+@media (hover: hover) {
+  :root[data-look="new"] .nl-home-focal a.nl-band-row:hover {
+    background: none;
+  }
 
-:root[data-look="new"] .nl-home-focal a.nl-band-row:hover .nl-band-name {
-  color: var(--accent);
+  :root[data-look="new"] .nl-home-focal a.nl-band-row:hover .nl-band-name {
+    color: var(--accent);
+  }
 }
 
 :root[data-look="new"] .nl-home-focal .nl-band-key {
@@ -197,7 +214,7 @@
   display: grid;
   font-size: 12px;
   gap: 16px;
-  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) 184px;
+  grid-template-columns: minmax(120px, 1fr) var(--band-visual) var(--band-figures);
   margin: 0;
 }
 
@@ -233,8 +250,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .nl-home-changes a:hover .nl-home-change-title {
-  color: var(--accent);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-home-changes a:hover .nl-home-change-title {
+    color: var(--accent);
+  }
 }
 
 :root[data-look="new"] .nl-home-changes .nl-caption {
@@ -326,8 +345,11 @@
   margin: 0;
 }
 
+:root[data-look="new"] .nl-home-example .nl-bands {
+  --band-figures: 112px;
+}
+
 :root[data-look="new"] .nl-home-example .nl-band-row {
-  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) 112px;
   padding-inline: 0;
 }
 
@@ -479,12 +501,14 @@
   color: var(--ink-2);
 }
 
-:root[data-look="new"]
-  .app-shell
-  .nl-home-actions
-  > .app-card
-  :is(.app-button, .app-button-secondary, .text-button):hover:not(:disabled) {
-  background: none;
+@media (hover: hover) {
+  :root[data-look="new"]
+    .app-shell
+    .nl-home-actions
+    > .app-card
+    :is(.app-button, .app-button-secondary, .text-button):hover:not(:disabled) {
+    background: none;
+  }
 }
 
 :root[data-look="new"] .app-shell .nl-home-actions > .app-card .form-message {
@@ -494,10 +518,6 @@
 :root[data-look="new"] .app-shell .nl-home-actions > .passkey-line p {
   color: var(--ink-2);
   font-size: 13px;
-}
-
-:root[data-look="new"] .nl-home .nl-cols {
-  align-items: start;
 }
 
 @media (max-width: 600px) {
@@ -522,8 +542,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .nl-home-glance-item:hover {
-  background: var(--surface-hover, var(--surface-well));
+@media (hover: hover) {
+  :root[data-look="new"] .nl-home-glance-item:hover {
+    background: var(--surface-hover, var(--surface-well));
+  }
 }
 
 :root[data-look="new"] .nl-home .nl-table td.nl-wide-only:nth-last-child(2) {
@@ -586,11 +608,6 @@
 
 :root[data-look="new"] .nl-home:not(:has(.nl-home-panel)) .nl-home-audit {
   margin-bottom: 0;
-}
-
-/* Round 4. Each column keeps its own height, so neither card stretches into an empty block. */
-:root[data-look="new"] .nl-home .nl-cols-main > .nl-home-panel {
-  flex: none;
 }
 
 /* Long fix titles wrap to two lines, then cut. A host (the change rows) stays on one line: see the host cell rule. */
@@ -678,7 +695,7 @@
 /* Round 4b. The "How did you hear about us?" question and the passkey nudge at the foot of Home read as small
    dismissible notes: one hairline card each on white, quiet text, Save only once something is picked, and the
    dismiss (Skip, ×) at the far right. */
-:root[data-look="new"] .app-shell .nl-home > :is(.heard-about, .passkey-line) {
+:root[data-look="new"] .app-shell :is(.nl-home, .nl-home .nl-cols-after) > :is(.heard-about, .passkey-line) {
   background: var(--surface-card);
   border: 1px solid var(--line-1);
   border-radius: 8px;
@@ -688,35 +705,46 @@
   padding: 10px 12px 10px 16px;
 }
 
-:root[data-look="new"] .app-shell .nl-home > .heard-about + .passkey-line {
+:root[data-look="new"] .app-shell :is(.nl-home, .nl-home .nl-cols-after) > .heard-about + .passkey-line {
   margin-top: 8px;
 }
 
-:root[data-look="new"] .app-shell .nl-home > .heard-about label {
+:root[data-look="new"] .app-shell :is(.nl-home, .nl-home .nl-cols-after) > .heard-about label {
   color: var(--ink-2);
 }
 
-:root[data-look="new"] .app-shell .nl-home > .heard-about .app-button-secondary:disabled {
+:root[data-look="new"] .app-shell :is(.nl-home, .nl-home .nl-cols-after) > .heard-about .app-button-secondary:disabled {
   display: none;
 }
 
-:root[data-look="new"] .app-shell .nl-home > .heard-about .text-button {
+:root[data-look="new"] .app-shell :is(.nl-home, .nl-home .nl-cols-after) > .heard-about .text-button {
   color: var(--ink-3);
   font-size: 13px;
   margin-inline-start: auto;
 }
 
-:root[data-look="new"] .app-shell .nl-home > .heard-about .text-button:hover:not(:disabled) {
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"]
+    .app-shell
+    :is(.nl-home, .nl-home .nl-cols-after)
+    > .heard-about
+    .text-button:hover:not(:disabled) {
+    color: var(--ink);
+  }
 }
 
-:root[data-look="new"] .app-shell .nl-home > .passkey-line p {
+:root[data-look="new"] .app-shell :is(.nl-home, .nl-home .nl-cols-after) > .passkey-line p {
   color: var(--ink-2);
   font-size: 13px;
 }
 
-:root[data-look="new"] .app-shell .nl-home > .heard-about-thanks {
+:root[data-look="new"] .app-shell :is(.nl-home, .nl-home .nl-cols-after) > .heard-about-thanks {
   margin: 24px 0 0;
+}
+
+/* At the head of the left column (moved up beside Fix next) the first note sits one column gap under the card. */
+:root[data-look="new"] .app-shell .nl-home .nl-cols-after > :first-child {
+  margin-top: 0;
 }
 
 /* Round 5. The headline never leaves one word ("Dec.") alone on its last line. While cached
@@ -793,12 +821,14 @@
   padding-block: 0;
 }
 
-:root[data-look="new"] .nl-home-focal a.nl-band-row:hover {
-  background: var(--surface-well);
-}
+@media (hover: hover) {
+  :root[data-look="new"] .nl-home-focal a.nl-band-row:hover {
+    background: var(--surface-well);
+  }
 
-:root[data-look="new"] .nl-home-focal a.nl-band-row:hover .nl-band-name {
-  color: var(--ink);
+  :root[data-look="new"] .nl-home-focal a.nl-band-row:hover .nl-band-name {
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"] .nl-home-focal .nl-band-meta {

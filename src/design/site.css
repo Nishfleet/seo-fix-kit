@@ -820,8 +820,8 @@
   }
 }
 
-/* The home preview hides today's prerendered page until the new one mounts. */
-:root[data-boot="new"] #root > .landing {
+/* The home preview hides today's prerendered page until the new one mounts, only while a script runs to mount it. */
+:root.js[data-boot="new"] #root > .landing {
   visibility: hidden;
 }
 

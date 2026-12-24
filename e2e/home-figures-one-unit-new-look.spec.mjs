@@ -85,7 +85,7 @@ test("Home counts To fix and its change in problems, ranks Fix next by points ac
   }
 });
 
-test("a site with two checks says the trend rule in one line, with no empty chart box and no blank Fix next rows", async ({
+test("a site with two checks says the trend rule in one line, with no empty chart box and a full Fix next", async ({
   page,
   request,
   isMobile
@@ -100,15 +100,23 @@ test("a site with two checks says the trend rule in one line, with no empty char
   );
 
   await page.goto("/beta/sites/pair.example");
-  const card = page.locator(".nl-site-overview .nl-cols-main .nl-card");
+  const card = page.locator(".nl-site-overview .nl-site-notrend .nl-card");
   await expect(card.locator(".nl-trend-wait")).toHaveText(
     "Two checks so far. The trend line shows from the third check."
   );
   await expect(card.locator(".nl-chart")).toHaveCount(0);
-  const box = await card.boundingBox();
-  expect(box?.height || 0).toBeLessThan(isMobile ? 220 : 180);
-  await expect(page.locator(".nl-site-fixes li").first()).toBeVisible();
-  await expect(page.locator(".nl-site-fixes .nl-home-gain.nl-zero")).toHaveCount(0);
+  const blank = await card.evaluate((el) => {
+    const inner = el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el).paddingBottom);
+    const last = Math.max(...[...el.children].map((child) => child.getBoundingClientRect().bottom));
+    return inner - last;
+  });
+  expect(blank, "the card ends where its content ends").toBeLessThan(isMobile ? 24 : 16);
+  const toFix = Number(await page.getByTestId("site-to-fix").textContent());
+  await expect(page.locator(".nl-site-fixes li")).toHaveCount(Math.min(5, toFix));
+  const known = await page
+    .locator(".nl-site-fixes .nl-home-gain")
+    .evaluateAll((gains) => gains.map((gain) => !gain.classList.contains("nl-zero")));
+  expect(known, "fixes with a known gain come first").toEqual([...known].sort((a, b) => Number(b) - Number(a)));
 });
 
 test("a first check on Home states the same trend rule as the site page", async ({ page, request }, testInfo) => {

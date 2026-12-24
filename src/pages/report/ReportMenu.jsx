@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "../../components/Icon.jsx";
+import { focusOpenedMenu } from "../../lib/menu-focus.js";
 
 const ITEMS = "a[href], button:not([disabled]), select:not([disabled]), input:not([disabled]):not([type='hidden'])";
 const TYPED = /^(text|search|email|url|tel|number|password|date)$/;
 const EDGE = 8;
+const FIRST = "a[href], button:not([disabled])";
 
 /** @param {HTMLElement} panel @param {HTMLElement} summary */
 function fitPanel(panel, summary) {
@@ -78,7 +80,12 @@ export function ReportMenu({
     const menu = ref.current;
     const panel = panelRef.current;
     const head = menu?.querySelector("summary");
-    if (menu?.open && panel && head) fitPanel(panel, head);
+    if (!menu?.open || !panel || !head) return;
+    fitPanel(panel, head);
+    if (className !== "report-menu" || document.documentElement.dataset.look !== "new") return;
+    if (panel.contains(document.activeElement)) return;
+    const first = [...panel.querySelectorAll(FIRST)].find((item) => item.getClientRects().length > 0);
+    focusOpenedMenu(panel, first);
   }
 
   useEffect(() => {

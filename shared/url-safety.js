@@ -1,6 +1,13 @@
 import { VENDOR_HOSTS } from "./vendor-hosts.js";
 
 const DEFAULT_MAX_REDIRECTS = 5;
+const MAX_REDIRECTS = 10;
+const WEB_PORTS = ["", "80", "443", "8080", "8443"];
+const WEB_PORTS_TEXT = "80, 443, 8080 or 8443";
+
+export function webPortError(port = "") {
+  return WEB_PORTS.includes(port) ? "" : `Use a website on a standard web port (${WEB_PORTS_TEXT}), not port ${port}.`;
+}
 
 /** @param {unknown} [input]
  * @returns {string}
@@ -28,7 +35,7 @@ export function publicUrlStatus(value = "") {
 
 /** @param {unknown} [value]
  * @param {{ allowPrivate?: boolean }} [options]
- * @returns {{ ok: true, url: string } | { ok: false, error: string }}
+ * @returns {{ ok: true, url: string } | { ok: false, error: string, port?: string }}
  */
 function httpUrlStatus(value = "", options = {}) {
   const normalized = normalizeHttpUrl(value);
@@ -37,6 +44,8 @@ function httpUrlStatus(value = "", options = {}) {
   if (!options.allowPrivate && isPrivateHostname(url.hostname)) {
     return { ok: false, error: "Use a public website URL, not a private or local address." };
   }
+  const portError = options.allowPrivate ? "" : webPortError(url.port);
+  if (portError) return { ok: false, error: portError, port: url.port };
   return { ok: true, url: normalized };
 }
 
@@ -56,7 +65,7 @@ export function isPrivateHost(value = "") {
  * @returns {Promise<{ response: Response, finalUrl: string, redirectChain: { status: number, from: string, to: string }[], stoppedAt?: string }>}
  */
 export async function fetchPublicUrl(fetcher = globalThis.fetch, url, init = {}, options = {}) {
-  const maxRedirects = Math.min(Math.max(Number(options.maxRedirects ?? DEFAULT_MAX_REDIRECTS), 0), 10);
+  const maxRedirects = Math.min(Math.max(Number(options.maxRedirects ?? DEFAULT_MAX_REDIRECTS), 0), MAX_REDIRECTS);
   const allowPrivate = Boolean(options.allowPrivate);
   const privateAddressResolver =
     !allowPrivate && typeof options.privateAddressResolver === "function" ? options.privateAddressResolver : null;
@@ -83,8 +92,16 @@ export async function fetchPublicUrl(fetcher = globalThis.fetch, url, init = {},
     if (!location) return { response, finalUrl: currentStatus.url, redirectChain };
 
     const nextUrl = absoluteUrl(location, currentStatus.url);
+    const nextScheme = nextUrl ? new URL(nextUrl).protocol : "";
+    if (nextScheme && !["http:", "https:"].includes(nextScheme))
+      throw new Error(`Redirects to a non-web address (${nextScheme}).`);
     const nextStatus = httpUrlStatus(nextUrl, { allowPrivate });
-    if (!nextStatus.ok) throw new Error("Redirect target must be a public website URL.");
+    if (nextStatus.ok === false)
+      throw new Error(
+        nextStatus.port
+          ? `Redirects to port ${nextStatus.port}. We only follow ports ${WEB_PORTS_TEXT}.`
+          : "Redirect target must be a public website URL."
+      );
     if (options.stopRedirect?.(nextStatus.url))
       return { response, finalUrl: currentStatus.url, redirectChain, stoppedAt: nextStatus.url };
     if (nextStatus.url === currentStatus.url || redirectChain.some((step) => step.from === nextStatus.url))
@@ -210,7 +227,7 @@ export async function resolvesToPrivateAddress(hostname, fetcher = globalThis.fe
 
 /** @param {unknown} hostname
  * @param {(input: string | URL, init?: RequestInit) => Promise<Response>} [fetcher]
- * @returns {Promise<{ private: boolean, missing: boolean }>}
+ * @returns {Promise<{ private: boolean, missing: boolean, lookupFailed?: true }>}
  */
 export async function lookupHost(hostname, fetcher = globalThis.fetch) {
   const host = normalizeHostname(hostname);
@@ -223,7 +240,10 @@ export async function lookupHost(hostname, fetcher = globalThis.fetch) {
         `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`,
         { headers: { accept: "application/dns-json" } }
       );
-      if (!response?.ok) return { private: true, answered: false, addresses: 0 };
+      if (!response?.ok) {
+        console.error("Private-address DNS lookup failed", type, response?.status ?? "no response");
+        return { private: true, answered: false, addresses: 0, failed: true };
+      }
       const payload = await response.json();
       const addresses = (payload?.Answer || []).filter(
         (/** @type {{ type?: number }} */ answer) => answer?.type === 1 || answer?.type === 28
@@ -237,13 +257,15 @@ export async function lookupHost(hostname, fetcher = globalThis.fetch) {
       };
     } catch (error) {
       console.error("Private-address DNS lookup failed", error);
-      return { private: true, answered: false, addresses: 0 };
+      return { private: true, answered: false, addresses: 0, failed: true };
     }
   });
   const results = await Promise.all(lookups);
+  const privateAnswer = results.some((result) => result.private && !result.failed);
   return {
     private: results.some((result) => result.private),
-    missing: results.every((result) => result.answered && result.addresses === 0)
+    missing: results.every((result) => result.answered && result.addresses === 0),
+    ...(!privateAnswer && results.some((result) => result.failed) ? { lookupFailed: true } : {})
   };
 }
 

@@ -212,6 +212,9 @@ const severityLabel = (severity) =>
 
 const whereLabel = (finding, affected) => (affected.length > 1 ? `${affected.length} pages` : finding.pageLabel);
 
+/** @param {number} points */
+const pointsOnceFixed = (points) => (points === 1 ? "About +1 point once fixed" : `About +${points} points once fixed`);
+
 /** @param {{ finding: any, affected: string[], area: string, title: string }} props */
 function RowMeta({ finding, affected, area, title }) {
   const where = whereLabel(finding, affected);
@@ -236,6 +239,7 @@ function RowMeta({ finding, affected, area, title }) {
 /** @param {{
  *   finding: any,
  *   plan?: any,
+ *   points?: number,
  *   affected?: string[],
  *   title?: string,
  *   area?: string,
@@ -247,7 +251,7 @@ function RowMeta({ finding, affected, area, title }) {
  */
 export function ProblemRow({
   finding,
-  plan,
+  points = 0,
   affected = [],
   title = "",
   area = "",
@@ -276,11 +280,8 @@ export function ProblemRow({
           </span>
           <span className="rnl-row-area">{area || "—"}</span>
           <span className="rnl-row-pages">{affected.length > 1 ? affected.length : 1}</span>
-          <span
-            className="rnl-row-gain"
-            title={plan?.scoreGain > 0 ? `About +${plan.scoreGain} points once fixed` : ""}
-          >
-            {plan?.scoreGain > 0 ? `+${plan.scoreGain}` : "—"}
+          <span className="rnl-row-gain" title={points > 0 ? pointsOnceFixed(points) : ""}>
+            {points > 0 ? `+${points}` : "—"}
           </span>
           <RowMeta affected={affected} area={area} finding={finding} title={String(title || finding.title || "")} />
         </button>
@@ -305,9 +306,9 @@ export function ProblemRow({
           {[severityLabel(finding.severity), area, whereLabel(finding, affected)].filter(Boolean).join(" · ")}
         </small>
         {finding.platformLimit && <PlatformLimitTag finding={finding} />}
-        {plan?.scoreGain > 0 && (
-          <strong className="finding-row-gain" title={`About +${plan.scoreGain} points once fixed`}>
-            +{plan.scoreGain}
+        {points > 0 && (
+          <strong className="finding-row-gain" title={pointsOnceFixed(points)}>
+            +{points}
           </strong>
         )}
       </button>
@@ -318,13 +319,14 @@ export function ProblemRow({
 /** @param {{
  *   finding: any,
  *   plan?: any,
+ *   points?: number,
  *   report: any,
  *   affected?: string[],
  *   area?: string,
  *   number?: number
  * }} props
  */
-export function ProblemBody({ finding, plan, report, affected = [], area = "", number = 0 }) {
+export function ProblemBody({ finding, plan, points = 0, report, affected = [], area = "", number = 0 }) {
   return (
     <>
       <p className="problem-panel-meta">
@@ -338,9 +340,9 @@ export function ProblemBody({ finding, plan, report, affected = [], area = "", n
           .join(" · ")}
       </p>
       {newLookOn() && affected.length > 1 && <p className="rnl-same">{sameProblemLine(affected, pagesOf(report))}</p>}
-      {plan?.scoreGain > 0 && (
+      {points > 0 && (
         <p className="problem-panel-gain">
-          About <strong>{`+${plan.scoreGain} points`}</strong> once fixed
+          About <strong>{`+${points} ${points === 1 ? "point" : "points"}`}</strong> once fixed
           {affected.length > 1 ? ` on all ${affected.length} pages` : ""}.
         </p>
       )}

@@ -70,7 +70,10 @@ test("a help article in the preview carries its help center sidebar from the ser
     /<a href="https:\/\/seofixkit\.com\/docs\/first-audit" aria-current="page">Run your first audit<\/a>/
   );
   assert.ok((nav.match(/<li>/g) || []).length > 20);
-  assert.match(html, /<div class="side-body">\s*<article class="band help-article">/);
+  assert.match(
+    html,
+    /<div class="side-body"><details class="help-jump">[\s\S]*?<\/details>\s*<article class="band help-article">/
+  );
   assert.match(html, /<section class="hero enter">[\s\S]*?<p class="help-crumb eyebrow hero-crumb">/);
   assert.match(html, /<ul class="help-cards related-list">/);
 
@@ -79,8 +82,9 @@ test("a help article in the preview carries its help center sidebar from the ser
   assert.match(plain, /<article class="band help-article">\s*<p class="help-crumb">/);
 });
 
-test("a page the preview script still reshapes keeps waiting for it", async () => {
-  const html = await (await get("/docs/api", "sfk_look=new")).text();
+test("a page the preview script still reshapes keeps waiting for it", () => {
+  const page = `<html lang="en"><head><script nonce="__SFK_NONCE__">${NEW_LOOK_HEAD_SCRIPT}</script></head></html>`;
+  const html = withServerLook(page, { final: false });
   assert.match(html, /<html data-look="new" lang=/);
 });
 

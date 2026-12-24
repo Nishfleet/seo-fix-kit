@@ -3038,7 +3038,7 @@
 }
 
 .app-page {
-  animation: sfk-enter var(--duration-slow) var(--ease-out) both;
+  animation: sfk-enter var(--duration-slow) var(--ease-out) backwards;
   display: grid;
   gap: 20px;
   margin: 0 auto;
@@ -7134,6 +7134,11 @@
   box-shadow: none;
   gap: 16px;
   padding: 24px;
+}
+
+.app-card.is-chosen-plan {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-glow);
 }
 
 .report-layout :is(section, aside, article)[class*="-panel"] :is(section, aside, article)[class*="-panel"] {

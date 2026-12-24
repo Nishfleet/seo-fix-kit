@@ -162,7 +162,7 @@ test("in the new look the Share tab leads with a client link and opens each sett
       (element) => element.getBoundingClientRect().height > 0 && getComputedStyle(element).backgroundColor === green
     );
     const summary = document.querySelector(".share-nl-options > summary");
-    const tabs = document.querySelector(".report-tabs").getBoundingClientRect();
+    const tabs = document.querySelector(".report-layout").getBoundingClientRect();
     const view = document.querySelector("#report-view-share").getBoundingClientRect();
     return {
       primaries: primaries.map((element) => element.textContent.trim()),

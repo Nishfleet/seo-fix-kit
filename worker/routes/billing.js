@@ -131,7 +131,8 @@ import {
   PLAN_ENDED,
   PLAN_FINAL,
   PLAN_PAUSED,
-  PLAN_STATUSES
+  PLAN_STATUSES,
+  sqlList
 } from "../../shared/billing-states.js";
 
 const ReportCheckoutBody = body({
@@ -282,6 +283,10 @@ const PAID_LIKE_FIX_REQUEST_STATUSES = new Set(FIX_REQUEST_PAID_LIKE);
 
 const REBUY_BLOCKED_FIX_REQUEST_STATUSES = new Set(FIX_REQUEST_MONEY_RETURNED);
 
+const KEEP_STATUS_ON_PAYMENT = new Set(["in_progress", "delivered", ...FIX_REQUEST_MONEY_RETURNED]);
+const KEEP_STATUS_ON_PAYMENT_SQL = sqlList([...KEEP_STATUS_ON_PAYMENT]);
+const MONEY_RETURNED_SQL = sqlList(FIX_REQUEST_MONEY_RETURNED);
+const FORFEITED_DISPUTE_EVENTS = ["dispute.lost", "dispute.accepted"];
 const REPAIR_SPRINT_BLOCKED_FIX_REQUEST_STATUSES = new Set(REBUY_BLOCKED_FIX_REQUEST_STATUSES);
 
 const CHECKOUT_URL_TTL_HOURS = 24;
@@ -3504,25 +3509,24 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
           ? "checkout_session_superseded"
           : "";
     const amountIssue = expectedAmountIssue(fixRequest, payment);
+    const fillOnly = (column = "", param = "") =>
+      `CASE WHEN status IN (${MONEY_RETURNED_SQL}) AND COALESCE(${column}, '') != '' THEN ${column} ELSE ${param} END`;
     await env.WAITLIST_DB.prepare(
       `UPDATE fix_requests
-       SET status = CASE
-             WHEN status IN ('in_progress', 'delivered', 'refunded', 'disputed') THEN status
-             ELSE 'paid'
-           END,
-           payment_id = ?,
-           checkout_session_id = COALESCE(checkout_session_id, ?),
-           payment_amount = ?,
-           payment_currency = ?,
-           payment_customer_email = ?,
-           dodo_business_id = ?,
-           dodo_brand_id = ?,
-           paid_at = COALESCE(paid_at, ?),
-           due_at = COALESCE(due_at, ?),
-           next_update_at = COALESCE(next_update_at, ?),
-           status_reason = COALESCE(NULLIF(?, ''), status_reason),
-           updated_at = ?
-       WHERE id = ?`
+       SET status = CASE WHEN status IN (${KEEP_STATUS_ON_PAYMENT_SQL}) THEN status ELSE 'paid' END,
+           payment_id = ${fillOnly("payment_id", "?1")},
+           checkout_session_id = COALESCE(checkout_session_id, ?2),
+           payment_amount = ${fillOnly("payment_amount", "?3")},
+           payment_currency = ${fillOnly("payment_currency", "?4")},
+           payment_customer_email = ${fillOnly("payment_customer_email", "?5")},
+           dodo_business_id = ${fillOnly("dodo_business_id", "?6")},
+           dodo_brand_id = ${fillOnly("dodo_brand_id", "?7")},
+           paid_at = COALESCE(paid_at, ?8),
+           due_at = COALESCE(due_at, ?9),
+           next_update_at = COALESCE(next_update_at, ?10),
+           status_reason = COALESCE(NULLIF(?11, ''), status_reason),
+           updated_at = ?12
+       WHERE id = ?13`
     )
       .bind(
         payment.paymentId,
@@ -3546,7 +3550,7 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
       event: "payment_succeeded",
       actorType: "dodo",
       fromStatus: fixRequest.status || "new",
-      toStatus: PAID_LIKE_FIX_REQUEST_STATUSES.has(fixRequest.status) ? fixRequest.status : "paid",
+      toStatus: KEEP_STATUS_ON_PAYMENT.has(fixRequest.status) ? fixRequest.status : "paid",
       reason: payment.paymentId,
       detail: {
         webhookId,
@@ -3569,18 +3573,25 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
     await seedRepairProposalsForPaidFixRequest(env, updated, now);
     await preserveFixRequestReports(env, updated);
     const refundedAlready = updated.status === "refunded";
+    const moneyReturned = REBUY_BLOCKED_FIX_REQUEST_STATUSES.has(updated.status);
     return {
       ok: true,
       status: amountIssue ? "error" : "processed",
       errorText: amountIssue ? `amount_mismatch: ${amountIssue}` : "",
-      reason: amountIssue ? "amount_mismatch" : refundedAlready ? "refund_recorded_before_payment" : "",
-      paid: !refundedAlready,
+      reason: amountIssue
+        ? "amount_mismatch"
+        : refundedAlready
+          ? "refund_recorded_before_payment"
+          : moneyReturned
+            ? "money_returned_before_payment"
+            : "",
+      paid: !moneyReturned,
       refunded: refundedAlready || undefined,
       fixRequestId: fixRequest.id,
       adminAlert: amountIssue
         ? { reason: "amount_mismatch", fixRequest: updated, detail: { paymentId: payment.paymentId, amountIssue } }
         : undefined,
-      paymentNotification: refundedAlready
+      paymentNotification: moneyReturned
         ? undefined
         : { fixRequest: updated, offerKey: identity.offerKey || OFFER_KEYS.FIX_PACK }
     };
@@ -3771,6 +3782,24 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
   }
 
   if (DODO_DISPUTE_RESOLVED_EVENTS.has(eventType)) {
+    if (FORFEITED_DISPUTE_EVENTS.includes(fixRequest.dispute_event || "")) {
+      await logFixRequestEvent(env, {
+        fixRequestId: fixRequest.id,
+        event: "dispute_event_after_forfeit",
+        actorType: "dodo",
+        fromStatus: fixRequest.status || "new",
+        toStatus: fixRequest.status || "new",
+        reason: eventType,
+        detail: { webhookId, paymentId: payment.paymentId, forfeitedBy: fixRequest.dispute_event }
+      });
+      return {
+        ok: true,
+        ignored: true,
+        status: "ignored",
+        reason: "dispute_already_forfeited",
+        fixRequestId: fixRequest.id
+      };
+    }
     await env.WAITLIST_DB.prepare(
       `UPDATE fix_requests
        SET status = CASE
@@ -3783,7 +3812,7 @@ async function processDodoPaymentWebhook(env, eventType, payment, webhookId = ""
            pre_dispute_status = NULL,
            dispute_event = ?,
            updated_at = ?
-       WHERE id = ?`
+       WHERE id = ? AND COALESCE(dispute_event, '') NOT IN (${sqlList(FORFEITED_DISPUTE_EVENTS)})`
     )
       .bind(eventType, now, fixRequest.id)
       .run();
@@ -4430,6 +4459,18 @@ async function upsertPlanEntitlement(env, subscription, ownerEmail, now, plan = 
   });
   const limits = plan.limits();
   if (existing?.id) {
+    if (
+      PAUSED_PLAN_STATUSES.has(String(existing.status || "").toLowerCase()) &&
+      isOlderPeriod(subscription, existing)
+    ) {
+      return {
+        entitlementId: existing.id,
+        fromStatus: existing.status || "",
+        toStatus: existing.status || "",
+        ignored: true,
+        reason: "subscription_event_older_than_plan"
+      };
+    }
     if (existing.revoked_at && !["failed", "on_hold", "paused"].includes(String(existing.status || "").toLowerCase())) {
       return {
         entitlementId: existing.id,
@@ -4563,7 +4604,8 @@ async function revokePlanEntitlement(env, subscription, ownerEmail, nextStatus, 
   if (!existing?.id) {
     return { entitlementId: "", fromStatus: "", toStatus: nextStatus || "inactive" };
   }
-  if (PAUSED_PLAN_STATUSES.has(nextStatus) && existing.status === "active" && isOlderPeriod(subscription, existing)) {
+  const olderPeriod = isOlderPeriod(subscription, existing);
+  if (PAUSED_PLAN_STATUSES.has(nextStatus) && olderPeriod) {
     return {
       entitlementId: existing.id,
       fromStatus: existing.status,
@@ -4580,7 +4622,7 @@ async function revokePlanEntitlement(env, subscription, ownerEmail, nextStatus, 
          updated_at = ?
      WHERE id = ?`
   )
-    .bind(nextStatus || "inactive", now, subscription.currentPeriodEnd || "", now, existing.id)
+    .bind(nextStatus || "inactive", now, olderPeriod ? "" : subscription.currentPeriodEnd || "", now, existing.id)
     .run();
   return { entitlementId: existing.id, fromStatus: existing.status || "", toStatus: nextStatus || "inactive" };
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cleanText } from "../../shared/text.js";
+import { urlTooLongMessage } from "../../shared/public-check/url.js";
 
 /** @param {number} maxLength
  * @returns {import("zod").ZodType<string>}
@@ -118,7 +119,16 @@ function describeIssue(issue) {
     const expected = issue.errors.map((branch) => branch[0]?.code === "invalid_type" && branch[0].expected);
     if (expected.every(Boolean)) return `${field} must be ${expected.map(typeName).join(" or ")}.`;
   }
-  if (issue.code === "too_big") return `${field} is too long or too large.`;
+  if (issue.code === "too_big") {
+    const max = Number(issue.maximum);
+    if (!Number.isFinite(max)) return `${field} is too long or too large.`;
+    const limit = max.toLocaleString("en-US");
+    if (issue.origin === "string" && /(^|[._])url$|Url$/.test(field)) return urlTooLongMessage(max);
+    if (issue.origin === "string") return `${field} is too long. Use ${limit} characters or fewer.`;
+    if (issue.origin === "array" || issue.origin === "set")
+      return `${field} has too many items. Use ${limit} or fewer.`;
+    return `${field} must be ${limit} or less.`;
+  }
   if (issue.code === "too_small") return `${field} is too short or too small.`;
   return `${field} is invalid.`;
 }

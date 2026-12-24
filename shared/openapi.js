@@ -6241,7 +6241,7 @@ export const OPENAPI = {
         operationId: "getAiSearchPerformance",
         summary: "Stored AI search impressions and citations",
         description:
-          "Imported Search Console generative AI report data (impressions and clicks by day, with estimated: true on days spread from a weekly, monthly or 24-hour export and partial: true on part-days, which share.impressionShare leaves out (share.partDaysLeftOut); top pages, countries and devices) and Bing AI Performance data (citations by day, top queries and pages), with monthly totals kept past each tool's retention.",
+          "Search Console generative AI data, pulled daily from the connected Search Console or imported from its report (impressions and clicks by day, with estimated: true on days spread from a weekly, monthly or 24-hour export and partial: true on part-days, which share.impressionShare leaves out (share.partDaysLeftOut); top pages, countries and devices) and Bing AI Performance data (citations by day, top queries and pages), with monthly totals kept past each tool's retention.",
         tags: ["Sites"],
         responses: {
           200: {

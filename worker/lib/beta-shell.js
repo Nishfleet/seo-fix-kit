@@ -4,15 +4,38 @@ import { nonceContentSecurityPolicy, SCRIPT_NONCE_PLACEHOLDER } from "./http.js"
 const SESSION_COOKIES = /(?:^|;\s*)(?:sfk_beta_session|__Host-sfk_session)=[^;]/;
 export const SUMMARY_ELEMENT_ID = "sfk-account-summary";
 
-/** @returns {boolean} true when the page can carry the account summary: a signed-in workspace page that isn't the
- * ops page or a sign-in link. */
-export function wantsInlineSummary(request) {
+function isAccountPage(request) {
   const url = new URL(request.url);
   const path = url.pathname;
   if (!(path === "/beta" || path.startsWith("/beta/")) || path.startsWith("/beta/admin")) return false;
-  if (path.startsWith("/beta/brief/") || url.searchParams.has("access")) return false;
-  return SESSION_COOKIES.test(request.headers.get("cookie") || "");
+  return !path.startsWith("/beta/brief/") && !url.searchParams.has("access");
 }
+
+const hasSessionCookie = (request) => SESSION_COOKIES.test(request.headers.get("cookie") || "");
+
+export function wantsInlineSummary(request) {
+  return isAccountPage(request) && hasSessionCookie(request);
+}
+
+export function isSignedOutShell(request) {
+  return isAccountPage(request) && !hasSessionCookie(request);
+}
+
+const LOOK_COOKIE = /(?:^|;\s*)sfk_look=new(?:;|$)/;
+
+/** @description Whether to send the page with the sign-in form already drawn (see server/prerender.mjs): a signed-out visit to plain /beta in the current look. A query string, a pending app connection or the new-look preview can change the form, so those get the empty shell and the app draws it. */
+export function wantsDrawnSignIn(request, connectingApp) {
+  const url = new URL(request.url);
+  return (
+    url.pathname === "/beta" &&
+    !url.search &&
+    connectingApp === null &&
+    isSignedOutShell(request) &&
+    !LOOK_COOKIE.test(request.headers.get("cookie") || "")
+  );
+}
+
+export const withSignedOutMark = (html) => html.replace(/<html\b/, '<html data-session="none"');
 
 function compactJson(text) {
   try {

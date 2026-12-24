@@ -264,3 +264,42 @@ test("every tool's rendered result shows markup typed into any field as text, ne
     assert.doesNotMatch(html, /<img|<script/i, tool.slug);
   }
 });
+
+const CHOICES_ONLY = new Set(["robots-txt"]);
+
+const blankValues = (tool) =>
+  Object.fromEntries(
+    tool.fields.map((field) => [
+      field.name,
+      field.type === "select" ? field.options[0].value : typeof field.value === "boolean" ? field.value : ""
+    ])
+  );
+
+test("a tool with nothing typed in shows a neutral prompt, never a pass, and turns off Copy and Download", () => {
+  for (const tool of FREE_TOOLS.filter((item) => item.generate && !item.live && !CHOICES_ONLY.has(item.slug))) {
+    const html = renderOutput(tool.generate(blankValues(tool)));
+    const status = /<p class="tool-status[^"]*">([^<]*)<\/p>/.exec(html)[1];
+    assert.doesNotMatch(status, /Ready to use|Checked/, tool.slug);
+    assert.doesNotMatch(html, /No problems found|verdict-ok/, tool.slug);
+    if (status === "Waiting for input") {
+      assert.match(html, /<p class="tool-status is-waiting">/, tool.slug);
+      assert.doesNotMatch(html, /data-(copy|download)(="[^"]*")?>/, tool.slug);
+    }
+  }
+  for (const slug of ["word-counter", "sitemap-generator", "redirects", "keyword-density", "disavow", "hreflang"]) {
+    const tool = FREE_TOOLS.find((item) => item.slug === slug);
+    const html = renderOutput(tool.generate(blankValues(tool)));
+    assert.match(html, /<p class="tool-status is-waiting">Waiting for input<\/p>/, slug);
+    assert.match(html, /class="note-info"/, slug);
+  }
+  const sitemap = renderOutput(sitemapXml({ urls: "" }));
+  assert.match(sitemap, /data-copy disabled>Copy</);
+  assert.match(sitemap, /data-download="sitemap\.xml" disabled>Download</);
+});
+
+test("once something is typed in, the generators drop the waiting prompt and turn Download back on", () => {
+  const html = renderOutput(sitemapXml({ urls: "https://ridgeline.example/" }));
+  assert.match(html, /<p class="tool-status">Ready to use<\/p>/);
+  assert.match(html, /data-download="sitemap\.xml">Download</);
+  assert.match(renderOutput(wordCount({ text: "Two words." })), /<p class="tool-status">Ready to use<\/p>/);
+});

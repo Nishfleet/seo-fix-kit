@@ -1,6 +1,8 @@
 /* New look: one drawer for problems, clients and AI views. One width (560, full width on a phone), one header
-   (optional step row, a 20/600 title, a plain 32 px close), one hairline under the header, and the same 180 ms
-   slide and scrim fade in and out. The old look keeps the shared rules in app-ledger.css. */
+   (a 20/600 title, optional stepping, a plain 32 px close), one hairline under the header, and the same 180 ms
+   slide in and out. Closing hands the drawer out of the top layer first, so the page takes clicks while the panel
+   slides away on its own surface and a stand-in scrim fades behind it. Stepping (position, up, down) sits beside the
+   close button in the one header row. The old look keeps the shared rules in app-ledger.css. */
 :root[data-look="new"] .app-shell .side-panel {
   background: var(--surface-card);
   border-inline-start: 1px solid var(--line-1);
@@ -18,6 +20,7 @@
 }
 
 :root[data-look="new"] .side-panel-titles {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -34,8 +37,23 @@
 :root[data-look="new"] .side-panel-nav {
   align-items: center;
   display: flex;
-  gap: 4px;
-  margin: -2px 0 8px -6px;
+  flex: none;
+  gap: 2px;
+  margin-inline-start: auto;
+  padding-inline-end: 4px;
+}
+
+:root[data-look="new"] .side-panel-nav .nl-icon-button {
+  height: 32px;
+  width: 32px;
+}
+
+:root[data-look="new"] .side-panel-up {
+  transform: rotate(-90deg);
+}
+
+:root[data-look="new"] .side-panel-down {
+  transform: rotate(90deg);
 }
 
 :root[data-look="new"] .side-panel-nav .nl-icon-button:disabled {
@@ -45,8 +63,10 @@
 
 :root[data-look="new"] .side-panel-nav-position {
   color: var(--ink-3);
-  font-size: 12px;
-  margin-inline-start: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  margin-inline-end: 6px;
+  white-space: nowrap;
 }
 
 :root[data-look="new"] .side-panel-close {
@@ -96,17 +116,23 @@
 
   :root[data-look="new"] .side-panel[open][data-closing] {
     animation: side-panel-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    pointer-events: none;
+    z-index: 1001;
   }
 
-  :root[data-look="new"] .side-panel[open][data-closing]::backdrop {
+  :root[data-look="new"] .side-panel-scrim {
     animation: side-panel-scrim-out 180ms ease-in forwards;
+    background: var(--nl-scrim);
+    inset: 0;
+    pointer-events: none;
+    position: fixed;
+    z-index: 1000;
   }
 }
 
 @keyframes side-panel-out {
   to {
-    opacity: 0;
-    transform: translateX(32px);
+    transform: translateX(100%);
   }
 }
 

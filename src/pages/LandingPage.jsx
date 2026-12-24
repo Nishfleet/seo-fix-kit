@@ -467,11 +467,20 @@ export function AccessForm({ Sent = null } = {}) {
   const [company, setCompany] = useState("");
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
-  const [accessUrl, setAccessUrl] = useState("");
   const [codeEmail, setCodeEmail] = useState("");
   const [formStartedAt] = useState(() => Date.now());
   const [funnelKey] = useState(() => readOrCreateFunnelKey());
   const [inputFired, setInputFired] = useState(false);
+
+  useEffect(() => {
+    const arrive = () => {
+      if (location.hash !== "#get-started") return;
+      requestAnimationFrame(() => document.getElementById("email")?.focus());
+    };
+    arrive();
+    window.addEventListener("hashchange", arrive);
+    return () => window.removeEventListener("hashchange", arrive);
+  }, []);
 
   useEffect(() => {
     sendAccessBeacon("beta_view", {
@@ -519,7 +528,6 @@ export function AccessForm({ Sent = null } = {}) {
       const sent = payload.message || "Check your inbox for a sign-in link.";
       setStatus("success");
       setMessage(sent);
-      setAccessUrl(payload.accessUrl || "");
       setCodeEmail(address.trim());
       setEmail("");
       setCompany("");
@@ -527,14 +535,12 @@ export function AccessForm({ Sent = null } = {}) {
     } catch (error) {
       const failed = error.message || "We couldn’t send the link. Check the address and try again.";
       setStatus("error");
-      setAccessUrl("");
       setMessage(failed);
       return failed;
     }
   }
 
-  if (Sent && status === "success" && codeEmail)
-    return <Sent accessUrl={accessUrl} email={codeEmail} onReset={() => setStatus("idle")} />;
+  if (Sent && status === "success" && codeEmail) return <Sent email={codeEmail} onReset={() => setStatus("idle")} />;
 
   return (
     <form
@@ -577,19 +583,11 @@ export function AccessForm({ Sent = null } = {}) {
       </label>
       <p className={`form-message ${status}`} aria-live="polite">
         {message || "We’ll email you a sign-in link. No password, no card."}
-        {status === "success" && codeEmail && !accessUrl && (
+        {status === "success" && codeEmail && (
           <>
             {" "}
             <a className="inline-link" href={`/beta?code=1&email=${encodeURIComponent(codeEmail)}`}>
               Enter the code instead
-            </a>
-          </>
-        )}
-        {accessUrl && (
-          <>
-            <br />
-            <a className="inline-link" href={accessUrl}>
-              Open local access link
             </a>
           </>
         )}

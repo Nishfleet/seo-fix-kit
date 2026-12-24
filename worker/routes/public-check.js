@@ -3,10 +3,10 @@ import { teaserReportsOn } from "../lib/plan-access.js";
 import { teaserSummary } from "../../shared/report-teaser.js";
 import { reportFixPrompt } from "../../shared/ai-fix-prompt.js";
 import { projectedScore } from "../../shared/audit-engine.js";
-import { distinctFixes } from "../../shared/fix-patterns.js";
+import { distinctFixes, problemPoints } from "../../shared/fix-patterns.js";
 import { severityRank } from "../../shared/text.js";
 import { servedErrorPage } from "../../shared/error-pages.js";
-import { lookupHost } from "../../shared/url-safety.js";
+import { lookupHost, webPortError } from "../../shared/url-safety.js";
 import {
   checkFailureFor,
   classifyCheckFailure,
@@ -29,6 +29,7 @@ import { body, parseJsonBody, z } from "../lib/validation.js";
 import { selfHosts } from "../lib/self-fetch.js";
 import { recordToolOutcome } from "../lib/tool-outcomes.js";
 import { escapeHtml } from "../../shared/html.js";
+import { PUBLIC_URL_MAX_LENGTH, urlTooLongMessage } from "../../shared/public-check/url.js";
 import { ogCardUrl } from "./og-cards.js";
 import {
   checkExampleHtml,
@@ -113,6 +114,7 @@ export async function friendlyCheckError(raw, { env = null, where = "check", fal
 }
 
 export function validatePublicCheckUrl(input) {
+  if (String(input ?? "").trim().length > PUBLIC_URL_MAX_LENGTH) return { ok: false, error: urlTooLongMessage() };
   let url;
   try {
     url = normalizeUrl(input);
@@ -121,6 +123,8 @@ export function validatePublicCheckUrl(input) {
   }
   const check = publicAuditUrlStatus(url);
   if (!check.ok) return { ok: false, error: check.error };
+  const portError = webPortError(new URL(url).port);
+  if (portError) return { ok: false, error: portError };
   return { ok: true, url };
 }
 
@@ -247,7 +251,7 @@ export function worstFirst(findings = []) {
 
 export function buildPublicCheckResponse(report, { teaser = false } = {}) {
   const page = report?.pages?.[0];
-  const plan = report?.repairPlan || [];
+  const points = problemPoints(report);
   const guards = (report?.findings || [])
     .filter((finding) => finding?.severity === "good")
     .slice(0, 3)
@@ -268,7 +272,7 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
         evidence: finding.evidence,
         fix: finding.fix,
         proposedMarkup: finding.snippet || "",
-        scoreGain: plan.find((item) => item.title === finding.title)?.scoreGain || 0
+        scoreGain: points(finding)
       }))
   ).slice(0, 5);
   return {
@@ -311,6 +315,7 @@ export function buildPublicCheckResponse(report, { teaser = false } = {}) {
 
 const BUSY_SERVER_WAITS_MS = [3000, 6000];
 const BUSY_CLIENT_RETRY_SECONDS = 15;
+const DNS_RETRY_SECONDS = 30;
 
 export async function auditWhenBrowserFrees(run, waits = BUSY_SERVER_WAITS_MS) {
   for (let attempt = 0; ; attempt += 1) {
@@ -385,6 +390,18 @@ async function pageCheck(
 
   const hostname = new URL(validated.url).hostname;
   const dns = await lookupHost(hostname);
+  if (dns.lookupFailed) {
+    const response = jsonNoStore(
+      failureBody(classifyCheckFailure("CHECK_FAILED"), {
+        error: "We couldn't look up that address just now, so the check didn't run.",
+        retryAfterSeconds: DNS_RETRY_SECONDS,
+        checkedUrl: validated.url
+      }),
+      503
+    );
+    response.headers.set("retry-after", String(DNS_RETRY_SECONDS));
+    return { response, outcome: "failed", host: hostname, detail: "dns-lookup" };
+  }
   if (dns.private) {
     return {
       response: jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400),
@@ -499,6 +516,7 @@ const CHECK_NOTE =
 const CHECK_NOTE_SHORT = "Public pages only, one at a time.";
 const CHECK_LIMITS_FAQ = { q: "Are there limits on how often I can check?", a: CHECK_NOTE };
 const URL_FIELD_ERROR = `<p class="field-error" id="url-field-error" role="alert" hidden></p>`;
+const URL_INPUT = `<input class="field" id="url-input" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://example.com/about" required />`;
 
 const checkFaq = (teaser) => [
   {
@@ -714,10 +732,11 @@ export function checkHtml(origin, { teaser = false, newLook = false } = {}) {
       <form class="check-form" id="check-form" aria-label="One-page URL check"${newLook ? ' data-inline="1" novalidate' : ""}>
         <label for="url-input">Public page URL</label>
         <div class="row">
-          <input class="field" id="url-input" name="url" type="text" inputmode="url" autocomplete="off" placeholder="https://example.com/about" required />
+          ${newLook ? `<div class="check-field">${URL_INPUT}${URL_FIELD_ERROR}</div>` : URL_INPUT}
           <button class="btn btn-primary" id="check-button" type="submit">Check this page</button>
-        </div>${newLook ? URL_FIELD_ERROR : ""}
+        </div>
         ${newLook ? `<p class="form-note" data-short="true">${CHECK_NOTE_SHORT}</p>` : `<p class="form-note">${CHECK_NOTE}</p>`}
+        <noscript><p class="form-note no-script-note">The check runs in your browser, so it needs JavaScript. Turn JavaScript on, then press Check this page.</p></noscript>
       </form>
       <p class="sr-only" id="check-live" role="status" aria-live="polite"></p>
       <section class="result" id="result"></section>

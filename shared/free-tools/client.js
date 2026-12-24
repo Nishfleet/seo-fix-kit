@@ -2,6 +2,7 @@ import { defaultValues, isFieldVisible, toolBySlug } from "./catalog.js";
 import { SERP_LIMITS, estimateTextWidth } from "./generators.js";
 import { renderOutput } from "./render.js";
 import { deadline } from "../deadline.js";
+import { PUBLIC_URL_MAX_LENGTH, urlTooLongMessage } from "../public-check/url.js";
 
 const STORAGE_KEY = "seofixkit.checklist.v1";
 export const LIVE_CHECK_WAIT_MS = 60_000;
@@ -147,10 +148,16 @@ function wireTool(root, tool) {
     const button = form.querySelector("[data-tool-run]");
     const values = readValues(form, tool);
     const address = String(values.url || "").trim();
-    if (!address.includes(".") || /\s/.test(address)) {
-      showFieldError("Enter a valid public website URL.");
+    const invalid =
+      address.length > PUBLIC_URL_MAX_LENGTH
+        ? urlTooLongMessage()
+        : !address.includes(".") || /\s/.test(address)
+          ? "Enter a valid public website URL."
+          : "";
+    if (invalid) {
+      showFieldError(invalid);
       form.querySelector("input")?.focus();
-      return "Enter a valid public website URL.";
+      return invalid;
     }
     if (busy) return "A check is already running.";
     busy = true;
@@ -178,6 +185,7 @@ function wireTool(root, tool) {
       liveData = await response.json().catch(() => ({ error: "Something went wrong. Try again." }));
       if (!response.ok && !liveData?.error) liveData = { error: "The check didn’t run. Try again." };
       if (response.status > 499) liveData.server = 1;
+      if (response.status === 429) liveData.limited = 1;
     } catch {
       liveData = { error: "We could not reach SEO Fix Kit. Check your connection and try again.", server: 1 };
     }
@@ -195,7 +203,7 @@ function wireTool(root, tool) {
     }
     if (limit.stopped()) liveData = { error: LIVE_CHECK_TOO_SLOW, server: 1 };
     liveFor = values.url;
-    showFieldError(liveData?.server ? "" : liveData?.error || "");
+    showFieldError(liveData?.server || liveData?.limited ? "" : liveData?.error || "");
     busy = false;
     button.removeAttribute("aria-disabled");
     button.innerHTML = label;

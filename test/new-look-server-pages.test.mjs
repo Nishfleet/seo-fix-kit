@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { app } from "../worker/index.js";
 import { typesetPreviewMain } from "../worker/lib/new-look-text.js";
-import { withServerLook, NEW_LOOK_HEAD_SCRIPT } from "../worker/lib/new-look.js";
+import { withServerLook, NEW_HOME_MOUNT_GRACE_MS, NEW_LOOK_HEAD_SCRIPT } from "../worker/lib/new-look.js";
 import { publicPlans } from "../worker/lib/plan-pricing.js";
 import { pricingHtml } from "../worker/routes/pages.js";
 import { toolsIndexHtml } from "../worker/routes/tools.js";
@@ -11,6 +11,9 @@ import { FREE_TOOLS, TOOL_CATEGORIES } from "../shared/free-tools/catalog.js";
 import { INTEGRATIONS, INTEGRATION_CATEGORIES } from "../shared/integrations-catalog.js";
 import { SHOPIFY_AUDIT_SAMPLE } from "../shared/shopify-audit-sample.js";
 import { DEMO_REPORT } from "../worker/routes/demo-report.js";
+import { readFileSync } from "node:fs";
+import { CHANGELOG } from "../shared/acquisition-pages.js";
+import { SUPPORT_REPLY_PROMISE } from "../shared/support-promise.js";
 import { createTestD1 } from "./support/d1.mjs";
 
 const ORIGIN = "https://seofixkit.com";
@@ -41,7 +44,7 @@ const SERVED_PAGES = {
   "/terms": [/<div class="legal-body">/, /<a href="#refunds">/],
   "/dpa": [/<p class="eyebrow">Legal<\/p>/, /<p class="byline">Last updated:/],
   "/status": [/>Checked \d{1,2} [A-Z][a-z]{2}, \d\d:\d\d UTC</],
-  "/changelog": [/<ul class="week-top">/, /<details class="fold"><summary>All changes this week \(\d+\)<\/summary>/],
+  "/changelog": [/<ul class="week-top" id="\d{4}-\d{2}-\d{2}">/],
   "/about": [/<section class="about-proof" aria-label="Our first repair">/],
   "/methodology": [/<dl class="check-groups">/, /<div class="loop-map" aria-hidden="true">/, /<p class="ai-lede">/],
   "/blog": [/<li class="post-row"><time datetime="/],
@@ -72,22 +75,25 @@ const SERVED_PAGES = {
   ],
   "/check": [
     /<form class="check-form" id="check-form" aria-label="One-page URL check" data-inline="1" novalidate>/,
-    /<\/div><p class="field-error" id="url-field-error" role="alert" hidden><\/p>/,
+    /<div class="check-field"><input class="field" id="url-input"[^>]*\/><p class="field-error" id="url-field-error" role="alert" hidden><\/p><\/div>\s*<button class="btn btn-primary" id="check-button"/,
     /<p class="form-note" data-short="true">Public pages only, one at a time\.<\/p>/,
     /<section class="check-example" aria-label="Example result">[\s\S]*?<\/section><section class="grid check-facts"/
   ],
-  "/security": [/<main class="hero-light nl-prose" id="main">/],
-  "/accessibility": [/<main class="hero-light nl-prose" id="main">/],
+  "/security": [/<main tabindex="-1" class="hero-light nl-prose" id="main">/],
+  "/accessibility": [/<main tabindex="-1" class="hero-light nl-prose" id="main">/],
   "/press": [/<ul class="check-list" hidden>/, /<\/ul><ul class="brand-previews">/],
   "/ai-prompts": [
     /<ul class="check-list prompt-list"><li><span>/,
     /<button type="button" class="prompt-copy" aria-label="Copy: /
   ],
   "/roadmap": [/<section class="roadmap-column"/],
-  "/blog/soft-404-errors": [/<main class="hero-light nl-article" id="main">/, /<section class="band post-end">/],
+  "/blog/soft-404-errors": [
+    /<main tabindex="-1" class="hero-light nl-article" id="main">/,
+    /<section class="band post-end">/
+  ],
   "/issues/llms-txt": [/<section class="hero enter">\s*<p class="issue-crumb eyebrow hero-crumb"><a href=/],
   "/templates/technical-seo-checklist": [
-    /<pre class="code-block growth-preview"[^>]* hidden>/,
+    /<pre class="code-block growth-preview"[^>]* hidden role="group">/,
     /<table class="csv-table"/
   ],
   "/issues": [],
@@ -102,7 +108,7 @@ const SERVED_PAGES = {
 };
 
 const PREVIEW_ONLY =
-  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|nl-prose|nav-cta|data-chat-phone/;
+  /data-look|demo-focal|support-top|compare-blocks|vs-strengths|legal-toc|week-top|post-row|check-groups|loop-map|about-proof|event-grid|code-copy|hero-actions|check-example|split-view|stack-table|store-chart|"client-report"|step-change|brand-previews|prompt-list|roadmap-more|nl-article|post-end|hero-crumb|csv-table|url-field-error|check-field|nl-prose|nav-cta|data-chat-phone/;
 
 test("pages the server finishes in the preview are marked final and carry their preview markup", async () => {
   for (const [path, patterns] of Object.entries(SERVED_PAGES)) {
@@ -160,7 +166,7 @@ test("help code in the preview comes with its copy button and the webhook events
   const html = await preview("/docs/webhooks");
   assert.match(
     html,
-    /<div class="code-wrap"><pre class="help-code" tabindex="0" aria-label="Code example"><code>[\s\S]*?<\/code><\/pre><button type="button" class="code-copy" aria-label="Copy code">Copy<\/button><\/div>/
+    /<div class="code-wrap"><pre class="help-code" tabindex="0" aria-label="Code example" role="group"><code>[\s\S]*?<\/code><\/pre><button type="button" class="code-copy" aria-label="Copy code">Copy<\/button><\/div>/
   );
   const grid = html.match(/<ul class="event-grid"[^>]*>([\s\S]*?)<\/ul>/)?.[1] || "";
   for (const name of ["audit.completed", "repair_action.approved", "repair_action.client_rejected", "portal.comment"])
@@ -492,13 +498,19 @@ test("the glossary and the check catalogue in the preview arrive with a search b
   }
 });
 
-test("code blocks on preview pages can be reached by keyboard and carry a name", () => {
-  const page = `<html><head><script>${NEW_LOOK_HEAD_SCRIPT}</script></head><body><main><pre class="help-code"><code>curl</code></pre><pre class="api-code" tabindex="0" aria-label="Create an audit request example">x</pre><pre aria-label="Sitemap">y</pre></main><footer><pre>z</pre></footer></body></html>`;
+test("code blocks on preview pages can be reached by keyboard and carry a name their role allows", () => {
+  const page = `<html><head><script>${NEW_LOOK_HEAD_SCRIPT}</script></head><body><main><pre class="help-code"><code>curl</code></pre><pre class="api-code" tabindex="0" aria-label="Create an audit request example">x</pre><pre aria-label="Sitemap">y</pre><pre tabindex="0" role="tabpanel" aria-labelledby="t">w</pre></main><footer><pre>z</pre></footer></body></html>`;
   const html = withServerLook(page);
-  assert.match(html, /<pre class="help-code" tabindex="0" aria-label="Code example"><code>/);
-  assert.match(html, /<pre class="api-code" tabindex="0" aria-label="Create an audit request example">/);
-  assert.match(html, /<pre aria-label="Sitemap" tabindex="0">/);
+  assert.match(html, /<pre class="help-code" tabindex="0" aria-label="Code example" role="group"><code>/);
+  assert.match(html, /<pre class="api-code" tabindex="0" aria-label="Create an audit request example" role="group">/);
+  assert.match(html, /<pre aria-label="Sitemap" tabindex="0" role="group">/);
+  assert.match(html, /<pre tabindex="0" role="tabpanel" aria-labelledby="t">w/);
   assert.match(html, /<footer><pre>z<\/pre>/);
+  const labelled = [...mainOf(html).matchAll(/<pre\b[^>]*\saria-label(?:ledby)?=[^>]*>/g)].map(([tag]) => tag);
+  assert.deepEqual(
+    labelled.filter((tag) => !/\srole="/.test(tag)),
+    []
+  );
 });
 
 test("the home page is booted in the new look for a visitor with only the preview cookie, and others get it as before", async () => {
@@ -513,7 +525,7 @@ test("the home page is booted in the new look for a visitor with only the previe
       ctx
     );
   const booted = await home("sfk_look=new");
-  assert.match(await booted.text(), /^<!doctype html><html data-boot="new" lang="en">/);
+  assert.match(await booted.text(), /^<!doctype html><html data-boot="new" lang="en"><head><noscript>/);
   assert.equal(booted.headers.get("cache-control"), "private, no-cache");
   assert.match(booted.headers.get("vary") || "", /Cookie/);
   const plain = await home("");
@@ -535,4 +547,49 @@ test("template pages go straight from a heading to its content instead of restat
     assert.match(await text("/issues/broken-links"), /In links, these checks often turn up next to/);
     assert.doesNotMatch(await text("/docs/first-audit"), /pick up where/);
   }
+});
+
+test("the home preview shows today's page when scripts are off, and falls back to it soon after load if the new home never mounts", async () => {
+  const shell =
+    '<!doctype html><html lang="en"><head></head><body><div id="root"><div class="landing"></div></div></body></html>';
+  const booted = await (
+    await app.fetch(
+      new Request(`${ORIGIN}/`, { headers: { cookie: "sfk_look=new" } }),
+      {
+        WAITLIST_DB: createTestD1(),
+        ASSETS: { fetch: async () => new Response(shell, { headers: { "content-type": "text/html; charset=utf-8" } }) }
+      },
+      ctx
+    )
+  ).text();
+  assert.match(booted, /<noscript><style>#root>\.landing\{visibility:visible!important\}<\/style><\/noscript>/);
+  assert.match(booted, /<script nonce="[^"]+">addEventListener\("load",/);
+  assert.match(booted, new RegExp(`\\},${NEW_HOME_MOUNT_GRACE_MS}\\)\\}\\)</script>`));
+  assert.ok(NEW_HOME_MOUNT_GRACE_MS <= 2000);
+  const css = readFileSync(new URL("../src/design/site.css", import.meta.url), "utf8");
+  assert.match(css, /:root\.js\[data-boot="new"\] #root > \.landing \{\s*visibility: hidden;/);
+  assert.doesNotMatch(css, /:root\[data-boot="new"\] #root > \.landing/);
+});
+
+test("the preview changelog lists each change of the week once, and every day keeps its link target", async () => {
+  const html = mainOf(await preview("/changelog"));
+  const week = html.slice(html.indexOf('<section class="band changelog-week"'), html.indexOf("</section>"));
+  const items = [...week.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((match) => match[1]);
+  assert.equal(new Set(items).size, items.length);
+  const ids = [...html.matchAll(/ id="(\d{4}-\d{2}-\d{2})"/g)].map((match) => match[1]);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const entry of CHANGELOG) assert.ok(ids.includes(entry.date), entry.date);
+});
+
+test("the skip link in the preview lands focus inside the page, and other visitors get today's markup", async () => {
+  assert.match(await preview("/pricing"), /<main tabindex="-1" class="hero-light" id="main">/);
+  assert.match(await (await get("/pricing")).text(), /<main class="hero-light" id="main">/);
+});
+
+test("a page's closing band doesn't repeat the reply promise the page already makes", async () => {
+  for (const cookie of ["", "sfk_look=new"]) {
+    const text = (await (await get("/accessibility", cookie)).text()).replace(/<[^>]+>/g, " ");
+    assert.equal(text.split(SUPPORT_REPLY_PROMISE.general).length - 1, 1, cookie || "today's look");
+  }
+  assert.match(await (await get("/security")).text(), new RegExp(SUPPORT_REPLY_PROMISE.general));
 });

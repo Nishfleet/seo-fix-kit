@@ -60,8 +60,10 @@
   color: var(--accent-ink);
 }
 
-:root[data-look="new"] .coach-card .app-button:hover {
-  background: var(--accent-hover);
+@media (hover: hover) {
+  :root[data-look="new"] .coach-card .app-button:hover {
+    background: var(--accent-hover);
+  }
 }
 
 :root[data-look="new"] .coach-card .app-button-secondary {
@@ -217,8 +219,10 @@
   text-align: start;
 }
 
-:root[data-look="new"] .app-shell .table-export-menu .table-export-button:hover {
-  background: var(--surface-hover);
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell .table-export-menu .table-export-button:hover {
+    background: var(--surface-hover);
+  }
 }
 
 :root[data-look="new"] .app-shell .table-export-menu .table-export-status:not(:empty) {
@@ -322,8 +326,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .app-shell .payment-receipt:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell .payment-receipt:hover {
+    text-decoration: underline;
+  }
 }
 
 .toaster {

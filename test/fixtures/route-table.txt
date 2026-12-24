@@ -304,6 +304,7 @@ GET /check <- /* > /* > /* > /* > /* > /* > /* > /* > /check > /* > GET /check
 GET /checks <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /checks
 GET /checks.json <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /checks.json
 GET /checks.md <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /checks.md
+GET /contact <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /contact
 GET /dashboard <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /dashboard
 GET /de <- /* > /* > /* > /* > /* > /* > /* > /* > GET /de > /*
 GET /de/ <- /* > /* > /* > /* > /* > /* > /* > /* > GET /de/ > /*
@@ -356,6 +357,7 @@ GET /he/docs <- /* > /* > /* > /* > /* > /* > /* > /* > GET /he/docs > /*
 GET /he/pricing <- /* > /* > /* > /* > /* > /* > /* > /* > GET /he/pricing > /*
 GET /he/tools <- /* > /* > /* > /* > /* > /* > /* > /* > GET /he/tools > /*
 GET /help <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /help
+GET /help-index.json <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /help-index.json
 GET /help/ <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /help/
 GET /help/:slug <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /help/:slug
 GET /hi <- /* > /* > /* > /* > /* > /* > /* > /* > GET /hi > /*

@@ -9,23 +9,13 @@ const ROOT_PATH = fileURLToPath(ROOT);
 const WHEN_NAMED = /(?:^|[-_.])(?:sweep|round|gaps|phase|batch|leftovers?)\d*(?:[-_.]|$)/i;
 
 const NOT_YET_RENAMED = new Set([
-  "e2e/ai-visibility-round3.spec.mjs",
-  "e2e/report-round3.spec.mjs",
-  "e2e/report-round4.spec.mjs",
-  "test/agency-round2.test.mjs",
-  "test/ai-visibility-round3.test.mjs",
-  "test/audit-recheck-gaps.test.mjs",
-  "test/local-gaps-two.test.mjs",
-  "test/local-gaps.test.mjs",
-  "test/report-round3.test.mjs",
   "test/sweep13.test.mjs",
   "test/sweep14.test.mjs",
   "test/sweep15.test.mjs",
   "test/sweep16.test.mjs",
   "test/sweep18.test.mjs",
   "test/sweep21.test.mjs",
-  "test/sweep31.test.mjs",
-  "test/team-sweep-15.test.mjs"
+  "test/sweep31.test.mjs"
 ]);
 
 /** @param {string} dir a folder under the repo root, such as test or e2e */

@@ -19,11 +19,11 @@ const REPORT = {
     finding("g1", "Canonical present", "good")
   ],
   repairPlan: [
-    { title: "Search Console reports sitemap problems", scoreGain: 4 },
-    { title: "Slow rendered load on /", scoreGain: 10 },
-    { title: "Accessibility barriers", scoreGain: 6 },
-    { title: "Broken external links on /ai-answer-readiness", scoreGain: 5 },
-    { title: "Faceted or variant URLs are crawlable", scoreGain: 3 }
+    { title: "Search Console reports sitemap problems" },
+    { title: "Slow rendered load on /" },
+    { title: "Accessibility barriers" },
+    { title: "Broken external links on /ai-answer-readiness" },
+    { title: "Faceted or variant URLs are crawlable" }
   ]
 };
 
@@ -32,15 +32,42 @@ test("Fix next is the report's To fix list in its own order, one entry per probl
   assert.deepEqual(
     list.map((item) => [item.title, item.points, item.first]),
     [
-      ["Slow rendered load", 10, true],
-      ["Accessibility barriers", 6, true],
-      ["Missing alt text", null, false],
+      ["Slow rendered load", 6, true],
+      ["Accessibility barriers", 5, true],
+      ["Missing alt text", 1, false],
       ["Broken external links", 5, false],
-      ["Thin meta description", null, false]
+      ["Thin meta description", 1, false]
     ]
   );
   assert.equal(list[0].severity, "warning");
   assert.equal(list[0].issueId, "w1");
+});
+
+test("a problem the repair plan leaves out still gets its points from the report's own findings", () => {
+  const report = {
+    url: SITE,
+    findings: [
+      finding("c1", "Missing H1 on /pricing", "critical", "/pricing"),
+      finding("w1", "Social share image incomplete on home", "warning"),
+      finding("w2", "Images missing alt attributes on home", "warning"),
+      finding("n1", "Apple touch icon missing on home", "notice")
+    ],
+    repairPlan: [{ title: "Missing H1 on /pricing", scoreGain: 12 }]
+  };
+  assert.deepEqual(
+    fixNextList(report, Infinity).map((item) => [item.title, item.points]),
+    [
+      ["Missing H1", 12],
+      ["Social share image incomplete", 5],
+      ["Images missing alt attributes", 5],
+      ["Apple touch icon missing", 1]
+    ]
+  );
+  const advisory = {
+    ...report,
+    findings: [...report.findings, { ...finding("a1", "Advice", "notice"), advisory: true }]
+  };
+  assert.equal(fixNextList(advisory, Infinity).at(-1)?.points, null, "a finding that costs no points has no gain");
 });
 
 test("Fix next never names a plan item that has no open finding", () => {

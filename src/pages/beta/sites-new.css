@@ -3,8 +3,40 @@
   margin-top: 32px;
 }
 
+/* A site's overview: the score card and Fix next side by side, then the page map across the full content width. */
+:root[data-look="new"] .nl-site-overview {
+  display: grid;
+  gap: 32px;
+  min-width: 0;
+}
+
+/* The page map's stand-in while its code loads: the map's own heading, key and labels, and one pale block per
+   section, as tall as its squares will be. */
+:root[data-look="new"] .nl-map-placeholder .crawl-map-squares {
+  cursor: default;
+}
+
+:root[data-look="new"] .nl-map-ghost {
+  animation: nl-pulse 1.4s ease-in-out infinite;
+  background: var(--surface-strong);
+  border-radius: 3px;
+  display: block;
+  flex: 1 0 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="new"] .nl-map-ghost {
+    animation: none;
+  }
+}
+
 :root[data-look="new"] .nl-site-overview .crawl-map {
-  margin-top: 32px;
+  margin-top: 0;
+}
+
+/* The trend's notes sit with the chart, under it in the score card. */
+:root[data-look="new"] .nl-site-overview .nl-cols-main .spark-notes-details {
+  margin: 0;
 }
 
 :root[data-look="new"] .app-site .site-crumbs {
@@ -166,8 +198,10 @@
   color: var(--ink);
 }
 
-:root[data-look="new"] .nl-sites .sites-accounts .app-card .app-button:hover:not(:disabled) {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-sites .sites-accounts .app-card .app-button:hover:not(:disabled) {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .nl-sites .sites-accounts .app-card :is(input:not([type="checkbox"], [type="radio"]), select) {
@@ -377,6 +411,30 @@
   width: 32%;
 }
 
+/* Mid widths (up to about 1280px, where the content is under about 960px): the site name takes the free width.
+   Score, Change and To fix narrow to their figures, the sparkline shortens and Weekly check gives up width first, so
+   an ordinary host ("fernway-supply.example") stays whole. Below 1000px the Trend column goes; the phone layout
+   (860px) hides Weekly check too. */
+@media (max-width: 1280px) {
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-num {
+    width: 76px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-trend {
+    width: 88px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-check {
+    width: 164px;
+  }
+}
+
+@media (max-width: 1000px) {
+  :root[data-look="new"] .nl-sites-table .nl-sites-trend {
+    display: none;
+  }
+}
+
 :root[data-look="new"] .nl-sites-name {
   max-width: 0;
   overflow: hidden;
@@ -405,8 +463,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .nl-sites-verify:hover {
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] .nl-sites-verify:hover {
+    text-decoration: underline;
+  }
 }
 
 :root[data-look="new"] .nl-sites .nl-trend polyline {
@@ -507,12 +567,19 @@
     width: 76px;
   }
 
+  /* Phone and narrow widths: each figure column is just wide enough for its label plus the sort arrow, which hangs
+     into the cell's end padding (reports-new.css), so the end padding stays as wide as the arrow. "Change" is the
+     longest label and gets the extra width; nothing scrolls sideways from 360px up. */
   :root[data-look="new"] .nl-sites-table .nl-sites-col-num {
-    width: 52px;
+    width: 56px;
+  }
+
+  :root[data-look="new"] .nl-sites-table .nl-sites-col-change {
+    width: 64px;
   }
 
   :root[data-look="new"] :is(.nl-sites-table, .nl-site-reports, .nl-site-pages) :is(th, td).nl-num {
-    padding-inline: 8px 0;
+    padding-inline: 4px 12px;
   }
 
   :root[data-look="new"] .nl-list-search {
@@ -636,12 +703,25 @@
   }
 }
 
-/* A site with fewer than three checks: no empty chart box. The score card shrinks to its figures and one line
-   saying when the trend line starts, instead of stretching to the Fix next card's height. */
-:root[data-look="new"] .nl-cols-main > .nl-panel.nl-site-notrend {
-  flex: none;
-}
-
+/* A site with fewer than three checks: no empty chart box. The score card keeps to its figures and one line saying
+   when the trend line starts, beside Fix next in the side column as on a site with a trend, so Fix next keeps its
+   readable width. Neither card stretches to the other's height: each ends where its content does. */
 :root[data-look="new"] .nl-site-notrend .nl-trend-wait {
   margin: 16px 0 0;
+}
+
+:root[data-look="new"] .nl-site-overview .nl-cols:has(> .nl-cols-main > .nl-site-notrend) {
+  align-items: start;
+}
+
+:root[data-look="new"] .nl-site-overview .nl-cols:has(> .nl-cols-main > .nl-site-notrend) > .nl-cols-main {
+  align-self: start;
+}
+
+:root[data-look="new"]
+  .nl-site-overview
+  .nl-cols:has(> .nl-cols-main > .nl-site-notrend)
+  :is(.nl-cols-main, .nl-side)
+  > * {
+  flex: none;
 }

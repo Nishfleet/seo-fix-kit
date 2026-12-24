@@ -4,6 +4,7 @@ import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import { LIVE_TOOL_SLUGS } from "../shared/free-tools/live-slugs.js";
 import { renderOutput } from "../shared/free-tools/render.js";
 import { isBotWall, wallFingerprint } from "../shared/bot-walls.js";
+import { aiCrawlerCheck, vitalsCheck } from "../shared/free-tools/live.js";
 import { inspectUrl, readPage } from "../worker/routes/live-tools.js";
 
 const PAGE = `<!doctype html><html><head><title>Shoes</title>
@@ -32,6 +33,25 @@ test("every live tool is in the catalog, renders a waiting state server-side and
     assert.match(failed, /note under the address/);
     assert.doesNotMatch(failed, /to fix/);
   }
+});
+
+test("a live tool that hit its rate limit says so in the result, with no retry button and no blame on the address", () => {
+  for (const slug of LIVE_TOOL_SLUGS) {
+    const tool = FREE_TOOLS.find((item) => item.slug === slug);
+    const html = renderOutput(tool.generate({}, undefined, { error: "Too many checks. Try again later.", limited: 1 }));
+    assert.match(html, /<p class="tool-status is-failed">The check didn’t run<\/p>/, slug);
+    assert.match(html, /<span class="note-text">Too many checks\. Try again later\.<\/span><\/li>/, slug);
+    assert.doesNotMatch(html, /data-tool-retry|note under the address/, slug);
+  }
+});
+
+test("a live check that failed on our side keeps its message and its Try again button as separate pieces that wrap", () => {
+  const tool = FREE_TOOLS.find((item) => item.slug === "redirect-checker");
+  const html = renderOutput(tool.generate({}, undefined, { error: "Something broke on our side.", server: 1 }));
+  assert.match(
+    html,
+    /<li class="note-fail"><span class="note-tag">Didn’t run<\/span><span class="note-text">Something broke on our side\.<\/span><button class="btn btn-secondary btn-sm" type="button" data-tool-retry>Try again<\/button><\/li>/
+  );
 });
 
 test("a redirect chain, noindex, canonical, broken JSON-LD and blocked answer bots are all caught", async () => {
@@ -267,4 +287,158 @@ test("behind a plain bot check, AI crawlers sent to another host are reported on
     html("<!DOCTYPE html><html><head><title>Shop</title></head><body><h1>Shop</h1></body></html>")
   );
   assert.doesNotMatch(fine.wallText || "", /different block/);
+});
+
+test("the indexability checker judges a PDF as a file and reads its canonical from the Link header", async () => {
+  const fetcher = fakeWeb({
+    "https://shop.example/guide.pdf": {
+      body: "%PDF-1.7",
+      headers: { "content-type": "application/pdf", link: '<https://shop.example/guide>; rel="canonical"' }
+    }
+  });
+  const tool = FREE_TOOLS.find((item) => item.slug === "indexability-checker");
+  const result = tool.generate(
+    {},
+    undefined,
+    await inspectUrl({}, "https://shop.example/guide.pdf", "indexability-checker", fetcher)
+  );
+  assert.equal(result.preview.headline, "Indexable file (application/pdf)");
+  assert.equal(result.preview.details.find((row) => row.label === "Canonical").value, "https://shop.example/guide");
+  assert.ok(result.notes.some((note) => /canonical points at https:\/\/shop\.example\/guide,/.test(note.text)));
+  assert.ok(!result.notes.some((note) => /no title|No canonical tag/.test(note.text)));
+
+  const own = tool.generate({}, undefined, {
+    url: "https://shop.example/guide.pdf",
+    finalUrl: "https://shop.example/guide.pdf",
+    status: 200,
+    headers: { "content-type": "application/pdf", link: "</guide.pdf>; rel=canonical" }
+  });
+  assert.deepEqual(own.notes, []);
+  assert.equal(own.preview.details.find((row) => row.label === "Canonical").value, "https://shop.example/guide.pdf");
+});
+
+test("the indexability checker still asks an HTML page for its canonical tag and title", () => {
+  const tool = FREE_TOOLS.find((item) => item.slug === "indexability-checker");
+  const result = tool.generate({}, undefined, {
+    url: "https://shop.example/",
+    finalUrl: "https://shop.example/",
+    status: 200,
+    headers: { "content-type": "text/html; charset=utf-8" },
+    page: {}
+  });
+  assert.equal(result.preview.headline, "Indexable");
+  assert.ok(result.notes.some((note) => /No canonical tag/.test(note.text)));
+  assert.ok(result.notes.some((note) => /no title/.test(note.text)));
+});
+
+test("the Link header canonical skips other relations and reads quoted relation lists", async () => {
+  const { linkHeaderCanonical } = await import("../shared/free-tools/live.js");
+  const base = "https://shop.example/a.pdf";
+  assert.equal(linkHeaderCanonical("", base), "");
+  assert.equal(linkHeaderCanonical('</b.pdf>; rel="alternate"', base), "");
+  assert.equal(
+    linkHeaderCanonical('</fr/a.pdf>; rel="alternate"; hreflang=fr, </a>; rel="canonical"', base),
+    "https://shop.example/a"
+  );
+  assert.equal(linkHeaderCanonical('</c>; rel="preload canonical"', base), "https://shop.example/c");
+});
+
+test("an over-quota live check is refused before any DNS lookup or fetch", async () => {
+  const { runLiveTool } = await import("../worker/routes/live-tools.js");
+  const exhaustedDb = {
+    prepare: () => ({ bind: () => ({ run: async () => ({ meta: { changes: 0 } }) }) })
+  };
+  const original = globalThis.fetch;
+  const fetched = [];
+  globalThis.fetch = async (input) => {
+    fetched.push(String(input?.url || input));
+    return Response.json({ Answer: [{ type: 1, data: "93.184.216.34" }] });
+  };
+  try {
+    const response = await runLiveTool(
+      new Request("https://seofixkit.com/api/tools/live", {
+        method: "POST",
+        headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.9" },
+        body: JSON.stringify({ url: "https://shop.example/", tool: "redirect-checker" })
+      }),
+      { WAITLIST_DB: exhaustedDb }
+    );
+    assert.equal(response.status, 429);
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.deepEqual(fetched, []);
+});
+
+test("behind a Cloudflare wall the AI crawler checker still shows each bot's result and the robots.txt rules", async () => {
+  const challenge =
+    '<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></body></html>';
+  const fetcher = async (input, init = {}) => {
+    const url = String(input?.url || input);
+    if (url.startsWith("https://cloudflare-dns.com/"))
+      return Response.json({ Answer: [{ type: 1, data: "93.184.216.34" }] });
+    if (url.endsWith("/robots.txt"))
+      return new Response("User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nAllow: /\n", { status: 200 });
+    const agent = new Headers(init.headers || {}).get("user-agent") || "";
+    if (/PerplexityBot/.test(agent))
+      return new Response("<!doctype html><html><head><title>Shop</title></head><body><h1>Shop</h1></body></html>", {
+        status: 200,
+        headers: { "content-type": "text/html" }
+      });
+    return new Response(challenge, {
+      status: 403,
+      headers: { "content-type": "text/html", "cf-mitigated": "challenge", server: "cloudflare" }
+    });
+  };
+  const data = await inspectUrl({}, "https://shop.example/", "ai-crawler-checker", fetcher);
+  assert.equal(data.botWall, true);
+  assert.match(data.robotsTxt, /GPTBot/);
+  assert.match(data.aiFirewall["OAI-SearchBot"], /the same bot check as browsers/);
+  assert.match(data.aiFirewall.PerplexityBot, /let in/);
+  const shown = aiCrawlerCheck({}, null, data);
+  assert.equal(shown.notes[0].href, data.wallHref, "the wall note and its help link come first");
+  assert.match(shown.notes[0].text, /bot check answered, not the page/);
+  const rows = Object.fromEntries(shown.preview.details.map((row) => [row.label.split(" ")[0], row.value]));
+  assert.match(rows["OAI-SearchBot"], /^Allowed\. Firewall: the same bot check as browsers/);
+  assert.match(rows.PerplexityBot, /^Allowed\. Firewall: let in/);
+  assert.match(rows.GPTBot, /^Blocked by Disallow: \//);
+  assert.ok(
+    !shown.notes.some((note) => /raw HTML has only/.test(note.text)),
+    "the wall page's word count is not the page's"
+  );
+  assert.equal(shown.preview.ok, false);
+  assert.equal(shown.preview.headline, "A bot check answers, not the page");
+  assert.doesNotMatch(JSON.stringify(shown), /turns away/, "the same wall for everyone is not an AI-only block");
+
+  const plainError = aiCrawlerCheck({}, null, { botWall: true, wallText: "A bot check answered", wallHref: "/bot#x" });
+  assert.equal(plainError.preview, null, "an older answer without bot results still shows only the wall");
+});
+
+test("the AI crawler checker says the raw HTML has no words, rather than only 0", () => {
+  const data = { finalUrl: "https://shop.example/", status: 200, robotsTxt: "", page: { rawWords: 0 } };
+  const texts = aiCrawlerCheck({}, null, data).notes.map((note) => note.text);
+  assert.ok(
+    texts.includes(
+      "The raw HTML has no words. Most AI crawlers skip JavaScript, so content added by scripts is invisible to them."
+    )
+  );
+  assert.ok(!texts.some((text) => /only 0/.test(text)));
+  const one = aiCrawlerCheck({}, null, { ...data, page: { rawWords: 1 } }).notes.map((note) => note.text);
+  assert.ok(one.some((text) => text.startsWith("The raw HTML has only 1 word.")));
+});
+
+test("the Core Web Vitals checker says it didn't run when real-user lookups are switched off", async () => {
+  const fetcher = fakeWeb({ "https://shop.example/": { body: PAGE, headers: { "content-type": "text/html" } } });
+  const data = await inspectUrl({}, "https://shop.example/", "core-web-vitals", fetcher);
+  const html = renderOutput(vitalsCheck({}, null, data));
+  assert.match(html, /<p class="tool-status is-failed">The check didn’t run<\/p>/);
+  assert.match(
+    html,
+    /<span class="note-tag">Didn’t run<\/span><span class="note-text">Real-user data lookups are switched off/
+  );
+  assert.doesNotMatch(html, />Checked<|data-tool-retry/);
+  const none = renderOutput(
+    vitalsCheck({}, null, { finalUrl: "https://shop.example/", crux: { reason: "Chrome has no real-user data." } })
+  );
+  assert.match(none, /<p class="tool-status">Checked<\/p>/);
 });

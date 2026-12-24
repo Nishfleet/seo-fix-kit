@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "../lib/router.jsx";
 import { APP_SECTIONS } from "../lib/app-sections.js";
 import { applyAppearance, printInLight, subscribeAppearance } from "../lib/appearance.js";
@@ -13,6 +13,8 @@ import { AccountMenu } from "./look/AccountMenu.jsx";
 import { moveInTablist } from "../lib/tablist-keys.js";
 import { useTabStrips } from "../lib/use-tab-strips.js";
 
+const TopBar = lazy(() => import("./look/TopBarNew.jsx").then((module) => ({ default: module.TopBar })));
+const HelpSheet = lazy(() => import("./look/HelpMenuNew.jsx").then((module) => ({ default: module.HelpMenu })));
 const BillingNotice = lazy(() => import("./BillingNotice.jsx").then((module) => ({ default: module.BillingNotice })));
 
 export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showOps = false, children }) {
@@ -41,8 +43,16 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
   const tabs = items.filter((item) => item.tab);
   const rest = items.filter((item) => !item.tab);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const moreButton = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const moreSheet = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const closeHelp = useCallback(
+    (returnFocus) => {
+      setHelpOpen(false);
+      if (returnFocus) moreButton.current?.focus();
+    },
+    [setHelpOpen]
+  );
   useEffect(() => {
     document.addEventListener("keydown", moveInTablist);
     return () => document.removeEventListener("keydown", moveInTablist);
@@ -133,7 +143,11 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
         )}
       </aside>
       <main className="app-main" id="app-main" tabIndex={-1}>
-        {newLook && <TopBar />}
+        {newLook && (
+          <Suspense fallback={<div className="nl-topbar" />}>
+            <TopBar onChat={openChat} />
+          </Suspense>
+        )}
         {ownerEmail && (
           <Suspense fallback={null}>
             <BillingNotice />
@@ -180,21 +194,38 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
             )}
             <nav aria-label="More pages" className="app-more-nav">
               {rest.map((item) => link(item))}
-              <button
-                className="text-button"
-                onClick={() => {
-                  setMoreOpen(false);
-                  window.setTimeout(() => openChat(), 0);
-                }}
-                type="button"
-              >
-                <Icon name="message" size={16} />
-                <span>Chat with us</span>
-              </button>
-              <a href="mailto:support@seofixkit.com">
-                <Icon name="help" size={16} />
-                <span>Help</span>
-              </a>
+              {newLook ? (
+                <button
+                  aria-haspopup="dialog"
+                  className="text-button"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setHelpOpen(true);
+                  }}
+                  type="button"
+                >
+                  <Icon name="help" size={16} />
+                  <span>Help</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    className="text-button"
+                    onClick={() => {
+                      setMoreOpen(false);
+                      window.setTimeout(() => openChat(), 0);
+                    }}
+                    type="button"
+                  >
+                    <Icon name="message" size={16} />
+                    <span>Chat with us</span>
+                  </button>
+                  <a href="mailto:support@seofixkit.com">
+                    <Icon name="help" size={16} />
+                    <span>Help</span>
+                  </a>
+                </>
+              )}
               {onSignOut && (
                 <button className="text-button" onClick={onSignOut} type="button">
                   <Icon name="signOut" size={16} />
@@ -205,25 +236,19 @@ export function AppShell({ section, ownerEmail, userEmail = "", onSignOut, showO
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function TopBar() {
-  return (
-    <div className="nl-topbar">
-      <div className="nl-topbar-inner">
-        <button className="nl-search" onClick={openJumpMenu} type="button">
-          <Icon name="search" size={16} />
-          <span>Search sites, reports and pages</span>
-          <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(globalThis.navigator?.platform || "") ? "⌘K" : "Ctrl K"}</kbd>
-        </button>
-        <span className="nl-topbar-actions">
-          <button aria-label="Help" className="nl-icon-button" onClick={openChat} title="Help" type="button">
-            <Icon name="help" size={18} />
-          </button>
-        </span>
-      </div>
+      {newLook && helpOpen && (
+        <Suspense fallback={null}>
+          <HelpSheet
+            onClose={closeHelp}
+            onContact={() => {
+              setHelpOpen(false);
+              window.setTimeout(() => openChat(), 0);
+            }}
+            sheet
+            trigger={moreButton}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

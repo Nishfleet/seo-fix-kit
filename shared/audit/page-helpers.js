@@ -1,6 +1,7 @@
 import { escapeHtml } from "../html.js";
 import { DESCRIPTION_PLACEHOLDER, TITLE_PLACEHOLDER, suggestDescription, suggestTitle } from "../snippet-builders.js";
 import { withoutHash } from "../url.js";
+import { RESOURCE_LIMITS } from "./limits.js";
 
 export function landedAddress(page) {
   if (!page) return "";
@@ -111,4 +112,45 @@ export function pathLabel(url, startUrl) {
   const parsed = new URL(url);
   if (parsed.pathname === "/" && (!parsed.search || crawlKey(url) === crawlKey(startUrl))) return "home";
   return parsed.pathname || "page";
+}
+
+export function resourceErrorText(error) {
+  if (!error) return "no response";
+  return /timeout|timed out|aborted/i.test(String(error))
+    ? `no response within ${RESOURCE_LIMITS.timeoutMs / 1000} s`
+    : String(error);
+}
+
+export function formatResourceUrl(value = "") {
+  try {
+    const url = new URL(value);
+    return `${url.hostname}${url.pathname}${url.search}`.replace(/\/$/, url.pathname === "/" ? "/" : "");
+  } catch {
+    return String(value || "unknown");
+  }
+}
+
+export function formatResourceEvidence(resources = []) {
+  const shown = resources.slice(0, 5).map((resource) => {
+    const status = resource.status || resourceErrorText(resource.error);
+    const destination =
+      resource.redirected && resource.finalUrl && resource.finalUrl !== resource.url
+        ? ` -> ${formatResourceUrl(resource.finalUrl)}`
+        : "";
+    const size = resource.contentLength ? ` (${formatBytes(resource.contentLength)})` : "";
+    return `${formatResourceUrl(resource.url)} returned ${status}${destination}${size}`;
+  });
+  const extra = resources.length > shown.length ? `; ${resources.length - shown.length} more` : "";
+  return `${shown.join("; ")}${extra}.`;
+}
+
+export function canonicalKey(value = "") {
+  try {
+    const url = new URL(value);
+    url.hash = "";
+    url.searchParams.sort?.();
+    return url.href.replace(/\/$/, "");
+  } catch {
+    return String(value || "");
+  }
 }

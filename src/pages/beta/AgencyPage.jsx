@@ -205,7 +205,7 @@ export default function AgencyPage() {
               key={openClient.host}
               look={look}
               onClose={() => {
-                setOpenHost("");
+                setOpenHost((host) => (host === openClient.host ? "" : host));
                 focusClientRow(openClient.host);
               }}
               onNext={openIndex >= 0 && openIndex < order.length - 1 ? () => setOpenHost(order[openIndex + 1]) : null}
@@ -612,19 +612,6 @@ function focusClientRow(host) {
   );
 }
 
-function stepClients(event, onPrevious, onNext) {
-  const step = { j: onNext, ArrowDown: onNext, k: onPrevious, ArrowUp: onPrevious }[event.key];
-  if (!step || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-  if (
-    /** @type {HTMLElement} */ (event.target).closest(
-      "input, textarea, select, [contenteditable='true'], [role='slider']"
-    )
-  )
-    return;
-  event.preventDefault();
-  step();
-}
-
 function moveFocus(event) {
   const step = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[event.key];
   if (!step || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -957,44 +944,8 @@ function ClientPanel({ client, look, workspace, onClose, onNext = null, onPrevio
     <SidePanel
       bodyClassName="agency-dialog-body"
       className="agency-nl-panel"
-      nav={
-        stepping && (
-          <>
-            <button
-              aria-keyshortcuts="ArrowUp K"
-              aria-label="Previous client"
-              className="nl-icon-button"
-              disabled={!onPrevious}
-              onClick={() => onPrevious?.()}
-              type="button"
-            >
-              <span aria-hidden="true">↑</span>
-            </button>
-            <button
-              aria-keyshortcuts="ArrowDown J"
-              aria-label="Next client"
-              className="nl-icon-button"
-              disabled={!onNext}
-              onClick={() => onNext?.()}
-              type="button"
-            >
-              <span aria-hidden="true">↓</span>
-            </button>
-            <span className="side-panel-nav-position">{position}</span>
-          </>
-        )
-      }
       onClose={onClose}
-      onKeyDown={
-        stepping
-          ? (event) =>
-              stepClients(
-                event,
-                () => onPrevious?.(),
-                () => onNext?.()
-              )
-          : undefined
-      }
+      step={stepping ? { noun: "client", position, onPrevious: onPrevious || null, onNext: onNext || null } : null}
       title={name}
     >
       {body}

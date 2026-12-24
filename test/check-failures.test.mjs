@@ -48,7 +48,7 @@ test("a domain with no DNS record is missing; a lookup that failed never is", as
     missing: false
   });
   const failed = await lookupHost("down.example", dohFetcher({ A: null, AAAA: NXDOMAIN }));
-  assert.deepEqual(failed, { private: true, missing: false });
+  assert.deepEqual(failed, { private: true, missing: false, lookupFailed: true });
   const internal = await lookupHost(
     "internal.example",
     dohFetcher({ A: { Status: 0, Answer: [{ type: 1, data: "10.0.0.5" }] }, AAAA: EMPTY })
@@ -222,8 +222,73 @@ test("a failed DNS lookup is not mistaken for a missing domain", async () => {
     dns: { A: null, AAAA: null },
     audit: () => assert.fail("unreachable")
   });
-  assert.equal(response.status, 400);
+  assert.equal(response.status, 503);
   assert.notEqual(body.code, "DOMAIN_NOT_FOUND");
+});
+
+test("a failed DNS lookup asks the visitor to try again instead of calling their site a private address", async () => {
+  const errors = [];
+  const realError = console.error;
+  console.error = (...args) => errors.push(args.join(" "));
+  try {
+    for (const dns of [
+      { A: null, AAAA: null },
+      { A: null, AAAA: EMPTY }
+    ]) {
+      const { response, body, db, audits } = await check("https://flaky-dns.example/", {
+        dns,
+        audit: () => assert.fail("the browser must not open a page whose address couldn't be looked up")
+      });
+      assert.equal(response.status, 503);
+      assert.equal(response.headers.get("retry-after"), "30");
+      assert.equal(body.retryable, true);
+      assert.equal(body.checkedUrl, "https://flaky-dns.example/");
+      assert.match(body.error, /couldn't look up that address/);
+      assert.doesNotMatch(JSON.stringify(body), /private|internal/i);
+      assert.match(body.nextStep, /didn't use up any of your checks/);
+      assert.equal(db.statements, 0, "no quota was taken");
+      assert.equal(audits, 0);
+    }
+    globalThis.fetch = async () => new Response("busy", { status: 502 });
+    assert.deepEqual(await lookupHost("doh-down.example"), { private: true, missing: false, lookupFailed: true });
+  } finally {
+    console.error = realError;
+  }
+  assert.ok(
+    errors.some((line) => /DNS lookup failed A 502/.test(line)),
+    "a lookup that answered with an error is logged"
+  );
+
+  const { response } = await check("https://half-internal.example/", {
+    dns: { A: { Status: 0, Answer: [{ type: 1, data: "10.0.0.5" }] }, AAAA: null },
+    audit: () => assert.fail("unreachable")
+  });
+  assert.equal(response.status, 400, "a private answer still wins over a failed lookup");
+});
+
+test("a check that fails for a reason we don't recognise shows plain words and logs the engine's text", async () => {
+  const errors = [];
+  const realError = console.error;
+  console.error = (...args) => errors.push(args.join(" "));
+  try {
+    const raw = "Protocol error (Runtime.callFunctionOn): Execution context was destroyed at worker 7f3a";
+    const { response, body } = await check("https://site.example/", { audit: () => Promise.reject(new Error(raw)) });
+    assert.equal(response.status, 422);
+    assert.equal(body.code, "CHECK_FAILED");
+    assert.match(body.error, /problem on our side.*quote reference [0-9a-f]{12}\.$/);
+    assert.doesNotMatch(JSON.stringify(body), /Protocol error|Execution context|7f3a/);
+    assert.ok(
+      errors.some((line) => line.includes(raw)),
+      "the engine's text is logged for us"
+    );
+    assert.equal(
+      await friendlyCheckError("net::ERR_ABORTED at https://site.example/"),
+      "The page did not finish loading. Try again in a moment."
+    );
+    assert.match(await friendlyCheckError("net::ERR_CERT_DATE_INVALID"), /certificate/);
+  } finally {
+    console.error = realError;
+  }
 });
 
 test("quota comes back for failures on our side and stays for failures of the site", async () => {
@@ -301,6 +366,18 @@ test("the client turns any failed response into a title, message, next step and 
   assert.equal(checkFailure({ error: "Too many checks." }, 429).retryable, false, "a used-up quota can't be retried");
   assert.equal(checkFailure({ code: "PRIVATE_ADDRESS", retryable: false, error: "x" }, 422).retryable, false);
   assert.equal(checkFailure({}, 500).title, "The check failed on our side");
+});
+
+test("a used-up free check limit reads as a limit, not as a wrong address", () => {
+  const limited = checkFailure(
+    { error: "You have used your free checks for today.", resetAt: "2026-12-25T00:00:00Z" },
+    429
+  );
+  assert.equal(limited.code, "RATE_LIMITED");
+  assert.equal(limited.title, "You've reached the limit for free checks");
+  assert.equal(limited.message, "You have used your free checks for today.");
+  assert.equal(limited.retryable, false);
+  assert.equal(checkFailure({ error: "Enter a valid public website URL." }, 400).code, "INVALID");
 });
 
 test("a server error with no written failure shows the plain couldn't-run message, never the server's own text", () => {

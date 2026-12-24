@@ -128,10 +128,7 @@ export function NewHomePage() {
       if (!anchor) return;
       const form = anchor.id === "get-started";
       if (event && !form) return;
-      requestAnimationFrame(() => {
-        (form ? document.getElementById("final-title") || anchor : anchor).scrollIntoView();
-        if (form) document.getElementById("email")?.focus({ preventScroll: true });
-      });
+      requestAnimationFrame(() => (form ? document.getElementById("final-title") || anchor : anchor).scrollIntoView());
     };
     land();
     window.addEventListener("hashchange", land);
@@ -305,7 +302,7 @@ export function NewHomePage() {
   );
 }
 
-function AccessSent({ accessUrl, email, onReset }) {
+function AccessSent({ email, onReset }) {
   const title = useRef(null);
   useEffect(() => title.current?.focus(), []);
   const reset = () => {
@@ -321,15 +318,9 @@ function AccessSent({ accessUrl, email, onReset }) {
         We sent a sign-in link and a code to <strong>{email}</strong>. The link expires in 15 minutes.
       </p>
       <p className="access-sent-actions">
-        {accessUrl ? (
-          <a className="inline-link" href={accessUrl}>
-            Open local access link
-          </a>
-        ) : (
-          <a className="inline-link" href={`/beta?code=1&email=${encodeURIComponent(email)}`}>
-            Enter the code instead
-          </a>
-        )}
+        <a className="inline-link" href={`/beta?code=1&email=${encodeURIComponent(email)}`}>
+          Enter the code instead
+        </a>
         <button className="inline-link" onClick={reset} type="button">
           Use a different email
         </button>

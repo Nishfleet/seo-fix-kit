@@ -208,9 +208,11 @@
   width: 18px;
 }
 
-:root[data-look="new"] .app-sidebar nav.app-nav a:hover {
-  background: var(--surface-well);
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] .app-sidebar nav.app-nav a:hover {
+    background: var(--surface-well);
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"] .app-sidebar nav.app-nav a.active {
@@ -252,9 +254,14 @@
   width: 100%;
 }
 
-:root[data-look="new"] .nl-account-button:hover,
 :root[data-look="new"] .nl-account-button[aria-expanded="true"] {
   background: var(--surface-well);
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] .nl-account-button:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .nl-account-button svg {
@@ -342,8 +349,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .nl-account-item:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-account-item:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .nl-account-item svg {
@@ -462,8 +471,10 @@
   text-align: start;
 }
 
-:root[data-look="new"] .crawl-map-filter:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .crawl-map-filter:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .crawl-map-filter[aria-pressed="true"] {
@@ -488,8 +499,10 @@
   width: 100%;
 }
 
-:root[data-look="new"] .nl-search:hover {
-  border-color: var(--line-1);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-search:hover {
+    border-color: var(--line-1);
+  }
 }
 
 :root[data-look="new"] .nl-search kbd {
@@ -522,14 +535,208 @@
   width: 32px;
 }
 
-:root[data-look="new"] .nl-icon-button:hover {
+@media (hover: hover) {
+  :root[data-look="new"] .nl-icon-button:hover {
+    background: var(--surface-well);
+    color: var(--ink);
+  }
+}
+
+/* Help in the top bar: a panel anchored under its button, like the account menu. Search first (it searches the docs,
+   issue library and glossary, loaded when Help opens, and "Search docs" opens the docs search; with no match it says so
+   and offers Contact us), then Docs, Keyboard shortcuts and Status, then Contact us, which opens the chat form in the
+   same place. No scrim: a click outside closes it. On phones the same panel opens from More as a sheet. */
+:root[data-look="new"] .nl-help {
+  position: relative;
+}
+
+:root[data-look="new"] .nl-help-menu {
+  background: var(--surface-card);
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 1px rgba(26, 43, 66, 0.08),
+    0 12px 32px -8px rgba(26, 43, 66, 0.24);
+  display: grid;
+  gap: 4px;
+  inset-inline-end: 0;
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  padding: 8px;
+  position: absolute;
+  top: calc(100% + 6px);
+  width: 340px;
+  z-index: var(--nl-z-menu);
+}
+
+:root[data-look="new"]:not([data-theme="light"]) .nl-help-menu {
+  box-shadow:
+    0 0 0 1px var(--line-1),
+    0 12px 32px -8px rgba(0, 0, 0, 0.6);
+}
+
+:root[data-look="new"] .nl-help-title {
+  border: 0;
+  clip: rect(0 0 0 0);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+:root[data-look="new"] .nl-help-search {
+  align-items: center;
   background: var(--surface-well);
+  border-radius: 6px;
+  color: var(--ink-3);
+  display: flex;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 0 10px;
+}
+
+:root[data-look="new"] .nl-help-search input {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   color: var(--ink);
+  flex: 1;
+  font: inherit;
+  font-size: 14px;
+  height: 36px;
+  min-height: 36px;
+  min-width: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .app-shell .nl-help-search input:focus-visible {
+  outline: none !important;
+}
+
+:root[data-look="new"] .nl-help-search:focus-within {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+:root[data-look="new"] .nl-help-label {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  margin: 4px 0 0;
+  padding: 0 8px;
+}
+
+:root[data-look="new"] .nl-help-docs {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .nl-help-item {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: 14px;
+  gap: 8px;
+  min-height: 32px;
+  padding: 6px 8px;
+  text-align: start;
+  text-decoration: none;
+  width: 100%;
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] .nl-help-item:hover {
+    background: var(--surface-well);
+  }
+}
+
+:root[data-look="new"] .app-shell .nl-help-item:focus-visible {
+  outline-offset: -2px !important;
+}
+
+:root[data-look="new"] .nl-help-item svg {
+  color: var(--ink-3);
+  flex: none;
+}
+
+:root[data-look="new"] :is(.nl-help-all, .nl-help-retry) {
+  color: var(--accent);
+}
+
+/* Each search result names its kind (Docs, Issue, Glossary) in a muted label at the row's end, so an issue page and
+   the glossary term of the same name read apart. */
+:root[data-look="new"] .nl-help-doc-title {
+  flex: 1;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-help-kind {
+  color: var(--ink-3);
+  flex: none;
+  font-size: 12px;
+}
+
+:root[data-look="new"] .nl-help-links {
+  border-block: 1px solid var(--line-2);
+  display: grid;
+  gap: 2px;
+  margin-block: 4px;
+  padding-block: 4px;
+}
+
+:root[data-look="new"] .nl-help-empty {
+  color: var(--ink-2);
+  font-size: 13px;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  padding: 0 8px;
+}
+
+:root[data-look="new"] .nl-help-menu.nl-help-sheet {
+  inset: auto;
+  max-height: 80vh;
+  padding: 8px 12px calc(12px + env(safe-area-inset-bottom));
+  position: relative;
+  width: 100%;
+}
+
+:root[data-look="new"] .nl-help-sheet .nl-help-search input {
+  font-size: 16px;
+  height: 44px;
+}
+
+:root[data-look="new"] .nl-help-sheet .nl-help-item {
+  font-size: 16px;
+  min-height: 44px;
+}
+
+/* Contact us opens the chat form where Help was, under the top bar's Help button (AppShell sets the place). */
+@media (min-width: 861px) {
+  :root[data-look="new"] body:has(.nl-topbar) #sfk-chat[data-anchored] .sfk-chat-panel {
+    bottom: auto;
+    left: auto;
+    max-height: calc(100vh - var(--nl-help-top) - 16px);
+    position: fixed;
+    right: var(--nl-help-right);
+    top: var(--nl-help-top);
+  }
 }
 
 /* Page width and type. Pages built for the new look use .nl-page. */
+/* One column that never grows past the main column: a wide child (a list table at mid widths) scrolls or drops
+   columns inside its own box instead of pushing the page, and its header button, past the window's right edge. */
 :root[data-look="new"] .app-page.nl-page {
   gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
   max-width: 1280px;
 }
 
@@ -664,9 +871,11 @@
   color: var(--accent-ink);
 }
 
-:root[data-look="new"] .app-shell .app-button:hover:not(:disabled) {
-  background: var(--accent-hover);
-  filter: none;
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell .app-button:hover:not(:disabled) {
+    background: var(--accent-hover);
+    filter: none;
+  }
 }
 
 :root[data-look="new"] .app-shell :is(button, .app-button, .app-button-secondary):disabled {
@@ -681,8 +890,10 @@
   color: var(--ink);
 }
 
-:root[data-look="new"] .app-shell .app-button-secondary:hover:not(:disabled) {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell .app-button-secondary:hover:not(:disabled) {
+    background: var(--surface-well);
+  }
 }
 
 /* A panel groups cards without a frame of its own: each card is one white card with a 1px hairline, radius 8, on
@@ -763,9 +974,11 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .app-shell :where(.nl-card, .nl-panel, .nl-side) a:not([class]):hover {
-  color: var(--accent-hover);
-  text-decoration: underline;
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell :where(.nl-card, .nl-panel, .nl-side) a:not([class]):hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+  }
 }
 
 /* Main column plus side column. Both end on the same line: the last side card grows. */
@@ -793,6 +1006,64 @@
 :root[data-look="new"] .nl-side > :last-child,
 :root[data-look="new"] .nl-cols-main > :last-child {
   flex: 1;
+}
+
+/* Flow columns (Home, a site's overview): no hole under a short left card. The left column fills to the side
+   column's height (its last card grows), while the side keeps its own height, so a short Fix next never stretches
+   into an empty block. With a next section (after), that section moves up under the main cards instead, so
+   neither column's card stretches. */
+@media (min-width: 1101px) {
+  :root[data-look="new"] .nl-cols-flow {
+    align-items: start;
+  }
+
+  :root[data-look="new"] .nl-cols-flow > .nl-cols-main {
+    align-self: stretch;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  :root[data-look="new"] .nl-cols-flow > .nl-side {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  :root[data-look="new"] .nl-cols-flow:has(> .nl-cols-after:not(:empty)) {
+    grid-template-rows: auto 1fr;
+  }
+
+  :root[data-look="new"] .nl-cols-flow:has(> .nl-cols-after:not(:empty)) > .nl-cols-main {
+    align-self: start;
+  }
+
+  :root[data-look="new"] .nl-cols-flow:has(> .nl-cols-after:not(:empty)) > .nl-side {
+    grid-row: 1 / span 2;
+  }
+
+  :root[data-look="new"] .nl-cols-flow > .nl-cols-after {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+
+:root[data-look="new"] .nl-cols-after {
+  align-content: start;
+  align-self: start;
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+:root[data-look="new"] .nl-cols-after:empty {
+  display: none;
+}
+
+:root[data-look="new"] .nl-cols-after > .nl-section-head {
+  margin: 24px 0 0;
+}
+
+:root[data-look="new"] .nl-cols-after > .nl-section-head:first-child {
+  margin-top: 0;
 }
 
 @media (max-width: 1100px) {
@@ -1072,20 +1343,38 @@
   padding: 0;
 }
 
+/* The name takes the free width; the middle column is only as wide as what it draws: page squares share the row
+   with the name (2 : 1), a sparkline gets a fixed 96 (its column label fits), and with neither it is empty. The
+   figures keep their natural width (--band-figures, set per screen). */
+:root[data-look="new"] .nl-bands {
+  --band-figures: minmax(96px, auto);
+  --band-visual: 0px;
+}
+
+:root[data-look="new"] .nl-bands:has(.nl-band-row > .nl-trend) {
+  --band-visual: 96px;
+}
+
+:root[data-look="new"] .nl-bands:has(.nl-band-row > .nl-band) {
+  --band-visual: minmax(0, 2fr);
+}
+
 :root[data-look="new"] .nl-band-row {
   align-items: center;
   border-radius: 6px;
   color: var(--ink);
   display: grid;
   gap: 16px;
-  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr) minmax(96px, auto);
+  grid-template-columns: minmax(120px, 1fr) var(--band-visual) var(--band-figures);
   min-height: 40px;
   padding: 6px 8px;
   text-decoration: none;
 }
 
-:root[data-look="new"] a.nl-band-row:hover {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] a.nl-band-row:hover {
+    background: var(--surface-well);
+  }
 }
 
 :root[data-look="new"] .nl-band-name {
@@ -1272,8 +1561,59 @@
   text-align: end;
 }
 
-:root[data-look="new"] .nl-table tbody tr:hover td {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .nl-table tbody tr:hover td {
+    background: var(--surface-well);
+  }
+}
+
+/* Long lists keep their column labels: on computers a list table's header row (and the report's Pages header) sticks
+   under the 60px top bar while its rows scroll, so a row opened from search still has its labels. Not inside dialogs or
+   drawers (they scroll on their own) and not on phones, where these lists are cards. A sideways-scrolling wrapper is a
+   scroll box of its own, where top: 60px would push the labels over the first rows, so the Sites, Reports and Clients
+   wrappers stop scrolling sideways once their tables fit (1100px and up) and their headers stick from there. The
+   report's Pages table clips sideways instead of scrolling for the same reason, and drops its least useful columns
+   (Words first, then H1 and the like; PageTable.jsx) until it fits, so nothing is cut off. */
+@media (min-width: 861px) {
+  :root[data-look="new"]
+    .app-main
+    .nl-table:not(dialog .nl-table, .nl-table-wrap .nl-table, .rl-scroll .nl-table, .agency-nl-scroll .nl-table)
+    thead
+    th,
+  :root[data-look="new"] .app-main .report-layout .page-table-head {
+    background: var(--nl-head-bg, var(--bg));
+    box-shadow: inset 0 -1px 0 var(--line-1);
+    position: sticky;
+    top: 60px;
+    z-index: 2;
+  }
+
+  :root[data-look="new"] .app-shell .report-layout .page-table-fit {
+    overflow: clip;
+  }
+}
+
+@media (min-width: 1100px) {
+  :root[data-look="new"] .app-main :is(.nl-table-wrap, .rl-scroll, .agency-nl-scroll) {
+    overflow: visible;
+  }
+
+  :root[data-look="new"]
+    .app-main
+    :is(.nl-table-wrap, .rl-scroll, .agency-nl-scroll)
+    .nl-table:not(dialog .nl-table)
+    thead
+    th {
+    background: var(--nl-head-bg, var(--bg));
+    box-shadow: inset 0 -1px 0 var(--line-1);
+    position: sticky;
+    top: 60px;
+    z-index: 2;
+  }
+}
+
+:root[data-look="new"] .app-main :is(.nl-card, .app-card) {
+  --nl-head-bg: var(--surface-card);
 }
 
 /* A row whose side panel is open stays marked behind it: pale fill and a 2px accent line on its left edge.
@@ -1343,8 +1683,10 @@
   color: var(--ink);
 }
 
-:root[data-look="new"] .app-shell .webhook-events-actions .app-button:hover:not(:disabled) {
-  background: var(--surface-well);
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell .webhook-events-actions .app-button:hover:not(:disabled) {
+    background: var(--surface-well);
+  }
 }
 
 /* A site that isn't verified yet: the three ways to verify are hairline sections, not a green box above two grey
@@ -1451,8 +1793,10 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) :is(button, a):hover {
-  color: var(--ink);
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) :is(button, a):hover {
+    color: var(--ink);
+  }
 }
 
 :root[data-look="new"]
@@ -1484,7 +1828,8 @@
 :root[data-look="new"] .crawl-map-head {
   align-items: baseline;
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   justify-content: space-between;
 }
 
@@ -1557,26 +1902,59 @@
   background: var(--square-fixed);
 }
 
-:root[data-look="new"] .crawl-map-legend {
-  color: var(--ink-soft);
+/* One page-map key everywhere (the report's section squares and the page map on the site page and the report's
+   Pages tab): inline at the right of the heading, the scale first, then each state's square, name and count. */
+:root[data-look="new"] .nl-map-key {
+  align-items: baseline;
+  color: var(--ink-3);
   display: flex;
   flex-wrap: wrap;
-  font-size: 13px;
-  gap: 8px 20px;
+  font-size: 12px;
+  gap: 4px 12px;
+}
+
+:root[data-look="new"] .nl-map-key-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-:root[data-look="new"] .crawl-map-legend li {
+:root[data-look="new"] .nl-map-key-list li {
   align-items: center;
   display: inline-flex;
   gap: 6px;
 }
 
-:root[data-look="new"] .crawl-map-count {
-  color: var(--ink-muted);
+:root[data-look="new"] .nl-map-key-count {
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
+}
+
+:root[data-look="new"] .nl-map-key i {
+  background: var(--square-fine);
+  border-radius: 1.5px;
+  display: inline-block;
+  height: 8px;
+  width: 8px;
+}
+
+:root[data-look="new"] .nl-map-key i[data-tone="critical"] {
+  background: var(--square-critical);
+}
+
+:root[data-look="new"] .nl-map-key i[data-tone="warning"] {
+  background: var(--square-warning);
+}
+
+:root[data-look="new"] .nl-map-key i[data-tone="notice"] {
+  background: var(--square-notice);
+}
+
+:root[data-look="new"] .nl-map-key i[data-tone="fixed"] {
+  background: var(--square-fixed);
 }
 
 :root[data-look="new"] .crawl-map-squares {
@@ -1771,10 +2149,13 @@
   }
 }
 
-/* Phones: a tab row that doesn't fit scrolls sideways with its selected tab in view (src/lib/use-tab-strips.js), and
-   fades at each end that still hides tabs. No fade when every tab fits. */
+/* Phones: a tab row that doesn't fit scrolls sideways with its selected tab in view (src/lib/use-tab-strips.js marks
+   every .report-tabs / .nl-tabs / tablist row with data-more), and fades at each end that still hides tabs, so a cut
+   label reads as "more this way". No fade when every tab fits. This is the one fade for every tab row. */
 @media (max-width: 860px) {
   :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) {
+    --nl-tab-fade: 48px;
+    --nl-tab-dir: 90deg;
     -webkit-mask-image: none;
     mask-image: none;
     overflow-x: auto;
@@ -1783,34 +2164,40 @@
     scrollbar-width: none;
   }
 
+  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs):dir(rtl) {
+    --nl-tab-dir: 270deg;
+  }
+
   :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs) :is(button, a) {
     flex: none;
     white-space: nowrap;
   }
 
   :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="end"] {
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+    -webkit-mask-image: linear-gradient(var(--nl-tab-dir), #000 calc(100% - var(--nl-tab-fade)), transparent);
+    mask-image: linear-gradient(var(--nl-tab-dir), #000 calc(100% - var(--nl-tab-fade)), transparent);
   }
 
   :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="start"] {
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px);
-    mask-image: linear-gradient(90deg, transparent, #000 32px);
+    -webkit-mask-image: linear-gradient(var(--nl-tab-dir), transparent, #000 var(--nl-tab-fade));
+    mask-image: linear-gradient(var(--nl-tab-dir), transparent, #000 var(--nl-tab-fade));
   }
 
   :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="start end"] {
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
-  }
-
-  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="end"]:dir(rtl) {
-    -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(270deg, #000 calc(100% - 32px), transparent);
-  }
-
-  :root[data-look="new"] .app-shell :is(.report-tabs, .nl-tabs)[data-more="start"]:dir(rtl) {
-    -webkit-mask-image: linear-gradient(270deg, transparent, #000 32px);
-    mask-image: linear-gradient(270deg, transparent, #000 32px);
+    -webkit-mask-image: linear-gradient(
+      var(--nl-tab-dir),
+      transparent,
+      #000 var(--nl-tab-fade),
+      #000 calc(100% - var(--nl-tab-fade)),
+      transparent
+    );
+    mask-image: linear-gradient(
+      var(--nl-tab-dir),
+      transparent,
+      #000 var(--nl-tab-fade),
+      #000 calc(100% - var(--nl-tab-fade)),
+      transparent
+    );
   }
 }
 
@@ -2266,7 +2653,7 @@
   }
 }
 
-/* Chat in the signed-in app opens from Help in the top bar (and Chat in the More sheet on phones), so there is no
+/* Chat in the signed-in app opens from Help in the top bar (and Contact us in the Help sheet on phones), so there is no
    floating button to cover a cell, a chevron or a row. The open panel sits with the menus, under every dialog scrim. */
 :root[data-look="new"] body:has(.app-shell) #sfk-chat .sfk-chat-toggle {
   display: none !important;
@@ -2288,10 +2675,12 @@
   text-decoration: none;
 }
 
-:root[data-look="new"] .app-shell :is(.app-breadcrumb, .site-crumbs) a:hover {
-  color: var(--ink-3);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) {
+  :root[data-look="new"] .app-shell :is(.app-breadcrumb, .site-crumbs) a:hover {
+    color: var(--ink-3);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 /* Cold load: until the session names the account, the sidebar keeps the account row's place with a quiet skeleton
@@ -2344,9 +2733,14 @@
     white-space: normal;
   }
 
-  :root[data-look="new"] .app-more-nav :is(a, button),
-  :root[data-look="new"] .app-shell .app-more-nav :is(a, .text-button):hover:not(:disabled) {
+  :root[data-look="new"] .app-more-nav :is(a, button) {
     text-decoration: none;
+  }
+
+  @media (hover: hover) {
+    :root[data-look="new"] .app-shell .app-more-nav :is(a, .text-button):hover:not(:disabled) {
+      text-decoration: none;
+    }
   }
 }
 
@@ -2448,17 +2842,20 @@
   background: var(--surface-well);
 }
 
-/* The account menu puts focus on its first item when it opens, even from a click, so that item shows the ring. */
-:root[data-look="new"] .app-shell .nl-account-menu :is(a, button, select):focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+/* Menus (the account menu, the report's "…" menu) focus their first item when they open (src/lib/menu-focus.js marks
+   the menu with data-opened-by). A keyboard open, or any key pressed in the menu, rings the focused item; a pointer
+   open tints it like a hover and draws no ring. */
+:root[data-look="new"] .app-shell [data-opened-by="keyboard"] :is(a, button, select):focus {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: -2px !important;
 }
 
-/* The page map names its scale in a caption just above its key (not a key entry), like the report's "N pages a square". */
-:root[data-look="new"] .crawl-map > .crawl-map-scale {
-  color: var(--ink-3);
-  font-size: 13px;
-  margin: 0 0 -6px;
+:root[data-look="new"] .app-shell [data-opened-by="pointer"] :is(a, button, select):focus {
+  outline: none !important;
+}
+
+:root[data-look="new"] .app-shell [data-opened-by="pointer"] :is(a, button):focus {
+  background: var(--surface-well);
 }
 
 /* Loading shapes. The report draws its title, the score and areas cards, the tab row and table rows; Billing draws
@@ -2571,4 +2968,31 @@
 :root[data-look="new"] .app-shell .webhook-sites label {
   gap: 8px;
   min-height: 32px;
+}
+
+/* When a list row's own link has keyboard focus (Tab, or focus coming back after its drawer closes), the whole row
+   shows the ring, the same as a report's problem row, instead of a ring around the text alone. */
+:root[data-look="new"] .app-shell .nl-table tr.nl-click-row [data-row-link]:focus-visible {
+  outline: none !important;
+}
+
+/* Browsers don't paint a shadow on a table row, so each cell draws its share of the ring. */
+:root[data-look="new"] .nl-table tr.nl-click-row:has([data-row-link]:focus-visible) > td {
+  box-shadow:
+    inset 0 2px var(--accent),
+    inset 0 -2px var(--accent);
+}
+
+:root[data-look="new"] .nl-table tr.nl-click-row:has([data-row-link]:focus-visible) > td:first-child {
+  box-shadow:
+    inset 2px 0 var(--accent),
+    inset 0 2px var(--accent),
+    inset 0 -2px var(--accent);
+}
+
+:root[data-look="new"] .nl-table tr.nl-click-row:has([data-row-link]:focus-visible) > td:last-child {
+  box-shadow:
+    inset -2px 0 var(--accent),
+    inset 0 2px var(--accent),
+    inset 0 -2px var(--accent);
 }

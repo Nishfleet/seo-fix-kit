@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { chromium } from "playwright";
 import { accountErrorMessage, clip, fitEmail, shortDate, shortEmail } from "../extension/account.js";
@@ -810,7 +810,10 @@ test("a broken extension sign-in link sends the person back to the extension, no
 });
 
 test("the popup's live check gives a missing description and a missing H1 the same severity as the full audit", () => {
-  const rules = read("shared/audit/rules/index.js");
+  const rules = readdirSync("shared/audit/rules")
+    .filter((name) => name.endsWith(".js"))
+    .map((name) => read(`shared/audit/rules/${name}`))
+    .join("\n");
   const auditSeverity = (title) => rules.match(new RegExp(`issue\\(\\s*"(\\w+)",\\s*"${title}"`))?.[1];
   const popupStatus = { critical: "bad", warning: "warn", notice: "warn" };
   const facts = {

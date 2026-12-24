@@ -1495,3 +1495,30 @@
     font-size: 30px;
   }
 }
+
+/* The hero card never shows an empty band while it plays: the rerun row is drawn from the start, faded until the
+   rerun lands. The Pause control sits in a strip that closes the card instead of floating under it. */
+.nh .crawl-demo-rerun {
+  opacity: 1;
+  transform: none;
+}
+
+.nh .crawl-demo-rerun > * {
+  transition: opacity var(--duration-slow) var(--ease-out);
+}
+
+.nh .crawl-demo:not([data-stage="done"]) .crawl-demo-rerun > * {
+  opacity: 0.3;
+}
+
+.nh .crawl-demo:has(> figcaption) .crawl-demo-card {
+  border-radius: 12px 12px 0 0;
+  padding-bottom: 4px;
+}
+
+.nh .crawl-demo > figcaption {
+  background: var(--surface-well);
+  border-radius: 0 0 12px 12px;
+  margin-top: 0;
+  padding: 0 clamp(16px, 2.4vw, 24px) 4px;
+}

@@ -29,7 +29,7 @@ test("in the new look the cold-load sidebar keeps the account row's place, so th
   expect(Math.abs(after.y - before.y), "the nav stays put when the session lands").toBeLessThanOrEqual(1);
 });
 
-test("in the new look Chat from the phone More sheet dims and blocks the page and the tab bar", async ({
+test("in the new look Contact us from the phone Help sheet dims and blocks the page and the tab bar", async ({
   page,
   request,
   isMobile
@@ -39,7 +39,8 @@ test("in the new look Chat from the phone More sheet dims and blocks the page an
   await page.goto("/beta");
   await page.waitForFunction(() => document.querySelector("#sfk-chat"));
   await page.getByRole("navigation", { name: "App tabs" }).getByRole("button", { name: "More" }).click();
-  await page.getByRole("dialog", { name: "More" }).getByRole("button", { name: "Chat with us" }).click();
+  await page.getByRole("dialog", { name: "More" }).getByRole("button", { name: "Help" }).click();
+  await page.getByRole("dialog", { name: "Help" }).getByRole("button", { name: "Contact us" }).click();
   await expect(page.locator("#sfk-chat .sfk-chat-panel")).toBeVisible();
   await expect(page.locator("#sfk-chat .sfk-chat-toggle")).toBeHidden();
   const bar = await page.getByRole("navigation", { name: "App tabs" }).boundingBox();

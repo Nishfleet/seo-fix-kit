@@ -305,8 +305,12 @@ const siteCtaBand = (
     secondary = CTA_SECONDARY
   } = {}
 ) => `<section class="site-cta" data-theme="dark" aria-labelledby="site-cta-title">
-        <h2 id="site-cta-title">${escapeHtml(title)}</h2>
-        <p>${escapeHtml(text)}</p>
+        <h2 id="site-cta-title">${escapeHtml(title)}</h2>${
+          text
+            ? `
+        <p>${escapeHtml(text)}</p>`
+            : ""
+        }
         <div class="site-cta-actions">${ctaActionLinks(origin, { primary, secondary })}</div>
       </section>`;
 
@@ -435,6 +439,11 @@ const nextStepLinks = (origin, path = "") => {
 };
 
 const pageCta = (path = "") => PAGE_CTAS.find(([pattern]) => pattern.test(path.replace(/\/$/, "")))?.[1];
+
+const closingCta = (path, body = "") => {
+  const cta = pageCta(path);
+  return cta?.text && body.includes(cta.text) ? { ...cta, text: "" } : cta;
+};
 
 const faqList = (items) =>
   `<div class="faq">${items.map(({ q, a }) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join("")}</div>`;
@@ -794,7 +803,7 @@ function caseStudyBandHtml(origin, { newLook = false } = {}) {
       </section>`;
 }
 
-function customerQuotesHtml(quotes = []) {
+function customerQuotesHtml(quotes = [], more = "") {
   if (!quotes.length) return "";
   return `
       <section class="band" aria-labelledby="quotes-title">
@@ -813,7 +822,7 @@ function customerQuotesHtml(quotes = []) {
           )
           .join("")}
         </div>
-        <p class="plan-note">Real answers from customers who agreed to be quoted, shown unedited after a rerun confirmed their fixes.</p>
+        <p class="plan-note">Real answers from customers who agreed to be quoted, shown unedited after a rerun confirmed their fixes.</p>${more}
       </section>`;
 }
 
@@ -893,6 +902,12 @@ function planPackagingLines(key, packaging) {
   return lines.map((line) => `<p class="plan-annual">${escapeHtml(line)}</p>`).join("");
 }
 
+function yearlyLink(origin, plan, line) {
+  const href = String(plan.cta?.href || "");
+  if (!href.includes("interval=month")) return line;
+  return `<a href="${escapeHtml(`${origin}${href.replace("interval=month", "interval=year")}`)}">${line}</a>`;
+}
+
 function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = false } = {}) {
   const { teaser, plans } = pricing;
   const packaging = pricing.packaging || {};
@@ -932,10 +947,10 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
           <h2>${escapeHtml(plan.name)}</h2>
           <p class="plan-price">${plan.price ? `<strong>${escapeHtml(plan.price)}</strong>` : ""}<span>${escapeHtml(plan.cadence)}</span></p>
           ${earlyBirdLine(plan.earlyBird)}
-          ${plan.annual ? `<p class="plan-annual">Or ${escapeHtml(plan.annual.price)} a year${plan.annual.perMonth ? ` (${escapeHtml(plan.annual.perMonth)} a month)` : ""}${plan.annual.savePct ? `, ${plan.annual.savePct}% less than monthly` : ""}.</p>` : ""}
+          ${plan.annual ? `<p class="plan-annual">${yearlyLink(origin, plan, `Or ${escapeHtml(plan.annual.price)} a year${plan.annual.perMonth ? ` (${escapeHtml(plan.annual.perMonth)} a month)` : ""}${plan.annual.savePct ? `, ${plan.annual.savePct}% less than monthly` : ""}.`)}</p>` : ""}
           <p class="plan-summary">${escapeHtml(plan.summary)}</p>
           ${planPackagingLines(plan.key, packaging)}
-          <a class="btn ${plan.featured || index === primaryAt ? "btn-primary" : "btn-secondary"}" href="${origin}${plan.cta.href}">${escapeHtml(ctaLabel(plan.cta.label))}</a>
+          <a class="btn ${plan.featured || index === primaryAt ? "btn-primary" : "btn-secondary"}" href="${escapeHtml(`${origin}${plan.cta.href}`)}">${escapeHtml(ctaLabel(plan.cta.label))}</a>
           ${plan.trialDays && plan !== trialPlan ? trialTimelineHtml(plan) : ""}
           <p class="plan-includes">${plan.key === "free" ? "Includes:" : "Adds to the free audit:"}</p>
           <ul>
@@ -1047,8 +1062,18 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
             </tbody>
           </table>`
         }
-      </section>${quotes.length ? customerQuotesHtml(quotes) : caseStudyBandHtml(origin, { newLook })}
+      </section>${
+        quotes.length
+          ? customerQuotesHtml(
+              quotes,
+              newLook
+                ? `\n        <p><a href="${origin}${PROOF_LINK.href}">${escapeHtml(PROOF_LINK.label)}</a></p>`
+                : ""
+            )
+          : caseStudyBandHtml(origin, { newLook })
+      }
     `,
+    nextSteps: !newLook,
     faq: [
       {
         q: "When do I pay?",
@@ -1711,7 +1736,8 @@ function publicProductPageHtml({
   headLinks = "",
   mainClass = "",
   withHeroActions = false,
-  afterHero = ""
+  afterHero = "",
+  nextSteps = true
 }) {
   const extraLd = structuredData.map(ldBlock);
   if (softwareDescription) {
@@ -1808,8 +1834,8 @@ ${extraLd.join("\n")}
       </section>${afterHero}
       ${body}
       ${faqSection}
-      ${nextStepLinks(origin, path)}
-      ${siteCtaBand(origin, pageCta(path))}
+      ${nextSteps ? nextStepLinks(origin, path) : ""}
+      ${siteCtaBand(origin, closingCta(path, body))}
     </main>
     ${siteFooter(origin)}${scripts}
   </body>
@@ -2316,19 +2342,29 @@ const comparisonHtml = (origin, slug, { newLook = false } = {}) => {
   });
 };
 
+const WEEK_TOP_ITEMS = 3;
+
 const changelogFold = (week) => {
-  const total = week.entries.reduce((sum, entry) => sum + entry.items.length, 0);
+  const [first, ...rest] = week.entries;
+  const more = [{ ...first, items: first.items.slice(WEEK_TOP_ITEMS), anchored: false }, ...rest].filter(
+    (entry) => entry.items.length
+  );
+  const count = more.reduce((sum, entry) => sum + entry.items.length, 0);
   return `
-        <ul class="week-top">${listItems(week.entries[0].items.slice(0, 3))}</ul>
-        <details class="fold"><summary>All changes this week (${total})</summary>${changelogDays(week)}
-        </details>`;
+        <ul class="week-top" id="${first.date}">${listItems(first.items.slice(0, WEEK_TOP_ITEMS))}</ul>${
+          count
+            ? `
+        <details class="fold"><summary>${count} more change${count === 1 ? "" : "s"} this week</summary>${changelogDays({ entries: more })}
+        </details>`
+            : ""
+        }`;
 };
 
 const changelogDays = (week) =>
   week.entries
     .map(
       (entry) => `
-        <h3 id="${entry.date}"><time datetime="${entry.date}">${longDate(entry.date)}</time></h3>
+        <h3${entry.anchored === false ? "" : ` id="${entry.date}"`}><time datetime="${entry.date}">${longDate(entry.date)}</time></h3>
         <ul class="check-list">${listItems(entry.items)}</ul>`
     )
     .join("");
@@ -2400,6 +2436,18 @@ const blogIndexHtml = (origin, { newLook = false } = {}) =>
       <p><a href="${origin}/blog/feed.xml">RSS feed</a></p></section>`
   });
 
+const READING_WORDS_PER_MINUTE = 230;
+
+export const readingMinutes = (post) => {
+  const text = [
+    post.title,
+    post.description,
+    ...post.sections.flatMap((section) => [section.heading, ...section.paragraphs])
+  ];
+  const words = text.join(" ").split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / READING_WORDS_PER_MINUTE));
+};
+
 const blogPostHtml = (origin, slug, { newLook = false } = {}) => {
   const post = BLOG_POSTS.find((item) => item.slug === slug);
   if (!post) return null;
@@ -2414,7 +2462,9 @@ const blogPostHtml = (origin, slug, { newLook = false } = {}) => {
     eyebrow: "Blog",
     heading: post.title,
     lead: post.description,
-    byline: `Published <time datetime="${post.date}">${longDate(post.date)}</time> by the SEO Fix Kit team`,
+    byline: newLook
+      ? `Published <time datetime="${post.date}">${longDate(post.date)}</time> by the <span class="nowrap">SEO Fix Kit</span> team · ${readingMinutes(post)} min read`
+      : `Published <time datetime="${post.date}">${longDate(post.date)}</time> by the SEO Fix Kit team`,
     body: `${post.sections
       .map(
         (section) => `
