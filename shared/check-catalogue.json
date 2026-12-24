@@ -1473,7 +1473,7 @@
     "title": "Apple touch icon missing",
     "severity": "notice",
     "area": "content",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": ""
   },
   {
@@ -1795,14 +1795,14 @@
     "title": "Images missing alt attributes",
     "severity": "warning",
     "area": "images",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": ""
   },
   {
     "title": "Social share image incomplete",
     "severity": "warning",
     "area": "images",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": "social-preview"
   },
   {
@@ -1858,7 +1858,7 @@
     "title": "Noindex found",
     "severity": "critical",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": "noindex"
   },
   {
@@ -2103,7 +2103,7 @@
     "title": "Noindex header may apply to every crawler",
     "severity": "warning",
     "area": "indexing",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": ""
   },
   {
@@ -3783,7 +3783,7 @@
     "title": "Page is not served over HTTPS",
     "severity": "warning",
     "area": "security",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": ""
   },
   {
@@ -3937,7 +3937,7 @@
     "title": "Social share image is not loadable",
     "severity": "warning",
     "area": "speed",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": "social-preview"
   },
   {
@@ -3951,7 +3951,7 @@
     "title": "Apple touch icon is not loadable",
     "severity": "notice",
     "area": "speed",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": ""
   },
   {
@@ -4280,7 +4280,7 @@
     "title": "Structured data opportunity",
     "severity": "notice",
     "area": "structured",
-    "source": "audit/rules/index.js",
+    "source": "audit/rules/page-indexing.js",
     "issue": "structured-data"
   },
   {
