@@ -4,7 +4,7 @@ import { useRestoreFocus } from "../lib/use-restore-focus.js";
 import "./side-panel.css";
 
 const CLOSE_ANIMATION = "side-panel-out";
-const CLOSE_FALLBACK_MS = 400;
+const CLOSE_FALLBACK_SLACK_MS = 220;
 const STEP_KEYS = /** @type {Record<string, 1 | -1>} */ ({ j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 });
 
 /** @typedef {{ noun: string, position: string, onPrevious?: (() => void) | null, onNext?: (() => void) | null }} PanelStep */
@@ -22,6 +22,21 @@ function stepKey(event, step) {
   return true;
 }
 
+/** @param {string} time @returns {number} */
+function toMs(time) {
+  const value = parseFloat(time) || 0;
+  return time.trim().endsWith("ms") ? value : value * 1000;
+}
+
+/** @param {CSSStyleDeclaration} style @param {number} index @returns {number} */
+function animationLength(style, index) {
+  const pick = (/** @type {string} */ list) => {
+    const parts = list.split(", ");
+    return parts[index % parts.length] || "0s";
+  };
+  return toMs(pick(style.animationDuration)) + toMs(pick(style.animationDelay));
+}
+
 /** @param {HTMLDialogElement} dialog @param {() => void} done @returns {(() => void) | null} */
 function slideOut(dialog, done) {
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
@@ -29,10 +44,13 @@ function slideOut(dialog, done) {
     return null;
   }
   dialog.setAttribute("data-closing", "");
-  if (!getComputedStyle(dialog).animationName.split(", ").includes(CLOSE_ANIMATION)) {
+  const style = getComputedStyle(dialog);
+  const index = style.animationName.split(", ").indexOf(CLOSE_ANIMATION);
+  if (index < 0) {
     done();
     return null;
   }
+  const fallback = animationLength(style, index) + CLOSE_FALLBACK_SLACK_MS;
   const scrim = document.createElement("div");
   scrim.className = "side-panel-scrim";
   scrim.setAttribute("aria-hidden", "true");
@@ -57,7 +75,7 @@ function slideOut(dialog, done) {
   };
   dialog.addEventListener("animationend", finish);
   dialog.addEventListener("animationcancel", finish);
-  timer = window.setTimeout(() => finish(null), CLOSE_FALLBACK_MS);
+  timer = window.setTimeout(() => finish(null), fallback);
   return stop;
 }
 

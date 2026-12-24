@@ -177,6 +177,30 @@ test("in the new look a row clicked while a drawer slides out opens that row's d
   await expect(page.locator("dialog.side-panel:not([data-closing]) h2")).not.toHaveText(first);
 });
 
+test("in the new look a drawer whose slide-out never reports its end still closes once the slide has had its time", async ({
+  page,
+  request
+}, testInfo) => {
+  const email = await signedIn(page, request, testInfo, "drawer-fallback");
+  const id = await busyReport(request, email);
+  await page.goto(`/beta/reports/${id}?look=new`);
+  await page.locator(".rnl-row .finding-row-button").first().click();
+  const drawer = page.locator("dialog.side-panel");
+  await expect(drawer).toBeVisible();
+  await page.addStyleTag({
+    content:
+      ':root[data-look="new"] .side-panel[open][data-closing] { animation-duration: 1s !important; animation-play-state: paused !important; }'
+  });
+  const started = await page.evaluate(() => performance.now());
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await page.waitForFunction((from) => performance.now() - from > 700, started);
+  expect(await drawer.evaluate((element) => element.hasAttribute("data-closing"))).toBe(true);
+  await expect(drawer).toBeHidden();
+  const closedAfter = await page.evaluate((from) => performance.now() - from, started);
+  expect(closedAfter).toBeGreaterThan(1000);
+  expect(closedAfter).toBeLessThan(2500);
+});
+
 test("in the new look the problem drawer steps from its header with J, K and the arrows, like the client panel", async ({
   page,
   request
