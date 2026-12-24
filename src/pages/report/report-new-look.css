@@ -126,8 +126,16 @@
   height: 100%;
 }
 
+:root[data-look="new"] .app-shell {
+  --series-base: var(--ink);
+}
+
+:root[data-look="new"]:not([data-theme="light"]) .app-shell {
+  --series-base: #6f8098;
+}
+
 :root[data-look="new"] .rnl-bar-now {
-  background: var(--ink);
+  background: var(--series-base);
 }
 
 :root[data-look="new"] .rnl-bar-step {
@@ -178,7 +186,7 @@
 }
 
 :root[data-look="new"] .rnl-steps .rnl-step-now::before {
-  background: var(--ink);
+  background: var(--series-base);
 }
 
 :root[data-look="new"] .rnl-steps strong {
@@ -615,6 +623,16 @@
   gap: 6px;
   margin-top: 12px;
   padding-top: 10px;
+}
+
+:root[data-look="new"] .rnl-bands-card {
+  border: 1px solid var(--line-1);
+}
+
+:root[data-look="new"] .rnl-bands-card .rnl-bands {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
 }
 
 :root[data-look="new"] .rnl-bands-head {

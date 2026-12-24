@@ -27,7 +27,7 @@ function bandCells(tones, per) {
   return cells;
 }
 
-function SectionBands({ pages, section, onSection, onAll }) {
+function SectionBands({ pages, section, onSection, onAll, card = false }) {
   const sections = crawlMapSections(pages).map((item) => {
     const tones = item.pages.map((page) => page.tone);
     const losing = tones.filter((tone) => tone === "critical" || tone === "warning").length;
@@ -36,7 +36,7 @@ function SectionBands({ pages, section, onSection, onAll }) {
   if (!sections.length) return null;
   const per = sitePagesPerSquare(pages.length);
   const counts = countBy(sections);
-  return (
+  const bands = (
     <div className="rnl-bands">
       <div className="rnl-bands-head">
         <h3 className="nl-card-title">Pages by section</h3>
@@ -85,6 +85,7 @@ function SectionBands({ pages, section, onSection, onAll }) {
       )}
     </div>
   );
+  return card ? <Card className="rnl-bands-card">{bands}</Card> : bands;
 }
 
 function medianScore(pages) {
@@ -140,131 +141,140 @@ export function ReportOverview({
     .join(" · ");
   const path = steps.length > 0 && hasScore;
 
+  const bands = pages.length >= BAND_MIN_PAGES && (
+    <SectionBands card={!offer} onAll={() => onTab("pages")} onSection={onSection} pages={pages} section={section} />
+  );
+
   return (
-    <Columns
-      main={
-        <Panel className="rnl-focal" label="Score and what to fix first">
-          <Card className="rnl-hero">
-            <div className="rnl-hero-head">
-              <h2 className="nl-card-title">
-                {path ? `Score after the first ${steps.length === 1 ? "fix" : `${steps.length} fixes`}` : "Score"}
-              </h2>
-              <div className="rnl-hero-links">
+    <>
+      <Columns
+        main={
+          <Panel className="rnl-focal" label="Score and what to fix first">
+            <Card className="rnl-hero">
+              <div className="rnl-hero-head">
+                <h2 className="nl-card-title">
+                  {path ? `Score after the first ${steps.length === 1 ? "fix" : `${steps.length} fixes`}` : "Score"}
+                </h2>
+                <div className="rnl-hero-links">
+                  {fixed > 0 && (
+                    <button
+                      className="text-button rnl-link rnl-fixes-wide"
+                      onClick={() => onTab("fixed")}
+                      type="button"
+                    >
+                      {`${formatCount(fixed)} page ${fixed === 1 ? "fix" : "fixes"} since ${since}`}
+                    </button>
+                  )}
+                  <button className="text-button rnl-link" onClick={() => onTab("history")} type="button">
+                    History
+                  </button>
+                </div>
+              </div>
+              <p
+                aria-label={
+                  path
+                    ? `Score ${score} now, about ${target} after these fixes`
+                    : `Score ${hasScore ? score : "unknown"} out of 100`
+                }
+                className="rnl-path-figure"
+              >
+                <span>{hasScore ? score : "—"}</span>
+                {path ? (
+                  <>
+                    <span aria-hidden="true" className="rnl-arrow">
+                      →
+                    </span>
+                    <strong>{target}</strong>
+                  </>
+                ) : (
+                  <span className="rnl-out-of">/100</span>
+                )}
+              </p>
+              <p className="rnl-hero-facts">
+                {ready && change !== 0 && (
+                  <span className="rnl-change">
+                    {change > 0 ? `+${change} since ${since}` : `−${Math.abs(change)} since ${since}`}
+                  </span>
+                )}
                 {fixed > 0 && (
-                  <button className="text-button rnl-link rnl-fixes-wide" onClick={() => onTab("fixed")} type="button">
-                    {`${formatCount(fixed)} page ${fixed === 1 ? "fix" : "fixes"} since ${since}`}
+                  <button className="text-button rnl-link rnl-fixes-phone" onClick={() => onTab("fixed")} type="button">
+                    {`${formatCount(fixed)} page ${fixed === 1 ? "fix" : "fixes"}`}
                   </button>
                 )}
-                <button className="text-button rnl-link" onClick={() => onTab("history")} type="button">
-                  History
-                </button>
-              </div>
-            </div>
-            <p
-              aria-label={
-                path
-                  ? `Score ${score} now, about ${target} after these fixes`
-                  : `Score ${hasScore ? score : "unknown"} out of 100`
-              }
-              className="rnl-path-figure"
-            >
-              <span>{hasScore ? score : "—"}</span>
+                <span>
+                  <strong>{formatCount(problems)}</strong> open {problems === 1 ? "problem" : "problems"}
+                  {breakdown ? `: ${breakdown}` : ""}
+                </span>
+              </p>
               {path ? (
                 <>
-                  <span aria-hidden="true" className="rnl-arrow">
-                    →
-                  </span>
-                  <strong>{target}</strong>
-                </>
-              ) : (
-                <span className="rnl-out-of">/100</span>
-              )}
-            </p>
-            <p className="rnl-hero-facts">
-              {ready && change !== 0 && (
-                <span className="rnl-change">
-                  {change > 0 ? `+${change} since ${since}` : `−${Math.abs(change)} since ${since}`}
-                </span>
-              )}
-              {fixed > 0 && (
-                <button className="text-button rnl-link rnl-fixes-phone" onClick={() => onTab("fixed")} type="button">
-                  {`${formatCount(fixed)} page ${fixed === 1 ? "fix" : "fixes"}`}
-                </button>
-              )}
-              <span>
-                <strong>{formatCount(problems)}</strong> open {problems === 1 ? "problem" : "problems"}
-                {breakdown ? `: ${breakdown}` : ""}
-              </span>
-            </p>
-            {path ? (
-              <>
-                <div aria-hidden="true" className="rnl-bar">
-                  <span className="rnl-bar-now" style={{ width: `${score}%` }} />
-                  {steps.map((step, index) => (
-                    <span
-                      className={`rnl-bar-step rnl-bar-step-${index + 1}`}
-                      key={step.label}
-                      style={{ width: `${Math.max(0, Math.min(step.gain, 100 - score))}%` }}
-                    />
-                  ))}
-                </div>
-                <ol className="rnl-steps">
-                  <li className="rnl-step-now">{`${score} now`}</li>
-                  {steps.map((step, index) => (
-                    <li className={`rnl-step-${index + 1}`} key={step.label} title={step.label}>
-                      <span>Fix {index + 1}</span> <strong>+{step.gain}</strong>
-                    </li>
-                  ))}
-                </ol>
-              </>
-            ) : (
-              problems > 0 && (
-                <p className="rnl-path-empty">
-                  None of the open problems moves the score on its own. Work down the list below.
-                </p>
-              )
-            )}
-            {why && (
-              <p className="nl-caption rnl-why">{`The site score counts every problem on every page, so it sits below most page scores (the middle page scores ${median}).`}</p>
-            )}
-            {pages.length >= BAND_MIN_PAGES && (
-              <SectionBands onAll={() => onTab("pages")} onSection={onSection} pages={pages} section={section} />
-            )}
-          </Card>
-        </Panel>
-      }
-      side={
-        !areas.length && keep ? (
-          keep
-        ) : (
-          <>
-            <Card fill={!offer} title="Where the problems are">
-              {areas.length ? (
-                <>
-                  <p className="nl-caption">
-                    {`${formatCount(problems)} ${problems === 1 ? "problem" : "problems"} across ${areas.length} ${areas.length === 1 ? "area" : "areas"}.`}
-                  </p>
-                  <ul className="rnl-areas">
-                    {areas.map((area) => (
-                      <li key={area.label}>
-                        <span className="rnl-area-name">{area.label}</span>
-                        <span aria-hidden="true" className="rnl-area-bar">
-                          <span style={{ width: `${(area.count * 100) / largest}%` }} />
-                        </span>
-                        <span className="rnl-area-count">{formatCount(area.count)}</span>
+                  <div aria-hidden="true" className="rnl-bar">
+                    <span className="rnl-bar-now" style={{ width: `${score}%` }} />
+                    {steps.map((step, index) => (
+                      <span
+                        className={`rnl-bar-step rnl-bar-step-${index + 1}`}
+                        key={step.label}
+                        style={{ width: `${Math.max(0, Math.min(step.gain, 100 - score))}%` }}
+                      />
+                    ))}
+                  </div>
+                  <ol className="rnl-steps">
+                    <li className="rnl-step-now">{`${score} now`}</li>
+                    {steps.map((step, index) => (
+                      <li className={`rnl-step-${index + 1}`} key={step.label} title={step.label}>
+                        <span>Fix {index + 1}</span> <strong>+{step.gain}</strong>
                       </li>
                     ))}
-                  </ul>
+                  </ol>
                 </>
               ) : (
-                <p className="nl-caption">No open problems on the pages checked.</p>
+                problems > 0 && (
+                  <p className="rnl-path-empty">
+                    None of the open problems moves the score on its own. Work down the list below.
+                  </p>
+                )
               )}
+              {why && (
+                <p className="nl-caption rnl-why">{`The site score counts every problem on every page, so it sits below most page scores (the middle page scores ${median}).`}</p>
+              )}
+              {offer && bands}
             </Card>
-            {offer && <Card fill>{offer}</Card>}
-          </>
-        )
-      }
-      sideLabel="Where the problems are"
-    />
+          </Panel>
+        }
+        side={
+          !areas.length && keep ? (
+            keep
+          ) : (
+            <>
+              <Card fill={!offer} title="Where the problems are">
+                {areas.length ? (
+                  <>
+                    <p className="nl-caption">
+                      {`${formatCount(problems)} ${problems === 1 ? "problem" : "problems"} across ${areas.length} ${areas.length === 1 ? "area" : "areas"}.`}
+                    </p>
+                    <ul className="rnl-areas">
+                      {areas.map((area) => (
+                        <li key={area.label}>
+                          <span className="rnl-area-name">{area.label}</span>
+                          <span aria-hidden="true" className="rnl-area-bar">
+                            <span style={{ width: `${(area.count * 100) / largest}%` }} />
+                          </span>
+                          <span className="rnl-area-count">{formatCount(area.count)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p className="nl-caption">No open problems on the pages checked.</p>
+                )}
+              </Card>
+              {offer && <Card fill>{offer}</Card>}
+            </>
+          )
+        }
+        sideLabel="Where the problems are"
+      />
+      {!offer && bands}
+    </>
   );
 }
