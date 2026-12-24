@@ -5,6 +5,7 @@ import { stringifySetCookie } from "cookie";
 import { DOMAIN_PATTERN, hostKey, pickSearchConsoleSite, platformProperty } from "../../shared/search-data.js";
 import { pacificDate } from "../../shared/search-pulse.js";
 import { betaAccessResponse, betaAccessStatus } from "../lib/auth.js";
+import { canSeeHost } from "../../shared/team-access.js";
 import {
   GOOGLE_CALLBACK_PATH,
   GOOGLE_STATE_COOKIE,
@@ -87,13 +88,15 @@ export async function getGoogleStatus(request, env) {
     lockedMessage: DATA_CONNECTION_MESSAGE,
     connection: connectionResponse(connection),
     siteLinks: connection
-      ? (await siteLinksFor(env, access.ownerEmail)).map((row) => ({
-          host: row.target_host,
-          gscSiteUrl: row.gsc_site_url || "",
-          ga4PropertyId: row.ga4_property_id || "",
-          ga4PropertyName: row.ga4_property_name || "",
-          auto: Boolean(row.auto)
-        }))
+      ? (await siteLinksFor(env, access.ownerEmail))
+          .filter((row) => canSeeHost(access.allowedHosts, row.target_host))
+          .map((row) => ({
+            host: row.target_host,
+            gscSiteUrl: row.gsc_site_url || "",
+            ga4PropertyId: row.ga4_property_id || "",
+            ga4PropertyName: row.ga4_property_name || "",
+            auto: Boolean(row.auto)
+          }))
       : []
   });
 }
@@ -113,6 +116,7 @@ export async function startGoogleConnect(request, env) {
       state,
       verifier,
       ownerEmail: access.ownerEmail,
+      memberEmail: access.memberEmail || "",
       accessMode: access.accessMode,
       expiresAt: Date.now() + GOOGLE_STATE_TTL_SECONDS * 1000
     }),
@@ -167,7 +171,11 @@ export async function finishGoogleConnect(request, env) {
       scope: grant.scope,
       googleEmail: grant.googleEmail
     });
-    await recordWorkspaceEvent(env, request, { ownerEmail: pending.ownerEmail, action: "google.connected" });
+    await recordWorkspaceEvent(env, request, {
+      ownerEmail: pending.ownerEmail,
+      action: "google.connected",
+      actor: pending.memberEmail || ""
+    });
     return backToSites(request, "connected");
   } catch (error) {
     console.error("Google connect failed", error instanceof GoogleApiError ? error.code || error.status : "unknown");
@@ -204,6 +212,11 @@ async function connectedAccess(request, env) {
   }
 }
 
+function siteUrlHost(siteUrl = "") {
+  const value = String(siteUrl);
+  return value.startsWith("sc-domain:") ? value.slice("sc-domain:".length) : value;
+}
+
 async function propertiesFor(accessToken, scopes) {
   const [sites, properties] = await Promise.all([
     scopes.searchConsole ? listSearchConsoleSites(accessToken) : [],
@@ -216,9 +229,11 @@ export async function getGoogleProperties(request, env) {
   const result = await connectedAccess(request, env);
   if (result.response) return result.response;
   try {
-    const { sites: listed, properties } = await propertiesFor(
-      result.accessToken,
-      grantedScopes(result.connection.scopes)
+    const found = await propertiesFor(result.accessToken, grantedScopes(result.connection.scopes));
+    const allowed = result.access.allowedHosts;
+    const listed = found.sites.filter((site) => canSeeHost(allowed, siteUrlHost(site.siteUrl)));
+    const properties = found.properties.filter(
+      (entry) => !allowed?.length || (entry.hosts || []).some((host) => canSeeHost(allowed, host))
     );
     const sites = listed.filter((site) => !platformProperty(site.siteUrl));
     const host = hostKey(new URL(request.url).searchParams.get("host") || "");
