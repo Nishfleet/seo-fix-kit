@@ -39,7 +39,12 @@ const withClass = (attrs, name) =>
 const markDotLinks = (html) =>
   html.replace(/<p\b([^>]*)>([\s\S]*?)<\/p>/g, (whole, attrs, inner) => {
     const links = (inner.match(/<a\b/g) || []).length;
-    const dots = (decode(inner.replace(/<[^>]*>/g, "")).match(/ · /g) || []).length;
+    const dots =
+      inner
+        .split(/<[^>]*>/)
+        .map(decode)
+        .join("")
+        .split(" · ").length - 1;
     return links >= 3 && dots >= 2 ? `<p${withClass(attrs, "dot-links")}>${inner}</p>` : whole;
   });
 
