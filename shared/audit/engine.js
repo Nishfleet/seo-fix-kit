@@ -2,7 +2,6 @@
 import { SCORING_METHOD } from "../fix-patterns.js";
 import { normalizeUrl, publicAuditUrlStatus } from "../audit-basics.js";
 import { RULES_VERSION, stampRuleIds } from "../rule-ids.js";
-import { buildBacklinkAudit } from "../backlink-audit.js";
 import { crawlDepthSummary, normalizeCrawlLimit } from "../crawl-depth.js";
 import {
   CRAWL_USER_AGENTS,
@@ -16,13 +15,11 @@ import { parseExtractionRules } from "../custom-extraction.js";
 import { buildCrawlIntelligence } from "../crawl-intelligence.js";
 import { buildGrowthOpportunities } from "../growth-opportunities.js";
 import { buildGeoReadinessAudit } from "../geo-readiness.js";
-import { localSeoFromListing, pickListing } from "../google-listing-rules.js";
-import { buildLocalSeoAudit } from "../local-seo-audit.js";
 import { finalizeReport, scoreReport } from "./finalize-report.js";
 import { buildRenderedCrawlScalePlan } from "../rendered-crawl-scale.js";
 import { parseContentPolicy } from "../content-policy.js";
 import { robotsAccess, rslLicenseOf } from "../robots-access.js";
-import { indexabilityOf, indexabilitySummary, internalLinkScores, robotsRules } from "../site-audit-rules.js";
+import { indexabilityOf, indexabilitySummary, robotsRules } from "../site-audit-rules.js";
 import { AXE_MAX_PAGES } from "../axe-rules.js";
 import { gpcFileStatus, probeConsent } from "../consent-audit.js";
 import { renderCoverage } from "../render-sampling.js";
@@ -55,6 +52,8 @@ import { createSiteCrawler } from "./crawl-site.js";
 import {
   addLocalBusinessSections,
   addSuppliedDataSections,
+  annotatePages,
+  appendSiteFindings,
   reportAdopter,
   siteLevelFindings
 } from "./report-stages.js";
@@ -69,6 +68,7 @@ import { checkDeclaredImages, isHttpResourceUrl } from "./resources.js";
 import { addCrawlWarnings, addPageQualitySections, buildBaseReport, discoveryFileSummary } from "./report-sections.js";
 import { normalizeCompetitorUrlsList, startSideTasks, startSiteFetches } from "./site-requests.js";
 import { addCompetitorSections, addSiteProbeSections } from "./site-sections.js";
+import { runLinkAndLocalAudits } from "./link-local-audits.js";
 const FINDINGS_PREVIEW_MS = 2000;
 
 export function createAuditEngine({
@@ -162,6 +162,13 @@ export function createAuditEngine({
         }
       );
     }
+    const crawl = await crawlStage(inputUrl, options, shared);
+    if (crawl.done) return crawl.done;
+    return reportStage(crawl);
+  }
+
+  /** @description Starts the crawl and everything that runs beside it, waits for the crawled pages, and returns them with the pending side results. A checkpoint or an error start page comes back as done. */
+  async function crawlStage(inputUrl, options, shared) {
     const startedAt = Number(options.crawlResume?.startedAt || 0) || clock.now();
     const startUrl = normalizeUrl(inputUrl);
     let tabs = shared.tabs || (options.rawHtmlOnly === true ? RAW_HTML_TABS : null);
@@ -307,7 +314,9 @@ export function createAuditEngine({
       if (crawl.checkpoint) {
         const competitors = await competitorsPending;
         await browserReleased;
-        return { checkpoint: encodeCheckpoint({ ...crawl.checkpoint, competitors, startedAt, siteOrigin: origin }) };
+        return {
+          done: { checkpoint: encodeCheckpoint({ ...crawl.checkpoint, competitors, startedAt, siteOrigin: origin }) }
+        };
       }
       ({ pages, validated } = crawl);
       failedPages = crawl.failed || null;
@@ -328,19 +337,94 @@ export function createAuditEngine({
         collectPerformanceInsights(pages[0], Promise.resolve(null))
       ]);
       await browserReleased;
-      return servedErrorReport({
-        served: servedStart,
-        pages: pages.slice(0, 1),
-        startUrl,
-        origin,
-        startedAt,
-        durationMs: clock.now() - startedAt,
-        maxPages,
-        robots,
-        llmsTxt,
-        performance: { ...performance, reason: "Not measured: the start page was an error page, not your site." }
-      });
+      return {
+        done: servedErrorReport({
+          served: servedStart,
+          pages: pages.slice(0, 1),
+          startUrl,
+          origin,
+          startedAt,
+          durationMs: clock.now() - startedAt,
+          maxPages,
+          robots,
+          llmsTxt,
+          performance: { ...performance, reason: "Not measured: the start page was an error page, not your site." }
+        })
+      };
     }
+    return {
+      browserReleased,
+      checkUrl,
+      clientRedirects,
+      competitorSitemapsPending,
+      competitorsPending,
+      consentPending,
+      crawlSettings,
+      extractionRules,
+      failedPages,
+      inventoryPending,
+      llmsPending,
+      maxPages,
+      notFoundProbePending,
+      notFoundProbeUrl,
+      options,
+      origin,
+      pageSpeedFor,
+      pageSpeedOptions,
+      pageSpeedPending,
+      pages,
+      policyRules,
+      robotsAgent,
+      robotsPending,
+      robotsRedirects,
+      robotsSkipped,
+      siteHomePending,
+      sitemapPending,
+      skipSiteProbes,
+      startUrl,
+      startedAt,
+      tabs,
+      validated,
+      variantProbesPending
+    };
+  }
+
+  /** @description Turns a finished crawl into the report: findings, score, warnings and every section, then the repair brief. */
+  async function reportStage({
+    browserReleased,
+    checkUrl,
+    clientRedirects,
+    competitorSitemapsPending,
+    competitorsPending,
+    consentPending,
+    crawlSettings,
+    extractionRules,
+    failedPages,
+    inventoryPending,
+    llmsPending,
+    maxPages,
+    notFoundProbePending,
+    notFoundProbeUrl,
+    options,
+    origin,
+    pageSpeedFor,
+    pageSpeedOptions,
+    pageSpeedPending,
+    pages,
+    policyRules,
+    robotsAgent,
+    robotsPending,
+    robotsRedirects,
+    robotsSkipped,
+    siteHomePending,
+    sitemapPending,
+    skipSiteProbes,
+    startUrl,
+    startedAt,
+    tabs,
+    validated,
+    variantProbesPending
+  }) {
     const [robots, sitemap, llmsTxt, notFoundProbe, sideHome] = await Promise.all([
       robotsPending,
       sitemapPending,
@@ -352,14 +436,7 @@ export function createAuditEngine({
     const home = siteHome || pages[0];
     const homeFirst = siteHome && !pages.includes(siteHome) ? [siteHome, ...pages] : pages;
 
-    const crawlRobotsRules = robotsRules(robots);
-    const linkScores = internalLinkScores(pages);
-    pages.forEach((page, position) => {
-      page.indexability = indexabilityOf(page, crawlRobotsRules);
-      page.linkScore = linkScores[position].score;
-      page.inlinks = linkScores[position].inlinks;
-      page.contentInlinks = linkScores[position].contentInlinks;
-    });
+    annotatePages(pages, robots);
 
     const crawlInventory = await inventoryPending;
     const inventoryUrls = crawlInventory.urls || [];
@@ -431,22 +508,14 @@ export function createAuditEngine({
       tabs
     });
 
-    const [backlinkAudit, localSeoAudit] = await Promise.all([
-      buildBacklinkAudit(report, options.backlinks || options.backlinkRows || [], {
-        allowPrivate: allowLocalAudits && options.allowPrivateBacklinks === true,
-        source: options.backlinkSource,
-        spamUpdate: (options.searchPerformance?.trafficAlert?.googleUpdates || []).find(
-          (entry) => entry?.kind === "spam"
-        ),
-        fetcher: fetchImpl,
-        privateAddressResolver: privateDnsGuard
-      }),
-      buildLocalSeoAudit(report, listedLocalSeo(options, startUrl), {
-        allowPrivate: allowLocalAudits && options.allowPrivateLocalSeo === true,
-        fetcher: fetchImpl,
-        privateAddressResolver: privateDnsGuard
-      })
-    ]);
+    const [backlinkAudit, localSeoAudit] = await runLinkAndLocalAudits({
+      allowLocalAudits,
+      fetchImpl,
+      options,
+      privateDnsGuard,
+      report,
+      startUrl
+    });
     report.crawlInventory = crawlInventory;
     const { addRepairs, adopt } = reportAdopter(report, scoring);
     delete report.crawlInventory.urls;
@@ -514,16 +583,7 @@ export function createAuditEngine({
     });
     compactTechnicalFacts(pages);
     if (siteFindings.length) {
-      findings = [
-        ...findings,
-        ...stampRuleIds(
-          siteFindings.map((finding, position) => ({
-            id: `${finding.type}-${findings.length + position + 1}`,
-            confidence: "verified",
-            ...finding
-          }))
-        )
-      ];
+      findings = appendSiteFindings(findings, siteFindings);
       scoreReport(report, findings, scoring);
     }
     report.indexability = indexabilitySummary(pages);
@@ -795,10 +855,3 @@ function likelyTopPages(home) {
 }
 
 export const clampPageLimit = (value) => normalizeCrawlLimit(value);
-
-function listedLocalSeo(options, startUrl) {
-  const input = options.localSeo || options.localSeoInput || {};
-  const business = options.googleListings?.business;
-  if (!business?.checked) return input;
-  return localSeoFromListing(pickListing(business.locations || [], new URL(startUrl).hostname).listing, input);
-}
