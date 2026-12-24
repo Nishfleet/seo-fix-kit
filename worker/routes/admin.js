@@ -1,5 +1,5 @@
 import { agencyFunnel } from "../lib/agency-funnel.js";
-import { aiEngineErrorAlerts } from "../lib/ai-answer-engines.js";
+import { aiEngineErrorAlerts, aiEngineUnpaidAlerts } from "../lib/ai-answer-engines.js";
 import { cancelReasonCounts } from "./feedback.js";
 import { supportStats } from "./support.js";
 import { revenueDigest } from "./admin-metrics.js";
@@ -1070,6 +1070,10 @@ async function sendUrgentOpsAlerts(env) {
   conditions.push(
     ...(await aiEngineErrorAlerts(env).catch((error) => {
       console.error("AI engine error alerts failed", error);
+      return [];
+    })),
+    ...(await aiEngineUnpaidAlerts(env).catch((error) => {
+      console.error("AI engine credit alerts failed", error);
       return [];
     }))
   );

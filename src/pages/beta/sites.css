@@ -674,3 +674,15 @@
     grid-row: 1 / span 2;
   }
 }
+
+/* Cancel closes the Add a site form and brings back the header's Add a site button. It keeps a 32px tap target. */
+.sites-add .sites-add-cancel {
+  min-height: 32px;
+  padding: 0 4px;
+}
+
+/* A new site's page opens with focus on its heading, so keyboard and screen-reader users start at the verify steps.
+   The heading is not a control, so it shows no ring. */
+.app-site .app-page-header h1:focus {
+  outline: none;
+}

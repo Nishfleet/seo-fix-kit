@@ -1,0 +1,66 @@
+import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
+
+test("after creating a share link, focus is on its Copy button", async ({ page, request }, testInfo) => {
+  const email = uniqueEmail(testInfo, "share-focus");
+  await signIn(page, request, email, { look: "new" });
+  await request.post("/__e2e/plan", { data: { ownerEmail: email, offerKey: "agency_workspace" } });
+  const { id } = await (
+    await request.post("/__e2e/reports", { data: { ownerEmail: email, reportUrl: "https://fernway.example/" } })
+  ).json();
+  await page.goto(`/beta/reports/${id}?look=new#share`);
+  const send = page
+    .locator(".share-nl")
+    .locator("section", { has: page.getByRole("heading", { name: "Send this report to a client" }) });
+  await expect(send.getByText("No client links yet.")).toBeVisible();
+  const create = send.getByRole("button", { name: "Create link" });
+  await expect(create).toBeEnabled();
+  await create.focus();
+  await page.keyboard.press("Enter");
+  await expect(send.getByRole("status")).toContainText("Client link created.");
+  await expect(send.locator(".client-share-row").first().getByRole("button", { name: "Copy link" })).toBeFocused();
+});
+
+test("after saving language and region, focus is on the saved status", async ({ page, request }, testInfo) => {
+  await signIn(page, request, uniqueEmail(testInfo, "regional-focus"), { look: "new" });
+  await page.goto("/beta/settings");
+  const form = page.locator("form.regional-form");
+  const format = form.getByLabel("Date format in emails");
+  await expect(format).toBeVisible();
+  const options = await format.locator("option").evaluateAll((items) => items.map((item) => item.value));
+  const current = await format.inputValue();
+  await format.selectOption(options.find((value) => value !== current));
+  await form.getByRole("button", { name: "Save language and region" }).focus();
+  await page.keyboard.press("Enter");
+  const saved = form.getByRole("status").filter({ hasText: "Saved. Scheduled emails now follow this time zone." });
+  await expect(saved).toBeFocused();
+});
+
+test("after creating an API key, focus is on its Copy button and the banner says each thing once", async ({
+  page,
+  request
+}, testInfo) => {
+  await signIn(page, request, uniqueEmail(testInfo, "key-focus"), { look: "new" });
+  await page.goto("/beta/developers");
+  await page.getByRole("button", { name: "Create API key" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Access")).toBeFocused();
+  await page.getByRole("button", { name: "Create API key" }).focus();
+  await page.keyboard.press("Enter");
+  const banner = page.locator(".secret-box");
+  await expect(banner.getByRole("button", { name: "Copy" })).toBeFocused();
+  const text = await page.locator("main").innerText();
+  expect(text.match(/see it again/g)).toHaveLength(1);
+  expect(text.match(/Copy this (API )?key now/g)).toHaveLength(1);
+  await expect(banner).toContainText("It can read your connected sites but not change them.");
+});
+
+test("Escape closes the new API key form and returns focus to Create API key", async ({ page, request }, testInfo) => {
+  await signIn(page, request, uniqueEmail(testInfo, "key-escape"), { look: "new" });
+  await page.goto("/beta/developers");
+  const create = page.getByRole("button", { name: "Create API key" });
+  await create.click();
+  await expect(page.getByLabel("Access")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Access")).toHaveCount(0);
+  await expect(create).toBeFocused();
+});

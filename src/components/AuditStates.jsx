@@ -1,5 +1,11 @@
+import { SELF_SERVE_MAX_CRAWL_PAGES } from "../../shared/crawl-depth.js";
+import { formatCount } from "../lib/format.js";
 import { useNewLook } from "../lib/new-look.js";
+import { useLocation } from "../lib/router-hooks.js";
+import { SETTINGS_TABS, settingsTabFromPath } from "../pages/billing/settings-tabs.js";
+import { PageHeader } from "./AppShell.jsx";
 import { SkeletonRows } from "./AppStates.jsx";
+import "../design/audit-form-new.css";
 
 const bar = (className, key) => <span aria-hidden="true" className={`nl-loading-bar ${className}`} key={key} />;
 const bars = (count, className) => Array.from({ length: count }, (_, index) => bar(className, index));
@@ -28,15 +34,140 @@ function ReportSkeleton({ label }) {
   );
 }
 
-/** @param {{ message?: import("react").ReactNode, page?: boolean, shape?: "report" }} props */
+/** @param {{ label: string, title: string, actions?: number }} props */
+function ViewSkeleton({ label, title, actions = 0 }) {
+  return (
+    <div aria-busy="true" aria-label={label} className="nl-skel-view" role="status">
+      <div className="nl-skel-view-head">
+        <div className="nl-skel-view-title">
+          <h1>{title}</h1>
+          {bar("nl-skel-view-meta")}
+        </div>
+        {actions > 0 && <div className="nl-skel-view-actions">{bars(actions, "nl-skel-view-action")}</div>}
+      </div>
+      <div className="nl-skel-rows">{bars(6, "nl-skel-row")}</div>
+    </div>
+  );
+}
+
+/** @param {{ labels: string[], current?: string, className?: string }} props */
+function TabStrip({ labels, current = "", className = "" }) {
+  return (
+    <div aria-hidden="true" className={`report-tabs nl-skel-tabstrip ${className}`.trim()} inert>
+      {labels.map((label) => (
+        // eslint-disable-next-line jsx-a11y/anchor-is-valid
+        <a aria-current={label === current ? "page" : undefined} key={label}>
+          {label}
+        </a>
+      ))}
+    </div>
+  );
+}
+
+/** @param {{ label: string }} props */
+function SettingsSkeleton({ label }) {
+  const tab = settingsTabFromPath(useLocation().pathname);
+  const tabs = SETTINGS_TABS.filter(([key]) => key !== "appearance");
+  return (
+    <div aria-busy="true" aria-label={label} className="app-page nl-page settings-page" role="status">
+      <PageHeader title="Settings" />
+      <TabStrip
+        className="settings-tabs"
+        current={(tabs.find(([key]) => key === tab) || tabs[0])[1]}
+        labels={tabs.map(([, name]) => name)}
+      />
+      <div aria-hidden="true" className="settings-panel">
+        {[3, 2, 2].map((rows, index) => (
+          <section className="app-card nl-skel-section" key={index}>
+            <div className="app-card-head">{bar("nl-skel-head")}</div>
+            <div className="nl-loading">
+              {Array.from({ length: rows }, (_, row) => (
+                <span className="nl-loading-bar" key={row} style={{ width: `${72 - row * 18}%` }} />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** @param {{ label: string, title: string, body: "cards" | "table", described?: boolean, tabs?: string[] }} props */
+function PageSkeleton({ label, title, body, described = false, tabs = [] }) {
+  return (
+    <div aria-busy="true" aria-label={label} className="app-page nl-page nl-skel-page" role="status">
+      <PageHeader description={described ? bar("nl-skel-lede") : undefined} title={title} />
+      {tabs.length > 0 && <TabStrip labels={tabs} />}
+      {body === "cards" && (
+        <div aria-hidden="true" className="nl-cols nl-skel-cols">
+          <div className="nl-card nl-skel-card">
+            {bar("nl-skel-head")}
+            {bar("nl-skel-big")}
+            {bars(3, "nl-skel-line")}
+          </div>
+          <div className="nl-card nl-skel-card">
+            {bar("nl-skel-head")}
+            {bars(4, "nl-skel-line")}
+          </div>
+        </div>
+      )}
+      <div className="nl-skel-rows">{bars(body === "cards" ? 5 : 6, "nl-skel-row")}</div>
+    </div>
+  );
+}
+
+/** @param {{ hidden?: boolean }} props */
+export function AuditFormShape({ hidden = false }) {
+  return (
+    <div aria-busy="true" aria-label="Loading the audit form" hidden={hidden} role="status">
+      {/* eslint-disable jsx-a11y/label-has-associated-control */}
+      <form aria-hidden="true" className="audit-form audit-form-shape" inert>
+        <label>Page or site URL</label>
+        <div className="audit-row">
+          <input placeholder="https://example.com" readOnly tabIndex={-1} type="text" />
+          <button tabIndex={-1} type="button">
+            Run an audit
+          </button>
+        </div>
+        <div className="audit-options">
+          <div>
+            <label>How many pages</label>
+            <select tabIndex={-1}>
+              <option>Quick check</option>
+            </select>
+            <p className="field-note">{`Up to ${formatCount(SELF_SERVE_MAX_CRAWL_PAGES)} pages per audit.`}</p>
+          </div>
+          <div>
+            <label>Audit scope</label>
+            <select tabIndex={-1}>
+              <option>Any site</option>
+            </select>
+          </div>
+        </div>
+        <details className="audit-more">
+          <summary tabIndex={-1}>More options</summary>
+        </details>
+      </form>
+      {/* eslint-enable jsx-a11y/label-has-associated-control */}
+    </div>
+  );
+}
+
+/** @typedef {{ shape: "report" } | { shape: "view", title: string, actions?: number } | { shape: "settings" } | { shape: "cards" | "table", title: string, described?: boolean, tabs?: string[] }} PageShape */
+
+/** @param {{ message?: import("react").ReactNode, page?: boolean, shape?: PageShape }} props */
 export function LoadingAuditState({ message, page = false, shape }) {
   const newLook = useNewLook();
-  if (page && newLook && shape === "report")
-    return <ReportSkeleton label={String(message || "Loading").replace(/…$/, "")} />;
+  const label = String(message || "Loading").replace(/…$/, "");
+  if (page && newLook && shape?.shape === "report") return <ReportSkeleton label={label} />;
+  if (page && newLook && shape?.shape === "view") return <ViewSkeleton label={label} {...shape} />;
+  if (page && newLook && shape?.shape === "settings") return <SettingsSkeleton label={label} />;
+  if (page && newLook && (shape?.shape === "cards" || shape?.shape === "table"))
+    return <PageSkeleton body={shape.shape} label={label} {...shape} />;
   if (page && newLook)
     return (
       <div className="app-page" aria-busy="true">
-        <SkeletonRows label={String(message || "Loading").replace(/…$/, "")} rows={4} />
+        <SkeletonRows label={label} rows={4} />
       </div>
     );
   return (

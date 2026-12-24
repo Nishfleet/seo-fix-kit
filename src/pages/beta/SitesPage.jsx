@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Fragment, lazy, Suspense, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useLocation, useNavigate } from "../../lib/router-hooks.js";
 import StatusMessage from "../../StatusMessage.jsx";
@@ -55,6 +55,7 @@ const OpenaiAdsCard = lazy(() => import("./OpenaiAdsCard.jsx").then((module) => 
 const loadSparkNotes = () => import("./SparkNotes.jsx");
 const SparkNotes = lazy(loadSparkNotes);
 const SparkNotesList = lazy(() => loadSparkNotes().then((module) => ({ default: module.SparkNotesList })));
+const TrendNoteMarkers = lazy(() => loadSparkNotes().then((module) => ({ default: module.TrendNoteMarkers })));
 
 const TABS = [
   ["overview", "Overview"],
@@ -121,14 +122,33 @@ function statusLine(entry, monitoringLocked, formatDay = formatShortDate, paused
   return monitoringLocked ? "Weekly checks come with Pro" : "Weekly checks are off";
 }
 
-function AddSite({ isFounder, onSiteClaim, onSiteHostChange, siteHost, siteMessage, siteStatus }) {
+/** @param {{ isFounder: boolean, onClose?: () => void, focusField?: boolean, onSiteClaim: any, onSiteHostChange: (value: string) => void, siteHost: string, siteMessage: any, siteStatus: string }} props */
+function AddSite({
+  isFounder,
+  onClose,
+  focusField = false,
+  onSiteClaim,
+  onSiteHostChange,
+  siteHost,
+  siteMessage,
+  siteStatus
+}) {
   const [mode, setMode] = useState("one");
+  const fieldRef = useRef(/** @type {HTMLInputElement | null} */ (null));
+  useEffect(() => {
+    if (focusField) fieldRef.current?.focus();
+  }, [focusField]);
   return (
     <section className="app-card sites-add" aria-labelledby="add-site-title">
       <div className="app-card-head">
         <h2 id="add-site-title">
           Add a site <HelpLink article="verify-site" label="Verify your site" />
         </h2>
+        {onClose && (
+          <button className="text-button sites-add-cancel" onClick={onClose} type="button">
+            Cancel
+          </button>
+        )}
       </div>
       <div className="sites-add-choice nl-seg" role="radiogroup" aria-label="How many sites">
         {[
@@ -162,6 +182,7 @@ function AddSite({ isFounder, onSiteClaim, onSiteHostChange, siteHost, siteMessa
               inputMode="url"
               onChange={(event) => onSiteHostChange(event.target.value)}
               placeholder="example.com"
+              ref={fieldRef}
               required
               spellCheck={false}
               type="text"
@@ -192,7 +213,34 @@ function SitesList(props) {
   const monitoringLocked = monitoring.status === "plan_required" || monitoring.limit === 0;
   const entries = siteEntries(accountData);
   const [addOpen, setAddOpen] = useState(false);
-  const showAdd = addOpen || (loaded && !entries.length) || siteStatus === "error";
+  const addButtonFocus = useRef(false);
+  const showAdd = addOpen || (loaded && !entries.length);
+  const closable = loaded && entries.length > 0;
+  const closeAdd = () => {
+    addButtonFocus.current = true;
+    setAddOpen(false);
+  };
+  const focusAddButton = (/** @type {HTMLButtonElement | null} */ node) => {
+    if (!node || !addButtonFocus.current) return;
+    addButtonFocus.current = false;
+    node.focus();
+  };
+  const addButton =
+    closable && !showAdd ? (
+      <button className="app-button" onClick={() => setAddOpen(true)} ref={focusAddButton} type="button">
+        Add a site
+      </button>
+    ) : null;
+  const addPanel = showAdd ? (
+    <div onFocusCapture={() => setAddOpen(true)}>
+      <AddSite
+        {...props}
+        focusField={addOpen && closable}
+        isFounder={accountData?.owner?.accessMode === "founder-override"}
+        onClose={closable ? closeAdd : undefined}
+      />
+    </div>
+  ) : null;
   const unmonitored = sites.filter((site) => site.status === "verified" && !scheduleFor(schedules, site.host));
   const accountsOpen = loaded && /[?&](google|bing|microsoft|openai)=/.test(location.search);
   const newLook = useNewLook();
@@ -213,25 +261,8 @@ function SitesList(props) {
               </Suspense>
             </details>
           }
-          addButton={
-            loaded && entries.length > 0 ? (
-              <button
-                aria-expanded={showAdd}
-                className="app-button"
-                onClick={() => setAddOpen((open) => !open)}
-                type="button"
-              >
-                Add a site
-              </button>
-            ) : null
-          }
-          addPanel={
-            showAdd ? (
-              <div onFocusCapture={() => setAddOpen(true)}>
-                <AddSite {...props} isFounder={accountData?.owner?.accessMode === "founder-override"} />
-              </div>
-            ) : null
-          }
+          addButton={addButton}
+          addPanel={addPanel}
           entries={entries}
           error={status === "error" && !loaded ? <LoadError message={message} onRetry={onRetry} /> : null}
           onRetry={onRetry}
@@ -268,25 +299,10 @@ function SitesList(props) {
       <PageHeader
         title="Sites"
         description="Each site you own, its score and its weekly check. Open one to see every page."
-        actions={
-          loaded && entries.length > 0 ? (
-            <button
-              aria-expanded={showAdd}
-              className="app-button"
-              onClick={() => setAddOpen((open) => !open)}
-              type="button"
-            >
-              Add a site
-            </button>
-          ) : null
-        }
+        actions={addButton}
       />
       {status === "error" && <LoadError message={message} onRetry={onRetry} />}
-      {showAdd && (
-        <div onFocusCapture={() => setAddOpen(true)}>
-          <AddSite {...props} isFounder={accountData?.owner?.accessMode === "founder-override"} />
-        </div>
-      )}
+      {addPanel}
       {!showAdd && <StatusMessage tone={siteStatus}>{props.siteMessage}</StatusMessage>}
       <section className="sites-list-section" aria-labelledby="your-sites-title">
         <div className="sites-section-head">
@@ -458,6 +474,13 @@ function SiteOverview({ entry, onRunAudit }) {
           loadingPages={latest.isLoading}
           onRunAudit={onRunAudit}
           report={latest.data}
+          markers={
+            progress?.notes?.length > 0 ? (
+              <Suspense fallback={null}>
+                <TrendNoteMarkers notes={progress.notes} points={points} step={0.04} />
+              </Suspense>
+            ) : null
+          }
           notes={
             progress?.notes?.length > 0 ? (
               <Suspense fallback={null}>
@@ -744,6 +767,11 @@ function SitePage({ host, ...props }) {
     const wanted = String(location.hash || "").replace(/^#/, "");
     if (TABS.some(([key]) => key === wanted)) setTab(wanted);
   }
+  const heading = useRef(/** @type {HTMLHeadingElement | null} */ (null));
+  const focusHeading = useRef(Boolean(location.state?.focusHeading));
+  useEffect(() => {
+    if (focusHeading.current) heading.current?.focus();
+  }, []);
   const loaded = Boolean(accountData);
   const entry = siteEntries(accountData).find((item) => hostKey(item.host) === host) || auditedOnly(accountData, host);
   const monitoringLocked = accountData?.monitoring?.status === "plan_required" || accountData?.monitoring?.limit === 0;
@@ -780,15 +808,19 @@ function SitePage({ host, ...props }) {
         <span aria-current="page">{entry?.host || host}</span>
       </nav>
       <PageHeader
+        headingRef={heading}
         title={
           newLook ? (
             <span className="nl-site-host">
-              {hostParts(entry?.host || host).map((part, index) => (
-                <Fragment key={index}>
-                  {index > 0 && <wbr />}
-                  <span>{part}</span>
-                </Fragment>
-              ))}
+              <span className="nl-visually-hidden">{entry?.host || host}</span>
+              <span aria-hidden="true">
+                {hostParts(entry?.host || host).map((part, index) => (
+                  <Fragment key={index}>
+                    {index > 0 && <wbr />}
+                    <span>{part}</span>
+                  </Fragment>
+                ))}
+              </span>
             </span>
           ) : (
             entry?.host || host

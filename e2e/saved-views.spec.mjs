@@ -1,6 +1,6 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
 
-test("problem filters live in the URL, survive a reload and save as a named view", async ({
+test("problem filters live in the URL, survive a reload and save as a named view @old-look", async ({
   page,
   request
 }, testInfo) => {

@@ -42,7 +42,8 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   cursor: not-allowed;
   filter: saturate(0);
   opacity: 0.45;

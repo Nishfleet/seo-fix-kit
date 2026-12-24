@@ -177,3 +177,17 @@
   border-top: 0;
   padding-top: 0;
 }
+
+/* The finished audit takes the progress panel's place without the panel getting shorter: the last progress view
+   stays in the same grid cell, invisible, so the cell keeps its height through the pause before the report opens. */
+:root[data-look="new"] .ar-swap {
+  display: grid;
+}
+
+:root[data-look="new"] .ar-swap > * {
+  grid-area: 1 / 1;
+}
+
+:root[data-look="new"] .ar-held {
+  visibility: hidden;
+}

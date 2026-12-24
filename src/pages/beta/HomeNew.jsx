@@ -18,6 +18,7 @@ import {
   FIX_NEXT_ROWS,
   fixNextFrom,
   homeTitle,
+  lastCheckFigure,
   nextCheckLine,
   periodPhrase,
   rankFixes,
@@ -500,18 +501,12 @@ export function HomeNew({
                         />
                         <Figure
                           bad={problemsChange != null && problemsChange > 0}
-                          change={
-                            problemsChange == null ? (
-                              ""
-                            ) : problemsChange === 0 ? (
-                              <span className="nl-zero">0</span>
-                            ) : (
-                              signed(problemsChange)
-                            )
-                          }
                           label="To fix"
-                          note={problemsChange == null ? "problems" : "problems, since the last check"}
                           value={problems.toLocaleString("en-GB")}
+                          {...lastCheckFigure(problemsChange, {
+                            first: "problems",
+                            since: "problems, since the last check"
+                          })}
                         />
                         {pagesKnown && (
                           <Figure
