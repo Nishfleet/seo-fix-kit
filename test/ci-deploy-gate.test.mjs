@@ -66,3 +66,20 @@ test("main skips the gates only when the merge queue passed the same commit, and
   const checkScript = text.slice(text.indexOf("\n  check:\n"), text.indexOf("\n  dependency-review:\n"));
   assert.match(checkScript, /\[ "\$QUEUE_PASSED" = true \] && \[ "\$r" = skipped \]/);
 });
+
+test("the watchdog Worker deploys in its own job after the same checks, so a failed watchdog deploy never holds up the site's", () => {
+  const jobs = ciJobs();
+  const watchdog = jobs.get("deploy-watchdog");
+  assert.ok(watchdog, "the deploy-watchdog job exists");
+  assert.equal(watchdog.when, jobs.get("deploy").when);
+  assert.deepEqual(watchdog.needs, ["check"]);
+  for (const [name, job] of jobs) assert.ok(!job.needs.includes("deploy-watchdog"), `${name} must not wait on it`);
+  const text = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const script = text.slice(text.indexOf("\n  deploy-watchdog:\n"), text.indexOf("\n  deploy-ran:\n"));
+  assert.match(script, /working-directory: watchdog/);
+  assert.match(
+    script,
+    /deploy-log\.mjs "\$RUNNER_TEMP\/watchdog\.log"/,
+    "cf output reaches the public log only through deploy-log"
+  );
+});
