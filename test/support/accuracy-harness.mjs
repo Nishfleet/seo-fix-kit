@@ -69,7 +69,7 @@ export function corpusEngine() {
 }
 
 async function listen(handler) {
-  const server = http.createServer(handler);
+  const server = http.createServer({ keepAliveTimeout: 120_000 }, handler);
   await new Promise((resolve) => server.listen(0, HOST, resolve));
   return server;
 }
