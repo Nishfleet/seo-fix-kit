@@ -188,3 +188,33 @@ test("Competitors puts its Export on the Share of voice heading row", async ({ p
   expect(Math.abs(middle(head) - middle(button))).toBeLessThan(12);
   expect((button?.x || 0) > (head?.x || 0)).toBe(true);
 });
+
+test("AI visibility: opening Add questions while Insights slides shut keeps focus on the questions field", async ({
+  page,
+  request
+}, testInfo) => {
+  await trackedSite(page, request, testInfo, "aiv-focus-handoff");
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("button", { name: /^Insights/ }).click();
+  await expect(page.getByRole("dialog", { name: "Insights" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Add questions" }).click();
+  const dialog = page.getByRole("dialog", { name: "Questions and settings" });
+  await expect(dialog).toBeVisible();
+  const questions = dialog.getByLabel(/^Questions to ask/);
+  await expect(questions).toBeFocused();
+  await expect(page.locator(".side-panel[data-closing], .side-panel-scrim")).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await expect(questions).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("table", { name: "Each question, per engine" }).locator(".aiv-question").first().click();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Add questions" }).click();
+  await expect(questions).toBeFocused();
+  await expect(page.locator(".side-panel[data-closing], .side-panel-scrim")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(questions).toBeFocused();
+});

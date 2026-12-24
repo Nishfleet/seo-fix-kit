@@ -15,10 +15,13 @@ import { chartDomain, scaleDomain } from "../../lib/chart-domain.js";
  *   formatValue?: (value: number) => string,
  *   scale?: boolean,
  *   minSpan?: number,
- *   extremes?: boolean
+ *   extremes?: boolean,
+ *   overlay?: import("react").ReactNode
  * }} props
  * `extremes` marks the lowest and highest values on a chart with no scale, and shows the latest value when the
- * chart takes keyboard focus. `minSpan` is the smallest value range the plot covers.
+ * chart takes keyboard focus. `minSpan` is the smallest value range the plot covers. `overlay` sits over the plot,
+ * outside the slider so its own controls stay reachable, and spans the same width: a child placed at a fraction of its
+ * width lines up with the point at that fraction of the series.
  */
 export function ScoreChart({
   label,
@@ -31,7 +34,8 @@ export function ScoreChart({
   formatValue = (value) => String(Math.round(value)),
   scale = false,
   minSpan = 0,
-  extremes = false
+  extremes = false,
+  overlay = null
 }) {
   const [active, setActive] = useState(/** @type {number | null} */ (null));
   const tableId = useId();
@@ -76,6 +80,81 @@ export function ScoreChart({
     const before = compare ? compare[Math.round((index / Math.max(1, count - 1)) * (compare.length - 1))] : null;
     return `${at.label}: ${seriesLabel} ${formatValue(at.value)}${before ? `, ${compareLabel} ${formatValue(before.value)}` : ""}`;
   };
+  const plot = (
+    <div
+      aria-describedby={tableId}
+      aria-label={label}
+      aria-valuemax={count - 1}
+      aria-valuemin={0}
+      aria-valuenow={active ?? count - 1}
+      aria-valuetext={announce(active ?? count - 1)}
+      className={scale ? "nl-chart-plot nl-chart-scaled" : "nl-chart-plot"}
+      onBlur={() => setActive(null)}
+      onFocus={(event) => {
+        if (extremes && event.currentTarget.matches(":focus-visible")) setActive(count - 1);
+      }}
+      onKeyDown={onKeyDown}
+      onPointerLeave={() => setActive(null)}
+      onPointerMove={(event) => pick(event.clientX, event.currentTarget.getBoundingClientRect())}
+      role="slider"
+      style={{ height }}
+      tabIndex={0}
+    >
+      {ticks.map((tick) => (
+        <span aria-hidden="true" className="nl-chart-grid" key={tick} style={{ top: `${y(tick)}%` }}>
+          <span>{formatValue(tick)}</span>
+        </span>
+      ))}
+      {scale &&
+        points.map((at, index) => (
+          <span
+            aria-hidden="true"
+            className="nl-chart-mark"
+            key={`${at.label}-${index}`}
+            style={{ left: `${x(index)}%`, top: `${y(at.value)}%` }}
+          />
+        ))}
+      <svg aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 100 100">
+        {compare && compare.length > 1 && (
+          <polyline className="nl-chart-compare" fill="none" points={line(compare)} vectorEffect="non-scaling-stroke" />
+        )}
+        <polyline className="nl-chart-line" fill="none" points={line(points)} vectorEffect="non-scaling-stroke" />
+      </svg>
+      {marked.map((index) => (
+        <span
+          aria-hidden="true"
+          className={`nl-chart-extreme${index === highAt ? " nl-chart-extreme-high" : ""}${edge(index)}`}
+          key={index}
+          style={{ left: `${x(index)}%`, top: `${y(points[index].value)}%` }}
+        >
+          {formatValue(points[index].value)}
+        </span>
+      ))}
+      {point && (
+        <>
+          <span aria-hidden="true" className="nl-chart-rule" style={{ left: `${left}%` }} />
+          <span aria-hidden="true" className="nl-chart-dot" style={{ left: `${left}%`, top: `${y(point.value)}%` }} />
+          <span
+            aria-hidden="true"
+            className={`nl-chart-tip${left > 70 ? " nl-chart-tip-left" : ""}`}
+            style={{ left: `${left}%` }}
+          >
+            <span className="nl-chart-tip-date">{point.label}</span>
+            <span className="nl-chart-tip-row">
+              <span>{seriesLabel}</span>
+              <strong>{formatValue(point.value)}</strong>
+            </span>
+            {previous && (
+              <span className="nl-chart-tip-row nl-chart-tip-compare">
+                <span>{previous.label}</span>
+                <strong>{formatValue(previous.value)}</strong>
+              </span>
+            )}
+          </span>
+        </>
+      )}
+    </div>
+  );
   return (
     <figure className="nl-chart">
       {compare && compare.length > 1 && (
@@ -90,84 +169,14 @@ export function ScoreChart({
           </span>
         </figcaption>
       )}
-      <div
-        aria-describedby={tableId}
-        aria-label={label}
-        aria-valuemax={count - 1}
-        aria-valuemin={0}
-        aria-valuenow={active ?? count - 1}
-        aria-valuetext={announce(active ?? count - 1)}
-        className={scale ? "nl-chart-plot nl-chart-scaled" : "nl-chart-plot"}
-        onBlur={() => setActive(null)}
-        onFocus={(event) => {
-          if (extremes && event.currentTarget.matches(":focus-visible")) setActive(count - 1);
-        }}
-        onKeyDown={onKeyDown}
-        onPointerLeave={() => setActive(null)}
-        onPointerMove={(event) => pick(event.clientX, event.currentTarget.getBoundingClientRect())}
-        role="slider"
-        style={{ height }}
-        tabIndex={0}
-      >
-        {ticks.map((tick) => (
-          <span aria-hidden="true" className="nl-chart-grid" key={tick} style={{ top: `${y(tick)}%` }}>
-            <span>{formatValue(tick)}</span>
-          </span>
-        ))}
-        {scale &&
-          points.map((at, index) => (
-            <span
-              aria-hidden="true"
-              className="nl-chart-mark"
-              key={`${at.label}-${index}`}
-              style={{ left: `${x(index)}%`, top: `${y(at.value)}%` }}
-            />
-          ))}
-        <svg aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 100 100">
-          {compare && compare.length > 1 && (
-            <polyline
-              className="nl-chart-compare"
-              fill="none"
-              points={line(compare)}
-              vectorEffect="non-scaling-stroke"
-            />
-          )}
-          <polyline className="nl-chart-line" fill="none" points={line(points)} vectorEffect="non-scaling-stroke" />
-        </svg>
-        {marked.map((index) => (
-          <span
-            aria-hidden="true"
-            className={`nl-chart-extreme${index === highAt ? " nl-chart-extreme-high" : ""}${edge(index)}`}
-            key={index}
-            style={{ left: `${x(index)}%`, top: `${y(points[index].value)}%` }}
-          >
-            {formatValue(points[index].value)}
-          </span>
-        ))}
-        {point && (
-          <>
-            <span aria-hidden="true" className="nl-chart-rule" style={{ left: `${left}%` }} />
-            <span aria-hidden="true" className="nl-chart-dot" style={{ left: `${left}%`, top: `${y(point.value)}%` }} />
-            <span
-              aria-hidden="true"
-              className={`nl-chart-tip${left > 70 ? " nl-chart-tip-left" : ""}`}
-              style={{ left: `${left}%` }}
-            >
-              <span className="nl-chart-tip-date">{point.label}</span>
-              <span className="nl-chart-tip-row">
-                <span>{seriesLabel}</span>
-                <strong>{formatValue(point.value)}</strong>
-              </span>
-              {previous && (
-                <span className="nl-chart-tip-row nl-chart-tip-compare">
-                  <span>{previous.label}</span>
-                  <strong>{formatValue(previous.value)}</strong>
-                </span>
-              )}
-            </span>
-          </>
-        )}
-      </div>
+      {overlay ? (
+        <div className="nl-chart-overlaid">
+          {plot}
+          <div className={scale ? "nl-chart-overlay nl-chart-scaled" : "nl-chart-overlay"}>{overlay}</div>
+        </div>
+      ) : (
+        plot
+      )}
       <div aria-hidden="true" className={scale ? "nl-chart-axis nl-chart-scaled" : "nl-chart-axis"}>
         <span>{points[0].label}</span>
         {count > 1 && <span>{points[count - 1].label}</span>}
