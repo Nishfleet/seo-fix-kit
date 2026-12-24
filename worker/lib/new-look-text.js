@@ -36,6 +36,11 @@ const curlyApostrophes = (text) =>
 const withClass = (attrs, name) =>
   /\sclass="/.test(attrs) ? attrs.replace(/\sclass="([^"]*)"/, ` class="$1 ${name}"`) : `${attrs} class="${name}"`;
 
+const LINK_THEN_DOT = /(<a\b[^>]*>(?:(?!<\/a>)[\s\S])*<\/a>)(?: (?:·|&middot;)(?= )|(\.)$)/g;
+
+const keepDotsWithLinks = (inner) =>
+  inner.replace(LINK_THEN_DOT, (whole, link, stop) => `<span class="dot-item">${link}${stop ? "." : "&nbsp;·"}</span>`);
+
 const markDotLinks = (html) =>
   html.replace(/<p\b([^>]*)>([\s\S]*?)<\/p>/g, (whole, attrs, inner) => {
     const links = (inner.match(/<a\b/g) || []).length;
@@ -45,7 +50,7 @@ const markDotLinks = (html) =>
         .map(decode)
         .join("")
         .split(" · ").length - 1;
-    return links >= 3 && dots >= 2 ? `<p${withClass(attrs, "dot-links")}>${inner}</p>` : whole;
+    return links >= 3 && dots >= 2 ? `<p${withClass(attrs, "dot-links")}>${keepDotsWithLinks(inner)}</p>` : whole;
   });
 
 const TOKEN = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][\w-]*)([^>]*)>|[^<]+|</g;

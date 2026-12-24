@@ -49,6 +49,20 @@ test.describe("public page spacing in the new look", () => {
     const column = await page.locator("main .legal-body").boundingBox();
     const side = await toc.boundingBox();
     expect(side.x).toBeGreaterThan(column.x + column.width);
+    const startOf = () =>
+      page.evaluate(() => {
+        const list = document.querySelector("main nav.legal-toc").getBoundingClientRect().top;
+        const eyebrow = document.querySelector("main .eyebrow").getBoundingClientRect().top;
+        return Math.round(list - eyebrow);
+      });
+    const securityStart = await startOf();
+    await page.goto("/terms");
+    const termsStart = await startOf();
+    expect(
+      Math.abs(securityStart - termsStart),
+      "the list starts level with the heading, as on the terms"
+    ).toBeLessThanOrEqual(2);
+    await page.goto("/security");
     const last = links.last();
     const target = (await last.getAttribute("href")).slice(1);
     await last.click();
@@ -56,6 +70,55 @@ test.describe("public page spacing in the new look", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(toc).toBeHidden();
   });
+
+  test("the header shows the same icon-only Menu button, named Menu, at every phone and tablet width", async ({
+    page
+  }) => {
+    const sizes = [];
+    for (const width of [320, 390, 820, 960]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/pricing");
+      const menu = page.locator(".site-header .site-menu-button");
+      await expect(menu, `${width}px`).toBeVisible();
+      await expect(menu, `${width}px`).toHaveAccessibleName("Menu");
+      const box = await menu.boundingBox();
+      expect(box.x + box.width, `${width}px`).toBeLessThanOrEqual(width);
+      sizes.push(Math.round(box.width));
+    }
+    expect(new Set(sizes).size, `widths ${sizes.join(", ")}`).toBe(1);
+  });
+
+  for (const width of [320, 390]) {
+    test(`at ${width}px no line of a dot-separated link list starts with a dot`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      for (const path of ["/checks", "/vs/screaming-frog"]) {
+        await page.goto(path);
+        const lines = await page.locator("main p.dot-links").evaluateAll((paragraphs) =>
+          paragraphs.flatMap((paragraph) => {
+            const rows = new Map();
+            const walker = document.createTreeWalker(paragraph, 4);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              for (let index = 0; index < node.data.length; index += 1) {
+                const range = document.createRange();
+                range.setStart(node, index);
+                range.setEnd(node, index + 1);
+                const rect = range.getClientRects()[0];
+                if (!rect) continue;
+                const top = Math.round(rect.top);
+                rows.set(top, (rows.get(top) || "") + node.data[index]);
+              }
+            }
+            return [...rows.values()].map((row) => row.trim());
+          })
+        );
+        expect(lines.length, path).toBeGreaterThan(1);
+        expect(
+          lines.filter((line) => line.startsWith("·") || line.startsWith(".")),
+          path
+        ).toEqual([]);
+      }
+    });
+  }
 
   for (const width of [390, 1440]) {
     test(`at ${width}px an issue page's first heading under the hero adds no gap on top of the section's own padding`, async ({

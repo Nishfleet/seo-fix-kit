@@ -339,8 +339,10 @@
   font-family: var(--font-mono);
 }
 
+/* The page counts are 12px on the card's well, so they take the secondary ink: the muted one only just clears 4.5:1
+   there, and drops under it while the card fades in. */
 .nh .crawl-demo-row p span {
-  color: var(--ink-3);
+  color: var(--ink-2);
 }
 
 .nh .crawl-demo-row canvas {

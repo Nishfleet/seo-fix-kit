@@ -200,6 +200,14 @@ export function register(app) {
       freeFix: { sent: c.req.query("request") === "sent" }
     })
   );
+  app.get(
+    "/agencies/free-fix",
+    () =>
+      new Response(null, {
+        status: 303,
+        headers: secureHeaders({ Location: "/agencies#free-fix", "cache-control": "no-store" })
+      })
+  );
   app.post("/agencies/free-fix", async (c) => {
     const refused = crossSiteRefusal(c.req.raw, c.env);
     if (refused) return refused;

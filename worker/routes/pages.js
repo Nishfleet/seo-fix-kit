@@ -518,7 +518,7 @@ ${DEMO_REPORT_STYLE}
         title: "Get this report for your own site.",
         text: "Check one page free with no account, or create a free account to audit your whole site.",
         primary: { href: "/check", label: "Check your page free" },
-        secondary: { href: "/beta?signup=1", label: "Create a free account" }
+        secondary: SIGN_UP
       })}
     </main>
     ${siteFooter(origin)}
@@ -1758,6 +1758,17 @@ function publicProductPageHtml({
       })
     );
   }
+  const hero = `<section class="hero enter${heroAside ? " hero-split" : ""}">${heroAside ? `<div class="hero-copy">` : ""}
+        ${breadcrumbs}
+        ${eyebrowHtml || `<p class="eyebrow">${escapeHtml(eyebrow)}</p>`}
+        <h1>${escapeHtml(heading)}</h1>
+        <p class="lead">${escapeHtml(lead)}</p>${
+          byline
+            ? `
+        <p class="byline">${byline}</p>`
+            : ""
+        }${withHeroActions ? heroActions(origin, pageCta(path)) : ""}${heroAside ? `</div>${heroAside}` : ""}
+      </section>${afterHero}`;
   const faqSection =
     faq.length > 0
       ? `
@@ -1823,18 +1834,12 @@ ${extraLd.join("\n")}
   <body>
     ${siteHeader(origin, path)}
     <main class="hero-light${mainClass ? ` ${mainClass}` : ""}" id="main">
-      <section class="hero enter${heroAside ? " hero-split" : ""}">${heroAside ? `<div class="hero-copy">` : ""}
-        ${breadcrumbs}
-        ${eyebrowHtml || `<p class="eyebrow">${escapeHtml(eyebrow)}</p>`}
-        <h1>${escapeHtml(heading)}</h1>
-        <p class="lead">${escapeHtml(lead)}</p>${
-          byline
-            ? `
-        <p class="byline">${byline}</p>`
-            : ""
-        }${withHeroActions ? heroActions(origin, pageCta(path)) : ""}${heroAside ? `</div>${heroAside}` : ""}
-      </section>${afterHero}
-      ${withContents ? contentsLayout(body) : body}
+      ${
+        withContents
+          ? contentsLayout(body, hero)
+          : `${hero}
+      ${body}`
+      }
       ${faqSection}
       ${nextSteps ? nextStepLinks(origin, path) : ""}
       ${siteCtaBand(origin, closingCta(path, body))}
@@ -2679,11 +2684,13 @@ const legalContents = (body) => {
   };
 };
 
-const contentsLayout = (body) => {
+const contentsLayout = (body, top = "") => {
   const contents = legalContents(body);
   return contents.toc
-    ? `<div class="legal-layout"><div class="legal-body">${contents.body}</div>${contents.toc}</div>`
-    : body;
+    ? `<div class="legal-layout"><div class="legal-body">${top}
+      ${contents.body}</div>${contents.toc}</div>`
+    : `${top}
+      ${body}`;
 };
 
 const policyPreviewMain = ({ title, body, eyebrow = "Legal", top = "", legal = true }) => {
