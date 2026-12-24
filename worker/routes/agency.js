@@ -1153,11 +1153,21 @@ async function sendNow(env, { owner, row, origin }) {
   const quota = await clientSendQuota(env, owner);
   if (!quota.ok) return { error: jsonNoStore({ error: quota.error }, 429) };
   const appOrigin = String(env.SEOFIXKIT_APP_ORIGIN || origin || "https://seofixkit.com").replace(/\/+$/, "");
-  const result = await sendReportToClients(env, { owner, row, appOrigin });
+  const result = await sendReportToClients(env, { owner, row, appOrigin, resend: true });
   if (result.reason === "no-recipients")
     return {
       error: jsonNoStore(
         { error: "Add client emails to this site’s scheduled check first.", code: "NO_CLIENT_EMAILS" },
+        409
+      )
+    };
+  if (result.reason === "already-sent")
+    return {
+      error: jsonNoStore(
+        {
+          error: "This report just went to your clients. You can send it again in a few minutes.",
+          code: "CLIENT_REPORT_JUST_SENT"
+        },
         409
       )
     };

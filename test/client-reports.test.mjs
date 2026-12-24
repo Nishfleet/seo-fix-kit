@@ -436,3 +436,247 @@ test("recent review topics reach the client report, the email and the report ins
   const insights = await reportInsights({ WAITLIST_DB: db }, "agency@example.com", { url: "https://www.example.com/" });
   assert.equal(insights.reviewThemes.you.reviews, 20);
 });
+
+const minutesAfter = (minutes) => new Date(Date.parse(NOW) + minutes * 60_000).toISOString();
+const providerError = (code) => Object.assign(new Error(`${code}: provider refused`), { code });
+const sendRows = (db) =>
+  db.rows("SELECT email, status, attempts, share_id, owner_email FROM client_report_sends ORDER BY email");
+
+test("two overlapping sends of one report email each client once and share one link", async () => {
+  const { db, env, sent, schedule } = await setup({ agency: true });
+  const send = () =>
+    sendClientReports(env, { schedule, report, appOrigin: "https://seofixkit.com", now: NOW, branding });
+  const [first, second] = await Promise.all([send(), send()]);
+  assert.equal(first.sent + second.sent, 2);
+  assert.deepEqual(sent.map((message) => message.to).sort(), ["kim@client.example", "sam@client.example"]);
+  assert.equal(db.rows("SELECT id FROM report_share_links").length, 1);
+  assert.deepEqual(await send(), { sent: 0, reason: "already-sent" });
+  assert.deepEqual(await send(), { sent: 0, reason: "already-sent" }, "an automatic send never resends a sent row");
+  assert.equal(sent.length, 2);
+  assert.deepEqual(
+    sendRows(db).map((row) => [row.email, row.status, row.owner_email]),
+    [
+      ["kim@client.example", "sent", "owner@agency.example"],
+      ["sam@client.example", "sent", "owner@agency.example"]
+    ]
+  );
+});
+
+test("a resend by hand reuses the report's link, and a double press inside ten minutes sends nothing", async () => {
+  const { db, env, sent, schedule } = await setup({ agency: true });
+  const send = (now) =>
+    sendClientReports(env, { schedule, report, appOrigin: "https://seofixkit.com", now, branding, resend: true });
+  const first = await send(NOW);
+  assert.equal(first.sent, 2);
+  assert.deepEqual(await send(minutesAfter(1)), { sent: 0, reason: "already-sent" });
+  assert.deepEqual(await send(minutesAfter(9)), { sent: 0, reason: "already-sent" });
+  const later = await send(minutesAfter(11));
+  assert.equal(later.sent, 2);
+  assert.equal(later.shareId, first.shareId);
+  assert.equal(sent.length, 4);
+  assert.equal(db.rows("SELECT id FROM report_share_links").length, 1);
+  assert.deepEqual(
+    sendRows(db).map((row) => [row.status, row.attempts, row.share_id]),
+    [
+      ["sent", 1, first.shareId],
+      ["sent", 1, first.shareId]
+    ],
+    "a resend is a fresh delivery with its own attempts"
+  );
+});
+
+test("a report that fails before any email goes out tells the agency, and the next run sends it", async () => {
+  const { db, env, sent, schedule } = await setup({ agency: true });
+  let broken = true;
+  const flaky = {
+    ...env,
+    WAITLIST_DB: new Proxy(db, {
+      get(target, key) {
+        if (key !== "prepare") return Reflect.get(target, key);
+        return (sql) => {
+          if (broken && sql.includes("INSERT INTO report_share_links")) throw new Error("D1 overloaded");
+          return target.prepare(sql);
+        };
+      }
+    })
+  };
+  const failed = await sendClientReports(flaky, {
+    schedule,
+    report,
+    appOrigin: "https://seofixkit.com",
+    now: NOW,
+    branding
+  });
+  assert.equal(failed.reason, "error");
+  assert.deepEqual(failed.failed, ["sam@client.example", "kim@client.example"]);
+  assert.deepEqual(
+    failed.deliveries.map((item) => item.status),
+    ["retry", "retry"]
+  );
+  assert.deepEqual(
+    sent.map((message) => message.to),
+    ["owner@agency.example"]
+  );
+  assert.match(sent[0].subject, /didn’t reach 2 people/);
+  assert.match(sent[0].text, /went wrong while we prepared/);
+  assert.match(sent[0].text, /beta\/reports\/rep-1/);
+  broken = false;
+  sent.length = 0;
+  assert.deepEqual(
+    await sendClientReports(flaky, { schedule, report, appOrigin: "https://seofixkit.com", now: NOW, branding }),
+    { sent: 0, reason: "already-sent" },
+    "the retry waits for its backoff"
+  );
+  const retried = await sendClientReports(flaky, {
+    schedule,
+    report,
+    appOrigin: "https://seofixkit.com",
+    now: minutesAfter(16),
+    branding
+  });
+  assert.equal(retried.sent, 2);
+  assert.deepEqual(sent.map((message) => message.to).sort(), ["kim@client.example", "sam@client.example"]);
+});
+
+test("one client's failed email is retried on the next send while the client who got it isn't emailed again", async () => {
+  const { env, sent, schedule } = await setup({ agency: true });
+  const original = env.EMAIL.send;
+  env.EMAIL.send = async (message) => {
+    if (message.to === "kim@client.example") throw new Error("mailbox busy");
+    return original(message);
+  };
+  const first = await sendClientReports(env, {
+    schedule,
+    report,
+    appOrigin: "https://seofixkit.com",
+    now: NOW,
+    branding
+  });
+  assert.equal(first.sent, 1);
+  assert.deepEqual(first.failed, ["kim@client.example"]);
+  assert.deepEqual(
+    sent.map((message) => message.to),
+    ["sam@client.example"],
+    "a failure that will be retried doesn't email the agency yet"
+  );
+  env.EMAIL.send = original;
+  sent.length = 0;
+  const second = await sendClientReports(env, {
+    schedule,
+    report,
+    appOrigin: "https://seofixkit.com",
+    now: minutesAfter(16),
+    branding
+  });
+  assert.equal(second.sent, 1);
+  assert.equal(second.shareId, first.shareId);
+  assert.deepEqual(
+    sent.map((message) => message.to),
+    ["kim@client.example"]
+  );
+});
+
+async function retryWorld() {
+  const world = await setup({ agency: true });
+  world.db.seed("audit_reports", {
+    id: report.id,
+    owner_email: world.schedule.owner_email,
+    url: report.url,
+    target_host: "client.example",
+    report_json: JSON.stringify(report),
+    created_at: NOW
+  });
+  return world;
+}
+
+test("a client email that failed with a retryable error is sent by the retry task once its backoff is over", async () => {
+  const { db, env, sent, schedule } = await retryWorld();
+  const { retryClientReportSends } = await import("../worker/lib/client-send.js");
+  const original = env.EMAIL.send;
+  env.EMAIL.send = async (message) => {
+    if (message.to === "kim@client.example") throw providerError("E_DAILY_LIMIT_EXCEEDED");
+    return original(message);
+  };
+  const first = await sendClientReports(env, {
+    schedule,
+    report,
+    appOrigin: "https://seofixkit.com",
+    now: NOW,
+    branding
+  });
+  assert.equal(first.sent, 1);
+  assert.deepEqual(
+    sendRows(db).map((row) => [row.email, row.status, row.attempts]),
+    [
+      ["kim@client.example", "retry", 1],
+      ["sam@client.example", "sent", 1]
+    ]
+  );
+  env.EMAIL.send = original;
+  sent.length = 0;
+  assert.deepEqual(await retryClientReportSends(env, { now: new Date(minutesAfter(5)) }), { checked: 0, sent: 0 });
+  assert.equal(sent.length, 0, "nothing is retried before the backoff");
+  assert.deepEqual(await retryClientReportSends(env, { now: new Date(minutesAfter(16)) }), { checked: 1, sent: 1 });
+  assert.deepEqual(
+    sent.map((message) => message.to),
+    ["kim@client.example"],
+    "only the failed client is emailed, with the same link"
+  );
+  assert.match(sent[0].text, new RegExp(`/r/${first.shareId}`));
+  assert.deepEqual(
+    sendRows(db).map((row) => [row.email, row.status, row.attempts, row.share_id]),
+    [
+      ["kim@client.example", "sent", 2, first.shareId],
+      ["sam@client.example", "sent", 1, first.shareId]
+    ]
+  );
+  assert.deepEqual(await retryClientReportSends(env, { now: new Date(minutesAfter(120)) }), { checked: 0, sent: 0 });
+  assert.equal(sent.length, 1);
+});
+
+test("a permanent refusal is not retried and tells the agency, and a retry for a removed client is dropped", async () => {
+  const { db, env, sent, schedule } = await retryWorld();
+  const { retryClientReportSends } = await import("../worker/lib/client-send.js");
+  const original = env.EMAIL.send;
+  env.EMAIL.send = async (message) => {
+    if (message.to === "kim@client.example") throw providerError("E_RECIPIENT_SUPPRESSED");
+    if (message.to === "sam@client.example") throw providerError("E_DAILY_LIMIT_EXCEEDED");
+    return original(message);
+  };
+  const first = await sendClientReports(env, {
+    schedule,
+    report,
+    appOrigin: "https://seofixkit.com",
+    now: NOW,
+    branding
+  });
+  assert.equal(first.sent, 0);
+  assert.deepEqual(
+    sendRows(db).map((row) => [row.email, row.status]),
+    [
+      ["kim@client.example", "failed"],
+      ["sam@client.example", "retry"]
+    ]
+  );
+  assert.deepEqual(
+    sent.map((message) => [message.to, message.subject]),
+    [["owner@agency.example", "Your report for Sam didn’t reach kim@client.example"]]
+  );
+  env.EMAIL.send = original;
+  sent.length = 0;
+  const onlyKim = JSON.parse(schedule.client_emails_json).filter((item) => item.email === "kim@client.example");
+  db.rows("UPDATE audit_schedules SET client_emails_json = ?", JSON.stringify(onlyKim));
+  assert.deepEqual(await retryClientReportSends(env, { now: new Date(minutesAfter(16)) }), { checked: 1, sent: 0 });
+  assert.equal(sent.length, 0, "the permanent failure isn't retried and the removed client isn't emailed");
+  assert.deepEqual(
+    sendRows(db).map((row) => [row.email, row.status]),
+    [
+      ["kim@client.example", "failed"],
+      ["sam@client.example", "skipped"]
+    ]
+  );
+  assert.deepEqual(await retryClientReportSends(env, { now: new Date(minutesAfter(24 * 60)) }), {
+    checked: 0,
+    sent: 0
+  });
+});
