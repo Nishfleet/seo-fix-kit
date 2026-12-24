@@ -107,7 +107,7 @@ test("a live tool at its limit says when to try again and offers the free accoun
   await expect(output).toContainText(error);
   await expect(output.getByRole("link", { name: "Create a free account to audit your whole site." })).toHaveAttribute(
     "href",
-    "/beta"
+    "/#get-started"
   );
   await expect(output.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });

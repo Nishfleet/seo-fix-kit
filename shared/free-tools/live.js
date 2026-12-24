@@ -30,7 +30,7 @@ const waiting = (what) =>
 
 const firstSentence = (text) => String(text || "").match(/^.*?[.!?](?=\s|$)/)?.[0] || String(text || "");
 
-const FREE_ACCOUNT = { level: "info", text: "Create a free account to audit your whole site.", href: "/beta" };
+const FREE_ACCOUNT = { level: "info", text: "Create a free account to audit your whole site.", href: "/#get-started" };
 
 const failed = (data) =>
   result({

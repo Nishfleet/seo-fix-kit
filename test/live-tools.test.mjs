@@ -472,7 +472,7 @@ test("a live tool at its rate limit offers the free account as the next step, wi
     })
   );
   assert.match(html, /Try again in about 15 minutes\./);
-  assert.match(html, /<a href="\/beta">Create a free account to audit your whole site\.<\/a>/);
+  assert.match(html, /<a href="\/#get-started">Create a free account to audit your whole site\.<\/a>/);
   assert.doesNotMatch(html, /more (live )?checks|unlimited/i);
 });
 
