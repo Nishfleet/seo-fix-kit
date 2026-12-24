@@ -114,8 +114,11 @@ function prerenderHomepage() {
     name: "seofixkit-prerender-homepage",
     apply: "build",
     applyToEnvironment: isClient,
-    async writeBundle({ dir }) {
-      const html = await prerender({ dist: pathToFileURL(`${dir}/`) });
+    async writeBundle({ dir }, bundle) {
+      const html = await prerender({
+        dist: pathToFileURL(`${dir}/`),
+        workspaceStyles: workspaceFiles(bundle).styles
+      });
       this.info(`prerendered / (${html.length} bytes of HTML)`);
     }
   };

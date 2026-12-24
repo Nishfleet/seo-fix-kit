@@ -1,183 +1,57 @@
 import assert from "node:assert/strict";
-import { createHmac, randomBytes } from "node:crypto";
 import test from "node:test";
 import fc from "fast-check";
-import { app } from "../worker/index.js";
 import { hasPaidFixPackForReport } from "../worker/lib/paid-features.js";
-import { sha256Hex } from "../worker/lib/security.js";
 import { canReach, FIX_REQUEST_STATUSES } from "../shared/billing-states.js";
-import { createTestD1 } from "./support/d1.mjs";
+import { boughtFixPack, dodoEvents, OWNER, REPORT_ID, send, stubDodo, webhook } from "./support/dodo-fix-pack.mjs";
 
-const ORIGIN = "https://seofixkit.com";
-const OWNER = "owner@example.com";
-const REPORT_ID = "example-com-report-1";
-const SECRET = `whsec_${randomBytes(24).toString("base64")}`;
-const ENV = {
-  DODO_SEOFIXKIT_API_KEY: "dodo-test-key",
-  DODO_SEOFIXKIT_PRODUCT_FIX_PACK_ID: "pdt_fix_pack",
-  DODO_SEOFIXKIT_PRODUCT_MONITORING_ID: "pdt_monitoring",
-  DODO_SEOFIXKIT_BRAND_ID: "brand-1",
-  DODO_SEOFIXKIT_ENVIRONMENT: "test",
-  DODO_SEOFIXKIT_WEBHOOK_SECRET: SECRET
-};
-
-function stubDodo() {
-  const original = globalThis.fetch;
-  globalThis.fetch = async (input) => {
-    const url = String(input instanceof Request ? input.url : input);
-    if (url === "https://test.dodopayments.com/checkouts/preview") {
-      return Response.json({ display_price: "$99.00", currency: "USD", total_amount: 9900 });
-    }
-    if (url === "https://test.dodopayments.com/checkouts") {
-      return Response.json({ checkout_url: "https://test.dodopayments.com/session/cs_1", session_id: "cs_1" });
-    }
-    return new Response("unexpected outgoing request", { status: 599 });
-  };
-  return () => (globalThis.fetch = original);
-}
-
-async function send(env, request) {
-  const pending = [];
-  const ctx = { waitUntil: (promise) => pending.push(promise), passThroughOnException() {} };
-  const response = await app.fetch(request, env, ctx);
-  await Promise.allSettled(pending);
-  return { status: response.status, body: await response.json().catch(() => null) };
-}
-
-function webhook(payload, id) {
-  const body = JSON.stringify(payload);
-  const ts = String(Math.floor(Date.now() / 1000));
-  const key = Buffer.from(SECRET.replace(/^whsec_/, ""), "base64");
-  const sig = `v1,${createHmac("sha256", key).update(`${id}.${ts}.${body}`).digest("base64")}`;
-  return new Request(`${ORIGIN}/api/webhooks/dodo`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "webhook-id": id,
-      "webhook-timestamp": ts,
-      "webhook-signature": sig
-    },
-    body
-  });
-}
-
-async function boughtFixPack() {
-  const db = createTestD1();
-  const env = { ...ENV, WAITLIST_DB: db };
-  const token = `session-${randomBytes(16).toString("hex")}`;
-  const now = new Date().toISOString();
-  db.insert("beta_sessions", {
-    token_hash: await sha256Hex(token),
-    owner_email: OWNER,
-    access_mode: "self-serve",
-    created_at: now,
-    last_seen_at: now,
-    expires_at: new Date(Date.now() + 3_600_000).toISOString()
-  });
-  const report = {
-    id: REPORT_ID,
-    url: "https://example.com/",
-    score: 81,
-    summary: { totalFindings: 1 },
-    findings: [
-      {
-        id: "issue-1",
-        severity: "critical",
-        title: "Missing title",
-        pageUrl: "https://example.com/",
-        evidence: "Rendered title is missing.",
-        fix: "Add a descriptive title.",
-        confidence: "verified",
-        source: "rendered"
-      }
-    ],
-    repairPlan: []
-  };
-  db.insert("audit_reports", {
-    id: REPORT_ID,
-    url: report.url,
-    origin: "https://example.com",
-    target_host: "example.com",
-    owner_email: OWNER,
-    score: 81,
-    summary_json: JSON.stringify(report.summary),
-    report_json: JSON.stringify(report),
-    created_at: now,
-    updated_at: now,
-    expires_at: new Date(Date.now() + 7 * 86_400_000).toISOString()
-  });
-  const started = await send(
-    env,
-    new Request(`${ORIGIN}/api/beta/fix-request`, {
-      method: "POST",
-      headers: { "x-beta-session": token, "content-type": "application/json" },
-      body: JSON.stringify({ reportId: REPORT_ID })
-    })
-  );
-  assert.equal(started.body?.mode, "checkout", JSON.stringify(started.body));
-  const [order] = db.rows("SELECT * FROM fix_requests");
-  const [item] = db.rows("SELECT * FROM repair_queue_items WHERE report_id = ?", REPORT_ID);
-  return { db, env, order, item };
-}
-
-function dodoEvents(order, item) {
-  const paid = {
-    payment_id: "pay_1",
-    checkout_session_id: order.checkout_session_id,
-    status: "succeeded",
-    total_amount: 9900,
-    currency: "USD",
-    brand_id: "brand-1",
-    customer: { email: OWNER },
-    product_cart: [{ product_id: "pdt_fix_pack", quantity: 1 }],
-    metadata: {
-      product_key: "seofixkit_fix_pack",
-      fix_request_id: order.id,
-      report_id: REPORT_ID,
-      repair_issue_id: item.issue_id,
-      repair_queue_item_id: item.id,
-      repair_title: item.title
-    }
-  };
+/** @param {any} order @param {any} item */
+function fixPackEvents(order, item) {
+  const events = dodoEvents(order, item);
   const money = (extra) => ({ payment_id: "pay_1", currency: "USD", brand_id: "brand-1", ...extra });
   return {
-    paid: { type: "payment.succeeded", data: paid },
-    processing: { type: "payment.processing", data: { ...paid, status: "processing" } },
-    failedRetry: {
-      type: "payment.failed",
-      data: { ...paid, payment_id: "pay_0", status: "failed" }
-    },
-    partialRefund: {
-      type: "refund.succeeded",
-      data: money({ refund_id: "ref_part", total_amount: 1000, is_partial: true })
-    },
-    fullRefund: { type: "refund.succeeded", data: money({ refund_id: "ref_full", total_amount: 9900 }) },
-    refundFailed: { type: "refund.failed", data: money({ refund_id: "ref_bad", total_amount: 9900 }) },
-    disputeOpened: { type: "dispute.opened", data: money({ dispute_id: "dsp_1" }) },
-    disputeChallenged: { type: "dispute.challenged", data: money({ dispute_id: "dsp_1" }) },
-    disputeWon: { type: "dispute.won", data: money({ dispute_id: "dsp_1" }) },
-    disputeLost: { type: "dispute.lost", data: money({ dispute_id: "dsp_1" }) }
+    ...events,
+    paidRedelivered: events.paid,
+    disputeAccepted: { type: "dispute.accepted", data: money({ dispute_id: "dsp_1" }) },
+    disputeCancelled: { type: "dispute.cancelled", data: money({ dispute_id: "dsp_1" }) },
+    disputeExpired: { type: "dispute.expired", data: money({ dispute_id: "dsp_1" }) }
   };
 }
 
-const NON_TERMINAL = ["paid", "processing", "failedRetry", "partialRefund", "fullRefund", "refundFailed"];
+const NON_TERMINAL = [
+  "paid",
+  "paidRedelivered",
+  "processing",
+  "failedRetry",
+  "partialRefund",
+  "fullRefund",
+  "refundFailed"
+];
 const DISPUTE_OPEN = ["disputeOpened", "disputeChallenged"];
+const DISPUTE_RESOLVED = ["disputeWon", "disputeCancelled", "disputeExpired"];
+const DISPUTE_FORFEIT = ["disputeLost", "disputeAccepted"];
 
 const deliveries = fc
   .record({
-    outcome: fc.constantFrom("none", "disputeWon", "disputeLost"),
-    picks: fc.array(fc.constantFrom(...NON_TERMINAL, ...DISPUTE_OPEN, "outcome"), { minLength: 1, maxLength: 12 })
+    outcome: fc.constantFrom("none", ...DISPUTE_RESOLVED, ...DISPUTE_FORFEIT),
+    later: fc.constantFrom("none", ...DISPUTE_RESOLVED),
+    picks: fc.array(fc.constantFrom(...NON_TERMINAL, ...DISPUTE_OPEN, "outcome", "later"), {
+      minLength: 1,
+      maxLength: 12
+    })
   })
-  .map(({ outcome, picks }) =>
-    picks.map((pick) => (pick === "outcome" ? outcome : pick)).filter((pick) => pick !== "none")
+  .map(({ outcome, later, picks }) =>
+    picks
+      .map((pick) => (pick === "outcome" ? outcome : pick === "later" ? later : pick))
+      .filter((pick) => pick !== "none")
   );
 
 function expectedAccess(seen) {
-  if (!seen.has("paid")) return false;
+  if (!seen.has("paid") && !seen.has("paidRedelivered")) return false;
   if (seen.has("fullRefund") || seen.has("refundFailed")) return false;
-  if (seen.has("disputeLost")) return false;
+  if (DISPUTE_FORFEIT.some((name) => seen.has(name))) return false;
   const disputed = DISPUTE_OPEN.some((name) => seen.has(name));
-  return !disputed || seen.has("disputeWon");
+  return !disputed || DISPUTE_RESOLVED.some((name) => seen.has(name));
 }
 
 function orderState(db) {
@@ -194,7 +68,7 @@ test("Fix Pack webhooks in any order, sent any number of times, end in the state
     await fc.assert(
       fc.asyncProperty(deliveries, async (sequence) => {
         const { db, env, order, item } = await boughtFixPack();
-        const events = dodoEvents(order, item);
+        const events = fixPackEvents(order, item);
         const seen = new Set();
         let paidAt = null;
         let status = db.rows("SELECT status FROM fix_requests")[0].status;
@@ -210,7 +84,11 @@ test("Fix Pack webhooks in any order, sent any number of times, end in the state
           status = row.status;
           if (paidAt) assert.equal(row.paid_at, paidAt, "paid_at never moves once set");
           paidAt = row.paid_at;
-          assert.equal(Boolean(row.paid_at), seen.has("paid"), "paid_at is set exactly when the payment arrived");
+          assert.equal(
+            Boolean(row.paid_at),
+            seen.has("paid") || seen.has("paidRedelivered"),
+            "paid_at is set exactly when the payment arrived"
+          );
         }
         const [row] = db.rows("SELECT * FROM fix_requests");
         const unlocked = await hasPaidFixPackForReport(env, OWNER, REPORT_ID);
@@ -219,7 +97,8 @@ test("Fix Pack webhooks in any order, sent any number of times, end in the state
           expectedAccess(seen),
           `after ${sequence.join(", ")}: status ${row.status}, dispute ${row.dispute_event}, refunded ${row.refunded_at}`
         );
-        if (seen.has("paid") && seen.has("fullRefund")) assert.ok(row.refunded_at, "a full refund is recorded");
+        if ((seen.has("paid") || seen.has("paidRedelivered")) && seen.has("fullRefund"))
+          assert.ok(row.refunded_at, "a full refund is recorded");
       }),
       {
         numRuns: 200,
