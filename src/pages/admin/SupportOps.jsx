@@ -317,6 +317,112 @@ function ShopifyRefunds() {
   );
 }
 
+function FreeReportUnlocks() {
+  const { data, error, load, setError } = useAdminList("/admin/report-grants");
+  const [email, setEmail] = useState("");
+  const [site, setSite] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState("");
+  const [done, setDone] = useState("");
+  const grants = data?.grants || [];
+
+  async function send(path, method, body, message) {
+    setBusy(path + method);
+    setDone("");
+    try {
+      await apiFetch(path, { method, body, fallbackError: "Could not save the unlock." });
+      setDone(message);
+      await load();
+      return true;
+    } catch (failure) {
+      setError(failure.message);
+      return false;
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function grant(event) {
+    event.preventDefault();
+    const saved = await send("/admin/report-grants", "POST", { email, site, note }, `Unlocked ${site} for ${email}.`);
+    if (saved) {
+      setSite("");
+      setNote("");
+    }
+  }
+
+  return (
+    <section className="admin-panel fix-queue-panel" aria-labelledby="report-grants-title" id="report-grants">
+      <div className="section-heading queue-heading">
+        <div>
+          <p className="beta-eyebrow">Billing</p>
+          <h2 id="report-grants-title">Free report unlocks</h2>
+        </div>
+      </div>
+      <p className="quiet-note">
+        Unlocks the account&apos;s newest report for one site, with its fixes, at no charge. No order, plan or trial
+        starts. Undo locks it again.
+      </p>
+      <StatusMessage tone="error">{error}</StatusMessage>
+      <StatusMessage tone="success">{done}</StatusMessage>
+      <form className="queue-links" onSubmit={grant}>
+        <label>
+          Account email
+          <input onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />
+        </label>
+        <label>
+          Client site
+          <input onChange={(event) => setSite(event.target.value)} placeholder="client.com" required value={site} />
+        </label>
+        <label>
+          Note
+          <input onChange={(event) => setNote(event.target.value)} value={note} />
+        </label>
+        <button className="action-link" disabled={Boolean(busy)} type="submit">
+          Unlock report
+        </button>
+      </form>
+      <div className="fix-queue-list">
+        {grants.map((item) => (
+          <article className="fix-queue-card" key={item.id}>
+            <div className="fix-queue-main">
+              <div>
+                <span className="status-pill">{item.revokedAt ? "Undone" : "Unlocked"}</span>
+                <h3>{item.host || item.reportId}</h3>
+                <p>
+                  {item.email} · by {item.grantedBy} on {formatDate(item.grantedAt)}
+                  {item.revokedAt ? ` · undone by ${item.revokedBy} on ${formatDate(item.revokedAt)}` : ""}
+                </p>
+                {item.note && <p className="quiet-note">{item.note}</p>}
+              </div>
+              {!item.revokedAt && (
+                <div className="queue-links">
+                  <button
+                    className="action-link"
+                    disabled={Boolean(busy)}
+                    onClick={() =>
+                      send(
+                        `/admin/report-grants/${encodeURIComponent(item.id)}`,
+                        "DELETE",
+                        undefined,
+                        `Locked ${item.host || item.reportId} again.`
+                      )
+                    }
+                    type="button"
+                  >
+                    Undo
+                  </button>
+                </div>
+              )}
+            </div>
+          </article>
+        ))}
+        {data && !grants.length && <p className="quiet-note">No free unlocks yet.</p>}
+      </div>
+    </section>
+  );
+}
+
 function RoadmapManager() {
   const { data, error, load, setError } = useAdminList("/admin/roadmap");
   const [title, setTitle] = useState("");
@@ -429,6 +535,7 @@ export function SupportOps() {
       <SupportInbox />
       <DiscountRequests />
       <ShopifyRefunds />
+      <FreeReportUnlocks />
       <RoadmapManager />
     </>
   );

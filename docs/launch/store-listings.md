@@ -96,16 +96,16 @@ Fix Pack as $299, or drop its price, since store reviews can take weeks.
 ## 2. WordPress.org plugin
 
 The plugin is generated from `shared/fix-apply/wordpress-plugin.js` (version
-`1.13.0`) and served as `https://seofixkit.com/downloads/seo-fix-kit-connector.zip`.
+`1.14.0`) and served as `https://seofixkit.com/downloads/seo-fix-kit-connector.zip`.
 Note that `plugins/seofixkit/` is the Claude Code plugin, not the WordPress plugin.
 
 ### Before you submit
 
 - [ ] Sign in at wordpress.org and set `Contributors:` to your exact wordpress.org username.
-- [x] A WordPress.org build without the self-update code exists: run `npm run wordpress:zip -- --wordpress-org`, which writes `dist-wordpress/seo-fix-kit-connector-1.13.0-wordpress-org.zip` (tested in `test/cms-fixes-flow.test.mjs`).
+- [x] A WordPress.org build without the self-update code exists: run `npm run wordpress:zip -- --wordpress-org`, which writes `dist-wordpress/seo-fix-kit-connector-1.14.0-wordpress-org.zip` (tested in `test/cms-fixes-flow.test.mjs`).
 - [ ] Upload that zip (not the one from `/downloads/`) at `https://wordpress.org/plugins/developers/add/` yourself.
 - [ ] Answer the review email.
-- [ ] After approval: commit to SVN `trunk`, copy to `tags/1.13.0`, and copy `store-assets/wordpress/banner-772x250.png`, `banner-1544x500.png`, `icon-128x128.png` and `icon-256x256.png` into the SVN `assets/` folder (beside `trunk`, not inside it).
+- [ ] After approval: commit to SVN `trunk`, copy to `tags/1.14.0`, and copy `store-assets/wordpress/banner-772x250.png`, `banner-1544x500.png`, `icon-128x128.png` and `icon-256x256.png` into the SVN `assets/` folder (beside `trunk`, not inside it).
 - Fee: none. Review time per `docs/wordpress-org.md`: usually 1 to 4 weeks.
 
 ### Fix before submitting

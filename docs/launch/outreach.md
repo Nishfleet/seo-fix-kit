@@ -2,8 +2,8 @@
 
 One personal message to each of the 19 prospects in `docs/market.md`, written as
 Nishant. Links follow the "Founder outreach" format in `docs/launch-plan.md`: the
-link runs the free check on their page as soon as it opens, and the `utm` tags credit
-a sign-in or sale to outreach.
+link opens the free check with their page already filled in (it does not run on its
+own; they press "Check this page"), and the `utm` tags credit a sign-in or sale to outreach.
 
 ## Before you send
 
@@ -32,7 +32,7 @@ Link: `https://seofixkit.com/check?url=https://dub.co/&utm_source=outreach&utm_c
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. I looked at dub.co's robots.txt and it disallows /_next/ for every crawler. That is the folder Next.js serves its scripts and styles from, so Googlebot is told not to fetch them when it renders your pages. It may be deliberate, but it is worth checking that what Google renders still matches what visitors see.
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for dub.co: https://seofixkit.com/check?url=https://dub.co/&utm_source=outreach&utm_campaign=dub.co
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for dub.co: https://seofixkit.com/check?url=https://dub.co/&utm_source=outreach&utm_campaign=dub.co
 >
 > Nishant
 
@@ -46,7 +46,7 @@ Link: `https://seofixkit.com/check?url=https://linear.app/&utm_source=outreach&u
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt doesn't block any AI crawler, so access isn't the question; what they read in the raw HTML is. [one finding from their free check]
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for linear.app: https://seofixkit.com/check?url=https://linear.app/&utm_source=outreach&utm_campaign=linear.app
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for linear.app: https://seofixkit.com/check?url=https://linear.app/&utm_source=outreach&utm_campaign=linear.app
 >
 > Nishant
 
@@ -60,7 +60,7 @@ Link: `https://seofixkit.com/check?url=https://retool.com/&utm_source=outreach&u
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt names GPTBot, OAI-SearchBot, ChatGPT-User, PerplexityBot and ClaudeBot and lets them in, which few sites do on purpose. Claude-SearchBot and Claude-User aren't named, though your wildcard rule still allows them, so the open question is how much of each page those crawlers get from the raw HTML.
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for retool.com: https://seofixkit.com/check?url=https://retool.com/&utm_source=outreach&utm_campaign=retool.com
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for retool.com: https://seofixkit.com/check?url=https://retool.com/&utm_source=outreach&utm_campaign=retool.com
 >
 > Nishant
 
@@ -74,7 +74,7 @@ Link: `https://seofixkit.com/check?url=https://beehiiv.com/&utm_source=outreach&
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt allows .md URLs for OAI-SearchBot and the default group but blocks them for Googlebot, and sets ai-train=no with search and ai-input left on. That is a more deliberate AI setup than most sites have, so I'm curious how the rendered pages compare with the raw HTML those crawlers get.
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for beehiiv.com: https://seofixkit.com/check?url=https://beehiiv.com/&utm_source=outreach&utm_campaign=beehiiv.com
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for beehiiv.com: https://seofixkit.com/check?url=https://beehiiv.com/&utm_source=outreach&utm_campaign=beehiiv.com
 >
 > Nishant
 
@@ -88,7 +88,7 @@ Link: `https://seofixkit.com/check?url=https://langfuse.com/&utm_source=outreach
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt allows every crawler with no exceptions, so AI crawlers can reach every page. [one finding from their free check]
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for langfuse.com: https://seofixkit.com/check?url=https://langfuse.com/&utm_source=outreach&utm_campaign=langfuse.com
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for langfuse.com: https://seofixkit.com/check?url=https://langfuse.com/&utm_source=outreach&utm_campaign=langfuse.com
 >
 > Nishant
 
@@ -102,7 +102,7 @@ Link: `https://seofixkit.com/check?url=https://loops.so/&utm_source=outreach&utm
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt sets search, ai-input and ai-train all to yes, so AI crawlers are welcome. [one finding from their free check]
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for loops.so: https://seofixkit.com/check?url=https://loops.so/&utm_source=outreach&utm_campaign=loops.so
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for loops.so: https://seofixkit.com/check?url=https://loops.so/&utm_source=outreach&utm_campaign=loops.so
 >
 > Nishant
 
@@ -116,7 +116,7 @@ Link: `https://seofixkit.com/check?url=https://cal.com/&utm_source=outreach&utm_
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt already sets content signals (ai-train=no, search=yes, ai-input=yes) and keeps /md/ out of crawls, so you have clearly thought about AI crawlers. The part a robots file can't show is how much of each page they get before JavaScript runs, which is what the check measures.
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for cal.com: https://seofixkit.com/check?url=https://cal.com/&utm_source=outreach&utm_campaign=cal.com
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for cal.com: https://seofixkit.com/check?url=https://cal.com/&utm_source=outreach&utm_campaign=cal.com
 >
 > Nishant
 
@@ -130,7 +130,7 @@ Link: `https://seofixkit.com/check?url=https://resend.com/&utm_source=outreach&u
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt allows everything and sets ai-train, search and ai-input to yes, so access is wide open. [one finding from their free check]
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for resend.com: https://seofixkit.com/check?url=https://resend.com/&utm_source=outreach&utm_campaign=resend.com
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for resend.com: https://seofixkit.com/check?url=https://resend.com/&utm_source=outreach&utm_campaign=resend.com
 >
 > Nishant
 
@@ -144,7 +144,7 @@ Link: `https://seofixkit.com/check?url=https://plane.so/&utm_source=outreach&utm
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt names 18 AI crawlers and lets them in, which is more thorough than almost any site I've looked at. One rule stood out: /_next/static/media/ is disallowed for every crawler, and Next.js serves fonts and imported images from that folder, so Google may render your pages without them.
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for plane.so: https://seofixkit.com/check?url=https://plane.so/&utm_source=outreach&utm_campaign=plane.so
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for plane.so: https://seofixkit.com/check?url=https://plane.so/&utm_source=outreach&utm_campaign=plane.so
 >
 > Nishant
 
@@ -158,7 +158,7 @@ Link: `https://seofixkit.com/check?url=https://formbricks.com/&utm_source=outrea
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt only keeps crawlers out of /signup, so AI crawlers can reach your pages. [one finding from their free check]
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for formbricks.com: https://seofixkit.com/check?url=https://formbricks.com/&utm_source=outreach&utm_campaign=formbricks.com
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for formbricks.com: https://seofixkit.com/check?url=https://formbricks.com/&utm_source=outreach&utm_campaign=formbricks.com
 >
 > Nishant
 
@@ -172,7 +172,7 @@ Link: `https://seofixkit.com/check?url=https://novu.co/&utm_source=outreach&utm_
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt points AI agents at /llms.txt and /agents.md, which is a step most sites haven't taken. The thing it can't tell you is how much of each page those agents get from the raw HTML before JavaScript runs, and that is what the check compares.
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for novu.co: https://seofixkit.com/check?url=https://novu.co/&utm_source=outreach&utm_campaign=novu.co
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for novu.co: https://seofixkit.com/check?url=https://novu.co/&utm_source=outreach&utm_campaign=novu.co
 >
 > Nishant
 
@@ -186,7 +186,7 @@ Link: `https://seofixkit.com/check?url=https://paddle.com/&utm_source=outreach&u
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt only keeps crawlers out of /api/, so AI crawlers can reach your pages. [one finding from their free check]
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for paddle.com: https://seofixkit.com/check?url=https://paddle.com/&utm_source=outreach&utm_campaign=paddle.com
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for paddle.com: https://seofixkit.com/check?url=https://paddle.com/&utm_source=outreach&utm_campaign=paddle.com
 >
 > Nishant
 
@@ -200,7 +200,7 @@ Link: `https://seofixkit.com/check?url=https://buttondown.com/&utm_source=outrea
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt only keeps crawlers out of /emails/ and /api/, so AI crawlers can reach your pages. [one finding from their free check]
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for buttondown.com: https://seofixkit.com/check?url=https://buttondown.com/&utm_source=outreach&utm_campaign=buttondown.com
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for buttondown.com: https://seofixkit.com/check?url=https://buttondown.com/&utm_source=outreach&utm_campaign=buttondown.com
 >
 > Nishant
 
@@ -214,7 +214,7 @@ Link: `https://seofixkit.com/check?url=https://mem0.ai/&utm_source=outreach&utm_
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt allows every crawler, so AI crawlers can reach your pages. [one finding from their free check]
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for mem0.ai: https://seofixkit.com/check?url=https://mem0.ai/&utm_source=outreach&utm_campaign=mem0.ai
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for mem0.ai: https://seofixkit.com/check?url=https://mem0.ai/&utm_source=outreach&utm_campaign=mem0.ai
 >
 > Nishant
 
@@ -228,7 +228,7 @@ Link: `https://seofixkit.com/check?url=https://docsbot.ai/&utm_source=outreach&u
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt only keeps crawlers out of search results pages and sets ai-train, search and ai-input to yes. [one finding from their free check]
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for docsbot.ai: https://seofixkit.com/check?url=https://docsbot.ai/&utm_source=outreach&utm_campaign=docsbot.ai
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for docsbot.ai: https://seofixkit.com/check?url=https://docsbot.ai/&utm_source=outreach&utm_campaign=docsbot.ai
 >
 > Nishant
 
@@ -242,7 +242,7 @@ Link: `https://seofixkit.com/check?url=https://vapi.ai/&utm_source=outreach&utm_
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt only keeps crawlers out of /keystatic/, so AI crawlers can reach your pages. [one finding from their free check]
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for vapi.ai: https://seofixkit.com/check?url=https://vapi.ai/&utm_source=outreach&utm_campaign=vapi.ai
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for vapi.ai: https://seofixkit.com/check?url=https://vapi.ai/&utm_source=outreach&utm_campaign=vapi.ai
 >
 > Nishant
 
@@ -256,7 +256,7 @@ Link: `https://seofixkit.com/check?url=https://helicone.ai/&utm_source=outreach&
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt has Disallow: /*? and Disallow: /*% for every crawler, which blocks any URL with a query string and any URL with a percent-encoded character in it. If any page you want found has an encoded character in its path, crawlers are told to skip it.
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for helicone.ai: https://seofixkit.com/check?url=https://helicone.ai/&utm_source=outreach&utm_campaign=helicone.ai
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for helicone.ai: https://seofixkit.com/check?url=https://helicone.ai/&utm_source=outreach&utm_campaign=helicone.ai
 >
 > Nishant
 
@@ -270,7 +270,7 @@ Link: `https://seofixkit.com/check?url=https://highlight.io/&utm_source=outreach
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt allows every crawler, so AI crawlers can reach your pages. [one finding from their free check]
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for highlight.io: https://seofixkit.com/check?url=https://highlight.io/&utm_source=outreach&utm_campaign=highlight.io
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for highlight.io: https://seofixkit.com/check?url=https://highlight.io/&utm_source=outreach&utm_campaign=highlight.io
 >
 > Nishant
 
@@ -284,7 +284,7 @@ Link: `https://seofixkit.com/check?url=https://super.so/&utm_source=outreach&utm
 >
 > I'm Nishant, and I've just launched SEO Fix Kit, which checks a site the way Google and AI crawlers see it, writes the fix, and reruns to prove it worked. Your robots.txt allows every crawler, so AI crawlers can reach your pages. [one finding from their free check]
 >
-> Here is the free check on your home page, no sign-up, and I'd like to know if anything in it looks wrong for super.so: https://seofixkit.com/check?url=https://super.so/&utm_source=outreach&utm_campaign=super.so
+> Here is the free check with your home page already filled in, one click and no sign-up, and I'd like to know if anything in it looks wrong for super.so: https://seofixkit.com/check?url=https://super.so/&utm_source=outreach&utm_campaign=super.so
 >
 > Nishant
 

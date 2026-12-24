@@ -9,7 +9,18 @@ const test = base.extend({
 });
 
 const WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const PUBLIC_PAGES = ["/", "/pricing", "/check", "/demo", "/security", "/accessibility", "/docs", "/tools", "/support"];
+const PUBLIC_PAGES = [
+  "/",
+  "/pricing",
+  "/check",
+  "/demo",
+  "/security",
+  "/accessibility",
+  "/docs",
+  "/tools",
+  "/support",
+  "/agencies"
+];
 const APP_SECTIONS = ["Home", "Reports", "Sites", "Settings"];
 
 async function seriousViolations(page) {

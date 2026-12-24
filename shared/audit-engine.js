@@ -6,7 +6,6 @@ import { skillpackFindings } from "./skillpack-rules.js";
 import {
   PAGESPEED_REASONS,
   browserLaunchError,
-  browserLooksDead,
   pageSpeedFailureReason,
   retryOnceOnTransient
 } from "./failure-modes.js";
@@ -35,9 +34,9 @@ import {
   profiledFetch,
   requestProfile
 } from "./crawl-settings.js";
-import { buildCustomExtraction, parseExtractionRules, runPageExtraction } from "./custom-extraction.js";
+import { buildCustomExtraction, parseExtractionRules } from "./custom-extraction.js";
 import { buildCrawlIntelligence, crawlIntelligenceBriefLines } from "./crawl-intelligence.js";
-import { buildCrawlInventory, crawlInventoryBriefLines, sitemapLocationsFromRobots } from "./crawl-inventory.js";
+import { buildCrawlInventory, crawlInventoryBriefLines } from "./crawl-inventory.js";
 import { buildCompetitorPlaybook, competitorPlaybookBriefLines } from "./competitor-playbook.js";
 import { fetchCompetitorSitemapPages } from "./competitor-sitemaps.js";
 import { buildGrowthOpportunities, growthOpportunitiesBriefLines } from "./growth-opportunities.js";
@@ -97,7 +96,7 @@ import {
   videoProbeTargets,
   youtubeOembedUrl
 } from "./media-app-rules.js";
-import { AXE_MAX_PAGES, axeFindings, runAxe } from "./axe-rules.js";
+import { AXE_MAX_PAGES, axeFindings } from "./axe-rules.js";
 import { navFindings } from "./nav-rules.js";
 import { SECURITY_PROBE_PATHS, lookupEmailDns, securityFindings } from "./security-audit.js";
 import {
@@ -183,15 +182,7 @@ import { backgroundImageFindings } from "./background-image-rules.js";
 import { clipAtWord, markdownLineBreaks, plural, severityRank } from "./text.js";
 import { safeOrigin, withoutHash } from "./url.js";
 import { hreflangSlip } from "./iso-codes.js";
-import { pageFacts, waitForQuietDom } from "./audit/page-facts.browser.js";
-import {
-  DOCS,
-  GOOGLEBOT_HTML_BYTES,
-  NETWORK_BUSY_REQUESTS,
-  NETWORK_IDLE_WAIT_MS,
-  PERFORMANCE_LIMITS,
-  RESOURCE_LIMITS
-} from "./audit/limits.js";
+import { DOCS, GOOGLEBOT_HTML_BYTES, PERFORMANCE_LIMITS, RESOURCE_LIMITS } from "./audit/limits.js";
 import {
   buildSocialSnippet,
   crawlKey,
@@ -206,6 +197,22 @@ import {
   sitemapLooksHtml
 } from "./audit/page-helpers.js";
 import { buildFindings } from "./audit/rules/index.js";
+import {
+  CRAWLER_AGENT,
+  byteLength,
+  cachedHostCheck,
+  createCrawlPolicy,
+  createTabPool,
+  discoverSitemap,
+  pathSection,
+  readBytesLimited,
+  readTextLimited,
+  robotsBodyForFixes,
+  robotsStatusText,
+  sectionSpread
+} from "./audit/crawl.js";
+import { SYSTEM_CLOCK, extractRenderedFacts, installRenderRequestGuard } from "./audit/render-page.js";
+export { SITEMAP_PROBE_PATHS, readBytesLimited, readTextLimited, sectionSpread } from "./audit/crawl.js";
 
 export { GOOGLEBOT_HTML_BYTES, ROBOTS_MAX_BYTES } from "./audit/limits.js";
 export { isSameOriginInfraFailure, isThrottledResource } from "./audit/page-helpers.js";
@@ -227,10 +234,6 @@ export { decodeHtmlBytes, extractStaticFacts, tagAttributes };
 
 const RENDER_TABS = 16;
 const FINDINGS_PREVIEW_MS = 2000;
-
-const CRAWLER_AGENT = "SEOFixKit";
-const MAX_CRAWL_DELAY_MS = 10_000;
-const NETWORK_QUIET_MS = 500;
 
 export function createAuditEngine({
   launchBrowser,
@@ -2649,74 +2652,6 @@ const RAW_HTML_TABS = Object.freeze({
   close: async () => {}
 });
 
-function createTabPool(browser, size, { relaunch = null } = {}) {
-  let active = 0;
-  const waiting = [];
-  let current = Promise.resolve(browser);
-  const launched = [current];
-  let relaunched = false;
-  let lost = null;
-  const goneError = (cause) =>
-    Object.assign(new Error("The audit browser stopped responding, so the crawl stopped early."), {
-      code: "BROWSER_GONE",
-      cause
-    });
-  const handled = new Set();
-  const recover = async (deadBrowser, cause) => {
-    if (lost) return false;
-    if (handled.has(deadBrowser)) {
-      await current.catch(() => null);
-      return !lost;
-    }
-    handled.add(deadBrowser);
-    if (relaunched || typeof relaunch !== "function") {
-      lost = cause;
-      return false;
-    }
-    relaunched = true;
-    Promise.resolve(deadBrowser?.close?.()).catch(() => {});
-    current = Promise.resolve().then(relaunch);
-    launched.push(current);
-    try {
-      await current;
-      return true;
-    } catch (error) {
-      lost = error;
-      return false;
-    }
-  };
-  const attempt = async (task, retried) => {
-    if (lost) throw goneError(lost);
-    const opened = await current;
-    try {
-      return await task(opened);
-    } catch (error) {
-      if (!browserLooksDead(opened, error)) throw error;
-      if (!retried && (await recover(opened, error))) return attempt(task, true);
-      throw goneError(lost || error);
-    }
-  };
-  return {
-    size,
-    get lost() {
-      return Boolean(lost);
-    },
-    async run(task) {
-      if (active < size) active += 1;
-      else await new Promise((resolve) => waiting.push(resolve));
-      try {
-        return await attempt(task, false);
-      } finally {
-        const next = waiting.shift();
-        if (next) next();
-        else active -= 1;
-      }
-    },
-    close: () =>
-      Promise.allSettled(launched.map((pending) => pending.then((opened) => opened?.close?.()))).then(() => {})
-  };
-}
-
 function failedPageReason(error) {
   if (error?.code === "BROWSER_GONE") return "the audit browser stopped responding partway through the crawl";
   const message = String(error?.message || "")
@@ -2724,43 +2659,6 @@ function failedPageReason(error) {
     .trim();
   if (/timeout|timed out/i.test(message)) return "the pages took too long to load";
   return message ? message.slice(0, 160).replace(/\.$/, "") : "the pages did not load";
-}
-
-const ROBOTS_BODY_LIMIT = 64_000;
-
-function robotsBodyForFixes(robots) {
-  if (!robots?.ok || typeof robots.body !== "string" || robots.body.length > ROBOTS_BODY_LIMIT) return null;
-  if (isBotWall(robots) || /^\s*</.test(robots.body)) return null;
-  return { url: robots.url || "", body: robots.body };
-}
-
-export const SITEMAP_PROBE_PATHS = [
-  "/sitemap.xml",
-  "/sitemap_index.xml",
-  "/sitemap-index.xml",
-  "/wp-sitemap.xml",
-  "/sitemap-0.xml"
-];
-
-const isSitemapResponse = (response) =>
-  Boolean(response?.ok) && /<(?:urlset|sitemapindex)\b/i.test(String(response.body || "").slice(0, 20_000));
-
-async function discoverSitemap(origin, robotsPending, fetchText) {
-  const first = await fetchText(`${origin}/sitemap.xml`);
-  if (first.ok && !sitemapLooksHtml(first)) return first;
-  const robots = await Promise.resolve(robotsPending).catch(() => null);
-  const listed = sitemapLocationsFromRobots(robots?.ok ? robots.body : "").filter((url) => safeOrigin(url) === origin);
-  const candidates = [...new Set([...listed, ...SITEMAP_PROBE_PATHS.slice(1).map((path) => `${origin}${path}`)])].slice(
-    0,
-    8
-  );
-  const probed = [`${origin}/sitemap.xml`];
-  for (const url of candidates) {
-    probed.push(url);
-    const response = await fetchText(url);
-    if (isSitemapResponse(response)) return { ...response, url: response.url || url, probed };
-  }
-  return { ...first, probed };
 }
 
 function servedErrorReport({
@@ -2861,291 +2759,6 @@ function failedPagesWarning({ count, reason, browserLost }) {
       ? "This report is partial. Run the audit again to cover the rest of the site."
       : "Run the audit again later. If the same pages keep failing, check that they load in a normal browser."
   };
-}
-
-function robotsStatusText(robots) {
-  const status = Number(robots?.status) || 0;
-  return status ? `GET /robots.txt returned HTTP ${status}` : "GET /robots.txt got no response";
-}
-
-function createCrawlPolicy(robotsPending, agent = CRAWLER_AGENT) {
-  let rules = null;
-  let unreachable = false;
-  let known = false;
-  let nextRequestAt = 0;
-  const ready = Promise.resolve(robotsPending)
-    .then((robots) => {
-      unreachable = robotsUnreachable(robots);
-      rules = robotsRules(robots);
-    })
-    .catch(() => (unreachable = true))
-    .finally(() => (known = true));
-  return {
-    ready,
-    known: () => known,
-    allows: (href) => !unreachable && (!rules || rules.isAllowed(href, agent) !== false),
-    async polite() {
-      if (!known) await ready;
-      const delayMs = Math.min(Number(rules?.getCrawlDelay?.(agent)) * 1000 || 0, MAX_CRAWL_DELAY_MS);
-      if (!(delayMs > 0)) return;
-      const now = Date.now();
-      const wait = Math.max(0, nextRequestAt - now);
-      nextRequestAt = Math.max(now, nextRequestAt) + delayMs;
-      if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
-    }
-  };
-}
-
-function cachedHostCheck(check, ttlMs) {
-  const answers = new Map();
-  return (hostname) => {
-    const key = String(hostname || "").toLowerCase();
-    const now = Date.now();
-    const cached = answers.get(key);
-    if (cached && cached.expiresAt > now) return cached.answer;
-    const answer = Promise.resolve()
-      .then(() => check(hostname))
-      .catch((error) => {
-        answers.delete(key);
-        throw error;
-      });
-    answers.set(key, { answer, expiresAt: now + ttlMs });
-    return answer;
-  };
-}
-
-// upstream: https://developer.chrome.com/docs/web-platform/long-animation-frames — Long Animation Frame entries (buffered) attribute main-thread script time to each script's source URL.
-async function scriptMainThreadTime(page) {
-  const rows = await page
-    .evaluate(
-      (waitMs) =>
-        new Promise((resolve) => {
-          const totals = new Map();
-          const add = (entries) => {
-            for (const frame of entries || [])
-              for (const script of frame.scripts || []) {
-                const source = String(script.sourceURL || "");
-                if (!/^https?:/.test(source)) continue;
-                totals.set(source, (totals.get(source) || 0) + Number(script.duration || 0));
-              }
-          };
-          try {
-            const observer = new PerformanceObserver((list) => add(list.getEntries()));
-            observer.observe({ type: "long-animation-frame", buffered: true });
-            setTimeout(() => {
-              add(observer.takeRecords());
-              observer.disconnect();
-              resolve([...totals].map(([url, ms]) => ({ url, ms: Math.round(ms) })));
-            }, waitMs);
-          } catch {
-            resolve([]);
-          }
-        }),
-      80
-    )
-    .catch(() => []);
-  return Array.isArray(rows)
-    ? rows
-        .filter((row) => row && typeof row.url === "string" && Number(row.ms) > 0)
-        .sort((a, b) => b.ms - a.ms)
-        .slice(0, 40)
-    : [];
-}
-
-async function extractRenderedFacts(browser, url, options = {}) {
-  const clock = options.clock || SYSTEM_CLOCK;
-  const page = await browser.newPage();
-  const started = clock.now();
-
-  try {
-    const network = trackRequests(page);
-    await installRenderRequestGuard(page, options);
-
-    // upstream: https://chromedevtools.github.io/devtools-protocol/tot/Page/#event-lifecycleEvent — networkAlmostIdle is at most 2 requests in flight for 500ms; beacons, polling and chat widgets keep a request or two open, so waiting for zero would hold every such page to the ceiling.
-    const navigationTimeoutMs = Number(options.navigationTimeoutMs) > 0 ? Number(options.navigationTimeoutMs) : 25_000;
-    let loadSettled = true;
-    let response;
-    try {
-      response = await page.goto(url, {
-        waitUntil: "load",
-        timeout: navigationTimeoutMs
-      });
-      loadSettled = await waitForNetworkAlmostIdle(page, network, NETWORK_IDLE_WAIT_MS);
-    } catch (navigationError) {
-      if (!/timeout/i.test(String(navigationError?.message || ""))) throw navigationError;
-      loadSettled = false;
-      if (network) network.tracker.documents = 0;
-      response = await page.goto(url, {
-        waitUntil: "domcontentloaded",
-        timeout: navigationTimeoutMs
-      });
-    }
-    await waitForDomQuiet(page);
-
-    const facts = await page.evaluate(pageFacts);
-
-    const extraction = await runPageExtraction(page, options.extractionRules);
-    const scriptMainThread = await scriptMainThreadTime(page);
-    const loadDurationMs = clock.now() - started;
-    const axe = await runAxe(page, options.axeSource);
-
-    return {
-      ...facts,
-      ...(extraction ? { extraction } : {}),
-      ...(axe ? { axe } : {}),
-      ...(scriptMainThread.length ? { scriptMainThread } : {}),
-      status: response?.status() || null,
-      tls: await tlsDetails(response),
-      assetHeaders: network?.assets || [],
-      ...(network ? { documentLoads: network.tracker.documents } : {}),
-      ...(network?.errors?.length && facts.domHygiene
-        ? { domHygiene: { ...facts.domHygiene, jsErrors: network.errors.slice(0, 3) } }
-        : {}),
-      loadSettled,
-      loadDurationMs
-    };
-  } finally {
-    await page.close();
-  }
-}
-
-async function tlsDetails(response) {
-  try {
-    const details = await response?.securityDetails?.();
-    if (!details) return null;
-    const read = (key) => (typeof details[key] === "function" ? details[key]() : details[key]);
-    return {
-      validTo: Number(read("validTo")) || null,
-      protocol: String(read("protocol") || ""),
-      issuer: String(read("issuer") || "")
-    };
-  } catch {
-    return null;
-  }
-}
-
-function isMainDocumentLoad(request) {
-  try {
-    return Boolean(
-      request.resourceType?.() === "document" &&
-      request.isNavigationRequest?.() &&
-      !request.frame?.()?.parentFrame?.() &&
-      !request.redirectedFrom?.() &&
-      !request.redirectChain?.()?.length
-    );
-  } catch {
-    return false;
-  }
-}
-
-function trackRequests(page) {
-  if (typeof page.on !== "function") return null;
-  const inFlight = new Set();
-  const listeners = new Set();
-  const changed = () => listeners.forEach((listener) => listener());
-  const tracker = { documents: 0 };
-  page.on("request", (request) => {
-    inFlight.add(request);
-    if (isMainDocumentLoad(request)) tracker.documents += 1;
-    changed();
-  });
-  const assets = [];
-  page.on("response", (response) => {
-    try {
-      const type = response.request?.()?.resourceType?.() || "";
-      if (assets.length >= 60 || !["script", "stylesheet", "image", "font"].includes(type)) return;
-      const headers = response.headers?.() || {};
-      assets.push({
-        url: response.url(),
-        type,
-        status: response.status(),
-        cacheControl: String(headers["cache-control"] || ""),
-        contentEncoding: String(headers["content-encoding"] || ""),
-        contentLength: Number(headers["content-length"]) || 0
-      });
-    } catch {
-      return;
-    }
-  });
-  const errors = [];
-  page.on("pageerror", (error) => {
-    if (errors.length < 5)
-      errors.push(
-        String(error?.message || error)
-          .split("\n")[0]
-          .slice(0, 160)
-      );
-  });
-  for (const event of ["requestfinished", "requestfailed"]) {
-    page.on(event, (request) => {
-      inFlight.delete(request);
-      changed();
-    });
-  }
-  return { inFlight, listeners, assets, errors, tracker };
-}
-
-async function waitForNetworkAlmostIdle(page, network, timeoutMs) {
-  if (!network) {
-    if (typeof page.waitForNetworkIdle !== "function") return true;
-    return page.waitForNetworkIdle({ idleTime: NETWORK_QUIET_MS, timeout: timeoutMs }).then(
-      () => true,
-      () => false
-    );
-  }
-  return new Promise((resolve) => {
-    let quiet = null;
-    const finish = (settled) => {
-      clearTimeout(quiet);
-      clearTimeout(ceiling);
-      network.listeners.delete(check);
-      resolve(settled);
-    };
-    const check = () => {
-      if (network.inFlight.size > NETWORK_BUSY_REQUESTS) {
-        clearTimeout(quiet);
-        quiet = null;
-      } else if (!quiet) {
-        quiet = setTimeout(() => finish(true), NETWORK_QUIET_MS);
-      }
-    };
-    const ceiling = setTimeout(() => finish(false), timeoutMs);
-    network.listeners.add(check);
-    check();
-  });
-}
-
-async function waitForDomQuiet(page) {
-  await page.evaluate(waitForQuietDom, { quietMs: 150, maxMs: 1500 }).catch(() => false);
-}
-
-async function installRenderRequestGuard(page, options = {}) {
-  const intercept = async (target, request) => {
-    const requestUrl = typeof request?.url === "function" ? request.url() : String(request?.url || "");
-    const allowed = await isAllowedRenderRequest(requestUrl, options);
-    const action = allowed ? target?.continue : target?.abort;
-    if (typeof action === "function") await action.call(target);
-  };
-  if (typeof page?.route === "function") {
-    await page.route("**/*", (route) => intercept(route, typeof route.request === "function" ? route.request() : null));
-    return;
-  }
-  if (typeof page?.setRequestInterception !== "function" || typeof page?.on !== "function") return;
-  await page.setRequestInterception(true);
-  page.on("request", (request) => intercept(request, request));
-}
-
-async function isAllowedRenderRequest(requestUrl = "", options = {}) {
-  let parsed;
-  try {
-    parsed = new URL(requestUrl);
-  } catch {
-    return false;
-  }
-  if (!["http:", "https:"].includes(parsed.protocol)) return ["about:", "blob:", "data:"].includes(parsed.protocol);
-  const status =
-    typeof options.urlGuard === "function" ? options.urlGuard(parsed.href) : publicAuditUrlStatus(parsed.href);
-  return status.ok && !(options.privateDnsGuard && (await options.privateDnsGuard(parsed.hostname)));
 }
 
 function renderCoverageBriefLines(pages = []) {
@@ -3420,74 +3033,6 @@ function likelyTopPages(home) {
   return picked;
 }
 
-const SPREAD_SCAN = 32;
-
-export function sectionSpread(pages = [], queue = [], head = 0) {
-  const counts = new Map();
-  const waiting = new Map();
-  let biggest = "";
-  const bump = (section, by) => {
-    const count = (counts.get(section) || 0) + by;
-    counts.set(section, count);
-    if (by > 0 && count > (counts.get(biggest) || 0)) biggest = section;
-  };
-  const add = (url, index) => {
-    const section = pathSection(url);
-    bump(section, 1);
-    if (index >= head) {
-      if (!waiting.has(section)) waiting.set(section, []);
-      waiting.get(section).push({ index, url });
-    }
-  };
-  for (const page of pages) bump(pathSection(page.url || page.finalUrl), 1);
-  queue.forEach((url, index) => index >= head && add(url, index));
-  const freeSlot = (section, { head: from, queue: list, replaceable }) => {
-    const slots = waiting.get(section) || [];
-    for (let at = slots.length - 1; at >= 0 && at >= slots.length - SPREAD_SCAN; at -= 1) {
-      const slot = slots[at];
-      if (slot.index < from || list[slot.index] !== slot.url) {
-        slots.splice(at, 1);
-        continue;
-      }
-      if (replaceable(slot.url)) return { ...slot, at };
-    }
-    return null;
-  };
-  const swapIn = (url, crawl) => {
-    const section = pathSection(url);
-    const own = counts.get(section) || 0;
-    if (own + 1 >= (counts.get(biggest) || 0)) return -1;
-    let victim = "";
-    let slot = freeSlot(biggest, crawl);
-    if (slot) victim = biggest;
-    else
-      for (const [name, count] of counts) {
-        if (count <= own + 1 || (victim && count <= (counts.get(victim) || 0))) continue;
-        const free = freeSlot(name, crawl);
-        if (free) {
-          victim = name;
-          slot = free;
-        }
-      }
-    if (!slot) return -1;
-    waiting.get(victim).splice(slot.at, 1);
-    bump(victim, -1);
-    if (victim === biggest) for (const [name, count] of counts) if (count > (counts.get(biggest) || 0)) biggest = name;
-    add(url, slot.index);
-    return slot.index;
-  };
-  return { add, swapIn, counts };
-}
-
-const pathSection = (url = "") => {
-  try {
-    const segments = new URL(url).pathname.split("/").filter(Boolean);
-    return segments.length > 1 ? segments[0] : `/${segments[0] || ""}`;
-  } catch {
-    return url;
-  }
-};
-
 function shouldRunPageSpeed(startUrl, options = {}) {
   if (options.pageSpeed === false || options.disabled) return false;
   if (options.pageSpeed === true) return true;
@@ -3738,10 +3283,6 @@ function headersToObject(headers) {
   return output;
 }
 
-function byteLength(value) {
-  return new TextEncoder().encode(String(value || "")).length;
-}
-
 export function rawHtmlUnavailable(staticFetch = {}, staticFacts = {}, rendered = null) {
   const renderedStatus = Number(rendered?.status || 0);
   if (!rendered || renderedStatus < 200 || renderedStatus >= 400) return "";
@@ -3785,57 +3326,6 @@ function isLikelyHtmlUrl(value) {
   } catch {
     return false;
   }
-}
-
-/** @param {Response} response a binary response
- * @param {number} maxBytes how much of its start to keep
- * @returns {Promise<{ text: string, bytes: number, head: Uint8Array }>} its first bytes; the rest is not downloaded
- */
-export async function readBytesLimited(response, maxBytes) {
-  if (!response.body) return { text: "", bytes: 0, head: new Uint8Array(0) };
-  const reader = response.body.getReader();
-  const head = new Uint8Array(maxBytes);
-  let kept = 0;
-  while (kept < maxBytes) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    const take = value.subarray(0, maxBytes - kept);
-    head.set(take, kept);
-    kept += take.byteLength;
-  }
-  if (kept >= maxBytes) await reader.cancel("enough bytes").catch(() => {});
-  return { text: "", bytes: kept, head: head.subarray(0, kept) };
-}
-
-export async function readTextLimited(response, maxBytes, countUpTo = maxBytes) {
-  if (!response.body) return { text: "", bytes: 0 };
-  const reader = response.body.getReader();
-  const chunks = [];
-  let total = 0;
-  let kept = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (kept < maxBytes) {
-      chunks.push(value);
-      kept += value.byteLength;
-    }
-    if (total > countUpTo) {
-      await reader.cancel("HTML byte limit exceeded");
-      break;
-    }
-  }
-
-  const merged = new Uint8Array(Math.min(kept, maxBytes));
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk.slice(0, Math.max(0, merged.length - offset)), offset);
-    offset += chunk.byteLength;
-    if (offset >= merged.length) break;
-  }
-  return { text: decodeHtmlBytes(merged, response.headers?.get?.("content-type") || ""), bytes: total };
 }
 
 function serpPageInput(page) {
@@ -3904,8 +3394,6 @@ function normalizedHostname(value = "") {
 export const clampPageLimit = (value) => normalizeCrawlLimit(value);
 
 export { issuePatternKey, projectedScore, withScoreGains };
-
-const SYSTEM_CLOCK = Object.freeze({ now: () => Date.now() });
 
 function listedBusiness(options, startUrl) {
   const business = options.googleListings?.business;

@@ -3916,6 +3916,150 @@
   padding-top: 0;
 }
 
+/* API reference: below the sidebar's width the endpoint list folds into a closed "All endpoints" menu at the top, the
+   way help articles fold theirs, so the reference starts on the first screen. Wider screens show the list beside the
+   page whether the fold is open or not, and hide the toggle. */
+:root[data-look="new"] body:has(.site-header) main .side-api details.api-jump {
+  border-top: 0;
+}
+
+@media (min-width: 1001px) {
+  :root[data-look="new"] body:has(.site-header) main .side-api .api-jump > summary {
+    display: none;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-api .api-jump::details-content {
+    content-visibility: visible;
+    display: contents;
+  }
+}
+
+@media (max-width: 1000px) {
+  :root[data-look="new"] body:has(.site-header) main .side-api {
+    border-bottom: 0;
+    padding: 0;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-api .api-jump {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-api .api-jump[open] {
+    padding: 0 8px 8px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-api .api-jump > summary {
+    align-items: center;
+    font-size: 15px;
+    gap: 12px;
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-api .api-jump[open] > summary {
+    margin: 0 -8px 8px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-api .api-jump > summary .side-count {
+    margin-left: auto;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-api .api-jump > summary::after {
+    border-bottom: 1.5px solid currentColor;
+    border-right: 1.5px solid currentColor;
+    content: "";
+    flex: none;
+    height: 6px;
+    transform: translateY(-2px) rotate(45deg);
+    width: 6px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-api .api-jump[open] > summary::after {
+    content: "";
+    transform: translateY(2px) rotate(-135deg);
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .side-api .api-jump .side-title {
+    display: none;
+  }
+}
+
+/* The header marks the page you are on: its link, and the menu that holds it, read in full ink, and a menu entry
+   names itself in the accent colour. */
+:root[data-look="new"] .site-nav a[aria-current="page"],
+:root[data-look="new"] .site-nav-group:has(a[aria-current="page"]) > .site-nav-trigger {
+  color: var(--ink);
+}
+
+:root[data-look="new"] .site-nav .site-nav-menu a[aria-current="page"] strong {
+  color: var(--accent);
+}
+
+/* The label above a page's h1 reads the same on every template: 14px semibold in the accent colour. Detail pages keep
+   their breadcrumb there, because it is navigation, in the same slot and style: accent links, grey separators. */
+:root[data-look="new"] body:has(.site-header) main :is(.hero-crumb, .hero .growth-crumbs) {
+  color: var(--ink-3);
+  font-size: 14px;
+  font-weight: var(--weight-semibold);
+  margin: 0 0 16px;
+}
+
+:root[data-look="new"] body:has(.site-header) main :is(.hero-crumb, .hero .growth-crumbs) a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  :root[data-look="new"] body:has(.site-header) main :is(.hero-crumb, .hero .growth-crumbs) a:hover {
+    text-decoration: underline;
+  }
+}
+
+/* Template pages: the download buttons under the hero stack full width on a phone, like every hero's buttons. */
+@media (max-width: 480px) {
+  :root[data-look="new"] body:has(.site-header) main .growth-actions .btn {
+    width: 100%;
+  }
+}
+
+/* The help center's search field is white, like every other search and filter field. */
+:root[data-look="new"] body:has(.site-header) main .help-search input {
+  background: var(--surface-field);
+}
+
+/* Press kit: logos sit inside the tile with room around them, and the product image fills its tile at its own
+   shape. */
+:root[data-look="new"] body:has(.site-header) main .brand-previews img {
+  aspect-ratio: 40 / 21;
+  height: auto;
+  padding: 12% 16%;
+}
+
+:root[data-look="new"] body:has(.site-header) main .brand-previews a[href$="/og-image.png"] img {
+  object-fit: cover;
+  padding: 0;
+}
+
+/* Narrow phones: a page heading drops to 36px so a two-word name like "Screaming Frog" keeps to one line. */
+@media (max-width: 359.98px) {
+  :root[data-look="new"] body:has(.site-header) main h1 {
+    font-size: 36px;
+  }
+}
+
+/* Phones: body text in the sample report and the API reference is at least 14px; labels, badges and code keep their
+   smaller sizes. */
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) .demo-scroll .demo-table :is(th, td),
+  :root[data-look="new"] body:has(.site-header) main :is(.demo-meta, .demo-facts, .demo-rerun-metrics) dt,
+  :root[data-look="new"] body:has(.site-header) .demo-focal p:is(.demo-focal-proof, .demo-focal-why),
+  :root[data-look="new"] body:has(.site-header) main .api-params :is(th, td):nth-child(2),
+  :root[data-look="new"] body:has(.site-header) main .demo-band-all {
+    font-size: 14px;
+  }
+}
+
 /* Touch: nav links, buttons, folds and tabs are at least 44px tall, the size phone platforms ask for. */
 @media (pointer: coarse) {
   :root[data-look="new"] .site-header :is(.brand, .header-cta, .site-menu-button),
@@ -4035,5 +4179,53 @@
 @media (min-width: 761px) {
   :root[data-look="new"] body:has(.site-header) main .check-form .row {
     align-items: flex-start;
+  }
+}
+
+/* Agencies: the free-fix request is one panel on a well, fields on white, errors under each field. */
+:root[data-look="new"] body:has(.site-header) main > .free-fix {
+  background: var(--surface-well);
+  border-radius: 12px;
+  border-top: 0;
+  margin: 8px 0 40px;
+  padding: 28px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix-offer {
+  color: var(--ink);
+  font-size: 18px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix-steps li {
+  color: var(--ink-2);
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix .field {
+  background: var(--surface-card);
+  width: 100%;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix-sent {
+  background: var(--surface-card);
+  border: 0;
+  border-radius: 8px;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix-sent p:last-child {
+  margin: 0;
+}
+
+:root[data-look="new"] body:has(.site-header) main .free-fix-mail {
+  color: var(--ink-2);
+  margin: 20px 0 0;
+}
+
+@media (max-width: 760px) {
+  :root[data-look="new"] body:has(.site-header) main > .free-fix {
+    padding: 20px 16px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .free-fix-form .btn {
+    justify-self: stretch;
   }
 }

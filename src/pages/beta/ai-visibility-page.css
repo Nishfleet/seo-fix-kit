@@ -1383,3 +1383,15 @@
   height: 10px;
   justify-self: center;
 }
+
+.aiv-field-note {
+  color: var(--ink-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  margin: -2px 0 4px;
+  max-width: 60ch;
+}
+
+.aiv-brand-risk .text-button {
+  font: inherit;
+}

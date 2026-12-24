@@ -53,6 +53,7 @@ export const SITE_FOOTER = [
       { href: "/demo", label: "Sample report" },
       { href: "/proof", label: "Case study" },
       { href: "/pricing", label: "Pricing" },
+      { href: "/methodology", label: "How it works" },
       { href: "/integrations", label: "Integrations" }
     ]
   },
@@ -72,8 +73,11 @@ export const SITE_FOOTER = [
       { href: "/tools", label: "Free SEO tools" },
       { href: "/docs", label: "Help and API docs" },
       { href: "/agent-skills", label: "Agent skills" },
+      { href: "/ai-prompts", label: "AI prompts" },
       { href: "/blog", label: "Blog" },
-      { href: "/changelog", label: "Changelog" },
+      { href: "/glossary", label: "SEO glossary" },
+      { href: "/templates", label: "Free templates" },
+      { href: "/seo-myths", label: "SEO myths" },
       { href: "/vs", label: "Compare SEO tools" }
     ]
   },
@@ -81,7 +85,9 @@ export const SITE_FOOTER = [
     title: "Company",
     links: [
       { href: "/about", label: "About" },
-      { href: "/methodology", label: "How it works" },
+      { href: "/changelog", label: "Changelog" },
+      { href: "/roadmap", label: "Roadmap" },
+      { href: "/press", label: "Press kit" },
       { href: "/support", label: "Support" },
       { href: "/status", label: "Status" },
       { href: "/security", label: "Security" },

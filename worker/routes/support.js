@@ -17,7 +17,7 @@ import { referralsOn } from "../lib/referrals.js";
 
 const MESSAGES_PER_HOUR = 5;
 const EMAILED_MESSAGES_PER_DAY = 200;
-const MIN_SUBMIT_MS = 1500;
+export const MIN_SUBMIT_MS = 1500;
 
 export function cleanMessageText(input, maxLength = 4000) {
   return String(input ?? "")
@@ -84,11 +84,19 @@ export async function postSupportMessage(request, env) {
   if (input.company || !(input.timeToSubmitMs >= MIN_SUBMIT_MS)) {
     return jsonNoStore({ ok: true });
   }
+  const saved = await saveSupportMessage(request, env, input);
+  return saved.ok ? jsonNoStore({ ok: true }) : jsonNoStore(saved.body, saved.status);
+}
+
+export async function saveSupportMessage(
+  request,
+  env,
+  { email, message, pagePath = "", chatSession = "", subject = "" }
+) {
   const access = await betaAccessStatus(request, env).catch(() => ({ ok: false }));
-  const from = normalizeEmail(input.email) || (access.ok ? normalizeEmail(access.userEmail || access.ownerEmail) : "");
-  const message = input.message;
-  if (!from) return jsonNoStore({ error: "Enter your email so we can reply." }, 400);
-  if (message.length < 2) return jsonNoStore({ error: "Write a message first." }, 400);
+  const from = normalizeEmail(email) || (access.ok ? normalizeEmail(access.userEmail || access.ownerEmail) : "");
+  if (!from) return { ok: false, status: 400, body: { error: "Enter your email so we can reply." } };
+  if (message.length < 2) return { ok: false, status: 400, body: { error: "Write a message first." } };
   const hour = hourWindow(new Date());
   const quota = await checkQuotaSet(env, [
     {
@@ -99,9 +107,9 @@ export async function postSupportMessage(request, env) {
       error: `Too many messages from this network. Email ${SUPPORT_EMAIL} instead.`
     }
   ]);
-  if (!quota.ok) return jsonNoStore({ error: quota.error, resetAt: quota.resetAt }, 429);
+  if (!quota.ok) return { ok: false, status: 429, body: { error: quota.error, resetAt: quota.resetAt } };
   const ownerEmail = access.ok ? access.ownerEmail : null;
-  const pagePath = cleanText(input.pagePath || "", 300);
+  const cleanPath = cleanText(pagePath || "", 300);
   const now = new Date().toISOString();
   await env.WAITLIST_DB.prepare(
     `INSERT INTO support_messages (id, email, message, page_path, owner_email, created_at, chat_session)
@@ -111,28 +119,28 @@ export async function postSupportMessage(request, env) {
       randomToken(),
       from,
       message,
-      pagePath,
+      cleanPath,
       ownerEmail,
       now,
-      SESSION_PATTERN.test(input.chatSession) ? input.chatSession : null
+      SESSION_PATTERN.test(chatSession) ? chatSession : null
     )
     .run();
-  if (!(await withinDailyEmailCap(request, env))) return jsonNoStore({ ok: true });
+  if (!(await withinDailyEmailCap(request, env))) return { ok: true };
   if (env.EMAIL) {
     const context = [
       `From: ${from}`,
       ownerEmail ? `Signed in as: ${ownerEmail}` : "Not signed in",
-      `Page: ${pagePath || "/"}`
+      `Page: ${cleanPath || "/"}`
     ];
     await sendWorkerEmail(env, {
       to: SUPPORT_EMAIL,
       replyTo: from,
-      subject: `Chat: ${cleanText(message, 60)}`,
+      subject: subject || `Chat: ${cleanText(message, 60)}`,
       ...buildSupportChatEmail({ message, context }),
       tag: "support-chat"
     }).catch((error) => console.error("Support chat email failed", error?.message || "unknown"));
   }
-  return jsonNoStore({ ok: true });
+  return { ok: true };
 }
 
 async function withinDailyEmailCap(request, env) {

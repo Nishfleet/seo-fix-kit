@@ -560,6 +560,30 @@ test("the WordPress connector offers its own updates from seofixkit.com", async 
     /strpos\(\(string\) \$data\['package'\], self::SERVICE \. '\/'\)/,
     "only our own zip"
   );
+  assert.match(info.sha256, /^[a-f0-9]{64}$/);
+  const zip = await app.fetch(new Request(info.package), {}, { waitUntil() {}, passThroughOnException() {} });
+  assert.equal(
+    createHash("sha256")
+      .update(Buffer.from(await zip.arrayBuffer()))
+      .digest("hex"),
+    info.sha256
+  );
+  assert.match(
+    WORDPRESS_PLUGIN_PHP,
+    /add_filter\('upgrader_pre_download', array\(__CLASS__, 'update_download'\), 10, 4\)/
+  );
+  const download = WORDPRESS_PLUGIN_PHP.slice(
+    WORDPRESS_PLUGIN_PHP.indexOf("public static function update_download("),
+    WORDPRESS_PLUGIN_PHP.indexOf("private static function update_offer(")
+  );
+  assert.match(
+    download,
+    /if \(empty\(\$info\['sha256'\]\) \|\| empty\(\$info\['package'\]\) \|\| \$info\['package'\] !== \$package\) \{\n\t{3}return new WP_Error/
+  );
+  assert.match(
+    download,
+    /if \(!is_string\(\$hash\) \|\| !hash_equals\(\$info\['sha256'\], \$hash\)\) \{\n\t{3}wp_delete_file\(\$file\);\n\t{3}return new WP_Error/
+  );
 });
 
 test("the WordPress.org build leaves out the self-updater; the seofixkit.com zip keeps it", async () => {
@@ -568,8 +592,11 @@ test("the WordPress.org build leaves out the self-updater; the seofixkit.com zip
   const org = wordpressPluginPhp({ wordpressOrg: true });
   const header = org.slice(0, org.indexOf("*/"));
   assert.doesNotMatch(header, /Update URI/);
-  assert.doesNotMatch(org, /update_plugins_seofixkit\.com|pre_set_site_transient_update_plugins|seofixkit_update_info/);
-  assert.doesNotMatch(org, /function update_(info|offer|check|transient)\(/);
+  assert.doesNotMatch(
+    org,
+    /update_plugins_seofixkit\.com|pre_set_site_transient_update_plugins|upgrader_pre_download|seofixkit_update_info/
+  );
+  assert.doesNotMatch(org, /function (fetch_)?update_(info|offer|check|transient|download)\(/);
   assert.match(header, new RegExp(`Version: ${WORDPRESS_PLUGIN_VERSION.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\n`));
   assert.match(org, /public static function action_links\(\$links\)/, "the code after the updater is kept");
   assert.equal(
@@ -581,6 +608,7 @@ test("the WordPress.org build leaves out the self-updater; the seofixkit.com zip
         " * Update URI: https://seofixkit.com/\n",
         "\t\tadd_filter('update_plugins_seofixkit.com', array(__CLASS__, 'update_check'), 10, 3);\n",
         "\t\tadd_filter('pre_set_site_transient_update_plugins', array(__CLASS__, 'update_transient'));\n",
+        "\t\tadd_filter('upgrader_pre_download', array(__CLASS__, 'update_download'), 10, 4);\n",
         "\tconst UPDATE_INFO = 'seofixkit_update_info';\n"
       ].join("").length,
     "nothing else is removed"

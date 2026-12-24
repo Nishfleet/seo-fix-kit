@@ -3,6 +3,7 @@ ALL /api/deep-health <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* 
 ALL /mcp <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /mcp
 ALL /portal <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /portal > /portal/*
 ALL /portal/* <- /* > /* > /* > /* > /* > /* > /* > /* > /* > /portal/*
+DELETE /admin/report-grants/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/report-grants/:id
 DELETE /admin/reviewer-access <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/reviewer-access
 DELETE /admin/roadmap/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/roadmap/:id
 DELETE /admin/session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > DELETE /admin/session
@@ -93,6 +94,7 @@ GET /admin/feedback <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/f
 GET /admin/funnel <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/funnel
 GET /admin/leads.csv <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/leads.csv
 GET /admin/metrics/revenue <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/metrics/revenue
+GET /admin/report-grants <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/report-grants
 GET /admin/roadmap <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/roadmap
 GET /admin/shopify-purchases <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/shopify-purchases
 GET /admin/summary <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/summary
@@ -147,6 +149,7 @@ GET /api/channels/amazon/audit <- /* > /* > /* > /* > /* > /* > /* > /* > /api/*
 GET /api/channels/etsy/audit <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/channels/etsy/audit
 GET /api/connect/:provider/callback <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/connect/:provider/callback
 GET /api/developer <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/developer
+GET /api/developer/webhooks/:id/deliveries <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/developer/webhooks/:id/deliveries
 GET /api/edge-check <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/edge-check
 GET /api/extension/page <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/extension/page
 GET /api/feeds/:token/:view <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/feeds/:token/:view
@@ -168,6 +171,7 @@ GET /api/google/platforms <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /a
 GET /api/google/properties <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/google/properties
 GET /api/health <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/health
 GET /api/health/cron <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/health/cron
+GET /api/health/synthetic <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/health/synthetic
 GET /api/large-crawls <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/large-crawls
 GET /api/large-crawls/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/large-crawls/:id
 GET /api/large-crawls/:id/issues/:file <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > GET /api/large-crawls/:id/issues/:file
@@ -597,6 +601,7 @@ GET /v1/sites/:host/segments <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > 
 GET /v1/sites/:host/settings <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > GET /v1/sites/:host/settings
 GET /v1/social-leads <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > GET /v1/social-leads
 GET /v1/usage <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > GET /v1/usage
+GET /v1/webhooks/:id/deliveries <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > GET /v1/webhooks/:id/deliveries
 GET /vs <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /vs
 GET /vs/:slug <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /vs/:slug
 GET /webflow-seo-audit <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /webflow-seo-audit
@@ -658,10 +663,12 @@ POST /admin/email-suppressions <- /* > /* > /* > /* > /* > /* > /* > /* > /* > P
 POST /admin/feedback/:token/approve <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/feedback/:token/approve
 POST /admin/invites <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/invites
 POST /admin/ops/test-alert <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/ops/test-alert
+POST /admin/report-grants <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/report-grants
 POST /admin/reviewer-access <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/reviewer-access
 POST /admin/roadmap <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/roadmap
 POST /admin/session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/session
 POST /admin/shopify-refunds <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/shopify-refunds
+POST /agencies/free-fix <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /agencies/free-fix
 POST /api/access/request <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/access/request
 POST /api/access/track <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/access/track
 POST /api/access/verify <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/access/verify
@@ -714,7 +721,9 @@ POST /api/channels/:provider/connect <- /* > /* > /* > /* > /* > /* > /* > /* > 
 POST /api/crawler-hits <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/crawler-hits
 POST /api/developer/tokens <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/developer/tokens
 POST /api/developer/webhooks <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/developer/webhooks
+POST /api/developer/webhooks/:id/deliveries/:deliveryId/redeliver <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/developer/webhooks/:id/deliveries/:deliveryId/redeliver
 POST /api/developer/webhooks/:id/rotate <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/developer/webhooks/:id/rotate
+POST /api/developer/webhooks/:id/test <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/developer/webhooks/:id/test
 POST /api/embed/:id/check <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/embed/:id/check
 POST /api/extension/fixes/:id <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/extension/fixes/:id
 POST /api/extension/recheck <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > POST /api/extension/recheck
@@ -946,6 +955,8 @@ POST /v1/sites/:host/notes <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v
 POST /v1/social-leads <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > POST /v1/social-leads
 POST /v1/social-leads/scan <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > POST /v1/social-leads/scan
 POST /v1/webhooks <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > POST /v1/webhooks
+POST /v1/webhooks/:id/deliveries/:deliveryId/redeliver <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > POST /v1/webhooks/:id/deliveries/:deliveryId/redeliver
+POST /v1/webhooks/:id/test <- /* > /* > /* > /* > /* > /* > /* > /* > /v1/* > /v1/* > /* > POST /v1/webhooks/:id/test
 PUT /api/account/ip-allowlist <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > PUT /api/account/ip-allowlist
 PUT /api/account/team-sign-in <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > PUT /api/account/team-sign-in
 PUT /api/agency/clients/:host/access <- /* > /* > /* > /* > /* > /* > /* > /* > /api/* > /api/* > /* > PUT /api/agency/clients/:host/access

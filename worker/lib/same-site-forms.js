@@ -32,8 +32,7 @@ const isJsonContentType = (contentType) => contentType.split(";")[0].trim().toLo
  * @param {{ SEOFIXKIT_APP_ORIGIN?: string }} [env]
  * @returns {Response | null}
  */
-function sameSiteFormRefusal(request, env = {}) {
-  if (request.method !== "POST" || !SAME_SITE_FORM_PATHS.has(new URL(request.url).pathname)) return null;
+function crossSiteRefusal(request, env = {}) {
   const fetchSite = (request.headers.get("sec-fetch-site") || "").toLowerCase();
   const origin = request.headers.get("origin");
   const allowed = new Set(
@@ -42,10 +41,21 @@ function sameSiteFormRefusal(request, env = {}) {
   if (fetchSite === "cross-site" || (origin !== null && !allowed.has(origin))) {
     return json({ error: "This form only accepts requests from SEO Fix Kit's own pages.", code: "CROSS_SITE" }, 403);
   }
+  return null;
+}
+
+/** @param {Request} request
+ * @param {{ SEOFIXKIT_APP_ORIGIN?: string }} [env]
+ * @returns {Response | null}
+ */
+function sameSiteFormRefusal(request, env = {}) {
+  if (request.method !== "POST" || !SAME_SITE_FORM_PATHS.has(new URL(request.url).pathname)) return null;
+  const refused = crossSiteRefusal(request, env);
+  if (refused) return refused;
   if (!isJsonContentType(request.headers.get("content-type") || "")) {
     return json({ error: "Send the request body as JSON (content-type: application/json).", code: "JSON_ONLY" }, 415);
   }
   return null;
 }
 
-export { SAME_SITE_FORM_PATHS, sameSiteFormRefusal };
+export { SAME_SITE_FORM_PATHS, crossSiteRefusal, sameSiteFormRefusal };

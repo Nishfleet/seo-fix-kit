@@ -1,5 +1,5 @@
 import { fixNextList } from "./fix-order.js";
-import { countToFix, issuePatternKey, problemPoints, scoreFromPenalty, severityPenalty } from "./fix-patterns.js";
+import { countToFix, issuePatternKey, problemPoints, scoreFromPenalty, totalPenalty } from "./fix-patterns.js";
 import { scoreKey } from "./rule-ids.js";
 
 const LIST_LIMIT = 5;
@@ -49,8 +49,6 @@ function pageStates(report, previous) {
 }
 
 const SEVERITIES = ["critical", "warning", "notice"];
-const groupPenalty = (counts) =>
-  SEVERITIES.reduce((sum, severity) => sum + severityPenalty(counts[severity] || 0, severity), 0);
 
 function tally(findings) {
   const groups = new Map();
@@ -67,18 +65,16 @@ function tally(findings) {
 function topLosers(report) {
   const site = tally((report?.findings || []).filter(counted));
   if (!site.size) return [];
-  let total = 0;
-  for (const counts of site.values()) total += groupPenalty(counts);
-  const score = scoreFromPenalty(total);
+  const score = scoreFromPenalty(totalPenalty(site.values()));
   return [...findingsByPage(report)]
     .slice(0, MAX_PAGES_SCORED)
     .map(([url, findings]) => {
-      let penalty = total;
+      const without = new Map(site);
       for (const [key, own] of tally(findings)) {
         const all = site.get(key);
-        const rest = Object.fromEntries(SEVERITIES.map((severity) => [severity, all[severity] - own[severity]]));
-        penalty -= groupPenalty(all) - groupPenalty(rest);
+        without.set(key, Object.fromEntries(SEVERITIES.map((severity) => [severity, all[severity] - own[severity]])));
       }
+      const penalty = totalPenalty(without.values());
       const worst = [...findings].sort(
         (a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3)
       )[0];

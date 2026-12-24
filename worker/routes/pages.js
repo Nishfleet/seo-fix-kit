@@ -1,7 +1,7 @@
 import { WEBHOOK_EVENTS } from "../../shared/webhook-events.js";
 import { SITE_FOOTER, SITE_NAV, SITE_TAGLINE } from "../../shared/site-nav.js";
 import { SHOPIFY_AUDIT_SAMPLE } from "../../shared/shopify-audit-sample.js";
-import { escapeHtml } from "../../shared/html.js";
+import { curlyQuotesHtml, escapeHtml } from "../../shared/html.js";
 import { FREE_TOOLS } from "../../shared/free-tools/catalog.js";
 import { DEMO_REPORT_SCRIPT, DEMO_REPORT_STYLE, demoReportMain } from "./demo-report.js";
 import { publicPlans } from "../lib/plan-pricing.js";
@@ -62,7 +62,7 @@ How buying works: the audit is free and shows a site's score and how many proble
 - [${origin}/ai-answer-readiness](https://seofixkit.com/ai-answer-readiness): Proof-derived AI Answer Readiness from rendered content, schema, links, sitemap context, and optional llms.txt. Citation tracking across AI engines is a separate Pro and Agency Workspace feature.
 - [${origin}/shopify-seo-audit](https://seofixkit.com/shopify-seo-audit): SEO audit for Shopify stores, with problem counts from a ${SHOPIFY_AUDIT_SAMPLE.completed}-store sample of public Shopify stores audited on ${SHOPIFY_AUDIT_SAMPLE.auditDate}. Counts only; no store is named.
 - [${origin}/support](https://seofixkit.com/support): Support and contact page.
-- [${origin}/agencies](https://seofixkit.com/agencies): Agency Workspace: white-label client reports, client sites, team seats and the lead-capture audit widget.
+- [${origin}/agencies](https://seofixkit.com/agencies): Finished SEO fixes for agencies: fixes written into each client's SEO plugin and rerun to prove them, plus white-label client reports, client sites, team seats and the lead-capture audit widget.
 - [${origin}/security](https://seofixkit.com/security): Security and trust: sign-in, encrypted tokens, site verification, how we build and scan the code, compliance, incident response, a security questionnaire (CSV at /security/questionnaire.csv) and vulnerability reporting.
 - [${origin}/accessibility](https://seofixkit.com/accessibility): Accessibility statement: WCAG 2.2 AA target, automated axe checks, known gaps and how to report a barrier.
 - [${origin}/press](https://seofixkit.com/press): Press kit: description, facts, logos and contact.
@@ -339,10 +339,10 @@ const PAGE_CTAS = [
   [
     /^\/agencies$/,
     {
-      title: "Send your first client report.",
-      text: "Audit a client site free, then put your name on the report and on the rerun that proves each fix.",
-      primary: SIGN_UP,
-      secondary: { href: "/check", label: "Check a client page" }
+      title: "Get one client site fixed free.",
+      text: "For the first 10 agencies, we fix one client site free. Tell us the site and we reply by email.",
+      primary: { href: "/agencies#free-fix", label: "Get one client site fixed free" },
+      secondary: null
     }
   ],
   [
@@ -511,7 +511,7 @@ ${DEMO_REPORT_STYLE}
     </style>
   </head>
   <body>
-    ${siteHeader(origin)}
+    ${siteHeader(origin, "/demo")}
     <main class="hero-light demo" id="main">
       ${demoReportMain(origin, undefined, { newLook })}
       ${siteCtaBand(origin, {
@@ -1819,7 +1819,7 @@ ${extraLd.join("\n")}
     </style>
   </head>
   <body>
-    ${siteHeader(origin)}
+    ${siteHeader(origin, path)}
     <main class="hero-light${mainClass ? ` ${mainClass}` : ""}" id="main">
       <section class="hero enter">
         ${breadcrumbs}
@@ -1994,7 +1994,7 @@ ${ldBlock(
     </style>
   </head>
   <body>
-    ${siteHeader(origin)}
+    ${siteHeader(origin, "/proof")}
     <main class="hero-light" id="main">
       <section class="enter">
         <p class="kicker">Case study</p>
@@ -2480,6 +2480,15 @@ export const readingMinutes = (post) => {
   return Math.max(1, Math.round(words / READING_WORDS_PER_MINUTE));
 };
 
+export const blogParagraphHtml = (line) =>
+  String(line)
+    .split(/`([^`]+)`/)
+    .map((part, index) => (index % 2 ? `<code>${escapeHtml(part)}</code>` : escapeHtml(part)))
+    .join("");
+
+const BLOG_CODE_STYLE = `
+      .band p code { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: 4px; color: var(--ink); font-size: .875em; overflow-wrap: anywhere; padding: .1em .35em; }`;
+
 const blogPostHtml = (origin, slug, { newLook = false } = {}) => {
   const post = BLOG_POSTS.find((item) => item.slug === slug);
   if (!post) return null;
@@ -2487,6 +2496,7 @@ const blogPostHtml = (origin, slug, { newLook = false } = {}) => {
   return publicProductPageHtml({
     origin,
     mainClass: newLook ? "nl-article" : "",
+    extraStyle: BLOG_CODE_STYLE,
     path: `/blog/${post.slug}`,
     headLinks: blogFeedLink(origin),
     title: post.title,
@@ -2502,7 +2512,7 @@ const blogPostHtml = (origin, slug, { newLook = false } = {}) => {
         (section) => `
       <section class="band">
         <h2>${escapeHtml(section.heading)}</h2>
-        ${section.paragraphs.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}
+        ${section.paragraphs.map((line) => `<p>${blogParagraphHtml(line)}</p>`).join("")}
       </section>`
       )
       .join("")}
@@ -2684,7 +2694,9 @@ const policyPreviewMain = ({ title, body, eyebrow = "Legal", top = "", legal = t
     </div>${contents.toc}</main>`;
 };
 
-const policyPageHtml = ({ origin, title, description, body, path = "/", preview = null }) => `<!doctype html>
+const policyPageHtml = ({ origin, title, description, body: copy, path = "/", preview = null }) => {
+  const body = curlyQuotesHtml(copy);
+  return `<!doctype html>
 <html lang="en" data-theme="light">
   <head>
     <meta charset="utf-8" />
@@ -2695,6 +2707,7 @@ ${pageSocialHead({ origin, title: brandedTitle(title), description: fitDescripti
     <style>
       body { margin: 0; min-width: 0; }
       main { margin: 0 auto; max-width: 760px; padding: clamp(40px, 6vw, 72px) 22px 24px; min-width: 0; }
+      .eyebrow { margin: 0 0 16px; }
       h1 { font-size: clamp(36px, 5.5vw, 56px); line-height: var(--leading-heading); margin: 0 0 32px; overflow-wrap: break-word; }
       h2 { font-size: clamp(20px, 3vw, 24px); line-height: 1.25; margin: 40px 0 12px; overflow-wrap: break-word; }
       p, li { color: var(--ink-soft); font-size: 17px; line-height: 1.65; overflow-wrap: anywhere; }
@@ -2704,7 +2717,7 @@ ${pageSocialHead({ origin, title: brandedTitle(title), description: fitDescripti
     </style>
   </head>
   <body>
-    ${siteHeader(origin)}
+    ${siteHeader(origin, path)}
     ${
       preview
         ? policyPreviewMain({ title, body, ...preview })
@@ -2716,6 +2729,7 @@ ${pageSocialHead({ origin, title: brandedTitle(title), description: fitDescripti
     ${siteFooter(origin)}
   </body>
 </html>`;
+};
 
 const SYSTEM_THEME_SCRIPT = `
     <script nonce="__SFK_NONCE__">try{if(!document.documentElement.dataset.look&&matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.dataset.theme="dark"}catch(e){}</script>`;

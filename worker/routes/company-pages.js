@@ -3,6 +3,8 @@ import { OFFER_CATALOG, OFFER_KEYS } from "../../shared/offers.js";
 import { SUPPORT_REPLY_PROMISE } from "../../shared/support-promise.js";
 import { publicProductPageHtml } from "./pages.js";
 import { invoiceBillingEmail } from "../../shared/pricing-flags.js";
+import { escapeHtml } from "../../shared/html.js";
+import { readyIntegrations } from "../lib/integration-ready.js";
 
 const priceOf = (key, prices = {}) => prices[key] || "";
 
@@ -217,36 +219,146 @@ function accessibilityHtml(origin, { newLook = false } = {}) {
   });
 }
 
+const AGENCY_STYLE = `
+      .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+      .free-fix-offer { color: var(--ink); font-size: 18px; }
+      .free-fix-steps { margin: 0 0 24px; padding-left: 22px; }
+      .free-fix-form { display: grid; gap: 16px; max-width: 560px; }
+      .free-fix-field { display: grid; gap: 6px; }
+      .free-fix-field label { color: var(--ink); font-weight: 600; }
+      .free-fix-field textarea.field { min-height: 96px; padding: 12px 14px; resize: vertical; }
+      .free-fix-form .btn { justify-self: start; }
+      .free-fix-trap { height: 1px; left: -10000px; overflow: hidden; position: absolute; width: 1px; }
+      .field-error, .free-fix-error { color: var(--bad, #b42318); font-size: 14px; margin: 0; }
+      .free-fix-sent { background: var(--surface-sunken); border: 1px solid var(--line); border-radius: var(--radius-lg); max-width: 560px; padding: 16px 20px; }
+      .free-fix-mail { color: var(--ink-muted); font-size: 14px; margin-top: 20px; }
+      details.fold > summary { cursor: pointer; font-weight: 600; padding: 16px 0; }`;
+
 const CLIENT_REPORT_FIXES = [
   ["Product pages: price added to the schema", "+5"],
   ["Collections: one main heading per page", "+4"],
   ["Home: faster fonts and styles", "+2"]
 ];
 
-const CLIENT_REPORT = `<section class="client-report" aria-label="Example client report"><div class="client-report-top"><span class="client-logo">Your logo</span><span class="client-domain">reports.youragency.com</span></div><div class="client-score"><p class="check-example-label">fernwaysupply.example · rerun 18 Dec</p><p class="client-figure">71 → 82</p><p>Three fixes shipped and confirmed by a fresh audit of the live pages.</p></div><ul class="client-fixes">${CLIENT_REPORT_FIXES.map(
+const CLIENT_REPORT = `<section class="client-report" aria-label="Example client report"><div class="client-report-top"><span class="client-logo">Your logo</span><span class="client-domain">reports.youragency.com</span></div><div class="client-score"><p class="check-example-label">Example with made-up numbers · fernwaysupply.example · rerun 18 Dec</p><p class="client-figure">71 → 82</p><p>Three fixes shipped and confirmed by a fresh audit of the live pages.</p></div><ul class="client-fixes">${CLIENT_REPORT_FIXES.map(
   ([text, gain]) =>
     `<li><span class="client-fixed">Fixed</span><span>${text}</span><span class="client-gain">${gain}</span></li>`
 ).join(
   ""
-)}</ul><p class="check-example-note">Example report. Client reports, share links and PDFs carry your logo and colours.</p></section>`;
+)}</ul><p class="check-example-note">Example report with made-up numbers, not a real client. Client reports, share links and PDFs carry your logo and colours.</p></section>`;
 
-function agenciesHtml(origin, env = {}, prices = {}, { newLook = false } = {}) {
+const FREE_FIX_FIELDS = [
+  {
+    name: "agencySite",
+    id: "ff-agency",
+    label: "Your agency's website",
+    attrs: 'type="text" inputmode="url" autocomplete="url" maxlength="300" placeholder="youragency.com"'
+  },
+  {
+    name: "clientSite",
+    id: "ff-client",
+    label: "The client site to fix",
+    attrs: 'type="text" inputmode="url" autocomplete="off" maxlength="300" placeholder="clientsite.com"'
+  },
+  {
+    name: "email",
+    id: "ff-email",
+    label: "Work email",
+    attrs: 'type="email" autocomplete="email" maxlength="254" placeholder="you@youragency.com"'
+  }
+];
+
+const FREE_FIX_ACTION = "Get one client site fixed free";
+
+function freeFixField({ name, id, label, attrs }, values, errors, focus) {
+  const error = errors[name];
+  const described = error ? ` aria-invalid="true" aria-describedby="${id}-error"` : "";
+  return `<div class="free-fix-field"><label for="${id}">${escapeHtml(label)}</label><input class="field" id="${id}" name="${name}" ${attrs} value="${escapeHtml(values[name] || "")}"${described}${focus ? " autofocus" : ""} />${
+    error ? `<p class="field-error" id="${id}-error">${escapeHtml(error)}</p>` : ""
+  }</div>`;
+}
+
+function freeFixForm(origin, { values = {}, errors = {}, error = "" } = {}, startedAt = Date.now()) {
+  const firstInvalid = FREE_FIX_FIELDS.find((field) => errors[field.name])?.name;
+  return `<form class="free-fix-form" method="post" action="${origin}/agencies/free-fix" novalidate>${
+    error ? `<p class="free-fix-error" role="alert">${escapeHtml(error)}</p>` : ""
+  }${FREE_FIX_FIELDS.map((field) => freeFixField(field, values, errors, field.name === firstInvalid)).join("")}<div class="free-fix-field"><label for="ff-note">Anything we should know (optional)</label><textarea class="field" id="ff-note" name="note" rows="3" maxlength="1000">${escapeHtml(values.note || "")}</textarea></div><div class="free-fix-trap" aria-hidden="true"><label for="ff-company">Leave this empty</label><input id="ff-company" name="company" tabindex="-1" autocomplete="off" /></div><input type="hidden" name="started" value="${startedAt}" /><button class="btn btn-primary" type="submit">${FREE_FIX_ACTION}</button></form>`;
+}
+
+const freeFixSent = () =>
+  `<div class="free-fix-sent" role="status"><p><strong>Request sent.</strong> We reply by email to the address you gave. ${SUPPORT_REPLY_PROMISE.general}</p><p>Next, create a free account and run a check on the client site. We unlock that report for you, with every problem it found, the evidence and the fix files.</p></div>`;
+
+function freeFixSection(origin, price, freeFix = {}) {
+  return `
+      <section class="band free-fix" id="free-fix" aria-labelledby="free-fix-title">
+        <h2 id="free-fix-title">One client site, fixed free</h2>
+        <p class="free-fix-offer">For the first 10 agencies, we fix one client site free. ${price ? `Then Agency Workspace is ${price}, cancel any time.` : `Then it moves to the Agency Workspace plan on the <a href="${origin}/pricing#plans">pricing page</a>.`}</p>
+        <ol class="free-fix-steps">
+          <li>Tell us your agency and the client site.</li>
+          <li>We reply by email.</li>
+          <li>You create a free account and run a check on the client site.</li>
+          <li>We unlock that client site's report at no cost: every problem it found, the evidence and the fix files.</li>
+        </ol>
+        ${freeFix.sent ? freeFixSent() : freeFixForm(origin, freeFix)}
+        <p class="free-fix-mail">Prefer email? Write to <a href="mailto:support@seofixkit.com?subject=Free%20fix%20request">support@seofixkit.com</a> with your agency and the client site.</p>
+      </section>`;
+}
+
+const AGENCY_PLUGINS = "Yoast SEO, Rank Math, SEOPress or All in One SEO";
+
+function agencyFixSteps(wordpressLive) {
+  const apply = wordpressLive
+    ? `<li><strong>Puts it in the client's own SEO plugin.</strong> The free connector plugin writes titles, meta descriptions, canonical URLs and social share tags into ${AGENCY_PLUGINS}, whichever the site uses. You approve each change first, and each one can be undone.</li>`
+    : `<li><strong>Sets it up for the client's SEO plugin.</strong> Each fix names the field it belongs in, so your team can paste it into ${AGENCY_PLUGINS}.</li>`;
+  return `
+      <section class="band">
+        <h2>What SEO Fix Kit does</h2>
+        <ol class="check-list agency-steps">
+          <li><strong>Finds the problem.</strong> It loads each page in a real browser and lists only the problems it can show, page by page.</li>
+          <li><strong>Writes the fix.</strong> The exact title, description, canonical, social tags or structured data each page needs.</li>
+          ${apply}
+          <li><strong>Reruns to prove it worked.</strong> It checks the live page after each change and reruns the audit, so the client sees before and after.</li>
+        </ol>${
+          wordpressLive
+            ? `
+        <p class="agency-note">If you remove our plugin, what was written into ${AGENCY_PLUGINS} stays, because it belongs to that plugin. Structured data, and fields on sites with no SEO plugin, are kept by our plugin and go with it.</p>`
+            : ""
+        }
+      </section>`;
+}
+
+function agenciesHtml(origin, env = {}, prices = {}, { newLook = false, freeFix = {} } = {}) {
   const limits = agencyLimits();
   const invoiceEmail = invoiceBillingEmail(env);
   const price = priceOf(OFFER_KEYS.AGENCY_WORKSPACE, prices);
+  const wordpressLive = readyIntegrations(env).has("wordpress");
   return publicProductPageHtml({
     origin,
-    withHeroActions: newLook,
-    afterHero: newLook ? CLIENT_REPORT : "",
+    withHeroActions: true,
     path: "/agencies",
-    title: "SEO Audits for Agencies",
-    description: `White-label SEO audits with proof: your logo and domain on client reports, ${limits.clientSites} client sites, ${limits.teamSeats} team seats and a lead-capture audit widget${price ? `, for ${price}` : ""}.`,
-    eyebrow: "For agencies",
-    heading: "Client SEO audits under your brand, with proof each fix worked.",
-    lead: "Show clients what is wrong, fix it, and send a rerun that proves it is fixed. Agency Workspace puts your name on every report and gives your team one place to run client sites.",
+    title: "Finished SEO Fixes for Agencies",
+    description:
+      "SEO fixes for agencies, finished: SEO Fix Kit finds on-page problems on each client site, writes the fix into the client's SEO plugin and reruns to prove it.",
+    eyebrow: "For SEO agencies",
+    heading: "Finished SEO fixes for every client site, not another audit to hand over.",
+    lead: wordpressLive
+      ? "Every month your team makes the same on-page fixes on every client's WordPress site. SEO Fix Kit finds the problem, writes the fix, puts it into the client's own SEO plugin and reruns to prove it worked."
+      : "Every month your team makes the same on-page fixes on every client's WordPress site. SEO Fix Kit finds the problem, writes the fix for the client's own SEO plugin and reruns to prove it worked.",
     softwareDescription:
-      "White-label SEO audit software for agencies: branded client reports and PDFs, client share links, team seats, a lead-capture audit widget and reruns that confirm fixes.",
+      "SEO fix software for agencies: finds on-page problems on client sites, writes each fix, applies it in the client's SEO plugin, reruns to confirm it, and sends white-label client reports.",
+    extraStyle: AGENCY_STYLE,
     body: `
+      <section class="band">
+        <h2>The same fixes, on every client site, every month</h2>
+        <ul class="check-list">
+          <li><strong>Titles and meta descriptions</strong> that are missing, too long or repeated across pages.</li>
+          <li><strong>Canonical tags</strong> that are missing or point at the wrong page.</li>
+          <li><strong>Social share tags</strong> that leave a shared link with no title, description or image.</li>
+          <li><strong>Structured data</strong> that is missing or broken.</li>
+        </ul>
+        <p>Finding them is the quick part. Writing each fix, putting it in place on every client site and showing the client it worked is what eats the retainer.</p>
+      </section>${agencyFixSteps(wordpressLive)}${freeFixSection(origin, price, freeFix)}${newLook ? `\n      ${CLIENT_REPORT}` : ""}
+      <details class="fold"><summary>White-label reports, client sites, team seats and the audit widget</summary>
       <section class="grid three" aria-label="What you get">
         <article class="panel proof"><strong>Your brand on every report</strong><p>Your logo, colours and domain on client reports, share links and PDFs, on up to ${limits.reportDomains} report domains.</p></article>
         <article class="panel"><strong>${limits.clientSites} client sites, ${limits.teamSeats} seats</strong><p>Weekly monitoring on every client site, and teammates who work in the same workspace.</p></article>
@@ -269,8 +381,25 @@ function agenciesHtml(origin, env = {}, prices = {}, { newLook = false } = {}) {
         <p>Prefer to pay yearly by invoice or bank transfer? Email <a href="mailto:${invoiceEmail}">${invoiceEmail}</a>.</p>`
             : ""
         }
-      </section>`,
+      </section>
+      </details>`,
     faq: [
+      {
+        q: "What does the free fix include?",
+        a: "For the first 10 agencies, we unlock the report for one client site at no cost. Send the request below and we reply by email. You create a free account and run a check on that site, and we unlock that report: every problem it found, the evidence and the fix files."
+      },
+      ...(wordpressLive
+        ? [
+            {
+              q: "Which SEO plugins does it write into?",
+              a: `Yoast SEO, Rank Math, SEOPress and All in One SEO. The connector plugin writes titles, meta descriptions, canonical URLs and social share tags into whichever one is active. On a site with none, our plugin keeps those fields itself.`
+            },
+            {
+              q: "What happens if we remove the plugin?",
+              a: "Titles, descriptions, canonicals and social tags written into Yoast SEO, Rank Math, SEOPress or All in One SEO stay, because they belong to that plugin. Structured data, and fields on sites with no SEO plugin, are removed with our plugin. Undo a change from the report first if you want it back as it was."
+            }
+          ]
+        : []),
       {
         q: "Can clients see SEO Fix Kit branding?",
         a: "No. Client reports, share links and PDFs carry your logo, colours and domain."

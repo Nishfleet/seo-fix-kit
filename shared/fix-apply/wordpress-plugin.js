@@ -1,6 +1,7 @@
+import { zipFiles } from "../zip.js";
 import { WORDPRESS_PLUGIN_UNINSTALL_PHP } from "./wordpress-uninstall.js";
 
-export const WORDPRESS_PLUGIN_VERSION = "1.13.0";
+export const WORDPRESS_PLUGIN_VERSION = "1.14.0";
 export const WORDPRESS_PLUGIN_UPDATE_URL = "https://seofixkit.com/downloads/seo-fix-kit-connector.json";
 export const WORDPRESS_PLUGIN_SLUG = "seo-fix-kit-connector";
 
@@ -57,6 +58,7 @@ final class SEOFixKit_Connector {
 		add_filter('plugin_action_links_' . plugin_basename(__FILE__), array(__CLASS__, 'action_links'));
 		add_filter('update_plugins_seofixkit.com', array(__CLASS__, 'update_check'), 10, 3);
 		add_filter('pre_set_site_transient_update_plugins', array(__CLASS__, 'update_transient'));
+		add_filter('upgrader_pre_download', array(__CLASS__, 'update_download'), 10, 4);
 		add_action('wp_head', array(__CLASS__, 'head'), 1);
 		add_action('send_headers', array(__CLASS__, 'agent_headers'));
 		add_action('template_redirect', array(__CLASS__, 'markdown'), 0);
@@ -1540,22 +1542,59 @@ JS;
 	private static function update_info() {
 		$info = get_site_transient(self::UPDATE_INFO);
 		if (false === $info) {
-			$info = array();
-			$response = wp_remote_get(self::SERVICE . '/downloads/seo-fix-kit-connector.json', array('timeout' => 5));
-			if (!is_wp_error($response) && 200 === (int) wp_remote_retrieve_response_code($response)) {
-				$data = json_decode(wp_remote_retrieve_body($response), true);
-				if (is_array($data) && !empty($data['version']) && is_string($data['version']) && !empty($data['package']) && 0 === strpos((string) $data['package'], self::SERVICE . '/')) {
-					$info = array(
-						'version' => sanitize_text_field($data['version']),
-						'package' => esc_url_raw($data['package']),
-						'tested' => isset($data['tested']) ? sanitize_text_field((string) $data['tested']) : '',
-						'requires_php' => isset($data['requires_php']) ? sanitize_text_field((string) $data['requires_php']) : '',
-					);
-				}
-			}
+			$info = self::fetch_update_info();
 			set_site_transient(self::UPDATE_INFO, $info, 12 * HOUR_IN_SECONDS);
 		}
 		return is_array($info) ? $info : array();
+	}
+
+	private static function fetch_update_info() {
+		$response = wp_remote_get(self::SERVICE . '/downloads/seo-fix-kit-connector.json', array('timeout' => 5));
+		if (is_wp_error($response) || 200 !== (int) wp_remote_retrieve_response_code($response)) {
+			return array();
+		}
+		$data = json_decode(wp_remote_retrieve_body($response), true);
+		if (!is_array($data) || empty($data['version']) || !is_string($data['version']) || empty($data['package']) || 0 !== strpos((string) $data['package'], self::SERVICE . '/')) {
+			return array();
+		}
+		return array(
+			'version' => sanitize_text_field($data['version']),
+			'package' => esc_url_raw($data['package']),
+			'sha256' => isset($data['sha256']) && is_string($data['sha256']) && preg_match('/^[a-f0-9]{64}$/', $data['sha256']) ? $data['sha256'] : '',
+			'tested' => isset($data['tested']) ? sanitize_text_field((string) $data['tested']) : '',
+			'requires_php' => isset($data['requires_php']) ? sanitize_text_field((string) $data['requires_php']) : '',
+		);
+	}
+
+	// Installs an update of this plugin only when the zip matches the sha256 that seofixkit.com publishes for it,
+	// read again at download time so that a release between the update check and the click still matches.
+	public static function update_download($reply, $package, $upgrader = null, $hook_extra = array()) {
+		$ours = (is_array($hook_extra) && isset($hook_extra['plugin']) && plugin_basename(__FILE__) === $hook_extra['plugin'])
+			|| 0 === strpos((string) $package, self::SERVICE . '/downloads/seo-fix-kit-connector');
+		if (false !== $reply || !$ours) {
+			return $reply;
+		}
+		$info = self::fetch_update_info();
+		set_site_transient(self::UPDATE_INFO, $info, 12 * HOUR_IN_SECONDS);
+		if (empty($info['sha256']) || empty($info['package']) || $info['package'] !== $package) {
+			return new WP_Error('seofixkit_update_unverified', __('SEO Fix Kit could not confirm this update, so it was not installed. Try again later.', 'seo-fix-kit-connector'));
+		}
+		if (is_object($upgrader) && isset($upgrader->skin) && is_object($upgrader->skin)) {
+			$upgrader->skin->feedback('downloading_package', $package);
+		}
+		if (!function_exists('download_url')) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+		$file = download_url($package, 300);
+		if (is_wp_error($file)) {
+			return $file;
+		}
+		$hash = hash_file('sha256', $file);
+		if (!is_string($hash) || !hash_equals($info['sha256'], $hash)) {
+			wp_delete_file($file);
+			return new WP_Error('seofixkit_update_mismatch', __('The downloaded update did not match the checksum SEO Fix Kit published for it, so it was not installed.', 'seo-fix-kit-connector'));
+		}
+		return $file;
 	}
 
 	private static function update_offer() {
@@ -1798,8 +1837,74 @@ JS;
 	}
 
 	private static function wants_markdown() {
-		$accept = isset($_SERVER['HTTP_ACCEPT']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_ACCEPT'])) : '';
-		return false !== stripos($accept, 'text/markdown');
+		return isset($_GET['markdown']); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a read-only view of a published post.
+	}
+
+	// The home page when it lists the latest posts: it has no post of its own, so its Markdown is an index of the public posts and pages.
+	private static function is_posts_home() {
+		return is_front_page() && is_home();
+	}
+
+	private static function page_markdown_url() {
+		if (self::is_posts_home()) {
+			return add_query_arg('markdown', '1', home_url('/'));
+		}
+		return is_singular() ? self::markdown_url(get_queried_object_id()) : '';
+	}
+
+	private static function plain($html) {
+		return trim(preg_replace('/\s+/', ' ', html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES, 'UTF-8')));
+	}
+
+	private static function markdown_line($post) {
+		$excerpt = trim(preg_replace('/\s*\[(?:&hellip;|…|\.\.\.)\]\s*$/u', '…', self::plain(get_the_excerpt($post))));
+		$line = '- [' . self::plain(get_the_title($post)) . '](' . esc_url_raw(get_permalink($post)) . ')';
+		return '' === $excerpt ? $line : $line . ': ' . $excerpt;
+	}
+
+	private static function home_markdown() {
+		$query = array(
+			'post_status' => 'publish',
+			'has_password' => false,
+			'orderby' => 'date',
+			'order' => 'DESC',
+			'suppress_filters' => false,
+		);
+		$posts = get_posts(array_merge($query, array('post_type' => 'post', 'numberposts' => 20)));
+		$pages = get_posts(array_merge($query, array('post_type' => 'page', 'numberposts' => 50, 'orderby' => 'menu_order title', 'order' => 'ASC')));
+		$markdown = '# ' . self::plain(get_bloginfo('name')) . "\n";
+		$tagline = self::plain(get_bloginfo('description'));
+		if ('' !== $tagline) {
+			$markdown .= "\n" . $tagline . "\n";
+		}
+		if ($posts) {
+			$markdown .= "\n## Latest posts\n\n" . implode("\n", array_map(array(__CLASS__, 'markdown_line'), $posts)) . "\n";
+		}
+		if ($pages) {
+			$markdown .= "\n## Pages\n\n" . implode("\n", array_map(array(__CLASS__, 'markdown_line'), $pages)) . "\n";
+		}
+		return $markdown;
+	}
+
+	private static function send_markdown($markdown, $canonical) {
+		status_header(200);
+		header('Content-Type: text/markdown; charset=utf-8');
+		header('Link: <' . esc_url_raw($canonical) . '>; rel="canonical"', false);
+		header('X-Robots-Tag: noindex');
+		header('X-Markdown-Tokens: ' . (int) ceil(strlen($markdown) / 4));
+		if ('' !== self::content_signal()) {
+			header('Content-Signal: ' . self::content_signal());
+		}
+		echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain Markdown body, tags stripped above.
+		exit;
+	}
+
+	private static function markdown_url($id) {
+		$post = get_post($id);
+		if (!$post || 'publish' !== get_post_status($post) || post_password_required($post)) {
+			return '';
+		}
+		return add_query_arg('markdown', '1', get_permalink($post));
 	}
 
 	public static function sitemap_url() {
@@ -1816,18 +1921,18 @@ JS;
 		return function_exists('get_sitemap_url') ? get_sitemap_url('index') : home_url('/wp-sitemap.xml');
 	}
 
-	// Tell AI agents the page also comes as Markdown, and where the sitemap is.
+	// Tell AI agents where the page's Markdown version and the sitemap are. The Markdown has its own URL, so no cache can hand it to a visitor.
 	public static function agent_headers() {
 		if (is_admin() || headers_sent()) {
 			return;
 		}
-		header('Vary: Accept', false);
 		$signal = self::content_signal();
 		if ('' !== $signal) {
 			header('Content-Signal: ' . $signal);
 		}
-		if (is_singular() && 'publish' === get_post_status(get_queried_object_id())) {
-			header('Link: <' . esc_url_raw(get_permalink(get_queried_object_id())) . '>; rel="alternate"; type="text/markdown"', false);
+		$markdown = self::wants_markdown() ? '' : self::page_markdown_url();
+		if ('' !== $markdown) {
+			header('Link: <' . esc_url_raw($markdown) . '>; rel="alternate"; type="text/markdown"', false);
 		}
 		$path = isset($_SERVER['REQUEST_URI']) ? (string) wp_parse_url(sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])), PHP_URL_PATH) : '';
 		$home = (string) wp_parse_url(home_url('/'), PHP_URL_PATH);
@@ -1837,9 +1942,15 @@ JS;
 		}
 	}
 
-	// Serve a post or page as Markdown to agents that send "Accept: text/markdown".
+	// Serve a post or page as Markdown at its own URL (?markdown=1), named by the Link header and the head tag.
 	public static function markdown() {
-		if (!self::wants_markdown() || !is_singular()) {
+		if (!self::wants_markdown()) {
+			return;
+		}
+		if (self::is_posts_home()) {
+			self::send_markdown(self::home_markdown(), home_url('/'));
+		}
+		if (!is_singular()) {
 			return;
 		}
 		$post = get_queried_object();
@@ -1859,19 +1970,13 @@ JS;
 		$html = preg_replace('#</?(p|div|ul|ol|br|tr|table|blockquote|section)\b[^>]*>#i', "\n", $html);
 		$text = html_entity_decode(wp_strip_all_tags($html), ENT_QUOTES, 'UTF-8');
 		$text = trim(preg_replace("/\n{3,}/", "\n\n", preg_replace('/[ \t]+/', ' ', $text)));
-		$markdown = '# ' . get_the_title($post) . "\n\n" . $text . "\n";
-		status_header(200);
-		header('Content-Type: text/markdown; charset=utf-8');
-		header('Vary: Accept', false);
-		header('X-Markdown-Tokens: ' . (int) ceil(strlen($markdown) / 4));
-		if ('' !== self::content_signal()) {
-			header('Content-Signal: ' . self::content_signal());
-		}
-		echo $markdown; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain Markdown body, tags stripped above.
-		exit;
+		self::send_markdown('# ' . get_the_title($post) . "\n\n" . $text . "\n", get_permalink($post));
 	}
 
 	public static function head() {
+		if (self::is_posts_home()) {
+			echo '<link rel="alternate" type="text/markdown" href="' . esc_url(self::page_markdown_url()) . '" />' . "\n";
+		}
 		if (!is_singular() && !is_front_page()) {
 			return;
 		}
@@ -1903,6 +2008,10 @@ JS;
 					}
 				}
 			}
+		}
+		$markdown = is_singular() ? self::markdown_url($id) : '';
+		if ('' !== $markdown) {
+			echo '<link rel="alternate" type="text/markdown" href="' . esc_url($markdown) . '" />' . "\n";
 		}
 		$json = get_post_meta($id, '_seofixkit_json_ld', true);
 		if ('' !== $json) {
@@ -1981,6 +2090,17 @@ Only your home page address, and only when you press the button. See External se
 
 == Changelog ==
 
+= 1.14.0 =
+* New: updates from seofixkit.com install only when the download matches the checksum SEO Fix Kit publishes for it.
+* New: the Search Console widget says when Google has no data for your site yet, instead of showing zeros.
+* Fix: the Search Console widget shows click rate changes in percentage points and position changes in places, and only marks a change red when it got worse.
+* Fix: Tools > SEO Fix Kit shows a spinner while the check runs, counts problems with the right singular or plural, names each one by its area (such as "Structured data problem"), and links to the full audit when there are more than it lists.
+* Fix: when SEO Fix Kit can't be reached, you see "SEO Fix Kit didn't answer. Try again in a minute." instead of a technical error.
+* Fix: the content score sidebar is split into sections, shows when it is scoring, lets you remove your API key, and explains what to try when something fails.
+* Fix: the Markdown copy for AI agents now has its own address (?markdown=1), linked from each page, so a page cache or CDN can never show it to visitors instead of the page.
+* New: when your home page lists your latest posts, AI agents get a Markdown index of your public posts and pages at the home page's ?markdown=1.
+* Readme: tested up to WordPress 7.2, names The SEO Framework among the supported SEO plugins, and lists each external service once.
+
 = 1.13.0 =
 * New: WordPress offers updates to this plugin on the Plugins screen, so you get fixes like 1.12's without downloading the zip again.
 
@@ -2039,6 +2159,7 @@ const WORDPRESS_ORG_REMOVALS = [
   [" * Update URI: https://seofixkit.com/\n", ""],
   ["\t\tadd_filter('update_plugins_seofixkit.com', array(__CLASS__, 'update_check'), 10, 3);\n", ""],
   ["\t\tadd_filter('pre_set_site_transient_update_plugins', array(__CLASS__, 'update_transient'));\n", ""],
+  ["\t\tadd_filter('upgrader_pre_download', array(__CLASS__, 'update_download'), 10, 4);\n", ""],
   ["\tconst UPDATE_INFO = 'seofixkit_update_info';\n", ""],
   [/\tprivate static function update_info\(\) \{[\s\S]*?\n(?=\tpublic static function action_links)/, ""]
 ];
@@ -2067,4 +2188,22 @@ export function wordpressPluginFiles({ wordpressOrg = false } = {}) {
     { path: `${folder}/readme.txt`, content: WORDPRESS_PLUGIN_README },
     { path: `${folder}/uninstall.php`, content: WORDPRESS_PLUGIN_UNINSTALL_PHP }
   ];
+}
+
+export const WORDPRESS_PLUGIN_ZIP_DATE = new Date("2026-01-01T00:00:00Z");
+
+/** @param {{ wordpressOrg?: boolean }} [options]
+ * @returns {Uint8Array} the plugin zip. Every entry carries WORDPRESS_PLUGIN_ZIP_DATE, so the same plugin files always
+ * make the same bytes and the same sha256.
+ */
+export function wordpressPluginZip({ wordpressOrg = false } = {}) {
+  return zipFiles(wordpressPluginFiles({ wordpressOrg }), WORDPRESS_PLUGIN_ZIP_DATE);
+}
+
+/** @param {{ wordpressOrg?: boolean }} [options]
+ * @returns {Promise<string>} the zip's sha256 in lowercase hex, which the update check publishes and the plugin checks
+ */
+export async function wordpressPluginZipSha256({ wordpressOrg = false } = {}) {
+  const digest = await crypto.subtle.digest("SHA-256", wordpressPluginZip({ wordpressOrg }));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }

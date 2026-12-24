@@ -491,7 +491,7 @@ test.describe("new public look", () => {
   test("each page type closes with its own next step", async ({ page }) => {
     for (const [path, title] of [
       ["/pricing", "Start free. Upgrade when it pays."],
-      ["/agencies", "Send your first client report."],
+      ["/agencies", "Get one client site fixed free."],
       ["/vs/screaming-frog", "Run both on your own site."],
       ["/issues/internal-links", "Check your site for this problem."],
       ["/security", "Questions about this page?"],
@@ -869,10 +869,10 @@ test.describe("new public look", () => {
 
     await page.goto("/demo?look=new");
     const focal = page.getByRole("region", { name: "Score after the first 3 fixes" });
-    await expect(focal.getByLabel("Score 36 now, about 58 after these fixes")).toBeVisible();
+    await expect(focal.getByLabel("Score 55 now, about 71 after these fixes")).toBeVisible();
     await expect(focal).toContainText("111 open problems: 1 critical · 17 warnings · 93 notices");
     await expect(focal).toContainText("Missing H1 +12");
-    await expect(focal).toContainText("After the fixes shipped, the rerun scored 58.");
+    await expect(focal).toContainText("After the fixes shipped, the rerun scored 75.");
     await expect(focal).toContainText("the middle page scores 98");
     await expect(focal.getByRole("img", { name: /^\/pricing: 1 page, lowest page score 81$/ })).toBeVisible();
 
@@ -1639,7 +1639,7 @@ test.describe("new public look", () => {
     await expect(page.locator("html")).toHaveAttribute("data-boot", "new");
     const hidden = await page
       .locator("#root > .landing")
-      .evaluateAll((nodes) => nodes.every((node) => getComputedStyle(node).visibility === "hidden"));
+      .evaluateAll((nodes) => nodes.every((node) => !node.checkVisibility({ visibilityProperty: true })));
     expect(hidden).toBe(true);
     release();
     await expect(page.locator(".nh")).toBeVisible();
@@ -1835,7 +1835,7 @@ test.describe("new public look", () => {
   test("focusing the sticky header doesn't scroll the page", async ({ page }) => {
     for (const path of ["/pricing?look=new", "/?look=new"]) {
       await page.goto(path);
-      await page.waitForFunction(() => document.querySelector(".site-header a"));
+      await page.waitForFunction(() => document.querySelector(".site-header a")?.checkVisibility());
       await page.evaluate(() => window.scrollTo(0, 1200));
       await page.evaluate(() => document.querySelector(".site-header a").focus());
       expect(await page.evaluate(() => window.scrollY), path).toBeGreaterThan(1100);

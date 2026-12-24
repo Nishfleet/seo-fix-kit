@@ -119,31 +119,30 @@ test("a site with two checks says the trend rule in one line, with no empty char
   expect(known, "fixes with a known gain come first").toEqual([...known].sort((a, b) => Number(b) - Number(a)));
 });
 
-test("before a trend line, a site's score card lists each check with its score and change, newest first", async ({
+test("before a trend line, a site's figures come first on narrow screens and go back to one row there", async ({
   page,
   request,
   isMobile
 }, testInfo) => {
-  const email = uniqueEmail(testInfo, "check-rows");
+  const email = uniqueEmail(testInfo, "summary-order");
   await signIn(page, request, email, { look: "new" });
-  await seedSite(request, email, "rows.example", [{ score: 50 }, { score: 52 }]);
-  await page.goto("/beta/sites/rows.example");
-  const card = page.locator(".nl-site-overview .nl-site-notrend .nl-card");
-  const table = card.getByRole("table", { name: "Score at each check" });
-  await expect(table.locator("thead th")).toHaveText(["Checked", "Score", "Change"]);
-  const rows = table.locator("tbody tr");
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0).locator("td").nth(1)).toHaveText("52");
-  await expect(rows.nth(0).locator("td").nth(2)).toHaveText("+2");
-  await expect(rows.nth(1).locator("td").nth(1)).toHaveText("50");
-  await expect(rows.nth(1).locator("td").nth(2)).toHaveText("–");
-  if (isMobile) return;
-  const spread = await card.evaluate((el) => {
-    const inner = el.getBoundingClientRect().width;
-    const tableWidth = el.querySelector(".nl-site-checks").getBoundingClientRect().width;
-    return tableWidth / inner;
-  });
-  expect(spread, "the checks use the card's width, so it is not half blank").toBeGreaterThan(0.8);
+  await seedSite(request, email, "order.example", [{ score: 47 }]);
+  if (!isMobile) await page.setViewportSize({ width: 900, height: 900 });
+  await page.goto("/beta/sites/order.example");
+  const summary = page.locator(".nl-site-overview .nl-site-notrend .nl-card");
+  const fixNext = page.locator(".nl-site-fixes");
+  await expect(summary.locator(".nl-trend-wait")).toHaveText(
+    "One check so far. The trend line shows from the third check."
+  );
+  await expect(summary.locator(".nl-site-checks")).toHaveCount(0);
+  const shape = async () => {
+    const [card, fixes] = await Promise.all([summary.boundingBox(), fixNext.boundingBox()]);
+    const tops = await summary
+      .locator(".nl-figure")
+      .evaluateAll((figures) => [...new Set(figures.map((figure) => Math.round(figure.getBoundingClientRect().top)))]);
+    return { summaryFirst: (card?.y || 0) < (fixes?.y || 0), oneRow: tops.length === 1 };
+  };
+  await expect.poll(shape).toEqual({ summaryFirst: true, oneRow: true });
 });
 
 test("a first check on Home states the same trend rule as the site page", async ({ page, request }, testInfo) => {

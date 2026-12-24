@@ -39,11 +39,11 @@ import {
   WORDPRESS_PLUGIN_README,
   WORDPRESS_PLUGIN_SLUG,
   WORDPRESS_PLUGIN_VERSION,
-  wordpressPluginFiles
+  wordpressPluginZip,
+  wordpressPluginZipSha256
 } from "../../shared/fix-apply/wordpress-plugin.js";
 import { rerunReportProvesIssue, repairProofIssueForAction } from "../../shared/repair-action-rules.js";
 import { publicUrlStatus } from "../../shared/url-safety.js";
-import { zipFiles } from "../../shared/zip.js";
 import { loadAiDrafts } from "../lib/ai-page-fixes.js";
 import { templateOpsFor } from "../lib/meta-templates.js";
 import { indexNowOps, indexNowStatus, pingIndexNow } from "../lib/index-now-sites.js";
@@ -812,12 +812,13 @@ export async function shopifyWebhook(request, env) {
   return json({ ok: true });
 }
 
-export function wordPressPluginUpdateInfo() {
+export async function wordPressPluginUpdateInfo() {
   return new Response(
     JSON.stringify({
       slug: WORDPRESS_PLUGIN_SLUG,
       version: WORDPRESS_PLUGIN_VERSION,
       package: `https://seofixkit.com/downloads/${WORDPRESS_PLUGIN_SLUG}.zip`,
+      sha256: await wordpressPluginZipSha256(),
       tested: WORDPRESS_PLUGIN_README.match(/^Tested up to: (.+)$/m)?.[1] || "",
       requires_php: "7.4"
     }),
@@ -832,7 +833,7 @@ export function wordPressPluginUpdateInfo() {
 
 export function downloadWordPressPlugin() {
   const folder = WORDPRESS_PLUGIN_SLUG;
-  const archive = zipFiles(wordpressPluginFiles());
+  const archive = wordpressPluginZip();
   return new Response(archive, {
     headers: secureHeaders({
       "content-type": "application/zip",

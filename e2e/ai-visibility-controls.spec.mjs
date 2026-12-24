@@ -167,3 +167,19 @@ test("AI visibility: auto-tracking suggested questions is a switch, not a browse
   const edge = await follow.evaluate((dialog) => dialog.getBoundingClientRect().right);
   expect(box.x + box.width).toBeLessThanOrEqual(edge);
 });
+
+test("AI visibility: a brand named after everyday words is flagged, and the flag clears once the name is distinctive", async ({
+  page,
+  request
+}, testInfo) => {
+  await trackedSite(page, request, testInfo, "aiv-generic-brand", { host: "seo-tools.example" });
+  const note = page.getByRole("note");
+  await expect(note).toContainText('"Seo Tools" is also an everyday word');
+  await note.getByRole("button", { name: "Edit names" }).click();
+  const drawer = page.getByRole("dialog", { name: "Questions and settings" });
+  const brand = drawer.getByLabel("Brand name");
+  await expect(brand).toHaveAccessibleDescription(/add the other names people call you/);
+  await brand.fill("Seo Tools Quorvex");
+  await expect(drawer.getByText(/is also an everyday word/)).toHaveCount(0);
+  await expect(brand).not.toHaveAttribute("aria-describedby");
+});

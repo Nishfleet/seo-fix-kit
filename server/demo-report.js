@@ -1,7 +1,7 @@
 import { createAuditEngine, extractStaticFacts } from "../shared/audit-engine.js";
 import { VERSION } from "../shared/audit-basics.js";
 import { findingFixPrompt, reportFixPrompt } from "../shared/ai-fix-prompt.js";
-import { issuePatternKey, scoreBreakdown, severityPenalty } from "../shared/fix-patterns.js";
+import { groupPenalty, issuePatternKey, scoreBreakdown } from "../shared/fix-patterns.js";
 import { buildReportDelta } from "../shared/report-delta.js";
 import { deriveRepairQueueItems } from "../shared/repair-queue.js";
 import {
@@ -84,16 +84,10 @@ function groupByPattern(findings) {
   return groups;
 }
 
-function groupPenalty(findings) {
-  return SEVERITIES.reduce(
-    (sum, severity) =>
-      sum +
-      severityPenalty(
-        findings.filter((finding) => finding.severity === severity).length,
-        /** @type {"critical" | "warning" | "notice"} */ (severity)
-      ),
-    0
-  );
+function penaltyOf(findings) {
+  const counts = { critical: 0, warning: 0, notice: 0 };
+  for (const finding of findings) counts[/** @type {"critical" | "warning" | "notice"} */ (finding.severity)] += 1;
+  return groupPenalty(counts);
 }
 
 function pageFacts(facts = {}) {
@@ -125,7 +119,7 @@ function issueGroups(report) {
       key,
       severity: worst(findings),
       count: findings.length,
-      penalty: groupPenalty(findings),
+      penalty: penaltyOf(findings),
       gain: plan?.scoreGain || 0,
       why: first.why || "",
       fix: first.fix || "",
