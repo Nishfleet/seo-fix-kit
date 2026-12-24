@@ -50,3 +50,32 @@ for (const appearance of ["light", "dark"]) {
     await expect(page.locator(".coach-card")).toContainText("2 of 3");
   });
 }
+
+test("the report tour stays in view when the page grows under it, and Esc closes it wherever focus is", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  test.skip(isMobile, "the wide screen is the case that went off-screen");
+  await page.setViewportSize({ width: 1710, height: 1069 });
+  const email = uniqueEmail(testInfo, "tour-nl-grow");
+  await signIn(page, request, email);
+  const { id } = await (await request.post("/__e2e/reports", { data: { ownerEmail: email } })).json();
+  await page.goto(`/beta/reports/${id}?look=new`);
+  const card = page.locator(".coach-card");
+  await expect(card).toBeVisible();
+  await page.evaluate(() => {
+    const filler = document.createElement("div");
+    filler.style.height = "2400px";
+    document.querySelector(".report-layout").prepend(filler);
+  });
+  await expect
+    .poll(async () => {
+      const box = await card.boundingBox();
+      return Boolean(box && box.y >= 0 && box.y + box.height <= 1069);
+    }, "the card follows its target back into view")
+    .toBe(true);
+  await page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+});

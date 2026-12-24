@@ -879,6 +879,32 @@
   color: var(--ink-2);
 }
 
+/* Apply-the-fixes panels on the Repair board share the sub-view's heading scale. */
+:root[data-look="new"] .report-layout .report-tab-panel .cms-fix-panel {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  margin-top: 0;
+  padding: 0;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .cms-heading {
+  border-bottom: 1px solid var(--line-1);
+  padding-bottom: 10px;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .cms-heading h2 {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0 0 4px;
+}
+
+:root[data-look="new"] .report-layout .report-tab-panel .cms-heading p {
+  color: var(--ink-2);
+}
+
 :root[data-look="new"] .rnl-issue-table th[scope="row"] {
   color: var(--ink);
   font-size: 14px;
