@@ -88,10 +88,9 @@ export function scoreFromPenalty(penalty) {
   return Math.max(0, Math.min(100, Math.round(100 - Number(penalty.toFixed(2)))));
 }
 
-/** @param {(ScoredFinding | null | undefined)[]} [findings]
- * @returns {{ method: string, penalty: number, repeated: { key: string, count: number, penalty: number }[] }}
- */
-export function scoreBreakdown(findings = []) {
+/** @param {(ScoredFinding | null | undefined)[]} findings
+ * @returns {Map<string, { key: string, count: number, penalty: number }>} each score group's findings and penalty */
+function groupPenalties(findings) {
   const groups = new Map();
   for (const finding of findings) {
     if (!finding || finding.severity === "good" || finding.advisory) continue;
@@ -102,20 +101,45 @@ export function scoreBreakdown(findings = []) {
     if (finding.severity === "notice") group.notice += 1;
     groups.set(key, group);
   }
+  return new Map(
+    [...groups.values()].map((group) => [
+      group.key,
+      {
+        key: group.key,
+        count: group.critical + group.warning + group.notice,
+        penalty:
+          severityPenalty(group.critical, "critical") +
+          severityPenalty(group.warning, "warning") +
+          severityPenalty(group.notice, "notice")
+      }
+    ])
+  );
+}
 
+/** @param {(ScoredFinding | null | undefined)[]} [findings]
+ * @returns {{ method: string, penalty: number, repeated: { key: string, count: number, penalty: number }[] }}
+ */
+export function scoreBreakdown(findings = []) {
   let penalty = 0;
   const repeated = [];
-  for (const group of groups.values()) {
-    const groupPenalty =
-      severityPenalty(group.critical, "critical") +
-      severityPenalty(group.warning, "warning") +
-      severityPenalty(group.notice, "notice");
-    penalty += groupPenalty;
-    const count = group.critical + group.warning + group.notice;
-    if (count > 1) repeated.push({ key: group.key, count, penalty: Number(groupPenalty.toFixed(2)) });
+  for (const group of groupPenalties(findings).values()) {
+    penalty += group.penalty;
+    if (group.count > 1)
+      repeated.push({ key: group.key, count: group.count, penalty: Number(group.penalty.toFixed(2)) });
   }
 
   return { method: SCORING_METHOD, penalty: Number(penalty.toFixed(2)), repeated };
+}
+
+/** @param {(ScoredFinding | null | undefined)[]} [findings]
+ * @returns {Map<string, number>} for each score group (scoreFindingKey), the points the score rises by once every
+ * finding in it is fixed: the same sum scoreFindings makes, without that group.
+ */
+export function scoreGains(findings = []) {
+  const groups = groupPenalties(findings);
+  const total = [...groups.values()].reduce((sum, group) => sum + group.penalty, 0);
+  const score = scoreFromPenalty(total);
+  return new Map([...groups.values()].map((group) => [group.key, scoreFromPenalty(total - group.penalty) - score]));
 }
 
 const SEVERITY_PENALTIES = {

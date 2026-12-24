@@ -130,6 +130,27 @@
   color: var(--ink-3);
 }
 
+/* Mid widths (the main column narrower than 640px, below 1000px windows) narrow the figure and date columns so the
+   whole table fits its column: no sideways scroll box that hides Date with no cue, and the site keeps its room. */
+@media (max-width: 999px) {
+  :root[data-look="new"] .rl-table {
+    min-width: 0;
+  }
+
+  :root[data-look="new"] .rl-table thead .nl-num {
+    width: 64px;
+  }
+
+  :root[data-look="new"] .rl-table thead .rl-change {
+    width: 80px;
+  }
+
+  :root[data-look="new"] .rl-table .rl-date {
+    padding-inline-start: 16px;
+    width: 124px;
+  }
+}
+
 :root[data-look="new"] .rl-site {
   overflow: hidden;
   text-overflow: ellipsis;

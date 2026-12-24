@@ -1,8 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "../../lib/router.jsx";
 import { useNavigate } from "../../lib/router-hooks.js";
-import { Card, Columns, EmptyState, Figure, LoadingState, NoMatches, Panel } from "../../components/look/Look.jsx";
+import {
+  Card,
+  Columns,
+  EmptyState,
+  Figure,
+  LoadingState,
+  NoMatches,
+  Panel,
+  SideColumn
+} from "../../components/look/Look.jsx";
+import { PageMapKey } from "../../components/look/PageMapKey.jsx";
 import { SortHead } from "../../components/look/SortHead.jsx";
 import { LoadError } from "../../components/AppStates.jsx";
 import { StaleNotice } from "../../components/look/RefreshStateNew.jsx";
@@ -13,12 +23,16 @@ import { TrendLine } from "../../components/look/TrendLine.jsx";
 import { fixNextList, openFindings, problemGroups } from "../../../shared/fix-order.js";
 import { fixNextRows, lastCheckChange, toFixOf, TREND_CHECKS, trendWait } from "../../lib/home-summary.js";
 import { shortDate } from "../../lib/look-date.js";
+import { countBy, crawlMapSections } from "../../lib/crawl-map.js";
+import { PAGE_MAP_PER_SQUARE, pageMapHeight } from "../../lib/crawl-band.js";
 import { sitePath } from "../../lib/site-paths.js";
 import { queryKeys } from "../../lib/queries.js";
 import { fetchAccountSummary } from "../../lib/requests.js";
 import "./home-new.css";
 import "./reports-new.css";
 import "./sites-new.css";
+
+const CrawlMap = lazy(() => import("./CrawlMap.jsx").then((module) => ({ default: module.CrawlMap })));
 
 const signed = (value) => (value > 0 ? `+${value}` : value < 0 ? `−${-value}` : "0");
 const PAGE_SIZE = 25;
@@ -244,7 +258,7 @@ export function SitesListNew({
                   <col />
                   <col className="nl-sites-col-num" />
                   <col className="nl-sites-col-num" />
-                  <col className="nl-sites-col-trend nl-wide-only" />
+                  <col className="nl-sites-col-trend nl-sites-trend nl-wide-only" />
                   <col className="nl-sites-col-num" />
                   <col className="nl-sites-col-check nl-wide-only" />
                 </colgroup>
@@ -253,7 +267,7 @@ export function SitesListNew({
                     <SortHead field="host" label="Site" onSort={onSort} sort={sort} />
                     <SortHead className="nl-num" field="score" label="Score" onSort={onSort} sort={sort} />
                     <SortHead className="nl-num" field="change" label="Change" onSort={onSort} sort={sort} />
-                    <th className="nl-wide-only" scope="col">
+                    <th className="nl-sites-trend nl-wide-only" scope="col">
                       Trend
                     </th>
                     <SortHead className="nl-num" field="toFix" label="To fix" onSort={onSort} sort={sort} />
@@ -275,7 +289,12 @@ export function SitesListNew({
                     return (
                       <tr className="nl-click-row" key={entry.host} onClick={() => navigate(sitePath(entry.host))}>
                         <td className="nl-sites-name">
-                          <Link className="nl-home-site nl-host-cell" title={entry.host} to={sitePath(entry.host)}>
+                          <Link
+                            className="nl-home-site nl-host-cell"
+                            data-row-link=""
+                            title={entry.host}
+                            to={sitePath(entry.host)}
+                          >
                             {entry.host}
                           </Link>
                           <span className="nl-caption nl-sites-sub">
@@ -288,7 +307,7 @@ export function SitesListNew({
                         <td className={`nl-num${change != null && change < 0 ? " nl-bad" : ""}`}>
                           {change == null ? "–" : signed(change)}
                         </td>
-                        <td className="nl-wide-only">
+                        <td className="nl-sites-trend nl-wide-only">
                           {(progress?.points || []).length >= TREND_CHECKS ? (
                             <TrendLine values={progress.points.map((point) => Number(point.score))} />
                           ) : (
@@ -340,15 +359,86 @@ export function SiteNoAuditNew({ onRunAudit }) {
   );
 }
 
-/** @param {{ progress: any, latestPath: string, report?: any, crawlMap: import("react").ReactNode, loadingPages: boolean,
- *   notes: import("react").ReactNode, onRunAudit?: () => void }} props
+/** @param {{ sections: Array<{ label: string, pages: any[] }>, counts: Record<string, number> }} props
+ * The page map's stand-in while its code loads: the same heading, key and section labels, and a block where each
+ * section's squares go, as tall as those squares will be at this width (pageMapHeight), so nothing moves when the
+ * map arrives.
  */
-export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadingPages, notes, onRunAudit }) {
+function PageMapPlaceholder({ sections, counts }) {
+  const squares = useRef(/** @type {HTMLElement | null} */ (null));
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const node = squares.current;
+    if (!node) return undefined;
+    const measure = () => setWidth(node.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <section aria-busy="true" aria-label="Loading every page" className="crawl-map nl-map-placeholder" role="status">
+      <div className="crawl-map-head">
+        <h2>Every page, by section</h2>
+        <PageMapKey counts={counts} per={PAGE_MAP_PER_SQUARE} />
+      </div>
+      <ul className="crawl-map-sections">
+        {sections.map((section, index) => (
+          <li key={section.label || index}>
+            <span aria-hidden="true" className="crawl-map-label">
+              {section.label.startsWith("/") ? <code>{section.label}</code> : <strong>{section.label}</strong>}
+              <span>{`${count(section.pages.length)} ${section.pages.length === 1 ? "page" : "pages"}`}</span>
+            </span>
+            <span aria-hidden="true" className="crawl-map-squares" ref={index === 0 ? squares : undefined}>
+              <span className="nl-map-ghost" style={{ height: pageMapHeight(section.pages.length, width) }} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** @param {{ pages: any[], previous: any[] | null, pagesNow: number, loading: boolean }} props
+ * The site's page map, full width under the score and Fix next. Its code loads on its own (lazy), and until then,
+ * or while the report loads, a stand-in of the map's own size holds its place.
+ */
+function SitePageMap({ pages, previous, pagesNow, loading }) {
+  if (!loading && !pages.length) return null;
+  const sections = pages.length
+    ? crawlMapSections(pages, previous)
+    : [{ label: "", pages: Array.from({ length: Math.max(1, pagesNow) }) }];
+  const placeholder = <PageMapPlaceholder counts={pages.length ? countBy(sections) : {}} sections={sections} />;
+  if (loading || !pages.length) return placeholder;
+  return (
+    <Suspense fallback={placeholder}>
+      <CrawlMap pages={pages} previous={previous} />
+    </Suspense>
+  );
+}
+
+/** @param {{ progress: any, latestPath: string, report?: any, mapPages: any[], mapPrevious: any[] | null,
+ *   loadingPages: boolean, notes: import("react").ReactNode, onRunAudit?: () => void }} props
+ * With a trend line the score card and Fix next sit side by side (flow columns, so the card fills beside a taller
+ * Fix next). Before the third check the card is only figures and a line, so it and Fix next stack full width instead
+ * of leaving a hole beside the short card. The page map always runs the full width under both.
+ */
+export function SiteOverviewNew({
+  progress,
+  latestPath,
+  report,
+  mapPages,
+  mapPrevious,
+  loadingPages,
+  notes,
+  onRunAudit
+}) {
   if (!progress) return <SiteNoAuditNew onRunAudit={onRunAudit} />;
   const points = (progress.points || []).map((point) => ({
     label: shortDate(point.createdAt),
     value: Number(point.score)
   }));
+  const trend = points.length >= TREND_CHECKS;
   const pages = Number(progress.pagesNow) || 0;
   const change = lastCheckChange(progress);
   const toFix = report ? problemGroups(openFindings(report)).length : toFixOf(progress);
@@ -359,74 +449,75 @@ export function SiteOverviewNew({ progress, latestPath, report, crawlMap, loadin
       ? `${latestPath}?problem=${encodeURIComponent(fix.issueId)}`
       : latestPath || "/beta/reports";
   const checkedAt = progress.points?.at(-1)?.createdAt;
+  const score = (
+    <Panel className={trend ? "" : "nl-site-notrend"}>
+      <Card>
+        <div className="nl-figures">
+          <Figure
+            bad={change != null && change < 0}
+            change={change == null ? "" : signed(change)}
+            label="Score"
+            note={change == null ? "first check" : "since the last check"}
+            value={progress.scoreNow}
+          />
+          <Figure label="To fix" value={<span data-testid="site-to-fix">{count(toFix)}</span>} />
+          {pages > 0 && <Figure label="Pages" value={count(pages)} />}
+        </div>
+        {trend ? (
+          <ScoreChart height={180} label="Score at each check" points={points} scale />
+        ) : (
+          <p className="nl-caption nl-trend-wait">{trendWait(points.length)}</p>
+        )}
+        {trend && notes}
+      </Card>
+    </Panel>
+  );
+  const fixNext = (
+    <Card fill title="Fix next">
+      {top.length ? (
+        <ol className="nl-home-fixes nl-site-fixes">
+          {top.map((fix, index) => (
+            <li key={`${fix.title}-${index}`}>
+              <Link className="nl-home-fix" title={fix.title} to={fixHref(fix)}>
+                <span className={`nl-home-sev nl-home-sev-${fix.severity || "notice"}`} aria-hidden="true" />
+                <span>
+                  <strong>{fix.title}</strong>
+                </span>
+                {Number(fix.points) > 0 && (
+                  <span className="nl-home-gain">
+                    +{fix.points}
+                    <span className="nl-visually-hidden"> points</span>
+                  </span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="nl-caption">Nothing to fix in the latest audit.</p>
+      )}
+      <p className="nl-caption nl-home-next">
+        {latestPath ? (
+          <Link to={latestPath}>
+            {toFix > top.length ? `See all ${count(toFix)} in the report` : "Open the report"}
+          </Link>
+        ) : null}
+        {latestPath ? " · " : ""}
+        {`Checked ${shortDate(checkedAt)}`}
+      </p>
+    </Card>
+  );
   return (
     <div className="nl-site-overview">
-      <Columns
-        after={loadingPages ? <LoadingState label="Loading every page" rows={4} /> : crawlMap}
-        flow
-        main={
-          <Panel className={points.length >= TREND_CHECKS ? "" : "nl-site-notrend"}>
-            <Card>
-              <div className="nl-figures">
-                <Figure
-                  bad={change != null && change < 0}
-                  change={change == null ? "" : signed(change)}
-                  label="Score"
-                  note={change == null ? "first check" : "since the last check"}
-                  value={progress.scoreNow}
-                />
-                <Figure label="To fix" value={<span data-testid="site-to-fix">{count(toFix)}</span>} />
-                {pages > 0 && <Figure label="Pages" value={count(pages)} />}
-              </div>
-              {points.length >= TREND_CHECKS ? (
-                <ScoreChart height={180} label="Score at each check" points={points} scale />
-              ) : (
-                <p className="nl-caption nl-trend-wait">{trendWait(points.length)}</p>
-              )}
-              {notes}
-            </Card>
-          </Panel>
-        }
-        side={
-          <Card fill title="Fix next">
-            {top.length ? (
-              <ol className="nl-home-fixes nl-site-fixes">
-                {top.map((fix, index) => (
-                  <li key={`${fix.title}-${index}`}>
-                    <Link className="nl-home-fix" title={fix.title} to={fixHref(fix)}>
-                      <span className={`nl-home-sev nl-home-sev-${fix.severity || "notice"}`} aria-hidden="true" />
-                      <span>
-                        <strong>{fix.title}</strong>
-                      </span>
-                      {Number(fix.points) > 0 ? (
-                        <span className="nl-home-gain">
-                          +{fix.points}
-                          <span className="nl-visually-hidden"> points</span>
-                        </span>
-                      ) : (
-                        <span className="nl-home-gain nl-zero">
-                          –<span className="nl-visually-hidden"> points not known yet</span>
-                        </span>
-                      )}
-                    </Link>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className="nl-caption">Nothing to fix in the latest audit.</p>
-            )}
-            <p className="nl-caption nl-home-next">
-              {latestPath ? (
-                <Link to={latestPath}>
-                  {toFix > top.length ? `See all ${count(toFix)} in the report` : "Open the report"}
-                </Link>
-              ) : null}
-              {latestPath ? " · " : ""}
-              {`Checked ${shortDate(checkedAt)}`}
-            </p>
-          </Card>
-        }
-      />
+      {trend ? (
+        <Columns flow main={score} side={fixNext} />
+      ) : (
+        <div className="nl-site-stack">
+          {score}
+          <SideColumn>{fixNext}</SideColumn>
+        </div>
+      )}
+      <SitePageMap loading={loadingPages} pages={mapPages} pagesNow={pages} previous={mapPrevious} />
     </div>
   );
 }

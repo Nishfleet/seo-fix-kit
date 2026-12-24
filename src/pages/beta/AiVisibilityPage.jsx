@@ -338,7 +338,9 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
           ? "First check starts within 15 minutes."
           : "Waiting for checks to be switched on.";
   const open = (key) => onParams({ site: sites.length > 1 ? site.host : "", view: key });
-  const close = () => onParams({ view: "" });
+  const close = () => {
+    if (new URLSearchParams(window.location.search).get("view") === view) onParams({ view: "" });
+  };
   const canRun = data.ready && site.canRunNow && !run.isPending;
   const runHint = !data.ready
     ? "Checks are not switched on yet"
@@ -465,7 +467,7 @@ function SiteView({ data, site, sites, engines, view, onParams }) {
         </Drawer>
       )}
       {question && (
-        <Drawer onClose={() => setQuestion(null)} title={question.prompt}>
+        <Drawer onClose={() => setQuestion((shown) => (shown === question ? null : shown))} title={question.prompt}>
           <QuestionDetail row={question} site={site} />
         </Drawer>
       )}

@@ -205,7 +205,7 @@ export default function AgencyPage() {
               key={openClient.host}
               look={look}
               onClose={() => {
-                setOpenHost("");
+                setOpenHost((host) => (host === openClient.host ? "" : host));
                 focusClientRow(openClient.host);
               }}
               onNext={openIndex >= 0 && openIndex < order.length - 1 ? () => setOpenHost(order[openIndex + 1]) : null}
