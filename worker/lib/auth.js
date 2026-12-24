@@ -4,7 +4,7 @@ import { isFounderEmail } from "./founder-access.js";
 import { MCP_TOOL_HEADER, recordProductEvent } from "./product-events.js";
 import { stringifySetCookie } from "cookie";
 import { cookieValue, json, jsonNoStore } from "./http.js";
-import { apiRateLimits, spendApiKeyUnit } from "./api-key-caps.js";
+import { apiRateLimits, mcpInnerRequests, spendApiKeyMinute, spendApiKeyUnit } from "./api-key-caps.js";
 import {
   checkQuotaSet,
   constantTimeEqual,
@@ -442,6 +442,17 @@ async function apiAccessStatus(request, env) {
     await env.WAITLIST_DB.prepare(`UPDATE api_tokens SET last_used_at = ?, updated_at = ? WHERE id = ?`)
       .bind(now, now, row.id)
       .run();
+  if (!mcpInnerRequests.has(request)) {
+    const minute = await spendApiKeyMinute(env, row);
+    if (!minute.ok)
+      return {
+        ok: false,
+        status: 429,
+        code: "API_KEY_RATE_LIMIT",
+        error: minute.error,
+        retryAfter: minute.retryAfter
+      };
+  }
   if (pathname !== "/mcp") {
     const spent = await spendApiKeyUnit(env, row);
     apiRateLimits.set(request, spent);
@@ -488,7 +499,8 @@ function apiAccessResponse(access) {
     },
     access.status
   );
-  const wait = access.resetAt ? Math.ceil((Date.parse(access.resetAt) - Date.now()) / 1000) : NaN;
+  const wait =
+    access.retryAfter || (access.resetAt ? Math.ceil((Date.parse(access.resetAt) - Date.now()) / 1000) : NaN);
   if (access.status === 429 && wait > 0) response.headers.set("retry-after", String(wait));
   return response;
 }

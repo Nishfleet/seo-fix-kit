@@ -5,7 +5,7 @@ import { indexNowKeyFileBody, indexNowKeyFilePaths } from "../../shared/index-no
 import { ownRobotsTxt } from "../../shared/ai-access-policy.js";
 import { jsonNoStore, secureHeaders } from "../lib/http.js";
 import { maintenanceOn } from "../lib/error-pages.js";
-import { getCronHealth, recordOpsReport } from "../lib/reliability.js";
+import { getCronHealth, getSyntheticHealth, recordOpsReport } from "../lib/reliability.js";
 import { referralsOn } from "../lib/referrals.js";
 import { lazy, originOf, route, textResponse } from "../lib/route-kit.js";
 import { localizedSitemap } from "../routes/localized-pages.js";
@@ -52,6 +52,7 @@ export function register(app) {
   });
   app.get("/api/status", route(status.getStatusJson));
   app.all("/api/deep-health", route(getDeepHealth));
+  app.get("/api/health/synthetic", route(getSyntheticHealth));
   app.get("/api/health/cron", route(getCronHealth));
   app.post("/api/ops/report", route(recordOpsReport));
   app.post("/api/ops/test-alert", route(sendTestOpsAlert));

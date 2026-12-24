@@ -16,6 +16,13 @@ const BRANDINGS = ["all", "nonbranded", "branded"];
 const INTENTS = ["all", ...PROMPT_INTENTS];
 const pct = (value) => (value === null || value === undefined ? "–" : `${value}%`);
 
+const namedLine = (kind, rate) =>
+  rate === null || rate === undefined
+    ? `${kind} questions: none asked yet.`
+    : rate === 0
+      ? `${kind} questions: no answer names you yet.`
+      : `${kind} questions: you're named in ${rate}% of answers.`;
+
 const Stat = ({ label, value, range = null }) => (
   <div>
     <strong>{value}</strong>
@@ -24,16 +31,28 @@ const Stat = ({ label, value, range = null }) => (
   </div>
 );
 
+const PHONE_CUTS = { informational: 4 };
+
+const phoneCut = (text, at) => (
+  <span>
+    {text.slice(0, at)}
+    <span className="aiv-seg-cut">{text.slice(at)}</span>
+  </span>
+);
+
 function Toggle({ label, keys, labels, value, onChange }) {
   return (
     <div className="severity-filter" role="group" aria-label={label}>
       {keys.map((key) => (
-        <button aria-pressed={value === key} data-tone="all" key={key} onClick={() => onChange(key)} type="button">
-          {labels[key] || (
-            <span>
-              All<span className="aiv-seg-more"> intents</span>
-            </span>
-          )}
+        <button
+          aria-label={PHONE_CUTS[key] ? labels[key] : undefined}
+          aria-pressed={value === key}
+          data-tone="all"
+          key={key}
+          onClick={() => onChange(key)}
+          type="button"
+        >
+          {(labels[key] && PHONE_CUTS[key] ? phoneCut(labels[key], PHONE_CUTS[key]) : labels[key]) || "All intents"}
         </button>
       ))}
     </div>
@@ -86,9 +105,10 @@ export function SegmentedMetrics({ summary, brandShare }) {
       </div>
       {whole && nonBranded && branded && (
         <p className="app-card-subtle">
-          {`Questions that don't name you: named in ${pct(nonBranded.mentionRate)} of answers. Questions that name you: ${pct(
+          {`${namedLine("Non-branded", nonBranded.mentionRate)} ${namedLine(
+            "Branded",
             branded.mentionRate
-          )}. The first is the number to grow.`}
+          )} The first is the number to grow.`}
         </p>
       )}
     </div>

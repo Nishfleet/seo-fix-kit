@@ -70,6 +70,7 @@ interface EnvSecrets {
   GOOGLE_OAUTH_CLIENT_SECRET?: string;
   GOOGLE_TOKEN_KEY?: string;
   GOOGLE_WEB_RISK_API_KEY?: string;
+  API_KEY_PER_MINUTE?: string;
   GOOGLE_SSO_CLIENT_ID?: string;
   GOOGLE_SSO_CLIENT_SECRET?: string;
   MICROSOFT_SSO_CLIENT_ID?: string;
@@ -127,6 +128,10 @@ interface EnvSecrets {
   PUBLIC_CHECK_HOURLY_CAP?: string;
   PUBLIC_CHECK_DAILY_CAP?: string;
   SYNTHETIC_CHECK_TOKEN?: string;
+  SYNTHETIC_CANARY_EMAIL?: string;
+  DODO_SYNTHETIC_TEST_API_KEY?: string;
+  DODO_SYNTHETIC_TEST_PRODUCT_ID?: string;
+  SEOFIXKIT_SYNTHETIC_PROBES?: string;
   ALERT_NTFY_URL?: string;
   SLACK_ALERT_WEBHOOK_URL?: string;
   MSADS_CLIENT_ID?: string;

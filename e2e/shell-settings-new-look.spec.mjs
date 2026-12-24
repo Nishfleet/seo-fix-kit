@@ -1,4 +1,5 @@
 import { expect, signIn, test, uniqueEmail } from "./fixtures.mjs";
+import { signInByEmail } from "./support/sign-in-by-email.mjs";
 
 const SIDEBAR_NAV = ".app-sidebar nav.app-nav";
 
@@ -179,4 +180,26 @@ test("in the new look verification values fill their box without breaking at a h
     expect(row.shortLines, "a long value fills each line of its box, with no break after a hyphen").toBe(0);
     expect(row.gap, "Copy sits right beside its value").toBeLessThanOrEqual(16);
   }
+});
+
+test("in the new look Sign out in the phone More sheet stays plain under a pointer, as on a narrow desktop window", async ({
+  page,
+  request,
+  isMobile
+}, testInfo) => {
+  test.skip(isMobile, "A phone has no hover; this checks a pointer at phone width.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, request, uniqueEmail(testInfo, "more-hover"), { look: "new" });
+  await page.goto("/beta");
+  await page.getByRole("navigation", { name: "App tabs" }).getByRole("button", { name: "More" }).click();
+  const signOut = page.getByRole("dialog", { name: "More" }).getByRole("button", { name: "Sign out" });
+  await signOut.hover();
+  expect(await signOut.evaluate((node) => getComputedStyle(node).textDecorationLine)).toBe("none");
+});
+
+test("in the new look the phone top bar has no hairline at its right edge", async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInByEmail(page, request, testInfo, "phone-bar");
+  const edge = await page.locator(".app-sidebar").evaluate((element) => getComputedStyle(element).borderInlineEndWidth);
+  expect(edge).toBe("0px");
 });
