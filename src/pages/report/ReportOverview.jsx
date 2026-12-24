@@ -3,9 +3,9 @@ import { Card, Columns, Panel } from "../../components/look/Look.jsx";
 import { formatCount } from "../../lib/format.js";
 import { shortDate } from "../../lib/look-date.js";
 import { CrawlBand } from "../../components/look/CrawlBand.jsx";
-import { perSquareLabel, sitePagesPerSquare } from "../../lib/crawl-band.js";
+import { sitePagesPerSquare } from "../../lib/crawl-band.js";
 import { countBy, crawlMapSections } from "../../lib/crawl-map.js";
-import { legendStates } from "../../lib/map-states.js";
+import { PageMapKey } from "../../components/look/PageMapKey.jsx";
 
 const PHONE_SECTIONS = 3;
 const BAND_MIN_PAGES = 10;
@@ -40,15 +40,7 @@ function SectionBands({ pages, section, onSection, onAll, card = false }) {
     <div className="rnl-bands">
       <div className="rnl-bands-head">
         <h3 className="nl-card-title">Pages by section</h3>
-        <p className="nl-band-key rnl-band-key">
-          <span>{perSquareLabel(per)}</span>
-          {legendStates(counts).map((state) => (
-            <span key={state.key}>
-              <i aria-hidden="true" data-tone={state.key} />
-              {state.label}
-            </span>
-          ))}
-        </p>
+        <PageMapKey counts={counts} per={per} />
       </div>
       <ul className="rnl-band-list">
         {sections.map((item, index) => {

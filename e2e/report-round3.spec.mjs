@@ -186,7 +186,7 @@ test("the score note reads the same on every screen and Insights lays each tool 
   await page.goto(`/beta/reports/${id}?look=new`);
   await expect(page.getByText(/The site score counts every problem on every page/)).toBeVisible();
   await expect(page.getByRole("button", { name: /Why the site score/ })).toHaveCount(0);
-  const key = page.locator(".rnl-band-key");
+  const key = page.locator(".rnl-bands .nl-map-key");
   const title = page.locator(".rnl-bands .nl-card-title");
   const keyLeft = await key.evaluate((element) => element.getBoundingClientRect().left);
   const titleLeft = await title.evaluate((element) => element.getBoundingClientRect().left);

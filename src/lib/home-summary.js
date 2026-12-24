@@ -3,6 +3,19 @@ const DAY = 86400000;
 /** @description How many checks a site needs before Home, Sites and a site's page draw its score line. */
 export const TREND_CHECKS = 3;
 
+/** @description How many problems a Fix next card lists, on Home and on a site's page. */
+export const FIX_NEXT_ROWS = 5;
+
+/** @param {any[]} fixes in fix order, each with its score gain in points (or none)
+ * @returns {any[]} the Fix next rows: those with a known score gain first, then the rest in fix order, always up to
+ * FIX_NEXT_ROWS while the report has that many problems
+ */
+export function fixNextRows(fixes) {
+  const scored = fixes.filter((fix) => Number(fix.points) > 0);
+  const unscored = fixes.filter((fix) => !(Number(fix.points) > 0));
+  return [...scored, ...unscored].slice(0, FIX_NEXT_ROWS);
+}
+
 /** @param {number} checks
  * @returns {string} the one line every screen shows where a score line will be: what there is so far and the rule
  * (a line from the third check), worded the same on Home, a first check and a site's page.
