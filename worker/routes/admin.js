@@ -844,6 +844,7 @@ async function buildOpsSnapshot(env, options = {}) {
 }
 
 const SERVER_ERROR_ALERT_PER_HOUR = 5;
+const NOTIFICATION_ERROR_ALERT_DAYS = 7;
 
 /** @description Sends one ops alert line the one way every alert goes: push (ntfy, Slack) and an email to the admin address. Ops email always goes out when email is set up, our own inboxes included, because an alert nobody receives is worse than a duplicate. A failed email send is reported, not thrown, so the caller can record it. @returns {Promise<{ pushed: number, pushTargets: string[], emailed: boolean, emailSkipped: string, emailError: string, delivered: boolean }>} */
 async function deliverOpsAlert(env, line) {
@@ -981,7 +982,12 @@ async function sendUrgentOpsAlerts(env) {
     countRows(env, "dodo_webhook_events", "status = 'error' AND last_received_at >= ?", [
       isoSecondsFromNow(-24 * 60 * 60)
     ]),
-    countRows(env, "fix_requests", "is_test = 0 AND notification_error != ''"),
+    countRows(
+      env,
+      "fix_requests",
+      "is_test = 0 AND paid_at IS NOT NULL AND notification_error != '' AND last_notification_at >= ?",
+      [isoSecondsFromNow(-NOTIFICATION_ERROR_ALERT_DAYS * 24 * 60 * 60)]
+    ),
     countRows(env, "audit_jobs", "status = 'failed' AND completed_at >= ?", [isoSecondsFromNow(-60 * 60)]),
     countRows(
       env,
