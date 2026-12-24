@@ -537,6 +537,14 @@ export function ReportView({
   const fixesUnlocked = Boolean(fixKit?.unlocked);
   const filesReady = Boolean(fixesUnlocked && fixKit.manifest);
   const filesNeedFixPack = !fixesUnlocked && !fixPackBought && !report.teaser && topFixes.length > 0;
+  const proposals = report.repairProposals?.length > 0 &&
+    (report.repairSprint?.checkoutReady || report.repairSprint?.hasPaidRequest) && (
+      <RepairProposalPanel
+        initialProposals={report.repairProposals}
+        repairSprint={report.repairSprint}
+        reportId={report.id}
+      />
+    );
   const applyFixes = (
     <>
       {!newLook && <FixKitDownload reportId={report.id} />}
@@ -1066,7 +1074,17 @@ export function ReportView({
         <StatusMessage tone="info">{checkoutReturnNotice("cancelled").text}</StatusMessage>
       )}
       {(checkoutReturned || (report.fixRequest && !(fixesUnlocked && !report.fixRequest.paidAt))) && !subView && (
-        <FixRequestStatusPanel fixRequest={report.fixRequest} checkoutReturned={checkoutReturned} />
+        <FixRequestStatusPanel
+          action={
+            newLook && fixesUnlocked ? (
+              <button className="text-button" onClick={() => tabsRef.current?.("repair")} type="button">
+                Open the Repair board
+              </button>
+            ) : null
+          }
+          checkoutReturned={checkoutReturned}
+          fixRequest={report.fixRequest}
+        />
       )}
 
       {fixKit?.unlockedBy === "grant" && !subView && (
@@ -1333,15 +1351,9 @@ export function ReportView({
             </div>
 
             <div className="report-tab-panel" hidden={active !== "repair"} {...tabPanelProps("repair", newLook)}>
-              {report.repairProposals?.length > 0 &&
-                (report.repairSprint?.checkoutReady || report.repairSprint?.hasPaidRequest) && (
-                  <RepairProposalPanel
-                    initialProposals={report.repairProposals}
-                    repairSprint={report.repairSprint}
-                    reportId={report.id}
-                  />
-                )}
+              {!newLook && proposals}
               <TeamRepairBoard report={report} />
+              {newLook && proposals}
               {newLook && fixesUnlocked && applyFixes}
               {remediationBrief && (
                 <RemediationBriefPanel
