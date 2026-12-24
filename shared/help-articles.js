@@ -1785,7 +1785,17 @@ export const HELP_ARTICLES = [
     category: "api",
     title: "Webhooks",
     summary: "Get a signed POST when an audit finishes, a page breaks, or a fix is confirmed or regresses.",
-    keywords: ["webhook", "events", "signature", "hmac", "zapier", "callback", "audit.completed"],
+    keywords: [
+      "webhook",
+      "events",
+      "signature",
+      "hmac",
+      "zapier",
+      "callback",
+      "audit.completed",
+      "redeliver",
+      "test event"
+    ],
     body: [
       "Add an endpoint under **Alerts and webhooks** on Alerts & API, or with `POST /v1/webhooks`.",
       { heading: "Only for some sites" },
@@ -1801,7 +1811,9 @@ export const HELP_ARTICLES = [
         code: 'import crypto from "node:crypto";\n\nfunction verify(header, rawBody, secret) {\n  const { t, v1 } = Object.fromEntries(header.split(",").map((part) => part.split("=")));\n  const expected = crypto.createHmac("sha256", secret).update(`${t}.${rawBody}`).digest("hex");\n  const fresh = Math.abs(Date.now() / 1000 - Number(t)) < 300;\n  return fresh && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(v1));\n}'
       },
       { heading: "Delivery" },
-      "Respond with a 2xx within 5 seconds. A timeout, 408, 429 or 5xx is retried once. Redirects are not followed.",
+      "Respond with a 2xx within 5 seconds. A timeout, 408, 429 or 5xx is retried once right away, then again after 1, 5, 30, 120 and 720 minutes. Redirects are not followed.",
+      { heading: "Test, history and redelivery" },
+      "`POST /v1/webhooks/{id}/test` sends a signed `webhook.test` event now, so you can check your endpoint and your signature check before a real event arrives. `GET /v1/webhooks/{id}/deliveries` lists the last 30 days of deliveries, newest first, with the status your endpoint answered and the error. `POST /v1/webhooks/{id}/deliveries/{delivery_id}/redeliver` sends a delivery again with the same event `id`, so an endpoint that skips events it has seen skips it too. Tests and redeliveries are sent once and are limited to 20 an hour for each endpoint.",
       "Slack, Teams, Discord and Google Chat URLs get a formatted message instead. See [Weekly checks, uptime and alerts](/docs/monitoring-and-alerts)."
     ],
     related: ["api-keys", "monitoring-and-alerts"]

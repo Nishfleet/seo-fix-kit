@@ -7,7 +7,13 @@ import { distinctFixes } from "../../shared/fix-patterns.js";
 import { severityRank } from "../../shared/text.js";
 import { servedErrorPage } from "../../shared/error-pages.js";
 import { lookupHost } from "../../shared/url-safety.js";
-import { checkFailureFor, classifyCheckFailure, failureBody, servedPageFailure } from "../../shared/check-failures.js";
+import {
+  checkFailureFor,
+  classifyCheckFailure,
+  failureBody,
+  ourSideFailure,
+  servedPageFailure
+} from "../../shared/check-failures.js";
 import { BROWSER_LAUNCH_MESSAGE } from "../../shared/failure-modes.js";
 import { jsonNoStore } from "../lib/http.js";
 import { newReference } from "../lib/error-pages.js";
@@ -429,7 +435,7 @@ export async function runPageCheck(
     if (failure.code === "BROWSER_BUSY") return busyResponse();
     if (failure.code === "CHECK_FAILED")
       return jsonNoStore(
-        failureBody(failure, { error: await friendlyCheckError(error, { env, where: "public-check" }) }),
+        failureBody(ourSideFailure(await friendlyCheckError(error, { env, where: "public-check" }))),
         422
       );
     return jsonNoStore(failureBody(failure, { checkedUrl: validated.url }), 422);

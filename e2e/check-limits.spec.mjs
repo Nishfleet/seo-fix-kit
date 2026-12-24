@@ -65,7 +65,10 @@ test.describe("paused checks", () => {
 });
 
 test("a live tool check can be cancelled while it runs, and the page is ready to check again", async ({ page }) => {
-  await page.route("**/api/tools/live", () => {});
+  let sent = 0;
+  await page.route("**/api/tools/live", () => {
+    sent += 1;
+  });
   await page.goto("/tools/redirect-checker");
   const cancel = page.getByRole("button", { name: "Cancel" });
   await expect(cancel).toBeHidden();
@@ -76,6 +79,10 @@ test("a live tool check can be cancelled while it runs, and the page is ready to
   await expect(cancel).toBeHidden();
   await expect(page.getByRole("button", { name: "Check", exact: true })).toBeEnabled();
   await expect(page.locator("[data-tool-live]")).toHaveText("Check cancelled.");
+  await expect(page.locator("[data-tool-output] .tool-status")).not.toHaveText("Checking…");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Checking…" })).toBeDisabled();
+  await expect.poll(() => sent).toBe(2);
 });
 
 test("a live tool check with no answer for 60 seconds stops and says so", async ({ page }) => {

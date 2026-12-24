@@ -173,8 +173,11 @@ deploy needed. Report and app translation and ad copy use
 1. Rotate first, investigate second ("Secrets and settings" says how per
    secret), and revoke the old value at the provider so it stops working.
 2. `SEOFIXKIT_COOKIE_SECRET` leaked: rotate anyway, it signs everyone out.
-   `FIX_APPLY_ENCRYPTION_KEY` or `GOOGLE_TOKEN_KEY` leaked: rotate and ask
-   customers to reconnect.
+   `FIX_APPLY_ENCRYPTION_KEY` or `GOOGLE_TOKEN_KEY` leaked: set the new key and
+   put the old one in `FIX_APPLY_ENCRYPTION_KEY_PREVIOUS` or
+   `GOOGLE_TOKEN_KEY_PREVIOUS` so saved connections keep working; Google tokens
+   are re-sealed on use. Remove the previous key once customers have
+   reconnected, since anyone holding it can still open old copies.
 3. Pushed to the public repo: rotate before rewriting history; the old
    value is already copied. Secret scanning alerts land in the repo's
    Security tab.

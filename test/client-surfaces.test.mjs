@@ -810,8 +810,8 @@ test("a broken extension sign-in link sends the person back to the extension, no
 });
 
 test("the popup's live check gives a missing description and a missing H1 the same severity as the full audit", () => {
-  const engine = read("shared/audit-engine.js");
-  const auditSeverity = (title) => engine.match(new RegExp(`issue\\(\\s*"(\\w+)",\\s*"${title}"`))?.[1];
+  const rules = read("shared/audit/rules/index.js");
+  const auditSeverity = (title) => rules.match(new RegExp(`issue\\(\\s*"(\\w+)",\\s*"${title}"`))?.[1];
   const popupStatus = { critical: "bad", warning: "warn", notice: "warn" };
   const facts = {
     url: "https://acme.example/",

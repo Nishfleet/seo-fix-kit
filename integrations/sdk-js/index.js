@@ -860,6 +860,23 @@ export class SeoFixKit {
     return this.request("DELETE", `/v1/webhooks/${encodeURIComponent(need(params, "webhook_id"))}`);
   }
 
+  listWebhookDeliveries(params = {}) {
+    return this.request("GET", `/v1/webhooks/${encodeURIComponent(need(params, "webhook_id"))}/deliveries`, {
+      query: pick(params, ["limit", "before", "status"])
+    });
+  }
+
+  redeliverWebhookEvent(params = {}) {
+    return this.request(
+      "POST",
+      `/v1/webhooks/${encodeURIComponent(need(params, "webhook_id"))}/deliveries/${encodeURIComponent(need(params, "delivery_id"))}/redeliver`
+    );
+  }
+
+  sendWebhookTestEvent(params = {}) {
+    return this.request("POST", `/v1/webhooks/${encodeURIComponent(need(params, "webhook_id"))}/test`);
+  }
+
   listLargeCrawls() {
     return this.request("GET", `/v1/large-crawls`);
   }

@@ -127,7 +127,10 @@ const RANK = { critical: 0, warning: 1, notice: 2 };
 
 export async function scanChecks() {
   const byTitle = new Map();
-  const files = (await readdir(SHARED)).filter((name) => name.endsWith(".js") && !SKIP_FILES.has(name)).sort();
+  const audit = (await readdir(new URL("audit/", SHARED), { recursive: true })).map((name) => `audit/${name}`);
+  const files = [...(await readdir(SHARED)), ...audit]
+    .filter((name) => name.endsWith(".js") && !name.endsWith(".browser.js") && !SKIP_FILES.has(name))
+    .sort();
   for (const file of files) {
     const source = await readFile(new URL(file, SHARED), "utf8");
     for (const { regex, severity, title } of PATTERNS) {
