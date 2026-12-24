@@ -189,7 +189,10 @@ test("WordPress: locked until paid, then connect, preview, apply, verify by live
 
   const stored = db.rows("SELECT * FROM fix_connections");
   assert.equal(stored.length, 1);
-  assert.doesNotMatch(stored[0].credentials_sealed, /abcd|editor|mint/);
+  const sealed = stored[0].credentials_sealed;
+  for (const secret of ["abcd efgh ijkl", '"editor"', wp.passwordOf("minted-1")]) {
+    assert.ok(!sealed.includes(secret), "the stored connection keeps no sign-in detail in plain text");
+  }
   assert.deepEqual(
     wp.appPasswords.map((item) => item.uuid),
     ["minted-1"],
