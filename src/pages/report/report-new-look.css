@@ -2251,8 +2251,9 @@
   font-size: 13px;
 }
 
-:root[data-look="new"] .report-layout .fix-status-panel .text-button {
-  margin-top: 8px;
+:root[data-look="new"] .report-layout .fix-status-panel .board-link {
+  display: inline-block;
+  margin-top: 10px;
 }
 
 /* Proposed fixes on the Repair board: hairline cards, sentence-case labels, no inset boxes. */
@@ -2288,7 +2289,10 @@
   border-left: 2px solid var(--accent);
 }
 
-:root[data-look="new"] .report-layout :is(.repair-proposal-card, .repair-sprint-strip) .status-pill {
+:root[data-look="new"]
+  .report-layout
+  :is(.repair-proposal-card, .repair-proposal-row, .repair-sprint-strip)
+  .status-pill {
   background: var(--surface-well);
   border: 0;
   color: var(--ink-2);
@@ -2318,7 +2322,8 @@
   text-transform: none;
 }
 
-/* Apply panels on the Repair board: the headings carry the meaning, so nested eyebrows go, and the question chips wrap. */
+/* On the Repair board every section heading carries its meaning, so no eyebrow sits over one; the question chips wrap. */
+:root[data-look="new"] .report-layout #report-panel-repair .beta-eyebrow,
 :root[data-look="new"] .report-layout .report-tab-panel :is(.cms-fix-panel, .assistant-panel) .beta-eyebrow {
   display: none;
 }
@@ -2327,4 +2332,135 @@
   flex-wrap: wrap;
   max-width: 100%;
   overflow: visible;
+}
+
+/* Fix Pack strip: a hairline banner like the cards beside it, with its one action as an accent link. */
+:root[data-look="new"] .report-layout .fix-status-panel {
+  background: var(--surface-card);
+  border: 1px solid var(--line-1);
+}
+
+:root[data-look="new"] .report-layout .board-link {
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Proposed fixes: one row each, the fix and its proof folded under the title, Approve beside it. */
+:root[data-look="new"] .report-layout .repair-proposal-rows {
+  border-top: 1px solid var(--line-1);
+  display: block;
+}
+
+:root[data-look="new"] .report-layout .repair-proposal-row {
+  align-items: flex-start;
+  border-bottom: 1px solid var(--line-1);
+  display: flex;
+  gap: 16px;
+  padding: 10px 0;
+}
+
+:root[data-look="new"] .report-layout .repair-proposal-row.approved {
+  box-shadow: inset 2px 0 var(--accent);
+  padding-left: 12px;
+}
+
+:root[data-look="new"] .report-layout .repair-proposal-row > details {
+  flex: 1;
+  min-width: 0;
+}
+
+:root[data-look="new"] .report-layout .repair-proposal-row summary {
+  align-items: center;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  min-height: 32px;
+}
+
+:root[data-look="new"] .report-layout .repair-proposal-row summary::-webkit-details-marker {
+  display: none;
+}
+
+:root[data-look="new"] .report-layout .repair-proposal-row summary:focus-visible {
+  box-shadow: var(--nl-focus);
+  outline: none;
+}
+
+:root[data-look="new"] .report-layout .proposal-row-title {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:root[data-look="new"] .report-layout .proposal-row-body {
+  display: grid;
+  gap: 8px;
+  padding: 6px 0 4px;
+}
+
+:root[data-look="new"] .report-layout .proposal-row-body > p {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 0;
+}
+
+:root[data-look="new"] .report-layout .proposal-snippet {
+  background: var(--surface-well);
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 4px 0 0;
+  max-height: 160px;
+  overflow: auto;
+  padding: 8px 10px;
+  white-space: pre;
+}
+
+:root[data-look="new"] .report-layout .repair-proposal-row .proposal-actions {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+@media (max-width: 560px) {
+  :root[data-look="new"] .report-layout .repair-proposal-row {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+
+/* Next to Approve, the negative action is quiet text, never the heavier button. */
+:root[data-look="new"] .app-shell .report-layout #report-panel-repair :is(.proposal-actions, .cms-apply-row) {
+  align-items: center;
+}
+
+:root[data-look="new"]
+  .app-shell
+  .report-layout
+  #report-panel-repair
+  :is(.proposal-actions, .cms-apply-row)
+  .action-link:not(.paid-action) {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 32px;
+  padding: 0 8px;
+}
+
+/* Before and after labels read in sentence case, like every other label in the new look. */
+:root[data-look="new"] .report-layout :is(.cms-before, .cms-after) span {
+  color: var(--ink-3);
+  font-weight: 500;
+  text-transform: none;
 }

@@ -5806,6 +5806,14 @@
   gap: 14px;
 }
 
+/* An auto grid track grows to its widest item's content, so one long line (a schema code block) would widen the
+   whole panel past a phone screen. A minmax(0, 1fr) track keeps every item to the panel's width. */
+.cms-fix-panel,
+.cms-preview,
+.cms-connected {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .cms-actions {
   display: flex;
   flex-wrap: wrap;
