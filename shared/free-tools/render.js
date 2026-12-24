@@ -176,7 +176,7 @@ function renderNotes(notes, empty) {
 
 export function renderOutput(result, { measure = estimateTextWidth } = {}) {
   const empty = Boolean(result.empty);
-  const off = empty ? " disabled" : "";
+  const off = empty || result.unusable ? " disabled" : "";
   const errors = result.notes.filter((note) => note.level === "error").length;
   const code = result.code
     ? `<div class="tool-code">

@@ -3,7 +3,9 @@ import test from "node:test";
 import { FREE_TOOLS, defaultValues } from "../shared/free-tools/catalog.js";
 import { renderOutput } from "../shared/free-tools/render.js";
 import {
+  SERP_LIMITS,
   disavow,
+  estimateTextWidth,
   keywordDensity,
   llmsTxt,
   metaTags,
@@ -14,6 +16,7 @@ import {
   schemaMarkup,
   serpPreview,
   sitemapXml,
+  truncateToWidth,
   utmLink,
   wordCount
 } from "../shared/free-tools/generators.js";
@@ -198,6 +201,41 @@ test("sitemap: duplicate URLs are dropped, a relative URL or a second host is an
   assert.ok(has(mixed, "error", /last-modified date must look like/));
 });
 
+test("sitemap: unsafe characters in an address are percent-encoded and XML-escaped, and lines that are not full URLs are left out and counted", () => {
+  const result = sitemapXml({
+    urls: "https://example.com/a page with spaces\nnot-a-url\nhttps://example.com/x{y}?q=a b&r='s'\nalso wrong"
+  });
+  assert.match(result.code, /<loc>https:\/\/example\.com\/a%20page%20with%20spaces<\/loc>/);
+  assert.match(result.code, /<loc>https:\/\/example\.com\/x%7By%7D\?q=a%20b&amp;r=%27s%27<\/loc>/);
+  assert.doesNotMatch(result.code, /not-a-url|also wrong|<loc>[^<]* [^<]*<\/loc>/);
+  assert.equal(result.code.match(/<url>/g).length, 2);
+  assert.ok(has(result, "warn", /^2 lines skipped\./));
+  assert.ok(has(result, "error", /"not-a-url" must be a full URL, so it was left out/));
+  assert.ok(has(result, "info", /2 URLs have spaces or other unsafe characters, so they are percent-encoded/));
+  const html = renderOutput(sitemapXml({ urls: "not-a-url\nalso wrong" }));
+  assert.match(html, /data-copy disabled>Copy</);
+  assert.match(html, /data-download="sitemap\.xml" disabled>Download</);
+  assert.doesNotMatch(html, /Waiting for input/);
+  assert.doesNotMatch(renderOutput(result), /disabled>Download</);
+});
+
+test("a search preview cuts a long title with no spaces by width and ends it with an ellipsis", () => {
+  const title = `https://${"a".repeat(705)}`;
+  const cut = truncateToWidth(title, SERP_LIMITS.titlePx, SERP_LIMITS.titleFont);
+  assert.ok(cut.truncated);
+  assert.match(cut.text, /^https:\/\/a{30,}\.\.\.$/);
+  assert.ok(estimateTextWidth(cut.text, SERP_LIMITS.titleFont) <= SERP_LIMITS.titlePx);
+  const words = truncateToWidth(
+    "Trail Running Shoes for Wet Ground | Ridgeline extra words that go far beyond the limit here",
+    SERP_LIMITS.titlePx,
+    SERP_LIMITS.titleFont
+  );
+  assert.match(words.text, /^Trail Running Shoes .* \.\.\.$/);
+  const html = renderOutput(serpPreview({ title }));
+  assert.doesNotMatch(html, /https:\/\/ \.\.\./);
+  assert.match(html, /<p class="serp-title">https:\/\/a{30,}\.\.\.<\/p>/);
+});
+
 test("UTM links: parameters are lowercased, spaces joined, existing tags replaced, and the required three asked for", () => {
   const result = utmLink({
     url: "https://shop.example/sale?utm_source=old",
@@ -233,17 +271,28 @@ test("word counter: words, sentences, paragraphs and reading time are counted", 
 });
 
 test("keyword density: repeated phrases are ranked, the target is counted, and stuffing is warned about", () => {
+  const filler = Array.from({ length: 70 }, (_, index) => `word${index}`).join(" ");
   const result = keywordDensity({
-    text: "trail shoes for trail running. Trail shoes grip. The best trail shoes.",
+    text: `trail shoes for trail running. Trail shoes grip. The best trail shoes. ${filler}`,
     keyword: "Trail Shoes"
   });
   const [single, pairs] = result.preview.tables;
-  assert.deepEqual(single.rows[0], { phrase: "trail", count: 4, density: "33.3%" });
+  assert.deepEqual(single.rows[0], { phrase: "trail", count: 4, density: "4.9%" });
   assert.equal(pairs.rows[0].phrase, "trail shoes");
-  assert.equal(result.preview.summary, '"trail shoes" appears 3 times (50.0% of 12 words).');
-  assert.ok(has(result, "warn", /makes up 50\.0% of the text/));
-  assert.ok(has(keywordDensity({ text: "shoes", keyword: "boots" }), "warn", /"boots" never appears/));
+  assert.equal(result.preview.summary, '"trail shoes" appears 3 times (7.3% of 82 words).');
+  assert.ok(has(result, "warn", /The keyword makes up 7\.3% of the text/));
+  assert.ok(has(keywordDensity({ text: "shoes", keyword: "boots" }), "warn", /The keyword never appears/));
   assert.ok(has(keywordDensity({ text: "" }), "info", /Paste the text of a page/));
+});
+
+test("keyword density names a long keyword once, cut to 60 characters, and does not judge a short text as stuffed", () => {
+  const keyword = `https://${"a".repeat(700)}`;
+  const result = keywordDensity({ text: `${keyword} one two three four five six seven eight nine ten`, keyword });
+  assert.equal(result.preview.summary, `"https://${"a".repeat(52)}…" appears 1 time (16.7% of 12 words).`);
+  const echoed = [result.preview.summary, ...texts(result)].join(" ").match(/https:\/\/a+/g);
+  assert.equal(echoed.length, 1);
+  assert.ok(!has(result, "warn", /stuffed/));
+  assert.ok(has(result, "info", /The text has 12 words\. Density is only judged from 80 words up/));
 });
 
 test("disavow: domains are normalized and deduplicated, URLs kept, and junk lines refused", () => {

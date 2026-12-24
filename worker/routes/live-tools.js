@@ -273,7 +273,7 @@ export async function liveToolQuotaChecks(ipHash, targetHost, now = new Date(), 
             per: "hour",
             key: targetKey,
             limit: LIVE_TOOL_LIMITS.targetHour,
-            error: (when) => `That site has already had many live checks this hour. Try again ${when}.`
+            error: (when) => `That site has had its live checks for this hour. Try again ${when}.`
           },
           {
             name: "target-day",

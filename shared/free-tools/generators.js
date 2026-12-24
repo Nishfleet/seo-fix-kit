@@ -113,10 +113,21 @@ export function truncateToWidth(text, maxPx, font, measure = estimateTextWidth) 
   let fitted = "";
   for (const word of words) {
     const next = fitted ? `${fitted} ${word}` : word;
-    if (measure(`${next} ...`, font) > maxPx) break;
+    if (measure(`${next} ...`, font) > maxPx) {
+      if (measure(fitted, font) > maxPx * 0.6) break;
+      const chars = [...next];
+      let low = 0;
+      let high = chars.length;
+      while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        if (measure(`${chars.slice(0, middle).join("")}...`, font) <= maxPx) low = middle;
+        else high = middle - 1;
+      }
+      return { text: `${chars.slice(0, low).join("").trimEnd()}...`, truncated: true };
+    }
     fitted = next;
   }
-  return { text: `${fitted || value.slice(0, 8)} ...`, truncated: true };
+  return { text: `${fitted} ...`, truncated: true };
 }
 
 const clean = (value) => String(value ?? "").trim();
@@ -142,13 +153,22 @@ export function isAbsoluteUrl(value) {
   }
 }
 
-const result = ({ code = "", language = "text", filename = "", notes = [], preview = null, empty = false }) => ({
+const result = ({
+  code = "",
+  language = "text",
+  filename = "",
+  notes = [],
+  preview = null,
+  empty = false,
+  unusable = false
+}) => ({
   code,
   language,
   filename,
   notes,
   preview,
-  ...(empty ? { empty } : {})
+  ...(empty ? { empty } : {}),
+  ...(unusable ? { unusable } : {})
 });
 
 const warn = (text) => ({ level: "warn", text });
@@ -955,17 +975,38 @@ export function redirects(values) {
   return result({ code, language, filename, notes, empty: !rules.length });
 }
 
+const UNSAFE_IN_LOC = /[^\x21-\x7e]|[\\^`{|}"<>]/;
+
+function sitemapLoc(value) {
+  if (!isAbsoluteUrl(value)) return "";
+  return new URL(value).href.replace(new RegExp(UNSAFE_IN_LOC.source, "gu"), (char) =>
+    [...new TextEncoder().encode(char)].map((byte) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`).join("")
+  );
+}
+
 export function sitemapXml(values) {
   const urls = lines(values.urls);
   const lastmod = clean(values.lastmod);
   const notes = [];
-  const unique = [...new Set(urls)];
-  if (unique.length < urls.length) notes.push(warn(`Removed ${urls.length - unique.length} duplicate URL(s).`));
-  const hosts = new Set();
-  for (const url of unique) {
-    if (!isAbsoluteUrl(url)) notes.push(error(`"${url}" must be a full URL.`));
-    else hosts.add(new URL(url).host);
-  }
+  const skipped = urls.filter((url) => !sitemapLoc(url));
+  const locs = urls.map(sitemapLoc).filter(Boolean);
+  const unique = [...new Set(locs)];
+  if (unique.length < locs.length) notes.push(warn(`Removed ${locs.length - unique.length} duplicate URL(s).`));
+  for (const url of skipped.slice(0, 5)) notes.push(error(`"${url}" must be a full URL, so it was left out.`));
+  if (skipped.length)
+    notes.push(
+      warn(
+        `${skipped.length} line${skipped.length === 1 ? "" : "s"} skipped. Only full http or https URLs go in the file.`
+      )
+    );
+  const encoded = urls.filter((url) => sitemapLoc(url) && UNSAFE_IN_LOC.test(url)).length;
+  if (encoded)
+    notes.push(
+      info(
+        `${encoded} URL${encoded === 1 ? " has" : "s have"} spaces or other unsafe characters, so ${encoded === 1 ? "it is" : "they are"} percent-encoded in the file. Link to the encoded address too.`
+      )
+    );
+  const hosts = new Set(unique.map((url) => new URL(url).host));
   if (hosts.size > 1)
     notes.push(
       error(
@@ -976,7 +1017,7 @@ export function sitemapXml(values) {
     notes.push(error("A sitemap holds at most 50,000 URLs. Split it and add a sitemap index."));
   if (lastmod && Number.isNaN(Date.parse(lastmod)))
     notes.push(error("The last-modified date must look like 2026-10-13."));
-  if (!unique.length) notes.push(info("Paste your page URLs, one per line."));
+  if (!urls.length) notes.push(info("Paste your page URLs, one per line."));
   notes.push(
     info(
       "Google ignores <priority> and <changefreq>, so this file leaves them out. An accurate <lastmod> is what it uses."
@@ -991,7 +1032,8 @@ export function sitemapXml(values) {
     language: "xml",
     filename: "sitemap.xml",
     notes,
-    empty: !unique.length
+    empty: !urls.length,
+    unusable: Boolean(urls.length) && !unique.length
   });
 }
 
@@ -1085,6 +1127,9 @@ export function wordCount(values) {
   });
 }
 
+const KEYWORD_SHOWN_MAX = 60;
+export const DENSITY_MIN_WORDS = 80;
+
 export function keywordDensity(values) {
   const list = words(values.text);
   const total = list.length;
@@ -1121,14 +1166,24 @@ export function keywordDensity(values) {
       if (targetWords.every((w, j) => list[i + j] === w)) hits += 1;
     }
     const density = total ? (hits * targetWords.length * 100) / total : 0;
-    summary = `"${target}" appears ${hits} time${hits === 1 ? "" : "s"} (${density.toFixed(1)}% of ${total} words).`;
+    const shown =
+      [...target].length > KEYWORD_SHOWN_MAX
+        ? `${[...target].slice(0, KEYWORD_SHOWN_MAX).join("").trimEnd()}…`
+        : target;
+    summary = `"${shown}" appears ${hits} time${hits === 1 ? "" : "s"} (${density.toFixed(1)}% of ${total} words).`;
     if (!hits)
       notes.push(
-        warn(`"${target}" never appears. Use it, or the words people really search, where it reads naturally.`)
+        warn("The keyword never appears. Use it, or the words people really search, where it reads naturally.")
+      );
+    else if (total < DENSITY_MIN_WORDS)
+      notes.push(
+        info(
+          `The text has ${total} word${total === 1 ? "" : "s"}. Density is only judged from ${DENSITY_MIN_WORDS} words up, because a short sample gives misleading percentages.`
+        )
       );
     else if (density > 3)
       notes.push(
-        warn(`"${target}" makes up ${density.toFixed(1)}% of the text. Above about 3% often reads as stuffed.`)
+        warn(`The keyword makes up ${density.toFixed(1)}% of the text. Above about 3% often reads as stuffed.`)
       );
   }
   if (!total) notes.push(info("Paste the text of a page to see which words and phrases it repeats."));

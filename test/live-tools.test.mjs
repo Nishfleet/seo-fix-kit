@@ -442,7 +442,7 @@ test("the Core Web Vitals checker says it didn't run when real-user lookups are 
   assert.match(none, /<p class="tool-status">Checked<\/p>/);
 });
 
-test("a live check that couldn't reach the address says what happened in the result panel and leaves the detail under the field", () => {
+test("a live check that couldn't reach the address says so once, in the result panel", () => {
   const tool = FREE_TOOLS.find((item) => item.slug === "redirect-checker");
   const html = renderOutput(
     tool.generate({}, undefined, { error: "We could not reach that URL. Check the address and that the site is up." })
@@ -450,17 +450,17 @@ test("a live check that couldn't reach the address says what happened in the res
   assert.match(html, /<p class="tool-status is-failed">Couldn’t check that address<\/p>/);
   assert.match(
     html,
-    /<span class="note-text">We could not reach that URL\.<\/span><button[^>]*data-tool-retry>Try again<\/button>/
+    /<span class="note-text">We could not reach that URL\. Check the address and that the site is up\.<\/span><button[^>]*data-tool-retry>Try again<\/button>/
   );
-  assert.doesNotMatch(html, /Check the address and that the site is up|note under the address/);
+  assert.equal(html.match(/We could not reach that URL/g).length, 1);
   const refused = renderOutput(
     tool.generate({}, undefined, {
       error: "Private and local addresses can’t be checked. Enter a public website address.",
       invalid: 1
     })
   );
-  assert.match(refused, /<span class="note-text">Private and local addresses can’t be checked\.<\/span><\/li>/);
-  assert.doesNotMatch(refused, /data-tool-retry/);
+  assert.match(refused, /<span class="note-text">Fix the address above, then check again\.<\/span><\/li>/);
+  assert.doesNotMatch(refused, /Private and local addresses|data-tool-retry/);
 });
 
 test("a live tool at its rate limit offers the free account as the next step, without promising more live checks", () => {

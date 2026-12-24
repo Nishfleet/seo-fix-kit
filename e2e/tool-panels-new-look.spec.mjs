@@ -66,7 +66,9 @@ test("one-entry-per-line fields scroll sideways instead of wrapping an entry on 
   }
 });
 
-test("a live check that could not reach the address says what happened in the result panel", async ({ page }) => {
+test("a live check that could not reach the address says so once in the result panel and leaves the field valid", async ({
+  page
+}) => {
   let sent = 0;
   await page.route("**/api/tools/live", (route) => {
     sent += 1;
@@ -88,11 +90,13 @@ test("a live check that could not reach the address says what happened in the re
   await page.getByRole("button", { name: "Check", exact: true }).click();
   const output = page.locator("[data-tool-output]");
   await expect(output.locator(".tool-status")).toHaveText("Couldn’t check that address");
-  await expect(output.locator(".note-text")).toHaveText("We could not reach that URL.");
-  await expect(output.getByRole("button", { name: "Try again" })).toBeVisible();
-  await expect(page.locator(".tool-field-error")).toHaveText(
+  await expect(output.locator(".note-text")).toHaveText(
     "We could not reach that URL. Check the address and that the site is up."
   );
+  await expect(output.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.locator(".tool-field-error")).toBeHidden();
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText("We could not reach that URL.", { exact: false })).toHaveCount(1);
 });
 
 test("a live tool at its limit says when to try again and offers the free account", async ({ page }) => {

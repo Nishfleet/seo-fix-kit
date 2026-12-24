@@ -1,4 +1,8 @@
-const INVALID_URL = "Enter a valid public website URL.";
+export const URL_EMPTY_MESSAGE = "Enter the address of a public page, like example.com/about.";
+
+export const INVALID_URL_MESSAGE = "Enter a valid public website URL.";
+
+const INVALID_URL = INVALID_URL_MESSAGE;
 
 export const PRIVATE_URL_MESSAGE = "Private and local addresses can’t be checked. Enter a public website address.";
 
@@ -13,7 +17,7 @@ export const urlTooLongMessage = (max = PUBLIC_URL_MAX_LENGTH) =>
 /** @param {unknown} value */
 export function publicUrlError(value) {
   const trimmed = String(value || "").trim();
-  if (!trimmed) return INVALID_URL;
+  if (!trimmed) return URL_EMPTY_MESSAGE;
   if (trimmed.length > PUBLIC_URL_MAX_LENGTH) return urlTooLongMessage();
   const withProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
   let parsed;
