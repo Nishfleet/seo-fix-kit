@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
@@ -82,4 +83,44 @@ test("the watchdog Worker deploys in its own job after the same checks, so a fai
     /deploy-log\.mjs "\$RUNNER_TEMP\/watchdog\.log"/,
     "cf output reaches the public log only through deploy-log"
   );
+});
+
+/** @description Runs the check job's script with the given job results and returns whether it passed. */
+function checkPasses(env) {
+  const text = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const block = text.slice(text.indexOf("\n  check:\n"), text.indexOf("\n  dependency-review:\n"));
+  const script = block
+    .slice(block.indexOf("run: |\n") + 8)
+    .split("\n")
+    .map((line) => line.replace(/^ {10}/, ""))
+    .join("\n");
+  const base = {
+    RESULTS: "success success success",
+    CHANGED: "success",
+    QUEUE_PASSED: "",
+    E2E: "success",
+    EVENT: "merge_group"
+  };
+  try {
+    execFileSync("bash", ["-c", script], { env: { PATH: process.env.PATH, ...base, ...env }, stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+test("the full e2e suite runs in the merge queue and on main, and a pull request may skip it but not fail it", () => {
+  const e2e = ciJobs().get("e2e");
+  assert.match(e2e.when, /github\.event_name != 'pull_request'/);
+  assert.doesNotMatch(e2e.when, /merge_group/);
+  assert.equal(checkPasses({ EVENT: "pull_request", E2E: "skipped" }), true);
+  assert.equal(checkPasses({ EVENT: "pull_request", E2E: "failure" }), false);
+  assert.equal(checkPasses({ EVENT: "merge_group", E2E: "skipped" }), false);
+  assert.equal(checkPasses({ EVENT: "merge_group", E2E: "failure" }), false);
+  assert.equal(checkPasses({ EVENT: "push", E2E: "skipped", QUEUE_PASSED: "false" }), false);
+  assert.equal(
+    checkPasses({ EVENT: "push", E2E: "skipped", QUEUE_PASSED: "true", RESULTS: "skipped skipped skipped" }),
+    true
+  );
+  assert.equal(checkPasses({ EVENT: "pull_request", E2E: "skipped", RESULTS: "success skipped success" }), false);
 });
