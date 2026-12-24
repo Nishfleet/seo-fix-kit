@@ -184,7 +184,7 @@ test("one problem shows the same points on Home's Fix next, the site page, the r
   }
 });
 
-test("before the third check the score card and Fix next sit side by side at their own heights, with no stretched rows", async ({
+test("before the third check the score card and Fix next sit side by side and end level, with no hole under the score card and no stretched rows", async ({
   page,
   request,
   isMobile
@@ -216,6 +216,7 @@ test("before the third check the score card and Fix next sit side by side at the
             cardLeft: Math.round(card.left),
             fixesLeft: Math.round(fixes.left),
             cardSlack: Math.round(card.bottom - last.bottom),
+            hole: Math.round(fixes.bottom - card.bottom),
             widest: Math.round(Math.max(...rows)),
             viewport: window.innerWidth
           }
@@ -245,6 +246,7 @@ test("before the third check the score card and Fix next sit side by side at the
           if (shape.fixesLeft <= shape.cardLeft) return "Fix next is not beside the score card";
           if (shape.widest > 360) return `rows ${shape.widest}px wide`;
           if (shape.cardSlack > 32) return `score card ${shape.cardSlack}px of empty space under its content`;
+          if (Math.abs(shape.hole) > 1) return `the cards end ${shape.hole}px apart`;
           return "ok";
         },
         { message: `at ${width}px` }

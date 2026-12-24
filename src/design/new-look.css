@@ -685,6 +685,8 @@
   font-size: 12px;
 }
 
+/* Dividers separate groups and never close the panel: the links group has a rule above and one below, and Contact
+   us always follows it as the panel's last item, in every state (results, no match, error). */
 :root[data-look="new"] .nl-help-links {
   border-block: 1px solid var(--line-2);
   display: grid;
