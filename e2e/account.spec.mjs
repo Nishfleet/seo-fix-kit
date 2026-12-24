@@ -1403,7 +1403,7 @@ test("the admin opens the revenue and product panel from beta ops", async ({ pag
   await expect(panel.getByRole("table", { name: "Monthly MRR movements" })).toBeVisible();
   await expect(panel.getByRole("table", { name: "Refund and dispute rate, 30 days" })).toBeVisible();
   await expect(panel.getByRole("table", { name: "Weekly feature adoption by plan" })).toContainText("MCP calls");
-  await page.screenshot({ path: testInfo.outputPath("revenue-product.png"), fullPage: true });
+  await panel.screenshot({ path: testInfo.outputPath("revenue-product.png") });
 });
 
 test("an owner opens a site from the Sites list and sees its score, every page and its settings @old-look", async ({
