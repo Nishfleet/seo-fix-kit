@@ -1,4 +1,4 @@
-import { LIVE_TOOL_SLUGS } from "../../shared/free-tools/live-slugs.js";
+import { LIVE_HEADERS, LIVE_TOOL_SLUGS } from "../../shared/free-tools/live-slugs.js";
 import { isBotWall, wallFingerprint, wallHelpAnchor, wallVendor } from "../../shared/bot-walls.js";
 import { lowerAscii, nextOpenTag, openTagPattern, stripTags } from "../../shared/html-scan.js";
 import { AI_PROBE_AGENTS, firewallBlocked, probeDropped, probeRedirectedAway } from "../../shared/robots-access.js";
@@ -16,20 +16,6 @@ export const LIVE_TOOL_LIMITS = { ipHour: 40, ipDay: 150, targetHour: 20, target
 const MAX_HTML_BYTES = 1_500_000;
 const TIMEOUT_MS = 12_000;
 const UA = "Mozilla/5.0 (compatible; SEOFixKitTools/1.0; +https://seofixkit.com/bot)";
-const KEPT_HEADERS = [
-  "content-type",
-  "cache-control",
-  "content-encoding",
-  "x-robots-tag",
-  "link",
-  "vary",
-  "last-modified",
-  "etag",
-  "strict-transport-security",
-  "content-security-policy",
-  "x-content-type-options",
-  "server"
-];
 
 const Body = z.object({ url: z.string().max(2048), tool: z.enum(LIVE_TOOL_SLUGS) });
 
@@ -346,7 +332,7 @@ export async function inspectUrl(env, url, tool, fetcher = safeFetch) {
     { maxRedirects: 10, privateAddressResolver: (host) => resolvesToPrivateAddress(host, fetcher) }
   );
   const headers = Object.fromEntries(
-    KEPT_HEADERS.map((name) => [name, response.headers.get(name)]).filter(([, value]) => value)
+    LIVE_HEADERS.map((name) => [name, response.headers.get(name)]).filter(([, value]) => value)
   );
   const data = { url, finalUrl, status: response.status, chain: redirectChain, headers };
   const needsHtml = ["indexability-checker", "ai-crawler-checker", "structured-data-validator"].includes(tool);
@@ -440,12 +426,6 @@ export async function runLiveTool(request, env) {
   const validated = validatePublicCheckUrl(parsed.data.url);
   if (!validated.ok) return done(jsonNoStore({ error: validated.error }, 400), "invalid");
   const host = new URL(validated.url).hostname;
-  if (await resolvesToPrivateAddress(host))
-    return done(
-      jsonNoStore({ error: "This URL points at a private or internal address and cannot be checked." }, 400),
-      "private",
-      host
-    );
   const quota = await checkQuotaSet(env, await liveToolQuotaChecks(await requestNetworkHash(request, env), host));
   if (!quota.ok)
     return done(

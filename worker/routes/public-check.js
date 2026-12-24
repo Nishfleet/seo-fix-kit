@@ -6,7 +6,7 @@ import { projectedScore } from "../../shared/audit-engine.js";
 import { distinctFixes } from "../../shared/fix-patterns.js";
 import { severityRank } from "../../shared/text.js";
 import { servedErrorPage } from "../../shared/error-pages.js";
-import { lookupHost } from "../../shared/url-safety.js";
+import { lookupHost, webPortError } from "../../shared/url-safety.js";
 import {
   checkFailureFor,
   classifyCheckFailure,
@@ -121,6 +121,8 @@ export function validatePublicCheckUrl(input) {
   }
   const check = publicAuditUrlStatus(url);
   if (!check.ok) return { ok: false, error: check.error };
+  const portError = webPortError(new URL(url));
+  if (portError) return { ok: false, error: portError };
   return { ok: true, url };
 }
 
