@@ -32,6 +32,7 @@ import { chosenPlan } from "../../../shared/public-check/check-handoff.js";
 
 const SecurityCard = lazy(() => import("./SecurityCard.jsx"));
 const ActivityCard = lazy(() => import("./ActivityCard.jsx"));
+const RecoveryContactCard = lazy(() => import("./RecoveryContactCard.jsx"));
 const RegionalSettingsCard = lazy(() => import("./RegionalSettingsCard.jsx"));
 const AppearanceCard = lazy(() => import("./AppearanceCard.jsx"));
 const SearchTermSharingCard = lazy(() => import("./SearchTermSharingCard.jsx"));
@@ -901,6 +902,7 @@ export function BillingPortal({ ownerEmail = "", onAccountDeleted = () => {}, on
           {tab === "security" && (
             <>
               <SecurityCard onSignedOut={onSignedOut} />
+              <RecoveryContactCard />
               <ActivityCard />
             </>
           )}

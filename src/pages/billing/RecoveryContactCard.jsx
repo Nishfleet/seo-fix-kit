@@ -1,0 +1,142 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import StatusMessage from "../../StatusMessage.jsx";
+import { LoadError, SkeletonRows } from "../../components/AppStates.jsx";
+import { ConfirmButton } from "../../components/ConfirmButton.jsx";
+import { shortDate } from "../../lib/look-date.js";
+import { queryKeys } from "../../lib/queries.js";
+import {
+  cancelAccountRecovery,
+  fetchAccountRecovery,
+  removeRecoveryContact,
+  saveRecoveryContact
+} from "../../lib/requests.js";
+import { SettingsHint } from "./SettingsHint.jsx";
+
+const ROW_STYLE = {
+  alignItems: "center",
+  display: "flex",
+  flexWrap: "wrap",
+  gap: "0.75rem",
+  justifyContent: "space-between"
+};
+
+/** @description Settings, Security: someone the owner trusts to take the account over if they lose their email. */
+export default function RecoveryContactCard() {
+  const queryClient = useQueryClient();
+  const recovery = useQuery({ queryKey: queryKeys.accountRecovery, queryFn: fetchAccountRecovery });
+  const [email, setEmail] = useState("");
+  const [notice, setNotice] = useState({ tone: "", text: "" });
+  const settle = (data, text) => {
+    queryClient.setQueryData(queryKeys.accountRecovery, data);
+    setNotice({ tone: "success", text });
+  };
+  const failed = (error) => setNotice({ tone: "error", text: error.message });
+  const invite = useMutation({
+    mutationFn: saveRecoveryContact,
+    onSuccess: (data) => {
+      setEmail("");
+      settle(data, data.message);
+    },
+    onError: failed
+  });
+  const remove = useMutation({
+    mutationFn: removeRecoveryContact,
+    onSuccess: (data) => settle(data, "Recovery contact removed."),
+    onError: failed
+  });
+  const cancel = useMutation({
+    mutationFn: cancelAccountRecovery,
+    onSuccess: (data) => settle(data, "Recovery cancelled. That person is no longer your recovery contact."),
+    onError: failed
+  });
+  const busy = invite.isPending || remove.isPending || cancel.isPending;
+  const contact = recovery.data?.contact;
+  const request = recovery.data?.request;
+  const waitDays = recovery.data?.waitDays || 7;
+  const typed = email.trim();
+
+  return (
+    <section className="app-card" aria-labelledby="recovery-contact-title">
+      <div className="app-card-head">
+        <div>
+          <div className="settings-title-row">
+            <h2 id="recovery-contact-title">Recovery contact</h2>
+            <SettingsHint label="How recovery works">
+              If you lose access to your email, your contact can ask to take the account over. We email you first, and
+              nothing changes for {waitDays} days, so you can cancel. If it goes ahead, the account moves to their
+              address, every device is signed out and its passkeys are removed.
+            </SettingsHint>
+          </div>
+          <p className="app-card-subtle">Someone you trust who can recover the account if you lose your email.</p>
+        </div>
+      </div>
+      {request && (
+        <StatusMessage tone="error">
+          <span>
+            <strong>{request.contactEmail}</strong> started recovering this account. It moves to them on{" "}
+            {shortDate(request.readyAt)} unless you cancel.
+          </span>{" "}
+          <button className="text-button" disabled={busy} onClick={() => cancel.mutate()} type="button">
+            {cancel.isPending ? "Cancelling…" : "Cancel the recovery"}
+          </button>
+        </StatusMessage>
+      )}
+      {notice.text && <StatusMessage tone={notice.tone}>{notice.text}</StatusMessage>}
+      {recovery.isPending ? (
+        <SkeletonRows rows={1} />
+      ) : recovery.isError ? (
+        <LoadError message={recovery.error.message} onRetry={() => recovery.refetch()} />
+      ) : (
+        <>
+          {contact && (
+            <div aria-label="Your recovery contact" role="group" style={ROW_STYLE}>
+              <span>
+                <strong>{contact.email}</strong>
+                <span className="app-card-subtle">
+                  {" "}
+                  {contact.status === "active"
+                    ? `Accepted ${shortDate(contact.acceptedAt)}`
+                    : `Invited ${shortDate(contact.invitedAt)}, waiting for them to accept`}
+                </span>
+              </span>
+              <ConfirmButton
+                confirmLabel="Remove contact"
+                disabled={busy}
+                label="Remove"
+                onConfirm={() => remove.mutate()}
+              />
+            </div>
+          )}
+          {!request && (
+            <form
+              className="developer-webhook-form settings-email-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (typed) invite.mutate(typed);
+              }}
+            >
+              <label htmlFor="recovery-contact-email">{contact ? "Replace with" : "Their email"}</label>
+              <div className="audit-row">
+                <input
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  id="recovery-contact-email"
+                  inputMode="email"
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="Like a personal email"
+                  spellCheck={false}
+                  type="email"
+                  value={email}
+                />
+                <button className="app-button-secondary" disabled={!typed || busy} type="submit">
+                  {invite.isPending ? "Sending…" : "Send invite"}
+                </button>
+              </div>
+            </form>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

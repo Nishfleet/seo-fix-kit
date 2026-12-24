@@ -296,6 +296,8 @@ function deletionStatements(env, ownerEmail, pseudonym, now, loginBucketHash) {
     run(`DELETE FROM email_change_requests WHERE user_email = ? OR new_email = ?`, e, e),
     run(`DELETE FROM email_change_codes WHERE user_email = ? OR new_email = ?`, e, e),
     run(`DELETE FROM account_email_moves WHERE old_email = ? OR new_email = ?`, e, e),
+    run(`DELETE FROM account_recovery_contacts WHERE owner_email = ? OR contact_email = ?`, e, e),
+    run(`DELETE FROM account_recovery_requests WHERE account_email = ? OR contact_email = ?`, e, e),
     run(`DELETE FROM support_messages WHERE owner_email = ? OR email = ?`, e, e),
     run(`DELETE FROM referral_codes WHERE owner_email = ?`, e),
     run(`DELETE FROM referral_discounts WHERE owner_email = ?`, e),
