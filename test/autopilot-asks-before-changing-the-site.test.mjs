@@ -94,3 +94,67 @@ test("the ask-first email says how many fixes are ready and that nothing changed
     "1 fix is ready to approve on a.example"
   );
 });
+
+test("a viewer can see staged fixes but can't approve, dismiss or change Autopilot; an editor's approval is on the record", async (t) => {
+  const { wp, db, path, connectionId, before, staged, teammate } = await stagedSite(t);
+  const viewer = teammate("viewer@example.com", "viewer");
+  const seen = await (await viewer(path)).json();
+  assert.equal(seen.canDecide, false);
+  assert.equal(seen.runs[0].status, "awaiting_approval");
+  for (const decision of ["approve", "dismiss"])
+    assert.equal((await viewer(runPath(staged.id, decision), { method: "POST", body: {} })).status, 403, decision);
+  const put = await viewer(path, { method: "PUT", body: { enabled: false, connectionId } });
+  assert.equal(put.status, 403);
+  assert.equal(wp.posts[11].fields.description, before.home);
+
+  const editor = teammate("editor@example.com", "editor");
+  assert.equal((await (await editor(path)).json()).canDecide, true);
+  const approved = await editor(runPath(staged.id, "approve"), { method: "POST", body: {} });
+  assert.equal(approved.status, 200);
+  const run = (await approved.json()).runs.find((item) => item.id === staged.id);
+  assert.equal(run.detail.approvedBy, "editor@example.com");
+  assert.ok(run.detail.approvedAt);
+  const log = db.rows("SELECT actor, action, target FROM workspace_audit_log WHERE action LIKE 'autopilot.%'");
+  assert.equal(log.length, 1);
+  assert.equal(log[0].action, "autopilot.fixes_approved");
+  assert.equal(log[0].actor, "editor@example.com");
+});
+
+test("staged fixes can't be approved once Autopilot is turned off or has paused itself", async (t) => {
+  const off = await stagedSite(t);
+  const turnedOff = await off.call(off.path, {
+    method: "PUT",
+    body: { enabled: false, connectionId: off.connectionId }
+  });
+  assert.equal((await turnedOff.json()).runs[0].status, "expired", "turning Autopilot off drops what was waiting");
+  assert.equal((await off.call(runPath(off.staged.id, "approve"), { method: "POST", body: {} })).status, 409);
+  assert.equal(off.wp.posts[11].fields.description, off.before.home);
+
+  const paused = await stagedSite(t);
+  await paused.db.exec("UPDATE autopilot_sites SET enabled = 0, paused_reason = 'Your Pro or Agency plan ended'");
+  const refused = await paused.call(runPath(paused.staged.id, "approve"), { method: "POST", body: {} });
+  assert.equal(refused.status, 409);
+  assert.equal((await refused.json()).code, "AUTOPILOT_OFF");
+  assert.equal(paused.wp.posts[11].fields.description, paused.before.home);
+  assert.equal(paused.db.rows("SELECT id FROM fix_applications").length, 0);
+});
+
+test("an approval that a CMS limit stopped keeps the fixes waiting, and a later approval applies them", async (t) => {
+  const { wp, call, limited, before, staged, db } = await stagedSite(t);
+  limited.on = true;
+  const stopped = await call(runPath(staged.id, "approve"), { method: "POST", body: {} });
+  assert.equal(stopped.status, 409);
+  const body = await stopped.json();
+  assert.equal(body.code, "AUTOPILOT_APPROVAL_NOT_APPLIED");
+  assert.match(body.error, /API limit was reached, so nothing was changed\. Your fixes are still waiting/);
+  assert.equal(wp.posts[11].fields.description, before.home);
+  const [waiting] = db.rows("SELECT status, detail_json FROM autopilot_runs WHERE id = ?", staged.id);
+  assert.equal(waiting.status, "awaiting_approval");
+  assert.equal(JSON.parse(waiting.detail_json).approvedBy, undefined);
+  assert.match(JSON.parse(waiting.detail_json).lastTry, /API limit/);
+
+  limited.on = false;
+  const retried = await call(runPath(staged.id, "approve"), { method: "POST", body: {} });
+  assert.equal(retried.status, 200);
+  assert.ok(wp.posts[11].fields.description && wp.posts[11].fields.description !== before.home);
+});

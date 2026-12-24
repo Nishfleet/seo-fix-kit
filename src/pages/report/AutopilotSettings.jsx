@@ -112,28 +112,37 @@ export default function AutopilotSettings({ reportId, connectionId }) {
               </li>
             ))}
           </ul>
-          <div className="cms-apply-row">
-            <button
-              className="app-button"
-              disabled={decide.isPending}
-              onClick={() => decide.mutate({ runId: staged.id, decision: "approve" })}
-              type="button"
-            >
-              {decide.isPending && decide.variables?.decision === "approve"
-                ? "Applying…"
-                : staged.detail.staged.length === 1
-                  ? "Approve 1 fix"
-                  : `Approve ${staged.detail.staged.length} fixes`}
-            </button>
-            <button
-              className="action-link"
-              disabled={decide.isPending}
-              onClick={() => decide.mutate({ runId: staged.id, decision: "dismiss" })}
-              type="button"
-            >
-              Dismiss
-            </button>
-          </div>
+          {staged.detail.lastTry && (
+            <p className="cms-note" role="status">
+              {staged.detail.lastTry}
+            </p>
+          )}
+          {data.canDecide === false ? (
+            <p className="cms-note">A workspace editor, admin or owner can approve these.</p>
+          ) : (
+            <div className="cms-apply-row">
+              <button
+                className="app-button"
+                disabled={decide.isPending}
+                onClick={() => decide.mutate({ runId: staged.id, decision: "approve" })}
+                type="button"
+              >
+                {decide.isPending && decide.variables?.decision === "approve"
+                  ? "Applying…"
+                  : staged.detail.staged.length === 1
+                    ? "Approve 1 fix"
+                    : `Approve ${staged.detail.staged.length} fixes`}
+              </button>
+              <button
+                className="action-link"
+                disabled={decide.isPending}
+                onClick={() => decide.mutate({ runId: staged.id, decision: "dismiss" })}
+                type="button"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
           {decide.error && (
             <p className="cms-note cms-error" role="alert">
               {decide.error.message}
@@ -146,7 +155,7 @@ export default function AutopilotSettings({ reportId, connectionId }) {
           {settings.pausedReason}
         </p>
       )}
-      <fieldset className="cms-site-meta" disabled={save.isPending}>
+      <fieldset className="cms-site-meta" disabled={save.isPending || data.canDecide === false}>
         <legend>What Autopilot may change</legend>
         {data.kinds.map((kind) => (
           <label key={kind.id}>
@@ -158,7 +167,7 @@ export default function AutopilotSettings({ reportId, connectionId }) {
       <label className="cms-row-check">
         <input
           checked={current.askFirst}
-          disabled={save.isPending}
+          disabled={save.isPending || data.canDecide === false}
           onChange={() => save.mutate({ askFirst: !current.askFirst })}
           type="checkbox"
         />{" "}
@@ -166,7 +175,7 @@ export default function AutopilotSettings({ reportId, connectionId }) {
       </label>
       <button
         className="app-button"
-        disabled={save.isPending}
+        disabled={save.isPending || data.canDecide === false}
         onClick={() => save.mutate({ enabled: !current.enabled })}
         type="button"
       >
@@ -192,6 +201,8 @@ export default function AutopilotSettings({ reportId, connectionId }) {
                 <>, {run.detail.leftChanged.length} still changed in your CMS (use Try undo again on that change)</>
               )}
               {run.status === "publish_held" && run.detail?.error && <>. {run.detail.error}</>}
+              {run.detail?.approvedBy && <> by {run.detail.approvedBy}</>}
+              {run.detail?.dismissedBy && <> by {run.detail.dismissedBy}</>}
               {run.detail?.publishHeld && <>. {run.detail.publishHeld}</>}
             </li>
           ))}

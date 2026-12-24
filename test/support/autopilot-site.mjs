@@ -124,5 +124,44 @@ export async function autopilotSite(t, { limitOnVerify = false, limitAfterWrites
   ).json();
   assert.equal(on.settings.enabled, true);
   assert.deepEqual(on.settings.kinds, ["descriptions"]);
-  return { wp, db, env, call, path, connectionId, limited, on };
+  const as =
+    (sessionToken) =>
+    (path, { method = "GET", body } = {}) =>
+      app.fetch(
+        new Request(`${ORIGIN}${path}`, {
+          method,
+          headers: {
+            ...(body ? { "content-type": "application/json" } : {}),
+            cookie: `sfk_beta_session=${sessionToken}`
+          },
+          body: body ? JSON.stringify(body) : undefined
+        }),
+        env,
+        ctx
+      );
+  /** @description A teammate signed in to the owner's workspace with the given role. */
+  const teammate = (email, role) => {
+    db.insert("team_members", {
+      id: `tm-${email}`,
+      owner_email: OWNER,
+      member_email: email,
+      member_name: "",
+      role,
+      status: "active",
+      created_at: iso(0),
+      updated_at: iso(0)
+    });
+    const memberToken = randomBytes(32).toString("hex");
+    db.insert("beta_sessions", {
+      token_hash: createHash("sha256").update(memberToken).digest("hex"),
+      owner_email: email,
+      workspace_owner: OWNER,
+      created_at: iso(0),
+      expires_at: iso(-1),
+      last_seen_at: iso(0),
+      access_mode: "self-serve"
+    });
+    return as(memberToken);
+  };
+  return { wp, db, env, call, path, connectionId, limited, on, teammate };
 }

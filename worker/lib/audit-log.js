@@ -41,6 +41,8 @@ const AUDIT_ACTIONS = Object.freeze({
   "cms.fixes_applied": "Fixes applied to the site",
   "cms.fix_undone": "Fix undone",
   "cms.all_fixes_undone": "All fixes undone",
+  "autopilot.fixes_approved": "Autopilot fixes approved",
+  "autopilot.fixes_dismissed": "Autopilot fixes dismissed",
   "ai_fixes.reviewed": "AI-written fixes reviewed",
   "google_ads.changes_applied": "Google Ads changes applied",
   "google_ads.ad_published": "Google Ads draft published",
@@ -117,6 +119,14 @@ const AUDITED_ROUTES = new Map(
     "DELETE /api/fix-connections/:id": ["cms.disconnected"],
     "POST /api/fix-connections/:id/revert-all": ["cms.all_fixes_undone"],
     "POST /api/reports/:id/cms-fixes/apply": ["cms.fixes_applied"],
+    "POST /api/reports/:id/autopilot/runs/:runId/approve": [
+      "autopilot.fixes_approved",
+      (json) => (json?.approved?.count ? `${json.approved.count} fix${json.approved.count === 1 ? "" : "es"}` : "")
+    ],
+    "POST /api/reports/:id/autopilot/runs/:runId/dismiss": [
+      "autopilot.fixes_dismissed",
+      (json) => (json?.dismissed ? `${json.dismissed} fix${json.dismissed === 1 ? "" : "es"}` : "")
+    ],
     "POST /api/reports/:id/cms-fixes/:applicationId/rollback": ["cms.fix_undone"],
     "POST /api/reports/:id/ai-fixes/review": ["ai_fixes.reviewed"],
     "POST /api/reports/:id/ads-changes": ["google_ads.changes_applied"],
