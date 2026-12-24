@@ -8,9 +8,9 @@ import { isBrokenResource, pathLabel } from "./page-helpers.js";
 /** @description Sets the report's findings and everything derived from them, in one place: score, summary, page
  * summaries and the repair plan built from the findings followed by every extra repair list in the order it was added.
  * @param {any} report
- * @param {any[]} findings
+ * @param {import("./types").AuditFinding[]} findings
  * A served-error report is `unscored`: its score stays 0, because the site itself never loaded.
- * @param {{ pages: any[], startUrl: string, maxPages: number, extraRepairs?: any[][], unscored?: boolean }} context
+ * @param {{ pages: import("./types").CrawledPage[], startUrl: string, maxPages: number, extraRepairs?: import("./types").RepairPlanItem[][], unscored?: boolean }} context
  */
 export function scoreReport(report, findings, { pages, startUrl, maxPages, extraRepairs = [], unscored = false }) {
   const repairPlan = extraRepairs.reduce((plan, extra) => mergeRepairPlans(plan, extra), buildRepairPlan(findings));
@@ -26,8 +26,8 @@ export function scoreReport(report, findings, { pages, startUrl, maxPages, extra
 /** @description Scores the report from its final findings, then adds score gains, ranks the plan by search value,
  * labels platform limits and sets the projected score. Nothing scores the report after this.
  * @param {any} report
- * @param {any[]} findings
- * @param {{ pages: any[], startUrl: string, maxPages: number, extraRepairs?: any[][] }} context
+ * @param {import("./types").AuditFinding[]} findings
+ * @param {{ pages: import("./types").CrawledPage[], startUrl: string, maxPages: number, extraRepairs?: import("./types").RepairPlanItem[][] }} context
  */
 export function finalizeReport(report, findings, context) {
   scoreReport(report, findings, context);
@@ -40,6 +40,10 @@ export function finalizeReport(report, findings, context) {
   return report;
 }
 
+/** @description The repair plan built from the findings: every problem, most severe first, with its effort, kind of work and how to check it is fixed.
+ * @param {import("./types").AuditFinding[]} findings
+ * @returns {import("./types").RepairPlanItem[]}
+ */
 export function buildRepairPlan(findings) {
   return findings
     .filter((finding) => finding.severity !== "good")
@@ -68,12 +72,17 @@ export function buildRepairPlan(findings) {
     }));
 }
 
+/** @description Appends extra repair steps to a plan and renumbers the priorities.
+ * @param {import("./types").RepairPlanItem[]} [basePlan]
+ * @param {import("./types").RepairPlanItem[] | null} [extraItems]
+ */
 export function mergeRepairPlans(basePlan = [], extraItems = []) {
   return [...basePlan, ...(extraItems || [])].map((item, index) => ({ ...item, priority: index + 1 }));
 }
 
 const PAGESPEED_WORDS = ["pagespeed", "largest contentful paint", "total blocking time", "layout shift"];
 
+/** @type {[(string | string[])[], string][]} */
 const EFFORT_RULES = [
   [["broken link", "broken image"], "15-45 min"],
   [PAGESPEED_WORDS, "45-120 min"],
@@ -85,6 +94,7 @@ const EFFORT_RULES = [
   [["thin", "internal links", "heading"], "30-90 min"]
 ];
 
+/** @type {[(string | string[])[], string][]} */
 const WORK_TYPE_RULES = [
   [["title", "description", "thin", "alt"], "content"],
   [["schema", "canonical", "viewport", "social"], "code"],
@@ -92,6 +102,7 @@ const WORK_TYPE_RULES = [
   [["robots", "sitemap", "redirect", "hreflang", "https", "security", "slow", "large", ...PAGESPEED_WORDS], "technical"]
 ];
 
+/** @type {[(string | string[])[], string][]} */
 const ACCEPTANCE_CHECKS = [
   [["title"], "The page has its own title that names its topic and isn't cut off in search results."],
   [["description"], "The page has one meta description of about 70 to 165 characters."],
@@ -124,12 +135,22 @@ const ACCEPTANCE_CHECKS = [
   [["sitemap"], "/sitemap.xml loads and lists the pages you want in search."]
 ];
 
+/** @param {[(string | string[])[], string][]} rules
+ * @param {import("./types").AuditFinding} finding
+ * @param {string} fallback
+ */
 function titleMatch(rules, finding, fallback) {
-  const title = finding.title.toLowerCase();
+  const title = (finding.title || "").toLowerCase();
+  /** @param {string | string[]} word @returns {boolean} */
   const has = (word) => (Array.isArray(word) ? word.every(has) : title.includes(word));
   return rules.find(([words]) => words.some(has))?.[1] ?? fallback;
 }
 
+/** @description One summary row per crawled page: its status, score, counts, content facts and link scores.
+ * @param {import("./types").CrawledPage[]} pages
+ * @param {import("./types").AuditFinding[]} findings
+ * @param {string} startUrl
+ */
 export function buildPageSummaries(pages, findings, startUrl) {
   return pages.map((page) => {
     const pageFindings = findings.filter((finding) => finding.pageUrl === page.url && finding.severity !== "good");
@@ -173,6 +194,11 @@ export function buildPageSummaries(pages, findings, startUrl) {
   });
 }
 
+/** @description The report summary: pages scanned, counts by severity and the score breakdown.
+ * @param {import("./types").AuditFinding[]} findings
+ * @param {import("./types").AuditPage[]} pages
+ * @param {number} maxPages
+ */
 export function summarize(findings, pages, maxPages) {
   return {
     pagesScanned: pages.length,

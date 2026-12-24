@@ -3,11 +3,21 @@ export const SEARCH_CONSOLE_LAG_DAYS = 3;
 export const SEARCH_DATA_KEYWORD_LIMIT = 250;
 export const SEARCH_DATA_PAGE_LIMIT = 200;
 
+/** @typedef {{ keys?: string[]; clicks?: number; impressions?: number; ctr?: number; position?: number }} SearchConsoleRow */
+/** @typedef {{ url: string; clicks: number; impressions: number; position: number; previousClicks: number | null; sessions: number; keyEvents: number; revenue: number }} SearchPage */
+/** @typedef {{ clicks: number; impressions: number; previousClicks: number | null; sessions: number; keyEvents: number; revenue: number }} SearchTotals */
+/** @typedef {{ scope: string; clicks: number; impressions: number; keyEvents: number; revenue: number }} SearchValue */
+/** @typedef {{ property?: string; displayName?: string; provider?: string; label?: string; hosts?: string[] }} AnalyticsProperty */
+/** @typedef {{ startDate: string; endDate: string }} DateRange */
+/** @typedef {{ status: string; windowDays?: number; range?: DateRange | null; sources?: { analytics?: { label?: string; keyEvents?: boolean } | null }; totals: SearchTotals; pages: SearchPage[] }} SearchPerformance */
+/** @typedef {{ pageUrl?: string; severity?: string; affectedPages?: (string | { url?: string; pageUrl?: string })[]; [field: string]: unknown }} RepairItem */
+
 const DAY_MS = 86_400_000;
 const SEVERITY_ORDER = ["critical", "warning", "notice"];
 
 export const DOMAIN_PATTERN = /^[a-z0-9.-]+\.(?:[a-z]{2,}|xn--[a-z0-9-]{2,})$/;
 
+/** @param {string} value */
 function asciiHost(value) {
   if (!/[^\x00-\x7f]/.test(value)) return value;
   try {
@@ -44,6 +54,7 @@ export function platformProperty(siteUrl) {
   return { platform: PLATFORMS.find(({ pattern }) => pattern.test(handle))?.name || "", handle };
 }
 
+/** @description A host name lowercased, without www. or a trailing dot, with any Unicode spelled as Punycode. @param {unknown} value */
 export function hostKey(value) {
   return asciiHost(
     String(value || "")
@@ -54,6 +65,7 @@ export function hostKey(value) {
     .replace(/^www\./, "");
 }
 
+/** @param {unknown} value */
 function hostOf(value) {
   try {
     return new URL(String(value || "")).hostname;
@@ -62,6 +74,7 @@ function hostOf(value) {
   }
 }
 
+/** @description The host key and path of a web address, for matching the same page across data sources; empty for anything but http or https. @param {unknown} url */
 export function pageKey(url) {
   try {
     const parsed = new URL(String(url || ""));
@@ -73,6 +86,9 @@ export function pageKey(url) {
   }
 }
 
+/** @param {number | string | Date} now
+ * @param {number} offsetDays
+ */
 function dayString(now, offsetDays) {
   const date = new Date(new Date(now).getTime() - offsetDays * DAY_MS);
   return date.toISOString().slice(0, 10);
@@ -89,6 +105,7 @@ export function searchDataDateRanges(
   };
 }
 
+/** @description The Search Console property that best covers a host: a domain property first, then the root URL property, preferring https. @param {{ siteUrl?: string; permissionLevel?: string }[]} [sites] @param {string} [host] */
 export function pickSearchConsoleSite(sites = [], host = "") {
   const wanted = hostKey(host);
   const exact = String(host || "")
@@ -120,6 +137,7 @@ export function pickSearchConsoleSite(sites = [], host = "") {
   return best.siteUrl;
 }
 
+/** @description The first analytics property that lists the host as one of its own, or null. @param {AnalyticsProperty[]} [properties] @param {string} [host] */
 export function pickAnalyticsProperty(properties = [], host = "") {
   const wanted = hostKey(host);
   if (!wanted) return null;
@@ -130,11 +148,13 @@ export function pickAnalyticsProperty(properties = [], host = "") {
   return null;
 }
 
+/** @param {unknown} value */
 function metric(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : 0;
 }
 
+/** @description Search Console query and page rows for one host, with the previous period alongside, most clicked first. @param {SearchConsoleRow[] | null} [current] @param {SearchConsoleRow[] | null} [previous] @param {string} [host] @param {number} [limit] */
 export function keywordRowsFromSearchConsole(
   current = [],
   previous = [],
@@ -142,6 +162,7 @@ export function keywordRowsFromSearchConsole(
   limit = SEARCH_DATA_KEYWORD_LIMIT
 ) {
   const wanted = hostKey(host);
+  /** @param {SearchConsoleRow} row */
   const keyOf = (row) => `${String(row?.keys?.[0] || "").toLowerCase()}|${pageKey(row?.keys?.[1])}`;
   const known = previous != null;
   const before = new Map();
@@ -168,6 +189,7 @@ export function keywordRowsFromSearchConsole(
   return rows.sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions).slice(0, Math.max(0, limit));
 }
 
+/** @param {AnalyticsProperty} property */
 function analyticsSourceOf(property) {
   const provider = property.provider || "ga4";
   return {
@@ -179,9 +201,12 @@ function analyticsSourceOf(property) {
   };
 }
 
+/** @description Joins Search Console pages and analytics pages for one host into per-page and total search performance. @param {{ host?: string; gscPages?: SearchConsoleRow[]; gscPagesPrevious?: SearchConsoleRow[]; ga4Pages?: { path?: string; sessions?: number; keyEvents?: number; revenue?: number }[]; comparison?: boolean; limit?: number; ranges?: { current?: DateRange; previous?: DateRange }; searchConsoleSite?: string; analyticsProperty?: AnalyticsProperty; analyticsDaily?: unknown[]; currencyCode?: string }} input */
 export function buildSearchPerformance(input) {
   const wanted = hostKey(input.host);
+  /** @type {Map<string, SearchPage & { previousClicks: number }>} */
   const pages = new Map();
+  /** @param {string} key @param {string} url */
   const entry = (key, url) => {
     let page = pages.get(key);
     if (!page) {
@@ -233,7 +258,6 @@ export function buildSearchPerformance(input) {
     totals.revenue += revenue;
   }
   const compared = input.comparison !== false;
-  if (!compared) totals.previousClicks = null;
   const ranked = [...pages.values()]
     .map((page) => ({
       ...page,
@@ -256,11 +280,16 @@ export function buildSearchPerformance(input) {
       ? { analyticsDaily: input.analyticsDaily.slice(-62) }
       : {}),
     currencyCode: input.currencyCode || "",
-    totals: { ...totals, revenue: Math.round(totals.revenue * 100) / 100 },
+    totals: {
+      ...totals,
+      previousClicks: compared ? totals.previousClicks : null,
+      revenue: Math.round(totals.revenue * 100) / 100
+    },
     pages: ranked
   };
 }
 
+/** @param {Partial<SearchValue & SearchPage>} a @param {Partial<SearchValue & SearchPage>} b */
 const compareValue = (a, b) =>
   (b.keyEvents || 0) - (a.keyEvents || 0) ||
   (b.revenue || 0) - (a.revenue || 0) ||
@@ -268,11 +297,13 @@ const compareValue = (a, b) =>
   (b.impressions || 0) - (a.impressions || 0) ||
   (b.sessions || 0) - (a.sessions || 0);
 
+/** @param {unknown} severity */
 function severityRank(severity) {
   const index = SEVERITY_ORDER.indexOf(String(severity || ""));
   return index === -1 ? SEVERITY_ORDER.length : index;
 }
 
+/** @description The clicks, impressions, key events and revenue on the pages a repair touches, or the site totals for a site-wide repair. @param {RepairItem | null | undefined} item @param {Map<string, SearchPage>} index @param {SearchTotals} totals @returns {SearchValue} */
 export function repairItemSearchValue(item, index, totals) {
   const urls = [
     item?.pageUrl,
@@ -305,6 +336,7 @@ export function repairItemSearchValue(item, index, totals) {
   return value;
 }
 
+/** @description Orders the repair plan by severity, then by the search value of the pages each step touches. @template {RepairItem} T @param {T[]} [plan] @param {SearchPerformance | null | undefined} [performance] */
 export function rankRepairPlanBySearchValue(plan = [], performance) {
   if (!Array.isArray(plan) || performance?.status !== "ready") return plan;
   const index = new Map((performance.pages || []).map((page) => [pageKey(page.url), page]));
@@ -319,6 +351,7 @@ export function rankRepairPlanBySearchValue(plan = [], performance) {
     .map(({ item, value }, position) => ({ ...item, priority: position + 1, searchValue: value }));
 }
 
+/** @description The Search Console and analytics lines of the repair brief. @param {SearchPerformance | null | undefined} performance @returns {string[]} */
 export function searchPerformanceBriefLines(performance) {
   if (performance?.status !== "ready") return [];
   const totals = performance.totals;

@@ -10,8 +10,14 @@ export interface HreflangTag {
   hreflang?: string;
 }
 
+/** @description A script or stylesheet as a page lists it: an element record, or a bare address. */
+export type PageAsset = string | { src?: string; href?: string };
+
 export interface PageView {
   canonical?: string;
+  generator?: string;
+  scripts?: PageAsset[];
+  stylesheets?: PageAsset[];
   openGraph?: { url?: string; title?: string; siteName?: string; description?: string };
   title?: string;
   description?: string;
@@ -47,6 +53,11 @@ export interface PageOverlay {
 export interface RenderedPageFacts extends PageView {
   finalUrl?: string;
   loadDurationMs?: number;
+  loadSettled?: boolean;
+  schemaTypes?: string[];
+  internalLinks?: { href: string }[];
+  images?: { src?: string }[];
+  videoEmbeds?: string[];
   domHygiene?: { overlays?: PageOverlay[] };
 }
 
@@ -96,8 +107,56 @@ export interface AuditPage {
   rawUnavailable?: boolean;
   transferSize?: number;
   headers?: Record<string, string>;
-  indexability?: { indexable?: boolean };
+  indexability?: { indexable?: boolean; reasons: { label: string }[] };
+  linkChecks?: ResourceCheck[];
+  imageChecks?: ResourceCheck[];
+  responseTimeMs?: number;
+  linkScore?: number;
+  inlinks?: number;
+  contentInlinks?: number;
   static?: StaticPageFacts;
   rendered?: RenderedPageFacts;
-  resourceWaterfall?: { summary?: WaterfallSummary };
+  resourceWaterfall?: {
+    summary?: WaterfallSummary;
+    resources?: { url?: string }[];
+    renderBlockingCandidates?: { url?: string }[];
+  };
 }
+
+/** @description Why a finding is out of the site owner's hands on a hosted platform. */
+export interface PlatformLimit {
+  platform: string;
+  reason: string;
+}
+
+/** @description A hosted site builder the audit recognised from page signals. */
+export interface HostedPlatform {
+  id: string;
+  name: string;
+}
+
+/** @description One audit finding. Rules add their own extra fields, so the known ones are listed and the rest are open. */
+export interface AuditFinding {
+  id?: string;
+  type?: string;
+  title?: string;
+  severity?: string;
+  pageUrl?: string;
+  confidence?: string;
+  fix?: string;
+  platformLimit?: PlatformLimit | null;
+  [field: string]: unknown;
+}
+
+/** @description One step of the repair plan, in priority order. */
+export interface RepairPlanItem {
+  title?: string;
+  pageUrl?: string | null;
+  priority?: number;
+  platformLimit?: PlatformLimit | null;
+  [field: string]: unknown;
+}
+
+/** @description A page the crawl finished: fetched raw and rendered, with its links and images checked. */
+export type CrawledPage = AuditPage &
+  Required<Pick<AuditPage, "url" | "static" | "rendered" | "linkChecks" | "imageChecks">>;

@@ -16,6 +16,7 @@ const SHOPIFY_PLATFORM_FILE =
   /^https?:\/\/(?:[^/]+\.)?(?:shop\.app|shopifycloud\.com)\/|cdn\.shopify\.com\/shopifycloud\/|\/cdn\/shopifycloud\//i;
 const SHOPIFY_NESTED_PRODUCT = /\/collections\/[^/?#]+\/products\/[^/?#]+/i;
 
+/** @param {import("./audit/types").AuditPage} [page] */
 const pageSignals = (page = {}) => {
   const rendered = page.rendered || {};
   const raw = page.static || {};
@@ -23,14 +24,22 @@ const pageSignals = (page = {}) => {
   return [
     rendered.generator,
     raw.generator,
-    ...[...(rendered.scripts || []), ...(raw.scripts || [])].map((script) => script?.src || script),
-    ...[...(rendered.stylesheets || []), ...(raw.stylesheets || [])].map((sheet) => sheet?.href || sheet),
+    ...[...(rendered.scripts || []), ...(raw.scripts || [])].map((script) =>
+      typeof script === "string" ? script : script?.src
+    ),
+    ...[...(rendered.stylesheets || []), ...(raw.stylesheets || [])].map((sheet) =>
+      typeof sheet === "string" ? sheet : sheet?.href
+    ),
     ...resources.map((resource) => resource?.url)
   ]
     .filter((value) => typeof value === "string" && value)
     .join("\n");
 };
 
+/** @description Names the hosted site builder the first pages were built with, from their scripts, styles and generator tags.
+ * @param {import("./audit/types").AuditPage[]} [pages]
+ * @returns {import("./audit/types").HostedPlatform | null}
+ */
 export function detectHostedPlatform(pages = []) {
   const signals = (Array.isArray(pages) ? pages : []).slice(0, 10).map(pageSignals).join("\n");
   if (!signals) return null;
@@ -38,6 +47,7 @@ export function detectHostedPlatform(pages = []) {
   return match ? { id: match.id, name: match.name } : null;
 }
 
+/** @param {unknown} value */
 const hostOf = (value) => {
   try {
     return new URL(String(value)).hostname;
@@ -46,20 +56,28 @@ const hostOf = (value) => {
   }
 };
 
+/** @param {import("./audit/types").AuditPage[]} pages
+ * @param {import("./audit/types").AuditFinding} finding
+ */
 const pageFor = (pages, finding) =>
   pages.find((page) => page.url === finding.pageUrl || page.rendered?.finalUrl === finding.pageUrl) || null;
 
+/** @param {{ url?: string }[]} resources
+ * @param {(url: string) => boolean} test
+ */
 const allFrom = (resources, test) => resources.length > 0 && resources.every((resource) => test(resource?.url || ""));
 
+/** @type {Record<string, string>} */
 const HEADER_REASON = {
   shopify: "Shopify sets the HTTP headers for every store, and the Shopify admin has no setting to add your own.",
   wix: "Wix sets the HTTP headers for every site, and the Wix editor has no setting to add your own."
 };
 
+/** @type {{ platforms: string[]; test: (finding: import("./audit/types").AuditFinding, pages: import("./audit/types").AuditPage[]) => boolean; reason: (platform: string, name: string) => string }[]} */
 const RULES = [
   {
     platforms: ["shopify", "wix"],
-    test: (finding) => ["Basic security headers missing", "No Content-Security-Policy"].includes(finding.title),
+    test: (finding) => ["Basic security headers missing", "No Content-Security-Policy"].includes(finding.title || ""),
     reason: (platform) => HEADER_REASON[platform]
   },
   {
@@ -81,7 +99,7 @@ const RULES = [
     platforms: ["shopify", "wix"],
     test: (finding) =>
       ["Text files are sent without compression", "Site is served over HTTP/1.1", "Old TLS version in use"].includes(
-        finding.title
+        finding.title || ""
       ),
     reason: (_, name) =>
       `${name} runs the servers for your site, so compression, HTTP and TLS settings are set by ${name}.`
@@ -124,14 +142,26 @@ const RULES = [
   }
 ];
 
+/** @description Explains why a finding is out of the owner's hands on this hosted platform, or returns null when they can fix it.
+ * @param {import("./audit/types").AuditFinding | null | undefined} finding
+ * @param {import("./audit/types").HostedPlatform | null | undefined} platform
+ * @param {import("./audit/types").AuditPage[]} [pages]
+ * @returns {import("./audit/types").PlatformLimit | null}
+ */
 export function platformLimitFor(finding, platform, pages = []) {
   if (!finding || finding.severity === "good" || !platform?.id) return null;
   const rule = RULES.find((item) => item.platforms.includes(platform.id) && item.test(finding, pages));
   return rule ? { platform: platform.name, reason: rule.reason(platform.id, platform.name) } : null;
 }
 
+/** @param {import("./audit/types").AuditFinding | import("./audit/types").RepairPlanItem | null | undefined} item */
 const planKey = (item) => `${item?.title || ""}\n${item?.pageUrl || ""}`;
 
+/** @description Marks findings and repair steps the owner cannot change on their hosted platform, and moves those steps to the end of the plan.
+ * @template {{ findings?: import("./audit/types").AuditFinding[]; pages?: import("./audit/types").AuditPage[]; repairPlan?: import("./audit/types").RepairPlanItem[] } | null | undefined} R
+ * @param {R} report
+ * @returns {R}
+ */
 export function labelPlatformLimits(report) {
   if (!report || !Array.isArray(report.findings)) return report;
   const pages = Array.isArray(report.pages) ? report.pages : [];
@@ -157,4 +187,5 @@ export function labelPlatformLimits(report) {
   return { ...report, hostedPlatform: platform, findings, repairPlan };
 }
 
+/** @param {import("./audit/types").RepairPlanItem | null | undefined} item */
 export const ownerCanFix = (item) => !item?.platformLimit;
