@@ -15,8 +15,8 @@ function base64UrlDecode(text = "") {
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
 }
 
-function secretBytes(env) {
-  const raw = String(env.FIX_APPLY_ENCRYPTION_KEY || "").trim();
+function secretBytes(env, name = "FIX_APPLY_ENCRYPTION_KEY") {
+  const raw = String(env[name] || "").trim();
   if (!raw) return null;
   try {
     const bytes = base64UrlDecode(raw);
@@ -30,9 +30,9 @@ export function secretBoxConfigured(env) {
   return Boolean(secretBytes(env));
 }
 
-async function derivedKeys(env) {
-  const bytes = secretBytes(env);
-  if (!bytes) throw new Error("FIX_APPLY_ENCRYPTION_KEY is not set to 32 random bytes (base64).");
+async function derivedKeys(env, name = "FIX_APPLY_ENCRYPTION_KEY") {
+  const bytes = secretBytes(env, name);
+  if (!bytes) throw new Error(`${name} is not set to 32 random bytes (base64).`);
   const cacheKey = base64UrlEncode(bytes);
   if (keyCache.has(cacheKey)) return keyCache.get(cacheKey);
   const base = await crypto.subtle.importKey("raw", bytes, "HKDF", false, ["deriveKey"]);
@@ -69,12 +69,21 @@ export async function sealJson(env, value, associatedData) {
 export async function openJson(env, sealed, associatedData) {
   const [version, iv, ciphertext] = String(sealed || "").split(".");
   if (version !== SEAL_VERSION || !iv || !ciphertext) throw new Error("Stored credentials are unreadable.");
-  const { seal } = await derivedKeys(env);
-  const plaintext = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: base64UrlDecode(iv), additionalData: encoder.encode(String(associatedData)) },
-    seal,
-    base64UrlDecode(ciphertext)
-  );
+  const decrypt = async (name) => {
+    const { seal } = await derivedKeys(env, name);
+    return crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: base64UrlDecode(iv), additionalData: encoder.encode(String(associatedData)) },
+      seal,
+      base64UrlDecode(ciphertext)
+    );
+  };
+  let plaintext;
+  try {
+    plaintext = await decrypt("FIX_APPLY_ENCRYPTION_KEY");
+  } catch (error) {
+    if (!secretBytes(env, "FIX_APPLY_ENCRYPTION_KEY_PREVIOUS")) throw error;
+    plaintext = await decrypt("FIX_APPLY_ENCRYPTION_KEY_PREVIOUS");
+  }
   return JSON.parse(decoder.decode(plaintext));
 }
 

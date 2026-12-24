@@ -173,8 +173,11 @@ deploy needed. Report and app translation and ad copy use
 1. Rotate first, investigate second ("Secrets and settings" says how per
    secret), and revoke the old value at the provider so it stops working.
 2. `SEOFIXKIT_COOKIE_SECRET` leaked: rotate anyway, it signs everyone out.
-   `FIX_APPLY_ENCRYPTION_KEY` or `GOOGLE_TOKEN_KEY` leaked: rotate and ask
-   customers to reconnect.
+   `FIX_APPLY_ENCRYPTION_KEY` or `GOOGLE_TOKEN_KEY` leaked: set the new key and
+   put the old one in `FIX_APPLY_ENCRYPTION_KEY_PREVIOUS` or
+   `GOOGLE_TOKEN_KEY_PREVIOUS` so saved connections keep working; Google tokens
+   are re-sealed on use. Remove the previous key once customers have
+   reconnected, since anyone holding it can still open old copies.
 3. Pushed to the public repo: rotate before rewriting history; the old
    value is already copied. Secret scanning alerts land in the repo's
    Security tab.
@@ -259,42 +262,51 @@ It keeps the 8-day limit, not 36 hours, because it runs weekly.
 
 ## Synthetic checks
 
-`.github/workflows/synthetic.yml` runs `node server/smoke-production.mjs
-synthetic` every 15 minutes (GitHub can delay scheduled runs) and by hand:
+The 15-minute user journeys run inside the Worker, from the first job of the
+`monitoring` cron lane (`runSyntheticProbes` in
+`worker/lib/synthetic-probes.js`, minutes 1, 16, 31 and 46). Each probe calls
+the Worker's own fetch handler in-process (no network hop, no token); the only
+outside call is the Dodo test API. Results go straight into `synthetic_checks`
+through `recordSyntheticChecks`, the same writer `POST /api/ops/report` uses,
+so `sendUrgentOpsAlerts` (audits lane, next tick) alerts after two failures in
+a row. A broken journey therefore alerts within about 30 minutes.
 
-- `cron-freshness`: `GET /api/health/cron` (public, lane names and ages
-  only) must show every lane in `shared/cron-lanes.js` started within 45
-  minutes (15-minute interval plus 30 minutes' grace) and finished a run
-  within 57 minutes (plus the 12-minute budget). This is the dead-man's
-  switch: it runs outside the Worker, so it catches a deploy with no
-  triggers, a crash in `scheduled()`, a Cloudflare cron incident or a stuck
-  lease, none of which the Worker can alert on itself.
-- `public-check`: the free check on the site's own fixture page, sent with
-  `x-ops-token`, which skips the public rate limits for this probe only.
-  Needs `SYNTHETIC_CHECK_TOKEN`. About 100 short browser sessions a day.
-- `mcp`: `initialize` and `tools/list` with `SMOKE_MCP_TOKEN` (a Developer
-  API token of an owner account); without it, the 401 Bearer challenge and
-  the server card's tool list.
-- `sign-in`: a sign-in link to `SYNTHETIC_CANARY_EMAIL`, once an hour (the
-  limit is 3 an hour per address). It does not open the inbox.
-- `dodo-checkout`: a Dodo test-mode checkout session, only when
-  `DODO_SYNTHETIC_TEST_API_KEY` (secret) and `DODO_SYNTHETIC_TEST_PRODUCT_ID`
-  (variable) are set.
-- `live-lag`: merged work that isn't live. It finds the newest GitHub
-  `production` deployment whose latest status is success (the CI deploy job
-  marks it only after the deploy smoke checks pass; a rollback leaves it
-  failed) and compares it with main. It fails when the oldest commit on main
-  that isn't live was merged more than 15 minutes ago
-  (`LIVE_LAG_LIMIT_MINUTES`), so two failures in a row mean merged work has
-  waited about 30 minutes. Uses the workflow's read-only `GITHUB_TOKEN`.
+| Check | Where it runs | Why |
+| --- | --- | --- |
+| `public-check` (free check on `/fixture/rendered-page`) | In-process cron | A Worker route. The probe's request is marked in-isolate (`worker/lib/in-process-probe.js`), which skips the public rate limits with no token. The audit still loads the fixture in a real browser session (about 100 a day). |
+| `mcp` (401 Bearer challenge and server card tools) | In-process cron | Worker routes; the anonymous path needs no token. |
+| `sign-in` (sign-in link to the canary address, hourly at minute 1) | In-process cron, when `SYNTHETIC_CANARY_EMAIL` is set on the Worker | A Worker route that hands the link to the email binding. It proves the email binding accepted the link. It does not open the inbox, so real delivery is not tested. |
+| `dodo-checkout` (Dodo test-mode checkout) | In-process cron, when `DODO_SYNTHETIC_TEST_API_KEY` and `DODO_SYNTHETIC_TEST_PRODUCT_ID` are set on the Worker | Calls the Dodo test API, so nothing depends on the edge. |
+| `site` (`/api/health` answers ok) | Outside (GitHub) | Needs the real edge: DNS, TLS and Cloudflare routing. |
+| `check-page` (`/check` heading) | Outside (GitHub) | Needs the real edge and asset serving through it. |
+| `synthetic-freshness` (`GET /api/health/synthetic`) | Outside (GitHub) | The dead man's switch for the probes above. The Worker can't report a stopped cron, a crash in `scheduled()` or D1 being down. |
+| `cron-freshness` (`GET /api/health/cron`: every lane in `shared/cron-lanes.js` started within 45 minutes and finished a run within 57) | Outside (GitHub) | The dead man's switch for the cron lanes: a deploy with no triggers, a crash in `scheduled()`, a Cloudflare cron incident or a stuck lease, none of which the Worker can alert on itself. |
+| `live-lag` (merged work on main not live within 15 minutes) | Outside (GitHub) | Reads GitHub deployments with the workflow's own `GITHUB_TOKEN`. The Worker doesn't know its commit, and anonymous GitHub API calls from shared Cloudflare IPs get rate-limited. |
+| `health`, `check-page`, `mcp` (deploy mode) | Deploy job | These run once after each deploy, and a failure rolls back. Unchanged. |
 
-Results go to `POST /api/ops/report` with `SYNTHETIC_CHECK_TOKEN` (one value,
-set as a Worker secret and as a GitHub Actions repository secret; the
-endpoint answers 404 without it). The Worker alerts after two failures in a
-row. The GitHub run then re-runs each failed check once, 30 seconds later,
-and fails (GitHub emails the repo owner) when one fails again or the Worker
-refused the results, so a failure is seen even when the Worker can't alert. The weekly
-`d1-export.yml` reports its result to the same endpoint as a heartbeat.
+The probes stay well inside a scheduled invocation's limits. They run one at a
+time, and each gets at most 45 seconds (`PROBE_TIMEOUT_MS`). The run stops
+starting probes after 150 seconds (`PROBES_BUDGET_MS`), inside the lane's
+12-minute budget, and makes at most a few subrequests (the browser session,
+the email, Dodo). A probe that fails or times out is recorded as failed and
+never throws. A probe cut by the budget is not recorded, because missing is
+not a failure. Only a failed D1 write throws, and then the lane's other jobs
+still run and the job's `cron:runSyntheticProbes` heartbeat shows the error.
+The probes skip during maintenance, and `SEOFIXKIT_SYNTHETIC_PROBES=off` turns
+them off.
+
+`.github/workflows/synthetic.yml` is only the outside watchdog. It runs
+`node server/smoke-production.mjs synthetic` on a `*/15` schedule and by hand,
+needs no secrets, and runs the five outside checks above.
+`synthetic-freshness` fails when the Worker's last in-process run is over 45
+minutes old (`SYNTHETIC_STALE_MINUTES`: 15 minutes plus two missed ticks), or
+when there is no run at all. Each check gets one retry 30 seconds later. If
+any check still fails, the run goes red and GitHub emails the repo owner. The
+watchdog writes nothing to the Worker. GitHub runs this schedule late: 34 runs
+from 16 to 23 Dec 2026, every 3 to 7 hours. So a whole-Worker outage or a
+stopped cron is caught within about 7 hours.
+`POST /api/ops/report` with `SYNTHETIC_CHECK_TOKEN` still records results
+from outside, and the weekly `d1-export.yml` reports its heartbeat there.
 
 To prove an alert reaches a person, open the admin page and press "Send test
 alert" (or run the Synthetic checks workflow by hand with "Only send a test
@@ -514,7 +526,7 @@ and otherwise once a year.
 | Large crawls | `SEOFIXKIT_LARGE_CRAWL_WORKER_TOKEN`, `SEOFIXKIT_LARGE_CRAWL_ENABLED`, `SEOFIXKIT_LARGE_CRAWL_WORKERS_ENABLED` | Setting a new value on the Worker and the crawl workers together. |
 | Switches (not secret) | `MAINTENANCE_MODE`, `MAINTENANCE_RETRY_AFTER` (see "Error and maintenance pages"), `SEOFIXKIT_LAUNCH_DATE`, `SEOFIXKIT_LAUNCH_EMAIL`, `SEOFIXKIT_REFERRALS`, `SEOFIXKIT_TEASER_REPORTS`, `SEOFIXKIT_PAGESPEED_DISABLED`, `SEOFIXKIT_EMAIL_FROM`, `SEOFIXKIT_REPLY_TO`, `SEOFIXKIT_APP_ORIGIN`, `SEOFIXKIT_APP_HOSTS`, `SEOFIXKIT_REPORT_DOMAIN_CNAME_TARGET`, `SEOFIXKIT_WHITE_LABEL_SENDER_DOMAINS` (see `docs/white-label-email.md`), `INTERNAL_EMAIL_DOMAINS` | n/a |
 | Backups (GitHub Actions secrets) | `D1_REST_API_TOKEN`, `AGE_RECIPIENT` | Cloudflare API tokens page; age key pair. |
-| Reliability | `SYNTHETIC_CHECK_TOKEN` (Worker secret and GitHub Actions secret, same value), `ALERT_NTFY_URL`, `SLACK_ALERT_WEBHOOK_URL`, `AI_SPEND_DAILY_USD`, `AI_TRANSLATION_DAILY_USD`, `PUBLIC_CHECK_HOURLY_CAP`, `PUBLIC_CHECK_DAILY_CAP`, `FREE_CHECK_BROWSER_DAILY_USD`. GitHub Actions only: secrets `SYNTHETIC_CANARY_EMAIL`, `SMOKE_MCP_TOKEN`, `DODO_SYNTHETIC_TEST_API_KEY`, variable `DODO_SYNTHETIC_TEST_PRODUCT_ID` | Setting a new value in both places. |
+| Reliability | `SYNTHETIC_CHECK_TOKEN` (Worker secret and GitHub Actions secret, same value; only for the D1 backup heartbeat and the manual test alert), `ALERT_NTFY_URL`, `SLACK_ALERT_WEBHOOK_URL`, `AI_SPEND_DAILY_USD`, `AI_TRANSLATION_DAILY_USD`, `PUBLIC_CHECK_HOURLY_CAP`, `PUBLIC_CHECK_DAILY_CAP`, `FREE_CHECK_BROWSER_DAILY_USD`. Optional Worker settings for the in-process probes: `SYNTHETIC_CANARY_EMAIL` (hourly sign-in link), `DODO_SYNTHETIC_TEST_API_KEY` and `DODO_SYNTHETIC_TEST_PRODUCT_ID` (Dodo test checkout), `SEOFIXKIT_SYNTHETIC_PROBES=off` (switch). GitHub Actions only: `SMOKE_MCP_TOKEN` (optional, deploy smoke) | Setting a new value in both places. |
 
 Accounts that hold the business, each with a hardware key or app 2FA and
 recovery codes stored offline: GitHub, Cloudflare, Dodo, Google (Cloud and

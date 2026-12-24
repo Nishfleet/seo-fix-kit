@@ -43,7 +43,7 @@
 }
 
 :root[data-look="new"] .audit-form :is(input, select, textarea)::placeholder {
-  color: var(--ink-3);
+  color: var(--ink-placeholder);
 }
 
 :root[data-look="new"] .audit-form :is(input, select, textarea):focus-visible {

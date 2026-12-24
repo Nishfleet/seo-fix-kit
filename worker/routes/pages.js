@@ -10,7 +10,7 @@ import { dodoAgencyAnnualProductId, dodoMonitoringAnnualProductId } from "../../
 import { articleFor, CHANGELOG, COMPARISONS } from "../../shared/acquisition-pages.js";
 import { GLOSSARY } from "../../shared/glossary.js";
 import { VAT_INVOICE_LINE } from "../../shared/pricing-flags.js";
-import { PAID_AGENCY_LIMITS } from "../../shared/offers.js";
+import { OFFER_KEYS, PAID_AGENCY_LIMITS } from "../../shared/offers.js";
 import { trialTimeline } from "../../shared/trial-timeline.js";
 import {
   AI_ANSWER_PROVIDER_NAMES,
@@ -753,6 +753,8 @@ const PRICING_FEATURES = [
   { label: "Webhooks for every event, for Zapier, n8n or your own code", tableOnly: true, all: true }
 ];
 
+const SUBSCRIPTION_KEYS = [OFFER_KEYS.MONITORING, OFFER_KEYS.AGENCY_WORKSPACE];
+
 function featureValue(feature, planKey, teaser) {
   if (feature.all !== undefined) return feature.all;
   return feature.values?.(teaser)[planKey] || false;
@@ -960,7 +962,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
             </tr>`;
   const rows = newLook ? "" : features.map(row).join("");
   const groupedRows = newLook
-    ? groupedFeatures(features)
+    ? groupedFeatures(features.filter((feature) => plans.some((plan) => featureValue(feature, plan.key, teaser))))
         .map(
           ([title, picked]) => `
             <tbody class="compare-group">
@@ -1027,7 +1029,7 @@ function pricingHtml(origin, pricing = publicPlans(), quotes = [], { newLook = f
       ${fixPack && plans.some((plan) => plan.key === "proof_monitoring") ? `<p class="plan-note plan-chooser">Fixing one site once? A Fix Pack unlocks that report for good, with no subscription. Auditing again after every change? Pro unlocks every report you run.</p>` : ""}
       <p class="plan-note">${region ? `Prices adjusted for ${escapeHtml(region.name)}, for billing addresses there. ` : "Prices are in US dollars. "}Checkout shows the final price in your currency, with any local tax, before you pay.</p>
       <p class="plan-note">${SUPPORT_REPLY_PROMISE.general}</p>
-      <p class="plan-note">Your first plan payment is refundable in full within 14 days. Cancel any time under Billing.</p>
+      ${!newLook || plans.some((plan) => SUBSCRIPTION_KEYS.includes(plan.key)) ? `<p class="plan-note">Your first plan payment is refundable in full within 14 days. Cancel any time under Billing.</p>` : ""}
       ${packaging.dataCredits ? `<p class="plan-note">Need more rank checks, AI answers, research, competitor ads or AI drafts this month? Top up paid data from Billing. It’s a one-time payment, not a subscription.</p>` : ""}
       ${packaging.nonprofit ? `<p class="plan-note">Students, schools and nonprofits can ask for a discount on Pro. Sign in and ask under Billing.</p>` : ""}
       <section class="band">
@@ -2179,7 +2181,7 @@ const SUPPORT_CLOSER = `<section class="site-cta support-closer" data-theme="dar
 
 const supportHtml = (origin, env = {}, { newLook = false } = {}) =>
   policyPageHtml({
-    preview: newLook ? { eyebrow: "Support", top: SUPPORT_TOP, legal: false, chatPhone: true } : null,
+    preview: newLook ? { eyebrow: "Support", top: SUPPORT_TOP, legal: false } : null,
     origin,
     title: "Support: help with audits, billing and fixes",
     path: "/support",
@@ -2619,7 +2621,7 @@ ${pageSocialHead({ origin, title: brandedTitle(title), description: fitDescripti
       @media (max-width: 760px) { main { padding-top: 32px; } }
     </style>
   </head>
-  <body${preview?.chatPhone ? ' data-chat-phone=""' : ""}>
+  <body>
     ${siteHeader(origin)}
     ${
       preview

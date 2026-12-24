@@ -917,6 +917,21 @@ class SeoFixKit:
         params = params or {}
         return self.request("DELETE", f"/v1/webhooks/{_need(params, 'webhook_id')}", body=None, query=None)
 
+    def list_webhook_deliveries(self, params=None):
+        """List a webhook's deliveries. GET /v1/webhooks/{webhook_id}/deliveries"""
+        params = params or {}
+        return self.request("GET", f"/v1/webhooks/{_need(params, 'webhook_id')}/deliveries", body=None, query=_pick(params, ['limit','before','status']))
+
+    def redeliver_webhook_event(self, params=None):
+        """Send a delivery again. POST /v1/webhooks/{webhook_id}/deliveries/{delivery_id}/redeliver"""
+        params = params or {}
+        return self.request("POST", f"/v1/webhooks/{_need(params, 'webhook_id')}/deliveries/{_need(params, 'delivery_id')}/redeliver", body=None, query=None)
+
+    def send_webhook_test_event(self, params=None):
+        """Send a test event. POST /v1/webhooks/{webhook_id}/test"""
+        params = params or {}
+        return self.request("POST", f"/v1/webhooks/{_need(params, 'webhook_id')}/test", body=None, query=None)
+
     def list_large_crawls(self):
         """List large crawls. GET /v1/large-crawls"""
         return self.request("GET", f"/v1/large-crawls", body=None, query=None)

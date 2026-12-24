@@ -352,9 +352,11 @@
   }
 }
 
-/* Phones: the chat pill would sit over the page's text and buttons; support stays one tap away in the footer. */
-@media (max-width: 720px) {
-  :root[data-look="new"] body:has(.site-header):not([data-chat-phone]) #sfk-chat .sfk-chat-toggle {
+/* Public pages show the chat launcher only where it fits in the margin beside the content: from 1260px, where the
+   40px round icon clears the 1180px column. Narrower, on tablets and phones alike, it would cover text, tables and
+   buttons, so it stays hidden and the footer's Support link, on every page, is the way to reach a person. */
+@media (max-width: 1259px) {
+  :root[data-look="new"] body:has(.site-header) #sfk-chat .sfk-chat-toggle {
     display: none;
   }
 }
@@ -2376,6 +2378,11 @@
   :root[data-look="new"].js .site-nav .nav-cta {
     display: flex;
   }
+
+  /* The open menu ends on the same action, so the header button steps aside and it shows once. */
+  :root[data-look="new"].js .site-header:has(.site-nav[data-open] .nav-cta) .header-cta {
+    visibility: hidden;
+  }
 }
 
 /* Tool forms sit in a half-width panel: one field per row, so long options and URLs are never cut. */
@@ -3485,5 +3492,38 @@
   :root[data-look="new"] body:has(.site-header) main .side-nav li a {
     align-items: center;
     display: flex;
+  }
+}
+
+/* Touch: list rows and links that stand on their own get a hit area of at least 40px. Rows grow to 40px; a link in
+   a line of text keeps the line and only pads its hit area, so nothing around it moves. */
+@media (pointer: coarse) {
+  :root[data-look="new"] body:has(.site-header) main :is(.help-cards, .issue-cards) > li > a {
+    align-items: center;
+    display: flex;
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main :is(.check-list, .myth-checks, .myth-sources) li > a,
+  :root[data-look="new"] body:has(.site-header) main .roadmap-item > a {
+    align-items: center;
+    display: inline-flex;
+    min-height: 40px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main p > a:only-child:not(.btn, .link-arrow),
+  :root[data-look="new"] body:has(.site-header) main .checklist-item a {
+    padding-block: 12px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .checklist-item {
+    margin-inline-start: -9px;
+    padding-inline-start: 9px;
+  }
+
+  :root[data-look="new"] body:has(.site-header) main .checklist-item input {
+    height: 22px;
+    margin-top: 1px;
+    width: 22px;
   }
 }

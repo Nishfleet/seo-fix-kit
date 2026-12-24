@@ -881,7 +881,16 @@ test.describe("new public look", () => {
     await page.goto("/pricing?look=new");
     expect(await page.locator(".plan h2").allTextContents()).toEqual(plans);
     expect(await page.locator(".plan-price").allTextContents()).toEqual(prices);
-    await expect(page.locator(".compare tbody tr:has(td)")).toHaveCount(rows);
+    const shown = await page.locator(".compare tbody tr:has(td)").count();
+    expect(shown).toBeGreaterThan(0);
+    expect(shown).toBeLessThanOrEqual(rows);
+    expect(
+      await page
+        .locator(".compare tbody tr:has(td)")
+        .evaluateAll(
+          (trs) => trs.filter((tr) => [...tr.cells].slice(1).every((cell) => cell.querySelector(".dash"))).length
+        )
+    ).toBe(0);
     await expect(page.locator(".plan .btn").first()).toBeVisible();
     await expect(page.locator(".compare-group").first()).toContainText("Audits and reports");
     const picker = page.getByRole("group", { name: "Show one plan" });
@@ -1399,6 +1408,7 @@ test.describe("new public look", () => {
         await route.fulfill({ status: 400, json: { error: "Enter a full URL, like https://example.com/page." } });
       });
       await page.goto("/tools/redirect-checker?look=new");
+      await page.getByLabel("Page URL").fill("https://shop.example/old");
       const button = page.locator("[data-tool-run]");
       await button.click();
       await expect(button).toHaveText("Checking…");
@@ -1412,7 +1422,7 @@ test.describe("new public look", () => {
           .first()
           .evaluate((node) => getComputedStyle(node).color)
       );
-      await expect(page.locator(".tool-status")).toHaveText("Ready to check");
+      await expect(page.locator(".tool-status")).toHaveText("Couldn’t check that address");
       await expect(page.locator(".tool-notes .note-error")).toHaveCount(0);
     });
   });
@@ -1663,8 +1673,9 @@ test.describe("new public look", () => {
       })
     );
     await page.goto("/tools/redirect-checker?look=new");
+    await page.getByLabel("Page URL").fill("https://shop.example/");
     await page.locator("[data-tool-run]").click();
-    await expect(page.locator(".tool-status")).not.toHaveText("Ready to check");
+    await expect(page.locator(".tool-status")).toHaveText("Checked");
     await expect(page.locator("[data-tool-run]")).toBeFocused();
   });
 
@@ -2115,16 +2126,17 @@ test.describe("new public look", () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
-  test("on phones the chat shows where pages point to it, and stays out of the way elsewhere", async ({
+  test("on phones the chat launcher stays off every public page, and the footer offers support", async ({
     page,
     isMobile
   }) => {
     test.skip(!isMobile, "phones");
-    await page.goto("/support?look=new");
-    await expect(page.locator("#sfk-chat .sfk-chat-toggle")).toBeVisible();
-    await page.goto("/pricing?look=new");
-    await page.waitForFunction(() => document.querySelector("#sfk-chat"));
-    await expect(page.locator("#sfk-chat .sfk-chat-toggle")).toBeHidden();
+    for (const path of ["/support", "/docs", "/roadmap", "/pricing"]) {
+      await page.goto(`${path}?look=new`);
+      await page.waitForFunction(() => document.querySelector("#sfk-chat"));
+      await expect(page.locator("#sfk-chat .sfk-chat-toggle"), path).toBeHidden();
+      await expect(page.locator(".site-foot a[href$='/support']"), path).toHaveCount(1);
+    }
   });
 
   test("related article links are a full tap target on phones", async ({ page }) => {
@@ -2285,7 +2297,8 @@ test.describe("new public look", () => {
   test("the chat panel's close button is a full tap target and its fields don't zoom phones", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/support?look=new");
-    await page.locator("#sfk-chat .sfk-chat-toggle").click();
+    await page.waitForFunction(() => document.querySelector("#sfk-chat"));
+    await page.locator("#sfk-chat .sfk-chat-toggle").dispatchEvent("click");
     const close = page.locator("#sfk-chat .sfk-chat-close");
     await expect(close).toBeVisible();
     const box = await close.boundingBox();

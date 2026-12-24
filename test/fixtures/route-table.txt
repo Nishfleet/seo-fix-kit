@@ -85,6 +85,7 @@ GET /about <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /about
 GET /accessibility <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /accessibility
 GET /account <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /account
 GET /account/email-change <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /account/email-change
+GET /account/email-change/cancel <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /account/email-change/cancel
 GET /admin/data-requests <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/data-requests
 GET /admin/discount-requests <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/discount-requests
 GET /admin/email-health <- /* > /* > /* > /* > /* > /* > /* > /* > /* > GET /admin/email-health
@@ -644,6 +645,7 @@ POST /.well-known/agent-card.json <- /* > /* > /* > /* > /* > /* > /* > /* > /* 
 POST /.well-known/agent.json <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /.well-known/agent.json
 POST /a2a <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /a2a
 POST /account/email-change <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /account/email-change
+POST /account/email-change/cancel <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /account/email-change/cancel
 POST /admin/account-deletions <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/account-deletions
 POST /admin/ai-visibility/compare-models <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/ai-visibility/compare-models
 POST /admin/beta-session <- /* > /* > /* > /* > /* > /* > /* > /* > /* > POST /admin/beta-session

@@ -5,8 +5,17 @@ const warn = (text) => ({ level: "warn", text });
 const error = (text) => ({ level: "error", text });
 const info = (text) => ({ level: "info", text });
 const didNotRun = (text) => ({ level: "fail", text });
-const result = ({ notes = [], preview = null, code = "", filename = "", language = "text", checked = true }) => ({
+const result = ({
+  notes = [],
+  preview = null,
+  code = "",
+  filename = "",
+  language = "text",
+  checked = true,
+  unreached = false
+}) => ({
   checked,
+  unreached,
   code,
   language,
   filename,
@@ -26,7 +35,8 @@ const failed = (data) =>
           ? didNotRun(data.error)
           : info("See the note under the address.")
     ],
-    checked: false
+    checked: false,
+    unreached: !data.botWall && !data.server
   });
 
 const header = (data, name) => data.headers?.[name] ?? "";

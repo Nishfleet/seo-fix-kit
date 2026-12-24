@@ -107,6 +107,16 @@ export function GitHubPullRequest({ reportId }) {
         </button>
       )}
       {error && <StatusMessage tone="error">{error.message}</StatusMessage>}
+      {disconnect.isSuccess && (
+        <StatusMessage tone="info">
+          SEO Fix Kit no longer opens pull requests on your repositories. The SEO Fix Kit GitHub App is still installed
+          on your account or organization. To remove it, open{" "}
+          <a href="https://github.com/settings/installations" target="_blank" rel="noopener">
+            GitHub’s installed apps
+          </a>
+          .
+        </StatusMessage>
+      )}
       {opened && (
         <StatusMessage>
           Pull request #{opened.number} is open on {opened.repo}.{" "}

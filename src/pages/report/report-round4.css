@@ -109,17 +109,56 @@
 }
 
 :root[data-look="new"] .problem-panel .code-block pre {
-  background:
-    linear-gradient(to right, var(--bg-raised) 50%, transparent) left center / 32px 100% no-repeat local,
-    linear-gradient(to left, var(--bg-raised) 50%, transparent) right center / 32px 100% no-repeat local,
-    linear-gradient(to right, color-mix(in srgb, var(--ink) 30%, transparent), transparent) left center / 14px 100%
-      no-repeat scroll,
-    linear-gradient(to left, color-mix(in srgb, var(--ink) 30%, transparent), transparent) right center / 14px 100%
-      no-repeat scroll;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--code-fade-start),
+    #000 calc(100% - var(--code-fade-end)),
+    transparent
+  );
   overflow-wrap: normal;
   overflow-x: auto;
   white-space: pre;
   word-break: normal;
+}
+
+@property --code-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --code-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 40px;
+}
+
+@keyframes code-fade-edges {
+  from {
+    --code-fade-start: 0px;
+    --code-fade-end: 40px;
+  }
+
+  8% {
+    --code-fade-start: 40px;
+  }
+
+  92% {
+    --code-fade-end: 40px;
+  }
+
+  to {
+    --code-fade-start: 40px;
+    --code-fade-end: 0px;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  :root[data-look="new"] .problem-panel .code-block pre {
+    animation: code-fade-edges linear both;
+    animation-timeline: scroll(self inline);
+  }
 }
 
 /* Fixed tab: the empty state starts at the left edge like every other empty state. */
@@ -148,11 +187,6 @@
   text-overflow: ellipsis;
   vertical-align: bottom;
   white-space: nowrap;
-}
-
-/* "Where the problems are" keeps its own height, so it never shows a block of empty card beside the score card. */
-:root[data-look="new"] .report-layout .nl-side > .nl-card-fill:has(.rnl-areas) {
-  flex: 0 0 auto;
 }
 
 /* A filter chip that holds a value (Sort is always set) has a solid edge; only an unset chip stays dashed. */
@@ -287,12 +321,6 @@
   text-decoration: underline;
 }
 
-@media (max-width: 720px) {
-  :root[data-look="new"] .problem-panel .code-block pre {
-    background: none;
-  }
-}
-
 :root[data-look="new"] .report-layout select:not([multiple]):not([size]) {
   appearance: none;
   background-color: var(--surface-field);
@@ -315,6 +343,7 @@
   border: 0;
   border-radius: 0;
   box-shadow: none;
+  max-width: 40rem;
   padding: 0;
 }
 
@@ -329,13 +358,20 @@
   text-decoration: underline;
 }
 
+/* One primary per view: the header's download is the report's primary, so the paid panels above the tabs (the same
+   download again, the CMS connections, the assistant's Ask) and the Repair board's row actions are secondary, and a
+   view with its own primary (Share) turns the header's button secondary too. */
 :root[data-look="new"]
   .app-shell
   .report-layout:has(:is(#report-tab-share[aria-selected="true"], #report-view-share))
   .report-header-actions
-  .app-button {
+  .app-button,
+:root[data-look="new"] .app-shell .report-layout:has(.report-header-actions a.app-button) .fix-kit-download .app-button,
+:root[data-look="new"] .app-shell .report-layout :is(.assistant-panel, .cms-fix-panel) .app-button,
+:root[data-look="new"] .app-shell .report-layout #report-panel-repair .action-link.paid-action {
   background: var(--surface-card);
   border: 1px solid var(--line-1);
+  box-shadow: none;
   color: var(--ink);
 }
 
@@ -343,11 +379,18 @@
   .app-shell
   .report-layout:has(:is(#report-tab-share[aria-selected="true"], #report-view-share))
   .report-header-actions
-  .app-button:hover:not(:disabled) {
+  .app-button:hover:not(:disabled),
+:root[data-look="new"]
+  .app-shell
+  .report-layout:has(.report-header-actions a.app-button)
+  .fix-kit-download
+  .app-button:hover:not(:disabled),
+:root[data-look="new"] .app-shell .report-layout :is(.assistant-panel, .cms-fix-panel) .app-button:hover:not(:disabled),
+:root[data-look="new"] .app-shell .report-layout #report-panel-repair .action-link.paid-action:hover:not(:disabled) {
   background: var(--surface-well);
 }
 
 :root[data-look="new"] .report-layout :is(input, textarea)::placeholder {
-  color: var(--ink-3);
+  color: var(--ink-placeholder);
   opacity: 1;
 }

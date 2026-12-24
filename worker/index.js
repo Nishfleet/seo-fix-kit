@@ -9,7 +9,6 @@ import {
   CANONICAL_HOST,
   CANONICAL_ORIGIN,
   executionContext,
-  htmlPage,
   lazy,
   LLMS_LINK,
   originOf,
@@ -31,13 +30,13 @@ import { liveCmsNames, withLiveCmsClaims } from "./lib/integration-ready.js";
 import { reportDomainsOn, withLiveReportDomainClaims } from "./lib/report-domain-claims.js";
 import { shellWithSummary, STREAMED_PAGES, wantsInlineSummary, withPendingConnect } from "./lib/beta-shell.js";
 import { isSafeUuid } from "./lib/text.js";
-import { apiRateLimits, rateLimitHeaders } from "./lib/api-key-caps.js";
+import { apiRateLimits, rateLimitHeaders, refundApiKeyUnit, unitRefundedFor } from "./lib/api-key-caps.js";
 import { betaAccessStatus, createAdminSession, revokeAdminSession } from "./lib/auth.js";
 import { hasFullReportAccess, planRequiredResponse, teaserReportsOn } from "./lib/plan-access.js";
 import { dodoCountryFromRequest } from "../shared/dodo.js";
 import { listedPlanPrice, loadPublicPlans } from "./lib/plan-pricing.js";
 import { ownRobotsTxt } from "../shared/ai-access-policy.js";
-import { hasLookSwitch, lookCookieHeader, previewLook, withServerLook } from "./lib/new-look.js";
+import { hasLookSwitch, lookCookieHeader, previewLook, withNewHomeBoot, withServerLook } from "./lib/new-look.js";
 import { OFFER_KEYS } from "../shared/offers.js";
 import { approvedQuotes } from "./lib/customer-quotes.js";
 import { LOCALES, LOCALIZED_PATHS, localizedPath, parseLocalizedPath } from "../shared/localized-pages.js";
@@ -66,7 +65,7 @@ import { checkHtml, runPublicCheck } from "./routes/public-check.js";
 import { registerSelfFetch } from "./lib/self-fetch.js";
 import { toolPageHtml, toolsIndexHtml } from "./routes/tools.js";
 import * as status from "./routes/status.js";
-import { getCronHealth, recordOpsReport } from "./lib/reliability.js";
+import { getCronHealth, getSyntheticHealth, recordOpsReport } from "./lib/reliability.js";
 import { FREE_TOOLS } from "../shared/free-tools/catalog.js";
 import * as access from "./routes/access.js";
 import { pingIndexingApi } from "./lib/verticals.js";
@@ -933,6 +932,17 @@ const repairAgent = {
   updateRepairAction: lazy(load_repair_agent, "updateRepairAction")
 };
 const load_developer_api = () => import("./routes/developer-api.js");
+const load_webhook_deliveries = () => import("./routes/webhook-deliveries.js");
+const webhookDeliveries = Object.fromEntries(
+  [
+    "appListWebhookDeliveries",
+    "apiListWebhookDeliveries",
+    "appRedeliverWebhookEvent",
+    "apiRedeliverWebhookEvent",
+    "appSendWebhookTestEvent",
+    "apiSendWebhookTestEvent"
+  ].map((name) => [name, lazy(load_webhook_deliveries, name)])
+);
 const developerApi = {
   getDeveloperApiSummary: lazy(load_developer_api, "getDeveloperApiSummary"),
   createDeveloperApiToken: lazy(load_developer_api, "createDeveloperApiToken"),
@@ -1118,9 +1128,11 @@ app.use("*", async (c, next) => {
   if (c.req.method !== "GET" || !c.res || !(c.res.headers.get("content-type") || "").startsWith("text/html")) return;
   const text = c.res.body ? await c.res.clone().text() : "";
   const switchable = hasLookSwitch(text);
-  if (!switchable && !preview.cookie) return;
-  const html =
-    preview.look === "new"
+  const bootsNewHome = preview.look === "new" && c.get("lookBoot") === true;
+  if (!switchable && !preview.cookie && !bootsNewHome) return;
+  const html = bootsNewHome
+    ? withNewHomeBoot(text)
+    : preview.look === "new"
       ? withServerLook(text, { final: c.get("lookFinal") === true, origin: new URL(c.req.url).origin })
       : text;
   const headers = new Headers(c.res.headers);
@@ -1202,6 +1214,10 @@ const JSON_BODY_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 app.use("/v1/*", async (c, next) => {
   await next();
   const spent = apiRateLimits.get(c.req.raw);
+  if (spent && unitRefundedFor(c.res.status)) {
+    await refundApiKeyUnit(c.env, spent);
+    if (spent.used) spent.used -= 1;
+  }
   if (!spent?.limit || c.res.status === 101) return;
   const headers = new Headers(c.res.headers);
   for (const [name, value] of Object.entries(rateLimitHeaders(spent))) headers.set(name, value);
@@ -1291,6 +1307,7 @@ app.get("/api/edge-check", (c) => {
 });
 app.get("/api/status", route(status.getStatusJson));
 app.all("/api/deep-health", route(getDeepHealth));
+app.get("/api/health/synthetic", route(getSyntheticHealth));
 app.get("/api/health/cron", route(getCronHealth));
 app.post("/api/ops/report", route(recordOpsReport));
 app.post("/api/ops/test-alert", route(admin.sendTestOpsAlert));
@@ -1429,6 +1446,12 @@ app.delete("/api/developer/webhooks/:id", route(developerApi.revokeDeveloperWebh
 app.post("/api/developer/webhooks/:id/rotate", (c) =>
   developerApi.rotateDeveloperWebhookSecret(c.req.raw, c.env, c.req.param())
 );
+app.get("/api/developer/webhooks/:id/deliveries", paramRoute(webhookDeliveries.appListWebhookDeliveries));
+app.post(
+  "/api/developer/webhooks/:id/deliveries/:deliveryId/redeliver",
+  paramRoute(webhookDeliveries.appRedeliverWebhookEvent)
+);
+app.post("/api/developer/webhooks/:id/test", paramRoute(webhookDeliveries.appSendWebhookTestEvent));
 app.get("/api/team", route(reports.getTeamMembers));
 app.post("/api/team/members", route(reports.createTeamMember));
 app.patch("/api/team/members/:id", route(reports.updateTeamMember));
@@ -1912,6 +1935,9 @@ app.get("/v1/looker/review-themes", route(developerApi.apiLookerReviewThemes));
 app.post("/v1/webhooks", route(developerApi.apiCreateWebhook));
 app.patch("/v1/webhooks/:id", route(developerApi.apiUpdateWebhook));
 app.delete("/v1/webhooks/:id", route(developerApi.apiRevokeWebhook));
+app.get("/v1/webhooks/:id/deliveries", paramRoute(webhookDeliveries.apiListWebhookDeliveries));
+app.post("/v1/webhooks/:id/deliveries/:deliveryId/redeliver", paramRoute(webhookDeliveries.apiRedeliverWebhookEvent));
+app.post("/v1/webhooks/:id/test", paramRoute(webhookDeliveries.apiSendWebhookTestEvent));
 app.post("/v1/audits", route(developerApi.apiCreateAudit));
 app.get("/v1/audits/:id", route(developerApi.apiGetAudit));
 app.delete("/v1/audits/:id", route(developerApi.apiDeleteAudit));
@@ -2313,7 +2339,7 @@ app.get("/openapi.json", async (c) =>
     }
   )
 );
-previewFinalRoute("/docs", (c, look) => helpIndexHtml(originOf(c), c.req.query("q"), helpInstallLinks(c.env), look));
+previewFinalRoute("/docs", (c) => helpIndexHtml(originOf(c), c.req.query("q"), helpInstallLinks(c.env)));
 app.get("/docs/:slug", (c) => {
   const slug = c.req.param("slug");
   if (slug.endsWith(".md")) {
@@ -2331,7 +2357,7 @@ app.get("/docs/:slug", (c) => {
 });
 previewFinalRoute("/changelog", (c, look) => pages.changelogHtml(originOf(c), look));
 previewFinalRoute("/issues", (c) => issuesIndexHtml(originOf(c)));
-previewFinalRoute("/checks", (c) => checksIndexHtml(originOf(c)));
+previewFinalRoute("/checks", (c, look) => checksIndexHtml(originOf(c), look));
 previewFinalRoute("/seo-myths", (c) => seoMythsHtml(originOf(c)));
 app.get("/checks.md", (c) => textResponse(checksMarkdown(originOf(c)), "text/markdown; charset=utf-8"));
 app.get("/checks.json", () => textResponse(JSON.stringify(checksJson()), "application/json; charset=utf-8"));
@@ -2359,7 +2385,7 @@ previewFinalRoute("/integrations", (c, look) => growth.integrationsIndexHtml(ori
 previewFinalRoute("/integrations/:slug", (c, look) =>
   growth.integrationHtml(originOf(c), c.req.param("slug"), c.env, look)
 );
-previewFinalRoute("/glossary", (c) => growth.glossaryIndexHtml(originOf(c)));
+previewFinalRoute("/glossary", (c, look) => growth.glossaryIndexHtml(originOf(c), look));
 previewFinalRoute("/glossary/:slug", (c) => growth.glossaryTermHtml(originOf(c), c.req.param("slug")));
 previewFinalRoute("/templates", (c) => growth.templatesIndexHtml(originOf(c)));
 previewFinalRoute("/templates/:slug", (c, look) => growth.templateHtml(originOf(c), c.req.param("slug"), look));
@@ -2435,12 +2461,8 @@ app.get("/status/feed.xml", async (c) =>
     }
   )
 );
-for (const tool of FREE_TOOLS) {
-  app.get(
-    `/tools/${tool.slug}`,
-    htmlPage((origin) => toolPageHtml(origin, tool))
-  );
-}
+for (const tool of FREE_TOOLS)
+  previewFinalRoute(`/tools/${tool.slug}`, (c, look) => toolPageHtml(originOf(c), tool, look));
 
 async function proofPage(c) {
   const look = { newLook: c.get("look") === "new" };
@@ -2523,6 +2545,7 @@ app.get("/", async (c) => {
   if ((c.req.header("accept") || "").includes("text/markdown")) {
     return textResponse(pages.homeMarkdown(originOf(c)), "text/markdown; charset=utf-8");
   }
+  c.set("lookBoot", true);
   return withAssetHeaders(await c.env.ASSETS.fetch(c.req.raw), "/");
 });
 
@@ -2534,6 +2557,7 @@ app.notFound(async (c) => {
   if (asset.status === 404 && slashlessTarget(c.req.raw)) return c.redirect(slashlessTarget(c.req.raw), 301);
   if (asset.status === 404 && wantsJsonNotFound(c.req.raw))
     return jsonErrorResponse(c.req.raw, { error: "Not found.", code: "NOT_FOUND" }, 404);
+  if (asset.status === 404 && c.get("look") === "new") c.set("lookFinal", true);
   return withAssetHeaders(asset, pathname);
 });
 

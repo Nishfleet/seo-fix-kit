@@ -182,18 +182,20 @@ export function renderOutput(result, { measure = estimateTextWidth } = {}) {
   const failedRun = result.notes.some((note) => note.level === "fail");
   const status = failedRun
     ? "The check didn’t run"
-    : errors
-      ? `${errors} thing${errors === 1 ? "" : "s"} to fix`
-      : warnings
-        ? `${warnings} thing${warnings === 1 ? "" : "s"} to check`
-        : waiting
-          ? "Ready to check"
-          : result.checked
-            ? "Checked"
-            : "Ready to use";
+    : result.unreached
+      ? "Couldn’t check that address"
+      : errors
+        ? `${errors} thing${errors === 1 ? "" : "s"} to fix`
+        : warnings
+          ? `${warnings} thing${warnings === 1 ? "" : "s"} to check`
+          : waiting
+            ? "Ready to check"
+            : result.checked
+              ? "Checked"
+              : "Ready to use";
   const notes = renderNotes(result.notes);
   const lead = failedRun || errors || warnings;
-  return `<p class="tool-status${failedRun ? " is-failed" : errors ? " has-errors" : waiting ? " is-waiting" : ""}">${esc(status)}</p>
+  return `<p class="tool-status${failedRun || result.unreached ? " is-failed" : errors ? " has-errors" : waiting ? " is-waiting" : ""}">${esc(status)}</p>
         ${lead ? notes : ""}
         ${renderPreview(result.preview, measure)}
         ${code}

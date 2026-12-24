@@ -46,7 +46,7 @@
   --line-hover: #b5c1cf;
   --ink-soft: var(--ink-2);
   --ink-muted: var(--ink-3);
-  --ink-placeholder: var(--ink-3);
+  --ink-placeholder: #8792a2;
   --ink-fade: var(--ink-3);
   --accent-ink: #ffffff;
   --accent-strong: var(--accent);
@@ -1730,6 +1730,7 @@
   --line-accent: rgba(79, 214, 156, 0.36);
   --card-bg: #141e2d;
   --square-notice: color-mix(in srgb, var(--ink-3) 58%, var(--square-fine));
+  --ink-placeholder: #66778c;
 }
 
 :root[data-look="new"] .nl-band-sub {

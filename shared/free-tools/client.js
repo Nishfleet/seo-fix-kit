@@ -83,6 +83,7 @@ function wireTool(root, tool) {
 
   let liveData = null;
   let liveFor = "";
+  let busy = false;
 
   function update() {
     const values = readValues(form, tool);
@@ -151,14 +152,21 @@ function wireTool(root, tool) {
       form.querySelector("input")?.focus();
       return "Enter a valid public website URL.";
     }
+    if (busy) return "A check is already running.";
+    busy = true;
     const label = button.innerHTML;
-    button.disabled = true;
+    button.setAttribute("aria-disabled", "true");
     button.textContent = live.textContent = "Checking…";
     const limit = deadline(LIVE_CHECK_WAIT_MS);
     const cancel = form.querySelector("[data-tool-cancel]");
     if (cancel) {
       cancel.hidden = false;
       cancel.onclick = limit.cancel;
+    }
+    const status = output.querySelector(".tool-status");
+    if (status) {
+      status.className = "tool-status is-waiting is-running";
+      status.textContent = "Checking…";
     }
     try {
       const response = await fetch("/api/tools/live", {
@@ -176,16 +184,20 @@ function wireTool(root, tool) {
     limit.clear();
     if (cancel) cancel.hidden = true;
     if (limit.stopped() === "cancelled") {
-      button.disabled = false;
+      busy = false;
+      button.removeAttribute("aria-disabled");
       button.innerHTML = label;
       button.focus();
+      lastHtml = "";
+      update();
       live.textContent = "Check cancelled.";
       return "Check cancelled.";
     }
     if (limit.stopped()) liveData = { error: LIVE_CHECK_TOO_SLOW, server: 1 };
     liveFor = values.url;
     showFieldError(liveData?.server ? "" : liveData?.error || "");
-    button.disabled = false;
+    busy = false;
+    button.removeAttribute("aria-disabled");
     button.innerHTML = label;
     if (document.activeElement === document.body) button.focus();
     edited = true;
@@ -212,6 +224,7 @@ function wireTool(root, tool) {
     form.querySelector("input, textarea")?.focus();
   });
   root.querySelector("[data-tool-example]")?.addEventListener("click", () => {
+    if (busy) return;
     const values = defaultValues(tool);
     for (const field of tool.fields) {
       const control = form.elements.namedItem(field.name);

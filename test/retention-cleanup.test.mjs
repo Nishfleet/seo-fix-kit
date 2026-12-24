@@ -88,3 +88,15 @@ test("webhook deliveries are kept 30 days once settled, and a removed webhook's 
     ["gone-today", "old-retrying", "recent-delivered"]
   );
 });
+
+test("daily Google token refresh counts are kept 90 days", async () => {
+  const db = createTestD1();
+  const now = Date.now();
+  db.insert("google_token_outcomes", { day: iso(now - 120 * DAY).slice(0, 10), outcome: "ok", count: 5 });
+  db.insert("google_token_outcomes", { day: iso(now - 10 * DAY).slice(0, 10), outcome: "ok", count: 7 });
+  await cleanupExpiredRows({ WAITLIST_DB: db });
+  assert.deepEqual(
+    db.rows("SELECT count FROM google_token_outcomes").map((row) => row.count),
+    [7]
+  );
+});

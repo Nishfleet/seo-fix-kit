@@ -7,12 +7,19 @@ import { distinctFixes } from "../../shared/fix-patterns.js";
 import { severityRank } from "../../shared/text.js";
 import { servedErrorPage } from "../../shared/error-pages.js";
 import { lookupHost } from "../../shared/url-safety.js";
-import { checkFailureFor, classifyCheckFailure, failureBody, servedPageFailure } from "../../shared/check-failures.js";
+import {
+  checkFailureFor,
+  classifyCheckFailure,
+  failureBody,
+  ourSideFailure,
+  servedPageFailure
+} from "../../shared/check-failures.js";
 import { BROWSER_LAUNCH_MESSAGE } from "../../shared/failure-modes.js";
 import { jsonNoStore } from "../lib/http.js";
 import { newReference } from "../lib/error-pages.js";
 import { logServerError } from "../lib/server-errors.js";
 import { opsTokenValid } from "../lib/reliability.js";
+import { isInProcessProbe } from "../lib/in-process-probe.js";
 import { checkQuotaSet, releaseQuotaSet, quotaTargetKey, requestNetworkHash } from "../lib/security.js";
 import { quotaRules } from "../lib/quota-rules.js";
 import { freeCheckCapacity, freeCheckCaps } from "../lib/free-check-capacity.js";
@@ -325,7 +332,7 @@ export function teaserFor(env, hostname, teaser) {
 }
 
 export function runPublicCheck(request, env) {
-  const synthetic = opsTokenValid(request, env);
+  const synthetic = opsTokenValid(request, env) || isInProcessProbe(request);
   return runPageCheck(request, env, {
     teaser: teaserReportsOn(env),
     ...(synthetic ? { quotaChecks: async () => [] } : {})
@@ -428,7 +435,7 @@ export async function runPageCheck(
     if (failure.code === "BROWSER_BUSY") return busyResponse();
     if (failure.code === "CHECK_FAILED")
       return jsonNoStore(
-        failureBody(failure, { error: await friendlyCheckError(error, { env, where: "public-check" }) }),
+        failureBody(ourSideFailure(await friendlyCheckError(error, { env, where: "public-check" }))),
         422
       );
     return jsonNoStore(failureBody(failure, { checkedUrl: validated.url }), 422);

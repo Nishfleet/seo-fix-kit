@@ -840,31 +840,8 @@
   margin-top: 0;
 }
 
-:root[data-look="new"] .aiv-drawer {
-  width: min(600px, 100vw);
-}
-
-:root[data-look="new"] .aiv-drawer-head h2 {
-  color: var(--ink);
-  font-size: 20px;
-  font-weight: 700;
-}
-
-/* New look: drawer resting layout. One rhythm (24 padding, 16/700 section titles, hairline between sections),
+/* New look: drawer body resting layout. One rhythm (24 padding, 16/700 section titles, hairline between sections),
    compact white export buttons, grey category badges and left-aligned "show more" links. */
-:root[data-look="new"] .aiv-drawer-head {
-  border-bottom-color: var(--line-1);
-  padding: 16px 24px;
-}
-
-:root[data-look="new"] .aiv-drawer-head .aiv-icon-button {
-  border-color: var(--line-1);
-  border-radius: 6px;
-  color: var(--ink-2);
-  height: 32px;
-  width: 32px;
-}
-
 :root[data-look="new"] .aiv-drawer-body {
   align-content: start;
   gap: 16px;
@@ -872,10 +849,6 @@
 }
 
 @media (max-width: 720px) {
-  :root[data-look="new"] .aiv-drawer-head {
-    padding: 12px 16px;
-  }
-
   :root[data-look="new"] .aiv-drawer-body {
     padding: 16px 16px 32px;
   }
